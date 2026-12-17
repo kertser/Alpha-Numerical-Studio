@@ -74,7 +74,7 @@ def test_solver_steps_per_output_step_save_at_the_output_times(elmer):
         assert c[mid] == pytest.approx(math.exp(-times[i]), rel=3e-4), (times[i], c[mid])
 
 
-def test_growing_steps_decay_at_the_exact_rate(elmer):
+def test_growing_steps_decay_at_the_exact_rate(elmer, verification_measurement):
     # BDF2's own error is ~(2/9)(dt/tau)^2 per tau: 0.2 % at 0.1 s steps, 2e-5 at 0.01 s
     m, geo, st, L = model("range(0,0.001,0.01) range(0.02,0.01,1)")
     folders = StudyRunner(m, st, tempfile.mkdtemp(prefix="es_dt_"), elmer).run()
@@ -87,4 +87,7 @@ def test_growing_steps_decay_at_the_exact_rate(elmer):
     mid = np.argmin(np.abs(x - L / 2) + np.abs(sol.topo.nodes[:, 1]))
     for i in (9, 10, 108):                                          # the end of the fine steps, one step on, 1 s
         c = sol.evaluate("c", i)
+        verification_measurement("transient concentration ratio", c[mid], math.exp(-times[i]), "1",
+                                 parameters={"time_s": float(times[i]), "time_steps_s": [0.001, 0.01],
+                                             "decay_rate_s_inverse": 1}, rtol=2e-4)
         assert c[mid] == pytest.approx(math.exp(-times[i]), rel=2e-4), (times[i], c[mid])

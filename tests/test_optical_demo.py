@@ -14,9 +14,14 @@ from test_optics import optical_backend
 
 
 @pytest.mark.skipif(find_elmer() is None, reason="End-to-end optical demo requires ElmerSolver")
-def test_real_3d_cad_elmer_optics_exposure_and_project(tmp_path):
+def test_real_3d_cad_elmer_optics_exposure_and_project(tmp_path, verification_measurement):
     output = tmp_path/"demo"
     report = demo(output, packets=32000, threads=2)
+    parameters = {"packets": 32000, "threads": 2}
+    verification_measurement("mean particle residence time", report["rtd"]["mean"], 10, "s",
+                             parameters=parameters, atol=1e-5)
+    verification_measurement("relative mean fluence error", report["mean_fluence_relative_error"], 0, "1",
+                             parameters=parameters, atol=0.04)
     assert report["rtd"]["outlet_recovery_fraction"] == 1
     assert report["rtd"]["mean"] == pytest.approx(10, abs=1e-5)
     assert report["mean_fluence_relative_error"] < 0.04
