@@ -76,7 +76,7 @@ def test_offline_help_selects_matching_version_and_exact_field(tmp_path):
     )
     manifest = root / "studio-docs.json"
     contents = {"schema": 2, "product": APP_NAME, "package_version": PACKAGE_VERSION,
-                "source_revision": "1" * 40, "reference_schema": reference_schema_id(), "entry": "index.html"}
+                "source_revision": "1" * 40, "source_dirty": False, "reference_schema": reference_schema_id(), "entry": "index.html"}
     manifest.write_text(json.dumps(contents), encoding="utf-8")
     assert offline_help_url(str(root), "geom.block", "w").endswith("/geometry.html#geom-block-field-w")
     assert offline_help_url(str(root), "geom.block", "missing").endswith("/geometry.html#geom-block")
@@ -108,7 +108,7 @@ def test_frozen_help_requires_matching_build_revision(tmp_path, monkeypatch):
     (root / "index.html").write_text("<h1>Manual</h1>", encoding="utf-8")
     manifest = root / "studio-docs.json"
     payload = {"schema": 2, "product": APP_NAME, "package_version": PACKAGE_VERSION,
-               "source_revision": "b" * 40, "reference_schema": "1" * 64, "entry": "index.html"}
+               "source_revision": "b" * 40, "source_dirty": False, "reference_schema": "1" * 64, "entry": "index.html"}
     manifest.write_text(json.dumps(payload), encoding="utf-8")
     with monkeypatch.context() as state:
         state.setattr(helpmap.sys, "frozen", True, raising=False)
@@ -116,6 +116,11 @@ def test_frozen_help_requires_matching_build_revision(tmp_path, monkeypatch):
         with pytest.raises(ValueError, match="source revision"):
             helpmap.offline_help_url(str(root))
         payload["source_revision"] = "a" * 40
+        payload["source_dirty"] = True
+        manifest.write_text(json.dumps(payload), encoding="utf-8")
+        with pytest.raises(ValueError, match="clean checkout"):
+            helpmap.offline_help_url(str(root))
+        payload["source_dirty"] = False
         manifest.write_text(json.dumps(payload), encoding="utf-8")
         assert helpmap.offline_help_url(str(root)) == (root / "index.html").as_uri()
 
@@ -137,7 +142,7 @@ def test_desktop_help_uses_focused_parameter_with_offline_manual(tmp_path, monke
     (manual / "index.html").write_text("<h1>Manual</h1>", encoding="utf-8")
     (manual / "studio-docs.json").write_text(json.dumps(
         {"schema": 2, "product": APP_NAME, "package_version": PACKAGE_VERSION,
-         "source_revision": "1" * 40, "reference_schema": reference_schema_id(), "entry": "index.html"}
+         "source_revision": "1" * 40, "source_dirty": False, "reference_schema": reference_schema_id(), "entry": "index.html"}
     ), encoding="utf-8")
     (reference / "geometry.html").write_text('<a id="geom-block-field-w"></a>', encoding="utf-8")
     monkeypatch.setenv("ALPHA_NUMERICAL_DOCS", str(manual))

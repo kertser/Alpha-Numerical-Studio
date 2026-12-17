@@ -80,14 +80,16 @@ def documentation_root(folder: str) -> Path:
             raise ValueError(f"The documentation is for {manifest.get('package_version')}. This install is {PACKAGE_VERSION}.")
         revision = manifest.get("source_revision")
         reference = manifest.get("reference_schema")
-        if (not isinstance(revision, str) or not re.fullmatch(r"[0-9a-f]{40}", revision)
+        source_dirty = manifest.get("source_dirty")
+        if (not isinstance(source_dirty, bool)
+                or not isinstance(revision, str) or not re.fullmatch(r"[0-9a-f]{40}", revision)
                 or not isinstance(reference, str) or not re.fullmatch(r"[0-9a-f]{64}", reference)):
             raise ValueError("The documentation manifest is missing valid source or reference-schema identifiers.")
         if getattr(sys, "frozen", False):
             from ..app import _get_commit
             installed = _get_commit()
-            if revision != installed:
-                raise ValueError(f"Choose documentation built from this application's source revision ({installed}).")
+            if source_dirty or revision != installed:
+                raise ValueError(f"Choose documentation built from a clean checkout of this application's source revision ({installed}).")
         elif reference != reference_schema_id():
             raise ValueError("This manual has a different reference schema. Build it from a compatible source checkout.")
         if manifest.get("entry") != "index.html" or not (root / "index.html").is_file():
