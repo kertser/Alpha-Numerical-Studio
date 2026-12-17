@@ -312,6 +312,8 @@ class UpdateManager:
                 raise UpdateError("Library targets must contain distributable data and notices only.")
         elif plan.component == "solver":
             p = solvers.pin("elmer", version=plan.version, manifest=payload / "solver.json")
+            if issue := solvers.unsupported(p):
+                raise UpdateError(issue)
             archive = payload / p.file
             if archive.stat().st_size != p.size or solvers.sha256_of(archive) != p.sha256:
                 raise UpdateError("The signed solver package does not match its distribution manifest.")

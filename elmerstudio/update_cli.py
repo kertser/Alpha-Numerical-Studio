@@ -5,8 +5,9 @@ import argparse
 import json
 import sys
 from dataclasses import asdict
+from pathlib import Path
 
-from .core.solver_storage import SolverError
+from .core.solver_storage import SolverError, atomic_json
 from .core.update_manager import MODELS, UpdateManager
 from .core.update_repository import CHANNELS, COMPONENTS, UpdateCancelled, UpdateError
 
@@ -15,6 +16,7 @@ def main(argv=None):
     parser = argparse.ArgumentParser(prog="alpha-numerical-updates", description=__doc__)
     parser.add_argument("--root", help="select an independent update deployment")
     parser.add_argument("--model", choices=MODELS)
+    parser.add_argument("--output", type=Path, help="write the JSON result to this file")
     commands = parser.add_subparsers(dest="command", required=True)
     trust = commands.add_parser("trust", help="enroll an out-of-band TUF trust root for one channel")
     trust.add_argument("channel", choices=CHANNELS)
@@ -34,6 +36,12 @@ def main(argv=None):
     launch = commands.add_parser("launch", help="run the active application in this deployment")
     launch.add_argument("args", nargs=argparse.REMAINDER)
     args = parser.parse_args(argv)
+    def emit(result, *, error=False):
+        if args.output:
+            atomic_json(args.output, result)
+        else:
+            print(json.dumps(result, indent=None if error else 2), file=sys.stderr if error else sys.stdout)
+
     try:
         manager = UpdateManager(args.root, model=args.model)
         if args.command == "trust":
@@ -62,13 +70,17 @@ def main(argv=None):
         else:
             result = manager.status()
     except (KeyboardInterrupt, UpdateCancelled):
-        print(json.dumps({"code": "cancelled", "error": "Update cancelled."}), file=sys.stderr)
-        return 130
+        result, code = {"code": "cancelled", "error": "Update cancelled."}, 130
     except (OSError, SolverError, UpdateError) as exc:
-        print(json.dumps({"code": "update_failed", "error": str(exc)}), file=sys.stderr)
+        result, code = {"code": "update_failed", "error": str(exc)}, 2
+    else:
+        code = 0
+    try:
+        emit(result, error=bool(code))
+    except OSError as exc:
+        print(json.dumps({"code": "result_write_failed", "error": str(exc)}), file=sys.stderr)
         return 2
-    print(json.dumps(result, indent=2))
-    return 0
+    return code
 
 
 if __name__ == "__main__":

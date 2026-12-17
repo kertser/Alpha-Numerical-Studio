@@ -246,7 +246,7 @@ def test_managed_elmer_update_keeps_profiles_and_installs_side_by_side(deploymen
     profiles.write_bytes(profile_data)
     check = "bin/ElmerSolver.exe" if os.name == "nt" else "bin/ElmerSolver"
     release = "99.1.0"
-    native_archive = archive({check: "synthetic portable executable path"})
+    native_archive = archive({f"portable/{check}": "synthetic portable executable path"})
     source = "https://example.invalid/elmer/"
     manifest = {"schema": 1, "distributions": [{
         "name": "elmer", "version": release, "build": "fixture", "title": "Synthetic Elmer fixture",
@@ -262,10 +262,10 @@ def test_managed_elmer_update_keeps_profiles_and_installs_side_by_side(deploymen
     plan = stage(manager, mirror, "solver")
     activate(manager, mirror, plan)
     installed = list((profiles.parent / "solvers" / "elmer").glob(f"{release}-*"))
-    assert len(installed) == 1 and (installed[0] / check).is_file()
+    assert len(installed) == 1 and (installed[0] / "portable" / check).is_file()
     assert manager.active_path("solver").is_dir()
     assert manager.rollback("solver")["baseline"]
-    assert (installed[0] / check).is_file()
+    assert (installed[0] / "portable" / check).is_file()
     assert profiles.read_bytes() == profile_data
 
 

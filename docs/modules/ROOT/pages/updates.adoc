@@ -6,7 +6,7 @@ This infrastructure ships with no enrolled channel keys or public feeds. Use an 
 
 == Headless operation
 
-The wheel provides `alpha-numerical-updates`. A packaged executable accepts the same arguments after `updates`. Commands report JSON on stdout. A check returns a token bound to the exact authenticated release. Present the token separately to stage and activate. The release must still be current and authenticated at activation. A changed release requires another review. The CLI supports Ctrl+C before publication.
+The wheel provides `alpha-numerical-updates`. A packaged executable accepts the same arguments after `updates`. Commands report JSON on stdout. Use `--output path.json` before the subcommand to write the result to a file, including when launching the Windows GUI executable. A check returns a token bound to the exact authenticated release. Present the token separately to stage and activate. The release must still be current and authenticated at activation. A changed release requires another review. The CLI supports Ctrl+C before publication.
 
 [source,bash]
 ----
