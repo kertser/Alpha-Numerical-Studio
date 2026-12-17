@@ -12,6 +12,10 @@
       "tests/test_optics.py::test_spectral_heterogeneity_and_surface_accounting",
       "tests/test_optical_dose.py",
       "tests/test_ci_wiring.py"
+    ],
+    "packages": [
+      "pyarrow",
+      "yaml"
     ]
   },
   "transport": {
@@ -23,6 +27,9 @@
       "tests/test_optical_dose.py",
       "tests/test_spectral_response.py",
       "tests/test_optical_integrity.py"
+    ],
+    "packages": [
+      "pyarrow"
     ]
   },
   "fem": {

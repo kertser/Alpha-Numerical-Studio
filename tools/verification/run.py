@@ -4,6 +4,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import importlib.metadata
+import importlib.util
 import json
 import os
 import platform
@@ -47,6 +48,8 @@ def results(path):
         elif (failure := test.find("failure")) is not None:
             status = "numerical_failure" if any(not m["within_tolerance"] for m in metrics) else "test_failure"
             detail = failure.get("message")
+        elif any(not m["within_tolerance"] for m in metrics):
+            status, detail = "numerical_failure", "Recorded measurement exceeded its tolerance"
         else:
             status, detail = "passed", None
         cases.append({"class": test.get("classname"), "name": test.get("name"), "seconds": float(test.get("time", 0)),
@@ -56,6 +59,10 @@ def results(path):
 
 def verify(args, summary):
     suite = SUITES[args.suite]
+    missing = [name for name in suite.get("packages", []) if not importlib.util.find_spec(name)]
+    if missing:
+        summary.update(status="missing_dependency", detail=f"Required Python package(s): {', '.join(missing)}")
+        return 1
     os.chdir(ROOT)
     sys.path.insert(0, str(ROOT))
     from elmerstudio.core.optical_native import compiler_path, library_path
@@ -110,7 +117,7 @@ def main():
     args = parser.parse_args()
     args.output = args.output.resolve()
     args.output.mkdir(parents=True, exist_ok=True)
-    summary = {"suite": args.suite, "commit": command(["git", "rev-parse", "HEAD"]), "python": sys.version,
+    summary = {"schema": 1, "suite": args.suite, "commit": command(["git", "rev-parse", "HEAD"]), "python": sys.version,
                "platform": platform.platform(), "dependencies": {
                    d.metadata["Name"]: d.version for d in importlib.metadata.distributions()}}
     try:

@@ -316,7 +316,7 @@ def test_against_elmer_and_the_closed_form(openfoam, elmer):
     assert flow(se) <= flow(sol), flow(se) - flow(sol)
 
 
-def test_boundary_integrals_use_studio_numbers(openfoam):
+def test_boundary_integrals_use_studio_numbers(openfoam, verification_measurement):
     """Two domains (an interior boundary at x = L/2): the flow through the outlet and through the interior boundary,
     integrated by Derived Values on Studio's boundary numbers, equals the inflow Ub H.
 
@@ -352,6 +352,9 @@ def test_boundary_integrals_use_studio_numbers(openfoam):
         q_face = float(np.sum(U[pm.owner[fl], 0] * area))
         assert sorted(pm.zones) == ["dom1", "dom2"] and len(pm.zones["dom1"]) == len(pm.zones["dom2"])
         errs[N] = (q_out / (UB * H) - 1, q_mid / (UB * H) - 1, q_face / (UB * H) - 1)
+        verification_measurement("outlet face volume flux per unit depth", q_face, UB * H, "m²/s",
+                                 parameters={"transverse_cells": N, "height_m": H, "mean_speed_m_s": UB},
+                                 rtol=1e-6)
         print(f"N={N} mass balance: outlet {errs[N][0]:+.3e}, interior {errs[N][1]:+.3e} (Studio, of Ub H); "
               f"OpenFOAM face flux {errs[N][2]:+.1e}; walls {q_wall:.1e}; outlet length {q_len / H - 1:+.1e}")
         assert q_wall == 0.0 and abs(q_len / H - 1) < 1e-12       # controls: the numbers reach the right entities
