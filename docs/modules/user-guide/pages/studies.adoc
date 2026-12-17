@@ -1,0 +1,122 @@
+= Studies and solving
+:description: Study steps, parametric sweeps, coupled physics, solver configurations, parallel runs and what happens during Compute.
+
+A *Study* holds one study step, an optional *Parametric Sweep*, and optional *Solver Configurations*. A model can have several studies, for example a stationary solve and an eigenfrequency analysis of the same geometry. Each study keeps its own solutions and its own dataset under *Results › Datasets*.
+
+== Study steps
+
+[cols="1,3,2",options="header"]
+|===
+|Step |Settings |Elmer
+|*Stationary* |For coupled physics: _Max coupling iterations_, _Coupling tolerance_, _Coupling damping factor_ |Steady state
+|*Time Dependent* |_Time unit_, _Output times_ (`+range(0,0.1,1)+`, a list, or several ranges with growing steps, `+range(0,0.01,0.1) range(0.2,0.1,1) range(2,1,100)+`), _Solver steps per output step_, _BDF order_ (1 or 2), _Max coupling iterations per step_ |Transient, BDF time stepping; the time step runs from one output time to the next (divided by the solver steps per output step)
+|*Eigenfrequency* |_Analysis_ (eigenfrequency, prestressed eigenfrequency, linear buckling), _Desired number of eigenfrequencies_, _Search for eigenfrequencies around_ (Hz) |Eigen analysis (ARPACK); prestressed and buckling analyses add Geometric Stiffness or Stability Analysis, see xref:gossamer-structures.adoc[]
+|*Frequency Domain* |_Frequency unit_, _Frequencies_ (a value, a list or `+range(start,step,stop)+`) |Harmonic, scanned over the frequencies
+|*Ray Tracing* |_Wavelengths_, _Rays per wavelength_, _Batches_, _Seed_, _Optical Mesh_, _Voxel Grid_, _Path sorting depth_ |Not Elmer: the Monte Carlo optical engine of the *Ray Optics* physics, see xref:optical-transport.adoc[]
+|===
+
+Every step has a _Physics and Variables Selection_ table, to leave an interface out of this study.
+
+Add a study with menu:Home[Add Study]. Add steps with menu:Study[Study Steps], and a sweep with menu:Study[Parametric Sweep].
+
+[#sweep]
+[#initial-values]
+=== Starting from another study's solution
+
+A Stationary or Time Dependent step can start from another study's last solution: set *Values of Dependent Variables › Initial values from the solution of* to that study. It is the initial state of a time-dependent study, or the initial guess of a nonlinear stationary one, as COMSOL's *Solution* option does. The other study must be computed first, and on the same mesh. Otherwise Compute stops and says which. When the other study is computed again later, this study is marked out of date.
+
+With several components, a step solves each component that has a ticked physics interface. A component whose settings use another component's coupling operator (`+comp1.aveop1(T)+`) is solved after it. See xref:models-and-files.adoc#components[Several components].
+
+== Parametric Sweep
+
+A sweep solves the study once for each parameter value:
+
+* _Parameter name_ and _Parameter value list_: values like `+5 6 7+`, or `+range(5,1,10)+` (start, step, stop), and a _Parameter unit_ (the values are in that unit).
+* _More parameters_ to sweep several at once:
+** _Sweep type_ *Specified combinations*: the i-th values of every parameter go together;
+** *All combinations*: every combination (2 × 3 values = 6 runs).
+* _Reuse solution from previous step_ *Automatic*: each stationary run starts from the previous parameter's solution when the mesh hasn't changed. Nonlinear problems, such as electrode kinetics, then converge in a few iterations. *Off* starts every run from the initial values.
+
+Geometry, mesh and physics follow the swept parameters. When a parameter changes the geometry, it is rebuilt and remeshed for each value. Use xref:selections.adoc#box[Box Selections] for features whose boundaries may be renumbered.
+
+The results of a sweep are in one dataset, with one solution per value. Plots show one value at a time (_Solution selection_). Global evaluations and *Global* plots show all of them, against the parameter in its own unit.
+
+A Ray Tracing study sweeps the same way. Each case is a separate trace, and the Ray Tracing dataset's _Parameter case_ selects the one to show. A Ray Tracing study can instead hold an *Optical Optimization*, which varies parameters to maximise, minimise or reach a target detector power. See xref:optical-transport.adoc#tracepro-features[Coatings, scatter, ray files, sweeps and optimization].
+
+[#coupling]
+== Coupled physics
+
+When a study solves several physics that depend on each other (Joule heating, thermal stress, tertiary current distribution, …), Elmer solves them one after the other and repeats until the coupling converges:
+
+* _Max coupling iterations_: an upper limit, 30 by default;
+* _Coupling tolerance_: the relative change at which the iteration stops;
+* _Coupling damping factor_: under-relaxation between iterations. Lower it (0.5, 0.25) if the iteration oscillates and grows. A loop with gain G > 1 needs a factor below 2/(1 + G).
+
+A coupled stationary run saves its result once, at the end.
+
+[#solver]
+== Solver configurations
+
+menu:Study[Show Default Solver] adds *Solver Configurations* to the study with a *Solver* node per Elmer solver. Without them, Alpha-Numerical Studio picks the settings itself: direct solvers for small models and iterative ones for large models. Each Solver node can override:
+
+* _Linear solver_: *Automatic*, *Direct* (UMFPACK, MUMPS, banded LAPACK) or *Iterative* (BiCGStab, BiCGStab(l), GCR, CG, GMRES, TFQMR, IDR(s)), with _Preconditioner_ (ILU0–2, ILUT, Jacobi, none), _Relative tolerance_ and _Maximum number of iterations_;
+* _Maximum nonlinear iterations_, _Nonlinear tolerance_, _Damping (relaxation) factor_;
+* _Additional SIF keywords_ for the solver section.
+
+== Computing
+
+* menu:Home[Compute] (kbd:[Ctrl+=]) solves the study that the selected node belongs to, or the first study when the selected node is outside any study. Right-click a study and choose *Compute* to pick one.
+* menu:Study[Stop] cancels the run, and any geometry or mesh builds waiting to run. A geometry or mesh build that is already running cannot be interrupted; it finishes in the background and its result is discarded.
+* menu:Study[Clear All Solutions] deletes the solutions.
+
+[#convergence]
+=== When the solver does not converge
+
+Alpha-Numerical Studio accepts a solution only when Elmer converged:
+
+* A *linear solver* that reaches its maximum number of iterations without meeting its tolerance stops the study with an error (Elmer's own default, _Linear System Abort Not Converged_). A direct solver never does.
+* *Nonlinear (Newton) iterations* that reach _Maximum nonlinear iterations_ without meeting the _Nonlinear tolerance_, and *coupling iterations* that reach _Max coupling iterations_ without meeting the _Coupling tolerance_, also stop the study. Elmer only reports these at an output level Studio does not log, so Studio reads them from the iteration history: in a coupled study, only the Newton iterations of the last coupling iteration count.
+
+To look at such a solution anyway, set _When nonlinear or coupling iterations do not converge_ on the *Study* node to *Keep the solution, marked not converged*. The solution is then shown, and *Messages* warns that it is not converged each time you plot it. Each solution folder records its status (`converged`, `not converged` or `failed`) and the reasons in `meta.json`, next to `solver.log`.
+
+During the run:
+
+* *Progress* shows the step, sweep value or time step;
+* *Convergence Plot* shows the nonlinear and coupling convergence of each Elmer solver;
+* *Log* streams ElmerSolver's output;
+* *Messages* reports the solution time, or the error if Elmer stops.
+
+When the study finishes, default plot groups are created for the solved physics (turn off _Generate default plots_ on the Study to skip that).
+
+== Solver backend
+
+_Solver backend_ on the *Study* node chooses who solves the study: *Elmer* (the default), *OpenFOAM (blockMesh)*, or *NASTRAN-95*.
+
+* *OpenFOAM* solves laminar or RANS single-phase flow and Heat Transfer in Solids on unions of axis-aligned rectangles or blocks, and refuses everything else before it runs, saying why. Its results come back as an ordinary solution with the same variable names and units, and the convergence statuses and the _When ... do not converge_ setting work the same way. See xref:openfoam.adoc[OpenFOAM backend].
+* *NASTRAN-95* solves Solid Mechanics (Stationary and Eigenfrequency) and Heat Transfer in Solids (Stationary, fixed temperatures) on 2D and 3D models. It writes a NASTRAN Bulk Data deck, runs NASTRAN-95 (a native build, or on Windows one inside WSL), and reads back displacements, stresses, eigenfrequencies with their mode shapes, or temperatures, with the same variable names and units as Elmer. It refuses what it cannot translate before it runs. See xref:nastran.adoc[NASTRAN-95 backend] and the xref:tutorials:nastran.adoc[NASTRAN-95 tutorial].
+
+== Parallel computing
+
+Set _Number of MPI processes_ on the *Study* node to run Elmer on several cores. It needs an MPI-enabled Elmer (`ElmerSolver_mpi` and `mpiexec`). Alpha-Numerical Studio partitions the mesh with ElmerGrid, runs `mpiexec -n N ElmerSolver_mpi`, and reads the partitioned results back as one solution.
+
+When the study cannot run in parallel, it runs serially, and the Messages window says why:
+
+* the Elmer has no `ElmerSolver_mpi`: it is a serial build, such as the Windows `-nompi` packages;
+* no `mpiexec` or `mpirun` was found next to `ElmerSolver_mpi`, on `PATH`, or in the usual MPI folders (`/opt/homebrew/bin`, `/usr/local/bin` and `/opt/local/bin` on macOS; `/usr/bin`, `/usr/lib64/openmpi/bin` and `/usr/lib64/mpich/bin` on Linux; MS-MPI's folder on Windows). An application started from the Finder or a desktop launcher does not see the folders your shell adds to `PATH`;
+* no ElmerGrid was found to partition the mesh, or ElmerGrid did not partition it.
+
+On more than one process, two solver settings change, because they do not work in Elmer's parallel runs; the Messages window lists both:
+
+* a direct linear solve with UMFPACK becomes BiCGStab with ILU(0). Elmer's only parallel direct solver is MUMPS, and many MPI builds of Elmer do not include it. If yours does, choose _Direct solver_ `+MUMPS+` in the study's *Solver Configurations*;
+* the Newton line search of nonlinear electrode kinetics is turned off. If the Newton iteration then does not converge, lower the interface's _Newton damping factor_.
+
+== Looking at the Elmer files
+
+* menu:Study[Show Elmer Input File] shows the generated `.sif` for the study.
+* menu:Study[Open Case Folder] opens the folder where the study ran: mesh, `.sif`, Elmer's log and the result files.
+
+See xref:elmer.adoc[Elmer under the hood] for how the files are made and what they contain.
+
+=== Sequential flow and optical work
+
+Use separate studies for flow and Ray Tracing. Each uses its own settings and mesh, and produces its own dataset. Compute them, then select the CFD dataset in Particle Tracing and the desired production optical run and saved trajectories in Optical Dose Analysis. Derived spectral or process responses read the saved dose. To compare another optical run, choose it in a separate Dose Analysis node and reuse the same trajectories. The application does not schedule different solver backends as steps within one study.

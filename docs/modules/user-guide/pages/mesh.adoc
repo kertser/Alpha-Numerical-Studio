@@ -1,0 +1,91 @@
+= Mesh
+:description: Physics-controlled and user-controlled meshes, size attributes, mapped meshes with distributions, the ElmerGrid mesher, statistics and quality.
+
+Alpha-Numerical Studio meshes the geometry with gmsh (or, for rectangle and block layouts, ElmerGrid) and writes a native Elmer mesh, including the boundary elements and their parent elements, which Elmer needs for boundary fluxes. menu:Home[Build Mesh] builds it. Compute builds it when needed.
+
+== Physics-controlled mesh
+
+By default *Mesh 1* is *physics-controlled*: pick an _Element size_ from *Extremely fine* to *Extremely coarse* (menu:Home[Element Size] does the same), and Alpha-Numerical Studio chooses the sizes. Two physics refine it automatically:
+
+* *Single-Phase Flow* uses a finer, fluid-calibrated size;
+* *Pressure Acoustics* uses at most a fifth of the wavelength (λ/5) at the highest frequency of the study.
+
+== User-controlled mesh
+
+Set _Sequence type_ to *User-controlled mesh*, or add nodes from the Mesh ribbon, to build the mesh from a sequence:
+
+[cols="1,3",options="header"]
+|===
+|Node |Purpose
+|*Size* |Element size on the entire geometry, or on selected domains, boundaries, edges or points. Use a predefined size or *Custom*: _Maximum element size_, _Minimum element size_, _Maximum element growth rate_, _Curvature factor_, _Resolution of narrow regions_.
+|*Free Tetrahedral* |Unstructured tetrahedra (3D).
+|*Free Triangular* |Unstructured triangles (2D).
+|*Free Quad* |Unstructured quadrilaterals (2D).
+|*Mapped* |A structured quadrilateral mesh on four-sided 2D domains.
+|*Distribution* |The number of elements along selected boundaries (edges in 3D), with grading: _Element ratio_ (last element over first), geometric or arithmetic sequence, symmetric, reversed.
+|===
+
+Size settings mean what they mean in COMSOL:
+
+* _Maximum element growth rate_ limits how fast elements grow away from a refined region. Without it, a refined edge sits next to coarse elements, and local quantities such as electrode currents can be off by tens of percent.
+* _Curvature factor_ is the element size relative to the radius of curvature.
+* _Resolution of narrow regions_ is about the number of element layers across a narrow region.
+
+[#boundary-layers]
+== Boundary layers
+
+A *Boundary Layers* node (user-controlled mesh, 2D and 2D axisymmetric) puts layers of thin quadrilaterals along the selected boundaries: walls of a flow, or any boundary with a thin diffusion or thermal layer. The rest of the domain is meshed as before.
+
+* _Number of boundary layers_ (8) and _Boundary layer stretching factor_ (1.2): each layer is that much thicker than the one inside it.
+* _Thickness of first layer_: *Automatic* is 1/20 of the maximum element size, times the _Thickness adjustment factor_; *Manual* takes a length.
+
+Thin layers resolve what a coarse mesh cannot: a reaction-diffusion layer 1 mm thick at a wall of a 1 m domain gets its wall flux within 1 % with twelve layers on a 5 cm mesh, and is off by more than 30 % without them (`tests/test_boundary_layers.py`). In 3D the node is not offered (see xref:ROOT:known-limitations.adoc[Known limitations]).
+
+== Element order
+
+The mesh is quadratic or linear according to the physics discretization (_Geometry shape order / element order: Automatic_). You can force linear or quadratic on *Mesh 1*.
+
+== Statistics and quality
+
+* menu:Mesh[Statistics] lists the numbers of elements, boundary elements and nodes, the element order and the minimum and average element quality in the *Table* pane. The *Mesh 1* Settings window shows them too.
+* menu:Mesh[Plot Quality] colours the elements by quality.
+* menu:Mesh[Clear Mesh] removes the mesh.
+
+== ElmerGrid mesher
+
+Set _Mesher_ on *Mesh 1* to *ElmerGrid (structured)* to mesh with ElmerGrid, Elmer's own structured mesher, instead of gmsh. COMSOL has no such choice; it is an Elmer option.
+
+ElmerGrid can mesh a geometry when it is a layout of rectangles (2D) or blocks (3D) whose sides are parallel to the x, y and z axes. The rectangles and blocks can touch, stack and leave holes. For example: a block, two materials side by side, an L-shape, a stack of layers.
+
+How it meshes:
+
+* Alpha-Numerical Studio cuts the geometry into a grid of subcells at the coordinates of its points, and gives every subcell the number of the domain it lies in.
+* ElmerGrid divides every subcell into equal elements no larger than the maximum element size. It needs at least two element layers in z in 3D.
+* _Element shape_ chooses quadrilaterals (hexahedra in 3D) or triangles (prisms in 3D). A user-controlled *Free Triangular* node chooses triangles, *Free Quad* or *Mapped* quadrilaterals.
+* _Element order_ works as for gmsh. Quadratic elements are 9-node quadrilaterals, 6-node triangles and 20-node hexahedra.
+
+The mesh keeps the geometry's numbers: the domains and boundaries in Elmer are the ones you select in the Model Builder. Statistics, quality plot and the mesh plot work as for gmsh. The Messages window and Statistics say which mesher made the mesh.
+
+ElmerGrid uses only the maximum element size. The minimum size, growth rate, curvature factor and narrow-region settings apply to gmsh only, and Messages says so.
+
+When ElmerGrid cannot mesh the model, the choice is greyed out and its tooltip says why. The *Mesh 1* node shows an error mark, and Build Mesh stops with the reason in Messages. It never falls back to gmsh. ElmerGrid refuses:
+
+* curved, slanted or rotated boundaries (a circle, a fillet, a rotated block);
+* a *Size* on selected domains, boundaries, edges or points, and *Distribution* nodes;
+* *Free Tetrahedral*;
+* quadratic prisms (triangles in 3D with quadratic elements);
+* a model when ElmerGrid is not installed next to ElmerSolver.
+
+ElmerGrid must be in the same folder as ElmerSolver (or, in an elmerfem build tree, in `elmergrid/src`).
+
+== Advanced
+
+*Mesh 1* has the gmsh _3D algorithm_ (Delaunay, Frontal, HXT) and _2D algorithm_ (Frontal-Delaunay, Delaunay, Frontal-Delaunay for quads, MeshAdapt), and _Optimize element quality_. They are hidden when the mesher is ElmerGrid.
+
+== Tips
+
+* Mesh convergence: make the mesh size a parameter, for example `+hmax = h0/hd+`, and sweep `+hd+`. The xref:tutorials:wrench.adoc[Wrench tutorial] does this.
+* Thin electrolyte gaps and electrode edges: refine with a *Size* node on the electrode boundary and keep a growth rate of about 1.1–1.3.
+* For a curved electrode with a smooth current density, a *Mapped* mesh with a graded *Distribution* is often the most accurate (see xref:tutorials:electrochemistry.adoc[Electrochemistry tutorial]).
+
+All settings are listed in xref:reference:mesh.adoc[Reference › Mesh].

@@ -1,0 +1,32 @@
+# Documentation site: npm ci && npx antora antora-playbook.yml  ->  build/site/index.html
+site:
+  title: Alpha-Numerical Studio
+  start_page: ROOT::index.adoc
+content:
+  sources:
+  - url: .
+    branches: HEAD
+    start_path: docs
+    edit_url: https://github.com/kertser/Alpha-Numerical-Studio/edit/main/{path}
+antora:
+  extensions:
+  - require: '@antora/lunr-extension'
+    index_latest_only: true
+asciidoc:
+  attributes:
+    page-toclevels: 2
+    sectanchors: ''
+    idprefix: ''
+    idseparator: '-'
+ui:
+  bundle:
+    url: https://gitlab.com/antora/antora-ui-default/-/jobs/artifacts/HEAD/raw/build/ui-bundle.zip?job=bundle-stable
+    snapshot: true
+  supplemental_files: docs/ui
+output:
+  dir: build/site
+runtime:
+  fetch: true
+  log:
+    level: warn
+    failure_level: warn

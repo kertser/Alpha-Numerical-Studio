@@ -1,0 +1,28 @@
+= Moving from ElmerStudio
+
+Alpha-Numerical Studio 0.1.0-dev starts at ElmerStudio Extended `534b1e0ee61f650ae27b825c79ca94d5ae5148b2` (`elmerstudio-s1`). The scientific library checkpoint `00773a4` is its direct parent. The original application and its history remain separate. See {url-repo}/blob/main/NOTICE.md[attribution and license information].
+
+== Projects, libraries and solvers
+
+Open a copy of an existing `.esm` project from the application. The schema, run identifiers, sweep cases and archived property snapshots retain their existing meanings. The Python namespace and `python -m elmerstudio` entry point are retained for scripts. Install the new distribution into a separate virtual environment to avoid overlapping Python modules.
+
+To copy a legacy private optical and scientific library, run the following before creating a library in the new app. Close both applications if you are also editing plain JSON library files.
+
+[source,bash]
+----
+python -m elmerstudio.migrate_library
+----
+
+On Linux the default source is `~/.config/elmerstudio` and the destination is `~/.config/alpha-numerical-studio`, under `$XDG_CONFIG_HOME` when set. Use `--source` or `--destination` for alternative locations. Set `ALPHA_NUMERICAL_LIBRARY_DIR` to use a custom destination in the app. The command copies only supported native files and checks SQLite integrity, including data committed in an active WAL. It refuses to overwrite an existing destination. Keep commercial inputs, converted records and private project snapshots on your own storage.
+
+Choose an existing Elmer in Preferences or through `--elmer-home` / `ELMER_HOME`. OpenFOAM uses the existing solver discovery and `OPENFOAM_ROOT` configuration. The new Qt settings and recovery paths start independently. Re-enter solver preferences and keep any unsaved legacy work in the original recovery area until it is recovered with ElmerStudio.
+
+== Selective upstream integration
+
+Review upstream changes in a separate ElmerStudio clone against the recorded accepted revision. Port a scoped patch into a topic branch, retain upstream author credit and record the source commit in the patch commit message. Audit any imported assets before applying the patch. Re-run the focused scientific tests for the affected component and review the result-format impact before merging into Alpha-Numerical Studio. Keep legacy Git objects in the original repository.
+
+== Building and future interfaces
+
+The source workflow runs Linux regressions with repository read access. The old publication workflows are retained as reference under `packaging/ci-reference`. A future binary release requires a clean build, final artifact review, license and corresponding-source inventory, and runtime verification per target. Documentation can be built locally with `npm ci` and `npm run docs`.
+
+The Python core already provides model manipulation, study execution, archive formats and quantitative analysis. Stabilize those interfaces and version job, result and diagnostic contracts before adding another UI. Desktop and a future web service should consume those same contracts. A remote worker should own per-job directories, resource limits and cancellation, and publish immutable results with source revision and solver provenance. Add new physics behind existing study and result interfaces where they fit the physics. Avoid coupling scientific solvers to either frontend.

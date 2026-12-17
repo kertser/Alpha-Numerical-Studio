@@ -1,0 +1,119 @@
+= Physics interfaces
+:description: Adding physics interfaces and features, default features, overriding, multiphysics couplings, and the Elmer solvers behind each interface.
+
+== Adding physics
+
+Physics come from the Model Wizard, or from menu:Home[Add Physics] at any time. Each interface appears under the component with its *default features*. For Heat Transfer in Solids these are *Solid 1* (the domain equation), *Initial Values 1* and *Thermal Insulation 1* on exterior boundaries.
+
+Most interfaces solve a fixed Elmer variable (Heat Transfer solves `Temperature`), so a component has one of each: to cover more domains, select them in the interface's Domain Selection. Two interfaces may be added more than once, each instance with its own dependent variable:
+
+* *Transport of Diluted Species*: a second interface gets the species `+c2+` (setting _Species_), solved as the Elmer variable `Concentration_c2`. Its results are `+c2+`, `+tds1.tflux+`, `+tds1.tfluxMag+` and `+tds1.ntflux+` (with the interface's tag). Several species in one domain need streamline diffusion: AdvectionDiffusion keeps each species' keywords apart, ModelPDE does not.
+* *Coefficient Form PDE*: a second interface gets the dependent variable `+u2+`. ModelPDE reads the same coefficients for every instance, so two PDE interfaces must be on different domains.
+
+When two interfaces would still overwrite each other in Elmer (the same variable, or one Elmer keyword set to different values in the same domain or boundary), building the study stops with an error that names both.
+
+Add features with menu:Physics[Domains] and menu:Physics[Boundaries], or by right-clicking the interface. The ribbon lists the features of the interface that is selected, or that the selected node belongs to.
+
+Each feature's Settings window has:
+
+* its *Selection* (xref:selections.adoc[Selections]);
+* an *Equation* section with the equation it contributes;
+* its settings, with symbols and SI units. Every field is an expression.
+
+== The interfaces
+
+[cols="2,3,2",options="header"]
+|===
+|Interface |Features |Elmer solver
+|xref:reference:physics-ht.adoc[Heat Transfer in Solids] (ht) |Solid, Fluid (prescribed or Laminar-Flow velocity), Heat Source, Temperature, Heat Flux (general or convective), Surface-to-Ambient Radiation, Symmetry, Thermal Insulation |HeatSolver + FluxSolver
+|xref:reference:physics-solid.adoc[Solid Mechanics] (solid) |Linear Elastic Material, Body Load, Gravity, Rotating Frame, Fixed Constraint, Prescribed Displacement, Roller, Symmetry, Boundary Load (force per area, or total force), Spring Foundation, Free; plane stress or plane strain in 2D |StressSolver (stationary, eigenfrequency)
+|xref:reference:physics-plate.adoc[Plate] (plate), 2D |Linear Elastic Material with a thickness, Face Load, Fixed Constraint, Simply Supported, Prescribed Deflection/Rotation, Free |SmitcSolver (stationary, eigenfrequency). See <<plates>>.
+|xref:reference:physics-es.adoc[Electrostatics] (es) |Charge Conservation, Space Charge Density, Ground, Electric Potential, Surface Charge Density, Zero Charge |StatElecSolver
+|xref:reference:physics-ec.adoc[Electric Currents] (ec) |Current Conservation, Ground, Electric Potential, Normal Current Density, Electric Insulation |StatCurrentSolver
+|xref:reference:physics-mf.adoc[Magnetic Fields] (mf), 2D and 2D axisymmetric |Ampère's Law, External Current Density, Magnetic Insulation, Magnetic Potential, Perfect Magnetic Conductor |MagnetoDynamics2D + CalcFields
+|xref:reference:physics-spf.adoc[Single-Phase Flow] (spf) |Fluid Properties, Volume Force, Gravity, Wall (no slip or slip), Inlet (velocity or pressure), Outlet (optionally normal flow), Symmetry, Open Boundary; Stokes flow option |FlowSolve (stabilized P1-P1)
+|xref:reference:physics-acpr.adoc[Pressure Acoustics, Frequency Domain] (acpr) |Pressure Acoustics (domain), Sound Hard Boundary (Wall), Sound Soft Boundary, Pressure, Normal Acceleration, Impedance, Plane Wave Radiation, Spherical Wave Radiation (with incident plane wave), Exterior Field Calculation |HelmholtzSolver
+|xref:reference:physics-tds.adoc[Transport of Diluted Species] (tds) |Transport Properties (diffusion, convection by a given or Laminar-Flow velocity), Reactions, Concentration, Flux (including mass transfer), Electrode Surface Coupling, No Flux, Symmetry, Outflow; migration in the electrolyte potential |AdvectionDiffusion with streamline diffusion (default), or ModelPDE
+|xref:reference:physics-cd.adoc[Secondary Current Distribution] (cd) |Electrolyte, Current Source, Electrode Surface (primary, Butler–Volmer, linearized, Tafel, limiting current, user-defined kinetics), Electrolyte Potential, Electrolyte Current Density, Insulation, Symmetry |StatCurrentSolve, HeatSolve or ModelPDE, + FluxSolver. See xref:electrochemistry.adoc[Electrochemistry].
+|xref:reference:physics-pde.adoc[Coefficient Form PDE] (pde) |c, a, f, d~a~, β coefficients; Dirichlet, Flux/Source, Zero Flux |ModelPDE
+|===
+
+== Defaults and overriding
+
+* Default domain features cover all domains. Default boundary features cover the *exterior* boundaries, as in COMSOL.
+* A feature lower in the tree overrides earlier ones on the boundaries they share.
+* Default features can't be deleted or disabled, but any feature can override them.
+
+== Interface settings
+
+Select the interface node itself (for example *Heat Transfer in Solids (ht)*) for settings of the whole interface. The details depend on the interface:
+
+* _Discretization_: the element order, linear or quadratic (linear only in the Plate interface). The mesh follows it by default.
+* model options, such as 2D plane stress or plane strain in Solid Mechanics, or primary or secondary current distribution;
+* the choice of Elmer solver, where there is one (see xref:electrochemistry.adoc[Electrochemistry]);
+* _Consistent Stabilization_ (Transport of Diluted Species): *Streamline diffusion*, on by default (<<stabilization>>);
+* _Additional Elmer solver keywords_: lines appended verbatim to this interface's `Solver` section in the `.sif`, for anything the GUI doesn't expose.
+
+[#structural-dynamics]
+== Structural dynamics
+
+Solid Mechanics solves Stationary, Time Dependent, Eigenfrequency and Frequency Domain studies.
+
+* *Damping* (a domain feature) is Rayleigh damping, C = α~dM~ M + β~dK~ K, as in COMSOL's Damping subnode: a mode of angular frequency ω gets the damping ratio ζ = α~dM~/(2ω) + β~dK~ ω/2. It acts in Time Dependent and Frequency Domain studies; the Eigenfrequency study is undamped.
+* *Time Dependent*: second order in time with Elmer's Bossak scheme, starting at rest. Loads may depend on `+t+`, for example `+1e6*sin(2*pi*500[Hz]*t)+`.
+* *Frequency Domain*: the loads are amplitudes and the response is a phasor. `+u+`, `+v+`, `+w+` and `+solid.disp+` are the real parts (the field at t = 0), `+solid.uim+`, `+solid.vim+`, `+solid.wim+` the imaginary parts, and `+solid.dispAmp+` the amplitude, which the default plot shows. Stresses are not computed in this study.
+
+A rod in longitudinal vibration checks all of it against the exact phasor (to 2e-4 across a sweep through its first resonance, damped and undamped), the eigenfrequency c/(4L) to 1e-4, and a forced transient that settles on the frequency-domain amplitude within 1 % (`tests/test_solid_dynamics.py`).
+
+[#plates]
+== Plates
+
+The *Plate* interface (Structural Mechanics, 2D models) bends a flat plate under loads normal to it. The 2D geometry is the midsurface, and the thickness is a setting of *Linear Elastic Material*. It solves Stationary and Eigenfrequency studies with Elmer's SmitcSolver, a Reissner–Mindlin plate: thin and moderately thick plates, with shear deformation.
+
+* The unknowns are the deflection `+plate.w+` and the rotations `+plate.thx+` and `+plate.thy+` of the normal. In a thin plate these are the slopes ∂w/∂x and ∂w/∂y.
+* *Face Load* is a force per unit area, positive in the direction of positive deflection.
+* *Fixed Constraint* clamps an edge (no deflection, no rotation). *Simply Supported* holds the deflection and leaves the edge free to rotate. *Prescribed Deflection/Rotation* sets any of the three. Edges with no feature are *Free*.
+* The elements are linear, so the interface offers no quadratic order, and a mesh whose element order is set to Quadratic is refused. Refine the mesh instead: 20 elements along an edge give the centre deflection of a square plate within 1 %.
+* In expressions of the settings the deflection is `+wp+`: a Face Load `+q0 - k*wp+` is a plate on an elastic foundation, and the solve is then repeated until it converges.
+
+The plate carries bending only. In-plane (membrane) forces, stresses and moments as results, and curved shells are not available: see xref:ROOT:known-limitations.adoc[Known limitations].
+
+The tests solve a clamped and a simply supported square plate, a cantilever strip, prescribed edge deflections and rotations, a plate on an elastic foundation and the eigenfrequencies, each against thin-plate theory (`tests/test_plate.py`, and the table in xref:ROOT:verification.adoc[Verification]).
+
+== Laminar and turbulent flow
+
+In *Fluid Flow → Single-Phase Flow*, choose *Laminar Flow* to start with the laminar model or *Turbulent Flow* to start with RANS k-epsilon. These are presets for the same physics interface (`physics.spf`). Use *Physical Model → Flow model* to switch models on an existing interface while preserving its boundaries, material assignments and result variable names. Existing projects retain their saved physics and backend.
+
+A new wizard model with only Turbulent Flow in 2D or 3D starts with OpenFOAM when a stationary or time-dependent study is added. Supported block geometries can use either k-epsilon or k-omega SST. Elmer k-epsilon requires a stationary planar or axisymmetric 2D study. A transient RANS calculation evolves the modeled mean flow. Particle Tracing along that solution follows the mean velocity and does not automatically add stochastic turbulent dispersion. See xref:openfoam.adoc#Turbulence[OpenFOAM turbulence settings].
+
+[#stabilization]
+== Convection-dominated transport
+
+When convection dominates diffusion over an element, a Galerkin discretization makes the solution oscillate from node to node along the stream. Convection dominates when the element Péclet number, Pe~h~ = \|u\|h/(2D), exceeds 1. A dissolved species in a liquid is the usual case: D ≈ 10^-9^ m²/s gives Pe~h~ = 2.5 at 1 mm/s on 5 µm elements. Transport of Diluted Species therefore uses *streamline diffusion* by default. This is streamline-upwind Petrov–Galerkin (SUPG) stabilization, in Elmer's AdvectionDiffusion solver. It is consistent: it vanishes for the exact solution, so it doesn't smear a converged result.
+
+* Untick *Streamline diffusion* on the interface node for the plain Galerkin form (Elmer ModelPDE). Models saved before this option existed open with it unticked, and their results stay as they were.
+* A *Reactions* feature with a first-order rate constant k needs the Galerkin form: the interface falls back to it, with a warning in the log.
+
+Heat Transfer and Single-Phase Flow are always stabilized in Elmer.
+
+The flow itself matters as much. A thin boundary layer at an outlet needs a velocity field that stays parallel there. Tick *Normal flow* on the Laminar Flow *Outlet* to set the tangential velocity to zero. Without it, the pressure outlet on stretched near-wall elements distorts the flow over the last few element columns.
+
+== Multiphysics
+
+menu:Home[Multiphysics] adds couplings between two interfaces in the model. They appear under *Multiphysics*:
+
+[cols="1,2,2",options="header"]
+|===
+|Coupling |Couples |Effect
+|Electromagnetic Heating |Electric Currents → Heat Transfer |The Joule heat Q = J·E is a heat source.
+|Thermal Expansion |Heat Transfer → Solid Mechanics |Thermal strain α(T − T~ref~).
+|Nonisothermal Flow |Single-Phase Flow ↔ Heat Transfer |Convection of heat by the flow, and Boussinesq buoyancy.
+|===
+
+The Model Wizard entries *Joule Heating* and *Thermal Stress* add both interfaces with their coupling. Coupled physics are solved together in one Elmer run, iterating between the solvers until the coupling converges (xref:studies.adoc#coupling[Studies › Coupled physics]).
+
+== Nonlinear problems
+
+A model becomes nonlinear when a material property or a boundary value depends on the solution (for example k(T), radiation, or electrode kinetics). Alpha-Numerical Studio detects this from the expressions and makes the solver iterate. The iteration settings are in the study's solver configuration (xref:studies.adoc#solver[Studies › Solver configurations]).
+
+Every interface's features and settings are in the xref:reference:index.adoc[Reference].

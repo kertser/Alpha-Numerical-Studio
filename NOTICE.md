@@ -1,0 +1,18 @@
+# Attribution and scientific data
+
+Alpha-Numerical Studio is independently maintained and derived from [ElmerStudio](https://github.com/AltElmer/ElmerStudio) and the [ElmerStudio Extended development line](https://github.com/kertser/ElmerStudio/tree/extended). Copyright for inherited work remains with the respective authors and contributors. Preserve the existing in-source notices and attribution when distributing modifications. The source license is GPL-2.0-or-later. See [LICENSE](LICENSE).
+
+The starting snapshot is ElmerStudio Extended commit [534b1e0ee61f650ae27b825c79ca94d5ae5148b2](https://github.com/kertser/ElmerStudio/commit/534b1e0ee61f650ae27b825c79ca94d5ae5148b2), tagged `elmerstudio-s1`. It directly follows the scientific library checkpoint `00773a44c65447e2fc0e527aa9bbff0408987934` and contains the upstream v1.3.0 integration, Extended optical, particle and dose work, and stabilization through S1. The legacy repositories record individual author and commit attribution. The original application and complete development history are preserved separately.
+
+The supplied Alpha-Numerical Studio artwork is used in this project. Historical example screenshots and the two-ball STEP tutorial are inherited ElmerStudio examples. They illustrate the workflow in the source application.
+
+## Scientific data
+
+- TracePro is a third-party product. Import support and schemas are included. Local databases, converted commercial records, user projects and measurements remain private unless the applicable rights explicitly allow redistribution.
+- CIE photopic and scotopic inputs are local imports. Preserve CIE attribution and the [CC BY-SA 4.0 terms](https://creativecommons.org/licenses/by-sa/4.0/) when redistributing those data or their adaptations. [CIE data tables](https://www.cie.co.at/data-tables).
+- The [Setlow TUV parameterization](https://docs.r4photobiology.info/photobiologyWavebands/reference/SetlowTUV.spct.html) is imported from a verified local copy. It is an energy-based cell-free DNA response with validity from 256 to 364 nm. Separate review of the dataset's rights is required before bundling it.
+- The laboratory yeast control data in the survival import workflow are attributed to [Selvam et al., supporting data](https://doi.org/10.1371/journal.pgen.1010085.s014), CC BY 4.0. The aqueous hydrogen peroxide references retain attribution to [Petković et al.](https://doi.org/10.1088/1361-6463/ad31e1) for absorptivity under CC BY 4.0 and [Goldstein et al.](https://doi.org/10.1021/es071379t) for hydroxyl radical quantum yield. Their applicability and units are described in the response guide. These references do not establish reactor efficacy.
+
+## Distribution
+
+Platform installers and embedded solver archives are outside the initial source release. Before distributing a binary, inventory the exact Qt/PySide, VTK, Gmsh, Python, PyInstaller, native compiler runtimes and solver components. Supply the required notices and corresponding source for those exact versions. The existing Elmer archive pins describe the inherited build inputs. Use the distribution terms of each external solver independently.
