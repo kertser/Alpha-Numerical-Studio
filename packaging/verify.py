@@ -134,13 +134,13 @@ class Verification:
             require(not root.exists(),
                     "Installer verification requires a runner without an existing Windows installation.")
             key = r"Software\Microsoft\Windows\CurrentVersion\Uninstall\AlphaNumericalStudio"
+            menu = Path(os.environ["APPDATA"]) / "Microsoft/Windows/Start Menu/Programs/Alpha-Numerical Studio"
 
             def install(label):
                 self.run(label, [installer, "/S"], timeout=420)
                 require(installed.is_file(), "Windows installer target mismatch")
                 with winreg.OpenKey(winreg.HKEY_CURRENT_USER, key) as handle:
                     require(Path(winreg.QueryValueEx(handle, "InstallLocation")[0]) == root, "Missing per-user entry")
-                menu = Path(os.environ["APPDATA"]) / "Microsoft/Windows/Start Menu/Programs/Alpha-Numerical Studio"
                 require((menu / "Alpha-Numerical Studio.lnk").is_file(), "Missing Start menu shortcut")
                 self.package(installed, label, "reopen")
                 self.preserve(project_data)
@@ -150,20 +150,24 @@ class Verification:
             sentinel = root / "user-project.txt"
             sentinel.write_text("synthetic user file")
             self.run("uninstall", [root / "Uninstall.exe", "/S"])
-            for _ in range(120):
-                if not installed.exists():
-                    break
-                time.sleep(.5)
-            require(not installed.exists() and sentinel.read_text() == "synthetic user file",
-                    "Windows uninstall did not remove only the application")
-            with winreg.ConnectRegistry(None, winreg.HKEY_CURRENT_USER) as hive:
+
+            def registered():
                 try:
-                    entry = winreg.OpenKey(hive, key)
+                    with winreg.OpenKey(winreg.HKEY_CURRENT_USER, key):
+                        return True
                 except FileNotFoundError:
-                    pass
-                else:
-                    entry.Close()
-                    raise RuntimeError("Windows uninstall registration remained")
+                    return False
+
+            # NSIS relaunches its uninstaller from a temporary directory. Its first
+            # process can exit while the worker is still walking the file manifest.
+            cleanup = (installed, root / "alpha-package.marker", root / "Uninstall.exe",
+                       menu / "Alpha-Numerical Studio.lnk")
+            deadline = time.monotonic() + 120
+            while time.monotonic() < deadline and (any(path.exists() for path in cleanup) or registered()):
+                time.sleep(.5)
+            remaining = [str(path) for path in cleanup if path.exists()]
+            require(not remaining and not registered(), f"Windows uninstall did not finish: {remaining}")
+            require(sentinel.read_text() == "synthetic user file", "Windows uninstall modified a user file")
             self.preserve(project_data)
         else:
             desktop = self.profile / "Desktop"
