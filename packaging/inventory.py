@@ -67,7 +67,7 @@ def system_packages(bundle, evidence):
 
 def files_and_abi(bundle):
     records, glibc = [], {}
-    blocked = re.compile(r"(^|/)(elfersolver(_mpi)?|elmergrid|foamrun|simplefoam)(\.exe)?$"
+    blocked = re.compile(r"(^|/)(elmersolver(_mpi)?|elmergrid|foamrun|simplefoam)(\.exe)?$"
                          r"|(^|/)solvers/|(^|/)tracepro[^/]*\.(db|sqlite3?)$|\.esm$", re.I)
     for path in sorted(bundle.rglob("*")):
         if not path.is_file():

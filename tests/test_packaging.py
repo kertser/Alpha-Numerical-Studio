@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import os
+import runpy
 import shutil
 import subprocess
 import sys
@@ -67,3 +68,13 @@ def test_application_only_package_ignores_download_and_bundle_overrides(tmp_path
     assert solvers.bundled_archive(pin) is None
     with pytest.raises(solvers.SolverError, match="does not download solvers"):
         solvers.download(pin, str(tmp_path / pin.file))
+
+
+@pytest.mark.parametrize("name", ["ElmerSolver", "ElmerSolver_mpi.exe", "foamRun", "private.esm"])
+def test_payload_inventory_rejects_external_solvers_and_project_files(tmp_path, name):
+    inventory = runpy.run_path(os.path.join(ROOT, "packaging", "inventory.py"))
+    nested = tmp_path / "_internal"
+    nested.mkdir()
+    (nested / name).touch()
+    with pytest.raises(RuntimeError, match="Forbidden content in application payload"):
+        inventory["files_and_abi"](tmp_path)
