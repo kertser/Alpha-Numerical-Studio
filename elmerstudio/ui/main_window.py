@@ -7,8 +7,12 @@ import json
 import logging
 import os
 import re
+import stat
+import tempfile
 import time
 import traceback
+from collections import Counter
+from pathlib import Path
 
 import numpy as np
 from PySide6.QtCore import QByteArray, QSettings, QSize, Qt, QThread, QTimer, Signal
@@ -52,6 +56,31 @@ from .optical_transport import OpticalTransport
 
 GEOM_LABELS = {k: REGISTRY[k].title for k in REGISTRY if k.startswith("geom.")}
 _LOG = logging.getLogger(__name__)
+_RECENT_LIMIT = 10
+
+
+def _recent_paths(value):
+    """Read old settings without probing files or connecting to a network mount."""
+    if isinstance(value, str):
+        value = [value]
+    if not isinstance(value, (list, tuple)):
+        return []
+    roots = [Path(os.path.abspath(root)) for root in (tempfile.gettempdir(), recovery.root())]
+    if os.name != "nt":
+        roots.extend(map(Path, ("/tmp", "/var/tmp", "/dev/shm", "/private/tmp", "/private/var/tmp")))
+    seen = set()
+    paths = []
+    for item in value:
+        if not isinstance(item, str) or "\0" in item or not Path(item).is_absolute():
+            continue
+        path = Path(os.path.normpath(item))
+        if path.suffix.lower() != FILE_EXT or path in seen or any(path.is_relative_to(root) for root in roots):
+            continue
+        seen.add(path)
+        paths.append(path)
+        if len(paths) == _RECENT_LIMIT:
+            break
+    return paths
 
 
 class Job(QThread):
@@ -319,6 +348,8 @@ class MainWindow(QMainWindow):
                 r.add_quick(self.act[n])
         r.add_right(self.act["help"])
         self.recent_menu = QMenu("Recent", self)
+        self.recent_menu.setToolTipsVisible(True)
+        self.recent_menu.aboutToShow.connect(self._refresh_recent)
         fm = QMenu(self)
         fm.setToolTipsVisible(True)
         for n in ("new", "open"):
@@ -1587,16 +1618,55 @@ class MainWindow(QMainWindow):
         return self._save_to(fn, relabel=True)
 
     def _add_recent(self, fn):
-        rec = [r for r in (self.qs.value("recent", []) or []) if r != fn]
-        rec.insert(0, fn)
-        self.qs.setValue("recent", rec[:10])
+        # Only callers that have successfully opened or saved a project get here.
+        # Resolve aliases now, when the user has already accessed the file.
+        try:
+            path = Path(fn).resolve()
+        except (OSError, RuntimeError):
+            return
+        if not _recent_paths(str(path)):
+            return
+        self.qs.sync()
+        paths = _recent_paths(self.qs.value("recent"))
+        self.qs.setValue("recent", [str(p) for p in [path] + [p for p in paths if p != path]][:_RECENT_LIMIT])
+        self.qs.sync()
+
+    def _open_recent(self, path):
+        try:
+            if not stat.S_ISREG(path.stat().st_mode) or not os.access(path, os.R_OK):
+                raise OSError("The project is not a readable file.")
+        except OSError as exc:
+            # Keep temporarily disconnected projects in the history.
+            self.messages.add(f"Recent project is unavailable: {path}\n{exc}", "warning")
+            self.statusBar().showMessage("Recent project is unavailable. Check its location and try again.", 6000)
+            return
+        if self._confirm_discard():
+            self.open_file(str(path))
+
+    def _clear_recent(self):
+        self.qs.setValue("recent", [])
+        self.qs.sync()
         self._refresh_recent()
 
     def _refresh_recent(self):
+        self.qs.sync()
+        paths = _recent_paths(self.qs.value("recent"))
+        names = Counter(path.stem.casefold() for path in paths)
         self.recent_menu.clear()
-        for fn in self.qs.value("recent", []) or []:
-            a = self.recent_menu.addAction(fn)
-            a.triggered.connect(lambda _=False, f=fn: self._confirm_discard() and self.open_file(f))
+        for path in paths:
+            label = path.stem
+            if names[label.casefold()] > 1:
+                label += f" ({path.parent.name or path.anchor})"
+            action = self.recent_menu.addAction(label.replace("&", "&&"))
+            action.setToolTip(str(path))
+            action.triggered.connect(lambda _=False, p=path: self._open_recent(p))
+        if paths:
+            self.recent_menu.addSeparator()
+        else:
+            self.recent_menu.addAction("No recent projects").setEnabled(False)
+        clear = self.recent_menu.addAction("Clear Recent")
+        clear.setEnabled(bool(paths))
+        clear.triggered.connect(self._clear_recent)
 
     def resizeEvent(self, ev):
         super().resizeEvent(ev)
