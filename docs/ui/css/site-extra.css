@@ -147,3 +147,51 @@ code, kbd, pre, .doc pre, .doc code { font-family: var(--monospace-font-family);
 /* ---- footer ----------------------------------------------------------------------------------- */
 .footer { background: #f3f6fa; color: var(--es-muted); border-top: 1px solid var(--es-line); }
 .footer a { color: var(--es-blue); }
+
+/* Scientific manual surfaces */
+:root {
+  --es-navy: #122e34;
+  --es-blue: #14665e;
+  --es-orange: #a93418;
+  --es-line: #d9e3df;
+  --es-soft: #eff5f2;
+  --body-font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+  --monospace-font-family: ui-monospace, "Cascadia Code", Consolas, monospace;
+}
+body { background: #fafbf9; }
+.navbar-brand .brand-logo { width: 34px; height: 34px; object-fit: contain; }
+.navbar-brand .brand { letter-spacing: -.015em; }
+.doc a:focus-visible, .navbar a:focus-visible, .science input:focus-visible, .science button:focus-visible {
+  outline: 3px solid #bb5d26;
+  outline-offset: 3px;
+}
+.home .doc .hero {
+  max-width: 100%;
+  margin-inline: 0;
+  padding: clamp(1.4rem, 4vw, 3.2rem);
+  background: radial-gradient(ellipse at 90% 15%, #28534d, transparent 62%), #142d33;
+}
+.home .doc .hero-title p { font-size: clamp(2rem, 5vw, 3.8rem); letter-spacing: -.055em; }
+.home .doc .hero-sub p { color: #daeadf; }
+.home .doc .hero .imageblock img { box-shadow: none; }
+.home .doc .cards > .content, .doc .gallery > .content {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15.5rem), 1fr));
+}
+.doc .cards .sidebarblock:hover { transform: none; }
+.science {
+  background: #fff;
+  border: 1px solid var(--es-line);
+  border-radius: 1rem;
+  padding: clamp(.8rem, 3vw, 1.6rem);
+}
+.science form { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr)); gap: .7rem 1rem; }
+.science label { display: grid; gap: .2rem; font-size: .88rem; font-weight: 600; }
+.science input { width: 100%; padding: .5rem; border: 1px solid #95aca5; border-radius: .35rem; background: white; }
+.science .science-result { display: block; padding: .65rem; margin: .75rem 0; background: var(--es-soft); }
+.science .science-result:empty { display: none; }
+.science figure { margin: .8rem 0 0; }
+.science svg { display: block; width: 100%; max-width: 33rem; height: auto; color: var(--es-navy); }
+.science svg polyline { fill: none; stroke: #14665e; stroke-width: 3; }
+.science svg line { stroke: #497268; }
+.science svg text { fill: #193735; font-size: 13px; }
+.science figcaption { font-size: .9rem; color: #344c44; }

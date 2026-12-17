@@ -1,0 +1,241 @@
+{
+  "schema": 1,
+  "package_version": "0.1.0.dev0",
+  "commands": [
+    {
+      "argv_prefix": [
+        "python",
+        "-m",
+        "elmerstudio",
+        "run"
+      ],
+      "usage": "usage: elmerstudio run [-h] [--example [EXAMPLE]] [--study STUDY] [--solver-profile SOLVER_PROFILE | --solver-path SOLVER_PATH] [--param K=V] [--export KIND:PATH] [--json JSON] [--keep] [source]",
+      "sections": [
+        {
+          "name": "positional arguments",
+          "items": [
+            {
+              "syntax": "source",
+              "description": "model file (.esm) to run"
+            }
+          ]
+        },
+        {
+          "name": "options",
+          "items": [
+            {
+              "syntax": "-h, --help",
+              "description": "show this help message and exit"
+            },
+            {
+              "syntax": "--example [EXAMPLE]",
+              "description": "run a built-in example instead of a .esm file (capacitor, busbar, ...). Pass --example without a value to list them"
+            },
+            {
+              "syntax": "--study STUDY",
+              "description": "study tag/label to run (default: first study)"
+            },
+            {
+              "syntax": "--solver-profile SOLVER_PROFILE",
+              "description": "use this named Elmer or OpenFOAM profile for the run"
+            },
+            {
+              "syntax": "--solver-path SOLVER_PATH",
+              "description": "use this existing Elmer or OpenFOAM installation for the run"
+            },
+            {
+              "syntax": "--param K=V",
+              "description": "global parameter override (repeatable), e.g. --param V0=2[V]"
+            },
+            {
+              "syntax": "--export KIND:PATH",
+              "description": "export kind:path (table:<csv> or plot:<png>), repeatable"
+            },
+            {
+              "syntax": "--json JSON",
+              "description": "write the structured JSON summary to this file (default: stdout; - is stdout too)"
+            },
+            {
+              "syntax": "--keep",
+              "description": "keep the case folders listed under solve.folders (mesh, SIF, results, solver log); they are deleted when the command ends otherwise"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "argv_prefix": [
+        "python",
+        "-m",
+        "elmerstudio",
+        "solvers"
+      ],
+      "usage": "usage: alpha-numerical-solvers [-h] [--data-dir DATA_DIR] {list,doctor,register,use,rollback,distributions,install,recover} ...",
+      "sections": [
+        {
+          "name": "positional arguments",
+          "items": [
+            {
+              "syntax": "{list,doctor,register,use,rollback,distributions,install,recover}",
+              "description": "list                list discovered installations and profiles without running any solver doctor              probe a trusted selection and produce diagnostics register            create a named profile for an existing installation use                 activate a profile, or use 'auto' for automatic discovery rollback            restore the previous profile without changing solver files distributions       show approved package versions, digests, licensing and provenance install             explicitly install into the per-user solver store recover             clear owned staging data from an interrupted installation"
+            }
+          ]
+        },
+        {
+          "name": "options",
+          "items": [
+            {
+              "syntax": "-h, --help",
+              "description": "show this help message and exit"
+            },
+            {
+              "syntax": "--data-dir DATA_DIR",
+              "description": "use a separate app data directory for installations and profiles"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "argv_prefix": [
+        "python",
+        "-m",
+        "elmerstudio",
+        "updates"
+      ],
+      "usage": "usage: alpha-numerical-updates [-h] [--root ROOT] [--model {linux-appimage,python-runtime,windows-portable,windows-installed}] [--output OUTPUT] {trust,check,stage,activate,rollback,status,recover,launch} ...",
+      "sections": [
+        {
+          "name": "positional arguments",
+          "items": [
+            {
+              "syntax": "{trust,check,stage,activate,rollback,status,recover,launch}",
+              "description": "trust               enroll an out-of-band TUF trust root for one channel rollback            restore the verified previous component recover             remove recognized interrupted staging data launch              run the active application in this deployment"
+            }
+          ]
+        },
+        {
+          "name": "options",
+          "items": [
+            {
+              "syntax": "-h, --help",
+              "description": "show this help message and exit"
+            },
+            {
+              "syntax": "--root ROOT",
+              "description": "select an independent update deployment"
+            },
+            {
+              "syntax": "--model {linux-appimage,python-runtime,windows-portable,windows-installed}",
+              "description": ""
+            },
+            {
+              "syntax": "--output OUTPUT",
+              "description": "write the JSON result to this file"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "argv_prefix": [
+        "python",
+        "-m",
+        "elmerstudio.optical",
+        "run"
+      ],
+      "usage": "usage: optical.py run [-h] case output",
+      "sections": [
+        {
+          "name": "positional arguments",
+          "items": [
+            {
+              "syntax": "case",
+              "description": ""
+            },
+            {
+              "syntax": "output",
+              "description": "New directory for results and execution record"
+            }
+          ]
+        },
+        {
+          "name": "options",
+          "items": [
+            {
+              "syntax": "-h, --help",
+              "description": "show this help message and exit"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "argv_prefix": [
+        "python",
+        "-m",
+        "elmerstudio.optical",
+        "capabilities"
+      ],
+      "usage": "usage: optical.py capabilities [-h]",
+      "sections": [
+        {
+          "name": "options",
+          "items": [
+            {
+              "syntax": "-h, --help",
+              "description": "show this help message and exit"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "python": [
+    {
+      "symbol": "elmerstudio.core.project.load",
+      "signature": "(path: 'str') -> 'tuple[Model, str]'",
+      "summary": "Open a model file; returns (model, working folder holding its solutions).  model.load_problems lists"
+    },
+    {
+      "symbol": "elmerstudio.core.project.save",
+      "signature": "(model: 'Model', path: 'str', workdir: 'str | None', include_solutions=True)",
+      "summary": "Write *path* atomically (a .part file renamed over it once complete)."
+    },
+    {
+      "symbol": "elmerstudio.core.headless.run_headless",
+      "signature": "(argv: 'list[str] | None' = None) -> 'int'",
+      "summary": ""
+    },
+    {
+      "symbol": "elmerstudio.core.solver_manager.SolverManager.inventory",
+      "signature": "(self)",
+      "summary": ""
+    },
+    {
+      "symbol": "elmerstudio.core.solver_manager.SolverManager.resolve",
+      "signature": "(self, kind, *, profile=None, path=None, legacy=None)",
+      "summary": "Resolve an adapter from one profile snapshot, without silently replacing a broken binding."
+    },
+    {
+      "symbol": "elmerstudio.core.update_manager.UpdateManager.plan",
+      "signature": "(self, channel, component, source, *, cancel=<function UpdateManager.<lambda>>)",
+      "summary": ""
+    },
+    {
+      "symbol": "elmerstudio.core.update_manager.UpdateManager.status",
+      "signature": "(self)",
+      "summary": "Return the per-component pointers and retained anti-downgrade floor."
+    },
+    {
+      "symbol": "elmerstudio.core.optics.solve",
+      "signature": "(case: 'Case', *, cancel=<function <lambda>>, progress=<function <lambda>>, preparation=<function <lambda>>)",
+      "summary": "Independent equal-size Monte Carlo batches; cancellation occurs between native waves."
+    },
+    {
+      "symbol": "elmerstudio.core.dose.analyse",
+      "signature": "(optical, request: 'DoseRequest', *, trajectories=None, sources=None, cancel=None, progress=None, memory_limit_mib=None)",
+      "summary": "Derive direct SI optical dose; an Event can cancel without publishing a result."
+    }
+  ]
+}

@@ -1,0 +1,175 @@
+{
+  "schema": 1,
+  "cases": [
+    {
+      "kind": "numerical-comparison",
+      "revision": "d1cb777bb003e83c8c0485a2ad7a936718082ac3",
+      "test": "tests.test_openfoam.test_poiseuille_profile_and_pressure_drop",
+      "measurements": [
+        {
+          "name": "normalized axial velocity error",
+          "unit": "1",
+          "parameters": {
+            "height_m": 0.01,
+            "length_m": 0.02,
+            "mean_speed_m_s": 0.001,
+            "transverse_cells": 16
+          },
+          "observed": 0.005799455378241679,
+          "reference": 0.0,
+          "absolute_error": 0.005799455378241679,
+          "relative_tolerance": 0.0,
+          "absolute_tolerance": 0.01,
+          "within_tolerance": true
+        },
+        {
+          "name": "normalized interior pressure drop error",
+          "unit": "1",
+          "parameters": {
+            "height_m": 0.01,
+            "length_m": 0.02,
+            "mean_speed_m_s": 0.001,
+            "transverse_cells": 16
+          },
+          "observed": -0.006075559929388241,
+          "reference": 0.0,
+          "absolute_error": 0.006075559929388241,
+          "relative_tolerance": 0.0,
+          "absolute_tolerance": 0.01,
+          "within_tolerance": true
+        }
+      ]
+    },
+    {
+      "kind": "numerical-comparison",
+      "revision": "d1cb777bb003e83c8c0485a2ad7a936718082ac3",
+      "test": "tests.test_openfoam.test_poiseuille_mesh_convergence_is_second_order",
+      "measurements": [
+        {
+          "name": "pressure drop mesh convergence order",
+          "unit": "1",
+          "parameters": {
+            "coarse_cells": 8,
+            "fine_cells": 16
+          },
+          "observed": 2.0201354996169667,
+          "reference": 2.0,
+          "absolute_error": 0.0201354996169667,
+          "relative_tolerance": 0.0,
+          "absolute_tolerance": 0.2,
+          "within_tolerance": true
+        },
+        {
+          "name": "pressure drop mesh convergence order",
+          "unit": "1",
+          "parameters": {
+            "coarse_cells": 16,
+            "fine_cells": 32
+          },
+          "observed": 1.9907072511868724,
+          "reference": 2.0,
+          "absolute_error": 0.009292748813127583,
+          "relative_tolerance": 0.0,
+          "absolute_tolerance": 0.2,
+          "within_tolerance": true
+        },
+        {
+          "name": "velocity mesh convergence order",
+          "unit": "1",
+          "parameters": {
+            "coarse_cells": 8,
+            "fine_cells": 16
+          },
+          "observed": 1.964467066311851,
+          "reference": 2.0,
+          "absolute_error": 0.035532933688148916,
+          "relative_tolerance": 0.0,
+          "absolute_tolerance": 0.2,
+          "within_tolerance": true
+        },
+        {
+          "name": "velocity mesh convergence order",
+          "unit": "1",
+          "parameters": {
+            "coarse_cells": 16,
+            "fine_cells": 32
+          },
+          "observed": 1.9914732351233253,
+          "reference": 2.0,
+          "absolute_error": 0.008526764876674697,
+          "relative_tolerance": 0.0,
+          "absolute_tolerance": 0.2,
+          "within_tolerance": true
+        }
+      ]
+    },
+    {
+      "kind": "numerical-comparison",
+      "revision": "d1cb777bb003e83c8c0485a2ad7a936718082ac3",
+      "test": "tests.test_particles.test_hydraulic_residence_time_matches_flux_weighted_rtd",
+      "measurements": [
+        {
+          "name": "hydraulic residence time",
+          "unit": "s",
+          "parameters": {
+            "transverse_nodes": 41
+          },
+          "observed": 0.8574490889603428,
+          "reference": 0.8571428571428572,
+          "absolute_error": 0.0003062318174855694,
+          "relative_tolerance": 0.001,
+          "absolute_tolerance": 0.0,
+          "within_tolerance": true
+        },
+        {
+          "name": "flux-weighted mean transit time",
+          "unit": "s",
+          "parameters": {
+            "particles": 1500,
+            "seed": 11,
+            "max_step_s": 0.25
+          },
+          "observed": 0.8506934362954202,
+          "reference": 0.8574490889603428,
+          "absolute_error": 0.006755652664922618,
+          "relative_tolerance": 0.025,
+          "absolute_tolerance": 0.0,
+          "within_tolerance": true
+        }
+      ]
+    },
+    {
+      "kind": "analytical-comparison",
+      "revision": "22ac461b10dc0055a432b611878333c28de20760",
+      "test": "elmerstudio.core.optical_smoke.run",
+      "quantity": "absorbed_W",
+      "unit": "W",
+      "observed": 0.8262260565495545,
+      "reference": 0.8262260565495549,
+      "relative_tolerance": 1e-09
+    },
+    {
+      "kind": "analytical-comparison",
+      "revision": "22ac461b10dc0055a432b611878333c28de20760",
+      "test": "elmerstudio.core.optical_smoke.run",
+      "quantity": "mean_absorbed_energy_J_m3",
+      "unit": "J/m^3",
+      "observed": 2.4786781696486644,
+      "reference": 2.478678169648665,
+      "relative_tolerance": 1e-09
+    },
+    {
+      "kind": "packaging-regression-reference",
+      "source": "packaging/reference.json",
+      "revision": "084ddeb50d92911ed6dd978cd90375d4851efec7",
+      "test": "heat_sink",
+      "unit": "K",
+      "source_solver": "Elmer 26.2 (2026-12-11 system build)",
+      "temperature_K": {
+        "minimum": 338.5593426142053,
+        "maximum": 340.0703745751537
+      },
+      "absolute_tolerance_K": 0.15
+    }
+  ]
+}

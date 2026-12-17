@@ -1,0 +1,58 @@
+= Model Gallery
+:description: Public example inputs, steps, and reference results for Alpha-Numerical Studio.
+
+Open an .esm with menu:File[Open], or select the matching built-in model under menu:File[Application Libraries]. The downloadable projects contain synthetic inputs and exclude solution files, private libraries and machine-specific solver profiles.
+
+[#heat-sink]
+== Heat sink · stationary thermal FEM
+
+image::heat-sink-qualified.png[Converged heat-sink temperature field rendered in Alpha-Numerical Studio]
+
+xref:attachment$heat-sink.esm[Download heat-sink.esm]
+
+. Select a working Elmer profile in xref:solver-manager.adoc[Solver Manager].
+. Open the model. Inspect the heat source and convective surfaces, then select menu:Home[Compute].
+. Plot temperature in kelvin and evaluate minimum and maximum over the solid.
+
+The qualification build recorded a minimum of 338.559 K and a maximum of 340.070 K. The packaging regression allows an absolute difference of 0.15 K from its source reference. See xref:verification-center.adoc#heat-sink-check[the test conditions].
+
+[#busbar]
+== Busbar · Joule heating and parameter sweep
+
+image::screenshots/busbar_6_results2.png[Inherited ElmerStudio screenshot of the solved busbar temperature]
+
+xref:attachment$busbar.esm[Download busbar.esm]
+
+. Open the model with an Elmer profile and review the potential and ground on the bolt contacts.
+. Build the mesh, compute the coupled electric-current and heat-transfer study, and plot temperature.
+. Follow the xref:tutorials:busbar.adoc[full tutorial] to add a width sweep. Compare volume-average temperature for the sweep cases and verify energy balance.
+
+The supplied smaller project converged at 293.150–300.415 K on the Phase 2D reference run with Elmer 26.2. The tutorial and busbar qualification check coupled heating, the effect of reversing voltage, and the declining mean temperature for the tutorial width sweep. The tutorial geometry and sweep differ from the smaller starting project.
+
+[#particles]
+== Cylinder · particle transport
+
+xref:attachment$particle-cylinder.esm[Download particle-cylinder.esm]
+
+. Solve the built-in laminar flow example with Elmer.
+. Use the resulting velocity field as the particle-tracing dataset and inspect the inlet release.
+. Plot trajectories and evaluate arrivals and residence time by exit status. Follow xref:user-guide:particle-tracing.adoc[the particle walkthrough] for release weights, censored tracks and interpretation.
+
+The supplied flow converged with a peak velocity magnitude of 0.003315 m/s on the Phase 2D reference run with Elmer 26.2. Compare a controlled case with the xref:verification-center.adoc#particle-check[flux-weighted analytical channel result]. The cylinder wake has a different residence-time distribution.
+
+[#optical-slab]
+== Absorbing slab · two spectral bands
+
+xref:attachment$absorbing-slab.npz[Download absorbing-slab.npz]
+
+The case contains two collimated source bands at 254 and 320 nm with 1 W total, 2 m⁻¹ absorption, and 0.875 m propagation to the exit. Use the application's optical CLI to validate and run it. The native optical kernel is required.
+
+[source,bash]
+----
+python -m elmerstudio.optical validate absorbing-slab.npz
+python -m elmerstudio.optical run absorbing-slab.npz optical-results
+----
+
+Use the xref:science-lab.adoc#beer-lambert[analytical comparison] and xref:verification-center.adoc#beer-lambert-check[measured energy balance] to check the result. For coupled study workflows see xref:user-guide:optical-spectral-workflow.adoc[spectral transport] and xref:user-guide:optical-dose.adoc[optical dose].
+
+The xref:tutorials:application-library.adoc[inherited application library] also covers eigenfrequencies, electrostatics, coils, sphere quenching and acoustics.

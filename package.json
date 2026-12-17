@@ -3,11 +3,14 @@
   "private": true,
   "description": "Builds the Alpha-Numerical Studio documentation site (Antora) from docs/",
   "scripts": {
-    "docs": "antora antora-playbook.yml"
+    "docs": "node tools/docs/build.mjs",
+    "test": "node --test tools/docs/science.test.cjs",
+    "docs:check": "python3 tools/docs/check.py build/site"
   },
   "devDependencies": {
-    "@antora/cli": "3.2.1",
+    "@antora/cli": "3.2.3",
     "@antora/lunr-extension": "1.0.0-alpha.13",
-    "@antora/site-generator": "3.2.1"
+    "@antora/site-generator": "3.2.3",
+    "mathjax": "3.2.2"
   }
 }

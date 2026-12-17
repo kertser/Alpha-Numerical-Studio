@@ -1,7 +1,7 @@
 = Installation
-:description: Install Alpha-Numerical Studio and the Elmer FEM solver on Windows, macOS or Linux.
+:description: Install from source and configure external solvers.
 
-Alpha-Numerical Studio 0.1.0-dev is available from source. Linux x86-64 was exercised for this transition. The inherited Windows and macOS packaging recipes remain available for qualification.
+Alpha-Numerical Studio 0.1.0-dev is available from source. Linux and Windows are exercised by source and candidate packaging checks. Public binary distribution is pending release qualification. macOS recipes are available for evaluation. See xref:packaging.adoc[Native package candidates].
 
 == Install from source
 
@@ -19,7 +19,7 @@ python -m venv .venv
 The existing launch scripts and `python -m elmerstudio` remain available. See xref:alpha-migration.adoc[Moving from ElmerStudio] for library migration and existing solver selection.
 
 [#install-elmer]
-== 2. Elmer
+== Elmer
 
 Alpha-Numerical Studio can use an existing Elmer or install a verified, approved portable archive in its per-user store. Open menu:File[Solver Manager] to inspect and select installations. Run `alpha-numerical-solvers install elmer --download` to explicitly authorize the pinned download from https://github.com/AltElmer/elmer-portable[AltElmer/elmer-portable]. See xref:solver-manager.adoc[Solver Manager] for profile and offline installation commands.
 
@@ -58,9 +58,9 @@ To solve on several cores, set _Number of MPI processes_ on a *Study* node. This
 * Linux: an MPI build of Elmer, for example the Ubuntu PPA's `elmerfem-csc`, with the MPI it was built with (Open MPI).
 * macOS: Elmer built with MPI, and Open MPI or MPICH from Homebrew or MacPorts.
 
-If a study runs serially although you asked for several processes, the Messages window says what was missing. See xref:user-guide:studies.adoc#_parallel_computing[Parallel computing].
+If a study runs serially although you asked for several processes, the Messages window says what was missing. See xref:user-guide:studies.adoc#parallel-computing[Parallel computing].
 
-== 3. Check that everything works
+== Check the installation
 
 . Start Alpha-Numerical Studio. The *New* window opens.
 . Choose an Application Library example, for example *Heat sink*. Or later, from menu:File[Application Libraries].

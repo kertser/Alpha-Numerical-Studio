@@ -1,0 +1,36 @@
+= Developer reference
+:description: Source architecture, headless CLI commands, Python interfaces and machine-readable documentation.
+
+The xref:attachment$interfaces.json[interface index] records the published package version, current command usage from the CLI, and selected Python signatures discovered from the source. The xref:attachment$verification-cases.json[reference results] record test identities, units and tolerances. Their schema versions allow downstream tools to check compatibility before consuming the files.
+
+== Application entry points
+
+[cols="1,2"]
+|===
+|Entry point |Purpose
+|+python -m elmerstudio run+ |Run a generated or saved study and emit a JSON summary with results and the computational environment. See xref:reference:headless.adoc[Headless CLI and Python API].
+|+python -m elmerstudio solvers+ |Inspect installations, run health checks and select explicit profiles. See xref:solver-manager.adoc[Solver Manager].
+|+python -m elmerstudio updates+ |Check an enrolled mirror, stage an explicitly approved artifact, and manage active application slots. See xref:updates.adoc[Update management].
+|+python -m elmerstudio.optical+ |Inspect capabilities, validate inputs and solve saved optical cases without Qt. See xref:user-guide:optical-transport.adoc[Optical transport].
+|===
+
+For example, run the heat sink with an existing Elmer installation:
+
+[source,bash]
+----
+python -m elmerstudio run --example heat_sink --solver-path /usr --json result.json
+----
+
+Give each service job an isolated writable workspace and choose its solver profile explicitly. Treat downloaded projects and model inputs as untrusted files. Never forward secrets, private libraries, user settings or repositories into public CI or example generation. See xref:reference:programming.adoc[Programming] for model-building and result-processing examples.
+
+== Current integration boundaries
+
+The CLI and Python adapters are available today. A web service, multi-user tenancy and automated scientific approval are future integrations. The optional optical-agent MCP adapter uses MCP v1 and a caller-selected workspace. A separate migration and stdio qualification are needed before enabling MCP v2.
+
+== Documentation maintenance
+
+. Edit the Antora pages in the matching learning, guide, tutorial or reference module.
+. Regenerate schema-derived reference tables with +python tools/gen_docs_reference.py+ after node schema changes. The table anchors are used by parameter help.
+. Run +python -m tools.docs.interfaces+ to refresh the interface JSON and +python -m tools.docs.examples+ to regenerate the asset-free models and optical case. Run these commands from the repository root in a source environment.
+. Run +npm test+, +npm run docs+ and +npm run docs:check+. The optional +tools/docs/browser.cjs+ smoke test takes a generated site path and a screenshot output directory. Set +PLAYWRIGHT_MODULE+ to the Playwright package path and use a compatible installed Chromium.
+. Review xref:ci-verification.adoc[the scientific checks] and verify any new reference values against their source results before publishing.
