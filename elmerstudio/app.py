@@ -83,15 +83,23 @@ def main(argv=None):
         Path(argv[1]).write_text(json.dumps({"ok": bool(solvers.DISTRIBUTIONS and qVersion() and validate_verifier()), "name": APP_NAME,
                                            "version": PACKAGE_VERSION, "native_optical": optical}), encoding="utf-8")
         return 0
-    if not os.environ.get("ALPHA_NUMERICAL_UPDATE_CHILD"):
-        from .core.update_manager import UpdateManager, UpdateError
+    original = argv[:1] == ["--original"]
+    if original:
+        argv = argv[1:]
+    update_failure = None
+    if not original and not os.environ.get("ALPHA_NUMERICAL_UPDATE_CHILD"):
+        from .core.update_manager import ActiveUpdateError, UpdateManager, UpdateError
         try:
             launched = UpdateManager().launch(argv)
             if launched is not None:
                 return launched
         except (UpdateError, OSError) as exc:
             print(f"Cannot start the activated application: {exc}", file=sys.stderr)
-            return 1
+            desktop = not argv or (len(argv) == 1 and not argv[0].startswith("-") and argv[0].lower().endswith(".esm"))
+            display = sys.platform != "linux" or any(os.environ.get(key) for key in ("DISPLAY", "WAYLAND_DISPLAY"))
+            if not isinstance(exc, ActiveUpdateError) or not desktop or not display:
+                return 1
+            update_failure = str(exc)
     if len(argv) == 2 and argv[0] == "--selftest-optical":
         from .core.optical_smoke import write_report
         return write_report(argv[1])
@@ -130,6 +138,16 @@ def main(argv=None):
     from PySide6.QtWidgets import QApplication
     QApplication.setHighDpiScaleFactorRoundingPolicy(Qt.HighDpiScaleFactorRoundingPolicy.PassThrough)
     app = QApplication.instance() or QApplication(sys.argv[:1])
+    if update_failure:
+        from PySide6.QtWidgets import QMessageBox
+        dialog = QMessageBox(QMessageBox.Warning, APP_NAME, "The activated application failed verification.")
+        dialog.setInformativeText("You can open the original application for this session.")
+        dialog.setDetailedText(update_failure)
+        original_button = dialog.addButton("Start original application", QMessageBox.AcceptRole)
+        dialog.addButton(QMessageBox.Cancel)
+        dialog.exec()
+        if dialog.clickedButton() != original_button:
+            return 1
     from PySide6.QtGui import QIcon
     app.setApplicationName(APP_NAME)
     app.setOrganizationName(APP_ID)

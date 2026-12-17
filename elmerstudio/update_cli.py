@@ -31,6 +31,7 @@ def main(argv=None):
             command.add_argument("--approve", required=True, help="exact approval token from check")
     rollback = commands.add_parser("rollback", help="restore the verified previous component")
     rollback.add_argument("component", choices=COMPONENTS)
+    rollback.add_argument("--baseline", action="store_true", help="restore the original application")
     commands.add_parser("status")
     commands.add_parser("recover", help="remove recognized interrupted staging data")
     launch = commands.add_parser("launch", help="run the active application in this deployment")
@@ -58,7 +59,7 @@ def main(argv=None):
         elif args.command == "activate":
             result = asdict(manager.activate(args.channel, args.component, args.source, args.approve))
         elif args.command == "rollback":
-            result = manager.rollback(args.component)
+            result = manager.rollback(args.component, baseline=args.baseline)
         elif args.command == "recover":
             result = {"removed": manager.recover()}
         elif args.command == "launch":

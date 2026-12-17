@@ -4,6 +4,12 @@ Open *File > Updates* to review and stage a release from an enrolled mirror. Sel
 
 This infrastructure ships with no enrolled channel keys or public feeds. Use an offline mirror supplied by an administrator. Only the development channel accepts an explicitly provided HTTPS mirror. Keep development trust and test data in a separate deployment. Production distribution requires the outstanding signing, license and platform qualification reviews.
 
+== If an activated application fails verification
+
+Every launch verifies the bytes that will run. AppImages are checked against their signed target digest. Windows applications and Python environments are checked against the prepared tree digest recorded at activation, including executable dependencies and unexpected files. Staging, activation and rollback also verify the downloaded artifact. The launcher streams the active files once per launch and does not depend on a network connection or a timestamp cache. Protect the update store with normal filesystem permissions. The Python base interpreter and system libraries remain under the host's management.
+
+The desktop can open the original application for the current session after showing an integrity failure. The same option is available by passing `--original` first to the original launcher. To change future launches, run `updates rollback application` from the original launcher. If the previous slot is also damaged, use `updates rollback application --baseline` to select the original installation. The recovery commands retain the affected slots for inspection and keep the accepted version floor.
+
 == Headless operation
 
 The wheel provides `alpha-numerical-updates`. A packaged executable accepts the same arguments after `updates`. Commands report JSON on stdout. Use `--output path.json` before the subcommand to write the result to a file, including when launching the Windows GUI executable. A check returns a token bound to the exact authenticated release. Present the token separately to stage and activate. The release must still be current and authenticated at activation. A changed release requires another review. The CLI supports Ctrl+C before publication.

@@ -11,7 +11,7 @@ import pytest
 from securesystemslib.signer import CryptoSigner
 
 from elmerstudio import APP_NAME
-from elmerstudio.core.update_manager import STAGING, UpdateManager
+from elmerstudio.core.update_manager import READY, STAGING, ActiveUpdateError, UpdateManager
 from elmerstudio.core.update_repository import UpdateCancelled, UpdateError
 from tools.verification.update_fixture import SignedMirror, archive, digest
 
@@ -64,7 +64,8 @@ def application_payload(model, version, directory):
         f'fputs(strcmp(argv[1], "--update-health") == 0 ? {json.dumps(report)} : "{version}", out);\n'
         'return fclose(out); }\n', encoding="utf-8")
     subprocess.run([os.environ["CXX"], "-static", str(source), "-o", str(exe)], check=True)
-    return archive({"AlphaNumericalStudio/AlphaNumericalStudio.exe": exe.read_bytes()})
+    return archive({"AlphaNumericalStudio/AlphaNumericalStudio.exe": exe.read_bytes(),
+                    "AlphaNumericalStudio/_internal/support.dat": b"synthetic bundled dependency"})
 
 
 @pytest.mark.parametrize("model", MODELS)
@@ -84,12 +85,56 @@ def test_real_upgrade_and_rollback_preserve_user_data(tmp_path, deployment, mode
         activate(manager, mirror, plan)
         assert manager.launch(["--emit", str(output)]) == 0
         assert output.read_text() == version
+    slot = manager._slot(plan.approval)
+    if model == "python-runtime":
+        payload = next((slot / "venv").rglob("elmerstudio/__main__.py"))
+    elif model == "linux-appimage":
+        payload = slot / "download"
+    else:
+        payload = slot / "app/_internal/support.dat"
+    initial = payload.read_bytes()
+    info = payload.stat()
+    payload.write_bytes(bytes([initial[0] ^ 1]) + initial[1:])
+    os.utime(payload, ns=(info.st_atime_ns, info.st_mtime_ns))
+    output.unlink()
+    with pytest.raises(ActiveUpdateError, match="could not be verified"):
+        manager.launch(["--emit", str(output)])
+    assert not output.exists()
+    assert manager.status()["active"]["application"] == plan.approval
+    if model != "linux-appimage":
+        # The signed archive remains intact, and recomputing local staging metadata cannot replace the activation record.
+        assert digest((slot / "download").read_bytes()) == plan.sha256
+        ready = slot / READY
+        saved = ready.read_bytes()
+        recorded = json.loads(saved)
+        recorded["prepared_sha256"] = manager._prepared_digest(slot, plan, lambda: False)
+        ready.write_text(json.dumps(recorded), encoding="utf-8")
+        with pytest.raises(ActiveUpdateError, match="activation record has changed"):
+            manager.launch(["--emit", str(output)])
+        ready.write_bytes(saved)
+        payload.write_bytes(initial)
+        extra = payload.parent / "unexpected.dat"
+        extra.write_text("unexpected file", encoding="utf-8")
+        with pytest.raises(ActiveUpdateError, match="could not be verified"):
+            manager.launch(["--emit", str(output)])
+        extra.unlink()
+        payload.unlink()
+        with pytest.raises(ActiveUpdateError, match="could not be verified"):
+            manager.launch(["--emit", str(output)])
+        assert not output.exists()
+
     assert manager.rollback("application")["version"] == "1.0.0"
     assert manager.launch(["--emit", str(output)]) == 0
     assert output.read_text() == "1.0.0"
     with pytest.raises(UpdateError, match="accepted version"):
         manager.plan("stable", "application", mirror.path)
     assert manager.status()["highest"]["application"] == "1.1.0"
+    with pytest.raises(UpdateError):
+        manager.rollback("application")
+    assert manager.rollback("application", baseline=True)["baseline"]
+    assert manager.launch([]) is None
+    assert manager.status()["highest"]["application"] == "1.1.0"
+    assert slot.is_dir()
     assert {path: path.read_bytes() for path in protected} == protected
 
 
@@ -292,3 +337,25 @@ def test_two_processes_stage_the_same_release(deployment):
     subprocess.run([*command[:6], "--output", str(report), "status"], check=True, timeout=30)
     assert json.loads(report.read_text())["active"]["documentation"] == plan.approval
     assert list((manager.root / "slots").iterdir()) == [manager._slot(plan.approval)]
+
+
+def test_original_launch_bypasses_bad_pointer_for_one_session(deployment, tmp_path, monkeypatch):
+    from elmerstudio.app import main
+    from elmerstudio.core.solver_storage import atomic_json
+
+    manager, _ = deployment
+    state = manager.status()
+    state["active"]["application"] = "f" * 64
+    state["highest"]["application"] = "4.0"
+    atomic_json(manager.state_file, state)
+    monkeypatch.setenv("ALPHA_NUMERICAL_UPDATES", str(manager.root))
+    monkeypatch.delenv("ALPHA_NUMERICAL_UPDATE_CHILD", raising=False)
+    assert main(["--version"]) == 1
+    with pytest.raises(SystemExit) as result:
+        main(["--original", "--version"])
+    assert result.value.code == 0
+    assert manager.status() == state
+    result_file = tmp_path / "recovered.json"
+    assert main(["updates", "--output", str(result_file), "rollback", "application", "--baseline"]) == 0
+    assert json.loads(result_file.read_text())["baseline"]
+    assert manager.status()["highest"]["application"] == "4.0"

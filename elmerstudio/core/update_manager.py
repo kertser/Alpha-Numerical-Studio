@@ -7,6 +7,7 @@ import os
 import platform
 import re
 import shutil
+import stat
 import subprocess
 import sys
 import tempfile
@@ -45,6 +46,10 @@ def default_model():
         installed = Path(local or ".") / "Programs" / APP_NAME
         return "windows-installed" if local and Path(sys.executable).is_relative_to(installed) else "windows-portable"
     return "linux-appimage"
+
+
+class ActiveUpdateError(UpdateError):
+    """The original application is available for recovery."""
 
 
 @dataclass(frozen=True)
@@ -146,6 +151,9 @@ class UpdateManager:
                     named(component, COMPONENTS, "component")
                     if token is not None and not DIGEST.fullmatch(token):
                         raise ValueError("invalid deployment slot")
+            for token, digest in state.get("application_records", {}).items():
+                if not DIGEST.fullmatch(token) or not DIGEST.fullmatch(digest):
+                    raise ValueError("invalid application integrity record")
             for component, version in state["highest"].items():
                 named(component, COMPONENTS, "component")
                 Version(version)
@@ -229,7 +237,7 @@ class UpdateManager:
         # The complete token is verified in the slot record before reuse.
         return self.root / "slots" / token[:SLOT_LENGTH]
 
-    def _ready(self, token):
+    def _ready_record(self, token):
         slot = self._slot(token)
         try:
             if slot.is_symlink() or slot.resolve() != slot.parent.resolve() / slot.name:
@@ -238,13 +246,30 @@ class UpdateManager:
             if (record["schema"] != 1 or record["plan"]["approval"] != token
                     or not DIGEST.fullmatch(record["prepared_sha256"])):
                 raise ValueError("approval record does not match the slot")
-            return record["plan"]
+            return record
         except (OSError, ValueError, TypeError, KeyError) as exc:
             raise UpdateError(f"Verified update slot is missing or invalid: {token}") from exc
 
+    @staticmethod
+    def _record_digest(record):
+        return hashlib.sha256(json.dumps(record, sort_keys=True).encode()).hexdigest()
+
+    def _active_application_record(self, state, token):
+        record = self._ready_record(token)
+        expected = state.get("application_records", {}).get(token)
+        if expected is not None and expected != self._record_digest(record):
+            raise UpdateError("The activation record has changed since the slot was approved.")
+        return record
+
+    def _ready(self, token):
+        return self._ready_record(token)["plan"]
+
     def _verify_target(self, slot, plan, cancel=lambda: False):
         path = slot / "download"
-        if path.is_symlink() or path.stat().st_size != plan.bytes or solvers.sha256_of(path, cancel) != plan.sha256:
+        info = path.lstat()
+        if (not stat.S_ISREG(info.st_mode) or getattr(info, "st_file_attributes", 0) &
+                stat.FILE_ATTRIBUTE_REPARSE_POINT or info.st_size != plan.bytes
+                or solvers.sha256_of(path, cancel) != plan.sha256):
             raise UpdateError("The staged archive no longer matches the signed target.")
 
     def _entry(self, slot, plan):
@@ -262,15 +287,31 @@ class UpdateManager:
             return plan.sha256
         folder = {"python-runtime": "venv", "windows-portable": "app", "windows-installed": "app"}
         root = slot / folder.get(plan.model, "payload")
+        if root.is_symlink() or not root.is_dir() or root.resolve() != slot.resolve() / root.name:
+            raise UpdateError("The prepared update directory is missing or redirected.")
+
+        def list_entries(directory):
+            for path in directory.iterdir():
+                cancelled(cancel)
+                info = path.lstat()
+                mode = info.st_mode
+                if not stat.S_ISLNK(mode) and getattr(info, "st_file_attributes", 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT:
+                    raise UpdateError("The prepared update contains a redirected filesystem entry.")
+                yield path, mode
+                if stat.S_ISDIR(mode):
+                    yield from list_entries(path)
+
         digest = hashlib.sha256()
-        for path in sorted(root.rglob("*")):
+        for path, mode in sorted(list_entries(root)):
             cancelled(cancel)
             name = path.relative_to(root).as_posix()
-            if path.is_symlink():
+            if stat.S_ISLNK(mode):
+                if plan.model != "python-runtime":
+                    raise UpdateError("The prepared update contains an unexpected symbolic link.")
                 entry = [name, "symlink", os.readlink(path)]
-            elif path.is_file():
+            elif stat.S_ISREG(mode):
                 entry = [name, "file", solvers.sha256_of(path, cancel)]
-            elif path.is_dir():
+            elif stat.S_ISDIR(mode):
                 entry = [name, "directory"]
             else:
                 raise UpdateError("The prepared update contains an unsupported filesystem entry.")
@@ -279,8 +320,13 @@ class UpdateManager:
 
     def _verify_prepared(self, slot, plan, cancel):
         self._verify_target(slot, plan, cancel)
-        if _json(slot / READY)["prepared_sha256"] != self._prepared_digest(slot, plan, cancel):
-            raise UpdateError("The staged installation has changed since its health check.")
+        record = self._ready_record(plan.approval)
+        self._verify_prepared_tree(slot, plan, record["prepared_sha256"], cancel)
+        return record
+
+    def _verify_prepared_tree(self, slot, plan, expected, cancel=lambda: False):
+        if expected != self._prepared_digest(slot, plan, cancel):
+            raise UpdateError("The prepared application or data has changed since it was verified.")
 
     def _prepare(self, slot, plan, cancel):
         binary = slot / "download"
@@ -443,16 +489,16 @@ class UpdateManager:
                     plan, _ = self._plan(repo, component, Path(temp))
                     if plan.approval != approval or self._ready(approval) != asdict(plan):
                         raise UpdateError("A fresh authenticated release no longer matches the staged approval.")
-                    self._verify_prepared(slot, plan, cancel)
+                    record = self._verify_prepared(slot, plan, cancel)
                     with idle_for_activation(self.activity):
                         self._health(slot, plan, cancel)
-                        self._commit(plan, slot, cancel)
+                        self._commit(plan, slot, record, cancel)
             return plan
         except REPOSITORY_ERRORS as exc:
             cancelled(cancel)
             raise UpdateError(str(exc)) from exc
 
-    def _commit(self, plan, slot, cancel):
+    def _commit(self, plan, slot, record, cancel):
         state = self.status()
         self._require_upgrade(plan, state)
         if plan.component == "solver":
@@ -463,22 +509,33 @@ class UpdateManager:
         state["previous"][plan.component] = state["active"].get(plan.component)
         state["active"][plan.component] = plan.approval
         state["highest"][plan.component] = plan.version
+        if plan.component == "application":
+            records = state.get("application_records", {})
+            previous = state["previous"].get("application")
+            state["application_records"] = {token: value for token, value in records.items() if token == previous}
+            state["application_records"][plan.approval] = self._record_digest(record)
         atomic_json(self.state_file, state)
 
-    def rollback(self, component):
+    def rollback(self, component, *, baseline=False):
         named(component, COMPONENTS, "component")
         if not self.state_file.is_file():
             raise UpdateError("There is no previous update to restore.")
         try:
             with FileLock(self.root / ".operations.lock", wait=20), idle_for_activation(self.activity):
                 state = self.status()
-                if component not in state["previous"]:
+                if baseline and component != "application":
+                    raise UpdateError("An original installation is available only for the application.")
+                if component not in state["previous"] and not (baseline and state["active"].get(component)):
                     raise UpdateError("There is no previous update to restore.")
-                previous = state["previous"][component]
+                previous = None if baseline else state["previous"][component]
+                if baseline and not state["active"].get(component):
+                    return {"component": component, "version": None, "baseline": True}
                 version = None
                 if previous is not None:
                     slot = self._slot(previous)
-                    plan = Plan(**self._ready(previous))
+                    record = (self._active_application_record(state, previous) if component == "application"
+                              else self._ready_record(previous))
+                    plan = Plan(**record["plan"])
                     self._verify_prepared(slot, plan, lambda: False)
                     self._health(slot, plan, lambda: False)
                     version = plan.version
@@ -498,14 +555,34 @@ class UpdateManager:
         return Path(self._entry(slot, plan)[0]) if component == "application" else slot / "payload"
 
     def launch(self, argv):
-        token = self.status()["active"].get("application")
+        state = self.status()
+        token = state["active"].get("application")
         if token is None:
             return None
         slot = self._slot(token)
-        plan = Plan(**self._ready(token))
-        self._verify_target(slot, plan)
+        try:
+            record = self._active_application_record(state, token)
+            plan = Plan(**record["plan"])
+            if plan.component != "application" or plan.model != self.model:
+                raise UpdateError("The selected slot does not contain an application for this installation.")
+            # Read executable content once. The archived ZIP is only an input to staging.
+            if plan.model == "linux-appimage":
+                self._verify_target(slot, plan)
+            else:
+                self._verify_prepared_tree(slot, plan, record["prepared_sha256"])
+            command = self._entry(slot, plan)
+        except (OSError, TypeError, ValueError, UpdateError) as exc:
+            raise ActiveUpdateError(
+                f"The activated application could not be verified. {exc} "
+                "Use --original for one launch, or use updates rollback application to restore the previous version. "
+                "Add --baseline to restore the original installation."
+            ) from exc
         env = _child_environment()
         env.update(ALPHA_NUMERICAL_UPDATES=str(self.root), ALPHA_NUMERICAL_UPDATE_ACTIVITY=str(self.activity),
                    ALPHA_NUMERICAL_UPDATE_CHILD="1",
                    ALPHA_NUMERICAL_UPDATE_MODEL=self.model, PYINSTALLER_RESET_ENVIRONMENT="1")
-        return subprocess.call([*map(str, self._entry(slot, plan)), *argv], env=env)
+        try:
+            return subprocess.call([*map(str, command), *argv], env=env)
+        except OSError as exc:
+            raise ActiveUpdateError(f"The verified application could not start. {exc} "
+                                    "Use --original for one launch or updates rollback application.") from exc

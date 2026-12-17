@@ -111,18 +111,37 @@ class Verification:
         manager.activate(*selection, plan.approval)
         path = self.profile / (model + "-activated-identity.json")
         env = dict(self.env, ALPHA_NUMERICAL_UPDATES=str(manager.root))
+        launch_start = time.perf_counter()
         self.run(f"{model}-updated-launch", [executable, "--package-check", "info", path], env=env)
+        launch_seconds = time.perf_counter() - launch_start
         activated = document(path)
         require(activated["commit"] == self.commit and activated["update_child"],
                 "The launcher did not dispatch into the activated package")
         selected = manager.active_path("application")
         require(selected is not None and selected.is_file(), "An isolated application slot was not activated")
+        if model == "linux-appimage":
+            with selected.open("r+b") as stream:
+                original = stream.read(1)
+                stream.seek(0)
+                stream.write(bytes([original[0] ^ 1]))
+        else:
+            (selected.parent / "_internal" / "unexpected-file.dat").write_bytes(b"synthetic slot corruption")
+        rejected = self.profile / (model + "-rejected-identity.json")
+        self.run(f"{model}-corrupt-launch", [executable, "--package-check", "info", rejected], env=env, reject=True)
+        require(not rejected.exists(), "A corrupted activated payload was allowed to run")
+        original = self.profile / (model + "-original-identity.json")
+        self.run(f"{model}-original-launch", [executable, "--original", "--package-check", "info", original], env=env)
+        require(document(original)["commit"] == self.commit and not document(original)["update_child"],
+                "The original application did not start for recovery")
+        require(manager.active_path("application") == selected, "One-time recovery changed the active update")
         require(manager.rollback("application")["baseline"], "Rollback did not restore the original launcher")
         require(manager.active_path("application") is None, "Rollback left an active update")
         self.preserve(project)
         (self.directory / (model + "-packaged-update.json")).write_text(json.dumps({
             "model": model, "version": plan.version, "artifact_sha256": plan.sha256, "revision": self.commit,
             "activated": True, "rolled_back": True, "user_data_preserved": True,
+            "corrupt_slot_rejected": True, "original_launch_verified": True,
+            "verified_launch_seconds": round(launch_seconds, 3),
         }, indent=2) + "\n", encoding="utf-8")
 
     def optical(self, executable, label):
