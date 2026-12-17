@@ -101,7 +101,8 @@ class Verification:
         manager = UpdateManager(root / "store", model=model, installed_version="0.0.0")
         mirror = SignedMirror(root / "mirror", "development")
         mirror.enroll(manager)
-        self.package(executable, "update-preservation", "save")
+        if not self.project.is_file():
+            self.package(executable, "update-preservation", "save")
         project = self.project.read_bytes()
         mirror.release("application", PACKAGE_VERSION, artifact, model=model)
         selection = ("development", "application", mirror.path)
@@ -170,7 +171,8 @@ class Verification:
         require((self.profile / "settings.ini").is_file(), "Project history settings disappeared")
 
     def installers(self, executable, installer, artifact):
-        self.package(executable, "portable", "save")
+        if not self.project.is_file():
+            self.package(executable, "portable", "save")
         project_data = self.project.read_bytes()
         if installer.suffix.lower() == ".exe":
             self.windows_installers(installer, project_data, artifact)
