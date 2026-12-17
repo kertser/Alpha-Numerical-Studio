@@ -1,0 +1,73 @@
+= Scientific verification and CI
+
+The xref:alpha-migration.adoc[migration baseline] preserves the original numerical definitions.
+The verification suites run existing tests against synthetic cases and public analytical references.
+Each result applies to the selected cases, discretizations, solver versions, and tolerances.
+
+== Jobs and evidence
+
+[cols="1,2,3",options="header"]
+|===
+|Gate |Hosted environment |Evidence
+|Source checks
+|Ubuntu 24.04 with Python 3.10 and 3.12. Windows Server 2025 with Python 3.12 and 3.13.
+|Source install, dependency checks, installed wheel provenance, native optics and dose, Qt startup, serialization, legacy compatibility, Recent Projects, and PyArrow Parquet round-trip.
+|Documentation and secret scan
+|Ubuntu 24.04.
+|Locked Antora dependencies and site build, plus a redacted Git history scan.
+|Extended verification
+|Ubuntu 24.04 with Python 3.12.
+|Independent native transport, Elmer FEM, OpenFOAM CFD, and X11 software-rendered GUI jobs.
+|===
+
+The fast workflow runs on pull requests and pushes to `main`.
+The extended workflow runs weekly, on manual dispatch, and on pushes to `verification/**` for testing a candidate before merge.
+Installed-package checks produce JSON. Selected regressions produce JUnit, a log, and JSON with dependencies, compiler version, native kernel fingerprint, solver identity, and annotated measurements.
+Evidence expires after 14 days for source checks and 30 days for extended checks.
+
+From a clean checkout and Python environment:
+
+[source,bash]
+----
+python -m pip install . pytest PyYAML pyarrow
+python -m pip check
+python -m elmerstudio.optical build
+python tools/verification/run.py core --output verification/core
+----
+
+Choose the `transport`, `fem`, `cfd`, or `gui` suite for extended checks.
+Install the required solver and set `ELMER_HOME` or `OPENFOAM_ROOT` where necessary.
+Use a disposable user profile or set app library, recovery, and configuration paths to scratch directories.
+Keep reports from a workstation local until reviewed for paths or private data.
+
+== Reference cases
+
+[cols="1,3",options="header"]
+|===
+|Area |Reference and verification
+|FEM
+|The Joule-heated busbar includes an analytical conduction/convection control and a six-width tutorial sweep. The structural rod covers analytical frequency and transient displacement. Transient species decay checks a reference exponential with variable BDF2 time steps.
+|CFD
+|Planar Poiseuille velocity and pressure use closed-form profiles. Refinement across 8, 16, and 32 cells checks second-order error. A two-domain channel compares integrated and conservative face fluxes against the inflow. A heat-source slab and transient conduction provide thermal controls.
+|Particle transport
+|Analytical rotation and transit controls, refinement and repeatability, and flux-weighted residence time against volume divided by flow rate.
+|Spectral optics
+|Beer–Lambert transmission, heterogeneous wavelength bands, Fresnel and interface controls, optical power closure, thread reproducibility, and packet-count and curved-mesh convergence.
+|Dose coupling
+|Independent exposure grids and an Elmer flow-to-particle-to-optics case compare residence time and fluence with references. The installed kernel smoke compares absorbed power and accumulated energy against Beer–Lambert expectations.
+|===
+
+An annotated comparison records the numerical parameters, units, observed value, reference, absolute error, and tolerance.
+The report identifies failed recorded comparisons as numerical failures, crashes and setup errors as software errors, and unannotated assertion failures as test failures with their tracebacks.
+The runner reports missing prerequisites and unsupported solver platforms before execution. The selected suites have a zero unexpected-skip budget.
+
+== Main branch and platform boundary
+
+External pull requests run on GitHub-hosted runners with read-only repository permissions and checkout credentials disabled.
+Keep private libraries, workstation credentials, and engineering archives out of the checkout and artifacts.
+The aggregate `Main quality gate` requires the full source matrix, documentation build, and secret scan.
+Confirm a green GitHub run before selecting that check for branch protection. Require a pull request with review and select GitHub Actions as the expected check source.
+Review GitHub secret scanning and push protection for the public repository.
+
+The macOS source paths account for platform-specific settings and solver locations. macOS qualification requires a verified compiler and OpenMP runtime, Qt/VTK rendering, and solver binaries.
+Windows checks cover the engine and offscreen Qt startup. X11 rendering and the extended solver matrix run on Linux.

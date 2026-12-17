@@ -2,7 +2,6 @@
 ** xref:index.adoc[Introduction]
 ** xref:installation.adoc[Installation]
 ** xref:alpha-migration.adoc[Moving from ElmerStudio]
-** xref:verification.adoc[Scientific verification and CI]
 ** xref:quick-start.adoc[Quick start: your first model]
 ** xref:user-interface.adoc[The desktop]
 ** xref:keyboard-shortcuts.adoc[Keyboard and mouse]
