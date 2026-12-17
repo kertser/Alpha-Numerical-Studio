@@ -30,6 +30,7 @@ STAGING = ".update-stage.json"
 READY = ".update-ready.json"
 LIBRARY_TYPES = {".json", ".csv", ".tsv", ".parquet", ".txt", ".md", ".xml"}
 SOURCE_COMMIT = re.compile(r"[0-9a-f]{40}")
+SLOT_LENGTH = 24
 REPOSITORY_ERRORS = (OSError, SolverError, exceptions.RepositoryError, exceptions.DownloadError)
 
 
@@ -224,7 +225,9 @@ class UpdateManager:
     def _slot(self, token):
         if not isinstance(token, str) or not DIGEST.fullmatch(token):
             raise UpdateError("An exact update approval token is required.")
-        return self.root / "slots" / token
+        # Windows CreateProcess and native DLL loaders can require short paths.
+        # The complete token is verified in the slot record before reuse.
+        return self.root / "slots" / token[:SLOT_LENGTH]
 
     def _ready(self, token):
         slot = self._slot(token)
@@ -248,7 +251,7 @@ class UpdateManager:
         if plan.model == "linux-appimage":
             return [slot / "download"]
         if plan.model in ("windows-portable", "windows-installed"):
-            return [slot / "payload" / "AlphaNumericalStudio" / "AlphaNumericalStudio.exe"]
+            return [slot / "app" / "AlphaNumericalStudio.exe"]
         if plan.model == "python-runtime":
             python = slot / "venv" / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
             return [python, "-I", "-B", "-m", "elmerstudio"]
@@ -257,7 +260,8 @@ class UpdateManager:
     def _prepared_digest(self, slot, plan, cancel):
         if plan.model == "linux-appimage":
             return plan.sha256
-        root = slot / ("venv" if plan.model == "python-runtime" else "payload")
+        folder = {"python-runtime": "venv", "windows-portable": "app", "windows-installed": "app"}
+        root = slot / folder.get(plan.model, "payload")
         digest = hashlib.sha256()
         for path in sorted(root.rglob("*")):
             cancelled(cancel)
@@ -291,7 +295,13 @@ class UpdateManager:
             extract(archive, payload, plan.max_unpacked, cancel)
         finally:
             os.rename(archive, binary)
-        if plan.model == "python-runtime":
+        if plan.model in ("windows-portable", "windows-installed"):
+            root = payload / "AlphaNumericalStudio"
+            if list(payload.iterdir()) != [root] or not (root / "AlphaNumericalStudio.exe").is_file():
+                raise UpdateError("The Windows archive must contain the standalone application directory.")
+            root.rename(slot / "app")
+            payload.rmdir()
+        elif plan.model == "python-runtime":
             if getattr(sys, "frozen", False):
                 raise UpdateError("Python-runtime updates require the independent Python launcher.")
             wheels = sorted(payload.glob("*.whl"))
@@ -364,11 +374,15 @@ class UpdateManager:
 
     def _owned_partial(self, slot):
         if slot.is_symlink() or slot.resolve() != slot.parent.resolve() / slot.name or (slot / READY).exists():
-            return False
+            return None
         try:
-            return _json(slot / STAGING) == {"schema": 1, "approval": slot.name}
-        except (OSError, ValueError):
-            return False
+            record = _json(slot / STAGING)
+            token = record["approval"]
+            if record["schema"] == 1 and self._slot(token) == slot:
+                return token
+        except (OSError, ValueError, TypeError, KeyError, UpdateError):
+            pass
+        return None
 
     def recover(self):
         slots = self.root / "slots"
@@ -377,9 +391,9 @@ class UpdateManager:
         removed = []
         with FileLock(self.root / ".operations.lock", wait=10):
             for slot in slots.iterdir():
-                if DIGEST.fullmatch(slot.name) and self._owned_partial(slot):
+                if token := self._owned_partial(slot):
                     shutil.rmtree(slot)
-                    removed.append(slot.name)
+                    removed.append(token)
         return removed
 
     def stage(self, channel, component, source, approval, *, cancel=lambda: False, progress=None):
@@ -396,7 +410,7 @@ class UpdateManager:
                         self._ready(approval)
                         self._verify_prepared(slot, plan, cancel)
                         return plan
-                    if self._owned_partial(slot):
+                    if self._owned_partial(slot) == approval:
                         shutil.rmtree(slot)
                     if slot.exists() or slot.is_symlink():
                         raise UpdateError("Unrecognized data occupies the update slot. It was preserved.")
@@ -410,7 +424,7 @@ class UpdateManager:
                         cancelled(cancel)
                         atomic_json(slot / READY, {"schema": 1, "plan": asdict(plan), "prepared_sha256": prepared})
                     except BaseException:
-                        if self._owned_partial(slot):
+                        if self._owned_partial(slot) == approval:
                             shutil.rmtree(slot)
                         raise
                 return plan
