@@ -13,6 +13,9 @@ import time
 import zipfile
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from elmerstudio import APP_NAME, PACKAGE_VERSION, __version__ as VERSION  # noqa: E402
+
 
 def document(path):
     return json.loads(path.read_text(encoding="utf-8"))
@@ -60,7 +63,7 @@ class Verification:
         self.library.parent.mkdir()
         self.library.write_text("Synthetic scientific library", encoding="utf-8")
 
-    def run(self, label, command, env=None, timeout=240):
+    def run(self, label, command, env=None, timeout=240, *, reject=False):
         log = self.directory / (label + ".log")
         with log.open("wb") as stream:
             p = subprocess.run(list(map(str, command)), cwd=self.profile, env=env or self.env,
@@ -68,15 +71,16 @@ class Verification:
         application_log = Path(self.env["TEMP"]) / "alpha-numerical-studio.log"
         if application_log.is_file():
             shutil.copy2(application_log, self.directory / (label + "-application.log"))
-        require(p.returncode == 0, f"{label} exited {p.returncode}; see {log}")
+        require((p.returncode != 0) if reject else (p.returncode == 0),
+                f"{label} exited {p.returncode}; see {log}")
 
     def package(self, executable, label, mode):
         path = self.profile / f"{label}-{mode}.json"
         self.run(f"{label}-{mode}", [executable, "--package-check", mode, path])
         report = document(path)
         require(report["ok"] and report["frozen"] and report["solvers_offline"], f"Package check: {report}")
-        require(report["commit"] == self.commit and report["version"] == "0.1.0-dev" and
-                report["name"] == "Alpha-Numerical Studio", f"Build identity mismatch: {report}")
+        require(report["commit"] == self.commit and report["version"] == VERSION and
+                report["name"] == APP_NAME, f"Build identity mismatch: {report}")
         shutil.copy2(path, self.directory)
         return report
 
@@ -126,49 +130,7 @@ class Verification:
         self.package(executable, "portable", "save")
         project_data = self.project.read_bytes()
         if installer.suffix.lower() == ".exe":
-            import winreg
-
-            local = Path(os.environ["LOCALAPPDATA"])
-            root = local / "Programs/Alpha-Numerical Studio"
-            installed = root / "app/AlphaNumericalStudio.exe"
-            require(not root.exists(),
-                    "Installer verification requires a runner without an existing Windows installation.")
-            key = r"Software\Microsoft\Windows\CurrentVersion\Uninstall\AlphaNumericalStudio"
-            menu = Path(os.environ["APPDATA"]) / "Microsoft/Windows/Start Menu/Programs/Alpha-Numerical Studio"
-
-            def install(label):
-                self.run(label, [installer, "/S"], timeout=420)
-                require(installed.is_file(), "Windows installer target mismatch")
-                with winreg.OpenKey(winreg.HKEY_CURRENT_USER, key) as handle:
-                    require(Path(winreg.QueryValueEx(handle, "InstallLocation")[0]) == root, "Missing per-user entry")
-                require((menu / "Alpha-Numerical Studio.lnk").is_file(), "Missing Start menu shortcut")
-                self.package(installed, label, "reopen")
-                self.preserve(project_data)
-
-            install("first-install")
-            install("reinstall")
-            sentinel = root / "user-project.txt"
-            sentinel.write_text("synthetic user file")
-            self.run("uninstall", [root / "Uninstall.exe", "/S"])
-
-            def registered():
-                try:
-                    with winreg.OpenKey(winreg.HKEY_CURRENT_USER, key):
-                        return True
-                except FileNotFoundError:
-                    return False
-
-            # NSIS relaunches its uninstaller from a temporary directory. Its first
-            # process can exit while the worker is still walking the file manifest.
-            cleanup = (installed, root / "alpha-package.marker", root / "Uninstall.exe",
-                       menu / "Alpha-Numerical Studio.lnk")
-            deadline = time.monotonic() + 120
-            while time.monotonic() < deadline and (any(path.exists() for path in cleanup) or registered()):
-                time.sleep(.5)
-            remaining = [str(path) for path in cleanup if path.exists()]
-            require(not remaining and not registered(), f"Windows uninstall did not finish: {remaining}")
-            require(sentinel.read_text() == "synthetic user file", "Windows uninstall modified a user file")
-            self.preserve(project_data)
+            self.windows_installers(installer, project_data)
         else:
             desktop = self.profile / "Desktop"
             desktop.mkdir()
@@ -185,6 +147,129 @@ class Verification:
             self.run("uninstall", ["/bin/sh", installer, "uninstall"], env)
             require(not root.exists() and not list(desktop.iterdir()), "Linux uninstall left integration files")
             self.preserve(project_data)
+
+
+    def windows_installers(self, installer, project_data):
+        import winreg
+
+        from windows_installer import windows_version
+
+        local = Path(self.env["LOCALAPPDATA"])
+        root = local / "Programs/Alpha-Numerical Studio"
+        installed = root / "app/AlphaNumericalStudio.exe"
+        uninstaller = root / "Uninstall.exe"
+        key = r"Software\Microsoft\Windows\CurrentVersion\Uninstall\AlphaNumericalStudio"
+
+        def registration():
+            try:
+                with winreg.OpenKey(winreg.HKEY_CURRENT_USER, key) as handle:
+                    values = (winreg.EnumValue(handle, i) for i in range(winreg.QueryInfoKey(handle)[1]))
+                    return {name: value for name, value, kind in values}
+            except FileNotFoundError:
+                return None
+
+        require(not root.exists() and registration() is None,
+                "Installer verification requires a runner without an existing Windows installation")
+        foreign = self.profile / "Other installation" / "Other application.exe"
+        foreign.parent.mkdir()
+        foreign.write_text("synthetic unrelated installation", encoding="utf-8")
+        fixture_path = self.profile / "unrelated.lnk"
+        ps = Path(self.env["SystemRoot"]) / "System32/WindowsPowerShell/v1.0/powershell.exe"
+        script = """
+[Console]::OutputEncoding = [Text.Encoding]::UTF8
+$ErrorActionPreference = 'Stop'
+$link = (New-Object -ComObject WScript.Shell).CreateShortcut($env:ALPHA_TEST_LINK)
+$link.TargetPath = $env:ALPHA_TEST_TARGET
+$link.Save()
+$version = (Get-Item -LiteralPath $env:ALPHA_TEST_SETUP).VersionInfo
+@{
+  menu = [Environment]::GetFolderPath('Programs')
+  desktop = [Environment]::GetFolderPath('DesktopDirectory')
+  display = $version.ProductVersion
+  file = $version.FileVersion
+  numeric = "$($version.ProductMajorPart).$($version.ProductMinorPart).$($version.ProductBuildPart).$($version.ProductPrivatePart)"
+} | ConvertTo-Json -Compress
+"""
+        env = dict(self.env, ALPHA_TEST_SETUP=str(installer), ALPHA_TEST_LINK=str(fixture_path),
+                   ALPHA_TEST_TARGET=str(foreign))
+        identity = subprocess.run([ps, "-NoProfile", "-NonInteractive", "-Command", script], env=env,
+                                  check=True, capture_output=True, encoding="utf-8")
+        metadata = json.loads(identity.stdout)
+        require(metadata["display"] == metadata["file"] == VERSION and
+                metadata["numeric"] == windows_version(PACKAGE_VERSION), f"Wrong setup metadata: {metadata}")
+        menu = Path(metadata["menu"]) / f"{APP_NAME}.lnk"
+        desktop = Path(metadata["desktop"]) / f"{APP_NAME}.lnk"
+        require(not menu.exists() and not desktop.exists(), "Installer verification requires unused shortcut paths")
+        unrelated = fixture_path.read_bytes()
+
+        # An unmanaged program directory or an occupied registration must block setup.
+        unmanaged = installed.parent / "foreign-program.txt"
+        unmanaged.parent.mkdir(parents=True)
+        unmanaged.write_text("unowned file", encoding="utf-8")
+        self.run("occupied-installation", [installer, "/S"], reject=True)
+        require(unmanaged.read_text(encoding="utf-8") == "unowned file" and not installed.exists(),
+                "Setup modified an unmanaged installation directory")
+        unmanaged.unlink()
+        unmanaged.parent.rmdir()
+        root.rmdir()
+        with winreg.CreateKey(winreg.HKEY_CURRENT_USER, key) as handle:
+            winreg.SetValueEx(handle, "InstallLocation", 0, winreg.REG_SZ, str(foreign.parent))
+        try:
+            self.run("occupied-registration", [installer, "/S"], reject=True)
+            require(registration() == {"InstallLocation": str(foreign.parent)} and not root.exists(),
+                    "Setup modified a registration for another installation")
+        finally:
+            winreg.DeleteKey(winreg.HKEY_CURRENT_USER, key)
+
+        def install(label, *options):
+            self.run(label, [installer, "/S", *options], timeout=420)
+            details = registration()
+            require(installed.is_file() and details is not None, "Windows installer target mismatch")
+            require(Path(details["InstallLocation"]) == root and details["DisplayVersion"] == VERSION,
+                    f"Incorrect per-user registration: {details}")
+            self.package(installed, label, "reopen")
+            self.preserve(project_data)
+
+        install("first-install")
+        require(menu.is_file() and not desktop.exists(), "Default shortcuts differ from the selected features")
+        require(menu.read_bytes() == (root / "alpha-start-menu-shortcut.lnk").read_bytes(),
+                "Start menu shortcut has no ownership record")
+
+        # Replace the menu item and occupy the optional desktop path with a real unrelated shortcut.
+        menu.write_bytes(unrelated)
+        desktop.write_bytes(unrelated)
+        install("shortcut-collision", "/DESKTOPSHORTCUT")
+        require(menu.read_bytes() == desktop.read_bytes() == unrelated, "Setup overwrote an unrelated shortcut")
+        require(not (root / "alpha-desktop-shortcut.lnk").exists(), "Setup claimed an unrelated shortcut")
+        desktop.unlink()
+        install("optional-desktop", "/DESKTOPSHORTCUT")
+        require(desktop.is_file() and desktop.read_bytes() == (root / "alpha-desktop-shortcut.lnk").read_bytes(),
+                "The selected desktop shortcut was not created and recorded")
+        sentinel = root / "user-project.txt"
+        sentinel.write_text("synthetic user file", encoding="utf-8")
+        self.run("uninstall", [uninstaller, "/S"])
+        # NSIS relaunches from a temporary directory. Wait for the worker and its registered entry.
+        cleanup = (installed, root / "alpha-package.marker", uninstaller, desktop)
+        deadline = time.monotonic() + 120
+        while time.monotonic() < deadline and (any(path.exists() for path in cleanup) or registration() is not None):
+            time.sleep(.5)
+        remaining = [str(path) for path in cleanup if path.exists()]
+        require(not remaining and registration() is None, f"Windows uninstall did not finish: {remaining}")
+        require(menu.read_bytes() == unrelated, "Uninstall removed or modified the replaced Start menu shortcut")
+        require(sentinel.read_text(encoding="utf-8") == "synthetic user file" and
+                foreign.read_text(encoding="utf-8") == "synthetic unrelated installation",
+                "Windows uninstall modified unowned files")
+        self.preserve(project_data)
+        menu.unlink()  # Remove the synthetic fixture after proving it survived.
+        (self.directory / "windows-installer.json").write_text(json.dumps({
+            "display_version": metadata["display"],
+            "numeric_version": metadata["numeric"],
+            "default_desktop_shortcut_absent": True,
+            "opt_in_desktop_shortcut_created_and_removed": True,
+            "colliding_shortcuts_preserved": True,
+            "replacement_shortcut_preserved_on_uninstall": True,
+            "unmanaged_installation_and_registry_preserved": True,
+        }, indent=2) + "\n", encoding="utf-8")
 
 
 def main():

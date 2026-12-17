@@ -11,8 +11,9 @@ Give the AppImage execute permission and start it from a graphical session.
 
 [source,bash]
 ----
-chmod +x AlphaNumericalStudio-0.1.0-dev-linux-x86_64.AppImage
-./AlphaNumericalStudio-0.1.0-dev-linux-x86_64.AppImage
+appimage=./AlphaNumericalStudio-VERSION-linux-x86_64.AppImage
+chmod +x "$appimage"
+"$appimage"
 ----
 
 On a system without FUSE, use `--appimage-extract-and-run`.
@@ -26,7 +27,7 @@ The optional `packaging/install-linux.sh` integrates an AppImage beside the sour
 
 [source,bash]
 ----
-packaging/install-linux.sh install ./AlphaNumericalStudio-0.1.0-dev-linux-x86_64.AppImage --desktop
+packaging/install-linux.sh install "$appimage" --desktop
 packaging/install-linux.sh uninstall
 ----
 
@@ -36,6 +37,8 @@ Omit `--desktop` for application-menu integration alone. The AppImage installer 
 
 Extract the entire portable ZIP to a writable folder and start `AlphaNumericalStudio.exe` within that folder.
 Alternatively, use the graphical NSIS setup program. This installs per user in `%LOCALAPPDATA%\Programs\Alpha-Numerical Studio` and adds a Start menu shortcut, with an optional desktop shortcut.
+If a shortcut with the same name already exists, setup leaves it in place. Uninstall removes only shortcuts this installation created and whose contents still match its record.
+For unattended setup, `/S` uses the default selections. Add `/DESKTOPSHORTCUT` to request the desktop shortcut.
 Use Installed apps or the included uninstaller to remove the application. User projects, scientific libraries, and application preferences live independently of the program files.
 Reinstall the same build by running setup again. Preserve another copy of the portable folder for rollback between candidates.
 
@@ -55,6 +58,7 @@ python packaging/build.py --output verification/phase-2b/candidate
 ----
 
 Use a new output directory for each revision. The build tool verifies its downloaded AppImage packaging or NSIS inputs against the pinned checksums.
+Change `PACKAGE_VERSION` in `elmerstudio/__init__.py` to version the wheel, application and installer together. Windows also records a four-component numeric version derived from the release components. The display and Installed apps versions retain the product version string.
 The build evidence records the dependency environment, compiler, native optical library hash, payload manifest, glibc symbol requirements and artifact checksums.
 Use `python packaging/verify.py --help` for the checks run against final candidate files. Run installer exercises on a disposable profile. Existing solver installations used during verification remain separate from the package.
 

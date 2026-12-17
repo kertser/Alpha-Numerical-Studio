@@ -7,6 +7,7 @@ import shutil
 import subprocess
 import sys
 import zipfile
+from email.parser import BytesParser
 
 import pytest
 
@@ -29,8 +30,12 @@ def test_wheel_contains_the_step_file_of_the_capacitance_example(tmp_path):
     assert run.returncode == 0, run.stderr[-2000:]
     (wheel,) = [f for f in os.listdir(out) if f.endswith(".whl")]
     with zipfile.ZipFile(out / wheel) as z:
+        from elmerstudio import PACKAGE_VERSION
+
         assert STEP in z.namelist(), [n for n in z.namelist() if "/cad/" in n]
         assert z.read(STEP) == open(os.path.join(ROOT, STEP), "rb").read()
+        (metadata,) = (name for name in z.namelist() if name.endswith(".dist-info/METADATA"))
+        assert BytesParser().parsebytes(z.read(metadata))["Version"] == PACKAGE_VERSION
 
 
 def test_pyinstaller_spec_collects_the_cad_folder():
@@ -78,3 +83,11 @@ def test_payload_inventory_rejects_external_solvers_and_project_files(tmp_path, 
     (nested / name).touch()
     with pytest.raises(RuntimeError, match="Forbidden content in application payload"):
         inventory["files_and_abi"](tmp_path)
+
+
+@pytest.mark.parametrize(("version", "expected"), [("0.1.0.dev0", "0.1.0.0"),
+                                                     ("2.6.13rc2", "2.6.13.0"),
+                                                     ("12.4.7.3", "12.4.7.3")])
+def test_windows_product_version_uses_release_components(version, expected):
+    installer = runpy.run_path(os.path.join(ROOT, "packaging", "windows_installer.py"))
+    assert installer["windows_version"](version) == expected

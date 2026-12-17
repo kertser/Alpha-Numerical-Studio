@@ -4,12 +4,23 @@ from __future__ import annotations
 import subprocess
 from pathlib import Path
 
+from packaging.version import Version
+
+
+def windows_version(package_version):
+    """Encode the release components in the Windows four-word version field."""
+    version = Version(package_version)
+    release = version.release
+    if version.epoch or len(release) > 4 or any(part > 65535 for part in release):
+        raise ValueError(f"Version cannot be represented as a Windows product version: {package_version}")
+    return ".".join(map(str, release + (0,) * (4 - len(release))))
+
 
 def quote(value):
     return '"' + str(value).replace("$", "$$").replace('"', '$\\"') + '"'
 
 
-def installer(bundle, setup, icons, makensis):
+def installer(bundle, setup, icons, makensis, display_version, product_version):
     script = Path(__file__).with_name("windows.nsi")
     includes = setup.parent.parent
     files = sorted(file for file in bundle.rglob("*") if file.is_file())
@@ -31,4 +42,5 @@ def installer(bundle, setup, icons, makensis):
     (includes / "uninstall-files.nsh").write_text("\n".join(uninstall_lines) + "\n", encoding="utf-8")
     subprocess.run([makensis, "/INPUTCHARSET", "UTF8", f"/DOUTPUT={setup}",
                     f"/DINCLUDES={includes}", f"/DICON={icons / 'alpha-numerical-studio.ico'}",
+                    f"/DAPP_VERSION={display_version}", f"/DPRODUCT_VERSION={product_version}",
                     f"/DLICENSEFILE={bundle / '_internal' / 'LICENSE'}", str(script)], check=True)

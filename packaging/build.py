@@ -16,7 +16,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-from elmerstudio import __version__ as VERSION  # noqa: E402
+from elmerstudio import PACKAGE_VERSION, __version__ as VERSION  # noqa: E402
 
 NAME = "AlphaNumericalStudio"
 SLUG = "alpha-numerical-studio"
@@ -95,7 +95,7 @@ def make_appimage(bundle, directory, icons, tools):
     return image
 
 
-def make_windows(bundle, directory, icons, makensis):
+def make_windows(bundle, directory, icons, makensis, product_version):
     from windows_installer import installer
 
     portable = directory / f"{NAME}-{VERSION}-windows-x64.zip"
@@ -104,7 +104,7 @@ def make_windows(bundle, directory, icons, makensis):
             if file.is_file():
                 archive.write(file, Path(NAME) / file.relative_to(bundle))
     setup = directory / f"{NAME}-{VERSION}-windows-x64-setup.exe"
-    installer(bundle, setup, icons, makensis)
+    installer(bundle, setup, icons, makensis, VERSION, product_version)
     return portable, setup
 
 
@@ -139,11 +139,15 @@ def main():
     bundle = directory / "frozen" / NAME
     from inventory import build_inventory
     inventory = build_inventory(bundle, evidence, commit, output(compiler_path(), "--version").splitlines()[0])
+    inventory.update(version=VERSION, package_version=PACKAGE_VERSION)
     # Ship the manifest and provisional redistribution review with each candidate.
     shutil.copy2(evidence / "sbom.spdx.json", bundle)
     shutil.copy2(evidence / "THIRD-PARTY.md", bundle)
     tool_dir = (args.tools or directory / "tools").resolve()
     if windows:
+        from windows_installer import windows_version
+
+        product_version = windows_version(PACKAGE_VERSION)
         makensis = args.makensis
         if makensis is None:
             nsis = get_tools(tool_dir, ["nsis"])["nsis"]
@@ -152,7 +156,8 @@ def main():
             makensis, = (directory / "nsis").glob("*/makensis.exe")
             inventory["nsis_input_sha256"] = sha(nsis)
         inventory["nsis_version"] = output(makensis, "/VERSION")
-        files = make_windows(bundle, artifacts, icons, makensis)
+        inventory["windows_product_version"] = product_version
+        files = make_windows(bundle, artifacts, icons, makensis, product_version)
     else:
         tools = get_tools(tool_dir, ["appimagetool", "appimage_runtime"])
         inventory["appimage_tools"] = {key: sha(path) for key, path in tools.items()}
