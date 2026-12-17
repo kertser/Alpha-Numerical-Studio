@@ -1,110 +1,29 @@
 """Signed offline repositories and real, isolated payloads. All keys are ephemeral."""
-import hashlib
-import io
 import json
 import os
-import platform
 import shlex
 import subprocess
 import sys
-import zipfile
-from datetime import datetime, timedelta, timezone
 from pathlib import Path
 import time
 
 import pytest
 from securesystemslib.signer import CryptoSigner
-from tuf.api.metadata import Metadata, MetaFile, Root, Snapshot, TargetFile, Targets, Timestamp
 
 from elmerstudio import APP_NAME
 from elmerstudio.core.update_manager import STAGING, UpdateManager
 from elmerstudio.core.update_repository import UpdateCancelled, UpdateError
+from tools.verification.update_fixture import SignedMirror, archive, digest
 
-ROLES = ("root", "targets", "snapshot", "timestamp")
 MODELS = (["windows-portable", "windows-installed", "python-runtime"] if os.name == "nt"
           else ["linux-appimage", "python-runtime"])
-
-
-def digest(data):
-    return hashlib.sha256(data).hexdigest()
-
-
-def signed(payload, *keys):
-    metadata = Metadata(payload)
-    for key in keys:
-        metadata.sign(key, append=True)
-    return metadata.to_bytes()
-
-
-def archive(files):
-    buffer = io.BytesIO()
-    with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as zipped:
-        for path, content in files.items():
-            zipped.writestr(path, content)
-    return buffer.getvalue()
-
-
-class Mirror:
-    def __init__(self, path, channel="stable"):
-        self.path = path
-        self.channel = channel
-        self.metadata = path / "metadata"
-        self.metadata.mkdir(parents=True)
-        self.key = CryptoSigner.generate_ed25519()
-        self.expiry = datetime.now(timezone.utc) + timedelta(days=1)
-        self.bootstrap = self.root(1, self.key)
-        self.version = 0
-
-    def root(self, version, key, *signers):
-        root = Root(version=version, expires=self.expiry, consistent_snapshot=False)
-        for role in ROLES:
-            root.add_key(key.public_key, role)
-        path = self.metadata / f"{version}.root.json"
-        path.write_bytes(signed(root, key, *signers))
-        return path
-
-    def enroll(self, manager):
-        manager.trust(self.channel, self.bootstrap, digest(self.bootstrap.read_bytes()))
-
-    def release(self, component, version, data, *, model="data", compat=None, expired=False, **fields):
-        self.version += 1
-        folder = f"channels/{self.channel}/{component}"
-        artifact = folder + "/payload"
-        architecture = platform.machine().lower()
-        architecture = {"amd64": "x86_64", "arm64": "aarch64"}.get(architecture, architecture)
-        requirements = {"os": [platform.system().lower()], "architecture": [architecture], **(compat or {})}
-        manifest = {
-            "schema": 1, "channel": self.channel, "component": component, "version": version,
-            "provenance": {"source": "https://example.invalid/source", "commit": "a" * 40},
-            "release_notes": "Synthetic qualification candidate",
-            "artifacts": {model: {"target": artifact, "sha256": digest(data), "bytes": len(data),
-                                  "max_unpacked": max(100000, len(data) * 8), "compatibility": requirements}},
-            **fields,
-        }
-        payloads = {folder + "/release.json": json.dumps(manifest).encode(), artifact: data}
-        files = {}
-        for name, content in payloads.items():
-            target = self.path / "targets" / name
-            target.parent.mkdir(parents=True, exist_ok=True)
-            target.write_bytes(content)
-            files[name] = TargetFile.from_data(name, content, ["sha256"])
-        targets = signed(Targets(version=self.version, expires=self.expiry, targets=files), self.key)
-        snapshot = signed(Snapshot(version=self.version, expires=self.expiry,
-                                   meta={"targets.json": MetaFile.from_data(self.version, targets, ["sha256"])}),
-                          self.key)
-        expiry = self.expiry if not expired else datetime.now(timezone.utc) - timedelta(days=1)
-        timestamp = signed(Timestamp(version=self.version, expires=expiry,
-                                     snapshot_meta=MetaFile.from_data(self.version, snapshot, ["sha256"])), self.key)
-        for name, contents in {"targets": targets, "snapshot": snapshot, "timestamp": timestamp}.items():
-            (self.metadata / f"{name}.json").write_bytes(contents)
-        return self.path / "targets" / artifact
 
 
 @pytest.fixture
 def deployment(tmp_path, monkeypatch):
     monkeypatch.setenv("ALPHA_NUMERICAL_DATA", str(tmp_path / "science-data"))
     manager = UpdateManager(tmp_path / "deployment")
-    mirror = Mirror(tmp_path / "mirror")
+    mirror = SignedMirror(tmp_path / "mirror")
     mirror.enroll(manager)
     return manager, mirror
 
@@ -183,7 +102,7 @@ def test_release_identity_channel_expiry_and_compatibility(deployment, tmp_path)
         manager.plan("stable", "documentation", "https://example.invalid")
     with pytest.raises(UpdateError, match="fingerprint"):
         manager.trust("preview", mirror.bootstrap, "0" * 64)
-    preview = Mirror(tmp_path / "preview", "preview")
+    preview = SignedMirror(tmp_path / "preview", "preview")
     preview.enroll(manager)
     preview.release("documentation", "1.0rc1", payload, channel="stable")
     with pytest.raises(UpdateError, match="channel"):
@@ -315,3 +234,57 @@ def test_library_lifecycle_requires_distributable_data_and_safe_paths(deployment
     activate(manager, mirror, plan)
     assert (manager.active_path("libraries") / "approved/catalog.csv").is_file()
     assert manager.rollback("libraries")["baseline"]
+
+
+def test_managed_elmer_update_keeps_profiles_and_installs_side_by_side(deployment):
+    from elmerstudio.core import solvers
+
+    manager, mirror = deployment
+    profiles = Path(solvers.data_dir()) / "solver-profiles.json"
+    profiles.parent.mkdir()
+    profile_data = b'{"schema":1,"active":{"elmer":"external"}}'
+    profiles.write_bytes(profile_data)
+    check = "bin/ElmerSolver.exe" if os.name == "nt" else "bin/ElmerSolver"
+    release = "99.1.0"
+    native_archive = archive({check: "synthetic portable executable path"})
+    source = "https://example.invalid/elmer/"
+    manifest = {"schema": 1, "distributions": [{
+        "name": "elmer", "version": release, "build": "fixture", "title": "Synthetic Elmer fixture",
+        "provenance": "in-memory synthetic qualification fixture", "license": "GPL-2.0-or-later",
+        "source": source, "build_source": source, "url": source, "check": [check],
+        "platforms": {solvers.platform_key(): {
+            "file": "elmer.zip", "size": len(native_archive), "unpacked_limit": 8192,
+            "sha256": digest(native_archive), "architecture": "x86_64",
+            "abi": "Windows" if os.name == "nt" else "glibc", "mpi": "none",
+        }},
+    }]}
+    mirror.release("solver", release, archive({"solver.json": json.dumps(manifest), "elmer.zip": native_archive}))
+    plan = stage(manager, mirror, "solver")
+    activate(manager, mirror, plan)
+    installed = list((profiles.parent / "solvers" / "elmer").glob(f"{release}-*"))
+    assert len(installed) == 1 and (installed[0] / check).is_file()
+    assert manager.active_path("solver").is_dir()
+    assert manager.rollback("solver")["baseline"]
+    assert (installed[0] / check).is_file()
+    assert profiles.read_bytes() == profile_data
+
+
+def test_two_processes_stage_the_same_release(deployment):
+    manager, mirror = deployment
+    mirror.release("documentation", "3.0", archive({"index.html": "update"}))
+    plan = manager.plan("stable", "documentation", mirror.path)
+    command = [sys.executable, "-m", "elmerstudio", "updates", "--root", str(manager.root),
+               "stage", "stable", "documentation", "--source", str(mirror.path), "--approve", plan.approval]
+    children = [subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.PIPE) for _ in range(2)]
+    try:
+        for child in children:
+            stdout, stderr = child.communicate(timeout=60)
+            assert child.returncode == 0, stderr.decode(errors="replace")
+            assert json.loads(stdout)["approval"] == plan.approval
+    finally:
+        for child in children:
+            if child.poll() is None:
+                child.kill()
+                child.wait(timeout=10)
+    activate(manager, mirror, plan)
+    assert list((manager.root / "slots").iterdir()) == [manager._slot(plan.approval)]

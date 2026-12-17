@@ -1,7 +1,7 @@
 """Desktop controls for explicitly approved updates."""
 from __future__ import annotations
 
-from PySide6.QtWidgets import (QComboBox, QDialog, QFileDialog, QFormLayout, QHBoxLayout, QLineEdit,
+from PySide6.QtWidgets import (QComboBox, QDialog, QFileDialog, QFormLayout, QHBoxLayout, QInputDialog, QLineEdit,
                                QMessageBox, QPlainTextEdit, QProgressBar, QPushButton, QVBoxLayout)
 
 from ..core.update_manager import UpdateManager
@@ -37,7 +37,7 @@ class UpdateDialog(QDialog):
         layout.addLayout(fields)
         self.details = QPlainTextEdit()
         self.details.setReadOnly(True)
-        self.details.setPlaceholderText("Enroll a channel's trust root with the update CLI, then check an approved mirror.")
+        self.details.setPlaceholderText("Enroll a trusted channel root, then check an approved mirror.")
         layout.addWidget(self.details)
         self.progress = QProgressBar()
         self.progress.hide()
@@ -50,6 +50,7 @@ class UpdateDialog(QDialog):
             actions.addWidget(control)
             return control
 
+        self.enroll = button("Enroll trust root…", self.enroll_root)
         self.check = button("Check", self.check_release)
         self.stage = button("Stage", self.stage_release)
         self.activate = button("Activate", self.activate_release)
@@ -57,7 +58,7 @@ class UpdateDialog(QDialog):
         self.cancel = button("Cancel operation", self.stop)
         self.close_button = button("Close", self.reject)
         layout.addLayout(actions)
-        self.inputs = (self.channel, self.component, self.source, browse)
+        self.inputs = (self.channel, self.component, self.source, browse, self.enroll)
         self.channel.currentTextChanged.connect(self.reset)
         self.component.currentTextChanged.connect(self.reset)
         self.source.textChanged.connect(self.reset)
@@ -67,6 +68,18 @@ class UpdateDialog(QDialog):
         folder = QFileDialog.getExistingDirectory(self, "Verified offline update mirror")
         if folder:
             self.source.setText(folder)
+
+    def enroll_root(self):
+        channel = self.channel.currentText()
+        path, _ = QFileDialog.getOpenFileName(self, "Choose the independently obtained TUF root", "",
+                                              "TUF root metadata (*.json)")
+        if not path:
+            return
+        fingerprint, accepted = QInputDialog.getText(self, f"Enroll {channel} trust",
+                                                      "Independently verified root SHA-256")
+        if accepted:
+            self._start(lambda cancel, progress: self.manager.trust(channel, path, fingerprint.strip().lower()),
+                        lambda result: self.details.setPlainText(f"Enrolled the {result['channel']} trust root."))
 
     def selection(self):
         return self.channel.currentText(), self.component.currentText(), self.source.text().strip()
