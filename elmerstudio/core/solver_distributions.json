@@ -1,0 +1,69 @@
+{
+  "schema": 1,
+  "distributions": [
+    {
+      "name": "elmer",
+      "title": "Elmer FEM",
+      "version": "26.2.1",
+      "build": "1",
+      "license": "GPL-2.0-or-later",
+      "platforms": {
+        "windows-x64": {
+          "file": "elmerfem-26.2.1-windows-x86_64.tar.gz",
+          "size": 45492588,
+          "sha256": "fc28206ea4c131fcf753e754a1838796d1e29f7fca26467df64731ec837472d8",
+          "architecture": "x86_64",
+          "abi": "Windows",
+          "mpi": "none",
+          "unpacked_limit": 1073741824
+        },
+        "windows-arm64": {
+          "file": "elmerfem-26.2.1-windows-x86_64.tar.gz",
+          "size": 45492588,
+          "sha256": "fc28206ea4c131fcf753e754a1838796d1e29f7fca26467df64731ec837472d8",
+          "architecture": "x86_64",
+          "abi": "Windows",
+          "mpi": "none",
+          "unpacked_limit": 1073741824
+        },
+        "linux-x86_64": {
+          "file": "elmerfem-26.2.1-linux-x86_64.tar.gz",
+          "size": 39266919,
+          "min_glibc": "2.35",
+          "sha256": "be9065744447d4e44aac6cab653ad221f071cb37569181bd4fd910ed72973776",
+          "architecture": "x86_64",
+          "abi": "glibc",
+          "mpi": "none",
+          "unpacked_limit": 1073741824
+        },
+        "linux-aarch64": {
+          "file": "elmerfem-26.2.1-linux-arm64.tar.gz",
+          "size": 33443779,
+          "min_glibc": "2.35",
+          "sha256": "5e0130d4f47717dcf1d421a41c0b9b26a312c43471b59f85d488eb8a106c2c1d",
+          "architecture": "aarch64",
+          "abi": "glibc",
+          "mpi": "none",
+          "unpacked_limit": 1073741824
+        },
+        "macos-arm64": {
+          "file": "elmerfem-26.2.1-macos-arm64.tar.gz",
+          "size": 31809789,
+          "sha256": "334ee334479f677776348cad43836706bbd6b369f2dd457ae27f788160d95f61",
+          "architecture": "aarch64",
+          "abi": "macOS",
+          "mpi": "supplied by distribution; verify launcher",
+          "unpacked_limit": 1073741824
+        }
+      },
+      "url": "https://github.com/AltElmer/elmer-portable/releases/download/v26.2.1-1/",
+      "check": [
+        "bin/ElmerSolver.exe",
+        "bin/ElmerSolver"
+      ],
+      "provenance": "AltElmer portable build of the unmodified ElmerCSC release",
+      "source": "https://github.com/ElmerCSC/elmerfem/tree/release-26.2.1",
+      "build_source": "https://github.com/AltElmer/elmer-portable/tree/v26.2.1-1"
+    }
+  ]
+}

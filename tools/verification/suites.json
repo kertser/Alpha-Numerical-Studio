@@ -6,6 +6,8 @@
       "tests/test_asset_integrity.py",
       "tests/test_alpha_migration.py",
       "tests/test_recent_projects.py",
+      "tests/test_solvers.py",
+      "tests/test_solver_manager.py",
       "tests/test_optical_exposure.py",
       "tests/test_particles.py::test_parquet_export_round_trip",
       "tests/test_optics.py::test_beer_lambert_volume_estimator_zero_absorption",

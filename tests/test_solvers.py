@@ -39,6 +39,7 @@ def fake(tmp_path, monkeypatch):
            "platforms": {plat: {"file": "fake.tar.gz", "size": len(blob), "sha256": hashlib.sha256(blob).hexdigest()}}}
     monkeypatch.setitem(S.PACKAGES, "fake", pkg)
     monkeypatch.setenv("ELMERSTUDIO_DATA", str(tmp_path / "data"))
+    monkeypatch.setenv("ALPHA_NUMERICAL_DATA", str(tmp_path / "data"))
     monkeypatch.setenv("ELMERSTUDIO_BUNDLE", str(bundle))
     return pkg, bundle, blob
 
@@ -117,6 +118,10 @@ def test_download_is_checked(fake, monkeypatch):
     # a server sending something else is refused
     plat = S.platform_key()
     monkeypatch.setitem(pkg["platforms"][plat], "sha256", "1" * 64)
+    with pytest.raises(S.SolverError, match="contains existing data"):
+        S.install("fake")
+    assert os.path.exists(root)
+    monkeypatch.setitem(pkg, "build", "another-build")
     with pytest.raises(S.SolverError, match="does not match"):
         S.install("fake")
 

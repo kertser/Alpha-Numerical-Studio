@@ -22,7 +22,7 @@ from .blocks import analyse
 from .case import FoamPlan, FoamRefusal, check_model, plan_case, time_name, write_case, write_fields
 from .convert import Converter
 from .dialect import OPENCFD
-from .install import FoamInstall, find_openfoam
+from .install import FoamInstall
 from .polymesh import PolyMesh, topology
 
 TIMEOUT = float(os.environ.get("ELMERSTUDIO_FOAM_TIMEOUT", "3600"))   # seconds per OpenFOAM command
@@ -331,7 +331,8 @@ class FoamStudy:
 
     def __init__(self, r, inst: FoamInstall | None = None):
         self.r = r
-        self.inst = inst or find_openfoam()
+        from ...solver_manager import SolverManager
+        self.inst = inst or getattr(r, "foam", None) or SolverManager().resolve("openfoam")
         self.proc = None
         self.case = None
 
@@ -364,6 +365,8 @@ class FoamStudy:
         plan = [[c for c in order if c in step_components(r.model, step)] for step in steps]
         total = max(1, len(combos) * sum(len(p) for p in plan))
         self.job, t_start = 0, time.time()
+        from ...solver_runtime import foam_health
+        self.runtime = foam_health(self.inst)
         r.emit("message", f"Solver backend: {self.inst.describe()}")
         for vi, combo in enumerate(combos):
             overrides = dict(combo) if combo else None
@@ -544,6 +547,7 @@ class FoamStudy:
 
     def _meta(self, P, step, layout, pm, rs, status, diagnostics, combo, val, pname, vi, si, t_start) -> dict:
         from ... import units
+        from ...solver_runtime import environment
         r = self.r
         meta = {"kind": step.kind, "times": [], "freqs": [], "neig": 0, "warnings": [],
                 "physics": [ph.tag for ph in r.model.component.children if ph.kind == f"physics.{P.physics}"],
@@ -554,6 +558,12 @@ class FoamStudy:
                          "simple_converged": rs.simple_converged,
                          "continuity": max((c for _s, c in rs.continuity), default=None)},
                 "convergence": {"tol": P.tol, "maxit": P.maxit, "lin_tol": P.lin_tol, "lin_maxit": P.lin_maxit}}
+        runtime = getattr(self, "runtime", {})
+        meta["computational_environment"] = environment(
+            "openfoam", ownership="host-managed", version=runtime.get("version") or self.inst.version,
+            executable=self.inst.dialect.command(P).split()[0], execution=self.inst.kind,
+            family=self.inst.dialect.family, mpi_abi=runtime.get("mpi_abi"), mpi_version=runtime.get("mpi_version"),
+            processes=P.nproc)
         meta["selections"] = {n.tag: list(n.selection.entities) for n in r.model.root.walk()
                               if n.selection is not None and n.selection.named}
         for tag, (_lvl, ents) in getattr(layout.geo, "named", {}).items():

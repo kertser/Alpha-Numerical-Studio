@@ -23,6 +23,7 @@ package = Path(elmerstudio.__file__).resolve()
 assert package.is_relative_to(Path(sysconfig.get_path("purelib")).resolve()), package
 assert (package.parent / "brand.webp").is_file()
 assert (package.parent / "core" / "optical_kernel.cpp").is_file()
+assert (package.parent / "core" / "solver_distributions.json").is_file()
 assert (package.parent / "core" / "cad" / "capacitance_two_balls.step").is_file()
 print(dist.version, package)
 """], cwd=scratch, check=True)

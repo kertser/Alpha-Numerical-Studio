@@ -116,10 +116,10 @@ def test_bad_export_kind_is_rejected_before_any_solve(monkeypatch):
     solve, and as exit 3 on a runner without Elmer)."""
     from elmerstudio.core import headless
 
-    def _no_solve():
-        raise AssertionError("find_elmer was called: --export was validated after solving")
+    def _no_solve(*args, **kwargs):
+        raise AssertionError("solver resolution was called: --export was validated after solving")
 
-    monkeypatch.setattr(headless, "find_elmer", _no_solve)
+    monkeypatch.setattr(headless.SolverManager, "resolve", _no_solve)
     assert headless.run_headless(["--example", "capacitor", "--export", "badkind:out.csv"]) == 2
 
 

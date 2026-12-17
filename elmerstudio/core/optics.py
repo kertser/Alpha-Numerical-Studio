@@ -1067,6 +1067,8 @@ def solve(case: Case, *, cancel=lambda: False, progress=lambda done, total: None
                           "flux": "W/m^2", "wavelength": "nm", "coordinates": "m"},
                 "representation": "piecewise-constant volume averages; not pointwise radiance",
                 "uncertainty": "standard error of independent batches; excludes geometry/discretization error"}
+    from .solver_runtime import optical_environment
+    metadata["computational_environment"] = optical_environment()
     result = OpticalResult(m, np.array(records), np.array(surface_records), np.array(balances),
                            np.array(event_records), metadata, np.array(histories), np.array(grid_records))
     if paths is not None:

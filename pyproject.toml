@@ -27,6 +27,9 @@ Repository = "https://github.com/kertser/Alpha-Numerical-Studio"
 [project.gui-scripts]
 alpha-numerical-studio = "elmerstudio.app:main"
 
+[project.scripts]
+alpha-numerical-solvers = "elmerstudio.solver_cli:main"
+
 [project.optional-dependencies]
 optical-agent = ["mcp>=1.30,<2"]
 
@@ -39,4 +42,4 @@ version = {attr = "elmerstudio.PACKAGE_VERSION"}
 [tool.setuptools.package-data]
 elmerstudio = ["brand.webp"]
 # the STEP file of the capacitance example and tutorial
-"elmerstudio.core" = ["cad/*.step", "optical_kernel.cpp"]
+"elmerstudio.core" = ["cad/*.step", "optical_kernel.cpp", "solver_distributions.json"]

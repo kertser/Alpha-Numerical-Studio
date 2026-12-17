@@ -40,6 +40,8 @@ from ..core.results import Solution, compatible_units
 from ..core.sif import SifError, build_sif
 from ..core.backends import study_backend
 from ..core.study_runner import StudyCancelled, StudyRunner
+from ..core.solver_manager import SolverManager
+from ..core.solver_storage import SolverError
 from . import icons, theme
 from .graphics import GraphicsView
 from .material_browser import MaterialBrowser
@@ -113,16 +115,6 @@ class Job(QThread):
             self.failed.emit(str(exc), traceback.format_exc())
 
 
-def _own_elmer_unavailable() -> str | None:
-    """Why Compute cannot install Alpha-Numerical Studio's own Elmer on this computer (None: it can, on first Compute)."""
-    from ..core import solvers
-    try:
-        why = solvers.obtainable(solvers.pin("elmer"))
-    except solvers.SolverError as e:
-        why = str(e)
-    return f"{why}: set an Elmer installation folder in File > Preferences" if why else None
-
-
 def _caps_text(inst) -> str:
     """One line on the optional Elmer features this installation has."""
     from ..core.elmer import capabilities, parallel_problem
@@ -172,7 +164,10 @@ class MainWindow(QMainWindow):
     def __init__(self, open_path: str | None = None, show_new=True, elmer_home=None, *, settings=None):
         super().__init__()
         self.qs = QSettings(APP_ID, APP_ID) if settings is None else settings
-        self.inst = find_elmer(elmer_home or self.qs.value("elmer_home") or None)
+        self._solver_override = elmer_home
+        self.solver_manager = SolverManager()
+        self._solver_errors = {}
+        self.inst = self._resolve_solver("elmer")
         self.model: Model = B.new_model(None)
         self.workdir = project.new_workdir()
         self.file_path: str | None = None
@@ -234,10 +229,8 @@ class MainWindow(QMainWindow):
             own = " (Alpha-Numerical Studio's own)" if self.inst.source == "own" else ""
             self.messages.add(f"Elmer found{own}: {self.inst.solver}" + (f"  [{v}]" if v else ""))
         else:
-            from ..core import elmer as _elmer
-            why = f" ({_elmer.OWN_PROBLEM})" if _elmer.OWN_PROBLEM else ""
-            self.messages.add(f"Elmer FEM is unavailable{why}. FEM studies can use a configured installation "
-                              "or install the pinned solver on Compute. Ray Tracing runs independently.")
+            why = self._solver_errors.get("elmer") or "No compatible installation was discovered."
+            self.messages.add(f"Elmer FEM is unavailable: {why} Use File > Solver Manager to select or install it.")
         self._startup = (open_path, show_new)
         QTimer.singleShot(0, self._after_start)
 
@@ -305,6 +298,7 @@ class MainWindow(QMainWindow):
         a("mesh_build", "Build\nMesh", "mesh", self.build_mesh)
         a("compute", "Compute", "compute", self.compute, "Ctrl+=")
         a("stop", "Stop", "stop", self.stop_job)
+        a("solvers", "Solver Manager…", "preferences", self.open_solver_manager)
         a("prefs", "Preferences...", "preferences", self.preferences)
         a("help", "Help", "help", self.context_help, "F1", tip="Help on the selected node")
         a("docs", "Documentation", "help", self.open_docs, "Ctrl+F1", tip="The documentation's front page")
@@ -372,6 +366,7 @@ class MainWindow(QMainWindow):
             act.triggered.connect(lambda _=False, k=key: self.open_example(k))
         fm.addAction(self.act["export_case"])
         fm.addSeparator()
+        fm.addAction(self.act["solvers"])
         fm.addAction(self.act["prefs"])
         fm.addSeparator()
         fm.addAction(self.act["help"])
@@ -627,7 +622,7 @@ class MainWindow(QMainWindow):
         g = t.add_group("Elmer Solver")
         g.add_large(self._a("show_sif2", "Show Elmer\nInput File", "sif", self.show_sif))
         g.add_large(self._a("export_case2", "Export Elmer\nCase", "export", self.export_case))
-        g.add_large(self._a("prefs2", "Elmer\nInstallation", "preferences", self.preferences))
+        g.add_large(self._a("prefs2", "Solver\nManager", "preferences", self.open_solver_manager))
 
         # --- contextual tab of the selected plot group (named after it, as in COMSOL)
         t = r.add_tab("Plot Group")
@@ -925,12 +920,21 @@ class MainWindow(QMainWindow):
                                           "to the plane's sketch"))
         self._set_avail(self.act["add_comp"], None)
 
+    def _resolve_solver(self, kind):
+        try:
+            value = self.solver_manager.resolve(kind, path=self._solver_override if kind == "elmer" else None,
+                                                legacy=self.qs.value("elmer_home") if kind == "elmer" else None)
+        except SolverError as exc:
+            self._solver_errors[kind] = str(exc)
+            return None
+        self._solver_errors.pop(kind, None)
+        return value
+
     @property
     def foam(self):
         """The OpenFOAM installation (looked up once; None when there is none)."""
         if not hasattr(self, "_foam"):
-            from ..core.backends.openfoam.install import find_openfoam
-            self._foam = find_openfoam()
+            self._foam = self._resolve_solver("openfoam")
         return self._foam
 
     def foam_unavailable(self, study: Node) -> str | None:
@@ -940,7 +944,7 @@ class MainWindow(QMainWindow):
             return None
         why = check_model(self.model, study)
         if why is None and self.foam is None:
-            why = "OpenFOAM was not found: set OPENFOAM_ROOT to its installation"
+            why = self._solver_errors.get("openfoam") or "OpenFOAM was not found. Select it in File > Solver Manager."
         return why
 
     @property
@@ -2225,7 +2229,7 @@ class MainWindow(QMainWindow):
             if not optics_physics(self.model, step):
                 return "Enable a Ray Optics interface in the Ray Tracing step."
         if backend == "elmer" and self.inst is None:
-            return _own_elmer_unavailable()
+            return self._solver_errors.get("elmer") or "Select an Elmer installation in File > Solver Manager."
         return None
 
     def action_unavailable(self, node, action):
@@ -3410,8 +3414,13 @@ class MainWindow(QMainWindow):
                 self.messages.add(f"{study.label}: OpenCourant backend: {why}", "error")
                 QMessageBox.warning(self, APP_NAME, f"{study.label} cannot be computed with OpenCourant:\n\n{why}")
                 return
-        elif backend == "elmer" and self.inst is None and not self.install_own_elmer():
+        elif backend == "elmer" and self.inst is None:
+            why = self._solver_errors.get("elmer") or "Elmer was not found. Select it in File > Solver Manager."
+            self.messages.add(why, "error", node=study)
+            if not self.no_modal:
+                self.open_solver_manager()
             return
+        foam_installation = self.foam if backend == "openfoam" else None
         self.dock_mat.hide()
         model_snapshot = Model.from_dict(json.loads(json.dumps(self.model.to_dict())))
         rev = self.rev
@@ -3430,7 +3439,8 @@ class MainWindow(QMainWindow):
         holder = {}
 
         def work(emit):
-            r = StudyRunner(model_snapshot, st_snap, self.workdir, self.inst, on_event=emit, mesh_cache=mesh_cache)
+            r = StudyRunner(model_snapshot, st_snap, self.workdir, self.inst, on_event=emit, mesh_cache=mesh_cache,
+                            foam=foam_installation)
             holder["runner"] = r
             self.job.runner = r
             return r.run()
@@ -4110,43 +4120,15 @@ class MainWindow(QMainWindow):
         self.geo_stale = self.mesh_stale = True
         self.tree.refresh()
 
-    def install_own_elmer(self) -> bool:
-        """Install Alpha-Numerical Studio's own pinned Elmer (downloading it when this build carries no copy), with progress."""
-        from ..core import elmer as _elmer
-        from ..core import solvers
-        try:
-            p = solvers.pin("elmer")
-        except solvers.SolverError as e:
-            QMessageBox.warning(self, APP_NAME, f"Elmer cannot be installed on this computer:\n\n{e}")
-            return False
-        dlg = None
-        if not self.no_modal:
-            dlg = QProgressDialog(f"Installing {p.label} ({p.size / 2**20:.0f} MiB, checked against its pinned "
-                                  f"SHA-256)...", "", 0, 100, self)
-            dlg.setWindowTitle(APP_NAME)
-            dlg.setCancelButton(None)
-            dlg.setMinimumDuration(0)
-            dlg.setWindowModality(Qt.WindowModal)
-            dlg.show()
-            QApplication.processEvents()
+    def open_solver_manager(self):
+        from .solver_manager import SolverManagerDialog
 
-        def progress(done, total):
-            if dlg is not None:
-                dlg.setValue(int(100 * done / max(total, 1)))
-                QApplication.processEvents()
-        self.messages.add(f"Installing {p.label} into {p.home()}")
-        inst = _elmer.own_elmer(allow_download=True, progress=progress)
-        if dlg is not None:
-            dlg.close()
-        if inst is None:
-            why = _elmer.OWN_PROBLEM or "unknown error"
-            self.messages.add(f"Elmer could not be installed: {why}", "error")
-            QMessageBox.warning(self, APP_NAME, f"Elmer could not be installed:\n\n{why}\n\n"
-                                                "Set an existing Elmer installation in File > Preferences instead.")
-            return False
-        self.inst = inst
-        self.messages.add(f"Elmer installed (Alpha-Numerical Studio's own): {inst.solver} {elmer_version(inst)}")
-        return True
+        dialog = SolverManagerDialog(self.solver_manager, self)
+        dialog.exec()
+        self.inst = self._resolve_solver("elmer")
+        if hasattr(self, "_foam"):
+            del self._foam
+        self.update_actions()
 
     def preferences(self):
         dlg = QDialog(self)
@@ -4158,7 +4140,7 @@ class MainWindow(QMainWindow):
         # Keep automatic discovery and command-line overrides out of the persisted preference.
         saved_home = self.qs.value("elmer_home") or ""
         le = QLineEdit(saved_home)
-        le.setPlaceholderText("empty: automatic discovery, including the bundled solver")
+        le.setPlaceholderText("Legacy Elmer preference used when no Solver Manager profile is active")
         b = QPushButton("Browse...")
         b.clicked.connect(lambda: (lambda d: d and le.setText(d))(QFileDialog.getExistingDirectory(dlg, "Elmer installation folder")))
         det = QPushButton("Detect")
@@ -4265,10 +4247,10 @@ class MainWindow(QMainWindow):
                     QMessageBox.warning(self, APP_NAME, "ElmerSolver was not found in that folder. "
                                         "The previous preference is unchanged.")
                 else:
-                    self.inst = inst
                     self.qs.setValue("elmer_home", path)
-                    if inst:
-                        self.messages.add(f"Elmer: {inst.solver} {elmer_version(inst)}; {_caps_text(inst)}")
+                    self.inst = self._resolve_solver("elmer")
+                    if self.inst:
+                        self.messages.add(f"Elmer: {self.inst.solver} {elmer_version(self.inst)}; {_caps_text(self.inst)}")
                     self.update_actions()
             from ..core.backends.nastran.install import find_nastran
             nas = find_nastran(le_nas.text().strip() or None)

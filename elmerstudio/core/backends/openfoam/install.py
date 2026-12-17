@@ -15,6 +15,7 @@ from __future__ import annotations
 import glob
 import os
 import re
+import shlex
 import shutil
 import signal
 import subprocess
@@ -61,10 +62,12 @@ class FoamInstall:
         return FOUNDATION if re.fullmatch(r"(?:1[3-9]|[2-9]\d)", self.version) else OPENCFD
 
     def env(self) -> dict:
-        env = dict(os.environ)
+        from ...elmer import _host_environ
+
+        env = _host_environ()
         if self.kind == "msys":
             env.update({"MSYSTEM": "MSYS", "HOME": "/home/ofuser", "CHERE_INVOKING": "1"})
-        for k in ("WM_PROJECT_DIR", "FOAM_APPBIN", "FOAM_LIBBIN"):   # a sourced environment of another install
+        for k in ("WM_PROJECT_DIR", "FOAM_APPBIN", "FOAM_LIBBIN", "BASH_ENV", "ENV"):
             env.pop(k, None)
         return env
 
@@ -87,10 +90,19 @@ class FoamInstall:
         """bash -lc "source etc/bashrc; cd <case>; exec <command>": the exit code is the command's, and the
         command's process id goes to .foam_pid so that Stop can kill it inside WSL."""
         c = self.posix_path(case).replace("'", "'\\''")
-        inner = f"source '{self.bashrc}' >/dev/null 2>&1; cd '{c}' || exit 97; echo $$ > .foam_pid; exec {command}"
+        inner = f"{self.source_command()}; cd '{c}' || exit 97; echo $$ > .foam_pid; exec {command}"
+        return self.shell_argv(inner)
+
+    def source_command(self) -> str:
+        return f"source {shlex.quote(self.bashrc)} >/dev/null || exit 96"
+
+    def shell_argv(self, script: str) -> list[str]:
+        if self.kind == "msys":
+            return [self.bash, "-lc", script]
+        options = ["--noprofile", "--norc", "-c", script]
         if self.kind == "wsl":
-            return [self.bash, "-e", "bash", "-lc", inner]
-        return [self.bash, "-lc", inner]
+            return [self.bash, "-e", "bash", *options]
+        return [self.bash, *options]
 
     def popen_kwargs(self) -> dict:
         if os.name == "nt":
@@ -171,10 +183,11 @@ def _wsl_tree(root: str | None = None) -> FoamInstall | None:
         return None
     key = root or ""
     if key not in _WSL:
-        probe = f"ls -d {root}/etc/bashrc" if root else "ls -d /usr/lib/openfoam/openfoam*/etc/bashrc /opt/openfoam*/etc/bashrc"
+        probe = (f"test -f {shlex.quote(root + '/etc/bashrc')} && printf '%s\\n' {shlex.quote(root + '/etc/bashrc')}"
+                 if root else "ls -d /usr/lib/openfoam/openfoam*/etc/bashrc /opt/openfoam*/etc/bashrc 2>/dev/null")
         try:
-            r = subprocess.run([wsl, "-e", "bash", "-lc", probe + " 2>/dev/null"], capture_output=True, text=True,
-                               timeout=60, creationflags=_NOWIN)
+            r = subprocess.run([wsl, "-e", "bash", "--noprofile", "--norc", "-c", probe], capture_output=True,
+                               text=True, timeout=12, creationflags=_NOWIN)
             rcs = sorted((ln.strip() for ln in r.stdout.splitlines() if ln.strip().endswith("/etc/bashrc")), reverse=True)
         except (OSError, subprocess.SubprocessError):
             rcs = []
@@ -201,18 +214,28 @@ def _candidates() -> list[str]:
     return c
 
 
-def find_openfoam(preferred: str | None = None) -> FoamInstall | None:
+def probe_openfoam(root: str) -> FoamInstall | None:
+    if root == "wsl" or root.startswith("wsl:"):
+        return _wsl_tree(root[4:] or None)
+    if not os.path.isdir(root):
+        return None
+    return _windows_tree(root) if os.name == "nt" else _linux_tree(root)
+
+
+def discover_openfoam(preferred: str | None = None):
     seen = set()
-    for root in ([preferred] if preferred else []) + _candidates():
-        if not root or root in seen:
+    for root in ([preferred] if preferred else []) + _candidates() + (["wsl"] if os.name == "nt" else []):
+        if not root:
             continue
-        seen.add(root)
-        if root.lower().startswith("wsl"):
-            inst = _wsl_tree(root.split(":", 1)[1] if ":" in root else None)
-        elif not os.path.isdir(root):
-            continue
-        else:
-            inst = _windows_tree(root) if os.name == "nt" else _linux_tree(root)
+        inst = probe_openfoam(root)
         if inst is not None:
-            return inst
-    return _wsl_tree() if os.name == "nt" else None
+            key = (inst.kind, inst.root if inst.kind == "wsl" else os.path.normcase(os.path.realpath(inst.root)))
+            if key not in seen:
+                seen.add(key)
+                yield inst
+
+
+def find_openfoam(preferred: str | None = None, *, fallback=True) -> FoamInstall | None:
+    if not fallback:
+        return probe_openfoam(preferred) if preferred else None
+    return next(discover_openfoam(preferred), None)
