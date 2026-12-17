@@ -161,6 +161,24 @@ def test_processes_share_the_same_install_transaction(tmp_path):
     assert json.loads(stdout)["installed"] == json.loads(two.stdout)["installed"]
 
 
+def test_process_exit_releases_lock_and_retry_recovers(tmp_path):
+    archive, manifest, _ = fake_distribution(tmp_path)
+    manager = SolverManager(tmp_path / "data")
+    script = """
+import os, sys
+from elmerstudio.core.solver_manager import SolverManager
+SolverManager(sys.argv[1]).install(archive=sys.argv[2], manifest=sys.argv[3], progress=lambda *_: os._exit(42))
+"""
+    result = subprocess.run([sys.executable, "-c", script, str(manager.data), str(archive), str(manifest)],
+                            cwd=Path(__file__).resolve().parents[1], timeout=30, capture_output=True, text=True)
+    assert result.returncode == 42, result.stderr
+    home = Path(manager.distribution(manifest=manifest).home(manager.data))
+    assert not home.exists()
+    assert list(home.parent.glob(f".{home.name}.stage-*"))
+    assert Path(manager.install(archive=archive, manifest=manifest)).exists()
+    assert not list(home.parent.glob(f".{home.name}.stage-*"))
+
+
 def test_mpi_family_mismatch_has_actionable_diagnostic(monkeypatch):
     inst = elmer.ElmerInstall("/opt/test", "/opt/test/bin", "/opt/test/bin/ElmerSolver",
                               solver_mpi="/opt/test/bin/ElmerSolver_mpi", mpiexec="/opt/mpich/bin/mpiexec")

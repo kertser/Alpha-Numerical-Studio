@@ -9,6 +9,9 @@ from PySide6.QtWidgets import (QComboBox, QDialog, QFileDialog, QHBoxLayout, QHe
                                QLabel, QMessageBox, QPlainTextEdit, QProgressBar, QPushButton,
                                QTableWidget, QTableWidgetItem, QVBoxLayout)
 
+from ..core import solvers
+from ..core.solver_storage import SolverError
+
 
 class _Task(QThread):
     result = Signal(object)
@@ -74,6 +77,7 @@ class SolverManagerDialog(QDialog):
         installation = QHBoxLayout()
         installation.addWidget(QLabel("Elmer distributions"))
         button(installation, "Install verified archive…", self.offline)
+        button(installation, "Install from manifest…", self.custom_archive)
         button(installation, "Download approved build…", self.online)
         installation.addStretch(1)
         layout.addLayout(installation)
@@ -215,6 +219,30 @@ class SolverManagerDialog(QDialog):
         archive, _ = QFileDialog.getOpenFileName(self, "Verified Elmer archive", "", "Solver archives (*.tar.gz *.zip *.tar.xz *.tar.bz2 *.tar)")
         if archive:
             self._install(archive=archive)
+
+    def custom_archive(self):
+        manifest, _ = QFileDialog.getOpenFileName(self, "Operator-approved Elmer manifest", "", "JSON (*.json)")
+        if not manifest:
+            return
+        try:
+            entries = [entry for entry in solvers.load_manifest(manifest)
+                       if entry["name"] == "elmer" and solvers.platform_key() in entry["platforms"]]
+        except SolverError as exc:
+            self.output.setPlainText(str(exc))
+            return
+        if not entries:
+            self.output.setPlainText("This manifest does not describe an Elmer build for this host.")
+            return
+        versions = {f"{entry['version']} ({entry['build']})": entry for entry in entries}
+        selection = next(iter(versions))
+        if len(versions) > 1:
+            selection, ok = QInputDialog.getItem(self, "Manifest builds", "Version and build", list(versions), 0, False)
+            if not ok:
+                return
+        entry = versions[selection]
+        archive, _ = QFileDialog.getOpenFileName(self, "Verified Elmer archive", "", "Solver archives (*.tar* *.zip)")
+        if archive:
+            self._install(archive=archive, manifest=manifest, version=entry["version"], build=entry["build"])
 
     def online(self):
         try:

@@ -65,6 +65,14 @@ class FoamInstall:
         from ...elmer import _host_environ
 
         env = _host_environ()
+        if self.kind == "linux":
+            previous = [os.path.abspath(env[key]) for key in ("WM_PROJECT_DIR", "FOAM_APPBIN", "FOAM_LIBBIN")
+                        if env.get(key) and os.path.isabs(env[key])]
+            for key in ("PATH", "LD_LIBRARY_PATH"):
+                if key in env and previous:
+                    env[key] = os.pathsep.join(path for path in env[key].split(os.pathsep)
+                                               if not any(path == base or path.startswith(base + os.sep)
+                                                          for base in previous))
         if self.kind == "msys":
             env.update({"MSYSTEM": "MSYS", "HOME": "/home/ofuser", "CHERE_INVOKING": "1"})
         for k in ("WM_PROJECT_DIR", "FOAM_APPBIN", "FOAM_LIBBIN", "BASH_ENV", "ENV"):

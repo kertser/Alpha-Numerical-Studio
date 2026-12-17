@@ -367,6 +367,8 @@ class FoamStudy:
         self.job, t_start = 0, time.time()
         from ...solver_runtime import foam_health
         self.runtime = foam_health(self.inst)
+        if self.runtime.get("version"):
+            self.inst.version = self.runtime["version"]
         r.emit("message", f"Solver backend: {self.inst.describe()}")
         for vi, combo in enumerate(combos):
             overrides = dict(combo) if combo else None

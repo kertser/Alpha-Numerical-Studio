@@ -1,6 +1,7 @@
 """Transactional filesystem primitives for the solver-managed data directory."""
 from __future__ import annotations
 
+import errno
 import json
 import os
 import re
@@ -81,6 +82,8 @@ class FileLock:
                     lock()
                     return self
                 except OSError as exc:
+                    if exc.errno not in (errno.EACCES, errno.EAGAIN, errno.EDEADLK):
+                        raise SolverError(f"Could not lock solver data at {self.path}: {exc}") from exc
                     if time.monotonic() >= deadline:
                         raise SolverError(f"Another process holds {self.path}. Wait for it to finish and retry.") from exc
                     time.sleep(0.1)

@@ -16,7 +16,8 @@ def save_result_evidence(window, solution, directory, *, render):
     try:
         if solution is None or solution.validity_label != "converged":
             raise ValueError("Expected a converged solution")
-        result = {"elements": int(window.mesh.stats["elements"])}
+        result = {"elements": int(window.mesh.stats["elements"]),
+                  "computational_environment": solution.meta.get("computational_environment")}
         field = solution.evaluate("T")
         result["temperature_K"] = {"minimum": float(field.min()), "maximum": float(field.max())}
         if render:
