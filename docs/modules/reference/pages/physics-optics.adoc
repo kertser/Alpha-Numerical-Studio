@@ -24,9 +24,9 @@ latexmath:[\frac{dP}{ds} = -(\mu_a+\mu_s)P + \mu_s\int p(\hat s\cdot\hat s')P'\,
 |===
 |Setting |Symbol |Unit |Default |Choices / type
 5+h|Exterior
-|Exterior +
+|[[physics-optics-field-exterior]]Exterior +
 _Ambient: rays travel straight through a homogeneous exterior between disjoint objects and re-enter them (voxel-accelerated); escaped power is counted at infinity_ | | |Void (rays leaving the model are escaped) |Void (rays leaving the model are escaped), Ambient medium (rays may re-enter other objects)
-|Exterior refractive index +
+|[[physics-optics-field-outside_index]]Exterior refractive index +
 _Index of the medium outside the meshed geometry_ | | |`+1+` |Text
 |===
 
@@ -45,22 +45,22 @@ latexmath:[\mu_t = \mu_a + \mu_s,\quad n(\lambda)]
 |===
 |Setting |Symbol |Unit |Default |Choices / type
 5+h|Optical Medium
-|Optical properties | | |From material |From material, User defined
-|Refractive index +
+|[[optics-medium-field-src]]Optical properties | | |From material |From material, User defined
+|[[optics-medium-field-n]]Refractive index +
 _Constant, table [[wavelength_nm, value], ...] or formula {"formula": ..., "range_nm": [lo, hi]} in lambda_um / lambda_nm. Never extrapolated. Use Table… to edit._ | | |`+1+` |Spectral (constant, wavelength table or formula)
-|Absorption coefficient +
+|[[optics-medium-field-absorption]]Absorption coefficient +
 _Constant, table [[wavelength_nm, value], ...] or formula {"formula": ..., "range_nm": [lo, hi]} in lambda_um / lambda_nm. Never extrapolated. Use Table… to edit._ | |`+1/m+` |`+0+` |Spectral (constant, wavelength table or formula)
-|Scattering coefficient +
+|[[optics-medium-field-scattering]]Scattering coefficient +
 _Constant, table [[wavelength_nm, value], ...] or formula {"formula": ..., "range_nm": [lo, hi]} in lambda_um / lambda_nm. Never extrapolated. Use Table… to edit._ | |`+1/m+` |`+0+` |Spectral (constant, wavelength table or formula)
-|Anisotropy factor g +
+|[[optics-medium-field-g]]Anisotropy factor g +
 _Constant, table [[wavelength_nm, value], ...] or formula {"formula": ..., "range_nm": [lo, hi]} in lambda_um / lambda_nm. Never extrapolated. Use Table… to edit._ | | |`+0+` |Spectral (constant, wavelength table or formula)
-|Extinction coefficient κ (instead of absorption) +
+|[[optics-medium-field-kappa]]Extinction coefficient κ (instead of absorption) +
 _Constant, table [[wavelength_nm, value], ...] or formula {"formula": ..., "range_nm": [lo, hi]} in lambda_um / lambda_nm. Never extrapolated. Use Table… to edit._ | | | |Spectral (constant, wavelength table or formula)
 5+h|Scattering
-|Phase function | | |Automatic (HG when g ≠ 0) |Automatic (HG when g ≠ 0), Isotropic, Henyey-Greenstein, Rayleigh, Tabulated density per steradian
-|Phase table [[cos θ, density/sr], ...] | | | |Text (multi-line)
+|[[optics-medium-field-phase]]Phase function | | |Automatic (HG when g ≠ 0) |Automatic (HG when g ≠ 0), Isotropic, Henyey-Greenstein, Rayleigh, Tabulated density per steradian
+|[[optics-medium-field-phase_table]]Phase table [[cos θ, density/sr], ...] | | | |Text (multi-line)
 5+h|Optical Medium
-|Data source | | | |Text (multi-line)
+|[[optics-medium-field-provenance]]Data source | | | |Text (multi-line)
 |===
 
 == Boundary features
@@ -76,28 +76,28 @@ Selection: Boundaries · Space dimensions: 3D · Physics ribbon › Boundaries, 
 |===
 |Setting |Symbol |Unit |Default |Choices / type
 5+h|Spectrum
-|Spectral provenance +
+|[[optics-surfsrc-field-spectral_basis]]Spectral provenance +
 _Weighted input is kept for reference. Declare physical spectra before applying any response._ | | |Undeclared |Undeclared, Physical radiant spectrum, Externally response-weighted (reference only)
-|Spectral representation | | |Sample at study wavelengths |Sample at study wavelengths, Discrete line weights, Integrate tabulated density
+|[[optics-surfsrc-field-spectrum_mode]]Spectral representation | | |Sample at study wavelengths |Sample at study wavelengths, Discrete line weights, Integrate tabulated density
 5+h|Power
-|Power specification | | |Total radiant flux |Total radiant flux, Radiant exitance (per emitting area), Band powers (one per study wavelength)
-|Power refers to +
+|[[optics-surfsrc-field-power_kind]]Power specification | | |Total radiant flux |Total radiant flux, Radiant exitance (per emitting area), Band powers (one per study wavelength)
+|[[optics-surfsrc-field-power_reference]]Power refers to +
 _For Automatic range or Explicit edges modes. Legacy studies retain their original normalization._ | | |Full source spectrum |Full source spectrum, Selected study interval
-|Total radiant flux | |`+W+` |`+1+` |Text
-|Radiant exitance | |`+W/m^2+` |`+1+` |Text
-|Band powers +
+|[[optics-surfsrc-field-power]]Total radiant flux | |`+W+` |`+1+` |Text
+|[[optics-surfsrc-field-exitance]]Radiant exitance | |`+W/m^2+` |`+1+` |Text
+|[[optics-surfsrc-field-band_powers]]Band powers +
 _Band-integrated powers, one per wavelength of the Ray Tracing step_ | |`+W+` |`+1+` |Text
-|Relative spectrum +
+|[[optics-surfsrc-field-spectrum]]Relative spectrum +
 _Relative spectral weight per nm (multiplied by the band widths when the study defines them), normalised over the study bands. Constant, table [[wavelength_nm, value], ...] or formula {"formula": ..., "range_nm": [lo, hi]} in lambda_um / lambda_nm. Never extrapolated. Use Table… to edit._ | | |`+1+` |Spectral (constant, wavelength table or formula)
 5+h|Spectrum
-|Monochromatic line +
+|[[optics-surfsrc-field-line_nm]]Monochromatic line +
 _Optional. This line must appear exactly in the study wavelength list._ | |`+nm+` | |Text
 5+h|Emission
-|Emits into domain +
+|[[optics-surfsrc-field-medium]]Emits into domain +
 _Domain number; may be blank on exterior faces (one adjacent domain); 0 emits outwards into the ambient exterior (Ray Optics > Exterior: Ambient)_ | | | |Text
-|Angular distribution | | |Lambertian |Lambertian, Normal (collimated), Collimated along a direction, Uniform in solid angle
-|Cone half-angle (degrees) | | |`+90+` |Text
-|Direction +
+|[[optics-surfsrc-field-angular]]Angular distribution | | |Lambertian |Lambertian, Normal (collimated), Collimated along a direction, Uniform in solid angle
+|[[optics-surfsrc-field-cone_deg]]Cone half-angle (degrees) | | |`+90+` |Text
+|[[optics-surfsrc-field-direction]]Direction +
 _x y z_ | | |`+1 0 0+` |Text
 |===
 
@@ -112,33 +112,33 @@ Selection: Boundaries · Space dimensions: 3D · Physics ribbon › Boundaries, 
 |===
 |Setting |Symbol |Unit |Default |Choices / type
 5+h|Surface Finish
-|Finish | | |Mirror (specular reflector) |Mirror (specular reflector), Diffuse (Lambertian) reflector, Perfect absorber, Fractions (coating, then Fresnel), Absolute surface partition
-|Reflectance +
+|[[optics-finish-field-finish]]Finish | | |Mirror (specular reflector) |Mirror (specular reflector), Diffuse (Lambertian) reflector, Perfect absorber, Fractions (coating, then Fresnel), Absolute surface partition
+|[[optics-finish-field-R]]Reflectance +
 _Constant, table [[wavelength_nm, value], ...] or formula {"formula": ..., "range_nm": [lo, hi]} in lambda_um / lambda_nm. Never extrapolated. Use Table… to edit._ | | |`+0.95+` |Spectral (constant, wavelength table or formula)
-|Specular fraction +
+|[[optics-finish-field-specular]]Specular fraction +
 _Constant, table [[wavelength_nm, value], ...] or formula {"formula": ..., "range_nm": [lo, hi]} in lambda_um / lambda_nm. Never extrapolated. Use Table… to edit._ | | |`+0+` |Spectral (constant, wavelength table or formula)
-|Lambertian fraction +
+|[[optics-finish-field-diffuse]]Lambertian fraction +
 _Constant, table [[wavelength_nm, value], ...] or formula {"formula": ..., "range_nm": [lo, hi]} in lambda_um / lambda_nm. Never extrapolated. Use Table… to edit._ | | |`+0+` |Spectral (constant, wavelength table or formula)
-|Absorbed fraction +
+|[[optics-finish-field-absorption]]Absorbed fraction +
 _Constant, table [[wavelength_nm, value], ...] or formula {"formula": ..., "range_nm": [lo, hi]} in lambda_um / lambda_nm. Never extrapolated. Use Table… to edit._ | | |`+0+` |Spectral (constant, wavelength table or formula)
-|Specular transmission +
+|[[optics-finish-field-transmission]]Specular transmission +
 _The four absolute fractions sum to one. Transmission requires equal indices on both sides._ | | |`+0+` |Spectral (constant, wavelength table or formula)
 5+h|Thin-Film Coating
-|Thin-film coating on the interface +
+|[[optics-finish-field-film]]Thin-film coating on the interface +
 _Transfer-matrix stack between the two media (s/p averaged reflectance, transmittance and absorptance versus angle and wavelength) instead of bare Fresnel_ | | |Off |Check box
-|Layers (front to back) +
+|[[optics-finish-field-layers]]Layers (front to back) +
 _n and k: number, [[nm, value], ...] table or formula; first row faces the front medium_ | | | |Table (columns: n, k, Thickness (nm))
-|Front (incidence) domain +
+|[[optics-finish-field-front_domain]]Front (incidence) domain +
 _Domain on the first layer's side; blank on exterior faces = the exterior/ambient side_ | | | |Text
 5+h|ABg Scatter
-|ABg scatter +
+|[[optics-finish-field-scatter]]ABg scatter +
 _BSDF = A / (B + \|β − β₀\|^g) per steradian about the specular/refracted direction; its total integrated scatter (TIS) at each angle is removed from the specular power_ | | |None |None, Reflected (BRDF), Transmitted (BTDF), Reflected and transmitted
-|BRDF A | | |`+0.01+` |Text
-|BRDF B | | |`+0.001+` |Text
-|BRDF g | | |`+2+` |Text
-|BTDF A | | |`+0.01+` |Text
-|BTDF B | | |`+0.001+` |Text
-|BTDF g | | |`+2+` |Text
+|[[optics-finish-field-brdf_A]]BRDF A | | |`+0.01+` |Text
+|[[optics-finish-field-brdf_B]]BRDF B | | |`+0.001+` |Text
+|[[optics-finish-field-brdf_g]]BRDF g | | |`+2+` |Text
+|[[optics-finish-field-btdf_A]]BTDF A | | |`+0.01+` |Text
+|[[optics-finish-field-btdf_B]]BTDF B | | |`+0.001+` |Text
+|[[optics-finish-field-btdf_g]]BTDF g | | |`+2+` |Text
 |===
 
 [#optics-detector]
@@ -152,10 +152,10 @@ Selection: Boundaries · Space dimensions: 3D · Physics ribbon › Boundaries, 
 |===
 |Setting |Symbol |Unit |Default |Choices / type
 5+h|Detector
-|Measure | | |Escaped power |Escaped power, Incident power (all crossings), Power entering from the ambient, Forward crossings (along axis), Backward crossings, Net power along axis
-|Axis +
+|[[optics-detector-field-measurement]]Measure | | |Escaped power |Escaped power, Incident power (all crossings), Power entering from the ambient, Forward crossings (along axis), Backward crossings, Net power along axis
+|[[optics-detector-field-axis]]Axis +
 _x y z_ | | |`+1 0 0+` |Text
-|Spectral response +
+|[[optics-detector-field-response]]Spectral response +
 _Constant, table [[wavelength_nm, value], ...] or formula {"formula": ..., "range_nm": [lo, hi]} in lambda_um / lambda_nm. Never extrapolated. Use Table… to edit._ | | |`+1+` |Spectral (constant, wavelength table or formula)
 |===
 
@@ -172,31 +172,31 @@ Space dimensions: 3D · Physics ribbon › Points, or right-click the interface 
 |===
 |Setting |Symbol |Unit |Default |Choices / type
 5+h|Spectrum
-|Spectral provenance +
+|[[optics-regsrc-field-spectral_basis]]Spectral provenance +
 _Weighted input is kept for reference. Declare physical spectra before applying any response._ | | |Undeclared |Undeclared, Physical radiant spectrum, Externally response-weighted (reference only)
-|Spectral representation | | |Sample at study wavelengths |Sample at study wavelengths, Discrete line weights, Integrate tabulated density
+|[[optics-regsrc-field-spectrum_mode]]Spectral representation | | |Sample at study wavelengths |Sample at study wavelengths, Discrete line weights, Integrate tabulated density
 5+h|Power
-|Power specification | | |Total radiant flux |Total radiant flux, Radiant exitance (per emitting area), Band powers (one per study wavelength)
-|Power refers to +
+|[[optics-regsrc-field-power_kind]]Power specification | | |Total radiant flux |Total radiant flux, Radiant exitance (per emitting area), Band powers (one per study wavelength)
+|[[optics-regsrc-field-power_reference]]Power refers to +
 _For Automatic range or Explicit edges modes. Legacy studies retain their original normalization._ | | |Full source spectrum |Full source spectrum, Selected study interval
-|Total radiant flux | |`+W+` |`+1+` |Text
-|Radiant exitance | |`+W/m^2+` |`+1+` |Text
-|Band powers +
+|[[optics-regsrc-field-power]]Total radiant flux | |`+W+` |`+1+` |Text
+|[[optics-regsrc-field-exitance]]Radiant exitance | |`+W/m^2+` |`+1+` |Text
+|[[optics-regsrc-field-band_powers]]Band powers +
 _Band-integrated powers, one per wavelength of the Ray Tracing step_ | |`+W+` |`+1+` |Text
-|Relative spectrum +
+|[[optics-regsrc-field-spectrum]]Relative spectrum +
 _Relative spectral weight per nm (multiplied by the band widths when the study defines them), normalised over the study bands. Constant, table [[wavelength_nm, value], ...] or formula {"formula": ..., "range_nm": [lo, hi]} in lambda_um / lambda_nm. Never extrapolated. Use Table… to edit._ | | |`+1+` |Spectral (constant, wavelength table or formula)
 5+h|Emission
-|Position +
+|[[optics-regsrc-field-position]]Position +
 _x y z_ | | |`+0 0 0+` |Text
-|Angular distribution | | |Isotropic |Isotropic, Collimated, Lambertian
-|Direction / axis +
+|[[optics-regsrc-field-angular]]Angular distribution | | |Isotropic |Isotropic, Collimated, Lambertian
+|[[optics-regsrc-field-direction]]Direction / axis +
 _x y z_ | | |`+1 0 0+` |Text
 5+h|Extent
-|Edge u +
+|[[optics-regsrc-field-edge_u]]Edge u +
 _One nonzero edge: line; two: rectangle; three: box; none: point_ | | |`+0 0 0+` |Text
-|Edge v +
+|[[optics-regsrc-field-edge_v]]Edge v +
 _One nonzero edge: line; two: rectangle; three: box; none: point_ | | |`+0 0 0+` |Text
-|Edge w +
+|[[optics-regsrc-field-edge_w]]Edge w +
 _One nonzero edge: line; two: rectangle; three: box; none: point_ | | |`+0 0 0+` |Text
 |===
 
@@ -211,12 +211,12 @@ Space dimensions: 3D · Physics ribbon › Points, or right-click the interface 
 |===
 |Setting |Symbol |Unit |Default |Choices / type
 5+h|Spectrum
-|Spectral provenance +
+|[[optics-raysrc-field-spectral_basis]]Spectral provenance +
 _Weighted input is kept for reference. Declare physical spectra before applying any response._ | | |Undeclared |Undeclared, Physical radiant spectrum, Externally response-weighted (reference only)
 5+h|Ray File
-|Ray file +
+|[[optics-raysrc-field-file]]Ray file +
 _Text/CSV (.txt, .csv, .dat, .ray) or NumPy .npz_ | | | |File
-|Length unit in the file | | |m |m, cm, mm, µm, in
-|Power scale factor +
+|[[optics-raysrc-field-unit]]Length unit in the file | | |m |m, cm, mm, µm, in
+|[[optics-raysrc-field-scale]]Power scale factor +
 _Multiplies every ray power (e.g. to a measured total flux)_ | | |`+1+` |Text
 |===

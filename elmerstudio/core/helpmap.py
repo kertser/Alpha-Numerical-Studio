@@ -5,6 +5,12 @@ type, so F1 on a node opens the section of the page that lists exactly the setti
 """
 from __future__ import annotations
 
+import json
+from pathlib import Path
+from urllib.parse import quote
+
+from .. import APP_NAME, PACKAGE_VERSION
+
 # reference page -> node kinds it documents (a kind matches a prefix exactly or as "<prefix>.<...>")
 REFERENCE_PAGES = [
     ("definitions", ["global", "params", "func", "definitions", "variables", "cpl"]),
@@ -17,6 +23,7 @@ REFERENCE_PAGES = [
     ("plots", ["pg3d", "pg2d", "pg1d", "pgpolar", "plot"]),
     ("particle-tracing", ["results.particles", "particle"]),
     ("optical-transport", ["results.optical", "optical", "raytrace"]),
+    ("optical-dose", ["results.dose"]),
     ("export", ["export"]),
     ("multiphysics", ["multiphysics", "mp"]),
 ]
@@ -29,6 +36,43 @@ GUIDE_PAGES = {"root": "user-guide/models-and-files", "component": "user-guide/m
 
 def anchor(kind: str) -> str:
     return kind.replace(".", "-").replace("@", "")
+
+
+def field_anchor(kind: str, field: str) -> str:
+    return f"{anchor(kind)}-field-{field.replace('.', '-')}"
+
+
+def documentation_root(folder: str) -> Path:
+    """Validate an offline documentation export against this application's version."""
+    root = Path(folder).expanduser().resolve()
+    try:
+        manifest = json.loads((root / "studio-docs.json").read_text(encoding="utf-8"))
+        if not isinstance(manifest, dict) or manifest.get("schema") != 1 or manifest.get("product") != APP_NAME:
+            raise ValueError("Choose the root directory of an Alpha-Numerical Studio documentation build.")
+        if manifest.get("package_version") != PACKAGE_VERSION:
+            raise ValueError(f"The documentation is for {manifest.get('package_version')}. This install is {PACKAGE_VERSION}.")
+        if manifest.get("entry") != "index.html" or not (root / "index.html").is_file():
+            raise ValueError("The documentation entry page is missing.")
+    except (OSError, json.JSONDecodeError) as exc:
+        raise ValueError("Choose the root directory of an Alpha-Numerical Studio documentation build.") from exc
+    return root
+
+
+def offline_help_url(folder: str, kind: str | None = None, field: str | None = None) -> str:
+    root = documentation_root(folder)
+    if not kind:
+        return (root / "index.html").as_uri()
+    page, section = help_page(kind)
+    path = (root / f"{page}.html").resolve()
+    if not path.is_relative_to(root) or not path.is_file():
+        return (root / "index.html").as_uri()
+    rendered = path.read_text(encoding="utf-8")
+    if field:
+        exact = field_anchor(kind, field)
+        if f'id="{exact}"' in rendered:
+            section = exact
+    fragment = f"#{quote(section)}" if section and f'id="{section}"' in rendered else ""
+    return path.as_uri() + fragment
 
 
 def _matches(kind: str, prefixes) -> bool:

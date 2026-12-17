@@ -14,12 +14,12 @@ Results ribbon › Export
 |===
 |Setting |Symbol |Unit |Default |Choices / type
 5+h|Image
-|Plot group | | | |Plot group
+|[[export-image-field-source]]Plot group | | | |Plot group
 5+h|Output
-|Filename | | | |File name
+|[[export-image-field-file]]Filename | | | |File name
 5+h|Image
-|Width (px) | | |`+1600+` |Integer
-|Height (px) | | |`+1000+` |Integer
+|[[export-image-field-w]]Width (px) | | |`+1600+` |Integer
+|[[export-image-field-h]]Height (px) | | |`+1000+` |Integer
 |===
 
 [#export-data]
@@ -31,11 +31,11 @@ Results ribbon › Export
 |===
 |Setting |Symbol |Unit |Default |Choices / type
 5+h|Data
-|Dataset | | | |Dataset
+|[[export-data-field-data]]Dataset | | | |Dataset
 5+h|Expressions
-|Expressions (comma-separated) | | | |Text
+|[[export-data-field-expr]]Expressions (comma-separated) | | | |Text
 5+h|Output
-|Filename | | | |File name
+|[[export-data-field-file]]Filename | | | |File name
 |===
 
 [#export-vtu]
@@ -47,9 +47,9 @@ Results ribbon › Export
 |===
 |Setting |Symbol |Unit |Default |Choices / type
 5+h|Data
-|Dataset | | | |Dataset
+|[[export-vtu-field-data]]Dataset | | | |Dataset
 5+h|Output
-|Filename | | | |File name
+|[[export-vtu-field-file]]Filename | | | |File name
 |===
 
 [#export-anim]
@@ -63,19 +63,19 @@ Results ribbon › Export
 |===
 |Setting |Symbol |Unit |Default |Choices / type
 5+h|Scene
-|Plot group | | | |Plot group
+|[[export-anim-field-source]]Plot group | | | |Plot group
 5+h|Output
-|Output format | | |Animated GIF |Animated GIF, Image sequence (PNG)
-|Filename +
+|[[export-anim-field-format]]Output format | | |Animated GIF |Animated GIF, Image sequence (PNG)
+|[[export-anim-field-file]]Filename +
 _An image sequence is written as <name>_0001.png, <name>_0002.png, ... next to it_ | | | |File name
 5+h|Frames
-|Number of frames (0 = every solution) +
+|[[export-anim-field-frames]]Number of frames (0 = every solution) +
 _Fewer frames than solutions: evenly spread over them, first and last included_ | | |`+0+` |Integer
-|Frames per second | | |`+10+` |Integer
-|Repeat (loop) | | |On |Check box
+|[[export-anim-field-fps]]Frames per second | | |`+10+` |Integer
+|[[export-anim-field-loop]]Repeat (loop) | | |On |Check box
 5+h|Image
-|Width (px) | | |`+800+` |Integer
-|Height (px) | | |`+600+` |Integer
+|[[export-anim-field-w]]Width (px) | | |`+800+` |Integer
+|[[export-anim-field-h]]Height (px) | | |`+600+` |Integer
 |===
 
 [#export-report]
@@ -87,7 +87,7 @@ Results ribbon › Export
 |===
 |Setting |Symbol |Unit |Default |Choices / type
 5+h|Output
-|Filename | | | |File name
+|[[export-report-field-file]]Filename | | | |File name
 5+h|Content
-|Include plot images | | |On |Check box
+|[[export-report-field-images]]Include plot images | | |On |Check box
 |===

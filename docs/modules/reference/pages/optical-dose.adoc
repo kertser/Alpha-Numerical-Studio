@@ -16,39 +16,39 @@ Selection: Boundaries · Results ribbon
 |===
 |Setting |Symbol |Unit |Default |Choices / type
 5+h|General
-|Analysis mode | | |Lagrangian dose |Lagrangian dose, Static volume dose, Surface dose
+|[[results-dose-field-mode]]Analysis mode | | |Lagrangian dose |Lagrangian dose, Static volume dose, Surface dose
 5+h|Data
-|Ray Tracing dataset | | | |raytrace_dataset
-|Saved trajectories | | | |particle_trace
-|Irradiation duration | |`+s+` |`+1+` |Expression
-|Spatial field | | |Optical tetrahedra |Optical tetrahedra, Independent measurement voxels
-|Optical domain or boundary IDs +
+|[[results-dose-field-optical_result]]Ray Tracing dataset | | | |raytrace_dataset
+|[[results-dose-field-trajectories]]Saved trajectories | | | |particle_trace
+|[[results-dose-field-duration_s]]Irradiation duration | |`+s+` |`+1+` |Expression
+|[[results-dose-field-representation]]Spatial field | | |Optical tetrahedra |Optical tetrahedra, Independent measurement voxels
+|[[results-dose-field-entities]]Optical domain or boundary IDs +
 _Space-separated IDs from the selected optical run. Override the current CAD boundary selection for archived runs._ | | | |Text
-|Volume quantity | | |Radiant exposure |Radiant exposure, Absorbed volumetric energy density
-|Surface quantity | | |Incident radiant exposure (both sides) |Incident radiant exposure (both sides), Absorbed surface energy per area (both sides)
+|[[results-dose-field-volume_quantity]]Volume quantity | | |Radiant exposure |Radiant exposure, Absorbed volumetric energy density
+|[[results-dose-field-surface_quantity]]Surface quantity | | |Incident radiant exposure (both sides) |Incident radiant exposure (both sides), Absorbed surface energy per area (both sides)
 5+h|Analysis
-|Spectral band (all or 1-based index) | | |`+all+` |Text
-|Exposure display unit | | |J/m² |J/m², J/cm², mJ/cm²
+|[[results-dose-field-band]]Spectral band (all or 1-based index) | | |`+all+` |Text
+|[[results-dose-field-unit]]Exposure display unit | | |J/m² |J/m², J/cm², mJ/cm²
 5+h|Statistics
-|Normalize distribution by | | |All released weight |All released weight, Recovered weight, Selected outlets' recovered weight
-|Selected outlet boundary IDs | | | |Text
-|Histogram bins | | |`+20+` |Integer
-|Histogram limits (optional) +
+|[[results-dose-field-population]]Normalize distribution by | | |All released weight |All released weight, Recovered weight, Selected outlets' recovered weight
+|[[results-dose-field-outlets]]Selected outlet boundary IDs | | | |Text
+|[[results-dose-field-bins]]Histogram bins | | |`+20+` |Integer
+|[[results-dose-field-limits]]Histogram limits (optional) +
 _Two values in display units. Underflow and overflow are explicitly reported._ | | | |Text
-|Lower-tail percentiles | | |`+1 5 10 50 90 95 99+` |Text
-|Threshold (optional) +
+|[[results-dose-field-percentiles]]Lower-tail percentiles | | |`+1 5 10 50 90 95 99+` |Text
+|[[results-dose-field-threshold]]Threshold (optional) +
 _Dose threshold in display units. Counts exact observations below and at or above._ | | | |Text
 5+h|Plot
-|Plot output | | |Dose distribution and statistics |Dose distribution and statistics, Spectral exposure, Dose vs. residence time, Dose paths
-|Plot output | | |Spatial dose field |Spatial dose field, Dose distribution and statistics, Spectral exposure
-|Volume line profile | | |Off |Check box
-|Field view | | |Voxel slice |Voxel slice, Orthogonal slices, Volume rendering, Isosurfaces
-|Slice normal | | |Z |X, Y, Z
-|Iso-values in display units | | | |Text
-|Plot optical batch standard error | | |Off |Check box
-|Dose paths | | |All complete |All complete, Below threshold, At or above threshold
-|Logarithmic color | | |Off |Check box
-|Color limits | | |Automatic |Automatic, Fixed physical limits
-|Lower color limit | | |`+0+` |Text
-|Upper color limit | | |`+1+` |Text
+|[[results-dose-field-path_view]]Plot output | | |Dose distribution and statistics |Dose distribution and statistics, Spectral exposure, Dose vs. residence time, Dose paths
+|[[results-dose-field-field_view]]Plot output | | |Spatial dose field |Spatial dose field, Dose distribution and statistics, Spectral exposure
+|[[results-dose-field-profile]]Volume line profile | | |Off |Check box
+|[[results-dose-field-view]]Field view | | |Voxel slice |Voxel slice, Orthogonal slices, Volume rendering, Isosurfaces
+|[[results-dose-field-slice_axis]]Slice normal | | |Z |X, Y, Z
+|[[results-dose-field-iso_values]]Iso-values in display units | | | |Text
+|[[results-dose-field-show_error]]Plot optical batch standard error | | |Off |Check box
+|[[results-dose-field-path_population]]Dose paths | | |All complete |All complete, Below threshold, At or above threshold
+|[[results-dose-field-log]]Logarithmic color | | |Off |Check box
+|[[results-dose-field-color_limits]]Color limits | | |Automatic |Automatic, Fixed physical limits
+|[[results-dose-field-color_min]]Lower color limit | | |`+0+` |Text
+|[[results-dose-field-color_max]]Upper color limit | | |`+1+` |Text
 |===

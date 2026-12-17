@@ -85,6 +85,7 @@ def math(eq: str) -> str:
 
 
 def settings_table(nt) -> list[str]:
+    from elmerstudio.core.helpmap import field_anchor
     props = [p for p in nt.props if p.kind != "info"]
     if not props:
         return []
@@ -104,7 +105,7 @@ def settings_table(nt) -> list[str]:
                 ch += " (columns: " + ", ".join(cell(c[1] if isinstance(c, (tuple, list)) else c)
                                                 for c in p.columns) + ")"
         tip = f" +\n_{cell(p.tip)}_" if p.tip else ""
-        out.append(f"|{cell(label_of(p))}{tip} |{sym} |{unit} |{default_of(p)} |{ch}")
+        out.append(f"|[[{field_anchor(nt.kind, p.key)}]]{cell(label_of(p))}{tip} |{sym} |{unit} |{default_of(p)} |{ch}")
     out.append("|===")
     return out
 

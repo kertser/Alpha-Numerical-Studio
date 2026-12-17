@@ -24,9 +24,9 @@ latexmath:[\sum I = 0,\quad \sum V = 0]
 |===
 |Setting |Symbol |Unit |Default |Choices / type
 5+h|Discretization
-|Element order | | |Quadratic |Linear, Quadratic
+|[[physics-cir-field-disc]]Element order | | |Quadratic |Linear, Quadratic
 5+h|Elmer Solver
-|Additional Elmer solver keywords +
+|[[physics-cir-field-solver_extra]]Additional Elmer solver keywords +
 _Lines appended verbatim to this interface's Solver section in the .sif file_ | | | |Text (multi-line)
 |===
 
@@ -43,7 +43,7 @@ latexmath:[V = R\,I]
 |===
 |Setting |Symbol |Unit |Default |Choices / type
 5+h|Resistor
-|Resistance | |`+ohm+` |`+10+` |Expression
+|[[cir-resistor-field-R]]Resistance | |`+ohm+` |`+10+` |Expression
 |===
 
 [#cir-vsource]
@@ -57,8 +57,8 @@ latexmath:[$V = V_0 e^{j\phi}$ (harmonic) or $V = V_0$ (stationary/transient)]
 |===
 |Setting |Symbol |Unit |Default |Choices / type
 5+h|Voltage Source
-|Voltage amplitude | |`+V+` |`+1+` |Expression
-|Phase | |`+deg+` |`+0+` |Expression
+|[[cir-vsource-field-V0]]Voltage amplitude | |`+V+` |`+1+` |Expression
+|[[cir-vsource-field-phase]]Phase | |`+deg+` |`+0+` |Expression
 |===
 
 [#cir-isource]
@@ -72,6 +72,6 @@ latexmath:[$I = I_0 e^{j\phi}$ (harmonic) or $I = I_0$ (stationary/transient)]
 |===
 |Setting |Symbol |Unit |Default |Choices / type
 5+h|Current Source
-|Current amplitude | |`+A+` |`+1+` |Expression
-|Phase | |`+deg+` |`+0+` |Expression
+|[[cir-isource-field-I0]]Current amplitude | |`+A+` |`+1+` |Expression
+|[[cir-isource-field-phase]]Phase | |`+deg+` |`+0+` |Expression
 |===

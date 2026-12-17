@@ -16,51 +16,51 @@ Selection: Boundaries · Space dimensions: 2D, 3D · Results ribbon
 |===
 |Setting |Symbol |Unit |Default |Choices / type
 5+h|Data
-|Solution dataset | | | |Dataset
-|Velocity expression | | |`+spf.u_vec+` |Vector expression
+|[[results-particles-field-data]]Solution dataset | | | |Dataset
+|[[results-particles-field-velocity]]Velocity expression | | |`+spf.u_vec+` |Vector expression
 5+h|Release
-|Release from | | |Selected boundaries / surfaces |Selected boundaries / surfaces, Point, Line, Box region, CSV coordinates (x,y,z in m)
-|Particles per pulse | | |`+100+` |Integer
-|Distribution | | |Uniform spatial |Uniform spatial, Random spatial, Inward flux weighted (boundaries only)
+|[[results-particles-field-release]]Release from | | |Selected boundaries / surfaces |Selected boundaries / surfaces, Point, Line, Box region, CSV coordinates (x,y,z in m)
+|[[results-particles-field-count]]Particles per pulse | | |`+100+` |Integer
+|[[results-particles-field-distribution]]Distribution | | |Uniform spatial |Uniform spatial, Random spatial, Inward flux weighted (boundaries only)
 5+h|Release coordinates
-|Start / minimum, x (m) | | |`+0+` |Expression
-|Start / minimum, y (m) | | |`+0+` |Expression
-|Start / minimum, z (m) | | |`+0+` |Expression
-|End / maximum, x (m) | | |`+1+` |Expression
-|End / maximum, y (m) | | |`+0+` |Expression
-|End / maximum, z (m) | | |`+0+` |Expression
+|[[results-particles-field-x0]]Start / minimum, x (m) | | |`+0+` |Expression
+|[[results-particles-field-y0]]Start / minimum, y (m) | | |`+0+` |Expression
+|[[results-particles-field-z0]]Start / minimum, z (m) | | |`+0+` |Expression
+|[[results-particles-field-x1]]End / maximum, x (m) | | |`+1+` |Expression
+|[[results-particles-field-y1]]End / maximum, y (m) | | |`+0+` |Expression
+|[[results-particles-field-z1]]End / maximum, z (m) | | |`+0+` |Expression
 5+h|Release
-|Initial coordinates | | | |File
-|Random seed | | |`+0+` |Integer
+|[[results-particles-field-coordinates]]Initial coordinates | | | |File
+|[[results-particles-field-seed]]Random seed | | |`+0+` |Integer
 5+h|Injection
-|Release time (s) | | |`+0+` |Expression
-|Injection duration (s, 0 = single pulse) | | |`+0+` |Expression
-|Pulse frequency (Hz) | | |`+1+` |Expression
+|[[results-particles-field-start]]Release time (s) | | |`+0+` |Expression
+|[[results-particles-field-duration]]Injection duration (s, 0 = single pulse) | | |`+0+` |Expression
+|[[results-particles-field-frequency]]Pulse frequency (Hz) | | |`+1+` |Expression
 5+h|Integration
-|Maximum tracking time per particle (s) | | |`+100+` |Expression
-|Maximum step (s) | | |`+0.1+` |Expression
-|Minimum step (s) | | |`+1e-12+` |Expression
-|Relative tolerance | | |`+1e-5+` |Expression
-|Absolute tolerance (SI state units) | | |`+1e-8+` |Expression
-|Steady stagnation speed (m/s) | | |`+1e-12+` |Expression
-|Maximum attempts per particle | | |`+100000+` |Integer
+|[[results-particles-field-max_time]]Maximum tracking time per particle (s) | | |`+100+` |Expression
+|[[results-particles-field-max_step]]Maximum step (s) | | |`+0.1+` |Expression
+|[[results-particles-field-min_step]]Minimum step (s) | | |`+1e-12+` |Expression
+|[[results-particles-field-rtol]]Relative tolerance | | |`+1e-5+` |Expression
+|[[results-particles-field-atol]]Absolute tolerance (SI state units) | | |`+1e-8+` |Expression
+|[[results-particles-field-stagnation_speed]]Steady stagnation speed (m/s) | | |`+1e-12+` |Expression
+|[[results-particles-field-max_steps]]Maximum attempts per particle | | |`+100000+` |Integer
 5+h|Exposure
-|Integrated scalar expressions | | | |Table (columns: Export name, Scalar expression, SI field unit (optional))
-|Optical dataset +
+|[[results-particles-field-scalars]]Integrated scalar expressions | | | |Table (columns: Export name, Scalar expression, SI field unit (optional))
+|[[results-particles-field-optical_result]]Optical dataset +
 _Tag of a Ray Tracing dataset (dset...) or a legacy Optical Transport node. Integrates its independent cell-average fluence field along every trajectory segment; J/m^2._ | | | |Ray Tracing dataset or legacy optical result
 5+h|Trajectories
-|Colour by +
+|[[results-particles-field-color]]Colour by +
 _particle_id, speed, time, elapsed_time, residence_time, path_length, integral_<export name>_ | | |`+speed+` |Text
-|Maximum displayed trajectories (0 = all) | | |`+1000+` |Integer
-|Particle IDs (empty = all) | | | |Text
-|Show release and termination points | | |On |Check box
-|Background scalar expression +
+|[[results-particles-field-show_count]]Maximum displayed trajectories (0 = all) | | |`+1000+` |Integer
+|[[results-particles-field-show_ids]]Particle IDs (empty = all) | | | |Text
+|[[results-particles-field-markers]]Show release and termination points | | |On |Check box
+|[[results-particles-field-background]]Background scalar expression +
 _Snapshot at the last saved solution frame; not a time-dependent flow animation._ | | |`+spf.U+` |Result expression
 5+h|Statistics
-|RTD histogram bins | | |`+20+` |Integer
+|[[results-particles-field-bins]]RTD histogram bins | | |`+20+` |Integer
 5+h|Animation
-|Animation frames | | |`+60+` |Integer
-|Frames per second | | |`+15+` |Integer
+|[[results-particles-field-animation_frames]]Animation frames | | |`+60+` |Integer
+|[[results-particles-field-fps]]Frames per second | | |`+15+` |Integer
 |===
 
 [#particle-outlet]

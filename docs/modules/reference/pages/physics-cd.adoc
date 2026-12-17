@@ -26,17 +26,17 @@ Material properties used: Electrical conductivity (σ).
 |===
 |Setting |Symbol |Unit |Default |Choices / type
 5+h|Discretization
-|Element order | | |Quadratic |Linear, Quadratic
+|[[physics-cd-field-disc]]Element order | | |Quadratic |Linear, Quadratic
 5+h|Physics Model
-|Current distribution type | | |Secondary |Primary, Secondary
+|[[physics-cd-field-dist]]Current distribution type | | |Secondary |Primary, Secondary
 5+h|Elmer Solver
-|Elmer solver +
+|[[physics-cd-field-backend]]Elmer solver +
 _Automatic: StatCurrentSolve for primary electrodes, HeatSolve when kinetics need a Robin condition, ModelPDE when a Heat Transfer interface already uses HeatSolve_ | | |Automatic |Automatic, StatCurrentSolve (no kinetics), HeatSolve (Robin form), ModelPDE (Robin form)
-|Maximum Newton iterations (kinetics) | | |`+200+` |Integer
-|Newton damping factor +
+|[[physics-cd-field-nl_maxit]]Maximum Newton iterations (kinetics) | | |`+200+` |Integer
+|[[physics-cd-field-nl_relax]]Newton damping factor +
 _Fixed damping of every Newton step; with the line search on, 1 (full steps) is best_ | | |`+1+` |Text
-|Line search (backtrack steps that increase the residual) | | |On |Check box
-|Additional Elmer solver keywords +
+|[[physics-cd-field-nl_ls]]Line search (backtrack steps that increase the residual) | | |On |Check box
+|[[physics-cd-field-solver_extra]]Additional Elmer solver keywords +
 _Lines appended verbatim to this interface's Solver section in the .sif file_ | | | |Text (multi-line)
 |===
 
@@ -53,8 +53,8 @@ latexmath:[\nabla\cdot\mathbf{i}_l = Q_l,\quad \mathbf{i}_l = -\sigma_l\nabla\ph
 |===
 |Setting |Symbol |Unit |Default |Choices / type
 5+h|Electrolyte Charge Conservation
-|Electrical conductivity |σ | |From material |From material, User defined
-|sigma |σ |`+S/m+` |`+0+` |Expression
+|[[cd-elyte-field-sigma_src]]Electrical conductivity |σ | |From material |From material, User defined
+|[[cd-elyte-field-sigma]]sigma |σ |`+S/m+` |`+0+` |Expression
 |===
 
 [#cd-source]
@@ -68,7 +68,7 @@ latexmath:[\nabla\cdot\mathbf{i}_l = Q_l]
 |===
 |Setting |Symbol |Unit |Default |Choices / type
 5+h|Current Source
-|Current source |Q_l |`+A/m^3+` |`+0+` |Expression
+|[[cd-source-field-Ql]]Current source |Q_l |`+A/m^3+` |`+0+` |Expression
 |===
 
 [#cd-init]
@@ -80,7 +80,7 @@ Selection: Domains (all by default) · Physics ribbon › Domains, or right-clic
 |===
 |Setting |Symbol |Unit |Default |Choices / type
 5+h|Initial Values
-|Electrolyte potential |φ_l |`+V+` |`+0+` |Expression
+|[[cd-init-field-phil0]]Electrolyte potential |φ_l |`+V+` |`+0+` |Expression
 |===
 
 == Boundary features
@@ -98,34 +98,34 @@ latexmath:[-\mathbf{n}\cdot\mathbf{i}_l = i_{loc}(\eta),\quad \eta = \phi_{s,ext
 |===
 |Setting |Symbol |Unit |Default |Choices / type
 5+h|Electrode Phase Potential Condition
-|Electrode phase potential condition +
+|[[cd-es-field-control]]Electrode phase potential condition +
 _Total current: the study adjusts the electrode's potential until the current entering the electrolyte through it is the given one (stationary studies)_ | | |Electric potential |Electric potential, Total current
-|Electric potential (of the electrode) +
+|[[cd-es-field-phis]]Electric potential (of the electrode) +
 _Sweep it with a parameter for a polarization curve; under current control, the first guess_ |φ_s,ext |`+V+` |`+0[V]+` |Expression
-|Total current +
+|[[cd-es-field-Iset]]Total current +
 _Into the electrolyte (anodic positive); per metre of depth in 2D, the full revolution in 2D axisymmetry, like the result cd.<tag>.Itot_ |I_s |`+A+` |`+0[A]+` |Expression
 5+h|Electrode Kinetics
-|Kinetics expression type | | |Butler-Volmer |Primary condition (thermodynamic equilibrium), Butler-Volmer, Linearized Butler-Volmer, Anodic Tafel equation, Cathodic Tafel equation, Butler-Volmer with limiting current, User defined i(eta)
+|[[cd-es-field-kin]]Kinetics expression type | | |Butler-Volmer |Primary condition (thermodynamic equilibrium), Butler-Volmer, Linearized Butler-Volmer, Anodic Tafel equation, Cathodic Tafel equation, Butler-Volmer with limiting current, User defined i(eta)
 5+h|Equilibrium Potential
-|Equilibrium potential |E_eq |`+V+` |`+0[V]+` |Expression
+|[[cd-es-field-Eeq]]Equilibrium potential |E_eq |`+V+` |`+0[V]+` |Expression
 5+h|Electrode Kinetics
-|Exchange current density |i₀ |`+A/m^2+` |`+1[A/m^2]+` |Expression
-|Anodic transfer coefficient |α_a |`+1+` |`+0.5+` |Expression
-|Cathodic transfer coefficient |α_c |`+1+` |`+0.5+` |Expression
-|Anodic Tafel slope |A_a |`+V+` |`+0.118[V]+` |Expression
-|Cathodic Tafel slope |A_c |`+V+` |`+0.118[V]+` |Expression
-|Limiting current density |i_lim |`+A/m^2+` |`+100[A/m^2]+` |Expression
-|Local current density i(eta) +
+|[[cd-es-field-i0]]Exchange current density |i₀ |`+A/m^2+` |`+1[A/m^2]+` |Expression
+|[[cd-es-field-aa]]Anodic transfer coefficient |α_a |`+1+` |`+0.5+` |Expression
+|[[cd-es-field-ac]]Cathodic transfer coefficient |α_c |`+1+` |`+0.5+` |Expression
+|[[cd-es-field-Aa]]Anodic Tafel slope |A_a |`+V+` |`+0.118[V]+` |Expression
+|[[cd-es-field-Ac]]Cathodic Tafel slope |A_c |`+V+` |`+0.118[V]+` |Expression
+|[[cd-es-field-ilim]]Limiting current density |i_lim |`+A/m^2+` |`+100[A/m^2]+` |Expression
+|[[cd-es-field-iexpr]]Local current density i(eta) +
 _Any expression of the overpotential eta (V), parameters and functions, e.g. an Interpolation function of tabulated polarization data: pol(eta)_ | | |`+1[A/m^2]*sinh(eta/0.05[V])+` |Text
-|Temperature |T |`+K+` |`+298.15[K]+` |Expression
+|[[cd-es-field-T]]Temperature |T |`+K+` |`+298.15[K]+` |Expression
 5+h|Dissolution
-|Molar mass (dissolving metal) +
+|[[cd-es-field-M]]Molar mass (dissolving metal) +
 _Used by the dissolution-rate result variable cd.es<n>.vdis = M i / (n F rho)_ |M |`+kg/mol+` |`+55.845[g/mol]+` |Expression
-|Number of participating electrons |n |`+1+` |`+2+` |Expression
-|Metal density |ρ_m |`+kg/m^3+` |`+7870[kg/m^3]+` |Expression
-|Deforming electrode surface (the boundary dissolves or grows) +
+|[[cd-es-field-nel]]Number of participating electrons |n |`+1+` |`+2+` |Expression
+|[[cd-es-field-rhom]]Metal density |ρ_m |`+kg/m^3+` |`+7870[kg/m^3]+` |Expression
+|[[cd-es-field-moving]]Deforming electrode surface (the boundary dissolves or grows) +
 _In a Time Dependent study with a Deforming Domain, the electrode recedes along its normal at the dissolution velocity M i_loc/(n F rho) (anodic current dissolves, cathodic deposits)_ | | |Off |Check box
-|Current efficiency of the dissolution +
+|[[cd-es-field-eff]]Current efficiency of the dissolution +
 _Fraction of the current that removes metal; may depend on the local current density iloc (A/m^2), e.g. iloc > 10[A/cm^2] for a passivation threshold_ |ε | |`+1+` |Text
 |===
 
@@ -140,7 +140,7 @@ latexmath:[\phi_l = \phi_{l,bnd}]
 |===
 |Setting |Symbol |Unit |Default |Choices / type
 5+h|Electrolyte Potential
-|Electrolyte potential |φ_l,bnd |`+V+` |`+0[V]+` |Expression
+|[[cd-pot-field-phil0]]Electrolyte potential |φ_l,bnd |`+V+` |`+0[V]+` |Expression
 |===
 
 [#cd-ncd]
@@ -154,7 +154,7 @@ latexmath:[-\mathbf{n}\cdot\mathbf{i}_l = i_n]
 |===
 |Setting |Symbol |Unit |Default |Choices / type
 5+h|Electrolyte Current Density
-|Inward electrolyte current density |i_n |`+A/m^2+` |`+0[A/m^2]+` |Expression
+|[[cd-ncd-field-in]]Inward electrolyte current density |i_n |`+A/m^2+` |`+0[A/m^2]+` |Expression
 |===
 
 [#cd-ins]

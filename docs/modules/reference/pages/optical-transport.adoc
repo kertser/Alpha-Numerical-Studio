@@ -16,27 +16,27 @@ Space dimensions: 3D · Results ribbon
 |===
 |Setting |Symbol |Unit |Default |Choices / type
 5+h|Geometry
-|Geometry component tag | | |`+comp1+` |Text
-|Optical mesh preset (1 fine - 9 coarse) | | |`+5+` |Integer
+|[[results-optical-field-component]]Geometry component tag | | |`+comp1+` |Text
+|[[results-optical-field-mesh_size]]Optical mesh preset (1 fine - 9 coarse) | | |`+5+` |Integer
 5+h|Spectrum
-|Wavelengths (nm, space separated) | | |`+254+` |Text
-|Finite band widths (nm, optional) | | | |Text
+|[[results-optical-field-wavelengths]]Wavelengths (nm, space separated) | | |`+254+` |Text
+|[[results-optical-field-bandwidths]]Finite band widths (nm, optional) | | | |Text
 5+h|Evaluation Grid
-|Independent scoring grid (nx ny nz, optional) +
+|[[results-optical-field-grid_shape]]Independent scoring grid (nx ny nz, optional) +
 _Direct track-length scoring on a Cartesian grid over optical mesh bounds._ | | | |Text
 5+h|Computation
-|Packets per wavelength | | |`+100000+` |Integer
-|Independent batches | | |`+16+` |Integer
-|CPU threads | | |`+1+` |Integer
-|Random seed | | |`+1+` |Integer
-|Maximum events per packet | | |`+10000+` |Integer
-|Saved photon histories | | |`+0+` |Integer
-|Memory limit (MiB) | | |`+1024+` |Integer
-|Exterior refractive index | | |`+1+` |Expression
+|[[results-optical-field-packets]]Packets per wavelength | | |`+100000+` |Integer
+|[[results-optical-field-batches]]Independent batches | | |`+16+` |Integer
+|[[results-optical-field-threads]]CPU threads | | |`+1+` |Integer
+|[[results-optical-field-seed]]Random seed | | |`+1+` |Integer
+|[[results-optical-field-max_events]]Maximum events per packet | | |`+10000+` |Integer
+|[[results-optical-field-histories]]Saved photon histories | | |`+0+` |Integer
+|[[results-optical-field-memory_limit_mb]]Memory limit (MiB) | | |`+1024+` |Integer
+|[[results-optical-field-outside_index]]Exterior refractive index | | |`+1+` |Expression
 5+h|Display
-|Field | | |Scalar fluence rate (W/m^2) |Scalar fluence rate (W/m^2), Absorbed power density (W/m^3), Fluence standard error (W/m^2), Fluence relative standard error
-|Slice normal | | |z |x, y, z
-|Slice position (0 to 1 of bounds) | | |`+0.5+` |Expression
+|[[results-optical-field-quantity]]Field | | |Scalar fluence rate (W/m^2) |Scalar fluence rate (W/m^2), Absorbed power density (W/m^3), Fluence standard error (W/m^2), Fluence relative standard error
+|[[results-optical-field-slice_axis]]Slice normal | | |z |x, y, z
+|[[results-optical-field-slice_fraction]]Slice position (0 to 1 of bounds) | | |`+0.5+` |Expression
 |===
 
 [#optical-material]
@@ -48,19 +48,19 @@ Selection: Domains · Results ribbon
 |===
 |Setting |Symbol |Unit |Default |Choices / type
 5+h|Optical Properties
-|Refractive index +
+|[[optical-material-field-n]]Refractive index +
 _Constant expression or JSON [[wavelength_nm,value],...]; no extrapolation._ | | |`+1+` |Text
-|Absorption (1/m) +
+|[[optical-material-field-absorption]]Absorption (1/m) +
 _Constant expression or JSON [[wavelength_nm,value],...]; no extrapolation._ | | |`+0+` |Text
-|Scattering (1/m) +
+|[[optical-material-field-scattering]]Scattering (1/m) +
 _Constant expression or JSON [[wavelength_nm,value],...]; no extrapolation._ | | |`+0+` |Text
-|HG anisotropy +
+|[[optical-material-field-g]]HG anisotropy +
 _Constant expression or JSON [[wavelength_nm,value],...]; no extrapolation._ | | |`+0+` |Text
-|Imaginary index (optional) +
+|[[optical-material-field-kappa]]Imaginary index (optional) +
 _Constant expression or JSON [[wavelength_nm,value],...]; no extrapolation._ | | | |Text
-|Phase function | | |Isotropic |Isotropic, Henyey-Greenstein, Rayleigh, Tabulated density per steradian
-|Phase table JSON [[cos(theta), density/sr],...] | | | |Text (multi-line)
-|Data source and measurement conditions | | | |Text (multi-line)
+|[[optical-material-field-phase]]Phase function | | |Isotropic |Isotropic, Henyey-Greenstein, Rayleigh, Tabulated density per steradian
+|[[optical-material-field-phase_table]]Phase table JSON [[cos(theta), density/sr],...] | | | |Text (multi-line)
+|[[optical-material-field-provenance]]Data source and measurement conditions | | | |Text (multi-line)
 |===
 
 [#optical-source]
@@ -72,16 +72,16 @@ Results ribbon
 |===
 |Setting |Symbol |Unit |Default |Choices / type
 5+h|Source
-|Band-integrated powers (W) | | |`+1+` |Text
-|Position (x y z, m) | | |`+0.5 0.5 0.5+` |Text
-|Direction (x y z) | | |`+1 0 0+` |Text
-|Angular emission | | |Isotropic |Isotropic, Collimated, Lambertian
+|[[optical-source-field-power]]Band-integrated powers (W) | | |`+1+` |Text
+|[[optical-source-field-position]]Position (x y z, m) | | |`+0.5 0.5 0.5+` |Text
+|[[optical-source-field-direction]]Direction (x y z) | | |`+1 0 0+` |Text
+|[[optical-source-field-angular]]Angular emission | | |Isotropic |Isotropic, Collimated, Lambertian
 5+h|Source Extent
-|edge_u (x y z, m) +
+|[[optical-source-field-edge_u]]edge_u (x y z, m) +
 _One nonzero edge: line; two: surface; three: volume; all zero: point._ | | |`+0 0 0+` |Text
-|edge_v (x y z, m) +
+|[[optical-source-field-edge_v]]edge_v (x y z, m) +
 _One nonzero edge: line; two: surface; three: volume; all zero: point._ | | |`+0 0 0+` |Text
-|edge_w (x y z, m) +
+|[[optical-source-field-edge_w]]edge_w (x y z, m) +
 _One nonzero edge: line; two: surface; three: volume; all zero: point._ | | |`+0 0 0+` |Text
 |===
 
@@ -96,9 +96,9 @@ Selection: Boundaries · Results ribbon
 |===
 |Setting |Symbol |Unit |Default |Choices / type
 5+h|Coating
-|Specular fraction | | |`+0+` |Text
-|Lambertian fraction | | |`+0+` |Text
-|Absorbed fraction | | |`+0+` |Text
+|[[optical-surface-field-specular]]Specular fraction | | |`+0+` |Text
+|[[optical-surface-field-diffuse]]Lambertian fraction | | |`+0+` |Text
+|[[optical-surface-field-absorption]]Absorbed fraction | | |`+0+` |Text
 |===
 
 [#optical-detector]
@@ -112,8 +112,8 @@ Selection: Boundaries · Results ribbon
 |===
 |Setting |Symbol |Unit |Default |Choices / type
 5+h|Detector
-|Per-band response (empty = 1) | | | |Text
-|Measure escaped power (otherwise incident crossings) | | |On |Check box
+|[[optical-detector-field-response]]Per-band response (empty = 1) | | | |Text
+|[[optical-detector-field-escaped]]Measure escaped power (otherwise incident crossings) | | |On |Check box
 |===
 
 [#raytrace-plot]
@@ -125,33 +125,33 @@ Results ribbon
 |===
 |Setting |Symbol |Unit |Default |Choices / type
 5+h|Data
-|Dataset +
+|[[raytrace-plot-field-data]]Dataset +
 _Select a production Ray Tracing dataset._ | | | |raytrace_dataset
 5+h|Plot
-|Plot | | |Field slice (optical mesh cells) |Field slice (optical mesh cells), Voxel grid slice, Orthogonal voxel slices, Volume rendering, Voxel isosurfaces, Surface irradiance map, Ray paths
-|Field | | |Fluence rate (W/m²) |Fluence rate (W/m²), Absorbed power density (W/m³), Fluence rate standard error (W/m²), Absorbed power density standard error (W/m³), Fluence rate relative standard error
-|Surface quantity | | |Incident irradiance (both sides) |Incident irradiance (both sides), Absorbed surface flux, Exitance leaving the model, Transmitted, low→high cell, Transmitted, high→low cell, Entering from the ambient
-|Wavelength band +
+|[[raytrace-plot-field-view]]Plot | | |Field slice (optical mesh cells) |Field slice (optical mesh cells), Voxel grid slice, Orthogonal voxel slices, Volume rendering, Voxel isosurfaces, Surface irradiance map, Ray paths
+|[[raytrace-plot-field-quantity]]Field | | |Fluence rate (W/m²) |Fluence rate (W/m²), Absorbed power density (W/m³), Fluence rate standard error (W/m²), Absorbed power density standard error (W/m³), Fluence rate relative standard error
+|[[raytrace-plot-field-surface_quantity]]Surface quantity | | |Incident irradiance (both sides) |Incident irradiance (both sides), Absorbed surface flux, Exitance leaving the model, Transmitted, low→high cell, Transmitted, high→low cell, Entering from the ambient
+|[[raytrace-plot-field-band]]Wavelength band +
 _'all' sums the bands; otherwise the band index (1, 2, ...)_ | | |`+all+` |Text
-|Slice normal | | |z |x, y, z
-|Slice position (0–1 of bounds) | | |`+0.5+` |Text
-|Visible slice normals +
+|[[raytrace-plot-field-slice_axis]]Slice normal | | |z |x, y, z
+|[[raytrace-plot-field-slice_fraction]]Slice position (0–1 of bounds) | | |`+0.5+` |Text
+|[[raytrace-plot-field-slice_axes]]Visible slice normals +
 _Any of x, y, z. For example, xz shows two planes._ | | |`+xyz+` |Text
-|Slice positions (x y z) +
+|[[raytrace-plot-field-slice_positions]]Slice positions (x y z) +
 _Three fractions strictly between 0 and 1._ | | |`+0.5 0.5 0.5+` |Text
-|Iso-values (field units) +
+|[[raytrace-plot-field-iso_values]]Iso-values (field units) +
 _Space separated. Blank selects the midpoint of the field._ | | | |Text
-|Opacity (0–1) | | |`+0.65+` |Text
-|Volume transfer function | | |Linear ramp |Linear ramp, Emphasize high values, Uniform opacity
-|Cutaway | | |None |None, Along x, Along y, Along z
-|Remove lower fraction | | |`+0.25+` |Text
-|Show translucent optical mesh outline | | |Off |Check box
+|[[raytrace-plot-field-render_opacity]]Opacity (0–1) | | |`+0.65+` |Text
+|[[raytrace-plot-field-opacity_curve]]Volume transfer function | | |Linear ramp |Linear ramp, Emphasize high values, Uniform opacity
+|[[raytrace-plot-field-cutaway_axis]]Cutaway | | |None |None, Along x, Along y, Along z
+|[[raytrace-plot-field-cutaway_fraction]]Remove lower fraction | | |`+0.25+` |Text
+|[[raytrace-plot-field-optical_mesh_context]]Show translucent optical mesh outline | | |Off |Check box
 5+h|Coloring
-|Color limits | | |Automatic |Automatic, Fixed physical limits
-|Lower color limit (field units) | | |`+0+` |Text
-|Upper color limit (field units) | | |`+1+` |Text
-|Logarithmic colour scale | | |Off |Check box
-|Color table | | |viridis |viridis, plasma, inferno, magma, cividis, turbo, jet, gray
+|[[raytrace-plot-field-color_limits]]Color limits | | |Automatic |Automatic, Fixed physical limits
+|[[raytrace-plot-field-color_min]]Lower color limit (field units) | | |`+0+` |Text
+|[[raytrace-plot-field-color_max]]Upper color limit (field units) | | |`+1+` |Text
+|[[raytrace-plot-field-log]]Logarithmic colour scale | | |Off |Check box
+|[[raytrace-plot-field-cmap]]Color table | | |viridis |viridis, plasma, inferno, magma, cividis, turbo, jet, gray
 |===
 
 [#raytrace-report]
@@ -163,9 +163,9 @@ Results ribbon
 |===
 |Setting |Symbol |Unit |Default |Choices / type
 5+h|Data
-|Dataset +
+|[[raytrace-report-field-data]]Dataset +
 _Select a production Ray Tracing dataset._ | | | |raytrace_dataset
 5+h|Report
-|Report | | |Energy balance, sources and detectors |Energy balance, sources and detectors, Path sort, Parametric sweep / optimization table
-|Paths shown | | |`+25+` |Integer
+|[[raytrace-report-field-content]]Report | | |Energy balance, sources and detectors |Energy balance, sources and detectors, Path sort, Parametric sweep / optimization table
+|[[raytrace-report-field-top]]Paths shown | | |`+25+` |Integer
 |===

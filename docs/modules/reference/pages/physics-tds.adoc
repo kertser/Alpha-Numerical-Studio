@@ -24,15 +24,15 @@ latexmath:[\frac{\partial c}{\partial t} + \nabla\cdot(-D\nabla c) + \mathbf{u}\
 |===
 |Setting |Symbol |Unit |Default |Choices / type
 5+h|Discretization
-|Element order | | |Quadratic |Linear, Quadratic
+|[[physics-tds-field-disc]]Element order | | |Quadratic |Linear, Quadratic
 5+h|Dependent Variables
-|Species (dependent variable name) +
+|[[physics-tds-field-species]]Species (dependent variable name) +
 _Each Transport of Diluted Species interface solves one species; a second interface needs its own name, e.g. c2, and streamline diffusion (AdvectionDiffusion keeps the species' keywords apart)_ | | |`+c+` |Text
 5+h|Consistent Stabilization
-|Streamline diffusion +
+|[[physics-tds-field-stab]]Streamline diffusion +
 _Consistent stabilization of convection-dominated transport (element Péclet number > 1), which otherwise oscillates from node to node: streamline-upwind Petrov-Galerkin (SUPG). Consistent: it vanishes for the exact solution. Elmer AdvectionDiffusion; without it, Galerkin ModelPDE. A first-order rate constant (Reactions) needs the Galerkin form._ | | |On |Check box
 5+h|Elmer Solver
-|Additional Elmer solver keywords +
+|[[physics-tds-field-solver_extra]]Additional Elmer solver keywords +
 _Lines appended verbatim to this interface's Solver section in the .sif file_ | | | |Text (multi-line)
 |===
 
@@ -49,17 +49,17 @@ latexmath:[\frac{\partial c}{\partial t} + \nabla\cdot\mathbf{J} + \mathbf{u}\cd
 |===
 |Setting |Symbol |Unit |Default |Choices / type
 5+h|Convection
-|Velocity field | | |User defined |User defined, Velocity field (spf)
-|u x | |`+m/s+` |`+0+` |Expression
-|u y | |`+m/s+` |`+0+` |Expression
-|u z | |`+m/s+` |`+0+` |Expression
+|[[tds-tp-field-usrc]]Velocity field | | |User defined |User defined, Velocity field (spf)
+|[[tds-tp-field-ux]]u x | |`+m/s+` |`+0+` |Expression
+|[[tds-tp-field-uy]]u y | |`+m/s+` |`+0+` |Expression
+|[[tds-tp-field-uz]]u z | |`+m/s+` |`+0+` |Expression
 5+h|Diffusion
-|Diffusion coefficient |D_c |`+m^2/s+` |`+1e-9+` |Expression
+|[[tds-tp-field-D]]Diffusion coefficient |D_c |`+m^2/s+` |`+1e-9+` |Expression
 5+h|Migration
-|Migration in electric field +
+|[[tds-tp-field-mig]]Migration in electric field +
 _Nernst-Planck transport in the electrolyte potential of the Secondary Current Distribution interface: flux -z (D/RT) F c grad(phil) (Nernst-Einstein mobility)_ | | |Off |Check box
-|Charge number |z |`+1+` |`+1+` |Expression
-|Temperature |T |`+K+` |`+298.15[K]+` |Expression
+|[[tds-tp-field-z]]Charge number |z |`+1+` |`+1+` |Expression
+|[[tds-tp-field-Tm]]Temperature |T |`+K+` |`+298.15[K]+` |Expression
 |===
 
 [#tds-reac]
@@ -73,8 +73,8 @@ latexmath:[R = -k\,c + R_0]
 |===
 |Setting |Symbol |Unit |Default |Choices / type
 5+h|Reaction Rates
-|First-order rate constant |k |`+1/s+` |`+0+` |Expression
-|Reaction rate (source) |R₀ |`+mol/(m^3*s)+` |`+0+` |Expression
+|[[tds-reac-field-k]]First-order rate constant |k |`+1/s+` |`+0+` |Expression
+|[[tds-reac-field-R0]]Reaction rate (source) |R₀ |`+mol/(m^3*s)+` |`+0+` |Expression
 |===
 
 [#tds-init]
@@ -86,7 +86,7 @@ Selection: Domains (all by default) · Physics ribbon › Domains, or right-clic
 |===
 |Setting |Symbol |Unit |Default |Choices / type
 5+h|Initial Values
-|Concentration |c |`+mol/m^3+` |`+0+` |Expression
+|[[tds-init-field-c0]]Concentration |c |`+mol/m^3+` |`+0+` |Expression
 |===
 
 == Boundary features
@@ -102,7 +102,7 @@ latexmath:[c = c_0]
 |===
 |Setting |Symbol |Unit |Default |Choices / type
 5+h|Concentration
-|Concentration |c₀ |`+mol/m^3+` |`+1[mol/m^3]+` |Expression
+|[[tds-conc-field-c0]]Concentration |c₀ |`+mol/m^3+` |`+1[mol/m^3]+` |Expression
 |===
 
 [#tds-flux]
@@ -116,10 +116,10 @@ latexmath:[-\mathbf{n}\cdot\mathbf{J} = J_0 + k_c(c_b - c)]
 |===
 |Setting |Symbol |Unit |Default |Choices / type
 5+h|Inward Flux
-|Flux type | | |General inward flux |General inward flux, External convection (mass transfer)
-|Inward flux |J₀ |`+mol/(m^2*s)+` |`+0+` |Expression
-|Mass transfer coefficient |k_c |`+m/s+` |`+1e-5+` |Expression
-|Bulk concentration |c_b |`+mol/m^3+` |`+1+` |Expression
+|[[tds-flux-field-type]]Flux type | | |General inward flux |General inward flux, External convection (mass transfer)
+|[[tds-flux-field-N0]]Inward flux |J₀ |`+mol/(m^2*s)+` |`+0+` |Expression
+|[[tds-flux-field-kc]]Mass transfer coefficient |k_c |`+m/s+` |`+1e-5+` |Expression
+|[[tds-flux-field-cb]]Bulk concentration |c_b |`+mol/m^3+` |`+1+` |Expression
 |===
 
 [#tds-esc]
@@ -135,12 +135,12 @@ latexmath:[-\mathbf{n}\cdot\mathbf{J} = \frac{\nu\, i_{loc}}{n F}]
 |===
 |Setting |Symbol |Unit |Default |Choices / type
 5+h|Electrode Surface
-|Electrode surface (name of a Current Distribution feature) +
+|[[tds-esc-field-es]]Electrode surface (name of a Current Distribution feature) +
 _e.g. es1; its kinetics give the local current density i_loc_ | | |`+es1+` |Text
 5+h|Stoichiometry
-|Stoichiometric coefficient +
+|[[tds-esc-field-nu]]Stoichiometric coefficient +
 _Moles of this species released into the electrolyte per mole of reaction in the anodic direction (negative if consumed)_ |ν |`+1+` |`+1+` |Expression
-|Number of participating electrons |n |`+1+` |`+2+` |Expression
+|[[tds-esc-field-nel]]Number of participating electrons |n |`+1+` |`+2+` |Expression
 |===
 
 [#tds-nf]

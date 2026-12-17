@@ -26,9 +26,9 @@ Material properties used: Young's modulus (E), Poisson's ratio (ν), Density (ρ
 |===
 |Setting |Symbol |Unit |Default |Choices / type
 5+h|Discretization
-|Element order | | |Linear |Linear
+|[[physics-plate-field-disc]]Element order | | |Linear |Linear
 5+h|Elmer Solver
-|Additional Elmer solver keywords +
+|[[physics-plate-field-solver_extra]]Additional Elmer solver keywords +
 _Lines appended verbatim to this interface's Solver section in the .sif file_ | | | |Text (multi-line)
 |===
 
@@ -45,14 +45,14 @@ latexmath:[D\,\nabla^4 w = q,\quad D=\frac{E h^3}{12(1-\nu^2)}]
 |===
 |Setting |Symbol |Unit |Default |Choices / type
 5+h|Thickness
-|Thickness |h |`+m+` |`+1[mm]+` |Expression
+|[[plate-lemm-field-h]]Thickness |h |`+m+` |`+1[mm]+` |Expression
 5+h|Linear Elastic Material
-|Young's modulus |E | |From material |From material, User defined
-|E |E |`+Pa+` |`+0+` |Expression
-|Poisson's ratio |ν | |From material |From material, User defined
-|nu |ν |`+1+` |`+0+` |Expression
-|Density |ρ | |From material |From material, User defined
-|rho |ρ |`+kg/m^3+` |`+0+` |Expression
+|[[plate-lemm-field-E_src]]Young's modulus |E | |From material |From material, User defined
+|[[plate-lemm-field-E]]E |E |`+Pa+` |`+0+` |Expression
+|[[plate-lemm-field-nu_src]]Poisson's ratio |ν | |From material |From material, User defined
+|[[plate-lemm-field-nu]]nu |ν |`+1+` |`+0+` |Expression
+|[[plate-lemm-field-rho_src]]Density |ρ | |From material |From material, User defined
+|[[plate-lemm-field-rho]]rho |ρ |`+kg/m^3+` |`+0+` |Expression
 |===
 
 [#plate-load]
@@ -66,7 +66,7 @@ latexmath:[q]
 |===
 |Setting |Symbol |Unit |Default |Choices / type
 5+h|Force
-|Load per unit area +
+|[[plate-load-field-q]]Load per unit area +
 _Positive in the direction of positive deflection_ |q |`+N/m^2+` |`+0+` |Expression
 |===
 
@@ -107,12 +107,12 @@ latexmath:[w = w_0,\quad \theta_x = \theta_{x0},\quad \theta_y = \theta_{y0}]
 |===
 |Setting |Symbol |Unit |Default |Choices / type
 5+h|Prescribed Deflection/Rotation
-|Prescribed deflection | | |On |Check box
-|w0 | |`+m+` |`+0+` |Expression
-|Prescribed rotation, x | | |Off |Check box
-|θx0 | |`+rad+` |`+0+` |Expression
-|Prescribed rotation, y | | |Off |Check box
-|θy0 | |`+rad+` |`+0+` |Expression
+|[[plate-disp-field-onw]]Prescribed deflection | | |On |Check box
+|[[plate-disp-field-w0]]w0 | |`+m+` |`+0+` |Expression
+|[[plate-disp-field-onthx]]Prescribed rotation, x | | |Off |Check box
+|[[plate-disp-field-thx0]]θx0 | |`+rad+` |`+0+` |Expression
+|[[plate-disp-field-onthy]]Prescribed rotation, y | | |Off |Check box
+|[[plate-disp-field-thy0]]θy0 | |`+rad+` |`+0+` |Expression
 |===
 
 [#plate-free]

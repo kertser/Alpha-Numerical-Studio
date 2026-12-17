@@ -26,9 +26,9 @@ Material properties used: Relative permeability (μᵣ), Electrical conductivity
 |===
 |Setting |Symbol |Unit |Default |Choices / type
 5+h|Discretization
-|Element order | | |Quadratic |Linear, Quadratic
+|[[physics-mf-field-disc]]Element order | | |Quadratic |Linear, Quadratic
 5+h|Elmer Solver
-|Additional Elmer solver keywords +
+|[[physics-mf-field-solver_extra]]Additional Elmer solver keywords +
 _Lines appended verbatim to this interface's Solver section in the .sif file_ | | | |Text (multi-line)
 |===
 
@@ -45,10 +45,10 @@ latexmath:[\nabla\times\mathbf{H} = \mathbf{J},\quad \mathbf{B}=\nabla\times\mat
 |===
 |Setting |Symbol |Unit |Default |Choices / type
 5+h|Constitutive Relations
-|Relative permeability |μᵣ | |From material |From material, User defined
-|mur |μᵣ |`+1+` |`+0+` |Expression
-|Electrical conductivity |σ | |From material |From material, User defined
-|sigma |σ |`+S/m+` |`+0+` |Expression
+|[[mf-al-field-mur_src]]Relative permeability |μᵣ | |From material |From material, User defined
+|[[mf-al-field-mur]]mur |μᵣ |`+1+` |`+0+` |Expression
+|[[mf-al-field-sigma_src]]Electrical conductivity |σ | |From material |From material, User defined
+|[[mf-al-field-sigma]]sigma |σ |`+S/m+` |`+0+` |Expression
 |===
 
 [#mf-ecd]
@@ -62,7 +62,7 @@ latexmath:[\mathbf{J} = \mathbf{J}_e]
 |===
 |Setting |Symbol |Unit |Default |Choices / type
 5+h|External Current Density
-|External current density, out-of-plane component |J_e,z |`+A/m^2+` |`+1e6+` |Expression
+|[[mf-ecd-field-Jz]]External current density, out-of-plane component |J_e,z |`+A/m^2+` |`+1e6+` |Expression
 |===
 
 [#mf-coil]
@@ -76,10 +76,10 @@ latexmath:[\nabla\times\mathbf H=\mathbf J_z,\quad \mathbf J_z=N\,I/A_c\ (strand
 |===
 |Setting |Symbol |Unit |Default |Choices / type
 5+h|Coil
-|Coil type | | |Stranded (current-driven, or in a circuit) |Stranded (current-driven, or in a circuit), Massive (voltage-driven; in a circuit)
-|Coil current |I |`+A+` |`+1+` |Expression
-|Number of turns |N |`+1+` |`+1+` |Expression
-|Coil cross section |A_c |`+m^2+` |`+1e-4+` |Expression
+|[[mf-coil-field-type]]Coil type | | |Stranded (current-driven, or in a circuit) |Stranded (current-driven, or in a circuit), Massive (voltage-driven; in a circuit)
+|[[mf-coil-field-I]]Coil current |I |`+A+` |`+1+` |Expression
+|[[mf-coil-field-N]]Number of turns |N |`+1+` |`+1+` |Expression
+|[[mf-coil-field-cross_section]]Coil cross section |A_c |`+m^2+` |`+1e-4+` |Expression
 |===
 
 [#mf-init]
@@ -111,7 +111,7 @@ latexmath:[A_z = A_{0}]
 |===
 |Setting |Symbol |Unit |Default |Choices / type
 5+h|Magnetic Potential
-|Magnetic vector potential, z component | |`+Wb/m+` |`+0+` |Expression
+|[[mf-pot-field-A0]]Magnetic vector potential, z component | |`+Wb/m+` |`+0+` |Expression
 |===
 
 [#mf-pmc]
