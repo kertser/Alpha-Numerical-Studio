@@ -1,0 +1,66 @@
+{
+  "core": {
+    "solvers": [],
+    "tests": [
+      "tests/test_core.py",
+      "tests/test_asset_integrity.py",
+      "tests/test_alpha_migration.py",
+      "tests/test_recent_projects.py",
+      "tests/test_optical_exposure.py",
+      "tests/test_particles.py::test_parquet_export_round_trip",
+      "tests/test_optics.py::test_beer_lambert_volume_estimator_zero_absorption",
+      "tests/test_optics.py::test_spectral_heterogeneity_and_surface_accounting",
+      "tests/test_optical_dose.py",
+      "tests/test_ci_wiring.py"
+    ]
+  },
+  "transport": {
+    "solvers": [],
+    "tests": [
+      "tests/test_particles.py",
+      "tests/test_optics.py",
+      "tests/test_optical_exposure.py",
+      "tests/test_optical_dose.py",
+      "tests/test_spectral_response.py",
+      "tests/test_optical_integrity.py"
+    ]
+  },
+  "fem": {
+    "solvers": [
+      "elmer"
+    ],
+    "tests": [
+      "tests/qualification/test_busbar.py",
+      "tests/qualification/test_structural_rod.py",
+      "tests/test_tutorial_busbar.py",
+      "tests/test_time_steps.py",
+      "tests/test_runner_results.py",
+      "tests/test_particle_integration.py",
+      "tests/test_optical_demo.py"
+    ]
+  },
+  "cfd": {
+    "solvers": [
+      "openfoam"
+    ],
+    "tests": [
+      "tests/test_foam_qualification.py",
+      "tests/test_openfoam.py::test_poiseuille_profile_and_pressure_drop",
+      "tests/test_openfoam.py::test_poiseuille_mesh_convergence_is_second_order",
+      "tests/test_openfoam.py::test_boundary_integrals_use_studio_numbers",
+      "tests/test_openfoam.py::test_heat_source_slab_and_its_controls",
+      "tests/test_openfoam.py::test_transient_conduction_against_the_series_solution",
+      "tests/test_openfoam.py::test_a_saved_openfoam_solution_reopens_elsewhere",
+      "tests/test_openfoam_complete.py::test_parallel_decompose_and_reconstruct"
+    ]
+  },
+  "gui": {
+    "solvers": [],
+    "tests": [
+      "tests/test_recent_projects.py",
+      "tests/test_gui_state.py",
+      "tests/test_selftest_exit.py::test_a_bare_launch_without_a_model_is_not_a_failure",
+      "tests/test_selftest_exit.py::test_a_requested_example_that_builds_passes"
+    ]
+  }
+}
