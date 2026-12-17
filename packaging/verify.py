@@ -84,6 +84,13 @@ class Verification:
         shutil.copy2(path, self.directory)
         return report
 
+    def update_health(self, executable, label):
+        proof = self.directory / f"{label}-update-health.json"
+        self.run(f"{label}-update-health", [executable, "--update-health", proof])
+        report = document(proof)
+        require(report == {"ok": True, "name": APP_NAME, "version": PACKAGE_VERSION,
+                           "native_optical": True}, f"Update health: {report}")
+
     def optical(self, executable, label):
         proof = self.directory / f"{label}-optical.json"
         self.run(f"{label}-optical", [executable, "--selftest-optical", proof])
@@ -297,6 +304,7 @@ def main():
                 archive.extractall(profile / "portable")
             executable = profile / "portable/AlphaNumericalStudio/AlphaNumericalStudio.exe"
         v.package(executable, "portable", "info")
+        v.update_health(executable, "portable")
         v.optical(executable, "portable")
         v.geometry(executable, "portable", args.elmer_home, args.render, args.expect_no_solver)
         if args.installer:

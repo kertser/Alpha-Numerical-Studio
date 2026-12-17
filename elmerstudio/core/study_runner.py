@@ -25,6 +25,7 @@ from .model import Model, Node
 from .results import mode_shape_problems, topology_to_npz, write_solution_meta
 from .sif import build_sif, parse_list
 from .solver_runtime import elmer_environment, elmer_mpi_problem
+from .update_activity import protect_simulation
 
 
 def physics_ancestor(node: Node) -> Node | None:
@@ -440,6 +441,7 @@ class StudyRunner:
     def study_dir(self) -> str:
         return os.path.join(self.workdir, self.study.tag)
 
+    @protect_simulation
     def run(self) -> list[str]:
         try:
             return self._run()

@@ -16,6 +16,7 @@ from pathlib import Path
 import numpy as np
 
 from . import optical_native, optical_surfaces
+from .update_activity import protect_simulation
 
 CAPABILITIES = {
     "backend": "elmerstudio-cpu-tracklength-v2",
@@ -998,6 +999,9 @@ def _launch(case, band, batch):
     return out, cells
 
 
+
+
+@protect_simulation
 def solve(case: Case, *, cancel=lambda: False, progress=lambda done, total: None,
           preparation=lambda message: None):
     """Independent equal-size Monte Carlo batches; cancellation occurs between native waves.

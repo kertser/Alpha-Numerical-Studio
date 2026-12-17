@@ -67,6 +67,31 @@ def main(argv=None):
     extraction.clean_up_in_background()
     if argv is None:
         argv = sys.argv[1:]
+    if argv[:1] == ["updates"]:
+        from .update_cli import main as update_cli
+        return update_cli(argv[1:])
+    if argv[:1] == ["--update-health"] and len(argv) == 2:
+        from . import PACKAGE_VERSION
+        from .core import solvers
+        from .core.update_repository import validate_verifier
+        from PySide6.QtCore import qVersion
+        optical = None
+        if getattr(sys, "frozen", False):
+            from .core import optical_native
+            optical_native.prepare(allow_build=False)
+            optical = True
+        Path(argv[1]).write_text(json.dumps({"ok": bool(solvers.DISTRIBUTIONS and qVersion() and validate_verifier()), "name": APP_NAME,
+                                           "version": PACKAGE_VERSION, "native_optical": optical}), encoding="utf-8")
+        return 0
+    if not os.environ.get("ALPHA_NUMERICAL_UPDATE_CHILD"):
+        from .core.update_manager import UpdateManager, UpdateError
+        try:
+            launched = UpdateManager().launch(argv)
+            if launched is not None:
+                return launched
+        except (UpdateError, OSError) as exc:
+            print(f"Cannot start the activated application: {exc}", file=sys.stderr)
+            return 1
     if len(argv) == 2 and argv[0] == "--selftest-optical":
         from .core.optical_smoke import write_report
         return write_report(argv[1])

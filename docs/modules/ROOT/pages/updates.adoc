@@ -1,0 +1,78 @@
+= Update management
+
+Open *File > Updates* to review and stage a release from an enrolled mirror. Select a channel and component, enter the mirror path, and click *Check*. Review the requirements, release notes, source revision and digest before staging. The application verifies and tests the candidate in a private slot. *Activate* makes it available on the next launch. *Rollback* restores the previous pointer. Running studies block activation and rollback. Existing sessions keep their application and solver choices.
+
+This infrastructure ships with no enrolled channel keys or public feeds. Use an offline mirror supplied by an administrator. Only the development channel accepts an explicitly provided HTTPS mirror. Keep development trust and test data in a separate deployment. Production distribution requires the outstanding signing, license and platform qualification reviews.
+
+== Headless operation
+
+The wheel provides `alpha-numerical-updates`. A packaged executable accepts the same arguments after `updates`. Commands report JSON on stdout. A check returns a token bound to the exact authenticated release. Present the token separately to stage and activate. The release must still be current and authenticated at activation. A changed release requires another review. The CLI supports Ctrl+C before publication.
+
+[source,bash]
+----
+alpha-numerical-updates trust stable /trusted/bootstrap.root.json --sha256 "$FINGERPRINT"
+alpha-numerical-updates check stable application --source /media/approved/mirror
+alpha-numerical-updates stage stable application --source /media/approved/mirror --approve "$TOKEN"
+alpha-numerical-updates activate stable application --source /media/approved/mirror --approve "$TOKEN"
+alpha-numerical-updates status
+alpha-numerical-updates rollback application
+alpha-numerical-updates recover
+----
+
+Use `--root` before the command to select a separate deployment, or set `ALPHA_NUMERICAL_UPDATES` for all CLI, GUI and compute processes sharing it. With a CLI-only `--root`, use the command `launch` to start the candidate. The application normally selects its store from the original executable or interpreter location and uses a common activity lock for jobs under the same app data directory. A custom root isolates activity as well as trust and state. A service should give each trust domain a private, durable, local filesystem directory and launch its jobs in that same domain. The `elmerstudio.core.update_manager.UpdateManager` Python API exposes the same operations. `stage` accepts progress and cancellation callbacks.
+
+== Deployment models
+
+[cols="1,3"]
+|===
+| Model | Activation and rollback
+
+| Linux AppImage
+| Launch the original AppImage or its existing shortcut. It starts the selected signed AppImage from the update store. AppImage extract-and-run is used during health checks.
+
+| Independent Python runtime
+| Start the original application command. It dispatches into a separate virtual environment built from the verified wheelhouse without consulting an index. The original Python runtime is the rollback baseline.
+
+| Windows portable or installed
+| Launch the original portable executable or installer-created shortcut. It starts the selected portable payload from the per-user update store. The installer continues to own its files, shortcuts and registry entries. The registered installer version represents the installed bootstrap. The application reports the active application version.
+|===
+
+Documentation and approved redistributable data have separate pointers available through `active_path()`. They are not executed or imported into private libraries automatically. Managed Elmer releases install side by side through Solver Manager infrastructure. Select or restore an Elmer profile explicitly in Solver Manager. The update manager's solver rollback restores its release pointer and retains all version slots. Host-managed Elmer, OpenFOAM and MPI installations stay outside update management. The native optical kernel follows the application release.
+
+== Trust and manifests
+
+The client uses https://theupdateframework.github.io/specification/latest/[The Update Framework (TUF)] to verify root, timestamp, snapshot and targets metadata, including thresholds, expiry, rollback protection and sequential root rotation. Enroll one root per channel using a SHA-256 fingerprint obtained independently of the mirror. Store production signing material offline under organizational control. The repository has no production root, private signing keys or enrollment defaults. Offline mirrors need current signed metadata and any intervening root versions. Keep the clock accurate. Local rollback is an explicit action on a previously accepted slot and never lowers the version floor used for new releases.
+
+The mirror has `metadata/` and `targets/` directories. The manifest is a signed target at `channels/<channel>/<component>/release.json`. The following application example uses placeholder values. Sign the manifest and artifact as targets. Set the extraction limit for the real expanded archive.
+
+[source,json]
+----
+{
+  "schema": 1,
+  "channel": "preview",
+  "component": "application",
+  "version": "1.2.0rc1",
+  "release_notes": "Changes and compatibility notes",
+  "provenance": {
+    "source": "https://example.invalid/source",
+    "commit": "<40 lowercase hex digits>"
+  },
+  "artifacts": {
+    "linux-appimage": {
+      "target": "channels/preview/application/studio.AppImage",
+      "sha256": "<64 lowercase hex digits>",
+      "bytes": 300000000,
+      "max_unpacked": 300000000,
+      "compatibility": {
+        "os": ["linux"],
+        "architecture": ["x86_64"],
+        "min_glibc": "2.39"
+      }
+    }
+  }
+}
+----
+
+Stable uses final versions, preview uses alpha, beta and release candidates, and development uses PEP 440 development versions. Releases can specify `application` and `python` compatibility ranges. Application artifacts use the exact model key from the table, with `linux-appimage`, `python-runtime`, `windows-portable` and `windows-installed`. The Python ZIP contains the application wheel and all offline dependency wheels. Windows ZIPs contain `AlphaNumericalStudio/AlphaNumericalStudio.exe` and its runtime layout. For other components use the artifact key `data`. A documentation ZIP supplies `index.html`. A library ZIP requires `redistributable: true` and contains only supported data and notice files. A solver ZIP contains a Phase 2C `solver.json` manifest and the exact Elmer archive it lists.
+
+The client verifies the staged files and reruns application health before atomic pointer publication. A failed health check leaves the selected version available. Recovery removes only recognized incomplete staging slots. Keep the original launcher and retained slots for rollback. Source deployments and offline packages require a writable user-owned update store. Local administrators must protect the store from tampering by other users. Public channels, unsigned Windows trust policy and full platform release qualification remain deployment prerequisites.

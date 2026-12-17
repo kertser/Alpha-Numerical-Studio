@@ -303,6 +303,7 @@ class MainWindow(QMainWindow):
         a("compute", "Compute", "compute", self.compute, "Ctrl+=")
         a("stop", "Stop", "stop", self.stop_job)
         a("solvers", "Solver Manager…", "preferences", self.open_solver_manager)
+        a("updates", "Updates…", "preferences", self.open_updates)
         a("prefs", "Preferences...", "preferences", self.preferences)
         a("help", "Help", "help", self.context_help, "F1", tip="Help on the selected node")
         a("docs", "Documentation", "help", self.open_docs, "Ctrl+F1", tip="The documentation's front page")
@@ -371,6 +372,7 @@ class MainWindow(QMainWindow):
         fm.addAction(self.act["export_case"])
         fm.addSeparator()
         fm.addAction(self.act["solvers"])
+        fm.addAction(self.act["updates"])
         fm.addAction(self.act["prefs"])
         fm.addSeparator()
         fm.addAction(self.act["help"])
@@ -4158,6 +4160,11 @@ class MainWindow(QMainWindow):
             self.logpane.add(traceback.format_exc())
         self.geo_stale = self.mesh_stale = True
         self.tree.refresh()
+
+    def open_updates(self):
+        from .update_manager import UpdateDialog
+
+        UpdateDialog(self).exec()
 
     def open_solver_manager(self):
         from .solver_manager import SolverManagerDialog
