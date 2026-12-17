@@ -1,0 +1,134 @@
+name: Packaging candidates
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ['packaging/**']
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+concurrency:
+  group: packaging-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Package and exercise (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-2025]
+    env:
+      PYTHONUNBUFFERED: '1'
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a309ff8b426b58ec0e2a45f0f869d46889d02405 # v6.2.0
+        with:
+          python-version: '3.12.16'
+      - name: Isolate runner configuration
+        run: |
+          python tools/verification/configure_ci.py
+          python -c 'import os; from pathlib import Path; f=open(os.environ["GITHUB_ENV"],"a"); print("PACKAGE_OUTPUT="+(Path(os.environ["RUNNER_TEMP"])/"alpha-candidate").as_posix(),file=f)'
+      - name: Linux display and build dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends g++ binutils desktop-file-utils xvfb xauth \
+            libgl1 libglu1-mesa libegl1 libgl1-mesa-dri libglx-mesa0 libegl-mesa0 \
+            libxkbcommon-x11-0 libxcb-cursor0 libxcb-icccm4 libxcb-keysyms1 libxcb-image0 \
+            libxcb-render-util0 libxcb-xinerama0 libxcb-shape0 libxcb-randr0 libxcursor1 \
+            libxft2 libxinerama1 libfontconfig1 libdbus-1-3 openmpi-bin
+      - uses: msys2/setup-msys2@44f5200f40cc9c28b5d3fdc83540783f92d61f5e # v2
+        if: runner.os == 'Windows'
+        id: msys2
+        with:
+          msystem: UCRT64
+          install: mingw-w64-ucrt-x86_64-gcc mingw-w64-ucrt-x86_64-libgomp
+          cache: false
+      - name: Record native Windows toolchain and set the compiler
+        if: runner.os == 'Windows'
+        shell: pwsh
+        env:
+          MSYS2_ROOT: ${{ steps.msys2.outputs.msys2-location }}
+        run: |
+          $cxx = Join-Path $env:MSYS2_ROOT 'ucrt64/bin/g++.exe'
+          if (!(Test-Path $cxx -PathType Leaf)) { throw "MSYS2 UCRT64 compiler missing" }
+          "CXX=$cxx" >> $env:GITHUB_ENV
+      - name: Capture Windows native package versions
+        if: runner.os == 'Windows'
+        shell: msys2 {0}
+        run: pacman -Q > windows-toolchain.txt
+      - name: Check and install hash-locked build wheels
+        run: |
+          python -m pip install --require-hashes --only-binary=:all: -r packaging/requirements-build.lock
+          python -m pip check
+      - name: Build candidate
+        run: python packaging/build.py --output "$PACKAGE_OUTPUT"
+      - name: Verify AppImage in a clean Ubuntu container
+        if: runner.os == 'Linux'
+        run: |
+          mkdir -p "$PACKAGE_OUTPUT/clean-ubuntu"
+          image=ubuntu@sha256:2cdbdced2e493da98397988c0b9d4da21e8d4e4294a9bda51ee17d2df95e246a
+          docker run --rm -v "$PACKAGE_OUTPUT/artifacts:/candidate:ro" -v "$PACKAGE_OUTPUT/clean-ubuntu:/report" "$image" bash -euc '
+            export DEBIAN_FRONTEND=noninteractive
+            apt-get update
+            apt-get install -y --no-install-recommends xvfb xauth libgl1 libglu1-mesa libegl1 libgl1-mesa-dri libglx-mesa0 libegl-mesa0 libxkbcommon-x11-0 libxcb-cursor0 libxcb-icccm4 libxcb-keysyms1 libxcb-image0 libxcb-render-util0 libxcb-xinerama0 libxcb-shape0 libxcb-randr0 libxcursor1 libxft2 libxinerama1 libfontconfig1 libdbus-1-3
+            for tool in python python3 g++ ElmerSolver; do
+              if command -v "$tool"; then echo "Unexpected tool: $tool"; exit 1; fi
+            done
+            ldd --version > /report/glibc.txt
+            export APPIMAGE_EXTRACT_AND_RUN=1 QT_QPA_PLATFORM=xcb LIBGL_ALWAYS_SOFTWARE=1 ELMERSTUDIO_OFFLINE=0
+            app=(/candidate/*.AppImage)
+            "${app[0]}" --package-check info /report/identity.json
+            "${app[0]}" --selftest-optical /report/optical.json
+            xvfb-run -a "${app[0]}" --example heat_sink --selftest-mesh --quit-after 0.1 --selftest-out /report/gui.json
+            grep -q "\"elmer\": false" /report/gui.json
+            grep -q "\"solvers_offline\": true" /report/identity.json
+          '
+      - name: Provision an external Elmer for verification
+        run: |
+          python -c 'from elmerstudio.core.solvers import install; import os; from pathlib import Path; p=Path(install("elmer")).as_posix(); f=open(os.environ["GITHUB_ENV"],"a"); print("EXTERNAL_ELMER="+p,file=f)'
+      - name: Verify final Linux application and user installation
+        if: runner.os == 'Linux'
+        env:
+          QT_QPA_PLATFORM: xcb
+          LIBGL_ALWAYS_SOFTWARE: '1'
+        run: |
+          artifacts=("$PACKAGE_OUTPUT"/artifacts/*.AppImage)
+          xvfb-run -a python packaging/verify.py --artifact "${artifacts[0]}" --installer packaging/install-linux.sh \
+            --revision "$GITHUB_SHA" --elmer-home "$EXTERNAL_ELMER" --render --output "$PACKAGE_OUTPUT/verified"
+      - name: Verify final Windows portable and installer
+        if: runner.os == 'Windows'
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: |
+          artifacts=("$PACKAGE_OUTPUT"/artifacts/*.zip)
+          installers=("$PACKAGE_OUTPUT"/artifacts/*-setup.exe)
+          python packaging/verify.py --artifact "${artifacts[0]}" --installer "${installers[0]}" \
+            --revision "$GITHUB_SHA" --elmer-home "$EXTERNAL_ELMER" --output "$PACKAGE_OUTPUT/verified"
+      - name: Print candidate hashes
+        if: always()
+        run: if test -f "$PACKAGE_OUTPUT/artifacts/SHA256SUMS"; then cat "$PACKAGE_OUTPUT/artifacts/SHA256SUMS"; fi
+      # The candidate binaries remain on the ephemeral runner. The public artifact contains only review evidence.
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        if: always()
+        with:
+          name: packaging-evidence-${{ matrix.os }}
+          retention-days: 14
+          path: |
+            ${{ runner.temp }}/alpha-candidate/evidence/*.json
+            ${{ runner.temp }}/alpha-candidate/evidence/*.md
+            ${{ runner.temp }}/alpha-candidate/verified/*.json
+            ${{ runner.temp }}/alpha-candidate/verified/*.log
+            ${{ runner.temp }}/alpha-candidate/clean-ubuntu/*.json
+            ${{ runner.temp }}/alpha-candidate/clean-ubuntu/*.txt
+            windows-toolchain.txt

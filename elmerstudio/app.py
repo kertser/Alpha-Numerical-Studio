@@ -70,6 +70,9 @@ def main(argv=None):
     if len(argv) == 2 and argv[0] == "--selftest-optical":
         from .core.optical_smoke import write_report
         return write_report(argv[1])
+    if getattr(sys, "frozen", False) and argv[:1] == ["--package-check"]:
+        from .packaged_verify import package_check
+        return package_check(argv[1:])
     if argv and argv[0] == "run":
         from .core.headless import run_headless
         return run_headless(argv[1:])
@@ -83,7 +86,12 @@ def main(argv=None):
     ap.add_argument("--selftest-out", help=argparse.SUPPRESS)                       # write the smoke result to a file
     ap.add_argument("--selftest-compute", action="store_true", help=argparse.SUPPRESS)  # also solve + plot
     ap.add_argument("--selftest-ui", action="store_true", help=argparse.SUPPRESS)   # desktop acceptance checks
+    ap.add_argument("--selftest-mesh", action="store_true", help=argparse.SUPPRESS)
+    ap.add_argument("--selftest-settings", type=Path, help=argparse.SUPPRESS)
+    ap.add_argument("--selftest-artifacts", type=Path, help=argparse.SUPPRESS)
     args = ap.parse_args(argv)
+    if (args.selftest_settings or args.selftest_artifacts) and not args.quit_after:
+        ap.error("self-test settings and artifacts require --quit-after")
     # asked now: the window setup puts Elmer's folders on PATH and git is no longer found afterwards
     commit = _get_commit() if args.quit_after else None
     if args.elmer_home:
@@ -92,7 +100,7 @@ def main(argv=None):
     import warnings
     warnings.filterwarnings("ignore", message=".*extract_surface.*")
     warnings.filterwarnings("ignore", message=".*Tight layout not applied.*")
-    from PySide6.QtCore import Qt
+    from PySide6.QtCore import QSettings, Qt
     from PySide6.QtWidgets import QApplication
     QApplication.setHighDpiScaleFactorRoundingPolicy(Qt.HighDpiScaleFactorRoundingPolicy.PassThrough)
     app = QApplication.instance() or QApplication(sys.argv[:1])
@@ -104,14 +112,16 @@ def main(argv=None):
     from .ui import theme
     theme.apply(app)
     from .ui.main_window import MainWindow
-    w = MainWindow(args.file, elmer_home=args.elmer_home, show_new=not (args.no_new or args.example or args.file))
+    settings = QSettings(str(args.selftest_settings), QSettings.IniFormat) if args.selftest_settings else None
+    w = MainWindow(args.file, elmer_home=args.elmer_home, show_new=not (args.no_new or args.example or args.file),
+                   settings=settings)
     w.show()
     if args.example:
         w.open_example(args.example)
     if args.quit_after:
         from PySide6.QtCore import QTimer
         w.no_modal = True
-        state = {"computed": None, "ui": None, "validity": None}
+        state = {"computed": None, "ui": None, "validity": None, "artifacts": None}
 
         def _after_idle(fn):
             if w.busy():
@@ -130,6 +140,9 @@ def main(argv=None):
                 state["computed"] = "running"
                 w.compute(w.model.studies()[0])
                 _after_idle(_report_compute)
+            elif args.selftest_mesh and w.geo is not None:
+                w.build_mesh()
+                _after_idle(_quit)
             else:
                 QTimer.singleShot(int(args.quit_after * 1000), _quit)
 
@@ -140,6 +153,9 @@ def main(argv=None):
             state["validity"] = sol.validity_label if sol else None     # "converged", "not converged: ...", "STALE ..."
             if pgs:
                 w.plot(pgs[0])
+            if args.selftest_artifacts:
+                from .packaged_verify import save_result_evidence
+                state["artifacts"] = save_result_evidence(w, sol, args.selftest_artifacts)
             QTimer.singleShot(1500, _quit)
 
         def _quit():
@@ -182,6 +198,10 @@ def main(argv=None):
             if args.selftest_ui:
                 if ui_stage != "ok":
                     required_ok = False
+            if args.selftest_artifacts and not (state["artifacts"] or {}).get("ok"):
+                required_ok = False
+            if args.selftest_mesh and w.mesh is None:
+                required_ok = False
 
             report = {
                 "schema": 1,
@@ -193,7 +213,7 @@ def main(argv=None):
                 "elmer_problem": _own_elmer_problem(),
                 "stages": {
                     "geometry": "built" if w.geo is not None else "not-run",
-                    "mesh": "built" if w.geo is not None else "not-run",
+                    "mesh": "built" if w.mesh is not None else "not-run",
                     "compute": compute_stage,
                     "plot": "rendered" if plots > 0 else "not-run",
                     "ui": ui_stage
@@ -204,6 +224,8 @@ def main(argv=None):
                     "plots": plots
                 }
             }
+            if args.selftest_artifacts:
+                report["artifacts"] = state["artifacts"]
             if args.selftest_compute and compute_stage != "converged":
                 # a failed solve says why only in the Messages and Log panes: put their ends on stdout for the build log
                 try:

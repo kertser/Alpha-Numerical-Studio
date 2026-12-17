@@ -169,9 +169,9 @@ def _inputs(model: Model, solvers=True) -> str:
 
 
 class MainWindow(QMainWindow):
-    def __init__(self, open_path: str | None = None, show_new=True, elmer_home=None):
+    def __init__(self, open_path: str | None = None, show_new=True, elmer_home=None, *, settings=None):
         super().__init__()
-        self.qs = QSettings(APP_ID, APP_ID)
+        self.qs = QSettings(APP_ID, APP_ID) if settings is None else settings
         self.inst = find_elmer(elmer_home or self.qs.value("elmer_home") or None)
         self.model: Model = B.new_model(None)
         self.workdir = project.new_workdir()

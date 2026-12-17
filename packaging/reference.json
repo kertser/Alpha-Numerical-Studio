@@ -1,0 +1,13 @@
+{
+  "baseline": "084ddeb50d92911ed6dd978cd90375d4851efec7",
+  "optical": {
+    "absorbed_W": 0.8262260565495545,
+    "mean_absorbed_energy_J_m3": 2.4786781696486644,
+    "relative_tolerance": 1e-9
+  },
+  "heat_sink": {
+    "source_solver": "Elmer 26.2 (2026-12-11 system build)",
+    "temperature_K": {"minimum": 338.5593426142053, "maximum": 340.0703745751537},
+    "absolute_tolerance_K": 0.15
+  }
+}
