@@ -12,6 +12,7 @@ import subprocess
 import sys
 import tempfile
 import time
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import asdict, dataclass
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -282,7 +283,7 @@ class UpdateManager:
             return [python, "-I", "-B", "-m", "elmerstudio"]
         raise UpdateError("This update component has no application executable.")
 
-    def _prepared_digest(self, slot, plan, cancel):
+    def _prepared_digest(self, slot, plan, cancel, *, workers=1):
         if plan.model == "linux-appimage":
             return plan.sha256
         folder = {"python-runtime": "venv", "windows-portable": "app", "windows-installed": "app"}
@@ -301,8 +302,8 @@ class UpdateManager:
                 if stat.S_ISDIR(mode):
                     yield from list_entries(path)
 
-        digest = hashlib.sha256()
-        for path, mode in sorted(list_entries(root)):
+        def encode(item):
+            path, mode = item
             cancelled(cancel)
             name = path.relative_to(root).as_posix()
             if stat.S_ISLNK(mode):
@@ -315,7 +316,19 @@ class UpdateManager:
                 entry = [name, "directory"]
             else:
                 raise UpdateError("The prepared update contains an unsupported filesystem entry.")
-            digest.update(json.dumps(entry).encode() + b"\n")
+            return json.dumps(entry).encode() + b"\n"
+
+        entries = sorted(list_entries(root))
+        digest = hashlib.sha256()
+        if workers > 1 and len(entries) >= 128:
+            # Preserve digest order and bound outstanding reads on large installed environments.
+            with ThreadPoolExecutor(max_workers=workers) as pool:
+                for offset in range(0, len(entries), 128):
+                    for encoded in pool.map(encode, entries[offset:offset + 128]):
+                        digest.update(encoded)
+        else:
+            for encoded in map(encode, entries):
+                digest.update(encoded)
         return digest.hexdigest()
 
     def _verify_prepared(self, slot, plan, cancel):
@@ -324,8 +337,8 @@ class UpdateManager:
         self._verify_prepared_tree(slot, plan, record["prepared_sha256"], cancel)
         return record
 
-    def _verify_prepared_tree(self, slot, plan, expected, cancel=lambda: False):
-        if expected != self._prepared_digest(slot, plan, cancel):
+    def _verify_prepared_tree(self, slot, plan, expected, cancel=lambda: False, *, workers=1):
+        if expected != self._prepared_digest(slot, plan, cancel, workers=workers):
             raise UpdateError("The prepared application or data has changed since it was verified.")
 
     def _prepare(self, slot, plan, cancel):
@@ -569,7 +582,8 @@ class UpdateManager:
             if plan.model == "linux-appimage":
                 self._verify_target(slot, plan)
             else:
-                self._verify_prepared_tree(slot, plan, record["prepared_sha256"])
+                self._verify_prepared_tree(slot, plan, record["prepared_sha256"],
+                                           workers=min(os.cpu_count() or 1, 4))
             command = self._entry(slot, plan)
         except (OSError, TypeError, ValueError, UpdateError) as exc:
             raise ActiveUpdateError(
