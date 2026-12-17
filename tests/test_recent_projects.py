@@ -61,6 +61,22 @@ def test_old_settings_and_compact_menu(windows, tmp_path):
     assert len(actions) == 4
 
 
+@pytest.mark.parametrize("configured", [False, True])
+def test_temporary_environment_preserves_regular_history(windows, monkeypatch, configured):
+    make, root = windows
+    for key in ("TMPDIR", "TEMP", "TMP"):
+        monkeypatch.delenv(key, raising=False)
+    temp_root = root / "temporary"
+    ordinary = root / "ordinary.esm"
+    if configured:
+        monkeypatch.setenv("TEMP", str(temp_root))
+    saved = [str(ordinary), str(temp_root / "second.esm")]
+    window = make()
+    window.qs.setValue("recent", saved)
+    expected = saved[:1] if configured else saved
+    assert [action.toolTip() for action in recent_actions(window)[:-2]] == expected
+
+
 def test_open_save_restart_and_clear(windows, tmp_path):
     make, root = windows
     a = root / "one.esm"

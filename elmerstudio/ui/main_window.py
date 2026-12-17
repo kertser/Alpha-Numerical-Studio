@@ -66,8 +66,8 @@ def _recent_paths(value):
     if not isinstance(value, (list, tuple)):
         return []
     roots = [Path(os.path.abspath(root)) for root in (tempfile.gettempdir(), recovery.root())]
-    roots.extend(Path(value) for key in ("TMPDIR", "TEMP", "TMP")
-                 if (value := os.environ.get(key)) and Path(value).is_absolute())
+    configured_roots = (os.environ.get(key) for key in ("TMPDIR", "TEMP", "TMP"))
+    roots.extend(Path(root) for root in configured_roots if root and Path(root).is_absolute())
     if os.name == "nt":
         local = os.environ.get("LOCALAPPDATA")
         if local and Path(local).is_absolute():
