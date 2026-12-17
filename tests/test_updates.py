@@ -261,7 +261,8 @@ def test_managed_elmer_update_keeps_profiles_and_installs_side_by_side(deploymen
     mirror.release("solver", release, archive({"solver.json": json.dumps(manifest), "elmer.zip": native_archive}))
     plan = stage(manager, mirror, "solver")
     activate(manager, mirror, plan)
-    installed = list((profiles.parent / "solvers" / "elmer").glob(f"{release}-*"))
+    installed = [path for path in (profiles.parent / "solvers" / "elmer").glob(f"{release}-*")
+                 if path.is_dir()]
     assert len(installed) == 1 and (installed[0] / "portable" / check).is_file()
     assert manager.active_path("solver").is_dir()
     assert manager.rollback("solver")["baseline"]
@@ -287,4 +288,7 @@ def test_two_processes_stage_the_same_release(deployment):
                 child.kill()
                 child.wait(timeout=10)
     activate(manager, mirror, plan)
+    report = manager.root / "status.json"
+    subprocess.run([*command[:6], "--output", str(report), "status"], check=True, timeout=30)
+    assert json.loads(report.read_text())["active"]["documentation"] == plan.approval
     assert list((manager.root / "slots").iterdir()) == [manager._slot(plan.approval)]
