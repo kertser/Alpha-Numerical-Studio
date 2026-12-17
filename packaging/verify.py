@@ -174,7 +174,7 @@ class Verification:
         foreign.parent.mkdir()
         foreign.write_text("synthetic unrelated installation", encoding="utf-8")
         fixture_path = self.profile / "unrelated.lnk"
-        ps = Path(self.env["SystemRoot"]) / "System32/WindowsPowerShell/v1.0/powershell.exe"
+        ps = Path(os.environ["SystemRoot"]) / "System32/WindowsPowerShell/v1.0/powershell.exe"
         script = """
 [Console]::OutputEncoding = [Text.Encoding]::UTF8
 $ErrorActionPreference = 'Stop'

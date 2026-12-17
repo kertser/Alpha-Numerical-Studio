@@ -7,7 +7,7 @@ The application uses existing solver installations configured in File > Preferen
 
 == Linux AppImage
 
-Give the AppImage execute permission and start it from a graphical session.
+Set `appimage` to the downloaded filename, give it execute permission, and start it from a graphical session.
 
 [source,bash]
 ----
