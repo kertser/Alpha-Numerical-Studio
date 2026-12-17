@@ -2,6 +2,7 @@
 ** xref:index.adoc[Introduction]
 ** xref:installation.adoc[Installation]
 ** xref:packaging.adoc[Native package candidates]
+** xref:solver-manager.adoc[Solver Manager]
 ** xref:alpha-migration.adoc[Moving from ElmerStudio]
 ** xref:quick-start.adoc[Quick start: your first model]
 ** xref:user-interface.adoc[The desktop]

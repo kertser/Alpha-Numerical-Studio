@@ -76,6 +76,9 @@ def main(argv=None):
     if argv and argv[0] == "run":
         from .core.headless import run_headless
         return run_headless(argv[1:])
+    if argv and argv[0] == "solvers":
+        from .solver_cli import main as solver_cli
+        return solver_cli(argv[1:])
     ap = argparse.ArgumentParser(prog=APP_SLUG, description=APP_NAME)
     ap.add_argument("--version", action="version", version=f"{APP_NAME} {__version__}")
     ap.add_argument("file", nargs="?", help="model file (.esm) to open")
@@ -94,8 +97,6 @@ def main(argv=None):
         ap.error("self-test settings and artifacts require --quit-after")
     # asked now: the window setup puts Elmer's folders on PATH and git is no longer found afterwards
     commit = _get_commit() if args.quit_after else None
-    if args.elmer_home:
-        os.environ["ELMER_HOME"] = args.elmer_home
     os.environ.setdefault("QT_ENABLE_HIGHDPI_SCALING", "1")
     import warnings
     warnings.filterwarnings("ignore", message=".*extract_surface.*")

@@ -17,11 +17,12 @@ from typing import Any
 import numpy as np
 
 from .backends import study_backend
-from .elmer import find_elmer
 from .examples import EXAMPLES
 from .model import Model
 from .project import discard_workdir, load as load_project, new_workdir
 from .results import Solution
+from .solver_manager import SolverManager
+from .solver_storage import SolverError as SolverConfigurationError
 from .study_runner import StudyRunner, StudyRunError
 
 
@@ -198,6 +199,9 @@ def run_headless(argv: list[str] | None = None) -> int:
                     help='run a built-in example instead of a .esm file (capacitor, busbar, ...). '
                          'Pass --example without a value to list them')
     ap.add_argument("--study", help="study tag/label to run (default: first study)")
+    binding = ap.add_mutually_exclusive_group()
+    binding.add_argument("--solver-profile", help="use this named Elmer or OpenFOAM profile for the run")
+    binding.add_argument("--solver-path", help="use this existing Elmer or OpenFOAM installation for the run")
     ap.add_argument("--param", action="append", default=[], metavar="K=V",
                     help="global parameter override (repeatable), e.g. --param V0=2[V]")
     ap.add_argument("--export", action="append", default=[], metavar="KIND:PATH",
@@ -258,9 +262,24 @@ def run_headless(argv: list[str] | None = None) -> int:
         study = _pick_study(model, args.study)
         summary["study"] = {"tag": study.tag, "label": study.label}
 
-        inst = find_elmer() if study_backend(study) == "elmer" else None
+        backend = study_backend(study)
+        inst = None
+        foam = None
         try:
-            folders = StudyRunner(model, study, workdir, inst).run()
+            if backend in ("elmer", "openfoam"):
+                selected = SolverManager().resolve(backend, profile=args.solver_profile, path=args.solver_path)
+                if selected is None:
+                    raise HeadlessError(f"No {backend} installation was found. Check it with alpha-numerical-solvers doctor.")
+                if backend == "elmer":
+                    inst = selected
+                else:
+                    foam = selected
+            elif args.solver_profile or args.solver_path:
+                raise HeadlessError(f"This {backend} study does not accept an Elmer or OpenFOAM solver binding.")
+        except SolverConfigurationError as exc:
+            raise HeadlessError(str(exc)) from exc
+        try:
+            folders = StudyRunner(model, study, workdir, inst, foam=foam).run()
         except StudyRunError as exc:
             summary["solve"] = {
                 "status": exc.status,
@@ -283,7 +302,8 @@ def run_headless(argv: list[str] | None = None) -> int:
             status = "cancelled" if result.metadata.get("cancelled") else ("preview" if preview else "completed")
             summary["solve"] = {"status": status, "run_id": run_id, "case_index": result.metadata["case_index"],
                                 "folders": folders, "frames": 0, "diagnostics": None,
-                                "folders_kept": args.keep}
+                                "folders_kept": args.keep,
+                                "computational_environment": result.metadata.get("computational_environment")}
             summary["derived"] = {"columns": ["Quantity", "Value"], "rows": rows, "errors": []}
             for kind, path in exports:
                 if kind != "table":
@@ -303,6 +323,7 @@ def run_headless(argv: list[str] | None = None) -> int:
             "frames": len(last.frames),
             "diagnostics": last.meta.get("diagnostics"),
             "folders_kept": args.keep,
+            "computational_environment": last.meta.get("computational_environment"),
         }
         derr: list[str] = []
         cols, rows = _derived_table(last, derr)

@@ -69,18 +69,21 @@ class _FakeInstall:
 def test_openfoam_blockmesh_failure_is_a_run_error_with_its_folder(monkeypatch):
     from test_openfoam import channel
     from elmerstudio.core.backends.openfoam import runner as foam
+    from elmerstudio.core import solver_runtime
+    from elmerstudio.core.backends.openfoam.install import FoamInstall
     from elmerstudio.core.backends.openfoam.runner import FoamRunState
 
     def fake_run(self, command, case, logs, job, total, step, P=None):
         return FoamRunState(returncode=1, fatal=["cannot open file system/blockMeshDict"], ended=True)
 
     monkeypatch.setattr(foam.FoamStudy, "_run", fake_run)
+    monkeypatch.setattr(solver_runtime, "foam_health", lambda inst: {"version": inst.version})
     m, *_ = channel(N=4)
     st = m.studies()[0]
     st.props["backend"] = "openfoam"
     r = StudyRunner(m, st, tempfile.mkdtemp(prefix="es_foam_"), None)
     with pytest.raises(StudyRunError) as e:
-        foam.FoamStudy(r, _FakeInstall()).run()
+        foam.FoamStudy(r, FoamInstall("fixture", "bash", "fixture/etc/bashrc", "linux", "13")).run()
     assert not isinstance(e.value, StudyNotConverged)
     assert e.value.status == "failed" and "blockMesh" in str(e.value)
     assert e.value.folder and os.path.isdir(e.value.folder)
@@ -145,7 +148,7 @@ def test_headless_maps_run_errors_to_exit_1(monkeypatch, capsys, exc, status):
         def run(self):
             raise exc
 
-    monkeypatch.setattr(headless, "find_elmer", lambda: object())
+    monkeypatch.setattr(headless.SolverManager, "resolve", lambda *a, **k: object())
     monkeypatch.setattr(headless, "StudyRunner", Runner)
     assert headless.run_headless(["--example", "capacitor"]) == 1
     out, err = capsys.readouterr()
@@ -163,7 +166,7 @@ def test_headless_other_exceptions_stay_internal_errors(monkeypatch, capsys):
         def run(self):
             raise RuntimeError("something else")
 
-    monkeypatch.setattr(headless, "find_elmer", lambda: object())
+    monkeypatch.setattr(headless.SolverManager, "resolve", lambda *a, **k: object())
     monkeypatch.setattr(headless, "StudyRunner", Runner)
     assert headless.run_headless(["--example", "capacitor"]) == 3
     assert _strict(capsys.readouterr().err)["ok"] is False
@@ -218,10 +221,10 @@ def test_derived_table_has_no_nan_in_json():
 
 def test_export_folders_are_made_before_the_solve(tmp_path, monkeypatch, capsys):
     """A missing export folder used to fail as exit 3 after the full solve."""
-    def no_elmer():
+    def no_elmer(*args, **kwargs):
         raise AssertionError("the solve started")
 
-    monkeypatch.setattr(headless, "find_elmer", no_elmer)
+    monkeypatch.setattr(headless.SolverManager, "resolve", no_elmer)
     target = tmp_path / "a" / "b" / "t.csv"
     assert headless.run_headless(["--example", "capacitor", "--export", f"table:{target}"]) == 3
     assert target.parent.is_dir(), "the export folder was not created before the solve"

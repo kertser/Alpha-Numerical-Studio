@@ -198,8 +198,7 @@ The node itself is left unchanged.
 
 The extended Linux AppImage includes the native C++17/OpenMP library.
 It uses the packaged binary and ignores development cache entries.
-Ray Tracing does not request an Elmer download. Desktop startup can unpack the bundled
-FEM archive locally. Headless `run` on a Ray Tracing study skips Elmer discovery entirely.
+Ray Tracing runs independently of Elmer. Solver Manager identifies the bundled optical kernel, and headless `run` on a Ray Tracing study skips Elmer discovery.
 A headless preview reports `solve.status` as `preview`. Check the returned `run_id` and
 `case_index` before comparing fields. Only a completed production calculation updates
 the current production dataset.

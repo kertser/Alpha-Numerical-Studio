@@ -855,11 +855,11 @@ def test_a_uniform_current_density_plots_as_one_color(elmer):
     assert c.data == (v.min(), v.max())                        # the legend's max/min markers show the value
 
 
-def test_solution_status_follows_the_inputs(win, elmer):
+def test_solution_status_follows_the_inputs(win, elmer, monkeypatch):
     """Solved right after Compute (the default solver settings the run adds are not an edit); out of date after a
     physics edit; solved again after Undo; a plot edit (Results) does not make it out of date."""
     w = win
-    w.inst = elmer
+    monkeypatch.setattr(w, "_solver_override", elmer.home)
     m = _model(w)
     ht = m.component.child("physics.ht")
     B.add_feature(m, ht, "ht.temperature", [1], T0="300[K]")

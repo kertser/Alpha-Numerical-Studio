@@ -1,20 +1,7 @@
-"""Elmer Studio's own solvers: pinned versions, verified by SHA-256, installed into Elmer Studio's data folder.
+"""Approved solver distributions and explicit installation.
 
-Nothing has to be installed beside Elmer Studio.  Every solver package is pinned below by version, download URL,
-size and SHA-256 for each platform.  ``ensure()`` returns the folder of an installed package and installs it when
-it is missing, from
-
-1. the copy of the archive bundled inside the release executable (``solvers/`` in the frozen data folder), or
-2. the pinned download URL,
-
-after checking the archive's size and SHA-256.  It unpacks into ``<data>/solvers/<package>/<version>-<platform>``
-through a temporary folder renamed into place, so an interrupted install never looks installed.  A
-``.installed.json`` marker records the archive digest; a different digest (a new pin) installs next to the old one.
-
-The data folder is ``%LOCALAPPDATA%\\AlphaNumericalStudio`` (Windows), ``~/Library/Application Support/AlphaNumericalStudio``
-(macOS) or ``$XDG_DATA_HOME/AlphaNumericalStudio`` (Linux); ``ALPHA_NUMERICAL_DATA`` overrides it.
-
-Command line:  python -m elmerstudio.core.solvers [list | install <package> | path <package>]
+Public compatibility entry points are retained for the desktop and historical scripts.
+Solver Manager supplies explicit archive/version selection and shares this installer.
 """
 from __future__ import annotations
 
@@ -25,64 +12,81 @@ import platform
 import re
 import shutil
 import sys
-import tarfile
 import tempfile
 import time
+import urllib.parse
 import urllib.request
-import zipfile
 from dataclasses import dataclass
+from pathlib import Path
 
-# --------------------------------------------------------------------------- the pins
-# Elmer FEM 26.2.1: the unmodified upstream release (ElmerCSC/elmerfem tag release-26.2.1, commit a19504ac), built
-# by AltElmer/elmer-portable into archives that carry every shared library beyond the operating system.  Before the
-# release was published each archive solved Elmer's ComponentResistance test on clean runners (Ubuntu 22.04/24.04
-# x64 and arm64, Windows x64 and Windows on ARM, macOS arm64 with Homebrew hidden) and on QEMU's baseline x86-64
-# CPU.  Linux and Windows builds are serial.  Digests: the release's asset digests and SHA256SUMS, re-hashed on
-# download 14-12-2026.  Windows on ARM runs the x64 build under the operating system's x64 emulation; there is no
-# Intel macOS build.
-_ELMER_URL = "https://github.com/AltElmer/elmer-portable/releases/download/v26.2.1-1/"
-PACKAGES: dict = {
-    "elmer": {
-        "title": "Elmer FEM",
-        "version": "26.2.1",
-        "build": "1",
-        "license": "GPL-2.0-or-later (sources: https://github.com/ElmerCSC/elmerfem/tree/release-26.2.1)",
-        "platforms": {
-            "windows-x64": {"file": "elmerfem-26.2.1-windows-x86_64.tar.gz", "size": 45492588,
-                            "sha256": "fc28206ea4c131fcf753e754a1838796d1e29f7fca26467df64731ec837472d8"},
-            "windows-arm64": {"file": "elmerfem-26.2.1-windows-x86_64.tar.gz", "size": 45492588,
-                              "sha256": "fc28206ea4c131fcf753e754a1838796d1e29f7fca26467df64731ec837472d8"},
-            "linux-x86_64": {"file": "elmerfem-26.2.1-linux-x86_64.tar.gz", "size": 39266919, "min_glibc": "2.35",
-                             "sha256": "be9065744447d4e44aac6cab653ad221f071cb37569181bd4fd910ed72973776"},
-            "linux-aarch64": {"file": "elmerfem-26.2.1-linux-arm64.tar.gz", "size": 33443779, "min_glibc": "2.35",
-                              "sha256": "5e0130d4f47717dcf1d421a41c0b9b26a312c43471b59f85d488eb8a106c2c1d"},
-            "macos-arm64": {"file": "elmerfem-26.2.1-macos-arm64.tar.gz", "size": 31809789,
-                            "sha256": "334ee334479f677776348cad43836706bbd6b369f2dd457ae27f788160d95f61"},
-        },
-        "url": _ELMER_URL,
-        "check": ["bin/ElmerSolver.exe", "bin/ElmerSolver"],     # one of these must exist after unpacking
-    },
-}
+from .solver_storage import (CHUNK, FileLock, SolverError, atomic_json, check_cancel, extract, relative_parts)
 
 MARKER = ".installed.json"
-CHUNK = 1 << 20
+TRANSACTION = ".solver-transaction.json"
+MANIFEST = Path(__file__).with_name("solver_distributions.json")
+IDENTIFIER = re.compile(r"[a-zA-Z0-9][a-zA-Z0-9_.-]{0,80}")
 
 
-class SolverError(RuntimeError):
-    """A package cannot be installed here; the message says why in words a user can act on."""
+def load_manifest(path):
+    """Read a versioned distribution manifest. External manifests are for offline use."""
+    try:
+        data = json.loads(Path(path).read_text(encoding="utf-8"))
+        if data["schema"] != 1 or not isinstance(data["distributions"], list):
+            raise ValueError("expected solver distribution schema 1")
+        seen = set()
+        for entry in data["distributions"]:
+            key = tuple(entry[k] for k in ("name", "version", "build"))
+            if not all(isinstance(item, str) and IDENTIFIER.fullmatch(item) for item in key) or key in seen:
+                raise ValueError("invalid or duplicate solver distribution identifier")
+            seen.add(key)
+            for field in ("title", "provenance", "license", "source", "build_source", "url"):
+                if not isinstance(entry[field], str) or not entry[field]:
+                    raise ValueError(f"missing {field}")
+            for field in ("source", "build_source", "url"):
+                url = urllib.parse.urlsplit(entry[field])
+                if url.scheme != "https" or not url.hostname or url.username is not None:
+                    raise ValueError(f"{field} must be an HTTPS URL without credentials")
+            if (not isinstance(entry["check"], list) or not entry["check"]
+                    or not all(relative_parts(name) for name in entry["check"])):
+                raise ValueError("expected executable paths are required")
+            if not entry["platforms"]:
+                raise ValueError("platform builds are required")
+            for name, spec in entry["platforms"].items():
+                if not IDENTIFIER.fullmatch(name) or relative_parts(spec["file"]) != (spec["file"],):
+                    raise ValueError("invalid platform or archive filename")
+                if not spec["file"].endswith((".zip", ".tar.gz", ".tar.xz", ".tar.bz2", ".tar")):
+                    raise ValueError("unsupported archive format")
+                if (type(spec["size"]) is not int or type(spec["unpacked_limit"]) is not int
+                        or not 0 < spec["size"] <= spec["unpacked_limit"] <= 16 * 2**30
+                        or not re.fullmatch("[0-9a-fA-F]{64}", spec["sha256"])):
+                    raise ValueError("invalid archive sizes or SHA-256 digest")
+                for field in ("architecture", "abi", "mpi"):
+                    if not isinstance(spec[field], str) or not spec[field]:
+                        raise ValueError(f"missing {field}")
+        return data["distributions"]
+    except (KeyError, TypeError, ValueError, OSError, AttributeError, SolverError) as exc:
+        raise SolverError(f"Invalid solver manifest {path}: {exc}") from exc
+
+
+DISTRIBUTIONS = load_manifest(MANIFEST)
+PACKAGES = {}
+for item in DISTRIBUTIONS:
+    PACKAGES.setdefault(item["name"], item)
 
 
 # --------------------------------------------------------------------------- platform and folders
 def platform_key() -> str:
     """The platform key of this machine, the same names as the release files: windows-x64, linux-x86_64, ..."""
-    m = platform.machine().lower()
+    machine = platform.machine().lower()
     if sys.platform == "win32":
-        # a 32-bit Python on 64-bit Windows reports x86; PROCESSOR_ARCHITEW6432 names the machine
-        m = (os.environ.get("PROCESSOR_ARCHITEW6432") or os.environ.get("PROCESSOR_ARCHITECTURE") or m).lower()
-        return "windows-" + ("arm64" if m in ("arm64", "aarch64") else "x64")
+        machine = (os.environ.get("PROCESSOR_ARCHITEW6432") or os.environ.get("PROCESSOR_ARCHITECTURE")
+                   or machine).lower()
+        return "windows-" + {"amd64": "x64", "x86_64": "x64", "aarch64": "arm64"}.get(machine, machine)
     if sys.platform == "darwin":
-        return "macos-" + ("arm64" if m in ("arm64", "aarch64") else "x64")
-    return "linux-" + ("aarch64" if m in ("arm64", "aarch64") else "x86_64")
+        return "macos-" + {"x86_64": "x64", "aarch64": "arm64"}.get(machine, machine)
+    if sys.platform.startswith("linux"):
+        return "linux-" + {"amd64": "x86_64", "arm64": "aarch64"}.get(machine, machine)
+    return f"{sys.platform}-{machine}"
 
 
 def data_dir() -> str:
@@ -126,25 +130,48 @@ class Pin:
     sha256: str
     check: list
     min_glibc: str = ""
+    title: str = ""
+    architecture: str = ""
+    abi: str = ""
+    mpi: str = ""
+    license: str = ""
+    source: str = ""
+    build_source: str = ""
+    provenance: str = ""
+    unpacked_limit: int = 1024**3
 
     @property
     def label(self) -> str:
-        return f"{PACKAGES[self.name]['title']} {self.version}"
+        return f"{self.title or self.name} {self.version}"
 
-    def home(self) -> str:
-        return os.path.join(data_dir(), "solvers", self.name, f"{self.version}-{self.build}-{self.plat}")
+    def home(self, data=None) -> str:
+        return os.path.join(data if data is not None else data_dir(), "solvers", self.name,
+                            f"{self.version}-{self.build}-{self.plat}")
 
 
-def pin(name: str, plat: str | None = None) -> Pin:
-    if name not in PACKAGES:
-        raise SolverError(f"unknown solver package {name!r}")
-    pkg = PACKAGES[name]
+def pin(name: str, plat: str | None = None, *, version=None, build=None, manifest=None) -> Pin:
+    if manifest is not None:
+        candidates = [entry for entry in load_manifest(manifest) if entry["name"] == name]
+    elif version is not None or build is not None:
+        candidates = [entry for entry in DISTRIBUTIONS if entry["name"] == name]
+    else:
+        candidates = [PACKAGES[name]] if name in PACKAGES else []
+    candidates = [entry for entry in candidates if (version is None or entry["version"] == version)
+                  and (build is None or entry["build"] == build)]
+    if not candidates:
+        raise SolverError(f"No solver distribution matches {name!r} {version or ''} {build or ''}".rstrip())
+    if len(candidates) > 1:
+        raise SolverError("More than one solver distribution matches. Choose its version and build explicitly.")
+    pkg = candidates[0]
     plat = plat or platform_key()
     p = pkg["platforms"].get(plat)
     if p is None:
         raise SolverError(f"{pkg['title']} {pkg['version']} has no build for {plat}")
     return Pin(name, pkg["version"], pkg.get("build", ""), plat, p["file"], pkg["url"] + p["file"], int(p["size"]),
-               p["sha256"].lower(), list(pkg.get("check", [])), p.get("min_glibc", ""))
+               p["sha256"].lower(), list(pkg.get("check", [])), p.get("min_glibc", ""), pkg["title"],
+               p.get("architecture", ""), p.get("abi", ""), p.get("mpi", ""), pkg.get("license", ""),
+               pkg.get("source", ""), pkg.get("build_source", ""), pkg.get("provenance", ""),
+               p.get("unpacked_limit", 1024**3))
 
 
 # --------------------------------------------------------------------------- checks
@@ -163,8 +190,10 @@ def _ver(v: str) -> tuple:
 
 def offline() -> bool:
     """ELMERSTUDIO_OFFLINE=1: never download a solver (locked-down machines; the test suite)."""
-    if application_only():
-        return True
+    return application_only() or network_disabled()
+
+
+def network_disabled() -> bool:
     return os.environ.get("ELMERSTUDIO_OFFLINE", "").strip().lower() not in ("", "0", "false", "no")
 
 
@@ -186,44 +215,69 @@ def obtainable(p: Pin) -> str | None:
 
 def unsupported(p: Pin) -> str | None:
     """Why the pinned build cannot run on this machine (None: it can)."""
+    host = platform_key()
+    if p.plat != host:
+        return f"{p.label} targets {p.plat}, but this host is {host}"
+    expected = host.split("-", 1)[1] if "-" in host else ""
+    expected = {"x64": "x86_64", "arm64": "aarch64"}.get(expected, expected)
+    emulated = host == "windows-arm64" and p.architecture == "x86_64"
+    if p.architecture and p.architecture != expected and not emulated:
+        return f"{p.label} declares {p.architecture}, which does not match the host architecture {expected}"
+    host_abi = "glibc" if sys.platform.startswith("linux") else "Windows" if sys.platform == "win32" else "macOS"
+    if p.abi and p.abi != host_abi:
+        return f"{p.label} declares ABI {p.abi}, but this host requires {host_abi}"
+    if p.abi == "glibc" and not glibc_version():
+        return f"{p.label} requires glibc; this Linux libc could not be identified"
     if p.min_glibc and sys.platform.startswith("linux"):
         have = glibc_version()
-        if have and _ver(have) < _ver(p.min_glibc):
+        if not have:
+            return f"{p.label} requires glibc {p.min_glibc}; this Linux libc could not be identified"
+        if _ver(have) < _ver(p.min_glibc):
             return f"{p.label} for Linux needs glibc {p.min_glibc} or newer; this system has glibc {have}"
     return None
 
 
-def sha256_of(path: str) -> str:
+def sha256_of(path, cancel=lambda: False) -> str:
     h = hashlib.sha256()
     with open(path, "rb") as f:
         for chunk in iter(lambda: f.read(CHUNK), b""):
+            check_cancel(cancel)
             h.update(chunk)
     return h.hexdigest()
 
 
-def _verify(p: Pin, path: str):
-    size = os.path.getsize(path)
-    if size != p.size:
-        raise SolverError(f"{p.file}: {size} bytes, the pinned {p.label} archive has {p.size}")
-    got = sha256_of(path)
-    if got != p.sha256:
-        raise SolverError(f"{p.file}: SHA-256 {got} does not match the pinned {p.sha256}")
-
-
-def installed(p: Pin) -> str | None:
-    """The package's root folder (where bin/ is) when this pin is installed completely, else None."""
-    home = p.home()
+def installed_record(home, name):
+    """Read legacy and current markers without accepting redirection outside the registered slot."""
+    home = Path(home)
     try:
-        with open(os.path.join(home, MARKER), encoding="utf-8") as f:
-            mark = json.load(f)
-    except (OSError, ValueError):
+        marker = home / MARKER
+        if home.is_symlink() or home.resolve() != home.parent.resolve() / home.name or marker.is_symlink():
+            return None
+        record = json.loads(marker.read_text(encoding="utf-8"))
+        if record["package"] != name or record.get("schema", 1) != 1:
+            return None
+        if not re.fullmatch("[0-9a-f]{64}", record["sha256"]):
+            return None
+        if not all(IDENTIFIER.fullmatch(record[k]) for k in ("version", "build", "platform")):
+            return None
+        if home.name != "-".join(record[k] for k in ("version", "build", "platform")):
+            return None
+        root = home.joinpath(*relative_parts(record.get("root", "")))
+        if root.resolve() != home.resolve().joinpath(*relative_parts(record.get("root", ""))) or not root.is_dir():
+            return None
+        return root, record
+    except (OSError, ValueError, KeyError, TypeError, SolverError, RuntimeError):
         return None
-    if mark.get("sha256") != p.sha256:
+
+
+def installed(p: Pin, data=None) -> str | None:
+    record = installed_record(p.home(data), p.name)
+    if record is None or record[1]["sha256"] != p.sha256:
         return None
-    root = os.path.join(home, mark.get("root", ""))
-    if not any(os.path.isfile(os.path.join(root, c)) for c in p.check):
-        return None
-    return root
+    root = record[0]
+    if any((root / c).is_file() and (root / c).resolve().is_relative_to(root.resolve()) for c in p.check):
+        return str(root)
+    return None
 
 
 # --------------------------------------------------------------------------- obtaining the archive
@@ -237,158 +291,144 @@ def bundled_archive(p: Pin) -> str | None:
     return None
 
 
-def download(p: Pin, dest: str, progress=None):
-    """Download the pinned archive to *dest*, checking its size and SHA-256; progress(done, total)."""
-    if application_only():
-        raise SolverError("This application package does not download solvers.")
-    part = dest + ".part"
-    req = urllib.request.Request(p.url, headers={"User-Agent": "ElmerStudio"})
-    h = hashlib.sha256()
-    done = 0
+def download(p: Pin, dest, progress=None, *, cancel=lambda: False, explicit=False):
+    """Download the pinned archive to dest. Frozen packages require an explicit Manager action."""
+    if network_disabled() or (application_only() and not explicit):
+        raise SolverError("This application package does not download solvers." if application_only() and not explicit
+                          else "Solver downloads are disabled (ELMERSTUDIO_OFFLINE).")
+    dest = Path(dest)
+    req = urllib.request.Request(p.url, headers={"User-Agent": "AlphaNumericalStudio"})
     try:
-        with urllib.request.urlopen(req, timeout=60) as r, open(part, "wb") as f:
-            while True:
-                chunk = r.read(CHUNK)
-                if not chunk:
-                    break
-                f.write(chunk)
-                h.update(chunk)
-                done += len(chunk)
-                if done > p.size:
-                    raise SolverError(f"{p.url} is larger than the pinned {p.size} bytes")
-                if progress:
-                    progress(done, p.size)
-    except SolverError:
-        _rm(part)
-        raise
-    except OSError as e:
-        _rm(part)
-        raise SolverError(f"could not download {p.label} from {p.url}: {e}") from e
-    if done != p.size or h.hexdigest() != p.sha256:
-        _rm(part)
-        raise SolverError(f"the download of {p.url} does not match the pin ({done} bytes, SHA-256 {h.hexdigest()})")
-    os.replace(part, dest)
-
-
-# --------------------------------------------------------------------------- unpacking
-def _rm(path: str):
-    try:
-        if os.path.isdir(path) and not os.path.islink(path):
-            shutil.rmtree(path, ignore_errors=True)
-        elif os.path.lexists(path):
-            os.remove(path)
-    except OSError:
-        pass
-
-
-def _extract(archive: str, dest: str):
-    if archive.endswith(".zip"):
-        with zipfile.ZipFile(archive) as z:
-            for m in z.namelist():
-                t = os.path.realpath(os.path.join(dest, m))
-                if not t.startswith(os.path.realpath(dest) + os.sep) and t != os.path.realpath(dest):
-                    raise SolverError(f"{archive}: member {m!r} would land outside the install folder")
-            z.extractall(dest)
-        return
-    with tarfile.open(archive, "r:*") as t:
-        if hasattr(tarfile, "data_filter"):
-            t.extractall(dest, filter="data")       # refuses absolute paths, '..' and links leaving the folder
-        else:                                        # Python < 3.12 without the backported filter
-            root = os.path.realpath(dest)
-            for m in t.getmembers():
-                target = os.path.realpath(os.path.join(dest, m.name))
-                if not (target == root or target.startswith(root + os.sep)) or m.isdev():
-                    raise SolverError(f"{archive}: member {m.name!r} is not allowed in a solver archive")
-            t.extractall(dest)
-
-
-def _root_of(tmp: str) -> str:
-    """The archive's top folder when it has exactly one (elmerfem-windows-x86_64/...), else ''."""
-    entries = [e for e in os.listdir(tmp) if not e.startswith(".")]
-    if len(entries) == 1 and os.path.isdir(os.path.join(tmp, entries[0])):
-        return entries[0]
-    return ""
-
-
-class _Lock:
-    """An install lock (a second Elmer Studio waits for the first one's install instead of racing it)."""
-
-    def __init__(self, path: str, wait=600):
-        self.path, self.wait, self.fd = path, wait, None
-
-    def __enter__(self):
-        t0 = time.time()
-        while True:
+        with tempfile.NamedTemporaryFile(dir=dest.parent, prefix=".solver-download-", delete=False) as f:
+            temp = Path(f.name)
             try:
-                self.fd = os.open(self.path, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
-                os.write(self.fd, str(os.getpid()).encode())
-                return self
-            except FileExistsError:
-                try:
-                    if time.time() - os.path.getmtime(self.path) > self.wait:   # left behind by a killed install
-                        os.remove(self.path)
-                        continue
-                except OSError:
-                    continue
-                if time.time() - t0 > self.wait:
-                    raise SolverError(f"another install holds {self.path}")
-                time.sleep(0.5)
-
-    def __exit__(self, *exc):
-        if self.fd is not None:
-            os.close(self.fd)
-        _rm(self.path)
+                with urllib.request.urlopen(req, timeout=30) as remote:
+                    if urllib.parse.urlsplit(getattr(remote, "geturl", lambda: p.url)()).scheme != "https":
+                        raise SolverError("The approved solver download redirected outside HTTPS.")
+                    _copy_archive(remote, f, p, cancel, progress, "download")
+                f.flush()
+                os.fsync(f.fileno())
+                f.close()
+                os.replace(temp, dest)
+            finally:
+                f.close()
+                temp.unlink(missing_ok=True)
+    except OSError as exc:
+        raise SolverError(f"Could not download {p.label} from {p.url}: {exc}") from exc
 
 
-def install(name: str, progress=None, allow_download=True, plat: str | None = None) -> str:
-    """Install the pinned package (when needed) and return its root folder.  Raises SolverError."""
-    p = pin(name, plat)
+def _copy_archive(source, target, p, cancel, progress, origin):
+    digest = hashlib.sha256()
+    total = 0
+    while True:
+        check_cancel(cancel)
+        chunk = source.read(CHUNK)
+        if not chunk:
+            break
+        total += len(chunk)
+        if total > p.size:
+            raise SolverError(f"{p.file} is larger than the pinned {p.size} bytes")
+        digest.update(chunk)
+        target.write(chunk)
+        if progress:
+            progress(total, p.size)
+    if total != p.size or digest.hexdigest() != p.sha256:
+        raise SolverError(f"The {origin} does not match the pin for {p.file} "
+                          f"({total} bytes, SHA-256 {digest.hexdigest()}); use the approved archive.")
+
+
+def _recover_slot(home, p):
+    removed = []
+    for directory in home.parent.glob(f".{home.name}.stage-*"):
+        try:
+            if directory.is_symlink():
+                continue
+            transaction = json.loads((directory / TRANSACTION).read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        if transaction == {"schema": 1, "slot": home.name, "package": p.name}:
+            shutil.rmtree(directory)
+            removed.append(directory.name)
+    return removed
+
+
+def recover(p: Pin, *, data=None, cancel=lambda: False):
+    """Clear only owned staging folders for a single slot, under its installation lock."""
+    home = Path(p.home(data))
+    if not home.parent.is_dir():
+        return []
+    if home.parent.is_symlink() or home.parent.parent.is_symlink():
+        raise SolverError(f"Refusing recovery through a redirected store: {home.parent}")
+    with FileLock(home.with_name(home.name + ".lock"), cancel=cancel):
+        return _recover_slot(home, p)
+
+
+def install(name: str, progress=None, allow_download=True, plat: str | None = None, *,
+            selected: Pin | None = None, archive=None, data=None, cancel=lambda: False, explicit=False) -> str:
+    """Install an approved or explicitly supplied offline distribution into its immutable version slot."""
+    p = selected or pin(name, plat)
+    if name != p.name or (selected is not None and p.plat != platform_key()):
+        raise SolverError(f"This solver requires {p.plat}; the host is {platform_key()}.")
+    for component in (p.name, p.version, p.build, p.plat):
+        if not IDENTIFIER.fullmatch(component) or len(relative_parts(component)) != 1:
+            raise SolverError("Invalid solver installation slot.")
     why = unsupported(p)
     if why:
         raise SolverError(why)
-    root = installed(p)
+    check_cancel(cancel)
+    root = installed(p, data)
     if root:
         return root
-    allow_download = allow_download and not offline()
-    if not allow_download and not bundled_archive(p):
-        raise SolverError(f"{p.label} is not installed and this build carries no copy of it")
-    home = p.home()
-    parent = os.path.dirname(home)
-    os.makedirs(parent, exist_ok=True)
-    with _Lock(home + ".lock"):
-        root = installed(p)                          # installed by another process while this one waited
-        if root:
-            return root
-        tmp = tempfile.mkdtemp(prefix=".install-", dir=parent)
-        try:
-            src = bundled_archive(p)
-            origin = "bundled" if src else "download"
-            if src:
-                _verify(p, src)
-            elif allow_download:
-                src = os.path.join(tmp, p.file)
-                download(p, src, progress)
-            else:
-                raise SolverError(f"{p.label} is not installed and this build carries no copy of it")
-            unpack = os.path.join(tmp, "unpack")
-            os.makedirs(unpack)
-            _extract(src, unpack)
-            top = _root_of(unpack)
-            if not any(os.path.isfile(os.path.join(unpack, top, c)) for c in p.check):
-                raise SolverError(f"{p.file} unpacked without {' or '.join(p.check)}")
-            with open(os.path.join(unpack, MARKER), "w", encoding="utf-8") as f:
-                json.dump({"package": p.name, "version": p.version, "build": p.build, "platform": p.plat,
-                           "file": p.file, "url": p.url, "sha256": p.sha256, "root": top,
-                           "source": origin,
-                           "installed": time.strftime("%Y-%m-%dT%H:%M:%S")}, f, indent=1)
-            _rm(home)                                # an incomplete earlier install of the same pin
-            os.replace(unpack, home)
-        finally:
-            _rm(tmp)
-    root = installed(p)
-    if not root:
-        raise SolverError(f"{p.label} was unpacked into {home} but does not check out")
-    return root
+    if explicit and allow_download and archive is None and p != pin(name, version=p.version, build=p.build):
+        raise SolverError("Only built-in approved manifests may authorize an online installation.")
+    online = allow_download and not network_disabled() and (explicit or not application_only())
+    source = archive if archive is not None else bundled_archive(p)
+    if source is None and not online:
+        raise SolverError(f"{p.label} is not installed and this build carries no copy of it. "
+                          "Choose a verified offline archive or explicitly request an approved download.")
+    home = Path(p.home(data))
+    try:
+        home.parent.mkdir(parents=True, exist_ok=True)
+        if home.parent.is_symlink() or home.parent.parent.is_symlink():
+            raise SolverError(f"Refusing to install through a redirected store: {home.parent}")
+        with FileLock(home.with_name(home.name + ".lock"), cancel=cancel):
+            _recover_slot(home, p)
+            if root := installed(p, data):
+                return root
+            if os.path.lexists(home):
+                raise SolverError(f"The version slot {home} contains existing data. Preserve it and select a different build.")
+            with tempfile.TemporaryDirectory(prefix=f".{home.name}.stage-", dir=home.parent) as folder:
+                stage = Path(folder)
+                atomic_json(stage / TRANSACTION, {"schema": 1, "slot": home.name, "package": p.name})
+                verified = stage / p.file
+                origin = "offline" if archive is not None else "bundled" if source else "download"
+                if source is None:
+                    download(p, verified, progress, cancel=cancel, explicit=explicit)
+                else:
+                    if Path(source).stat().st_size != p.size:
+                        raise SolverError(f"{p.file}: the archive size does not match the pinned {p.size} bytes")
+                    with Path(source).open("rb") as inp, verified.open("xb") as out:
+                        _copy_archive(inp, out, p, cancel, progress, origin)
+                unpack = stage / "unpack"
+                unpack.mkdir()
+                extract(verified, unpack, p.unpacked_limit, cancel)
+                children = [item for item in unpack.iterdir() if not item.name.startswith(".")]
+                top = children[0].name if len(children) == 1 and children[0].is_dir() else ""
+                if not any((unpack / top / c).is_file() for c in p.check):
+                    raise SolverError(f"{p.file} unpacked without {' or '.join(p.check)}")
+                if (unpack / MARKER).exists():
+                    raise SolverError("Solver archives must not supply the application's installation marker.")
+                atomic_json(unpack / MARKER, {"schema": 1, "package": p.name, "version": p.version, "build": p.build,
+                            "platform": p.plat, "file": p.file, "url": p.url, "sha256": p.sha256, "root": top,
+                            "source": origin, "installed": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+                            "architecture": p.architecture, "abi": p.abi, "min_glibc": p.min_glibc,
+                            "mpi": p.mpi, "license": p.license,
+                            "source_reference": p.source, "provenance": p.provenance})
+                check_cancel(cancel)
+                os.rename(unpack, home)
+    except OSError as exc:
+        raise SolverError(f"Could not install {p.label} in {home}: {exc}") from exc
+    return str(home / top)
 
 
 def ensure(name: str, progress=None, allow_download=False) -> tuple[str | None, str | None]:

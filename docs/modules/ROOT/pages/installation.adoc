@@ -21,13 +21,13 @@ The existing launch scripts and `python -m elmerstudio` remain available. See xr
 [#install-elmer]
 == 2. Elmer
 
-The inherited solver installer pins Elmer FEM 26.2.1 archives from https://github.com/AltElmer/elmer-portable[AltElmer/elmer-portable]. A source installation can use a system Elmer or download and verify the pinned archive where required. To preinstall it explicitly, run `python -m elmerstudio.core.solvers install elmer`.
+Alpha-Numerical Studio can use an existing Elmer or install a verified, approved portable archive in its per-user store. Open menu:File[Solver Manager] to inspect and select installations. Run `alpha-numerical-solvers install elmer --download` to explicitly authorize the pinned download from https://github.com/AltElmer/elmer-portable[AltElmer/elmer-portable]. See xref:solver-manager.adoc[Solver Manager] for profile and offline installation commands.
 
-The default writable data directory uses `AlphaNumericalStudio` (under `$XDG_DATA_HOME` or `~/.local/share` on Linux). Set `ALPHA_NUMERICAL_DATA` to choose another directory. `ELMERSTUDIO_DATA` is accepted as a legacy override. Prefer setting `--elmer-home` or selecting an existing solver in Preferences to reuse it without sharing a managed installation directory.
+The default writable data directory uses `AlphaNumericalStudio` (under `$XDG_DATA_HOME` or `~/.local/share` on Linux). Set `ALPHA_NUMERICAL_DATA` to choose another directory. `ELMERSTUDIO_DATA` is accepted as a legacy override. Prefer setting `--elmer-home` or selecting an existing solver in Solver Manager to reuse it without sharing a managed installation directory.
 
 Ray Tracing runs independently of ElmerSolver. Source installations prepare the local backend on the first calculation when necessary. Run `python -m elmerstudio.optical build` to prepare it explicitly. See xref:user-guide:optical-transport.adoc[Ray Optics build instructions] for native requirements.
 
-Use `ELMERSTUDIO_OFFLINE=1` to disable solver downloads. This still allows local installation from a bundled archive.
+Use `ELMERSTUDIO_OFFLINE=1` to disable solver downloads. An explicit offline install can still use a verified archive.
 
 To use another Elmer instead (an MPI build, a newer release, your own build):
 
@@ -44,24 +44,11 @@ To use another Elmer instead (an MPI build, a newer release, your own build):
 
 === How Alpha-Numerical Studio finds Elmer
 
-At startup Alpha-Numerical Studio looks in these places, in order:
+For the desktop, `--elmer-home` selects a solver for that invocation. Otherwise the active Solver Manager profile takes precedence. Automatic selection checks the legacy Elmer preference, `ELMER_HOME`, the approved managed build if installed, `PATH`, then known system locations. A missing active profile is reported rather than replaced with an automatically discovered solver.
 
-. the folder saved in menu:File[Preferences...];
-. the `ELMER_HOME` environment variable (or `--elmer-home` on the command line);
-. Alpha-Numerical Studio's own Elmer;
-. `ElmerSolver` on your `PATH`;
-. the standard install folders listed above.
+The *Messages* pane reports the selected executable and its version. Use *Check* in Solver Manager to inspect Elmer capabilities and MPI readiness. An external profile may point to an install folder or a CMake build directory of elmerfem. Alpha-Numerical Studio uses the corresponding modules and runtime libraries.
 
-Leave the folder in menu:File[Preferences...] empty to use Alpha-Numerical Studio's own Elmer.
-
-The *Messages* pane then reports `Elmer found: …` with the solver's version (`Elmer found (Alpha-Numerical Studio's own)` for the included one). To choose another Elmer, open menu:File[Preferences...]. In the dialog:
-
-* click *Browse...* and choose the Elmer installation folder (the one that contains `bin/ElmerSolver`), then click *Detect*;
-* or point it at a CMake build directory of elmerfem. Alpha-Numerical Studio recognises a build tree and sets up the solver, its modules and libraries from it.
-
-*Detect* shows the solver version and a one-line report on what this Elmer can do beyond the 9.0 release. It reports whether StatCurrentSolve has the diffusion-current term (multi-ion electrolytes), whether a Fortran compiler is available for user solvers, and whether parallel runs are possible (`ElmerSolver_mpi`, `mpiexec` and ElmerGrid found). It also says when the selection is a from-source build tree. Alpha-Numerical Studio adapts to the build it finds: a feature that needs one of these is used only where it is present.
-
-NOTE: menu:Developer[Elmer Installation] opens the same dialog.
+NOTE: The Developer ribbon opens Solver Manager.
 
 === Parallel runs (optional)
 
@@ -111,5 +98,5 @@ From source, run the same options as `python -m elmerstudio ...`.
 
 == Updating and uninstalling
 
-* Replace or delete the downloaded file. Alpha-Numerical Studio's own Elmer stays in its data folder (above) for the next version that pins the same build; delete that folder to remove it.
+* Uninstalling the application leaves managed solver versions and profiles in the per-user store. Keep the data directory to reuse solver versions and private libraries.
 * Your models (`.esm` files) are separate and stay where you saved them.

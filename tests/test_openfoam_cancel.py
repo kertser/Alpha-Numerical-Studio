@@ -38,7 +38,7 @@ def test_cancelling_a_parallel_run_leaves_no_orphaned_ranks(openfoam, tmp_path, 
 
     def popen(argv, *args, **kwargs):
         proc = real_popen(argv, *args, **kwargs)
-        if argv[:2] == [openfoam.bash, "-lc"] and "exec mpirun " in argv[-1]:
+        if argv[0] == openfoam.bash and "exec mpirun " in argv[-1]:
             launched.update(proc=proc, case=Path(kwargs["cwd"]).resolve())
         return proc
 

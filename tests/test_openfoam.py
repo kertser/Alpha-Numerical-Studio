@@ -765,7 +765,10 @@ def test_a_saved_openfoam_solution_reopens_elsewhere(openfoam):
     st.props["backend"] = "openfoam"
     wd = project.new_workdir()
     folder = StudyRunner(m, st, wd, None).run()[0]
-    u0 = Solution(folder).names(0)["u"]
+    original = Solution(folder)
+    u0 = original.names(0)["u"]
+    environment = original.meta["computational_environment"]
+    assert environment["solver"] == "openfoam" and environment["version"]
     out = os.path.join(tempfile.mkdtemp(prefix="es_saved_"), "channel.esm")
     project.save(m, out, wd)
     project.discard_workdir(wd)
@@ -774,6 +777,7 @@ def test_a_saved_openfoam_solution_reopens_elsewhere(openfoam):
     m2, wd2 = project.load(out)
     sol = Solution(os.path.join(wd2, st.tag, "sol_0_0"))
     assert sol.meta["backend"] == "openfoam" and sol.meta["status"] == "converged"
+    assert sol.meta["computational_environment"] == environment
     assert np.array_equal(sol.names(0)["u"], u0)
     pgs = B.default_plots(m2, m2.studies()[0], "stationary")
     assert pgs

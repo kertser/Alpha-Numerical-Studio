@@ -19,6 +19,7 @@ datas += [(os.path.join(ROOT, "elmerstudio", "brand.webp"), "elmerstudio"),
 # Build on the target runner. Include the exact source for kernel_sha256 in saved results.
 # PyInstaller examines the shared library for dependencies, including the OpenMP runtime.
 core = os.path.join("elmerstudio", "core")
+datas += [(os.path.join(ROOT, core, "solver_distributions.json"), core)]
 datas += [(os.path.join(ROOT, core, "optical_kernel.cpp"), core), (os.path.join(ROOT, "LICENSE"), ".")]
 if sys.platform in ("win32", "linux") or os.environ.get("CXX"):
     from elmerstudio.core import optical_native

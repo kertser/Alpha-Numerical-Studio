@@ -112,6 +112,9 @@ class Verification:
         if elmer_home:
             require(report["elmer_source"] == "setting" and report["stages"]["compute"] == "converged", str(report))
             require(report["artifacts"]["ok"], str(report))
+            environment = report["artifacts"]["computational_environment"]
+            require(environment and environment["solver"] == "elmer" and environment["version"],
+                    f"The packaged solution did not record its Elmer environment: {environment}")
             thermal = self.reference["heat_sink"]
             for name in ("minimum", "maximum"):
                 observed = report["artifacts"]["temperature_K"][name]

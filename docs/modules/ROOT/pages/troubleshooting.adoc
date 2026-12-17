@@ -3,8 +3,8 @@
 
 == Installation and startup
 
-*"Elmer is not installed yet" in Messages.*::
-The release executable carries its own Elmer; this message means it could not be unpacked or cannot run here, and Messages gives the reason (on Linux most often a glibc older than 2.35). *Compute* tries to install it again (downloading it when needed). Otherwise choose an Elmer of your own (xref:installation.adoc#install-elmer[Installation]): open menu:File[Preferences...], *Browse...* to the folder that contains `bin/ElmerSolver`, and click *Detect*. On Linux, `which ElmerSolver` shows where the package put it.
+*Elmer FEM is unavailable in Messages.*::
+Open menu:File[Solver Manager]. Check a discovered installation or choose an explicit install from an approved download or verified offline archive. If an active profile points to a missing or incompatible installation, restore its path, choose another profile, or use *Rollback*. A desktop package includes the optical kernel, and Elmer is managed separately. See xref:solver-manager.adoc[Solver Manager].
 
 *macOS says the app can't be opened.*::
 The build isn't signed. Right-click *Alpha-Numerical Studio* in *Applications* and choose *Open* once.

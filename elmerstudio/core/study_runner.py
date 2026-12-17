@@ -24,6 +24,7 @@ from .meshing import build_mesh
 from .model import Model, Node
 from .results import mode_shape_problems, topology_to_npz, write_solution_meta
 from .sif import build_sif, parse_list
+from .solver_runtime import elmer_environment, elmer_mpi_problem
 
 
 def physics_ancestor(node: Node) -> Node | None:
@@ -402,11 +403,13 @@ def judge_run(rs, sif_meta, folder, label) -> tuple[str, list[str]]:
 
 class StudyRunner:
     def __init__(self, model: Model, study: Node, workdir: str, inst: ElmerInstall | None, on_event=None,
-                 mesh_cache=None):
+                 mesh_cache=None, *, foam=None):
         self.model = model
         self.study = study
         self.workdir = workdir
-        self.inst = inst
+        self.inst = inst.snapshot() if inst is not None else None
+        self.foam = foam.snapshot() if foam is not None else None
+        self._solver_environments = {}
         self.on_event = on_event or (lambda k, p: None)
         self._proc: subprocess.Popen | None = None
         self._stop = threading.Event()
@@ -601,6 +604,10 @@ class StudyRunner:
                                          # provenance: the inputs this solution was computed from (results evaluate with these
                                          # parameter values, not later edits of the model)
                                          "params": dict(self.model.parameters(overrides))})
+                            processes = getattr(rs, "processes", self.nproc)
+                            if processes not in self._solver_environments:
+                                self._solver_environments[processes] = elmer_environment(self.inst, processes)
+                            meta["computational_environment"] = self._solver_environments[processes]
                             if ctrl.node is not None:            # the potential this solution was computed with
                                 meta["params"][ctrl.param] = ctrl.phi
                             write_solution_meta(folder, meta)
@@ -648,6 +655,8 @@ class StudyRunner:
         if getattr(self, "_nproc", None) is None:
             n = max(1, int(self.study.get("np", 1) or 1))
             why = parallel_problem(self.inst, n)
+            if not why and n > 1 and self.inst is not None:
+                why = elmer_mpi_problem(self.inst)
             if why:
                 self.emit("warning", f"{self.study.label}: running serially instead of on {n} MPI processes: {why}.")
                 n = 1
@@ -668,6 +677,7 @@ class StudyRunner:
                                      f"(exit code {r.returncode}); running serially.\n{tail}")
                 nproc = 1
         rs = RunState()
+        rs.processes = nproc
         self._proc = subprocess.Popen(solver_command(self.inst, nproc), cwd=folder, env=self.inst.env(),
                                       stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace",
                                       creationflags=flags, bufsize=1)

@@ -13,7 +13,7 @@ import re
 import shutil
 import subprocess
 import sys
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 EXE = ".exe" if os.name == "nt" else ""
 
@@ -29,9 +29,20 @@ class ElmerInstall:
     version: str = ""
     build_tree: bool = False          # a CMake build directory of elmerfem (from-source Elmer)
     source: str = ""                  # how it was found: setting | ELMER_HOME | own | system
+    distribution_digest: str | None = None
+    distribution_version: str | None = None
+    compatibility_issue: str | None = None
+    _run_env: dict[str, str] | None = field(default=None, repr=False, compare=False)
+
+    def snapshot(self):
+        """Copy this selection and the environment its subprocesses will receive."""
+        return replace(self, _run_env=self.env())
 
     def env(self) -> dict:
+        if self._run_env is not None:
+            return self._run_env.copy()
         env = _host_environ()
+        env.pop("ELMER_HOME", None)
         if self.mpiexec:                  # MPI launchers start helpers (smpd, orted, hydra_pmi_proxy) from their folder
             env["PATH"] = os.pathsep.join([os.path.dirname(self.mpiexec), env.get("PATH", "")])
         if self.build_tree:
@@ -39,7 +50,7 @@ class ElmerInstall:
             h = self.home
             dirs = [os.path.join(h, *p) for p in (("fem", "src"), ("fem", "src", "modules"), ("fhutiter", "src"),
                                                     ("matc", "src"), ("mathlibs", "src", "arpack"))]
-            rt = os.environ.get("MSYS2_UCRT_BIN", r"C:\msys64\ucrt64\bin" if os.name == "nt" else "")
+            rt = env.get("MSYS2_UCRT_BIN", r"C:\msys64\ucrt64\bin" if os.name == "nt" else "")
             if rt and os.path.isdir(rt):
                 dirs.append(rt)
             env["ELMER_HOME"] = dirs[0]
@@ -191,7 +202,17 @@ def own_elmer(allow_download=False, progress=None) -> ElmerInstall | None:
     allow_download, from its pinned URL."""
     global OWN_PROBLEM
     from . import solvers
-    root, why = solvers.ensure("elmer", progress=progress, allow_download=allow_download)
+    if allow_download:
+        root, why = solvers.ensure("elmer", progress=progress, allow_download=True)
+    else:
+        try:
+            package = solvers.pin("elmer")
+            why = solvers.unsupported(package)
+            root = None if why else solvers.installed(package)
+            if root is None and why is None:
+                why = f"{package.label} is not installed. Use Solver Manager to install or select an existing solver."
+        except solvers.SolverError as exc:
+            root, why = None, str(exc)
     OWN_PROBLEM = why
     inst = _probe(root) if root else None
     if inst is not None:
