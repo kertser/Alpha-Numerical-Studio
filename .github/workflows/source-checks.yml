@@ -112,8 +112,9 @@ jobs:
           node-version: '22'
           package-manager-cache: false
       - run: npm ci --ignore-scripts
+      - run: npm test
       - run: npm run docs
-      - run: test -s build/site/index.html
+      - run: npm run docs:check
 
   secrets:
     name: Secret scan

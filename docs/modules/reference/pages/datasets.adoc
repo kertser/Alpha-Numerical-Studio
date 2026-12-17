@@ -14,8 +14,8 @@ Results ribbon › Datasets
 |===
 |Setting |Symbol |Unit |Default |Choices / type
 5+h|Solution
-|Study | | | |Study
-|Parameter value index (sweep, -1 = last) | | |`+-1+` |Text
+|[[dset-solution-field-study]]Study | | | |Study
+|[[dset-solution-field-sweepidx]]Parameter value index (sweep, -1 = last) | | |`+-1+` |Text
 |===
 
 [#dset-cutline]
@@ -27,15 +27,15 @@ Results ribbon › Datasets
 |===
 |Setting |Symbol |Unit |Default |Choices / type
 5+h|Data
-|Dataset | | | |Dataset
+|[[dset-cutline-field-data]]Dataset | | | |Dataset
 5+h|Line Data
-|Point 1, x | |length unit |`+0+` |Expression
-|Point 1, y | |length unit |`+0+` |Expression
-|Point 1, z | |length unit |`+0+` |Expression
-|Point 2, x | |length unit |`+1+` |Expression
-|Point 2, y | |length unit |`+0+` |Expression
-|Point 2, z | |length unit |`+0+` |Expression
-|Resolution (points) | | |`+200+` |Integer
+|[[dset-cutline-field-x0]]Point 1, x | |length unit |`+0+` |Expression
+|[[dset-cutline-field-y0]]Point 1, y | |length unit |`+0+` |Expression
+|[[dset-cutline-field-z0]]Point 1, z | |length unit |`+0+` |Expression
+|[[dset-cutline-field-x1]]Point 2, x | |length unit |`+1+` |Expression
+|[[dset-cutline-field-y1]]Point 2, y | |length unit |`+0+` |Expression
+|[[dset-cutline-field-z1]]Point 2, z | |length unit |`+0+` |Expression
+|[[dset-cutline-field-res]]Resolution (points) | | |`+200+` |Integer
 |===
 
 [#dset-cutpoint]
@@ -47,13 +47,13 @@ Results ribbon › Datasets
 |===
 |Setting |Symbol |Unit |Default |Choices / type
 5+h|Data
-|Dataset | | | |Dataset
+|[[dset-cutpoint-field-data]]Dataset | | | |Dataset
 5+h|Point Data
-|x +
+|[[dset-cutpoint-field-x]]x +
 _Space-separated list for several points_ | | |`+0+` |Text
-|y | | |`+0+` |Text
-|z | | |`+0+` |Text
-|Snap to closest boundary | | |Off |Check box
+|[[dset-cutpoint-field-y]]y | | |`+0+` |Text
+|[[dset-cutpoint-field-z]]z | | |`+0+` |Text
+|[[dset-cutpoint-field-snap]]Snap to closest boundary | | |Off |Check box
 |===
 
 [#dset-cutplane]
@@ -65,17 +65,17 @@ Space dimensions: 3D · Results ribbon › Datasets
 |===
 |Setting |Symbol |Unit |Default |Choices / type
 5+h|Data
-|Dataset | | | |Dataset
+|[[dset-cutplane-field-data]]Dataset | | | |Dataset
 5+h|Plane Data
-|Plane type | | |General |Quick, General
-|Plane | | |yz-planes |xy-planes, yz-planes, zx-planes
-|Coordinate | |length unit |`+0+` |Expression
-|Point, x | |length unit |`+0+` |Expression
-|Point, y | |length unit |`+0+` |Expression
-|Point, z | |length unit |`+0+` |Expression
-|Normal, x | | |`+1+` |Expression
-|Normal, y | | |`+0+` |Expression
-|Normal, z | | |`+0+` |Expression
+|[[dset-cutplane-field-ptype]]Plane type | | |General |Quick, General
+|[[dset-cutplane-field-plane]]Plane | | |yz-planes |xy-planes, yz-planes, zx-planes
+|[[dset-cutplane-field-coord]]Coordinate | |length unit |`+0+` |Expression
+|[[dset-cutplane-field-px]]Point, x | |length unit |`+0+` |Expression
+|[[dset-cutplane-field-py]]Point, y | |length unit |`+0+` |Expression
+|[[dset-cutplane-field-pz]]Point, z | |length unit |`+0+` |Expression
+|[[dset-cutplane-field-nx]]Normal, x | | |`+1+` |Expression
+|[[dset-cutplane-field-ny]]Normal, y | | |`+0+` |Expression
+|[[dset-cutplane-field-nz]]Normal, z | | |`+0+` |Expression
 |===
 
 [#dset-parext]
@@ -87,11 +87,11 @@ Results ribbon › Datasets
 |===
 |Setting |Symbol |Unit |Default |Choices / type
 5+h|Data
-|Dataset (cut plane or 2D solution) | | | |Dataset
+|[[dset-parext-field-data]]Dataset (cut plane or 2D solution) | | | |Dataset
 5+h|Parameter Selection
-|Parameter values (indices from 1, empty = all) | | | |Text
+|[[dset-parext-field-values]]Parameter values (indices from 1, empty = all) | | | |Text
 5+h|Settings
-|Level scale factor +
+|[[dset-parext-field-levelscale]]Level scale factor +
 _Height of a layer = parameter value x this factor (in geometry units)_ | | |`+1+` |Expression
 |===
 
@@ -104,11 +104,11 @@ Results ribbon › Datasets
 |===
 |Setting |Symbol |Unit |Default |Choices / type
 5+h|Data
-|Dataset | | | |Dataset
+|[[dset-revolution-field-data]]Dataset | | | |Dataset
 5+h|Revolution Layers
-|Start angle | |`+deg+` |`+-90+` |Expression
-|Revolution angle | |`+deg+` |`+225+` |Expression
-|Number of layers | | |`+60+` |Integer
+|[[dset-revolution-field-start]]Start angle | |`+deg+` |`+-90+` |Expression
+|[[dset-revolution-field-angle]]Revolution angle | |`+deg+` |`+225+` |Expression
+|[[dset-revolution-field-layers]]Number of layers | | |`+60+` |Integer
 |===
 
 [#dset-grid3d]
@@ -122,22 +122,22 @@ Results ribbon › Datasets
 |===
 |Setting |Symbol |Unit |Default |Choices / type
 5+h|Data
-|Dataset | | | |Dataset
+|[[dset-grid3d-field-data]]Dataset | | | |Dataset
 5+h|Parameter Bounds
-|x minimum (empty = dataset bounds) | | | |Text
-|x maximum | | | |Text
+|[[dset-grid3d-field-xmin]]x minimum (empty = dataset bounds) | | | |Text
+|[[dset-grid3d-field-xmax]]x maximum | | | |Text
 5+h|Grid
-|x resolution (points) | | |`+40+` |Integer
+|[[dset-grid3d-field-xres]]x resolution (points) | | |`+40+` |Integer
 5+h|Parameter Bounds
-|y minimum (empty = dataset bounds) | | | |Text
-|y maximum | | | |Text
+|[[dset-grid3d-field-ymin]]y minimum (empty = dataset bounds) | | | |Text
+|[[dset-grid3d-field-ymax]]y maximum | | | |Text
 5+h|Grid
-|y resolution (points) | | |`+40+` |Integer
+|[[dset-grid3d-field-yres]]y resolution (points) | | |`+40+` |Integer
 5+h|Parameter Bounds
-|z minimum (empty = dataset bounds) | | | |Text
-|z maximum | | | |Text
+|[[dset-grid3d-field-zmin]]z minimum (empty = dataset bounds) | | | |Text
+|[[dset-grid3d-field-zmax]]z maximum | | | |Text
 5+h|Grid
-|z resolution (points) | | |`+40+` |Integer
+|[[dset-grid3d-field-zres]]z resolution (points) | | |`+40+` |Integer
 |===
 
 [#dset-grid2d]
@@ -151,17 +151,17 @@ Results ribbon › Datasets
 |===
 |Setting |Symbol |Unit |Default |Choices / type
 5+h|Data
-|Dataset | | | |Dataset
+|[[dset-grid2d-field-data]]Dataset | | | |Dataset
 5+h|Parameter Bounds
-|x minimum (empty = dataset bounds) | | | |Text
-|x maximum | | | |Text
+|[[dset-grid2d-field-xmin]]x minimum (empty = dataset bounds) | | | |Text
+|[[dset-grid2d-field-xmax]]x maximum | | | |Text
 5+h|Grid
-|x resolution (points) | | |`+120+` |Integer
+|[[dset-grid2d-field-xres]]x resolution (points) | | |`+120+` |Integer
 5+h|Parameter Bounds
-|y minimum (empty = dataset bounds) | | | |Text
-|y maximum | | | |Text
+|[[dset-grid2d-field-ymin]]y minimum (empty = dataset bounds) | | | |Text
+|[[dset-grid2d-field-ymax]]y maximum | | | |Text
 5+h|Grid
-|y resolution (points) | | |`+120+` |Integer
+|[[dset-grid2d-field-yres]]y resolution (points) | | |`+120+` |Integer
 |===
 
 [#dset-paramcurve]
@@ -175,16 +175,16 @@ Results ribbon › Datasets
 |===
 |Setting |Symbol |Unit |Default |Choices / type
 5+h|Data
-|Dataset | | | |Dataset
+|[[dset-paramcurve-field-data]]Dataset | | | |Dataset
 5+h|Parameter
-|Parameter name | | |`+s+` |Text
-|Minimum | | |`+0+` |Text
-|Maximum | | |`+1+` |Text
-|Resolution (points) | | |`+400+` |Integer
+|[[dset-paramcurve-field-par]]Parameter name | | |`+s+` |Text
+|[[dset-paramcurve-field-smin]]Minimum | | |`+0+` |Text
+|[[dset-paramcurve-field-smax]]Maximum | | |`+1+` |Text
+|[[dset-paramcurve-field-npts]]Resolution (points) | | |`+400+` |Integer
 5+h|Expressions
-|x | | |`+cos(2*pi*s)+` |Text
-|y | | |`+sin(2*pi*s)+` |Text
-|z | | |`+s+` |Text
+|[[dset-paramcurve-field-xexpr]]x | | |`+cos(2*pi*s)+` |Text
+|[[dset-paramcurve-field-yexpr]]y | | |`+sin(2*pi*s)+` |Text
+|[[dset-paramcurve-field-zexpr]]z | | |`+s+` |Text
 |===
 
 [#dset-mirror]
@@ -196,9 +196,9 @@ Results ribbon › Datasets
 |===
 |Setting |Symbol |Unit |Default |Choices / type
 5+h|Data
-|Dataset | | | |Dataset
+|[[dset-mirror-field-data]]Dataset | | | |Dataset
 5+h|Plane Data
-|Plane/line of reflection | | |x = 0 (mirror in x) |x = 0 (mirror in x), y = 0 (mirror in y), z = 0 (mirror in z), x = 0 and y = 0 (four copies)
+|[[dset-mirror-field-axis]]Plane/line of reflection | | |x = 0 (mirror in x) |x = 0 (mirror in x), y = 0 (mirror in y), z = 0 (mirror in z), x = 0 and y = 0 (four copies)
 |===
 
 [#dset-optical]
@@ -210,8 +210,8 @@ Results ribbon › Datasets
 |===
 |Setting |Symbol |Unit |Default |Choices / type
 5+h|Data
-|Study | | | |Study
-|Optical run | | | |Production run
-|Parameter case +
+|[[dset-optical-field-study]]Study | | | |Study
+|[[dset-optical-field-run_id]]Optical run | | | |Production run
+|[[dset-optical-field-sweep_case]]Parameter case +
 _Parametric sweep: case number 1, 2, ...; 0 = the last case (or the optimum of an optimization)_ | | |`+0+` |Integer
 |===

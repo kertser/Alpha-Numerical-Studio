@@ -24,11 +24,11 @@ latexmath:[d_a\frac{\partial u}{\partial t} + \nabla\cdot(-c\nabla u) + \boldsym
 |===
 |Setting |Symbol |Unit |Default |Choices / type
 5+h|Discretization
-|Element order | | |Quadratic |Linear, Quadratic
+|[[physics-pde-field-disc]]Element order | | |Quadratic |Linear, Quadratic
 5+h|Dependent Variables
-|Dependent variable name | | |`+u+` |Text
+|[[physics-pde-field-depvar]]Dependent variable name | | |`+u+` |Text
 5+h|Elmer Solver
-|Additional Elmer solver keywords +
+|[[physics-pde-field-solver_extra]]Additional Elmer solver keywords +
 _Lines appended verbatim to this interface's Solver section in the .sif file_ | | | |Text (multi-line)
 |===
 
@@ -45,17 +45,17 @@ latexmath:[d_a\frac{\partial u}{\partial t} + \nabla\cdot(-c\nabla u) + \boldsym
 |===
 |Setting |Symbol |Unit |Default |Choices / type
 5+h|Diffusion Coefficient
-|Diffusion coefficient c | | |`+1+` |Expression
+|[[pde-cfeq-field-c]]Diffusion coefficient c | | |`+1+` |Expression
 5+h|Absorption Coefficient
-|Absorption coefficient a | | |`+0+` |Expression
+|[[pde-cfeq-field-a]]Absorption coefficient a | | |`+0+` |Expression
 5+h|Source Term
-|Source term f | | |`+1+` |Expression
+|[[pde-cfeq-field-f]]Source term f | | |`+1+` |Expression
 5+h|Damping or Mass Coefficient
-|Damping or mass coefficient dₐ | | |`+1+` |Expression
+|[[pde-cfeq-field-da]]Damping or mass coefficient dₐ | | |`+1+` |Expression
 5+h|Convection Coefficient
-|β x | | |`+0+` |Expression
-|β y | | |`+0+` |Expression
-|β z | | |`+0+` |Expression
+|[[pde-cfeq-field-bx]]β x | | |`+0+` |Expression
+|[[pde-cfeq-field-by]]β y | | |`+0+` |Expression
+|[[pde-cfeq-field-bz]]β z | | |`+0+` |Expression
 |===
 
 [#pde-init]
@@ -67,7 +67,7 @@ Selection: Domains (all by default) · Physics ribbon › Domains, or right-clic
 |===
 |Setting |Symbol |Unit |Default |Choices / type
 5+h|Initial Values
-|Initial value for u | | |`+0+` |Expression
+|[[pde-init-field-u0]]Initial value for u | | |`+0+` |Expression
 |===
 
 == Boundary features
@@ -83,7 +83,7 @@ latexmath:[u = r]
 |===
 |Setting |Symbol |Unit |Default |Choices / type
 5+h|Dirichlet Boundary Condition
-|Prescribed value of u |r | |`+0+` |Expression
+|[[pde-dir-field-r]]Prescribed value of u |r | |`+0+` |Expression
 |===
 
 [#pde-flux]
@@ -97,9 +97,9 @@ latexmath:[-\mathbf{n}\cdot(-c\nabla u) = g - q u]
 |===
 |Setting |Symbol |Unit |Default |Choices / type
 5+h|Boundary Flux/Source
-|Boundary flux/source g | | |`+0+` |Expression
+|[[pde-flux-field-g]]Boundary flux/source g | | |`+0+` |Expression
 5+h|Boundary Absorption/Impedance Term
-|Boundary absorption/impedance q | | |`+0+` |Expression
+|[[pde-flux-field-q]]Boundary absorption/impedance q | | |`+0+` |Expression
 |===
 
 [#pde-zf]

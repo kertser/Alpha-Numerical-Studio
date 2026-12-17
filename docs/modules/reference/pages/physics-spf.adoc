@@ -26,23 +26,23 @@ Material properties used: Density (ρ), Dynamic viscosity (μ).
 |===
 |Setting |Symbol |Unit |Default |Choices / type
 5+h|Discretization
-|Element order | | |Linear |Linear, Quadratic
+|[[physics-spf-field-disc]]Element order | | |Linear |Linear, Quadratic
 5+h|Physical Model
-|Neglect inertial term (Stokes flow) | | |Off |Check box
-|Flow model +
+|[[physics-spf-field-stokes]]Neglect inertial term (Stokes flow) | | |Off |Check box
+|[[physics-spf-field-turbulence_model]]Flow model +
 _A Reynolds-averaged model with wall functions. k-epsilon: Elmer (KESolver; stationary studies, 2D and 2D axisymmetric) and OpenFOAM. k-omega SST: OpenFOAM only._ | | |Laminar (none) |Laminar (none), RANS k-epsilon (kEpsilon), RANS k-omega SST (kOmegaSST)
 5+h|OpenFOAM Turbulence
-|Turbulence intensity +
+|[[physics-spf-field-turb_intensity]]Turbulence intensity +
 _OpenFOAM backend. Fraction of the inflow speed (0.05 = 5 %). Sets the inlet k = 1.5 (U I)^2._ |I | |`+0.05+` |Expression
-|Turbulence length scale +
+|[[physics-spf-field-turb_length]]Turbulence length scale +
 _OpenFOAM backend. Sets the inlet epsilon = Cmu^0.75 k^1.5 / L and omega = sqrt(k) / (Cmu^0.25 L). Empty: 7 % of the inlet's hydraulic length (the channel height in 2D, the hydraulic diameter in 3D)._ |L |`+m+` | |Expression
 5+h|Elmer Turbulence
-|Under-relaxation factor +
+|[[physics-spf-field-turb_relax]]Under-relaxation factor +
 _Elmer backend. Of the flow and of the turbulence solve in every segregated iteration. k-epsilon's fixed point is unstable, so both solves are damped with the same factor. 0.75 is the value verified to converge the segregated channel at 1e-5 coupling tolerance; a damping factor other than 1 in the study's Solver Configurations takes its place._ | | |`+0.75+` |Expression
-|Segregated iterations +
+|[[physics-spf-field-turb_iters]]Segregated iterations +
 _Elmer backend. Largest number of flow and turbulence solves in turn. Segregated k-epsilon converges only tenths of a percent per iteration once wall functions are valid, so a well-posed turbulent case needs a few thousand iterations to reach Elmer's own 1e-4..1e-5 coupling tolerance. The study's Max coupling iterations applies instead when larger._ | | |`+2500+` |Integer
 5+h|Elmer Solver
-|Additional Elmer solver keywords +
+|[[physics-spf-field-solver_extra]]Additional Elmer solver keywords +
 _Lines appended verbatim to this interface's Solver section in the .sif file_ | | | |Text (multi-line)
 |===
 
@@ -59,10 +59,10 @@ latexmath:[\rho(\mathbf{u}\cdot\nabla)\mathbf{u} = \nabla\cdot[-p\mathbf{I}+\mu(
 |===
 |Setting |Symbol |Unit |Default |Choices / type
 5+h|Fluid Properties
-|Density |ρ | |From material |From material, User defined
-|rho |ρ |`+kg/m^3+` |`+0+` |Expression
-|Dynamic viscosity |μ | |From material |From material, User defined
-|mu |μ |`+Pa*s+` |`+0+` |Expression
+|[[spf-fp-field-rho_src]]Density |ρ | |From material |From material, User defined
+|[[spf-fp-field-rho]]rho |ρ |`+kg/m^3+` |`+0+` |Expression
+|[[spf-fp-field-mu_src]]Dynamic viscosity |μ | |From material |From material, User defined
+|[[spf-fp-field-mu]]mu |μ |`+Pa*s+` |`+0+` |Expression
 |===
 
 [#spf-vf]
@@ -76,9 +76,9 @@ latexmath:[\mathbf{F}]
 |===
 |Setting |Symbol |Unit |Default |Choices / type
 5+h|Volume Force
-|F x | |`+N/m^3+` |`+0+` |Expression
-|F y | |`+N/m^3+` |`+0+` |Expression
-|F z | |`+N/m^3+` |`+0+` |Expression
+|[[spf-vf-field-Fx]]F x | |`+N/m^3+` |`+0+` |Expression
+|[[spf-vf-field-Fy]]F y | |`+N/m^3+` |`+0+` |Expression
+|[[spf-vf-field-Fz]]F z | |`+N/m^3+` |`+0+` |Expression
 |===
 
 [#spf-gravity]
@@ -92,9 +92,9 @@ latexmath:[\mathbf{F} = \rho\mathbf{g}]
 |===
 |Setting |Symbol |Unit |Default |Choices / type
 5+h|Gravity
-|g x | |`+m/s^2+` |`+0+` |Expression
-|g y | |`+m/s^2+` |`+-g_const+` |Expression
-|g z | |`+m/s^2+` |`+0+` |Expression
+|[[spf-gravity-field-gx]]g x | |`+m/s^2+` |`+0+` |Expression
+|[[spf-gravity-field-gy]]g y | |`+m/s^2+` |`+-g_const+` |Expression
+|[[spf-gravity-field-gz]]g z | |`+m/s^2+` |`+0+` |Expression
 |===
 
 [#spf-init]
@@ -106,13 +106,13 @@ Selection: Domains (all by default) · Physics ribbon › Domains, or right-clic
 |===
 |Setting |Symbol |Unit |Default |Choices / type
 5+h|Initial Values
-|Velocity field x | |`+m/s+` |`+0+` |Expression
-|Velocity field y | |`+m/s+` |`+0+` |Expression
-|Velocity field z | |`+m/s+` |`+0+` |Expression
-|Pressure |p |`+Pa+` |`+0+` |Expression
-|Turbulent kinetic energy +
+|[[spf-init-field-ux]]Velocity field x | |`+m/s+` |`+0+` |Expression
+|[[spf-init-field-uy]]Velocity field y | |`+m/s+` |`+0+` |Expression
+|[[spf-init-field-uz]]Velocity field z | |`+m/s+` |`+0+` |Expression
+|[[spf-init-field-p0]]Pressure |p |`+Pa+` |`+0+` |Expression
+|[[spf-init-field-k0]]Turbulent kinetic energy +
 _Must be positive. A value of the order of (0.05·U)² for a flow speed U starts the iteration well._ |k |`+m^2/s^2+` |`+1e-3+` |Expression
-|Turbulent dissipation rate +
+|[[spf-init-field-ep0]]Turbulent dissipation rate +
 _Must be positive. 0.09·k²/ε is the initial turbulent kinematic viscosity._ |ε |`+m^2/s^3+` |`+1e-3+` |Expression
 |===
 
@@ -129,10 +129,10 @@ latexmath:[\mathbf{u} = \mathbf{0}]
 |===
 |Setting |Symbol |Unit |Default |Choices / type
 5+h|Boundary Condition
-|Wall condition +
+|[[spf-wall-field-cond]]Wall condition +
 _With the k-epsilon model a No slip wall uses wall functions._ | | |No slip |No slip, Slip
 5+h|Wall Functions
-|Wall distance +
+|[[spf-wall-field-delta_w]]Wall distance +
 _Wall functions (k-epsilon): the boundary of the model lies this far off the physical wall, in the logarithmic layer. Choose it so that δ_w·u_τ/ν is between about 30 and 300._ |δ_w |`+m+` | |Expression
 |===
 
@@ -147,26 +147,26 @@ latexmath:[\mathbf{u} = -U_0\mathbf{n}]
 |===
 |Setting |Symbol |Unit |Default |Choices / type
 5+h|Boundary Condition
-|Boundary condition | | |Velocity |Velocity, Pressure, Volumetric flow rate, Mass flow rate
+|[[spf-inlet-field-type]]Boundary condition | | |Velocity |Velocity, Pressure, Volumetric flow rate, Mass flow rate
 5+h|Flow Rate
-|Volumetric flow rate +
+|[[spf-inlet-field-volume_rate]]Volumetric flow rate +
 _Total into this inlet group. In planar 2D the rate is for one metre of depth. Enter units in brackets, e.g. 60[L/min] or 360[kg/h]._ | |`+m^3/s+` | |Expression
-|Mass flow rate +
+|[[spf-inlet-field-mass_rate]]Mass flow rate +
 _Total into this inlet group. In planar 2D the rate is for one metre of depth. Enter units in brackets, e.g. 60[L/min] or 360[kg/h]._ | |`+kg/s+` | |Expression
 5+h|Velocity
-|Specification | | |Normal inflow velocity |Normal inflow velocity, Velocity field
-|Normal inflow velocity |U₀ |`+m/s+` |`+0.1+` |Expression
-|u0 x | |`+m/s+` |`+0+` |Expression
-|u0 y | |`+m/s+` |`+0+` |Expression
-|u0 z | |`+m/s+` |`+0+` |Expression
+|[[spf-inlet-field-spec]]Specification | | |Normal inflow velocity |Normal inflow velocity, Velocity field
+|[[spf-inlet-field-U0]]Normal inflow velocity |U₀ |`+m/s+` |`+0.1+` |Expression
+|[[spf-inlet-field-ux]]u0 x | |`+m/s+` |`+0+` |Expression
+|[[spf-inlet-field-uy]]u0 y | |`+m/s+` |`+0+` |Expression
+|[[spf-inlet-field-uz]]u0 z | |`+m/s+` |`+0+` |Expression
 5+h|Pressure Conditions
-|Pressure |p₀ |`+Pa+` |`+0+` |Expression
+|[[spf-inlet-field-p0]]Pressure |p₀ |`+Pa+` |`+0+` |Expression
 5+h|Turbulence Conditions
-|Turbulence intensity +
+|[[spf-inlet-field-turb_I]]Turbulence intensity +
 _k-epsilon model: the inflow carries k = 3/2·(U·I)², with U the inflow speed_ |I |`+1+` |`+0.05+` |Expression
-|Turbulence length scale +
+|[[spf-inlet-field-turb_L]]Turbulence length scale +
 _k-epsilon model: the inflow carries ε = 0.09^(3/4)·k^(3/2)/L. About 7 % of the hydraulic diameter for a fully developed duct flow._ |L |`+m+` | |Expression
-|Reference velocity +
+|[[spf-inlet-field-Uref]]Reference velocity +
 _k-epsilon model: the speed U that the turbulence intensity refers to at a pressure inlet_ |U |`+m/s+` | |Expression
 |===
 
@@ -181,8 +181,8 @@ latexmath:[[-p\mathbf{I}+\mathbf{K}\]\mathbf{n} = -p_0\mathbf{n}]
 |===
 |Setting |Symbol |Unit |Default |Choices / type
 5+h|Pressure Conditions
-|Pressure |p₀ |`+Pa+` |`+0+` |Expression
-|Normal flow +
+|[[spf-outlet-field-p0]]Pressure |p₀ |`+Pa+` |`+0+` |Expression
+|[[spf-outlet-field-normal]]Normal flow +
 _The tangential velocity is zero at the outlet: a parallel outflow, which keeps a fully developed profile undisturbed up to the outlet_ | | |Off |Check box
 |===
 

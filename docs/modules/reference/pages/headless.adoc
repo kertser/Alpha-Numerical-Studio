@@ -72,7 +72,7 @@ The `table` export writes one row per output frame:
 using the solution's default scalar field (for electrostatics that is the
 electric potential). The same table is embedded in the JSON summary under
 ``derived``. Values are computed from the actual Elmer result files (VTU),
-not invented — see <<_negative_controls,Negative controls>>.
+not invented — see <<negative-controls,Negative controls>>.
 
 == Python API
 

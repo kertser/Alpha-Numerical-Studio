@@ -14,18 +14,18 @@ Mesh ribbon
 |===
 |Setting |Symbol |Unit |Default |Choices / type
 5+h|Physics-Controlled Mesh
-|Sequence type | | |Physics-controlled mesh |Physics-controlled mesh, User-controlled mesh
-|Element size | | |Normal |Extremely fine, Extra fine, Finer, Fine, Normal, Coarse, Coarser, Extra coarse, Extremely coarse
+|[[mesh-field-sequence]]Sequence type | | |Physics-controlled mesh |Physics-controlled mesh, User-controlled mesh
+|[[mesh-field-size]]Element size | | |Normal |Extremely fine, Extra fine, Finer, Fine, Normal, Coarse, Coarser, Extra coarse, Extremely coarse
 5+h|Element Order
-|Geometry shape order / element order | | |Automatic (from physics discretization) |Automatic (from physics discretization), Linear, Quadratic
+|[[mesh-field-order]]Geometry shape order / element order | | |Automatic (from physics discretization) |Automatic (from physics discretization), Linear, Quadratic
 5+h|Mesher
-|Mesher +
+|[[mesh-field-mesher]]Mesher +
 _ElmerGrid makes structured meshes of layouts of axis-aligned rectangles (2D) or blocks (3D); other geometries need Gmsh_ | | |Gmsh |Gmsh, ElmerGrid (structured)
-|Element shape | | |Quadrilaterals (hexahedra in 3D) |Quadrilaterals (hexahedra in 3D), Triangles (prisms in 3D)
+|[[mesh-field-eg_shape]]Element shape | | |Quadrilaterals (hexahedra in 3D) |Quadrilaterals (hexahedra in 3D), Triangles (prisms in 3D)
 5+h|Advanced
-|3D algorithm | | |Delaunay |Delaunay, Frontal (Netgen), HXT (parallel Delaunay)
-|2D algorithm | | |Frontal-Delaunay |Frontal-Delaunay, Delaunay, Frontal-Delaunay for quads, MeshAdapt
-|Optimize element quality | | |On |Check box
+|[[mesh-field-algo3]]3D algorithm | | |Delaunay |Delaunay, Frontal (Netgen), HXT (parallel Delaunay)
+|[[mesh-field-algo2]]2D algorithm | | |Frontal-Delaunay |Frontal-Delaunay, Delaunay, Frontal-Delaunay for quads, MeshAdapt
+|[[mesh-field-optimize]]Optimize element quality | | |On |Check box
 |===
 
 [#mesh-size]
@@ -37,16 +37,16 @@ Selection: Domains (all by default) · Mesh ribbon
 |===
 |Setting |Symbol |Unit |Default |Choices / type
 5+h|Geometric Entity Selection
-|Geometric entity level | | |Entire geometry |Entire geometry, Domain, Boundary, Edge, Point
+|[[mesh-size-field-scope]]Geometric entity level | | |Entire geometry |Entire geometry, Domain, Boundary, Edge, Point
 5+h|Element Size
-|Element size | | |Predefined |Predefined, Custom
-|Size | | |Normal |Extremely fine, Extra fine, Finer, Fine, Normal, Coarse, Coarser, Extra coarse, Extremely coarse
+|[[mesh-size-field-mode]]Element size | | |Predefined |Predefined, Custom
+|[[mesh-size-field-preset]]Size | | |Normal |Extremely fine, Extra fine, Finer, Fine, Normal, Coarse, Coarser, Extra coarse, Extremely coarse
 5+h|Element Size Parameters
-|Maximum element size | |length unit |`+0.1+` |Expression
-|Minimum element size | |length unit |`+0.018+` |Expression
-|Maximum element growth rate | | |`+1.3+` |Expression
-|Curvature factor | | |`+0.6+` |Expression
-|Resolution of narrow regions +
+|[[mesh-size-field-hmax]]Maximum element size | |length unit |`+0.1+` |Expression
+|[[mesh-size-field-hmin]]Minimum element size | |length unit |`+0.018+` |Expression
+|[[mesh-size-field-hgrad]]Maximum element growth rate | | |`+1.3+` |Expression
+|[[mesh-size-field-hcurve]]Curvature factor | | |`+0.6+` |Expression
+|[[mesh-size-field-hnarrow]]Resolution of narrow regions +
 _Approximate number of element layers in narrow regions (higher = finer)_ | | |`+0.5+` |Expression
 |===
 
@@ -89,12 +89,12 @@ Selection: Boundaries · Mesh ribbon
 |===
 |Setting |Symbol |Unit |Default |Choices / type
 5+h|Distribution
-|Number of elements | | |`+10+` |Integer
-|Element ratio +
+|[[mesh-distribution-field-n]]Number of elements | | |`+10+` |Integer
+|[[mesh-distribution-field-ratio]]Element ratio +
 _Size of the last element over the first (COMSOL: Element ratio)_ | | |`+1+` |Text
-|Distribution method | | |Geometric sequence |Geometric sequence, Arithmetic sequence
-|Symmetric distribution | | |Off |Check box
-|Reverse direction | | |Off |Check box
+|[[mesh-distribution-field-method]]Distribution method | | |Geometric sequence |Geometric sequence, Arithmetic sequence
+|[[mesh-distribution-field-symmetric]]Symmetric distribution | | |Off |Check box
+|[[mesh-distribution-field-reverse]]Reverse direction | | |Off |Check box
 |===
 
 [#mesh-bl]
@@ -108,11 +108,11 @@ Selection: Boundaries · Space dimensions: 2D · Mesh ribbon
 |===
 |Setting |Symbol |Unit |Default |Choices / type
 5+h|Layers
-|Number of boundary layers | | |`+8+` |Integer
-|Boundary layer stretching factor +
+|[[mesh-bl-field-n]]Number of boundary layers | | |`+8+` |Integer
+|[[mesh-bl-field-stretch]]Boundary layer stretching factor +
 _Thickness of a layer over the one inside it_ | | |`+1.2+` |Text
-|Thickness of first layer | | |Automatic |Automatic, Manual
-|Thickness adjustment factor +
+|[[mesh-bl-field-first]]Thickness of first layer | | |Automatic |Automatic, Manual
+|[[mesh-bl-field-adjust]]Thickness adjustment factor +
 _Automatic: 1/20 of the maximum element size, times this factor_ | | |`+1+` |Text
-|Thickness | |length unit |`+0.001+` |Expression
+|[[mesh-bl-field-h1]]Thickness | |length unit |`+0.001+` |Expression
 |===

@@ -26,9 +26,9 @@ Material properties used: Relative permittivity (εᵣ).
 |===
 |Setting |Symbol |Unit |Default |Choices / type
 5+h|Discretization
-|Element order | | |Quadratic |Linear, Quadratic
+|[[physics-es-field-disc]]Element order | | |Quadratic |Linear, Quadratic
 5+h|Elmer Solver
-|Additional Elmer solver keywords +
+|[[physics-es-field-solver_extra]]Additional Elmer solver keywords +
 _Lines appended verbatim to this interface's Solver section in the .sif file_ | | | |Text (multi-line)
 |===
 
@@ -45,8 +45,8 @@ latexmath:[\nabla\cdot\mathbf{D} = \rho_V,\quad \mathbf{E}=-\nabla V,\quad \math
 |===
 |Setting |Symbol |Unit |Default |Choices / type
 5+h|Constitutive Relation D-E
-|Relative permittivity |εᵣ | |From material |From material, User defined
-|epsr |εᵣ |`+1+` |`+0+` |Expression
+|[[es-ccm-field-epsr_src]]Relative permittivity |εᵣ | |From material |From material, User defined
+|[[es-ccm-field-epsr]]epsr |εᵣ |`+1+` |`+0+` |Expression
 |===
 
 [#es-scharge]
@@ -60,7 +60,7 @@ latexmath:[\nabla\cdot\mathbf{D} = \rho_V]
 |===
 |Setting |Symbol |Unit |Default |Choices / type
 5+h|Space Charge Density
-|Space charge density |ρ_V |`+C/m^3+` |`+0+` |Expression
+|[[es-scharge-field-rv]]Space charge density |ρ_V |`+C/m^3+` |`+0+` |Expression
 |===
 
 [#es-init]
@@ -72,7 +72,7 @@ Selection: Domains (all by default) · Physics ribbon › Domains, or right-clic
 |===
 |Setting |Symbol |Unit |Default |Choices / type
 5+h|Initial Values
-|Electric potential |V |`+V+` |`+0+` |Expression
+|[[es-init-field-V0]]Electric potential |V |`+V+` |`+0+` |Expression
 |===
 
 == Boundary features
@@ -97,7 +97,7 @@ latexmath:[V = V_0]
 |===
 |Setting |Symbol |Unit |Default |Choices / type
 5+h|Electric Potential
-|Electric potential |V₀ |`+V+` |`+1[V]+` |Expression
+|[[es-pot-field-V0]]Electric potential |V₀ |`+V+` |`+1[V]+` |Expression
 |===
 
 [#es-scd]
@@ -111,7 +111,7 @@ latexmath:[-\mathbf{n}\cdot(\mathbf{D}_1-\mathbf{D}_2) = \rho_s]
 |===
 |Setting |Symbol |Unit |Default |Choices / type
 5+h|Surface Charge Density
-|Surface charge density |ρₛ |`+C/m^2+` |`+0+` |Expression
+|[[es-scd-field-rs]]Surface charge density |ρₛ |`+C/m^2+` |`+0+` |Expression
 |===
 
 [#es-zc]
@@ -134,8 +134,8 @@ latexmath:[V = V_0,\quad Q_i = \int_{\Gamma_i} \mathbf{n}\cdot\mathbf{D}\,d\Gamm
 |===
 |Setting |Symbol |Unit |Default |Choices / type
 5+h|Capacitance Body
-|Electric potential |V₀ |`+V+` |`+1[V]+` |Expression
-|Capacitance body number |n | |`+1+` |Expression
+|[[es-terminal-field-V0]]Electric potential |V₀ |`+V+` |`+1[V]+` |Expression
+|[[es-terminal-field-Capacitance Body]]Capacitance body number |n | |`+1+` |Expression
 |===
 
 [#es-infinity]

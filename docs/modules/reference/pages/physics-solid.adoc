@@ -26,14 +26,14 @@ Material properties used: Young's modulus (E), Poisson's ratio (ν), Density (ρ
 |===
 |Setting |Symbol |Unit |Default |Choices / type
 5+h|Discretization
-|Element order | | |Quadratic |Linear, Quadratic
+|[[physics-solid-field-disc]]Element order | | |Quadratic |Linear, Quadratic
 5+h|2D Approximation
-|2D approximation | | |Plane strain |Plane strain, Plane stress
+|[[physics-solid-field-plane]]2D approximation | | |Plane strain |Plane strain, Plane stress
 5+h|Geometric Nonlinearity
-|Include geometric nonlinearity +
+|[[physics-solid-field-nlgeom]]Include geometric nonlinearity +
 _Finite deformation (Green-Lagrange strain, Saint Venant-Kirchhoff material) in Stationary steps, solved by Newton iteration. Pressure loads follow the deformed surface. Ramp the loads with a parameter and a Parametric Sweep for large deformations_ | | |Off |Check box
 5+h|Elmer Solver
-|Additional Elmer solver keywords +
+|[[physics-solid-field-solver_extra]]Additional Elmer solver keywords +
 _Lines appended verbatim to this interface's Solver section in the .sif file_ | | | |Text (multi-line)
 |===
 
@@ -50,12 +50,12 @@ latexmath:[\rho\frac{\partial^2\mathbf{u}}{\partial t^2} = \nabla\cdot\mathbf{S}
 |===
 |Setting |Symbol |Unit |Default |Choices / type
 5+h|Linear Elastic Material
-|Young's modulus |E | |From material |From material, User defined
-|E |E |`+Pa+` |`+0+` |Expression
-|Poisson's ratio |ν | |From material |From material, User defined
-|nu |ν |`+1+` |`+0+` |Expression
-|Density |ρ | |From material |From material, User defined
-|rho |ρ |`+kg/m^3+` |`+0+` |Expression
+|[[solid-lemm-field-E_src]]Young's modulus |E | |From material |From material, User defined
+|[[solid-lemm-field-E]]E |E |`+Pa+` |`+0+` |Expression
+|[[solid-lemm-field-nu_src]]Poisson's ratio |ν | |From material |From material, User defined
+|[[solid-lemm-field-nu]]nu |ν |`+1+` |`+0+` |Expression
+|[[solid-lemm-field-rho_src]]Density |ρ | |From material |From material, User defined
+|[[solid-lemm-field-rho]]rho |ρ |`+kg/m^3+` |`+0+` |Expression
 |===
 
 [#solid-damp]
@@ -71,9 +71,9 @@ latexmath:[\mathbf{C} = \alpha_{dM}\mathbf{M} + \beta_{dK}\mathbf{K}]
 |===
 |Setting |Symbol |Unit |Default |Choices / type
 5+h|Damping Settings
-|Damping type | | |Rayleigh damping |Rayleigh damping
-|Mass damping parameter |α_dM |`+1/s+` |`+0+` |Expression
-|Stiffness damping parameter |β_dK |`+s+` |`+0+` |Expression
+|[[solid-damp-field-dtype]]Damping type | | |Rayleigh damping |Rayleigh damping
+|[[solid-damp-field-alpha]]Mass damping parameter |α_dM |`+1/s+` |`+0+` |Expression
+|[[solid-damp-field-beta]]Stiffness damping parameter |β_dK |`+s+` |`+0+` |Expression
 |===
 
 [#solid-bodyload]
@@ -87,9 +87,9 @@ latexmath:[\mathbf{F}_V]
 |===
 |Setting |Symbol |Unit |Default |Choices / type
 5+h|Force
-|F_V x | |`+N/m^3+` |`+0+` |Expression
-|F_V y | |`+N/m^3+` |`+0+` |Expression
-|F_V z | |`+N/m^3+` |`+0+` |Expression
+|[[solid-bodyload-field-Fx]]F_V x | |`+N/m^3+` |`+0+` |Expression
+|[[solid-bodyload-field-Fy]]F_V y | |`+N/m^3+` |`+0+` |Expression
+|[[solid-bodyload-field-Fz]]F_V z | |`+N/m^3+` |`+0+` |Expression
 |===
 
 [#solid-gravity]
@@ -103,12 +103,12 @@ latexmath:[\mathbf{F}_V = \rho\mathbf{g}]
 |===
 |Setting |Symbol |Unit |Default |Choices / type
 5+h|Gravity
-|g x | |`+m/s^2+` |`+0+` |Expression
-|g y | |`+m/s^2+` |`+0+` |Expression
-|g z | |`+m/s^2+` |`+-g_const+` |Expression
+|[[solid-gravity-field-gx]]g x | |`+m/s^2+` |`+0+` |Expression
+|[[solid-gravity-field-gy]]g y | |`+m/s^2+` |`+0+` |Expression
+|[[solid-gravity-field-gz]]g z | |`+m/s^2+` |`+-g_const+` |Expression
 5+h|Density
-|Density |ρ | |From material |From material, User defined
-|rho |ρ |`+kg/m^3+` |`+0+` |Expression
+|[[solid-gravity-field-rho_src]]Density |ρ | |From material |From material, User defined
+|[[solid-gravity-field-rho]]rho |ρ |`+kg/m^3+` |`+0+` |Expression
 |===
 
 [#solid-rotframe]
@@ -122,13 +122,13 @@ latexmath:[\mathbf{F}_V = \rho\,\Omega^2\,\mathbf{r}_\perp]
 |===
 |Setting |Symbol |Unit |Default |Choices / type
 5+h|Rotating Frame
-|Angular velocity +
+|[[solid-rotframe-field-omega]]Angular velocity +
 _e.g. n[rpm] with a parameter n, or 100[rad/s]; axis parallel to z_ |Ω |`+rad/s+` |`+1000[rpm]+` |Expression
-|Axis point, x | |`+m+` |`+0+` |Expression
-|Axis point, y | |`+m+` |`+0+` |Expression
+|[[solid-rotframe-field-x0]]Axis point, x | |`+m+` |`+0+` |Expression
+|[[solid-rotframe-field-y0]]Axis point, y | |`+m+` |`+0+` |Expression
 5+h|Density
-|Density |ρ | |From material |From material, User defined
-|rho |ρ |`+kg/m^3+` |`+0+` |Expression
+|[[solid-rotframe-field-rho_src]]Density |ρ | |From material |From material, User defined
+|[[solid-rotframe-field-rho]]rho |ρ |`+kg/m^3+` |`+0+` |Expression
 |===
 
 [#solid-init]
@@ -140,9 +140,9 @@ Selection: Domains (all by default) · Physics ribbon › Domains, or right-clic
 |===
 |Setting |Symbol |Unit |Default |Choices / type
 5+h|Initial Values
-|Displacement field x | |`+m+` |`+0+` |Expression
-|Displacement field y | |`+m+` |`+0+` |Expression
-|Displacement field z | |`+m+` |`+0+` |Expression
+|[[solid-init-field-ux]]Displacement field x | |`+m+` |`+0+` |Expression
+|[[solid-init-field-uy]]Displacement field y | |`+m+` |`+0+` |Expression
+|[[solid-init-field-uz]]Displacement field z | |`+m+` |`+0+` |Expression
 |===
 
 == Boundary features
@@ -167,12 +167,12 @@ latexmath:[\mathbf{u} = \mathbf{u}_0]
 |===
 |Setting |Symbol |Unit |Default |Choices / type
 5+h|Prescribed Displacement
-|Prescribed in x direction | | |On |Check box
-|u0x | |`+m+` |`+0+` |Expression
-|Prescribed in y direction | | |Off |Check box
-|u0y | |`+m+` |`+0+` |Expression
-|Prescribed in z direction | | |Off |Check box
-|u0z | |`+m+` |`+0+` |Expression
+|[[solid-disp-field-onx]]Prescribed in x direction | | |On |Check box
+|[[solid-disp-field-ux]]u0x | |`+m+` |`+0+` |Expression
+|[[solid-disp-field-ony]]Prescribed in y direction | | |Off |Check box
+|[[solid-disp-field-uy]]u0y | |`+m+` |`+0+` |Expression
+|[[solid-disp-field-onz]]Prescribed in z direction | | |Off |Check box
+|[[solid-disp-field-uz]]u0z | |`+m+` |`+0+` |Expression
 |===
 
 [#solid-roller]
@@ -204,14 +204,14 @@ latexmath:[\mathbf{S}\cdot\mathbf{n} = \mathbf{F}_A]
 |===
 |Setting |Symbol |Unit |Default |Choices / type
 5+h|Force
-|Load type | | |Force per unit area |Force per unit area, Total force, Pressure
-|F_A x | |`+N/m^2+` |`+0+` |Expression
-|F_A y | |`+N/m^2+` |`+0+` |Expression
-|F_A z | |`+N/m^2+` |`+0+` |Expression
-|F_tot x | |`+N+` |`+0+` |Expression
-|F_tot y | |`+N+` |`+0+` |Expression
-|F_tot z | |`+N+` |`+0+` |Expression
-|Pressure |p |`+Pa+` |`+0+` |Expression
+|[[solid-bload-field-type]]Load type | | |Force per unit area |Force per unit area, Total force, Pressure
+|[[solid-bload-field-Fx]]F_A x | |`+N/m^2+` |`+0+` |Expression
+|[[solid-bload-field-Fy]]F_A y | |`+N/m^2+` |`+0+` |Expression
+|[[solid-bload-field-Fz]]F_A z | |`+N/m^2+` |`+0+` |Expression
+|[[solid-bload-field-Ftx]]F_tot x | |`+N+` |`+0+` |Expression
+|[[solid-bload-field-Fty]]F_tot y | |`+N+` |`+0+` |Expression
+|[[solid-bload-field-Ftz]]F_tot z | |`+N+` |`+0+` |Expression
+|[[solid-bload-field-p]]Pressure |p |`+Pa+` |`+0+` |Expression
 |===
 
 [#solid-spring]
@@ -225,7 +225,7 @@ latexmath:[\mathbf{S}\cdot\mathbf{n} = -k_A\mathbf{u}]
 |===
 |Setting |Symbol |Unit |Default |Choices / type
 5+h|Spring
-|Spring constant per unit area |k_A |`+N/m^3+` |`+1e9+` |Expression
+|[[solid-spring-field-k]]Spring constant per unit area |k_A |`+N/m^3+` |`+1e9+` |Expression
 |===
 
 [#solid-free]

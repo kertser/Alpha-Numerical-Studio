@@ -40,9 +40,9 @@ latexmath:[\boldsymbol{\epsilon}_{th} = \alpha(T-T_{ref})\mathbf{I}]
 |===
 |Setting |Symbol |Unit |Default |Choices / type
 5+h|Model Input
-|Coefficient of thermal expansion |α | |From material |From material, User defined
-|alpha |α |`+1/K+` |`+0+` |Expression
-|Strain reference temperature |T_ref |`+K+` |`+293.15[K]+` |Expression
+|[[mp-te-field-alpha_src]]Coefficient of thermal expansion |α | |From material |From material, User defined
+|[[mp-te-field-alpha]]alpha |α |`+1/K+` |`+0+` |Expression
+|[[mp-te-field-Tref]]Strain reference temperature |T_ref |`+K+` |`+293.15[K]+` |Expression
 |===
 
 [#mp-nitf]
@@ -58,8 +58,8 @@ latexmath:[\rho C_p\mathbf{u}\cdot\nabla T,\quad \mathbf{F} = -\rho\alpha(T-T_{r
 |===
 |Setting |Symbol |Unit |Default |Choices / type
 5+h|Buoyancy
-|Include buoyancy (Boussinesq) | | |Off |Check box
-|Coefficient of thermal expansion |α | |From material |From material, User defined
-|alpha |α |`+1/K+` |`+0+` |Expression
-|Reference temperature |T_ref |`+K+` |`+293.15[K]+` |Expression
+|[[mp-nitf-field-buoy]]Include buoyancy (Boussinesq) | | |Off |Check box
+|[[mp-nitf-field-alpha_src]]Coefficient of thermal expansion |α | |From material |From material, User defined
+|[[mp-nitf-field-alpha]]alpha |α |`+1/K+` |`+0+` |Expression
+|[[mp-nitf-field-Tref]]Reference temperature |T_ref |`+K+` |`+293.15[K]+` |Expression
 |===

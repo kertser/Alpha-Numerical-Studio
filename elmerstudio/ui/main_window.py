@@ -27,7 +27,7 @@ from .. import APP_ID, APP_NAME, DOCS_URL, FILE_EXT, __version__
 from ..core import builder as B
 from ..core.nodes import STEP_KINDS
 from ..core import project, recovery, units
-from ..core.helpmap import help_url
+from ..core.helpmap import documentation_root, help_url, offline_help_url
 from ..core.elmer import elmer_version, find_elmer, write_case
 from ..core.examples import EXAMPLES
 from ..core.geometry import (WP_KINDS, GeometryError, GeometryResult, apply_named_selections, build_geometry,
@@ -307,6 +307,7 @@ class MainWindow(QMainWindow):
         a("prefs", "Preferences...", "preferences", self.preferences)
         a("help", "Help", "help", self.context_help, "F1", tip="Help on the selected node")
         a("docs", "Documentation", "help", self.open_docs, "Ctrl+F1", tip="The documentation's front page")
+        a("docs_folder", "Choose Offline Documentation…", "help", self.choose_documentation)
         a("about", f"About {APP_NAME}", "app", self.about)
         a("reset_desktop", "Reset\nDesktop", "reset_desktop", self.reset_desktop,
           tip="Restore the current layout's windows")
@@ -377,6 +378,7 @@ class MainWindow(QMainWindow):
         fm.addSeparator()
         fm.addAction(self.act["help"])
         fm.addAction(self.act["docs"])
+        fm.addAction(self.act["docs_folder"])
         fm.addAction(self.act["about"])
         fm.addSeparator()
         q = fm.addAction(icons.icon("close"), "Exit")
@@ -1399,7 +1401,35 @@ class MainWindow(QMainWindow):
     def context_help(self):
         """F1: the documentation of the selected node (its section of the Reference)."""
         cur = self.tree.current()
-        self.open_url(help_url(cur.kind if cur is not None and cur.kind != "root" else "root", DOCS_URL))
+        widget = QApplication.focusWidget()
+        field = None
+        while widget is not None and self.settings.isAncestorOf(widget):
+            field = widget.property("prop_key")
+            if field:
+                break
+            widget = widget.parentWidget()
+        self.open_url(self.documentation_url(cur.kind if cur is not None else "root", field))
+
+    def documentation_url(self, kind=None, field=None):
+        folder = os.environ.get("ALPHA_NUMERICAL_DOCS") or self.qs.value("documentation_folder", "", type=str)
+        if folder:
+            try:
+                return offline_help_url(folder, kind, field)
+            except (ValueError, OSError) as exc:
+                self.messages.add(f"Offline documentation: {exc}")
+        return help_url(kind, DOCS_URL)
+
+    def choose_documentation(self):
+        folder = QFileDialog.getExistingDirectory(self, "Choose Offline Documentation",
+                                                   self.qs.value("documentation_folder", "", type=str))
+        if folder:
+            try:
+                root = documentation_root(folder)
+            except ValueError as exc:
+                QMessageBox.warning(self, APP_NAME, str(exc))
+                return
+            self.qs.setValue("documentation_folder", str(root))
+            self.open_url(root.joinpath("index.html").as_uri())
 
     def open_url(self, url: str):
         self.last_url = url
@@ -4307,7 +4337,7 @@ class MainWindow(QMainWindow):
 
     def open_docs(self):
         """Ctrl+F1: the documentation site (installation, tutorials, user guide, reference)."""
-        self.open_url(DOCS_URL)
+        self.open_url(self.documentation_url())
 
     def about(self):
         if self.no_modal:

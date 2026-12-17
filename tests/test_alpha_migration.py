@@ -57,3 +57,112 @@ def test_context_help_links_to_new_source_and_preserves_rendered_site_paths():
     assert help_url("root", DOCS_URL).endswith("/docs/modules/user-guide/pages/models-and-files.adoc")
     assert help_url("mesh", DOCS_URL).endswith("/docs/modules/reference/pages/mesh.adoc#mesh")
     assert help_url("mesh", "https://example.org/docs") == "https://example.org/docs/reference/mesh.html#mesh"
+
+
+def test_offline_help_selects_matching_version_and_exact_field(tmp_path):
+    import json
+
+    import pytest
+
+    from elmerstudio import APP_NAME, PACKAGE_VERSION
+    from elmerstudio.core.helpmap import offline_help_url, reference_schema_id
+
+    root = tmp_path / "Offline documentation"
+    reference = root / "reference"
+    reference.mkdir(parents=True)
+    (root / "index.html").write_text("<h1>Manual</h1>", encoding="utf-8")
+    (reference / "geometry.html").write_text(
+        '<h2 id="geom-block">Block</h2><a id="geom-block-field-w"></a>', encoding="utf-8"
+    )
+    manifest = root / "studio-docs.json"
+    contents = {"schema": 2, "product": APP_NAME, "package_version": PACKAGE_VERSION,
+                "source_revision": "1" * 40, "source_dirty": False, "reference_schema": reference_schema_id(), "entry": "index.html"}
+    manifest.write_text(json.dumps(contents), encoding="utf-8")
+    assert offline_help_url(str(root), "geom.block", "w").endswith("/geometry.html#geom-block-field-w")
+    assert offline_help_url(str(root), "geom.block", "missing").endswith("/geometry.html#geom-block")
+    assert offline_help_url(str(root), "mesh") == (root / "index.html").as_uri()
+    manifest.write_text(json.dumps(dict(contents, package_version="9.0")), encoding="utf-8")
+    with pytest.raises(ValueError, match="9.0"):
+        offline_help_url(str(root), "geom.block", "w")
+    manifest.write_text(json.dumps(dict(contents, source_revision="2" * 40)), encoding="utf-8")
+    assert offline_help_url(str(root), "geom.block", "w").endswith("#geom-block-field-w")
+    manifest.write_text(json.dumps(dict(contents, reference_schema="0" * 64)), encoding="utf-8")
+    with pytest.raises(ValueError, match="different reference schema"):
+        offline_help_url(str(root), "geom.block", "w")
+    manifest.write_text(json.dumps(dict(contents, reference_schema=None)), encoding="utf-8")
+    with pytest.raises(ValueError, match="missing valid"):
+        offline_help_url(str(root), "geom.block", "w")
+    manifest.write_text(json.dumps(dict(contents, schema=1)), encoding="utf-8")
+    with pytest.raises(ValueError, match="Rebuild the offline manual"):
+        offline_help_url(str(root), "geom.block", "w")
+
+
+def test_frozen_help_requires_matching_build_revision(tmp_path, monkeypatch):
+    import json
+
+    from elmerstudio import APP_NAME, PACKAGE_VERSION, app
+    from elmerstudio.core import helpmap
+
+    root = tmp_path / "manual"
+    root.mkdir()
+    (root / "index.html").write_text("<h1>Manual</h1>", encoding="utf-8")
+    manifest = root / "studio-docs.json"
+    payload = {"schema": 2, "product": APP_NAME, "package_version": PACKAGE_VERSION,
+               "source_revision": "b" * 40, "source_dirty": False, "reference_schema": "1" * 64, "entry": "index.html"}
+    manifest.write_text(json.dumps(payload), encoding="utf-8")
+    with monkeypatch.context() as state:
+        state.setattr(helpmap.sys, "frozen", True, raising=False)
+        state.setattr(app, "_get_commit", lambda: "a" * 40)
+        with pytest.raises(ValueError, match="source revision"):
+            helpmap.offline_help_url(str(root))
+        payload["source_revision"] = "a" * 40
+        payload["source_dirty"] = True
+        manifest.write_text(json.dumps(payload), encoding="utf-8")
+        with pytest.raises(ValueError, match="clean checkout"):
+            helpmap.offline_help_url(str(root))
+        payload["source_dirty"] = False
+        manifest.write_text(json.dumps(payload), encoding="utf-8")
+        assert helpmap.offline_help_url(str(root)) == (root / "index.html").as_uri()
+
+
+def test_desktop_help_uses_focused_parameter_with_offline_manual(tmp_path, monkeypatch):
+    import json
+
+    from PySide6.QtCore import QSettings
+    from PySide6.QtWidgets import QApplication, QWidget
+
+    from elmerstudio import APP_NAME, PACKAGE_VERSION
+    from elmerstudio.core import builder, project
+    from elmerstudio.core.helpmap import reference_schema_id
+    from elmerstudio.ui.main_window import MainWindow
+
+    manual = tmp_path / "Offline manual"
+    reference = manual / "reference"
+    reference.mkdir(parents=True)
+    (manual / "index.html").write_text("<h1>Manual</h1>", encoding="utf-8")
+    (manual / "studio-docs.json").write_text(json.dumps(
+        {"schema": 2, "product": APP_NAME, "package_version": PACKAGE_VERSION,
+         "source_revision": "1" * 40, "source_dirty": False, "reference_schema": reference_schema_id(), "entry": "index.html"}
+    ), encoding="utf-8")
+    (reference / "geometry.html").write_text('<a id="geom-block-field-w"></a>', encoding="utf-8")
+    monkeypatch.setenv("ALPHA_NUMERICAL_DOCS", str(manual))
+    app = QApplication.instance() or QApplication([])
+    settings = QSettings(str(tmp_path / "settings.ini"), QSettings.IniFormat)
+    window = MainWindow(show_new=False, settings=settings)
+    window.no_modal = True
+    model = builder.new_model("3D", ["ht"], "stationary")
+    block = model.create("geom.block", model.component.child("geometry"), index=0)
+    try:
+        window._set_model(model, None, project.new_workdir())
+        window.tree.select(block)
+        field = next(widget for widget in window.settings.findChildren(QWidget) if widget.property("prop_key") == "w")
+        monkeypatch.setattr(QApplication, "focusWidget", staticmethod(lambda: field))
+        window.context_help()
+        assert window.last_url.endswith("/reference/geometry.html#geom-block-field-w")
+        window.open_docs()
+        assert window.last_url == (manual / "index.html").as_uri()
+    finally:
+        window.dirty = False
+        window.stop_job()
+        window.close()
+        app.processEvents()

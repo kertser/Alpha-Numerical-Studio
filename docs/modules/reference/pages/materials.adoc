@@ -74,14 +74,14 @@ Selection: Domains
 |===
 |Setting |Symbol |Unit |Default |Choices / type
 5+h|Material Contents
-|values | | | |Material properties
+|[[material-field-values]]values | | | |Material properties
 5+h|Appearance
-|Color | | |`+190, 190, 190+` |Color
+|[[material-field-color]]Color | | |`+190, 190, 190+` |Color
 5+h|Optical Properties
-|Refractive index +
+|[[material-field-opt_n]]Refractive index +
 _Used by Ray Optics. Constant, [[nm, n], ...] table or dispersion formula; Table… to edit_ | | | |Spectral (constant, wavelength table or formula)
-|Absorption coefficient | |`+1/m+` |`+0+` |Spectral (constant, wavelength table or formula)
-|Scattering coefficient | |`+1/m+` |`+0+` |Spectral (constant, wavelength table or formula)
-|Scattering anisotropy g | | |`+0+` |Spectral (constant, wavelength table or formula)
-|Optical data source | | | |Text (multi-line)
+|[[material-field-opt_absorption]]Absorption coefficient | |`+1/m+` |`+0+` |Spectral (constant, wavelength table or formula)
+|[[material-field-opt_scattering]]Scattering coefficient | |`+1/m+` |`+0+` |Spectral (constant, wavelength table or formula)
+|[[material-field-opt_g]]Scattering anisotropy g | | |`+0+` |Spectral (constant, wavelength table or formula)
+|[[material-field-opt_provenance]]Optical data source | | | |Text (multi-line)
 |===

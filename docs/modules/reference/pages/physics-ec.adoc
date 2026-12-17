@@ -26,9 +26,9 @@ Material properties used: Electrical conductivity (σ).
 |===
 |Setting |Symbol |Unit |Default |Choices / type
 5+h|Discretization
-|Element order | | |Quadratic |Linear, Quadratic
+|[[physics-ec-field-disc]]Element order | | |Quadratic |Linear, Quadratic
 5+h|Elmer Solver
-|Additional Elmer solver keywords +
+|[[physics-ec-field-solver_extra]]Additional Elmer solver keywords +
 _Lines appended verbatim to this interface's Solver section in the .sif file_ | | | |Text (multi-line)
 |===
 
@@ -45,8 +45,8 @@ latexmath:[\nabla\cdot\mathbf{J} = Q_{j,v},\quad \mathbf{J}=\sigma\mathbf{E},\qu
 |===
 |Setting |Symbol |Unit |Default |Choices / type
 5+h|Conduction Current
-|Electrical conductivity |σ | |From material |From material, User defined
-|sigma |σ |`+S/m+` |`+0+` |Expression
+|[[ec-cc-field-sigma_src]]Electrical conductivity |σ | |From material |From material, User defined
+|[[ec-cc-field-sigma]]sigma |σ |`+S/m+` |`+0+` |Expression
 |===
 
 [#ec-init]
@@ -58,7 +58,7 @@ Selection: Domains (all by default) · Physics ribbon › Domains, or right-clic
 |===
 |Setting |Symbol |Unit |Default |Choices / type
 5+h|Initial Values
-|Electric potential |V |`+V+` |`+0+` |Expression
+|[[ec-init-field-V0]]Electric potential |V |`+V+` |`+0+` |Expression
 |===
 
 == Boundary features
@@ -83,7 +83,7 @@ latexmath:[V = V_0]
 |===
 |Setting |Symbol |Unit |Default |Choices / type
 5+h|Electric Potential
-|Electric potential |V₀ |`+V+` |`+1[V]+` |Expression
+|[[ec-pot-field-V0]]Electric potential |V₀ |`+V+` |`+1[V]+` |Expression
 |===
 
 [#ec-ncd]
@@ -97,7 +97,7 @@ latexmath:[-\mathbf{n}\cdot\mathbf{J} = J_n]
 |===
 |Setting |Symbol |Unit |Default |Choices / type
 5+h|Normal Current Density
-|Inward current density |Jₙ |`+A/m^2+` |`+0+` |Expression
+|[[ec-ncd-field-Jn]]Inward current density |Jₙ |`+A/m^2+` |`+0+` |Expression
 |===
 
 [#ec-ins]

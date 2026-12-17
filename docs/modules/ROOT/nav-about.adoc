@@ -1,6 +1,7 @@
-* About
-** xref:ROOT:verification.adoc[Verification]
-** xref:ROOT:ci-verification.adoc[Scientific verification and CI]
-** xref:ROOT:troubleshooting.adoc[Troubleshooting and FAQ]
+* Verification and development
+** xref:ROOT:verification-center.adoc[Verification Center]
+** xref:ROOT:verification.adoc[Inherited benchmark catalogue]
+** xref:ROOT:ci-verification.adoc[Verification suites and CI]
 ** xref:ROOT:known-limitations.adoc[Known limitations]
+** xref:ROOT:developer.adoc[Developer reference]
 ** xref:ROOT:contributing.adoc[Contributing]

@@ -39,7 +39,6 @@ NOTE: *All boundaries* means every boundary, including interior ones between two
 
 When two features of the same physics interface select the same boundary, the one lower in the Model Builder wins. A default feature covers whatever no other feature claims.
 
-[#box]
 [#associative]
 == Selections that follow geometry edits
 
@@ -47,6 +46,7 @@ A selection of entity numbers remembers what each selected entity is: its geomet
 
 The selections of geometry objects (`+Block 1 (blk1)+` in the Selection list), Box Selections and *All* follow the geometry by construction. Use them where you can.
 
+[#box]
 == Box Selections: selections that follow the geometry
 
 Entity numbers depend on position. If a parameter changes the geometry, for example a sweep over an amplitude or a width, the numbers can change, and a manual selection may then point at the wrong face. A *Box Selection* avoids that:

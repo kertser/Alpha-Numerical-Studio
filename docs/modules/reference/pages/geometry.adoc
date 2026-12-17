@@ -14,10 +14,10 @@ Geometry ribbon
 |===
 |Setting |Symbol |Unit |Default |Choices / type
 5+h|Units
-|Length unit | | |m |m, mm, cm, µm, nm, km, in, ft
-|Angular unit | | |Degrees |Degrees, Radians
+|[[geometry-field-unit]]Length unit | | |m |m, mm, cm, µm, nm, km, in, ft
+|[[geometry-field-angunit]]Angular unit | | |Degrees |Degrees, Radians
 5+h|Advanced
-|Default repair tolerance | | |Automatic |Automatic, Relative
+|[[geometry-field-repair_tol]]Default repair tolerance | | |Automatic |Automatic, Relative
 |===
 
 [#geom-block]
@@ -29,21 +29,21 @@ Space dimensions: 3D · Geometry ribbon
 |===
 |Setting |Symbol |Unit |Default |Choices / type
 5+h|Size and Shape
-|Width | |length unit |`+1+` |Expression
-|Depth | |length unit |`+1+` |Expression
-|Height | |length unit |`+1+` |Expression
+|[[geom-block-field-w]]Width | |length unit |`+1+` |Expression
+|[[geom-block-field-d]]Depth | |length unit |`+1+` |Expression
+|[[geom-block-field-h]]Height | |length unit |`+1+` |Expression
 5+h|Position
-|Base | | |Corner |Corner, Center
-|x | |length unit |`+0+` |Expression
-|y | |length unit |`+0+` |Expression
-|z | |length unit |`+0+` |Expression
+|[[geom-block-field-base]]Base | | |Corner |Corner, Center
+|[[geom-block-field-x]]x | |length unit |`+0+` |Expression
+|[[geom-block-field-y]]y | |length unit |`+0+` |Expression
+|[[geom-block-field-z]]z | |length unit |`+0+` |Expression
 5+h|Axis
-|Axis type | | |z-axis |x-axis, y-axis, z-axis, Cartesian
-|x | | |`+0+` |Expression
-|y | | |`+0+` |Expression
-|z | | |`+1+` |Expression
+|[[geom-block-field-axis]]Axis type | | |z-axis |x-axis, y-axis, z-axis, Cartesian
+|[[geom-block-field-ax]]x | | |`+0+` |Expression
+|[[geom-block-field-ay]]y | | |`+0+` |Expression
+|[[geom-block-field-az]]z | | |`+1+` |Expression
 5+h|Rotation Angle
-|Rotation | |`+deg+` |`+0+` |Expression
+|[[geom-block-field-rot]]Rotation | |`+deg+` |`+0+` |Expression
 |===
 
 [#geom-sphere]
@@ -55,18 +55,18 @@ Space dimensions: 3D · Geometry ribbon
 |===
 |Setting |Symbol |Unit |Default |Choices / type
 5+h|Size
-|Radius | |length unit |`+1+` |Expression
+|[[geom-sphere-field-r]]Radius | |length unit |`+1+` |Expression
 5+h|Position
-|x | |length unit |`+0+` |Expression
-|y | |length unit |`+0+` |Expression
-|z | |length unit |`+0+` |Expression
+|[[geom-sphere-field-x]]x | |length unit |`+0+` |Expression
+|[[geom-sphere-field-y]]y | |length unit |`+0+` |Expression
+|[[geom-sphere-field-z]]z | |length unit |`+0+` |Expression
 5+h|Axis
-|Axis type | | |z-axis |x-axis, y-axis, z-axis, Cartesian
-|x | | |`+0+` |Expression
-|y | | |`+0+` |Expression
-|z | | |`+1+` |Expression
+|[[geom-sphere-field-axis]]Axis type | | |z-axis |x-axis, y-axis, z-axis, Cartesian
+|[[geom-sphere-field-ax]]x | | |`+0+` |Expression
+|[[geom-sphere-field-ay]]y | | |`+0+` |Expression
+|[[geom-sphere-field-az]]z | | |`+1+` |Expression
 5+h|Rotation Angle
-|Rotation | |`+deg+` |`+0+` |Expression
+|[[geom-sphere-field-rot]]Rotation | |`+deg+` |`+0+` |Expression
 |===
 
 [#geom-cylinder]
@@ -78,19 +78,19 @@ Space dimensions: 3D · Geometry ribbon
 |===
 |Setting |Symbol |Unit |Default |Choices / type
 5+h|Size and Shape
-|Radius | |length unit |`+1+` |Expression
-|Height | |length unit |`+1+` |Expression
+|[[geom-cylinder-field-r]]Radius | |length unit |`+1+` |Expression
+|[[geom-cylinder-field-h]]Height | |length unit |`+1+` |Expression
 5+h|Position
-|x | |length unit |`+0+` |Expression
-|y | |length unit |`+0+` |Expression
-|z | |length unit |`+0+` |Expression
+|[[geom-cylinder-field-x]]x | |length unit |`+0+` |Expression
+|[[geom-cylinder-field-y]]y | |length unit |`+0+` |Expression
+|[[geom-cylinder-field-z]]z | |length unit |`+0+` |Expression
 5+h|Axis
-|Axis type | | |z-axis |x-axis, y-axis, z-axis, Cartesian
-|x | | |`+0+` |Expression
-|y | | |`+0+` |Expression
-|z | | |`+1+` |Expression
+|[[geom-cylinder-field-axis]]Axis type | | |z-axis |x-axis, y-axis, z-axis, Cartesian
+|[[geom-cylinder-field-ax]]x | | |`+0+` |Expression
+|[[geom-cylinder-field-ay]]y | | |`+0+` |Expression
+|[[geom-cylinder-field-az]]z | | |`+1+` |Expression
 5+h|Rotation Angle
-|Rotation | |`+deg+` |`+0+` |Expression
+|[[geom-cylinder-field-rot]]Rotation | |`+deg+` |`+0+` |Expression
 |===
 
 [#geom-cone]
@@ -102,22 +102,22 @@ Space dimensions: 3D · Geometry ribbon
 |===
 |Setting |Symbol |Unit |Default |Choices / type
 5+h|Size and Shape
-|Bottom radius | |length unit |`+1+` |Expression
-|Height | |length unit |`+1+` |Expression
-|Specify top size using | | |Top radius |Top radius, Semiangle
-|Top radius | |length unit |`+0+` |Expression
-|Semiangle | |`+deg+` |`+30+` |Expression
+|[[geom-cone-field-r]]Bottom radius | |length unit |`+1+` |Expression
+|[[geom-cone-field-h]]Height | |length unit |`+1+` |Expression
+|[[geom-cone-field-spec]]Specify top size using | | |Top radius |Top radius, Semiangle
+|[[geom-cone-field-rtop]]Top radius | |length unit |`+0+` |Expression
+|[[geom-cone-field-ang]]Semiangle | |`+deg+` |`+30+` |Expression
 5+h|Position
-|x | |length unit |`+0+` |Expression
-|y | |length unit |`+0+` |Expression
-|z | |length unit |`+0+` |Expression
+|[[geom-cone-field-x]]x | |length unit |`+0+` |Expression
+|[[geom-cone-field-y]]y | |length unit |`+0+` |Expression
+|[[geom-cone-field-z]]z | |length unit |`+0+` |Expression
 5+h|Axis
-|Axis type | | |z-axis |x-axis, y-axis, z-axis, Cartesian
-|x | | |`+0+` |Expression
-|y | | |`+0+` |Expression
-|z | | |`+1+` |Expression
+|[[geom-cone-field-axis]]Axis type | | |z-axis |x-axis, y-axis, z-axis, Cartesian
+|[[geom-cone-field-ax]]x | | |`+0+` |Expression
+|[[geom-cone-field-ay]]y | | |`+0+` |Expression
+|[[geom-cone-field-az]]z | | |`+1+` |Expression
 5+h|Rotation Angle
-|Rotation | |`+deg+` |`+0+` |Expression
+|[[geom-cone-field-rot]]Rotation | |`+deg+` |`+0+` |Expression
 |===
 
 [#geom-torus]
@@ -129,20 +129,20 @@ Space dimensions: 3D · Geometry ribbon
 |===
 |Setting |Symbol |Unit |Default |Choices / type
 5+h|Size and Shape
-|Major radius | |length unit |`+1+` |Expression
-|Minor radius | |length unit |`+0.5+` |Expression
-|Revolution angle | |`+deg+` |`+360+` |Expression
+|[[geom-torus-field-rmaj]]Major radius | |length unit |`+1+` |Expression
+|[[geom-torus-field-rmin]]Minor radius | |length unit |`+0.5+` |Expression
+|[[geom-torus-field-angle]]Revolution angle | |`+deg+` |`+360+` |Expression
 5+h|Position
-|x | |length unit |`+0+` |Expression
-|y | |length unit |`+0+` |Expression
-|z | |length unit |`+0+` |Expression
+|[[geom-torus-field-x]]x | |length unit |`+0+` |Expression
+|[[geom-torus-field-y]]y | |length unit |`+0+` |Expression
+|[[geom-torus-field-z]]z | |length unit |`+0+` |Expression
 5+h|Axis
-|Axis type | | |z-axis |x-axis, y-axis, z-axis, Cartesian
-|x | | |`+0+` |Expression
-|y | | |`+0+` |Expression
-|z | | |`+1+` |Expression
+|[[geom-torus-field-axis]]Axis type | | |z-axis |x-axis, y-axis, z-axis, Cartesian
+|[[geom-torus-field-ax]]x | | |`+0+` |Expression
+|[[geom-torus-field-ay]]y | | |`+0+` |Expression
+|[[geom-torus-field-az]]z | | |`+1+` |Expression
 5+h|Rotation Angle
-|Rotation | |`+deg+` |`+0+` |Expression
+|[[geom-torus-field-rot]]Rotation | |`+deg+` |`+0+` |Expression
 |===
 
 [#geom-ellipsoid]
@@ -154,20 +154,20 @@ Space dimensions: 3D · Geometry ribbon
 |===
 |Setting |Symbol |Unit |Default |Choices / type
 5+h|Size
-|a-semiaxis | |length unit |`+1+` |Expression
-|b-semiaxis | |length unit |`+0.6+` |Expression
-|c-semiaxis | |length unit |`+0.4+` |Expression
+|[[geom-ellipsoid-field-a]]a-semiaxis | |length unit |`+1+` |Expression
+|[[geom-ellipsoid-field-b]]b-semiaxis | |length unit |`+0.6+` |Expression
+|[[geom-ellipsoid-field-c]]c-semiaxis | |length unit |`+0.4+` |Expression
 5+h|Position
-|x | |length unit |`+0+` |Expression
-|y | |length unit |`+0+` |Expression
-|z | |length unit |`+0+` |Expression
+|[[geom-ellipsoid-field-x]]x | |length unit |`+0+` |Expression
+|[[geom-ellipsoid-field-y]]y | |length unit |`+0+` |Expression
+|[[geom-ellipsoid-field-z]]z | |length unit |`+0+` |Expression
 5+h|Axis
-|Axis type | | |z-axis |x-axis, y-axis, z-axis, Cartesian
-|x | | |`+0+` |Expression
-|y | | |`+0+` |Expression
-|z | | |`+1+` |Expression
+|[[geom-ellipsoid-field-axis]]Axis type | | |z-axis |x-axis, y-axis, z-axis, Cartesian
+|[[geom-ellipsoid-field-ax]]x | | |`+0+` |Expression
+|[[geom-ellipsoid-field-ay]]y | | |`+0+` |Expression
+|[[geom-ellipsoid-field-az]]z | | |`+1+` |Expression
 5+h|Rotation Angle
-|Rotation | |`+deg+` |`+0+` |Expression
+|[[geom-ellipsoid-field-rot]]Rotation | |`+deg+` |`+0+` |Expression
 |===
 
 [#geom-rectangle]
@@ -179,14 +179,14 @@ Space dimensions: 2D, 3D · Geometry ribbon
 |===
 |Setting |Symbol |Unit |Default |Choices / type
 5+h|Size and Shape
-|Width | |length unit |`+1+` |Expression
-|Height | |length unit |`+1+` |Expression
+|[[geom-rectangle-field-w]]Width | |length unit |`+1+` |Expression
+|[[geom-rectangle-field-h]]Height | |length unit |`+1+` |Expression
 5+h|Position
-|Base | | |Corner |Corner, Center
-|x | |length unit |`+0+` |Expression
-|y | |length unit |`+0+` |Expression
+|[[geom-rectangle-field-base]]Base | | |Corner |Corner, Center
+|[[geom-rectangle-field-x]]x | |length unit |`+0+` |Expression
+|[[geom-rectangle-field-y]]y | |length unit |`+0+` |Expression
 5+h|Rotation Angle
-|Rotation | |`+deg+` |`+0+` |Expression
+|[[geom-rectangle-field-rot]]Rotation | |`+deg+` |`+0+` |Expression
 |===
 
 [#geom-circle]
@@ -198,14 +198,14 @@ Space dimensions: 2D, 3D · Geometry ribbon
 |===
 |Setting |Symbol |Unit |Default |Choices / type
 5+h|Size and Shape
-|Radius | |length unit |`+1+` |Expression
-|Sector angle | |`+deg+` |`+360+` |Expression
+|[[geom-circle-field-r]]Radius | |length unit |`+1+` |Expression
+|[[geom-circle-field-sector]]Sector angle | |`+deg+` |`+360+` |Expression
 5+h|Position
-|Base | | |Center |Corner, Center
-|x | |length unit |`+0+` |Expression
-|y | |length unit |`+0+` |Expression
+|[[geom-circle-field-base]]Base | | |Center |Corner, Center
+|[[geom-circle-field-x]]x | |length unit |`+0+` |Expression
+|[[geom-circle-field-y]]y | |length unit |`+0+` |Expression
 5+h|Rotation Angle
-|Rotation | |`+deg+` |`+0+` |Expression
+|[[geom-circle-field-rot]]Rotation | |`+deg+` |`+0+` |Expression
 |===
 
 [#geom-ellipse]
@@ -217,13 +217,13 @@ Space dimensions: 2D, 3D · Geometry ribbon
 |===
 |Setting |Symbol |Unit |Default |Choices / type
 5+h|Size and Shape
-|a-semiaxis | |length unit |`+1+` |Expression
-|b-semiaxis | |length unit |`+0.5+` |Expression
+|[[geom-ellipse-field-a]]a-semiaxis | |length unit |`+1+` |Expression
+|[[geom-ellipse-field-b]]b-semiaxis | |length unit |`+0.5+` |Expression
 5+h|Position
-|x | |length unit |`+0+` |Expression
-|y | |length unit |`+0+` |Expression
+|[[geom-ellipse-field-x]]x | |length unit |`+0+` |Expression
+|[[geom-ellipse-field-y]]y | |length unit |`+0+` |Expression
 5+h|Rotation Angle
-|Rotation | |`+deg+` |`+0+` |Expression
+|[[geom-ellipse-field-rot]]Rotation | |`+deg+` |`+0+` |Expression
 |===
 
 [#geom-polygon]
@@ -235,11 +235,11 @@ Space dimensions: 2D, 3D · Geometry ribbon
 |===
 |Setting |Symbol |Unit |Default |Choices / type
 5+h|Object Type
-|Type | | |Solid |Solid, Closed curve, Open curve
+|[[geom-polygon-field-ptype]]Type | | |Solid |Solid, Closed curve, Open curve
 5+h|Coordinates
-|x +
+|[[geom-polygon-field-xs]]x +
 _Space- or comma-separated x coordinates_ | | |`+0 1 1 0+` |Text
-|y +
+|[[geom-polygon-field-ys]]y +
 _Space- or comma-separated y coordinates_ | | |`+0 0 1 1+` |Text
 |===
 
@@ -254,16 +254,16 @@ Space dimensions: 2D, 3D · Geometry ribbon
 |===
 |Setting |Symbol |Unit |Default |Choices / type
 5+h|Parameter
-|Parameter name | | |`+s+` |Text
-|Minimum | | |`+0+` |Text
-|Maximum | | |`+1+` |Text
+|[[geom-paramcurve-field-par]]Parameter name | | |`+s+` |Text
+|[[geom-paramcurve-field-smin]]Minimum | | |`+0+` |Text
+|[[geom-paramcurve-field-smax]]Maximum | | |`+1+` |Text
 5+h|Expressions
-|x +
+|[[geom-paramcurve-field-xexpr]]x +
 _In the geometry length unit; may use parameters_ | | |`+s+` |Text
-|y | | |`+0.1*cos(2*pi*s)+` |Text
-|Number of interpolation points +
+|[[geom-paramcurve-field-yexpr]]y | | |`+0.1*cos(2*pi*s)+` |Text
+|[[geom-paramcurve-field-npts]]Number of interpolation points +
 _The curve is a spline through this many points (an exact polyline for 2)_ | | |`+60+` |Integer
-|Curve type | | |Interpolating spline |Interpolating spline, Polyline
+|[[geom-paramcurve-field-ctype]]Curve type | | |Interpolating spline |Interpolating spline, Polyline
 |===
 
 [#geom-tosolid]
@@ -277,8 +277,8 @@ Space dimensions: 2D, 3D · Geometry ribbon
 |===
 |Setting |Symbol |Unit |Default |Choices / type
 5+h|Input
-|Input objects | | | |Geometry objects
-|Keep input objects | | |Off |Check box
+|[[geom-tosolid-field-input]]Input objects | | | |Geometry objects
+|[[geom-tosolid-field-keep]]Keep input objects | | |Off |Check box
 |===
 
 [#geom-boxsel]
@@ -292,22 +292,22 @@ Geometry ribbon
 |===
 |Setting |Symbol |Unit |Default |Choices / type
 5+h|Geometric Entity Selection
-|Geometric entity level | | |Boundary |Domain, Boundary, Edge, Point
+|[[geom-boxsel-field-level]]Geometric entity level | | |Boundary |Domain, Boundary, Edge, Point
 5+h|Box Limits
-|x minimum +
+|[[geom-boxsel-field-xmin]]x minimum +
 _Blank = unbounded; unitless numbers are in the geometry length unit_ | |length unit | |Expression
-|x maximum +
+|[[geom-boxsel-field-xmax]]x maximum +
 _Blank = unbounded; unitless numbers are in the geometry length unit_ | |length unit | |Expression
-|y minimum +
+|[[geom-boxsel-field-ymin]]y minimum +
 _Blank = unbounded; unitless numbers are in the geometry length unit_ | |length unit | |Expression
-|y maximum +
+|[[geom-boxsel-field-ymax]]y maximum +
 _Blank = unbounded; unitless numbers are in the geometry length unit_ | |length unit | |Expression
-|z minimum +
+|[[geom-boxsel-field-zmin]]z minimum +
 _Blank = unbounded; unitless numbers are in the geometry length unit_ | |length unit | |Expression
-|z maximum +
+|[[geom-boxsel-field-zmax]]z maximum +
 _Blank = unbounded; unitless numbers are in the geometry length unit_ | |length unit | |Expression
 5+h|Output Entities
-|Include entity if | | |Entity inside box |Entity inside box, Entity intersects box
+|[[geom-boxsel-field-cond]]Include entity if | | |Entity inside box |Entity inside box, Entity intersects box
 |===
 
 [#geom-workplane]
@@ -319,11 +319,11 @@ Selection: Boundaries · Space dimensions: 3D · Geometry ribbon
 |===
 |Setting |Symbol |Unit |Default |Choices / type
 5+h|Plane Definition
-|Plane type | | |Quick |Quick, Face parallel
-|Plane | | |xy-plane |xy-plane, yz-plane, zx-plane, yx-plane, zy-plane, xz-plane
-|Planar face (boundary number) +
+|[[geom-workplane-field-ptype]]Plane type | | |Quick |Quick, Face parallel
+|[[geom-workplane-field-plane]]Plane | | |xy-plane |xy-plane, yz-plane, zx-plane, yx-plane, zy-plane, xz-plane
+|[[geom-workplane-field-face]]Planar face (boundary number) +
 _Boundary number of the geometry built so far; the plane origin is the face centre, the normal points out_ | | |`+1+` |Integer
-|Offset +
+|[[geom-workplane-field-offset]]Offset +
 _Coordinate along the plane normal axis (quick planes) or distance along the face normal_ | |length unit |`+0+` |Expression
 |===
 
@@ -338,10 +338,10 @@ Selection: Points · Space dimensions: 2D, 3D · Geometry ribbon
 |===
 |Setting |Symbol |Unit |Default |Choices / type
 5+h|Points
-|Vertices to fillet (point numbers, if not picked) +
+|[[geom-fillet2d-field-points]]Vertices to fillet (point numbers, if not picked) +
 _Point numbers of the plane geometry built so far (numbered by position, x then y)_ | | | |Text
 5+h|Radius
-|Radius | |length unit |`+0.1+` |Expression
+|[[geom-fillet2d-field-r]]Radius | |length unit |`+0.1+` |Expression
 |===
 
 [#geom-chamfer2d]
@@ -355,9 +355,9 @@ Selection: Points · Space dimensions: 2D, 3D · Geometry ribbon
 |===
 |Setting |Symbol |Unit |Default |Choices / type
 5+h|Points
-|Vertices to chamfer (point numbers, if not picked) | | | |Text
+|[[geom-chamfer2d-field-points]]Vertices to chamfer (point numbers, if not picked) | | | |Text
 5+h|Distance
-|Distance from vertex | |length unit |`+0.1+` |Expression
+|[[geom-chamfer2d-field-d]]Distance from vertex | |length unit |`+0.1+` |Expression
 |===
 
 [#geom-extrude]
@@ -369,12 +369,12 @@ Space dimensions: 3D · Geometry ribbon
 |===
 |Setting |Symbol |Unit |Default |Choices / type
 5+h|General
-|Input objects | | | |Geometry objects
+|[[geom-extrude-field-input]]Input objects | | | |Geometry objects
 5+h|Distances
-|Distance from work plane | |length unit |`+1+` |Expression
-|Reverse direction | | |Off |Check box
+|[[geom-extrude-field-dist]]Distance from work plane | |length unit |`+1+` |Expression
+|[[geom-extrude-field-reverse]]Reverse direction | | |Off |Check box
 5+h|General
-|Keep input objects | | |Off |Check box
+|[[geom-extrude-field-keep]]Keep input objects | | |Off |Check box
 |===
 
 [#geom-revolve]
@@ -386,16 +386,16 @@ Space dimensions: 3D · Geometry ribbon
 |===
 |Setting |Symbol |Unit |Default |Choices / type
 5+h|General
-|Input objects | | | |Geometry objects
+|[[geom-revolve-field-input]]Input objects | | | |Geometry objects
 5+h|Revolution Angles
-|End angle | |`+deg+` |`+360+` |Expression
+|[[geom-revolve-field-angle]]End angle | |`+deg+` |`+360+` |Expression
 5+h|Revolution Axis
-|Point on axis, xw | |length unit |`+0+` |Expression
-|Point on axis, yw | |length unit |`+0+` |Expression
-|Direction, xw | | |`+0+` |Expression
-|Direction, yw | | |`+1+` |Expression
+|[[geom-revolve-field-px]]Point on axis, xw | |length unit |`+0+` |Expression
+|[[geom-revolve-field-py]]Point on axis, yw | |length unit |`+0+` |Expression
+|[[geom-revolve-field-dx]]Direction, xw | | |`+0+` |Expression
+|[[geom-revolve-field-dy]]Direction, yw | | |`+1+` |Expression
 5+h|General
-|Keep input objects | | |Off |Check box
+|[[geom-revolve-field-keep]]Keep input objects | | |Off |Check box
 |===
 
 [#geom-union]
@@ -407,9 +407,9 @@ Geometry ribbon
 |===
 |Setting |Symbol |Unit |Default |Choices / type
 5+h|Union
-|Input objects | | | |Geometry objects
-|Keep input objects | | |Off |Check box
-|Keep interior boundaries | | |On |Check box
+|[[geom-union-field-input]]Input objects | | | |Geometry objects
+|[[geom-union-field-keep]]Keep input objects | | |Off |Check box
+|[[geom-union-field-interior]]Keep interior boundaries | | |On |Check box
 |===
 
 [#geom-difference]
@@ -421,9 +421,9 @@ Geometry ribbon
 |===
 |Setting |Symbol |Unit |Default |Choices / type
 5+h|Difference
-|Objects to add | | | |Geometry objects
-|Objects to subtract | | | |Geometry objects
-|Keep input objects | | |Off |Check box
+|[[geom-difference-field-input]]Objects to add | | | |Geometry objects
+|[[geom-difference-field-tools]]Objects to subtract | | | |Geometry objects
+|[[geom-difference-field-keep]]Keep input objects | | |Off |Check box
 |===
 
 [#geom-intersection]
@@ -435,8 +435,8 @@ Geometry ribbon
 |===
 |Setting |Symbol |Unit |Default |Choices / type
 5+h|Intersection
-|Input objects | | | |Geometry objects
-|Keep input objects | | |Off |Check box
+|[[geom-intersection-field-input]]Input objects | | | |Geometry objects
+|[[geom-intersection-field-keep]]Keep input objects | | |Off |Check box
 |===
 
 [#geom-move]
@@ -448,12 +448,12 @@ Geometry ribbon
 |===
 |Setting |Symbol |Unit |Default |Choices / type
 5+h|Input
-|Input objects | | | |Geometry objects
-|Keep input objects | | |Off |Check box
+|[[geom-move-field-input]]Input objects | | | |Geometry objects
+|[[geom-move-field-keep]]Keep input objects | | |Off |Check box
 5+h|Displacement
-|x | |length unit |`+0+` |Expression
-|y | |length unit |`+0+` |Expression
-|z | |length unit |`+0+` |Expression
+|[[geom-move-field-dx]]x | |length unit |`+0+` |Expression
+|[[geom-move-field-dy]]y | |length unit |`+0+` |Expression
+|[[geom-move-field-dz]]z | |length unit |`+0+` |Expression
 |===
 
 [#geom-copy]
@@ -465,11 +465,11 @@ Geometry ribbon
 |===
 |Setting |Symbol |Unit |Default |Choices / type
 5+h|Input
-|Input objects | | | |Geometry objects
+|[[geom-copy-field-input]]Input objects | | | |Geometry objects
 5+h|Displacement
-|x | |length unit |`+0+` |Expression
-|y | |length unit |`+0+` |Expression
-|z | |length unit |`+0+` |Expression
+|[[geom-copy-field-dx]]x | |length unit |`+0+` |Expression
+|[[geom-copy-field-dy]]y | |length unit |`+0+` |Expression
+|[[geom-copy-field-dz]]z | |length unit |`+0+` |Expression
 |===
 
 [#geom-rotate]
@@ -481,18 +481,18 @@ Geometry ribbon
 |===
 |Setting |Symbol |Unit |Default |Choices / type
 5+h|Input
-|Input objects | | | |Geometry objects
-|Keep input objects | | |Off |Check box
+|[[geom-rotate-field-input]]Input objects | | | |Geometry objects
+|[[geom-rotate-field-keep]]Keep input objects | | |Off |Check box
 5+h|Rotation
-|Angle | |`+deg+` |`+45+` |Expression
-|Axis of rotation | | |z-axis |x-axis, y-axis, z-axis, Cartesian
-|x | | |`+0+` |Expression
-|y | | |`+0+` |Expression
-|z | | |`+1+` |Expression
+|[[geom-rotate-field-angle]]Angle | |`+deg+` |`+45+` |Expression
+|[[geom-rotate-field-axis]]Axis of rotation | | |z-axis |x-axis, y-axis, z-axis, Cartesian
+|[[geom-rotate-field-ax]]x | | |`+0+` |Expression
+|[[geom-rotate-field-ay]]y | | |`+0+` |Expression
+|[[geom-rotate-field-az]]z | | |`+1+` |Expression
 5+h|Center of Rotation
-|x | |length unit |`+0+` |Expression
-|y | |length unit |`+0+` |Expression
-|z | |length unit |`+0+` |Expression
+|[[geom-rotate-field-cx]]x | |length unit |`+0+` |Expression
+|[[geom-rotate-field-cy]]y | |length unit |`+0+` |Expression
+|[[geom-rotate-field-cz]]z | |length unit |`+0+` |Expression
 |===
 
 [#geom-scale]
@@ -504,14 +504,14 @@ Geometry ribbon
 |===
 |Setting |Symbol |Unit |Default |Choices / type
 5+h|Input
-|Input objects | | | |Geometry objects
-|Keep input objects | | |Off |Check box
+|[[geom-scale-field-input]]Input objects | | | |Geometry objects
+|[[geom-scale-field-keep]]Keep input objects | | |Off |Check box
 5+h|Scale Factor
-|Scale factor | | |`+1+` |Expression
+|[[geom-scale-field-factor]]Scale factor | | |`+1+` |Expression
 5+h|Center of Scaling
-|x | |length unit |`+0+` |Expression
-|y | |length unit |`+0+` |Expression
-|z | |length unit |`+0+` |Expression
+|[[geom-scale-field-cx]]x | |length unit |`+0+` |Expression
+|[[geom-scale-field-cy]]y | |length unit |`+0+` |Expression
+|[[geom-scale-field-cz]]z | |length unit |`+0+` |Expression
 |===
 
 [#geom-mirror]
@@ -523,16 +523,16 @@ Geometry ribbon
 |===
 |Setting |Symbol |Unit |Default |Choices / type
 5+h|Input
-|Input objects | | | |Geometry objects
-|Keep input objects | | |On |Check box
+|[[geom-mirror-field-input]]Input objects | | | |Geometry objects
+|[[geom-mirror-field-keep]]Keep input objects | | |On |Check box
 5+h|Point on Plane of Reflection
-|x | |length unit |`+0+` |Expression
-|y | |length unit |`+0+` |Expression
-|z | |length unit |`+0+` |Expression
+|[[geom-mirror-field-px]]x | |length unit |`+0+` |Expression
+|[[geom-mirror-field-py]]y | |length unit |`+0+` |Expression
+|[[geom-mirror-field-pz]]z | |length unit |`+0+` |Expression
 5+h|Normal Vector to Plane of Reflection
-|x | | |`+1+` |Expression
-|y | | |`+0+` |Expression
-|z | | |`+0+` |Expression
+|[[geom-mirror-field-nx]]x | | |`+1+` |Expression
+|[[geom-mirror-field-ny]]y | | |`+0+` |Expression
+|[[geom-mirror-field-nz]]z | | |`+0+` |Expression
 |===
 
 [#geom-array]
@@ -544,15 +544,15 @@ Geometry ribbon
 |===
 |Setting |Symbol |Unit |Default |Choices / type
 5+h|Input
-|Input objects | | | |Geometry objects
+|[[geom-array-field-input]]Input objects | | | |Geometry objects
 5+h|Size
-|x size | | |`+2+` |Integer
-|y size | | |`+1+` |Integer
-|z size | | |`+1+` |Integer
+|[[geom-array-field-nx]]x size | | |`+2+` |Integer
+|[[geom-array-field-ny]]y size | | |`+1+` |Integer
+|[[geom-array-field-nz]]z size | | |`+1+` |Integer
 5+h|Displacement
-|x | |length unit |`+1+` |Expression
-|y | |length unit |`+1+` |Expression
-|z | |length unit |`+1+` |Expression
+|[[geom-array-field-dx]]x | |length unit |`+1+` |Expression
+|[[geom-array-field-dy]]y | |length unit |`+1+` |Expression
+|[[geom-array-field-dz]]z | |length unit |`+1+` |Expression
 |===
 
 [#geom-fillet3d]
@@ -564,12 +564,12 @@ Space dimensions: 3D · Geometry ribbon
 |===
 |Setting |Symbol |Unit |Default |Choices / type
 5+h|Input
-|Input object | | | |Geometry objects
+|[[geom-fillet3d-field-input]]Input object | | | |Geometry objects
 5+h|Edges
-|Edges (numbers, after build of input) +
+|[[geom-fillet3d-field-edges]]Edges (numbers, after build of input) +
 _Edge numbers of the input object, space separated; empty = all edges_ | | | |Text
 5+h|Radius
-|Radius | |length unit |`+0.1+` |Expression
+|[[geom-fillet3d-field-r]]Radius | |length unit |`+0.1+` |Expression
 |===
 
 [#geom-chamfer3d]
@@ -581,11 +581,11 @@ Space dimensions: 3D · Geometry ribbon
 |===
 |Setting |Symbol |Unit |Default |Choices / type
 5+h|Input
-|Input object | | | |Geometry objects
+|[[geom-chamfer3d-field-input]]Input object | | | |Geometry objects
 5+h|Edges
-|Edges (numbers, after build of input) | | | |Text
+|[[geom-chamfer3d-field-edges]]Edges (numbers, after build of input) | | | |Text
 5+h|Distance
-|Distance | |length unit |`+0.1+` |Expression
+|[[geom-chamfer3d-field-d]]Distance | |length unit |`+0.1+` |Expression
 |===
 
 [#geom-import]
@@ -597,9 +597,9 @@ Geometry ribbon
 |===
 |Setting |Symbol |Unit |Default |Choices / type
 5+h|Import
-|Filename +
+|[[geom-import-field-file]]Filename +
 _STEP (*.step, *.stp), IGES (*.iges, *.igs) or BREP (*.brep) file_ | | | |File
-|Repair imported geometry | | |On |Check box
+|[[geom-import-field-heal]]Repair imported geometry | | |On |Check box
 |===
 
 [#geom-finalize]
@@ -611,8 +611,8 @@ Geometry ribbon
 |===
 |Setting |Symbol |Unit |Default |Choices / type
 5+h|Finalize
-|Action +
+|[[geom-finalize-field-action]]Action +
 _An assembly keeps the objects separate (their meshes need not match) and connects touching objects with identity pairs_ | | |Form a union |Form a union, Form an assembly
-|Create pairs | | |On |Check box
-|Repair tolerance (relative) | | |`+1e-6+` |Expression
+|[[geom-finalize-field-pairs]]Create pairs | | |On |Check box
+|[[geom-finalize-field-tol]]Repair tolerance (relative) | | |`+1e-6+` |Expression
 |===

@@ -1,0 +1,67 @@
+= Interactive science lab
+:description: Explore verified analytical limits for optical absorption, viscous channel flow and path exposure.
+:page-math: true
+
+These calculators evaluate analytical relations in SI units. Use them to check orders of magnitude and limiting cases before running a numerical model. They share the assumptions stated for each experiment.
+
+[#beer-lambert]
+== Spectral Beer–Lambert absorption
+
+Two incoherent wavelength bins pass through a homogeneous, nonscattering layer along the same straight path. There are no reflections or sources inside the layer. Each band obeys latexmath:[P_i(x)=P_i(0)e^{-\mu_i x}]. The mean absorbed energy density is total absorbed power times exposure duration divided by the stated volume. Local absorption generally varies with depth.
+
+++++
+<section class="science" data-science="beer" aria-label="Spectral Beer–Lambert calculator">
+  <form>
+    <label>Incident power (W)<input type="number" name="power" value="1" min="0" step="any"></label>
+    <label>Power fraction at 254 nm<input type="number" name="fraction" value="0.25" min="0" max="1" step="any"></label>
+    <label>Absorption at 254 nm (1/m)<input type="number" name="mu254" value="2" min="0" step="any"></label>
+    <label>Absorption at 320 nm (1/m)<input type="number" name="mu320" value="2" min="0" step="any"></label>
+    <label>Path length (m)<input type="number" name="distance" value="0.875" min="0" step="any"></label>
+    <label>Exposure time (s)<input type="number" name="time" value="3" min="0" step="any"></label>
+    <label>Averaging volume (m³)<input type="number" name="volume" value="1" min="0" step="any"></label>
+  </form>
+  <output class="science-result" role="status"></output>
+  <figure><div class="science-plot"></div><figcaption>Fraction of total incident power remaining at each relative depth.</figcaption></figure>
+</section>
+++++
+
+The defaults reproduce the xref:verification-center.adoc#beer-lambert-check[native optical and dose smoke reference]. Change only one absorption coefficient to see why averaging coefficients before computing attenuation can give a different result.
+
+[#channel]
+== Fully developed channel flow
+
+Consider steady, incompressible Newtonian flow between parallel no-slip plates with a full gap latexmath:[H]. For mean velocity latexmath:[U], the profile is latexmath:[u(y)=\frac{6Uy(H-y)}{H^2}] and the pressure drop is latexmath:[\Delta p=\frac{12\mu L U}{H^2}]. Reynolds number here uses the hydraulic diameter latexmath:[2H] for an indefinitely wide channel. The relation presumes a developed laminar profile and excludes entrance and sidewall effects.
+
+++++
+<section class="science" data-science="channel" aria-label="Planar Poiseuille calculator">
+  <form>
+    <label>Plate spacing (m)<input type="number" name="gap" value="0.01" min="0" step="any"></label>
+    <label>Channel length (m)<input type="number" name="length" value="0.2" min="0" step="any"></label>
+    <label>Dynamic viscosity (Pa·s)<input type="number" name="viscosity" value="0.001" min="0" step="any"></label>
+    <label>Density (kg/m³)<input type="number" name="density" value="1000" min="0" step="any"></label>
+    <label>Mean velocity (m/s)<input type="number" name="velocity" value="0.001" min="0" step="any"></label>
+  </form>
+  <output class="science-result" role="status"></output>
+  <figure><div class="science-plot"></div><figcaption>Velocity profile across the full gap, normalized by its maximum.</figcaption></figure>
+</section>
+++++
+
+With these inputs the pressure drop is 0.024 Pa and the centreline speed is 0.0015 m/s. Compare against the xref:verification-center.adoc#channel-check[channel verification case] and verify the effect of a tenfold change in viscosity.
+
+[#exposure]
+== Exposure along a particle path
+
+Path fluence is latexmath:[D=\int_0^{t_{\mathrm{exit}}} E(t)\,\mathrm{d}t]. This limit holds the local fluence rate latexmath:[E] constant along the sampled trajectory. For spatially varying fields or bands, integrate the sampled field along each trajectory and retain the elapsed time and coverage status.
+
+++++
+<section class="science" data-science="exposure" aria-label="Constant path fluence calculator">
+  <form>
+    <label>Fluence rate (W/m²)<input type="number" name="fluence" value="7" min="0" step="any"></label>
+    <label>Residence time (s)<input type="number" name="residence" value="2" min="0" step="any"></label>
+  </form>
+  <output class="science-result" role="status"></output>
+  <figure><div class="science-plot"></div><figcaption>Fraction of the final fluence accumulated over the trajectory.</figcaption></figure>
+</section>
+++++
+
+For 7 W/m² over 2 s the integrated fluence is 14 J/m². Enter 2 W/m² over 5 s to reproduce the first-band, first-batch result of the stationary/narrow Lagrangian verification case. It represents physical fluence at the chosen rate. A biological response or an absorbed energy density requires additional inputs. See xref:user-guide:optical-dose.adoc[Optical Dose] for supported estimators.

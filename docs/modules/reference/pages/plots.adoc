@@ -14,18 +14,18 @@ Results ribbon
 |===
 |Setting |Symbol |Unit |Default |Choices / type
 5+h|Data
-|Dataset | | | |Dataset
-|Solution selection | | |`+last+` |Solutions
+|[[pg3d-field-data]]Dataset | | | |Dataset
+|[[pg3d-field-solnum]]Solution selection | | |`+last+` |Solutions
 5+h|Title
-|Title type | | |Automatic |Automatic, Manual, None
-|Title | | | |Text
+|[[pg3d-field-title_type]]Title type | | |Automatic |Automatic, Manual, None
+|[[pg3d-field-title]]Title | | | |Text
 5+h|Color Legend
-|Show legends | | |On |Check box
-|Show maximum and minimum values | | |On |Check box
-|Position | | |Right |Right, Left
+|[[pg3d-field-legend]]Show legends | | |On |Check box
+|[[pg3d-field-maxmin]]Show maximum and minimum values | | |On |Check box
+|[[pg3d-field-legendpos]]Position | | |Right |Right, Left
 5+h|Plot Settings
-|Plot dataset edges | | |On |Check box
-|Frame | | |Material (undeformed) |Material (undeformed)
+|[[pg3d-field-edges]]Plot dataset edges | | |On |Check box
+|[[pg3d-field-frame]]Frame | | |Material (undeformed) |Material (undeformed)
 |===
 
 [#pg2d]
@@ -37,18 +37,18 @@ Results ribbon
 |===
 |Setting |Symbol |Unit |Default |Choices / type
 5+h|Data
-|Dataset | | | |Dataset
-|Solution selection | | |`+last+` |Solutions
+|[[pg2d-field-data]]Dataset | | | |Dataset
+|[[pg2d-field-solnum]]Solution selection | | |`+last+` |Solutions
 5+h|Title
-|Title type | | |Automatic |Automatic, Manual, None
-|Title | | | |Text
+|[[pg2d-field-title_type]]Title type | | |Automatic |Automatic, Manual, None
+|[[pg2d-field-title]]Title | | | |Text
 5+h|Color Legend
-|Show legends | | |On |Check box
-|Show maximum and minimum values | | |On |Check box
-|Position | | |Right |Right, Left
+|[[pg2d-field-legend]]Show legends | | |On |Check box
+|[[pg2d-field-maxmin]]Show maximum and minimum values | | |On |Check box
+|[[pg2d-field-legendpos]]Position | | |Right |Right, Left
 5+h|Plot Settings
-|Plot dataset edges | | |On |Check box
-|Show 2D axisymmetric revolution (3D) | | |Off |Check box
+|[[pg2d-field-edges]]Plot dataset edges | | |On |Check box
+|[[pg2d-field-revolve]]Show 2D axisymmetric revolution (3D) | | |Off |Check box
 |===
 
 [#pg1d]
@@ -60,30 +60,30 @@ Results ribbon
 |===
 |Setting |Symbol |Unit |Default |Choices / type
 5+h|Data
-|Dataset | | | |Dataset
-|Solution selection | | |`+last+` |Solutions
+|[[pg1d-field-data]]Dataset | | | |Dataset
+|[[pg1d-field-solnum]]Solution selection | | |`+last+` |Solutions
 5+h|Title
-|Title type | | |Automatic |Automatic, Manual, None
-|Title | | | |Text
+|[[pg1d-field-title_type]]Title type | | |Automatic |Automatic, Manual, None
+|[[pg1d-field-title]]Title | | | |Text
 5+h|Axis
-|x-axis label | | | |Text
-|y-axis label | | | |Text
-|x-axis log scale | | |Off |Check box
-|y-axis log scale | | |Off |Check box
-|Manual axis limits | | |Off |Check box
-|x minimum +
+|[[pg1d-field-xlabel]]x-axis label | | | |Text
+|[[pg1d-field-ylabel]]y-axis label | | | |Text
+|[[pg1d-field-xlog]]x-axis log scale | | |Off |Check box
+|[[pg1d-field-ylog]]y-axis log scale | | |Off |Check box
+|[[pg1d-field-manual_axes]]Manual axis limits | | |Off |Check box
+|[[pg1d-field-xmin]]x minimum +
 _In the plotted units; leave empty for automatic_ | | | |Text
-|x maximum +
+|[[pg1d-field-xmax]]x maximum +
 _In the plotted units; leave empty for automatic_ | | | |Text
-|y minimum +
+|[[pg1d-field-ymin]]y minimum +
 _In the plotted units; leave empty for automatic_ | | | |Text
-|y maximum +
+|[[pg1d-field-ymax]]y maximum +
 _In the plotted units; leave empty for automatic_ | | | |Text
 5+h|Grid
-|Show grid | | |On |Check box
+|[[pg1d-field-grid]]Show grid | | |On |Check box
 5+h|Legend
-|Show legends | | |On |Check box
-|Position | | |Upper right |Upper right, Upper left, Lower right, Lower left, Center right, Center left, Upper center, Lower center, Best
+|[[pg1d-field-legend]]Show legends | | |On |Check box
+|[[pg1d-field-legendpos]]Position | | |Upper right |Upper right, Upper left, Lower right, Lower left, Center right, Center left, Upper center, Lower center, Best
 |===
 
 [#pgpolar]
@@ -95,14 +95,14 @@ Results ribbon
 |===
 |Setting |Symbol |Unit |Default |Choices / type
 5+h|Data
-|Dataset | | | |Dataset
+|[[pgpolar-field-data]]Dataset | | | |Dataset
 5+h|Title
-|Title type | | |Automatic |Automatic, Manual, None
-|Title | | | |Text
+|[[pgpolar-field-title_type]]Title type | | |Automatic |Automatic, Manual, None
+|[[pgpolar-field-title]]Title | | | |Text
 5+h|Legend
-|Show legends | | |On |Check box
+|[[pgpolar-field-legend]]Show legends | | |On |Check box
 5+h|Axis
-|Zero angle | | |Right (0 deg = +x) |Right (0 deg = +x), Top (0 deg = +y)
+|[[pgpolar-field-zero]]Zero angle | | |Right (0 deg = +x) |Right (0 deg = +x), Top (0 deg = +y)
 |===
 
 [#plot-surface]
@@ -114,24 +114,24 @@ Results ribbon
 |===
 |Setting |Symbol |Unit |Default |Choices / type
 5+h|Data
-|Dataset | | |`+fromparent+` |Dataset
+|[[plot-surface-field-data]]Dataset | | |`+fromparent+` |Dataset
 5+h|Expression
-|Expression | | | |Result expression
-|Unit | | | |Unit
-|Description | | | |Text
+|[[plot-surface-field-expr]]Expression | | | |Result expression
+|[[plot-surface-field-unit]]Unit | | | |Unit
+|[[plot-surface-field-descr]]Description | | | |Text
 5+h|Coloring and Style
-|Show element edges | | |Off |Check box
-|Wireframe | | |Off |Check box
-|Coloring | | |Color table |Color table, Uniform
-|Color table | | |RainbowLight |RainbowLight, Rainbow, ThermalLight, Thermal, Wave, WaveLight, Cyclic, GrayScale, Traffic, Viridis, Cividis, Plasma, Magma, Jupiter, Prism
-|Color | | |Black |Black, White, Gray, Red, Green, Blue, Cyan, Magenta, Yellow
-|Color legend | | |On |Check box
-|Reverse color table | | |Off |Check box
-|Symmetrize color range | | |Off |Check box
+|[[plot-surface-field-edges]]Show element edges | | |Off |Check box
+|[[plot-surface-field-wireframe]]Wireframe | | |Off |Check box
+|[[plot-surface-field-coloring]]Coloring | | |Color table |Color table, Uniform
+|[[plot-surface-field-cmap]]Color table | | |RainbowLight |RainbowLight, Rainbow, ThermalLight, Thermal, Wave, WaveLight, Cyclic, GrayScale, Traffic, Viridis, Cividis, Plasma, Magma, Jupiter, Prism
+|[[plot-surface-field-ucolor]]Color | | |Black |Black, White, Gray, Red, Green, Blue, Cyan, Magenta, Yellow
+|[[plot-surface-field-colorleg]]Color legend | | |On |Check box
+|[[plot-surface-field-reverse]]Reverse color table | | |Off |Check box
+|[[plot-surface-field-symmetric]]Symmetrize color range | | |Off |Check box
 5+h|Range
-|Manual color range | | |Off |Check box
-|Minimum | | |`+0+` |Text
-|Maximum | | |`+1+` |Text
+|[[plot-surface-field-manual]]Manual color range | | |Off |Check box
+|[[plot-surface-field-vmin]]Minimum | | |`+0+` |Text
+|[[plot-surface-field-vmax]]Maximum | | |`+1+` |Text
 |===
 
 [#plot-volume]
@@ -143,24 +143,24 @@ Results ribbon
 |===
 |Setting |Symbol |Unit |Default |Choices / type
 5+h|Data
-|Dataset | | |`+fromparent+` |Dataset
+|[[plot-volume-field-data]]Dataset | | |`+fromparent+` |Dataset
 5+h|Expression
-|Expression | | | |Result expression
-|Unit | | | |Unit
-|Description | | | |Text
+|[[plot-volume-field-expr]]Expression | | | |Result expression
+|[[plot-volume-field-unit]]Unit | | | |Unit
+|[[plot-volume-field-descr]]Description | | | |Text
 5+h|Coloring and Style
-|Show element edges | | |Off |Check box
-|Wireframe | | |Off |Check box
-|Coloring | | |Color table |Color table, Uniform
-|Color table | | |RainbowLight |RainbowLight, Rainbow, ThermalLight, Thermal, Wave, WaveLight, Cyclic, GrayScale, Traffic, Viridis, Cividis, Plasma, Magma, Jupiter, Prism
-|Color | | |Black |Black, White, Gray, Red, Green, Blue, Cyan, Magenta, Yellow
-|Color legend | | |On |Check box
-|Reverse color table | | |Off |Check box
-|Symmetrize color range | | |Off |Check box
+|[[plot-volume-field-edges]]Show element edges | | |Off |Check box
+|[[plot-volume-field-wireframe]]Wireframe | | |Off |Check box
+|[[plot-volume-field-coloring]]Coloring | | |Color table |Color table, Uniform
+|[[plot-volume-field-cmap]]Color table | | |RainbowLight |RainbowLight, Rainbow, ThermalLight, Thermal, Wave, WaveLight, Cyclic, GrayScale, Traffic, Viridis, Cividis, Plasma, Magma, Jupiter, Prism
+|[[plot-volume-field-ucolor]]Color | | |Black |Black, White, Gray, Red, Green, Blue, Cyan, Magenta, Yellow
+|[[plot-volume-field-colorleg]]Color legend | | |On |Check box
+|[[plot-volume-field-reverse]]Reverse color table | | |Off |Check box
+|[[plot-volume-field-symmetric]]Symmetrize color range | | |Off |Check box
 5+h|Range
-|Manual color range | | |Off |Check box
-|Minimum | | |`+0+` |Text
-|Maximum | | |`+1+` |Text
+|[[plot-volume-field-manual]]Manual color range | | |Off |Check box
+|[[plot-volume-field-vmin]]Minimum | | |`+0+` |Text
+|[[plot-volume-field-vmax]]Maximum | | |`+1+` |Text
 |===
 
 [#plot-slice]
@@ -172,30 +172,30 @@ Results ribbon
 |===
 |Setting |Symbol |Unit |Default |Choices / type
 5+h|Data
-|Dataset | | |`+fromparent+` |Dataset
+|[[plot-slice-field-data]]Dataset | | |`+fromparent+` |Dataset
 5+h|Expression
-|Expression | | | |Result expression
-|Unit | | | |Unit
-|Description | | | |Text
+|[[plot-slice-field-expr]]Expression | | | |Result expression
+|[[plot-slice-field-unit]]Unit | | | |Unit
+|[[plot-slice-field-descr]]Description | | | |Text
 5+h|Plane Data
-|Plane type | | |yz-planes |yz-planes, zx-planes, xy-planes
-|Entry method | | |Number of planes |Number of planes, Coordinates
-|Planes | | |`+5+` |Integer
-|Coordinates +
+|[[plot-slice-field-plane]]Plane type | | |yz-planes |yz-planes, zx-planes, xy-planes
+|[[plot-slice-field-entry]]Entry method | | |Number of planes |Number of planes, Coordinates
+|[[plot-slice-field-nplanes]]Planes | | |`+5+` |Integer
+|[[plot-slice-field-coords]]Coordinates +
 _Space-separated coordinates in the geometry length unit_ | | |`+0+` |Text
-|Shift +
+|[[plot-slice-field-shift]]Shift +
 _Interactive positioning: moves all slices along their normal_ | |length unit |`+0+` |Expression
 5+h|Coloring and Style
-|Coloring | | |Color table |Color table, Uniform
-|Color table | | |RainbowLight |RainbowLight, Rainbow, ThermalLight, Thermal, Wave, WaveLight, Cyclic, GrayScale, Traffic, Viridis, Cividis, Plasma, Magma, Jupiter, Prism
-|Color | | |Black |Black, White, Gray, Red, Green, Blue, Cyan, Magenta, Yellow
-|Color legend | | |On |Check box
-|Reverse color table | | |Off |Check box
-|Symmetrize color range | | |Off |Check box
+|[[plot-slice-field-coloring]]Coloring | | |Color table |Color table, Uniform
+|[[plot-slice-field-cmap]]Color table | | |RainbowLight |RainbowLight, Rainbow, ThermalLight, Thermal, Wave, WaveLight, Cyclic, GrayScale, Traffic, Viridis, Cividis, Plasma, Magma, Jupiter, Prism
+|[[plot-slice-field-ucolor]]Color | | |Black |Black, White, Gray, Red, Green, Blue, Cyan, Magenta, Yellow
+|[[plot-slice-field-colorleg]]Color legend | | |On |Check box
+|[[plot-slice-field-reverse]]Reverse color table | | |Off |Check box
+|[[plot-slice-field-symmetric]]Symmetrize color range | | |Off |Check box
 5+h|Range
-|Manual color range | | |Off |Check box
-|Minimum | | |`+0+` |Text
-|Maximum | | |`+1+` |Text
+|[[plot-slice-field-manual]]Manual color range | | |Off |Check box
+|[[plot-slice-field-vmin]]Minimum | | |`+0+` |Text
+|[[plot-slice-field-vmax]]Maximum | | |`+1+` |Text
 |===
 
 [#plot-multislice]
@@ -207,26 +207,26 @@ Results ribbon
 |===
 |Setting |Symbol |Unit |Default |Choices / type
 5+h|Data
-|Dataset | | |`+fromparent+` |Dataset
+|[[plot-multislice-field-data]]Dataset | | |`+fromparent+` |Dataset
 5+h|Expression
-|Expression | | | |Result expression
-|Unit | | | |Unit
-|Description | | | |Text
+|[[plot-multislice-field-expr]]Expression | | | |Result expression
+|[[plot-multislice-field-unit]]Unit | | | |Unit
+|[[plot-multislice-field-descr]]Description | | | |Text
 5+h|Multiplane Data
-|x-planes | | |`+1+` |Integer
-|y-planes | | |`+1+` |Integer
-|z-planes | | |`+1+` |Integer
+|[[plot-multislice-field-nx]]x-planes | | |`+1+` |Integer
+|[[plot-multislice-field-ny]]y-planes | | |`+1+` |Integer
+|[[plot-multislice-field-nz]]z-planes | | |`+1+` |Integer
 5+h|Coloring and Style
-|Coloring | | |Color table |Color table, Uniform
-|Color table | | |RainbowLight |RainbowLight, Rainbow, ThermalLight, Thermal, Wave, WaveLight, Cyclic, GrayScale, Traffic, Viridis, Cividis, Plasma, Magma, Jupiter, Prism
-|Color | | |Black |Black, White, Gray, Red, Green, Blue, Cyan, Magenta, Yellow
-|Color legend | | |On |Check box
-|Reverse color table | | |Off |Check box
-|Symmetrize color range | | |Off |Check box
+|[[plot-multislice-field-coloring]]Coloring | | |Color table |Color table, Uniform
+|[[plot-multislice-field-cmap]]Color table | | |RainbowLight |RainbowLight, Rainbow, ThermalLight, Thermal, Wave, WaveLight, Cyclic, GrayScale, Traffic, Viridis, Cividis, Plasma, Magma, Jupiter, Prism
+|[[plot-multislice-field-ucolor]]Color | | |Black |Black, White, Gray, Red, Green, Blue, Cyan, Magenta, Yellow
+|[[plot-multislice-field-colorleg]]Color legend | | |On |Check box
+|[[plot-multislice-field-reverse]]Reverse color table | | |Off |Check box
+|[[plot-multislice-field-symmetric]]Symmetrize color range | | |Off |Check box
 5+h|Range
-|Manual color range | | |Off |Check box
-|Minimum | | |`+0+` |Text
-|Maximum | | |`+1+` |Text
+|[[plot-multislice-field-manual]]Manual color range | | |Off |Check box
+|[[plot-multislice-field-vmin]]Minimum | | |`+0+` |Text
+|[[plot-multislice-field-vmax]]Maximum | | |`+1+` |Text
 |===
 
 [#plot-isosurface]
@@ -238,25 +238,25 @@ Results ribbon
 |===
 |Setting |Symbol |Unit |Default |Choices / type
 5+h|Data
-|Dataset | | |`+fromparent+` |Dataset
+|[[plot-isosurface-field-data]]Dataset | | |`+fromparent+` |Dataset
 5+h|Expression
-|Expression | | | |Result expression
-|Unit | | | |Unit
-|Description | | | |Text
+|[[plot-isosurface-field-expr]]Expression | | | |Result expression
+|[[plot-isosurface-field-unit]]Unit | | | |Unit
+|[[plot-isosurface-field-descr]]Description | | | |Text
 5+h|Levels
-|Total levels | | |`+5+` |Integer
+|[[plot-isosurface-field-levels]]Total levels | | |`+5+` |Integer
 5+h|Coloring and Style
-|Legend type | | |Filled |Filled, Continuous
-|Coloring | | |Color table |Color table, Uniform
-|Color table | | |RainbowLight |RainbowLight, Rainbow, ThermalLight, Thermal, Wave, WaveLight, Cyclic, GrayScale, Traffic, Viridis, Cividis, Plasma, Magma, Jupiter, Prism
-|Color | | |Black |Black, White, Gray, Red, Green, Blue, Cyan, Magenta, Yellow
-|Color legend | | |On |Check box
-|Reverse color table | | |Off |Check box
-|Symmetrize color range | | |Off |Check box
+|[[plot-isosurface-field-legendtype]]Legend type | | |Filled |Filled, Continuous
+|[[plot-isosurface-field-coloring]]Coloring | | |Color table |Color table, Uniform
+|[[plot-isosurface-field-cmap]]Color table | | |RainbowLight |RainbowLight, Rainbow, ThermalLight, Thermal, Wave, WaveLight, Cyclic, GrayScale, Traffic, Viridis, Cividis, Plasma, Magma, Jupiter, Prism
+|[[plot-isosurface-field-ucolor]]Color | | |Black |Black, White, Gray, Red, Green, Blue, Cyan, Magenta, Yellow
+|[[plot-isosurface-field-colorleg]]Color legend | | |On |Check box
+|[[plot-isosurface-field-reverse]]Reverse color table | | |Off |Check box
+|[[plot-isosurface-field-symmetric]]Symmetrize color range | | |Off |Check box
 5+h|Range
-|Manual color range | | |Off |Check box
-|Minimum | | |`+0+` |Text
-|Maximum | | |`+1+` |Text
+|[[plot-isosurface-field-manual]]Manual color range | | |Off |Check box
+|[[plot-isosurface-field-vmin]]Minimum | | |`+0+` |Text
+|[[plot-isosurface-field-vmax]]Maximum | | |`+1+` |Text
 |===
 
 [#plot-contour]
@@ -268,28 +268,28 @@ Results ribbon
 |===
 |Setting |Symbol |Unit |Default |Choices / type
 5+h|Data
-|Dataset | | |`+fromparent+` |Dataset
+|[[plot-contour-field-data]]Dataset | | |`+fromparent+` |Dataset
 5+h|Expression
-|Expression | | | |Result expression
-|Unit | | | |Unit
-|Description | | | |Text
+|[[plot-contour-field-expr]]Expression | | | |Result expression
+|[[plot-contour-field-unit]]Unit | | | |Unit
+|[[plot-contour-field-descr]]Description | | | |Text
 5+h|Levels
-|Total levels | | |`+20+` |Integer
+|[[plot-contour-field-levels]]Total levels | | |`+20+` |Integer
 5+h|Coloring and Style
-|Contour type | | |Lines |Lines, Filled, Tubes
-|Level labels | | |Off |Check box
-|Legend type | | |Filled |Filled, Continuous
-|Filled | | |Off |Check box
-|Coloring | | |Color table |Color table, Uniform
-|Color table | | |RainbowLight |RainbowLight, Rainbow, ThermalLight, Thermal, Wave, WaveLight, Cyclic, GrayScale, Traffic, Viridis, Cividis, Plasma, Magma, Jupiter, Prism
-|Color | | |Black |Black, White, Gray, Red, Green, Blue, Cyan, Magenta, Yellow
-|Color legend | | |On |Check box
-|Reverse color table | | |Off |Check box
-|Symmetrize color range | | |Off |Check box
+|[[plot-contour-field-ctype]]Contour type | | |Lines |Lines, Filled, Tubes
+|[[plot-contour-field-labels]]Level labels | | |Off |Check box
+|[[plot-contour-field-legendtype]]Legend type | | |Filled |Filled, Continuous
+|[[plot-contour-field-filled]]Filled | | |Off |Check box
+|[[plot-contour-field-coloring]]Coloring | | |Color table |Color table, Uniform
+|[[plot-contour-field-cmap]]Color table | | |RainbowLight |RainbowLight, Rainbow, ThermalLight, Thermal, Wave, WaveLight, Cyclic, GrayScale, Traffic, Viridis, Cividis, Plasma, Magma, Jupiter, Prism
+|[[plot-contour-field-ucolor]]Color | | |Black |Black, White, Gray, Red, Green, Blue, Cyan, Magenta, Yellow
+|[[plot-contour-field-colorleg]]Color legend | | |On |Check box
+|[[plot-contour-field-reverse]]Reverse color table | | |Off |Check box
+|[[plot-contour-field-symmetric]]Symmetrize color range | | |Off |Check box
 5+h|Range
-|Manual color range | | |Off |Check box
-|Minimum | | |`+0+` |Text
-|Maximum | | |`+1+` |Text
+|[[plot-contour-field-manual]]Manual color range | | |Off |Check box
+|[[plot-contour-field-vmin]]Minimum | | |`+0+` |Text
+|[[plot-contour-field-vmax]]Maximum | | |`+1+` |Text
 |===
 
 [#plot-arrow]
@@ -301,20 +301,20 @@ Results ribbon
 |===
 |Setting |Symbol |Unit |Default |Choices / type
 5+h|Data
-|Dataset | | |`+fromparent+` |Dataset
+|[[plot-arrow-field-data]]Dataset | | |`+fromparent+` |Dataset
 5+h|Expression
-|Vector expression | | | |Vector expression
+|[[plot-arrow-field-expr]]Vector expression | | | |Vector expression
 5+h|Arrow Positioning
-|Placement | | |Grid points |Grid points, Random points
-|x grid points | | |`+15+` |Integer
-|y grid points | | |`+15+` |Integer
-|z grid points | | |`+15+` |Integer
-|Number of points | | |`+400+` |Integer
+|[[plot-arrow-field-positioning]]Placement | | |Grid points |Grid points, Random points
+|[[plot-arrow-field-xg]]x grid points | | |`+15+` |Integer
+|[[plot-arrow-field-yg]]y grid points | | |`+15+` |Integer
+|[[plot-arrow-field-zg]]z grid points | | |`+15+` |Integer
+|[[plot-arrow-field-npts]]Number of points | | |`+400+` |Integer
 5+h|Coloring and Style
-|Arrow length | | |Proportional |Proportional, Normalized
-|Automatic scale | | |On |Check box
-|Scale factor | | |`+1+` |Text
-|Color | | |Red |Red, Black, Blue, Color by magnitude
+|[[plot-arrow-field-arrowlen]]Arrow length | | |Proportional |Proportional, Normalized
+|[[plot-arrow-field-scale_auto]]Automatic scale | | |On |Check box
+|[[plot-arrow-field-scale]]Scale factor | | |`+1+` |Text
+|[[plot-arrow-field-color]]Color | | |Red |Red, Black, Blue, Color by magnitude
 |===
 
 [#plot-streamline]
@@ -326,17 +326,17 @@ Results ribbon
 |===
 |Setting |Symbol |Unit |Default |Choices / type
 5+h|Data
-|Dataset | | |`+fromparent+` |Dataset
+|[[plot-streamline-field-data]]Dataset | | |`+fromparent+` |Dataset
 5+h|Expression
-|Vector expression | | | |Vector expression
+|[[plot-streamline-field-expr]]Vector expression | | | |Vector expression
 5+h|Streamline Positioning
-|Positioning | | |Uniform density |Uniform density, Magnitude controlled, Start point controlled (selected boundaries)
-|Number of streamlines | | |`+40+` |Integer
+|[[plot-streamline-field-positioning]]Positioning | | |Uniform density |Uniform density, Magnitude controlled, Start point controlled (selected boundaries)
+|[[plot-streamline-field-nseeds]]Number of streamlines | | |`+40+` |Integer
 5+h|Coloring and Style
-|Line type | | |Line |Line, Tube, Ribbon
-|Width / radius (fraction of model size) | | |`+0.004+` |Text
-|Color table | | |RainbowLight |RainbowLight, Rainbow, ThermalLight, Thermal, Wave, WaveLight, Cyclic, GrayScale, Traffic, Viridis, Cividis, Plasma, Magma, Jupiter, Prism
-|Line type: tube | | |Off |Check box
+|[[plot-streamline-field-ltype]]Line type | | |Line |Line, Tube, Ribbon
+|[[plot-streamline-field-width]]Width / radius (fraction of model size) | | |`+0.004+` |Text
+|[[plot-streamline-field-cmap]]Color table | | |RainbowLight |RainbowLight, Rainbow, ThermalLight, Thermal, Wave, WaveLight, Cyclic, GrayScale, Traffic, Viridis, Cividis, Plasma, Magma, Jupiter, Prism
+|[[plot-streamline-field-tube]]Line type: tube | | |Off |Check box
 |===
 
 [#plot-mesh]
@@ -348,9 +348,9 @@ Results ribbon
 |===
 |Setting |Symbol |Unit |Default |Choices / type
 5+h|Data
-|Dataset | | |`+fromparent+` |Dataset
+|[[plot-mesh-field-data]]Dataset | | |`+fromparent+` |Dataset
 5+h|Coloring and Style
-|Color by element quality | | |Off |Check box
+|[[plot-mesh-field-quality]]Color by element quality | | |Off |Check box
 |===
 
 [#plot-line]
@@ -362,14 +362,14 @@ Results ribbon
 |===
 |Setting |Symbol |Unit |Default |Choices / type
 5+h|Data
-|Dataset | | |`+fromparent+` |Dataset
+|[[plot-line-field-data]]Dataset | | |`+fromparent+` |Dataset
 5+h|Expression
-|Expression (empty = uniform color) | | | |Result expression
+|[[plot-line-field-expr]]Expression (empty = uniform color) | | | |Result expression
 5+h|Coloring and Style
-|Line type | | |Line |Line, Tube
-|Tube radius (fraction of model size) | | |`+0.003+` |Text
-|Color table | | |RainbowLight |RainbowLight, Rainbow, ThermalLight, Thermal, Wave, WaveLight, Cyclic, GrayScale, Traffic, Viridis, Cividis, Plasma, Magma, Jupiter, Prism
-|Color | | |Black |Black, Gray, Blue
+|[[plot-line-field-ltype]]Line type | | |Line |Line, Tube
+|[[plot-line-field-radius]]Tube radius (fraction of model size) | | |`+0.003+` |Text
+|[[plot-line-field-cmap]]Color table | | |RainbowLight |RainbowLight, Rainbow, ThermalLight, Thermal, Wave, WaveLight, Cyclic, GrayScale, Traffic, Viridis, Cividis, Plasma, Magma, Jupiter, Prism
+|[[plot-line-field-color]]Color | | |Black |Black, Gray, Blue
 |===
 
 [#plot-annotation]
@@ -381,15 +381,15 @@ Results ribbon
 |===
 |Setting |Symbol |Unit |Default |Choices / type
 5+h|Annotation
-|Text +
+|[[plot-annotation-field-text]]Text +
 _eval(expression[, unit]) is replaced by the value at the position_ | | |`+T = eval(T, K)+` |Text
 5+h|Position
-|x | |length unit |`+0+` |Expression
-|y | |length unit |`+0+` |Expression
-|z | |length unit |`+0+` |Expression
+|[[plot-annotation-field-x]]x | |length unit |`+0+` |Expression
+|[[plot-annotation-field-y]]y | |length unit |`+0+` |Expression
+|[[plot-annotation-field-z]]z | |length unit |`+0+` |Expression
 5+h|Coloring and Style
-|Show point | | |On |Check box
-|Precision | | |`+4+` |Integer
+|[[plot-annotation-field-point]]Show point | | |On |Check box
+|[[plot-annotation-field-precision]]Precision | | |`+4+` |Integer
 |===
 
 [#plot-deform]
@@ -401,10 +401,10 @@ Results ribbon
 |===
 |Setting |Symbol |Unit |Default |Choices / type
 5+h|Expression
-|Vector expression (e.g. disp, or 0, -50[mm]) | | |`+disp+` |Vector expression
+|[[plot-deform-field-expr]]Vector expression (e.g. disp, or 0, -50[mm]) | | |`+disp+` |Vector expression
 5+h|Scale
-|Automatic scale factor | | |On |Check box
-|Scale factor | | |`+1+` |Text
+|[[plot-deform-field-scale_auto]]Automatic scale factor | | |On |Check box
+|[[plot-deform-field-scale]]Scale factor | | |`+1+` |Text
 |===
 
 [#plot-selection]
@@ -416,7 +416,7 @@ Selection: Boundaries · Results ribbon
 |===
 |Setting |Symbol |Unit |Default |Choices / type
 5+h|Selection
-|Geometric entity level | | |Boundary |Domain, Boundary, Edge
+|[[plot-selection-field-level]]Geometric entity level | | |Boundary |Domain, Boundary, Edge
 |===
 
 [#plot-colorexpr]
@@ -428,11 +428,11 @@ Results ribbon
 |===
 |Setting |Symbol |Unit |Default |Choices / type
 5+h|Expression
-|Expression | | | |Result expression
-|Unit | | | |Unit
+|[[plot-colorexpr-field-expr]]Expression | | | |Result expression
+|[[plot-colorexpr-field-unit]]Unit | | | |Unit
 5+h|Coloring and Style
-|Color table | | |RainbowLight |RainbowLight, Rainbow, ThermalLight, Thermal, Wave, WaveLight, Cyclic, GrayScale, Traffic, Viridis, Cividis, Plasma, Magma, Jupiter, Prism
-|Color legend | | |On |Check box
+|[[plot-colorexpr-field-cmap]]Color table | | |RainbowLight |RainbowLight, Rainbow, ThermalLight, Thermal, Wave, WaveLight, Cyclic, GrayScale, Traffic, Viridis, Cividis, Plasma, Magma, Jupiter, Prism
+|[[plot-colorexpr-field-colorleg]]Color legend | | |On |Check box
 |===
 
 [#plot-linegraph]
@@ -446,20 +446,20 @@ Selection: Boundaries · Results ribbon
 |===
 |Setting |Symbol |Unit |Default |Choices / type
 5+h|Data
-|Dataset | | | |Dataset
+|[[plot-linegraph-field-data]]Dataset | | | |Dataset
 5+h|y-Axis Data
-|y-axis expression | | | |Result expression
-|Unit | | | |Unit
+|[[plot-linegraph-field-expr]]y-axis expression | | | |Result expression
+|[[plot-linegraph-field-unit]]Unit | | | |Unit
 5+h|x-Axis Data
-|x-axis parameter | | |Arc length |Arc length, x, y, z
+|[[plot-linegraph-field-xaxis]]x-axis parameter | | |Arc length |Arc length, x, y, z
 5+h|Coloring and Style
-|Line style | | |Solid |Solid, Dashed, Dotted, Dash-dot, None
-|Width | | |`+1.6+` |Text
-|Color | | |Cycle |Cycle, Black, Blue, Red, Green, Magenta, Cyan, Orange, Gray
-|Marker | | |None |None, Circle, Plus sign, Asterisk, Square, Triangle, Cross, Diamond
-|Number of markers | | |`+10+` |Integer
+|[[plot-linegraph-field-lstyle]]Line style | | |Solid |Solid, Dashed, Dotted, Dash-dot, None
+|[[plot-linegraph-field-lwidth]]Width | | |`+1.6+` |Text
+|[[plot-linegraph-field-lcolor]]Color | | |Cycle |Cycle, Black, Blue, Red, Green, Magenta, Cyan, Orange, Gray
+|[[plot-linegraph-field-marker]]Marker | | |None |None, Circle, Plus sign, Asterisk, Square, Triangle, Cross, Diamond
+|[[plot-linegraph-field-nmarkers]]Number of markers | | |`+10+` |Integer
 5+h|Legends
-|Legend | | | |Text
+|[[plot-linegraph-field-legend_text]]Legend | | | |Text
 |===
 
 [#plot-globalgraph]
@@ -471,21 +471,21 @@ Results ribbon
 |===
 |Setting |Symbol |Unit |Default |Choices / type
 5+h|Data
-|Dataset | | | |Dataset
+|[[plot-globalgraph-field-data]]Dataset | | | |Dataset
 5+h|y-Axis Data
-|Expression (global, e.g. aveop1(T), or a field to reduce) | | | |Result expression
-|Reduction | | |Maximum |Global (scalar expression), Maximum, Minimum, Average, At point
-|x | | |`+0+` |Text
-|y | | |`+0+` |Text
-|z | | |`+0+` |Text
+|[[plot-globalgraph-field-expr]]Expression (global, e.g. aveop1(T), or a field to reduce) | | | |Result expression
+|[[plot-globalgraph-field-reduce]]Reduction | | |Maximum |Global (scalar expression), Maximum, Minimum, Average, At point
+|[[plot-globalgraph-field-px]]x | | |`+0+` |Text
+|[[plot-globalgraph-field-py]]y | | |`+0+` |Text
+|[[plot-globalgraph-field-pz]]z | | |`+0+` |Text
 5+h|Coloring and Style
-|Line style | | |Solid |Solid, Dashed, Dotted, Dash-dot, None
-|Width | | |`+1.6+` |Text
-|Color | | |Cycle |Cycle, Black, Blue, Red, Green, Magenta, Cyan, Orange, Gray
-|Marker | | |None |None, Circle, Plus sign, Asterisk, Square, Triangle, Cross, Diamond
-|Number of markers | | |`+10+` |Integer
+|[[plot-globalgraph-field-lstyle]]Line style | | |Solid |Solid, Dashed, Dotted, Dash-dot, None
+|[[plot-globalgraph-field-lwidth]]Width | | |`+1.6+` |Text
+|[[plot-globalgraph-field-lcolor]]Color | | |Cycle |Cycle, Black, Blue, Red, Green, Magenta, Cyan, Orange, Gray
+|[[plot-globalgraph-field-marker]]Marker | | |None |None, Circle, Plus sign, Asterisk, Square, Triangle, Cross, Diamond
+|[[plot-globalgraph-field-nmarkers]]Number of markers | | |`+10+` |Integer
 5+h|Legends
-|Legend | | | |Text
+|[[plot-globalgraph-field-legend_text]]Legend | | | |Text
 |===
 
 [#plot-pointgraph]
@@ -497,18 +497,18 @@ Results ribbon
 |===
 |Setting |Symbol |Unit |Default |Choices / type
 5+h|Data
-|Dataset (Cut Point) | | | |Dataset
+|[[plot-pointgraph-field-data]]Dataset (Cut Point) | | | |Dataset
 5+h|y-Axis Data
-|y-axis expression | | | |Result expression
-|Unit | | | |Unit
+|[[plot-pointgraph-field-expr]]y-axis expression | | | |Result expression
+|[[plot-pointgraph-field-unit]]Unit | | | |Unit
 5+h|Coloring and Style
-|Line style | | |Solid |Solid, Dashed, Dotted, Dash-dot, None
-|Width | | |`+1.6+` |Text
-|Color | | |Cycle |Cycle, Black, Blue, Red, Green, Magenta, Cyan, Orange, Gray
-|Marker | | |None |None, Circle, Plus sign, Asterisk, Square, Triangle, Cross, Diamond
-|Number of markers | | |`+10+` |Integer
+|[[plot-pointgraph-field-lstyle]]Line style | | |Solid |Solid, Dashed, Dotted, Dash-dot, None
+|[[plot-pointgraph-field-lwidth]]Width | | |`+1.6+` |Text
+|[[plot-pointgraph-field-lcolor]]Color | | |Cycle |Cycle, Black, Blue, Red, Green, Magenta, Cyan, Orange, Gray
+|[[plot-pointgraph-field-marker]]Marker | | |None |None, Circle, Plus sign, Asterisk, Square, Triangle, Cross, Diamond
+|[[plot-pointgraph-field-nmarkers]]Number of markers | | |`+10+` |Integer
 5+h|Legends
-|Legend | | | |Text
+|[[plot-pointgraph-field-legend_text]]Legend | | | |Text
 |===
 
 [#plot-tablegraph]
@@ -520,17 +520,17 @@ Results ribbon
 |===
 |Setting |Symbol |Unit |Default |Choices / type
 5+h|Data
-|Table | | | |Table
-|x-axis data (column, 1-based; 0 = row index) | | |`+1+` |Integer
-|Plot columns (comma-separated, empty = all others) | | | |Text
+|[[plot-tablegraph-field-table]]Table | | | |Table
+|[[plot-tablegraph-field-xcol]]x-axis data (column, 1-based; 0 = row index) | | |`+1+` |Integer
+|[[plot-tablegraph-field-ycols]]Plot columns (comma-separated, empty = all others) | | | |Text
 5+h|Coloring and Style
-|Line style | | |Solid |Solid, Dashed, Dotted, Dash-dot, None
-|Width | | |`+1.6+` |Text
-|Color | | |Cycle |Cycle, Black, Blue, Red, Green, Magenta, Cyan, Orange, Gray
-|Marker | | |None |None, Circle, Plus sign, Asterisk, Square, Triangle, Cross, Diamond
-|Number of markers | | |`+10+` |Integer
+|[[plot-tablegraph-field-lstyle]]Line style | | |Solid |Solid, Dashed, Dotted, Dash-dot, None
+|[[plot-tablegraph-field-lwidth]]Width | | |`+1.6+` |Text
+|[[plot-tablegraph-field-lcolor]]Color | | |Cycle |Cycle, Black, Blue, Red, Green, Magenta, Cyan, Orange, Gray
+|[[plot-tablegraph-field-marker]]Marker | | |None |None, Circle, Plus sign, Asterisk, Square, Triangle, Cross, Diamond
+|[[plot-tablegraph-field-nmarkers]]Number of markers | | |`+10+` |Integer
 5+h|Legends
-|Legend | | | |Text
+|[[plot-tablegraph-field-legend_text]]Legend | | | |Text
 |===
 
 [#plot-radiation]
@@ -544,34 +544,34 @@ Results ribbon
 |===
 |Setting |Symbol |Unit |Default |Choices / type
 5+h|Data
-|Dataset | | |`+fromparent+` |Dataset
+|[[plot-radiation-field-data]]Dataset | | |`+fromparent+` |Dataset
 5+h|Expression
-|Expression | | |`+acpr.efc1.Lp_pext+` |Result expression
-|Unit | | | |Unit
+|[[plot-radiation-field-expr]]Expression | | |`+acpr.efc1.Lp_pext+` |Result expression
+|[[plot-radiation-field-unit]]Unit | | | |Unit
 5+h|Evaluation
-|Center, x | |length unit |`+0+` |Expression
-|Center, y | |length unit |`+0+` |Expression
-|Center, z | |length unit |`+0+` |Expression
-|Evaluation distance +
+|[[plot-radiation-field-xc]]Center, x | |length unit |`+0+` |Expression
+|[[plot-radiation-field-yc]]Center, y | |length unit |`+0+` |Expression
+|[[plot-radiation-field-zc]]Center, z | |length unit |`+0+` |Expression
+|[[plot-radiation-field-radius]]Evaluation distance +
 _Distance from the center (COMSOL: Evaluation distance from origin)_ | |length unit |`+1[m]+` |Expression
-|Plane +
+|[[plot-radiation-field-plane]]Plane +
 _Axisymmetric models: the rz half plane_ | | |xz-plane (angle from x toward z) |xz-plane (angle from x toward z), xy-plane (angle from x toward y), yz-plane (angle from y toward z)
-|Number of angles | | |`+181+` |Integer
-|Start angle | |`+deg+` |`+-90+` |Expression
-|End angle | |`+deg+` |`+90+` |Expression
-|Normalization | | |None |None, Maximum = 0 dB (or 1)
-|Dynamic range (3D pattern) +
+|[[plot-radiation-field-npts]]Number of angles | | |`+181+` |Integer
+|[[plot-radiation-field-a0]]Start angle | |`+deg+` |`+-90+` |Expression
+|[[plot-radiation-field-a1]]End angle | |`+deg+` |`+90+` |Expression
+|[[plot-radiation-field-normalize]]Normalization | | |None |None, Maximum = 0 dB (or 1)
+|[[plot-radiation-field-range]]Dynamic range (3D pattern) +
 _Values more than this below the maximum are drawn at the center_ | | |`+40+` |Text
 5+h|Data
-|Parameter values (indices from 1, empty = current) | | | |Text
+|[[plot-radiation-field-params]]Parameter values (indices from 1, empty = current) | | | |Text
 5+h|Coloring and Style
-|Line style | | |Solid |Solid, Dashed, Dotted, Dash-dot, None
-|Width | | |`+1.6+` |Text
-|Color | | |Cycle |Cycle, Black, Blue, Red, Green, Magenta, Cyan, Orange, Gray
-|Marker | | |None |None, Circle, Plus sign, Asterisk, Square, Triangle, Cross, Diamond
-|Number of markers | | |`+10+` |Integer
+|[[plot-radiation-field-lstyle]]Line style | | |Solid |Solid, Dashed, Dotted, Dash-dot, None
+|[[plot-radiation-field-lwidth]]Width | | |`+1.6+` |Text
+|[[plot-radiation-field-lcolor]]Color | | |Cycle |Cycle, Black, Blue, Red, Green, Magenta, Cyan, Orange, Gray
+|[[plot-radiation-field-marker]]Marker | | |None |None, Circle, Plus sign, Asterisk, Square, Triangle, Cross, Diamond
+|[[plot-radiation-field-nmarkers]]Number of markers | | |`+10+` |Integer
 5+h|Legends
-|Legend | | | |Text
+|[[plot-radiation-field-legend_text]]Legend | | | |Text
 |===
 
 [#plot-directivity]
@@ -585,27 +585,27 @@ Results ribbon
 |===
 |Setting |Symbol |Unit |Default |Choices / type
 5+h|Data
-|Dataset | | | |Dataset
+|[[plot-directivity-field-data]]Dataset | | | |Dataset
 5+h|Expression
-|Expression | | |`+acpr.efc1.Lp_pext+` |Result expression
+|[[plot-directivity-field-expr]]Expression | | |`+acpr.efc1.Lp_pext+` |Result expression
 5+h|Evaluation
-|Center, x | |length unit |`+0+` |Expression
-|Center, y | |length unit |`+0+` |Expression
-|Center, z | |length unit |`+0+` |Expression
-|Evaluation distance +
+|[[plot-directivity-field-xc]]Center, x | |length unit |`+0+` |Expression
+|[[plot-directivity-field-yc]]Center, y | |length unit |`+0+` |Expression
+|[[plot-directivity-field-zc]]Center, z | |length unit |`+0+` |Expression
+|[[plot-directivity-field-radius]]Evaluation distance +
 _Distance from the center (COMSOL: Evaluation distance from origin)_ | |length unit |`+1[m]+` |Expression
-|Plane +
+|[[plot-directivity-field-plane]]Plane +
 _Axisymmetric models: the rz half plane_ | | |xz-plane (angle from x toward z) |xz-plane (angle from x toward z), xy-plane (angle from x toward y), yz-plane (angle from y toward z)
-|Number of angles | | |`+181+` |Integer
-|Start angle (from the axis) | |`+deg+` |`+-90+` |Expression
-|End angle | |`+deg+` |`+90+` |Expression
-|Reference axis +
+|[[plot-directivity-field-npts]]Number of angles | | |`+181+` |Integer
+|[[plot-directivity-field-a0]]Start angle (from the axis) | |`+deg+` |`+-90+` |Expression
+|[[plot-directivity-field-a1]]End angle | |`+deg+` |`+90+` |Expression
+|[[plot-directivity-field-axis]]Reference axis +
 _Angle 0 points along this axis_ | | |+z |+z, +x, +y
-|Normalization | | |On-axis value = 0 dB |On-axis value = 0 dB, Maximum = 0 dB, None
+|[[plot-directivity-field-normalize]]Normalization | | |On-axis value = 0 dB |On-axis value = 0 dB, Maximum = 0 dB, None
 5+h|Coloring and Style
-|Contour levels | | |`+13+` |Integer
-|Color table | | |RainbowLight |RainbowLight, Rainbow, ThermalLight, Thermal, Wave, WaveLight, Cyclic, GrayScale, Traffic, Viridis, Cividis, Plasma, Magma, Jupiter, Prism
-|Logarithmic frequency axis | | |On |Check box
+|[[plot-directivity-field-levels]]Contour levels | | |`+13+` |Integer
+|[[plot-directivity-field-cmap]]Color table | | |RainbowLight |RainbowLight, Rainbow, ThermalLight, Thermal, Wave, WaveLight, Cyclic, GrayScale, Traffic, Viridis, Cividis, Plasma, Magma, Jupiter, Prism
+|[[plot-directivity-field-flog]]Logarithmic frequency axis | | |On |Check box
 |===
 
 [#plot-polar]
@@ -617,25 +617,25 @@ Results ribbon
 |===
 |Setting |Symbol |Unit |Default |Choices / type
 5+h|Data
-|Dataset | | | |Dataset
+|[[plot-polar-field-data]]Dataset | | | |Dataset
 5+h|r-Axis Data
-|Radius expression | | | |Result expression
-|Unit | | | |Unit
+|[[plot-polar-field-expr]]Radius expression | | | |Result expression
+|[[plot-polar-field-unit]]Unit | | | |Unit
 5+h|Evaluation Circle
-|Center, x | |length unit |`+0+` |Expression
-|Center, y | |length unit |`+0+` |Expression
-|Radius | |length unit |`+1+` |Expression
-|Start angle | |`+deg+` |`+0+` |Expression
-|End angle | |`+deg+` |`+360+` |Expression
-|Points | | |`+181+` |Integer
+|[[plot-polar-field-xc]]Center, x | |length unit |`+0+` |Expression
+|[[plot-polar-field-yc]]Center, y | |length unit |`+0+` |Expression
+|[[plot-polar-field-radius]]Radius | |length unit |`+1+` |Expression
+|[[plot-polar-field-a0]]Start angle | |`+deg+` |`+0+` |Expression
+|[[plot-polar-field-a1]]End angle | |`+deg+` |`+360+` |Expression
+|[[plot-polar-field-npts]]Points | | |`+181+` |Integer
 5+h|Data
-|Parameter values (indices from 1, empty = current) | | | |Text
+|[[plot-polar-field-params]]Parameter values (indices from 1, empty = current) | | | |Text
 5+h|Coloring and Style
-|Line style | | |Solid |Solid, Dashed, Dotted, Dash-dot, None
-|Width | | |`+1.6+` |Text
-|Color | | |Cycle |Cycle, Black, Blue, Red, Green, Magenta, Cyan, Orange, Gray
-|Marker | | |None |None, Circle, Plus sign, Asterisk, Square, Triangle, Cross, Diamond
-|Number of markers | | |`+10+` |Integer
+|[[plot-polar-field-lstyle]]Line style | | |Solid |Solid, Dashed, Dotted, Dash-dot, None
+|[[plot-polar-field-lwidth]]Width | | |`+1.6+` |Text
+|[[plot-polar-field-lcolor]]Color | | |Cycle |Cycle, Black, Blue, Red, Green, Magenta, Cyan, Orange, Gray
+|[[plot-polar-field-marker]]Marker | | |None |None, Circle, Plus sign, Asterisk, Square, Triangle, Cross, Diamond
+|[[plot-polar-field-nmarkers]]Number of markers | | |`+10+` |Integer
 5+h|Legends
-|Legend | | | |Text
+|[[plot-polar-field-legend_text]]Legend | | | |Text
 |===

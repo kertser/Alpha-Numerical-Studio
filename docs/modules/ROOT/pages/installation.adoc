@@ -1,11 +1,11 @@
 = Installation
-:description: Install Alpha-Numerical Studio and the Elmer FEM solver on Windows, macOS or Linux.
+:description: Install from source and configure external solvers.
 
-Alpha-Numerical Studio 0.1.0-dev is available from source. Linux x86-64 was exercised for this transition. The inherited Windows and macOS packaging recipes remain available for qualification.
+Alpha-Numerical Studio 0.1.0-dev is available from source. Linux and Windows are exercised by source and candidate packaging checks. Public binary distribution is pending release qualification. macOS recipes are available for evaluation. See xref:packaging.adoc[Native package candidates].
 
 == Install from source
 
-Use Python 3.10 or newer and a working OpenGL driver. On Linux, install GCC with OpenMP for Ray Tracing.
+Use Python 3.10 or newer and a working OpenGL driver. On Linux, install GCC with OpenMP for Ray Tracing. The following commands use a Linux shell.
 
 [source,bash]
 ----
@@ -16,10 +16,19 @@ python -m venv .venv
 .venv/bin/alpha-numerical-studio
 ----
 
+On Windows, run the equivalent commands using PowerShell from the cloned repository.
+
+[source,powershell]
+----
+py -3.12 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install .
+.\.venv\Scripts\python.exe -m elmerstudio
+----
+
 The existing launch scripts and `python -m elmerstudio` remain available. See xref:alpha-migration.adoc[Moving from ElmerStudio] for library migration and existing solver selection.
 
 [#install-elmer]
-== 2. Elmer
+== Elmer
 
 Alpha-Numerical Studio can use an existing Elmer or install a verified, approved portable archive in its per-user store. Open menu:File[Solver Manager] to inspect and select installations. Run `alpha-numerical-solvers install elmer --download` to explicitly authorize the pinned download from https://github.com/AltElmer/elmer-portable[AltElmer/elmer-portable]. See xref:solver-manager.adoc[Solver Manager] for profile and offline installation commands.
 
@@ -35,9 +44,10 @@ To use another Elmer instead (an MPI build, a newer release, your own build):
 |===
 |System |Where to get Elmer
 |Windows |Download the installer from the https://www.nic.funet.fi/pub/sci/physics/elmer/bin/windows/[CSC download area] and install it with the default options. Alpha-Numerical Studio looks in `C:\Program Files\Elmer*`.
-|Ubuntu, Debian |Add the official PPA, then install: +
+|Ubuntu |For a supported Ubuntu release, add the Elmer CSC Ubuntu PPA and install: +
 `sudo add-apt-repository ppa:elmer-csc-ubuntu/elmer-csc-ppa` +
 `sudo apt update && sudo apt install elmerfem-csc`
+|Debian |Select a matching portable Elmer archive or an existing Debian-compatible Elmer build through Solver Manager.
 |macOS |Homebrew or a build from source. Alpha-Numerical Studio looks in `/Applications/Elmer*`, `/opt/homebrew/opt/elmer`, `/usr/local/opt/elmer` and `/usr/local`.
 |Any |A from-source build tree of https://github.com/ElmerCSC/elmerfem[elmerfem] can be selected directly (see below).
 |===
@@ -58,9 +68,9 @@ To solve on several cores, set _Number of MPI processes_ on a *Study* node. This
 * Linux: an MPI build of Elmer, for example the Ubuntu PPA's `elmerfem-csc`, with the MPI it was built with (Open MPI).
 * macOS: Elmer built with MPI, and Open MPI or MPICH from Homebrew or MacPorts.
 
-If a study runs serially although you asked for several processes, the Messages window says what was missing. See xref:user-guide:studies.adoc#_parallel_computing[Parallel computing].
+If a study runs serially although you asked for several processes, the Messages window says what was missing. See xref:user-guide:studies.adoc#parallel-computing[Parallel computing].
 
-== 3. Check that everything works
+== Check the installation
 
 . Start Alpha-Numerical Studio. The *New* window opens.
 . Choose an Application Library example, for example *Heat sink*. Or later, from menu:File[Application Libraries].

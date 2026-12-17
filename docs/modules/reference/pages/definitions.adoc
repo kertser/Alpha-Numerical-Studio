@@ -17,7 +17,7 @@ No settings.
 |===
 |Setting |Symbol |Unit |Default |Choices / type
 5+h|Physical Constants
-|Physical Constants | | | |Table (columns: Name, Value, Description)
+|[[constants-field-values]]Physical Constants | | | |Table (columns: Name, Value, Description)
 |===
 
 [#params]
@@ -27,7 +27,7 @@ No settings.
 |===
 |Setting |Symbol |Unit |Default |Choices / type
 5+h|Parameters
-|Parameters | | | |Table (columns: Name, Expression, Value, Description)
+|[[params-field-table]]Parameters | | | |Table (columns: Name, Expression, Value, Description)
 |===
 
 [#func-analytic]
@@ -37,9 +37,9 @@ No settings.
 |===
 |Setting |Symbol |Unit |Default |Choices / type
 5+h|Definition
-|Function name | | |`+an1+` |Text
-|Expression | | |`+x+` |Text
-|Arguments +
+|[[func-analytic-field-fname]]Function name | | |`+an1+` |Text
+|[[func-analytic-field-expr]]Expression | | |`+x+` |Text
+|[[func-analytic-field-args]]Arguments +
 _Comma-separated argument names_ | | |`+x+` |Text
 |===
 
@@ -50,8 +50,8 @@ _Comma-separated argument names_ | | |`+x+` |Text
 |===
 |Setting |Symbol |Unit |Default |Choices / type
 5+h|Definition
-|Function name | | |`+int1+` |Text
-|Definition | | | |Table (columns: t, f(t))
+|[[func-interp-field-fname]]Function name | | |`+int1+` |Text
+|[[func-interp-field-table]]Definition | | | |Table (columns: t, f(t))
 |===
 
 [#definitions]
@@ -70,9 +70,9 @@ Selection: Domains (all by default)
 |===
 |Setting |Symbol |Unit |Default |Choices / type
 5+h|Operator Name
-|Operator name | | | |Text
+|[[cpl-average-field-opname]]Operator name | | | |Text
 5+h|Source Selection
-|Geometric entity level | | |Domain |Domain, Boundary, Point
+|[[cpl-average-field-level]]Geometric entity level | | |Domain |Domain, Boundary, Point
 |===
 
 [#cpl-integration]
@@ -86,9 +86,9 @@ Selection: Domains (all by default)
 |===
 |Setting |Symbol |Unit |Default |Choices / type
 5+h|Operator Name
-|Operator name | | | |Text
+|[[cpl-integration-field-opname]]Operator name | | | |Text
 5+h|Source Selection
-|Geometric entity level | | |Domain |Domain, Boundary, Point
+|[[cpl-integration-field-level]]Geometric entity level | | |Domain |Domain, Boundary, Point
 |===
 
 [#cpl-maximum]
@@ -102,9 +102,9 @@ Selection: Domains (all by default)
 |===
 |Setting |Symbol |Unit |Default |Choices / type
 5+h|Operator Name
-|Operator name | | | |Text
+|[[cpl-maximum-field-opname]]Operator name | | | |Text
 5+h|Source Selection
-|Geometric entity level | | |Domain |Domain, Boundary, Point
+|[[cpl-maximum-field-level]]Geometric entity level | | |Domain |Domain, Boundary, Point
 |===
 
 [#cpl-minimum]
@@ -118,9 +118,9 @@ Selection: Domains (all by default)
 |===
 |Setting |Symbol |Unit |Default |Choices / type
 5+h|Operator Name
-|Operator name | | | |Text
+|[[cpl-minimum-field-opname]]Operator name | | | |Text
 5+h|Source Selection
-|Geometric entity level | | |Domain |Domain, Boundary, Point
+|[[cpl-minimum-field-level]]Geometric entity level | | |Domain |Domain, Boundary, Point
 |===
 
 [#variables]
@@ -130,7 +130,7 @@ Selection: Domains (all by default)
 |===
 |Setting |Symbol |Unit |Default |Choices / type
 5+h|Variables
-|Variables | | | |Table (columns: Name, Expression, Description)
+|[[variables-field-table]]Variables | | | |Table (columns: Name, Expression, Description)
 |===
 
 [#probe-domain]
@@ -144,11 +144,11 @@ Selection: Domains (all by default)
 |===
 |Setting |Symbol |Unit |Default |Choices / type
 5+h|Probe Settings
-|Type | | |Average |Average, Maximum, Minimum, Integral
+|[[probe-domain-field-ptype]]Type | | |Average |Average, Maximum, Minimum, Integral
 5+h|Expression
-|Expression | | | |Result expression
-|Unit | | | |Unit
-|Description | | | |Text
+|[[probe-domain-field-expr]]Expression | | | |Result expression
+|[[probe-domain-field-unit]]Unit | | | |Unit
+|[[probe-domain-field-descr]]Description | | | |Text
 |===
 
 [#probe-boundary]
@@ -162,11 +162,11 @@ Selection: Boundaries (all by default)
 |===
 |Setting |Symbol |Unit |Default |Choices / type
 5+h|Probe Settings
-|Type | | |Average |Average, Maximum, Minimum, Integral
+|[[probe-boundary-field-ptype]]Type | | |Average |Average, Maximum, Minimum, Integral
 5+h|Expression
-|Expression | | | |Result expression
-|Unit | | | |Unit
-|Description | | | |Text
+|[[probe-boundary-field-expr]]Expression | | | |Result expression
+|[[probe-boundary-field-unit]]Unit | | | |Unit
+|[[probe-boundary-field-descr]]Description | | | |Text
 |===
 
 [#probe-point]
@@ -178,13 +178,13 @@ An expression at a point of the geometry, at every output time or parameter valu
 |===
 |Setting |Symbol |Unit |Default |Choices / type
 5+h|Point Selection
-|x | |length unit |`+0+` |Expression
-|y | |length unit |`+0+` |Expression
-|z | |length unit |`+0+` |Expression
+|[[probe-point-field-x]]x | |length unit |`+0+` |Expression
+|[[probe-point-field-y]]y | |length unit |`+0+` |Expression
+|[[probe-point-field-z]]z | |length unit |`+0+` |Expression
 5+h|Expression
-|Expression | | | |Result expression
-|Unit | | | |Unit
-|Description | | | |Text
+|[[probe-point-field-expr]]Expression | | | |Result expression
+|[[probe-point-field-unit]]Unit | | | |Unit
+|[[probe-point-field-descr]]Description | | | |Text
 |===
 
 [#probe-global]
@@ -196,7 +196,7 @@ A scalar expression (a coupling operator such as aveop1(T), a parameter expressi
 |===
 |Setting |Symbol |Unit |Default |Choices / type
 5+h|Expression
-|Expression | | | |Result expression
-|Unit | | | |Unit
-|Description | | | |Text
+|[[probe-global-field-expr]]Expression | | | |Result expression
+|[[probe-global-field-unit]]Unit | | | |Unit
+|[[probe-global-field-descr]]Description | | | |Text
 |===

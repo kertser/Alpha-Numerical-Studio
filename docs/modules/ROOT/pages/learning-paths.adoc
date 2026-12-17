@@ -1,0 +1,29 @@
+= Learning paths
+:description: Guided paths for first-time users, experienced modelers, and engineers checking numerical results.
+
+== First simulation
+
+. xref:installation.adoc[Install the application] and check Elmer in xref:solver-manager.adoc[Solver Manager].
+. Complete the xref:quick-start.adoc[copper bar walkthrough]. Compare temperature and heat flux with the steady one-dimensional reference.
+. Open the xref:model-gallery.adoc#heat-sink[heat sink], check the material and boundaries, and inspect the converged field and reported units.
+. Save a separate .esm before changing the model. Record the solver profile and discretization when comparing runs.
+
+== Experienced modeler
+
+. Use the xref:comsol-users.adoc[concept map] to find corresponding model-building operations.
+. Choose the xref:tutorials:busbar.adoc[coupled busbar tutorial] or the xref:user-guide:openfoam.adoc[OpenFOAM workflow].
+. Press kbd:[F1] on the Model Builder node or its focused Settings field to look up definitions in the matching xref:offline.adoc[offline manual].
+. Verify conservation and test at least one changed input before relying on the result.
+
+== Transport and exposure
+
+. Start with the xref:science-lab.adoc#channel[developed channel] and xref:science-lab.adoc#beer-lambert[absorbing slab]. The examples isolate flow and absorption before they are coupled.
+. Follow xref:user-guide:particle-tracing.adoc[particle tracing] to choose an inlet release and interpret residence times.
+. Follow xref:user-guide:optical-spectral-workflow.adoc[spectral transport] to choose wavelength bins, material coefficients and source power.
+. Use xref:user-guide:optical-dose.adoc[dose analysis] to separate absorbed energy density, surface energy and path exposure. Inspect terminated and partially sampled trajectories.
+
+== Verification and scripting
+
+. Use the xref:verification-center.adoc[Verification Center] to select a comparison with the same equations, units and boundary conditions.
+. Reproduce the model with the xref:developer.adoc[CLI or Python workflow], keeping the project, solver profile and results together.
+. Record a convergence trend and the observed error. Apply a tolerance appropriate to that quantity and model.

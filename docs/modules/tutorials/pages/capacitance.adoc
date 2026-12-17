@@ -56,7 +56,7 @@ NOTE: With the constant left out, Alpha-Numerical Studio writes the SI value 8.8
 
 The file holds one solid, the air between the outer sphere and the two balls, with two spherical cavities.
 The Geometry Statistics report 1 domain and 3 boundaries: the outer sphere (the boundary with the largest area) and the two ball surfaces.
-A STEP file carries its length unit and is scaled to the unit of the geometry; see xref:user-guide:geometry.adoc#_importing_cad[Importing CAD].
+A STEP file carries its length unit and is scaled to the unit of the geometry; see xref:user-guide:geometry.adoc#importing-cad[Importing CAD].
 
 TIP: The balls are not domains, because the field is only computed in the air. A conductor is modelled by its surface and a terminal.
 

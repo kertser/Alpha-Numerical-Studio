@@ -26,9 +26,9 @@ Material properties used: Thermal conductivity (k), Density (ρ), Heat capacity 
 |===
 |Setting |Symbol |Unit |Default |Choices / type
 5+h|Discretization
-|Element order | | |Quadratic |Linear, Quadratic
+|[[physics-ht-field-disc]]Element order | | |Quadratic |Linear, Quadratic
 5+h|Elmer Solver
-|Additional Elmer solver keywords +
+|[[physics-ht-field-solver_extra]]Additional Elmer solver keywords +
 _Lines appended verbatim to this interface's Solver section in the .sif file_ | | | |Text (multi-line)
 |===
 
@@ -45,12 +45,12 @@ latexmath:[\rho C_p \frac{\partial T}{\partial t} + \nabla\cdot\mathbf{q} = Q,\q
 |===
 |Setting |Symbol |Unit |Default |Choices / type
 5+h|Heat Conduction, Solid
-|Thermal conductivity |k | |From material |From material, User defined
-|k |k |`+W/(m*K)+` |`+0+` |Expression
-|Density |ρ | |From material |From material, User defined
-|rho |ρ |`+kg/m^3+` |`+0+` |Expression
-|Heat capacity at constant pressure |Cₚ | |From material |From material, User defined
-|Cp |Cₚ |`+J/(kg*K)+` |`+0+` |Expression
+|[[ht-solid-field-k_src]]Thermal conductivity |k | |From material |From material, User defined
+|[[ht-solid-field-k]]k |k |`+W/(m*K)+` |`+0+` |Expression
+|[[ht-solid-field-rho_src]]Density |ρ | |From material |From material, User defined
+|[[ht-solid-field-rho]]rho |ρ |`+kg/m^3+` |`+0+` |Expression
+|[[ht-solid-field-Cp_src]]Heat capacity at constant pressure |Cₚ | |From material |From material, User defined
+|[[ht-solid-field-Cp]]Cp |Cₚ |`+J/(kg*K)+` |`+0+` |Expression
 |===
 
 [#ht-fluid]
@@ -64,17 +64,17 @@ latexmath:[\rho C_p \frac{\partial T}{\partial t} + \rho C_p\mathbf{u}\cdot\nabl
 |===
 |Setting |Symbol |Unit |Default |Choices / type
 5+h|Model Inputs
-|Velocity field | | |User defined |User defined, Velocity field (spf)
-|u x | |`+m/s+` |`+0+` |Expression
-|u y | |`+m/s+` |`+0+` |Expression
-|u z | |`+m/s+` |`+0+` |Expression
+|[[ht-fluid-field-usrc]]Velocity field | | |User defined |User defined, Velocity field (spf)
+|[[ht-fluid-field-ux]]u x | |`+m/s+` |`+0+` |Expression
+|[[ht-fluid-field-uy]]u y | |`+m/s+` |`+0+` |Expression
+|[[ht-fluid-field-uz]]u z | |`+m/s+` |`+0+` |Expression
 5+h|Heat Convection
-|Thermal conductivity |k | |From material |From material, User defined
-|k |k |`+W/(m*K)+` |`+0+` |Expression
-|Density |ρ | |From material |From material, User defined
-|rho |ρ |`+kg/m^3+` |`+0+` |Expression
-|Heat capacity at constant pressure |Cₚ | |From material |From material, User defined
-|Cp |Cₚ |`+J/(kg*K)+` |`+0+` |Expression
+|[[ht-fluid-field-k_src]]Thermal conductivity |k | |From material |From material, User defined
+|[[ht-fluid-field-k]]k |k |`+W/(m*K)+` |`+0+` |Expression
+|[[ht-fluid-field-rho_src]]Density |ρ | |From material |From material, User defined
+|[[ht-fluid-field-rho]]rho |ρ |`+kg/m^3+` |`+0+` |Expression
+|[[ht-fluid-field-Cp_src]]Heat capacity at constant pressure |Cₚ | |From material |From material, User defined
+|[[ht-fluid-field-Cp]]Cp |Cₚ |`+J/(kg*K)+` |`+0+` |Expression
 |===
 
 [#ht-source]
@@ -88,7 +88,7 @@ latexmath:[Q = Q_0]
 |===
 |Setting |Symbol |Unit |Default |Choices / type
 5+h|Heat Source
-|General source |Q₀ |`+W/m^3+` |`+0+` |Expression
+|[[ht-source-field-Q0]]General source |Q₀ |`+W/m^3+` |`+0+` |Expression
 |===
 
 [#ht-init]
@@ -100,7 +100,7 @@ Selection: Domains (all by default) · Physics ribbon › Domains, or right-clic
 |===
 |Setting |Symbol |Unit |Default |Choices / type
 5+h|Initial Values
-|Temperature |T |`+K+` |`+293.15[K]+` |Expression
+|[[ht-init-field-T0]]Temperature |T |`+K+` |`+293.15[K]+` |Expression
 |===
 
 == Boundary features
@@ -116,7 +116,7 @@ latexmath:[T = T_0]
 |===
 |Setting |Symbol |Unit |Default |Choices / type
 5+h|Temperature
-|Temperature |T₀ |`+K+` |`+293.15[K]+` |Expression
+|[[ht-temperature-field-T0]]Temperature |T₀ |`+K+` |`+293.15[K]+` |Expression
 |===
 
 [#ht-heatflux]
@@ -130,10 +130,10 @@ latexmath:[-\mathbf{n}\cdot\mathbf{q} = q_0 + h\,(T_{ext}-T)]
 |===
 |Setting |Symbol |Unit |Default |Choices / type
 5+h|Heat Flux
-|Flux type | | |General inward heat flux |General inward heat flux, Convective heat flux
-|Heat flux |q₀ |`+W/m^2+` |`+0+` |Expression
-|Heat transfer coefficient |h |`+W/(m^2*K)+` |`+10+` |Expression
-|External temperature |Tₑₓₜ |`+K+` |`+293.15[K]+` |Expression
+|[[ht-heatflux-field-type]]Flux type | | |General inward heat flux |General inward heat flux, Convective heat flux
+|[[ht-heatflux-field-q0]]Heat flux |q₀ |`+W/m^2+` |`+0+` |Expression
+|[[ht-heatflux-field-h]]Heat transfer coefficient |h |`+W/(m^2*K)+` |`+10+` |Expression
+|[[ht-heatflux-field-Text]]External temperature |Tₑₓₜ |`+K+` |`+293.15[K]+` |Expression
 |===
 
 [#ht-radiation]
@@ -147,9 +147,9 @@ latexmath:[-\mathbf{n}\cdot\mathbf{q} = \varepsilon\sigma(T_{amb}^4 - T^4)]
 |===
 |Setting |Symbol |Unit |Default |Choices / type
 5+h|Surface Emissivity
-|Surface emissivity |ε |`+1+` |`+0.8+` |Expression
+|[[ht-radiation-field-eps]]Surface emissivity |ε |`+1+` |`+0.8+` |Expression
 5+h|Ambient
-|Ambient temperature |T_amb |`+K+` |`+293.15[K]+` |Expression
+|[[ht-radiation-field-Tamb]]Ambient temperature |T_amb |`+K+` |`+293.15[K]+` |Expression
 |===
 
 [#ht-insulation]

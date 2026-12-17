@@ -14,13 +14,13 @@ Selection: Domains (all by default) · Results ribbon › Evaluation
 |===
 |Setting |Symbol |Unit |Default |Choices / type
 5+h|Data
-|Dataset | | | |Dataset
-|Time/parameter selection | | |Last |Last, All
-|Table | | | |Text
+|[[eval-volint-field-data]]Dataset | | | |Dataset
+|[[eval-volint-field-solnum]]Time/parameter selection | | |Last |Last, All
+|[[eval-volint-field-table]]Table | | | |Text
 5+h|Expressions
-|Expressions | | | |Table (columns: Expression, Unit, Description)
+|[[eval-volint-field-exprs]]Expressions | | | |Table (columns: Expression, Unit, Description)
 5+h|Integration Settings
-|Compute integral in revolved geometry +
+|[[eval-volint-field-revolved]]Compute integral in revolved geometry +
 _2D axisymmetric: integrate over the revolved volume/surface (weight 2*pi*r); off: over the r-z plane_ | | |On |Check box
 |===
 
@@ -33,13 +33,13 @@ Selection: Boundaries (all by default) · Results ribbon › Evaluation
 |===
 |Setting |Symbol |Unit |Default |Choices / type
 5+h|Data
-|Dataset | | | |Dataset
-|Time/parameter selection | | |Last |Last, All
-|Table | | | |Text
+|[[eval-surfint-field-data]]Dataset | | | |Dataset
+|[[eval-surfint-field-solnum]]Time/parameter selection | | |Last |Last, All
+|[[eval-surfint-field-table]]Table | | | |Text
 5+h|Expressions
-|Expressions | | | |Table (columns: Expression, Unit, Description)
+|[[eval-surfint-field-exprs]]Expressions | | | |Table (columns: Expression, Unit, Description)
 5+h|Integration Settings
-|Compute integral in revolved geometry +
+|[[eval-surfint-field-revolved]]Compute integral in revolved geometry +
 _2D axisymmetric: integrate over the revolved volume/surface (weight 2*pi*r); off: over the r-z plane_ | | |On |Check box
 |===
 
@@ -52,13 +52,13 @@ Selection: Domains (all by default) · Results ribbon › Evaluation
 |===
 |Setting |Symbol |Unit |Default |Choices / type
 5+h|Data
-|Dataset | | | |Dataset
-|Time/parameter selection | | |Last |Last, All
-|Table | | | |Text
+|[[eval-avg-field-data]]Dataset | | | |Dataset
+|[[eval-avg-field-solnum]]Time/parameter selection | | |Last |Last, All
+|[[eval-avg-field-table]]Table | | | |Text
 5+h|Expressions
-|Expressions | | | |Table (columns: Expression, Unit, Description)
+|[[eval-avg-field-exprs]]Expressions | | | |Table (columns: Expression, Unit, Description)
 5+h|Integration Settings
-|Compute integral in revolved geometry +
+|[[eval-avg-field-revolved]]Compute integral in revolved geometry +
 _2D axisymmetric: integrate over the revolved volume/surface (weight 2*pi*r); off: over the r-z plane_ | | |On |Check box
 |===
 
@@ -71,11 +71,11 @@ Selection: Domains (all by default) · Results ribbon › Evaluation
 |===
 |Setting |Symbol |Unit |Default |Choices / type
 5+h|Data
-|Dataset | | | |Dataset
-|Time/parameter selection | | |Last |Last, All
-|Table | | | |Text
+|[[eval-max-field-data]]Dataset | | | |Dataset
+|[[eval-max-field-solnum]]Time/parameter selection | | |Last |Last, All
+|[[eval-max-field-table]]Table | | | |Text
 5+h|Expressions
-|Expressions | | | |Table (columns: Expression, Unit, Description)
+|[[eval-max-field-exprs]]Expressions | | | |Table (columns: Expression, Unit, Description)
 |===
 
 [#eval-min]
@@ -87,11 +87,11 @@ Selection: Domains (all by default) · Results ribbon › Evaluation
 |===
 |Setting |Symbol |Unit |Default |Choices / type
 5+h|Data
-|Dataset | | | |Dataset
-|Time/parameter selection | | |Last |Last, All
-|Table | | | |Text
+|[[eval-min-field-data]]Dataset | | | |Dataset
+|[[eval-min-field-solnum]]Time/parameter selection | | |Last |Last, All
+|[[eval-min-field-table]]Table | | | |Text
 5+h|Expressions
-|Expressions | | | |Table (columns: Expression, Unit, Description)
+|[[eval-min-field-exprs]]Expressions | | | |Table (columns: Expression, Unit, Description)
 |===
 
 [#eval-point]
@@ -105,14 +105,14 @@ Selection: Points · Results ribbon › Evaluation
 |===
 |Setting |Symbol |Unit |Default |Choices / type
 5+h|Data
-|Dataset | | | |Dataset
-|Time/parameter selection | | |Last |Last, All
+|[[eval-point-field-data]]Dataset | | | |Dataset
+|[[eval-point-field-solnum]]Time/parameter selection | | |Last |Last, All
 5+h|Point
-|x (if no points selected) | | |`+0+` |Text
-|y | | |`+0+` |Text
-|z | | |`+0+` |Text
+|[[eval-point-field-x]]x (if no points selected) | | |`+0+` |Text
+|[[eval-point-field-y]]y | | |`+0+` |Text
+|[[eval-point-field-z]]z | | |`+0+` |Text
 5+h|Expressions
-|Expressions | | | |Table (columns: Expression, Unit, Description)
+|[[eval-point-field-exprs]]Expressions | | | |Table (columns: Expression, Unit, Description)
 |===
 
 [#eval-global]
@@ -124,10 +124,10 @@ Results ribbon › Evaluation
 |===
 |Setting |Symbol |Unit |Default |Choices / type
 5+h|Data
-|Dataset | | | |Dataset
-|Time/parameter selection | | |All |Last, All
+|[[eval-global-field-data]]Dataset | | | |Dataset
+|[[eval-global-field-solnum]]Time/parameter selection | | |All |Last, All
 5+h|Expressions
-|Expressions +
+|[[eval-global-field-exprs]]Expressions +
 _Scalar expressions such as aveop1(T) or intop1(ec.Qrh); empty = eigenfrequencies/times_ | | | |Table (columns: Expression, Unit, Description)
 |===
 

@@ -1,0 +1,44 @@
+= Verification Center
+:description: Qualified numerical results, comparison tolerances, and reproducible inputs.
+
+Use these cases to check the implementation and understand numerical error. The tolerances apply to the stated mesh, conditions, solver, and measured quantity. Experimental validation of a real design requires its own measured inputs and uncertainty analysis.
+
+Download the xref:attachment$verification-cases.json[machine-readable reference values] with test identifiers and source revisions. The xref:ci-verification.adoc[scientific verification guide] explains suite selection and reproducibility. The xref:verification.adoc[inherited catalogue] contains additional closed-form and tutorial cases.
+
+[#heat-sink-check]
+== FEM heat sink
+
+The xref:model-gallery.adoc#heat-sink[example] uses steady thermal conduction and convective cooling. The Elmer 26.2 source baseline at the built-in inputs was 338.5593426142053 K minimum and 340.0703745751537 K maximum. The package regression compares both extrema with an absolute tolerance of 0.15 K. This is a numerical reference, rather than an analytical solution to the geometry. Start with the xref:quick-start.adoc[copper bar] for a closed-form thermal comparison.
+
+[#channel-check]
+== CFD developed planar channel
+
+The tested OpenFOAM 13 case used a 0.01 m gap, a 0.02 m channel length, 0.001 m/s mean inlet speed and 16 transverse cells. The normalized velocity error was 0.005799 and the signed normalized pressure-drop error was −0.006076. Both acceptance bounds were 0.01 in magnitude.
+
+[cols="1,1,1"]
+|===
+|Transverse cells |Pressure-drop order |Velocity order
+|8 → 16 |2.0201 |1.9645
+|16 → 32 |1.9907 |1.9915
+|===
+
+The expected order is 2 with an absolute tolerance of 0.2. Use xref:science-lab.adoc#channel[the analytical channel tool] to reproduce pressure drop and centreline values. See https://www.grc.nasa.gov/www/wind/valid/tutorial/spatconv.html[NASA's grid convergence guidance] when planning resolution and uncertainty studies for another geometry.
+
+[#particle-check]
+== Particle residence
+
+For the synthetic flux-weighted channel case the hydraulic analytic time was 0.857142857 s. Quadrature gave 0.857449089 s, within its 0.1% tolerance. A tracking run with 1,500 particles, seed 11 and 0.25 s maximum step gave a weighted mean of 0.850693436 s, with a 2.5% tolerance relative to quadrature. Keep the release weighting, particle inclusion, and exit definitions fixed during comparison.
+
+[#beer-lambert-check]
+== Spectral transport and absorbed energy
+
+The native smoke uses the xref:model-gallery.adoc#optical-slab[absorbing slab] and 3 s exposure. The analytical absorbed power was 0.8262260565495549 W, and the Phase 2D kernel measured 0.8262260565495545 W. Volume-mean absorbed energy density was 2.4786781696486644 J/m³. The relative tolerance was 1e-9 for power and mean dose in this deterministic setup. See the xref:science-lab.adoc#beer-lambert[interactive two-band solution].
+
+Hydro-optical dose combines particle coverage and residence with a sampled optical field. The synthetic multiband Lagrangian test exercises complete, lower-bound and undefined coverage. Treat lower bounds and unresolved contributions according to the xref:user-guide:optical-dose.adoc[dose reporting guide].
+
+== Experimental comparison resources
+
+* The https://tmbwg.github.io/turbmodels/index.html[Turbulence Modeling Resource] catalogs experimental, DNS and LES comparison data. Its zero-pressure-gradient flat-plate material can inform an independently configured RANS validation. The planar-channel results above verify a laminar analytical limit.
+* The https://doi.org/10.6028/NIST.SP.250-89[NIST spectral irradiance calibration publication] gives calibration procedures and uncertainty examples for optical measurements. A measured comparison requires the actual source spectrum, geometry, detector response and uncertainty. The absorbing-slab smoke is an analytical transport check.
+
+The xref:known-limitations.adoc[known limitations] and xref:ROOT:capabilities.adoc[capability matrix] identify the current scope. Track spatial and temporal convergence independently, and keep solver profiles and versions with numerical evidence.

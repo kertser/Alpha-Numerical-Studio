@@ -26,9 +26,9 @@ Material properties used: Speed of sound (c), Density (ρ).
 |===
 |Setting |Symbol |Unit |Default |Choices / type
 5+h|Discretization
-|Element order | | |Quadratic |Linear, Quadratic
+|[[physics-acpr-field-disc]]Element order | | |Quadratic |Linear, Quadratic
 5+h|Elmer Solver
-|Additional Elmer solver keywords +
+|[[physics-acpr-field-solver_extra]]Additional Elmer solver keywords +
 _Lines appended verbatim to this interface's Solver section in the .sif file_ | | | |Text (multi-line)
 |===
 
@@ -45,10 +45,10 @@ latexmath:[\nabla\cdot\left(-\frac{1}{\rho}\nabla p\right) - \frac{\omega^2 p}{\
 |===
 |Setting |Symbol |Unit |Default |Choices / type
 5+h|Pressure Acoustics Model
-|Speed of sound |c | |From material |From material, User defined
-|c |c |`+m/s+` |`+0+` |Expression
-|Density |ρ | |From material |From material, User defined
-|rho |ρ |`+kg/m^3+` |`+0+` |Expression
+|[[acpr-pam-field-c_src]]Speed of sound |c | |From material |From material, User defined
+|[[acpr-pam-field-c]]c |c |`+m/s+` |`+0+` |Expression
+|[[acpr-pam-field-rho_src]]Density |ρ | |From material |From material, User defined
+|[[acpr-pam-field-rho]]rho |ρ |`+kg/m^3+` |`+0+` |Expression
 |===
 
 [#acpr-init]
@@ -89,7 +89,7 @@ latexmath:[p = p_0]
 |===
 |Setting |Symbol |Unit |Default |Choices / type
 5+h|Pressure
-|Pressure |p₀ |`+Pa+` |`+1[Pa]+` |Expression
+|[[acpr-pressure-field-p0]]Pressure |p₀ |`+Pa+` |`+1[Pa]+` |Expression
 |===
 
 [#acpr-nacc]
@@ -103,10 +103,10 @@ latexmath:[-\mathbf{n}\cdot\left(-\frac{1}{\rho}\nabla p\right) = a_n]
 |===
 |Setting |Symbol |Unit |Default |Choices / type
 5+h|Normal Acceleration
-|Inward normal acceleration |aₙ |`+m/s^2+` |`+1+` |Expression
+|[[acpr-nacc-field-an]]Inward normal acceleration |aₙ |`+m/s^2+` |`+1+` |Expression
 5+h|Density
-|Density |ρ | |From material |From material, User defined
-|rho |ρ |`+kg/m^3+` |`+0+` |Expression
+|[[acpr-nacc-field-rho_src]]Density |ρ | |From material |From material, User defined
+|[[acpr-nacc-field-rho]]rho |ρ |`+kg/m^3+` |`+0+` |Expression
 |===
 
 [#acpr-imp]
@@ -120,10 +120,10 @@ latexmath:[-\mathbf{n}\cdot\left(-\frac{1}{\rho}\nabla p\right) = -\frac{i\omega
 |===
 |Setting |Symbol |Unit |Default |Choices / type
 5+h|Impedance
-|Acoustic impedance |Zᵢ |`+Pa*s/m+` |`+415[Pa*s/m]+` |Expression
+|[[acpr-imp-field-Z]]Acoustic impedance |Zᵢ |`+Pa*s/m+` |`+415[Pa*s/m]+` |Expression
 5+h|Density
-|Density |ρ | |From material |From material, User defined
-|rho |ρ |`+kg/m^3+` |`+0+` |Expression
+|[[acpr-imp-field-rho_src]]Density |ρ | |From material |From material, User defined
+|[[acpr-imp-field-rho]]rho |ρ |`+kg/m^3+` |`+0+` |Expression
 |===
 
 [#acpr-pwr]
@@ -148,13 +148,13 @@ latexmath:[-\mathbf{n}\cdot\left(-\frac{1}{\rho}\nabla p\right) + \frac{1}{\rho}
 |===
 |Setting |Symbol |Unit |Default |Choices / type
 5+h|Wave Source
-|Source location, x | |`+m+` |`+0+` |Expression
-|Source location, y | |`+m+` |`+0+` |Expression
-|Source location, z | |`+m+` |`+0+` |Expression
+|[[acpr-swr-field-x0]]Source location, x | |`+m+` |`+0+` |Expression
+|[[acpr-swr-field-y0]]Source location, y | |`+m+` |`+0+` |Expression
+|[[acpr-swr-field-z0]]Source location, z | |`+m+` |`+0+` |Expression
 5+h|Incident Pressure Field
-|Incident pressure field | | |None |None, Plane wave
-|Pressure amplitude |p₀ |`+Pa+` |`+1[Pa]+` |Expression
-|Wave direction +
+|[[acpr-swr-field-incident]]Incident pressure field | | |None |None, Plane wave
+|[[acpr-swr-field-p0]]Pressure amplitude |p₀ |`+Pa+` |`+1[Pa]+` |Expression
+|[[acpr-swr-field-dir]]Wave direction +
 _Axisymmetric models: along the symmetry axis (+z or -z)_ | | |+z direction |+x direction, -x direction, +y direction, -y direction, +z direction, -z direction
 |===
 
