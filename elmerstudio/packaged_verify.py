@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
 import zipfile
 from pathlib import Path
@@ -86,7 +87,8 @@ def package_check(argv):
     parser.add_argument("report", type=Path)
     args = parser.parse_args(argv)
     report = {"name": APP_NAME, "version": __version__, "commit": _get_commit(),
-              "frozen": bool(getattr(sys, "frozen", False)), "solvers_offline": solvers.offline()}
+              "frozen": bool(getattr(sys, "frozen", False)), "solvers_offline": solvers.offline(),
+              "update_child": os.environ.get("ALPHA_NUMERICAL_UPDATE_CHILD") == "1"}
     try:
         if args.mode == "info":
             report["ok"] = True

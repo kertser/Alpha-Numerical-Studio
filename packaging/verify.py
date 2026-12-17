@@ -34,6 +34,8 @@ class Verification:
         self.reference = reference
         self.env = dict(os.environ)
         for key in ("PYTHONPATH", "PYTHONHOME", "CXX", "ELMER_HOME", "ELMER_LIB", "ELMERSTUDIO_DATA",
+                    "ALPHA_NUMERICAL_UPDATES", "ALPHA_NUMERICAL_UPDATE_CHILD", "ALPHA_NUMERICAL_UPDATE_ACTIVITY",
+                    "ALPHA_NUMERICAL_UPDATE_MODEL",
                     "ELMERSTUDIO_SOLVER_CACHE", "OPENFOAM_ROOT", "ALPHA_NUMERICAL_APP_ONLY", "ALPHA_PACKAGED_ROOT"):
             self.env.pop(key, None)
         if os.name == "nt":
@@ -84,6 +86,64 @@ class Verification:
         shutil.copy2(path, self.directory)
         return report
 
+    def update_health(self, executable, label):
+        proof = self.directory / f"{label}-update-health.json"
+        self.run(f"{label}-update-health", [executable, "--update-health", proof])
+        report = document(proof)
+        require(report == {"ok": True, "name": APP_NAME, "version": PACKAGE_VERSION,
+                           "native_optical": True}, f"Update health: {report}")
+
+    def update_roundtrip(self, executable, artifact, model):
+        from tools.verification.update_fixture import SignedMirror
+        from elmerstudio.core.update_manager import UpdateManager
+
+        root = self.profile / ("update-qualification-" + model)
+        manager = UpdateManager(root / "store", model=model, installed_version="0.0.0")
+        mirror = SignedMirror(root / "mirror", "development")
+        mirror.enroll(manager)
+        if not self.project.is_file():
+            self.package(executable, "update-preservation", "save")
+        project = self.project.read_bytes()
+        mirror.release("application", PACKAGE_VERSION, artifact, model=model)
+        selection = ("development", "application", mirror.path)
+        plan = manager.plan(*selection)
+        manager.stage(*selection, plan.approval)
+        manager.activate(*selection, plan.approval)
+        path = self.profile / (model + "-activated-identity.json")
+        env = dict(self.env, ALPHA_NUMERICAL_UPDATES=str(manager.root))
+        launch_start = time.perf_counter()
+        self.run(f"{model}-updated-launch", [executable, "--package-check", "info", path], env=env)
+        launch_seconds = time.perf_counter() - launch_start
+        activated = document(path)
+        require(activated["commit"] == self.commit and activated["update_child"],
+                "The launcher did not dispatch into the activated package")
+        selected = manager.active_path("application")
+        require(selected is not None and selected.is_file(), "An isolated application slot was not activated")
+        if model == "linux-appimage":
+            with selected.open("r+b") as stream:
+                original = stream.read(1)
+                stream.seek(0)
+                stream.write(bytes([original[0] ^ 1]))
+        else:
+            (selected.parent / "_internal" / "unexpected-file.dat").write_bytes(b"synthetic slot corruption")
+        rejected = self.profile / (model + "-rejected-identity.json")
+        self.run(f"{model}-corrupt-launch", [executable, "--package-check", "info", rejected], env=env, reject=True)
+        require(not rejected.exists(), "A corrupted activated payload was allowed to run")
+        original = self.profile / (model + "-original-identity.json")
+        self.run(f"{model}-original-launch", [executable, "--original", "--package-check", "info", original], env=env)
+        require(document(original)["commit"] == self.commit and not document(original)["update_child"],
+                "The original application did not start for recovery")
+        require(manager.active_path("application") == selected, "One-time recovery changed the active update")
+        require(manager.rollback("application")["baseline"], "Rollback did not restore the original launcher")
+        require(manager.active_path("application") is None, "Rollback left an active update")
+        self.preserve(project)
+        (self.directory / (model + "-packaged-update.json")).write_text(json.dumps({
+            "model": model, "version": plan.version, "artifact_sha256": plan.sha256, "revision": self.commit,
+            "activated": True, "rolled_back": True, "user_data_preserved": True,
+            "corrupt_slot_rejected": True, "original_launch_verified": True,
+            "verified_launch_seconds": round(launch_seconds, 3),
+        }, indent=2) + "\n", encoding="utf-8")
+
     def optical(self, executable, label):
         proof = self.directory / f"{label}-optical.json"
         self.run(f"{label}-optical", [executable, "--selftest-optical", proof])
@@ -129,11 +189,12 @@ class Verification:
         require(self.library.read_text() == "Synthetic scientific library", "User library was modified")
         require((self.profile / "settings.ini").is_file(), "Project history settings disappeared")
 
-    def installers(self, executable, installer):
-        self.package(executable, "portable", "save")
+    def installers(self, executable, installer, artifact):
+        if not self.project.is_file():
+            self.package(executable, "portable", "save")
         project_data = self.project.read_bytes()
         if installer.suffix.lower() == ".exe":
-            self.windows_installers(installer, project_data)
+            self.windows_installers(installer, project_data, artifact)
         else:
             desktop = self.profile / "Desktop"
             desktop.mkdir()
@@ -152,7 +213,7 @@ class Verification:
             self.preserve(project_data)
 
 
-    def windows_installers(self, installer, project_data):
+    def windows_installers(self, installer, project_data, artifact):
         import winreg
 
         from windows_installer import windows_version
@@ -234,6 +295,7 @@ $version = (Get-Item -LiteralPath $env:ALPHA_TEST_SETUP).VersionInfo
             self.preserve(project_data)
 
         install("first-install")
+        self.update_roundtrip(installed, artifact, "windows-installed")
         require(menu.is_file() and not desktop.exists(), "Default shortcuts differ from the selected features")
         require(menu.read_bytes() == (root / "alpha-start-menu-shortcut.lnk").read_bytes(),
                 "Start menu shortcut has no ownership record")
@@ -297,10 +359,13 @@ def main():
                 archive.extractall(profile / "portable")
             executable = profile / "portable/AlphaNumericalStudio/AlphaNumericalStudio.exe"
         v.package(executable, "portable", "info")
+        v.update_health(executable, "portable")
+        model = "windows-portable" if args.artifact.suffix == ".zip" else "linux-appimage"
+        v.update_roundtrip(executable, args.artifact.resolve(), model)
         v.optical(executable, "portable")
         v.geometry(executable, "portable", args.elmer_home, args.render, args.expect_no_solver)
         if args.installer:
-            v.installers(executable, args.installer.resolve())
+            v.installers(executable, args.installer.resolve(), args.artifact.resolve())
         else:
             v.package(executable, "portable", "save")
             v.package(executable, "portable", "reopen")
