@@ -76,14 +76,15 @@ def mpi_health(path, env=None):
     return {"status": "failed", "error": output.strip()[:500] or "The MPI launcher version probe failed."}
 
 
-def expected_elmer_mpi(executable):
+def expected_elmer_mpi(executable, env=None):
     """Inspect Linux ELF dependencies without running the solver or the ELF loader."""
     if not sys.platform.startswith("linux"):
         return None
-    readelf = shutil.which("readelf")
+    env = elmer._host_environ() if env is None else env
+    readelf = shutil.which("readelf", path=env.get("PATH", os.defpath))
     if not readelf:
         return None
-    code, output = _run([readelf, "-d", executable], elmer._host_environ())
+    code, output = _run([readelf, "-d", executable], env)
     if code:
         return None
     if re.search(r"\[lib(?:mpi\.so\.40|open-rte\.so[^\]]*)\]", output):
@@ -94,9 +95,10 @@ def expected_elmer_mpi(executable):
 
 
 def elmer_mpi_problem(inst):
-    expected = expected_elmer_mpi(inst.solver_mpi) if inst.solver_mpi else None
+    env = inst.env()
+    expected = expected_elmer_mpi(inst.solver_mpi, env) if inst.solver_mpi else None
     if expected and inst.mpiexec:
-        actual = mpi_health(inst.mpiexec, inst.env())
+        actual = mpi_health(inst.mpiexec, env)
         if actual["status"] == "failed":
             return actual["error"]
         if actual.get("family") and expected != actual["family"]:

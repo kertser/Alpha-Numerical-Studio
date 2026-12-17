@@ -407,8 +407,8 @@ class StudyRunner:
         self.model = model
         self.study = study
         self.workdir = workdir
-        self.inst = inst
-        self.foam = foam
+        self.inst = inst.snapshot() if inst is not None else None
+        self.foam = foam.snapshot() if foam is not None else None
         self._solver_environments = {}
         self.on_event = on_event or (lambda k, p: None)
         self._proc: subprocess.Popen | None = None

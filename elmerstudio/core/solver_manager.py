@@ -119,7 +119,7 @@ class SolverManager:
 
     def _probe(self, kind, path):
         if kind == "elmer":
-            location = Path(path)
+            location = Path(path).expanduser().absolute()
             if location.is_file() and location.name.lower() in {"elmersolver", "elmersolver.exe",
                                                                   "elmersolver_mpi", "elmersolver_mpi.exe"}:
                 location = location.parent
@@ -209,7 +209,7 @@ class SolverManager:
         return self._mutate(change)
 
     def resolve(self, kind, *, profile=None, path=None, legacy=None):
-        """Resolve an execution adapter. A broken explicit binding never silently falls back."""
+        """Resolve an adapter from one profile snapshot, without silently replacing a broken binding."""
         if kind not in PROFILE_KINDS:
             raise SolverError(f"{kind!r} is not a selectable external solver.")
         if profile is not None and path is not None:
@@ -220,12 +220,14 @@ class SolverManager:
                 raise SolverError(f"No {kind} installation was found at {path}.")
             if problem := getattr(result, "compatibility_issue", None):
                 raise SolverError(problem)
-            return result
+            if kind != "elmer" or not result.solver_mpi:
+                return result
         state = self._state()
-        selected = profile if profile is not None else state["active"].get(kind)
+        selected = None if path is not None else (profile if profile is not None else state["active"].get(kind))
+        # An explicit Elmer path bypasses the Elmer profile, but not the separate MPI selection.
         if selected is not None:
             result = self._profile(state, kind, selected)
-        elif kind == "elmer":
+        elif path is None and kind == "elmer":
             result = self._probe(kind, legacy) if legacy else None
             if result is None and os.environ.get("ELMER_HOME"):
                 result = self._probe(kind, os.environ["ELMER_HOME"])
@@ -240,9 +242,9 @@ class SolverManager:
                     pass
             if result is None:
                 result = elmer.find_elmer(own=False)
-        elif kind == "openfoam":
+        elif path is None and kind == "openfoam":
             result = find_openfoam()
-        else:
+        elif path is None:
             result = next(mpi_installations(), None)
         if kind == "elmer" and result is not None and result.solver_mpi:
             binding = state["profiles"].get(selected) if selected else None

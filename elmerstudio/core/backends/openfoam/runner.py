@@ -332,7 +332,11 @@ class FoamStudy:
     def __init__(self, r, inst: FoamInstall | None = None):
         self.r = r
         from ...solver_manager import SolverManager
-        self.inst = inst or getattr(r, "foam", None) or SolverManager().resolve("openfoam")
+        if inst is None and r.foam is not None:
+            self.inst = r.foam
+        else:
+            selected = inst if inst is not None else SolverManager().resolve("openfoam")
+            self.inst = selected.snapshot() if selected is not None else None
         self.proc = None
         self.case = None
 

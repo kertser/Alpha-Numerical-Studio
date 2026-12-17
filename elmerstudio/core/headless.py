@@ -268,6 +268,8 @@ def run_headless(argv: list[str] | None = None) -> int:
         try:
             if backend in ("elmer", "openfoam"):
                 selected = SolverManager().resolve(backend, profile=args.solver_profile, path=args.solver_path)
+                if selected is None:
+                    raise HeadlessError(f"No {backend} installation was found. Check it with alpha-numerical-solvers doctor.")
                 if backend == "elmer":
                     inst = selected
                 else:

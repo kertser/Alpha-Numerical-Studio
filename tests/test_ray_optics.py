@@ -190,7 +190,8 @@ def test_convert_legacy_node(optical_backend):
 
 
 def test_headless_ray_tracing(optical_backend, tmp_path, monkeypatch):
-    monkeypatch.setattr("elmerstudio.core.headless.find_elmer", lambda: pytest.fail("Unexpected FEM discovery"))
+    monkeypatch.setattr("elmerstudio.core.headless.SolverManager.resolve",
+                        lambda *a, **k: pytest.fail("Unexpected FEM discovery"))
     from elmerstudio.core.headless import run_headless
     m, ph, st, faces = slab()
     f = tmp_path / "slab.esm"

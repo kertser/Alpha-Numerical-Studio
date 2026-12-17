@@ -182,7 +182,7 @@ SolverManager(sys.argv[1]).install(archive=sys.argv[2], manifest=sys.argv[3], pr
 def test_mpi_family_mismatch_has_actionable_diagnostic(monkeypatch):
     inst = elmer.ElmerInstall("/opt/test", "/opt/test/bin", "/opt/test/bin/ElmerSolver",
                               solver_mpi="/opt/test/bin/ElmerSolver_mpi", mpiexec="/opt/mpich/bin/mpiexec")
-    monkeypatch.setattr(solver_runtime, "expected_elmer_mpi", lambda executable: "Open MPI")
+    monkeypatch.setattr(solver_runtime, "expected_elmer_mpi", lambda executable, env: "Open MPI")
     monkeypatch.setattr(solver_runtime, "mpi_health", lambda *a: {"status": "ok", "family": "MPICH"})
     assert "requires Open MPI" in solver_runtime.elmer_mpi_problem(inst)
     monkeypatch.setattr(solver_runtime, "mpi_health", lambda *a: {"status": "ok", "family": "Open MPI"})

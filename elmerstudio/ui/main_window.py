@@ -167,6 +167,7 @@ class MainWindow(QMainWindow):
         self._solver_override = elmer_home
         self.solver_manager = SolverManager()
         self._solver_errors = {}
+        self._solver_profile_stamp = self._profile_stamp()
         self.inst = self._resolve_solver("elmer")
         self.model: Model = B.new_model(None)
         self.workdir = project.new_workdir()
@@ -214,6 +215,9 @@ class MainWindow(QMainWindow):
         self.mem_timer = QTimer(self)
         self.mem_timer.timeout.connect(self._update_mem)
         self.mem_timer.start(2000)
+        self.solver_timer = QTimer(self)
+        self.solver_timer.timeout.connect(self._refresh_solver_actions)
+        self.solver_timer.start(1000)
         self.job_timer = QTimer(self)                  # elapsed time of the running job
         self.job_timer.timeout.connect(self._update_job_status)
         self.autosave_timer = QTimer(self)
@@ -920,10 +924,31 @@ class MainWindow(QMainWindow):
                                           "to the plane's sketch"))
         self._set_avail(self.act["add_comp"], None)
 
+    def _profile_stamp(self):
+        try:
+            info = self.solver_manager.profile_file.stat()
+            return info.st_ino, info.st_mtime_ns, info.st_ctime_ns, info.st_size
+        except OSError:
+            return None
+
+    def _refresh_solver_actions(self, *, force=False):
+        stamp = self._profile_stamp()
+        if not force and stamp == self._solver_profile_stamp:
+            return
+        self._solver_profile_stamp = stamp
+        self.inst = self._resolve_solver("elmer")
+        if hasattr(self, "_foam"):
+            del self._foam
+        self.schedule_update()
+
+    def _solver_options(self, kind):
+        if kind == "elmer":
+            return dict(path=self._solver_override, legacy=self.qs.value("elmer_home"))
+        return {}
+
     def _resolve_solver(self, kind):
         try:
-            value = self.solver_manager.resolve(kind, path=self._solver_override if kind == "elmer" else None,
-                                                legacy=self.qs.value("elmer_home") if kind == "elmer" else None)
+            value = self.solver_manager.resolve(kind, **self._solver_options(kind))
         except SolverError as exc:
             self._solver_errors[kind] = str(exc)
             return None
@@ -932,18 +957,18 @@ class MainWindow(QMainWindow):
 
     @property
     def foam(self):
-        """The OpenFOAM installation (looked up once; None when there is none)."""
+        """Cached OpenFOAM availability for controls and previews."""
         if not hasattr(self, "_foam"):
             self._foam = self._resolve_solver("openfoam")
         return self._foam
 
-    def foam_unavailable(self, study: Node) -> str | None:
+    def foam_unavailable(self, study: Node, *, check_installation=True) -> str | None:
         """Why *study* cannot be computed with OpenFOAM, from what is known without building the geometry."""
         from ..core.backends.openfoam.case import check_model
         if self.model.component is None:
             return None
         why = check_model(self.model, study)
-        if why is None and self.foam is None:
+        if why is None and check_installation and self.foam is None:
             why = self._solver_errors.get("openfoam") or "OpenFOAM was not found. Select it in File > Solver Manager."
         return why
 
@@ -3332,9 +3357,18 @@ class MainWindow(QMainWindow):
         model_snapshot = self._snapshot()
         rev = self.rev
         comp = self.model.component
+        manager = self.solver_manager
+        solver_options = self._solver_options("elmer")
+        structured = comp.child("mesh").get("mesher", "gmsh") == "elmergrid"
 
         def work(emit):
-            return build_mesh(model_snapshot, inst=self.inst)
+            inst = None
+            if structured:
+                inst = manager.resolve("elmer", **solver_options)
+                if inst is None:
+                    raise SolverError("Select an Elmer installation with ElmerGrid in File > Solver Manager.")
+                inst = inst.snapshot()
+            return build_mesh(model_snapshot, inst=inst)
 
         def done(res):
             with self.model.scoped(comp):
@@ -3397,7 +3431,7 @@ class MainWindow(QMainWindow):
             return
         backend = study_backend(study)
         if backend == "openfoam":
-            why = self.foam_unavailable(study)
+            why = self.foam_unavailable(study, check_installation=False)
             if why:
                 self.messages.add(f"{study.label}: OpenFOAM backend: {why}", "error")
                 QMessageBox.warning(self, APP_NAME, f"{study.label} cannot be computed with OpenFOAM:\n\n{why}")
@@ -3414,16 +3448,12 @@ class MainWindow(QMainWindow):
                 self.messages.add(f"{study.label}: OpenCourant backend: {why}", "error")
                 QMessageBox.warning(self, APP_NAME, f"{study.label} cannot be computed with OpenCourant:\n\n{why}")
                 return
-        elif backend == "elmer" and self.inst is None:
-            why = self._solver_errors.get("elmer") or "Elmer was not found. Select it in File > Solver Manager."
-            self.messages.add(why, "error", node=study)
-            if not self.no_modal:
-                self.open_solver_manager()
-            return
-        foam_installation = self.foam if backend == "openfoam" else None
         self.dock_mat.hide()
         model_snapshot = Model.from_dict(json.loads(json.dumps(self.model.to_dict())))
         rev = self.rev
+        workdir = self.workdir
+        manager = self.solver_manager
+        solver_options = self._solver_options(backend)
         st_snap = model_snapshot.by_tag(study.tag)
         optical = backend == "optical"
         if optical and preview:
@@ -3439,8 +3469,17 @@ class MainWindow(QMainWindow):
         holder = {}
 
         def work(emit):
-            r = StudyRunner(model_snapshot, st_snap, self.workdir, self.inst, on_event=emit, mesh_cache=mesh_cache,
-                            foam=foam_installation)
+            inst = foam = None
+            if backend in ("elmer", "openfoam"):
+                selected = manager.resolve(backend, **solver_options)
+                if selected is None:
+                    name = "Elmer" if backend == "elmer" else "OpenFOAM"
+                    raise SolverError(f"{name} was not found. Select it in File > Solver Manager.")
+                if backend == "elmer":
+                    inst = selected
+                else:
+                    foam = selected
+            r = StudyRunner(model_snapshot, st_snap, workdir, inst, on_event=emit, mesh_cache=mesh_cache, foam=foam)
             holder["runner"] = r
             self.job.runner = r
             return r.run()
@@ -4125,10 +4164,7 @@ class MainWindow(QMainWindow):
 
         dialog = SolverManagerDialog(self.solver_manager, self)
         dialog.exec()
-        self.inst = self._resolve_solver("elmer")
-        if hasattr(self, "_foam"):
-            del self._foam
-        self.update_actions()
+        self._refresh_solver_actions(force=True)
 
     def preferences(self):
         dlg = QDialog(self)

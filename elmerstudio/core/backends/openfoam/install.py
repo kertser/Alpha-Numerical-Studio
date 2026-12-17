@@ -20,7 +20,7 @@ import shutil
 import signal
 import subprocess
 import sys
-from dataclasses import dataclass
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 
 from .dialect import FOUNDATION, OPENCFD
@@ -55,6 +55,10 @@ class FoamInstall:
     bashrc: str               # as the bash sees it
     kind: str                 # msys | linux | wsl
     version: str = ""
+    _run_env: dict[str, str] | None = field(default=None, repr=False, compare=False)
+
+    def snapshot(self):
+        return replace(self, _run_env=self.env())
 
     @property
     def dialect(self):
@@ -64,6 +68,8 @@ class FoamInstall:
     def env(self) -> dict:
         from ...elmer import _host_environ
 
+        if self._run_env is not None:
+            return self._run_env.copy()
         env = _host_environ()
         if self.kind == "linux":
             previous = [os.path.abspath(env[key]) for key in ("WM_PROJECT_DIR", "FOAM_APPBIN", "FOAM_LIBBIN")
@@ -124,11 +130,12 @@ class FoamInstall:
                 with open(os.path.join(case, ".foam_pid")) as f:
                     pid = int(f.read().strip())
                 subprocess.run([self.bash, "-e", "kill", "-9", str(pid)], capture_output=True, timeout=30,
-                               creationflags=_NOWIN)
+                               env=self.env(), creationflags=_NOWIN)
             except (OSError, ValueError, subprocess.SubprocessError):
                 pass
         if os.name == "nt":
-            subprocess.run(["taskkill", "/F", "/T", "/PID", str(proc.pid)], capture_output=True, creationflags=_NOWIN)
+            subprocess.run(["taskkill", "/F", "/T", "/PID", str(proc.pid)], capture_output=True,
+                           env=self.env(), creationflags=_NOWIN)
         else:
             try:
                 # Stop the launcher first so it cannot create more ranks during cleanup.

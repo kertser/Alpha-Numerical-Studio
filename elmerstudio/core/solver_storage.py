@@ -44,7 +44,16 @@ def atomic_json(path: Path, record):
             temp.unlink(missing_ok=True)
             raise
     try:
-        os.replace(temp, path)
+        deadline = time.monotonic() + 1
+        while True:
+            try:
+                os.replace(temp, path)
+                break
+            except PermissionError as exc:
+                # A Windows reader can hold the old JSON file open without delete sharing.
+                if getattr(exc, "winerror", None) not in (5, 32) or time.monotonic() >= deadline:
+                    raise
+                time.sleep(0.02)
     finally:
         temp.unlink(missing_ok=True)
 
