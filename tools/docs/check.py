@@ -2,9 +2,15 @@
 from html.parser import HTMLParser
 import json
 from pathlib import Path
+import subprocess
 import sys
 from urllib.parse import unquote, urlsplit
 from zipfile import ZipFile
+
+
+SOURCE = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(SOURCE))
+from elmerstudio.core.helpmap import documentation_root  # noqa: E402
 
 
 class Page(HTMLParser):
@@ -56,7 +62,14 @@ def check(root):
         if not (root / name).is_file():
             errors.append(f"Missing offline resource: {name}")
     attachments = root / "_attachments"
+    try:
+        documentation_root(str(root))
+    except ValueError as exc:
+        errors.append(str(exc))
     metadata = json.loads((root / "studio-docs.json").read_text(encoding="utf-8"))
+    revision = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=SOURCE, text=True).strip()
+    if metadata.get("source_revision") != revision:
+        errors.append("The manual was built from a different source revision.")
     interfaces = json.loads((attachments / "interfaces.json").read_text(encoding="utf-8"))
     if metadata["package_version"] != interfaces["package_version"]:
         errors.append("Manual and interface index versions differ")

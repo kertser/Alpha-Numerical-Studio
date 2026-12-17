@@ -5,11 +5,36 @@ type, so F1 on a node opens the section of the page that lists exactly the setti
 """
 from __future__ import annotations
 
+import hashlib
 import json
+import re
+import sys
+from functools import lru_cache
 from pathlib import Path
 from urllib.parse import quote
 
 from .. import APP_NAME, PACKAGE_VERSION
+
+# Match the node registry and tables imported by tools/gen_docs_reference.py.
+# Include the desktop Settings and help address rules used to select a typed field.
+REFERENCE_SCHEMA_FILES = (
+    "core/dose_nodes.py", "core/geometry.py", "core/helpmap.py", "core/materials.py",
+    "core/meshing.py", "core/model.py", "core/nodes.py", "core/optical_nodes.py",
+    "core/particle_nodes.py", "core/physics.py", "core/probes.py", "core/ray_optics.py",
+    "core/results.py", "core/units.py", "ui/settings.py",
+)
+
+
+@lru_cache(maxsize=1)
+def reference_schema_id() -> str:
+    """Identify the source schema without importing solver or desktop dependencies."""
+    package = Path(__file__).resolve().parent.parent
+    digest = hashlib.sha256(b"studio-reference-v1\0")
+    for name in REFERENCE_SCHEMA_FILES:
+        digest.update(name.encode("ascii") + b"\0")
+        digest.update((package / name).read_text(encoding="utf-8").encode("utf-8") + b"\0")
+    return digest.hexdigest()
+
 
 # reference page -> node kinds it documents (a kind matches a prefix exactly or as "<prefix>.<...>")
 REFERENCE_PAGES = [
@@ -47,10 +72,24 @@ def documentation_root(folder: str) -> Path:
     root = Path(folder).expanduser().resolve()
     try:
         manifest = json.loads((root / "studio-docs.json").read_text(encoding="utf-8"))
-        if not isinstance(manifest, dict) or manifest.get("schema") != 1 or manifest.get("product") != APP_NAME:
+        if not isinstance(manifest, dict) or manifest.get("product") != APP_NAME:
             raise ValueError("Choose the root directory of an Alpha-Numerical Studio documentation build.")
+        if manifest.get("schema") != 2:
+            raise ValueError("Rebuild the offline manual to obtain a supported documentation manifest.")
         if manifest.get("package_version") != PACKAGE_VERSION:
             raise ValueError(f"The documentation is for {manifest.get('package_version')}. This install is {PACKAGE_VERSION}.")
+        revision = manifest.get("source_revision")
+        reference = manifest.get("reference_schema")
+        if (not isinstance(revision, str) or not re.fullmatch(r"[0-9a-f]{40}", revision)
+                or not isinstance(reference, str) or not re.fullmatch(r"[0-9a-f]{64}", reference)):
+            raise ValueError("The documentation manifest is missing valid source or reference-schema identifiers.")
+        if getattr(sys, "frozen", False):
+            from ..app import _get_commit
+            installed = _get_commit()
+            if revision != installed:
+                raise ValueError(f"Choose documentation built from this application's source revision ({installed}).")
+        elif reference != reference_schema_id():
+            raise ValueError("This manual has a different reference schema. Build it from a compatible source checkout.")
         if manifest.get("entry") != "index.html" or not (root / "index.html").is_file():
             raise ValueError("The documentation entry page is missing.")
     except (OSError, json.JSONDecodeError) as exc:

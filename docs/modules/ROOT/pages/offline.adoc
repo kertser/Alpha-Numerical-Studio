@@ -5,7 +5,7 @@
 
 Keep the generated site directory intact and open its +index.html+ in a browser. Navigation, search, equations, diagrams and example downloads use local files. Mathematical typesetting and search assets are included in the site. External citations and GitHub links require a connection.
 
-The site build writes +studio-docs.json+ beside +index.html+. It identifies the product and its package version. Keep the build for the same application version as your desktop. A new documentation build does not install an application or activate a solver.
+The site build writes +studio-docs.json+ beside +index.html+. It records the product, package version, full source revision and a fingerprint of the reference schema. Development builds can share a package version while using different schema definitions. A new documentation build does not install an application or activate a solver.
 
 == Connect the desktop
 
@@ -14,7 +14,7 @@ The site build writes +studio-docs.json+ beside +index.html+. It identifies the 
 . Press kbd:[Ctrl+F1] to open the manual. Press kbd:[F1] on a Model Builder node for its reference section. If a documented Settings field has focus, the manual opens at that field.
 . For a one-session override, launch with +ALPHA_NUMERICAL_DOCS+ set to the manual directory.
 
-The desktop checks the product and exact package version before using a local manual. If the saved copy is removed or incompatible, the Messages pane explains the problem and help uses the project's online documentation source.
+The desktop first checks the product and exact package version. Source installations also compare the reference-schema fingerprint, so a docs-only revision can share the same manual compatibility. A frozen package requires documentation built from its exact source revision. Rebuild older offline manuals to obtain this manifest. If the saved copy is removed or incompatible, the Messages pane explains the problem and help uses the project's online documentation source.
 
 == Build a local copy
 
@@ -24,6 +24,6 @@ npm ci --ignore-scripts
 npm run docs
 ----
 
-Open +build/site/index.html+. The first build needs the Antora UI bundle and the locked npm dependencies. Subsequent builds can use the existing Antora and npm caches. +npm run docs -- --fetch+ explicitly refreshes Antora's remote cache. Distribute the generated site as a directory or ZIP with all assets, including +studio-docs.json+.
+Open +build/site/index.html+. The build needs Node.js and Python 3 for the site and compatibility manifest. The first build needs the Antora UI bundle and the locked npm dependencies. Subsequent builds can use the existing Antora and npm caches. +npm run docs -- --fetch+ explicitly refreshes Antora's remote cache. Distribute the generated site as a directory or ZIP with all assets, including +studio-docs.json+.
 
 The site builds from checked-in public documentation only. Never add local project or library folders to the playbook or publish an application data directory.

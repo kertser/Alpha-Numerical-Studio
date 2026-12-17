@@ -65,7 +65,7 @@ def test_offline_help_selects_matching_version_and_exact_field(tmp_path):
     import pytest
 
     from elmerstudio import APP_NAME, PACKAGE_VERSION
-    from elmerstudio.core.helpmap import offline_help_url
+    from elmerstudio.core.helpmap import offline_help_url, reference_schema_id
 
     root = tmp_path / "Offline documentation"
     reference = root / "reference"
@@ -75,7 +75,8 @@ def test_offline_help_selects_matching_version_and_exact_field(tmp_path):
         '<h2 id="geom-block">Block</h2><a id="geom-block-field-w"></a>', encoding="utf-8"
     )
     manifest = root / "studio-docs.json"
-    contents = {"schema": 1, "product": APP_NAME, "package_version": PACKAGE_VERSION, "entry": "index.html"}
+    contents = {"schema": 2, "product": APP_NAME, "package_version": PACKAGE_VERSION,
+                "source_revision": "1" * 40, "reference_schema": reference_schema_id(), "entry": "index.html"}
     manifest.write_text(json.dumps(contents), encoding="utf-8")
     assert offline_help_url(str(root), "geom.block", "w").endswith("/geometry.html#geom-block-field-w")
     assert offline_help_url(str(root), "geom.block", "missing").endswith("/geometry.html#geom-block")
@@ -83,6 +84,40 @@ def test_offline_help_selects_matching_version_and_exact_field(tmp_path):
     manifest.write_text(json.dumps(dict(contents, package_version="9.0")), encoding="utf-8")
     with pytest.raises(ValueError, match="9.0"):
         offline_help_url(str(root), "geom.block", "w")
+    manifest.write_text(json.dumps(dict(contents, source_revision="2" * 40)), encoding="utf-8")
+    assert offline_help_url(str(root), "geom.block", "w").endswith("#geom-block-field-w")
+    manifest.write_text(json.dumps(dict(contents, reference_schema="0" * 64)), encoding="utf-8")
+    with pytest.raises(ValueError, match="different reference schema"):
+        offline_help_url(str(root), "geom.block", "w")
+    manifest.write_text(json.dumps(dict(contents, reference_schema=None)), encoding="utf-8")
+    with pytest.raises(ValueError, match="missing valid"):
+        offline_help_url(str(root), "geom.block", "w")
+    manifest.write_text(json.dumps(dict(contents, schema=1)), encoding="utf-8")
+    with pytest.raises(ValueError, match="Rebuild the offline manual"):
+        offline_help_url(str(root), "geom.block", "w")
+
+
+def test_frozen_help_requires_matching_build_revision(tmp_path, monkeypatch):
+    import json
+
+    from elmerstudio import APP_NAME, PACKAGE_VERSION, app
+    from elmerstudio.core import helpmap
+
+    root = tmp_path / "manual"
+    root.mkdir()
+    (root / "index.html").write_text("<h1>Manual</h1>", encoding="utf-8")
+    manifest = root / "studio-docs.json"
+    payload = {"schema": 2, "product": APP_NAME, "package_version": PACKAGE_VERSION,
+               "source_revision": "b" * 40, "reference_schema": "1" * 64, "entry": "index.html"}
+    manifest.write_text(json.dumps(payload), encoding="utf-8")
+    with monkeypatch.context() as state:
+        state.setattr(helpmap.sys, "frozen", True, raising=False)
+        state.setattr(app, "_get_commit", lambda: "a" * 40)
+        with pytest.raises(ValueError, match="source revision"):
+            helpmap.offline_help_url(str(root))
+        payload["source_revision"] = "a" * 40
+        manifest.write_text(json.dumps(payload), encoding="utf-8")
+        assert helpmap.offline_help_url(str(root)) == (root / "index.html").as_uri()
 
 
 def test_desktop_help_uses_focused_parameter_with_offline_manual(tmp_path, monkeypatch):
@@ -93,6 +128,7 @@ def test_desktop_help_uses_focused_parameter_with_offline_manual(tmp_path, monke
 
     from elmerstudio import APP_NAME, PACKAGE_VERSION
     from elmerstudio.core import builder, project
+    from elmerstudio.core.helpmap import reference_schema_id
     from elmerstudio.ui.main_window import MainWindow
 
     manual = tmp_path / "Offline manual"
@@ -100,7 +136,8 @@ def test_desktop_help_uses_focused_parameter_with_offline_manual(tmp_path, monke
     reference.mkdir(parents=True)
     (manual / "index.html").write_text("<h1>Manual</h1>", encoding="utf-8")
     (manual / "studio-docs.json").write_text(json.dumps(
-        {"schema": 1, "product": APP_NAME, "package_version": PACKAGE_VERSION, "entry": "index.html"}
+        {"schema": 2, "product": APP_NAME, "package_version": PACKAGE_VERSION,
+         "source_revision": "1" * 40, "reference_schema": reference_schema_id(), "entry": "index.html"}
     ), encoding="utf-8")
     (reference / "geometry.html").write_text('<a id="geom-block-field-w"></a>', encoding="utf-8")
     monkeypatch.setenv("ALPHA_NUMERICAL_DOCS", str(manual))

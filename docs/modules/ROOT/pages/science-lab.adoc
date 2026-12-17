@@ -7,7 +7,7 @@ These calculators evaluate analytical relations in SI units. Use them to check o
 [#beer-lambert]
 == Spectral Beer–Lambert absorption
 
-Two incoherent wavelength bins pass through a homogeneous, nonscattering layer along the same straight path. There are no reflections or sources inside the layer. Each band obeys latexmath:[P_i(x)=P_i(0)e^{-mu_i x}]. The mean absorbed energy density is total absorbed power times exposure duration divided by the stated volume. Local absorption generally varies with depth.
+Two incoherent wavelength bins pass through a homogeneous, nonscattering layer along the same straight path. There are no reflections or sources inside the layer. Each band obeys latexmath:[P_i(x)=P_i(0)e^{-\mu_i x}]. The mean absorbed energy density is total absorbed power times exposure duration divided by the stated volume. Local absorption generally varies with depth.
 
 ++++
 <section class="science" data-science="beer" aria-label="Spectral Beer–Lambert calculator">
@@ -30,7 +30,7 @@ The defaults reproduce the xref:verification-center.adoc#beer-lambert-check[nati
 [#channel]
 == Fully developed channel flow
 
-Consider steady, incompressible Newtonian flow between parallel no-slip plates with a full gap latexmath:[H]. For mean velocity latexmath:[U], the profile is latexmath:[u(y)=6Uy(H-y)/H^2] and the pressure drop is latexmath:[Delta p=12mu L U/H^2]. Reynolds number here uses the hydraulic diameter latexmath:[2H] for an indefinitely wide channel. The relation presumes a developed laminar profile and excludes entrance and sidewall effects.
+Consider steady, incompressible Newtonian flow between parallel no-slip plates with a full gap latexmath:[H]. For mean velocity latexmath:[U], the profile is latexmath:[u(y)=\frac{6Uy(H-y)}{H^2}] and the pressure drop is latexmath:[\Delta p=\frac{12\mu L U}{H^2}]. Reynolds number here uses the hydraulic diameter latexmath:[2H] for an indefinitely wide channel. The relation presumes a developed laminar profile and excludes entrance and sidewall effects.
 
 ++++
 <section class="science" data-science="channel" aria-label="Planar Poiseuille calculator">
@@ -51,7 +51,7 @@ With these inputs the pressure drop is 0.024 Pa and the centreline speed is 0.00
 [#exposure]
 == Exposure along a particle path
 
-Path fluence is latexmath:[D=int_0^{t_mathrm{exit}} E(t),dt]. This limit holds the local fluence rate latexmath:[E] constant along the sampled trajectory. For spatially varying fields or bands, integrate the sampled field along each trajectory and retain the elapsed time and coverage status.
+Path fluence is latexmath:[D=\int_0^{t_{\mathrm{exit}}} E(t)\,\mathrm{d}t]. This limit holds the local fluence rate latexmath:[E] constant along the sampled trajectory. For spatially varying fields or bands, integrate the sampled field along each trajectory and retain the elapsed time and coverage status.
 
 ++++
 <section class="science" data-science="exposure" aria-label="Constant path fluence calculator">

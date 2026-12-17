@@ -1,5 +1,5 @@
-import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
-import { spawnSync } from 'node:child_process'
+import { cpSync, mkdirSync, rmSync } from 'node:fs'
+import { execFileSync, spawnSync } from 'node:child_process'
 import { join } from 'node:path'
 
 const { status, error } = spawnSync(
@@ -20,9 +20,5 @@ for (const folder of ['input/tex/extensions', 'a11y', 'ui']) {
   cpSync(join(mathSource, folder), join(math, folder), { recursive: true })
 }
 cpSync('node_modules/mathjax/LICENSE', join(math, 'LICENSE'))
-const source = readFileSync('elmerstudio/__init__.py', 'utf8')
-const [, packageVersion] = source.match(/^PACKAGE_VERSION = "([^"]+)"/m) ?? []
-if (!packageVersion) throw new Error('Application package version is missing.')
-writeFileSync(join(output, 'studio-docs.json'), JSON.stringify({
-  schema: 1, product: 'Alpha-Numerical Studio', package_version: packageVersion, entry: 'index.html',
-}, null, 2) + '\n')
+const python = process.env.PYTHON || (process.platform === 'win32' ? 'python' : 'python3')
+execFileSync(python, ['-m', 'tools.docs.manifest', output], { stdio: 'inherit' })
