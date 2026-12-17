@@ -155,7 +155,7 @@ def main(argv=None):
                 w.plot(pgs[0])
             if args.selftest_artifacts:
                 from .packaged_verify import save_result_evidence
-                state["artifacts"] = save_result_evidence(w, sol, args.selftest_artifacts)
+                state["artifacts"] = save_result_evidence(w, sol, args.selftest_artifacts, render=args.selftest_ui)
             QTimer.singleShot(1500, _quit)
 
         def _quit():

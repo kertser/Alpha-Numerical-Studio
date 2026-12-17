@@ -10,7 +10,7 @@ from pathlib import Path
 from . import APP_NAME, __version__
 
 
-def save_result_evidence(window, solution, directory):
+def save_result_evidence(window, solution, directory, *, render):
     """Export proof of actual rendering and a numerical sample from the heat sink."""
     directory.mkdir(parents=True, exist_ok=True)
     try:
@@ -19,14 +19,15 @@ def save_result_evidence(window, solution, directory):
         result = {"elements": int(window.mesh.stats["elements"])}
         field = solution.evaluate("T")
         result["temperature_K"] = {"minimum": float(field.min()), "maximum": float(field.max())}
-        snapshot = directory / "heat-sink.png"
-        window.graphics.snapshot(str(snapshot))
-        # Validate actual pixels rather than mistaking an allocated plot group for a render.
-        from PIL import Image
-        with Image.open(snapshot) as image:
-            if len(set(image.convert("RGB").resize((24, 24)).getdata())) < 2:
-                raise ValueError("The rendered image is blank")
-            result["image_pixels"] = list(image.size)
+        if render:
+            snapshot = directory / "heat-sink.png"
+            window.graphics.snapshot(str(snapshot))
+            # Validate pixels rather than an allocated plot group.
+            from PIL import Image
+            with Image.open(snapshot) as image:
+                if len(set(image.convert("RGB").resize((24, 24)).getdata())) < 2:
+                    raise ValueError("The rendered image is blank")
+                result["image_pixels"] = list(image.size)
         from .core import project
         project.save(window.model, str(directory / "heat-sink.esm"), window.workdir)
         result["ok"] = True

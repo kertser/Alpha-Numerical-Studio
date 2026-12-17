@@ -43,7 +43,10 @@ class Verification:
                 self.env.setdefault("XAUTHORITY", str(authority))
             self.env["HOME"] = str(profile)
         self.user_data = profile / "data"
+        tmp = profile / "temp"
+        tmp.mkdir()
         self.env.update(APPIMAGE_EXTRACT_AND_RUN="1", ELMERSTUDIO_OFFLINE="0", OMP_NUM_THREADS="2",
+                        TMPDIR=str(tmp), TEMP=str(tmp), TMP=str(tmp),
                         ALPHA_NUMERICAL_DATA=str(self.user_data),
                         ALPHA_NUMERICAL_LIBRARY_DIR=str(profile / "library"),
                         ALPHA_NUMERICAL_RECOVERY_DIR=str(profile / "recovery"),
@@ -62,6 +65,9 @@ class Verification:
         with log.open("wb") as stream:
             p = subprocess.run(list(map(str, command)), cwd=self.profile, env=env or self.env,
                                stdout=stream, stderr=subprocess.STDOUT, timeout=timeout)
+        application_log = Path(self.env["TEMP"]) / "alpha-numerical-studio.log"
+        if application_log.is_file():
+            shutil.copy2(application_log, self.directory / (label + "-application.log"))
         require(p.returncode == 0, f"{label} exited {p.returncode}; see {log}")
 
     def package(self, executable, label, mode):
@@ -90,22 +96,25 @@ class Verification:
         args = [executable, "--example", "heat_sink", "--no-new", "--quit-after", "0.1", "--selftest-out",
                 proof, "--selftest-settings", settings, "--selftest-mesh"]
         if elmer_home:
-            args += ["--elmer-home", elmer_home, "--selftest-compute"]
+            args += ["--elmer-home", elmer_home, "--selftest-compute",
+                     "--selftest-artifacts", self.directory / f"{label}-results"]
         if render:
-            args += ["--selftest-ui", "--selftest-artifacts", self.directory / f"{label}-render"]
+            require(elmer_home is not None, "Rendering verification requires an external solver.")
+            args += ["--selftest-ui"]
         self.run(f"{label}-gui", args)
         report = document(proof)
         require(report["stages"]["geometry"] == report["stages"]["mesh"] == "built", str(report))
         require(no_solver is False or report["elmer"] is False, "A solver was detected in the clean-machine run.")
         if elmer_home:
             require(report["elmer_source"] == "setting" and report["stages"]["compute"] == "converged", str(report))
-        if render:
-            require(report["stages"]["plot"] == "rendered" and report["artifacts"]["ok"], str(report))
+            require(report["artifacts"]["ok"], str(report))
             thermal = self.reference["heat_sink"]
             for name in ("minimum", "maximum"):
                 observed = report["artifacts"]["temperature_K"][name]
                 require(math.isclose(observed, thermal["temperature_K"][name], rel_tol=0,
                                      abs_tol=thermal["absolute_tolerance_K"]), f"Heat-sink {name}: {observed} K")
+            if render:
+                require("image_pixels" in report["artifacts"], "VTK did not export an image")
 
     def preserve(self, project_data):
         require(self.sentinel.read_text() == "Synthetic preservation check\n", "User data was modified")
@@ -131,6 +140,8 @@ class Verification:
                 require(installed.is_file(), "Windows installer target mismatch")
                 with winreg.OpenKey(winreg.HKEY_CURRENT_USER, key) as handle:
                     require(Path(winreg.QueryValueEx(handle, "InstallLocation")[0]) == root, "Missing per-user entry")
+                menu = Path(os.environ["APPDATA"]) / "Microsoft/Windows/Start Menu/Programs/Alpha-Numerical Studio"
+                require((menu / "Alpha-Numerical Studio.lnk").is_file(), "Missing Start menu shortcut")
                 self.package(installed, label, "reopen")
                 self.preserve(project_data)
 
