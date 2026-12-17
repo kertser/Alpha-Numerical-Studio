@@ -4,6 +4,8 @@
 
 Alpha-Numerical Studio is an independent engineering simulation project derived from ElmerStudio. The desktop combines geometry and meshing, Elmer FEM, OpenFOAM, particle tracing, spectral ray transport, optical dose and process response in one project. See [source attribution and data licensing](NOTICE.md) and the [documentation](docs/).
 
+For the offline manual, run `npm ci --ignore-scripts` and `npm run docs` from a source checkout, then open `build/site/index.html`. The [offline documentation guide](docs/modules/ROOT/pages/offline.adoc) covers local search and desktop F1 help. The [Model Gallery](docs/modules/ROOT/pages/model-gallery.adoc) has runnable public examples.
+
 The initial development version is **0.1.0-dev**. Start with the Linux source installation below. The Python distribution is `alpha-numerical-studio` and the installed command has the same name. The `elmerstudio` Python namespace and `.esm` archives remain compatible with the accepted ElmerStudio Extended baseline. See the [migration and development guide](docs/modules/ROOT/pages/alpha-migration.adoc) for library and solver reuse.
 
 ## Extended engineering workflows
