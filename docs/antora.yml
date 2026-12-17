@@ -18,4 +18,3 @@ asciidoc:
     url-repo: https://github.com/kertser/Alpha-Numerical-Studio
     url-releases: https://github.com/kertser/Alpha-Numerical-Studio/releases
     url-elmer: https://www.elmerfem.org
-    app-version: 0.1.0-dev

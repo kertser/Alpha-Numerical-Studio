@@ -163,7 +163,13 @@ def _ver(v: str) -> tuple:
 
 def offline() -> bool:
     """ELMERSTUDIO_OFFLINE=1: never download a solver (locked-down machines; the test suite)."""
+    if application_only():
+        return True
     return os.environ.get("ELMERSTUDIO_OFFLINE", "").strip().lower() not in ("", "0", "false", "no")
+
+
+def application_only() -> bool:
+    return getattr(sys, "frozen", False) and os.environ.get("ALPHA_NUMERICAL_APP_ONLY") == "1"
 
 
 def obtainable(p: Pin) -> str | None:
@@ -172,6 +178,8 @@ def obtainable(p: Pin) -> str | None:
     if why:
         return why
     if offline() and not installed(p) and not bundled_archive(p):
+        if application_only():
+            return f"This application package uses an existing {p.label} installation"
         return f"{p.label} is not installed and downloads are off (ELMERSTUDIO_OFFLINE)"
     return None
 
@@ -220,6 +228,8 @@ def installed(p: Pin) -> str | None:
 
 # --------------------------------------------------------------------------- obtaining the archive
 def bundled_archive(p: Pin) -> str | None:
+    if application_only():
+        return None
     for d in bundle_dirs():
         f = os.path.join(d, p.file)
         if os.path.isfile(f) and os.path.getsize(f) == p.size:
@@ -229,6 +239,8 @@ def bundled_archive(p: Pin) -> str | None:
 
 def download(p: Pin, dest: str, progress=None):
     """Download the pinned archive to *dest*, checking its size and SHA-256; progress(done, total)."""
+    if application_only():
+        raise SolverError("This application package does not download solvers.")
     part = dest + ".part"
     req = urllib.request.Request(p.url, headers={"User-Agent": "ElmerStudio"})
     h = hashlib.sha256()
