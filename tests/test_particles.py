@@ -323,7 +323,7 @@ def test_fast_location_and_boundary_clearance_are_exact():
     assert np.count_nonzero(f._clearance > 0) > 0
 
 
-def test_hydraulic_residence_time_matches_flux_weighted_rtd():
+def test_hydraulic_residence_time_matches_flux_weighted_rtd(verification_measurement):
     """V/Q from the FE field equals the analytical value and the flux-weighted mean transit time."""
     uniform = field2d()
     assert uniform.hydraulic_residence_time((2,))["time"] == pytest.approx(1.0, rel=1e-12)
@@ -334,11 +334,15 @@ def test_hydraulic_residence_time_matches_flux_weighted_rtd():
     exact = 1 / (0.5 + 2 / 3)
     ys = np.linspace(0, 1, 41)
     discrete = 1 / np.trapezoid(0.5 + 4 * ys * (1 - ys), ys)  # exact for the nodal-linear FE profile
+    verification_measurement("hydraulic residence time", hydraulic["time"], exact, "s",
+                             parameters={"transverse_nodes": 41}, rtol=1e-3)
     assert hydraulic["time"] == pytest.approx(discrete, rel=1e-10)
     assert hydraulic["time"] == pytest.approx(exact, rel=1e-3)
     release = make_release(profile, mode="boundary", boundaries=(1,), distribution="flux", count=1500, seed=11)
     r = trace(profile, release, TrackingSettings(max_time=5, max_step=0.25, outlets=(2,), walls=(3,)))
     stats = r.statistics()
+    verification_measurement("flux-weighted mean transit time", stats["mean"], hydraulic["time"], "s",
+                             parameters={"particles": 1500, "seed": 11, "max_step_s": 0.25}, rtol=2.5e-2)
     assert stats["outlet_recovery_fraction"] == 1
     assert stats["hydraulic_residence_time"] == pytest.approx(hydraulic["time"], rel=1e-12)
     assert stats["mean"] == pytest.approx(hydraulic["time"], rel=2.5e-2)  # ~3 sigma sampling error at N=1500

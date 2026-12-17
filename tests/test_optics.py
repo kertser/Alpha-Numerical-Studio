@@ -28,7 +28,7 @@ def settings(**kwargs):
 
 
 @pytest.mark.parametrize("mua", [0, 1e-10, 0.7, 40])
-def test_beer_lambert_volume_estimator_zero_absorption(mua):
+def test_beer_lambert_volume_estimator_zero_absorption(mua, verification_measurement):
     mesh = OpticalMesh.box(divisions=(8, 1, 1))
     result = solve(Case(mesh, {1: Material(absorption=mua)}, [beam(3)], settings=settings()))
     x0 = mesh.points[mesh.tetrahedra, 0].min(axis=1)
@@ -36,9 +36,15 @@ def test_beer_lambert_volume_estimator_zero_absorption(mua):
     got = np.bincount(slab, result.values()*mesh.volumes)
     edges = np.linspace(0, 1, 9)
     exact = 3*np.diff(edges) if mua == 0 else 3*np.exp(-mua*edges[:-1])*(-np.expm1(-mua/8))/mua
+    energy = result.energy_balance()
+    parameters = {"absorption_m_inverse": mua, "source_W": 3, "length_m": 1, "slabs": 8,
+                  "packets": 16000, "batches": 16}
+    verification_measurement("transmitted optical power", energy["escaped_W"], 3*np.exp(-mua), "W",
+                             parameters=parameters, atol=2e-8)
+    verification_measurement("optical power closure residual", energy["closure_W"], 0, "W",
+                             parameters=parameters, atol=1e-11)
     assert np.allclose(got, exact, rtol=2e-7, atol=3e-10)
     assert np.allclose(result.values("absorbed_power_density"), mua*result.values(), atol=1e-12)
-    energy = result.energy_balance()
     assert abs(energy["closure_W"]) < 1e-11
     assert energy["escaped_W"] == pytest.approx(3*np.exp(-mua), abs=2e-8)
     assert result.detector([2])["power"] == pytest.approx(energy["escaped_W"])
@@ -94,7 +100,7 @@ def test_scattering_mean_path_invariance(phase, g, mus):
     print(f"Mean-path invariance {phase} mu_s={mus}: {paths.mean():.7f} +/- {se:.3g} m, exact 2/3")
 
 
-def test_spectral_heterogeneity_and_surface_accounting():
+def test_spectral_heterogeneity_and_surface_accounting(verification_measurement):
     mesh = OpticalMesh.box(divisions=(4, 2, 2))
     mesh.domains[mesh.centers[:, 0] > 0.5] = 2
     source = beam()
@@ -105,6 +111,12 @@ def test_spectral_heterogeneity_and_surface_accounting():
     result = solve(case)
     expected = sum(p*np.exp(-mu*0.5) for p, mu in [(2, 1), (3, 2)])
     eb = result.energy_balance()
+    parameters = {"wavelengths_nm": [200, 300], "sources_W": [2, 3], "absorbing_length_m": 0.5,
+                  "absorption_m_inverse": [1, 2], "surface_absorptance": 0.25, "packets": 16000}
+    verification_measurement("escaped spectral power", eb["escaped_W"], expected*0.75, "W",
+                             parameters=parameters, atol=1e-8)
+    verification_measurement("surface absorbed power", eb["surface_absorbed_W"], expected*0.25, "W",
+                             parameters=parameters, atol=1e-8)
     assert eb["escaped_W"] == pytest.approx(expected*0.75, abs=1e-8)
     assert eb["surface_absorbed_W"] == pytest.approx(expected*0.25, abs=1e-8)
     assert abs(eb["closure_W"]) < 1e-10

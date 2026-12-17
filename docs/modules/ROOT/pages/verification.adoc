@@ -1,7 +1,7 @@
 = Verification
 :description: The analytical solutions and benchmarks Alpha-Numerical Studio is checked against on every change.
 
-The Linux source workflow runs focused regression and optical smoke tests. The inherited suite also has cases for external solvers and multiple platforms. The benchmarks below describe those reference cases. Platform and solver-specific results require the corresponding runtime.
+The tables below summarize the inherited reference cases. Platform and solver-specific results require the corresponding runtime. See xref:ci-verification.adoc[Scientific verification and CI] for the suites selected for hosted verification and their evidence.
 
 == Closed-form solutions
 

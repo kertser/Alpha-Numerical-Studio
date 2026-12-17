@@ -1,6 +1,8 @@
 import os
 import sys
 import warnings
+import json
+import math
 
 import pytest
 
@@ -20,6 +22,22 @@ if "ELMERSTUDIO_DATA" not in os.environ:
 
 # a script (drives the GUI event loop); run it directly:  python tests/test_gui_smoke.py
 collect_ignore = ["test_gui_smoke.py"]
+
+
+@pytest.fixture
+def verification_measurement(record_property):
+    """Attach a scalar analytical comparison to the test's JUnit case."""
+    def record(name, observed, reference, unit, *, parameters, rtol=0.0, atol=0.0):
+        observed, reference = float(observed), float(reference)
+        error = abs(observed - reference)
+        record_property("verification_measurement", json.dumps({
+            "name": name, "unit": unit, "parameters": parameters,
+            "observed": observed if math.isfinite(observed) else str(observed),
+            "reference": reference, "absolute_error": error if math.isfinite(error) else str(error),
+            "relative_tolerance": rtol, "absolute_tolerance": atol,
+            "within_tolerance": math.isclose(observed, reference, rel_tol=rtol, abs_tol=atol),
+        }, allow_nan=False))
+    return record
 
 
 @pytest.fixture(scope="session", autouse=True)

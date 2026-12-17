@@ -187,7 +187,7 @@ def test_solid_mechanics_and_eigenfrequency_are_refused_at_compute(openfoam):
 
 
 # =========================================================================== Laminar Flow
-def test_poiseuille_profile_and_pressure_drop(openfoam):
+def test_poiseuille_profile_and_pressure_drop(openfoam, verification_measurement):
     """Developed channel flow, N = 16 cells across, 2H long: u(y) = 6 Ub y (H-y)/H^2, dp/dx = -12 mu Ub/H^2."""
     m, geo, b_in, b_out = channel(N=16, Lf=2.0)
     sol = run(m)[0]
@@ -200,6 +200,10 @@ def test_poiseuille_profile_and_pressure_drop(openfoam):
     i = sol.frame_index("last")
     dp_in = sol.integrate("p", i, "boundary", b_in, average=True) / (12 * mu * UB * L / H ** 2) - 1
     vmax = np.abs(sol.names(i)["v"]).max() / UB
+    parameters = {"height_m": H, "length_m": L, "mean_speed_m_s": UB, "transverse_cells": 16}
+    verification_measurement("normalized axial velocity error", uerr, 0, "1", parameters=parameters, atol=1e-2)
+    verification_measurement("normalized interior pressure drop error", dp_i, 0, "1",
+                             parameters=parameters, atol=1e-2)
     print(f"poiseuille N=16: u max err {uerr:.3e} (of 1.5Ub); dp interior {dp_i:+.3e}, inlet-outlet {dp_in:+.3e}; "
           f"|v|max/Ub {vmax:.2e}; {sol.meta['foam']['iterations']} SIMPLE iterations")
     assert uerr < 1e-2 and abs(dp_i) < 1e-2 and abs(dp_in) < 1e-2 and vmax < 1e-2
@@ -208,7 +212,7 @@ def test_poiseuille_profile_and_pressure_drop(openfoam):
     assert {"spf.U", "spf.u", "spf.v", "spf.u_vec", "p"} <= keys and {"u", "v", "U"} <= set(sol.names(i))
 
 
-def test_poiseuille_mesh_convergence_is_second_order(openfoam):
+def test_poiseuille_mesh_convergence_is_second_order(openfoam, verification_measurement):
     errs_dp, errs_u = [], []
     for N in (8, 16, 32):
         m, *_r = channel(N=N, Lf=2.0)
@@ -219,6 +223,10 @@ def test_poiseuille_mesh_convergence_is_second_order(openfoam):
         errs_u.append(np.max(np.abs(u - 6 * UB * y * (H - y) / H ** 2)) / (1.5 * UB))
     p_dp = [math.log2(errs_dp[k] / errs_dp[k + 1]) for k in range(2)]
     p_u = [math.log2(errs_u[k] / errs_u[k + 1]) for k in range(2)]
+    for error_type, orders in (("pressure drop", p_dp), ("velocity", p_u)):
+        for cells, order in zip((8, 16), orders):
+            verification_measurement(f"{error_type} mesh convergence order", order, 2, "1",
+                                     parameters={"coarse_cells": cells, "fine_cells": 2*cells}, atol=0.2)
     print("dp errors", [f"{e:.3e}" for e in errs_dp], "orders", [f"{p:.2f}" for p in p_dp])
     print("u errors ", [f"{e:.3e}" for e in errs_u], "orders", [f"{p:.2f}" for p in p_u])
     assert all(1.8 < p < 2.2 for p in p_dp + p_u)
@@ -308,7 +316,7 @@ def test_against_elmer_and_the_closed_form(openfoam, elmer):
     assert flow(se) <= flow(sol), flow(se) - flow(sol)
 
 
-def test_boundary_integrals_use_studio_numbers(openfoam):
+def test_boundary_integrals_use_studio_numbers(openfoam, verification_measurement):
     """Two domains (an interior boundary at x = L/2): the flow through the outlet and through the interior boundary,
     integrated by Derived Values on Studio's boundary numbers, equals the inflow Ub H.
 
@@ -344,6 +352,9 @@ def test_boundary_integrals_use_studio_numbers(openfoam):
         q_face = float(np.sum(U[pm.owner[fl], 0] * area))
         assert sorted(pm.zones) == ["dom1", "dom2"] and len(pm.zones["dom1"]) == len(pm.zones["dom2"])
         errs[N] = (q_out / (UB * H) - 1, q_mid / (UB * H) - 1, q_face / (UB * H) - 1)
+        verification_measurement("outlet face volume flux per unit depth", q_face, UB * H, "m²/s",
+                                 parameters={"transverse_cells": N, "height_m": H, "mean_speed_m_s": UB},
+                                 rtol=1e-6)
         print(f"N={N} mass balance: outlet {errs[N][0]:+.3e}, interior {errs[N][1]:+.3e} (Studio, of Ub H); "
               f"OpenFOAM face flux {errs[N][2]:+.1e}; walls {q_wall:.1e}; outlet length {q_len / H - 1:+.1e}")
         assert q_wall == 0.0 and abs(q_len / H - 1) < 1e-12       # controls: the numbers reach the right entities

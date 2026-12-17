@@ -1,0 +1,95 @@
+name: Extended verification
+
+on:
+  schedule:
+    - cron: '29 3 * * 1'
+  workflow_dispatch:
+  push:
+    branches: ['verification/**']
+
+defaults:
+  run:
+    shell: bash
+
+permissions:
+  contents: read
+
+concurrency:
+  group: extended-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  OMP_NUM_THREADS: '2'
+  OPENBLAS_NUM_THREADS: '2'
+  QT_QPA_PLATFORM: offscreen
+  ELMERSTUDIO_OFFLINE: '1'
+
+jobs:
+  verify:
+    name: Verification (${{ matrix.suite }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 50
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [transport, fem, cfd, gui]
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a309ff8b426b58ec0e2a45f0f869d46889d02405 # v6.2.0
+        with:
+          python-version: '3.12'
+      - name: Isolate runner configuration
+        run: python tools/verification/configure_ci.py
+      - name: Install system dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends g++ libgl1 libglu1-mesa libegl1 libgl1-mesa-dri \
+            xvfb xauth libxcb-cursor0 libxkbcommon-x11-0 libxcb-icccm4 libxcb-keysyms1 \
+            libxcb-image0 libxcb-render-util0 libxcb-xinerama0 libxcb-xkb1 libxcb-shape0 \
+            libxcb-randr0 libxcursor1 libxft2 libxinerama1 libfontconfig1 libdbus-1-3 openmpi-bin
+      - name: Install Python dependencies and build the optical kernel
+        run: |
+          python -m pip install . pytest pyarrow
+          python -m pip check
+          python -I -m elmerstudio.optical build
+      - name: Install the checksum-pinned Elmer distribution
+        if: matrix.suite == 'fem'
+        env:
+          ELMERSTUDIO_OFFLINE: '0'
+        run: python -I -m elmerstudio.core.solvers install elmer
+      - name: Install OpenFOAM Foundation 13 from its signed repository
+        if: matrix.suite == 'cfd'
+        run: |
+          curl --fail --location --retry 3 --output "$RUNNER_TEMP/openfoam.asc" https://dl.openfoam.org/gpg.key
+          fingerprint=$(gpg --batch --show-keys --with-colons "$RUNNER_TEMP/openfoam.asc" | awk -F: '$1=="fpr" && !found++ {print $10}')
+          test "$fingerprint" = 678184F120A87A475F6569726C0DAC728B29D817
+          sudo install -m 0644 "$RUNNER_TEMP/openfoam.asc" /etc/apt/keyrings/openfoam.asc
+          echo 'deb [arch=amd64 signed-by=/etc/apt/keyrings/openfoam.asc] http://dl.openfoam.org/ubuntu noble main' | \
+            sudo tee /etc/apt/sources.list.d/openfoam.list
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends openfoam13
+          echo "OPENFOAM_ROOT=/opt/openfoam13" >> "$GITHUB_ENV"
+      - name: Run verification
+        if: matrix.suite != 'gui'
+        env:
+          SUITE: ${{ matrix.suite }}
+        run: python tools/verification/run.py "$SUITE" --output verification
+      - name: Run Qt verification against X11
+        if: matrix.suite == 'gui'
+        env:
+          QT_QPA_PLATFORM: xcb
+          LIBGL_ALWAYS_SOFTWARE: '1'
+        run: |
+          plugin=$(python -c 'from PySide6.QtCore import QLibraryInfo as Q; print(Q.path(Q.PluginsPath))')
+          ldd "$plugin/platforms/libqxcb.so"
+          xvfb-run -a python -c 'from PySide6.QtWidgets import QApplication; app = QApplication([]); print(app.platformName())'
+          xvfb-run -a python tools/verification/run.py gui --output verification
+      - name: Upload verification evidence
+        if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        with:
+          name: verification-${{ matrix.suite }}
+          path: verification/
+          retention-days: 30
