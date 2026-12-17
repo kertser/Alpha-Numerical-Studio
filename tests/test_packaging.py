@@ -19,7 +19,7 @@ def test_wheel_contains_the_step_file_of_the_capacitance_example(tmp_path):
     pytest.importorskip("setuptools")
     src = tmp_path / "src"
     src.mkdir()
-    for name in ("pyproject.toml", "README.md"):
+    for name in ("pyproject.toml", "README.md", "LICENSE", "NOTICE.md"):
         shutil.copy(os.path.join(ROOT, name), src / name)
     shutil.copytree(os.path.join(ROOT, "elmerstudio"), src / "elmerstudio", ignore=shutil.ignore_patterns("__pycache__"))
     out = tmp_path / "wheel"
@@ -46,10 +46,24 @@ def test_frozen_optics_requires_its_packaged_binary(tmp_path, monkeypatch):
     monkeypatch.setattr(sys, "frozen", True, raising=False)
     monkeypatch.setattr(native, "__file__", str(tmp_path / "optical_native.py"))
     assert native.library_path().parent == tmp_path
-    with pytest.raises(RuntimeError, match="No optical CPU backend"):
-        native._library()
-    with pytest.raises(RuntimeError, match="build from source"):
+    with pytest.raises(RuntimeError, match="package integrity check failed"):
+        native.prepare()
+    with pytest.raises(RuntimeError, match="bundled Ray Optics backend"):
         native.build()
     native.library_path().write_bytes(b"not a shared library")
-    with pytest.raises(RuntimeError, match="OpenMP runtime"):
-        native._library()
+    with pytest.raises(RuntimeError, match="package integrity check failed"):
+        native.prepare()
+
+
+def test_application_only_package_ignores_download_and_bundle_overrides(tmp_path, monkeypatch):
+    from elmerstudio.core import solvers
+
+    monkeypatch.setattr(sys, "frozen", True, raising=False)
+    monkeypatch.setenv("ALPHA_NUMERICAL_APP_ONLY", "1")
+    monkeypatch.setenv("ELMERSTUDIO_OFFLINE", "0")
+    monkeypatch.setenv("ALPHA_NUMERICAL_DATA", str(tmp_path))
+    pin = solvers.pin("elmer")
+    assert solvers.offline()
+    assert solvers.bundled_archive(pin) is None
+    with pytest.raises(solvers.SolverError, match="does not download solvers"):
+        solvers.download(pin, str(tmp_path / pin.file))

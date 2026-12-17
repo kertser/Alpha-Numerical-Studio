@@ -45,3 +45,16 @@ def test_verification_matrix_uses_known_solvers_and_existing_tests():
         assert suite["tests"]
         for node in suite["tests"]:
             assert (ROOT / node.split("::", 1)[0]).is_file(), node
+
+
+def test_packaging_runs_only_on_trusted_refs_and_uploads_review_evidence():
+    config = workflow("packaging.yml")
+    assert set(config["on"]) == {"push", "workflow_dispatch"}
+    assert config["on"]["push"]["branches"] == ["packaging/**"]
+    assert config["permissions"] == {"contents": "read"}
+    for job in config["jobs"].values():
+        for step in job["steps"]:
+            if step.get("uses", "").startswith("actions/upload-artifact@"):
+                paths = step["with"]["path"].splitlines()
+                assert all("artifacts/" not in path and Path(path).suffix in {".json", ".md", ".log", ".txt"}
+                           for path in paths)

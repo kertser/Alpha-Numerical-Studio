@@ -1,0 +1,65 @@
+= Installing and building native packages
+
+Phase 2B produces review candidates for Linux x86-64 and Windows x64.
+See the accompanying verification report for the exact builds and supported environments.
+Use the `SHA256SUMS` provided with a candidate to verify its integrity.
+The application uses existing solver installations configured in File > Preferences, through `ELMER_HOME`, or through the normal OpenFOAM discovery paths.
+
+== Linux AppImage
+
+Give the AppImage execute permission and start it from a graphical session.
+
+[source,bash]
+----
+chmod +x AlphaNumericalStudio-0.1.0-dev-linux-x86_64.AppImage
+./AlphaNumericalStudio-0.1.0-dev-linux-x86_64.AppImage
+----
+
+On a system without FUSE, use `--appimage-extract-and-run`.
+To inspect or replace a compatible shared component, use `--appimage-extract` and run `squashfs-root/AppRun`.
+The host supplies its glibc, display server and OpenGL driver stack.
+On Ubuntu, install the desktop OpenGL and XCB libraries if a minimal installation lacks them.
+For Mesa diagnostics, try `LIBGL_ALWAYS_SOFTWARE=1`. The software renderer needs a functioning display session or Xvfb.
+Consult the candidate's build JSON for the imported glibc symbol floor, and use the tested distribution list for support decisions.
+
+The optional `packaging/install-linux.sh` integrates an AppImage beside the source/runtime installation:
+
+[source,bash]
+----
+packaging/install-linux.sh install ./AlphaNumericalStudio-0.1.0-dev-linux-x86_64.AppImage --desktop
+packaging/install-linux.sh uninstall
+----
+
+Omit `--desktop` for application-menu integration alone. The AppImage installer uses its own application files under `$XDG_DATA_HOME/alpha-numerical-studio-appimage` or `~/.local/share/alpha-numerical-studio-appimage`. Its shortcuts use extraction mode for compatibility. The desktop may ask you to trust the launcher.
+
+== Windows x64
+
+Extract the entire portable ZIP to a writable folder and start `AlphaNumericalStudio.exe` within that folder.
+Alternatively, use the graphical NSIS setup program. This installs per user in `%LOCALAPPDATA%\Programs\Alpha-Numerical Studio` and adds a Start menu shortcut, with an optional desktop shortcut.
+Use Installed apps or the included uninstaller to remove the application. User projects, scientific libraries, and application preferences live independently of the program files.
+Reinstall the same build by running setup again. Preserve another copy of the portable folder for rollback between candidates.
+
+Review builds are unsigned. Follow the security policies on your machine and verify provenance and checksums before running any candidate. For signing, plan Authenticode with a protected signing key and trusted timestamping. The release pipeline should verify both the application executable and setup signatures before distribution.
+
+== Reproduce a review build
+
+Use a clean checkout at the commit in the build evidence and the pinned Python build environment for the target architecture (3.12 on Linux, 3.13 on Windows).
+The Linux candidate uses the compiler and system dependencies of the build distribution. Windows uses MSYS2 UCRT64 GCC and the matching OpenMP DLLs for compilation.
+End users run the frozen package directly.
+
+[source,bash]
+----
+python -m pip install --only-binary=:all: --require-hashes -r packaging/requirements-build.lock
+python -m pip check
+python packaging/build.py --output verification/phase-2b/candidate
+----
+
+Use a new output directory for each revision. The build tool verifies its downloaded AppImage packaging or NSIS inputs against the pinned checksums.
+The build evidence records the dependency environment, compiler, native optical library hash, payload manifest, glibc symbol requirements and artifact checksums.
+Use `python packaging/verify.py --help` for the checks run against final candidate files. Run installer exercises on a disposable profile. Existing solver installations used during verification remain separate from the package.
+
+The packaging workflow runs from maintainer branches and by manual dispatch. It retains text diagnostics, checksums and inventories. Review the component and corresponding-source inventory and complete outstanding redistribution obligations before publishing the candidate bytes.
+
+== macOS feasibility
+
+The current packaging route uses native Qt, VTK, compiler and OpenMP binaries. A macOS candidate needs native dependency checks and an app bundle whose layout, hardened-runtime options, signing and notarization are verified on Apple hardware. macOS runtime qualification is outside the Linux and Windows candidate matrix.
