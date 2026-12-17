@@ -27,6 +27,8 @@ test('planar Poiseuille reproduces the channel qualification inputs and viscosit
   assert.throws(() => channel({ ...values, gap: 0 }), RangeError)
 })
 test('constant fluence integrates over time with the particle-exposure convention', () => {
+  // First band and batch of the stationary/narrow Lagrangian dose fixture.
+  assert.equal(exposure({ fluence: 2, residence: 5 }).dose, 10)
   assert.equal(exposure({ fluence: 7, residence: 2 }).dose, 14)
   assert.deepEqual(exposure({ fluence: 0, residence: 2 }), { dose: 0, trace: null })
   assert.throws(() => exposure({ fluence: 7, residence: -2 }), RangeError)

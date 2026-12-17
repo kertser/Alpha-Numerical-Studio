@@ -64,4 +64,4 @@ Path fluence is latexmath:[D=int_0^{t_mathrm{exit}} E(t),dt]. This limit holds t
 </section>
 ++++
 
-For 7 W/m² over 2 s the integrated fluence is 14 J/m². It represents physical fluence at the chosen rate. A biological response or an absorbed energy density requires additional inputs. See xref:user-guide:optical-dose.adoc[Optical Dose] for supported estimators.
+For 7 W/m² over 2 s the integrated fluence is 14 J/m². Enter 2 W/m² over 5 s to reproduce the first-band, first-batch result of the stationary/narrow Lagrangian verification case. It represents physical fluence at the chosen rate. A biological response or an absorbed energy density requires additional inputs. See xref:user-guide:optical-dose.adoc[Optical Dose] for supported estimators.
