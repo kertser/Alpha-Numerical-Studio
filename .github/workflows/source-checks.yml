@@ -77,8 +77,10 @@ jobs:
           python -I -m studio --version
       - name: Build and install the wheel
         run: |
-          python -m build --wheel
+          python -m build
+          python tools/verification/identity.py dist
           python tools/verification/install_wheel.py
+          python -m pytest -q tests/test_studio_identity.py
           python -m pip check
       - name: Check native transport and dose from the installed wheel
         working-directory: ${{ runner.temp }}

@@ -6,7 +6,7 @@ Alpha-Numerical Studio is an independent engineering simulation project derived 
 
 For the offline manual, run `npm ci --ignore-scripts` and `npm run docs` from a source checkout, then open `build/site/index.html`. The [offline documentation guide](docs/modules/ROOT/pages/offline.adoc) covers local search and desktop F1 help. The [Model Gallery](docs/modules/ROOT/pages/model-gallery.adoc) has runnable public examples.
 
-The initial development version is **0.1.0-dev**. Start with the Linux source installation below. The Python distribution is `alpha-numerical-studio` and the installed command has the same name. The `studio` Python namespace and `.esm` archives remain compatible with the accepted Studio Extended baseline. See the [migration and development guide](docs/modules/ROOT/pages/alpha-migration.adoc) for library and solver reuse.
+The initial development version is **0.1.0-dev**. Start with the Linux source installation below. The Python distribution is `alpha-numerical-studio` and the installed command has the same name. Update Python imports to `studio`. Existing `.esm` archives remain readable. See the [migration and development guide](docs/modules/ROOT/pages/alpha-migration.adoc) for library and solver reuse.
 
 ## Extended engineering workflows
 
@@ -29,7 +29,7 @@ vendor library. The solver runs on the CPU, and graphics need any OpenGL 3.2 dri
 python -m venv .venv && .venv/bin/pip install .
 .venv/bin/python -m studio                      # New window (Model Wizard / Blank Model / examples)
 .venv/bin/python -m studio --example busbar     # open an Application Library example
-.venv/bin/python -m alpha-numerical-studio model.esm            # open a saved model
+.venv/bin/python -m studio model.esm            # open a saved model
 ```
 
 **Elmer** is selected with *File > Preferences*, `--elmer-home`, `ELMER_HOME` or automatic discovery. Existing OpenFOAM discovery and WSL integration are retained. Ray Tracing is independent of Elmer. On Linux, install GCC with OpenMP so a source build can prepare the optical library. Run `python -m studio.optical build` to prepare it explicitly. Other Elmer builds:

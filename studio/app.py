@@ -1,4 +1,4 @@
-"""Application entry point:  python -m alpha-numerical-studio [model.esm] [--example KEY]."""
+"""Application entry point:  python -m studio [model.esm] [--example KEY]."""
 from __future__ import annotations
 
 import argparse
