@@ -1,0 +1,49 @@
+{
+  "registryExample": {
+    "fixture": "docs/modules/ROOT/attachments/busbar.esm",
+    "selection": 4,
+    "tag": "pot1",
+    "component": "comp1",
+    "kind": "ec.pot",
+    "field": "V0",
+    "unit": "V",
+    "value": "Vtot",
+    "choices": [],
+    "help": "reference/physics-ec#ec-pot-field-V0",
+    "evidence": {
+      "name": "Elmer StatCurrentSolver",
+      "version": "9.0+",
+      "status": "partly qualified",
+      "evidence": [
+        "test_tutorial_busbar.py::test_busbar_tutorial",
+        "test_busbar.py::test_busbar_reversed_polarity_gives_the_same_heating",
+        "test_busbar.py::test_busbar_changed_variant",
+        "test_core.py::test_examples_build_and_generate_sif[busbar]"
+      ],
+      "limitations": [
+        "the busbar tutorial test checks bounds (Tmax above ambient, small spread) and the reversed-polarity test checks symmetry; only test_busbar_changed_variant compares the Joule-heated temperatures with a closed form (a uniformly heated 2D strip, no current-density or 3D comparison); the primary-current solver is verified analytically through the cd interface (test_electrochemistry.py::test_newman_disc_axisymmetric)"
+      ]
+    },
+    "readOnly": true
+  },
+  "recycled": "pot1",
+  "warnings": {
+    "Vtot": [],
+    "20[mV]": [],
+    "20[K]": [
+      "unit [K] deduced, [V] expected (the SI value is used as it is)"
+    ],
+    "unknown_var": []
+  },
+  "unknownEvaluates": null,
+  "syntheticTie": [
+    [
+      1,
+      0.0
+    ],
+    [
+      2,
+      0.0
+    ]
+  ]
+}
