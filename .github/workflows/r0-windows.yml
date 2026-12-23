@@ -1,0 +1,88 @@
+name: R0 Windows process exit diagnostics
+on:
+  push:
+    branches: ['diagnostic/r0-windows']
+permissions:
+  contents: read
+defaults:
+  run:
+    shell: bash
+
+env:
+  OMP_NUM_THREADS: '2'
+  OPENBLAS_NUM_THREADS: '2'
+  QT_QPA_PLATFORM: offscreen
+  ALPHA_NUMERICAL_OFFLINE: '1'
+
+jobs:
+  source:
+    name: Windows exit (${{ matrix.case }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 9
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2025]
+        python: ['3.13']
+        case: [current, gmsh, arrow, vtk, previous]
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a309ff8b426b58ec0e2a45f0f869d46889d02405 # v6.2.0
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Isolate runner configuration
+        run: python tools/verification/configure_ci.py
+      - name: Install Linux system libraries
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends g++ libgl1 libglu1-mesa libegl1 libgl1-mesa-dri
+      - uses: msys2/setup-msys2@44f5200f40cc9c28b5d3fdc83540783f92d61f5e # v2
+        if: runner.os == 'Windows'
+        id: msys2
+        with:
+          msystem: UCRT64
+          install: mingw-w64-ucrt-x86_64-gcc mingw-w64-ucrt-x86_64-libgomp
+          cache: false
+      - name: Select the Windows compiler
+        if: runner.os == 'Windows'
+        shell: pwsh
+        env:
+          MSYS2_ROOT: ${{ steps.msys2.outputs.msys2-location }}
+        run: |
+          $compiler = Join-Path $env:MSYS2_ROOT 'ucrt64/bin/g++.exe'
+          if (!(Test-Path $compiler -PathType Leaf)) { throw "Missing compiler at $compiler" }
+          "CXX=$compiler" >> $env:GITHUB_ENV
+      - name: Install from source and check dependencies
+        run: |
+          case "${{ matrix.case }}" in
+            gmsh) extra="gmsh==4.15.2" ;;
+            arrow) extra="pyarrow==26.0.1" ;;
+            vtk) extra="vtk==9.7.2" ;;
+            previous) extra="gmsh==4.15.2 pyarrow==26.0.1 vtk==9.7.2 cyclopts==5.7.6 pygments==2.21.0" ;;
+            current) extra="" ;;
+          esac
+          python -m pip install . build pytest PyYAML pyarrow $extra
+          python -m pip check
+          python -I -m studio --version
+      - name: Build and install the wheel
+        run: |
+          python -m build
+          python tools/verification/identity.py dist
+          python tools/verification/install_wheel.py
+          python -m pytest -q tests/test_studio_identity.py
+          python -m pip check
+      - name: Check native transport and dose from the installed wheel
+        working-directory: ${{ runner.temp }}
+        run: |
+          python -I -m studio.optical build
+          python -I -m studio --selftest-optical "${{ github.workspace }}/optical-smoke.json"
+          python -I -m studio --no-new --quit-after 0.1 --selftest-out "${{ github.workspace }}/qt-smoke.json"
+      - name: Run portable regression checks
+        run: |
+          python - <<'PYTHON'
+          import subprocess,sys
+          subprocess.run([sys.executable, "tools/verification/run.py", "core", "--output", "verification"], timeout=180, check=True)
+          PYTHON
