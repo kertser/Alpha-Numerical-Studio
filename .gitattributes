@@ -6,5 +6,5 @@
 *.png binary
 
 # Preserve inherited CAD exchange fixtures byte for byte.
-*.step -whitespace
+*.step -text -whitespace
 *.webp binary
