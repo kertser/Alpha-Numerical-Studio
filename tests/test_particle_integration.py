@@ -1,15 +1,15 @@
-"""ElmerStudio Solution adapter, persisted projects, and actual cylinder CFD integration."""
+"""Studio Solution adapter, persisted projects, and actual cylinder CFD integration."""
 import json
 from types import SimpleNamespace
 
 import numpy as np
 import pytest
 
-from elmerstudio.core import builder as B, project
-from elmerstudio.core.nodes import bind_results
-from elmerstudio.core.particle_nodes import configuration, input_signature, source_digest
-from elmerstudio.core.particles import MeshField, Release, TraceResult, TrackingSettings, make_release, trace
-from elmerstudio.core.results import Solution, topology_to_npz
+from studio.core import builder as B, project
+from studio.core.nodes import bind_results
+from studio.core.particle_nodes import configuration, input_signature, source_digest
+from studio.core.particles import MeshField, Release, TraceResult, TrackingSettings, make_release, trace
+from studio.core.results import Solution, topology_to_npz
 from test_particles import field2d
 
 
@@ -120,8 +120,8 @@ def test_velocity_domain_restriction_excludes_solids(tmp_path):
 
 @pytest.mark.parametrize("transient", [False, True])
 def test_flow_past_cylinder(elmer, tmp_path, transient):
-    from elmerstudio.core.examples import flow_cylinder
-    from elmerstudio.core.study_runner import StudyRunner
+    from studio.core.examples import flow_cylinder
+    from studio.core.study_runner import StudyRunner
     model = flow_cylinder()
     study = model.studies()[0]
     if transient:

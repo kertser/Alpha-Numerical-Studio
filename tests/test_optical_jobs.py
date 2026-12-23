@@ -3,9 +3,9 @@ import time
 import numpy as np
 import pytest
 
-from elmerstudio.core.optics import Case, Material, OpticalMesh, Settings, Source
-from elmerstudio.core.particles import TraceResult, Trajectory
-from elmerstudio.optical_jobs import OpticalJobs
+from studio.core.optics import Case, Material, OpticalMesh, Settings, Source
+from studio.core.particles import TraceResult, Trajectory
+from studio.optical_jobs import OpticalJobs
 from test_optics import optical_backend
 
 
@@ -90,7 +90,7 @@ def test_optional_mcp_real_stdio_roundtrip(tmp_path):
         # MCP intentionally forwards only a small environment. Use the same native test cache in the child.
         cache = {"XDG_CACHE_HOME": os.environ["XDG_CACHE_HOME"]} if "XDG_CACHE_HOME" in os.environ else {}
         params = StdioServerParameters(command=sys.executable,
-                                       args=["-m", "elmerstudio.optical_mcp", str(tmp_path)], env=cache)
+                                       args=["-m", "studio.optical_mcp", str(tmp_path)], env=cache)
         async with stdio_client(params) as (read, write):
             async with ClientSession(read, write) as session:
                 await session.initialize()

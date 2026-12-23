@@ -11,14 +11,14 @@ pytest.importorskip("PySide6")
 from PySide6.QtCore import QSettings  # noqa: E402
 from PySide6.QtWidgets import QApplication, QMessageBox  # noqa: E402
 
-from elmerstudio.core import builder as B  # noqa: E402
-from elmerstudio.core import project  # noqa: E402
+from studio.core import builder as B  # noqa: E402
+from studio.core import project  # noqa: E402
 
 
 @pytest.fixture(scope="module")
 def win():
     app = QApplication.instance() or QApplication([])
-    from elmerstudio.ui.main_window import MainWindow
+    from studio.ui.main_window import MainWindow
     for name in ("warning", "critical", "information", "question", "about"):
         setattr(QMessageBox, name, staticmethod(lambda *a, **k: 0))
     w = MainWindow(None, show_new=False)
@@ -95,7 +95,7 @@ def test_unit_warnings_show_in_the_field_and_the_tree(win):
     e.setText("2[m]")
     assert e.property("warn") is True and not e.blocking
     assert e.note.isVisibleTo(w.settings) and "[m] deduced" in e.note.text() and "[K] expected" in e.note.text()
-    w.settings._commit_expr(e, next(p for p in __import__("elmerstudio.core.model", fromlist=["R"]).REGISTRY[
+    w.settings._commit_expr(e, next(p for p in __import__("studio.core.model", fromlist=["R"]).REGISTRY[
         feat.kind].props if p.key == "T0"), lambda v: w.set_prop(feat, "T0", v))
     assert feat.props["T0"] == "2[m]"                      # used, as COMSOL does
     _settle(w)

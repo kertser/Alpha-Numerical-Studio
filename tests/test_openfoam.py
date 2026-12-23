@@ -15,14 +15,14 @@ import tempfile
 import numpy as np
 import pytest
 
-from elmerstudio.core import builder as B
-from elmerstudio.core import project
-from elmerstudio.core.backends.openfoam import dicts
-from elmerstudio.core.backends.openfoam.blocks import BlockRefusal
-from elmerstudio.core.backends.openfoam.case import FoamRefusal, check_model
-from elmerstudio.core.geometry import build_geometry
-from elmerstudio.core.results import Solution
-from elmerstudio.core.study_runner import StudyNotConverged, StudyRunner
+from studio.core import builder as B
+from studio.core import project
+from studio.core.backends.openfoam import dicts
+from studio.core.backends.openfoam.blocks import BlockRefusal
+from studio.core.backends.openfoam.case import FoamRefusal, check_model
+from studio.core.geometry import build_geometry
+from studio.core.results import Solution
+from studio.core.study_runner import StudyNotConverged, StudyRunner
 
 H, UB = 0.01, 0.001
 
@@ -127,8 +127,8 @@ def test_refusals_without_geometry_name_the_reason():
 
 
 def test_old_studies_default_to_elmer():
-    from elmerstudio.core.backends import study_backend
-    from elmerstudio.core.model import Model
+    from studio.core.backends import study_backend
+    from studio.core.model import Model
     m = B.new_model("2D", ["ht"], "stationary")
     d = m.to_dict()
 
@@ -322,8 +322,8 @@ def test_boundary_integrals_use_studio_numbers(openfoam, verification_measuremen
 
     OpenFOAM's own face fluxes balance to the solver tolerance; Studio integrates the node interpolant, whose
     error is O(h^2): it must fall about fourfold from 20 to 40 cells across."""
-    from elmerstudio.core.backends.openfoam.polymesh import PolyMesh
-    from elmerstudio.ui.plots import evaluate_derived
+    from studio.core.backends.openfoam.polymesh import PolyMesh
+    from studio.ui.plots import evaluate_derived
     errs = {}
     for N in (20, 40):
         m, geo, b_in, b_out = channel(N=N, Lf=4.0, inlet="uniform", two_domains=True)
@@ -490,7 +490,7 @@ def test_distribution_sets_cells_and_grading(openfoam):
         P = sol.topo.nodes * sol.scale
         xs = np.sort(P[np.isclose(P[:, 1], 0), 0])
         return np.diff(xs), np.diff(gx)
-    from elmerstudio.core.meshing import build_mesh
+    from studio.core.meshing import build_mesh
     d, g = widths(4)
     dr, gr = widths(4, reverse=True)
     print(f"distribution: {len(d)} cells, left/right width ratio {d[-1] / d[0]:.6f} (Gmsh {g[-1] / g[0]:.6f}); "
@@ -517,7 +517,7 @@ def test_parametric_sweep_runs_one_case_per_value(openfoam):
 def test_two_components_are_two_cases(openfoam):
     """A study over two components solves each as its own OpenFOAM case, into the component folders Elmer uses;
     a refusal in the second component names it."""
-    from elmerstudio.core.study_runner import component_dir
+    from studio.core.study_runner import component_dir
     m = B.new_model("2D", ["ht"], "stationary")
     comps = [m.component, B.add_component(m, "2D")]
     temps = [(300, 400), (500, 200)]
@@ -584,7 +584,7 @@ def test_a_linear_solve_that_stops_early_is_not_converged(openfoam):
 
 
 def test_a_solver_crash_is_failed(openfoam, monkeypatch):
-    from elmerstudio.core.backends.openfoam import case as foam_case
+    from studio.core.backends.openfoam import case as foam_case
     real = foam_case._schemes
     monkeypatch.setattr(foam_case, "_schemes", lambda P: real(P).replace("linearUpwind grad(U)", "noSuchScheme"))
     m, *_r = channel(N=8)
@@ -759,7 +759,7 @@ def test_startup_flow_develops_to_poiseuille(openfoam):
 
 # =========================================================================== persistence
 def test_a_saved_openfoam_solution_reopens_elsewhere(openfoam):
-    from elmerstudio.ui.plots import build_scene
+    from studio.ui.plots import build_scene
     m, *_r = channel(N=8)
     st = m.studies()[0]
     st.props["backend"] = "openfoam"

@@ -14,7 +14,7 @@ import warnings
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 warnings.filterwarnings("ignore")
-os.environ.setdefault("ELMERSTUDIO_RECOVERY_DIR", tempfile.mkdtemp(prefix="es_recovery_"))
+os.environ.setdefault("ALPHA_NUMERICAL_RECOVERY_DIR", tempfile.mkdtemp(prefix="es_recovery_"))
 
 from PySide6.QtCore import QTimer  # noqa: E402
 from PySide6.QtWidgets import QApplication, QDialog, QMenu, QMessageBox  # noqa: E402
@@ -30,11 +30,11 @@ def hook(t, v, tb):
 def main():
     sys.excepthook = hook
     app = QApplication(sys.argv[:1])
-    from elmerstudio.core import builder as B
-    from elmerstudio.core import project
-    from elmerstudio.core.model import REGISTRY
-    from elmerstudio.ui import theme
-    from elmerstudio.ui.main_window import MainWindow
+    from studio.core import builder as B
+    from studio.core import project
+    from studio.core.model import REGISTRY
+    from studio.ui import theme
+    from studio.ui.main_window import MainWindow
     theme.apply(app)
     # never block on modal UI during the test
     QMenu.exec = lambda self, *a, **k: None

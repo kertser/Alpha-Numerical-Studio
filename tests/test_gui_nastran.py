@@ -12,9 +12,9 @@ pytest.importorskip("PySide6")
 from PySide6.QtCore import QSettings  # noqa: E402
 from PySide6.QtWidgets import QApplication, QDialog, QFileDialog, QMessageBox  # noqa: E402
 
-from elmerstudio.core import builder as B  # noqa: E402
-from elmerstudio.core import project  # noqa: E402
-from elmerstudio.core.geometry import build_geometry  # noqa: E402
+from studio.core import builder as B  # noqa: E402
+from studio.core import project  # noqa: E402
+from studio.core.geometry import build_geometry  # noqa: E402
 
 OPENED = []
 
@@ -22,9 +22,9 @@ OPENED = []
 @pytest.fixture(scope="module")
 def win():
     app = QApplication.instance() or QApplication([])
-    from elmerstudio.ui import theme
+    from studio.ui import theme
     theme.apply(app, 9.0)
-    from elmerstudio.ui.main_window import MainWindow
+    from studio.ui.main_window import MainWindow
     for name in ("warning", "critical", "information", "question", "about"):
         setattr(QMessageBox, name, staticmethod(lambda *a, **k: OPENED.append(("messagebox", a[2] if len(a) > 2
                                                                                 else "")) or 0))

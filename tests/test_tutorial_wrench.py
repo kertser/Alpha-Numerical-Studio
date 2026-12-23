@@ -1,4 +1,4 @@
-"""COMSOL 'Introduction to COMSOL Multiphysics', Example 1 (the wrench), reproduced with Elmer Studio.
+"""COMSOL 'Introduction to COMSOL Multiphysics', Example 1 (the wrench), reproduced with Studio.
 
 COMSOL imports a fixed binary geometry (wrench.mphbin), which is not available; this uses the parametric
 hex-socket wrench from the elmer-multiphysics-tutorials project, built with work plane + booleans + extrude.
@@ -17,8 +17,8 @@ import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from elmerstudio.core import builder as B  # noqa: E402
-from elmerstudio.core.geometry import build_geometry  # noqa: E402
+from studio.core import builder as B  # noqa: E402
+from studio.core.geometry import build_geometry  # noqa: E402
 
 PARAMS = [("F", "150[N]", "Applied load"), ("hd", "1", "Element size divider"), ("h0", "1[cm]", "Starting element size"),
           ("R", "18[mm]", "Head outer radius"), ("AF", "17[mm]", "Hex across flats"), ("Rc", "AF/sqrt(3)", "Hex circumradius"),
@@ -61,10 +61,10 @@ def build_model(convergence=False):
 
 
 def run(convergence=False):
-    from elmerstudio.core.elmer import find_elmer
-    from elmerstudio.core.results import Solution
-    from elmerstudio.core.nodes import coupling_operators
-    from elmerstudio.core.study_runner import StudyRunner
+    from studio.core.elmer import find_elmer
+    from studio.core.results import Solution
+    from studio.core.nodes import coupling_operators
+    from studio.core.study_runner import StudyRunner
     m, geo, socket, end = build_model(convergence)
     print(f"geometry: {geo.count('domain')} domain, {geo.count('boundary')} boundaries; socket faces {socket}, end {end}")
     folders = StudyRunner(m, m.studies()[0], tempfile.mkdtemp(prefix="es_wrench_"), find_elmer()).run()

@@ -6,14 +6,14 @@ import pytest
 from PySide6.QtCore import QSettings
 from PySide6.QtWidgets import QApplication
 
-from elmerstudio.core import builder as B, project
+from studio.core import builder as B, project
 from test_particle_integration import saved_solution
 
 
 @pytest.fixture
 def win(tmp_path):
     app = QApplication.instance() or QApplication([])
-    from elmerstudio.ui.main_window import MainWindow
+    from studio.ui.main_window import MainWindow
     w = MainWindow(show_new=False)
     w.no_modal = True
     w.qs = QSettings(str(tmp_path / "settings.ini"), QSettings.IniFormat)

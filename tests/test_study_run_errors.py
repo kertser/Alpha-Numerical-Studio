@@ -12,10 +12,10 @@ import tempfile
 
 import pytest
 
-from elmerstudio.core import builder as B
-from elmerstudio.core import headless
-from elmerstudio.core.geometry import build_geometry
-from elmerstudio.core.study_runner import StudyNotConverged, StudyRunError, StudyRunner
+from studio.core import builder as B
+from studio.core import headless
+from studio.core.geometry import build_geometry
+from studio.core.study_runner import StudyNotConverged, StudyRunError, StudyRunner
 
 
 def _strict(text: str):
@@ -68,10 +68,10 @@ class _FakeInstall:
 
 def test_openfoam_blockmesh_failure_is_a_run_error_with_its_folder(monkeypatch):
     from test_openfoam import channel
-    from elmerstudio.core.backends.openfoam import runner as foam
-    from elmerstudio.core import solver_runtime
-    from elmerstudio.core.backends.openfoam.install import FoamInstall
-    from elmerstudio.core.backends.openfoam.runner import FoamRunState
+    from studio.core.backends.openfoam import runner as foam
+    from studio.core import solver_runtime
+    from studio.core.backends.openfoam.install import FoamInstall
+    from studio.core.backends.openfoam.runner import FoamRunState
 
     def fake_run(self, command, case, logs, job, total, step, P=None):
         return FoamRunState(returncode=1, fatal=["cannot open file system/blockMeshDict"], ended=True)
@@ -107,7 +107,7 @@ def _axial_bar():
 
 
 def test_nastran_failed_run_is_a_run_error_with_its_folder(monkeypatch):
-    from elmerstudio.core.backends.nastran import runner as nr
+    from studio.core.backends.nastran import runner as nr
 
     class FakeProc:
         returncode = 3

@@ -7,8 +7,8 @@ import math
 
 import pytest
 
-from elmerstudio.core import builder as B
-from elmerstudio.core.sif import build_sif
+from studio.core import builder as B
+from studio.core.sif import build_sif
 from test_electrochemistry import _solve, f, strip
 
 L, W, SIGMA, I0 = 2e-4, 1e-4, 20.0, 50.0

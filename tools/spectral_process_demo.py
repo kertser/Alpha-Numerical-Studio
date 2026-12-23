@@ -2,10 +2,10 @@
 import argparse
 from pathlib import Path
 
-from elmerstudio.core import dose_nodes, project
-from elmerstudio.core.biological_response import SurvivalModel, evaluate_biological
-from elmerstudio.core.photochemistry import evaluate_photochemistry
-from elmerstudio.core.spectral_response import ResponseProfile, evaluate_response
+from studio.core import dose_nodes, project
+from studio.core.biological_response import SurvivalModel, evaluate_biological
+from studio.core.photochemistry import evaluate_photochemistry
+from studio.core.spectral_response import ResponseProfile, evaluate_response
 from tools.optical_dose_demo import build as build_dose
 
 

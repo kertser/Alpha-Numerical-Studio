@@ -4,7 +4,7 @@ Two kinds of test.  Those without the ``opencourant`` fixture check the pieces t
 column layout and its cross references, the parsers of the converters' output (on text in the real format), the
 discovery of an installation.  Those with the fixture run the real starter and engine and compare what comes back
 with an analytic answer.  Where the solver is not installed they skip; CI installs it and names it in
-ELMERSTUDIO_TEST_REQUIRE, so there they fail instead of skipping.
+ALPHA_NUMERICAL_TEST_REQUIRE, so there they fail instead of skipping.
 
 The analytic reference is the elastic wave in a bar of Young's modulus E and density rho (Poisson's ratio 0, so that
 a bar with free sides carries exactly a 1D wave).  The bar is fixed at x = 0 and moves towards that end with v0:
@@ -25,7 +25,7 @@ import shutil
 import numpy as np
 import pytest
 
-from elmerstudio.core.backends import opencourant as oc
+from studio.core.backends import opencourant as oc
 
 E0, RHO0, L0, W0 = 210e9, 7850.0, 1.0, 0.02
 C0 = (E0 / RHO0) ** 0.5
@@ -314,8 +314,8 @@ def test_mass_scaling_holds_the_time_step_up_and_adds_the_mass_it_reports(openco
 def _studio_bar(dim):
     """A bar of Structural steel, free-meshed, fixed at x = 0, with an Explicit Dynamics study for OpenCourant:
     (model, study, step, geometry)."""
-    from elmerstudio.core import builder as B
-    from elmerstudio.core.geometry import build_geometry
+    from studio.core import builder as B
+    from studio.core.geometry import build_geometry
     m = B.new_model(dim, ["solid"], None)
     comp = m.component
     if dim == "3D":
@@ -580,7 +580,7 @@ def test_no_installation_is_reported_not_skipped(tmp_path, monkeypatch):
     monkeypatch.setenv("USERPROFILE", str(tmp_path))
     if oc.find_opencourant() is not None:
         pytest.skip("a release is installed in a conventional folder")
-    from elmerstudio.core.study_runner import StudyRunner
+    from studio.core.study_runner import StudyRunner
     m, st, step, geo = _studio_bar("3D")
     r = StudyRunner(m, st, str(tmp_path / "w"), None)
     with pytest.raises(RuntimeError, match="OpenCourant was not found"):
@@ -588,7 +588,7 @@ def test_no_installation_is_reported_not_skipped(tmp_path, monkeypatch):
 
 
 def test_model_the_backend_cannot_solve_is_refused_with_the_reason():
-    from elmerstudio.core import builder as B
+    from studio.core import builder as B
     m, st, step, geo = _studio_bar("3D")
     assert oc.check_model(m, st) is None
     B.add_step(m, st, "stationary")                                  # a second step
@@ -608,8 +608,8 @@ def test_model_the_backend_cannot_solve_is_refused_with_the_reason():
 # ----------------------------------------------------------------------------- the whole way, from a Studio model
 
 def _run_study(m, st, tmp_path):
-    from elmerstudio.core.results import Solution
-    from elmerstudio.core.study_runner import StudyRunner
+    from studio.core.results import Solution
+    from studio.core.study_runner import StudyRunner
     folders = StudyRunner(m, st, str(tmp_path / "work"), None).run()
     assert len(folders) == 1
     return Solution(folders[0])
@@ -618,7 +618,7 @@ def _run_study(m, st, tmp_path):
 def test_studio_model_runs_through_the_study_runner(opencourant, tmp_path):
     """3D bar of the Structural steel material (E, nu, rho from the material, nu = 0.3 there, so the wave speed is the
     one of a slender bar): geometry, mesh, Fixed Constraint, initial velocity and end time come from the model."""
-    from elmerstudio.core.results import Solution
+    from studio.core.results import Solution
     m, st, step, geo = _studio_bar("3D")
     step.props.update({"end_time": "1.5e-4", "output_interval": "1.5e-5", "initial_velocity": "-10 0 0"})
     sol = _run_study(m, st, tmp_path)
@@ -660,7 +660,7 @@ def test_study_with_a_material_the_deck_refuses_is_refused_before_any_program_ru
     """plan_deck refuses a negative Young's modulus after the mesh is made and before the starter is run; the study
     runner passes the refusal on and writes no solution.  (This is a refusal, not a solver failure: see the next tests
     for those.)"""
-    from elmerstudio.core.study_runner import StudyRunner
+    from studio.core.study_runner import StudyRunner
     m, st, step, geo = _studio_bar("3D")
     step.props.update({"end_time": "1e-4", "output_interval": "1e-5", "initial_velocity": "-10 0 0"})
     ph = m.component.child("physics.solid")
@@ -698,7 +698,7 @@ def test_study_whose_engine_cannot_run_is_an_error_and_stores_no_solution(openco
     """Everything up to the engine is real: the Studio model passes the checks, the mesh and the deck are made, the
     real starter runs.  The engine of this installation is not a program, so the study must raise and write no
     solution."""
-    from elmerstudio.core.study_runner import StudyRunner
+    from studio.core.study_runner import StudyRunner
     try:
         root = _install_with_broken_engine(opencourant, str(tmp_path / "broken"))
     except OSError as exc:
@@ -720,7 +720,7 @@ def test_study_whose_engine_cannot_run_is_an_error_and_stores_no_solution(openco
 # ----------------------------------------------------------------------------- 2D: plane strain and plane stress
 
 def _planned_2d(plane, nu="0.25", yield_stress=None):
-    from elmerstudio.core.meshing import build_mesh
+    from studio.core.meshing import build_mesh
     m, st, step, geo = _studio_bar("2D")
     ph = m.component.child("physics.solid")
     ph.props["plane"] = plane
@@ -775,7 +775,7 @@ def test_2d_plane_strain_wave_speed(opencourant, tmp_path):
 # ----------------------------------------------------------------------------- an Explicit Dynamics step and the other backends
 
 def test_explicit_step_is_numbered_like_the_other_steps():
-    from elmerstudio.core import builder as B
+    from studio.core import builder as B
     m, st, step, geo = _studio_bar("3D")
     assert step.label == "Step 1: Explicit Dynamics"
     second = B.add_step(m, st, "stationary")
@@ -788,13 +788,13 @@ def test_explicit_step_is_numbered_like_the_other_steps():
 def test_other_backends_refuse_an_explicit_step_instead_of_ignoring_it(tmp_path, backend, solver):
     """study_steps lists the other four kinds only, so without a check an Explicit Dynamics step of an Elmer, NASTRAN-95
     or OpenFOAM study would be left out silently."""
-    from elmerstudio.core.study_runner import StudyRunner
+    from studio.core.study_runner import StudyRunner
     m, st, step, geo = _studio_bar("3D")
     st.props["backend"] = backend
     if backend == "nastran":
-        from elmerstudio.core.backends.nastran.deck import check_model
+        from studio.core.backends.nastran.deck import check_model
     elif backend == "openfoam":
-        from elmerstudio.core.backends.openfoam.case import check_model
+        from studio.core.backends.openfoam.case import check_model
     else:
         check_model = None
     if check_model:

@@ -28,8 +28,8 @@ LABEL = "Compute integral in revolved geometry"
 
 
 def cylinder_model():
-    from elmerstudio.core import builder as B
-    from elmerstudio.core.geometry import build_geometry
+    from studio.core import builder as B
+    from studio.core.geometry import build_geometry
     m = B.new_model("2Daxi", ["cd"], "stationary")
     m.create("geom.polygon", m.component.child("geometry"), index=0,          # the vertex at r = R/2 splits the
              xs=f"0 {R / 2} {R} {R} 0", ys=f"0 0 0 {H} {H}")                 # bottom into disc and insulator
@@ -49,9 +49,9 @@ def main():
     out = sys.argv[1] if len(sys.argv) > 1 else os.path.join(ROOT, "docs", "modules", "ROOT", "images", "screenshots")
     os.makedirs(out, exist_ok=True)
     app = QApplication(sys.argv[:1])
-    from elmerstudio.core import project
-    from elmerstudio.ui import theme
-    from elmerstudio.ui.main_window import MainWindow
+    from studio.core import project
+    from studio.ui import theme
+    from studio.ui.main_window import MainWindow
     from screenshot_tour import redact_messages
     theme.apply(app)
     w = MainWindow(None, show_new=False)

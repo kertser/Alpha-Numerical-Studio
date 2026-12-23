@@ -13,14 +13,14 @@ import pytest
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from elmerstudio.core import builder as B  # noqa: E402
-from elmerstudio.core import elmergrid  # noqa: E402
-from elmerstudio.core.elmer import ElmerInstall, find_elmer, result_files, run_case_blocking, write_case  # noqa: E402
-from elmerstudio.core.elmer_mesh import GMSH_TO_ELMER  # noqa: E402
-from elmerstudio.core.geometry import GeometryError, build_geometry  # noqa: E402
-from elmerstudio.core.meshing import build_mesh  # noqa: E402
-from elmerstudio.core.results import Topology  # noqa: E402
-from elmerstudio.core.sif import build_sif  # noqa: E402
+from studio.core import builder as B  # noqa: E402
+from studio.core import elmergrid  # noqa: E402
+from studio.core.elmer import ElmerInstall, find_elmer, result_files, run_case_blocking, write_case  # noqa: E402
+from studio.core.elmer_mesh import GMSH_TO_ELMER  # noqa: E402
+from studio.core.geometry import GeometryError, build_geometry  # noqa: E402
+from studio.core.meshing import build_mesh  # noqa: E402
+from studio.core.results import Topology  # noqa: E402
+from studio.core.sif import build_sif  # noqa: E402
 
 INST = find_elmer()
 needs_grid = pytest.mark.skipif(INST is None or not INST.grid, reason="ElmerGrid not installed")

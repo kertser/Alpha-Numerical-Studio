@@ -20,13 +20,13 @@ import tempfile
 import numpy as np
 import pytest
 
-from elmerstudio.core import builder as B
-from elmerstudio.core.backends.nastran.deck import check_model
-from elmerstudio.core.geometry import build_geometry
-from elmerstudio.core.nodes import bind_results
-from elmerstudio.core.results import Solution
-from elmerstudio.core.sif import build_sif
-from elmerstudio.core.study_runner import StudyRunner
+from studio.core import builder as B
+from studio.core.backends.nastran.deck import check_model
+from studio.core.geometry import build_geometry
+from studio.core.nodes import bind_results
+from studio.core.results import Solution
+from studio.core.sif import build_sif
+from studio.core.study_runner import StudyRunner
 
 # --------------------------------------------------------------------------- prestressed beam
 L, H, E, RHO = 1.0, 0.02, 200e9, 7850.0
@@ -146,7 +146,7 @@ def test_prestress_without_any_load_warns():
 def test_axisymmetric_prestress_and_buckling_are_refused_with_a_message(analysis):
     """Elmer's StressSolve stops with "Only cartesian coordinate system is allowed" for Geometric Stiffness and for
     Stability Analysis in an axisymmetric model; the SIF is refused up front, the plain analysis is still written."""
-    from elmerstudio.core.sif import SifError
+    from studio.core.sif import SifError
     m, geo, st, step = beam(analysis, SIG)
     m.component.props["sdim"] = "2Daxi"
     with pytest.raises(SifError, match="axisymmetric"):
@@ -157,7 +157,7 @@ def test_axisymmetric_prestress_and_buckling_are_refused_with_a_message(analysis
 
 def test_eigenfrequency_shift_is_not_used_for_buckling_load_factors():
     """The shift is a frequency, written as (2 pi f)^2 for Eigen System Shift; a load factor has no such shift."""
-    from elmerstudio.core.model import node_type
+    from studio.core.model import node_type
     shift = next(p for p in node_type("study.eigen").props if p.key == "shift")
     assert shift.visible({"analysis": "modal"}) and shift.visible({"analysis": "prestress"})
     assert not shift.visible({"analysis": "buckling"})
@@ -181,7 +181,7 @@ def test_nastran_backend_refuses_prestress_and_nonlinear_geometry():
 def test_buckling_load_factors_are_read_from_the_stability_log():
     """Elmer lists the load factors of a stability analysis as StabEigenSolve lines (not EigenSolve): both formats
     are read, and the solution's frames carry the load factor in place of a frequency."""
-    from elmerstudio.core.elmer import RunState
+    from studio.core.elmer import RunState
     run = RunState()
     for line in ("StabEigenSolve: Computed Eigen Values:",
                  "StabEigenSolve:            1               (65.723905744328420,0.0000000000000000)",

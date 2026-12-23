@@ -14,17 +14,17 @@ from PySide6.QtWidgets import QApplication, QDialog, QFileDialog, QMessageBox  #
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from test_capacitance_table import make_solution  # noqa: E402
 
-from elmerstudio.core import builder as B  # noqa: E402
-from elmerstudio.core import project  # noqa: E402
-from elmerstudio.core.examples import capacitance_matrix  # noqa: E402
+from studio.core import builder as B  # noqa: E402
+from studio.core import project  # noqa: E402
+from studio.core.examples import capacitance_matrix  # noqa: E402
 
 
 @pytest.fixture(scope="module")
 def win():
     app = QApplication.instance() or QApplication([])
-    from elmerstudio.ui import theme
+    from studio.ui import theme
     theme.apply(app, 9.0)
-    from elmerstudio.ui.main_window import MainWindow
+    from studio.ui.main_window import MainWindow
     for name in ("warning", "critical", "information", "question", "about"):
         setattr(QMessageBox, name, staticmethod(lambda *a, **k: 0))
     QDialog.exec = lambda self, *a, **k: 0

@@ -4,10 +4,10 @@ import math
 
 import pytest
 
-from elmerstudio.core import optical_catalog, tracepro_import as tp
-from elmerstudio.core.optics import spectral
+from studio.core import optical_catalog, tracepro_import as tp
+from studio.core.optics import spectral
 from test_optical_catalog import source  # noqa: F401 (fixture)
-from elmerstudio.core.property_repository import (ConversionPolicy, imported_names, imported_property,
+from studio.core.property_repository import (ConversionPolicy, imported_names, imported_property,
                                                    material_snapshot, rebuild_conversions)
 
 
@@ -95,7 +95,7 @@ def test_batch_rebuild_idempotent_and_cancelled_changes_are_atomic(source, tmp_p
 @pytest.mark.parametrize("angular", ["Lambertian", "isotropic"])
 def test_truncated_surface_emission_preserves_power_and_nonuniform_solid_angle(angular):
     import numpy as np
-    from elmerstudio.core import optics, ray_optics
+    from studio.core import optics, ray_optics
     from test_ray_optics import slab
 
     model, physics, study, _ = slab()

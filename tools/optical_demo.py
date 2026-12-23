@@ -14,17 +14,17 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from elmerstudio.core import builder as B, project  # noqa: E402
-from elmerstudio.core.elmer import find_elmer  # noqa: E402
-from elmerstudio.core.geometry import build_geometry  # noqa: E402
-from elmerstudio.core.nodes import bind_results  # noqa: E402
-from elmerstudio.core.optical_fields import OpticalExposure, add_exposure  # noqa: E402
-from elmerstudio.core.optical_nodes import configuration as optical_configuration, input_signature as optical_signature  # noqa: E402
-from elmerstudio.core.optics import solve  # noqa: E402
-from elmerstudio.core.particle_nodes import configuration, input_signature, source_digest  # noqa: E402
-from elmerstudio.core.particles import make_release, trace  # noqa: E402
-from elmerstudio.core.results import Solution  # noqa: E402
-from elmerstudio.core.study_runner import StudyRunner  # noqa: E402
+from studio.core import builder as B, project  # noqa: E402
+from studio.core.elmer import find_elmer  # noqa: E402
+from studio.core.geometry import build_geometry  # noqa: E402
+from studio.core.nodes import bind_results  # noqa: E402
+from studio.core.optical_fields import OpticalExposure, add_exposure  # noqa: E402
+from studio.core.optical_nodes import configuration as optical_configuration, input_signature as optical_signature  # noqa: E402
+from studio.core.optics import solve  # noqa: E402
+from studio.core.particle_nodes import configuration, input_signature, source_digest  # noqa: E402
+from studio.core.particles import make_release, trace  # noqa: E402
+from studio.core.results import Solution  # noqa: E402
+from studio.core.study_runner import StudyRunner  # noqa: E402
 
 
 def demo(output, packets=100000, threads=4):

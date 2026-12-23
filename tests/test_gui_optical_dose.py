@@ -6,9 +6,9 @@ from pathlib import Path
 import numpy as np
 from PySide6.QtWidgets import QApplication
 
-from elmerstudio.core import dose_nodes as DN, ray_optics as RO
-from elmerstudio.core.particles import TraceResult
-from elmerstudio.core.study_runner import StudyRunner
+from studio.core import dose_nodes as DN, ray_optics as RO
+from studio.core.particles import TraceResult
+from studio.core.study_runner import StudyRunner
 from test_gui_particles import win, settle  # noqa: F401
 from test_optical_dose import particle
 from test_optics import optical_backend  # noqa: F401
@@ -16,7 +16,7 @@ from test_ray_optics import slab
 
 
 def capture(window, name):
-    output = os.environ.get("ELMERSTUDIO_M6_SCREENSHOTS")
+    output = os.environ.get("ALPHA_NUMERICAL_M6_SCREENSHOTS")
     if output:
         folder = Path(output)
         folder.mkdir(parents=True, exist_ok=True)
@@ -75,7 +75,7 @@ def test_optical_dose_gui_result_and_map(win, tmp_path, optical_backend, monkeyp
     scene = win.dose.field(node)
     assert len([style for _, style in scene.items if "scalars" in style]) == 3
     capture(win, "03-voxel-slices")
-    from elmerstudio.ui.optical_line_profile import OpticalLineProfile
+    from studio.ui.optical_line_profile import OpticalLineProfile
     with monkeypatch.context() as patch:
         def inspect(dialog):
             assert np.isfinite(dialog.records[0][2]).any()

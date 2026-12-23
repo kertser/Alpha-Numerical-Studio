@@ -25,8 +25,8 @@ CRASH = textwrap.dedent("""
     sys.path.insert(0, {root!r})
     from PySide6.QtWidgets import QApplication
     app = QApplication([])
-    from elmerstudio.core import builder as B, project
-    from elmerstudio.ui.main_window import MainWindow
+    from studio.core import builder as B, project
+    from studio.ui.main_window import MainWindow
     w = MainWindow(None, show_new=False)
     w.no_modal = True
     {build}
@@ -53,8 +53,8 @@ RECOVER = textwrap.dedent("""
     from PySide6.QtCore import QSettings
     from PySide6.QtWidgets import QApplication
     app = QApplication([])
-    from elmerstudio.core import recovery
-    from elmerstudio.ui.main_window import MainWindow
+    from studio.core import recovery
+    from studio.ui.main_window import MainWindow
     found = recovery.orphans()
     out = {{"orphans": len(found)}}
     w = MainWindow(None, show_new=False)
@@ -116,8 +116,8 @@ CASES = {
 def test_a_crashed_session_of_another_model_is_recovered(name, monkeypatch):
     c = CASES[name]
     rec_root = tempfile.mkdtemp(prefix="es_rec_changed_")
-    monkeypatch.setenv("ELMERSTUDIO_RECOVERY_DIR", rec_root)
-    env = dict(os.environ, QT_QPA_PLATFORM="offscreen", ELMERSTUDIO_RECOVERY_DIR=rec_root)
+    monkeypatch.setenv("ALPHA_NUMERICAL_RECOVERY_DIR", rec_root)
+    env = dict(os.environ, QT_QPA_PLATFORM="offscreen", ALPHA_NUMERICAL_RECOVERY_DIR=rec_root)
     path = os.path.join(tempfile.mkdtemp(prefix="es_rec_"), f"{name}.esm")
 
     def run(code):

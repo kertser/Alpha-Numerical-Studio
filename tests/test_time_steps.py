@@ -9,12 +9,12 @@ import tempfile
 import numpy as np
 import pytest
 
-from elmerstudio.core import builder as B
-from elmerstudio.core.geometry import build_geometry
-from elmerstudio.core.nodes import bind_results
-from elmerstudio.core.results import Solution
-from elmerstudio.core.sif import SifError, build_sif, time_groups
-from elmerstudio.core.study_runner import StudyRunner
+from studio.core import builder as B
+from studio.core.geometry import build_geometry
+from studio.core.nodes import bind_results
+from studio.core.results import Solution
+from studio.core.sif import SifError, build_sif, time_groups
+from studio.core.study_runner import StudyRunner
 
 TIMES = "range(0,0.01,0.1) range(0.2,0.1,1)"
 

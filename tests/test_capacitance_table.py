@@ -9,7 +9,7 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 
-from elmerstudio.core.results import Solution, topology_to_npz
+from studio.core.results import Solution, topology_to_npz
 
 
 def make_solution(folder, cmatrix_text=None):

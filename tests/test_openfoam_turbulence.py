@@ -30,16 +30,16 @@ import tempfile
 import numpy as np
 import pytest
 
-from elmerstudio.core import builder as B
-from elmerstudio.core.backends.openfoam.blocks import analyse
-from elmerstudio.core.backends.openfoam.case import plan_case
-from elmerstudio.core.backends.openfoam.convert import _read_field
-from elmerstudio.core.backends.openfoam.install import find_openfoam
-from elmerstudio.core.backends.openfoam.polymesh import PolyMesh
-from elmerstudio.core.builder import study_steps
-from elmerstudio.core.geometry import build_geometry
-from elmerstudio.core.results import Solution
-from elmerstudio.core.study_runner import StudyRunner
+from studio.core import builder as B
+from studio.core.backends.openfoam.blocks import analyse
+from studio.core.backends.openfoam.case import plan_case
+from studio.core.backends.openfoam.convert import _read_field
+from studio.core.backends.openfoam.install import find_openfoam
+from studio.core.backends.openfoam.polymesh import PolyMesh
+from studio.core.builder import study_steps
+from studio.core.geometry import build_geometry
+from studio.core.results import Solution
+from studio.core.study_runner import StudyRunner
 
 H = 0.01
 LC = 80 * H

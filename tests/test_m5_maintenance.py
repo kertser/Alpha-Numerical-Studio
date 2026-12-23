@@ -3,8 +3,8 @@ from types import SimpleNamespace
 
 import pytest
 
-from elmerstudio.core import builder as B, ray_optics as ro, resources
-from elmerstudio.core.model import Model, Node
+from studio.core import builder as B, ray_optics as ro, resources
+from studio.core.model import Model, Node
 from test_ray_optics import slab
 
 MIB = resources.MIB
@@ -95,7 +95,7 @@ def test_optical_budget_migration_identity_and_allocation_refusal(monkeypatch):
 
 
 def test_turbulent_flow_presets_share_solver_identity_and_children():
-    from elmerstudio.core.physics import TURBULENT_FLOW_PRESET, physics_def
+    from studio.core.physics import TURBULENT_FLOW_PRESET, physics_def
 
     laminar = B.new_model("3D", ["spf"], "time")
     turbulent = B.new_model("3D", [TURBULENT_FLOW_PRESET], "time")
@@ -114,8 +114,8 @@ def test_turbulent_flow_presets_share_solver_identity_and_children():
 
 
 def test_optical_worker_clamps_automatic_budget_without_relaxing_manual_cap(tmp_path, monkeypatch):
-    from elmerstudio import optical_jobs
-    from elmerstudio.core.optics import Case, Material, OpticalMesh, Settings, Source
+    from studio import optical_jobs
+    from studio.core.optics import Case, Material, OpticalMesh, Settings, Source
 
     mesh = OpticalMesh.box()
     case = Case(mesh, {int(domain): Material() for domain in set(mesh.domains)},

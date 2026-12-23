@@ -13,11 +13,11 @@ import tempfile
 import numpy as np
 import pytest
 
-from elmerstudio.core import builder as B
-from elmerstudio.core.geometry import build_geometry
-from elmerstudio.core.nodes import bind_results
-from elmerstudio.core.results import Solution
-from elmerstudio.core.study_runner import StudyRunner
+from studio.core import builder as B
+from studio.core.geometry import build_geometry
+from studio.core.nodes import bind_results
+from studio.core.results import Solution
+from studio.core.study_runner import StudyRunner
 
 F = 96485.33212
 M, NEL, RHO = 55.845e-3, 2.0, 7870.0

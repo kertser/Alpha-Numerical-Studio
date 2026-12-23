@@ -5,8 +5,8 @@ other), the objects in the other order (the same answer), and a gap between the 
 import numpy as np
 import pytest
 
-from elmerstudio.core import builder as B
-from elmerstudio.core.geometry import build_geometry
+from studio.core import builder as B
+from studio.core.geometry import build_geometry
 
 
 def two_blocks(order=("a", "b"), gap=0.0, sdim="3D"):

@@ -7,12 +7,12 @@ import os
 import numpy as np
 import pytest
 
-from elmerstudio.core import builder as B
-from elmerstudio.core import project, units
-from elmerstudio.core.examples import EXAMPLES
-from elmerstudio.core.geometry import build_geometry
-from elmerstudio.core.meshing import build_mesh
-from elmerstudio.core.sif import build_sif, parse_list
+from studio.core import builder as B
+from studio.core import project, units
+from studio.core.examples import EXAMPLES
+from studio.core.geometry import build_geometry
+from studio.core.meshing import build_mesh
+from studio.core.sif import build_sif, parse_list
 
 
 # ------------------------------------------------------------------ units / expressions
@@ -146,7 +146,7 @@ def test_coordinates_with_units_follow_the_geometry_unit():
 def test_named_selection_is_never_all():
     """A feature that uses a geometry (Box) selection resolves to its entities even if its 'all' flag was set
     (derived values default to all entities)."""
-    from elmerstudio.core.model import Selection
+    from studio.core.model import Selection
     s = Selection("boundary", [3, 5], True, "boxsel1")
     assert s.resolve([1, 2, 3, 4, 5]) == [3, 5]
     assert Selection("boundary", [3], True).resolve([1, 2, 3]) == [1, 2, 3]

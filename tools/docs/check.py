@@ -10,7 +10,7 @@ from zipfile import ZipFile
 
 SOURCE = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(SOURCE))
-from elmerstudio.core.helpmap import documentation_root  # noqa: E402
+from studio.core.helpmap import documentation_root  # noqa: E402
 
 
 class Page(HTMLParser):

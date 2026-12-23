@@ -2,10 +2,10 @@
 from PySide6.QtGui import QAction
 from PySide6.QtWidgets import QMenu, QTreeWidgetItemIterator
 
-from elmerstudio.core import builder as B, ray_optics as ro
-from elmerstudio.core.physics import TURBULENT_FLOW_PRESET
-from elmerstudio.ui.model_builder import display_text
-from elmerstudio.ui.wizard import ModelWizard
+from studio.core import builder as B, ray_optics as ro
+from studio.core.physics import TURBULENT_FLOW_PRESET
+from studio.ui.model_builder import display_text
+from studio.ui.wizard import ModelWizard
 from test_gui_particles import win, settle  # noqa: F401
 
 

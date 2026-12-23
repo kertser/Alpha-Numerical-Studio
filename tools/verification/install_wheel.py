@@ -15,12 +15,14 @@ import json
 import sysconfig
 from pathlib import Path
 
-import elmerstudio
+import studio
 
 dist = metadata.distribution("alpha-numerical-studio")
 assert "archive_info" in json.loads(dist.read_text("direct_url.json"))
-package = Path(elmerstudio.__file__).resolve()
+package = Path(studio.__file__).resolve()
 assert package.is_relative_to(Path(sysconfig.get_path("purelib")).resolve()), package
+assert package == dist.locate_file("studio/__init__.py").resolve()
+assert metadata.packages_distributions()["studio"] == [dist.metadata["Name"]]
 assert (package.parent / "brand.webp").is_file()
 assert (package.parent / "core" / "optical_kernel.cpp").is_file()
 assert (package.parent / "core" / "solver_distributions.json").is_file()

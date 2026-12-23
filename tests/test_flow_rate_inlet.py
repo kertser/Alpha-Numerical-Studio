@@ -6,13 +6,13 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 
-from elmerstudio.core import builder as B
-from elmerstudio.core.backends.openfoam import dicts
-from elmerstudio.core.backends.openfoam.case import FoamPlan, boundary_specs
-from elmerstudio.core.backends.openfoam.polymesh import PolyMesh
-from elmerstudio.core.geometry import build_geometry
-from elmerstudio.core.sif import SifError, build_sif
-from elmerstudio.core.study_runner import StudyRunner
+from studio.core import builder as B
+from studio.core.backends.openfoam import dicts
+from studio.core.backends.openfoam.case import FoamPlan, boundary_specs
+from studio.core.backends.openfoam.polymesh import PolyMesh
+from studio.core.geometry import build_geometry
+from studio.core.sif import SifError, build_sif
+from studio.core.study_runner import StudyRunner
 from test_openfoam import L_thick, _is_time, channel
 
 

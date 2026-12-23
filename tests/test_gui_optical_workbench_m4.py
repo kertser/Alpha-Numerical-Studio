@@ -5,15 +5,15 @@ from pathlib import Path
 import numpy as np
 from PySide6.QtWidgets import QApplication
 
-from elmerstudio.core import ray_optics as ro
-from elmerstudio.ui import icons
+from studio.core import ray_optics as ro
+from studio.ui import icons
 from test_gui_particles import win, settle  # noqa: F401
 from test_optics import optical_backend  # noqa: F401
 from test_ray_optics import slab
 
 
 def capture(window, name):
-    output = os.environ.get("ELMERSTUDIO_M4_SCREENSHOTS")
+    output = os.environ.get("ALPHA_NUMERICAL_M4_SCREENSHOTS")
     if output:
         path = Path(output)
         path.mkdir(parents=True, exist_ok=True)

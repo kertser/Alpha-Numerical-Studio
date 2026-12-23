@@ -15,15 +15,15 @@ pytest.importorskip("PySide6")
 from PySide6.QtCore import QSettings  # noqa: E402
 from PySide6.QtWidgets import QApplication, QMessageBox  # noqa: E402
 
-from elmerstudio.core import builder as B  # noqa: E402
-from elmerstudio.core import project  # noqa: E402
-from elmerstudio.core.geometry import build_geometry  # noqa: E402
+from studio.core import builder as B  # noqa: E402
+from studio.core import project  # noqa: E402
+from studio.core.geometry import build_geometry  # noqa: E402
 
 
 @pytest.fixture(scope="module")
 def win():
     app = QApplication.instance() or QApplication([])
-    from elmerstudio.ui.main_window import MainWindow
+    from studio.ui.main_window import MainWindow
     for name in ("warning", "critical", "information"):
         setattr(QMessageBox, name, staticmethod(lambda *a, **k: 0))
     w = MainWindow(None, show_new=False)
@@ -151,8 +151,8 @@ def test_a_syntax_error_is_not_applied_an_unknown_name_is(win):
     w = win
     m = _model(w)
     feat = m.component.child("physics.ht").children[0]
-    from elmerstudio.core.model import Prop
-    from elmerstudio.ui.settings import ExprEdit
+    from studio.core.model import Prop
+    from studio.ui.settings import ExprEdit
     p = Prop("Tx", "Test value:", default="1", unit="K")
     applied = []
     for text, ok in (("2*(3", False), ("4[furlongs]", False), ("later_param*2", True), ("5[K]", True)):

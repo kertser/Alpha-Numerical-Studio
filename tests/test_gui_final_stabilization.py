@@ -3,9 +3,9 @@ from PySide6.QtCore import QSettings, Qt
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QComboBox, QPushButton, QTabWidget
 
-from elmerstudio.core import builder, project
-from elmerstudio.ui.optical_library_manager import OpticalLibraryManager
-from elmerstudio.ui.source_profile_editor import SourceProfileEditor
+from studio.core import builder, project
+from studio.ui.optical_library_manager import OpticalLibraryManager
+from studio.ui.source_profile_editor import SourceProfileEditor
 from test_gui_particles import settle, win  # noqa: F401
 from test_gui_spectral_response import capture
 
@@ -122,8 +122,8 @@ def test_scientific_import_reviews_before_revisions_are_written(win, tmp_path, m
     from PySide6.QtCore import QTimer
     from PySide6.QtWidgets import QApplication, QDialogButtonBox, QPlainTextEdit
 
-    from elmerstudio.core.spectral_response import ResponseLibrary
-    from elmerstudio.ui.spectral_response import ResponseLibraryPanel
+    from studio.core.spectral_response import ResponseLibrary
+    from studio.ui.spectral_response import ResponseLibraryPanel
 
     monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "config"))
     library = ResponseLibrary()

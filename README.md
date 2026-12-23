@@ -1,12 +1,12 @@
 # Alpha-Numerical Studio
 
-![Alpha-Numerical Studio](elmerstudio/brand.webp)
+![Alpha-Numerical Studio](studio/brand.webp)
 
 Alpha-Numerical Studio is an independent engineering simulation project derived from ElmerStudio. The desktop combines geometry and meshing, Elmer FEM, OpenFOAM, particle tracing, spectral ray transport, optical dose and process response in one project. See [source attribution and data licensing](NOTICE.md) and the [documentation](docs/).
 
 For the offline manual, run `npm ci --ignore-scripts` and `npm run docs` from a source checkout, then open `build/site/index.html`. The [offline documentation guide](docs/modules/ROOT/pages/offline.adoc) covers local search and desktop F1 help. The [Model Gallery](docs/modules/ROOT/pages/model-gallery.adoc) has runnable public examples.
 
-The initial development version is **0.1.0-dev**. Start with the Linux source installation below. The Python distribution is `alpha-numerical-studio` and the installed command has the same name. The `elmerstudio` Python namespace and `.esm` archives remain compatible with the accepted ElmerStudio Extended baseline. See the [migration and development guide](docs/modules/ROOT/pages/alpha-migration.adoc) for library and solver reuse.
+The initial development version is **0.1.0-dev**. Start with the Linux source installation below. The Python distribution is `alpha-numerical-studio` and the installed command has the same name. Update Python imports to `studio`. Existing `.esm` archives remain readable. See the [migration and development guide](docs/modules/ROOT/pages/alpha-migration.adoc) for library and solver reuse.
 
 ## Extended engineering workflows
 
@@ -22,17 +22,17 @@ Requirements: Python 3.10+. Nothing depends on a particular GPU or
 vendor library. The solver runs on the CPU, and graphics need any OpenGL 3.2 driver; see *Graphics without a GPU* below for the software fallback.
 
 ```bash
-# Windows: double-click run_elmerstudio.bat   (creates .venv on first run)
+# Windows: double-click run_studio.bat   (creates .venv on first run)
 # Linux/macOS:
-./run_elmerstudio.sh
+./run_studio.sh
 # or manually
 python -m venv .venv && .venv/bin/pip install .
-.venv/bin/python -m elmerstudio                      # New window (Model Wizard / Blank Model / examples)
-.venv/bin/python -m elmerstudio --example busbar     # open an Application Library example
-.venv/bin/python -m elmerstudio model.esm            # open a saved model
+.venv/bin/python -m studio                      # New window (Model Wizard / Blank Model / examples)
+.venv/bin/python -m studio --example busbar     # open an Application Library example
+.venv/bin/python -m studio model.esm            # open a saved model
 ```
 
-**Elmer** is selected with *File > Preferences*, `--elmer-home`, `ELMER_HOME` or automatic discovery. Existing OpenFOAM discovery and WSL integration are retained. Ray Tracing is independent of Elmer. On Linux, install GCC with OpenMP so a source build can prepare the optical library. Run `python -m elmerstudio.optical build` to prepare it explicitly. Other Elmer builds:
+**Elmer** is selected with *File > Preferences*, `--elmer-home`, `ELMER_HOME` or automatic discovery. Existing OpenFOAM discovery and WSL integration are retained. Ray Tracing is independent of Elmer. On Linux, install GCC with OpenMP so a source build can prepare the optical library. Run `python -m studio.optical build` to prepare it explicitly. Other Elmer builds:
 
 - Windows: the prebuilt installers at <http://www.nic.funet.fi/pub/sci/physics/elmer/bin/windows/>.
 - Ubuntu/Debian: `ppa:elmer-csc-ubuntu/elmer-csc-ppa` → `apt install elmerfem-csc`.
@@ -204,10 +204,10 @@ Other test suites:
 The GUI is built on a scripting API, which you can use headless or from *Developer > Run Python Script*:
 
 ```python
-from elmerstudio.core import builder as B
-from elmerstudio.core.geometry import build_geometry
-from elmerstudio.core.study_runner import StudyRunner
-from elmerstudio.core.elmer import find_elmer
+from studio.core import builder as B
+from studio.core.geometry import build_geometry
+from studio.core.study_runner import StudyRunner
+from studio.core.elmer import find_elmer
 
 m = B.new_model("3D", ["ht"], "stationary")
 m.create("geom.block", m.component.child("geometry"), index=0, w="0.1", d="0.02", h="0.01")
@@ -231,9 +231,9 @@ Without any usable OpenGL, the Graphics window shows a notice and everything els
 ## Architecture
 
 ```
-elmerstudio/core   GUI-independent: model tree + schema registry, units/expressions, geometry (gmsh OCC),
+studio/core   GUI-independent: model tree + schema registry, units/expressions, geometry (gmsh OCC),
                    meshing + Elmer mesh writer, physics → SIF generator, Elmer runner, results, examples
-elmerstudio/ui     PySide6: ribbon, model builder, schema-driven settings, VTK graphics, plots, panes, wizard
+studio/ui     PySide6: ribbon, model builder, schema-driven settings, VTK graphics, plots, panes, wizard
 tests/, tools/     regression suites, GUI smoke test, screenshot tours, icon contact sheet
 ```
 

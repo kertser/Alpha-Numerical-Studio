@@ -6,8 +6,8 @@ import sys
 
 import pytest
 
-from elmerstudio.core import optical_native as native
-from elmerstudio.core.optical_smoke import run
+from studio.core import optical_native as native
+from studio.core.optical_smoke import run
 
 
 def test_source_recovers_invalid_cache_and_coordinates_builders(tmp_path, monkeypatch):

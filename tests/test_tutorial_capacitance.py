@@ -21,13 +21,13 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from elmerstudio.core import builder as B
-from elmerstudio.core.examples import capacitance_matrix
-from elmerstudio.core.geometry import build_geometry
-from elmerstudio.core.meshing import build_mesh
-from elmerstudio.core.results import Solution
-from elmerstudio.core.sif import build_sif
-from elmerstudio.core.study_runner import StudyRunner
+from studio.core import builder as B
+from studio.core.examples import capacitance_matrix
+from studio.core.geometry import build_geometry
+from studio.core.meshing import build_mesh
+from studio.core.results import Solution
+from studio.core.sif import build_sif
+from studio.core.study_runner import StudyRunner
 
 import gmsh
 
@@ -38,7 +38,7 @@ def wide_step_path(tmp_path_factory):
     """Create a STEP file with balls at x = +/- 2 m (distance 4 m apart)."""
     tmpdir = tmp_path_factory.mktemp("cad")
     step_path = tmpdir / "capacitance_two_balls_wide.step"
-    from elmerstudio.core.gmsh_session import session
+    from studio.core.gmsh_session import session
     with session("wide_step"):
         gmsh.option.setString('Geometry.OCCTargetUnit', 'M')
         outer = gmsh.model.occ.addSphere(0, 0, 0, 5)

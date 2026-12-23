@@ -17,10 +17,10 @@ from PySide6.QtTest import QTest  # noqa: E402
 from PySide6.QtWidgets import (QApplication, QDialog, QFileDialog, QInputDialog, QLabel,  # noqa: E402
                                QMessageBox)
 
-from elmerstudio.core import builder as B  # noqa: E402
-from elmerstudio.core import project  # noqa: E402
-from elmerstudio.core.geometry import build_geometry  # noqa: E402
-from elmerstudio.ui import acceptance  # noqa: E402
+from studio.core import builder as B  # noqa: E402
+from studio.core import project  # noqa: E402
+from studio.core.geometry import build_geometry  # noqa: E402
+from studio.ui import acceptance  # noqa: E402
 
 OPENED = []
 MODALS = []
@@ -29,9 +29,9 @@ MODALS = []
 @pytest.fixture(scope="module")
 def win():
     app = QApplication.instance() or QApplication([])
-    from elmerstudio.ui import theme
+    from studio.ui import theme
     theme.apply(app, 9.0)
-    from elmerstudio.ui.main_window import MainWindow
+    from studio.ui.main_window import MainWindow
     for name in ("warning", "critical", "information", "question", "about"):
         setattr(QMessageBox, name, staticmethod(lambda *a, **k: OPENED.append("messagebox") or 0))
     # a modal that slipped past the stubs would block the test forever: close it and fail instead
@@ -422,7 +422,7 @@ def test_pasting_parameter_rows_is_one_undo_step(win, monkeypatch):
 
 
 def test_paste_selection(win):
-    from elmerstudio.ui.settings import parse_entities
+    from studio.ui.settings import parse_entities
     assert parse_entities("1, 3-5 and 8;9") == [1, 3, 4, 5, 8, 9]
     assert parse_entities("2:4\t6") == [2, 4, 6]
     assert parse_entities("7\t2") == [2, 7]
@@ -634,18 +634,18 @@ def test_f1_opens_the_help_of_the_selected_node(win):
     w.last_url = None
     QTest.keyClick(w.tree.tree, Qt.Key_F1)
     _settle()
-    assert w.last_url.endswith(f"/reference/physics-ht.html#{feat.kind.replace('.', '-')}"), w.last_url
+    assert w.last_url.endswith(f"/reference/pages/physics-ht.adoc#{feat.kind.replace('.', '-')}"), w.last_url
     QTest.keyClick(w.tree.tree, Qt.Key_F1, Qt.ControlModifier)
-    assert w.last_url.rstrip("/").endswith("ElmerStudio")
+    assert w.last_url.rstrip("/").endswith("/tree/main/docs")
 
 
 def test_every_node_kind_has_a_help_section():
     """F1 targets exist: every registered node type's page and anchor are in the generated Reference."""
-    import elmerstudio.core.geometry  # noqa: F401
-    import elmerstudio.core.meshing  # noqa: F401
-    import elmerstudio.core.nodes  # noqa: F401
-    from elmerstudio.core.helpmap import help_page
-    from elmerstudio.core.model import REGISTRY
+    import studio.core.geometry  # noqa: F401
+    import studio.core.meshing  # noqa: F401
+    import studio.core.nodes  # noqa: F401
+    from studio.core.helpmap import help_page
+    from studio.core.model import REGISTRY
     root = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "docs", "modules")
     missing = []
     for kind in REGISTRY:
@@ -826,8 +826,8 @@ def test_clipping_and_naming_detectors_fire_on_a_planted_defect(win):
 # ---------------------------------------------------------------- results feedback
 def test_a_constant_field_is_labelled_with_its_value():
     import numpy as np
-    from elmerstudio.core.model import Node
-    from elmerstudio.ui.plots import _clim
+    from studio.core.model import Node
+    from studio.ui.plots import _clim
     c = _clim(Node("plot.surface"), np.full(7, 0.0))
     assert c[0] < 0 < c[1] and c.data == (0.0, 0.0)          # a band around 0 for the colors, 0 on the markers
     c = _clim(Node("plot.surface"), np.full(7, 350.0))
@@ -842,8 +842,8 @@ def test_a_uniform_current_density_plots_as_one_color(elmer):
     """Issue #1: the current density of the tutorial's 1D cell is uniform, but its nodal values differ by round-off
     (about 1e-13 relative); the color range was that spread, so the plot showed a full rainbow of noise."""
     import numpy as np
-    from elmerstudio.core.model import Node
-    from elmerstudio.ui.plots import _clim
+    from studio.core.model import Node
+    from studio.ui.plots import _clim
     from test_electrochemistry import _solve, strip
     m, geo, _an = strip("bv")
     sol = _solve(m, geo, "es_uniform_")[-1]

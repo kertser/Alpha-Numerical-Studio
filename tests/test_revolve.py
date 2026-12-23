@@ -9,12 +9,12 @@ import warnings
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 warnings.filterwarnings("ignore")
 
-from elmerstudio.core import builder as B  # noqa: E402
-from elmerstudio.core.elmer import find_elmer  # noqa: E402
-from elmerstudio.core.examples import transient_sphere  # noqa: E402
-from elmerstudio.core.results import Solution  # noqa: E402
-from elmerstudio.core.study_runner import StudyRunner  # noqa: E402
-from elmerstudio.ui.plots import build_scene  # noqa: E402
+from studio.core import builder as B  # noqa: E402
+from studio.core.elmer import find_elmer  # noqa: E402
+from studio.core.examples import transient_sphere  # noqa: E402
+from studio.core.results import Solution  # noqa: E402
+from studio.core.study_runner import StudyRunner  # noqa: E402
+from studio.ui.plots import build_scene  # noqa: E402
 
 
 def test_revolve_plot(elmer):

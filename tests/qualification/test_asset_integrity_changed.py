@@ -15,8 +15,8 @@ import zipfile
 
 import pytest
 
-from elmerstudio.core import builder as B
-from elmerstudio.core import project
+from studio.core import builder as B
+from studio.core import project
 
 
 def test_asset_integrity_changed_geometry():

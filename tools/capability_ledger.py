@@ -204,7 +204,7 @@ def generate_capabilities_adoc(cap: dict[str, Any]) -> str:
     n = counts(cap)
     lines = [
         "= Physics capabilities",
-        ":description: Versioned capability ledger for Elmer Studio physics interfaces, formulations, studies, and backends.",
+        ":description: Versioned capability ledger for Studio physics interfaces, formulations, studies, and backends.",
         "",
         "This page is generated from `docs/capabilities.yml` by `tools/capability_ledger.py`.",
         "Do not edit directly; update the YAML source and regenerate.",

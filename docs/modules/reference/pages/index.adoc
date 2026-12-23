@@ -1,8 +1,8 @@
 = Reference
-:description: Every node, setting, default, unit and choice in Elmer Studio, generated from the program itself.
+:description: Every node, setting, default, unit and choice in Studio, generated from the program itself.
 :page-pagination!:
 
-These pages list every node you can add and every setting of its Settings window: label, symbol, unit, default and choices. They are generated from the same model schema the GUI is built from, by `tools/gen_docs_reference.py`, so they match the version of Elmer Studio they were built with. The build regenerates them and fails if the committed pages are out of date.
+These pages list every node you can add and every setting of its Settings window: label, symbol, unit, default and choices. They are generated from the same model schema the GUI is built from, by `tools/gen_docs_reference.py`, so they match the version of Studio they were built with. The build regenerates them and fails if the committed pages are out of date.
 
 [cols="1,3",options="header"]
 |===

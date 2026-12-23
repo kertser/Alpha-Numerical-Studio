@@ -6,8 +6,8 @@ import time
 import numpy as np
 from PySide6.QtWidgets import QApplication, QPushButton
 
-from elmerstudio.core import builder as B, dose_nodes, project, ray_optics as RO
-from elmerstudio.core.particles import TraceResult
+from studio.core import builder as B, dose_nodes, project, ray_optics as RO
+from studio.core.particles import TraceResult
 from test_gui_particles import settle, win  # noqa: F401
 from test_gui_spectral_response import capture
 from test_optical_dose import particle
@@ -101,7 +101,7 @@ def test_optical_material_single_wavelength_and_source_preview(win):  # noqa: F8
     from PySide6.QtCore import Qt
     from PySide6.QtWidgets import QTabWidget
 
-    from elmerstudio.ui.optical_library_manager import OpticalLibraryManager
+    from studio.ui.optical_library_manager import OpticalLibraryManager
 
     manager = OpticalLibraryManager(win)
     manager.show()
@@ -183,8 +183,8 @@ def test_desktop_flow_optics_particle_and_dose_reuse(win, openfoam, tmp_path, mo
     assert win.rayoptics.result(prior).identity() == first_optical.identity()
     from PySide6.QtWidgets import QDialog
 
-    from elmerstudio.core.spectral_response import ResponseLibrary, ResponseProfile, ResponseResult
-    from elmerstudio.ui.spectral_response import ResponseDialog
+    from studio.core.spectral_response import ResponseLibrary, ResponseProfile, ResponseResult
+    from studio.ui.spectral_response import ResponseDialog
 
     monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "response-config"))
     profile = ResponseLibrary().save(ResponseProfile("Synthetic unity check", "relative_energy", "1",

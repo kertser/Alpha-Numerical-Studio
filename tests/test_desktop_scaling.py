@@ -20,10 +20,10 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 def _selftest(scale: str, font: str | None = None):
     out = os.path.join(tempfile.mkdtemp(prefix="es_scale_"), "selftest.txt")
     env = dict(os.environ, QT_QPA_PLATFORM="offscreen", QT_SCALE_FACTOR=scale,
-               ELMERSTUDIO_RECOVERY_DIR=tempfile.mkdtemp(prefix="es_recovery_"))
+               ALPHA_NUMERICAL_RECOVERY_DIR=tempfile.mkdtemp(prefix="es_recovery_"))
     if font:
-        env["ELMERSTUDIO_FONT_PT"] = font
-    r = subprocess.run([sys.executable, "-m", "elmerstudio", "--example", "heat_sink", "--quit-after", "1",
+        env["ALPHA_NUMERICAL_FONT_PT"] = font
+    r = subprocess.run([sys.executable, "-m", "studio", "--example", "heat_sink", "--quit-after", "1",
                         "--selftest-ui", "--selftest-out", out], cwd=ROOT, env=env, capture_output=True, text=True,
                        timeout=300)
     txt = open(out).read() if os.path.exists(out) else ""

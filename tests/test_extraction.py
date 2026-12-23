@@ -1,4 +1,4 @@
-"""Leftover unpacked one-file copies: a start deletes those of ended Elmer Studio runs and nothing else."""
+"""Leftover unpacked one-file copies: a start deletes those of ended Studio runs and nothing else."""
 import json
 import os
 import shutil
@@ -8,12 +8,12 @@ import time
 
 import pytest
 
-from elmerstudio.core import extraction as X
+from studio.core import extraction as X
 
 
 def _bundle(base, name, owner=None, ours=True, age_s=3600):
     d = base / name
-    (d / "elmerstudio").mkdir(parents=True) if ours else d.mkdir(parents=True)
+    (d / "studio").mkdir(parents=True) if ours else d.mkdir(parents=True)
     (d / "python312.dll").write_bytes(b"x" * 1000)
     if owner is not None:
         (d / X.OWNER).write_text(json.dumps(owner))
@@ -40,13 +40,13 @@ def test_an_ended_runs_folder_is_deleted_and_a_running_ones_kept(tmp_path):
 def test_own_folder_and_other_programs_folders_are_never_touched(tmp_path):
     own = _bundle(tmp_path, "_MEI2001", owner=_dead_owner())
     other = _bundle(tmp_path, "_MEI2002", ours=False)          # another one-file program's copy
-    plain = tmp_path / "elmerstudio-work"
-    (plain / "elmerstudio").mkdir(parents=True)
+    plain = tmp_path / "studio-work"
+    (plain / "studio").mkdir(parents=True)
     assert X.stale(str(tmp_path), own=str(own)) == []
     assert own.exists() and other.exists() and plain.exists()
 
 
-def test_legacy_extractions_are_left_to_elmerstudio(tmp_path):
+def test_legacy_extractions_are_left_to_studio(tmp_path):
     old = _bundle(tmp_path, "_MEI3001")
     (old / ".elmerstudio-owner.json").write_text(json.dumps(_dead_owner()))
     assert X.purge(str(tmp_path)) == (0, 0)
@@ -67,7 +67,7 @@ def test_a_folder_in_use_is_never_deleted(tmp_path):
 @pytest.mark.skip_budget_exempt   # Windows-only behaviour: skipping elsewhere is expected
 @pytest.mark.skipif(sys.platform != "win32", reason="Windows DLL loading")
 def test_a_folder_a_running_program_loaded_code_from_is_never_deleted(tmp_path):
-    """The real case: a DLL loaded from the folder (as a running Elmer Studio loads python3*.dll). Windows still lets
+    """The real case: a DLL loaded from the folder (as a running Studio loads python3*.dll). Windows still lets
     the folder be renamed, so only the write probe tells that it is in use."""
     import ctypes
     import glob

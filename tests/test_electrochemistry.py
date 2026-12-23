@@ -19,18 +19,18 @@ import pytest
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from elmerstudio.core import builder as B  # noqa: E402
-from elmerstudio.core.geometry import build_geometry  # noqa: E402
+from studio.core import builder as B  # noqa: E402
+from studio.core.geometry import build_geometry  # noqa: E402
 
 F, R, T = 96485.33212, 8.314462618, 298.15
 f = F / (R * T)
 
 
 def _solve(m, geo, prefix):
-    from elmerstudio.core.elmer import find_elmer
-    from elmerstudio.core.nodes import bind_results
-    from elmerstudio.core.results import Solution
-    from elmerstudio.core.study_runner import StudyRunner
+    from studio.core.elmer import find_elmer
+    from studio.core.nodes import bind_results
+    from studio.core.results import Solution
+    from studio.core.study_runner import StudyRunner
     folders = StudyRunner(m, m.studies()[0], tempfile.mkdtemp(prefix=prefix), find_elmer()).run()
     return [bind_results(m, Solution(fo), geo) for fo in folders]
 
@@ -171,7 +171,7 @@ def test_newman_disc_axisymmetric(elmer):
 def test_wavy_anode_mapped_mesh(elmer):
     """Primary current over a sinusoidal anode y = a cos(kx) (Parametric Curve + open Polygon -> Convert to Solid,
     Mapped mesh graded toward the anode): the relative current modulation is a k coth(kL) (Wagner)."""
-    from elmerstudio.core.meshing import build_mesh
+    from studio.core.meshing import build_mesh
     m = B.new_model("2D", ["cd"], "stationary")
     g = m.component.child("geometry")
     g.props["unit"] = "um"
@@ -278,7 +278,7 @@ def test_tertiary_three_resistances(elmer):
 def test_box_selection_follows_a_swept_geometry(elmer):
     """Sweeping the wave amplitude to 0 renumbers the boundaries (the flat anode ties the left wall on position).
     Electrode features on Box Selections follow; each run reports its own electrode boundaries."""
-    from elmerstudio.core.geometry import build_geometry as bg
+    from studio.core.geometry import build_geometry as bg
     V, L, lam, sigma = 0.1, 200e-6, 100e-6, 20.0
     m = B.new_model("2D", ["cd"], "stationary")
     m.global_defs.child("params").props["table"] = [
@@ -357,8 +357,8 @@ def test_revolved_integration_axisymmetric(elmer):
     (COMSOL's "Compute integral in revolved geometry"), so the volume is pi R^2 H, the lateral surface 2 pi R H and
     the Surface Integration of cd.iloc over the electrode (z = 0) is the electrode current cd.es1.Itot.  Unchecked,
     the integrals are over the r-z plane (the controls)."""
-    from elmerstudio.core.model import node_type
-    from elmerstudio.ui.plots import evaluate_derived
+    from studio.core.model import node_type
+    from studio.ui.plots import evaluate_derived
     Rc, H, sigma, V = 2e-3, 5e-3, 5.0, 0.1
     m = B.new_model("2Daxi", ["cd"], "stationary")
     m.create("geom.rectangle", m.component.child("geometry"), index=0, w=str(Rc), h=str(H))
@@ -435,7 +435,7 @@ def test_revolved_current_of_a_disc_electrode_on_the_axis(elmer):
 
 def test_integral_units_cancel_lengths():
     """Integration units: a density per length^k times the measure cancels (A/m^2 over a surface is A)."""
-    from elmerstudio.ui.plots import _int_unit
+    from studio.ui.plots import _int_unit
     cases = [(("A/m^2", 3, "boundary"), "A"), (("A/m^2", 2, "boundary"), "A/m"), (("kg/m^3", 3, "domain"), "kg"),
              (("W/m^3", 2, "domain"), "W/m"), (("1/m", 3, "domain"), "m^2"), (("1/m^2", 2, "boundary"), "1/m"),
              (("A/m", 3, "boundary"), "A*m"), (("Pa", 3, "boundary"), "Pa*m^2"), (("", 2, "domain"), "m^2"),

@@ -44,7 +44,7 @@ def _run_smoke_with_report(report_content: str, child_exit: int) -> tuple[bool, 
              patch.object(build_pkg.subprocess, "run", fake_run), \
              patch.object(build_pkg.subprocess, "check_output", return_value="abc123"):
             try:
-                build_pkg.smoke("ElmerStudio")
+                build_pkg.smoke("AlphaNumericalStudio")
                 return True, "accepted"
             except SystemExit as e:
                 return False, str(e)
@@ -256,19 +256,19 @@ def test_report_without_elmer_field_is_rejected():
 
 # ---------------------------------------------------------------------- the commit the app reports
 def test_frozen_app_reads_the_commit_embedded_next_to_the_executable(tmp_path, monkeypatch):
-    from elmerstudio import app
+    from studio import app
     (tmp_path / ".commit").write_text("deadbee\n")
     monkeypatch.setattr(sys, "frozen", True, raising=False)
-    monkeypatch.setattr(sys, "executable", str(tmp_path / "ElmerStudio.exe"))
+    monkeypatch.setattr(sys, "executable", str(tmp_path / "AlphaNumericalStudio.exe"))
     assert app._get_commit() == "deadbee"
 
 
 def test_frozen_app_without_embedded_commit_does_not_ask_git(tmp_path, monkeypatch):
     """A bundle in dist/ lives inside the checkout: `git rev-parse` there would report the checkout's HEAD and the
     packaging check 'commit matches' would pass whatever the bundle contains."""
-    from elmerstudio import app
+    from studio import app
     monkeypatch.setattr(sys, "frozen", True, raising=False)
-    monkeypatch.setattr(sys, "executable", str(tmp_path / "ElmerStudio.exe"))
+    monkeypatch.setattr(sys, "executable", str(tmp_path / "AlphaNumericalStudio.exe"))
     monkeypatch.setattr(app.subprocess, "check_output", lambda *a, **k: pytest.fail("asked git"))
     assert app._get_commit() == "unknown"
 
@@ -291,7 +291,7 @@ def test_zero_plots_with_elmer_is_rejected():
 def test_app_asks_for_the_commit_before_the_window_changes_the_environment():
     """In the running app git was no longer found (FileNotFoundError: the window setup edits PATH), so the report
     said commit "unknown" in a development checkout."""
-    src = (Path(__file__).resolve().parents[1] / "elmerstudio" / "app.py").read_text(encoding="utf-8")
+    src = (Path(__file__).resolve().parents[1] / "studio" / "app.py").read_text(encoding="utf-8")
     main = src[src.index("def main("):]
     assert main.index("_get_commit()") < main.index("MainWindow(")
 
@@ -313,7 +313,7 @@ def test_the_commit_is_written_before_pyinstaller_runs(tmp_path):
 
 
 def test_the_spec_collects_the_commit_and_builds_onefile_outside_linux():
-    spec_src = (ROOT / "packaging" / "elmerstudio.spec").read_text(encoding="utf-8")
+    spec_src = (ROOT / "packaging" / "studio.spec").read_text(encoding="utf-8")
     assert '".commit"' in spec_src and "datas += [(commit, \".\")]" in spec_src
     assert 'ONEFILE = not sys.platform.startswith("linux")' in spec_src
 
@@ -327,18 +327,18 @@ def test_the_smoke_test_runs_the_release_file_itself():
         return subprocess.CompletedProcess(cmd, 1)
     with patch.object(build_pkg.subprocess, "run", fake_run):
         with pytest.raises(SystemExit):
-            build_pkg.smoke("dist/release/ElmerStudio-9.9.9-windows-x64.exe")
-    assert seen == ["dist/release/ElmerStudio-9.9.9-windows-x64.exe"]
+            build_pkg.smoke("dist/release/AlphaNumericalStudio-9.9.9-windows-x64.exe")
+    assert seen == ["dist/release/AlphaNumericalStudio-9.9.9-windows-x64.exe"]
 
 
 def test_onefile_app_reads_the_commit_from_its_unpacked_data_folder(tmp_path, monkeypatch):
-    from elmerstudio import app
+    from studio import app
     meipass = tmp_path / "_MEI1234"
     meipass.mkdir()
     (meipass / ".commit").write_text("cafe123\n")
     monkeypatch.setattr(sys, "frozen", True, raising=False)
     monkeypatch.setattr(sys, "_MEIPASS", str(meipass), raising=False)
-    monkeypatch.setattr(sys, "executable", str(tmp_path / "Downloads" / "ElmerStudio-1.2.0-windows-x64.exe"))
+    monkeypatch.setattr(sys, "executable", str(tmp_path / "Downloads" / "AlphaNumericalStudio-1.2.0-windows-x64.exe"))
     assert app._get_commit() == "cafe123"
 
 @pytest.mark.skipif(not sys.platform.startswith("linux"), reason="Linux AppImage launcher")
@@ -349,12 +349,12 @@ def test_apprun_does_not_require_system_tools(tmp_path, monkeypatch):
     monkeypatch.setenv("APPIMAGETOOL", "unused")
     monkeypatch.setattr(build_pkg, "run", lambda *args, **kw: None)
     (tmp_path / "icons").mkdir()
-    (tmp_path / "icons/elmerstudio.png").touch()
-    app = tmp_path / "ElmerStudio"
+    (tmp_path / "icons/studio.png").touch()
+    app = tmp_path / "AlphaNumericalStudio"
     app.mkdir()
-    exe = app / "ElmerStudio"
+    exe = app / "AlphaNumericalStudio"
     exe.write_text('#!/bin/sh\nprintf "%s" "$1"\n')
     exe.chmod(0o755)
     build_pkg.appimage(str(tmp_path / "test.AppImage"))
-    argv = [str(tmp_path / "ElmerStudio.AppDir/AppRun"), "file name.esm"]
+    argv = [str(tmp_path / "AlphaNumericalStudio.AppDir/AppRun"), "file name.esm"]
     assert subprocess.check_output(argv, env={"PATH": ""}, text=True) == argv[1]

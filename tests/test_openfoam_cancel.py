@@ -8,8 +8,8 @@ import time
 
 import pytest
 
-from elmerstudio.core import builder as B
-from elmerstudio.core.study_runner import StudyCancelled, StudyRunner
+from studio.core import builder as B
+from studio.core.study_runner import StudyCancelled, StudyRunner
 from test_openfoam_complete import _channel_model
 
 

@@ -26,14 +26,14 @@ import tempfile
 import numpy as np
 import pytest
 
-from elmerstudio.core import builder as B
-from elmerstudio.core.geometry import build_geometry
-from elmerstudio.core.model import node_type
-from elmerstudio.core.nodes import bind_results
-from elmerstudio.core.physics import PHYSICS, WIZARD_TREE
-from elmerstudio.core.results import Solution
-from elmerstudio.core.sif import build_sif
-from elmerstudio.core.study_runner import StudyRunner
+from studio.core import builder as B
+from studio.core.geometry import build_geometry
+from studio.core.model import node_type
+from studio.core.nodes import bind_results
+from studio.core.physics import PHYSICS, WIZARD_TREE
+from studio.core.results import Solution
+from studio.core.sif import build_sif
+from studio.core.study_runner import StudyRunner
 
 A, H, E, NU, RHO, Q = 1.0, 0.01, 70e9, 0.3, 2700.0, 1000.0
 LS, BS = 1.0, 0.2                                    # the strip
@@ -154,7 +154,7 @@ def test_a_quadratic_mesh_is_refused():
 
 def test_the_keywords_are_ones_elmer_knows(elmer):
     """Elmer runs with Check Keywords "Warn", so a keyword it does not know would be dropped without a word."""
-    from elmerstudio.core.elmer import module_dir
+    from studio.core.elmer import module_dir
     cands = [os.path.join(d, "SOLVER.KEYWORDS") for d in (module_dir(elmer), os.path.join(
         elmer.home, "share", "elmersolver", "lib")) if d]
     path = next((c for c in cands if os.path.isfile(c)), None)

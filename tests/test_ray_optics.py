@@ -4,12 +4,12 @@ import json
 import numpy as np
 import pytest
 
-from elmerstudio.core import builder as B, project
-from elmerstudio.core import ray_optics as RO
-from elmerstudio.core.backends import study_backend
-from elmerstudio.core.materials import make_material
-from elmerstudio.core.optical_library import OPTICAL_LIBRARY, index_at, save_user_material, user_library
-from elmerstudio.core.study_runner import StudyRunner
+from studio.core import builder as B, project
+from studio.core import ray_optics as RO
+from studio.core.backends import study_backend
+from studio.core.materials import make_material
+from studio.core.optical_library import OPTICAL_LIBRARY, index_at, save_user_material, user_library
+from studio.core.study_runner import StudyRunner
 from test_optics import optical_backend  # noqa: F401  (fixture)
 
 L, W = 0.1, 0.02
@@ -62,7 +62,7 @@ def test_physics_study_and_elmer_separation():
     rstep = RO.raytrace_step(ray)
     assert rstep.props["physics"][ph["physics.optics"].tag] is True
     assert rstep.props["physics"][ph["physics.ht"].tag] is False
-    from elmerstudio.core.sif import SifContext
+    from studio.core.sif import SifContext
     step.props["physics"][ph["physics.optics"].tag] = True          # even if selected, Elmer never sees it
     fake = type("Ctx", (), {"model": m, "step": step})()
     assert [p.kind for p in SifContext._active_physics(fake)] == ["physics.ht"]
@@ -109,7 +109,7 @@ def test_surface_source_area_weighting(optical_backend):
     det2.selection.entities = [faces["y+"]]
     RO.raytrace_step(st).props.update(wavelengths="550", grid="none")
     case = RO.configuration(m, st)
-    from elmerstudio.core.optics import solve
+    from studio.core.optics import solve
     result = solve(case)
     a_x, a_y = W * W, L * W
     dx, dy = result.detector([faces["x+"]]), result.detector([faces["y+"]])
@@ -176,7 +176,7 @@ def test_mixed_and_sweep_studies_are_refused(optical_backend, tmp_path):
 
 def test_convert_legacy_node(optical_backend):
     from test_gui_optics import model3d
-    from elmerstudio.core.optical_nodes import configuration as legacy_configuration
+    from studio.core.optical_nodes import configuration as legacy_configuration
     m, node = model3d()
     legacy = legacy_configuration(m, node)
     ph, st = RO.convert_legacy(m, node)
@@ -190,9 +190,9 @@ def test_convert_legacy_node(optical_backend):
 
 
 def test_headless_ray_tracing(optical_backend, tmp_path, monkeypatch):
-    monkeypatch.setattr("elmerstudio.core.headless.SolverManager.resolve",
+    monkeypatch.setattr("studio.core.headless.SolverManager.resolve",
                         lambda *a, **k: pytest.fail("Unexpected FEM discovery"))
-    from elmerstudio.core.headless import run_headless
+    from studio.core.headless import run_headless
     m, ph, st, faces = slab()
     f = tmp_path / "slab.esm"
     project.save(m, str(f), str(tmp_path / "w"))
@@ -330,7 +330,7 @@ def test_optical_optimization_reaches_target(optical_backend, tmp_path):
 
 def test_headless_preview_reports_its_own_run(optical_backend, tmp_path):
     """A preview must never export the archive's previous production report."""
-    from elmerstudio.core.headless import run_headless
+    from studio.core.headless import run_headless
     model, _, study, _ = slab()
     work = str(tmp_path / "work")
     StudyRunner(model, study, work, None).run()

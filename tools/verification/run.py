@@ -24,11 +24,11 @@ def command(args):
 
 def solver_details(name):
     if name == "elmer":
-        from elmerstudio.core.elmer import elmer_version, find_elmer
+        from studio.core.elmer import elmer_version, find_elmer
 
         inst = find_elmer()
         return {"version": elmer_version(inst), "source": inst.source, "executable": inst.solver} if inst else None
-    from elmerstudio.core.backends.openfoam.install import find_openfoam
+    from studio.core.backends.openfoam.install import find_openfoam
 
     inst = find_openfoam()
     if inst:
@@ -65,7 +65,7 @@ def verify(args, summary):
         return 1
     os.chdir(ROOT)
     sys.path.insert(0, str(ROOT))
-    from elmerstudio.core.optical_native import compiler_path, library_path
+    from studio.core.optical_native import compiler_path, library_path
 
     if suite["solvers"] and sys.platform != "linux":
         summary.update(status="unsupported_configuration", detail="Hosted solver suites require Linux.")
@@ -89,7 +89,7 @@ def verify(args, summary):
             summary["kernel_sha256"] = hashlib.sha256(stream.read()).hexdigest()
 
     report = args.output / "junit.xml"
-    env = dict(os.environ, PYTHONIOENCODING="utf-8", ELMERSTUDIO_TEST_REQUIRE=",".join(suite["solvers"]), ELMERSTUDIO_SKIP_BUDGET="0")
+    env = dict(os.environ, PYTHONIOENCODING="utf-8", ALPHA_NUMERICAL_TEST_REQUIRE=",".join(suite["solvers"]), ALPHA_NUMERICAL_SKIP_BUDGET="0")
     with (args.output / "pytest.log").open("w", encoding="utf-8") as log:
         invocation = [sys.executable, "-m", "pytest", "-v", "-rs", "-o", "junit_family=xunit1",
                       "--junitxml", str(report), *suite["tests"]]

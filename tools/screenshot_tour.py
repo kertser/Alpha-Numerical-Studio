@@ -32,7 +32,7 @@ def redact_messages(w):
         orig(text, kind)
     w.messages.add = add
     w.messages.clear()
-    w.messages.add("Elmer Studio 1.0.0")
+    w.messages.add("Studio 1.0.0")
 
 
 def main():
@@ -42,9 +42,9 @@ def main():
     out = sys.argv[2] if len(sys.argv) > 2 else os.path.join(ROOT, "docs", "modules", "ROOT", "images", "screenshots")
     os.makedirs(out, exist_ok=True)
     app = QApplication(sys.argv[:1])
-    from elmerstudio.ui import theme
+    from studio.ui import theme
     theme.apply(app)
-    from elmerstudio.ui.main_window import MainWindow
+    from studio.ui.main_window import MainWindow
     w = MainWindow(None, show_new=False)
     redact_messages(w)
     w.resize(1600, 960)

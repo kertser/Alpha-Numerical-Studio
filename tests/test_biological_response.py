@@ -5,8 +5,8 @@ import math
 import numpy as np
 import pytest
 
-from elmerstudio.core.biological_response import BiologicalResult, SurvivalLibrary, SurvivalModel, evaluate_biological
-from elmerstudio.core.spectral_response import evaluate_response
+from studio.core.biological_response import BiologicalResult, SurvivalLibrary, SurvivalModel, evaluate_biological
+from studio.core.spectral_response import evaluate_response
 from test_spectral_response import dose, response
 
 

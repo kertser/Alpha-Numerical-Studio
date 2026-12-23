@@ -1,23 +1,23 @@
 :page-toclevels: 2
 :description: Build models, run studies and read results from Python scripts
 
-= Programming ElmerStudio
+= Programming Studio
 
-ElmerStudio's entire GUI is built on a public Python API. The same functions the
+Studio's entire GUI is built on a public Python API. The same functions the
 GUI calls are available for scripts, batch runs, CI pipelines and other tools.
 This page documents the functions its examples use; the examples are executed by the test suite.
 
 == Core modules
 
-* `elmerstudio.core.builder` — high-level model construction (physics, materials, BCs)
-* `elmerstudio.core.geometry` — geometry creation and selection
-* `elmerstudio.core.meshing` — mesh generation
-* `elmerstudio.core.sif` — SIF (Elmer input) generation
-* `elmerstudio.core.study_runner` — running a study with ElmerSolver
-* `elmerstudio.core.results` — reading fields, integrals, extrema, point values
-* `elmerstudio.core.headless` — headless CLI entry point and Python API
-* `elmerstudio.core.elmer` — locating the Elmer installation
-* `elmerstudio.core.examples` — built-in example models
+* `studio.core.builder` — high-level model construction (physics, materials, BCs)
+* `studio.core.geometry` — geometry creation and selection
+* `studio.core.meshing` — mesh generation
+* `studio.core.sif` — SIF (Elmer input) generation
+* `studio.core.study_runner` — running a study with ElmerSolver
+* `studio.core.results` — reading fields, integrals, extrema, point values
+* `studio.core.headless` — headless CLI entry point and Python API
+* `studio.core.elmer` — locating the Elmer installation
+* `studio.core.examples` — built-in example models
 
 == Building a model from code
 
@@ -26,8 +26,8 @@ model:
 
 [source,python]
 ----
-from elmerstudio.core import builder as B
-from elmerstudio.core.geometry import build_geometry
+from studio.core import builder as B
+from studio.core.geometry import build_geometry
 
 m = B.new_model("2D", ["es"], "stationary")
 m.root.label = "my_capacitor"
@@ -88,9 +88,9 @@ ElmerSolver. It returns a list of solution folder paths (one per study step).
 
 [source,python]
 ----
-from elmerstudio.core.study_runner import StudyRunner
-from elmerstudio.core.elmer import find_elmer
-from elmerstudio.core.project import new_workdir
+from studio.core.study_runner import StudyRunner
+from studio.core.elmer import find_elmer
+from studio.core.project import new_workdir
 
 inst = find_elmer()          # None if no Elmer installation is found
 workdir = new_workdir()
@@ -119,7 +119,7 @@ The `Solution` class reads a solved case folder and provides:
 
 [source,python]
 ----
-from elmerstudio.core.results import Solution
+from studio.core.results import Solution
 
 sol = Solution(folders[0])
 
@@ -178,9 +178,9 @@ the electric potential). You can replicate or extend this in your own scripts:
 
 [source,python]
 ----
-from elmerstudio.core.results import Solution
-from elmerstudio.core.headless import _derived_table
-from elmerstudio.core.project import discard_workdir
+from studio.core.results import Solution
+from studio.core.headless import _derived_table
+from studio.core.project import discard_workdir
 
 sol = Solution(folders[0])
 cols, rows = _derived_table(sol)
@@ -204,7 +204,7 @@ Command line:
 
 [source,bash]
 ----
-python -m elmerstudio run model.esm [--study TAG] [--param K=V] \
+python -m studio run model.esm [--study TAG] [--param K=V] \
     [--export table:out.csv] [--export plot:out.png] [--json summary.json] [--keep]
 ----
 
@@ -212,7 +212,7 @@ Python API:
 
 [source,python]
 ----
-from elmerstudio.core.headless import run_headless
+from studio.core.headless import run_headless
 
 rc = run_headless([
     "--example", "capacitor",
@@ -269,7 +269,7 @@ The `--json` output (stdout or file) has this structure:
 
 [source,python]
 ----
-from elmerstudio.core.project import discard_workdir, load, save
+from studio.core.project import discard_workdir, load, save
 
 # Save the model built above, then load it back
 save(model, "capacitor.esm", None)
@@ -299,12 +299,12 @@ discard_workdir(workdir)
 
 [source,python]
 ----
-from elmerstudio.core import builder as B
-from elmerstudio.core.geometry import build_geometry
-from elmerstudio.core.study_runner import StudyRunner
-from elmerstudio.core.results import Solution
-from elmerstudio.core.elmer import find_elmer
-from elmerstudio.core.project import new_workdir, discard_workdir
+from studio.core import builder as B
+from studio.core.geometry import build_geometry
+from studio.core.study_runner import StudyRunner
+from studio.core.results import Solution
+from studio.core.elmer import find_elmer
+from studio.core.project import new_workdir, discard_workdir
 import csv
 
 def make_capacitor(V0):

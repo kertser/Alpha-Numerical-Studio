@@ -1,4 +1,4 @@
-"""Keyword guard (part a): every `Keyword = ...` Elmer Studio emits must be listed, *in the section it is used in*,
+"""Keyword guard (part a): every `Keyword = ...` Studio emits must be listed, *in the section it is used in*,
 in the installed SOLVER.KEYWORDS or (by name) in tests/keyword_allowlist.txt.
 
 Section matters: Elmer reports a keyword listed only for another section as "Unlisted keyword" (the coil example
@@ -29,13 +29,13 @@ from typing import NamedTuple
 
 import pytest
 
-from elmerstudio.core import builder as B
-from elmerstudio.core.examples import EXAMPLES
-from elmerstudio.core.geometry import build_geometry
-from elmerstudio.core.model import REGISTRY
-from elmerstudio.core.physics import COUPLINGS, FEATURES, PHYSICS
-from elmerstudio.core.sif import SifError, build_sif
-from elmerstudio.core.study_runner import circuit_sources, solver_variables
+from studio.core import builder as B
+from studio.core.examples import EXAMPLES
+from studio.core.geometry import build_geometry
+from studio.core.model import REGISTRY
+from studio.core.physics import COUPLINGS, FEATURES, PHYSICS
+from studio.core.sif import SifError, build_sif
+from studio.core.study_runner import circuit_sources, solver_variables
 
 _KEYWORD = re.compile(r"^\s+([A-Za-z][A-Za-z0-9 ]*?)\s*=\s", re.M)
 _ARRAY_SUFFIX = re.compile(r"\s*\(\d+\)\s*$")
@@ -309,7 +309,7 @@ def keyword_rules(elmer):
 
 
 def test_emitted_keywords_are_listed(keyword_rules):
-    """Every keyword Elmer Studio emits is in SOLVER.KEYWORDS (or the allowlist)."""
+    """Every keyword Studio emits is in SOLVER.KEYWORDS (or the allowlist)."""
     valid, allowed = keyword_rules
     problems = {}
     for case in _cases():

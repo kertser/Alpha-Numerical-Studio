@@ -1,0 +1,122 @@
+{
+  "ALPHA_NUMERICAL_PHASE_1B_REPORT.md": {
+    "reason": "Historical Phase 1B checkpoint",
+    "sha256": "453f4861213ff83aca8398c368d2e5c89442ac3f4e65e5ef0ace08e804312ba2"
+  },
+  "NOTICE.md": {
+    "reason": "Attribution or migration instructions",
+    "sha256": "a89a8bf837c1885f8f754258962b315b96e70a7918f489a03f9c3c6ee734169c"
+  },
+  "README.md": {
+    "reason": "Attribution or migration instructions",
+    "sha256": "493d8e7be97e060710503a85a6ad0f4fd7230a30d59e619cae8f985fea9f5af3"
+  },
+  "docs/modules/ROOT/attachments/busbar.esm": {
+    "reason": "Golden pre-migration archive",
+    "sha256": "47cf9fb089122af98cf51828aea3e2ee3dc1186d62f0e8a45e5e1fb9f49153ba"
+  },
+  "docs/modules/ROOT/attachments/heat-sink.esm": {
+    "reason": "Golden pre-migration archive",
+    "sha256": "10d127a84a65ad4ed8388a0e126f862c07a5abacc8d5b560d7bec11abf6b4163"
+  },
+  "docs/modules/ROOT/attachments/particle-cylinder.esm": {
+    "reason": "Golden pre-migration archive",
+    "sha256": "2e6d2ece325dc88b49b2e0d1103e7ff1ac0ebc72dc1e5471419f992a0db3eee7"
+  },
+  "docs/modules/ROOT/nav.adoc": {
+    "reason": "Attribution or migration instructions",
+    "sha256": "2b1005ed5280249ef3461240ffa6371696b638fde0276efcb2b61b1c3b1cde05"
+  },
+  "docs/modules/ROOT/pages/alpha-migration.adoc": {
+    "reason": "Attribution or migration instructions",
+    "sha256": "c25c13eccd95ba63b8556b2093d719f3d4cea9b08c7ef5543e3c13d41fc0f078"
+  },
+  "docs/modules/ROOT/pages/index.adoc": {
+    "reason": "Attribution or migration instructions",
+    "sha256": "056c2a6f845ff8611997b83e5ccba4ea034609a2073ac3370d0d3cbba2000381"
+  },
+  "docs/modules/ROOT/pages/model-gallery.adoc": {
+    "reason": "Attribution or migration instructions",
+    "sha256": "49c7d5c1befb768e6d646bd99f86fab725ec274249d8e3fdb776acb4cdf3eb8b"
+  },
+  "docs/ui/partials/footer-content.hbs": {
+    "reason": "Attribution or migration instructions",
+    "sha256": "7aca6d7718e1e3b9b0adcc793e187cb43266db33e8ba40cf551853c606735af0"
+  },
+  "packaging/ci-reference/README.md": {
+    "reason": "Inactive upstream workflow archive",
+    "sha256": "fd60d0dbc126c207c2901aec8a9593aa37d446b8e016f4c1424dc3fcd30e7f10"
+  },
+  "packaging/ci-reference/ci.yml": {
+    "reason": "Inactive upstream workflow archive",
+    "sha256": "1783ce79a1f6dd0297575119772db2f7f5774cf0e83a6768706bb9603998de58"
+  },
+  "packaging/ci-reference/docs.yml": {
+    "reason": "Inactive upstream workflow archive",
+    "sha256": "a48fb1e9ead6c890d5b044261067c41fb4da96eee605c1a88c4d247e9bfb1da0"
+  },
+  "packaging/ci-reference/release.yml": {
+    "reason": "Inactive upstream workflow archive",
+    "sha256": "11b6d56d8b6f3789186237ec823038ce2277c00e56818de8815bf18b23d66f08"
+  },
+  "studio/core/backends/nastran/runner.py": {
+    "reason": "Legacy environment fallback",
+    "sha256": "f751397720864e58ec9ae6abb9387a73fa61197a6957f2d51fc159072d94fba6"
+  },
+  "studio/core/backends/opencourant.py": {
+    "reason": "Legacy environment fallback",
+    "sha256": "43c10bd55d2446aff3f3393160788f634605d655f0ae23bdab1c1a7210ef9093"
+  },
+  "studio/core/backends/openfoam/runner.py": {
+    "reason": "Legacy environment fallback",
+    "sha256": "3d5c421699e3a1757180eb1b25d5cf5ea69e7ea95d5e9a314fa22ccca085d730"
+  },
+  "studio/core/model.py": {
+    "reason": "Model marker decoder",
+    "sha256": "7ca65090b13cc3cb0a9433941f0a27cf5a55f0085f0603911d46278e7a2328e3"
+  },
+  "studio/core/recovery.py": {
+    "reason": "Legacy environment fallback",
+    "sha256": "04683f031cd1d1d86e1cb91ce953e58d9dc3f79f70a7bc9c9aa33ed1923b83dc"
+  },
+  "studio/core/solvers.py": {
+    "reason": "Legacy environment fallback",
+    "sha256": "8d5e5225b90b59205e34967e83b70c3c8ec21716567e219545fc1b4ded1e311f"
+  },
+  "studio/core/update_manager.py": {
+    "reason": "Phase 2 slot launcher",
+    "sha256": "bc2eb8b60befad2dbf6adb0d89d9ab236b61981317c6ef45b31a9f04ee88ae29"
+  },
+  "studio/migrate_library.py": {
+    "reason": "Legacy library source",
+    "sha256": "4f612a640eecc2f4b580d0b21cf61c90e84fffb92c06658d355746b47c2b3931"
+  },
+  "studio/ui/theme.py": {
+    "reason": "Legacy environment fallback",
+    "sha256": "f29cc1d3b850125ef170861934f0af94437a10becb45e76a1deeb791df6a8f48"
+  },
+  "tests/fixtures/phase2-cad.esm": {
+    "reason": "Golden pre-migration archive",
+    "sha256": "c155fa0ab5a9dbc515d16b67d8ed1ecab13f18cbf6bd9a5aa3e49f1af7b8b6b5"
+  },
+  "tests/test_alpha_migration.py": {
+    "reason": "Legacy input fixture",
+    "sha256": "ca28f26031648c4f2577b64cea5a58a19402c2954a1b6fcab4ac6a8007997140"
+  },
+  "tests/test_extraction.py": {
+    "reason": "Legacy input fixture",
+    "sha256": "53ace617b77962bd1fcf28bfb82c44cd31aeb28d876df3208b95de0045ec4fea"
+  },
+  "tests/test_recovery.py": {
+    "reason": "Legacy input fixture",
+    "sha256": "0f28c2a94d4a44536ece7599305e858e618a839af0e0fee19a2162b22ceeba3c"
+  },
+  "tests/test_studio_identity.py": {
+    "reason": "Legacy input fixture",
+    "sha256": "bc32349994a447c014b5d8bac9d21a442ee58fdd5be120cde4f9b4033befd91e"
+  },
+  "tests/test_updates.py": {
+    "reason": "Legacy input fixture",
+    "sha256": "9ebcd59f04752ebba8bfcc12961d8e9744c2cfd15e0e7a8e811c0038753da8f6"
+  }
+}

@@ -13,14 +13,14 @@ import tempfile
 import numpy as np
 import pytest
 
-from elmerstudio.core import builder as B
-from elmerstudio.core.elmer import find_elmer
-from elmerstudio.core.geometry import build_geometry
-from elmerstudio.core.meshing import build_mesh
-from elmerstudio.core.nodes import bind_results
-from elmerstudio.core.probes import table as probe_table
-from elmerstudio.core.results import Solution
-from elmerstudio.core.study_runner import StudyRunner
+from studio.core import builder as B
+from studio.core.elmer import find_elmer
+from studio.core.geometry import build_geometry
+from studio.core.meshing import build_mesh
+from studio.core.nodes import bind_results
+from studio.core.probes import table as probe_table
+from studio.core.results import Solution
+from studio.core.study_runner import StudyRunner
 from test_time_steps import model as decay_model
 
 

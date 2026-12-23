@@ -31,7 +31,7 @@ From a clean checkout and Python environment:
 ----
 python -m pip install . pytest PyYAML pyarrow
 python -m pip check
-python -m elmerstudio.optical build
+python -m studio.optical build
 python tools/verification/run.py core --output verification/core
 ----
 

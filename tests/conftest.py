@@ -9,16 +9,16 @@ import pytest
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 warnings.filterwarnings("ignore", message=".*extract_surface.*")
 # recovery checkpoints of the windows the tests open never reach the user's own recovery folder
-if "ELMERSTUDIO_RECOVERY_DIR" not in os.environ:
+if "ALPHA_NUMERICAL_RECOVERY_DIR" not in os.environ:
     import tempfile as _tf
-    os.environ["ELMERSTUDIO_RECOVERY_DIR"] = _tf.mkdtemp(prefix="es_recovery_")
-# Elmer Studio's own solvers (core/solvers.py): the tests never download one and never install into the user's data
-# folder, so which Elmer a test finds does not depend on what an earlier test did.  Point ELMERSTUDIO_DATA at an
+    os.environ["ALPHA_NUMERICAL_RECOVERY_DIR"] = _tf.mkdtemp(prefix="es_recovery_")
+# Studio's own solvers (core/solvers.py): the tests never download one and never install into the user's data
+# folder, so which Elmer a test finds does not depend on what an earlier test did.  Point ALPHA_NUMERICAL_DATA at an
 # installed copy to run the tests with it.
-os.environ.setdefault("ELMERSTUDIO_OFFLINE", "1")
-if "ELMERSTUDIO_DATA" not in os.environ:
+os.environ.setdefault("ALPHA_NUMERICAL_OFFLINE", "1")
+if "ALPHA_NUMERICAL_DATA" not in os.environ:
     import tempfile as _tf
-    os.environ["ELMERSTUDIO_DATA"] = _tf.mkdtemp(prefix="es_data_")
+    os.environ["ALPHA_NUMERICAL_DATA"] = _tf.mkdtemp(prefix="es_data_")
 
 # a script (drives the GUI event loop); run it directly:  python tests/test_gui_smoke.py
 collect_ignore = ["test_gui_smoke.py"]
@@ -46,7 +46,7 @@ def _solver_scratch(request):
     test passed (a full run writes about 1 GB); kept after a failure so the case can be inspected (CI uploads it)."""
     import shutil
     import tempfile
-    d = tempfile.mkdtemp(prefix="elmerstudio_tests_")
+    d = tempfile.mkdtemp(prefix="studio_tests_")
     old = tempfile.tempdir
     tempfile.tempdir = d
     yield d
@@ -56,22 +56,22 @@ def _solver_scratch(request):
 
 
 def _find_elmer():
-    from elmerstudio.core.elmer import find_elmer
+    from studio.core.elmer import find_elmer
     return find_elmer()
 
 
 def _find_openfoam():
-    from elmerstudio.core.backends.openfoam.install import find_openfoam
+    from studio.core.backends.openfoam.install import find_openfoam
     return find_openfoam()
 
 
 def _find_nastran():
-    from elmerstudio.core.backends.nastran.install import find_nastran
+    from studio.core.backends.nastran.install import find_nastran
     return find_nastran()
 
 
 def _find_opencourant():
-    from elmerstudio.core.backends.opencourant import find_opencourant
+    from studio.core.backends.opencourant import find_opencourant
     return find_opencourant()
 
 
@@ -85,7 +85,7 @@ SOLVERS = {
 
 
 def missing_required(required: str, solvers=None) -> list[str]:
-    """What is wrong with ELMERSTUDIO_TEST_REQUIRE (a comma-separated list of solvers): one line for each solver
+    """What is wrong with ALPHA_NUMERICAL_TEST_REQUIRE (a comma-separated list of solvers): one line for each solver
     that is not known or not found."""
     solvers = SOLVERS if solvers is None else solvers
     out = []
@@ -101,10 +101,10 @@ def missing_required(required: str, solvers=None) -> list[str]:
 
 def pytest_sessionstart(session):
     """Tests of a solver skip where the solver is not installed.  Where it is installed on purpose (CI names it in
-    ELMERSTUDIO_TEST_REQUIRE) a solver that is not found stops the run: those tests must not pass by not running."""
-    wrong = missing_required(os.environ.get("ELMERSTUDIO_TEST_REQUIRE", ""))
+    ALPHA_NUMERICAL_TEST_REQUIRE) a solver that is not found stops the run: those tests must not pass by not running."""
+    wrong = missing_required(os.environ.get("ALPHA_NUMERICAL_TEST_REQUIRE", ""))
     if wrong:
-        pytest.exit("ELMERSTUDIO_TEST_REQUIRE is not met:\n  " + "\n  ".join(wrong), returncode=1)
+        pytest.exit("ALPHA_NUMERICAL_TEST_REQUIRE is not met:\n  " + "\n  ".join(wrong), returncode=1)
 
 
 def _solver(name):
@@ -125,14 +125,14 @@ def elmer():
     return _solver("elmer")
 
 
-# Skip budget tracking.  A skipped test is not a passed test: CI sets ELMERSTUDIO_SKIP_BUDGET per job and the session
+# Skip budget tracking.  A skipped test is not a passed test: CI sets ALPHA_NUMERICAL_SKIP_BUDGET per job and the session
 # fails when more tests were skipped than that ("off" disables it; a missing solver would otherwise turn the whole suite into skips).
 _skip_budget_count = 0
 
 
 def pytest_configure(config):
     config.addinivalue_line("markers", "skip_budget_exempt: a skip that is expected on this platform; not counted "
-                                       "against ELMERSTUDIO_SKIP_BUDGET")
+                                       "against ALPHA_NUMERICAL_SKIP_BUDGET")
 
 
 @pytest.hookimpl(hookwrapper=True)
@@ -159,7 +159,7 @@ def pytest_collectreport(report):
 
 
 def pytest_sessionfinish(session, exitstatus):
-    """Enforce the skip budget: fail if more tests were skipped than ELMERSTUDIO_SKIP_BUDGET allows (only when the variable is set).
+    """Enforce the skip budget: fail if more tests were skipped than ALPHA_NUMERICAL_SKIP_BUDGET allows (only when the variable is set).
 
     Tests marked with @pytest.mark.skip_budget_exempt are not counted.
     """
@@ -167,7 +167,7 @@ def pytest_sessionfinish(session, exitstatus):
     count, _skip_budget_count = _skip_budget_count, 0          # reset for a following session in the same process
     if exitstatus != 0:
         return  # already failed, don't mask the real failure
-    raw = os.environ.get("ELMERSTUDIO_SKIP_BUDGET", "").strip().lower()
+    raw = os.environ.get("ALPHA_NUMERICAL_SKIP_BUDGET", "").strip().lower()
     if raw in ("", "off"):                  # a runner that has no solver at all: skipping is the design, not a loss
         return
     budget = int(raw)

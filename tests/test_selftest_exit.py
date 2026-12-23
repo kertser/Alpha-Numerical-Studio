@@ -17,12 +17,12 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 _DRIVER = """
 import sys
 {patch}
-from elmerstudio.app import main
+from studio.app import main
 sys.exit(main(sys.argv[1:]))
 """
 
 _UNCONVERGED = """
-from elmerstudio.core import results
+from studio.core import results
 results.Solution.validity_label = property(lambda self: "not converged: kept after the iteration limit")
 """
 
@@ -30,7 +30,7 @@ results.Solution.validity_label = property(lambda self: "not converged: kept aft
 def _run(args, patch="", timeout=300):
     d = tempfile.mkdtemp(prefix="es_selftest_exit_")
     out = os.path.join(d, "report.json")
-    env = dict(os.environ, QT_QPA_PLATFORM="offscreen", ELMERSTUDIO_RECOVERY_DIR=os.path.join(d, "rec"),
+    env = dict(os.environ, QT_QPA_PLATFORM="offscreen", ALPHA_NUMERICAL_RECOVERY_DIR=os.path.join(d, "rec"),
                PYTHONPATH=ROOT + os.pathsep + os.environ.get("PYTHONPATH", ""))
     r = subprocess.run([sys.executable, "-c", _DRIVER.format(patch=patch), *args, "--selftest-out", out],
                        cwd=ROOT, env=env, capture_output=True, text=True, timeout=timeout)
@@ -57,7 +57,7 @@ def test_a_requested_example_that_builds_passes():
 
 
 def _needs_elmer():
-    from elmerstudio.core.elmer import find_elmer
+    from studio.core.elmer import find_elmer
     if find_elmer() is None:
         pytest.skip("Elmer is not installed")
 

@@ -17,10 +17,10 @@ def main():
     out = os.path.join(ROOT, "docs", "modules", "ROOT", "images", "screenshots")
     os.makedirs(out, exist_ok=True)
     app = QApplication(sys.argv[:1])
-    from elmerstudio.core.examples import EXAMPLES
-    from elmerstudio.ui import theme
-    from elmerstudio.ui.main_window import MainWindow
-    from elmerstudio.ui.wizard import ModelWizard, NewDialog
+    from studio.core.examples import EXAMPLES
+    from studio.ui import theme
+    from studio.ui.main_window import MainWindow
+    from studio.ui.wizard import ModelWizard, NewDialog
     theme.apply(app)
     saved = []
 

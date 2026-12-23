@@ -1,7 +1,7 @@
 = Application Library examples
 :description: Nine ready-to-solve models that come with Alpha-Numerical Studio, and what each one shows.
 
-The Application Libraries are complete models, ready to solve. Open one from the *New* window, from menu:File[Application Libraries], or from the command line with `elmerstudio --example KEY`. Then press kbd:[Ctrl+=] to compute it. Each solves in seconds to a minute.
+The Application Libraries are complete models, ready to solve. Open one from the *New* window, from menu:File[Application Libraries], or from the command line with `studio --example KEY`. Then press kbd:[Ctrl+=] to compute it. Each solves in seconds to a minute.
 
 Use them to see how a model of a given kind is set up: open the nodes one by one and read their Settings.
 

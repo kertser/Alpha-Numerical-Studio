@@ -1,4 +1,4 @@
-"""Acoustics walkthroughs of the COMSOL notebook, reproduced with Elmer Studio (Elmer HelmholtzSolver).
+"""Acoustics walkthroughs of the COMSOL notebook, reproduced with Studio (Elmer HelmholtzSolver).
 
 * Essentials of Postprocessing, *vented loudspeaker enclosure*: isosurfaces of the acoustic pressure around a
   speaker, legend as filled level blocks.  Stand-in: a piston in a closed box radiating into a sphere of air
@@ -23,27 +23,27 @@ import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from elmerstudio.core import builder as B  # noqa: E402
-from elmerstudio.core.geometry import build_geometry  # noqa: E402
+from studio.core import builder as B  # noqa: E402
+from studio.core.geometry import build_geometry  # noqa: E402
 
-from elmerstudio.core.examples import AIR_C as C0, AIR_RHO as RHO0, _air  # noqa: E402
-from elmerstudio.core.examples import loudspeaker_setup as loudspeaker_model  # noqa: E402
-from elmerstudio.core.examples import scatterer_setup as scatterer_model  # noqa: E402
-from elmerstudio.core.examples import sphere_shell_setup as sphere_shell_model  # noqa: E402
+from studio.core.examples import AIR_C as C0, AIR_RHO as RHO0, _air  # noqa: E402
+from studio.core.examples import loudspeaker_setup as loudspeaker_model  # noqa: E402
+from studio.core.examples import scatterer_setup as scatterer_model  # noqa: E402
+from studio.core.examples import sphere_shell_setup as sphere_shell_model  # noqa: E402
 
 
 def _solve(m, geo, prefix):
-    from elmerstudio.core.elmer import find_elmer
-    from elmerstudio.core.nodes import bind_results
-    from elmerstudio.core.results import Solution
-    from elmerstudio.core.study_runner import StudyRunner
+    from studio.core.elmer import find_elmer
+    from studio.core.nodes import bind_results
+    from studio.core.results import Solution
+    from studio.core.study_runner import StudyRunner
     folders = StudyRunner(m, m.studies()[0], tempfile.mkdtemp(prefix=prefix), find_elmer()).run()
     return bind_results(m, Solution(folders[-1]), geo)
 
 # --------------------------------------------------------------------------- verification
 def test_pulsating_sphere_radiation_and_exterior_field(elmer):
     """Spherical Wave Radiation and the exterior field against p = rho c u (ika/(1+ika)) (a/r) exp(-ik(r-a))."""
-    from elmerstudio.core.acoustics import ExteriorField
+    from studio.core.acoustics import ExteriorField
     a, R = 0.1, 0.6
     m, geo, inner, outer = sphere_shell_model(a, R, mesh="1")
     ac = m.component.child("physics.acpr")
@@ -69,7 +69,7 @@ def test_pulsating_sphere_radiation_and_exterior_field(elmer):
 
 def test_pulsating_sphere_3d_exterior_field(elmer):
     """3D: the exterior field from the outer (radiation) surface of a coarse lambda/5 mesh, 4 x beyond it."""
-    from elmerstudio.core.acoustics import point_values
+    from studio.core.acoustics import point_values
     a, R = 0.1, 0.5
     m = B.new_model("3D", ["acpr"], "freq")
     g = m.component.child("geometry")
@@ -96,7 +96,7 @@ def test_pulsating_sphere_3d_exterior_field(elmer):
 
 def test_spherical_scatterer_benchmark(elmer):
     """Rigid sphere in a plane wave: scattered field in the mesh and beyond it vs the analytic series."""
-    from elmerstudio.core.acoustics import point_values, rigid_sphere_scattered
+    from studio.core.acoustics import point_values, rigid_sphere_scattered
     a, R = 0.25, 1.0
     m, geo, inner, outer = scatterer_model(a, R)
     sol = _solve(m, geo, "es_scat_")
@@ -121,8 +121,8 @@ def test_spherical_scatterer_benchmark(elmer):
 def test_loudspeaker_postprocessing(elmer):
     from matplotlib.figure import Figure
 
-    from elmerstudio.core.datasets import resolve
-    from elmerstudio.ui.plots import build_scene, directivity_map, draw_1d, radiation_polar
+    from studio.core.datasets import resolve
+    from studio.ui.plots import build_scene, directivity_map, draw_1d, radiation_polar
     m, geo, piston, outer = loudspeaker_model(freqs="300 800")
     sol = _solve(m, geo, "es_spk_")
     assert sorted(sol.efc) == ["efc1"]
@@ -139,7 +139,7 @@ def test_loudspeaker_postprocessing(elmer):
     X = gv.topo.nodes
     rr = np.linalg.norm(X, axis=1)
     # no jump at the edge of the mesh: just inside (mesh) vs just outside (Kirchhoff-Helmholtz), 8 directions
-    from elmerstudio.core.acoustics import point_values
+    from studio.core.acoustics import point_values
     ang = np.radians(np.arange(0, 360, 45) + 10)
     dirs = np.column_stack([np.cos(ang), np.zeros_like(ang), np.sin(ang)])
     L_in = point_values(sol, "acpr.efc1.Lp_pext", fi, 0.47 * dirs)

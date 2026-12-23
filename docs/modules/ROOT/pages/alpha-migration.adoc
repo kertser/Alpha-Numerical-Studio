@@ -4,13 +4,13 @@ Alpha-Numerical Studio 0.1.0-dev starts at ElmerStudio Extended `534b1e0ee61f650
 
 == Projects, libraries and solvers
 
-Open a copy of an existing `.esm` project from the application. The schema, run identifiers, sweep cases and archived property snapshots retain their existing meanings. The Python namespace and `python -m elmerstudio` entry point are retained for scripts. Install the new distribution into a separate virtual environment to avoid overlapping Python modules.
+Open a copy of an existing `.esm` project from the application. The schema, run identifiers, sweep cases and archived property snapshots retain their existing meanings. Change Python imports to `studio` and launch with `python -m studio`. No compatibility package is installed. Install the new distribution into a separate virtual environment to avoid overlapping Python modules.
 
 To copy a legacy private optical and scientific library, run the following before creating a library in the new app. Close both applications if you are also editing plain JSON library files.
 
 [source,bash]
 ----
-python -m elmerstudio.migrate_library
+python -m studio.migrate_library
 ----
 
 On Linux the default source is `~/.config/elmerstudio` and the destination is `~/.config/alpha-numerical-studio`, under `$XDG_CONFIG_HOME` when set. Use `--source` or `--destination` for alternative locations. Set `ALPHA_NUMERICAL_LIBRARY_DIR` to use a custom destination in the app. The command copies only supported native files and checks SQLite integrity, including data committed in an active WAL. It refuses to overwrite an existing destination. Keep commercial inputs, converted records and private project snapshots on your own storage.
@@ -26,3 +26,19 @@ Review upstream changes in a separate ElmerStudio clone against the recorded acc
 The source workflow runs Linux regressions with repository read access. The old publication workflows are retained as reference under `packaging/ci-reference`. A future binary release requires a clean build, final artifact review, license and corresponding-source inventory, and runtime verification per target. Documentation can be built locally with `npm ci` and `npm run docs`.
 
 The Python core already provides model manipulation, study execution, archive formats and quantitative analysis. Stabilize those interfaces and version job, result and diagnostic contracts before adding another UI. Desktop and a future web service should consume those same contracts. A remote worker should own per-job directories, resource limits and cancellation, and publish immutable results with source revision and solver provenance. Add new physics behind existing study and result interfaces where they fit the physics. Avoid coupling scientific solvers to either frontend.
+
+== Phase 2 scripts and saved data
+
+Keep the Phase 2 runtime and original projects until you have verified copies.
+Use a fresh environment and check that no other distribution provides `studio`.
+The installed commands remain `alpha-numerical-studio`, `alpha-numerical-solvers` and `alpha-numerical-updates`.
+Use the `ALPHA_NUMERICAL_` prefix for data, bundle, offline, recovery, font and solver timeout overrides.
+The old overrides remain readable when their replacements are unset.
+
+Opening a file does not convert it on disk. Save As writes the same format 2 archive with
+a `studio-model` header and tree schema 1. The version field identifies the writer.
+Manifest-free archives, Phase 2 headers and saved result snapshots remain readable.
+Existing optical backend provenance is retained. New optical runs use `studio-cpu-tracklength-v2`.
+Parquet export consumers should read `studio_particle_metadata` for new exports and
+retain their previous key for older files. To revert, launch the retained runtime
+with the original copy or roll back an activated update from the same installation.

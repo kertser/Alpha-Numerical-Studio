@@ -13,10 +13,10 @@ from pathlib import Path
 
 import pytest
 
-from elmerstudio.core import elmer, solvers
-from elmerstudio.core.solver_manager import SolverManager
-from elmerstudio.core.solver_storage import InstallCancelled, SolverError, extract
-from elmerstudio.core import solver_runtime
+from studio.core import elmer, solvers
+from studio.core.solver_manager import SolverManager
+from studio.core.solver_storage import InstallCancelled, SolverError, extract
+from studio.core import solver_runtime
 
 EXE = ".exe" if os.name == "nt" else ""
 
@@ -62,7 +62,7 @@ def test_discovery_reads_multiple_hosts_without_creating_data(tmp_path, monkeypa
 
 def test_offline_side_by_side_and_rollback(tmp_path, monkeypatch):
     manager = SolverManager(tmp_path / "data")
-    monkeypatch.setenv("ELMERSTUDIO_OFFLINE", "1")
+    monkeypatch.setenv("ALPHA_NUMERICAL_OFFLINE", "1")
     monkeypatch.setattr(solvers.urllib.request, "urlopen", lambda *a, **k: pytest.fail("Offline installation reached network"))
     first, first_manifest, _ = fake_distribution(tmp_path)
     second, second_manifest, _ = fake_distribution(tmp_path, "82.0")
@@ -146,7 +146,7 @@ def test_tar_rejects_links_even_without_tarfile_data_filter(tmp_path):
 
 def test_processes_share_the_same_install_transaction(tmp_path):
     archive, manifest, _ = fake_distribution(tmp_path)
-    command = [sys.executable, "-m", "elmerstudio.solver_cli", "--data-dir", str(tmp_path / "data"),
+    command = [sys.executable, "-m", "studio.solver_cli", "--data-dir", str(tmp_path / "data"),
                "install", "elmer", "--archive", str(archive), "--manifest", str(manifest)]
     cwd = Path(__file__).resolve().parents[1]
     one = subprocess.Popen(command, cwd=cwd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
@@ -166,7 +166,7 @@ def test_process_exit_releases_lock_and_retry_recovers(tmp_path):
     manager = SolverManager(tmp_path / "data")
     script = """
 import os, sys
-from elmerstudio.core.solver_manager import SolverManager
+from studio.core.solver_manager import SolverManager
 SolverManager(sys.argv[1]).install(archive=sys.argv[2], manifest=sys.argv[3], progress=lambda *_: os._exit(42))
 """
     result = subprocess.run([sys.executable, "-c", script, str(manager.data), str(archive), str(manifest)],
@@ -200,8 +200,8 @@ def test_corrupt_profile_store_is_preserved(tmp_path):
 def test_qt_manager_lists_synthetic_inventory(tmp_path, monkeypatch):
     pytest.importorskip("PySide6")
     from PySide6.QtWidgets import QApplication
-    from elmerstudio.core.solver_manager import Installation
-    from elmerstudio.ui.solver_manager import SolverManagerDialog
+    from studio.core.solver_manager import Installation
+    from studio.ui.solver_manager import SolverManagerDialog
     import time
 
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")

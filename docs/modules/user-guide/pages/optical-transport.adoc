@@ -1,6 +1,6 @@
 = Optical ray tracing and radiative transport
 
-ElmerStudio includes a TracePro-style optical workbench: the *Ray Optics* physics interface
+Studio includes a TracePro-style optical workbench: the *Ray Optics* physics interface
 (optical media from a material library, surface and region sources, surface finishes and
 detectors), a *Ray Tracing* study and linked optical results. The engine is a quantitative,
 steady, incoherent, unpolarised, three-dimensional Monte Carlo transport solver,
@@ -24,7 +24,7 @@ must still be meshed as a domain.
   *Optical Properties* section: refractive index, absorption and scattering coefficients
   and anisotropy g, each a spectral value. The material browser shows n at 486.1, 589.3 and 656.3 nm, the validity
   range and the data source. Right-click a material -> *Save Optical Properties to User Library*
-  to reuse your own (stored in `~/.config/elmerstudio/optical_materials.json`).
+  to reuse your own (stored in `~/.config/alpha-numerical-studio/optical_materials.json`).
 . *Ray Optics* features (right-click the interface):
   ** *Optical Medium* (domains, default): *From material*, or *User defined* n, absorption,
      scattering, g or extinction coefficient κ, and phase function (automatic, isotropic,
@@ -89,7 +89,7 @@ checks this to 1e-9 through the full model -> mesh -> trace -> report path.
 === Coatings, scatter, ray files, sweeps and optimization
 
 These features follow TracePro's workflow. They are implemented and tested as described here,
-but ElmerStudio does not claim to be equivalent to TracePro.
+but Studio does not claim to be equivalent to TracePro.
 
 [#coatings-abg]
 ==== Thin-film coatings and ABg scatter
@@ -185,7 +185,7 @@ several starting points for multimodal designs.
 
 === Headless
 
-`.venv/bin/python -m elmerstudio run model.esm --study std2 --export table:report.csv` runs a Ray Tracing study
+`.venv/bin/python -m studio run model.esm --study std2 --export table:report.csv` runs a Ray Tracing study
 without the GUI. The JSON summary's `derived` rows are the Optical Report.
 
 === Legacy Results node
@@ -208,8 +208,8 @@ then run from the existing Studio environment:
 
 [source,shell]
 ----
-.venv/bin/python -m elmerstudio.optical build
-.venv/bin/python -m elmerstudio.optical capabilities
+.venv/bin/python -m studio.optical build
+.venv/bin/python -m studio.optical capabilities
 .venv/bin/python -m pytest tests/test_optics.py -q -s
 ----
 
@@ -218,7 +218,7 @@ cache directory, keyed by source digest; no native binary is committed.
 Set `CXX` to a compiler executable if necessary. MinGW/OpenMP is intended for Windows
 but has not been verified there. GPU execution is unsupported.
 
-`elmerstudio.core.optics` exposes `OpticalMesh`, `Material`, `Source`, `Surface`,
+`studio.core.optics` exposes `OpticalMesh`, `Material`, `Source`, `Surface`,
 `Settings`, `EvaluationGrid`, `Case`, `solve` and `OpticalResult`, without importing Qt.
 `Case.save/load` records a versioned reproducible case. The CLI supports `validate`
 and `run CASE.npz NEW_OUTPUT_DIRECTORY`. Results include CSV, VTU, NPZ and JSON metadata.
@@ -257,7 +257,7 @@ For scripting or already-computed trajectories:
 
 [source,python]
 ----
-from elmerstudio.core.optical_fields import OpticalExposure, add_exposure
+from studio.core.optical_fields import OpticalExposure, add_exposure
 coupled = add_exposure(trajectories, {"fluence": OpticalExposure(optical_result)})
 # Optional one-band exposure: OpticalExposure(optical_result, band=0)
 # Optional dimensionless action spectrum: OpticalExposure(optical_result, action_weights=[1, 0.2])
@@ -413,7 +413,7 @@ other machines or cases. Run the benchmark locally rather than assuming a GPU is
 
 == Optional local agent interface
 
-The deterministic `elmerstudio.optical_jobs.OpticalJobs` service accepts saved cases
+The deterministic `studio.optical_jobs.OpticalJobs` service accepts saved cases
 within an explicitly scoped workspace. It provides validation/resource estimates,
 queued study execution, job IDs/progress/cancellation, energy accounting, field queries,
 exports and exposure integration of saved Particle Tracing NPZ files.
@@ -422,7 +422,7 @@ The optional MCP adapter exposes these operations over *local stdio only*:
 [source,shell]
 ----
 .venv/bin/pip install '.[optical-agent]'
-.venv/bin/python -m elmerstudio.optical_mcp /absolute/path/to/authorised-workspace
+.venv/bin/python -m studio.optical_mcp /absolute/path/to/authorised-workspace
 ----
 
 This optional dependency is the MIT-licensed Python MCP SDK (tested with 1.30.0);

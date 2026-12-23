@@ -6,9 +6,9 @@ import tempfile
 
 import pytest
 
-from elmerstudio.core import builder as B
-from elmerstudio.core.geometry import build_geometry
-from elmerstudio.core.study_runner import StudyRunner, component_order
+from studio.core import builder as B
+from studio.core.geometry import build_geometry
+from studio.core.study_runner import StudyRunner, component_order
 
 
 def _heat_model():

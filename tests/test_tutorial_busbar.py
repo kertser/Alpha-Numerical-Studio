@@ -13,8 +13,8 @@ import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from elmerstudio.core import builder as B  # noqa: E402
-from elmerstudio.core.geometry import build_geometry  # noqa: E402
+from studio.core import builder as B  # noqa: E402
+from studio.core.geometry import build_geometry  # noqa: E402
 
 PARAMS = [("L", "9[cm]", "Length of lower part of the busbar"), ("rad_1", "6[mm]", "Radius of the titanium bolts"),
           ("tbb", "5[mm]", "Thickness of the busbar"), ("wbb", "5[cm]", "Width of the busbar"),
@@ -103,9 +103,9 @@ def setup_physics(m, geo, bolt_faces):
 
 
 def solve(m, sweep_wbb=False):
-    from elmerstudio.core.elmer import find_elmer
-    from elmerstudio.core.results import Solution
-    from elmerstudio.core.study_runner import StudyRunner
+    from studio.core.elmer import find_elmer
+    from studio.core.results import Solution
+    from studio.core.study_runner import StudyRunner
     st = m.studies()[0]
     if sweep_wbb:
         m.create("study.sweep", st, index=0, pname="wbb", pvalues="range(5,1,10)", punit="cm")

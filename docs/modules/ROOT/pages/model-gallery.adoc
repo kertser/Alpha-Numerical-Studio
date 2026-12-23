@@ -49,8 +49,8 @@ The case contains two collimated source bands at 254 and 320 nm with 1 W total, 
 
 [source,bash]
 ----
-python -m elmerstudio.optical validate absorbing-slab.npz
-python -m elmerstudio.optical run absorbing-slab.npz optical-results
+python -m studio.optical validate absorbing-slab.npz
+python -m studio.optical run absorbing-slab.npz optical-results
 ----
 
 Use the xref:science-lab.adoc#beer-lambert[analytical comparison] and xref:verification-center.adoc#beer-lambert-check[measured energy balance] to check the result. For coupled study workflows see xref:user-guide:optical-spectral-workflow.adoc[spectral transport] and xref:user-guide:optical-dose.adoc[optical dose].

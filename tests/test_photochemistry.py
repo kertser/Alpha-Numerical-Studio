@@ -4,8 +4,8 @@ from dataclasses import replace
 import numpy as np
 import pytest
 
-from elmerstudio.core.photochemistry import PhotochemicalResult, evaluate_photochemistry
-from elmerstudio.core.spectral_response import ResponseProfile
+from studio.core.photochemistry import PhotochemicalResult, evaluate_photochemistry
+from studio.core.spectral_response import ResponseProfile
 from test_spectral_response import dose
 
 

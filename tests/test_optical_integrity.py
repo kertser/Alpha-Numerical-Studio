@@ -5,10 +5,10 @@ import warnings
 import numpy as np
 import pytest
 
-from elmerstudio.core import optics, project, ray_optics as RO
-from elmerstudio.core.optical_nodes import configuration as legacy_configuration
-from elmerstudio.core.study_runner import StudyRunner
-from elmerstudio.ui.particle_tracing import ParticleTracing
+from studio.core import optics, project, ray_optics as RO
+from studio.core.optical_nodes import configuration as legacy_configuration
+from studio.core.study_runner import StudyRunner
+from studio.ui.particle_tracing import ParticleTracing
 from test_gui_optics import model3d
 from test_optical_tracepro import ambient, beam, slabs
 from test_optics import optical_backend  # noqa: F401
@@ -105,7 +105,7 @@ def test_small_ambient_gap_keeps_second_intersection():
 
 
 def test_native_line_and_real_independent_mesh_exposure(tmp_path):
-    from elmerstudio.core.optical_fields import OpticalExposure
+    from studio.core.optical_fields import OpticalExposure
 
     model, physics, study, _faces = slab(absorption="0", spectrum="1")
     source = next(n for n in physics.children if n.kind == "optics.surfsrc")
@@ -125,7 +125,7 @@ def test_native_line_and_real_independent_mesh_exposure(tmp_path):
 
 @pytest.mark.parametrize("fraction", [0, 0.35, 1])
 def test_native_reflector_power_partition(fraction):
-    from elmerstudio.core.optical_profiles import opaque_reflector
+    from studio.core.optical_profiles import opaque_reflector
 
     props = opaque_reflector(.8, fraction)
     mesh = optics.OpticalMesh.box(divisions=(1, 1, 1))
@@ -141,10 +141,10 @@ def test_native_reflector_power_partition(fraction):
 
 
 def test_optical_edits_preserve_fem_status_signature():
-    from elmerstudio.core import builder
-    from elmerstudio.core.materials import apply_optical_material, make_material
-    from elmerstudio.core.optical_library import water_uvt
-    from elmerstudio.ui.main_window import _inputs
+    from studio.core import builder
+    from studio.core.materials import apply_optical_material, make_material
+    from studio.core.optical_library import water_uvt
+    from studio.ui.main_window import _inputs
 
     model = builder.new_model("3D", ["ht"], "stationary")
     material = make_material(model, model.component.child("materials"), "Water, liquid", all_domains=True)
@@ -159,8 +159,8 @@ def test_optical_edits_preserve_fem_status_signature():
 
 def test_geometry_refresh_preserves_optical_and_exposure_identity(tmp_path):
     """Opening the archive in Studio builds CAD and populates manual-selection remapping hints."""
-    from elmerstudio.core.geometry import build_geometry
-    from elmerstudio.core.particle_nodes import input_signature as particle_signature
+    from studio.core.geometry import build_geometry
+    from studio.core.particle_nodes import input_signature as particle_signature
 
     model, physics, study, faces = slab()
     StudyRunner(model, study, str(tmp_path), None).run()

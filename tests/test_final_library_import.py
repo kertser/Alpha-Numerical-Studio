@@ -6,11 +6,11 @@ import json
 import numpy as np
 import pytest
 
-from elmerstudio.core import optical_library, response_import
-from elmerstudio.core.biological_response import SurvivalModel, evaluate_biological
-from elmerstudio.core.native_property_import import plan_native_import
-from elmerstudio.core.spectral_response import ResponseLibrary
-from elmerstudio.core.survival_import import yeast_wy499_reference
+from studio.core import optical_library, response_import
+from studio.core.biological_response import SurvivalModel, evaluate_biological
+from studio.core.native_property_import import plan_native_import
+from studio.core.spectral_response import ResponseLibrary
+from studio.core.survival_import import yeast_wy499_reference
 from test_spectral_response import dose
 
 

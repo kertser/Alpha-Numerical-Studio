@@ -5,9 +5,9 @@ import pytest
 from PySide6.QtCore import QTimer
 from PySide6.QtWidgets import QApplication, QPushButton
 
-from elmerstudio.core import builder as B, project
-from elmerstudio.core.optical_nodes import configuration, input_signature
-from elmerstudio.core.optics import OpticalResult
+from studio.core import builder as B, project
+from studio.core.optical_nodes import configuration, input_signature
+from studio.core.optics import OpticalResult
 from test_gui_particles import win, settle
 from test_optics import optical_backend
 

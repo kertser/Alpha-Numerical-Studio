@@ -1,5 +1,5 @@
 #!/usr/bin/env python
-"""3D axial bar MWE: NASTRAN-95 backend through Elmer Studio API.
+"""3D axial bar MWE: NASTRAN-95 backend through Studio API.
 
 Builds a 3D axial bar, solves with NASTRAN, prints measured vs theory,
 saves .esm project, and writes offscreen PNG of displacement field.
@@ -10,15 +10,15 @@ import os
 import sys
 from pathlib import Path
 
-# Ensure we can import elmerstudio when run from anywhere
+# Ensure we can import studio when run from anywhere
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
-from elmerstudio.core import builder as B
-from elmerstudio.core import project
-from elmerstudio.core.geometry import build_geometry
-from elmerstudio.core.meshing import build_mesh
-from elmerstudio.core.results import Solution
-from elmerstudio.core.study_runner import StudyRunner
+from studio.core import builder as B
+from studio.core import project
+from studio.core.geometry import build_geometry
+from studio.core.meshing import build_mesh
+from studio.core.results import Solution
+from studio.core.study_runner import StudyRunner
 import numpy as np
 
 
@@ -87,7 +87,7 @@ def main():
 
         # Write offscreen PNG of displacement magnitude
         import pyvista as pv
-        from elmerstudio.core.results import Topology
+        from studio.core.results import Topology
         plotter = pv.Plotter(off_screen=True)
         g = Topology(mesh_result=sol.topo).bulk_grid()
         g.point_data["disp_mag"] = sol.names(0)["disp_mag"]

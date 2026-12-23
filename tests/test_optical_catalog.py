@@ -4,7 +4,7 @@ import sqlite3
 
 import pytest
 
-from elmerstudio.core import optical_catalog as native, optical_library as library, tracepro_import as external
+from studio.core import optical_catalog as native, optical_library as library, tracepro_import as external
 
 
 @pytest.fixture
@@ -83,7 +83,7 @@ def test_cancelled_import_rolls_back(source, tmp_path):
 
 def test_desktop_catalog_filter_and_explicit_activation(source, tmp_path, monkeypatch):
     from PySide6.QtWidgets import QApplication, QMessageBox
-    from elmerstudio.ui.tracepro_browser import TraceProBrowser
+    from studio.ui.tracepro_browser import TraceProBrowser
 
     app = QApplication.instance() or QApplication([])
     monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "config"))

@@ -1,4 +1,4 @@
-# Elmer Studio Capability Ledger
+# Studio Capability Ledger
 # Hand-maintained; tools/capability_ledger.py --check verifies every cited test exists and that 'qualified' is
 # backed by a solved, non-xfail test (generating an input file does not count).
 # Each entry: physics interface, formulation, study types, material laws, mesh, coupling, backend/version, status, linked test IDs.

@@ -1,4 +1,4 @@
-"""Render the Elmer Studio icon set into a labeled contact sheet and validate it.
+"""Render the Studio icon set into a labeled contact sheet and validate it.
 
 Usage::
 
@@ -135,7 +135,7 @@ def draw_sheet(icons, names: list[str], cols: int, zoom: int, out: Path) -> None
     p.setFont(title)
     p.setPen(QColor("#212529"))
     p.drawText(QRect(8, 4, w - 16, HEADER - 8), Qt.AlignmentFlag.AlignVCenter,
-               f"Elmer Studio icons - {len(names)} shown of {len(icons.SVG)}  (16 px | 32 px)")
+               f"Studio icons - {len(names)} shown of {len(icons.SVG)}  (16 px | 32 px)")
     label = QFont("Segoe UI")
     label.setPixelSize(11)
     p.setFont(label)
@@ -167,7 +167,7 @@ def main(argv: list[str] | None = None) -> int:
     args = ap.parse_args(argv)
 
     app = QApplication.instance() or QApplication(sys.argv[:1])  # noqa: F841 - keep alive
-    from elmerstudio.ui import icons
+    from studio.ui import icons
 
     errors, warnings = validate(icons)
     names = icons.names()

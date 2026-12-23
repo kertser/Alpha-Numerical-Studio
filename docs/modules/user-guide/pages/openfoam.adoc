@@ -122,7 +122,7 @@ The log is judged with the same statuses as Elmer runs:
 
 * *converged*: `simpleFoam` reported `SIMPLE solution converged` (every initial residual below the tolerance), or it reached its maximum number of iterations and one more iteration changed U and p by less than the tolerance (see below); a transient or `laplacianFoam` run ended with every final linear-solver residual at or below its tolerance;
 * *not converged*: `simpleFoam` reached its maximum number of iterations and the solution was still changing by more than the tolerance; a linear solve ended above its tolerance; a time step's continuity error (`sum local`) exceeded 1e-4;
-* *failed*: OpenFOAM exited with an error (`FOAM FATAL ERROR`, a floating point exception), did not finish within the time limit (1 hour per command, `ELMERSTUDIO_FOAM_TIMEOUT`), or wrote no result.
+* *failed*: OpenFOAM exited with an error (`FOAM FATAL ERROR`, a floating point exception), did not finish within the time limit (1 hour per command, `ALPHA_NUMERICAL_FOAM_TIMEOUT`), or wrote no result.
 
 OpenFOAM normalizes each residual by the variation of the field itself. For a field that is uniform or zero, such as the pressure between slip walls or the cross-flow velocity in a straight channel, that normalization is noise and the residual stalls however good the solution is. So when SIMPLE stops at its limit, Alpha-Numerical Studio runs one more iteration and measures the relative change: of U against max|U|, and of p against max(|p|, |U|²). This is the measure Elmer's own nonlinear tolerance uses. The study's Messages report both numbers.
 

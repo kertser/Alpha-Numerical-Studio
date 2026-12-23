@@ -20,17 +20,17 @@ import tempfile
 import numpy as np
 import pytest
 
-from elmerstudio.core import builder as B
-from elmerstudio.core import project
-from elmerstudio.core.backends import study_backend
-from elmerstudio.core.backends.nastran.deck import NastranRefusal, check_model
-from elmerstudio.core.backends.nastran.install import find_nastran
-from elmerstudio.core.backends.nastran.parser import parse_output
-from elmerstudio.core.backends.nastran.runner import NastranStudy, preview_files
-from elmerstudio.core.geometry import build_geometry
-from elmerstudio.core.model import Model
-from elmerstudio.core.results import Solution
-from elmerstudio.core.study_runner import StudyRunner
+from studio.core import builder as B
+from studio.core import project
+from studio.core.backends import study_backend
+from studio.core.backends.nastran.deck import NastranRefusal, check_model
+from studio.core.backends.nastran.install import find_nastran
+from studio.core.backends.nastran.parser import parse_output
+from studio.core.backends.nastran.runner import NastranStudy, preview_files
+from studio.core.geometry import build_geometry
+from studio.core.model import Model
+from studio.core.results import Solution
+from studio.core.study_runner import StudyRunner
 
 
 def _run_study(m, st=None, events=None):
@@ -868,8 +868,8 @@ def test_saved_nastran_solution_reopens_elsewhere(nastran):
 def _converter(cell_type, nodes, rows, res, plan, sdim):
     from types import SimpleNamespace
 
-    from elmerstudio.core.backends.nastran.convert import NastranConverter
-    from elmerstudio.core.backends.nastran.parser import NastranResult
+    from studio.core.backends.nastran.convert import NastranConverter
+    from studio.core.backends.nastran.parser import NastranResult
     mesh = SimpleNamespace(nodes=np.array(nodes, float), bulk={1: [(cell_type, np.array(rows))]}, sdim=sdim)
     return NastranConverter(mesh, res, plan)
 
@@ -878,8 +878,8 @@ def test_stress_components_of_a_membrane_are_rotated_to_the_global_axes():
     """CTRIA3 stresses are in the element system (x from G1 to G2): a triangle whose G1-G2 edge is at 45 degrees
     to x must give the tensor R^T S R, whatever the element's own components are; plane strain adds szz = nu (sxx +
     syy).  The expected values are computed here with a rotation matrix, not with the converter's formulas."""
-    from elmerstudio.core.backends.nastran.deck import NastranPlan
-    from elmerstudio.core.backends.nastran.parser import NastranResult
+    from studio.core.backends.nastran.deck import NastranPlan
+    from studio.core.backends.nastran.parser import NastranResult
     plan = NastranPlan(physics="solid", app="DISP", sol=1, title="t", plane_strain=True, domain_nu={1: 0.25})
     for nx, ny, sxy in ((100.0, 0.0, 0.0), (0.0, 0.0, 40.0), (70.0, -30.0, 25.0)):
         res = NastranResult()
@@ -898,7 +898,7 @@ def test_stress_components_of_a_membrane_are_rotated_to_the_global_axes():
 
 def test_stress_components_of_a_solid_are_averaged_to_the_nodes():
     """CTETRA stresses are in the basic system: no rotation, and the six components keep their names."""
-    from elmerstudio.core.backends.nastran.parser import NastranResult
+    from studio.core.backends.nastran.parser import NastranResult
     res = NastranResult()
     res.solid_stress_comp[1] = (1.0, 2.0, 3.0, 4.0, 5.0, 6.0)          # sx sy sz tyz txz txy
     res.solid_stress_comp[2] = (3.0, 4.0, 5.0, 6.0, 7.0, 8.0)
@@ -918,8 +918,8 @@ def _two_tet_solution(folder, backend, stress):
 
     import pyvista as pv
 
-    from elmerstudio.core.backends.nastran.convert import NastranConverter
-    from elmerstudio.core.backends.nastran.parser import NastranResult
+    from studio.core.backends.nastran.convert import NastranConverter
+    from studio.core.backends.nastran.parser import NastranResult
     nodes = np.array([(0, 0, 0), (1, 0, 0), (0, 1, 0), (0, 0, 1), (1, 1, 1)], float)
     bulk = {1: [(4, np.array([[0, 1, 2, 3], [0, 1, 2, 4]]))]}
     mesh = SimpleNamespace(nodes=nodes, bulk=bulk, bnd={}, quality={}, sdim=3, scale=1.0, unit="m", order=1)
@@ -934,7 +934,7 @@ def _two_tet_solution(folder, backend, stress):
 
 
 def _expected_stress():
-    from elmerstudio.core.backends.nastran.parser import NastranResult
+    from studio.core.backends.nastran.parser import NastranResult
     res = NastranResult()
     res.solid_stress_comp[1] = (1.0, 2.0, 3.0, 4.0, 5.0, 6.0)          # sx sy sz tyz txz txy
     res.solid_stress_comp[2] = (3.0, 4.0, 5.0, 6.0, 7.0, 8.0)
@@ -946,7 +946,7 @@ def test_nastran_stress_has_the_names_units_and_labels_of_the_elmer_path(tmp_pat
     array is written out here from the values in the test, not computed by the code under test."""
     from types import SimpleNamespace
 
-    from elmerstudio.core.backends.nastran.convert import NastranConverter
+    from studio.core.backends.nastran.convert import NastranConverter
     nodes = [(0, 0, 0), (1, 0, 0), (0, 1, 0), (0, 0, 1), (1, 1, 1)]
     conv = NastranConverter(SimpleNamespace(nodes=np.array(nodes, float), bulk={1: [(4, np.array([[0, 1, 2, 3], [0, 1, 2, 4]]))]},
                                             sdim=3), _expected_stress(), None)
@@ -973,7 +973,7 @@ def test_nastran_stress_has_the_names_units_and_labels_of_the_elmer_path(tmp_pat
 def test_a_nastran_solution_saved_with_the_raw_names_only_still_has_the_elmer_names(tmp_path):
     from types import SimpleNamespace
 
-    from elmerstudio.core.backends.nastran.convert import NastranConverter
+    from studio.core.backends.nastran.convert import NastranConverter
     nodes = [(0, 0, 0), (1, 0, 0), (0, 1, 0), (0, 0, 1), (1, 1, 1)]
     conv = NastranConverter(SimpleNamespace(nodes=np.array(nodes, float), bulk={1: [(4, np.array([[0, 1, 2, 3], [0, 1, 2, 4]]))]},
                                             sdim=3), _expected_stress(), None)
@@ -984,7 +984,7 @@ def test_a_nastran_solution_saved_with_the_raw_names_only_still_has_the_elmer_na
 
 
 def test_plane_strain_szz_is_solid_sz_in_2d(tmp_path):
-    from elmerstudio.core.results import stress_tensor
+    from studio.core.results import stress_tensor
     t = stress_tensor({"sx": np.array([1.0]), "sy": np.array([2.0]), "sxy": np.array([3.0]), "szz": np.array([4.0])}, 1)
     assert t.tolist() == [[1.0, 2.0, 4.0, 3.0, 0.0, 0.0]]
     assert stress_tensor({}, 1) is None

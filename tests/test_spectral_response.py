@@ -5,8 +5,8 @@ import json
 import numpy as np
 import pytest
 
-from elmerstudio.core.dose import DoseResult
-from elmerstudio.core.spectral_response import ResponseLibrary, ResponseProfile, ResponseResult, evaluate_response
+from studio.core.dose import DoseResult
+from studio.core.spectral_response import ResponseLibrary, ResponseProfile, ResponseResult, evaluate_response
 
 
 def dose(wavelengths=(400., 600.), edges=None, batches=None, quantity="fluence", mode="volume"):
@@ -150,7 +150,7 @@ def test_log_linear_interpolation_and_reference_normalization():
 
 
 def test_tracepro_spectral_basis_keeps_prior_response_weighting_reference_only():
-    from elmerstudio.core.tracepro_import import source_profile, source_spectral_basis
+    from studio.core.tracepro_import import source_profile, source_spectral_basis
 
     record = dict(kind="source", header={"Description": "Tabulated with germ-responce", "SpectralType": 3},
                   tables={"data": [{"Temperature": 293, "Wavelength": .55, "Emissivity": 1,

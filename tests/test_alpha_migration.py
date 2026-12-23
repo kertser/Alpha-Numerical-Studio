@@ -2,8 +2,8 @@ import sqlite3
 
 import pytest
 
-from elmerstudio.core import optical_library, recovery, solvers
-from elmerstudio.migrate_library import copy_library
+from studio.core import optical_library, recovery, solvers
+from studio.migrate_library import copy_library
 
 
 def test_separate_application_paths(tmp_path, monkeypatch):
@@ -51,8 +51,8 @@ def test_migration_failure_leaves_no_partial_library(tmp_path):
 
 
 def test_context_help_links_to_new_source_and_preserves_rendered_site_paths():
-    from elmerstudio import DOCS_URL
-    from elmerstudio.core.helpmap import help_url
+    from studio import DOCS_URL
+    from studio.core.helpmap import help_url
 
     assert help_url("root", DOCS_URL).endswith("/docs/modules/user-guide/pages/models-and-files.adoc")
     assert help_url("mesh", DOCS_URL).endswith("/docs/modules/reference/pages/mesh.adoc#mesh")
@@ -64,8 +64,8 @@ def test_offline_help_selects_matching_version_and_exact_field(tmp_path):
 
     import pytest
 
-    from elmerstudio import APP_NAME, PACKAGE_VERSION
-    from elmerstudio.core.helpmap import offline_help_url, reference_schema_id
+    from studio import APP_NAME, PACKAGE_VERSION
+    from studio.core.helpmap import offline_help_url, reference_schema_id
 
     root = tmp_path / "Offline documentation"
     reference = root / "reference"
@@ -100,8 +100,8 @@ def test_offline_help_selects_matching_version_and_exact_field(tmp_path):
 def test_frozen_help_requires_matching_build_revision(tmp_path, monkeypatch):
     import json
 
-    from elmerstudio import APP_NAME, PACKAGE_VERSION, app
-    from elmerstudio.core import helpmap
+    from studio import APP_NAME, PACKAGE_VERSION, app
+    from studio.core import helpmap
 
     root = tmp_path / "manual"
     root.mkdir()
@@ -131,10 +131,10 @@ def test_desktop_help_uses_focused_parameter_with_offline_manual(tmp_path, monke
     from PySide6.QtCore import QSettings
     from PySide6.QtWidgets import QApplication, QWidget
 
-    from elmerstudio import APP_NAME, PACKAGE_VERSION
-    from elmerstudio.core import builder, project
-    from elmerstudio.core.helpmap import reference_schema_id
-    from elmerstudio.ui.main_window import MainWindow
+    from studio import APP_NAME, PACKAGE_VERSION
+    from studio.core import builder, project
+    from studio.core.helpmap import reference_schema_id
+    from studio.ui.main_window import MainWindow
 
     manual = tmp_path / "Offline manual"
     reference = manual / "reference"
@@ -166,3 +166,12 @@ def test_desktop_help_uses_focused_parameter_with_offline_manual(tmp_path, monke
         window.stop_job()
         window.close()
         app.processEvents()
+
+
+def test_legacy_environment(monkeypatch, tmp_path):
+    monkeypatch.delenv("ALPHA_NUMERICAL_RECOVERY_DIR", raising=False)
+    monkeypatch.setenv("ELMERSTUDIO_RECOVERY_DIR", str(tmp_path))
+    assert recovery.root() == str(tmp_path)
+    monkeypatch.delenv("ALPHA_NUMERICAL_OFFLINE", raising=False)
+    monkeypatch.setenv("ELMERSTUDIO_OFFLINE", "1")
+    assert solvers.offline()

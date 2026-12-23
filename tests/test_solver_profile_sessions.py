@@ -10,8 +10,8 @@ from types import SimpleNamespace
 
 import pytest
 
-from elmerstudio.core.solver_manager import SolverManager
-from elmerstudio.core.solver_storage import SolverError
+from studio.core.solver_manager import SolverManager
+from studio.core.solver_storage import SolverError
 
 EXE = ".exe" if os.name == "nt" else ""
 ROOT = Path(__file__).resolve().parents[1]
@@ -19,7 +19,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 def cli(data, *args):
     result = subprocess.run(
-        [sys.executable, "-m", "elmerstudio.solver_cli", "--data-dir", str(data), *args],
+        [sys.executable, "-m", "studio.solver_cli", "--data-dir", str(data), *args],
         capture_output=True, text=True, cwd=ROOT, timeout=30,
     )
     assert result.returncode == 0, result.stderr
@@ -77,8 +77,8 @@ def test_cross_process_activation_unavailable_and_rollback(tmp_path):
 
 
 def test_explicit_elmer_path_observes_active_mpi_and_not_elmer_profile_override(tmp_path, monkeypatch, capsys):
-    from elmerstudio.core import headless
-    from elmerstudio.core.study_runner import StudyRunError
+    from studio.core import headless
+    from studio.core.study_runner import StudyRunError
 
     manager = SolverManager(tmp_path / "data")
     monkeypatch.setenv("ALPHA_NUMERICAL_DATA", str(manager.data))
@@ -125,13 +125,13 @@ def test_desktop_queued_job_resolves_then_keeps_its_binding(kind, tmp_path, monk
     from PySide6.QtCore import QSettings
     from PySide6.QtWidgets import QApplication
 
-    from elmerstudio.core import project
-    from elmerstudio.core.examples import EXAMPLES
-    from elmerstudio.core.study_runner import StudyRunner
-    from elmerstudio.ui.main_window import MainWindow
+    from studio.core import project
+    from studio.core.examples import EXAMPLES
+    from studio.core.study_runner import StudyRunner
+    from studio.ui.main_window import MainWindow
 
     if kind == "openfoam":
-        from elmerstudio.core.backends.openfoam import case
+        from studio.core.backends.openfoam import case
         monkeypatch.setattr(case, "check_model", lambda *args: None)
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
     monkeypatch.setenv("ALPHA_NUMERICAL_RECOVERY_DIR", str(tmp_path / "recovery"))
@@ -207,7 +207,7 @@ def test_desktop_queued_job_resolves_then_keeps_its_binding(kind, tmp_path, monk
 
 
 def test_profile_publication_retries_windows_sharing_violation(tmp_path, monkeypatch):
-    from elmerstudio.core import solver_storage
+    from studio.core import solver_storage
 
     path = tmp_path / "solver-profiles.json"
     path.write_text('{"old": true}', encoding="utf-8")

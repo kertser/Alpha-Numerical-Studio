@@ -1,8 +1,8 @@
 """Small, solver-independent regressions for the two ASCII case dialects."""
 import pytest
 
-from elmerstudio.core.backends.openfoam import dicts
-from elmerstudio.core.backends.openfoam.install import _linux_tree
+from studio.core.backends.openfoam import dicts
+from studio.core.backends.openfoam.install import _linux_tree
 
 
 @pytest.mark.parametrize("entry", [
@@ -47,8 +47,8 @@ def test_binary_cell_zones_are_refused_with_an_ascii_diagnostic(tmp_path):
 
 
 def test_foundation_steady_sst_relaxation_preserves_tolerances():
-    from elmerstudio.core.backends.openfoam.case import FoamPlan, _solution
-    from elmerstudio.core.backends.openfoam.dialect import FOUNDATION, OPENCFD
+    from studio.core.backends.openfoam.case import FoamPlan, _solution
+    from studio.core.backends.openfoam.dialect import FOUNDATION, OPENCFD
 
     plan = FoamPlan("spf", "simpleFoam", False, {}, sdim=2, turbulence="k_omega_sst")
     external = _solution(plan, OPENCFD)

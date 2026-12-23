@@ -17,7 +17,7 @@ python -m tools.import_optical_catalog /path/to/catalog.db
 python -m tools.import_optical_catalog /path/to/catalog.db --save --build-native --zero-scattering --symmetric-surfaces
 ----
 
-The local SQLite store is `$XDG_CONFIG_HOME/elmerstudio/optical_catalog.sqlite3` or `~/.config/elmerstudio/optical_catalog.sqlite3` by default. Updates back up an existing store before writing. Existing `optical_materials.json` and `optical_profiles.json` remain the editable libraries in that directory. The raw and generated property tables share the native SQLite file. The library reads built-ins, generated entries and existing user files through one selection workflow. Duplicate a protected entry to make an editable copy. Applying a property records its physical values and provenance in the project. Later catalog changes leave saved project snapshots intact. The project and native catalog remain usable without the original TracePro file.
+The local SQLite store is `$XDG_CONFIG_HOME/alpha-numerical-studio/optical_catalog.sqlite3` or `~/.config/alpha-numerical-studio/optical_catalog.sqlite3` by default. Updates back up an existing store before writing. Existing `optical_materials.json` and `optical_profiles.json` remain the editable libraries in that directory. The raw and generated property tables share the native SQLite file. The library reads built-ins, generated entries and existing user files through one selection workflow. Duplicate a protected entry to make an editable copy. Applying a property records its physical values and provenance in the project. Later catalog changes leave saved project snapshots intact. The project and native catalog remain usable without the original TracePro file.
 
 == Understand the qualification labels
 
@@ -49,7 +49,7 @@ Raw records, converted profile exports and project archives may all contain loca
 
 == Move a local optical library between computers
 
-Close the application before copying the native library. Transfer the material and profile JSON files plus the native catalog and spectral response and survival model SQLite databases from the user configuration folder (the elmerstudio subfolder of XDG_CONFIG_HOME, or ~/.config by default). Keep a backup and preserve the provenance and licensing of each private record. The original TracePro database is unnecessary for an imported native library. Saved project snapshots travel with the project independently of this procedure.
+Close the application before copying the native library. Transfer the material and profile JSON files plus the native catalog and spectral response and survival model SQLite databases from the user configuration folder (the alpha-numerical-studio subfolder of XDG_CONFIG_HOME, or ~/.config by default). Keep a backup and preserve the provenance and licensing of each private record. The original TracePro database is unnecessary for an imported native library. Saved project snapshots travel with the project independently of this procedure.
 
 *Import Properties → Advanced → Import Diagnostics* opens with *Available for conversion*. Select *Reference only*, *Invalid* or *All records and diagnostics* to inspect other data. Conditional conversion still requires the assumptions shown for each property. Imported raw records are retained. The optical Bulk Materials tab lists materials with optical properties. Use the general Material Browser for mechanical, fluid and thermal assignment.
 

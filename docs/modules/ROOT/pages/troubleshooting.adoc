@@ -13,7 +13,7 @@ The build isn't signed. Right-click *Alpha-Numerical Studio* in *Applications* a
 There is no usable OpenGL 3.2 driver (common in virtual machines and remote desktops). Use Mesa's software renderer: see xref:installation.adoc#no-gpu[Graphics without a GPU]. Everything except the 3D view keeps working.
 
 *The AppImage does nothing.*::
-Make it executable (`chmod +x ElmerStudio-*.AppImage`). Some distributions also need `libfuse2` to run AppImages.
+Make it executable (`chmod +x AlphaNumericalStudio-*.AppImage`). Some distributions also need `libfuse2` to run AppImages.
 
 == Geometry
 

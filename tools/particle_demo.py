@@ -14,14 +14,14 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from elmerstudio.core import builder as B, project  # noqa: E402
-from elmerstudio.core.elmer import find_elmer  # noqa: E402
-from elmerstudio.core.examples import particle_cylinder  # noqa: E402
-from elmerstudio.core.nodes import bind_results  # noqa: E402
-from elmerstudio.core.particle_nodes import configuration, input_signature, source_digest  # noqa: E402
-from elmerstudio.core.particles import make_release, trace  # noqa: E402
-from elmerstudio.core.results import Solution  # noqa: E402
-from elmerstudio.core.study_runner import StudyRunner  # noqa: E402
+from studio.core import builder as B, project  # noqa: E402
+from studio.core.elmer import find_elmer  # noqa: E402
+from studio.core.examples import particle_cylinder  # noqa: E402
+from studio.core.nodes import bind_results  # noqa: E402
+from studio.core.particle_nodes import configuration, input_signature, source_digest  # noqa: E402
+from studio.core.particles import make_release, trace  # noqa: E402
+from studio.core.results import Solution  # noqa: E402
+from studio.core.study_runner import StudyRunner  # noqa: E402
 
 
 def main():

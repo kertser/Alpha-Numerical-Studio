@@ -7,8 +7,8 @@ import zipfile
 
 import pytest
 
-from elmerstudio.core import builder as B
-from elmerstudio.core import project
+from studio.core import builder as B
+from studio.core import project
 
 def _saved_model_with_asset(name="asset.mph"):
     """A model with an imported STEP file, saved: (path of the original, path of the saved archive)."""

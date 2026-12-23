@@ -1,0 +1,4 @@
+include tests/fixtures/phase2-cad.esm
+include docs/modules/ROOT/attachments/busbar.esm
+include docs/modules/ROOT/attachments/heat-sink.esm
+include docs/modules/ROOT/attachments/particle-cylinder.esm

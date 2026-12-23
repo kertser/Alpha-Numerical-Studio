@@ -12,7 +12,7 @@ from pathlib import Path
 
 import numpy as np
 
-from elmerstudio.core import optics, optical_native
+from studio.core import optics, optical_native
 
 INNER, SLEEVE, OUTER, HEIGHT = .012, .014, .045, .15
 

@@ -4,16 +4,16 @@ from pathlib import Path
 
 from PySide6.QtWidgets import QDialog, QTabWidget
 
-from elmerstudio.core import builder, dose_nodes as DN, project
-from elmerstudio.core.spectral_response import ResponseLibrary, ResponseResult
-from elmerstudio.ui.optical_library_manager import OpticalLibraryManager
-from elmerstudio.ui.spectral_response import ResponseDialog
+from studio.core import builder, dose_nodes as DN, project
+from studio.core.spectral_response import ResponseLibrary, ResponseResult
+from studio.ui.optical_library_manager import OpticalLibraryManager
+from studio.ui.spectral_response import ResponseDialog
 from test_gui_particles import settle, win  # noqa: F401
 from test_spectral_response import dose, response
 
 
 def capture(widget, name):
-    target = os.environ.get("ELMERSTUDIO_M7_SCREENSHOTS")
+    target = os.environ.get("ALPHA_NUMERICAL_M7_SCREENSHOTS")
     if target:
         path = Path(target)
         path.mkdir(parents=True, exist_ok=True)
