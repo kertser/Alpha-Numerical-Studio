@@ -25,7 +25,7 @@ py -3.12 -m venv .venv
 .\.venv\Scripts\python.exe -m studio
 ----
 
-The existing launch scripts and `python -m studio` remain available. See xref:alpha-migration.adoc[Moving from Studio] for library migration and existing solver selection.
+From a checkout, use `run_studio.sh` or `run_studio.bat`, or run `python -m studio`. See xref:alpha-migration.adoc[Migration guidance] for library migration and existing solver selection.
 
 [#install-elmer]
 == Elmer

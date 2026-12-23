@@ -1,5 +1,5 @@
 """Desktop acceptance checks, shared by the test suite and the packaged application's self-test
-(``Studio --selftest-ui``), so the frozen build is checked by the same code as a development checkout.
+(``AlphaNumericalStudio --selftest-ui``), so the frozen build is checked by the same code as a development checkout.
 
 Each check returns a list of problems (empty: passed). They read the widgets as laid out, so run them on a shown
 window after the event loop has settled.
