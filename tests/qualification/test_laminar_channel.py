@@ -11,11 +11,11 @@ import tempfile
 import numpy as np
 import pytest
 
-from elmerstudio.core import builder as B
-from elmerstudio.core.elmer import find_elmer
-from elmerstudio.core.geometry import build_geometry
-from elmerstudio.core.results import Solution
-from elmerstudio.core.study_runner import StudyRunner
+from studio.core import builder as B
+from studio.core.elmer import find_elmer
+from studio.core.geometry import build_geometry
+from studio.core.results import Solution
+from studio.core.study_runner import StudyRunner
 
 
 # Tolerance: Poiseuille flow centerline = 1.5 * U_avg. Relative error < 1%.
@@ -59,7 +59,7 @@ def _solve_channel(m, geo, elmer):
     folders = StudyRunner(m, st, tempfile.mkdtemp(prefix="es_qual_chan_"), elmer).run()
     sol = Solution(folders[-1])
     # Bind pressure for pressure drop check
-    from elmerstudio.core.nodes import bind_results
+    from studio.core.nodes import bind_results
     sol = bind_results(m, sol, geo)
     return sol
 

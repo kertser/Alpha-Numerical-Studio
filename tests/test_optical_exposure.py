@@ -1,9 +1,9 @@
 import numpy as np
 import pytest
 
-from elmerstudio.core.optics import Case, Material, OpticalMesh, Settings, Source, solve
-from elmerstudio.core.optical_fields import OpticalExposure, add_exposure
-from elmerstudio.core.particles import MeshField, Release, TrackingSettings, trace
+from studio.core.optics import Case, Material, OpticalMesh, Settings, Source, solve
+from studio.core.optical_fields import OpticalExposure, add_exposure
+from studio.core.particles import MeshField, Release, TrackingSettings, trace
 from test_optics import optical_backend
 
 

@@ -10,11 +10,11 @@ import tempfile
 import numpy as np
 import pytest
 
-from elmerstudio.core import builder as B
-from elmerstudio.core.elmer import find_elmer
-from elmerstudio.core.geometry import build_geometry
-from elmerstudio.core.results import Solution
-from elmerstudio.core.study_runner import StudyRunner
+from studio.core import builder as B
+from studio.core.elmer import find_elmer
+from studio.core.geometry import build_geometry
+from studio.core.results import Solution
+from studio.core.study_runner import StudyRunner
 
 
 # Tolerance: analytic solution for 1D strip with c=2 at x=0, c=5 at x=L is linear.
@@ -43,7 +43,7 @@ def _solve_two_species(m, geo, elmer):
     st = m.studies()[0]
     folders = StudyRunner(m, st, tempfile.mkdtemp(prefix="es_qual_2sp_"), elmer).run()
     sol = Solution(folders[-1])
-    from elmerstudio.core.nodes import bind_results
+    from studio.core.nodes import bind_results
     bind_results(m, sol, geo)
     c = sol.evaluate("c")
     dye = sol.evaluate("dye")
@@ -103,7 +103,7 @@ def test_two_species_changed_order(elmer):
     st = m.studies()[0]
     folders = StudyRunner(m, st, tempfile.mkdtemp(prefix="es_qual_2sp_ord_"), elmer).run()
     sol = Solution(folders[-1])
-    from elmerstudio.core.nodes import bind_results
+    from studio.core.nodes import bind_results
     bind_results(m, sol, geo)
 
     # Variables should be "dye" and "c2" (second species gets c2)

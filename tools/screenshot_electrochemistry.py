@@ -30,8 +30,8 @@ A_DISC, R_FAR, SIG_DISC, V_DISC = 1e-3, 30e-3, 5.0, 1.0
 
 def disc_model():
     """Newman's disc, as in tests/test_electrochemistry.py::test_newman_disc_axisymmetric."""
-    from elmerstudio.core import builder as B
-    from elmerstudio.core.geometry import build_geometry
+    from studio.core import builder as B
+    from studio.core.geometry import build_geometry
     a, Rf = A_DISC, R_FAR
     m = B.new_model("2Daxi", ["cd"], "stationary")
     g = m.component.child("geometry")
@@ -64,9 +64,9 @@ def main():
     out = sys.argv[1] if len(sys.argv) > 1 else os.path.join(ROOT, "docs", "modules", "ROOT", "images", "screenshots")
     os.makedirs(out, exist_ok=True)
     app = QApplication(sys.argv[:1])
-    from elmerstudio.core import project
-    from elmerstudio.ui import theme
-    from elmerstudio.ui.main_window import MainWindow
+    from studio.core import project
+    from studio.ui import theme
+    from studio.ui.main_window import MainWindow
     from screenshot_tour import redact_messages
     from test_electrochemistry import KINETICS, exact_current, strip
     theme.apply(app)

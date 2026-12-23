@@ -96,7 +96,7 @@ Variables (Elmer names, so the usual expressions such as `solid.disp` and `solid
 === Status
 
 * *converged*: `END OF JOB` reached, no `USER FATAL MESSAGE` or `SYSTEM FATAL MESSAGE`, and displacements, temperatures or mode shapes were produced.
-* *failed*: a fatal message (it is shown in Messages), a non-zero exit code, no results, or no end within the time limit (30 min, `ELMERSTUDIO_NASTRAN_TIMEOUT` in seconds).
+* *failed*: a fatal message (it is shown in Messages), a non-zero exit code, no results, or no end within the time limit (30 min, `ALPHA_NUMERICAL_NASTRAN_TIMEOUT` in seconds).
 
 === What is refused
 

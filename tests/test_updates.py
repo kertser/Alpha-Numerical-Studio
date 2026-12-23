@@ -10,9 +10,9 @@ import time
 import pytest
 from securesystemslib.signer import CryptoSigner
 
-from elmerstudio import APP_NAME
-from elmerstudio.core.update_manager import READY, STAGING, ActiveUpdateError, UpdateManager
-from elmerstudio.core.update_repository import UpdateCancelled, UpdateError
+from studio import APP_NAME
+from studio.core.update_manager import READY, STAGING, ActiveUpdateError, UpdateManager
+from studio.core.update_repository import UpdateCancelled, UpdateError
 from tools.verification.update_fixture import SignedMirror, archive, digest
 
 MODELS = (["windows-portable", "windows-installed", "python-runtime"] if os.name == "nt"
@@ -37,7 +37,7 @@ def activate(manager, mirror, plan):
     return manager.activate(mirror.channel, plan.component, mirror.path, plan.approval)
 
 
-def application_payload(model, version, directory):
+def application_payload(model, version, directory, module="studio"):
     report = json.dumps({"ok": True, "name": APP_NAME, "version": version})
     if model == "linux-appimage":
         return (f'#!/bin/sh\nif test "$1" = --update-health; then\n'
@@ -47,7 +47,7 @@ def application_payload(model, version, directory):
         package = f"alpha_numerical_studio-{version}"
         info = package + ".dist-info"
         records = {
-            "elmerstudio/__main__.py": "import sys\nfrom pathlib import Path\n"
+            f"{module}/__main__.py": "import sys\nfrom pathlib import Path\n"
                                        f"Path(sys.argv[2]).write_text({report!r} if sys.argv[1] == "
                                        f"'--update-health' else {version!r}, encoding='utf-8')\n",
             f"{info}/METADATA": f"Metadata-Version: 2.1\nName: alpha-numerical-studio\nVersion: {version}\n",
@@ -87,7 +87,7 @@ def test_real_upgrade_and_rollback_preserve_user_data(tmp_path, deployment, mode
         assert output.read_text() == version
     slot = manager._slot(plan.approval)
     if model == "python-runtime":
-        payload = next((slot / "venv").rglob("elmerstudio/__main__.py"))
+        payload = next((slot / "venv").rglob("studio/__main__.py"))
     elif model == "linux-appimage":
         payload = slot / "download"
     else:
@@ -220,7 +220,7 @@ def test_cross_process_activity_and_transactional_activation(deployment, tmp_pat
     ready = tmp_path / "busy"
     child = subprocess.Popen([sys.executable, "-c",
                               "import sys, time; from pathlib import Path; "
-                              "from elmerstudio.core.update_activity import simulation_lease\n"
+                              "from studio.core.update_activity import simulation_lease\n"
                               "with simulation_lease(sys.argv[1]):\n"
                               " Path(sys.argv[2]).touch(); time.sleep(60)",
                               str(manager.root), str(ready)])
@@ -235,7 +235,7 @@ def test_cross_process_activity_and_transactional_activation(deployment, tmp_pat
     finally:
         child.kill()
         child.wait(timeout=10)
-    from elmerstudio.core import update_manager
+    from studio.core import update_manager
     original = update_manager.atomic_json
 
     def fail(path, state):
@@ -282,7 +282,7 @@ def test_library_lifecycle_requires_distributable_data_and_safe_paths(deployment
 
 
 def test_managed_elmer_update_keeps_profiles_and_installs_side_by_side(deployment):
-    from elmerstudio.core import solvers
+    from studio.core import solvers
 
     manager, mirror = deployment
     profiles = Path(solvers.data_dir()) / "solver-profiles.json"
@@ -319,7 +319,7 @@ def test_two_processes_stage_the_same_release(deployment):
     manager, mirror = deployment
     mirror.release("documentation", "3.0", archive({"index.html": "update"}))
     plan = manager.plan("stable", "documentation", mirror.path)
-    command = [sys.executable, "-m", "elmerstudio", "updates", "--root", str(manager.root),
+    command = [sys.executable, "-m", "studio", "updates", "--root", str(manager.root),
                "stage", "stable", "documentation", "--source", str(mirror.path), "--approve", plan.approval]
     children = [subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.PIPE) for _ in range(2)]
     try:
@@ -340,8 +340,8 @@ def test_two_processes_stage_the_same_release(deployment):
 
 
 def test_original_launch_bypasses_bad_pointer_for_one_session(deployment, tmp_path, monkeypatch):
-    from elmerstudio.app import main
-    from elmerstudio.core.solver_storage import atomic_json
+    from studio.app import main
+    from studio.core.solver_storage import atomic_json
 
     manager, _ = deployment
     state = manager.status()
@@ -359,3 +359,16 @@ def test_original_launch_bypasses_bad_pointer_for_one_session(deployment, tmp_pa
     assert main(["updates", "--output", str(result_file), "rollback", "application", "--baseline"]) == 0
     assert json.loads(result_file.read_text())["baseline"]
     assert manager.status()["highest"]["application"] == "4.0"
+
+
+def test_phase2_python_slot_rollback(tmp_path, deployment):
+    base, mirror = deployment
+    manager = UpdateManager(base.root, model="python-runtime")
+    for version, module in (("1.0.0", "elmerstudio"), ("1.1.0", "studio")):
+        payload = application_payload(manager.model, version, tmp_path, module)
+        mirror.release("application", version, payload, model=manager.model)
+        activate(manager, mirror, stage(manager, mirror, "application"))
+    manager.rollback("application")
+    output = tmp_path / "selected.txt"
+    assert manager.launch(["--emit", str(output)]) == 0
+    assert output.read_text() == "1.0.0"

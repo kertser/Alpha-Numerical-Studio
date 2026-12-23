@@ -10,12 +10,12 @@ import tempfile
 import numpy as np
 from matplotlib.figure import Figure
 
-from elmerstudio.core import builder as B
-from elmerstudio.core.geometry import build_geometry
-from elmerstudio.core.nodes import bind_results
-from elmerstudio.core.results import Solution
-from elmerstudio.core.study_runner import StudyRunner
-from elmerstudio.ui.plots import draw_1d
+from studio.core import builder as B
+from studio.core.geometry import build_geometry
+from studio.core.nodes import bind_results
+from studio.core.results import Solution
+from studio.core.study_runner import StudyRunner
+from studio.ui.plots import draw_1d
 
 
 def two_blocks(elmer):

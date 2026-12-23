@@ -16,7 +16,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-from elmerstudio import PACKAGE_VERSION, __version__ as VERSION  # noqa: E402
+from studio import PACKAGE_VERSION, __version__ as VERSION  # noqa: E402
 
 NAME = "AlphaNumericalStudio"
 SLUG = "alpha-numerical-studio"
@@ -71,7 +71,7 @@ def make_icons(directory):
     from PIL import Image
 
     directory.mkdir()
-    with Image.open(ROOT / "elmerstudio/brand.webp") as source:
+    with Image.open(ROOT / "studio/brand.webp") as source:
         logo = source.convert("RGBA")
     logo.thumbnail((512, 512), Image.Resampling.LANCZOS)
     icon = Image.new("RGBA", (512, 512))
@@ -129,10 +129,10 @@ def main():
     icons = directory / "icons"
     make_icons(icons)
     (directory / ".commit").write_text(commit + "\n")
-    from elmerstudio.core.optical_native import compiler_path
+    from studio.core.optical_native import compiler_path
     env = dict(os.environ, ALPHA_PACKAGE_BUILD=str(directory), XDG_CACHE_HOME=str(directory / "cache"))
     run(sys.executable, "-m", "PyInstaller", "--noconfirm", "--clean", "--distpath",
-        directory / "frozen", "--workpath", directory / "build", ROOT / "packaging/elmerstudio.spec",
+        directory / "frozen", "--workpath", directory / "build", ROOT / "packaging/studio.spec",
         cwd=ROOT, env=env)
     if source_commit() != commit:
         raise RuntimeError("Git revision changed during packaging")

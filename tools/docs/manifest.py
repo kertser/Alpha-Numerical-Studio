@@ -4,14 +4,14 @@ from pathlib import Path
 import subprocess
 import sys
 
-from elmerstudio import APP_NAME, PACKAGE_VERSION
-from elmerstudio.core.helpmap import reference_schema_id
+from studio import APP_NAME, PACKAGE_VERSION
+from studio.core.helpmap import reference_schema_id
 
 
 def main():
     source_revision = subprocess.check_output(["git", "rev-parse", "--verify", "HEAD"], text=True).strip()
     source_dirty = bool(subprocess.check_output([
-        "git", "status", "--porcelain", "--", "docs", "elmerstudio", "tools/docs",
+        "git", "status", "--porcelain", "--", "docs", "studio", "tools/docs",
         "antora-playbook.yml", "package.json", "package-lock.json",
     ], text=True).strip())
     output = Path(sys.argv[1]) / "studio-docs.json"

@@ -2,7 +2,7 @@
 import os
 import sys
 
-from elmerstudio.app import main
+from studio.app import main
 
 if __name__ == "__main__":
     # Distribution packages use existing solvers only. Source installations

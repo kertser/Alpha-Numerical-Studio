@@ -7,7 +7,7 @@ import numpy as np
 import pyvista as pv
 import pytest
 
-from elmerstudio.core.particles import (MeshField, Release, TraceResult, TrackingSettings,
+from studio.core.particles import (MeshField, Release, TraceResult, TrackingSettings,
                                        make_release, release_times, trace)
 
 
@@ -357,7 +357,7 @@ def _small_result():
 
 def test_rtd_with_transit_times_one_ulp_apart():
     from copy import deepcopy
-    from elmerstudio.core.particles import TraceResult
+    from studio.core.particles import TraceResult
 
     first = deepcopy(_small_result().trajectories[0])
     second = deepcopy(first)
@@ -394,7 +394,7 @@ def test_parquet_export_round_trip(tmp_path):
     summary = pq.read_table(tmp_path / "s_particles.parquet").to_pylist()
     assert [s["statistical_weight"] for s in summary] == [1, 2, 3]
     assert [s["termination_status"] for s in summary] == [p.status for p in r.trajectories]
-    assert json.loads(table.schema.metadata[b"elmerstudio_particle_metadata"])["method"].startswith("adaptive")
+    assert json.loads(table.schema.metadata[b"studio_particle_metadata"])["method"].startswith("adaptive")
 
 
 def test_parquet_without_pyarrow_is_a_clear_error(tmp_path, monkeypatch):

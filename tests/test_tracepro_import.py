@@ -5,9 +5,9 @@ import sqlite3
 import numpy as np
 import pytest
 
-from elmerstudio.core import builder, optical_library as library, tracepro_import
-from elmerstudio.core.materials import apply_optical_material, make_material
-from elmerstudio.core.optics import spectral
+from studio.core import builder, optical_library as library, tracepro_import
+from studio.core.materials import apply_optical_material, make_material
+from studio.core.optics import spectral
 
 
 def test_name_association_and_material_snapshot(tmp_path, monkeypatch):

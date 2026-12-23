@@ -10,8 +10,8 @@ from __future__ import annotations
 
 from types import SimpleNamespace
 
-from elmerstudio.core.backends.openfoam.case import FoamPlan
-from elmerstudio.core.backends.openfoam.runner import FoamRunState, judge_foam
+from studio.core.backends.openfoam.case import FoamPlan
+from studio.core.backends.openfoam.runner import FoamRunState, judge_foam
 
 
 def heat_plan(transient=False, **kw) -> FoamPlan:

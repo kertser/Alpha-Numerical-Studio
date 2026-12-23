@@ -1,4 +1,4 @@
-"""COMSOL 'Essentials of Postprocessing and Visualization' walkthroughs, reproduced with Elmer Studio.
+"""COMSOL 'Essentials of Postprocessing and Visualization' walkthroughs, reproduced with Studio.
 
 The guide's models (pulley, heat sink, loudspeaker, absorber, horn) ship as COMSOL files, which are not
 available; these are parametric stand-ins that exercise the same postprocessing workflow:
@@ -23,8 +23,8 @@ import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from elmerstudio.core import builder as B  # noqa: E402
-from elmerstudio.core.geometry import build_geometry  # noqa: E402
+from studio.core import builder as B  # noqa: E402
+from studio.core.geometry import build_geometry  # noqa: E402
 
 RPM = 2 * math.pi / 60
 
@@ -68,17 +68,17 @@ def pulley_model(sweep="range(2000,2000,8000)"):
 
 
 def _solutions(m, prefix):
-    from elmerstudio.core.elmer import find_elmer
-    from elmerstudio.core.nodes import bind_results
-    from elmerstudio.core.results import Solution
-    from elmerstudio.core.study_runner import StudyRunner
+    from studio.core.elmer import find_elmer
+    from studio.core.nodes import bind_results
+    from studio.core.results import Solution
+    from studio.core.study_runner import StudyRunner
     folders = StudyRunner(m, m.studies()[0], tempfile.mkdtemp(prefix=prefix), find_elmer()).run()
     sols = [bind_results(m, Solution(f)) for f in folders]
     return sorted(sols, key=lambda s: s.meta.get("sweep_value") or 0)
 
 
 def run_pulley():
-    from elmerstudio.ui.plots import cut_points, evaluate_derived
+    from studio.ui.plots import cut_points, evaluate_derived
     m, geo, hub, right, left = pulley_model()
     sols = _solutions(m, "es_pulley_")
     sweep = [(s.meta["sweep_value"], s) for s in sols]
@@ -136,7 +136,7 @@ def test_pulley_table_graph(elmer):
     """Global Evaluation -> table -> Table Graph (1D plot group) draws one line per value column."""
     from matplotlib.figure import Figure
 
-    from elmerstudio.ui.plots import draw_1d
+    from studio.ui.plots import draw_1d
     r = run_pulley()
     m = r["m"]
     tables = m.results.child("results.tables")
@@ -155,7 +155,7 @@ def test_pulley_table_graph(elmer):
 # --------------------------------------------------------------------------- Lame verification
 def test_rotating_annulus_lame(elmer):
     """Quarter annulus with rollers on the cut edges, free inner and outer rims: Lame's plane-stress solution."""
-    from elmerstudio.ui.plots import evaluate_derived
+    from studio.ui.plots import evaluate_derived
     a_mm, b_mm, rpm = 10.0, 60.0, 10000
     m = B.new_model("2D", ["solid"], "stationary")
     m.global_defs.child("params").props["table"] = [{"name": "n", "expr": str(rpm), "descr": ""}]
@@ -210,7 +210,7 @@ def _block_solution(prefix="es_block_"):
 
 
 def test_cut_plane_mirror_extrusion(elmer):
-    from elmerstudio.core.datasets import CutPlane, Mirror, ParametricExtrusion, resolve
+    from studio.core.datasets import CutPlane, Mirror, ParametricExtrusion, resolve
     m, sol = _block_solution()
     fi = sol.frame_index("last")
     # quick yz-plane at x = 10 mm: T = 325 K everywhere on it, local coordinates are (y, z)
@@ -257,8 +257,8 @@ def test_plot_scenes_and_polar(elmer):
     """Every 2D/3D plot type renders on solution and derived datasets; polar plot of a symmetric field."""
     from matplotlib.figure import Figure
 
-    from elmerstudio.core.datasets import CutPlane
-    from elmerstudio.ui.plots import annotation_text, build_scene, draw_1d, polar_values
+    from studio.core.datasets import CutPlane
+    from studio.ui.plots import annotation_text, build_scene, draw_1d, polar_values
     m, sol = _block_solution("es_block2_")
     fi = sol.frame_index("last")
     pg = m.create("pg3d", m.results)

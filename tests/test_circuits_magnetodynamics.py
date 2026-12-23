@@ -21,12 +21,12 @@ import tempfile
 import numpy as np
 import pytest
 
-from elmerstudio.core import builder as B
-from elmerstudio.core.geometry import build_geometry
-from elmerstudio.core.nodes import bind_results
-from elmerstudio.core.results import Solution
-from elmerstudio.core.sif import build_sif
-from elmerstudio.core.study_runner import StudyRunner
+from studio.core import builder as B
+from studio.core.geometry import build_geometry
+from studio.core.nodes import bind_results
+from studio.core.results import Solution
+from studio.core.sif import build_sif
+from studio.core.study_runner import StudyRunner
 
 
 def _mf_model(step_kind="stationary"):
@@ -69,7 +69,7 @@ def test_mf_coil_emits_component():
 def test_coil_excitation_is_offered_in_the_add_menu():
     """mf.coil was registered but missing from the interface's list of features, so the GUI could not add it (only a
     script could): the circuit interface has no coil to drive then."""
-    from elmerstudio.core.model import node_type
+    from studio.core.model import node_type
     m = B.new_model("2D", ["mf"], "stationary")
     assert "mf.coil" in node_type("physics.mf").children(m.component.child("physics.mf"))
 

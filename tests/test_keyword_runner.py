@@ -10,19 +10,19 @@ import os
 
 import pytest
 
-from elmerstudio.core import builder as B
-from elmerstudio.core.elmer import run_case_blocking, write_case
-from elmerstudio.core.geometry import build_geometry
-from elmerstudio.core.meshing import build_mesh
-from elmerstudio.core.sif import build_sif
-from elmerstudio.core.study_runner import circuit_sources, keyword_problems, solver_variables
+from studio.core import builder as B
+from studio.core.elmer import run_case_blocking, write_case
+from studio.core.geometry import build_geometry
+from studio.core.meshing import build_mesh
+from studio.core.sif import build_sif
+from studio.core.study_runner import circuit_sources, keyword_problems, solver_variables
 
 BOGUS_KEY = "BogusDeckKeyZ9"
 
 
 def _build_example_case(key):
     """Return (sif_text, elmer_mesh) for an example's first study step."""
-    from elmerstudio.core.examples import EXAMPLES
+    from studio.core.examples import EXAMPLES
 
     _, maker = EXAMPLES[key]
     m = maker()
@@ -135,7 +135,7 @@ def test_run_elmer_emits_keyword_problems_as_warnings(monkeypatch):
     import threading
     from types import SimpleNamespace
 
-    from elmerstudio.core import study_runner as S
+    from studio.core import study_runner as S
 
     bad = "CheckKeyword:  Unlisted keyword: [az] in section: [initial condition 1]"
     log = ["MAIN: Reading Model: case.sif\n", bad + "\n", "ComputeChange: NS (ITER=1) (NRM,RELC): ( 1.0 0.0 )\n"]

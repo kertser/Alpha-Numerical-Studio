@@ -141,7 +141,7 @@
     {
       "kind": "analytical-comparison",
       "revision": "22ac461b10dc0055a432b611878333c28de20760",
-      "test": "elmerstudio.core.optical_smoke.run",
+      "test": "studio.core.optical_smoke.run",
       "quantity": "absorbed_W",
       "unit": "W",
       "observed": 0.8262260565495545,
@@ -151,7 +151,7 @@
     {
       "kind": "analytical-comparison",
       "revision": "22ac461b10dc0055a432b611878333c28de20760",
-      "test": "elmerstudio.core.optical_smoke.run",
+      "test": "studio.core.optical_smoke.run",
       "quantity": "mean_absorbed_energy_J_m3",
       "unit": "J/m^3",
       "observed": 2.4786781696486644,

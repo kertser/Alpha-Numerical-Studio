@@ -11,11 +11,11 @@ Run this with the Python environment Alpha-Numerical Studio uses (from source: `
 ----
 import tempfile
 
-from elmerstudio.core import builder as B
-from elmerstudio.core.elmer import find_elmer
-from elmerstudio.core.geometry import build_geometry
-from elmerstudio.core.results import Solution
-from elmerstudio.core.study_runner import StudyRunner
+from studio.core import builder as B
+from studio.core.elmer import find_elmer
+from studio.core.geometry import build_geometry
+from studio.core.results import Solution
+from studio.core.study_runner import StudyRunner
 
 # 1. a 3D model with Heat Transfer in Solids and a Stationary study (what the Model Wizard does)
 m = B.new_model("3D", ["ht"], "stationary")
@@ -66,9 +66,9 @@ How the pieces map to the GUI:
 |`+Solution(folder).evaluate(expr, frame)+` |Any result expression, as a NumPy array at the mesh nodes.
 |===
 
-Settings are the same strings you type in the GUI, units and all. To find a node kind and its keys, open the node in the GUI and look it up in the reference, or read `elmerstudio/core/nodes.py`, `physics.py` and `geometry.py`.
+Settings are the same strings you type in the GUI, units and all. To find a node kind and its keys, open the node in the GUI and look it up in the reference, or read `studio/core/nodes.py`, `physics.py` and `geometry.py`.
 
-TIP: To keep the model with its solution, add `from elmerstudio.core import project` and `project.save(m, "bar.esm", work)`, then open `bar.esm` in the GUI. The tests in `tests/` (for example `tests/test_tutorial_busbar.py`) are complete scripted versions of the tutorials.
+TIP: To keep the model with its solution, add `from studio.core import project` and `project.save(m, "bar.esm", work)`, then open `bar.esm` in the GUI. The tests in `tests/` (for example `tests/test_tutorial_busbar.py`) are complete scripted versions of the tutorials.
 
 == Inside the GUI: Run Python Script
 

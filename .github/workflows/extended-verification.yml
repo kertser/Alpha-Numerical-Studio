@@ -22,7 +22,7 @@ env:
   OMP_NUM_THREADS: '2'
   OPENBLAS_NUM_THREADS: '2'
   QT_QPA_PLATFORM: offscreen
-  ELMERSTUDIO_OFFLINE: '1'
+  ALPHA_NUMERICAL_OFFLINE: '1'
 
 jobs:
   verify:
@@ -53,12 +53,12 @@ jobs:
         run: |
           python -m pip install . pytest pyarrow
           python -m pip check
-          python -I -m elmerstudio.optical build
+          python -I -m studio.optical build
       - name: Install the checksum-pinned Elmer distribution
         if: matrix.suite == 'fem'
         env:
-          ELMERSTUDIO_OFFLINE: '0'
-        run: python -I -m elmerstudio.core.solvers install elmer
+          ALPHA_NUMERICAL_OFFLINE: '0'
+        run: python -I -m studio.core.solvers install elmer
       - name: Install OpenFOAM Foundation 13 from its signed repository
         if: matrix.suite == 'cfd'
         run: |

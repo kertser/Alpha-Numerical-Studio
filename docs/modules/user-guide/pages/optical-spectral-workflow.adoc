@@ -15,7 +15,7 @@
 
 Automatic range and explicit edges integrate the piecewise-linear density over the intersection of the source support and each bin. Integration accounts for endpoints between source samples. Transport and response properties are evaluated at midpoints. Binned discrete lines contribute their full weights to their containing bins, with interior edges assigned to the upper bin and outer endpoints included. Use manual centres to avoid shifting an exact line to a bin midpoint. Dark bins remain in the results with zero launched rays and zero tallies. The study must contain some launched power.
 
-*Effective spectrum* lists band count and centres. Inactive values are preserved when switching modes and have no effect on calculation in the other modes. The solver checks all calculation wavelengths against property validity ranges. An out-of-range diagnostic identifies the affected property. Adjust the requested wavelengths or provide data covering them. ElmerStudio does not extrapolate optical tables or silently narrow the study interval.
+*Effective spectrum* lists band count and centres. Inactive values are preserved when switching modes and have no effect on calculation in the other modes. The solver checks all calculation wavelengths against property validity ranges. An out-of-range diagnostic identifies the affected property. Adjust the requested wavelengths or provide data covering them. Studio does not extrapolate optical tables or silently narrow the study interval.
 
 === Power in the spectral interval
 

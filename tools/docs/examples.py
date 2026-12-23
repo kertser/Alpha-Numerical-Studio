@@ -3,9 +3,9 @@ import json
 from pathlib import Path
 from zipfile import ZipFile
 
-from elmerstudio.core import project
-from elmerstudio.core.examples import EXAMPLES
-from elmerstudio.core.optics import Case, Material, OpticalMesh, Settings, Source
+from studio.core import project
+from studio.core.examples import EXAMPLES
+from studio.core.optics import Case, Material, OpticalMesh, Settings, Source
 
 ATTACHMENTS = Path(__file__).resolve().parents[2] / "docs/modules/ROOT/attachments"
 

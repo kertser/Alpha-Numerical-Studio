@@ -9,8 +9,8 @@ import pytest
 from PySide6.QtCore import QSettings
 from PySide6.QtWidgets import QApplication
 
-from elmerstudio.core import builder, project
-from elmerstudio.ui import main_window
+from studio.core import builder, project
+from studio.ui import main_window
 
 
 @pytest.fixture

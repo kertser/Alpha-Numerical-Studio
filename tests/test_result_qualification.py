@@ -14,11 +14,11 @@ import tempfile
 import numpy as np
 import pytest
 
-from elmerstudio.core import builder as B
-from elmerstudio.core.elmer import RunState, convergence_problems, find_elmer
-from elmerstudio.core.geometry import build_geometry
-from elmerstudio.core.meshing import build_mesh
-from elmerstudio.core.study_runner import StudyRunner, StudyNotConverged
+from studio.core import builder as B
+from studio.core.elmer import RunState, convergence_problems, find_elmer
+from studio.core.geometry import build_geometry
+from studio.core.meshing import build_mesh
+from studio.core.study_runner import StudyRunner, StudyNotConverged
 
 
 # --------------------------------------------------------------------------------------- helpers
@@ -420,7 +420,7 @@ def test_nonlinear_changed_variant_real_run_not_converged(elmer):
 def test_cross_depends_topology(case_name, heat_k, pde_c, expected_cross):
     """The SIF compiler flags cross_depends for two-way coupled physics only (heat <-> PDE).  It compiles the
     study without solving (an earlier version ran Elmer and swallowed every exception before reading the flag)."""
-    from elmerstudio.core.sif import build_sif
+    from studio.core.sif import build_sif
     m = B.new_model("2D", ["ht", "pde"], "stationary")
     m.create("geom.rectangle", m.component.child("geometry"), index=0, w="1", h="0.5")
     geo = build_geometry(m, display=False)

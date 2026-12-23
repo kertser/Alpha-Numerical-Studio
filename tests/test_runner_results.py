@@ -9,11 +9,11 @@ import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from elmerstudio.core import builder as B, project  # noqa: E402
-from elmerstudio.core.elmer import find_elmer  # noqa: E402
-from elmerstudio.core.geometry import build_geometry  # noqa: E402
-from elmerstudio.core.results import Solution  # noqa: E402
-from elmerstudio.core.study_runner import StudyRunner  # noqa: E402
+from studio.core import builder as B, project  # noqa: E402
+from studio.core.elmer import find_elmer  # noqa: E402
+from studio.core.geometry import build_geometry  # noqa: E402
+from studio.core.results import Solution  # noqa: E402
+from studio.core.study_runner import StudyRunner  # noqa: E402
 
 
 def test_runner_and_project(elmer):

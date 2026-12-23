@@ -3,12 +3,12 @@ import json
 import numpy as np
 import pytest
 
-from elmerstudio.core import project
-from elmerstudio.core.elmer import find_elmer
-from elmerstudio.core.optical_nodes import input_signature as optical_signature
-from elmerstudio.core.optics import OpticalResult
-from elmerstudio.core.particle_nodes import input_signature
-from elmerstudio.core.particles import TraceResult
+from studio.core import project
+from studio.core.elmer import find_elmer
+from studio.core.optical_nodes import input_signature as optical_signature
+from studio.core.optics import OpticalResult
+from studio.core.particle_nodes import input_signature
+from studio.core.particles import TraceResult
 from tools.optical_demo import demo
 from test_optics import optical_backend
 

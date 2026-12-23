@@ -3,8 +3,8 @@ ABg scatter, ambient exterior with re-entry, ray-file sources, path sorting and 
 import numpy as np
 import pytest
 
-from elmerstudio.core import optical_native as nat, optical_surfaces as osf, optics as o
-from elmerstudio.core.bounded_search import minimise
+from studio.core import optical_native as nat, optical_surfaces as osf, optics as o
+from studio.core.bounded_search import minimise
 from test_optics import optical_backend  # noqa: F401  (fixture)
 
 

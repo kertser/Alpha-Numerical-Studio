@@ -36,7 +36,7 @@ Physical dose remains available independently. Calculation bands already contain
 
 == Python and reproducible archives
 
-Use +elmerstudio.core.spectral_response.ResponseProfile+ or +ResponseLibrary+ for typed records. Call +evaluate_response(dose, profile, physical_spectrum_confirmed=True)+ with the original physical DoseResult. Pass +use_band_centres=True+ when deliberately approximating finite bands. Passing no profile requests photon conversion. +ResponseResult.values()+ and +statistics()+ expose the linear outputs. +save()+, +load()+ and +export()+ support portable results without a local library or native transport kernel.
+Use +studio.core.spectral_response.ResponseProfile+ or +ResponseLibrary+ for typed records. Call +evaluate_response(dose, profile, physical_spectrum_confirmed=True)+ with the original physical DoseResult. Pass +use_band_centres=True+ when deliberately approximating finite bands. Passing no profile requests photon conversion. +ResponseResult.values()+ and +statistics()+ expose the linear outputs. +save()+, +load()+ and +export()+ support portable results without a local library or native transport kernel.
 
 A response archive contains the resolved optical and physical-dose identities, profile snapshot and SHA-256, calculation wavelengths, conversion factors, band-resolved optical batches and observation metadata. Preview/canceled optical source calculations remain subject to M6 production-dose validation. Use xref:optical-process-response.adoc[Biological and photochemical response] to apply a calibrated model to a saved dose. TracePro records described as already biologically weighted remain reference-only. An unknown spectral basis requires confirmation before response evaluation.
 

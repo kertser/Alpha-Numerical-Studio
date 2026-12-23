@@ -2,9 +2,9 @@
 domain features merge key by key, so only a later domain feature of the same type overrides."""
 from types import SimpleNamespace
 
-from elmerstudio.core import builder as B
-from elmerstudio.core.geometry import build_geometry
-from elmerstudio.ui.main_window import MainWindow
+from studio.core import builder as B
+from studio.core.geometry import build_geometry
+from studio.ui.main_window import MainWindow
 
 
 def test_override_marker_matches_the_sif_rules():

@@ -5,7 +5,7 @@ import numpy as np
 import pytest
 from PySide6.QtWidgets import QApplication, QDialogButtonBox, QPushButton
 
-from elmerstudio.core import ray_optics as RO
+from studio.core import ray_optics as RO
 from test_gui_particles import win, settle  # noqa: F401  (fixture)
 from test_optics import optical_backend  # noqa: F401  (fixture)
 from test_ray_optics import slab
@@ -15,10 +15,10 @@ def test_ray_tracing_study_in_gui(win, optical_backend, tmp_path, monkeypatch): 
     w = win
     # Offline, no bundled archive, no system FEM solver. Use the ribbon, not a direct callback.
     w.inst = None
-    monkeypatch.setenv("ELMERSTUDIO_OFFLINE", "1")
-    monkeypatch.setenv("ELMERSTUDIO_DATA", str(tmp_path / "empty"))
-    monkeypatch.delenv("ELMERSTUDIO_BUNDLE", raising=False)
-    monkeypatch.setattr("elmerstudio.core.solvers.install", lambda *a, **k: pytest.fail("Unexpected FEM install"))
+    monkeypatch.setenv("ALPHA_NUMERICAL_OFFLINE", "1")
+    monkeypatch.setenv("ALPHA_NUMERICAL_DATA", str(tmp_path / "empty"))
+    monkeypatch.delenv("ALPHA_NUMERICAL_BUNDLE", raising=False)
+    monkeypatch.setattr("studio.core.solvers.install", lambda *a, **k: pytest.fail("Unexpected FEM install"))
     m, ph, st, faces = slab()
     w._set_model(m, None, str(tmp_path / "work"))
     settle(w)
@@ -76,7 +76,7 @@ def test_ray_tracing_study_in_gui(win, optical_backend, tmp_path, monkeypatch): 
 
 
 def test_spectral_editor_roundtrip(win, tmp_path):  # noqa: F811
-    from elmerstudio.ui.spectral_editor import SpectralEditor, read_table_file, spectral_summary
+    from studio.ui.spectral_editor import SpectralEditor, read_table_file, spectral_summary
     dlg = SpectralEditor("n", "[[400, 1.5], [700, 1.48]]", "", win)
     assert dlg.mode.currentText() == "Table" and json.loads(dlg.value()) == [[400, 1.5], [700, 1.48]]
     dlg._add_row()
@@ -107,7 +107,7 @@ def test_tracepro_features_in_gui(win, optical_backend, tmp_path):  # noqa: F811
     """Thin film / ABg finish settings, Ray File Source, Optical Optimization ribbon command, path sort and sweep
     tables of the Optical Report."""
     from test_ray_optics import with_parameter
-    from elmerstudio.core.model import REGISTRY
+    from studio.core.model import REGISTRY
     w = win
     m, ph, st, faces = slab(absorption="k")
     with_parameter(m, "k", "0")
@@ -157,7 +157,7 @@ def test_tracepro_features_in_gui(win, optical_backend, tmp_path):  # noqa: F811
 def test_blank_wizard_offers_ray_tracing(win):
     from PySide6.QtCore import Qt
     from PySide6.QtWidgets import QTreeWidgetItemIterator
-    from elmerstudio.ui.wizard import ModelWizard
+    from studio.ui.wizard import ModelWizard
 
     wizard = ModelWizard(win)
     wizard._dim("3D")

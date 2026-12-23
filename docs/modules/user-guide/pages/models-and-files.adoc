@@ -45,7 +45,7 @@ Components are separate models that one study can solve together, each with its 
 == Saving and opening
 
 * menu:File[Save] (kbd:[Ctrl+S]) and menu:File[Save As...] (kbd:[Ctrl+Shift+S]) write an `.esm` file. It is a zip archive with the model (as JSON) and the computed solutions, so plots and tables come back when you open it. The file is written to a temporary name and renamed when it is complete. If saving fails, the model keeps its previous file name.
-* menu:File[Open...] (kbd:[Ctrl+O]) and menu:File[Recent] reopen models. You can also pass a file on the command line: `elmerstudio model.esm`.
+* menu:File[Open...] (kbd:[Ctrl+O]) and menu:File[Recent] reopen models. You can also pass a file on the command line: `alpha-numerical-studio model.esm`.
 * When you open another model or close the window, Alpha-Numerical Studio asks about unsaved changes. It also removes the temporary working folder of the model you leave. The title bar's `*` follows undo: undoing back to the saved state clears it, and undoing past it sets it.
 
 [#file-format]
@@ -81,7 +81,7 @@ While a model has unsaved changes, Alpha-Numerical Studio writes a recovery chec
 
 *Open* opens the model as unsaved, under its file name; the file itself still holds the last saved version, so save to keep the recovered one. The solutions of the interrupted session are reused when they are still there, but a computation that was running may have left an incomplete solution, so compute it again. *Delete* discards a checkpoint and *Later* keeps it for the next start.
 
-Checkpoints are stored per user (`%LOCALAPPDATA%\ElmerStudio\recovery` on Windows, `~/Library/Application Support/ElmerStudio/recovery` on macOS, `~/.local/state/ElmerStudio/recovery` on Linux).
+Checkpoints are stored per user (`%LOCALAPPDATA%\AlphaNumericalStudio\recovery` on Windows, `~/Library/Application Support/AlphaNumericalStudio/recovery` on macOS, `~/.local/state/AlphaNumericalStudio/recovery` on Linux).
 
 == Exporting
 

@@ -8,9 +8,9 @@ import numpy as np
 import pytest
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-from elmerstudio.core import builder as B  # noqa: E402
-from elmerstudio.core import units as U  # noqa: E402
-from elmerstudio.core.diagnostics import unit_report  # noqa: E402
+from studio.core import builder as B  # noqa: E402
+from studio.core import units as U  # noqa: E402
+from studio.core.diagnostics import unit_report  # noqa: E402
 
 
 def test_a_unit_binds_to_its_operand():
@@ -74,7 +74,7 @@ def _strip_model(geom_unit: str, L: str, q: str, k_unit_scale: str):
     m.create("geom.rectangle", g, index=0, w="L", h="L/4")
     mat = B.add_material(m, "Copper", all_domains=True)
     mat.props["values"]["k"] = k_unit_scale
-    from elmerstudio.core.geometry import build_geometry
+    from studio.core.geometry import build_geometry
     geo = build_geometry(m, display=False)
     ph = m.component.child("physics.ht")
     s = geo.scale

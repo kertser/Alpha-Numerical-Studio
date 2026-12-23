@@ -8,7 +8,7 @@ import time
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from elmerstudio.core.optics import Case, Material, OpticalMesh, Settings, Source, solve  # noqa: E402
+from studio.core.optics import Case, Material, OpticalMesh, Settings, Source, solve  # noqa: E402
 
 
 def main():

@@ -5,12 +5,12 @@ import pytest
 from PySide6.QtCore import QTimer
 from PySide6.QtWidgets import QApplication, QComboBox, QDialog, QDialogButtonBox, QLineEdit, QPushButton, QTabWidget, QVBoxLayout
 
-from elmerstudio.core import builder, optical_catalog, tracepro_import
-from elmerstudio.core.property_repository import ConversionPolicy, imported_names, rebuild_conversions
-from elmerstudio.ui.distribution_plot import show_distributions
-from elmerstudio.ui.optical_library_manager import OpticalLibraryManager
-from elmerstudio.ui.panes import MplCanvas
-from elmerstudio.ui.source_profile_editor import SourceProfileEditor
+from studio.core import builder, optical_catalog, tracepro_import
+from studio.core.property_repository import ConversionPolicy, imported_names, rebuild_conversions
+from studio.ui.distribution_plot import show_distributions
+from studio.ui.optical_library_manager import OpticalLibraryManager
+from studio.ui.panes import MplCanvas
+from studio.ui.source_profile_editor import SourceProfileEditor
 from test_gui_particles import settle, win  # noqa: F401
 from test_gui_spectral_response import capture
 from test_optical_catalog import source  # noqa: F401
@@ -113,7 +113,7 @@ def test_settings_select_engineering_units_without_reinterpreting_expressions(wi
 
 
 def test_protected_source_editor_opens_and_saves_without_nested_event_loop(win, tmp_path, monkeypatch):
-    from elmerstudio.core import optical_profiles
+    from studio.core import optical_profiles
 
     monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "config"))
     model = builder.new_model("3D", ["optics"], "raytrace")
@@ -165,8 +165,8 @@ def test_protected_source_editor_opens_and_saves_without_nested_event_loop(win, 
 
 
 def test_optical_medium_from_internal_transmission_editor(win, tmp_path, monkeypatch):
-    from elmerstudio.core.optical_library import lookup
-    from elmerstudio.ui.optical_medium_editor import OpticalMediumEditor
+    from studio.core.optical_library import lookup
+    from studio.ui.optical_medium_editor import OpticalMediumEditor
 
     monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "config"))
     editor = OpticalMediumEditor(win)

@@ -11,13 +11,13 @@ import time
 import numpy as np
 import pytest
 
-from elmerstudio.core import builder as B
-from elmerstudio.core import project
-from elmerstudio.core.geometry import build_geometry
-from elmerstudio.core.model import Node
-from elmerstudio.core.results import Solution
-from elmerstudio.core.study_runner import StudyNotConverged, StudyRunner
-from elmerstudio.ui.plots import build_scene, evaluate_derived
+from studio.core import builder as B
+from studio.core import project
+from studio.core.geometry import build_geometry
+from studio.core.model import Node
+from studio.core.results import Solution
+from studio.core.study_runner import StudyNotConverged, StudyRunner
+from studio.ui.plots import build_scene, evaluate_derived
 
 pytestmark = pytest.mark.usefixtures("elmer")
 
@@ -75,7 +75,7 @@ def win():
     pytest.importorskip("PySide6")
     from PySide6.QtCore import QSettings
     from PySide6.QtWidgets import QApplication, QMessageBox
-    from elmerstudio.ui.main_window import MainWindow
+    from studio.ui.main_window import MainWindow
     app = QApplication.instance() or QApplication([])
     for name in ("warning", "critical", "information", "question", "about"):
         setattr(QMessageBox, name, staticmethod(lambda *a, **k: 0))

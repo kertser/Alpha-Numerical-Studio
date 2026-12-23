@@ -7,16 +7,16 @@ Alpha-Numerical Studio is free software under the GPL (version 2 or later). Bug 
 
 [source,text]
 ----
-elmerstudio/core   GUI-independent: model tree and node registry, units and expressions, geometry (gmsh/OCC),
+studio/core   GUI-independent: model tree and node registry, units and expressions, geometry (gmsh/OCC),
                    meshing and the Elmer mesh writer, physics -> SIF generator, Elmer runner, results, examples
-elmerstudio/ui     PySide6: ribbon, Model Builder, schema-driven Settings, VTK graphics, plots, panes, wizard
+studio/ui     PySide6: ribbon, Model Builder, schema-driven Settings, VTK graphics, plots, panes, wizard
 tests/             regression tests (real Elmer runs) and the GUI smoke test
 tools/             screenshot walkthroughs, reference generator, icon sheet
 docs/              this documentation (Antora component)
 packaging/         PyInstaller bundles and installers
 ----
 
-Settings windows are generated from the node registry (`NodeType` and `Prop` in `elmerstudio/core/model.py`). A new feature usually means registering a node type with its properties and writing its translation to Elmer keywords.
+Settings windows are generated from the node registry (`NodeType` and `Prop` in `studio/core/model.py`). A new feature usually means registering a node type with its properties and writing its translation to Elmer keywords.
 
 == Running the tests
 

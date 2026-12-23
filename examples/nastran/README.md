@@ -25,7 +25,7 @@ python examples/nastran/heat_2d.py
 python examples/nastran/axial_bar_3d.py
 ```
 
-Each script writes `<name>.esm` (reopen it in Elmer Studio) and `<name>.png` next to itself.
+Each script writes `<name>.esm` (reopen it in Studio) and `<name>.png` next to itself.
 
 ## Notes
 

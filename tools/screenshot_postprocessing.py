@@ -24,10 +24,10 @@ def main():
     out = sys.argv[1] if len(sys.argv) > 1 else os.path.join(ROOT, "docs", "modules", "ROOT", "images", "screenshots")
     os.makedirs(out, exist_ok=True)
     app = QApplication(sys.argv[:1])
-    from elmerstudio.core import project
-    from elmerstudio.core.examples import coil_axi, heat_sink
-    from elmerstudio.ui import theme
-    from elmerstudio.ui.main_window import MainWindow
+    from studio.core import project
+    from studio.core.examples import coil_axi, heat_sink
+    from studio.ui import theme
+    from studio.ui.main_window import MainWindow
     from screenshot_tour import redact_messages
     from test_tutorial_postprocessing import pulley_model
     theme.apply(app)

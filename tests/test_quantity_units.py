@@ -3,7 +3,7 @@ import pytest
 
 
 def test_engineering_display_units_preserve_si_values_and_parameter_text():
-    from elmerstudio.core.quantity_units import CHOICES, convert_literal
+    from studio.core.quantity_units import CHOICES, convert_literal
 
     assert float(convert_literal("1", "ML/d", "m^3/s")) == pytest.approx(1000/86400)
     assert float(convert_literal("1", "gal/min", "m^3/s")) == pytest.approx(.003785411784/60)

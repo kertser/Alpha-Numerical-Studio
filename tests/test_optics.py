@@ -5,8 +5,8 @@ import time
 import numpy as np
 import pytest
 
-from elmerstudio.core import optical_native
-from elmerstudio.core.optics import (
+from studio.core import optical_native
+from studio.core.optics import (
     Case, EvaluationGrid, Material, OpticalMesh, OpticalResult, Settings, Source, Surface,
     absorption_from_transmittance, fresnel, solve,
 )
@@ -387,8 +387,8 @@ def test_lambertian_surface_reflection_angular_moments():
 
 
 def test_curved_dielectric_sphere_mesh_convergence():
-    from elmerstudio.core import builder as B
-    from elmerstudio.core.optical_nodes import configuration
+    from studio.core import builder as B
+    from studio.core.optical_nodes import configuration
     model = B.new_model("3D", [], None)
     model.create("geom.sphere", model.component.child("geometry"), index=0, r="0.5")
     node = model.create("results.optical", model.results, packets=128000, batches=16, threads=4)

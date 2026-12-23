@@ -25,7 +25,7 @@ For a parallel-capable Elmer build, MPI precedence is the selected Elmer profile
 | Native computation is supplied with the application package. Source builds can expose their existing compiled kernel from the development cache. Health checks load it without building or downloading one.
 |===
 
-To install Elmer, explicitly choose *Download approved build* or *Install verified archive*. The app uses its per-user data directory and never invokes a system package manager. Downloads respect `ELMERSTUDIO_OFFLINE`. Installation alone leaves solver selection unchanged.
+To install Elmer, explicitly choose *Download approved build* or *Install verified archive*. The app uses its per-user data directory and never invokes a system package manager. Downloads respect `ALPHA_NUMERICAL_OFFLINE`. Installation alone leaves solver selection unchanged.
 
 The solver manifest records version, build, OS and architecture, minimum glibc where applicable, MPI requirements, license, upstream source and build references, archive size, SHA-256 and extraction limit. Built-in manifests authorize online downloads from the listed source. An offline local manifest conveys operator approval for the exact archive and must still match the supplied bytes. Use trusted sources and retain any applicable notices.
 
@@ -33,7 +33,7 @@ An install streams a bounded, verified archive into a locked staging directory b
 
 == Headless and service usage
 
-The wheel provides `alpha-numerical-solvers`. The same interface is available through `python -m elmerstudio solvers`. Use `--data-dir` before the command or set `ALPHA_NUMERICAL_DATA` to isolate manager state between automation jobs. Commands emit JSON, with errors on stderr.
+The wheel provides `alpha-numerical-solvers`. The same interface is available through `python -m studio solvers`. Use `--data-dir` before the command or set `ALPHA_NUMERICAL_DATA` to isolate manager state between automation jobs. Commands emit JSON, with errors on stderr.
 
 [source,bash]
 ----
@@ -44,11 +44,11 @@ alpha-numerical-solvers register system-elmer elmer /usr
 alpha-numerical-solvers use elmer system-elmer
 alpha-numerical-solvers install elmer --archive ./elmerfem-26.2.1-linux-x86_64.tar.gz
 alpha-numerical-solvers rollback elmer
-python -m elmerstudio run --example heat_sink --solver-profile system-elmer --json -
+python -m studio run --example heat_sink --solver-profile system-elmer --json -
 ----
 
 Use `install elmer --download` to authorize the listed online source. `--version`, `--build` and `--manifest` select a specific entry for an offline archive. Use `recover elmer` with the same version or manifest arguments after an interrupted installation. A host OpenFOAM profile can use an absolute project path, or `wsl:/opt/openfoam13` for the default WSL distribution on Windows.
 
-Python integrations can import `elmerstudio.core.solver_manager.SolverManager`. Resolve the solver for each new job and pass its adapter to `StudyRunner`, which takes a private copy for the run. Inventory and profile inspection are read-only. Installation accepts progress and cancellation callbacks. Service callers should keep the data directory and the choice of trusted external solver paths under the operator's control. Profile isolation keeps the selected installation and launch variables stable. Keep the selected external installation and its runtime files available until the job finishes.
+Python integrations can import `studio.core.solver_manager.SolverManager`. Resolve the solver for each new job and pass its adapter to `StudyRunner`, which takes a private copy for the run. Inventory and profile inspection are read-only. Installation accepts progress and cancellation callbacks. Service callers should keep the data directory and the choice of trusted external solver paths under the operator's control. Profile isolation keeps the selected installation and launch variables stable. Keep the selected external installation and its runtime files available until the job finishes.
 
 New results store the actual solver version, host architecture and applicable MPI or optical kernel identity. Elmer results distinguish the reported binary revision from the portable release and archive digest. Existing `.esm` files remain readable, and project archives do not activate saved machine-level profiles.

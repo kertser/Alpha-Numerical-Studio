@@ -6,8 +6,8 @@ import tempfile
 
 import pytest
 
-from elmerstudio.core.elmer import find_elmer
-from elmerstudio.core.sif import lanczos_vectors
+from studio.core.elmer import find_elmer
+from studio.core.sif import lanczos_vectors
 
 # Three tetrahedra filling a triangular prism: 6 nodes, 18 dofs; the face z = 0 (nodes 1-3) is fixed, 9 dofs are free.
 _NODES = "1 -1 0 0 0\n2 -1 1 0 0\n3 -1 0 1 0\n4 -1 0 0 1\n5 -1 1 0 1\n6 -1 0 1 1\n"

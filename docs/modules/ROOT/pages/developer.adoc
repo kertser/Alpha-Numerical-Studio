@@ -8,17 +8,17 @@ The xref:attachment$interfaces.json[interface index] records the published packa
 [cols="1,2"]
 |===
 |Entry point |Purpose
-|+python -m elmerstudio run+ |Run a generated or saved study and emit a JSON summary with results and the computational environment. See xref:reference:headless.adoc[Headless CLI and Python API].
-|+python -m elmerstudio solvers+ |Inspect installations, run health checks and select explicit profiles. See xref:solver-manager.adoc[Solver Manager].
-|+python -m elmerstudio updates+ |Check an enrolled mirror, stage an explicitly approved artifact, and manage active application slots. See xref:updates.adoc[Update management].
-|+python -m elmerstudio.optical+ |Inspect capabilities, validate inputs and solve saved optical cases without Qt. See xref:user-guide:optical-transport.adoc[Optical transport].
+|+python -m studio run+ |Run a generated or saved study and emit a JSON summary with results and the computational environment. See xref:reference:headless.adoc[Headless CLI and Python API].
+|+python -m studio solvers+ |Inspect installations, run health checks and select explicit profiles. See xref:solver-manager.adoc[Solver Manager].
+|+python -m studio updates+ |Check an enrolled mirror, stage an explicitly approved artifact, and manage active application slots. See xref:updates.adoc[Update management].
+|+python -m studio.optical+ |Inspect capabilities, validate inputs and solve saved optical cases without Qt. See xref:user-guide:optical-transport.adoc[Optical transport].
 |===
 
 For example, run the heat sink with an existing Elmer installation:
 
 [source,bash]
 ----
-python -m elmerstudio run --example heat_sink --solver-path /usr --json result.json
+python -m studio run --example heat_sink --solver-path /usr --json result.json
 ----
 
 Give each service job an isolated writable workspace and choose its solver profile explicitly. Treat downloaded projects and model inputs as untrusted files. Never forward secrets, private libraries, user settings or repositories into public CI or example generation. See xref:reference:programming.adoc[Programming] for model-building and result-processing examples.

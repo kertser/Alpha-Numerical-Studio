@@ -1,4 +1,4 @@
-"""Headless CLI: ``python -m elmerstudio run <model.esm|--example KEY> ...``.
+"""Headless CLI: ``python -m studio run <model.esm|--example KEY> ...``.
 
 Verifies end-to-end headless operation (no Qt main window): parameter overrides,
 ``--export table.csv`` / ``--export plot.png``, structured ``--json`` summary, and
@@ -32,7 +32,7 @@ def _run(args, cwd=None):
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     env = dict(os.environ, PYTHONPATH=root + os.pathsep + os.environ.get("PYTHONPATH", ""))
     return subprocess.run(
-        [sys.executable, "-m", "elmerstudio", "run"] + args,
+        [sys.executable, "-m", "studio", "run"] + args,
         capture_output=True, text=True, cwd=cwd, env=env,
     )
 
@@ -114,7 +114,7 @@ def test_headless_bad_export_kind_returns_exit2():
 def test_bad_export_kind_is_rejected_before_any_solve(monkeypatch):
     """A usage error in --export must exit 2 before Elmer is looked for (it used to surface only after a full
     solve, and as exit 3 on a runner without Elmer)."""
-    from elmerstudio.core import headless
+    from studio.core import headless
 
     def _no_solve(*args, **kwargs):
         raise AssertionError("solver resolution was called: --export was validated after solving")
@@ -139,7 +139,7 @@ def test_headless_keep_keeps_the_case_folders_and_plot_export_does_not_leak_off_
 
     import pyvista as pv
 
-    from elmerstudio.core.headless import run_headless
+    from studio.core.headless import run_headless
 
     out = tmp_path / "summary.json"
     before = pv.OFF_SCREEN
@@ -160,7 +160,7 @@ def test_headless_keep_keeps_the_case_folders_and_plot_export_does_not_leak_off_
 def test_headless_example_lists_examples():
     res = _run(["--example"])
     assert res.returncode == 0, f"expected 0 got {res.returncode}: {res.stderr}"
-    from elmerstudio.core.examples import EXAMPLES
+    from studio.core.examples import EXAMPLES
     for name in sorted(EXAMPLES):
         assert name in res.stdout, f"example {name!r} not listed: {res.stdout}"
 
@@ -168,9 +168,9 @@ def test_headless_example_lists_examples():
 def _nonlinear_pde_esm(tmp_path, nonconv: str) -> str:
     """A nonlinear stationary PDE (c = 1 + u^2) with nl_maxit=2: iterations run out
     before the tolerance is met, so the run ends with status "not converged"."""
-    from elmerstudio.core import builder as B
-    from elmerstudio.core.geometry import build_geometry
-    from elmerstudio.core.project import save
+    from studio.core import builder as B
+    from studio.core.geometry import build_geometry
+    from studio.core.project import save
 
     m = B.new_model("2D", ["pde"], "stationary")
     m.root.label = "nonlinear_pde"
@@ -214,7 +214,7 @@ def test_headless_nonconverged_report_goes_to_stderr_without_json(tmp_path, elme
 
 def test_headless_corrupt_file_returns_exit3(tmp_path):
     bad = tmp_path / "corrupt.esm"
-    bad.write_bytes(b"this is not an ElmerStudio model file")
+    bad.write_bytes(b"this is not a Studio model file")
     out = tmp_path / "summary.json"
     res = _run([str(bad), "--json", str(out)])
     assert res.returncode == 3, f"expected 3 got {res.returncode}: {res.stderr}"
@@ -235,12 +235,12 @@ def test_derived_values_match_independent_read(elmer, tmp_path):
     """
     import numpy as np
 
-    from elmerstudio.core.examples import capacitor
-    from elmerstudio.core.elmer import find_elmer
-    from elmerstudio.core.study_runner import StudyRunner
-    from elmerstudio.core.results import Solution
-    from elmerstudio.core.project import new_workdir, discard_workdir
-    from elmerstudio.core.headless import _derived_table
+    from studio.core.examples import capacitor
+    from studio.core.elmer import find_elmer
+    from studio.core.study_runner import StudyRunner
+    from studio.core.results import Solution
+    from studio.core.project import new_workdir, discard_workdir
+    from studio.core.headless import _derived_table
 
     model = capacitor()
     study = model.studies()[0]
@@ -277,12 +277,12 @@ def test_derived_values_change_when_result_corrupted(elmer, tmp_path):
     import numpy as np
     from pathlib import Path
 
-    from elmerstudio.core.examples import capacitor
-    from elmerstudio.core.elmer import find_elmer
-    from elmerstudio.core.study_runner import StudyRunner
-    from elmerstudio.core.results import Solution
-    from elmerstudio.core.headless import _derived_table
-    from elmerstudio.core.project import new_workdir, discard_workdir
+    from studio.core.examples import capacitor
+    from studio.core.elmer import find_elmer
+    from studio.core.study_runner import StudyRunner
+    from studio.core.results import Solution
+    from studio.core.headless import _derived_table
+    from studio.core.project import new_workdir, discard_workdir
 
     model = capacitor()
     study = model.studies()[0]

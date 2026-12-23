@@ -22,21 +22,21 @@ On Windows, run the equivalent commands using PowerShell from the cloned reposit
 ----
 py -3.12 -m venv .venv
 .\.venv\Scripts\python.exe -m pip install .
-.\.venv\Scripts\python.exe -m elmerstudio
+.\.venv\Scripts\python.exe -m studio
 ----
 
-The existing launch scripts and `python -m elmerstudio` remain available. See xref:alpha-migration.adoc[Moving from ElmerStudio] for library migration and existing solver selection.
+The existing launch scripts and `python -m studio` remain available. See xref:alpha-migration.adoc[Moving from Studio] for library migration and existing solver selection.
 
 [#install-elmer]
 == Elmer
 
 Alpha-Numerical Studio can use an existing Elmer or install a verified, approved portable archive in its per-user store. Open menu:File[Solver Manager] to inspect and select installations. Run `alpha-numerical-solvers install elmer --download` to explicitly authorize the pinned download from https://github.com/AltElmer/elmer-portable[AltElmer/elmer-portable]. See xref:solver-manager.adoc[Solver Manager] for profile and offline installation commands.
 
-The default writable data directory uses `AlphaNumericalStudio` (under `$XDG_DATA_HOME` or `~/.local/share` on Linux). Set `ALPHA_NUMERICAL_DATA` to choose another directory. `ELMERSTUDIO_DATA` is accepted as a legacy override. Prefer setting `--elmer-home` or selecting an existing solver in Solver Manager to reuse it without sharing a managed installation directory.
+The default writable data directory uses `AlphaNumericalStudio` (under `$XDG_DATA_HOME` or `~/.local/share` on Linux). Set `ALPHA_NUMERICAL_DATA` to choose another directory. Prefer setting `--elmer-home` or selecting an existing solver in Solver Manager to reuse it without sharing a managed installation directory.
 
-Ray Tracing runs independently of ElmerSolver. Source installations prepare the local backend on the first calculation when necessary. Run `python -m elmerstudio.optical build` to prepare it explicitly. See xref:user-guide:optical-transport.adoc[Ray Optics build instructions] for native requirements.
+Ray Tracing runs independently of ElmerSolver. Source installations prepare the local backend on the first calculation when necessary. Run `python -m studio.optical build` to prepare it explicitly. See xref:user-guide:optical-transport.adoc[Ray Optics build instructions] for native requirements.
 
-Use `ELMERSTUDIO_OFFLINE=1` to disable solver downloads. An explicit offline install can still use a verified archive.
+Use `ALPHA_NUMERICAL_OFFLINE=1` to disable solver downloads. An explicit offline install can still use a verified archive.
 
 To use another Elmer instead (an MPI build, a newer release, your own build):
 
@@ -92,7 +92,7 @@ Without any usable OpenGL, the Graphics window shows a notice. Everything else, 
 
 [source,text]
 ----
-elmerstudio [model.esm] [--example KEY] [--elmer-home DIR] [--no-new]
+alpha-numerical-studio [model.esm] [--example KEY] [--elmer-home DIR] [--no-new]
 ----
 
 [cols="1,3",options="header"]
@@ -104,7 +104,7 @@ elmerstudio [model.esm] [--example KEY] [--elmer-home DIR] [--no-new]
 |`--no-new` |Start with an empty desktop instead of the *New* window.
 |===
 
-From source, run the same options as `python -m elmerstudio ...`.
+From source, run the same options as `python -m studio ...`.
 
 == Updating and uninstalling
 

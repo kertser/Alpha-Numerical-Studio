@@ -1,7 +1,7 @@
 """Parallel (MPI) runs: why a study runs serially, finding mpiexec, the environment Elmer gets from a frozen build,
 and solver settings that work on MPI processes (issue #1: parallel runs only on Windows).
 
-An MPI run itself needs an MPI build of Elmer; set ELMERSTUDIO_TEST_MPI_HOME to its folder to run
+An MPI run itself needs an MPI build of Elmer; set ALPHA_NUMERICAL_TEST_MPI_HOME to its folder to run
 test_tutorial_cell_on_two_mpi_processes."""
 from __future__ import annotations
 
@@ -13,9 +13,9 @@ import pytest
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from elmerstudio.core import elmer as E  # noqa: E402
-from elmerstudio.core.builder import study_steps  # noqa: E402
-from elmerstudio.core.sif import build_sif  # noqa: E402
+from studio.core import elmer as E  # noqa: E402
+from studio.core.builder import study_steps  # noqa: E402
+from studio.core.sif import build_sif  # noqa: E402
 from test_electrochemistry import KINETICS, exact_current, strip  # noqa: E402
 
 
@@ -57,7 +57,7 @@ def test_mpiexec_is_found_without_it_on_path(tmp_path, monkeypatch):
 def test_a_frozen_linux_build_does_not_pass_its_library_path_to_elmer(tmp_path, monkeypatch):
     monkeypatch.setattr(E.platform, "system", lambda: "Linux")
     monkeypatch.setattr(sys, "frozen", True, raising=False)
-    monkeypatch.setenv("LD_LIBRARY_PATH", "/opt/ElmerStudio/_internal")
+    monkeypatch.setenv("LD_LIBRARY_PATH", "/opt/AlphaNumericalStudio/_internal")
     monkeypatch.setenv("LD_LIBRARY_PATH_ORIG", "/home/me/lib")
     env = _inst(str(tmp_path)).env()
     assert "_internal" not in env["LD_LIBRARY_PATH"] and "/home/me/lib" in env["LD_LIBRARY_PATH"]
@@ -83,7 +83,7 @@ def test_parallel_runs_get_solver_settings_that_work_on_mpi_processes():
 
 
 def test_a_serial_elmer_says_why_it_runs_serially(elmer):
-    from elmerstudio.core.study_runner import StudyRunner
+    from studio.core.study_runner import StudyRunner
     if elmer.solver_mpi and elmer.mpiexec:
         pytest.skip("this Elmer can run MPI processes")
     m, _geo, _an = strip("linear")
@@ -95,12 +95,12 @@ def test_a_serial_elmer_says_why_it_runs_serially(elmer):
     assert len(warn) == 1 and E.parallel_problem(elmer, 2) in warn[0], warn
 
 
-@pytest.mark.skipif(not os.environ.get("ELMERSTUDIO_TEST_MPI_HOME"), reason="set ELMERSTUDIO_TEST_MPI_HOME")
+@pytest.mark.skipif(not os.environ.get("ALPHA_NUMERICAL_TEST_MPI_HOME"), reason="set ALPHA_NUMERICAL_TEST_MPI_HOME")
 def test_tutorial_cell_on_two_mpi_processes():
-    from elmerstudio.core.nodes import bind_results
-    from elmerstudio.core.results import Solution
-    from elmerstudio.core.study_runner import StudyRunner
-    inst = E.find_elmer(os.environ["ELMERSTUDIO_TEST_MPI_HOME"])
+    from studio.core.nodes import bind_results
+    from studio.core.results import Solution
+    from studio.core.study_runner import StudyRunner
+    inst = E.find_elmer(os.environ["ALPHA_NUMERICAL_TEST_MPI_HOME"])
     assert E.parallel_problem(inst, 2) is None, E.parallel_problem(inst, 2)
     V, L, W, sigma = 0.1, 2e-4, 1e-4, 20.0
     m, geo, an = strip("bv", V=V, L=L, W=W, sigma=sigma)

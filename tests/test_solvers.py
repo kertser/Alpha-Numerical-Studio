@@ -1,4 +1,4 @@
-"""Elmer Studio's own solver packages (core/solvers.py): pins, SHA-256 checks, installs, and Elmer discovery order."""
+"""Studio's own solver packages (core/solvers.py): pins, SHA-256 checks, installs, and Elmer discovery order."""
 import hashlib
 import io
 import json
@@ -9,8 +9,8 @@ import tarfile
 import pytest
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-from elmerstudio.core import elmer as E  # noqa: E402
-from elmerstudio.core import solvers as S  # noqa: E402
+from studio.core import elmer as E  # noqa: E402
+from studio.core import solvers as S  # noqa: E402
 
 EXE = ".exe" if os.name == "nt" else ""
 
@@ -38,9 +38,8 @@ def fake(tmp_path, monkeypatch):
            "check": ["bin/ElmerSolver" + EXE],
            "platforms": {plat: {"file": "fake.tar.gz", "size": len(blob), "sha256": hashlib.sha256(blob).hexdigest()}}}
     monkeypatch.setitem(S.PACKAGES, "fake", pkg)
-    monkeypatch.setenv("ELMERSTUDIO_DATA", str(tmp_path / "data"))
     monkeypatch.setenv("ALPHA_NUMERICAL_DATA", str(tmp_path / "data"))
-    monkeypatch.setenv("ELMERSTUDIO_BUNDLE", str(bundle))
+    monkeypatch.setenv("ALPHA_NUMERICAL_BUNDLE", str(bundle))
     return pkg, bundle, blob
 
 
@@ -50,7 +49,7 @@ def test_every_pin_is_complete():
         for plat, p in pkg["platforms"].items():
             assert len(p["sha256"]) == 64 and int(p["sha256"], 16) >= 0, (name, plat)
             assert p["size"] > 0 and p["file"]
-    # the release platforms of Elmer Studio, each with a pinned Elmer
+    # the release platforms of Studio, each with a pinned Elmer
     for plat in ("windows-x64", "windows-arm64", "linux-x86_64", "linux-aarch64", "macos-arm64"):
         assert plat in S.PACKAGES["elmer"]["platforms"]
 
@@ -89,7 +88,7 @@ def test_archive_leaving_the_folder_is_refused(fake):
     pkg["platforms"][plat].update(size=len(blob), sha256=hashlib.sha256(blob).hexdigest())
     with pytest.raises((S.SolverError, tarfile.TarError)):
         S.install("fake", allow_download=False)
-    assert not os.path.exists(os.path.join(os.environ["ELMERSTUDIO_DATA"], "solvers", "fake", "evil" + EXE))
+    assert not os.path.exists(os.path.join(os.environ["ALPHA_NUMERICAL_DATA"], "solvers", "fake", "evil" + EXE))
 
 
 def test_no_bundle_and_no_download_is_a_clear_error(fake):
@@ -99,7 +98,7 @@ def test_no_bundle_and_no_download_is_a_clear_error(fake):
 
 
 def test_download_is_checked(fake, monkeypatch):
-    monkeypatch.delenv("ELMERSTUDIO_OFFLINE", raising=False)
+    monkeypatch.delenv("ALPHA_NUMERICAL_OFFLINE", raising=False)
     pkg, bundle, blob = fake
     os.remove(bundle / "fake.tar.gz")
 
@@ -154,11 +153,11 @@ def test_find_elmer_prefers_setting_then_elmer_home_then_own(fake, monkeypatch, 
 
 def test_offline_never_downloads(fake, monkeypatch):
     os.remove(fake[1] / "fake.tar.gz")
-    monkeypatch.setenv("ELMERSTUDIO_OFFLINE", "1")
+    monkeypatch.setenv("ALPHA_NUMERICAL_OFFLINE", "1")
     monkeypatch.setattr(S.urllib.request, "urlopen", lambda *a, **k: pytest.fail("downloaded while offline"))
     root, why = S.ensure("fake", allow_download=True)
     assert root is None and "not installed" in why
-    assert "ELMERSTUDIO_OFFLINE" in S.obtainable(S.pin("fake"))
+    assert "ALPHA_NUMERICAL_OFFLINE" in S.obtainable(S.pin("fake"))
 
 
 def test_explicit_preference_validation_does_not_accept_fallback(monkeypatch, tmp_path):

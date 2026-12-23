@@ -5,9 +5,9 @@ from threading import Event
 import numpy as np
 import pytest
 
-from elmerstudio.core.dose import DoseRequest, DoseResult, analyse, weighted_distribution
-from elmerstudio.core.optics import OpticalMesh
-from elmerstudio.core.particles import TraceResult, Trajectory
+from studio.core.dose import DoseRequest, DoseResult, analyse, weighted_distribution
+from studio.core.optics import OpticalMesh
+from studio.core.particles import TraceResult, Trajectory
 from test_optics import optical_backend  # noqa: F401
 
 
@@ -125,8 +125,8 @@ def test_static_surface_and_correlated_mean_batch_uncertainty():
 
 
 def test_real_optical_sweep_retroactive_gui_independent_archive(optical_backend, tmp_path):  # noqa: F811
-    from elmerstudio.core import dose_nodes as DN, project, ray_optics as RO
-    from elmerstudio.core.study_runner import StudyRunner
+    from studio.core import dose_nodes as DN, project, ray_optics as RO
+    from studio.core.study_runner import StudyRunner
     from test_ray_optics import slab
 
     model, _physics, study, _ = slab(absorption="mu_test")

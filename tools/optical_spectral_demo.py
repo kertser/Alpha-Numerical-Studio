@@ -8,9 +8,9 @@ from pathlib import Path
 
 import numpy as np
 
-from elmerstudio.core import builder, project, ray_optics
-from elmerstudio.core.geometry import build_geometry
-from elmerstudio.core.study_runner import StudyRunner
+from studio.core import builder, project, ray_optics
+from studio.core.geometry import build_geometry
+from studio.core.study_runner import StudyRunner
 
 
 def build(output: Path):

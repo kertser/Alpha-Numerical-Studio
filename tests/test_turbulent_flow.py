@@ -23,13 +23,13 @@ import tempfile
 import numpy as np
 import pytest
 
-from elmerstudio.core import builder as B
-from elmerstudio.core.elmer import elmer_version
-from elmerstudio.core.geometry import build_geometry
-from elmerstudio.core.nodes import bind_results
-from elmerstudio.core.results import Solution
-from elmerstudio.core.sif import build_sif
-from elmerstudio.core.study_runner import StudyRunner, StudyNotConverged
+from studio.core import builder as B
+from studio.core.elmer import elmer_version
+from studio.core.geometry import build_geometry
+from studio.core.nodes import bind_results
+from studio.core.results import Solution
+from studio.core.sif import build_sif
+from studio.core.study_runner import StudyRunner, StudyNotConverged
 
 
 def _channel(m, turbulence_model="k_epsilon", U0="0.1", hmax="1.5e-3"):
@@ -179,7 +179,7 @@ def _ke_floor_regression(version: str):
 
 def _skip_unless_ke_converges(ke_channel_converges, elmer):
     """Skip only on Elmer builds that carry the upstream regression (or may, on the
-    one ambiguous day); anywhere else a non-converging channel is an elmerstudio
+    one ambiguous day); anywhere else a non-converging channel is an studio
     failure. A build whose date cannot be read fails too: skipping on it would hide
     a real regression."""
     if ke_channel_converges:
@@ -188,7 +188,7 @@ def _skip_unless_ke_converges(ke_channel_converges, elmer):
     status = _ke_floor_regression(version)
     if status == "clean":
         pytest.fail(f"k-epsilon channel did not converge on ElmerSolver {version!r}, which has no "
-                    "upstream 5c6a1c29f regression (or has its fix 35631f95b): this is an elmerstudio failure")
+                    "upstream 5c6a1c29f regression (or has its fix 35631f95b): this is an studio failure")
     if status == "unknown":
         pytest.fail(f"k-epsilon channel did not converge on ElmerSolver {version!r} and its release or "
                     "compile date cannot be read, so it cannot be excused as upstream 5c6a1c29f")
@@ -265,7 +265,7 @@ def test_elmer_version_output_is_what_the_gate_parses(monkeypatch, stdout, statu
     """elmer_version() adds a separate 'Compiled:' line to the version in the same
     spelling the gate reads, so a build never falls through as 'unknown'."""
     import types
-    from elmerstudio.core import elmer as elmer_mod
+    from studio.core import elmer as elmer_mod
     monkeypatch.setattr(elmer_mod.subprocess, "run",
                         lambda *a, **k: types.SimpleNamespace(stdout=stdout, stderr=""))
     inst = types.SimpleNamespace(solver="ElmerSolver", env=lambda: {}, version="")

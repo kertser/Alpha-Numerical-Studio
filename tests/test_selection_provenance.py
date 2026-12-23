@@ -8,9 +8,9 @@ import tempfile
 import numpy as np
 import pytest
 
-from elmerstudio.core import builder as B
-from elmerstudio.core import project
-from elmerstudio.core.geometry import build_geometry, named_selections
+from studio.core import builder as B
+from studio.core import project
+from studio.core.geometry import build_geometry, named_selections
 
 
 def _strip():

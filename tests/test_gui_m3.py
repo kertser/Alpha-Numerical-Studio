@@ -13,14 +13,14 @@ pytest.importorskip("PySide6")
 from PySide6.QtCore import QSettings  # noqa: E402
 from PySide6.QtWidgets import QApplication, QMessageBox  # noqa: E402
 
-from elmerstudio.core import project  # noqa: E402
+from studio.core import project  # noqa: E402
 from test_time_steps import model as decay_model  # noqa: E402
 
 
 @pytest.fixture(scope="module")
 def win():
     app = QApplication.instance() or QApplication([])
-    from elmerstudio.ui.main_window import MainWindow
+    from studio.ui.main_window import MainWindow
     for name in ("warning", "critical", "information", "question", "about"):
         setattr(QMessageBox, name, staticmethod(lambda *a, **k: 0))
     w = MainWindow(None, show_new=False)
@@ -89,7 +89,7 @@ def test_probes_and_animation_in_the_window(win, elmer):
     assert len(glob.glob(os.path.join(out, "seq_*.png"))) == 10
 
     # control: a stationary study has one solution, nothing to animate
-    from elmerstudio.core import builder as B
+    from studio.core import builder as B
     st2 = B.add_study(m, "stationary")
     w.compute(st2)
     _settle(w)

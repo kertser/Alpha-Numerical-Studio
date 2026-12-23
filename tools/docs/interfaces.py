@@ -8,15 +8,15 @@ import subprocess
 import sys
 from tempfile import TemporaryDirectory
 
-from elmerstudio import PACKAGE_VERSION
-from elmerstudio.core import dose, optics, project
-from elmerstudio.core.headless import run_headless
-from elmerstudio.core.solver_manager import SolverManager
-from elmerstudio.core.update_manager import UpdateManager
+from studio import PACKAGE_VERSION
+from studio.core import dose, optics, project
+from studio.core.headless import run_headless
+from studio.core.solver_manager import SolverManager
+from studio.core.update_manager import UpdateManager
 
 COMMANDS = (
-    ("elmerstudio", "run"), ("elmerstudio", "solvers"), ("elmerstudio", "updates"),
-    ("elmerstudio.optical", "run"), ("elmerstudio.optical", "capabilities"),
+    ("studio", "run"), ("studio", "solvers"), ("studio", "updates"),
+    ("studio.optical", "run"), ("studio.optical", "capabilities"),
 )
 API = (project.load, project.save, run_headless, SolverManager.inventory, SolverManager.resolve,
        UpdateManager.plan, UpdateManager.status, optics.solve, dose.analyse)
@@ -26,7 +26,7 @@ DESTINATION = Path("docs/modules/ROOT/attachments/interfaces.json")
 def main():
     commands = []
     with TemporaryDirectory(prefix="studio-doc-cli-") as profile:
-        env = dict(os.environ, ALPHA_NUMERICAL_DATA=profile, ELMERSTUDIO_OFFLINE="1", COLUMNS="100")
+        env = dict(os.environ, ALPHA_NUMERICAL_DATA=profile, ALPHA_NUMERICAL_OFFLINE="1", COLUMNS="100")
         env.pop("ALPHA_NUMERICAL_UPDATES", None)
         for module, command in COMMANDS:
             prefix = ["python", "-m", module, command]

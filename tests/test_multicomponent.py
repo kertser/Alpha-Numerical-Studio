@@ -8,11 +8,11 @@ import tempfile
 import numpy as np
 import pytest
 
-from elmerstudio.core import builder as B
-from elmerstudio.core import project
-from elmerstudio.core.geometry import build_geometry
-from elmerstudio.core.results import Solution
-from elmerstudio.core.study_runner import StudyRunner, component_dir, component_order, cross_references
+from studio.core import builder as B
+from studio.core import project
+from studio.core.geometry import build_geometry
+from studio.core.results import Solution
+from studio.core.study_runner import StudyRunner, component_dir, component_order, cross_references
 
 
 def two_components():
@@ -71,7 +71,7 @@ def test_two_components_solve_with_a_one_way_coupling(elmer):
     assert s2.meta["xrefs"]["comp1.aveop1(T)"] == pytest.approx(350, rel=1e-6)
     assert T2.max() == pytest.approx(350, rel=1e-6) and T2.min() == pytest.approx(300, abs=1e-6)
     # each solution evaluates its own namespace, and refuses the other's by name
-    from elmerstudio.core.nodes import bind_results
+    from studio.core.nodes import bind_results
     with m.scoped(c2):
         b2 = bind_results(m, s2)
     assert np.allclose(b2.evaluate("comp2.T"), T2)

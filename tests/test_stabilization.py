@@ -13,13 +13,13 @@ import tempfile
 
 import numpy as np
 
-from elmerstudio.core import builder as B
-from elmerstudio.core.geometry import build_geometry
-from elmerstudio.core.model import Model
-from elmerstudio.core.nodes import bind_results
-from elmerstudio.core.results import Solution
-from elmerstudio.core.sif import build_sif
-from elmerstudio.core.study_runner import StudyRunner
+from studio.core import builder as B
+from studio.core.geometry import build_geometry
+from studio.core.model import Model
+from studio.core.nodes import bind_results
+from studio.core.results import Solution
+from studio.core.sif import build_sif
+from studio.core.study_runner import StudyRunner
 
 
 def _solve(m, geo, prefix, elmer):

@@ -13,11 +13,11 @@ import tempfile
 import numpy as np
 import pytest
 
-from elmerstudio.core import builder as B
-from elmerstudio.core import gmsh_session
-from elmerstudio.core.geometry import GeometryBuilder, GeometryError, build_geometry
-from elmerstudio.core.results import Solution
-from elmerstudio.core.study_runner import StudyRunner
+from studio.core import builder as B
+from studio.core import gmsh_session
+from studio.core.geometry import GeometryBuilder, GeometryError, build_geometry
+from studio.core.results import Solution
+from studio.core.study_runner import StudyRunner
 
 R, A, D = 5.0, 0.5, 2.0          # outer sphere radius, ball radius, distance of the ball centres [mm]
 V_CAVITY = 4 / 3 * math.pi * (R ** 3 - 2 * A ** 3) * 1e-9        # [m^3]

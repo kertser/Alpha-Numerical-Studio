@@ -39,7 +39,7 @@ def system_packages(bundle, evidence):
         return {}
     import ast
 
-    toc = bundle.parents[1] / "build/elmerstudio/COLLECT-00.toc"
+    toc = bundle.parents[1] / "build/studio/COLLECT-00.toc"
     records = ast.literal_eval(toc.read_text())
     paths = [item[1] for item in records[0] if isinstance(item, tuple) and len(item) == 3
              and item[1].startswith(("/usr/lib", "/lib"))]

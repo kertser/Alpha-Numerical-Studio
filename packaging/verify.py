@@ -14,7 +14,7 @@ import zipfile
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from elmerstudio import APP_NAME, PACKAGE_VERSION, __version__ as VERSION  # noqa: E402
+from studio import APP_NAME, PACKAGE_VERSION, __version__ as VERSION  # noqa: E402
 
 
 def document(path):
@@ -33,10 +33,10 @@ class Verification:
         self.commit = commit
         self.reference = reference
         self.env = dict(os.environ)
-        for key in ("PYTHONPATH", "PYTHONHOME", "CXX", "ELMER_HOME", "ELMER_LIB", "ELMERSTUDIO_DATA",
+        for key in ("PYTHONPATH", "PYTHONHOME", "CXX", "ELMER_HOME", "ELMER_LIB", "ALPHA_NUMERICAL_DATA",
                     "ALPHA_NUMERICAL_UPDATES", "ALPHA_NUMERICAL_UPDATE_CHILD", "ALPHA_NUMERICAL_UPDATE_ACTIVITY",
                     "ALPHA_NUMERICAL_UPDATE_MODEL",
-                    "ELMERSTUDIO_SOLVER_CACHE", "OPENFOAM_ROOT", "ALPHA_NUMERICAL_APP_ONLY", "ALPHA_PACKAGED_ROOT"):
+                    "ALPHA_NUMERICAL_SOLVER_CACHE", "OPENFOAM_ROOT", "ALPHA_NUMERICAL_APP_ONLY", "ALPHA_PACKAGED_ROOT"):
             self.env.pop(key, None)
         if os.name == "nt":
             system = Path(os.environ["SystemRoot"])
@@ -50,7 +50,7 @@ class Verification:
         self.user_data = profile / "data"
         tmp = profile / "temp"
         tmp.mkdir()
-        self.env.update(APPIMAGE_EXTRACT_AND_RUN="1", ELMERSTUDIO_OFFLINE="0", OMP_NUM_THREADS="2",
+        self.env.update(APPIMAGE_EXTRACT_AND_RUN="1", ALPHA_NUMERICAL_OFFLINE="0", OMP_NUM_THREADS="2",
                         TMPDIR=str(tmp), TEMP=str(tmp), TMP=str(tmp),
                         ALPHA_NUMERICAL_DATA=str(self.user_data),
                         ALPHA_NUMERICAL_LIBRARY_DIR=str(profile / "library"),
@@ -95,7 +95,7 @@ class Verification:
 
     def update_roundtrip(self, executable, artifact, model):
         from tools.verification.update_fixture import SignedMirror
-        from elmerstudio.core.update_manager import UpdateManager
+        from studio.core.update_manager import UpdateManager
 
         root = self.profile / ("update-qualification-" + model)
         manager = UpdateManager(root / "store", model=model, installed_version="0.0.0")

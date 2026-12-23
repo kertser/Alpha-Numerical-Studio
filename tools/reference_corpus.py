@@ -6,7 +6,7 @@
 For every state it writes a screenshot and a JSON record: the selected node, the active entity level, the enabled
 commands, the focus, the model revision, the expected next action, and the COMSOL documentation page that describes
 the same state (the COMSOL Multiphysics Reference Manual, 6.4 at doc.comsol.com). No COMSOL installation or licence
-is needed or used: the reference is the vendor's documentation, and the record keeps that apart from Elmer Studio's
+is needed or used: the reference is the vendor's documentation, and the record keeps that apart from Studio's
 own design choices (the "design" field), e.g. Escape restoring a field, which the manual does not describe. Compare the two by eye, state by state; tests/test_desktop.py
 and the packaged app's --selftest-ui check the behaviour automatically.
 """
@@ -23,7 +23,7 @@ import warnings
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 warnings.filterwarnings("ignore")
-os.environ.setdefault("ELMERSTUDIO_RECOVERY_DIR", tempfile.mkdtemp(prefix="es_corpus_recovery_"))
+os.environ.setdefault("ALPHA_NUMERICAL_RECOVERY_DIR", tempfile.mkdtemp(prefix="es_corpus_recovery_"))
 
 DOC = "https://doc.comsol.com/6.4/doc/com.comsol.help.comsol/"
 
@@ -102,11 +102,11 @@ def main():
     from PySide6.QtCore import QSettings
     from PySide6.QtWidgets import QApplication, QDialog, QMessageBox
     app = QApplication(sys.argv[:1])
-    from elmerstudio.core import builder as B
-    from elmerstudio.core import project, recovery
-    from elmerstudio.ui import theme
-    from elmerstudio.ui.main_window import MainWindow
-    from elmerstudio.ui.wizard import ModelWizard
+    from studio.core import builder as B
+    from studio.core import project, recovery
+    from studio.ui import theme
+    from studio.ui.main_window import MainWindow
+    from studio.ui.wizard import ModelWizard
     theme.apply(app)
     for name in ("warning", "critical", "information", "question"):
         setattr(QMessageBox, name, staticmethod(lambda *a, **k: 0))
@@ -148,7 +148,7 @@ def main():
                    "revision": w.rev, "modified": w.dirty,
                    "status": [b.text() for b in (w.st_geo, w.st_mesh, w.st_sol) if b.isVisible()],
                    "expected_next_action": nxt, "reference": DOC + page,
-                   "design": "Elmer Studio design choice where the reference is silent; see "
+                   "design": "Studio design choice where the reference is silent; see "
                              "docs/modules/ROOT/pages/comsol-users.adoc",
                    "availability": availability, "checks": checks or []}
             if reason:
@@ -262,7 +262,7 @@ def main():
     if e is not None:
         e.setFocus()
         e.setText("350[K")
-        w.settings._commit_expr(e, next(p for p in __import__("elmerstudio.core.model", fromlist=["REGISTRY"])
+        w.settings._commit_expr(e, next(p for p in __import__("studio.core.model", fromlist=["REGISTRY"])
                                          .REGISTRY[feat.kind].props if p.key == "T0"), lambda v: None)
     capture("09_invalid_input")
     if e is not None:
@@ -290,7 +290,7 @@ def main():
         capture("11_derived_table", availability="unavailable", reason="No solution computed",
                 checks=[{"name": "solution_exists", "passed": False}])
     # 12 recovery: a checkpoint of a session that is gone, offered in the Recovery Files window
-    s = recovery.Session(os.environ["ELMERSTUDIO_RECOVERY_DIR"])
+    s = recovery.Session(os.environ["ALPHA_NUMERICAL_RECOVERY_DIR"])
     s.checkpoint(m.to_dict(), os.path.join(tempfile.gettempdir(), "busbar.esm"), None, "busbar.esm")
     s.note_job("Computing Study 1")
     info = json.load(open(os.path.join(s.dir, "info.json")))

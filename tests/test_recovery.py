@@ -10,7 +10,7 @@ import textwrap
 
 import pytest
 
-from elmerstudio.core import recovery
+from studio.core import recovery
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
@@ -19,8 +19,8 @@ CRASH = textwrap.dedent("""
     sys.path.insert(0, {root!r})
     from PySide6.QtWidgets import QApplication
     app = QApplication([])
-    from elmerstudio.core import builder as B, project
-    from elmerstudio.ui.main_window import MainWindow
+    from studio.core import builder as B, project
+    from studio.ui.main_window import MainWindow
     w = MainWindow(None, show_new=False)
     w.no_modal = True
     m = B.new_model("2D", ["ht"], "stationary")
@@ -44,7 +44,7 @@ def _run(code: str, env):
 @pytest.fixture
 def rec_root(monkeypatch):
     d = tempfile.mkdtemp(prefix="es_recovery_")
-    monkeypatch.setenv("ELMERSTUDIO_RECOVERY_DIR", d)
+    monkeypatch.setenv("ALPHA_NUMERICAL_RECOVERY_DIR", d)
     return d
 
 
@@ -63,7 +63,7 @@ def test_a_live_session_is_not_an_orphan(rec_root):
 
 def test_a_crashed_session_is_recovered(rec_root):
     pytest.importorskip("PySide6")
-    env = dict(os.environ, QT_QPA_PLATFORM="offscreen", ELMERSTUDIO_RECOVERY_DIR=rec_root)
+    env = dict(os.environ, QT_QPA_PLATFORM="offscreen", ALPHA_NUMERICAL_RECOVERY_DIR=rec_root)
     path = os.path.join(tempfile.mkdtemp(prefix="es_rec_"), "model.esm")
     r = _run(CRASH.format(root=ROOT, path=path, code=3), env)
     assert r.returncode == 3 and "CHECKPOINT" in r.stdout, f"exit {r.returncode:#x}\n{r.stdout}{r.stderr}"
@@ -73,7 +73,7 @@ def test_a_crashed_session_is_recovered(rec_root):
     from PySide6.QtCore import QSettings
     from PySide6.QtWidgets import QApplication
     app = QApplication.instance() or QApplication([])
-    from elmerstudio.ui.main_window import MainWindow
+    from studio.ui.main_window import MainWindow
     w = MainWindow(None, show_new=False)
     w.no_modal = True
     w.qs = QSettings(os.path.join(tempfile.mkdtemp(prefix="es_qs_"), "s.ini"), QSettings.IniFormat)
@@ -97,7 +97,7 @@ def test_a_crashed_session_is_recovered(rec_root):
 def test_a_normal_close_leaves_nothing(rec_root):
     """Control: the same edits, then a normal close (Discard), leave no recovery file."""
     pytest.importorskip("PySide6")
-    env = dict(os.environ, QT_QPA_PLATFORM="offscreen", ELMERSTUDIO_RECOVERY_DIR=rec_root)
+    env = dict(os.environ, QT_QPA_PLATFORM="offscreen", ALPHA_NUMERICAL_RECOVERY_DIR=rec_root)
     code = CRASH.format(root=ROOT, path="", code=0)
     crash = code[code.index("# no close, no clean-up"):]           # the hard kill, replaced by a normal close
     assert "os._exit(0)" in crash

@@ -1,11 +1,11 @@
-"""Inventory or import a private, checkpointed TracePro catalog into ElmerStudio."""
+"""Inventory or import a private, checkpointed TracePro catalog into Studio."""
 import argparse
 import json
 from pathlib import Path
 import sys
 
-from elmerstudio.core.optical_catalog import catalog_path, import_catalog
-from elmerstudio.core.tracepro_import import open_database
+from studio.core.optical_catalog import catalog_path, import_catalog
+from studio.core.tracepro_import import open_database
 
 
 def main():
@@ -38,7 +38,7 @@ def main():
                                  replace=args.replace, progress=progress)
     report = {"dry_run": not args.save, "native_path": str(catalog_path()), "counts": dict(summary)}
     if args.build_native:
-        from elmerstudio.core.property_repository import ConversionPolicy, rebuild_conversions
+        from studio.core.property_repository import ConversionPolicy, rebuild_conversions
 
         if not args.save:
             parser.error("--build-native requires --save so the raw index includes this import")

@@ -25,7 +25,7 @@ alpha-numerical-updates rollback application
 alpha-numerical-updates recover
 ----
 
-Use `--root` before the command to select a separate deployment, or set `ALPHA_NUMERICAL_UPDATES` for all CLI, GUI and compute processes sharing it. With a CLI-only `--root`, use the command `launch` to start the candidate. The application normally selects its store from the original executable or interpreter location and uses a common activity lock for jobs under the same app data directory. A custom root isolates activity as well as trust and state. A service should give each trust domain a private, durable, local filesystem directory and launch its jobs in that same domain. The `elmerstudio.core.update_manager.UpdateManager` Python API exposes the same operations. `stage` accepts progress and cancellation callbacks.
+Use `--root` before the command to select a separate deployment, or set `ALPHA_NUMERICAL_UPDATES` for all CLI, GUI and compute processes sharing it. With a CLI-only `--root`, use the command `launch` to start the candidate. The application normally selects its store from the original executable or interpreter location and uses a common activity lock for jobs under the same app data directory. A custom root isolates activity as well as trust and state. A service should give each trust domain a private, durable, local filesystem directory and launch its jobs in that same domain. The `studio.core.update_manager.UpdateManager` Python API exposes the same operations. `stage` accepts progress and cancellation callbacks.
 
 == Deployment models
 

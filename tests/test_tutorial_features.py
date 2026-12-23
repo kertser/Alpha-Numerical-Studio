@@ -6,9 +6,9 @@ import math
 import numpy as np
 import pytest
 
-from elmerstudio.core import builder as B
-from elmerstudio.core.geometry import build_geometry
-from elmerstudio.core.sif import build_sif
+from studio.core import builder as B
+from studio.core.geometry import build_geometry
+from studio.core.sif import build_sif
 
 
 def _wp_model(**wp):
@@ -78,7 +78,7 @@ def test_total_force_load_divides_by_area():
 
 
 def test_coupling_operator_definition():
-    from elmerstudio.core.nodes import coupling_operators
+    from studio.core.nodes import coupling_operators
     m = B.new_model("3D", ["ht"], "stationary")
     defs = m.component.child("definitions")
     op = m.create("cpl.average", defs, opname="aveop1")

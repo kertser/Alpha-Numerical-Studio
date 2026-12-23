@@ -5,11 +5,11 @@ import sqlite3
 import numpy as np
 import pytest
 
-from elmerstudio.core import optics
-from elmerstudio.core.optical_spectrum import band_weights
-from elmerstudio.core.tracepro_import import open_database, source_profile, surface_profile
-from elmerstudio.core.study_runner import StudyRunner
-from elmerstudio.core import ray_optics as RO
+from studio.core import optics
+from studio.core.optical_spectrum import band_weights
+from studio.core.tracepro_import import open_database, source_profile, surface_profile
+from studio.core.study_runner import StudyRunner
+from studio.core import ray_optics as RO
 from test_optics import optical_backend  # noqa: F401
 from test_ray_optics import slab
 
@@ -115,7 +115,7 @@ def test_study_edges_compile_normalized_spectral_source(tmp_path):
 
 
 def test_water_interpolation_matches_target_and_stays_inside_overlap(monkeypatch):
-    from elmerstudio.core import optical_library as library
+    from studio.core import optical_library as library
 
     def fixture(mu_low, mu_high):
         return {"n": "[[210,1.4],[300,1.3]]", "absorption": json.dumps([[210,mu_low],[300,mu_high]]),
@@ -145,7 +145,7 @@ def test_concentric_geometry_matches_radial_attenuation():
 
 
 def test_profile_portability_and_stable_identity(tmp_path, monkeypatch):
-    from elmerstudio.core import optical_profiles as profiles
+    from studio.core import optical_profiles as profiles
 
     monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path))
     record = surface_record()

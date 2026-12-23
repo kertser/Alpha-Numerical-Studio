@@ -21,7 +21,7 @@ env:
   OMP_NUM_THREADS: '2'
   OPENBLAS_NUM_THREADS: '2'
   QT_QPA_PLATFORM: offscreen
-  ELMERSTUDIO_OFFLINE: '1'
+  ALPHA_NUMERICAL_OFFLINE: '1'
 
 jobs:
   source:
@@ -74,7 +74,7 @@ jobs:
         run: |
           python -m pip install . build pytest PyYAML pyarrow
           python -m pip check
-          python -I -m elmerstudio --version
+          python -I -m studio --version
       - name: Build and install the wheel
         run: |
           python -m build --wheel
@@ -83,9 +83,9 @@ jobs:
       - name: Check native transport and dose from the installed wheel
         working-directory: ${{ runner.temp }}
         run: |
-          python -I -m elmerstudio.optical build
-          python -I -m elmerstudio --selftest-optical "${{ github.workspace }}/optical-smoke.json"
-          python -I -m elmerstudio --no-new --quit-after 0.1 --selftest-out "${{ github.workspace }}/qt-smoke.json"
+          python -I -m studio.optical build
+          python -I -m studio --selftest-optical "${{ github.workspace }}/optical-smoke.json"
+          python -I -m studio --no-new --quit-after 0.1 --selftest-out "${{ github.workspace }}/qt-smoke.json"
       - name: Run portable regression checks
         run: python tools/verification/run.py core --output verification
       - name: Upload test evidence

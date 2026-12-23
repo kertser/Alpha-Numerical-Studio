@@ -4,10 +4,10 @@ import math
 import numpy as np
 import pytest
 
-from elmerstudio.core.optical_library import (
+from studio.core.optical_library import (
     interpolate_medium_family, medium_from_measurements, parse_spectral, save_user_material,
 )
-from elmerstudio.core.optics import spectral
+from studio.core.optics import spectral
 
 
 def test_three_measurement_representations_give_the_same_absorption():

@@ -13,15 +13,15 @@ import tempfile
 import numpy as np
 import pytest
 
-from elmerstudio.core import builder as B
-from elmerstudio.core.builder import study_steps
-from elmerstudio.core.backends.openfoam import dicts
-from elmerstudio.core.backends.openfoam.blocks import analyse, block_mesh_dict
-from elmerstudio.core.backends.openfoam.case import (FoamPlan, check_model, plan_case, write_case,
+from studio.core import builder as B
+from studio.core.builder import study_steps
+from studio.core.backends.openfoam import dicts
+from studio.core.backends.openfoam.blocks import analyse, block_mesh_dict
+from studio.core.backends.openfoam.case import (FoamPlan, check_model, plan_case, write_case,
                                                      _decompose_par_dict, _turbulence_properties)
-from elmerstudio.core.geometry import build_geometry
-from elmerstudio.core.results import Solution
-from elmerstudio.core.study_runner import StudyRunner
+from studio.core.geometry import build_geometry
+from studio.core.results import Solution
+from studio.core.study_runner import StudyRunner
 
 H = 0.01
 UB = 0.1
@@ -88,7 +88,7 @@ def test_decompose_par_dict():
 def test_turbulence_settings_are_props_of_the_laminar_flow_interface():
     """The settings window builds its fields from the node type's Props: a key read with .get() but defined by no
     Prop can never be set by the user."""
-    from elmerstudio.core.model import node_type
+    from studio.core.model import node_type
     props = {p.key: p for p in node_type("physics.spf").props}
     tm = props["turbulence_model"]
     assert tm.kind == "choice" and [c[0] for c in tm.choices] == ["laminar", "k_epsilon", "k_omega_sst"]
@@ -101,7 +101,7 @@ def test_turbulence_settings_are_props_of_the_laminar_flow_interface():
 
 
 def test_every_turbulence_choice_in_the_settings_reaches_the_plan():
-    from elmerstudio.core.model import node_type
+    from studio.core.model import node_type
     choices = [c[0] for c in next(p for p in node_type("physics.spf").props if p.key == "turbulence_model").choices]
     for value in choices:
         m, _g, st = _channel_model()
@@ -114,7 +114,7 @@ def test_every_turbulence_choice_in_the_settings_reaches_the_plan():
 
 def test_turbulence_intensity_and_length_scale_reach_the_plan():
     import pytest
-    from elmerstudio.core.backends.openfoam.case import FoamRefusal
+    from studio.core.backends.openfoam.case import FoamRefusal
     m, _g, st = _channel_model(turbulence="k_epsilon")
     ph = m.component.child("physics.spf")
     ph.props.update({"turb_intensity": "0.1", "turb_length": "H/10"})
@@ -129,7 +129,7 @@ def test_turbulence_intensity_and_length_scale_reach_the_plan():
 
 def test_openfoam_uses_the_studys_mpi_setting_and_no_duplicate():
     """One decision, one setting: the study's Number of MPI processes (np), as the Elmer path reads it."""
-    from elmerstudio.core.model import node_type
+    from studio.core.model import node_type
     assert "np" in {p.key for p in node_type("study").props}
     assert not [k for k in ("study.stationary", "study.time", "study.eigen", "study.freq")
                 if "nproc" in {p.key for p in node_type(k).props}], "a second, step-level process count"
@@ -160,7 +160,7 @@ def _patch(text, b):
 
 
 def test_ras_boundary_conditions_follow_the_esi_conventions(tmp_path):
-    from elmerstudio.core.backends.openfoam.case import _turbulence_fields
+    from studio.core.backends.openfoam.case import _turbulence_fields
     I, Ub, Hc, Cmu = 0.05, 0.1, 0.01, 0.09
     k = 1.5 * (Ub * I) ** 2
     L = 0.07 * Hc
@@ -190,7 +190,7 @@ def test_ras_boundary_conditions_follow_the_esi_conventions(tmp_path):
 
 
 def test_ras_inlet_turbulence_follows_the_user_intensity_and_length_scale(tmp_path):
-    from elmerstudio.core.backends.openfoam.case import turbulence_scales
+    from studio.core.backends.openfoam.case import turbulence_scales
     P = FoamPlan("spf", "simpleFoam", False, {}, sdim=2, turbulence="k_epsilon", turb_intensity=0.1, turb_length=0.002)
     s = turbulence_scales(P, _specs())
     k = 1.5 * (0.1 * 0.1) ** 2
@@ -204,7 +204,7 @@ def test_ras_inlet_turbulence_follows_the_user_intensity_and_length_scale(tmp_pa
 def test_axisymmetric_component_is_refused():
     """The wedge mesh is not implemented: blockMesh emitted flat z-faces, which OpenFOAM v2606 rejects
     ("wedge wedgeLower plane aligns with a coordinate plane"), so axisymmetric studies must be refused up front."""
-    from elmerstudio.core.backends.openfoam.blocks import BlockRefusal
+    from studio.core.backends.openfoam.blocks import BlockRefusal
     import pytest
     m, _g, st = _channel_model(axi=True)
     assert "axisymmetric" in check_model(m, st)
@@ -260,7 +260,7 @@ def test_parallel_decompose_and_reconstruct(openfoam):
 
 
 def test_mpi_command_construction():
-    from elmerstudio.core.backends.openfoam.runner import mpi_command
+    from studio.core.backends.openfoam.runner import mpi_command
     assert mpi_command("simpleFoam", 1) == "simpleFoam"                     # serial: no mpirun
     cmd = mpi_command("pimpleFoam", 4)
     assert cmd.startswith("mpirun ") and cmd.endswith(" -np 4 pimpleFoam -parallel")
@@ -272,7 +272,7 @@ def test_mpi_command_construction():
 def test_mpi_command_adds_oversubscribe_only_for_open_mpi(tmp_path, version_text, flagged):
     """Run the command line with a stand-in mpirun that prints its arguments."""
     import subprocess
-    from elmerstudio.core.backends.openfoam.runner import mpi_command
+    from studio.core.backends.openfoam.runner import mpi_command
     fake = tmp_path / "mpirun"
     fake.write_text(f'#!/bin/sh\nif [ "$1" = "--version" ]; then echo "{version_text}"; else echo "$@"; fi\n')
     fake.chmod(0o755)
@@ -311,7 +311,7 @@ def _solver_log(folder):
 
 def test_k_omega_sst_schemes_have_wall_dist():
     """OpenFOAM's kOmegaSST reads fvSchemes/wallDist/method at start-up and aborts without it."""
-    from elmerstudio.core.backends.openfoam.case import _schemes
+    from studio.core.backends.openfoam.case import _schemes
     P = FoamPlan("spf", "simpleFoam", False, {}, sdim=2, turbulence="k_omega_sst")
     assert "wallDist\n{\n    method          meshWave;" in _schemes(P)
     assert "wallDist" not in _schemes(FoamPlan("spf", "simpleFoam", False, {}, sdim=2, turbulence=None))
@@ -320,7 +320,7 @@ def test_k_omega_sst_schemes_have_wall_dist():
 def test_turbulence_convection_schemes_steady_bounded_transient_not():
     """simpleFoam: bounded Gauss; pimpleFoam: the unbounded limitedLinear that ESI's pimpleFoam RAS tutorials use
     for k, epsilon and omega ("bounded" removes div(phi) from a steady equation and has no place in a transient one)."""
-    from elmerstudio.core.backends.openfoam.case import _schemes
+    from studio.core.backends.openfoam.case import _schemes
     for tm, q in (("k_epsilon", "epsilon"), ("k_omega_sst", "omega")):
         steady = _schemes(FoamPlan("spf", "simpleFoam", False, {}, sdim=2, turbulence=tm))
         assert f"div(phi,k)      bounded Gauss linearUpwind grad(k);" in steady
@@ -353,7 +353,7 @@ def test_transient_ras_solves_turbulence_fields(openfoam):
 
 def test_ras_field_dimensions(tmp_path):
     """k [m2/s2], epsilon [m2/s3], omega [1/s], nut [m2/s]: OpenFOAM aborts on any other dimension set."""
-    from elmerstudio.core.backends.openfoam.case import _turbulence_fields
+    from studio.core.backends.openfoam.case import _turbulence_fields
     want = {"k_epsilon": {"k": "[0 2 -2 0 0 0 0]", "epsilon": "[0 2 -3 0 0 0 0]", "nut": "[0 2 -1 0 0 0 0]"},
             "k_omega_sst": {"k": "[0 2 -2 0 0 0 0]", "omega": "[0 0 -1 0 0 0 0]", "nut": "[0 2 -1 0 0 0 0]"}}
     for tm, fields in want.items():
@@ -367,7 +367,7 @@ def test_ras_field_dimensions(tmp_path):
 def test_parallel_solver_failure_is_reported_as_the_solvers(openfoam, monkeypatch):
     """A failing parallel solver must be reported as such, not as the reconstructPar that follows it."""
     import pytest
-    from elmerstudio.core.backends.openfoam.runner import FoamStudy
+    from studio.core.backends.openfoam.runner import FoamStudy
     real = FoamStudy._run
 
     def broken(self, command, *a, **k):

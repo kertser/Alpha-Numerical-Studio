@@ -26,9 +26,9 @@ import math
 import numpy as np
 import pytest
 
-from elmerstudio.core.examples import coil_axi
-from elmerstudio.core.results import Solution
-from elmerstudio.core.study_runner import StudyRunner
+from studio.core.examples import coil_axi
+from studio.core.results import Solution
+from studio.core.study_runner import StudyRunner
 
 TOL_AGREE = 0.03   # side-resolved integral vs Elmer's scalar (observed 1.6 % on default + refined meshes)
 
@@ -40,7 +40,7 @@ def _solve():
     if "sol" in _SOLVED:                 # read-only: the tests share the one run
         return _SOLVED["sol"]
     import tempfile
-    from elmerstudio.core.elmer import find_elmer
+    from studio.core.elmer import find_elmer
     inst = find_elmer()
     m = coil_axi()
     st = m.studies()[0]
@@ -91,7 +91,7 @@ def test_side_resolved_integral_matches_elmer(elmer):
 
 
 def _mur_of(sol, d, iron_d):
-    from elmerstudio.core.materials import LIBRARY
+    from studio.core.materials import LIBRARY
     return float(LIBRARY["Iron (soft magnetic)"][1]["mur"]) if d == iron_d else float(LIBRARY["Air"][1]["mur"])
 
 
@@ -137,7 +137,7 @@ def test_energy_scalar_is_the_work_of_the_coil(elmer):
     W = 1/2 integral(A . J) dV.  In 2D axisymmetric Elmer's Az is A_phi, so with J = 2 A/mm^2 over the coil
     and the revolved weight 2 pi r this is the energy Studio reports (observed -1.1 %: the integrand is only
     linear between nodes)."""
-    from elmerstudio.core.geometry import build_geometry
+    from studio.core.geometry import build_geometry
     m = coil_axi()
     sol = _solve()
     geo = build_geometry(m, display=False)
@@ -210,7 +210,7 @@ def test_views_of_a_magnetic_solution_integrate(elmer):
     integrate() (it asked the base solution for its per-body fields and then looked for the base's domains in
     the extrusion, which has none).  A view integrates its own nodal values; two layers of the same frame at z = 0
     and 1 (geometry units, mm here) make a volume that thick, so its integral of a constant is the area times it."""
-    from elmerstudio.core.datasets import Mirror, ParametricExtrusion
+    from studio.core.datasets import Mirror, ParametricExtrusion
 
     sol = _solve()
     i = sol.frame_index("last")
@@ -242,8 +242,8 @@ def test_maxmin_of_entities_that_are_not_bodies(elmer):
 def _planar(hmax):
     """A C-core: iron core |x| < 10 mm, |y| < 30 mm, with a conductor on either side carrying +J and -J (2 A/mm^2),
     in air.  Planar: energies are per metre of depth."""
-    from elmerstudio.core import builder as B
-    from elmerstudio.core.geometry import build_geometry
+    from studio.core import builder as B
+    from studio.core.geometry import build_geometry
     m = B.new_model("2D", ["mf"], "stationary")
     g = m.component.child("geometry")
     g.props["unit"] = "mm"
@@ -274,7 +274,7 @@ _PLANAR = {}
 def _solve_planar(hmax):
     if hmax not in _PLANAR:
         import tempfile
-        from elmerstudio.core.elmer import find_elmer
+        from studio.core.elmer import find_elmer
         m, right, left = _planar(hmax)
         folders = StudyRunner(m, m.studies()[0], tempfile.mkdtemp(prefix="es_mf_planar_"), find_elmer()).run()
         _PLANAR[hmax] = (Solution(folders[-1]), right, left)

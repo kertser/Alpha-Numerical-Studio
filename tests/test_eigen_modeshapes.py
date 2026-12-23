@@ -14,10 +14,10 @@ import tempfile
 import numpy as np
 import pytest
 
-from elmerstudio.core import study_runner
-from elmerstudio.core.examples import cantilever_eigen
-from elmerstudio.core.results import Solution, mode_shape_problems
-from elmerstudio.core.study_runner import StudyRunner
+from studio.core import study_runner
+from studio.core.examples import cantilever_eigen
+from studio.core.results import Solution, mode_shape_problems
+from studio.core.study_runner import StudyRunner
 
 MODES = 6
 

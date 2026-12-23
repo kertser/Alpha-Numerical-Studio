@@ -19,14 +19,14 @@ import zipfile
 import numpy as np
 import pytest
 
-from elmerstudio.core import builder as B
-from elmerstudio.core import project, units
-from elmerstudio.core.elmer import convergence_problems
-from elmerstudio.core.geometry import build_geometry
-from elmerstudio.core.nodes import bind_results
-from elmerstudio.core.results import Solution
-from elmerstudio.core.sif import SifError, build_sif
-from elmerstudio.core.study_runner import StudyNotConverged, StudyRunner
+from studio.core import builder as B
+from studio.core import project, units
+from studio.core.elmer import convergence_problems
+from studio.core.geometry import build_geometry
+from studio.core.nodes import bind_results
+from studio.core.results import Solution
+from studio.core.sif import SifError, build_sif
+from studio.core.study_runner import StudyNotConverged, StudyRunner
 
 
 def _sif(m, geo):

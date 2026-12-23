@@ -51,7 +51,7 @@ NOTE: With the constant left out, Alpha-Numerical Studio writes the SI value 8.8
 == Geometry
 
 . Click *Geometry 1* and set _Length unit_ to `+m+`.
-. Click menu:Geometry[Import]. In *Import 1* browse to `+capacitance_two_balls.step+` (in the `+elmerstudio/core/cad+` folder of the installation; the file is part of the package) and keep _Repair imported geometry_ checked.
+. Click menu:Geometry[Import]. In *Import 1* browse to `+capacitance_two_balls.step+` (in the `+studio/core/cad+` folder of the installation; the file is part of the package) and keep _Repair imported geometry_ checked.
 . Press kbd:[F8] (*Build All Objects*).
 
 The file holds one solid, the air between the outer sphere and the two balls, with two spherical cavities.

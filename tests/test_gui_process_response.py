@@ -2,11 +2,11 @@
 import numpy as np
 from PySide6.QtWidgets import QDialog, QInputDialog
 
-from elmerstudio.core import builder, dose_nodes, project
-from elmerstudio.core.biological_response import BiologicalResult, SurvivalLibrary
-from elmerstudio.core.photochemistry import PhotochemicalResult
-from elmerstudio.core.spectral_response import ResponseLibrary, ResponseProfile
-from elmerstudio.ui.process_response import ProcessDialog
+from studio.core import builder, dose_nodes, project
+from studio.core.biological_response import BiologicalResult, SurvivalLibrary
+from studio.core.photochemistry import PhotochemicalResult
+from studio.core.spectral_response import ResponseLibrary, ResponseProfile
+from studio.ui.process_response import ProcessDialog
 from test_biological_response import calibration
 from test_gui_particles import settle, win  # noqa: F401
 from test_gui_spectral_response import capture

@@ -15,7 +15,7 @@ import os, sys, tempfile
 sys.path.insert(0, sys.argv[1])
 from PySide6.QtWidgets import QApplication
 app = QApplication([])
-from elmerstudio.ui.graphics import GraphicsView
+from studio.ui.graphics import GraphicsView
 g = GraphicsView(); g.resize(400, 300); g.show()
 for _ in range(20):
     app.processEvents()

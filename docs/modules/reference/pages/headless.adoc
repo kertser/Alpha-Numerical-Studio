@@ -1,24 +1,24 @@
 :page-toclevels: 2
-:description: Run ElmerStudio headlessly from the command line or a Python script
+:description: Run Studio headlessly from the command line or a Python script
 
 = Headless CLI and Python API
 
-ElmerStudio can run a study without opening the Qt main window, either from the
-shell (``python -m elmerstudio run ...``) or directly from Python
-(``elmerstudio.core.headless.run_headless``). This is useful for batch sweeps,
+Studio can run a study without opening the Qt main window, either from the
+shell (``python -m studio run ...``) or directly from Python
+(``studio.core.headless.run_headless``). This is useful for batch sweeps,
 CI, and remote execution.
 
 == Run a model from the shell
 
 [source,bash]
 ----
-python -m elmerstudio run my_model.esm --study std1 --json summary.json \
+python -m studio run my_model.esm --study std1 --json summary.json \
     --export table:results.csv --export plot:results.png
 ----
 
 Positional argument:
 
-* ``<model.esm>`` — an ElmerStudio model file (`.esm`).
+* ``<model.esm>`` — a Studio model file (`.esm`).
 * ``--example KEY`` — run a built-in example instead (e.g. ``capacitor``,
   ``busbar``, ``coil``). Use ``--example`` without a value to list them.
 * ``--study TAG`` — study tag/label to run (default: first study).
@@ -78,7 +78,7 @@ not invented — see <<negative-controls,Negative controls>>.
 
 [source,python]
 ----
-from elmerstudio.core.headless import run_headless
+from studio.core.headless import run_headless
 
 rc = run_headless([
     "--example", "capacitor",

@@ -86,7 +86,7 @@ jobs:
               if command -v "$tool"; then echo "Unexpected tool: $tool"; exit 1; fi
             done
             ldd --version > /report/glibc.txt
-            export APPIMAGE_EXTRACT_AND_RUN=1 QT_QPA_PLATFORM=xcb LIBGL_ALWAYS_SOFTWARE=1 ELMERSTUDIO_OFFLINE=0
+            export APPIMAGE_EXTRACT_AND_RUN=1 QT_QPA_PLATFORM=xcb LIBGL_ALWAYS_SOFTWARE=1 ALPHA_NUMERICAL_OFFLINE=0
             app=(/candidate/*.AppImage)
             "${app[0]}" --package-check info /report/identity.json
             "${app[0]}" --selftest-optical /report/optical.json
@@ -96,7 +96,7 @@ jobs:
           '
       - name: Provision an external Elmer for verification
         run: |
-          python -c 'from elmerstudio.core.solvers import install; import os; from pathlib import Path; p=Path(install("elmer")).as_posix(); f=open(os.environ["GITHUB_ENV"],"a"); print("EXTERNAL_ELMER="+p,file=f)'
+          python -c 'from studio.core.solvers import install; import os; from pathlib import Path; p=Path(install("elmer")).as_posix(); f=open(os.environ["GITHUB_ENV"],"a"); print("EXTERNAL_ELMER="+p,file=f)'
       - name: Verify final Linux application and user installation
         if: runner.os == 'Linux'
         env:

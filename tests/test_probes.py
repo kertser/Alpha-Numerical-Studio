@@ -9,12 +9,12 @@ import tempfile
 import numpy as np
 import pytest
 
-from elmerstudio.core import builder as B
-from elmerstudio.core import probes as P
-from elmerstudio.core.nodes import bind_results
-from elmerstudio.core.project import load, save
-from elmerstudio.core.results import Solution
-from elmerstudio.core.study_runner import StudyRunner
+from studio.core import builder as B
+from studio.core import probes as P
+from studio.core.nodes import bind_results
+from studio.core.project import load, save
+from studio.core.results import Solution
+from studio.core.study_runner import StudyRunner
 from test_time_steps import model as decay_model
 
 
@@ -63,7 +63,7 @@ def test_probes_over_a_parametric_sweep(elmer):
     m = B.new_model("2D", ["ht"], "stationary")
     m.global_defs.child("params").props["table"] = [{"name": "Th", "expr": "300[K]", "descr": ""}]
     m.create("geom.rectangle", m.component.child("geometry"), index=0, w="1", h="0.1")
-    from elmerstudio.core.geometry import build_geometry
+    from studio.core.geometry import build_geometry
     geo = build_geometry(m, display=False)
     ht = m.component.child("physics.ht")
     ht.child("ht.solid").props.update(k_src="user", k="1", rho_src="user", rho="1", Cp_src="user", Cp="1")

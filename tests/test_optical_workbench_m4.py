@@ -4,9 +4,9 @@ import json
 import numpy as np
 import pytest
 
-from elmerstudio.core import project, ray_optics as ro
-from elmerstudio.core.optical_spectrum import automatic_edges, window_weights
-from elmerstudio.core.study_runner import StudyRunner
+from studio.core import project, ray_optics as ro
+from studio.core.optical_spectrum import automatic_edges, window_weights
+from studio.core.study_runner import StudyRunner
 from test_ray_optics import slab
 from test_optics import optical_backend  # noqa: F401
 
@@ -97,7 +97,7 @@ def test_exact_lines_keep_physical_wavelength():
 
 def test_numpy_volume_elements_match_original_scores_and_vti(tmp_path):
     import pyvista as pv
-    from elmerstudio.core.optics import OpticalMesh, OpticalResult
+    from studio.core.optics import OpticalMesh, OpticalResult
 
     shape = (3, 4, 5)
     xyz = np.indices(shape)
@@ -133,7 +133,7 @@ def test_numpy_volume_elements_match_original_scores_and_vti(tmp_path):
 
 
 def test_optical_display_limits_ignore_undefined_and_nonpositive_log_values():
-    from elmerstudio.ui.optical_volume import colour_limits
+    from studio.ui.optical_volume import colour_limits
 
     values = np.array([0, -1, np.nan, np.inf, 2, 10])
     assert colour_limits({}, values, "field") == (-1, 10)
@@ -147,7 +147,7 @@ def test_optical_display_limits_ignore_undefined_and_nonpositive_log_values():
 
 
 def test_spectral_surface_source_can_emit_through_unmeshed_ambient_gap(optical_backend):
-    from elmerstudio.core.optics import solve
+    from studio.core.optics import solve
     from test_optical_tracepro import slabs
 
     model, physics, study, _ = slab(absorption="0")

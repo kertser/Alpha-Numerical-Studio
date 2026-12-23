@@ -117,7 +117,7 @@ The background is a labelled fixed-frame snapshot, not an animation of the trans
 * NPZ: compressed, pickle-free arrays, summaries and metadata, reloadable with `TraceResult.load`.
 * Parquet (optional, only when the `pyarrow` package is installed): columnar samples with the CSV columns,
   a companion `_particles.parquet` summary table, metadata in the Parquet schema and the same JSON companions.
-  Without `pyarrow`, the export reports a clear error; ElmerStudio does not require it.
+  Without `pyarrow`, the export reports a clear error; Studio does not require it.
 
 Sample columns are `particle_id`, `sample_index`, `release_time`, `time`, `elapsed_time`,
 `x,y,z`, `vx,vy,vz`, `speed`, `path_length`, `statistical_weight` and any `integral_<name>` columns.
@@ -159,7 +159,7 @@ The `age` integral should equal residence time; `distance` should equal path len
 .venv/bin/python tools/particle_demo.py --transient --output /tmp/particle-transient
 # Reuse a computed cylinder solution, without running a solver:
 .venv/bin/python tools/particle_demo.py --solution /path/to/sol_0_0 --output /tmp/particle-reuse
-.venv/bin/python -m elmerstudio /tmp/particle-demo/particle_cylinder.esm
+.venv/bin/python -m studio /tmp/particle-demo/particle_cylinder.esm
 ----
 
 Use fresh output directories. The script writes an openable `.esm`, trajectory CSV/VTP and JSON statistics.
@@ -169,10 +169,10 @@ The short transient demonstration verifies start-up and end-of-data handling; it
 
 [source,python]
 ----
-from elmerstudio.core import builder as B
-from elmerstudio.core.nodes import bind_results
-from elmerstudio.core.particles import MeshField, TrackingSettings, make_release, trace
-from elmerstudio.core.results import Solution
+from studio.core import builder as B
+from studio.core.nodes import bind_results
+from studio.core.particles import MeshField, TrackingSettings, make_release, trace
+from studio.core.results import Solution
 
 model = B.new_model("2D", ["spf"], "stationary")
 solution = bind_results(model, Solution("/path/to/sol_0_0"))

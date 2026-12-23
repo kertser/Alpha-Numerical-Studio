@@ -20,8 +20,8 @@ from PySide6.QtWidgets import QApplication, QDialog  # noqa: E402
 
 def model(dim, phys, study, size, hmax, hmin):
     """The tutorial's models: a rectangle (2D) or block (3D) of structural steel with a Size node."""
-    from elmerstudio.core import builder as B
-    from elmerstudio.core.geometry import build_geometry
+    from studio.core import builder as B
+    from studio.core.geometry import build_geometry
     m = B.new_model(dim, [phys], study)
     kw = dict(w=size[0], h=size[1]) if dim == "2D" else dict(w=size[0], h=size[1], d=size[2])
     m.create("geom.rectangle" if dim == "2D" else "geom.block", m.component.child("geometry"), index=0, **kw)
@@ -33,7 +33,7 @@ def model(dim, phys, study, size, hmax, hmin):
 
 
 def bar_2d():
-    from elmerstudio.core import builder as B
+    from studio.core import builder as B
     m, geo = model("2D", "solid", "stationary", ("1[m]", "5[cm]"), "5[cm]", "2[cm]")
     ph = m.component.child("physics.solid")
     ph.props["plane"] = "stress"
@@ -44,7 +44,7 @@ def bar_2d():
 
 
 def modes_2d():
-    from elmerstudio.core import builder as B
+    from studio.core import builder as B
     m, geo = model("2D", "solid", "eigen", ("1[m]", "5[cm]"), "12.5[mm]", "5[mm]")
     ph = m.component.child("physics.solid")
     ph.props["plane"] = "stress"
@@ -53,7 +53,7 @@ def modes_2d():
 
 
 def heat_2d():
-    from elmerstudio.core import builder as B
+    from studio.core import builder as B
     m, geo = model("2D", "ht", "stationary", ("1[m]", "20[cm]"), "10[cm]", "5[cm]")
     ph = m.component.child("physics.ht")
     B.add_feature(m, ph, "ht.temperature", geo.select("boundary", xmax=0)).props["T0"] = "350[K]"
@@ -62,7 +62,7 @@ def heat_2d():
 
 
 def bar_3d():
-    from elmerstudio.core import builder as B
+    from studio.core import builder as B
     m, geo = model("3D", "solid", "stationary", ("1[m]", "5[cm]", "1[cm]"), "10[cm]", "5[cm]")
     ph = m.component.child("physics.solid")
     B.add_feature(m, ph, "solid.fixed", geo.select("boundary", xmax=0))
@@ -75,9 +75,9 @@ def main():
     out = sys.argv[1] if len(sys.argv) > 1 else os.path.join(ROOT, "docs", "modules", "ROOT", "images", "screenshots")
     os.makedirs(out, exist_ok=True)
     app = QApplication(sys.argv[:1])
-    from elmerstudio.core import project
-    from elmerstudio.ui import theme
-    from elmerstudio.ui.main_window import MainWindow
+    from studio.core import project
+    from studio.ui import theme
+    from studio.ui.main_window import MainWindow
     from screenshot_tour import redact_messages
     theme.apply(app)
     w = MainWindow(None, show_new=False)
