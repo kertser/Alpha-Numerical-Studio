@@ -1,0 +1,306 @@
+{
+  "schema": "p1.note/1",
+  "id": "busbar-local",
+  "revision": 1,
+  "status": "draft",
+  "blocks": [
+    {
+      "id": "title",
+      "text": "Thermal response of a busbar",
+      "origin": "editable"
+    },
+    {
+      "id": "note",
+      "text": "Across the six sampled widths, the volume mean decreases. The sweep alone cannot establish a safe operating limit.",
+      "origin": "editable"
+    },
+    {
+      "id": "caption",
+      "text": "Stationary temperature versus busbar width at 20 mV",
+      "origin": "editable"
+    },
+    {
+      "id": "equation",
+      "text": "⟨T⟩ = ∫Ω T dV / ∫Ω dV",
+      "origin": "editable"
+    },
+    {
+      "id": "cite",
+      "text": "Studio 3D busbar tutorial · tests/test_tutorial_busbar.py · bf00a80",
+      "origin": "editable"
+    },
+    {
+      "id": "sweep",
+      "kind": "chart-table",
+      "rows": [
+        {
+          "run": "r-9401ada6449c",
+          "input": {
+            "model.json": "74b64f07f8b9e04d17dc46cdc45f36aec9fda18a7c916959defcd2e64969558a",
+            "mesh.npz": "96dec96851c9866ccd18ecb0eb2edb74a4e0d1a4b7efdff3637a992987f46292",
+            "meta.json": "1676cb5ad0662d6bafbb1733d0c37bf154acf7eee411e2f8b6c3a71637a4a5fb",
+            "case_t0001.vtu": "594d64397525ce99a7b629a38f78864dd89a62339c67f6c5271a02384dbce4d7"
+          },
+          "frame": 0,
+          "attempt": 1,
+          "status": "converged",
+          "width": 50,
+          "mean": 322.75017708858394,
+          "low": 322.4307113011912,
+          "high": 330.44978353719125,
+          "nodes": 37268,
+          "elapsed": 57.23420834541321,
+          "solver": {
+            "schema": 1,
+            "application_version": "0.1.0-dev",
+            "solver": "elmer",
+            "version": "26.2-unknown (Rev: unknown, Compiled: 2026-12-21)",
+            "executable": "ElmerSolver",
+            "ownership": "host-managed",
+            "host": {
+              "platform": "Linux",
+              "architecture": "x86_64",
+              "glibc": "2.39"
+            },
+            "processes": 1,
+            "openmp_threads": "2",
+            "mpi": null,
+            "archive_sha256": null,
+            "distribution_version": null
+          },
+          "sweepIndex": 0
+        },
+        {
+          "run": "r-04cf382f7b6f",
+          "input": {
+            "model.json": "fe93aa074ef2bbd6e6d5270a27c0a3e53374c9ade77d1cbf44b4030b0900fa4b",
+            "mesh.npz": "197875ea529a88ffe42d3a265e4a54f3eb9ffdf0eed3085e6c835419c3fd56a2",
+            "meta.json": "7855d2fcead35fd334c537083f29ba729ae2ea8eaa82192a9eb1043d4cef8a10",
+            "case_t0001.vtu": "d47e323f43384517abfa11644124028bd811cdf76888291b0164c2421464c473"
+          },
+          "frame": 0,
+          "attempt": 1,
+          "status": "converged",
+          "width": 60,
+          "mean": 318.51479443614164,
+          "low": 318.23938790139874,
+          "high": 326.4099061940309,
+          "nodes": 44305,
+          "elapsed": 131.276193857193,
+          "solver": {
+            "schema": 1,
+            "application_version": "0.1.0-dev",
+            "solver": "elmer",
+            "version": "26.2-unknown (Rev: unknown, Compiled: 2026-12-21)",
+            "executable": "ElmerSolver",
+            "ownership": "host-managed",
+            "host": {
+              "platform": "Linux",
+              "architecture": "x86_64",
+              "glibc": "2.39"
+            },
+            "processes": 1,
+            "openmp_threads": "2",
+            "mpi": null,
+            "archive_sha256": null,
+            "distribution_version": null
+          },
+          "sweepIndex": 1
+        },
+        {
+          "run": "r-184e3385083a",
+          "input": {
+            "model.json": "077902f54c4d5aa27cc4eda6a189fde13c038bebdeb53cd5b18446f1432ec222",
+            "mesh.npz": "605930d5d51a71fd49134da46fc0a1b409ba2ac2c549646bdd79d285586540d9",
+            "meta.json": "da87b50e43c1e2f6804e107aaabb722c8700c1df8ac9a13db80d1a7147391e9c",
+            "case_t0001.vtu": "cdb4f2720f841e7d19c8ad51c42a7b1f064e9676d04a30395442dcfe90ed8420"
+          },
+          "frame": 0,
+          "attempt": 1,
+          "status": "converged",
+          "width": 70,
+          "mean": 315.3180277795659,
+          "low": 315.07596142062187,
+          "high": 323.3495153365569,
+          "nodes": 52884,
+          "elapsed": 234.00178265571594,
+          "solver": {
+            "schema": 1,
+            "application_version": "0.1.0-dev",
+            "solver": "elmer",
+            "version": "26.2-unknown (Rev: unknown, Compiled: 2026-12-21)",
+            "executable": "ElmerSolver",
+            "ownership": "host-managed",
+            "host": {
+              "platform": "Linux",
+              "architecture": "x86_64",
+              "glibc": "2.39"
+            },
+            "processes": 1,
+            "openmp_threads": "2",
+            "mpi": null,
+            "archive_sha256": null,
+            "distribution_version": null
+          },
+          "sweepIndex": 2
+        },
+        {
+          "run": "r-88241dda7aa1",
+          "input": {
+            "model.json": "70e334cf391326583f2d30c3c49b3ead1c66a263ff3d33eed64d38c3dd40c976",
+            "mesh.npz": "92d45001d919f64e5e7248a3307b9a336e5ccbbc51396772795c67ef67bdea8e",
+            "meta.json": "a794e4b5e14257f6c9af1616bb5c208c1da12f28c54e60b2196be41d69fd9243",
+            "case_t0001.vtu": "11ee41badf1e63445d0464d7f6520defc391eb104f0526f6f4b461d18a1d4b2f"
+          },
+          "frame": 0,
+          "attempt": 1,
+          "status": "converged",
+          "width": 80,
+          "mean": 312.84828493494456,
+          "low": 312.632326383066,
+          "high": 320.97963248713444,
+          "nodes": 60795,
+          "elapsed": 374.12413692474365,
+          "solver": {
+            "schema": 1,
+            "application_version": "0.1.0-dev",
+            "solver": "elmer",
+            "version": "26.2-unknown (Rev: unknown, Compiled: 2026-12-21)",
+            "executable": "ElmerSolver",
+            "ownership": "host-managed",
+            "host": {
+              "platform": "Linux",
+              "architecture": "x86_64",
+              "glibc": "2.39"
+            },
+            "processes": 1,
+            "openmp_threads": "2",
+            "mpi": null,
+            "archive_sha256": null,
+            "distribution_version": null
+          },
+          "sweepIndex": 3
+        },
+        {
+          "run": "r-2c8802c54594",
+          "input": {
+            "model.json": "491ad9b490035de8fb9ff1d31756cbb27c51056bc95c26a08ee8954dbe7bdd32",
+            "mesh.npz": "4f7a7e52efbe7e11a57fb1e3c8bfc6e58740f946fc89a894f0ad5de16633e2dc",
+            "meta.json": "941c2e6cccd82b0e0b83d52ce161dd13c60e1c350b35edd743f9058b4dc723d2",
+            "case_t0001.vtu": "43396f0aff0d6fb260826403310486601e0fbd99d2959652ebbf33ce8f98be04"
+          },
+          "frame": 0,
+          "attempt": 1,
+          "status": "converged",
+          "width": 90,
+          "mean": 310.8560064857259,
+          "low": 310.660825889838,
+          "high": 319.077772900818,
+          "nodes": 68520,
+          "elapsed": 161.18371176719666,
+          "solver": {
+            "schema": 1,
+            "application_version": "0.1.0-dev",
+            "solver": "elmer",
+            "version": "26.2-unknown (Rev: unknown, Compiled: 2026-12-21)",
+            "executable": "ElmerSolver",
+            "ownership": "host-managed",
+            "host": {
+              "platform": "Linux",
+              "architecture": "x86_64",
+              "glibc": "2.39"
+            },
+            "processes": 1,
+            "openmp_threads": "2",
+            "mpi": null,
+            "archive_sha256": null,
+            "distribution_version": null
+          },
+          "sweepIndex": 0
+        },
+        {
+          "run": "r-05e2b4ed020f",
+          "input": {
+            "model.json": "5c734356ef322d22359158e2ed0536146038a343cba29eebf6bfb47c6b67a833",
+            "mesh.npz": "697f12dce2d84d54b76f45f1cbe3ab8080d65f6d66cf15cdfce9e62be24b3bb7",
+            "meta.json": "57cfe7a37847809513e2570ede520005eaf6247f4770cb6cce8e15b60fb4f154",
+            "case_t0001.vtu": "7a667e207475318b1667427940fad41e711d5b6d880384bc113d22acb8daca9d"
+          },
+          "frame": 0,
+          "attempt": 1,
+          "status": "converged",
+          "width": 100,
+          "mean": 309.236318845337,
+          "low": 309.0579996431762,
+          "high": 317.5246020169504,
+          "nodes": 77372,
+          "elapsed": 247.56054592132568,
+          "solver": {
+            "schema": 1,
+            "application_version": "0.1.0-dev",
+            "solver": "elmer",
+            "version": "26.2-unknown (Rev: unknown, Compiled: 2026-12-21)",
+            "executable": "ElmerSolver",
+            "ownership": "host-managed",
+            "host": {
+              "platform": "Linux",
+              "architecture": "x86_64",
+              "glibc": "2.39"
+            },
+            "processes": 1,
+            "openmp_threads": "2",
+            "mpi": null,
+            "archive_sha256": null,
+            "distribution_version": null
+          },
+          "sweepIndex": 0
+        }
+      ],
+      "index": 3,
+      "face": 0,
+      "topology": "241539578afe77c5888c6dc1553b065706017dd6be5ee0030634495bac70c454",
+      "series": "high",
+      "table": {
+        "columns": [
+          "run",
+          "width",
+          "mean",
+          "high",
+          "low"
+        ],
+        "decimals": 4
+      },
+      "x": "width",
+      "xUnit": "mm",
+      "yUnit": "K",
+      "source": "tests/test_tutorial_busbar.py",
+      "commit": "bf00a80",
+      "solver": {
+        "schema": 1,
+        "application_version": "0.1.0-dev",
+        "solver": "elmer",
+        "version": "26.2-unknown (Rev: unknown, Compiled: 2026-12-21)",
+        "executable": "ElmerSolver",
+        "ownership": "host-managed",
+        "host": {
+          "platform": "Linux",
+          "architecture": "x86_64",
+          "glibc": "2.39"
+        },
+        "processes": 1,
+        "openmp_threads": "2",
+        "mpi": null,
+        "archive_sha256": null,
+        "distribution_version": null
+      },
+      "scope": "T / K, all domains, stationary. Mean = volume integral divided by volume. Extrema = nodal samples.",
+      "checks": {
+        "sevenDomains": true,
+        "peakAbove300K": true,
+        "spanBelow10K": true,
+        "decreasingMean": true
+      },
+      "limits": "Tutorial checks only. No experimental validation."
+    }
+  ]
+}

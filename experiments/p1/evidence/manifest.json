@@ -1,0 +1,2610 @@
+{
+  "schema": "p1.busbar/1",
+  "project": "tutorial-3d",
+  "fixture": "tests/test_tutorial_busbar.py",
+  "source": "bf00a80",
+  "study": "std1",
+  "solver": {
+    "schema": 1,
+    "application_version": "0.1.0-dev",
+    "solver": "elmer",
+    "version": "26.2-unknown (Rev: unknown, Compiled: 2026-12-21)",
+    "executable": "ElmerSolver",
+    "ownership": "host-managed",
+    "host": {
+      "platform": "Linux",
+      "architecture": "x86_64",
+      "glibc": "2.39"
+    },
+    "processes": 1,
+    "openmp_threads": "2",
+    "mpi": null,
+    "archive_sha256": null,
+    "distribution_version": null
+  },
+  "vtk": "9.7.2",
+  "archiveRoundTrip": true,
+  "checks": {
+    "sevenDomains": true,
+    "peakAbove300K": true,
+    "spanBelow10K": true,
+    "decreasingMean": true
+  },
+  "evaluation": "T / K, all domains, stationary. Mean = volume integral divided by volume. Extrema = nodal samples.",
+  "records": [
+    {
+      "run": "r-9401ada6449c",
+      "input": {
+        "model.json": "74b64f07f8b9e04d17dc46cdc45f36aec9fda18a7c916959defcd2e64969558a",
+        "mesh.npz": "96dec96851c9866ccd18ecb0eb2edb74a4e0d1a4b7efdff3637a992987f46292",
+        "meta.json": "1676cb5ad0662d6bafbb1733d0c37bf154acf7eee411e2f8b6c3a71637a4a5fb",
+        "case_t0001.vtu": "594d64397525ce99a7b629a38f78864dd89a62339c67f6c5271a02384dbce4d7"
+      },
+      "frame": 0,
+      "attempt": 1,
+      "status": "converged",
+      "width": 50.0,
+      "mean": 322.75017708858394,
+      "low": 322.4307113011912,
+      "high": 330.44978353719125,
+      "nodes": 37268,
+      "elapsed": 57.23420834541321,
+      "solver": {
+        "schema": 1,
+        "application_version": "0.1.0-dev",
+        "solver": "elmer",
+        "version": "26.2-unknown (Rev: unknown, Compiled: 2026-12-21)",
+        "executable": "ElmerSolver",
+        "ownership": "host-managed",
+        "host": {
+          "platform": "Linux",
+          "architecture": "x86_64",
+          "glibc": "2.39"
+        },
+        "processes": 1,
+        "openmp_threads": "2",
+        "mpi": null,
+        "archive_sha256": null,
+        "distribution_version": null
+      },
+      "sweepIndex": 0
+    },
+    {
+      "run": "r-04cf382f7b6f",
+      "input": {
+        "model.json": "fe93aa074ef2bbd6e6d5270a27c0a3e53374c9ade77d1cbf44b4030b0900fa4b",
+        "mesh.npz": "197875ea529a88ffe42d3a265e4a54f3eb9ffdf0eed3085e6c835419c3fd56a2",
+        "meta.json": "7855d2fcead35fd334c537083f29ba729ae2ea8eaa82192a9eb1043d4cef8a10",
+        "case_t0001.vtu": "d47e323f43384517abfa11644124028bd811cdf76888291b0164c2421464c473"
+      },
+      "frame": 0,
+      "attempt": 1,
+      "status": "converged",
+      "width": 60.0,
+      "mean": 318.51479443614164,
+      "low": 318.23938790139874,
+      "high": 326.4099061940309,
+      "nodes": 44305,
+      "elapsed": 131.276193857193,
+      "solver": {
+        "schema": 1,
+        "application_version": "0.1.0-dev",
+        "solver": "elmer",
+        "version": "26.2-unknown (Rev: unknown, Compiled: 2026-12-21)",
+        "executable": "ElmerSolver",
+        "ownership": "host-managed",
+        "host": {
+          "platform": "Linux",
+          "architecture": "x86_64",
+          "glibc": "2.39"
+        },
+        "processes": 1,
+        "openmp_threads": "2",
+        "mpi": null,
+        "archive_sha256": null,
+        "distribution_version": null
+      },
+      "sweepIndex": 1
+    },
+    {
+      "run": "r-184e3385083a",
+      "input": {
+        "model.json": "077902f54c4d5aa27cc4eda6a189fde13c038bebdeb53cd5b18446f1432ec222",
+        "mesh.npz": "605930d5d51a71fd49134da46fc0a1b409ba2ac2c549646bdd79d285586540d9",
+        "meta.json": "da87b50e43c1e2f6804e107aaabb722c8700c1df8ac9a13db80d1a7147391e9c",
+        "case_t0001.vtu": "cdb4f2720f841e7d19c8ad51c42a7b1f064e9676d04a30395442dcfe90ed8420"
+      },
+      "frame": 0,
+      "attempt": 1,
+      "status": "converged",
+      "width": 70.0,
+      "mean": 315.3180277795659,
+      "low": 315.07596142062187,
+      "high": 323.3495153365569,
+      "nodes": 52884,
+      "elapsed": 234.00178265571594,
+      "solver": {
+        "schema": 1,
+        "application_version": "0.1.0-dev",
+        "solver": "elmer",
+        "version": "26.2-unknown (Rev: unknown, Compiled: 2026-12-21)",
+        "executable": "ElmerSolver",
+        "ownership": "host-managed",
+        "host": {
+          "platform": "Linux",
+          "architecture": "x86_64",
+          "glibc": "2.39"
+        },
+        "processes": 1,
+        "openmp_threads": "2",
+        "mpi": null,
+        "archive_sha256": null,
+        "distribution_version": null
+      },
+      "sweepIndex": 2
+    },
+    {
+      "run": "r-88241dda7aa1",
+      "input": {
+        "model.json": "70e334cf391326583f2d30c3c49b3ead1c66a263ff3d33eed64d38c3dd40c976",
+        "mesh.npz": "92d45001d919f64e5e7248a3307b9a336e5ccbbc51396772795c67ef67bdea8e",
+        "meta.json": "a794e4b5e14257f6c9af1616bb5c208c1da12f28c54e60b2196be41d69fd9243",
+        "case_t0001.vtu": "11ee41badf1e63445d0464d7f6520defc391eb104f0526f6f4b461d18a1d4b2f"
+      },
+      "frame": 0,
+      "attempt": 1,
+      "status": "converged",
+      "width": 80.0,
+      "mean": 312.84828493494456,
+      "low": 312.632326383066,
+      "high": 320.97963248713444,
+      "nodes": 60795,
+      "elapsed": 374.12413692474365,
+      "solver": {
+        "schema": 1,
+        "application_version": "0.1.0-dev",
+        "solver": "elmer",
+        "version": "26.2-unknown (Rev: unknown, Compiled: 2026-12-21)",
+        "executable": "ElmerSolver",
+        "ownership": "host-managed",
+        "host": {
+          "platform": "Linux",
+          "architecture": "x86_64",
+          "glibc": "2.39"
+        },
+        "processes": 1,
+        "openmp_threads": "2",
+        "mpi": null,
+        "archive_sha256": null,
+        "distribution_version": null
+      },
+      "sweepIndex": 3
+    },
+    {
+      "run": "r-2c8802c54594",
+      "input": {
+        "model.json": "491ad9b490035de8fb9ff1d31756cbb27c51056bc95c26a08ee8954dbe7bdd32",
+        "mesh.npz": "4f7a7e52efbe7e11a57fb1e3c8bfc6e58740f946fc89a894f0ad5de16633e2dc",
+        "meta.json": "941c2e6cccd82b0e0b83d52ce161dd13c60e1c350b35edd743f9058b4dc723d2",
+        "case_t0001.vtu": "43396f0aff0d6fb260826403310486601e0fbd99d2959652ebbf33ce8f98be04"
+      },
+      "frame": 0,
+      "attempt": 1,
+      "status": "converged",
+      "width": 90.0,
+      "mean": 310.8560064857259,
+      "low": 310.660825889838,
+      "high": 319.077772900818,
+      "nodes": 68520,
+      "elapsed": 161.18371176719666,
+      "solver": {
+        "schema": 1,
+        "application_version": "0.1.0-dev",
+        "solver": "elmer",
+        "version": "26.2-unknown (Rev: unknown, Compiled: 2026-12-21)",
+        "executable": "ElmerSolver",
+        "ownership": "host-managed",
+        "host": {
+          "platform": "Linux",
+          "architecture": "x86_64",
+          "glibc": "2.39"
+        },
+        "processes": 1,
+        "openmp_threads": "2",
+        "mpi": null,
+        "archive_sha256": null,
+        "distribution_version": null
+      },
+      "sweepIndex": 0
+    },
+    {
+      "run": "r-05e2b4ed020f",
+      "input": {
+        "model.json": "5c734356ef322d22359158e2ed0536146038a343cba29eebf6bfb47c6b67a833",
+        "mesh.npz": "697f12dce2d84d54b76f45f1cbe3ab8080d65f6d66cf15cdfce9e62be24b3bb7",
+        "meta.json": "57cfe7a37847809513e2570ede520005eaf6247f4770cb6cce8e15b60fb4f154",
+        "case_t0001.vtu": "7a667e207475318b1667427940fad41e711d5b6d880384bc113d22acb8daca9d"
+      },
+      "frame": 0,
+      "attempt": 1,
+      "status": "converged",
+      "width": 100.0,
+      "mean": 309.236318845337,
+      "low": 309.0579996431762,
+      "high": 317.5246020169504,
+      "nodes": 77372,
+      "elapsed": 247.56054592132568,
+      "solver": {
+        "schema": 1,
+        "application_version": "0.1.0-dev",
+        "solver": "elmer",
+        "version": "26.2-unknown (Rev: unknown, Compiled: 2026-12-21)",
+        "executable": "ElmerSolver",
+        "ownership": "host-managed",
+        "host": {
+          "platform": "Linux",
+          "architecture": "x86_64",
+          "glibc": "2.39"
+        },
+        "processes": 1,
+        "openmp_threads": "2",
+        "mpi": null,
+        "archive_sha256": null,
+        "distribution_version": null
+      },
+      "sweepIndex": 0
+    }
+  ],
+  "scenes": [
+    {
+      "run": "r-9401ada6449c",
+      "topology": "080bb9fa0e979598fc58ba6b1ca09c7d675f7cca2bd57b9cf6e326c502b8e88b",
+      "mesh": "96dec96851c9866ccd18ecb0eb2edb74a4e0d1a4b7efdff3637a992987f46292",
+      "buffer": "b4023a0dc12e417af65dd262190e7b52cff494380badcf4d5d9b92a5463acd98",
+      "bytes": 2764556,
+      "arrays": {
+        "xyz": {
+          "offset": 0,
+          "length": 111804,
+          "type": "<f8"
+        },
+        "T": {
+          "offset": 894432,
+          "length": 37268,
+          "type": "<f8"
+        },
+        "tet10": {
+          "offset": 1192576,
+          "length": 208890,
+          "type": "<i4"
+        },
+        "domain": {
+          "offset": 2028136,
+          "length": 20889,
+          "type": "<i4"
+        },
+        "lines": {
+          "offset": 2111692,
+          "length": 2800,
+          "type": "<i4"
+        },
+        "tri": {
+          "offset": 2122892,
+          "length": 120312,
+          "type": "<i4"
+        },
+        "face": {
+          "offset": 2604140,
+          "length": 40104,
+          "type": "<i4"
+        }
+      },
+      "component": "comp1",
+      "frame": 0,
+      "faces": {
+        "1": "ht.heatflux",
+        "2": "ht.heatflux",
+        "3": "ht.heatflux",
+        "4": "ht.heatflux",
+        "5": "ht.heatflux",
+        "6": "ht.heatflux",
+        "7": "ec.ground",
+        "8": "internal",
+        "9": "internal",
+        "10": "ht.heatflux",
+        "11": "ht.heatflux",
+        "12": "internal",
+        "13": "ht.heatflux",
+        "14": "ec.ground",
+        "15": "internal",
+        "16": "internal",
+        "17": "ht.heatflux",
+        "18": "ht.heatflux",
+        "19": "internal",
+        "20": "ht.heatflux",
+        "21": "internal",
+        "22": "ht.heatflux",
+        "23": "internal",
+        "24": "ht.heatflux",
+        "25": "internal",
+        "26": "ht.heatflux",
+        "27": "internal",
+        "28": "ht.heatflux",
+        "29": "ht.heatflux",
+        "30": "ht.heatflux",
+        "31": "ht.heatflux",
+        "32": "ht.heatflux",
+        "33": "internal",
+        "34": "internal",
+        "35": "internal",
+        "36": "internal",
+        "37": "ht.heatflux",
+        "38": "internal",
+        "39": "ht.heatflux",
+        "40": "ht.heatflux",
+        "41": "ht.heatflux",
+        "42": "ht.heatflux",
+        "43": "ec.pot"
+      },
+      "contacts": [
+        7,
+        14,
+        43
+      ],
+      "centers": {
+        "7": [
+          0.015,
+          -0.0375,
+          -0.005
+        ],
+        "14": [
+          0.015,
+          -0.0125,
+          -0.005
+        ],
+        "43": [
+          0.105,
+          -0.025,
+          0.055
+        ]
+      },
+      "domains": 7,
+      "cells": 20889,
+      "triangles": 40104,
+      "field": {
+        "id": "T",
+        "association": "point",
+        "unit": "K",
+        "range": [
+          322.4307113011912,
+          330.44978353719125
+        ]
+      },
+      "world": "m",
+      "transfer": "viridis-cuberoot",
+      "lod": "four triangles per quadratic face",
+      "sectionY": -0.025,
+      "iso": 326.4402474191912,
+      "native": {
+        "section": {
+          "ms": 22.285202983766794,
+          "cells": 5787,
+          "points": 3308,
+          "bounds": [
+            0.0,
+            0.105,
+            -0.025,
+            -0.025,
+            0.0,
+            0.1
+          ],
+          "range": [
+            322.4353092503802,
+            330.4494218715606
+          ]
+        },
+        "iso": {
+          "ms": 8.974649012088776,
+          "cells": 1336,
+          "points": 717,
+          "bounds": [
+            0.09908043658135315,
+            0.10091451230802369,
+            -0.030999999999999996,
+            -0.018999999999999993,
+            0.049,
+            0.06100000000000001
+          ],
+          "range": [
+            326.44024741919117,
+            326.4402474191913
+          ]
+        }
+      },
+      "transport": {
+        "typed": [
+          2764556,
+          1502654
+        ],
+        "json": [
+          4864281,
+          1701601
+        ]
+      },
+      "cliNodalMean": 322.88451865924094,
+      "maxFloat32ErrorK": 1.5258727273703698e-05
+    },
+    {
+      "run": "r-04cf382f7b6f",
+      "topology": "95f3898f083ad4aa24419d1bf69c88d3c58bd49566798cee36714e07f75f278c",
+      "mesh": "197875ea529a88ffe42d3a265e4a54f3eb9ffdf0eed3085e6c835419c3fd56a2",
+      "buffer": "535653adc6716916cc8bcb933801057ebb7e5a826a7ee8d4f2c8c88e5b487a4f",
+      "bytes": 3275848,
+      "arrays": {
+        "xyz": {
+          "offset": 0,
+          "length": 132915,
+          "type": "<f8"
+        },
+        "T": {
+          "offset": 1063320,
+          "length": 44305,
+          "type": "<f8"
+        },
+        "tet10": {
+          "offset": 1417760,
+          "length": 248460,
+          "type": "<i4"
+        },
+        "domain": {
+          "offset": 2411600,
+          "length": 24846,
+          "type": "<i4"
+        },
+        "lines": {
+          "offset": 2510984,
+          "length": 2928,
+          "type": "<i4"
+        },
+        "tri": {
+          "offset": 2522696,
+          "length": 141216,
+          "type": "<i4"
+        },
+        "face": {
+          "offset": 3087560,
+          "length": 47072,
+          "type": "<i4"
+        }
+      },
+      "component": "comp1",
+      "frame": 0,
+      "faces": {
+        "1": "ht.heatflux",
+        "2": "ht.heatflux",
+        "3": "ht.heatflux",
+        "4": "ht.heatflux",
+        "5": "ht.heatflux",
+        "6": "ht.heatflux",
+        "7": "ec.ground",
+        "8": "internal",
+        "9": "internal",
+        "10": "ht.heatflux",
+        "11": "ht.heatflux",
+        "12": "internal",
+        "13": "ht.heatflux",
+        "14": "ec.ground",
+        "15": "internal",
+        "16": "internal",
+        "17": "ht.heatflux",
+        "18": "ht.heatflux",
+        "19": "internal",
+        "20": "ht.heatflux",
+        "21": "internal",
+        "22": "ht.heatflux",
+        "23": "internal",
+        "24": "ht.heatflux",
+        "25": "internal",
+        "26": "ht.heatflux",
+        "27": "internal",
+        "28": "ht.heatflux",
+        "29": "ht.heatflux",
+        "30": "ht.heatflux",
+        "31": "ht.heatflux",
+        "32": "ht.heatflux",
+        "33": "internal",
+        "34": "internal",
+        "35": "internal",
+        "36": "internal",
+        "37": "ht.heatflux",
+        "38": "internal",
+        "39": "ht.heatflux",
+        "40": "ht.heatflux",
+        "41": "ht.heatflux",
+        "42": "ht.heatflux",
+        "43": "ec.pot"
+      },
+      "contacts": [
+        7,
+        14,
+        43
+      ],
+      "centers": {
+        "7": [
+          0.015,
+          -0.045,
+          -0.005
+        ],
+        "14": [
+          0.015,
+          -0.015,
+          -0.005
+        ],
+        "43": [
+          0.105,
+          -0.03,
+          0.055
+        ]
+      },
+      "domains": 7,
+      "cells": 24846,
+      "triangles": 47072,
+      "field": {
+        "id": "T",
+        "association": "point",
+        "unit": "K",
+        "range": [
+          318.23938790139874,
+          326.4099061940309
+        ]
+      },
+      "world": "m",
+      "transfer": "viridis-cuberoot",
+      "lod": "four triangles per quadratic face",
+      "sectionY": -0.03,
+      "iso": 322.32464704771485,
+      "native": {
+        "section": {
+          "ms": 22.53641001880169,
+          "cells": 5783,
+          "points": 3298,
+          "bounds": [
+            0.0,
+            0.10500000000000001,
+            -0.03,
+            -0.03,
+            0.0,
+            0.1
+          ],
+          "range": [
+            318.2441766873079,
+            326.40905095620104
+          ]
+        },
+        "iso": {
+          "ms": 10.238946881145239,
+          "cells": 1350,
+          "points": 725,
+          "bounds": [
+            0.09912472211685411,
+            0.10093696007118579,
+            -0.03599999999999999,
+            -0.023999999999999987,
+            0.049,
+            0.06100000000000001
+          ],
+          "range": [
+            322.3246470477148,
+            322.3246470477149
+          ]
+        }
+      },
+      "transport": {
+        "typed": [
+          3275848,
+          1808224
+        ],
+        "json": [
+          5797805,
+          2049174
+        ]
+      },
+      "cliNodalMean": 318.6330511892873,
+      "maxFloat32ErrorK": 1.525845328842479e-05
+    },
+    {
+      "run": "r-184e3385083a",
+      "topology": "edb83f813de949326ce5b7503f3c59e7df5997bfd7f829be5e9178506dff62aa",
+      "mesh": "605930d5d51a71fd49134da46fc0a1b409ba2ac2c549646bdd79d285586540d9",
+      "buffer": "91e8199458809470fda465e31492a7561d226b843bc8a15289ba2d1d7f0d175b",
+      "bytes": 3897980,
+      "arrays": {
+        "xyz": {
+          "offset": 0,
+          "length": 158652,
+          "type": "<f8"
+        },
+        "T": {
+          "offset": 1269216,
+          "length": 52884,
+          "type": "<f8"
+        },
+        "tet10": {
+          "offset": 1692288,
+          "length": 297890,
+          "type": "<i4"
+        },
+        "domain": {
+          "offset": 2883848,
+          "length": 29789,
+          "type": "<i4"
+        },
+        "lines": {
+          "offset": 3003004,
+          "length": 3072,
+          "type": "<i4"
+        },
+        "tri": {
+          "offset": 3015292,
+          "length": 165504,
+          "type": "<i4"
+        },
+        "face": {
+          "offset": 3677308,
+          "length": 55168,
+          "type": "<i4"
+        }
+      },
+      "component": "comp1",
+      "frame": 0,
+      "faces": {
+        "1": "ht.heatflux",
+        "2": "ht.heatflux",
+        "3": "ht.heatflux",
+        "4": "ht.heatflux",
+        "5": "ht.heatflux",
+        "6": "ht.heatflux",
+        "7": "ec.ground",
+        "8": "internal",
+        "9": "internal",
+        "10": "ht.heatflux",
+        "11": "ht.heatflux",
+        "12": "internal",
+        "13": "ht.heatflux",
+        "14": "ec.ground",
+        "15": "internal",
+        "16": "internal",
+        "17": "ht.heatflux",
+        "18": "ht.heatflux",
+        "19": "internal",
+        "20": "ht.heatflux",
+        "21": "internal",
+        "22": "ht.heatflux",
+        "23": "internal",
+        "24": "ht.heatflux",
+        "25": "internal",
+        "26": "ht.heatflux",
+        "27": "internal",
+        "28": "ht.heatflux",
+        "29": "ht.heatflux",
+        "30": "ht.heatflux",
+        "31": "ht.heatflux",
+        "32": "ht.heatflux",
+        "33": "internal",
+        "34": "internal",
+        "35": "internal",
+        "36": "internal",
+        "37": "ht.heatflux",
+        "38": "internal",
+        "39": "ht.heatflux",
+        "40": "ht.heatflux",
+        "41": "ht.heatflux",
+        "42": "ht.heatflux",
+        "43": "ec.pot"
+      },
+      "contacts": [
+        7,
+        14,
+        43
+      ],
+      "centers": {
+        "7": [
+          0.015,
+          -0.0525,
+          -0.005
+        ],
+        "14": [
+          0.015,
+          -0.0175,
+          -0.005
+        ],
+        "43": [
+          0.105,
+          -0.035,
+          0.055
+        ]
+      },
+      "domains": 7,
+      "cells": 29789,
+      "triangles": 55168,
+      "field": {
+        "id": "T",
+        "association": "point",
+        "unit": "K",
+        "range": [
+          315.07596142062187,
+          323.3495153365569
+        ]
+      },
+      "world": "m",
+      "transfer": "viridis-cuberoot",
+      "lod": "four triangles per quadratic face",
+      "sectionY": -0.035,
+      "iso": 319.2127383785894,
+      "native": {
+        "section": {
+          "ms": 22.547562839463353,
+          "cells": 5849,
+          "points": 3338,
+          "bounds": [
+            0.0,
+            0.10499999999999998,
+            -0.035,
+            -0.035,
+            0.0,
+            0.1
+          ],
+          "range": [
+            315.08096787289816,
+            323.3458196620414
+          ]
+        },
+        "iso": {
+          "ms": 11.480257846415043,
+          "cells": 1374,
+          "points": 734,
+          "bounds": [
+            0.09911974099483299,
+            0.1009332219958654,
+            -0.040999999999999995,
+            -0.028999999999999995,
+            0.049000000000000016,
+            0.06100000000000001
+          ],
+          "range": [
+            319.21273837858934,
+            319.21273837858945
+          ]
+        }
+      },
+      "transport": {
+        "typed": [
+          3897980,
+          2176503
+        ],
+        "json": [
+          6921759,
+          2462145
+        ]
+      },
+      "cliNodalMean": 315.4210082666834,
+      "maxFloat32ErrorK": 1.5258620862823591e-05
+    },
+    {
+      "run": "r-88241dda7aa1",
+      "topology": "241539578afe77c5888c6dc1553b065706017dd6be5ee0030634495bac70c454",
+      "mesh": "92d45001d919f64e5e7248a3307b9a336e5ccbbc51396772795c67ef67bdea8e",
+      "buffer": "b741d8e5fe50ca31b265de748c48f855937b3a83ccafd2e91d636bc498cb8938",
+      "bytes": 4473108,
+      "arrays": {
+        "xyz": {
+          "offset": 0,
+          "length": 182385,
+          "type": "<f8"
+        },
+        "T": {
+          "offset": 1459080,
+          "length": 60795,
+          "type": "<f8"
+        },
+        "tet10": {
+          "offset": 1945440,
+          "length": 342790,
+          "type": "<i4"
+        },
+        "domain": {
+          "offset": 3316600,
+          "length": 34279,
+          "type": "<i4"
+        },
+        "lines": {
+          "offset": 3453716,
+          "length": 3200,
+          "type": "<i4"
+        },
+        "tri": {
+          "offset": 3466516,
+          "length": 188736,
+          "type": "<i4"
+        },
+        "face": {
+          "offset": 4221460,
+          "length": 62912,
+          "type": "<i4"
+        }
+      },
+      "component": "comp1",
+      "frame": 0,
+      "faces": {
+        "1": "ht.heatflux",
+        "2": "ht.heatflux",
+        "3": "ht.heatflux",
+        "4": "ht.heatflux",
+        "5": "ht.heatflux",
+        "6": "ht.heatflux",
+        "7": "ec.ground",
+        "8": "internal",
+        "9": "internal",
+        "10": "ht.heatflux",
+        "11": "ht.heatflux",
+        "12": "internal",
+        "13": "ht.heatflux",
+        "14": "ec.ground",
+        "15": "internal",
+        "16": "internal",
+        "17": "ht.heatflux",
+        "18": "ht.heatflux",
+        "19": "internal",
+        "20": "ht.heatflux",
+        "21": "internal",
+        "22": "ht.heatflux",
+        "23": "internal",
+        "24": "ht.heatflux",
+        "25": "internal",
+        "26": "ht.heatflux",
+        "27": "internal",
+        "28": "ht.heatflux",
+        "29": "ht.heatflux",
+        "30": "ht.heatflux",
+        "31": "ht.heatflux",
+        "32": "ht.heatflux",
+        "33": "internal",
+        "34": "internal",
+        "35": "internal",
+        "36": "internal",
+        "37": "ht.heatflux",
+        "38": "internal",
+        "39": "ht.heatflux",
+        "40": "ht.heatflux",
+        "41": "ht.heatflux",
+        "42": "ht.heatflux",
+        "43": "ec.pot"
+      },
+      "contacts": [
+        7,
+        14,
+        43
+      ],
+      "centers": {
+        "7": [
+          0.015,
+          -0.06,
+          -0.005
+        ],
+        "14": [
+          0.015,
+          -0.02,
+          -0.005
+        ],
+        "43": [
+          0.105,
+          -0.04,
+          0.055
+        ]
+      },
+      "domains": 7,
+      "cells": 34279,
+      "triangles": 62912,
+      "field": {
+        "id": "T",
+        "association": "point",
+        "unit": "K",
+        "range": [
+          312.632326383066,
+          320.97963248713444
+        ]
+      },
+      "world": "m",
+      "transfer": "viridis-cuberoot",
+      "lod": "four triangles per quadratic face",
+      "sectionY": -0.04,
+      "iso": 316.8059794351002,
+      "native": {
+        "section": {
+          "ms": 22.81492599286139,
+          "cells": 5946,
+          "points": 3395,
+          "bounds": [
+            0.0,
+            0.105,
+            -0.04,
+            -0.04,
+            0.0,
+            0.1
+          ],
+          "range": [
+            312.63771375253776,
+            320.97958314324353
+          ]
+        },
+        "iso": {
+          "ms": 12.360570020973682,
+          "cells": 1300,
+          "points": 697,
+          "bounds": [
+            0.09912946301403179,
+            0.10094184058401916,
+            -0.046,
+            -0.03399999999999999,
+            0.049,
+            0.06100000000000001
+          ],
+          "range": [
+            316.80597943510014,
+            316.80597943510026
+          ]
+        }
+      },
+      "transport": {
+        "typed": [
+          4473108,
+          2520324
+        ],
+        "json": [
+          7953086,
+          2850091
+        ]
+      },
+      "cliNodalMean": 312.9340432535681,
+      "maxFloat32ErrorK": 1.5258467669809761e-05
+    },
+    {
+      "run": "r-2c8802c54594",
+      "topology": "41f320ea874ca47073ee7734a73145e8cd37d61f4e788cc2b32a6a1dbcd7359f",
+      "mesh": "4f7a7e52efbe7e11a57fb1e3c8bfc6e58740f946fc89a894f0ad5de16633e2dc",
+      "buffer": "acfe28b51f60081b71cdd847ce41d851d1fe2eba81bd2ec57bcd6855a1251ca3",
+      "bytes": 5035944,
+      "arrays": {
+        "xyz": {
+          "offset": 0,
+          "length": 205560,
+          "type": "<f8"
+        },
+        "T": {
+          "offset": 1644480,
+          "length": 68520,
+          "type": "<f8"
+        },
+        "tet10": {
+          "offset": 2192640,
+          "length": 387180,
+          "type": "<i4"
+        },
+        "domain": {
+          "offset": 3741360,
+          "length": 38718,
+          "type": "<i4"
+        },
+        "lines": {
+          "offset": 3896232,
+          "length": 3328,
+          "type": "<i4"
+        },
+        "tri": {
+          "offset": 3909544,
+          "length": 211200,
+          "type": "<i4"
+        },
+        "face": {
+          "offset": 4754344,
+          "length": 70400,
+          "type": "<i4"
+        }
+      },
+      "component": "comp1",
+      "frame": 0,
+      "faces": {
+        "1": "ht.heatflux",
+        "2": "ht.heatflux",
+        "3": "ht.heatflux",
+        "4": "ht.heatflux",
+        "5": "ht.heatflux",
+        "6": "ht.heatflux",
+        "7": "ec.ground",
+        "8": "internal",
+        "9": "internal",
+        "10": "ht.heatflux",
+        "11": "ht.heatflux",
+        "12": "internal",
+        "13": "ht.heatflux",
+        "14": "ec.ground",
+        "15": "internal",
+        "16": "internal",
+        "17": "ht.heatflux",
+        "18": "ht.heatflux",
+        "19": "internal",
+        "20": "ht.heatflux",
+        "21": "internal",
+        "22": "ht.heatflux",
+        "23": "internal",
+        "24": "ht.heatflux",
+        "25": "internal",
+        "26": "ht.heatflux",
+        "27": "internal",
+        "28": "ht.heatflux",
+        "29": "ht.heatflux",
+        "30": "ht.heatflux",
+        "31": "ht.heatflux",
+        "32": "ht.heatflux",
+        "33": "internal",
+        "34": "internal",
+        "35": "internal",
+        "36": "internal",
+        "37": "ht.heatflux",
+        "38": "internal",
+        "39": "ht.heatflux",
+        "40": "ht.heatflux",
+        "41": "ht.heatflux",
+        "42": "ht.heatflux",
+        "43": "ec.pot"
+      },
+      "contacts": [
+        7,
+        14,
+        43
+      ],
+      "centers": {
+        "7": [
+          0.015,
+          -0.0675,
+          -0.005
+        ],
+        "14": [
+          0.015,
+          -0.0225,
+          -0.005
+        ],
+        "43": [
+          0.105,
+          -0.045,
+          0.055
+        ]
+      },
+      "domains": 7,
+      "cells": 38718,
+      "triangles": 70400,
+      "field": {
+        "id": "T",
+        "association": "point",
+        "unit": "K",
+        "range": [
+          310.660825889838,
+          319.077772900818
+        ]
+      },
+      "world": "m",
+      "transfer": "viridis-cuberoot",
+      "lod": "four triangles per quadratic face",
+      "sectionY": -0.045,
+      "iso": 314.86929939532797,
+      "native": {
+        "section": {
+          "ms": 25.041252141818404,
+          "cells": 6004,
+          "points": 3432,
+          "bounds": [
+            0.0,
+            0.105,
+            -0.045,
+            -0.045,
+            0.0,
+            0.1
+          ],
+          "range": [
+            310.6667871282119,
+            319.077432172781
+          ]
+        },
+        "iso": {
+          "ms": 13.721836963668466,
+          "cells": 1396,
+          "points": 746,
+          "bounds": [
+            0.09913763351269687,
+            0.10093287388247721,
+            -0.05099999999999999,
+            -0.03899999999999999,
+            0.049,
+            0.06100000000000001
+          ],
+          "range": [
+            314.8692993953279,
+            314.869299395328
+          ]
+        }
+      },
+      "transport": {
+        "typed": [
+          5035944,
+          2857597
+        ],
+        "json": [
+          8964417,
+          3230163
+        ]
+      },
+      "cliNodalMean": 310.9351626330551,
+      "maxFloat32ErrorK": 1.5258199084655644e-05
+    },
+    {
+      "run": "r-05e2b4ed020f",
+      "topology": "279f6c9c5464d341eb6c194dbd9222004dd1fa164a1272bc71b5313edd9a90e2",
+      "mesh": "697f12dce2d84d54b76f45f1cbe3ab8080d65f6d66cf15cdfce9e62be24b3bb7",
+      "buffer": "2d4e5c74ce2b0d131ef69f3021aea270c3bbdf98ed26f2bb86d799e19a779de8",
+      "bytes": 5676212,
+      "arrays": {
+        "xyz": {
+          "offset": 0,
+          "length": 232116,
+          "type": "<f8"
+        },
+        "T": {
+          "offset": 1856928,
+          "length": 77372,
+          "type": "<f8"
+        },
+        "tet10": {
+          "offset": 2475904,
+          "length": 437670,
+          "type": "<i4"
+        },
+        "domain": {
+          "offset": 4226584,
+          "length": 43767,
+          "type": "<i4"
+        },
+        "lines": {
+          "offset": 4401652,
+          "length": 3472,
+          "type": "<i4"
+        },
+        "tri": {
+          "offset": 4415540,
+          "length": 236376,
+          "type": "<i4"
+        },
+        "face": {
+          "offset": 5361044,
+          "length": 78792,
+          "type": "<i4"
+        }
+      },
+      "component": "comp1",
+      "frame": 0,
+      "faces": {
+        "1": "ht.heatflux",
+        "2": "ht.heatflux",
+        "3": "ht.heatflux",
+        "4": "ht.heatflux",
+        "5": "ht.heatflux",
+        "6": "ht.heatflux",
+        "7": "ec.ground",
+        "8": "internal",
+        "9": "internal",
+        "10": "ht.heatflux",
+        "11": "ht.heatflux",
+        "12": "internal",
+        "13": "ht.heatflux",
+        "14": "ec.ground",
+        "15": "internal",
+        "16": "internal",
+        "17": "ht.heatflux",
+        "18": "ht.heatflux",
+        "19": "internal",
+        "20": "ht.heatflux",
+        "21": "internal",
+        "22": "ht.heatflux",
+        "23": "internal",
+        "24": "ht.heatflux",
+        "25": "internal",
+        "26": "ht.heatflux",
+        "27": "internal",
+        "28": "ht.heatflux",
+        "29": "ht.heatflux",
+        "30": "ht.heatflux",
+        "31": "ht.heatflux",
+        "32": "ht.heatflux",
+        "33": "internal",
+        "34": "internal",
+        "35": "internal",
+        "36": "internal",
+        "37": "ht.heatflux",
+        "38": "internal",
+        "39": "ht.heatflux",
+        "40": "ht.heatflux",
+        "41": "ht.heatflux",
+        "42": "ht.heatflux",
+        "43": "ec.pot"
+      },
+      "contacts": [
+        7,
+        14,
+        43
+      ],
+      "centers": {
+        "7": [
+          0.015,
+          -0.075,
+          -0.005
+        ],
+        "14": [
+          0.015,
+          -0.025,
+          -0.005
+        ],
+        "43": [
+          0.105,
+          -0.05,
+          0.055
+        ]
+      },
+      "domains": 7,
+      "cells": 43767,
+      "triangles": 78792,
+      "field": {
+        "id": "T",
+        "association": "point",
+        "unit": "K",
+        "range": [
+          309.0579996431762,
+          317.5246020169504
+        ]
+      },
+      "world": "m",
+      "transfer": "viridis-cuberoot",
+      "lod": "four triangles per quadratic face",
+      "sectionY": -0.05,
+      "iso": 313.2913008300633,
+      "native": {
+        "section": {
+          "ms": 27.359952917322516,
+          "cells": 6233,
+          "points": 3544,
+          "bounds": [
+            0.0,
+            0.105,
+            -0.05,
+            -0.05,
+            0.0,
+            0.1
+          ],
+          "range": [
+            309.06481800912223,
+            317.5227010438216
+          ]
+        },
+        "iso": {
+          "ms": 15.613585012033582,
+          "cells": 1302,
+          "points": 698,
+          "bounds": [
+            0.09914340421211477,
+            0.10093895235241636,
+            -0.055999999999999994,
+            -0.044,
+            0.049,
+            0.06100000000000001
+          ],
+          "range": [
+            313.2913008300632,
+            313.29130083006334
+          ]
+        }
+      },
+      "transport": {
+        "typed": [
+          5676212,
+          3251355
+        ],
+        "json": [
+          10141175,
+          3672745
+        ]
+      },
+      "cliNodalMean": 309.30194409389406,
+      "maxFloat32ErrorK": 1.5258276732765808e-05
+    }
+  ],
+  "lut": [
+    [
+      68,
+      1,
+      84
+    ],
+    [
+      68,
+      2,
+      86
+    ],
+    [
+      69,
+      4,
+      87
+    ],
+    [
+      69,
+      5,
+      89
+    ],
+    [
+      70,
+      7,
+      90
+    ],
+    [
+      70,
+      8,
+      92
+    ],
+    [
+      70,
+      10,
+      93
+    ],
+    [
+      70,
+      11,
+      94
+    ],
+    [
+      71,
+      13,
+      96
+    ],
+    [
+      71,
+      14,
+      97
+    ],
+    [
+      71,
+      16,
+      99
+    ],
+    [
+      71,
+      17,
+      100
+    ],
+    [
+      71,
+      19,
+      101
+    ],
+    [
+      72,
+      20,
+      103
+    ],
+    [
+      72,
+      22,
+      104
+    ],
+    [
+      72,
+      23,
+      105
+    ],
+    [
+      72,
+      24,
+      106
+    ],
+    [
+      72,
+      26,
+      108
+    ],
+    [
+      72,
+      27,
+      109
+    ],
+    [
+      72,
+      28,
+      110
+    ],
+    [
+      72,
+      29,
+      111
+    ],
+    [
+      72,
+      31,
+      112
+    ],
+    [
+      72,
+      32,
+      113
+    ],
+    [
+      72,
+      33,
+      115
+    ],
+    [
+      72,
+      35,
+      116
+    ],
+    [
+      72,
+      36,
+      117
+    ],
+    [
+      72,
+      37,
+      118
+    ],
+    [
+      72,
+      38,
+      119
+    ],
+    [
+      72,
+      40,
+      120
+    ],
+    [
+      72,
+      41,
+      121
+    ],
+    [
+      71,
+      42,
+      122
+    ],
+    [
+      71,
+      44,
+      122
+    ],
+    [
+      71,
+      45,
+      123
+    ],
+    [
+      71,
+      46,
+      124
+    ],
+    [
+      71,
+      47,
+      125
+    ],
+    [
+      70,
+      48,
+      126
+    ],
+    [
+      70,
+      50,
+      126
+    ],
+    [
+      70,
+      51,
+      127
+    ],
+    [
+      70,
+      52,
+      128
+    ],
+    [
+      69,
+      53,
+      129
+    ],
+    [
+      69,
+      55,
+      129
+    ],
+    [
+      69,
+      56,
+      130
+    ],
+    [
+      68,
+      57,
+      131
+    ],
+    [
+      68,
+      58,
+      131
+    ],
+    [
+      68,
+      59,
+      132
+    ],
+    [
+      67,
+      61,
+      132
+    ],
+    [
+      67,
+      62,
+      133
+    ],
+    [
+      66,
+      63,
+      133
+    ],
+    [
+      66,
+      64,
+      134
+    ],
+    [
+      66,
+      65,
+      134
+    ],
+    [
+      65,
+      66,
+      135
+    ],
+    [
+      65,
+      68,
+      135
+    ],
+    [
+      64,
+      69,
+      136
+    ],
+    [
+      64,
+      70,
+      136
+    ],
+    [
+      63,
+      71,
+      136
+    ],
+    [
+      63,
+      72,
+      137
+    ],
+    [
+      62,
+      73,
+      137
+    ],
+    [
+      62,
+      74,
+      137
+    ],
+    [
+      62,
+      76,
+      138
+    ],
+    [
+      61,
+      77,
+      138
+    ],
+    [
+      61,
+      78,
+      138
+    ],
+    [
+      60,
+      79,
+      138
+    ],
+    [
+      60,
+      80,
+      139
+    ],
+    [
+      59,
+      81,
+      139
+    ],
+    [
+      59,
+      82,
+      139
+    ],
+    [
+      58,
+      83,
+      139
+    ],
+    [
+      58,
+      84,
+      140
+    ],
+    [
+      57,
+      85,
+      140
+    ],
+    [
+      57,
+      86,
+      140
+    ],
+    [
+      56,
+      88,
+      140
+    ],
+    [
+      56,
+      89,
+      140
+    ],
+    [
+      55,
+      90,
+      140
+    ],
+    [
+      55,
+      91,
+      141
+    ],
+    [
+      54,
+      92,
+      141
+    ],
+    [
+      54,
+      93,
+      141
+    ],
+    [
+      53,
+      94,
+      141
+    ],
+    [
+      53,
+      95,
+      141
+    ],
+    [
+      52,
+      96,
+      141
+    ],
+    [
+      52,
+      97,
+      141
+    ],
+    [
+      51,
+      98,
+      141
+    ],
+    [
+      51,
+      99,
+      141
+    ],
+    [
+      50,
+      100,
+      142
+    ],
+    [
+      50,
+      101,
+      142
+    ],
+    [
+      49,
+      102,
+      142
+    ],
+    [
+      49,
+      103,
+      142
+    ],
+    [
+      49,
+      104,
+      142
+    ],
+    [
+      48,
+      105,
+      142
+    ],
+    [
+      48,
+      106,
+      142
+    ],
+    [
+      47,
+      107,
+      142
+    ],
+    [
+      47,
+      108,
+      142
+    ],
+    [
+      46,
+      109,
+      142
+    ],
+    [
+      46,
+      110,
+      142
+    ],
+    [
+      46,
+      111,
+      142
+    ],
+    [
+      45,
+      112,
+      142
+    ],
+    [
+      45,
+      113,
+      142
+    ],
+    [
+      44,
+      113,
+      142
+    ],
+    [
+      44,
+      114,
+      142
+    ],
+    [
+      44,
+      115,
+      142
+    ],
+    [
+      43,
+      116,
+      142
+    ],
+    [
+      43,
+      117,
+      142
+    ],
+    [
+      42,
+      118,
+      142
+    ],
+    [
+      42,
+      119,
+      142
+    ],
+    [
+      42,
+      120,
+      142
+    ],
+    [
+      41,
+      121,
+      142
+    ],
+    [
+      41,
+      122,
+      142
+    ],
+    [
+      41,
+      123,
+      142
+    ],
+    [
+      40,
+      124,
+      142
+    ],
+    [
+      40,
+      125,
+      142
+    ],
+    [
+      39,
+      126,
+      142
+    ],
+    [
+      39,
+      127,
+      142
+    ],
+    [
+      39,
+      128,
+      142
+    ],
+    [
+      38,
+      129,
+      142
+    ],
+    [
+      38,
+      130,
+      142
+    ],
+    [
+      38,
+      130,
+      142
+    ],
+    [
+      37,
+      131,
+      142
+    ],
+    [
+      37,
+      132,
+      142
+    ],
+    [
+      37,
+      133,
+      142
+    ],
+    [
+      36,
+      134,
+      142
+    ],
+    [
+      36,
+      135,
+      142
+    ],
+    [
+      35,
+      136,
+      142
+    ],
+    [
+      35,
+      137,
+      142
+    ],
+    [
+      35,
+      138,
+      141
+    ],
+    [
+      34,
+      139,
+      141
+    ],
+    [
+      34,
+      140,
+      141
+    ],
+    [
+      34,
+      141,
+      141
+    ],
+    [
+      33,
+      142,
+      141
+    ],
+    [
+      33,
+      143,
+      141
+    ],
+    [
+      33,
+      144,
+      141
+    ],
+    [
+      33,
+      145,
+      140
+    ],
+    [
+      32,
+      146,
+      140
+    ],
+    [
+      32,
+      146,
+      140
+    ],
+    [
+      32,
+      147,
+      140
+    ],
+    [
+      31,
+      148,
+      140
+    ],
+    [
+      31,
+      149,
+      139
+    ],
+    [
+      31,
+      150,
+      139
+    ],
+    [
+      31,
+      151,
+      139
+    ],
+    [
+      31,
+      152,
+      139
+    ],
+    [
+      31,
+      153,
+      138
+    ],
+    [
+      31,
+      154,
+      138
+    ],
+    [
+      30,
+      155,
+      138
+    ],
+    [
+      30,
+      156,
+      137
+    ],
+    [
+      30,
+      157,
+      137
+    ],
+    [
+      31,
+      158,
+      137
+    ],
+    [
+      31,
+      159,
+      136
+    ],
+    [
+      31,
+      160,
+      136
+    ],
+    [
+      31,
+      161,
+      136
+    ],
+    [
+      31,
+      161,
+      135
+    ],
+    [
+      31,
+      162,
+      135
+    ],
+    [
+      32,
+      163,
+      134
+    ],
+    [
+      32,
+      164,
+      134
+    ],
+    [
+      33,
+      165,
+      133
+    ],
+    [
+      33,
+      166,
+      133
+    ],
+    [
+      34,
+      167,
+      133
+    ],
+    [
+      34,
+      168,
+      132
+    ],
+    [
+      35,
+      169,
+      131
+    ],
+    [
+      36,
+      170,
+      131
+    ],
+    [
+      37,
+      171,
+      130
+    ],
+    [
+      37,
+      172,
+      130
+    ],
+    [
+      38,
+      173,
+      129
+    ],
+    [
+      39,
+      173,
+      129
+    ],
+    [
+      40,
+      174,
+      128
+    ],
+    [
+      41,
+      175,
+      127
+    ],
+    [
+      42,
+      176,
+      127
+    ],
+    [
+      44,
+      177,
+      126
+    ],
+    [
+      45,
+      178,
+      125
+    ],
+    [
+      46,
+      179,
+      124
+    ],
+    [
+      47,
+      180,
+      124
+    ],
+    [
+      49,
+      181,
+      123
+    ],
+    [
+      50,
+      182,
+      122
+    ],
+    [
+      52,
+      182,
+      121
+    ],
+    [
+      53,
+      183,
+      121
+    ],
+    [
+      55,
+      184,
+      120
+    ],
+    [
+      56,
+      185,
+      119
+    ],
+    [
+      58,
+      186,
+      118
+    ],
+    [
+      59,
+      187,
+      117
+    ],
+    [
+      61,
+      188,
+      116
+    ],
+    [
+      63,
+      188,
+      115
+    ],
+    [
+      64,
+      189,
+      114
+    ],
+    [
+      66,
+      190,
+      113
+    ],
+    [
+      68,
+      191,
+      112
+    ],
+    [
+      70,
+      192,
+      111
+    ],
+    [
+      72,
+      193,
+      110
+    ],
+    [
+      74,
+      193,
+      109
+    ],
+    [
+      76,
+      194,
+      108
+    ],
+    [
+      78,
+      195,
+      107
+    ],
+    [
+      80,
+      196,
+      106
+    ],
+    [
+      82,
+      197,
+      105
+    ],
+    [
+      84,
+      197,
+      104
+    ],
+    [
+      86,
+      198,
+      103
+    ],
+    [
+      88,
+      199,
+      101
+    ],
+    [
+      90,
+      200,
+      100
+    ],
+    [
+      92,
+      200,
+      99
+    ],
+    [
+      94,
+      201,
+      98
+    ],
+    [
+      96,
+      202,
+      96
+    ],
+    [
+      99,
+      203,
+      95
+    ],
+    [
+      101,
+      203,
+      94
+    ],
+    [
+      103,
+      204,
+      92
+    ],
+    [
+      105,
+      205,
+      91
+    ],
+    [
+      108,
+      205,
+      90
+    ],
+    [
+      110,
+      206,
+      88
+    ],
+    [
+      112,
+      207,
+      87
+    ],
+    [
+      115,
+      208,
+      86
+    ],
+    [
+      117,
+      208,
+      84
+    ],
+    [
+      119,
+      209,
+      83
+    ],
+    [
+      122,
+      209,
+      81
+    ],
+    [
+      124,
+      210,
+      80
+    ],
+    [
+      127,
+      211,
+      78
+    ],
+    [
+      129,
+      211,
+      77
+    ],
+    [
+      132,
+      212,
+      75
+    ],
+    [
+      134,
+      213,
+      73
+    ],
+    [
+      137,
+      213,
+      72
+    ],
+    [
+      139,
+      214,
+      70
+    ],
+    [
+      142,
+      214,
+      69
+    ],
+    [
+      144,
+      215,
+      67
+    ],
+    [
+      147,
+      215,
+      65
+    ],
+    [
+      149,
+      216,
+      64
+    ],
+    [
+      152,
+      216,
+      62
+    ],
+    [
+      155,
+      217,
+      60
+    ],
+    [
+      157,
+      217,
+      59
+    ],
+    [
+      160,
+      218,
+      57
+    ],
+    [
+      162,
+      218,
+      55
+    ],
+    [
+      165,
+      219,
+      54
+    ],
+    [
+      168,
+      219,
+      52
+    ],
+    [
+      170,
+      220,
+      50
+    ],
+    [
+      173,
+      220,
+      48
+    ],
+    [
+      176,
+      221,
+      47
+    ],
+    [
+      178,
+      221,
+      45
+    ],
+    [
+      181,
+      222,
+      43
+    ],
+    [
+      184,
+      222,
+      41
+    ],
+    [
+      186,
+      222,
+      40
+    ],
+    [
+      189,
+      223,
+      38
+    ],
+    [
+      192,
+      223,
+      37
+    ],
+    [
+      194,
+      223,
+      35
+    ],
+    [
+      197,
+      224,
+      33
+    ],
+    [
+      200,
+      224,
+      32
+    ],
+    [
+      202,
+      225,
+      31
+    ],
+    [
+      205,
+      225,
+      29
+    ],
+    [
+      208,
+      225,
+      28
+    ],
+    [
+      210,
+      226,
+      27
+    ],
+    [
+      213,
+      226,
+      26
+    ],
+    [
+      216,
+      226,
+      25
+    ],
+    [
+      218,
+      227,
+      25
+    ],
+    [
+      221,
+      227,
+      24
+    ],
+    [
+      223,
+      227,
+      24
+    ],
+    [
+      226,
+      228,
+      24
+    ],
+    [
+      229,
+      228,
+      25
+    ],
+    [
+      231,
+      228,
+      25
+    ],
+    [
+      234,
+      229,
+      26
+    ],
+    [
+      236,
+      229,
+      27
+    ],
+    [
+      239,
+      229,
+      28
+    ],
+    [
+      241,
+      229,
+      29
+    ],
+    [
+      244,
+      230,
+      30
+    ],
+    [
+      246,
+      230,
+      32
+    ],
+    [
+      248,
+      230,
+      33
+    ],
+    [
+      251,
+      231,
+      35
+    ],
+    [
+      253,
+      231,
+      37
+    ]
+  ]
+}
