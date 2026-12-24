@@ -46,7 +46,7 @@ export type Camera = {
   parallel: boolean
 }
 export type Style = {
-  mode: 'Surface' | 'Mesh' | 'Wire' | 'Temperature'
+  mode: 'Surface' | 'Interfaces' | 'Mesh' | 'Wire' | 'Temperature'
   shells?: Record<string, import('./caps').Shell[]>
   masks?: Record<string, number[]>
   muted?: string[]

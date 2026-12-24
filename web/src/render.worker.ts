@@ -217,7 +217,7 @@ function displayCaps(next: Style) {
   const p = next.plane
   const enabled = p && !p.open && next.visible && next.mode !== 'Wire'
   const key = enabled
-    ? JSON.stringify([p.normal, p.offset, p.flip, next.shells, next.muted, next.edges])
+    ? JSON.stringify([p.normal, p.offset, p.flip, next.shells, next.muted, next.edges, next.mode])
     : ''
   if (key === capKey) return
   capKey = key
@@ -233,7 +233,7 @@ function displayCaps(next: Style) {
       const shells = next.shells?.[b.m.build!]
       if (!shells) throw Error('Missing shell membership')
       for (const part of sectionFill(b.xyz, b.tri, b.faces, shells, p)) {
-        const tone = part.domain % 3,
+        const tone = next.mode === 'Surface' ? 0 : part.domain % 3,
           k = i + '-' + tone + '-' + part.alpha
         const color = i
           ? [0.38, 0.72, 0.78]
@@ -244,7 +244,7 @@ function displayCaps(next: Style) {
             ][tone]
         if (!groups.has(k)) groups.set(k, { color, alpha: part.alpha, parts: [] })
         groups.get(k)!.parts.push(part)
-        if (next.edges) {
+        if (next.edges && next.mode !== 'Surface') {
           const rim = 'edge-' + part.alpha
           if (!groups.has(rim)) groups.set(rim, { color: [0.28, 0.2, 0.17], alpha: part.alpha, parts: [] })
           groups.get(rim)!.parts.push(part)
@@ -288,7 +288,7 @@ function displayCaps(next: Style) {
 }
 function display(next: Style, selected: number[]) {
   if (!scene) return
-  const key = (next.hidden?.join() ?? '') + (next.opacity ? JSON.stringify(next.opacity) : '')
+  const key = JSON.stringify([next.hidden, next.invisibleCurves, next.opacity])
   const visibilityChanged = scene.m.cad && key !== hiddenKey
   if (!style || visibilityChanged) for (const a of transparent.values()) a.actor.setVisibility(0)
   if (visibilityChanged) {
@@ -390,7 +390,10 @@ function display(next: Style, selected: number[]) {
   }
   mark.prop.setRepresentation(field ? 1 : 2)
   mark.actor.setVisibility(+(next.visible && selection.length > 0))
-  for (const a of transparent.values()) a.prop.setRepresentation(next.mode === 'Wire' ? 1 : 2)
+  for (const a of transparent.values()) {
+    a.prop.setRepresentation(next.mode === 'Wire' ? 1 : 2)
+    a.prop.setEdgeVisibility(+(next.mode === 'Mesh'))
+  }
   contextVisible = false
   for (const [i, context] of surfaces.slice(1).entries()) {
     const mask = next.masks?.[context.m.build]

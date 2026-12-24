@@ -244,6 +244,19 @@
           "title": "Scale",
           "type": "number"
         },
+        "smooth": {
+          "additionalProperties": {
+            "items": {
+              "items": {
+                "type": "integer"
+              },
+              "type": "array"
+            },
+            "type": "array"
+          },
+          "title": "Smooth",
+          "type": "object"
+        },
         "target": {
           "pattern": "^[a-f0-9]{32}$",
           "title": "Target",

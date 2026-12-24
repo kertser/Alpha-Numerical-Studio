@@ -21,7 +21,7 @@ export function visibilityOf(build: CadBuild, mask: Mask, appearance: Appearance
   for (const [id, objects] of owners) if (objects.every((o) => off.has(o))) absent.add(id)
   const hidden: number[] = [],
     opacity: Record<number, number> = {}
-  const removed = new Set(mask.boundary)
+  const removed = new Set(build.dimension === 3 ? mask.boundary : [])
   for (const f of build.dimension === 3 ? boundary : domain) {
     const neighbors = build.dimension === 3 ? f.up : [f.number]
     const visible = neighbors.filter((id) => !absent.has(id))
@@ -69,4 +69,37 @@ export function changeMask(
     domain: [...absent].filter((i) => !volumes.has(i) && !inherited.has(i)),
     boundary: mask.boundary.filter((i) => !faces.has(i)),
   }
+}
+
+// Project native incidence onto the displayed material envelope. A smooth pair
+// only suppresses a line when those exact two patches remain exposed.
+export function projection(build: CadBuild, mask: Mask, appearance: Appearance, inspect: boolean) {
+  const result = visibilityOf(build, mask, appearance)
+  const volume = build.dimension === 3
+  const excluded = new Set(result.hidden)
+  if (volume && !inspect) {
+    for (const face of build.entities.boundary) {
+      if (face.up.filter((d) => !result.absent.has(d)).length > 1) {
+        excluded.add(face.number)
+        delete result.opacity[face.number]
+      }
+    }
+  }
+  const curves = new Set<number>(volume ? [] : mask.boundary)
+  for (const edge of build.entities[volume ? 'edge' : 'boundary']) {
+    const faces = edge.up.filter((id) => !excluded.has(id))
+    if (edge.up.length && !faces.length) curves.add(edge.number)
+    if (
+      volume &&
+      !inspect &&
+      build.smooth?.[edge.number]?.some(
+        (pair) => pair.length === faces.length && pair.every((id) => faces.includes(id)),
+      )
+    )
+      curves.add(edge.number)
+  }
+  const invisiblePoints = build.entities.point
+    .filter((p) => p.up.length && p.up.every((e) => curves.has(e)))
+    .map((p) => p.number)
+  return { ...result, hidden: [...excluded], invisibleCurves: [...curves], invisiblePoints }
 }

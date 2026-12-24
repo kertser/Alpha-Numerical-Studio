@@ -63,7 +63,15 @@ import { boundsOf, Inspection, restoreInspection, type InspectionState } from '.
 import { composition } from './composition'
 import { ActivityStrip, ReviewDialog, DeleteFeature, type Activity } from './Engineering'
 import type { CadActivity } from '../../experiments/p2/contracts'
-import { visibilityOf, solid, clearMask, changeMask, type Mask, type Appearance } from './visibility'
+import {
+  projection,
+  visibilityOf,
+  solid,
+  clearMask,
+  changeMask,
+  type Mask,
+  type Appearance,
+} from './visibility'
 import './cad.css'
 
 type Level = NamedSelection['level']
@@ -216,19 +224,23 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
     fields = drafts[key] || {}
   const live = scene?.revision === base
   const locked = busy || !!attempt
-  const { hidden, absent, opacity } = useMemo(
+  const interfaces = style.mode === 'Interfaces' || style.mode === 'Wire' || style.mode === 'Mesh'
+  const { hidden, absent, opacity, invisibleCurves, invisiblePoints } = useMemo(
     () =>
       scene
-        ? visibilityOf(scene, currentMask, appearance)
-        : { hidden: [], absent: new Set<number>(), opacity: {} },
-    [scene, currentMask, appearance],
+        ? projection(scene, currentMask, appearance, interfaces)
+        : { hidden: [], absent: new Set<number>(), opacity: {}, invisibleCurves: [], invisiblePoints: [] },
+    [scene, currentMask, appearance, interfaces],
   )
   const masks = useMemo(
     () =>
       Object.fromEntries(
-        contexts.map((b) => [b.build, visibilityOf(b, savedMasks[b.build] || clearMask(), solid()).hidden]),
+        contexts.map((b) => [
+          b.build,
+          projection(b, savedMasks[b.build] || clearMask(), solid(), interfaces).hidden,
+        ]),
       ),
-    [contexts, savedMasks],
+    [contexts, savedMasks, interfaces],
   )
   const shells = useMemo(
     () =>
@@ -1303,7 +1315,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
             id,
             currentMask.object.includes(obj.number) ||
               obj.down.every((d) => absent.has(d)) ||
-              faces.every((x) => hidden.includes(x)),
+              faces.every((x) => currentMask.boundary.includes(x) && scene.dimension === 3),
           )
     }
   const states = new Map<string, string>()
@@ -1316,18 +1328,6 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
     setStyle((prev) => (prev.visible ? prev : { ...prev, visible: true }))
   }
   const excluded = new Set(hidden)
-  const invisibleCurves =
-    scene && hidden.length
-      ? scene.entities[scene.dimension === 3 ? 'edge' : 'boundary']
-          .filter((e) => e.up.length && e.up.every((f) => excluded.has(f)))
-          .map((e) => e.number)
-      : []
-  const invisiblePoints =
-    scene && hidden.length
-      ? scene.entities.point
-          .filter((e) => e.up.length && e.up.every((f) => invisibleCurves.includes(f)))
-          .map((e) => e.number)
-      : []
   function toggleVisibility(id: string) {
     if (!visibility.has(id))
       return issue('Build the feature or select an object in the current view first.')
@@ -2238,7 +2238,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
               </button>
               <button
                 disabled={
-                  !hidden.length &&
+                  !currentMask.boundary.length &&
                   !currentMask.object.length &&
                   !currentMask.domain.length &&
                   !muted.length &&
@@ -2723,9 +2723,11 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
       </p>
       <p>
         Section fills closed contours from the display tessellation. Use Open clip to see behind the cut.
-        Caps are never eligible for assignments. Drag the handle vertically or enter a signed distance along
-        the normal. Cut edges and the plane are never assignable. Views saves the camera and section. Click
-        a colored axis to face that direction, Shift for its opposite.
+        Surface shows exposed material. Interfaces exposes partition seams and interior faces for inspection
+        with transparency or through selection. Facets shows display triangles. Caps are never eligible for
+        assignments. Drag the handle vertically or enter a signed distance along the normal. Cut edges and
+        the plane are never assignable. Views saves the camera and section. Click a colored axis to face
+        that direction, Shift for its opposite.
       </p>
       <p>
         Build together compares two or three populated Cartesian 3D components in metres. Choose the active

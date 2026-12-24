@@ -545,6 +545,7 @@ class CadMetric(Record):
 
 
 class CadBuild(CadSource):
+    smooth: dict[str, list[list[int]]] = Field(default_factory=dict)
     dimension: Literal[2, 3]
     final: bool
     local: bool

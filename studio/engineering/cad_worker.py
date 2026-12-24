@@ -48,6 +48,44 @@ def entity(geo, ids, level, num):
                 up=geo.adj_up[level].get(num, []), down=geo.adj_down[level].get(num, []), measure=sig[6])
 
 
+def partition_edges(geo, entities):
+    """Display hints only. Compare incident surface tangent planes along each
+    fragmented curve. Never infer continuity from tessellation triangles."""
+    hints = {}
+    for edge in entities.get("edge", []):
+        faces = edge["up"]
+        if not faces or len(faces) > 8:
+            continue
+        number = edge["number"]
+        tag = geo.tag_of["edge"][number]
+        try:
+            if len(faces) == 1:
+                # Periodic parameter seam or degenerate curve of a closed face.
+                face = geo.tag_of["boundary"][faces[0]]
+                if sum(abs(t) == tag for _, t in gmsh.model.getBoundary(
+                        [(2, face)], combined=False, oriented=True)) == 2:
+                    hints[str(number)] = [[faces[0]]]
+                continue
+            groups = [entities["boundary"][i-1]["up"] for i in faces]
+            if all(g == groups[0] for g in groups):
+                continue  # preserve ordinary feature edges, including blends
+            lo, hi = gmsh.model.getParametrizationBounds(1, tag)
+            points = gmsh.model.getValue(1, tag, lo+(hi-lo)*np.array([.13, .37, .61, .87]))
+            normals = []
+            for i in faces:
+                face = geo.tag_of["boundary"][i]
+                uv = gmsh.model.getParametrization(2, face, points)
+                normals.append(gmsh.model.getNormal(face, uv).reshape(4, 3))
+            pairs = [[faces[i], faces[j]] for i in range(len(faces)) for j in range(i)
+                     if groups[i] != groups[j] and np.all(
+                         np.abs((normals[i]*normals[j]).sum(axis=1)) > 1-1e-12)]
+            if pairs:
+                hints[str(number)] = pairs
+        except Exception:
+            continue  # Uncertain continuity leaves the native edge available.
+    return hints
+
+
 def metric(dim, tag):
     """Native model coordinates. These optional readings never participate in identity."""
     out = dict(centroid=[], normal=[], radius=None)
@@ -238,6 +276,7 @@ def evaluate(state, cmd):
         build = digest([cmd["project"], cmd["base"], cmd["target"], topology, stamp, gmsh.__version__])
         info = dict(project=cmd["project"], component=ids[comp.tag], revision=cmd["base"], target=cmd["target"],
                     final=final, local=local, dimension=geo.sdim, unit=geo.unit, scale=geo.scale, prefix=stamp,
+                    smooth=partition_edges(geo, entities),
                     topology=topology, build=build, metrics=metrics, entities=entities, messages=geo.messages,
                     named={k: dict(level=l, numbers=nums) for k, (l, nums) in geo.named.items()},
                     frames={ids[t]: [list(v) for v in w["frame"]] for t, w in gb.wp_objects.items()},

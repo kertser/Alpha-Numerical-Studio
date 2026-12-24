@@ -170,3 +170,24 @@ def test_group_import_history(tmp_path):
         after = e.build()
         assert before["topology"] == after["topology"]
         assert after["imports"][0]["asset"] == digest(raw)+".step"
+
+
+def test_partition_hints_preserve_native_edges(tmp_path):
+    with Service.blank(tmp_path/"edges") as s:
+        e = Editor(s)
+        e.edit("component", dimension="3D")
+        e.insert("block")
+        e.insert("cylinder", x=".5", y=".5", z="-.4", r=".32", h="1.8")
+        shape = e.build()
+        edges = shape["entities"]["edge"]
+        assert len(edges) == 19
+        rims = [edge for edge in edges if len(edge["up"]) == 4]
+        assert len(rims) == 2
+        for rim in rims:
+            pairs = shape["smooth"][str(rim["number"])]
+            assert sorted(i for pair in pairs for i in pair) == sorted(rim["up"])
+        assert digest(shape["entities"]) == shape["topology"]
+        e.insert("cone", x=".5", y=".5", z="-.1", h="1.3")
+        triple = e.build()
+        assert len(triple["entities"]["object"]) == 3
+        assert digest(triple["entities"]) == triple["topology"]

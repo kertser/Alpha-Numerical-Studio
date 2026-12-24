@@ -48,7 +48,7 @@ export function restoreInspection(raw: unknown): InspectionState {
           typeof b.name !== 'string' ||
           b.name.length > 32 ||
           !Number.isSafeInteger(b.revision) ||
-          !['Surface', 'Mesh', 'Wire'].includes(b.mode) ||
+          !['Surface', 'Interfaces', 'Mesh', 'Wire'].includes(b.mode) ||
           typeof b.edges !== 'boolean' ||
           (b.section && !valid(b.section)) ||
           ![c.position, c.target, c.up].every(vector) ||

@@ -135,6 +135,7 @@ class View implements Renderer {
       this.style &&
       this.style.highlight === style.highlight &&
       this.style.hidden === style.hidden &&
+      this.style.invisibleCurves === style.invisibleCurves &&
       this.style.muted === style.muted &&
       this.style.masks === style.masks &&
       this.style.plane === style.plane &&
@@ -523,7 +524,8 @@ export function Viewport(props: Props) {
           onChange={(e) => change({ mode: e.target.value as Style['mode'] })}
         >
           <option>Surface</option>
-          <option>Mesh</option>
+          {props.cad && <option>Interfaces</option>}
+          <option value="Mesh">{props.cad ? 'Facets' : 'Mesh'}</option>
           <option>Wire</option>
           {record && <option>Temperature</option>}
         </select>

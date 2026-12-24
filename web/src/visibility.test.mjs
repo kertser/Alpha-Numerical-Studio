@@ -47,3 +47,35 @@ test('object contribution and domain overrides preserve the last visible neighbo
     }
   }
 })
+
+import { projection } from './visibility.ts'
+test('only the exposed pair can suppress an imprint, including on curved walls', () => {
+  const shape = {
+    ...build,
+    smooth: {
+      1: [
+        [3, 8],
+        [7, 9],
+      ],
+      2: [[9]],
+    },
+    entities: {
+      ...build.entities,
+      edge: [
+        { number: 1, up: [3, 7, 8, 9] },
+        { number: 2, up: [9] },
+      ],
+      point: [{ number: 1, up: [1, 2] }],
+    },
+  }
+  for (const object of [[1], [2]]) {
+    const mask = { ...clearMask(), object }
+    const envelope = projection(shape, mask, solid(), false)
+    assert.deepEqual(envelope.invisibleCurves, [1, 2])
+    assert.deepEqual(envelope.invisiblePoints, [1])
+    assert.ok(!projection(shape, mask, solid(), true).invisibleCurves.includes(1))
+  }
+  const bore = projection(shape, { ...clearMask(), domain: [2, 3, 4] }, solid(), false)
+  assert.ok(!bore.hidden.includes(9))
+  assert.ok(!bore.invisibleCurves.includes(1))
+})

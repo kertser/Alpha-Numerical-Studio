@@ -904,6 +904,7 @@ export interface CadBuild {
   project: Project28;
   revision: Revision7;
   scale: Scale1;
+  smooth?: Smooth;
   target: Target2;
   topology: Topology2;
   unit: Unit4;
@@ -946,6 +947,9 @@ export interface Named {
 export interface CadGroup {
   level: Level4;
   numbers: Numbers1;
+}
+export interface Smooth {
+  [k: string]: number[][];
 }
 export interface CadLibrary {
   fields: Fields2;
