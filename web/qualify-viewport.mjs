@@ -1,6 +1,6 @@
 // Drive only visible Studio controls. Project native coordinates into the real canvas at each DPI.
 import { chromium } from 'playwright'
-import { mkdirSync, existsSync, writeFileSync } from 'node:fs'
+import { mkdirSync, existsSync, writeFileSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import assert from 'node:assert/strict'
 import { start, localPage } from './launch.mjs'
@@ -170,37 +170,93 @@ try {
     await settle()
     await shot('hidden')
     const first = last
+    if (!baseline) {
+      await page.locator('canvas[data-curves="12"]').waitFor()
+      await page.getByLabel('Representation').selectOption('Interfaces')
+      await page.locator('canvas[data-curves="15"]').waitFor()
+      await shot('interfaces')
+      await page.getByLabel('Representation').selectOption('Surface')
+      await page.locator('canvas[data-curves="12"]').waitFor()
+      check(report.builds.length === 1, 'Interface inspection restores seams without a native build')
+      const exportFile = page.waitForEvent('download')
+      await button('Export CSV').click()
+      const csv = readFileSync(await (await exportFile).path(), 'utf8')
+      assert.ok(
+        csv.includes(first.topology) &&
+          csv.includes('volume_m3') &&
+          csv.includes(first.entities.domain[0].measure.toString()),
+      )
+    }
+    const camera = await canvas.getAttribute('data-camera')
     assert.match(await cylinder.getAttribute('title'), /^Show /)
+    const completed = page.waitForResponse(
+      (r) => r.url().endsWith('/v1/command') && r.request().postDataJSON()?.op === 'construct',
+    )
     await page.keyboard.press('F8')
-    await page.waitForFunction(() => !document.querySelector('progress[aria-label="Native construction"]'))
+    await completed
     await settle()
     await built()
     assert.equal(report.builds.length, 2)
     assert.equal(first.topology, last.topology)
     await shot('rebuilt')
-    check((await cylinder.getAttribute('title')).startsWith(baseline ? 'Hide ' : 'Show '),
-      baseline ? 'Reproduced visibility reset after F8' : 'Hidden object retained through F8')
-    if (!baseline) await cylinder.click()
+    check(
+      (await cylinder.getAttribute('title')).startsWith(baseline ? 'Hide ' : 'Show '),
+      baseline ? 'Reproduced visibility reset after F8' : 'Hidden object retained through F8',
+    )
+    if (!baseline) {
+      assert.equal(camera, await canvas.getAttribute('data-camera'))
+      await cylinder.click()
+    }
     await tag('blk1').click()
     await tag('cyl1').click({ modifiers: ['Control'] })
     await page.locator('.chosenFeatures [data-command="geom.union"]').click()
     await edit('Add feature')
     await tag('uni1').click()
-    await insert('block', { x: '2' })
+    if (baseline) await insert('block', { x: '2' })
+    else {
+      await button('Create feature').click()
+      await menu('geom.block').click()
+      await page.locator('#cad-x').fill('2')
+      await edit('Add feature')
+    }
     const independent = tag('blk2')
     await independent.press('Alt+ArrowUp')
     if (!baseline) await saved()
     await shot('order')
-    check((await independent.getAttribute('draggable')) === String(!baseline),
-      baseline ? 'Reproduced disabled tree drag' : 'Primary tree drag available')
+    check(
+      (await independent.getAttribute('draggable')) === String(!baseline),
+      baseline ? 'Reproduced disabled tree drag' : 'Primary tree drag available',
+    )
+    if (!baseline) {
+      const mode = page.getByLabel('Geometry tree')
+      await mode.selectOption('History')
+      assert.deepEqual(
+        await page
+          .locator('[data-tag][draggable=true]')
+          .evaluateAll((nodes) => nodes.map((n) => n.dataset.tag)),
+        ['blk1', 'cyl1', 'blk2', 'uni1'],
+      )
+      await mode.selectOption('Composition')
+      assert.equal(await tag('uni1').getAttribute('aria-expanded'), 'true')
+      assert.equal(await tag('blk1').getAttribute('draggable'), 'false')
+      for (const cls of ['.top', '.menu', '.toolbar']) {
+        const fits = await page
+          .locator(cls)
+          .first()
+          .evaluate((el) => el.scrollWidth <= el.clientWidth + 1)
+        check(fits, cls + ' fits at ' + report.dpr + 'x')
+      }
+    }
     await independent.click()
     await tag('uni1').click({ modifiers: ['Control'] })
     assert.equal(await page.locator('.modelRow[data-active=true]').count(), 2)
     await tag('uni1').press('Delete')
     await settle()
     await shot('delete')
-    check((await page.getByRole('dialog').count()) === Number(!baseline),
-      baseline ? 'Reproduced missing group review' : 'Group confirmation available')
+    check(
+      (await page.getByRole('dialog').count()) === Number(!baseline),
+      baseline ? 'Reproduced missing group review' : 'Group confirmation available',
+    )
     if (!baseline) {
       await page.keyboard.press('Escape')
       await tag('uni1').press('Delete')

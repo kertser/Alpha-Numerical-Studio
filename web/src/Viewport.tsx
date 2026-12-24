@@ -417,9 +417,10 @@ export function Viewport(props: Props) {
   const mode = style.mode === 'Temperature' && record
   const values = loaded ? frame?.scalar : undefined
   const palette = values && transfer(values.palette, values.center, values.minimum, values.maximum)
-  const [centerText, enterCenter] = useState('')
+  const [centerText, enterCenter] = useState<string>()
   const editable = !!loaded && layer.revision === current
-  const pickable = editable && style.visible && style.mode !== 'Wire'
+  const pickable =
+    editable && style.visible && style.mode !== 'Wire' && (style.highlight !== 'curve' || style.edges)
   const ids = props.cad?.ids ?? (scene ? eligible(scene, filter) : [])
   function apply(hits: number[], intent: Intent = 'replace') {
     if (!editable || !scene) return
@@ -530,7 +531,7 @@ export function Viewport(props: Props) {
           <option>Surface</option>
           {props.cad && <option>Interfaces</option>}
           <option value="Mesh">{props.cad ? 'Facets' : 'Mesh'}</option>
-          <option>Wire</option>
+          <option value="Wire">{props.cad ? 'Facet wire' : 'Wire'}</option>
           {record && <option>Temperature</option>}
         </select>
         {mode && values && palette && (
@@ -541,7 +542,7 @@ export function Viewport(props: Props) {
               onChange={(e) => {
                 const name = e.target.value as Palette
                 const centerK = name === 'Blue–red' ? (values.minimum + values.maximum) / 2 : undefined
-                enterCenter(centerK === undefined ? '' : String(centerK))
+                enterCenter(undefined)
                 change({ palette: name, centerK })
               }}
             >
@@ -559,7 +560,7 @@ export function Viewport(props: Props) {
                   type="number"
                   step="any"
                   className="colorCenter"
-                  value={centerText || String(values.center)}
+                  value={centerText ?? String(values.center)}
                   aria-invalid={
                     !!centerText && !(+centerText > values.minimum && +centerText < values.maximum)
                   }
@@ -568,7 +569,7 @@ export function Viewport(props: Props) {
                     enterCenter(t)
                     if (t && +t > values.minimum && +t < values.maximum) change({ centerK: +t })
                   }}
-                  onBlur={() => enterCenter('')}
+                  onBlur={() => enterCenter(undefined)}
                 />
               </label>
             )}
@@ -716,6 +717,7 @@ export function Viewport(props: Props) {
           data-camera={JSON.stringify(frame?.camera)}
           data-draws={frame?.draws}
           data-highlights={frame?.highlights}
+          data-curves={frame?.curveCount}
           data-render-ms={frame?.ms}
           data-pixels={frame?.pixels.join('x')}
           data-disk={JSON.stringify(frame?.disk)}

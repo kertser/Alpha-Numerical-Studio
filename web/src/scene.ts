@@ -91,6 +91,7 @@ export type Frame = {
   png?: Blob
   pixels: number[]
   highlights: number
+  curveCount?: number
   cap?: { areas: number[]; fallback: boolean }
   draws: number
 }

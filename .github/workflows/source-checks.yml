@@ -177,15 +177,6 @@ jobs:
           npm ci --ignore-scripts --no-audit --no-fund
           npm test
           npm run build
-      - name: Replay owner CAD interactions with sandboxed Chrome
-        env:
-          STUDIO_SYSTEM_CHROME: '1'
-          STUDIO_BASELINE: '1'
-          STUDIO_CASE: owner
-        run: |
-          mkdir -m 700 -p local-data
-          git rev-parse HEAD > local-data/revision.txt
-          xvfb-run -a node --experimental-strip-types web/qualify-viewport.mjs "$PWD/local-data/owner" local-data/replay 1
       - name: Install checksum-pinned Elmer
         env:
           ALPHA_NUMERICAL_OFFLINE: '0'
@@ -194,6 +185,41 @@ jobs:
         run: python -m pytest -q experiments/p3b1 tests/test_selection_provenance.py tests/test_step_import.py
       - name: Exercise supervised execution, recovery and scientific checks offline
         run: python -m pytest -q experiments/p2/test_jobs.py tests/qualification/test_busbar.py --junitxml=jobs.xml
+      - name: Verify native projection on overlaps and a true bore
+        run: python -m experiments.p3b1.qualify_display
+      - name: Check out the reviewed CAD application for comparison
+        if: github.event.pull_request.number == 20
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          ref: 2c920ecf98fa5f4df0ed70cf80f0d5e29826d73e
+          path: local-data/reviewed
+          persist-credentials: false
+      - name: Capture the four owner observations before replaying the candidate
+        if: github.event.pull_request.number == 20
+        working-directory: local-data/reviewed
+        env:
+          STUDIO_SYSTEM_CHROME: '1'
+          STUDIO_BASELINE: '1'
+          STUDIO_CASE: owner
+        run: |
+          mkdir -p -m 700 local-data
+          (cd web && npm ci --ignore-scripts --no-audit --no-fund && npm run build)
+          for scale in 1 2; do
+            xvfb-run -a node --experimental-strip-types "$GITHUB_WORKSPACE/web/qualify-viewport.mjs" \
+              "$PWD/local-data/before-$scale" "$GITHUB_WORKSPACE/local-data/replay/before-$scale" "$scale"
+          done
+      - name: Replay CAD interactions with sandboxed Chrome
+        env:
+          STUDIO_SYSTEM_CHROME: '1'
+        run: |
+          mkdir -m 700 -p local-data
+          git rev-parse HEAD > local-data/revision.txt
+          for scenario in owner:1 owner:2 tree:1 tree:2 sections:1 pipe:1; do
+            name=${scenario%:*}
+            scale=${scenario#*:}
+            STUDIO_CASE="$name" xvfb-run -a node --experimental-strip-types web/qualify-viewport.mjs \
+              "$PWD/local-data/$name-$scale" "local-data/replay/$name-$scale" "$scale"
+          done
       - name: Retain engineering test results
         if: always()
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0

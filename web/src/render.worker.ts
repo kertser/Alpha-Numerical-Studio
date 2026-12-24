@@ -121,6 +121,7 @@ function poly(indices: Int32Array, n: number, coordinates = points) {
   else mesh.setPolys(cells)
   return mesh
 }
+let curveCount = 0
 let hiddenKey = '',
   activeFaces: Int32Array,
   activeLines: Int32Array,
@@ -296,8 +297,10 @@ function display(next: Style, selected: number[]) {
   if (visibilityChanged) {
     hiddenKey = key
     const excluded = new Set(next.hidden)
-    activeFaces = scene.faces.filter((id) => !excluded.has(id))
-    activeTri = scene.tri.filter((_, i) => !excluded.has(scene!.faces[Math.floor(i / 3)]))
+    activeFaces = excluded.size ? scene.faces.filter((id) => !excluded.has(id)) : scene.faces
+    activeTri = excluded.size
+      ? scene.tri.filter((_, i) => !excluded.has(scene!.faces[Math.floor(i / 3)]))
+      : scene.tri
     const start = owned.length
     // Empty vtkCellArrays must never be uploaded. Keep the last input dormant.
     const alpha = next.opacity || {}
@@ -323,8 +326,11 @@ function display(next: Style, selected: number[]) {
       a.actor.setVisibility(1)
     }
     const absent = new Set(next.invisibleCurves)
-    activeCurves = scene.curves!.filter((id) => !absent.has(id))
-    activeLines = scene.lines.filter((_, i) => !absent.has(scene!.curves![i >> 1]))
+    activeCurves = absent.size ? scene.curves!.filter((id) => !absent.has(id)) : scene.curves!
+    curveCount = new Set(activeCurves).size
+    activeLines = absent.size
+      ? scene.lines.filter((_, i) => !absent.has(scene!.curves![i >> 1]))
+      : scene.lines
     if (activeLines.length) edges.mapper.setInputData(poly(activeLines, 2))
     for (const obj of owned.splice(start).reverse()) obj.$delete()
   }
@@ -687,6 +693,7 @@ async function update(data: any) {
     scalar,
     draws: ++draws,
     highlights: selection.length,
+    curveCount: scene.m.cad ? curveCount : undefined,
   }
   self.postMessage({ frame, picks, manifest: data.raw ? scene.m : undefined })
 }
