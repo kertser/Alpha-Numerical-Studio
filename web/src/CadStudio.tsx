@@ -76,7 +76,7 @@ import {
 import { capture, frameKey, reapply, type Preferences } from './viewState'
 import { DomainTable, Identifier } from './Measurements'
 import { tuple, quantity } from './measurements'
-import { presentation, defaults } from './numbers'
+import { presentation, defaults, settings } from './numbers'
 import { DisplayControls } from './Display'
 import './cad.css'
 
@@ -124,18 +124,44 @@ function viewIds(build: Build, level: Level, ids: number[]) {
 }
 
 export function CadStudio({ client, initial }: { client: Client; initial: CadSnapshot }) {
-  const [precision, setPrecision] = useState({ ...defaults, digits: 8 })
-  const { number: format } = useMemo(() => presentation(precision, []), [precision])
-  const numbers = (xs: number[]) => tuple(xs, format)
-  const [snap, setSnap] = useState(initial),
-    [focus, select] = useState(
-      initial.nodes.find((x) => x.kind === 'geometry')?.node || initial.nodes[0].node,
-    )
   const [journal, update] = useState<Journal>(() => ({
     book: restore(client.prefs.layout),
     past: [],
     future: [],
   }))
+  const previousDisplay = (
+    journal.book as {
+      cadDisplay?: {
+        active?: string
+        axes?: boolean
+        project: string
+        views: Record<string, Preferences>
+        muted: string[]
+        mode: Style['mode']
+        edges: boolean
+      }
+    }
+  ).cadDisplay
+  const stored = previousDisplay?.project === initial.project ? previousDisplay : undefined
+  const [views] = useState(() => ({
+    current:
+      stored?.views && typeof stored.views === 'object'
+        ? structuredClone(stored.views)
+        : ({} as Record<string, Preferences>),
+  }))
+  const [precision, setPrecision] = useState(() =>
+    journal.book.display ? settings(journal.book.display) : { ...defaults, digits: 8 },
+  )
+  const { number: format } = useMemo(() => presentation(precision, []), [precision])
+  const numbers = (xs: number[]) => tuple(xs, format)
+  const [snap, setSnap] = useState(initial),
+    [focus, select] = useState(() => {
+      const choices = initial.nodes.filter((n) => n.kind === 'geometry')
+      return (
+        choices.find((n) => n.component === stored?.active)?.node ??
+        (choices.length === 1 ? choices[0].node : initial.nodes[0].node)
+      )
+    })
   const [active, setActive] = useState<Panel>('inspect')
   const [error, fail] = useState(''),
     [logs, log] = useState<string[]>([]),
@@ -170,21 +196,6 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
   const [contexts, compare] = useState<Build[]>([])
   const [savedMasks, mask] = useState<Record<string, Mask>>({})
   const appearances = useRef<Record<string, Appearance>>({})
-  const previousDisplay = (
-    journal.book as {
-      cadDisplay?: {
-        project: string
-        views: Record<string, Preferences>
-        muted: string[]
-        mode: Style['mode']
-        edges: boolean
-      }
-    }
-  ).cadDisplay
-  const stored = previousDisplay?.project === initial.project ? previousDisplay : undefined
-  const views = useRef<Record<string, Preferences>>(
-    stored?.views && typeof stored.views === 'object' ? structuredClone(stored.views) : {},
-  )
   const [muted, mute] = useState<string[]>(() =>
     Array.isArray(stored?.muted)
       ? stored.muted.filter((id) => initial.nodes.some((n) => n.node === id && n.kind === 'component'))
@@ -222,7 +233,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
       stored &&
       ['Surface', 'Interfaces', 'Mesh', 'Wire'].includes(stored.mode) &&
       typeof stored.edges === 'boolean'
-        ? { ...initialStyle, mode: stored.mode, edges: stored.edges }
+        ? { ...initialStyle, mode: stored.mode, edges: stored.edges, axes: stored.axes !== false }
         : initialStyle,
     ),
     [level, setLevel] = useState<Level>('boundary')
@@ -515,7 +526,12 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
   useEffect(() => {
     const id = setTimeout(() => {
       const { cadDisplay: _, ...layout } = book as typeof book & { cadDisplay?: unknown }
-      const common = { ...layout, inspection, cad: { folded, automatic: auto, sequence: !logical } }
+      const common = {
+        ...layout,
+        display: precision,
+        inspection,
+        cad: { folded, automatic: auto, sequence: !logical },
+      }
       const activeViews = Object.fromEntries(
         Object.entries(views.current).filter(([k]) =>
           snap.nodes.some((n) => n.kind === 'component' && n.node === k),
@@ -525,6 +541,8 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
         ...common,
         cadDisplay: {
           project: initial.project,
+          active: scene?.component ?? geom?.component,
+          axes: style.axes,
           views: activeViews,
           muted,
           mode: style.mode,
@@ -539,7 +557,21 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
       client.save(undefined, fits ? payload : JSON.stringify(common)).catch(issue)
     }, 400)
     return () => clearTimeout(id)
-  }, [book, folded, auto, logical, inspection, scene, currentMask, appearance, muted, style, snap])
+  }, [
+    book,
+    folded,
+    auto,
+    logical,
+    inspection,
+    scene,
+    currentMask,
+    appearance,
+    muted,
+    style,
+    snap,
+    precision,
+    geom,
+  ])
   async function refresh(next?: string, committed = false, confirmed = false) {
     const s = await client.query<CadSnapshot>({ op: 'snapshot' })
     if (s.revision !== base && !committed && (Object.keys(drafts).length || rows !== undefined)) {
@@ -764,7 +796,13 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
       const problems: string[] = []
       const restoreView = (result: Build) => {
         const saved =
-          views.current[frameKey(result)] ?? (!result.local ? views.current[result.component] : undefined)
+          views.current[frameKey(result)] ??
+          (!result.local
+            ? (views.current[result.component] ??
+              (scene?.component === result.component && !scene.local
+                ? views.current[frameKey(scene)]
+                : undefined))
+            : undefined)
         const view = reapply(result, saved)
         problems.push(...view.unresolved.map((item) => label(result.component) + ' · ' + item))
         return view
