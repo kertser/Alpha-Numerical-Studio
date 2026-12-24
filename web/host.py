@@ -3,8 +3,10 @@ from __future__ import annotations
 
 import argparse
 import gzip
+import io
 import os
 import re
+import socket
 import sys
 import tempfile
 import threading
@@ -71,7 +73,34 @@ def reference(service, request):
     return dict(page=page, anchor=anchor, text=text.split("\n[#", 1)[0].strip()[:12000])
 
 
+class ResponseWriter(io.BufferedIOBase):
+    """Unbuffered HTTP writes isolated from native changes to SIGPIPE."""
+
+    def __init__(self, connection):
+        self.connection = connection
+
+    def writable(self):
+        return True
+
+    def write(self, data):
+        # After CAD initialization a closed peer can kill the whole process.
+        # Suppress the signal on this send only, including headers and API data.
+        self.connection.sendall(data, socket.MSG_NOSIGNAL)
+        return memoryview(data).nbytes
+
+
 class StaticHandler(local.Handler):
+    def setup(self):
+        super().setup()
+        if hasattr(socket, "MSG_NOSIGNAL"):
+            self.wfile = ResponseWriter(self.connection)
+
+    def handle(self):
+        try:
+            super().handle()
+        except (BrokenPipeError, ConnectionResetError):
+            self.close_connection = True
+
     def do_GET(self):
         host = self.server
         if (self.headers.get_all("Host") != [host.authority]

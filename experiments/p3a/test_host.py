@@ -141,3 +141,30 @@ def test_wasm_write_survives_slow_reader(tmp_path):
         finally:
             host.shutdown()
             thread.join()
+
+
+def test_abandoned_browser_request_does_not_terminate_host():
+    # Native libraries can reset Python's SIGPIPE disposition while building
+    # CAD. Model it in an isolated process with deterministic peer shutdown.
+    import socket
+    import subprocess
+    import sys
+
+    if not hasattr(socket, "MSG_NOSIGNAL"):
+        pytest.skip("Linux host signal handling")
+    result = subprocess.run([sys.executable, "-c", """
+import signal
+import socket
+from types import SimpleNamespace
+from web.host import StaticHandler
+signal.signal(signal.SIGPIPE, signal.SIG_DFL)
+host = SimpleNamespace(authority="127.0.0.1:8765", origin="http://127.0.0.1:8765",
+                       assets={"/index.html": b"shell"})
+for request in (b"GET /", b"POST /v1/command"):
+    client, server = socket.socketpair()
+    client.sendall(request + b" HTTP/1.0\\r\\nHost: 127.0.0.1:8765\\r\\n\\r\\n")
+    client.close()
+    StaticHandler(server, ("127.0.0.1", 8765), host)
+    server.close()
+"""], timeout=30)
+    assert result.returncode == 0
