@@ -1109,6 +1109,10 @@
     align-items: center;
     gap: 9px;
   }
+  .cadField .formula > .computed {
+    grid-column: 2;
+    margin-top: 0;
+  }
   .cadField .formula .fx {
     right: calc(31% + 11px);
   }
@@ -1125,5 +1129,31 @@
   }
   .cad .toolbar button {
     padding: 4px;
+  }
+}
+
+.cadStart.building {
+  width: min(340px, 90%);
+}
+.cadStart.building h2 {
+  color: var(--ink);
+  margin-bottom: 6px;
+}
+.cadStart.building p {
+  margin: 0 0 16px;
+  overflow-wrap: anywhere;
+}
+.cadStart.building progress {
+  width: 100%;
+  accent-color: var(--teal);
+  height: 7px;
+}
+.cadStart.building button {
+  margin-top: 12px;
+  color: var(--teal);
+}
+@media (prefers-reduced-motion: reduce) {
+  .taskStrip svg {
+    animation: none;
   }
 }

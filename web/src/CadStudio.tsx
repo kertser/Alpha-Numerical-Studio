@@ -1832,102 +1832,111 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
   )
   const measured =
     measuring && live && picked.length === 2 ? picked.map((i) => scene!.entities.point[i - 1].bounds) : null
-  const view = !scene ? (
-    <div className="cadStart">
-      <Boxes />
-      <h2>{geom ? 'Construct geometry' : 'Start a model'}</h2>
-      {geom ? (
-        <>
-          <p>Add features in Properties, then build a step or the complete sequence.</p>
-          <button onClick={() => go(geom.node)}>Open {geom.label}</button>
-        </>
-      ) : (
-        blank
-      )}
-    </div>
-  ) : (
-    <Viewport
-      client={client}
-      layer={{
-        project: scene.project,
-        revision: scene.revision,
-        run: null,
-        source: null,
-        artifact: null,
-        build: scene.build,
-        component: scene.component,
-        topology: scene.topology,
-        packet: scene.packet,
-      }}
-      current={base}
-      selected={preview ? facesFor(operands('input')) : highlighted.length ? highlighted : visual}
-      epoch={epoch}
-      onScene={() => {}}
-      onPick={() => {}}
-      inspectOwner={go}
-      describeOwner={label}
-      camera={camera}
-      setCamera={(v) => {
-        camera.current = v
-      }}
-      style={{
-        ...style,
-        highlight: highlighted.length ? 'face' : highlight,
-        hidden,
-        toolFaces: preview ? facesFor(operands('tools')) : undefined,
-      }}
-      setStyle={setStyle}
-      geometry={() => build(geom?.node)}
-      cad={{
-        commands: viewCommand,
-        levels: Object.keys(scene.entities),
-        filter: (l) => set(l as Level),
-        measuring,
-        measure: () => {
-          set('point')
-          measure(!measuring)
-        },
-        measurement: measured
-          ? 'Distance · ' +
-            format(Math.hypot(...[0, 1, 2].map((i) => measured[0][i] - measured[1][i]))) +
-            ' ' +
-            scene.unit
-          : measuring
-            ? 'Choose two native vertices'
-            : '',
-        prepare,
-        menu: (x, y) => menu({ x, y, title: 'Geometry view', viewport: true }),
-        operand: role === 'tools' ? 'Subtract' : role ? 'Add input' : '',
-        preview: preview
-          ? 'Input preview · ' + label(scene.target)
-          : !scene.final
-            ? 'Intermediate · ' + label(scene.target)
-            : undefined,
-        through,
-        ids: items.map((x) => x.number),
-        selectedCount: picked.length,
-        cycle,
-        pick: hit,
-        hint: (hits, intent) => {
-          const [id] = resolveHits(hits)
-          if (!id) return ''
-          const action =
-            intent === 'toggle'
-              ? picked.includes(id)
-                ? 'Remove'
-                : 'Add'
-              : intent === 'add'
-                ? 'Add'
-                : 'Select'
-          return action + ' ' + level + ' ' + id + ' · ' + items[id - 1].owners.map(label).join(', ')
-        },
-        apply: (ids, intent) => set(level, combine(picked, ids, intent)),
-        open: () => activate('jobs'),
-        level,
-        local: scene.dimension === 2,
-      }}
-    />
-  )
+  const view =
+    !scene && attempt && task ? (
+      <div className="cadStart building">
+        <Boxes />
+        <h2>{task.operation}</h2>
+        <p>{task.pending ? 'Cancellation requested' : task.stage}</p>
+        <progress aria-label="Native construction" />
+        <button onClick={() => activate('messages')}>View diagnostics</button>
+      </div>
+    ) : !scene ? (
+      <div className="cadStart">
+        <Boxes />
+        <h2>{geom ? 'Construct geometry' : 'Start a model'}</h2>
+        {geom ? (
+          <>
+            <p>Add features in Properties, then build a step or the complete sequence.</p>
+            <button onClick={() => go(geom.node)}>Open {geom.label}</button>
+          </>
+        ) : (
+          blank
+        )}
+      </div>
+    ) : (
+      <Viewport
+        client={client}
+        layer={{
+          project: scene.project,
+          revision: scene.revision,
+          run: null,
+          source: null,
+          artifact: null,
+          build: scene.build,
+          component: scene.component,
+          topology: scene.topology,
+          packet: scene.packet,
+        }}
+        current={base}
+        selected={preview ? facesFor(operands('input')) : highlighted.length ? highlighted : visual}
+        epoch={epoch}
+        onScene={() => {}}
+        onPick={() => {}}
+        inspectOwner={go}
+        describeOwner={label}
+        camera={camera}
+        setCamera={(v) => {
+          camera.current = v
+        }}
+        style={{
+          ...style,
+          highlight: highlighted.length ? 'face' : highlight,
+          hidden,
+          toolFaces: preview ? facesFor(operands('tools')) : undefined,
+        }}
+        setStyle={setStyle}
+        geometry={() => build(geom?.node)}
+        cad={{
+          commands: viewCommand,
+          levels: Object.keys(scene.entities),
+          filter: (l) => set(l as Level),
+          measuring,
+          measure: () => {
+            set('point')
+            measure(!measuring)
+          },
+          measurement: measured
+            ? 'Distance · ' +
+              format(Math.hypot(...[0, 1, 2].map((i) => measured[0][i] - measured[1][i]))) +
+              ' ' +
+              scene.unit
+            : measuring
+              ? 'Choose two native vertices'
+              : '',
+          prepare,
+          menu: (x, y) => menu({ x, y, title: 'Geometry view', viewport: true }),
+          operand: role === 'tools' ? 'Subtract' : role ? 'Add input' : '',
+          preview: preview
+            ? 'Input preview · ' + label(scene.target)
+            : !scene.final
+              ? 'Intermediate · ' + label(scene.target)
+              : undefined,
+          through,
+          ids: items.map((x) => x.number),
+          selectedCount: picked.length,
+          cycle,
+          pick: hit,
+          hint: (hits, intent) => {
+            const [id] = resolveHits(hits)
+            if (!id) return ''
+            const action =
+              intent === 'toggle'
+                ? picked.includes(id)
+                  ? 'Remove'
+                  : 'Add'
+                : intent === 'add'
+                  ? 'Add'
+                  : 'Select'
+            return action + ' ' + level + ' ' + id + ' · ' + items[id - 1].owners.map(label).join(', ')
+          },
+          apply: (ids, intent) => set(level, combine(picked, ids, intent)),
+          open: () => activate('jobs'),
+          level,
+          local: scene.dimension === 2,
+        }}
+      />
+    )
   const help = (
     <div className="pad">
       <h3>Feature history</h3>
