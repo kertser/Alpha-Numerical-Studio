@@ -1,0 +1,10 @@
+# P3B1 predeclared review checks
+
+Baseline 5858c3cac4dad921d5a9383ddb452a4482f75090. Scope is native geometry in SI and native geometry units. Test before promoting any parity row. Display tessellation is excluded from numerical comparisons.
+
+* A. Start with no component. Author the seven tutorial parameters and the ordered three-plane sequence through the same commands as the manual editor. Compare with a separate native tutorial build at 50 mm. Require identical domain, boundary, edge and point numbers, adjacency, object membership, native signatures, dependency edges within geometry, ordered features, sketch coordinates and plane frames. Compare floating bounds and SI measures with relative tolerance 1e-10 and absolute 1e-12. Check the three exposed contacts independently with the existing tutorial detector.
+* B. Cut a centred through-hole of radius 0.2 m through a 2 × 1 × 1 m block, translate and vary the width. Verify volume (width minus pi times radius squared) and translated bounds with the same tolerances. Inspect prefixes, swap independent features, reject invalid dependency order, test copy, delete, undo and lost or tied references. Failed builds must leave the last successful scene accessible. Test two-dimensional area separately.
+* C. Generate a two-body STEP with independent 10 mm cubes, import into mm geometry, expect two domains and 2e-6 cubic metres total with the above tolerances. Verify transform, repair record, byte equality and reopen. Reject missing, damaged or oversize input without replacing good geometry.
+* D. Keep P2 protocol 1 and all six widths unchanged. Re-run service, browser and native references. No claim of physical validation. Keep the deferred FULL durability latency gate.
+
+Record sample context and failures alongside successes. Check stale commands, replay, ownership, revoked or foreign access, resource bounds and restart. Report rendering, interaction, native evaluation, transfer, remote and sustained performance separately. Hardware and owner acceptance remain independent gates.
