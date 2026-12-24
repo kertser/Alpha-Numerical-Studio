@@ -1086,7 +1086,7 @@
   .cadForm > .pad {
     padding-inline: 10px;
   }
-  .modelRow button[data-tag] small,
+  .modelRow button[data-tag] small:not([data-operand]),
   .modelRow .gripIcon {
     display: none;
   }

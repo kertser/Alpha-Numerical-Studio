@@ -521,7 +521,7 @@ export function ModelTree({
               ) : (
                 !logical && n.editable && <GripVertical className="gripIcon" />
               )}
-              <small>
+              <small data-operand={relation || marks.get(id) || undefined}>
                 {reference ? '↗ ' : ''}
                 {marks.get(id) || relation || n.tag}
               </small>
