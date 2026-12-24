@@ -71,20 +71,22 @@ def check_native(path, data, volumes, count, rel):
                 assert before.signature(k, i) == rebuilt.signature(k, i)
     finally:
         project.discard_workdir(work)
-    return before
+    return before, source
 
 
-@pytest.mark.parametrize("case,ext,volumes,count,rel", [
+CASES = [
     ("cavities", "step", [4/3*math.pi*(125-2*.5**3)*1e-9], 3, 1e-6),
     ("void", "step", [992e-9], 12, 1e-9),
     ("apart", "iges", [64e-9, 64e-9], 12, 1e-6),
     ("touching", "iges", [64e-9, 64e-9], 11, 1e-6),
     ("void", "iges", [8e-9, 992e-9], 12, 1e-6),
-])
-def test_import_identity(tmp_path, case, ext, volumes, count, rel):
+]
+
+
+def verify(tmp_path, case, ext, volumes, count, rel):
     path = tmp_path / (case+"."+ext)
     raw = fixture(path, case)
-    native = check_native(path, raw, volumes, count, rel)
+    native, source = check_native(path, raw, volumes, count, rel)
     with Service.blank(tmp_path/"cad") as writer:
         e = Editor(writer)
         geom = e.edit("component", dimension="3D")
@@ -119,3 +121,20 @@ def test_import_identity(tmp_path, case, ext, volumes, count, rel):
             e.edit("configure", node=imp, fields=dict(heal=False))
             with pytest.raises(Error, match="unsupported-import-dimension"):
                 e.build()
+        if case == "touching":
+            assert native.count("edge") == 20 and native.count("point") == 12
+        return dict(case=case, format=ext, kernel=again["kernel"], imported=again["imports"][0],
+                    bytes=len(raw), expected_m3=volumes, relative_tolerance=rel,
+                    measured_m3=sorted(native.measure["domain"].values()),
+                    counts={k: len(v) for k, v in native.numbers.items()},
+                    signatures={k: digest([native.signature(k, n) for n in nums])
+                                for k, nums in native.numbers.items()},
+                    incidence=digest([native.adj_up, native.adj_down]), topology=again["topology"],
+                    assignments_after_relocation={tag: dict(numbers=record["entities"], checksum=digest(record))
+                                                  for tag, record in source.items()},
+                    unchanged_after_reopen={k: [r["number"] for r in v] for k, v in again["mappings"].items()})
+
+
+@pytest.mark.parametrize("case,ext,volumes,count,rel", CASES)
+def test_import_identity(tmp_path, case, ext, volumes, count, rel):
+    verify(tmp_path, case, ext, volumes, count, rel)
