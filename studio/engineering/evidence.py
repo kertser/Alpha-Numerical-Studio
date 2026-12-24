@@ -8,7 +8,7 @@ import numpy as np
 from studio.core import project
 from studio.core.results import Solution, topology_to_npz
 
-from .contracts import digest, require
+from .contracts import Evidence, digest, require
 from .domain import WIDTHS, geometry_at, inputs, topology
 
 FIELD = dict(field="T", unit="K", association="point", frame=0, step=0, configuration="undeformed",
@@ -102,6 +102,7 @@ def measure(folder, model, mesh, intent, work):
                  table=dict(columns=list(data), precision=6),
                  units={k: "mm" if k == "width_mm" else "K" for k in data})
     row["block"] = block
+    Evidence.model_validate(row)
     return row, blob
 
 

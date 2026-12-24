@@ -122,6 +122,12 @@ class Service(Workspace):
         agent = principal != "owner"
         model, ids = domain.model_at(state), state["ids"]
         scope = dict(project=self.project, revision=head)
+        if op == "revision":
+            _, historical = load(db, cmd.revision)
+            record = db.execute("SELECT decision FROM revisions WHERE rev=?", (cmd.revision,)).fetchone()
+            return dict(project=self.project, revision=cmd.revision, historical=cmd.revision != head,
+                        decision=decode(record["decision"]), ids=historical["ids"],
+                        model_hash=digest(historical), **domain.diagnose(domain.model_at(historical)))
         if op == "snapshot":
             nodes = [dict(node=ids[n.tag], tag=n.tag, label=n.label, kind=n.kind,
                           enabled=n.enabled, parent=ids[n.parent.tag] if n.parent else None) for n in model.root.walk()]
@@ -137,6 +143,8 @@ class Service(Workspace):
         if op == "geometry":
             return domain.faces(model, ids, self.project, head)
         if op == "preflight":
+            from importlib.resources import files
+            ledger = decode(files("studio.engineering").joinpath("ledger.json").read_bytes())
             facts = domain.inputs(model)
             geo, _ = domain.geometry_at(facts["wbb"]["si"])
             domain.remap(model, geo)
@@ -145,7 +153,7 @@ class Service(Workspace):
             except Error:
                 profile = None
             return dict(**scope, inputs=facts, solver=profile, available=profile is not None,
-                        qualification="preview", protocol=jobs.evidence.PROTOCOL)
+                        qualification="preview", capabilities=ledger, protocol=jobs.evidence.PROTOCOL)
         if op == "events":
             rows = db.execute("SELECT * FROM events ORDER BY seq").fetchall()
             require(rows[0]["seq"]-1 <= cmd.after <= rows[-1]["seq"], "snapshot-required")

@@ -108,6 +108,11 @@ class Request(Record):
     project: Id
 
 
+class History(Request):
+    op: Literal["revision"]
+    revision: Revision
+
+
 class Snapshot(Request):
     op: Literal["snapshot"]
 
@@ -181,7 +186,7 @@ class Events(Request):
     after: Annotated[int, Field(ge=0, le=2**53 - 1)]
 
 
-COMMAND = TypeAdapter(Annotated[Union[Snapshot, Read, Describe, Preview, Commit, Undo,
+COMMAND = TypeAdapter(Annotated[Union[History, Snapshot, Read, Describe, Preview, Commit, Undo,
                                       Decide, Submit, Stop, Query, Evaluate, Events],
                                 Field(discriminator="op")])
 
@@ -199,3 +204,98 @@ def parse(data):
 class Artifact(Request):
     run: Id
     artifact: Hash
+
+
+class Event(Request):
+    seq: Revision
+    time: float
+    producer: Literal["owner", "worker", "agent"]
+    kind: Key
+    data: dict
+
+
+class Quantity(Record):
+    field: Literal["T"]
+    unit: Literal["K"]
+    association: Literal["point"]
+    frame: Literal[0]
+    step: Literal[0]
+    study: Literal["stationary"]
+    configuration: Literal["undeformed"]
+    selection: Literal["all domains"]
+    dtype: Literal["float64"]
+    components: Literal[1]
+
+
+class Source(Scope):
+    study: Id
+    run: Id
+    attempt: Id
+    input_hash: Hash
+    artifact: Hash
+    field_hash: Hash
+    mesh_hash: Hash
+    quantity: Quantity
+
+
+class Values(Record):
+    width_mm: int
+    volume_mean: float
+    nodal_mean: float
+    maximum: float
+    minimum: float
+
+
+class Chart(Record):
+    x: Literal["width_mm"]
+    series: list[Literal["volume_mean", "nodal_mean", "maximum", "minimum"]]
+    scale: Literal["linear"]
+    interpolation: Literal["none"]
+
+
+class Table(Record):
+    columns: list[Literal["width_mm", "volume_mean", "nodal_mean", "maximum", "minimum"]]
+    precision: Annotated[int, Field(ge=1, le=17)]
+
+
+class ReportBlock(Record):
+    id: Id
+    revision: Revision
+    origin: Literal["simulation"]
+    source: Source
+    data: list[Values]
+    status: Literal["draft"]
+    caption: str
+    linked: Literal[True]
+    chart: Chart
+    table: Table
+    units: dict[str, Literal["mm", "K"]]
+
+
+class Claim(Record):
+    scope: str
+    supported: bool
+    evidence: Source
+    limits: str
+
+
+class Evidence(Record):
+    source: Source
+    values: Values
+    conditions: dict
+    mesh: dict
+    protocol: dict
+    execution: Literal["completed"]
+    returncode: Literal[0]
+    convergence: Literal["converged", "not converged"]
+    criteria: dict
+    diagnostics: list[str]
+    environment: dict
+    elapsed: float
+    checks: dict[str, bool]
+    verification: Literal["pass", "fail", "inconclusive"]
+    series: Literal["not evaluated"]
+    physical_validation: Literal["unknown"]
+    uncertainty: Literal["not quantified"]
+    claim: Claim
+    block: ReportBlock
