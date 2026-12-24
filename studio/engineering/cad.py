@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import base64
 import os
+import re
 import struct
 import subprocess
 import sys
@@ -22,6 +23,7 @@ def assets(db, state):
     for n in domain.model_at(state).root.walk():
         if n.kind == "geom.import":
             name = n.get("file")
+            require(re.fullmatch(r"[0-9a-f]{64}\.(step|stp|iges|igs|brep)", name), "asset-integrity")
             row = db.execute("SELECT data FROM assets WHERE name=?", (name,)).fetchone()
             require(row and digest(row[0]) == name.split(".")[0], "asset-integrity")
             blobs[name] = row[0]

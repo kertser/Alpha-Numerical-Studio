@@ -175,6 +175,8 @@ def bind(state, model, node, change, lookup):
     require(scene["prefix"] == prefix(model, ids, p, p.children.index(node)), "build-previous-feature")
     entities = [item for item in scene["entities"][level] if item["number"] in nums]
     require(len(entities) == len(nums), "missing-entity")
+    require(all(sum(1 for x in scene["entities"][level] if x["signature"][:7] == item["signature"][:7]) == 1
+                for item in entities), "ambiguous-selection")
     state["supports"][ref] = dict(source=source(scene), prefix=scene["prefix"], level=level, entities=entities)
 
 
