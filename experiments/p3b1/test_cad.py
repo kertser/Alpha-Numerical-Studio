@@ -169,3 +169,20 @@ def test_plane_selection(tmp_path):
         e.insert("circle", x="-0.5", r="0.1")
         right = e.build()["mappings"]["Right"][0]
         assert right["status"] == "remapped" and right["number"] != 4
+
+
+@pytest.mark.parametrize("kind", ["fillet3d", "chamfer3d"])
+def test_edge_guard(tmp_path, kind):
+    with Service.blank(tmp_path/"shape") as service:
+        e = Editor(service)
+        e.edit("component", dimension="3D")
+        part = e.insert("block")
+        prefix = e.build(part)
+        e.insert(kind, input=[part], edges="1", support=prefix["build"])
+        shape = e.build()
+        assert len(shape["entities"]["boundary"]) == 7
+        expected = .99+math.pi*.0025 if kind == "fillet3d" else .995
+        near(shape["entities"]["domain"][0]["measure"], expected)
+        e.edit("configure", node=part, fields={"w": "2"})
+        with pytest.raises(Error, match="rebind-required"):
+            e.build()

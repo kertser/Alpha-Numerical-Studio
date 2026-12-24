@@ -34,7 +34,7 @@ def visible(model, n):
         return {}
     sd = 2 if n.parent.kind == "geom.workplane" else space_dim(model.component_of(n))
     ctx = editing.property_context(model, n, sd, False)
-    return {p.key: p for p in n.type.props if p.key not in ("repair_tol", "edges")
+    return {p.key: p for p in n.type.props if p.key != "repair_tol"
             and not p.readonly and (not p.visible or p.visible(ctx))
             and (not p.enabled_if or p.enabled_if(ctx))}
 
@@ -128,7 +128,7 @@ def validate(model, db):
             elif key in ("xs", "ys"):
                 for token in re.split(r"[,;\s]+", val.strip()):
                     expression(token, values, dims, key, "LEN")
-            elif key == "points":
+            elif key == "points" or (key == "edges" and val):
                 require(re.fullmatch(r"[1-9]\d{0,4}(?:[ ,]+[1-9]\d{0,4})*", val), "point-list")
             elif key == "face":
                 require(0 < val <= 10000, "face-number")
@@ -165,6 +165,8 @@ def bind(state, model, node, change, lookup):
     ref = ids[node.tag]
     if node.kind in CORNERS:
         level, nums = "point", [int(v) for v in re.split("[ ,]+", node.get("points"))]
+    elif node.kind in ("geom.fillet3d", "geom.chamfer3d") and node.get("edges"):
+        level, nums = "edge", [int(v) for v in re.split("[ ,]+", node.get("edges"))]
     elif node.kind == "geom.workplane" and node.get("ptype") == "face":
         level, nums = "boundary", [node.get("face")]
     else:
@@ -175,6 +177,9 @@ def bind(state, model, node, change, lookup):
     require(scene["prefix"] == prefix(model, ids, p, p.children.index(node)), "build-previous-feature")
     entities = [item for item in scene["entities"][level] if item["number"] in nums]
     require(len(entities) == len(nums), "missing-entity")
+    if level == "edge":
+        allowed = {ids[tag] for tag in node.get("input")}
+        require(all(allowed.intersection(item["owners"]) for item in entities), "wrong-edge-input")
     require(all(sum(1 for x in scene["entities"][level] if x["signature"][:7] == item["signature"][:7]) == 1
                 for item in entities), "ambiguous-selection")
     state["supports"][ref] = dict(source=source(scene), prefix=scene["prefix"], level=level, entities=entities)

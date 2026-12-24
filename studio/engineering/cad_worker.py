@@ -67,17 +67,28 @@ def mapping(geo, ids, level, saved, current):
 class Builder(geometry.GeometryBuilder):
     def _build_feature(self, occ, f):
         self.failed = f
-        if f.kind in modeling.CORNERS or (f.kind == "geom.workplane" and f.get("ptype") == "face"):
+        if self.ids[f.tag] in self.state["supports"]:
             support = self.state["supports"][self.ids[f.tag]]
             require(support["prefix"] == modeling.prefix(self.model, self.ids, f.parent, f.parent.children.index(f)),
                     "rebind-required", feature=f.label)
             occ.synchronize()
-            if support["level"] == "boundary":
+            if support["level"] in ("boundary", "edge"):
                 # Same prefix ordering as the native face-plane builder.
                 current = self._number(list(self.objects))
+                level = support["level"]
                 for item in support["entities"]:
-                    sig = current.signature("boundary", item["number"])
+                    sig = current.signature(level, item["number"])
                     require(sig and sig[:7] == item["signature"][:7], "rebind-required", feature=f.label)
+                if level == "edge":
+                    # The native operator indexes the sorted OCC edges of just the input solids.
+                    # Map the verified global signature to that local ordering for this build only.
+                    volumes = [dt for tag in f.get("input") for dt in self.objects[tag] if dt[0] == 3]
+                    faces = gmsh.model.getBoundary(volumes, combined=False, oriented=False)
+                    tags = sorted({abs(t) for _, t in gmsh.model.getBoundary(faces, combined=False, oriented=False)})
+                    picks = [current.tag_of[level][item["number"]] for item in support["entities"]]
+                    require(set(picks) <= set(tags), "wrong-edge-input")
+                    original = f.get("edges")
+                    f.props["edges"] = " ".join(str(tags.index(t)+1) for t in picks)
             else:
                 # Native corner indices are ordered by local x,y over the sketch's faces only.
                 points = {p for dts in self.objects.values() for d, t in dts if d == 2
@@ -90,7 +101,11 @@ class Builder(geometry.GeometryBuilder):
                             item["signature"][:2], rtol=0, atol=1e-12), "rebind-required", feature=f.label)
         # The native Boolean APIs consume their arguments. Preserve originals by operating on copies.
         self.retain = f.kind in modeling.BOOLEANS and f.get("keep")
-        super()._build_feature(occ, f)
+        try:
+            super()._build_feature(occ, f)
+        finally:
+            if self.state["supports"].get(self.ids[f.tag], {}).get("level") == "edge":
+                f.props["edges"] = original
         if f.kind != "geom.boxsel":
             require(self.objects.get(f.tag), "empty-result", feature=f.label)
         require(sum(map(len, self.objects.values())) <= 512, "object-limit")
@@ -169,6 +184,8 @@ def evaluate(state, cmd):
         except Error:
             raise
         except Exception as exc:
+            if isinstance(exc.__cause__, Error):
+                raise exc.__cause__
             feature = gb.failed or target
             reason = str(exc)[:200] if not any(n.kind == "geom.import" for n in geom.walk()) else "Check CAD format, units, repair and solid closure"
             raise Error("geometry-failed", node=ids[feature.tag], feature=feature.label, reason=reason) from exc
