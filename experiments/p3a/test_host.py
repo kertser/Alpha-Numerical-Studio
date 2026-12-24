@@ -89,7 +89,9 @@ def test_owner_read_and_restore(server):
     prefs = dict(op="preferences", tab="a"*32)
     call(**prefs, layout='{"name":"Desk"}', sequence=3, view="draft")
     assert send(server, body=dict(**key, **prefs, sequence=2, view="late"), **auth)[0] == 400
-    assert json.loads(call(**prefs))["view"] == "draft"
+    restored = json.loads(call(**prefs))
+    assert restored["view"] == "draft" and not restored["forwarded"]
+    assert ["°C", 1, 273.15] in restored["temperatures"]
     assert json.loads(call(op="preferences", tab="b"*32))["view"] is None
     assert snap["model_hash"] == json.loads(call(op="snapshot"))["model_hash"]
 

@@ -191,6 +191,43 @@ async function shell() {
   await text('r3 · saved').waitFor()
   ok((await input().inputValue()) === '20[mV]', 'compensating undo restores protocol 1')
 }
+async function displayChecks() {
+  await ready()
+  await button('Studies').click()
+  await button('Open result').first().click()
+  await page.locator('.legend').waitFor()
+  await button('Volume mean').click()
+  const output = page.locator('output[data-raw]')
+  await output.waitFor()
+  const source = await output.getAttribute('data-raw')
+  await output.scrollIntoViewIfNeeded()
+  await shot('evaluation')
+  await button('Panels').click()
+  await page.getByLabel('Temperature', { exact: true }).selectOption('°C')
+  await page.getByLabel('Notation', { exact: true }).selectOption('engineering')
+  await page.getByLabel('Significant digits', { exact: true }).selectOption('5')
+  await shot('precision')
+  await button('Close').click()
+  ok(
+    (await output.getAttribute('data-raw')) === source &&
+      (await output.innerText()).includes('E0 °C') &&
+      (await page.locator('.legend').innerText()).includes('°C'),
+    'unit and notation change without mutating raw evaluation',
+  )
+  await wait(500)
+  await page.reload()
+  await input().waitFor()
+  await button('Panels').click()
+  ok(
+    (await page.getByLabel('Temperature', { exact: true }).inputValue()) === '°C',
+    'scientific display preferences persist',
+  )
+  await page.getByLabel('Temperature', { exact: true }).selectOption('K')
+  await page.getByLabel('Notation', { exact: true }).selectOption('auto')
+  await page.getByLabel('Significant digits', { exact: true }).selectOption('6')
+  await button('Close').click()
+  await wait(500)
+}
 async function workflow() {
   await shell()
   await page.locator('.menu').getByText('Build mesh').click()
@@ -237,7 +274,13 @@ async function workflow() {
     'P2 protocol 1 supported on revision 3',
   )
   await button('Volume mean').click()
-  await text(String(evidence.values.volume_mean)).waitFor()
+  const output = page.locator('output[data-raw]')
+  await output.waitFor()
+  ok(
+    (await output.getAttribute('data-raw')) === String(evidence.values.volume_mean) &&
+      (await output.innerText()) === Number(evidence.values.volume_mean.toPrecision(6)) + ' K',
+    'six significant digits with exact raw evaluation',
+  )
   ok(
     evidence.values.nodal_mean !== evidence.values.volume_mean,
     'volume evaluation agrees with pinned evidence',
@@ -610,6 +653,7 @@ try {
   results.chromium = browser.version()
   await open()
   if (profile === 'workflow') await workflow()
+  else if (profile === 'display') await displayChecks()
   else if (profile === 'layout') await shell()
   else if (['select1', 'select2'].includes(profile)) await selection()
   else if (profile === 'editing') await editing()

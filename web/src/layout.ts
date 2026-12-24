@@ -1,3 +1,4 @@
+import type { Display } from './numbers'
 export const labels = {
   tree: 'Model Builder',
   view: '3D View',
@@ -16,7 +17,7 @@ type Split = { axis: 'width' | 'height'; ratio: number; first: Node; second: Nod
 type Node = Tabs | Split
 type Float = Rect & { panel: Panel; home?: true }
 export type Layout = { root: Node; floats: Float[]; hidden: Panel[]; max?: Panel }
-export type Book = { version: 1; current: string; layouts: Record<string, Layout> }
+export type Book = { display?: Display; version: 1; current: string; layouts: Record<string, Layout> }
 
 const tabs = (active: Panel, ...others: Panel[]): Tabs => ({ active, tabs: [active, ...others] })
 export function initial(): Layout {

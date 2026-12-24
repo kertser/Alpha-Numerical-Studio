@@ -1,3 +1,4 @@
+import { useDisplay } from './Display'
 import { useState, useEffect, useRef, type ReactNode } from 'react'
 import {
   ChevronRight,
@@ -266,6 +267,7 @@ export function Inspector({
   help,
   study,
 }: InspectorProps) {
+  const { number } = useDisplay()
   if (!node)
     return (
       <p>
@@ -411,10 +413,10 @@ export function Inspector({
                         </button>
                       )}
                     </div>
-                    <small>
+                    <small title={fact && String(fact.si) + ' ' + fact.unit}>
                       {d ? 'Draft · applied ' + String(f.value) + ' · ' : ''}
                       {fact
-                        ? fact.si + ' ' + fact.unit + (fact.implicit_si ? ' · implicit SI' : '')
+                        ? number(fact.si) + ' ' + fact.unit + (fact.implicit_si ? ' · implicit SI' : '')
                         : f.unit}
                     </small>
                   </div>
@@ -465,11 +467,17 @@ export function Inspector({
                   ))}
                   {Object.entries(diff.after)
                     .filter(([k, v]) => v.si !== diff.before.inputs?.[k]?.si)
-                    .map(([k, v]) => (
-                      <div key={k}>
-                        {k} · {diff.before.inputs?.[k]?.si ?? '—'} → {v.si} {v.unit}
-                      </div>
-                    ))}
+                    .map(([k, v]) => {
+                      const before = diff.before.inputs?.[k]?.si
+                      const start = number(before ?? NaN),
+                        end = number(v.si)
+                      const raw = (before ?? '—') + ' → ' + v.si
+                      return (
+                        <div key={k} title={raw}>
+                          {k} · {start === end ? raw : start + ' → ' + end} {v.unit}
+                        </div>
+                      )
+                    })}
                   <p>Invalidates {diff.effects.join(', ')}</p>
                   <button
                     className="primary"

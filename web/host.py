@@ -15,6 +15,8 @@ from typing import Literal
 
 from pydantic import ValidationError
 
+from studio.core.quantity_units import CHOICES
+from studio.core.units import unit_info
 from studio.engineering import local
 from studio.engineering.contracts import Error, Id, Record, Revision, decode, digest, encode, require
 from studio.engineering.ingest import LIMIT
@@ -193,7 +195,8 @@ class Host(ThreadingMixIn, local.Loopback):
                 layout = path.read_text() if path.is_file() and path.stat().st_size <= 32768 else None
             except (OSError, UnicodeError):
                 layout = None
-            return dict(layout=layout, view=view, sequence=seq, forwarded=self.forwarded)
+            return dict(layout=layout, view=view, sequence=seq, forwarded=self.forwarded,
+                        temperatures=[(label, *unit_info(code)) for label, code in CHOICES["K"]])
         require(request.sequence > seq, "stale-view")
         if request.layout is not None:
             require(len(request.layout.encode()) <= 32768, "layout-limit")

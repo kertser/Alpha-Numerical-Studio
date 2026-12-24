@@ -1,4 +1,6 @@
-import { useState, useEffect, useRef, useCallback } from 'react'
+import { DisplayControls, DisplayContext } from './Display'
+import { settings, presentation } from './numbers'
+import { useMemo, useState, useEffect, useRef, useCallback } from 'react'
 import {
   Search,
   PanelsTopLeft,
@@ -94,6 +96,8 @@ export function Studio({ client, snap: initialSnap }: { client: Client; snap: Sn
   const setBook = (next: Book) => update((prev) => editLayout(prev, next))
   const undoLayout = () => update((prev) => travel(prev))
   const redoLayout = () => update((prev) => travel(prev, true))
+  const [display, setDisplay] = useState(() => settings(book.display))
+  const format = useMemo(() => presentation(display, client.prefs.temperatures), [display, client])
   const layout = book.layouts[book.current]
   const [panel, setPanel] = useState<Panel>(saved?.panel || 'view'),
     [modal, open] = useState<'' | 'commands' | 'workspace' | 'run'>(''),
@@ -119,7 +123,7 @@ export function Studio({ client, snap: initialSnap }: { client: Client; snap: Sn
     camera = useRef(saved?.camera),
     scheduleSave = useRef(() => {}),
     [style, setStyle] = useState<Style>(saved?.style || initialStyle)
-  const [runLayer, display] = useState<Layer>(),
+  const [runLayer, setRunLayer] = useState<Layer>(),
     [records, addRecords] = useState<Evidence[]>([]),
     [detail, setDetail] = useState<Run>(),
     [active, monitor] = useState<Run>()
@@ -391,7 +395,7 @@ export function Studio({ client, snap: initialSnap }: { client: Client; snap: Sn
   }
   function cad() {
     viewSeq.current++
-    display(undefined)
+    setRunLayer(undefined)
     setStyle((s) => ({ ...s, mode: 'Surface', visible: true }))
   }
   async function loadRun(row: Row, restore = false) {
@@ -406,7 +410,7 @@ export function Studio({ client, snap: initialSnap }: { client: Client; snap: Sn
       const r = job.result,
         e = 'source' in r ? r : undefined
       if (e) addRecords((prev) => [...prev.filter((x) => x.source.run !== row.run), e])
-      display({
+      setRunLayer({
         project,
         revision: row.rev,
         run: row.run,
@@ -497,20 +501,18 @@ export function Studio({ client, snap: initialSnap }: { client: Client; snap: Sn
     run: layer.run || undefined,
     panel,
   }
-  const lastBook = useRef(book),
+  const serialized = JSON.stringify({ ...book, display })
+  const lastBook = useRef(serialized),
     savedText = JSON.stringify(data)
   useEffect(() => {
     let timer = 0
     const flush = () => {
       clearTimeout(timer)
-      const changed = lastBook.current !== book
+      const changed = lastBook.current !== serialized
       client
-        .save(
-          JSON.stringify({ ...data, camera: camera.current }),
-          changed ? JSON.stringify(book) : undefined,
-        )
+        .save(JSON.stringify({ ...data, camera: camera.current }), changed ? serialized : undefined)
         .then(() => {
-          if (changed) lastBook.current = book
+          if (changed) lastBook.current = serialized
         })
         .catch((e) => {
           if (e.error !== 'stale-view') notify('State save failed · ' + explain(e))
@@ -528,7 +530,7 @@ export function Studio({ client, snap: initialSnap }: { client: Client; snap: Sn
       clearTimeout(timer)
       window.removeEventListener('pagehide', flush)
     }
-  }, [book, savedText])
+  }, [serialized, savedText])
   function popup(mode: 'commands' | 'workspace') {
     setSearch('')
     open(mode)
@@ -562,6 +564,7 @@ export function Studio({ client, snap: initialSnap }: { client: Client; snap: Sn
       },
     },
     { name: 'Reference for ' + node?.label, action: reference, kbd: 'F1' },
+    { name: 'Scientific display · precision, units and notation', action: () => popup('workspace') },
     { name: 'Workspace arrangements', action: () => popup('workspace') },
     {
       name: 'Undo layout',
@@ -622,7 +625,7 @@ export function Studio({ client, snap: initialSnap }: { client: Client; snap: Sn
   }
   const info =
     offline || busy || (conflict ? 'Project advanced to r' + latest + ' · Refresh to review' : notice)
-  return (
+  const workbench = (
     <div className="studio">
       <div className="top">
         <Brand />
@@ -1005,6 +1008,7 @@ export function Studio({ client, snap: initialSnap }: { client: Client; snap: Sn
                   Reset
                 </button>
               </div>
+              <DisplayControls value={display} onChange={setDisplay} scales={client.prefs.temperatures} />
               <h4>Show panel</h4>
               <div className="row wrap">
                 {panels.map((p) => (
@@ -1031,4 +1035,5 @@ export function Studio({ client, snap: initialSnap }: { client: Client; snap: Sn
       </dialog>
     </div>
   )
+  return <DisplayContext value={format}>{workbench}</DisplayContext>
 }

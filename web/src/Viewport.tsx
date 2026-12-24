@@ -1,3 +1,5 @@
+import { useDisplay } from './Display'
+import { contextLabel } from './numbers'
 import { eligible, fraction, type Filter, type Intent } from './selection'
 import { useEffect, useRef, useState } from 'react'
 import {
@@ -176,6 +178,7 @@ type Props = {
 }
 export const initialStyle: Style = { visible: true, edges: true, mode: 'Surface', axes: true }
 export function Viewport(props: Props) {
+  const { temperature, unit } = useDisplay()
   const { client, layer, current, selected, style, setStyle, record } = props
   const [instance, restart] = useState(0),
     [ready, setReady] = useState(false),
@@ -571,24 +574,22 @@ export function Viewport(props: Props) {
         ) : (
           <>
             <div className="caption">
-              <b>
-                {mode ? 'Temperature · T' : layer.run ? 'Quadratic mesh' : 'Geometry'}{' '}
-                {layer.revision !== current ? '· Historical' : ''}
-              </b>
+              <b>{mode ? 'Temperature · T' : layer.run ? 'Quadratic mesh' : 'Geometry'} </b>
               <span>
-                r{layer.revision} {layer.run ? '· ' + layer.run.slice(0, 8) : ''} · {scene.representation}
+                {contextLabel(layer.revision, current, mode ? 'result' : layer.run ? 'mesh' : 'geometry')}{' '}
+                {layer.run ? '· ' + layer.run.slice(0, 8) : ''} · {scene.representation}
               </span>
             </div>
             {mode && values && (
               <div className="legend">
-                K
+                <b>{unit}</b>
                 <div
                   className="scale"
                   style={{ background: 'linear-gradient(to top,' + palette.join(',') + ')' }}
                 />
                 {Array.from({ length: 5 }, (_, i) => (
-                  <span key={i} style={{ top: 25 * i + '%' }}>
-                    {(values.maximum - ((values.maximum - values.minimum) * i) / 4).toFixed(2)}
+                  <span key={i}>
+                    {temperature(values.maximum - ((values.maximum - values.minimum) * i) / 4)}
                   </span>
                 ))}
               </div>

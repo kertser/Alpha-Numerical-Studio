@@ -1,3 +1,5 @@
+import { useDisplay } from './Display'
+import { rawValue, contextLabel } from './numbers'
 import { Play, Square, Hexagon, Download, ChevronRight, FlaskConical } from 'lucide-react'
 import { useState, useRef } from 'react'
 import {
@@ -109,9 +111,7 @@ export function Studies({
             {[...snap.runs].reverse().map((r) => (
               <tr key={r.run}>
                 <td>{r.op === 'mesh' ? 'Mesh' : 'Elmer'}</td>
-                <td>
-                  r{r.rev} {r.rev !== snap.revision && '· Historical'}
-                </td>
+                <td>{contextLabel(r.rev, snap.revision, r.op === 'solve' ? 'result' : 'mesh')}</td>
                 <td>
                   <button className="link" title="Run details" onClick={() => check(r)}>
                     {r.run.slice(0, 8)}
@@ -159,7 +159,8 @@ export function Results({
   select: (e: Evidence) => void
   notify: (s: string) => void
 }) {
-  const [value, setValue] = useState<{ run: string; text: string }>()
+  const { unit, temperature, number } = useDisplay()
+  const [value, setValue] = useState<{ run: string; method: Method; raw: number }>()
   const evaluationSeq = useRef(0)
   const record = focus || records.at(-1)
   if (!record) return <p>Open a completed Elmer solve in Studies to inspect the stationary point field.</p>
@@ -210,10 +211,12 @@ export function Results({
         association: 'point',
         frame: 0,
       })
+      if (result.unit !== 'K') throw Error('Unexpected result unit')
       if (id === evaluationSeq.current)
         setValue({
           run: s.run,
-          text: s.run.slice(0, 8) + ' · ' + stats[method] + ' = ' + result.value + ' ' + result.unit,
+          method,
+          raw: result.value,
         })
     } catch (e) {
       notify(explain(e))
@@ -224,10 +227,9 @@ export function Results({
   return (
     <div className="results">
       <div className="resulthead">
-        <b>Temperature · K</b>{' '}
+        <b>Temperature · {unit}</b>{' '}
         <span>
-          r{s.revision} {s.revision !== current ? '· Historical' : ''} · {s.run.slice(0, 8)} · point · frame
-          0
+          {contextLabel(s.revision, current, 'result')} · {s.run.slice(0, 8)} · point · frame 0
         </span>
         <button onClick={csv}>
           <Download /> CSV
@@ -274,12 +276,12 @@ export function Results({
             <tr key={r.source.run} className={r === record ? 'chosen' : ''}>
               <td>
                 <button className="link" title={r.source.run} onClick={() => select(r)}>
-                  r{r.source.revision} / {r.values.width_mm}
+                  r{r.source.revision} / {number(r.values.width_mm)}
                 </button>
               </td>
               {methods.map((k) => (
-                <td key={k} title={String(r.values[k])}>
-                  {r.values[k].toFixed(6)}
+                <td key={k} title={rawValue(r.values[k]) + ' K'}>
+                  {temperature(r.values[k])}
                 </td>
               ))}
             </tr>
@@ -287,9 +289,9 @@ export function Results({
         </tbody>
       </table>
       <div className="pad">
-        <b>Temperature range · K</b>{' '}
+        <b>Temperature range · {unit}</b>{' '}
         <small>
-          {lo.toFixed(3)} to {hi.toFixed(3)} · dot marks volume mean
+          {temperature(lo)} to {temperature(hi)} · dot marks volume mean
         </small>
         {records.map((r) => {
           const at = (v: number) => (100 * (v - lo)) / (hi - lo || 1)
@@ -316,7 +318,23 @@ export function Results({
             </button>
           ))}
         </div>
-        <p>{value?.run === s.run && value.text}</p>
+        {value?.run === s.run && (
+          <>
+            <p>
+              <b>
+                {stats[value.method]} ={' '}
+                <output data-raw={rawValue(value.raw)}>
+                  {temperature(value.raw)} {unit}
+                </output>
+              </b>{' '}
+              · Uncertainty {record.uncertainty}
+            </p>
+            <details>
+              <summary>Raw evaluation · {s.run.slice(0, 8)}</summary>
+              <code>{rawValue(value.raw)} K</code>
+            </details>
+          </>
+        )}
         <details>
           <summary>Checks, criteria and pinned source</summary>
           <pre>{JSON.stringify(record, null, 2)}</pre>
