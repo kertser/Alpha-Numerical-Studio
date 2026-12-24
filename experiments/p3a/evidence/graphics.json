@@ -1,0 +1,215 @@
+{
+  "profile": "graphics",
+  "args": [
+    "--use-angle=swiftshader"
+  ],
+  "checks": [
+    "strict CSP on shell",
+    "editor focus retained across pointer resize",
+    "picked native disk 7 on Geometry",
+    "picked native disk 14 on Geometry",
+    "picked native disk 43 on Geometry",
+    "picked native disk 7 on Geometry",
+    "picked native disk 14 on Geometry",
+    "picked native disk 43 on Geometry",
+    "picked native disk 7 on Temperature · T",
+    "picked native disk 14 on Temperature · T",
+    "picked native disk 43 on Temperature · T",
+    "perspective camera after orbit and pan",
+    "VTK PNG contains image data",
+    "single worker across 20 scene swaps",
+    "numerical results during real WEBGL_lose_context",
+    "camera restored after worker replacement",
+    "narrow tabs preserve editor",
+    "no page errors, CSP violations or external page requests"
+  ],
+  "metrics": {
+    "shellMs": 1242.7000000476837,
+    "firstViewMs": 5362.900000095367,
+    "inputTwoFramesMs": {
+      "n": 20,
+      "p50": 131.70000004768372,
+      "p95": 779.7999999523163,
+      "samples": [
+        1070.6000001430511,
+        779.7999999523163,
+        139.70000004768372,
+        111.5,
+        170.09999990463257,
+        114.90000009536743,
+        125.5,
+        119.59999990463257,
+        129.29999995231628,
+        150.70000004768372,
+        159.40000009536743,
+        136.09999990463257,
+        182.10000014305115,
+        133.59999990463257,
+        131.70000004768372,
+        165,
+        115.5,
+        124.70000004768372,
+        127.39999985694885,
+        119.10000014305115
+      ]
+    },
+    "inputDispatchMs": {
+      "n": 20,
+      "p50": 10.700000047683716,
+      "p95": 21.5,
+      "samples": [
+        24.800000190734863,
+        9.700000047683716,
+        10,
+        12.399999856948853,
+        16.399999856948853,
+        15.100000143051147,
+        14.799999952316284,
+        10.399999856948853,
+        8.100000143051147,
+        12.400000095367432,
+        18.299999952316284,
+        19.700000047683716,
+        10.700000047683716,
+        21.5,
+        11.299999952316284,
+        6.8999998569488525,
+        10.200000047683716,
+        5.099999904632568,
+        5.8999998569488525,
+        5.6000001430511475
+      ]
+    },
+    "workerFrameMs": {
+      "n": 20,
+      "p50": 26.200000047683716,
+      "p95": 411,
+      "samples": [
+        1060.5,
+        411,
+        211.5,
+        9.5,
+        27.90000009536743,
+        36,
+        27.700000047683716,
+        5.5,
+        6.8999998569488525,
+        7.8999998569488525,
+        18.300000190734863,
+        28.09999990463257,
+        19.200000047683716,
+        6.5,
+        26.200000047683716,
+        16.5,
+        46.299999952316284,
+        60.700000047683716,
+        18.5,
+        56.69999980926514
+      ]
+    },
+    "keysThroughTwoFramesMs": {
+      "n": 20,
+      "p50": 235.85789699999805,
+      "p95": 348.40649499999927,
+      "samples": [
+        1115.9165030000004,
+        309.6615490000004,
+        213.90554699999848,
+        348.40649499999927,
+        218.145367000001,
+        235.85789699999805,
+        220.38959600000453,
+        219.62799400000222,
+        198.09585499999957,
+        203.17862400000013,
+        195.50931100000162,
+        243.47708899999998,
+        205.47282699999778,
+        210.0792450000008,
+        254.24023999999918,
+        252.48740499999985,
+        263.58200699999725,
+        284.601671000004,
+        252.62203399999999,
+        309.18220100000326
+      ]
+    },
+    "diskToSelectionMs": {
+      "n": 9,
+      "p50": 227.13089599999876,
+      "p95": 834.6513639999976,
+      "samples": [
+        834.572834999999,
+        814.0111669999969,
+        224.47636500000226,
+        62.57005999999819,
+        823.3598950000014,
+        58.1398909999989,
+        57.40499600000112,
+        834.6513639999976,
+        227.13089599999876
+      ]
+    }
+  },
+  "external": [],
+  "errors": [],
+  "rss": [
+    {
+      "label": "CAD",
+      "KiB": {
+        "browser": 245800,
+        "renderer": 745000,
+        "GPU": 271144,
+        "network.mojom.NetworkService": 119744,
+        "storage.mojom.StorageService": 57712
+      },
+      "wasmBytes": 16777216
+    },
+    {
+      "label": "temperature",
+      "KiB": {
+        "browser": 247436,
+        "renderer": 598316,
+        "GPU": 306816,
+        "network.mojom.NetworkService": 122788,
+        "storage.mojom.StorageService": 57716
+      },
+      "wasmBytes": 20185088
+    },
+    {
+      "label": "swaps 10",
+      "KiB": {
+        "browser": 252652,
+        "renderer": 611852,
+        "GPU": 289148,
+        "network.mojom.NetworkService": 123256,
+        "storage.mojom.StorageService": 58048
+      },
+      "wasmBytes": 20185088
+    },
+    {
+      "label": "swaps 20",
+      "KiB": {
+        "browser": 251964,
+        "renderer": 642712,
+        "GPU": 296888,
+        "network.mojom.NetworkService": 122988,
+        "storage.mojom.StorageService": 58408
+      },
+      "wasmBytes": 20185088
+    }
+  ],
+  "chromium": "161.0.8219.4",
+  "graphics": "vtkWebAssemblyOpenGLRenderWindow · WebGL 2.0 (OpenGL ES 3.0 Chromium) · ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)\n792 × 498 px · 7,218 triangles · Wasm 16 MiB · last render 372 ms\nHardware unqualified · WebGPU disabled · Display only",
+  "gpu": {
+    "devices": [
+      {
+        "vendorId": 65535,
+        "deviceId": 65535,
+        "driverVersion": "5.0.0"
+      }
+    ],
+    "webgl": "enabled"
+  },
+  "completed": true
+}
