@@ -41,6 +41,19 @@ def implementation():
                 packages={k: version(k) for k in ("gmsh", "numpy", "vtk", "pyvista")})
 
 
+STALE_SECONDS = 15
+
+
+def stop_requested(db, run):
+    return db.execute("SELECT 1 FROM cancellations WHERE run=?", (run,)).fetchone() is not None
+
+
+def transition(db, run, value):
+    # Neither a client stop nor a recovery observation is a worker heartbeat.
+    db.execute("UPDATE jobs SET status=? WHERE run=?", (value, run))
+    event(db, value, run=run)
+
+
 def status(db, run, status, **data):
     db.execute("UPDATE jobs SET status=?,heartbeat=? WHERE run=?", (status, time.time(), run))
     event(db, status, run=run, **data)
@@ -84,11 +97,11 @@ def reconcile(root, db, verify=False):
                     require(location(live) == stamp, "lease-lost")
                     status(db, run, "interrupted")
             except SolverError:
-                if row["status"] in ("running", "queued") and time.time()-row["heartbeat"] > 15:
-                    status(db, run, "unknown")
+                if row["status"] != "unknown" and time.time()-row["heartbeat"] > STALE_SECONDS:
+                    transition(db, run, "unknown")
             except (Error, OSError, KeyError, TypeError):
-                if row["status"] not in ("unknown", "stopping"):
-                    status(db, run, "unknown")
+                if row["status"] != "unknown":
+                    transition(db, run, "unknown")
         elif verify and row["status"] == "completed" and not valid(get(db, run)):
             status(db, run, "quarantined")
 
@@ -125,22 +138,30 @@ def dispatch(root, receipt, fds):
             [sys.executable, "-m", "studio.engineering.worker", str(root), receipt["run"], *map(str, fds)],
             start_new_session=True, pass_fds=fds, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
             stderr=subprocess.DEVNULL, env={**os.environ, "OMP_NUM_THREADS": "2", "OPENBLAS_NUM_THREADS": "1"})
-        threading.Thread(target=process.wait, daemon=True).start()
     except OSError:
         with transaction(root) as db:
+            row = get(db, receipt["run"])
+            require(row["attempt"] == receipt["attempt"] and row["status"] in ACTIVE, "fenced")
             status(db, receipt["run"], "launch-failed")
+        return
+    # A reaper failure after spawn cannot certify launch failure.
+    threading.Thread(target=process.wait, daemon=True).start()
 
 
 def stop(db, run):
     row = get(db, run)
-    if row["status"] in ("queued", "running", "unknown"):
-        status(db, run, "stopping")
+    if row["status"] in ACTIVE and not stop_requested(db, run):
+        db.execute("INSERT INTO cancellations VALUES(?)", (run,))
+        if row["status"] != "unknown":
+            transition(db, run, "stopping")
+        else:
+            event(db, "stop-requested", "owner", run=run)
     return dict(run=run, status=get(db, run)["status"])
 
 
 def read(db, run, head, op):
     row = get(db, run)
-    public = dict(run=run, attempt=row["attempt"], status=row["status"], revision=row["rev"],
+    public = dict(run=run, stop_requested=stop_requested(db, run), attempt=row["attempt"], status=row["status"], revision=row["rev"],
                   historical=row["rev"] != head, intent=decode(row["intent"]),
                   progress=decode(row["progress"] or "null"), heartbeat=row["heartbeat"])
     if row["status"] == "completed":

@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import os
+import sqlite3
 import sys
 import threading
 import time
@@ -22,23 +23,52 @@ from .contracts import Error, decode, digest, encode, require
 from .storage import load, location, transaction
 
 
-def publish(root, run, attempt, result, blob):
+def owned(db, root, intent):
+    row = jobs.get(db, intent["run"])
+    live = root / intent["attempt"] / "live"
+    require(row["attempt"] == intent["attempt"] and row["status"] in jobs.ACTIVE
+            and row["intent"] == encode(intent) and not live.is_symlink()
+            and not live.parent.is_symlink() and location(live) == intent["lease"], "fenced")
+    return row
+
+
+def poll(root, intent, progress, runner, write):
+    # WAL reads can see a committed stop even behind another writer.
+    run = intent["run"]
+    with transaction(root, False, timeout=.2) as db:
+        row = owned(db, root, intent)
+        stopping = jobs.stop_requested(db, run)
+    if stopping and runner is not None:
+        runner.stop()
+    if not write and row["status"] != "unknown":
+        return False
+    with transaction(root, timeout=.2) as db:
+        row = owned(db, root, intent)
+        if row["status"] == "unknown":
+            jobs.transition(db, run, "stopping" if jobs.stop_requested(db, run) else "running")
+        db.execute("UPDATE jobs SET heartbeat=?,progress=? WHERE run=?",
+                   (time.time(), encode(progress.copy()), run))
+    return True
+
+
+def publish(root, intent, result, blob):
+    run = intent["run"]
     require(len(blob) <= 64 * 1024**2, "artifact-limit")
     with transaction(root) as db:
-        row = jobs.get(db, run)
-        require(row["attempt"] == attempt and row["status"] in ("running", "unknown", "stopping"), "fenced")
-        intent = decode(row["intent"])
+        row = owned(db, root, intent)
         _, state = load(db, row["rev"])
-        require(intent["input_hash"] == digest(state) and location(root / attempt / "live") == intent["lease"],
-                "fenced")
-        if row["status"] == "stopping" and row["op"] == "mesh":
+        require(intent["input_hash"] == digest(state), "fenced")
+        stopping = jobs.stop_requested(db, run)
+        if stopping and row["op"] == "mesh":
             raise StudyCancelled()
         db.execute("UPDATE jobs SET result=?,seal=?,artifact=? WHERE run=?",
                    (encode(result), digest([row["intent"], result, digest(blob)]), blob, run))
-        jobs.status(db, run, "completed", stop_race=row["status"] == "stopping")
+        jobs.status(db, run, "completed", stop_race=stopping)
 
 
 def perform(root, run, fds):
+    phase = "building"
+    progress = {"phase": phase, "worker": os.getpid(), "started": psutil.Process().create_time()}
     with transaction(root) as db:
         row = jobs.get(db, run)
         intent = decode(row["intent"])
@@ -46,34 +76,67 @@ def perform(root, run, fds):
         folder = root / attempt
         require(location(folder / "live") == intent["lease"] and os.path.samestat(os.fstat(fds[0]), (folder / "live").stat())
                 and row["attempt"] == attempt and intent["run"] == run, "fenced")
-        if row["status"] == "stopping":
+        owned(db, root, intent)
+        require(row["progress"] is None, "already-claimed")
+        if jobs.stop_requested(db, run):
             jobs.status(db, run, "cancelled")
             return
         require(row["status"] == "queued", "fenced")
         _, state = load(db, row["rev"])
-        jobs.status(db, run, "running", pid=os.getpid(), started=psutil.Process().create_time())
+        db.execute("UPDATE jobs SET progress=? WHERE run=?", (encode(progress), run))
+        jobs.status(db, run, "running", pid=progress["worker"], started=progress["started"])
     done = threading.Event()
     runner = None
-    phase = "building"
-    progress = {"phase": phase, "worker": os.getpid(), "started": psutil.Process().create_time()}
+
+    lost = threading.Event()
 
     def supervise():
-        last = 0.
+        last = time.monotonic()
         last_phase = None
-        while not done.wait(.25):
-            with transaction(root) as db:
-                current = db.execute("SELECT status FROM jobs WHERE run=?", (run,)).fetchone()[0]
-                if current not in jobs.ACTIVE:
-                    return
-                if current == "stopping" and runner:
-                    runner.stop()
-                if time.monotonic() - last >= 2 or progress["phase"] != last_phase:
-                    last, last_phase = time.monotonic(), progress["phase"]
-                    db.execute("UPDATE jobs SET heartbeat=?,progress=? WHERE run=?",
-                               (time.time(), encode(progress), run))
+        try:
+            while not done.wait(.25):
+                current = progress["phase"]
+                try:
+                    if poll(root, intent, progress, runner, current != last_phase or time.monotonic()-last >= 2):
+                        last, last_phase = time.monotonic(), current
+                except sqlite3.OperationalError as exc:
+                    # SQLite primary BUSY/LOCKED codes, with Python 3.10 fallback.
+                    code = getattr(exc, "sqlite_errorcode", 0) & 255
+                    if code not in (5, 6) and str(exc) not in ("database is locked", "database table is locked"):
+                        raise
+                    if time.monotonic()-last >= jobs.STALE_SECONDS:
+                        raise
+        except BaseException:
+            # Includes SystemExit. Never publish a scientific result from a blind attempt.
+            lost.set()
+        finally:
+            if not done.is_set():
+                lost.set()
+                # Repeat across the StudyRunner Popen/assignment window. Only the
+                # local runner owns the child handle. Recovery never signals a PID.
+                while not done.is_set():
+                    if runner is not None:
+                        try:
+                            runner.stop()
+                        except Exception:
+                            # A failed stop is not confirmation. Retry on the same handle.
+                            pass
+                    done.wait(.25)
 
     monitor = threading.Thread(target=supervise, daemon=True)
     monitor.start()
+
+    def finish():
+        done.set()
+        monitor.join()
+        if lost.is_set():
+            # Leave the active reservation for lock-based reconciliation.
+            with transaction(root) as db:
+                if owned(db, root, intent)["status"] != "unknown":
+                    jobs.transition(db, run, "unknown")
+            return False
+        return True
+
     try:
         require(digest(state) == intent["input_hash"] and intent["protocol"] == evidence.PROTOCOL, "input-mismatch")
         require(intent["implementation"] == jobs.implementation(), "runtime-changed")
@@ -84,6 +147,8 @@ def perform(root, run, fds):
         mesh = meshing.build_mesh(model, inst=inst)
         require(domain.topology(mesh.geometry) == intent["topology"], "stale-topology")
         domain.remap(model, mesh.geometry)
+        if lost.is_set():
+            raise Error("monitor-lost")
         require(digest(model.to_dict()) == digest(state["model"]), "input-mismatch")
         if intent["op"] == "mesh":
             result, blob = evidence.mesh_record(mesh, folder)
@@ -97,7 +162,8 @@ def perform(root, run, fds):
             runner = StudyRunner(model, model.studies()[0], str(folder), inst, mesh_cache=mesh,
                                  on_event=observe, lease_fds=fds)
             with transaction(root, False) as db:
-                if jobs.get(db, run)["status"] == "stopping":
+                owned(db, root, intent)
+                if lost.is_set() or jobs.stop_requested(db, run):
                     raise StudyCancelled()
             try:
                 paths = runner.run()
@@ -107,19 +173,29 @@ def perform(root, run, fds):
                 solution = exc.folder
             progress["phase"] = phase = "evaluating"
             result, blob = evidence.measure(solution, model, mesh, intent, folder)
-        publish(root, run, attempt, result, blob)
-    except StudyCancelled:
-        with transaction(root) as db:
-            jobs.status(db, run, "cancelled")
+        if finish():
+            publish(root, intent, result, blob)
     except Exception as exc:
+        # Even an exception while consuming solver output must not release
+        # the reservation while the child can still be executing.
+        if runner is not None and runner._proc is not None:
+            runner.stop()
+            runner._proc.wait()
+        if not finish():
+            return
+        if isinstance(exc, StudyCancelled):
+            with transaction(root) as db:
+                owned(db, root, intent)
+                require(jobs.stop_requested(db, run), "unexpected-cancellation")
+                jobs.status(db, run, "cancelled")
+            return
         reason = exc.code if isinstance(exc, Error) else type(exc).__name__
         failure = dict(phase=phase, code=reason)
         if isinstance(exc, StudyRunError) and exc.folder:
             meta = decode((Path(exc.folder)/"meta.json").read_bytes())
             failure.update(returncode=meta.get("returncode"), convergence=meta.get("status"))
         with transaction(root) as db:
-            if jobs.get(db, run)["status"] not in jobs.ACTIVE:
-                return
+            owned(db, root, intent)
             db.execute("UPDATE jobs SET result=? WHERE run=?", (encode(failure), run))
             jobs.status(db, run, "failed", **failure)
     finally:

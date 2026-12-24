@@ -18,6 +18,9 @@ class Service(Workspace):
         super().__init__(path, state, lineage)
         try:
             with self.tx() as db:
+                # Additive v1 upgrade. Preserve pending stops from pre-hardening workspaces.
+                db.execute("CREATE TABLE IF NOT EXISTS cancellations(run TEXT PRIMARY KEY)")
+                db.execute("INSERT OR IGNORE INTO cancellations SELECT run FROM jobs WHERE status='stopping'")
                 jobs.reconcile(self.root, db, verify=True)
         except BaseException:
             self.close()

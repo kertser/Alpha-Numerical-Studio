@@ -6,6 +6,7 @@ import os
 import subprocess
 import sys
 import time
+from unittest.mock import Mock
 from pathlib import Path
 
 import psutil
@@ -302,3 +303,142 @@ def test_worker_death_does_not_release_living_solver(c):
         if solver.is_running():
             solver.kill()
     assert wait(c, run, timeout=20)["status"] == "interrupted"
+
+
+@pytest.mark.parametrize("stop_first", [False, True])
+def test_stop_survives_stale_heartbeat_and_reopen(c, monkeypatch, stop_first):
+    """Keep both actual dispatch descriptors locked throughout reconciliation."""
+    def dispatch(root, receipt, fds):
+        run = receipt["run"]
+        if stop_first:
+            c.call("stop", run=run, key="cancel")
+        with c.service.tx() as db:
+            db.execute("UPDATE jobs SET heartbeat=0 WHERE run=?", (run,))
+        assert c.call("run", run=run)["status"] == "unknown"
+        if not stop_first:
+            assert c.call("stop", run=run, key="cancel")["status"] == "unknown"
+        c.service.close()
+        with Service(root) as reopened:
+            client = Client(reopened)
+            job = client.call("run", run=run)
+            assert job["stop_requested"] and job["heartbeat"] == 0 and job["status"] == "unknown"
+            assert submit(client) == receipt
+            with pytest.raises(Error, match="busy"):
+                submit(client, key="second")
+            worker.perform(root, run, fds)
+            assert client.call("run", run=run)["status"] == "cancelled"
+
+    monkeypatch.setattr(jobs, "dispatch", dispatch)
+    submit(c)
+
+
+def live_solver(c, run):
+    def child(job):
+        if (p := job["progress"]) and p["phase"] == "solving":
+            owner = psutil.Process(p["worker"])
+            assert owner.create_time() == p["started"]
+            children = [proc for proc in owner.children() if proc.name() == "ElmerSolver"]
+            if children:
+                return children[0]
+
+    job = wait(c, run, child, timeout=90)
+    return job, child(job)
+
+
+@pytest.mark.parametrize("prolonged", [False, True])
+def test_contended_monitor(c, prolonged):
+    receipt = submit(c)
+    run = receipt["run"]
+    job, solver = live_solver(c, run)
+    try:
+        # Keep even a very fast hosted solver alive across the lock interval.
+        # SIGKILL through the owned runner must still terminate a stopped child.
+        solver.suspend()
+        # Hold a real WAL writer beyond the old ten-second connection timeout.
+        with c.service.tx() as db:
+            initial = jobs.get(db, run)["heartbeat"]
+            if prolonged:
+                deadline = time.monotonic()+25
+                while solver.is_running() and solver.status() != psutil.STATUS_ZOMBIE:
+                    assert time.monotonic() < deadline
+                    time.sleep(.2)
+            else:
+                time.sleep(11)
+                assert solver.is_running()
+        if prolonged:
+            final = wait(c, run)
+            assert final["status"] == "interrupted" and not final["stop_requested"]
+            assert "result" not in final
+        else:
+            restored = wait(c, run, lambda j: j["heartbeat"] > initial, timeout=10)
+            assert restored["status"] == "running" and restored["attempt"] == job["attempt"]
+            c.call("stop", run=run, key="after-contention")
+            assert wait(c, run)["status"] == "cancelled"
+        assert submit(c) == receipt
+    finally:
+        if solver.is_running():
+            solver.kill()
+
+
+@pytest.mark.parametrize("fault", [RuntimeError, SystemExit])
+def test_monitor_exit_stops_own_solver_without_success(c, monkeypatch, fault):
+    original = worker.poll
+    injected = []
+
+    def fail(root, intent, progress, runner, write):
+        if runner is not None and runner._proc is not None and runner._proc.poll() is None:
+            injected.append(runner._proc)
+            raise fault()
+        return original(root, intent, progress, runner, write)
+
+    monkeypatch.setattr(worker, "poll", fail)
+    monkeypatch.setattr(jobs, "dispatch", lambda root, receipt, fds: worker.perform(root, receipt["run"], fds))
+    receipt = submit(c)
+    assert len(injected) == 1 and injected[0].returncode is not None
+    job = c.call("run", run=receipt["run"])
+    assert job["status"] == "interrupted" and "result" not in job and not job["stop_requested"]
+    assert submit(c) == receipt
+
+
+def test_replaced_attempt_cannot_be_updated(c, monkeypatch):
+    def dispatch(root, receipt, fds):
+        run = receipt["run"]
+        with c.service.tx() as db:
+            intent = worker.decode(jobs.get(db, run)["intent"])
+            db.execute("UPDATE jobs SET attempt=? WHERE run=?", (uid(), run))
+        with pytest.raises(Error, match="fenced"):
+            worker.poll(root, intent, {}, None, True)
+        with pytest.raises(Error, match="fenced"):
+            worker.publish(root, intent, {}, b"")
+        with pytest.raises(Error, match="fenced"):
+            worker.perform(root, run, fds)
+
+    monkeypatch.setattr(jobs, "dispatch", dispatch)
+    job = c.call("run", run=submit(c)["run"])
+    assert job["status"] == "unknown" and "result" not in job
+
+
+def test_legacy_stop_backfill_and_read_during_write(c, monkeypatch):
+    def dispatch(root, receipt, fds):
+        run = receipt["run"]
+        with c.service.tx() as db:
+            # Recreate a v1 stopping job from before the additive upgrade.
+            db.execute("DROP TABLE cancellations")
+            db.execute("UPDATE jobs SET status='stopping', heartbeat=0 WHERE run=?", (run,))
+            intent = worker.decode(jobs.get(db, run)["intent"])
+        c.service.close()
+        with Service(root) as reopened:
+            job = Client(reopened).call("run", run=run)
+            assert job["status"] == "unknown" and job["stop_requested"]
+            runner = Mock(spec=study_runner.StudyRunner)
+            with reopened.tx():
+                with pytest.raises(worker.sqlite3.OperationalError, match="locked"):
+                    worker.poll(root, intent, {}, runner, True)
+                runner.stop.assert_called_once_with()
+            assert worker.poll(root, intent, {}, runner, True)
+            assert Client(reopened).call("run", run=run)["status"] == "stopping"
+            with pytest.raises(Error, match="already-claimed"):
+                worker.perform(root, run, fds)
+
+    monkeypatch.setattr(jobs, "dispatch", dispatch)
+    submit(c)

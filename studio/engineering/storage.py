@@ -33,11 +33,11 @@ def location(path):
     return f"{stat.st_dev}/{stat.st_ino}/{stat.st_uid}"
 
 
-def connect(root, create=False):
+def connect(root, create=False, *, timeout=10):
     path = root / "project.sqlite"
     require(not path.is_symlink(), "ownership-lost")
     db = sqlite3.connect(path.as_uri() + ("?mode=rwc" if create else "?mode=rw"),
-                         uri=True, isolation_level=None, timeout=10, check_same_thread=False)
+                         uri=True, isolation_level=None, timeout=timeout, check_same_thread=False)
     db.row_factory = sqlite3.Row
     db.execute("PRAGMA synchronous=FULL")
     db.execute("PRAGMA trusted_schema=OFF")
@@ -45,8 +45,8 @@ def connect(root, create=False):
 
 
 @contextmanager
-def transaction(root, write=True):
-    db = connect(root)
+def transaction(root, write=True, *, timeout=10):
+    db = connect(root, timeout=timeout)
     try:
         db.execute("BEGIN IMMEDIATE" if write else "BEGIN")
         yield db
