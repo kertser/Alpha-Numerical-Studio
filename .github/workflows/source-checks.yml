@@ -187,6 +187,13 @@ jobs:
         run: python -m pytest -q experiments/p2/test_jobs.py tests/qualification/test_busbar.py --junitxml=jobs.xml
       - name: Verify native projection on overlaps and a true bore
         run: python -m experiments.p3b1.qualify_display
+      - name: Prepare the pinned VTK-Wasm browser runtime
+        run: |
+          mkdir -p .cache
+          curl -fsSL --retry 3 -H 'Accept: application/vnd.github.raw+json' \
+            https://api.github.com/repos/Kitware/vtk-wasm/git/blobs/3a860af0e73ed5d403d8ca9d060121c191124880 \
+            -o .cache/vtk.tar.gz
+          python -c 'from web.runtime import assets; assets()'
       - name: Check out the reviewed CAD application for comparison
         if: github.event.pull_request.number == 20
         uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
@@ -202,7 +209,9 @@ jobs:
           STUDIO_BASELINE: '1'
           STUDIO_CASE: owner
         run: |
-          mkdir -p -m 700 local-data
+          mkdir -p -m 700 local-data .cache
+          cp "$GITHUB_WORKSPACE/.cache/vtk.tar.gz" .cache/vtk.tar.gz
+          python -c 'from web.runtime import assets; assets()'
           (cd web && npm ci --ignore-scripts --no-audit --no-fund && npm run build)
           for scale in 1 2; do
             xvfb-run -a node --experimental-strip-types "$GITHUB_WORKSPACE/web/qualify-viewport.mjs" \
