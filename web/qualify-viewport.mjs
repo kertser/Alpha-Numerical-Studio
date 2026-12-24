@@ -528,10 +528,9 @@ try {
     await edit('Apply changes')
     await page.locator('[data-kind="geom.import"]').click()
     await page.locator('#cad-file').setInputFiles(process.env.STUDIO_TEST_STEP)
-    await page
-      .locator('.cadField small')
-      .filter({ hasText: /[0-9a-f]{64}/ })
-      .waitFor()
+    const source = page.locator('.cadField .sourceId')
+    await source.locator('summary').filter({ hasText: 'Source asset' }).click()
+    await source.locator('code').filter({ hasText: /^[0-9a-f]{64}[.]step$/ }).waitFor()
     await edit('Add feature')
     const imp = tag('imp1'),
       key = await imp.getAttribute('data-id')
