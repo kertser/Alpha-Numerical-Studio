@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { flushSync } from 'react-dom'
 import { ArrowDown, ArrowUp, Download, FileUp, Plus, Trash2, X } from 'lucide-react'
 import type {
   CadEvaluate,
@@ -113,12 +114,11 @@ export function Expression({
       name +
       value.slice(cursor).replace(token ? /^[a-zA-Z0-9_]*/ : /^$/, '')
     const pos = cursor - token.length + name.length - Number(name.endsWith('()'))
-    change(result)
-    toggle(false)
-    requestAnimationFrame(() => {
-      input.current?.focus()
-      input.current?.setSelectionRange(pos, pos)
+    flushSync(() => {
+      change(result)
+      toggle(false)
     })
+    input.current?.setSelectionRange(pos, pos)
   }
   const count = choices.length + Number(canDefine)
   function select(i: number) {
@@ -301,6 +301,11 @@ export function Parameters({
     warn('')
     set(next)
   }
+  // Focus as part of the initiating key event. A deferred focus can steal the next keystroke.
+  function focusCell(col: string, index: number, append = false) {
+    if (append && index === rows.length) flushSync(() => update([...rows, blank()]))
+    dialog.current?.querySelector<HTMLInputElement>('#p-' + col + '-' + index)?.focus()
+  }
   function cell(i: number, col: (typeof columns)[number], v: string) {
     update(rows.map((r, j) => (j === i ? { ...r, [col]: v } : r)))
   }
@@ -361,10 +366,7 @@ export function Parameters({
       <fieldset disabled={busy}>
         <div className="row">
           <button
-            onClick={() => {
-              update([...rows, blank()])
-              requestAnimationFrame(() => document.getElementById('p-name-' + rows.length)?.focus())
-            }}
+            onClick={() => focusCell('name', rows.length, true)}
             disabled={rows.length >= 64 || text !== undefined}
           >
             <Plus />
@@ -452,8 +454,7 @@ export function Parameters({
               e.preventDefault()
               const [, col, i] = e.target.id.split('-')
               const next = Number(i) + (e.key === 'ArrowUp' || e.shiftKey ? -1 : 1)
-              if (next === rows.length && e.key === 'Enter') update([...rows, blank()])
-              requestAnimationFrame(() => document.getElementById('p-' + col + '-' + next)?.focus())
+              focusCell(col, next, e.key === 'Enter')
             }}
             onPaste={(e) => {
               const plain = e.clipboardData.getData('text/plain')

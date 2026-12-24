@@ -120,10 +120,15 @@ for (const reopen of [false, true]) {
       ].entries()) {
         const [name, expr, descr] = row
         await page.locator('#p-name-' + i).fill(name)
-        await page.locator('#p-expr-' + i).fill(expr)
+        const expression = page.locator('#p-expr-' + i)
+        await expression.fill(expr)
+        assert.equal(await expression.inputValue(), expr)
         const d = page.locator('#p-descr-' + i)
         await d.fill(descr)
-        if (i < 2) await d.press('Enter')
+        if (i < 2) {
+          await d.press('Enter')
+          assert.equal(await page.locator(':focus').getAttribute('id'), 'p-descr-' + (i + 1))
+        }
       }
       await page.locator('.paramGrid td[title="0.2"]').waitFor()
       await shot('parameters')
