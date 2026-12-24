@@ -67,6 +67,7 @@ def test_gates(server):
     assert geometry["terminals"] == manifest["terminals"]
     for disk in manifest["terminals"]:
         ref = disk["ref"]
+        assert manifest["signatures"][str(ref["number"])] == ref["signature"]
         assert ref["number"] in faces and manifest["owners"][str(ref["number"])] == ref["owner"]
     with pytest.raises(Error, match="missing-revision"):
         render_data(s, Scene(**dict(cmd, revision=10)))
@@ -91,3 +92,25 @@ def test_owner_read_and_restore(server):
     assert json.loads(call(**prefs))["view"] == "draft"
     assert json.loads(call(op="preferences", tab="b"*32))["view"] is None
     assert snap["model_hash"] == json.loads(call(op="snapshot"))["model_hash"]
+
+
+def test_forwarded_origin_and_port_isolation(tmp_path):
+    with Service.create(tmp_path / "project") as service, Host(service, {"/index.html": b"shell"}, client_port=18881) as host:
+        assert host.server_address[0] == "127.0.0.1"
+        assert host.origin == "http://127.0.0.1:18881"
+        t = threading.Thread(target=host.serve_forever)
+        t.start()
+        try:
+            # A forward changes TCP destination, never the request origin.
+            def request(authority, origin):
+                client = http.client.HTTPConnection(*host.server_address)
+                client.request("GET", "/", headers={"Origin": origin, "Host": authority})
+                status = client.getresponse().status
+                client.close()
+                return status
+            assert request(host.authority, host.origin) == 200
+            assert request("127.0.0.1:18882", host.origin) == 403
+            assert request(host.authority, "http://localhost:18881") == 403
+        finally:
+            host.shutdown()
+            t.join()

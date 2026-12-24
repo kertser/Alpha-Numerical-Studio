@@ -61,6 +61,14 @@ jobs:
           msystem: UCRT64
           install: mingw-w64-ucrt-x86_64-gcc mingw-w64-ucrt-x86_64-libgomp
           cache: false
+      - name: Parse the Windows workbench launcher
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $launcher = Get-Command ./Connect-Studio.ps1 -ErrorAction Stop
+          foreach ($name in 'Server','Checkout','Project','Benchmark','Software') {
+            if (!$launcher.Parameters.ContainsKey($name)) { throw "Missing parameter $name" }
+          }
       - name: Select the Windows compiler
         if: runner.os == 'Windows'
         shell: pwsh

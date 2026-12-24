@@ -30,8 +30,9 @@ const text = (s) => page.getByText(s, { exact: false }).first()
 const wait = async (n) => page.waitForTimeout(n)
 async function open() {
   page = await localPage(browser, host, {
+    software: args.length > 0,
     viewport: { width: 1480, height: 980 },
-    deviceScaleFactor: profile === 'scaled' ? 2 : 1,
+    deviceScaleFactor: ['scaled', 'select2'].includes(profile) ? 2 : 1,
   })
   page.setDefaultTimeout(45000)
   page.on('pageerror', (e) => results.errors.push(e.message))
@@ -402,6 +403,116 @@ async function concurrent() {
   ok(await text('Review · r2').isVisible(), 'explicit re-preview on new revision')
 }
 
+async function selection() {
+  await ready()
+  const inspector = () => page.getByTitle('Selection inspector', { exact: true })
+  const count = async (n) => {
+    await page.waitForFunction(
+      (n) => document.querySelector('[title="Selection inspector"]').textContent.trim() === String(n),
+      n,
+      { timeout: 12000 },
+    )
+  }
+  const initial = await canvas().getAttribute('data-camera')
+  const click = async (i, key) => {
+    const [x, y] = JSON.parse(await canvas().getAttribute('data-disk'))[i],
+      b = await canvas().boundingBox()
+    if (key) await page.keyboard.down(key)
+    await page.mouse.click(b.x + x * b.width, b.y + y * b.height)
+    if (key) await page.keyboard.up(key)
+  }
+  async function box(from, to, save) {
+    const b = await canvas().boundingBox()
+    const at = (p) => page.mouse.move(b.x + b.width * p[0], b.y + b.height * p[1])
+    await at(from)
+    await page.mouse.down()
+    await at(to)
+    if (save) await shot(save)
+    await page.mouse.up()
+  }
+  await click(0)
+  await count(1)
+  await click(1, 'Shift')
+  await count(2)
+  await click(2, 'Control')
+  await count(3)
+  await click(1, 'Control')
+  await count(2)
+  await inspector().click()
+  const checked = async () => page.locator('.boundaryRow label:has(input:checked)').allTextContents()
+  assert.deepEqual((await checked()).map(Number), [7, 43])
+  ok(
+    (await canvas().getAttribute('data-camera')) === initial,
+    'replace/add/toggle preserve camera and select 7,43',
+  )
+  await page.getByLabel('Entity filter').selectOption('contact')
+  await button('Invert').click()
+  await count(1)
+  assert.deepEqual((await checked()).map(Number), [14])
+  await button('Select all').click()
+  await count(3)
+  await page.getByTitle('Maximize 3D View').click()
+  await wait(3000)
+  await shot('selection-' + profile)
+  await page.getByTitle('Restore panels').click()
+  await wait(1600)
+  await button('Clear').click()
+  await count(0)
+  await inspector().click()
+  await button('Rectangle selection').click()
+  async function through(label) {
+    const [x, y] = JSON.parse(await canvas().getAttribute('data-disk'))[2]
+    await box([x - 0.012, y - 0.014], [x + 0.012, y + 0.014])
+    await wait(500)
+    await count(0)
+    await box([x + 0.012, y - 0.014], [x - 0.012, y + 0.014])
+    await count(1)
+    await page.locator('.viewfoot span').filter({ hasText: 'Boundary 43' }).waitFor()
+    await box([0.03, 0.03], [0.97, 0.97], label === 'CAD' ? 'rectangle-' + profile : undefined)
+    await count(3)
+    ok(true, label + ' window and crossing against three native contacts')
+  }
+  await through('CAD')
+  await page.getByLabel('Move 3D View', { exact: true }).selectOption('float')
+  await page.locator('.float canvas').waitFor()
+  await count(3)
+  await button('Panels').click()
+  await button('Reset').click()
+  await button('Close').click()
+  await button('Studies').click()
+  await button('Open mesh').first().click()
+  await text('Quadratic mesh').waitFor()
+  await count(3)
+  await canvas().press('Escape')
+  await count(0)
+  await through('mesh')
+  await button('Open result').first().click()
+  await page.locator('.legend').waitFor()
+  await count(3)
+  await canvas().press('Escape')
+  await count(0)
+  await through('T')
+  await frameAfter(() => page.getByTitle('Switch projection').click())
+  await canvas().press('Escape')
+  await count(0)
+  await through('perspective')
+  await frameAfter(() => page.getByTitle('Switch projection').click())
+  await inspector().click()
+  await page.getByLabel('Entity filter').selectOption('boundary')
+  await inspector().click()
+  await canvas().press('Control+a')
+  await count(43)
+  await canvas().press('Control+i')
+  await count(0)
+  await button('Graphics diagnostics').click()
+  await shot('diagnostics-' + profile)
+  ok(
+    (await page.locator('.gfx').innerText()).includes('43 boundaries'),
+    'all, invert, clear, float, display transitions',
+  )
+  ok(await page.getByText('r3 · saved', { exact: true }).isVisible(), 'no model mutation')
+}
+
 async function editing() {
   await button('Contacts').click()
   await page.locator('.contacts button[aria-pressed=true]').waitFor()
@@ -461,6 +572,7 @@ try {
   results.chromium = browser.version()
   await open()
   if (profile === 'workflow') await workflow()
+  else if (['select1', 'select2'].includes(profile)) await selection()
   else if (profile === 'editing') await editing()
   else if (profile === 'failure' || profile === 'default') {
     await page.locator('.cover b,.caption b').first().waitFor({ timeout: 65000 })
