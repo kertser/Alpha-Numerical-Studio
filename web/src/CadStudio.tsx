@@ -6,6 +6,7 @@ import {
   ChevronRight,
   Pencil,
   ArrowUp,
+  ArrowRightLeft,
   ArrowDown,
   Copy,
   Trash2,
@@ -139,10 +140,12 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
     [auto, automatic] = useState(() => bookPreference().automatic === true),
     [folded, collapse] = useState<string[]>(() => bookPreference().folded || []),
     [name, rename] = useState('')
-  const [treeMode, switchTree] = useState(() =>
-    bookPreference().logical === true ? 'Composition' : 'History',
-  )
+  const [treeMode, switchTree] = useState(() => (bookPreference().sequence ? 'History' : 'Composition'))
   const logical = treeMode === 'Composition'
+  const [bodies, showBodies] = useState(false)
+  const [chosen, chooseNodes] = useState<string[]>([])
+  const rangeStart = useRef('')
+  const [baseChoices, chooseBase] = useState<string[]>([])
   const graph = logical ? composition(snap.nodes) : undefined
   const [inspection, inspectView] = useState(() =>
     restoreInspection((journal.book as { inspection?: unknown }).inspection),
@@ -195,8 +198,8 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
       n.kind === 'geometry' &&
       n.component === (node.component || snap.nodes.find((x) => x.kind === 'component')?.node),
   )
-  function bookPreference(): { automatic?: boolean; folded?: string[]; logical?: boolean } {
-    const prefs = (journal.book as { cad?: { automatic?: boolean; folded?: string[]; logical?: boolean } })
+  function bookPreference(): { automatic?: boolean; folded?: string[]; sequence?: boolean } {
+    const prefs = (journal.book as { cad?: { automatic?: boolean; folded?: string[]; sequence?: boolean } })
       .cad
     return prefs && Array.isArray(prefs.folded) && prefs.folded.every((id) => typeof id === 'string')
       ? prefs
@@ -244,7 +247,13 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
         : undefined,
     [scene, contexts, savedMasks, absent, appearance],
   )
-  const highlighted = live && treeObject && !picked.length ? facesForObject(treeObject) : []
+  const highlighted =
+    live &&
+    treeObject &&
+    !picked.length &&
+    !currentMask.object.some((i) => scene?.entities.object[i - 1]?.owners.includes(treeObject))
+      ? facesForObject(treeObject)
+      : []
   function facesForObject(id: string) {
     return scene
       ? viewIds(
@@ -327,7 +336,14 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
       : level === 'edge' || (scene?.dimension === 2 && level === 'boundary')
         ? 'curve'
         : 'face'
+  const displayed =
+    level === 'domain'
+      ? picked.filter((i) => !absent.has(i))
+      : level === 'object'
+        ? picked.filter((i) => !currentMask.object.includes(i))
+        : picked
   const visual = scene ? viewIds(scene, level, picked) : []
+  const renderedSelection = scene ? viewIds(scene, level, displayed) : []
   function note(text: string) {
     log((a) => [now() + ' · ' + text, ...a.slice(0, 39)])
   }
@@ -385,6 +401,10 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
     if (layout.max !== p) change((l) => show(l, p), false)
   }
   function go(id: string) {
+    chooseNodes([])
+    chooseBase([])
+    rangeStart.current = ''
+
     disarm()
     reveal(id)
     if (byId(id)?.kind === 'params') {
@@ -428,7 +448,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
         client
           .save(
             undefined,
-            JSON.stringify({ ...book, inspection, cad: { folded, automatic: auto, logical } }),
+            JSON.stringify({ ...book, inspection, cad: { folded, automatic: auto, sequence: !logical } }),
           )
           .catch(issue),
       400,
@@ -494,7 +514,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
           return d
         })
       searchTree('')
-      if (treeMode === 'Bodies') switchTree('History')
+      showBodies(false)
       const updated = await refresh(next, true)
       flag('')
       set(level)
@@ -696,6 +716,8 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
     }
   }
   function set(level: Level, ids: number[] = []) {
+    chooseNodes([])
+    rangeStart.current = ''
     epoch.current++
     showTreeObject('')
     if (level !== 'point') measure(false)
@@ -736,6 +758,8 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
       )
       return
     }
+    chooseNodes([])
+    rangeStart.current = ''
     showTreeObject('')
     candidates(box ? [] : matched)
     pick((prev) => combine(prev, box ? matched : matched.slice(0, 1), intent))
@@ -769,6 +793,10 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
       }
       if (e.key === 'Escape' && role) {
         disarm()
+        return
+      }
+      if (e.key === 'Escape' && !editing && chosen.length) {
+        set(level)
         return
       }
       if (e.key === 'F7' || e.key === 'F8') {
@@ -865,7 +893,16 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
   }
   const preview = boolean && readyOperands && level === 'object' && (!!role || !!marks.size)
   function saveFeature() {
-    if (locked || !lib || lib.revision !== base || problem || Object.keys(evalErrors || {}).length) return
+    if (
+      pendingBase ||
+      unavailable.length ||
+      locked ||
+      !lib ||
+      lib.revision !== base ||
+      problem ||
+      Object.keys(evalErrors || {}).length
+    )
+      return
     const values = Object.fromEntries(lib.fields.map((p) => [p.key, fields[p.key] ?? p.value]))
     const support = needSupport ? scene?.build : null
     commit(
@@ -908,9 +945,10 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
   const targetGeom =
     snap.nodes.find((n) => n.kind === 'geometry' && n.component === subject.component) || geom
   const needMenu =
-    !!popup &&
     !!container &&
-    (popup.search || !!popup.context || popup.group === 'Geometry' || popup.group === 'Project')
+    (chosen.length > 1 ||
+      (!!popup &&
+        (popup.search || !!popup.context || popup.group === 'Geometry' || popup.group === 'Project')))
   useEffect(() => {
     if (!needMenu || !container) return
     let ok = true
@@ -926,13 +964,79 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
       ok = false
     }
   }, [needMenu, container?.node, base])
+  function startFromTree(k: string) {
+    if (!container) return
+    const multi = chosen.length > 1 && ['geom.difference', 'geom.union', 'geom.intersection'].includes(k)
+    if (
+      multi &&
+      (chosen.length > 32 ||
+        chosen.some((id) => byId(id)?.parent !== container.node) ||
+        !chosen.includes(subject.node))
+    ) {
+      return issue('Choose up to 32 inputs in the same geometry or sketch.')
+    }
+    const dest = container.node + '/' + k
+    if (multi && drafts[dest] && Object.keys(drafts[dest]).length)
+      return issue('This operation already has a draft. Open it from Geometry and apply or reset it first.')
+    go(container.node)
+    startInsert(k)
+    if (multi) {
+      set('object')
+      if (k === 'geom.difference') chooseBase(chosen)
+      else draft((old) => ({ ...old, [dest]: { input: chosen } }))
+    }
+  }
   const creation =
     catalog?.node === container?.node && catalog?.revision === base && container
-      ? features(catalog.kinds, (k) => {
-          go(container.node)
-          startInsert(k)
-        })
+      ? features(catalog.kinds, startFromTree)
       : []
+  const unavailable =
+    boolean && lib && lib.node === node.node
+      ? [...new Set([...baseChoices, ...marks.keys()])].filter(
+          (id) => !lib.fields.find((p) => p.key === 'input')?.choices.some((c) => c.id === id),
+        )
+      : []
+  const pendingBase = kind === 'geom.difference' && baseChoices.length > 0
+  function chooseTree(id: string, toggle: boolean, range: boolean, visible: string[]) {
+    if (role) {
+      assign(role, [id])
+      return
+    }
+    const n = byId(id)
+    if (!n) return
+    const origin = rangeStart.current || chosen[0] || focus
+    const multiple = toggle || range
+    if (multiple && (!n.editable || !n.enabled || (chosen.length && byId(origin)?.parent !== n.parent)))
+      return issue('Select enabled features within one geometry or work plane.')
+    let ids = [id]
+    if (range && visible.includes(origin) && byId(origin)?.parent === n.parent) {
+      const [a, b] = [visible.indexOf(origin), visible.indexOf(id)].sort((l, r) => l - r)
+      ids = visible.slice(a, b + 1).filter((v) => {
+        const f = byId(v)
+        return f?.parent === n.parent && f.editable && f.enabled
+      })
+      if (toggle) ids = [...chosen, ...ids]
+    } else if (toggle) ids = chosen.includes(id) ? chosen.filter((v) => v !== id) : [...chosen, id]
+    ids = [...new Set(ids)]
+    if (!ids.length) {
+      set(level)
+      return
+    }
+    go(ids.includes(id) ? id : ids.at(-1)!)
+    if (n.editable && n.enabled) {
+      const objects =
+        live && scene
+          ? scene.entities.object.filter((o) => o.owners.some((v) => ids.includes(v))).map((o) => o.number)
+          : []
+      if (multiple) set('object', objects)
+      else {
+        if (level === 'object' || level === 'domain' || chosen.length > 1) set(level)
+        showTreeObject(visibility.has(id) ? id : '')
+      }
+      chooseNodes(ids)
+      rangeStart.current = range && ids.includes(origin) ? origin : ids.includes(id) ? id : ids[0]
+    } else showTreeObject('')
+  }
   function fold(n: CadNode, closed: boolean, branch = false) {
     const ids = new Set([n.node])
     if (branch) {
@@ -1115,7 +1219,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
       id: 'transfer',
       group: 'Sequence',
       title: 'Move or copy to geometry…',
-      Icon: Copy,
+      Icon: ArrowRightLeft,
       off: locked,
       run: () => {
         transferFeature(subject)
@@ -1246,9 +1350,12 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
     }
     if (cmd === 'rename') return focusField('renameFeature', n)
     if (locked) return
-    if (cmd === 'delete') askDelete(n)
+    if (cmd === 'delete') {
+      if (chosen.length > 1) return issue('Select one definition to review deletion.')
+      askDelete(n)
+    }
     if (logical && (cmd === 'earlier' || cmd === 'later'))
-      return issue('Switch to History to reorder the construction sequence.')
+      return issue('Switch to Build sequence to reorder the construction sequence.')
     if (cmd === 'earlier' || cmd === 'later') void commit({ op: cmd, node: id })
   }
   const visibleFaces = live ? facesFor([subject.node]) : []
@@ -1284,7 +1391,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
     run: () => {
       searchTree('')
       activate('tree')
-      if (treeMode === 'Bodies') switchTree('History')
+      showBodies(false)
       for (const id of linked) reveal(id)
       requestAnimationFrame(() =>
         document.querySelector<HTMLElement>('.modelRow[data-linked=true] [data-id]')?.focus(),
@@ -1349,6 +1456,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
       },
     })
   const menuActions = [...actions, ...creation].filter((a) => {
+    if (chosen.length > 1 && a.group === 'Sequence') return false
     if (popup?.context && a.id === 'undo') return false
     if (subject.kind === 'params' && ['rename', 'uses'].includes(a.id)) return false
     if (popup?.context && !subject.component && ['selected', 'all', 'show'].includes(a.id)) return false
@@ -1435,20 +1543,32 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
   const tree = (
     <div className="treeShell">
       <div className="treeModes">
-        {['History', 'Composition', 'Bodies'].map((m) => (
-          <button
-            key={m}
-            aria-pressed={treeMode === m}
-            onClick={() => {
-              switchTree(m)
-              searchTree('')
-            }}
-          >
-            {m}
-          </button>
-        ))}
+        <select
+          aria-label="Geometry tree"
+          value={treeMode}
+          onChange={(e) => {
+            switchTree(e.target.value)
+            showBodies(false)
+            searchTree('')
+            set(level)
+          }}
+        >
+          <option value="Composition">Feature tree</option>
+          <option value="History">Build sequence</option>
+        </select>
+        <button
+          aria-pressed={bodies}
+          title="Inspect realized geometry"
+          onClick={() => {
+            showBodies(!bodies)
+            set(level)
+          }}
+        >
+          <Box />
+          Bodies
+        </button>
       </div>
-      {treeMode === 'Bodies' ? (
+      {bodies ? (
         <div className="cadTree">
           {!scene || !live ? (
             <p>Build current geometry to inspect its objects.</p>
@@ -1457,6 +1577,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
               <small>
                 {label(scene.component)} · r{scene.revision} · {scene.unit}
               </small>
+              <h4>{scene.final ? 'Object contributions' : 'Intermediate objects'}</h4>
               {scene.entities.object.map((o) => (
                 <div key={o.number} className="modelRow">
                   <button
@@ -1464,11 +1585,23 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
                     onClick={() => set('object', [o.number])}
                   >
                     <Box />
-                    Object {o.number} · {o.owners.map(label).join(', ')}
+                    <span>
+                      {o.owners.map(label).join(', ')} ·{' '}
+                      {o.down.length ? 'D' + o.down.join(', D') : 'no domains'}
+                    </span>
                   </button>
+                  {o.owners.length === 1 && visibility.has(o.owners[0]) && (
+                    <button
+                      className="treeEye"
+                      title={(visibility.get(o.owners[0]) ? 'Show ' : 'Hide ') + label(o.owners[0])}
+                      onClick={() => toggleVisibility(o.owners[0])}
+                    >
+                      {visibility.get(o.owners[0]) ? <EyeOff /> : <Eye />}
+                    </button>
+                  )}
                 </div>
               ))}
-              <h4>Realized domains</h4>
+              <h4>{scene.final ? 'Final domains' : 'Intermediate domains'}</h4>
               {scene.entities.domain.map((d) => {
                 const faces = viewIds(scene, 'domain', [d.number]),
                   off = absent.has(d.number) || faces.every((x) => excluded.has(x))
@@ -1496,8 +1629,8 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
                 )
               })}
               <small>
-                Object contributions may overlap. A domain stays visible while any contributor is shown.
-                Shared interfaces use the more opaque visible side.
+                Object contributions may overlap. Hiding a contributor preserves shared domains. A domain
+                eye overrides contributions. Shared interfaces use the more opaque visible side.
               </small>
             </>
           )}
@@ -1506,11 +1639,12 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
         <>
           {logical && (
             <small className="treeNote">
-              {treeQuery ? 'Search shows history paths' : 'Linked definitions · reorder in History'}
+              {treeQuery ? 'Search shows history paths' : 'Ctrl / Shift to select inputs'}
             </small>
           )}
           <ModelTree
             logical={logical}
+            chosen={chosen}
 
             query={treeQuery}
             search={searchTree}
@@ -1525,15 +1659,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
             locked={locked || !!role}
             command={treeCommand}
             moveNode={(node, anchor, side) => commit({ op: 'reorder', node, anchor, side })}
-            choose={(id) => {
-              if (role) {
-                assign(role, [id])
-                return
-              }
-              if (visibility.has(id) && !picked.length) showTreeObject(id)
-              else showTreeObject('')
-              go(id)
-            }}
+            choose={chooseTree}
             menu={(id, x, y) => menu({ context: id, title: label(id), x, y })}
           />
         </>
@@ -1582,10 +1708,26 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
             </div>
           </details>
         )}
-        {!kind && (node.editable || node.kind === 'component') && (
+        {chosen.length > 1 && (
+          <div className="chosenFeatures">
+            <div className="row wrap">
+              <b>{chosen.length} features selected</b>
+              <button onClick={() => set(level)}>Clear selection</button>
+            </div>
+            <div>{chosen.map(label).join(' · ')}</div>
+            <div className="row wrap">
+              {creation
+                .filter((a) => a.group === 'Boolean operations')
+                .map((a) => (
+                  <ActionButton key={a.id} action={a} />
+                ))}
+            </div>
+          </div>
+        )}
+        {!kind && chosen.length <= 1 && (node.editable || node.kind === 'component') && (
           <div className="row wrap cadActions">
             {actions
-              .filter((a) => a.group === 'Sequence')
+              .filter((a) => a.group === 'Sequence' && (!logical || !['earlier', 'later'].includes(a.id)))
               .map((a) => (
                 <ActionButton key={a.id} action={a} />
               ))}
@@ -1638,6 +1780,34 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
             </button>
           </div>
         )}
+        {unavailable.length > 0 && (
+          <p className="invalid">
+            Unavailable at this step · {unavailable.map(label).join(', ')}. Choose realized inputs or
+            inspect the earlier build with F7.
+          </p>
+        )}
+        {pendingBase && (
+          <div className="chosenFeatures">
+            <b>Choose the base to keep</b>
+            <p>The other selected features become tools. Review both groups before applying.</p>
+            {baseChoices.map((id) => (
+              <button
+                key={id}
+                disabled={!!unavailable.length}
+                onClick={() => {
+                  draft((old) => ({
+                    ...old,
+                    [key]: { input: [id], tools: baseChoices.filter((i) => i !== id) },
+                  }))
+                  chooseBase([])
+                }}
+              >
+                Keep {label(id)}
+              </button>
+            ))}
+            <button onClick={() => chooseBase([])}>Choose inputs manually</button>
+          </div>
+        )}
         {problem && <p className="invalid">{problem}</p>}
         {boolean && (
           <div className="operandNote">
@@ -1661,7 +1831,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
               saveFeature()
             }}
           >
-            <fieldset className="cadInputs" disabled={busy || lib.revision !== base}>
+            <fieldset className="cadInputs" disabled={pendingBase || busy || lib.revision !== base}>
               {Array.from(new Set(lib.fields.map((f) => f.section))).map((section) => (
                 <section className="propertyGroup" key={section}>
                   {section && (
@@ -1897,6 +2067,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
                   disabled={
                     locked ||
                     lib.revision !== base ||
+                    !!unavailable.length ||
                     !!problem ||
                     !!Object.keys(evalErrors || {}).length ||
                     (needSupport &&
@@ -2333,7 +2504,9 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
         client={client}
         layer={layerOf(scene)}
         current={base}
-        selected={preview ? facesFor(operands('input')) : highlighted.length ? highlighted : visual}
+        selected={
+          preview ? facesFor(operands('input')) : highlighted.length ? highlighted : renderedSelection
+        }
         epoch={epoch}
         onScene={() => {}}
         onPick={() => {}}
@@ -2506,21 +2679,25 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
     <div className="pad">
       <h3>Feature history</h3>
       <p>
-        Drag within a sequence or use Alt ↑ and Alt ↓. F2 renames. Double-click edits. Space hides or
+        Select Build sequence to drag or use Alt ↑ and Alt ↓. F2 renames. Double-click edits. Space hides or
         restores an available object. Delete opens a review when a feature has tree focus. Right-click the
         view to reveal owners or zoom to a selection. Escape exits the active tool or requests build
         cancellation.
       </p>
       <h3>Inspect geometry</h3>
       <p>
-        History shows construction order. Composition links inputs to operations. An arrow marks a repeated
-        use of one definition. Bodies lists domains. Each visible domain retains its interfaces. Use the
-        feature menu to copy or move an independent definition to another compatible geometry.
+        Build sequence shows construction order. Feature tree links inputs to operations. An arrow marks a
+        repeated use of one definition. Bodies lists domains. Each visible domain retains its interfaces.
+        Ctrl-click toggles inputs. Shift selects a range. Use Ctrl+Space or Shift+↑/↓ with tree focus.
+        Select the Boolean in Properties and choose the base for Difference. F7 inspects a consumed operand
+        before its operation. Delete an empty component with Del. Use the feature menu to copy or move an
+        independent definition to another compatible geometry.
       </p>
       <p>
-        Section clips the display only. Drag the handle vertically or enter a signed distance along the
-        normal. Cut edges and the plane are never assignable. Views saves the camera and section. Click a
-        colored axis to face that direction, Shift for its opposite.
+        Section fills closed contours from the display tessellation. Use Open clip to see behind the cut.
+        Caps are never eligible for assignments. Drag the handle vertically or enter a signed distance along
+        the normal. Cut edges and the plane are never assignable. Views saves the camera and section. Click
+        a colored axis to face that direction, Shift for its opposite.
       </p>
       <p>
         Build together compares two or three populated Cartesian 3D components in metres. Choose the active

@@ -289,6 +289,7 @@ export function CommandMenu({
 
 export function ModelTree({
   logical,
+  chosen,
   query,
   search,
   nodes,
@@ -306,13 +307,14 @@ export function ModelTree({
   visibility,
 }: {
   logical: boolean
+  chosen: string[]
   query: string
   search: (value: string) => void
   nodes: CadNode[]
   focus: string
   folded: string[]
   fold: (n: CadNode, collapse: boolean) => void
-  choose: (id: string) => void
+  choose: (id: string, toggle: boolean, range: boolean, visible: string[]) => void
   menu: (id: string, x: number, y: number) => void
   command: (id: string, action: string) => void
   moveNode: (node: string, anchor: string, side: 'before' | 'after') => void
@@ -368,11 +370,19 @@ export function ModelTree({
     ...visible.filter((n) => (graph ? graph.parent.get(n.node) : n.parent) === id),
     ...(id && graph ? graph.refs.get(id) || [] : []),
   ]
+  function selectRow(id: string, e: React.MouseEvent | React.KeyboardEvent) {
+    const visible = Array.from(
+      tree.current!.querySelectorAll<HTMLElement>('[data-id]'),
+      (item) => item.dataset.id!,
+    )
+    choose(id, e.ctrlKey || e.metaKey, e.shiftKey, visible)
+  }
   function branch(parent: string | null, level: number): React.ReactNode {
     return children(parent).map((n) => {
       const id = n.node,
         reference = !!graph && graph.parent.get(id) !== parent,
         relation = parent && graph?.roles.get(parent + id),
+        selected = chosen.length ? chosen.includes(id) : focus === id,
         has = !reference && children(id).length > 0,
         expanded = !!filter || !folded.includes(id),
         Icon = symbol(n.kind),
@@ -382,7 +392,7 @@ export function ModelTree({
           <div
             className={'modelRow ' + (marks.get(id) || '')}
             style={{ paddingLeft: level * 14, '--indent': level * 10 + 'px' } as React.CSSProperties}
-            data-active={focus === id}
+            data-active={selected}
             data-linked={linked.has(id)}
             data-drop={drop?.anchor === id ? (drop.error ? 'invalid' : drop.side) : undefined}
             onDragOver={(e) => {
@@ -424,7 +434,7 @@ export function ModelTree({
                 n.tag +
                 (states.get(id) ? ' · ' + states.get(id) : '') +
                 (logical && n.editable
-                  ? ' · Linked definition · Reorder in History'
+                  ? ' · Linked definition · Reorder in Build sequence'
                   : n.editable
                     ? ' · Drag to reorder · Alt ↑ ↓ · F2 rename · Del delete'
                     : '')
@@ -444,10 +454,15 @@ export function ModelTree({
               data-tag={n.tag}
               aria-expanded={has ? expanded : undefined}
               aria-level={level + 1}
-              aria-selected={focus === id}
-              aria-pressed={focus === id}
-              onClick={() => choose(id)}
+              aria-selected={selected}
+              aria-pressed={selected}
+              onClick={(e) => selectRow(id, e)}
               onKeyDown={(e) => {
+                if ((e.ctrlKey || e.metaKey || e.shiftKey) && (e.key === ' ' || e.key === 'Enter')) {
+                  e.preventDefault()
+                  selectRow(id, e)
+                  return
+                }
                 if (n.kind === 'component' && e.key === 'Delete') {
                   e.preventDefault()
                   if (!e.repeat) command(id, 'delete')
@@ -477,6 +492,15 @@ export function ModelTree({
                 const b = e.currentTarget,
                   items = [...b.closest('[role=tree]')!.querySelectorAll<HTMLButtonElement>('[data-tag]')]
                 const i = items.indexOf(b)
+                if (e.shiftKey && !e.altKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) {
+                  e.preventDefault()
+                  const next = items[i + (e.key === 'ArrowUp' ? -1 : 1)]
+                  if (next) {
+                    next.focus()
+                    selectRow(next.dataset.id!, e)
+                  }
+                  return
+                }
                 switch (e.key) {
                   case 'ArrowUp':
                     items[i - 1]?.focus()
@@ -561,7 +585,13 @@ export function ModelTree({
           }}
         />
       </label>
-      <div ref={tree} className="cadTree" role="tree" aria-label="Model structure">
+      <div
+        ref={tree}
+        className="cadTree"
+        role="tree"
+        aria-multiselectable="true"
+        aria-label="Model structure"
+      >
         {branch(null, 0)}
         {!visible.length && <p>No matching model nodes</p>}
       </div>

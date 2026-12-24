@@ -1335,3 +1335,36 @@
   max-width: 100%;
   margin-bottom: 10px;
 }
+.treeModes select {
+  min-width: 0;
+  flex: 2 1 115px;
+  border: 0;
+  padding-inline: 7px;
+  background: white;
+  font-weight: 600;
+  color: #245064;
+}
+.cad .treeModes button {
+  flex: 1 0 auto;
+}
+.chosenFeatures {
+  background: #edf6fa;
+  color: #23455c;
+  padding: 8px;
+  border-left: 3px solid var(--teal);
+  margin-bottom: 10px;
+  overflow-wrap: anywhere;
+}
+.chosenFeatures > div {
+  margin: 4px 0;
+}
+.chosenFeatures button {
+  background: white;
+}
+.cad .bodyRow button {
+  white-space: normal;
+  min-width: 0;
+}
+.cad .bodyRow .alphaControl {
+  grid-column: 1/-1;
+}
