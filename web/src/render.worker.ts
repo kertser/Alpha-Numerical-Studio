@@ -1,7 +1,7 @@
 import { clippedCells, side, candidates, detailHits, boxHits, projectPoints, eligible } from './selection'
 import { loadAsync } from '@kitware/vtk-wasm'
 import { palette, readScene } from './scene'
-import type { Style, Gesture, Camera, Frame } from './scene'
+import type { Layer, Style, Gesture, Camera, Frame } from './scene'
 
 // The upstream JS proxy resolves C++ methods at runtime. Keep it behind this worker.
 let session: any, runtime: any, vtk: any, win: any, renderer: any, camera: any, picker: any
@@ -125,10 +125,61 @@ let hiddenKey = '',
   activeLines: Int32Array,
   activeCurves: Int32Array | undefined,
   activeTri: Int32Array
-function load(data: NonNullable<typeof scene>) {
+type Surface = NonNullable<typeof scene>
+const contextLayers: ReturnType<typeof layer>[] = []
+let surfaces: Surface[] = []
+let contextVisible = false
+async function resolveLayers(packets: { layer: Layer; raw: ArrayBuffer | true }[]) {
+  if (packets.length > 3) throw Error('Too many context layers')
+  const next = await Promise.all(
+    packets.map(async ({ raw, layer }) => {
+      if (raw !== true) return readScene(raw, layer)
+      const previous = surfaces.find(
+        (x) =>
+          x.m.build === layer.build &&
+          x.m.topology === layer.topology &&
+          x.m.project === layer.project &&
+          x.m.revision === layer.revision &&
+          x.m.component === layer.component &&
+          layer.packet === x.m.packet,
+      )
+      if (!previous) throw Error('Stale layer. Rebuild view.')
+      return previous
+    }),
+  )
+  if (
+    next.length > 1 &&
+    (new Set(next.map((x) => x.m.component)).size !== next.length ||
+      next.some(
+        (x) =>
+          !x.m.cad ||
+          x.m.surface !== 'boundary' ||
+          x.m.project !== next[0].m.project ||
+          x.m.revision !== next[0].m.revision,
+      ))
+  )
+    throw Error('Incompatible context')
+  for (const [i, entry] of next.entries()) entry.m.packet = packets[i].layer.packet
+  surfaces = next
+  load(next[0])
+}
+function load(data: Surface) {
   for (const o of owned.reverse()) o.$delete()
   owned = []
   scene = data
+  for (const a of contextLayers) a.actor.setVisibility(0)
+  for (const [i, other] of surfaces.slice(1).entries()) {
+    if (!contextLayers[i]) {
+      const a = layer(false, ...(i ? [0.39, 0.65, 0.55] : [0.34, 0.56, 0.76]))
+      a.prop.setLighting(true)
+      a.prop.setAmbient(0.36)
+      a.prop.setOpacity(0.62)
+      contextLayers.push(a)
+    }
+    points = keep(vtk.vtkPoints())
+    points.setData(array(other.xyz, 3))
+    contextLayers[i].mapper.setInputData(poly(other.tri, 3))
+  }
   hiddenKey = ''
   activeFaces = data.faces
   opaqueCount = data.tri.length
@@ -255,6 +306,13 @@ function display(next: Style, selected: number[]) {
   mark.prop.setRepresentation(field ? 1 : 2)
   mark.actor.setVisibility(+(next.visible && selection.length > 0))
   for (const a of transparent.values()) a.prop.setRepresentation(next.mode === 'Wire' ? 1 : 2)
+  contextVisible = false
+  for (const [i, context] of surfaces.slice(1).entries()) {
+    const visible = !next.muted?.includes(context.m.component)
+    contextVisible ||= visible
+    contextLayers[i].actor.setVisibility(+visible)
+    contextLayers[i].prop.setRepresentation(next.mode === 'Wire' ? 1 : 2)
+  }
   if (scene.m.cad && (next.plane || plane)) {
     if (!plane) plane = vtk.vtkPlane()
     if (next.plane) {
@@ -262,7 +320,7 @@ function display(next: Style, selected: number[]) {
       plane.setOrigin(...normal.map((x) => x * offset))
       plane.setNormal(...normal.map((x) => (flip ? -x : x)))
     }
-    for (const a of [main, edges, mark, cutter, ...transparent.values()]) {
+    for (const a of [main, edges, mark, cutter, ...contextLayers, ...transparent.values()]) {
       if (!a || a.clipped === !!next.plane) continue
       if (next.plane) a.mapper.addClippingPlane(plane)
       else a.mapper.removeAllClippingPlanes()
@@ -378,7 +436,7 @@ async function update(data: any) {
   if (lost) return
   const start = performance.now()
   if (data.size) win.setSize(...data.size)
-  if (data.raw) load(await readScene(data.raw, data.layer))
+  if (data.raw) await resolveLayers([{ raw: data.raw, layer: data.layer }, ...data.extra])
   if (!scene) return
   if (scene.m.cad && (data.size || data.raw)) {
     mark.prop.setPointSize(10 * data.pixelScale)
@@ -457,9 +515,10 @@ async function update(data: any) {
     self.postMessage({ picks })
     return
   }
-  if (style.visible && (activeTri.length || activeLines.length)) renderer.resetCameraClippingRange()
+  if (contextVisible || (style.visible && (activeTri.length || activeLines.length)))
+    renderer.resetCameraClippingRange()
   await win.render()
-  if (scene.m.cad && !activeTri.length && !activeLines.length) {
+  if (scene.m.cad && !contextVisible && !activeTri.length && !activeLines.length) {
     // A frame with no actors still needs an opaque background on an OffscreenCanvas.
     const color = gl.getParameter(gl.COLOR_CLEAR_VALUE)
     gl.clearColor(0.918, 0.937, 0.957, 1)

@@ -53,7 +53,9 @@ class View implements Renderer {
   busy = false
   loaded = false
   disposed = false
-  raw?: ArrayBuffer
+  raw?: ArrayBuffer | true
+  extra: { layer: Layer; raw: ArrayBuffer | true }[] = []
+  resident = new Set<string>()
   layer?: Layer
   style!: Style
   selected: number[] = []
@@ -109,7 +111,8 @@ class View implements Renderer {
         this.flush()
       })
   }
-  load(raw: ArrayBuffer, layer: Layer) {
+  load(raw: ArrayBuffer | true, layer: Layer, extra: View['extra'] = []) {
+    this.extra = extra
     this.raw = raw
     this.layer = layer
     this.loaded = true
@@ -132,6 +135,7 @@ class View implements Renderer {
       this.style &&
       this.style.highlight === style.highlight &&
       this.style.hidden === style.hidden &&
+      this.style.muted === style.muted &&
       this.style.plane === style.plane &&
       this.style.opacity === style.opacity &&
       this.style.toolFaces?.join() === style.toolFaces?.join() &&
@@ -150,8 +154,11 @@ class View implements Renderer {
     if (!this.loaded || this.busy || this.disposed || (!this.pending.length && !this.dirty && !this.size))
       return
     this.busy = true
+    if (this.raw)
+      this.resident = new Set([this.layer!, ...this.extra.map((x) => x.layer)].map((l) => l.packet || ''))
     this.worker.postMessage(
       {
+        extra: this.extra,
         gestures: this.pending,
         raw: this.raw,
         layer: this.layer,
@@ -160,9 +167,10 @@ class View implements Renderer {
         style: this.dirty ? this.style : undefined,
         selected: this.selected,
       },
-      this.raw ? [this.raw] : [],
+      [this.raw, ...this.extra.map((x) => x.raw)].filter((x): x is ArrayBuffer => x instanceof ArrayBuffer),
     )
     this.pending = []
+    this.extra = []
     this.raw = undefined
     this.size = undefined
     this.dirty = false
@@ -181,6 +189,7 @@ class View implements Renderer {
 
 type Props = {
   cad?: {
+    context: Layer[]
     overlay?: React.ReactNode
     bounds: number[]
     offset: (v: number) => void
@@ -324,7 +333,13 @@ export function Viewport(props: Props) {
           }
           const a = manifest.current,
             p = latest.current
-          if (!a || a.run !== p.layer.run || a.revision !== p.layer.revision) return
+          if (
+            !a ||
+            a.run !== p.layer.run ||
+            a.revision !== p.layer.revision ||
+            (p.layer.build && p.layer.build !== a.build)
+          )
+            return
           samples.current = [...samples.current.slice(-39), f.ms]
           setFrame(f)
           p.setCamera(f.camera)
@@ -336,16 +351,22 @@ export function Viewport(props: Props) {
     }
     return () => view.current?.dispose()
   }, [instance])
-  const key = layer.build || layer.run || 'cad' + layer.revision
+  const key =
+    (layer.build || layer.run || 'cad' + layer.revision) +
+    '/' +
+    (props.cad?.context.map((l) => l.build).join() || '')
   useEffect(() => {
     if (!ready) return
     let live = true
     latest.current.cad?.prepare('Transferring verified scene')
     setScene(undefined)
     manifest.current = undefined
-    client
-      .scene(layer)
-      .then((raw) => {
+    const fetchScene = async (l: Layer): Promise<ArrayBuffer | true> =>
+      l.packet && view.current?.resident.has(l.packet) ? true : client.scene(l)
+    Promise.all(
+      [layer, ...(props.cad?.context || [])].map(async (l) => ({ layer: l, raw: await fetchScene(l) })),
+    )
+      .then(([primary, ...extra]) => {
         if (!live) return
         latest.current.cad?.prepare('Checking and preparing display')
         const c = latest.current.camera.current,
@@ -354,7 +375,7 @@ export function Viewport(props: Props) {
         v.pending = []
         v.gesture(c ? { restore: c } : { orient: latest.current.cad?.local ? 'XY' : 'Iso', project: true })
         v.display(latest.current.style, latest.current.selected)
-        v.load(raw, layer)
+        v.load(primary.raw, layer, extra)
       })
       .catch((e) => {
         if (live) {

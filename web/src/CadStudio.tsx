@@ -146,6 +146,9 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
   const [inspection, inspectView] = useState(() =>
     restoreInspection((journal.book as { inspection?: unknown }).inspection),
   )
+  const [lens, openLens] = useState('')
+  const [contexts, compare] = useState<Build[]>([])
+  const [muted, mute] = useState<string[]>([])
   const [opacity, alpha] = useState<Record<number, number>>({})
   function saveInspection(s: InspectionState) {
     epoch.current++
@@ -498,7 +501,17 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
           (target.editable ||
             updated.nodes.some((n) => n.parent === target.node && n.enabled && n.editable))
         ) {
-          void build(target.node, updated.revision, false, updated)
+          const compatible = spatial(updated)
+          void build(
+            target.node,
+            updated.revision,
+            false,
+            updated,
+            !!contexts.length &&
+              compatible.length > 1 &&
+              compatible.length <= 3 &&
+              compatible.includes(target),
+          )
         } else if (
           !target ||
           target.component === scene?.component ||
@@ -530,7 +543,16 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
       track((t) => (t?.operation === 'Model revision' ? undefined : t))
     }
   }
-  async function build(target?: string, revision = base, operand = false, model = snap) {
+  function spatial(model: CadSnapshot) {
+    return model.nodes.filter(
+      (n) =>
+        n.kind === 'geometry' &&
+        n.dimension === '3D' &&
+        model.nodes.some((f) => f.parent === n.node && f.enabled && f.editable),
+    )
+  }
+  const spatialTargets = spatial(snap)
+  async function build(target?: string, revision = base, operand = false, model = snap, together = false) {
     if (!target || attempt || busy) return
     if (!operand) disarm()
     const start = performance.now(),
@@ -551,7 +573,32 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
     flag('')
     fail('')
     try {
+      const group = together ? spatial(model).filter((n) => n.node !== target) : []
+      if (group.length > 2 || (together && !spatial(model).some((n) => n.node === target)))
+        throw Error('Select two or three populated 3D components.')
       const b = await client.query<Build>({ op: 'construct', base: revision, target, attempt: id })
+      const companions: Build[] = []
+      for (const peer of group) {
+        if (latest.current !== revision) return
+        const attempt = uid()
+        working(attempt)
+        track({ operation: 'Build together', stage: peer.label + ' · r' + revision, started: start })
+        const other = await client.query<Build>({
+          op: 'construct',
+          base: revision,
+          target: peer.node,
+          attempt,
+        })
+        if (
+          other.revision !== b.revision ||
+          other.project !== b.project ||
+          other.dimension !== 3 ||
+          other.local ||
+          !other.final
+        )
+          throw Error('Incompatible build')
+        companions.push(other)
+      }
       if (latest.current !== b.revision) return
       if (scene?.local !== b.local || scene?.component !== b.component || scene.dimension !== b.dimension)
         camera.current = undefined
@@ -564,6 +611,10 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
       showTreeObject('')
       measure(false)
       alpha({})
+      openLens('')
+      compare(companions)
+      mute([])
+      if (together && !contexts.length) camera.current = undefined
       display(b)
       for (const warning of b.messages) note(warning)
       if (!operand) activate('data')
@@ -983,6 +1034,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
       off: !scene,
       run: () => {
         hide([])
+        mute([])
         setStyle({ ...style, visible: true })
       },
     },
@@ -1159,6 +1211,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
         Icon: Eye,
         group: 'View',
         run: () => {
+          if (only) mute(contexts.map((b) => b.component))
           hide(
             only
               ? scene!.entities[surface].map((x) => x.number).filter((id) => !visual.includes(id))
@@ -1182,6 +1235,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
       group: 'View',
       Icon: Focus,
       run: () => {
+        mute(contexts.map((b) => b.component))
         hide(scene.entities[surface].filter((x) => !visibleFaces.includes(x.number)).map((x) => x.number))
         set(level)
       },
@@ -1879,13 +1933,20 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
               <button
                 disabled={highlight !== 'face' || !visual.length}
                 onClick={() => {
+                  mute(contexts.map((b) => b.component))
                   hide(scene.entities[surface].map((x) => x.number).filter((n) => !visual.includes(n)))
                   set(level)
                 }}
               >
                 Isolate
               </button>
-              <button disabled={!hidden.length} onClick={() => hide([])}>
+              <button
+                disabled={!hidden.length && !muted.length}
+                onClick={() => {
+                  hide([])
+                  mute([])
+                }}
+              >
                 Show all
               </button>
             </div>
@@ -2105,8 +2166,36 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
   )
   const measured =
     measuring && live && picked.length === 2 ? picked.map((i) => scene!.entities.point[i - 1].bounds) : null
-  const section = scene?.dimension === 3 ? inspection.sections[scene.component] : undefined
-  const bounds = scene ? boundsOf([scene]) : []
+  const scope = contexts.length ? 'combined' : scene?.component || ''
+  const section = scene?.dimension === 3 ? inspection.sections[scope] : undefined
+  const bounds = scene ? boundsOf([scene, ...contexts]) : []
+  function layerOf(b: Build) {
+    return {
+      project: b.project,
+      revision: b.revision,
+      run: null,
+      source: null,
+      artifact: null,
+      build: b.build,
+      component: b.component,
+      topology: b.topology,
+      packet: b.packet,
+    }
+  }
+  function activateBuild(id: string) {
+    const chosen = contexts.find((b) => b.component === id)
+    if (!chosen || !live || !scene || locked) return
+    // Rebind the inspector before accepting a pick. Component-local IDs cannot cross this boundary.
+    const others = [scene, ...contexts].filter((b) => b !== chosen)
+    compare(others)
+    const off = hidden.length === scene.entities.boundary.length
+    mute([...muted.filter((x) => x !== id), ...(off ? [scene.component] : [])])
+    hide([])
+    alpha({})
+    set('boundary')
+    go(chosen.target)
+    display(chosen)
+  }
   const normal =
     live && scene && level === 'boundary' && picked.length === 1
       ? scene.metrics.boundary?.[picked[0] - 1]?.normal
@@ -2160,6 +2249,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
         }}
         style={{
           ...style,
+          muted,
           plane: section?.enabled ? section : undefined,
           opacity: Object.keys(opacity).length ? opacity : undefined,
           highlight: highlighted.length ? 'face' : highlight,
@@ -2170,23 +2260,23 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
         }}
         setStyle={(next) => {
           if (next.visible !== style.visible) {
-            hide(
-              hidden.length === scene.entities[surface].length
-                ? []
-                : scene.entities[surface].map((e) => e.number),
-            )
+            const allHidden =
+              muted.length === contexts.length && hidden.length === scene.entities[surface].length
+            mute(allHidden ? [] : contexts.map((b) => b.component))
+            hide(allHidden ? [] : scene.entities[surface].map((e) => e.number))
             set(level)
           } else setStyle({ mode: next.mode, visible: true, edges: next.edges, axes: next.axes })
         }}
         geometry={() => build(geom?.node)}
         cad={{
           commands: viewCommand,
+          context: contexts.map(layerOf),
           bounds,
           offset: (v) => {
             if (section)
               saveInspection({
                 ...inspection,
-                sections: { ...inspection.sections, [scene.component]: { ...section, offset: v } },
+                sections: { ...inspection.sections, [scope]: { ...section, offset: v } },
               })
           },
           overlay:
@@ -2194,6 +2284,9 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
               <Inspection
                 key={scene.component}
                 build={scene}
+                scope={scope}
+                tab={lens}
+                open={openLens}
                 bounds={bounds}
                 inspection={inspection}
                 save={saveInspection}
@@ -2202,9 +2295,49 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
                 camera={camera}
                 send={viewAction}
                 face={normal}
-              />
+              >
+                {contexts.length > 0 && (
+                  <>
+                    <label>
+                      Pick in
+                      <select
+                        disabled={!live || locked}
+                        aria-label="Active component"
+                        value={scene.component}
+                        onChange={(e) => activateBuild(e.target.value)}
+                      >
+                        {[scene, ...contexts].map((b) => (
+                          <option key={b.component} value={b.component}>
+                            {label(b.component)} · {byId(b.component)?.tag}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <small>Context layers · excluded from picks</small>
+                    {contexts.map((b) => (
+                      <label key={b.component}>
+                        {label(b.component)} · {b.unit}
+                        <input
+                          type="checkbox"
+                          checked={!muted.includes(b.component)}
+                          onChange={() =>
+                            mute(
+                              muted.includes(b.component)
+                                ? muted.filter((id) => id !== b.component)
+                                : [...muted, b.component],
+                            )
+                          }
+                        />
+                      </label>
+                    ))}
+                  </>
+                )}
+              </Inspection>
             ) : undefined,
-          empty: hidden.length > 0 && hidden.length === scene.entities[surface].length,
+          empty:
+            muted.length === contexts.length &&
+            hidden.length > 0 &&
+            hidden.length === scene.entities[surface].length,
           space: () => {
             if (!live || role) return
             if (highlight === 'face' && visual.length) {
@@ -2214,7 +2347,10 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
                   : [...new Set([...hidden, ...visual])],
               )
             } else if (visibility.has(focus)) toggleVisibility(focus)
-            else if (hidden.length) hide([])
+            else if (hidden.length) {
+              hide([])
+              mute([])
+            }
           },
           levels: Object.keys(scene.entities),
           filter: (l) => set(l as Level),
@@ -2234,11 +2370,13 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
           prepare,
           menu: (x, y) => menu({ x, y, title: 'Geometry view', viewport: true }),
           operand: role === 'tools' ? 'Subtract' : role ? 'Add input' : '',
-          preview: preview
-            ? 'Input preview · ' + label(scene.target)
-            : !scene.final
-              ? 'Intermediate · ' + label(scene.target)
-              : undefined,
+          preview: contexts.length
+            ? label(scene.component) + ' · active · ' + (contexts.length + 1) + ' components'
+            : preview
+              ? 'Input preview · ' + label(scene.target)
+              : !scene.final
+                ? 'Intermediate · ' + label(scene.target)
+                : undefined,
           through,
           ids: items.map((x) => x.number),
           selectedCount: picked.length,
@@ -2354,6 +2492,24 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
           (id) => (
             <ActionButton key={id} action={actions.find((a) => a.id === id)!} />
           ),
+        )}
+        {spatialTargets.length > 1 && (
+          <button
+            title="Build two or three Cartesian 3D sequences. Switch the active component in Views."
+            disabled={locked || spatialTargets.length > 3}
+            onClick={() =>
+              build(
+                (spatialTargets.find((n) => n.component === geom?.component) || spatialTargets[0]).node,
+                base,
+                false,
+                snap,
+                true,
+              )
+            }
+          >
+            <Boxes />
+            Build together
+          </button>
         )}
         <select
           aria-label="Build mode"

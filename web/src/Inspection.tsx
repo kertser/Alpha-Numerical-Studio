@@ -33,7 +33,10 @@ export function restoreInspection(raw: unknown): InspectionState {
   try {
     const { sections, bookmarks } = raw as InspectionState
     const keys = Object.keys(sections)
-    if (keys.length > 8 || keys.some((id) => !/^[a-f0-9]{32}$/.test(id) || !valid(sections[id])))
+    if (
+      keys.length > 9 ||
+      keys.some((id) => (id !== 'combined' && !/^[a-f0-9]{32}$/.test(id)) || !valid(sections[id]))
+    )
       return empty
     if (
       !Array.isArray(bookmarks) ||
@@ -180,6 +183,9 @@ function Numeric({ label, value, change }: { label: string; value: number; chang
 }
 export function Inspection({
   build,
+  scope,
+  tab,
+  open,
   bounds,
   inspection,
   save,
@@ -191,6 +197,9 @@ export function Inspection({
   children,
 }: {
   build: CadBuild
+  scope: string
+  tab: string
+  open: (name: string) => void
   bounds: number[]
   inspection: InspectionState
   save: (s: InspectionState) => void
@@ -201,14 +210,13 @@ export function Inspection({
   face?: number[]
   children?: React.ReactNode
 }) {
-  const [tab, open] = useState('')
   const [name, rename] = useState('')
   const { sections, bookmarks } = inspection
   const { component: id, unit: label, scale } = build
-  const s = sections[id] || { ...initial(bounds), enabled: false }
+  const s = sections[scope] || { ...initial(bounds), enabled: false }
   const [low, high] = range(bounds, s.normal)
   const set = (next: Partial<Section>) =>
-    save({ ...inspection, sections: { ...sections, [id]: { ...s, ...next } } })
+    save({ ...inspection, sections: { ...sections, [scope]: { ...s, ...next } } })
   const [nx, ny, nz] = s.normal
   const az = Math.atan2(ny, nx),
     el = Math.asin(Math.min(1, Math.max(-1, nz)))
@@ -365,7 +373,7 @@ export function Inspection({
                           mode: style.mode,
                           edges: style.edges,
                           camera: camera.current,
-                          section: sections[id],
+                          section: sections[scope],
                         },
                       ],
                     })
