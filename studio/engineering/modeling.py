@@ -266,6 +266,34 @@ def copy_feature(model, node):
     return duplicate
 
 
+def transferable(n):
+    return n.parent is not None and n.parent.kind == "geometry" and n.kind in {
+        "geom."+k for k in ("block sphere cylinder cone torus ellipsoid rectangle circle ellipse polygon import").split()}
+
+
+def transfer(model, state, n, change):
+    ids = state["ids"]
+    target = domain.resolve(model, ids, change.destination)
+    require(transferable(n), "independent-feature")
+    require(target.kind == "geometry" and target is not n.parent
+            and space_dim(model.component_of(n)) == space_dim(model.component_of(target))
+            and n.parent.get("unit") == target.get("unit") and n.kind in children(target), "incompatible-geometry")
+    # Both frames are global Cartesian. Only global parameters are admitted.
+    require(not n.children and all(d.kind == "params" for d in deps.uses(model, n))
+            and not n.selection and ids[n.tag] not in state["supports"], "independent-feature")
+    if change.mode == "move":
+        consumers = [k.label for k in model.root.walk() if n in deps.uses(model, k)]
+        require(not consumers, "referenced-feature", consumers=consumers)
+        require(not any(ids[n.tag] in item["owners"] for group in state["selections"].values()
+                        for item in group["entities"]), "named-reference")
+        n.parent.remove(n)
+    else:
+        n = Node.from_dict(n.to_dict())
+        n.tag = model.new_tag(n.type.prefix)
+        n.label = model.new_label(n.label+" copy", target)
+    return target.add(n, -1)
+
+
 def apply(state, model, change, lookup):
     op, ids = change.op, state["ids"]
     if op == "component":
@@ -308,11 +336,13 @@ def apply(state, model, change, lookup):
         # Structural edits cannot silently detach a support from its ordered native inputs.
         def protected_prefixes():
             return {ids[f.tag]: prefix(model, ids, f.parent, f.parent.children.index(f))
-                    for f in model.root.walk() if ids[f.tag] in state["supports"]}
+                    for f in model.root.walk() if ids.get(f.tag) in state["supports"]}
 
         before = protected_prefixes()
         seq = n.parent.children
-        if op == "delete":
+        if op == "transfer":
+            n = transfer(model, state, n, change)
+        elif op == "delete":
             removed = {k.tag for k in n.walk()}
             consumers = [k.label for k in model.root.walk() if k.tag not in removed
                          and any(dep.tag in removed for dep in deps.uses(model, k))]
@@ -355,7 +385,10 @@ def snapshot(state, model):
         support = state["supports"].get(ids[n.tag])
         if support:
             uses.extend(ids[x.tag] for x in n.parent.children[:n.parent.children.index(n)] if x.enabled)
-        nodes.append(dict(node=ids[n.tag], tag=n.tag, label=n.label, kind=n.kind, enabled=n.enabled,
+        operands = {key: [ids[t] for t in n.props[key]] for key in ("input", "tools")
+                    if n.kind in FEATURES and n.props.get(key)}
+        construction = prefix(model, ids, n, len(n.children)) if n.kind == "geometry" else None
+        nodes.append(dict(operands=operands, construction=construction, transferable=transferable(n), node=ids[n.tag], tag=n.tag, label=n.label, kind=n.kind, enabled=n.enabled,
                           parent=ids[n.parent.tag] if n.parent else None, uses=sorted(set(uses)),
                           component=ids[comp.tag] if comp else None, dimension=comp.get("sdim") if comp else None,
                           editable=n.kind in FEATURES, unit=n.get("unit"), support=support))

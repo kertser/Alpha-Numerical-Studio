@@ -203,6 +203,16 @@
             "title": "Messages",
             "type": "array"
           },
+          "metrics": {
+            "additionalProperties": {
+              "items": {
+                "$ref": "#/components/schemas/CadMetric"
+              },
+              "type": "array"
+            },
+            "title": "Metrics",
+            "type": "object"
+          },
           "named": {
             "additionalProperties": {
               "$ref": "#/components/schemas/CadGroup"
@@ -267,6 +277,7 @@
           "kernel",
           "messages",
           "entities",
+          "metrics",
           "frames",
           "imports",
           "named",
@@ -725,6 +736,43 @@
         "title": "CadMapping",
         "type": "object"
       },
+      "CadMetric": {
+        "additionalProperties": false,
+        "properties": {
+          "centroid": {
+            "items": {
+              "type": "number"
+            },
+            "title": "Centroid",
+            "type": "array"
+          },
+          "normal": {
+            "items": {
+              "type": "number"
+            },
+            "title": "Normal",
+            "type": "array"
+          },
+          "radius": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Radius"
+          }
+        },
+        "required": [
+          "centroid",
+          "normal",
+          "radius"
+        ],
+        "title": "CadMetric",
+        "type": "object"
+      },
       "CadNode": {
         "additionalProperties": false,
         "properties": {
@@ -739,6 +787,18 @@
               }
             ],
             "title": "Component"
+          },
+          "construction": {
+            "anyOf": [
+              {
+                "pattern": "^[a-f0-9]{64}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Construction"
           },
           "dimension": {
             "anyOf": [
@@ -776,6 +836,17 @@
             "title": "Node",
             "type": "string"
           },
+          "operands": {
+            "additionalProperties": {
+              "items": {
+                "pattern": "^[a-f0-9]{32}$",
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "title": "Operands",
+            "type": "object"
+          },
           "parent": {
             "anyOf": [
               {
@@ -801,6 +872,10 @@
           "tag": {
             "title": "Tag",
             "type": "string"
+          },
+          "transferable": {
+            "title": "Transferable",
+            "type": "boolean"
           },
           "unit": {
             "anyOf": [
@@ -831,6 +906,9 @@
           "editable",
           "parent",
           "uses",
+          "operands",
+          "transferable",
+          "construction",
           "component",
           "dimension",
           "unit",
@@ -2243,7 +2321,8 @@
                 "parameters": "#/components/schemas/Parameters",
                 "rename": "#/components/schemas/Rename",
                 "reorder": "#/components/schemas/Reorder",
-                "selection": "#/components/schemas/NamedSelection"
+                "selection": "#/components/schemas/NamedSelection",
+                "transfer": "#/components/schemas/Transfer"
               },
               "propertyName": "op"
             },
@@ -2262,6 +2341,9 @@
               },
               {
                 "$ref": "#/components/schemas/Reorder"
+              },
+              {
+                "$ref": "#/components/schemas/Transfer"
               },
               {
                 "$ref": "#/components/schemas/Insert"
@@ -2341,7 +2423,8 @@
                 "parameters": "#/components/schemas/Parameters",
                 "rename": "#/components/schemas/Rename",
                 "reorder": "#/components/schemas/Reorder",
-                "selection": "#/components/schemas/NamedSelection"
+                "selection": "#/components/schemas/NamedSelection",
+                "transfer": "#/components/schemas/Transfer"
               },
               "propertyName": "op"
             },
@@ -2360,6 +2443,9 @@
               },
               {
                 "$ref": "#/components/schemas/Reorder"
+              },
+              {
+                "$ref": "#/components/schemas/Transfer"
               },
               {
                 "$ref": "#/components/schemas/Insert"
@@ -3167,6 +3253,42 @@
           "face"
         ],
         "title": "Terminal",
+        "type": "object"
+      },
+      "Transfer": {
+        "additionalProperties": false,
+        "properties": {
+          "destination": {
+            "pattern": "^[a-f0-9]{32}$",
+            "title": "Destination",
+            "type": "string"
+          },
+          "mode": {
+            "enum": [
+              "copy",
+              "move"
+            ],
+            "title": "Mode",
+            "type": "string"
+          },
+          "node": {
+            "pattern": "^[a-f0-9]{32}$",
+            "title": "Node",
+            "type": "string"
+          },
+          "op": {
+            "const": "transfer",
+            "title": "Op",
+            "type": "string"
+          }
+        },
+        "required": [
+          "op",
+          "node",
+          "destination",
+          "mode"
+        ],
+        "title": "Transfer",
         "type": "object"
       },
       "Undo": {

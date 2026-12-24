@@ -202,6 +202,16 @@
           "title": "Messages",
           "type": "array"
         },
+        "metrics": {
+          "additionalProperties": {
+            "items": {
+              "$ref": "#/$defs/CadMetric"
+            },
+            "type": "array"
+          },
+          "title": "Metrics",
+          "type": "object"
+        },
         "named": {
           "additionalProperties": {
             "$ref": "#/$defs/CadGroup"
@@ -266,6 +276,7 @@
         "kernel",
         "messages",
         "entities",
+        "metrics",
         "frames",
         "imports",
         "named",
@@ -724,6 +735,43 @@
       "title": "CadMapping",
       "type": "object"
     },
+    "CadMetric": {
+      "additionalProperties": false,
+      "properties": {
+        "centroid": {
+          "items": {
+            "type": "number"
+          },
+          "title": "Centroid",
+          "type": "array"
+        },
+        "normal": {
+          "items": {
+            "type": "number"
+          },
+          "title": "Normal",
+          "type": "array"
+        },
+        "radius": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Radius"
+        }
+      },
+      "required": [
+        "centroid",
+        "normal",
+        "radius"
+      ],
+      "title": "CadMetric",
+      "type": "object"
+    },
     "CadNode": {
       "additionalProperties": false,
       "properties": {
@@ -738,6 +786,18 @@
             }
           ],
           "title": "Component"
+        },
+        "construction": {
+          "anyOf": [
+            {
+              "pattern": "^[a-f0-9]{64}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Construction"
         },
         "dimension": {
           "anyOf": [
@@ -775,6 +835,17 @@
           "title": "Node",
           "type": "string"
         },
+        "operands": {
+          "additionalProperties": {
+            "items": {
+              "pattern": "^[a-f0-9]{32}$",
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "title": "Operands",
+          "type": "object"
+        },
         "parent": {
           "anyOf": [
             {
@@ -800,6 +871,10 @@
         "tag": {
           "title": "Tag",
           "type": "string"
+        },
+        "transferable": {
+          "title": "Transferable",
+          "type": "boolean"
         },
         "unit": {
           "anyOf": [
@@ -830,6 +905,9 @@
         "editable",
         "parent",
         "uses",
+        "operands",
+        "transferable",
+        "construction",
         "component",
         "dimension",
         "unit",
@@ -2242,7 +2320,8 @@
               "parameters": "#/$defs/Parameters",
               "rename": "#/$defs/Rename",
               "reorder": "#/$defs/Reorder",
-              "selection": "#/$defs/NamedSelection"
+              "selection": "#/$defs/NamedSelection",
+              "transfer": "#/$defs/Transfer"
             },
             "propertyName": "op"
           },
@@ -2261,6 +2340,9 @@
             },
             {
               "$ref": "#/$defs/Reorder"
+            },
+            {
+              "$ref": "#/$defs/Transfer"
             },
             {
               "$ref": "#/$defs/Insert"
@@ -2340,7 +2422,8 @@
               "parameters": "#/$defs/Parameters",
               "rename": "#/$defs/Rename",
               "reorder": "#/$defs/Reorder",
-              "selection": "#/$defs/NamedSelection"
+              "selection": "#/$defs/NamedSelection",
+              "transfer": "#/$defs/Transfer"
             },
             "propertyName": "op"
           },
@@ -2359,6 +2442,9 @@
             },
             {
               "$ref": "#/$defs/Reorder"
+            },
+            {
+              "$ref": "#/$defs/Transfer"
             },
             {
               "$ref": "#/$defs/Insert"
@@ -3166,6 +3252,42 @@
         "face"
       ],
       "title": "Terminal",
+      "type": "object"
+    },
+    "Transfer": {
+      "additionalProperties": false,
+      "properties": {
+        "destination": {
+          "pattern": "^[a-f0-9]{32}$",
+          "title": "Destination",
+          "type": "string"
+        },
+        "mode": {
+          "enum": [
+            "copy",
+            "move"
+          ],
+          "title": "Mode",
+          "type": "string"
+        },
+        "node": {
+          "pattern": "^[a-f0-9]{32}$",
+          "title": "Node",
+          "type": "string"
+        },
+        "op": {
+          "const": "transfer",
+          "title": "Op",
+          "type": "string"
+        }
+      },
+      "required": [
+        "op",
+        "node",
+        "destination",
+        "mode"
+      ],
+      "title": "Transfer",
       "type": "object"
     },
     "Undo": {

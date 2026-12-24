@@ -1,0 +1,74 @@
+"""Qualification gates for model operations behind CAD view controls."""
+import pytest
+
+from studio.engineering.contracts import Error, digest, uid
+from studio.engineering.service import Service
+from .test_model import Editor
+from .test_imports import fixture, upload
+
+
+def undo(e):
+    e.call("undo", base=e.base, key=uid())
+    e.refresh()
+
+
+def test_transfer(tmp_path):
+    with Service.blank(tmp_path/"cad") as s:
+        e = Editor(s)
+        source = e.edit("component", dimension="3D")
+        e.edit("parameters", rows=[dict(name="side", expr="200[mm]")])
+        a = e.insert("block", w="side")
+        b = e.insert("cylinder")
+        cut = e.insert("difference", input=[a], tools=[b])
+        target = e.edit("component", dimension="3D")
+        plane = e.edit("component", dimension="2D")
+        def transfer(node, destination=target, mode="move"):
+            return e.edit("transfer", node=node, destination=destination, mode=mode)
+        start = e.base
+        with pytest.raises(Error, match="referenced-feature"):
+            transfer(a)
+        with pytest.raises(Error, match="independent-feature"):
+            transfer(cut)
+        with pytest.raises(Error, match="incompatible-geometry"):
+            transfer(a, plane, "copy")
+        assert start == e.base
+        clone = transfer(a, mode="copy")
+        assert clone != a
+        shape = e.build(target)
+        assert shape["entities"]["domain"][0]["measure"] == pytest.approx(.2)
+        assert shape["metrics"]["domain"][0]["centroid"] == pytest.approx([.1, .5, .5])
+        assert sorted(abs(v) for v in shape["metrics"]["boundary"][0]["normal"]) == pytest.approx([0, 0, 1])
+        e.edit("delete", node=cut)
+        e.edit("configure", node=target, fields={"unit": "mm"})
+        with pytest.raises(Error, match="incompatible-geometry"):
+            transfer(a)
+        undo(e)
+        old = e.snap["nodes"]
+        assert transfer(a) == a
+        assert next(n for n in e.snap["nodes"] if n["node"] == a)["parent"] == target
+        undo(e)
+        assert old == e.snap["nodes"]
+        assert source != target
+
+
+def test_import_history(tmp_path):
+    raw = fixture(tmp_path/"void.step", "void")
+    with Service.blank(tmp_path/"cad") as s:
+        e = Editor(s)
+        e.edit("component", dimension="3D")
+        target = e.edit("component", dimension="3D")
+        imp = e.insert("import", file=upload(e, raw, "step"))
+        assert e.edit("transfer", node=imp, destination=target, mode="move") == imp
+        shape = e.build(target)
+        e.edit("selection", name="Shell", build=shape["build"], level="domain", numbers=[1])
+        with pytest.raises(Error, match="named-reference"):
+            e.edit("transfer", node=imp, destination=e.ids["geom1"], mode="move")
+        e.edit("delete", node=imp)
+        assert "Shell" in e.snap["selections"]
+        undo(e)
+        assert imp in e.ids.values()
+    with Service(tmp_path/"cad") as s:
+        again = Editor(s).build(target)
+        assert again["imports"][0]["asset"] == digest(raw)+".step"
+        assert again["topology"] == shape["topology"]
+        assert again["mappings"]["Shell"][0]["number"] == 1

@@ -48,6 +48,24 @@ def entity(geo, ids, level, num):
                 up=geo.adj_up[level].get(num, []), down=geo.adj_down[level].get(num, []), measure=sig[6])
 
 
+def metric(dim, tag):
+    """Native model coordinates. These optional readings never participate in identity."""
+    out = dict(centroid=[], normal=[], radius=None)
+    try:
+        out["centroid"] = list(gmsh.model.occ.getCenterOfMass(dim, tag))
+        kind = gmsh.model.getType(dim, tag)
+        if dim == 2 and kind == "Plane":
+            out["normal"] = list(gmsh.model.getNormal(tag, [0., 0.]))
+        elif dim == 1 and kind == "Circle":
+            low, high = gmsh.model.getParametrizationBounds(dim, tag)
+            k = float(gmsh.model.getCurvature(dim, tag, (low+high)*.5)[0])
+            if k > 0:
+                out["radius"] = 1/k
+    except Exception:
+        pass  # Unsupported kernel query. Leave the corresponding reading absent.
+    return out
+
+
 def mapping(geo, ids, level, saved, current):
     if level == "object":
         matches = [x["number"] for x in current if x["owners"] == saved["owners"]]
@@ -214,11 +232,13 @@ def evaluate(state, cmd):
         entities["object"] = [dict(number=i, owners=[ids[tag]], signature=[ids[tag]],
                                    down=geo.object_domains.get(tag, []), up=[], bounds=[], measure=None)
                               for i, tag in enumerate(geo.objects, 1)]
+        metrics = {level: [metric(dim, geo.tag_of[level][i]) for i in geo.numbers[level]]
+                   for level, dim in geometry.levels_for(geo.sdim).items() if dim}
         topology = digest(entities)
         build = digest([cmd["project"], cmd["base"], cmd["target"], topology, stamp, gmsh.__version__])
         info = dict(project=cmd["project"], component=ids[comp.tag], revision=cmd["base"], target=cmd["target"],
                     final=final, local=local, dimension=geo.sdim, unit=geo.unit, scale=geo.scale, prefix=stamp,
-                    topology=topology, build=build, entities=entities, messages=geo.messages,
+                    topology=topology, build=build, metrics=metrics, entities=entities, messages=geo.messages,
                     named={k: dict(level=l, numbers=nums) for k, (l, nums) in geo.named.items()},
                     frames={ids[t]: [list(v) for v in w["frame"]] for t, w in gb.wp_objects.items()},
                     imports=gb.imports, mappings={}, kernel=gmsh.__version__)

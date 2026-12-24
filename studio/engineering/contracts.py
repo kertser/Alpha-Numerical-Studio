@@ -218,6 +218,13 @@ class Sequence(Record):
     node: Id
 
 
+class Transfer(Record):
+    op: Literal["transfer"]
+    node: Id
+    destination: Id
+    mode: Literal["copy", "move"]
+
+
 class Reorder(Record):
     op: Literal["reorder"]
     node: Id
@@ -254,7 +261,7 @@ class ForgetSelection(Record):
     name: Label
 
 
-CadChange = Annotated[Union[Parameters, Component, Rename, Sequence, Reorder, Insert, Configure,
+CadChange = Annotated[Union[Parameters, Component, Rename, Sequence, Reorder, Transfer, Insert, Configure,
                             NamedSelection, ForgetSelection], Field(discriminator="op")]
 
 
@@ -471,6 +478,9 @@ class CadNode(Record):
     editable: bool
     parent: Id | None
     uses: list[Id]
+    operands: dict[str, list[Id]]
+    transferable: bool
+    construction: Hash | None
     component: Id | None
     dimension: Literal["2D", "3D"] | None
     unit: str | None
@@ -523,6 +533,12 @@ class CadGroup(Record):
     numbers: list[int]
 
 
+class CadMetric(Record):
+    centroid: list[float]
+    normal: list[float]
+    radius: float | None
+
+
 class CadBuild(CadSource):
     dimension: Literal[2, 3]
     final: bool
@@ -534,6 +550,7 @@ class CadBuild(CadSource):
     kernel: str
     messages: list[str]
     entities: dict[str, list[CadEntity]]
+    metrics: dict[str, list[CadMetric]]
     frames: dict[str, list[list[float]]]
     imports: list[CadImport]
     named: dict[str, CadGroup]
