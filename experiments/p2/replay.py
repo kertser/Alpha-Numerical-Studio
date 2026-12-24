@@ -5,7 +5,7 @@ import sys
 from pathlib import Path
 from zipfile import ZipFile
 
-from studio.engineering import evidence
+from studio.engineering import evidence, jobs
 from studio.engineering.contracts import digest
 from studio.engineering.service import Service
 
@@ -33,6 +33,7 @@ def replay(root):
             assert row["block"]["source"] == ref and row["block"]["data"] == [row["values"]]
             rows.append(row)
             replayed.append(dict(source=ref, mesh=row["mesh"], values=row["values"], conditions=row["conditions"],
+                                 implementation=job["intent"]["implementation"], returncode=row["returncode"],
                                  elapsed=row["elapsed"], verification=row["verification"], checks=row["checks"],
                                  historical=job["historical"], profile=job["intent"]["profile"],
                                  convergence=status, observed=criteria["observed"], bytes=len(blob)))
@@ -41,5 +42,23 @@ def replay(root):
     return dict(series=series, replayed=replayed)
 
 
+def compare(record):
+    """Report observed differences only. Acceptance remains protocol 1."""
+    baseline = json.loads((Path(__file__).parent/"evidence"/"parity.json").read_bytes())
+    assert baseline["baseline"] == "6bfee7077798c8bd88870ec5278156f366c0be72"
+    runtime = jobs.implementation()
+    differences = []
+    for row, native in zip(record["replayed"], baseline["native"], strict=True):
+        assert row["implementation"] == runtime
+        assert row["values"]["width_mm"] == native["width_mm"]
+        assert row["mesh"]["nodes"] == native["nodes"]
+        delta = {k: row["values"][k]-native[k] for k in ("minimum", "maximum", "volume_mean", "nodal_mean")}
+        differences.append(dict(width_mm=native["width_mm"], service_minus_native_K=delta))
+    return dict(record, baseline=baseline["baseline"], comparisons=differences)
+
+
 if __name__ == "__main__":
-    print(json.dumps(replay(Path(sys.argv[1])), indent=2))
+    record = replay(Path(sys.argv[1]))
+    if sys.argv[2:] == ["--compare"]:
+        record = compare(record)
+    print(json.dumps(record, indent=2))
