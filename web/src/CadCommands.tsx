@@ -342,7 +342,9 @@ export function ModelTree({
     const b = e.currentTarget.getBoundingClientRect()
     const side = e.clientY < b.top + b.height / 2 ? ('before' as const) : ('after' as const)
     let error = ''
-    if (!drag || drag.parent !== n.parent || !n.editable) error = 'Choose a feature in the same sequence'
+    if (graph && graph.parent.get(n.node) !== n.parent) error = 'Use Build sequence for nested inputs'
+    else if (!drag || drag.parent !== n.parent || !n.editable)
+      error = 'Choose a feature in the same sequence'
     else if (drag === n) error = 'Choose another position'
     else {
       const original = nodes.filter((f) => f.parent === n.parent)
@@ -381,6 +383,8 @@ export function ModelTree({
     return children(parent).map((n) => {
       const id = n.node,
         reference = !!graph && graph.parent.get(id) !== parent,
+        movable =
+          n.editable && !filter && !reference && (!logical || parent === n.parent) && chosen.length <= 1,
         relation = parent && graph?.roles.get(parent + id),
         selected = chosen.length ? chosen.includes(id) : focus === id,
         has = !reference && children(id).length > 0,
@@ -427,20 +431,20 @@ export function ModelTree({
             )}
             <button
               role="treeitem"
-              draggable={!logical && n.editable && !locked && !filter}
+              draggable={movable && !locked}
               title={
                 n.label +
                 ' · ' +
                 n.tag +
                 (states.get(id) ? ' · ' + states.get(id) : '') +
-                (logical && n.editable
+                (logical && n.editable && parent !== n.parent
                   ? ' · Linked definition · Reorder in Build sequence'
                   : n.editable
-                    ? ' · Drag to reorder · Alt ↑ ↓ · F2 rename · Del delete'
+                    ? ' · Drag to reorder construction only · Alt ↑ ↓ · F2 rename · Del delete'
                     : '')
               }
               onDragStart={(e) => {
-                if (logical || !n.editable || locked || filter) {
+                if (!movable || locked) {
                   e.preventDefault()
                   return
                 }
@@ -548,7 +552,7 @@ export function ModelTree({
               ) : states.get(id) === 'Built' ? (
                 <Check className="builtIcon" />
               ) : (
-                !logical && n.editable && <GripVertical className="gripIcon" />
+                movable && <GripVertical className="gripIcon" />
               )}
               <small data-operand={relation || marks.get(id) || undefined}>
                 {reference ? '↗ ' : ''}
@@ -597,7 +601,13 @@ export function ModelTree({
       </div>
       {drag && (
         <div className="dropHint" role="status">
-          {drop?.error || 'Move ' + drag.label + ' ' + (drop?.side || 'within the sequence')}
+          {drop?.error ||
+            'Move ' +
+              drag.label +
+              ' ' +
+              (drop
+                ? drop.side + ' ' + nodes.find((n) => n.node === drop.anchor)?.label + ' in build order'
+                : 'within the sequence')}
         </div>
       )}
     </div>

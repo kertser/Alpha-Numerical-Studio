@@ -165,7 +165,14 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
   const [measuring, measure] = useState(false)
   const [relocate, transferFeature] = useState<CadNode>()
   const [destination, chooseDestination] = useState('')
-  const [deleting, askDelete] = useState<CadNode>()
+  const [deleting, reviewDeletion] = useState<CadNode[]>()
+  function askDelete(n: CadNode) {
+    reviewDeletion(
+      chosen.length > 1 && chosen.includes(n.node)
+        ? snap.nodes.filter((x) => chosen.includes(x.node))
+        : [n],
+    )
+  }
   const [task, track] = useState<Activity>()
   const [failedNode, flag] = useState('')
   const [foldGroups, collapseGroup] = useState<string[]>([])
@@ -541,6 +548,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
         (!change ||
           [
             'delete',
+            'delete-features',
             'reorder',
             'duplicate',
             'earlier',
@@ -970,7 +978,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
     if (
       multi &&
       (chosen.length > 32 ||
-        chosen.some((id) => byId(id)?.parent !== container.node) ||
+        chosen.some((id) => byId(id)?.parent !== container.node || !byId(id)?.enabled) ||
         !chosen.includes(subject.node))
     ) {
       return issue('Choose up to 32 inputs in the same geometry or sketch.')
@@ -1006,8 +1014,8 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
     if (!n) return
     const origin = rangeStart.current || chosen[0] || focus
     const multiple = toggle || range
-    if (multiple && (!n.editable || !n.enabled || (chosen.length && byId(origin)?.parent !== n.parent)))
-      return issue('Select enabled features within one geometry or work plane.')
+    if (multiple && (!n.editable || (chosen.length && byId(origin)?.component !== n.component)))
+      return issue('Select features within one component.')
     let ids = [id]
     if (range && visible.includes(origin) && byId(origin)?.parent === n.parent) {
       const [a, b] = [visible.indexOf(origin), visible.indexOf(id)].sort((l, r) => l - r)
@@ -1023,7 +1031,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
       return
     }
     go(ids.includes(id) ? id : ids.at(-1)!)
-    if (n.editable && n.enabled) {
+    if (n.editable) {
       const objects =
         live && scene
           ? scene.entities.object.filter((o) => o.owners.some((v) => ids.includes(v))).map((o) => o.number)
@@ -1251,7 +1259,10 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
       actions.push({
         id: op,
         group: 'Sequence',
-        title: op[0].toUpperCase() + op.slice(1),
+        title:
+          op === 'delete' && chosen.length > 1 && chosen.includes(subject.node)
+            ? 'Delete selected features'
+            : op[0].toUpperCase() + op.slice(1),
         Icon: {
           earlier: ArrowUp,
           later: ArrowDown,
@@ -1260,7 +1271,11 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
           disable: Power,
           delete: Trash2,
         }[op],
-        off: locked || (logical && ['earlier', 'later'].includes(op)),
+        off:
+          locked ||
+          (logical &&
+            graph?.parent.get(subject.node) !== subject.parent &&
+            ['earlier', 'later'].includes(op)),
         hint: op === 'delete' ? 'Del' : op === 'earlier' ? 'Alt ↑' : op === 'later' ? 'Alt ↓' : undefined,
         run: () => (op === 'delete' ? askDelete(subject) : void commit({ op, node: subject.node })),
       })
@@ -1351,11 +1366,13 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
     if (cmd === 'rename') return focusField('renameFeature', n)
     if (locked) return
     if (cmd === 'delete') {
-      if (chosen.length > 1) return issue('Select one definition to review deletion.')
       askDelete(n)
     }
-    if (logical && (cmd === 'earlier' || cmd === 'later'))
-      return issue('Switch to Build sequence to reorder the construction sequence.')
+    if (
+      (chosen.length > 1 || (logical && graph?.parent.get(id) !== n.parent)) &&
+      (cmd === 'earlier' || cmd === 'later')
+    )
+      return issue('Select one independent feature or use Build sequence for nested inputs.')
     if (cmd === 'earlier' || cmd === 'later') void commit({ op: cmd, node: id })
   }
   const visibleFaces = live ? facesFor([subject.node]) : []
@@ -1456,7 +1473,8 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
       },
     })
   const menuActions = [...actions, ...creation].filter((a) => {
-    if (chosen.length > 1 && a.group === 'Sequence') return false
+    if (chosen.length > 1 && a.group === 'Sequence')
+      return a.id === 'delete' && chosen.includes(subject.node)
     if (popup?.context && a.id === 'undo') return false
     if (subject.kind === 'params' && ['rename', 'uses'].includes(a.id)) return false
     if (popup?.context && !subject.component && ['selected', 'all', 'show'].includes(a.id)) return false
@@ -1639,7 +1657,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
         <>
           {logical && (
             <small className="treeNote">
-              {treeQuery ? 'Search shows history paths' : 'Ctrl / Shift to select inputs'}
+              {treeQuery ? 'Search shows history paths' : 'Drag to reorder · Ctrl / Shift to select'}
             </small>
           )}
           <ModelTree
@@ -1712,6 +1730,10 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
           <div className="chosenFeatures">
             <div className="row wrap">
               <b>{chosen.length} features selected</b>
+              <button disabled={locked} onClick={() => askDelete(byId(chosen[0])!)}>
+                <Trash2 />
+                Delete selected features
+              </button>
               <button onClick={() => set(level)}>Clear selection</button>
             </div>
             <div>{chosen.map(label).join(' · ')}</div>
@@ -1727,7 +1749,13 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
         {!kind && chosen.length <= 1 && (node.editable || node.kind === 'component') && (
           <div className="row wrap cadActions">
             {actions
-              .filter((a) => a.group === 'Sequence' && (!logical || !['earlier', 'later'].includes(a.id)))
+              .filter(
+                (a) =>
+                  a.group === 'Sequence' &&
+                  (!logical ||
+                    graph?.parent.get(node.node) === node.parent ||
+                    !['earlier', 'later'].includes(a.id)),
+              )
               .map((a) => (
                 <ActionButton key={a.id} action={a} />
               ))}
@@ -2679,10 +2707,10 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
     <div className="pad">
       <h3>Feature history</h3>
       <p>
-        Select Build sequence to drag or use Alt ↑ and Alt ↓. F2 renames. Double-click edits. Space hides or
-        restores an available object. Delete opens a review when a feature has tree focus. Right-click the
-        view to reveal owners or zoom to a selection. Escape exits the active tool or requests build
-        cancellation.
+        Drag an independent row or use Alt ↑ and Alt ↓ to change construction order. Use Build sequence for
+        nested inputs. F2 renames. Double-click edits. Space hides or restores an available object. Delete
+        opens a review when a feature has tree focus. Right-click the view to reveal owners or zoom to a
+        selection. Escape exits the active tool or requests build cancellation.
       </p>
       <h3>Inspect geometry</h3>
       <p>
@@ -2889,11 +2917,18 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
       {deleting && (
         <DeleteFeature
           snapshot={snap}
-          node={deleting}
-          cancel={() => askDelete(undefined)}
+          nodes={deleting}
+          cancel={() => reviewDeletion(undefined)}
           remove={() => {
-            askDelete(undefined)
-            void commit({ op: 'delete', node: deleting.node })
+            reviewDeletion(undefined)
+            void commit(
+              deleting.length > 1
+                ? {
+                    op: 'delete-features',
+                    nodes: [deleting[0].node, deleting[1].node, ...deleting.slice(2).map((n) => n.node)],
+                  }
+                : { op: 'delete', node: deleting[0].node },
+            )
           }}
         />
       )}

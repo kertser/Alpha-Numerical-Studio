@@ -27,17 +27,19 @@ export function ActivityStrip({ task, detail }: { task: Activity; detail: () => 
 }
 
 export function DeleteFeature({
-  node,
+  nodes,
   snapshot,
   cancel,
   remove,
 }: {
-  node: CadNode
+  nodes: CadNode[]
   snapshot: CadSnapshot
   cancel: () => void
   remove: () => void
 }) {
-  const subtree = new Set([node.node])
+  const node = nodes[0]
+  const selected = new Set(nodes.map((n) => n.node))
+  const subtree = new Set(selected)
   for (const child of snapshot.nodes) if (child.parent && subtree.has(child.parent)) subtree.add(child.node)
   const consumers = snapshot.nodes.filter(
     (n) => !subtree.has(n.node) && n.uses.some((id) => subtree.has(id)),
@@ -45,6 +47,59 @@ export function DeleteFeature({
   const sets = Object.entries(snapshot.selections).filter(([, s]) =>
     s.entities.some((e) => e.owners.some((id) => subtree.has(id))),
   )
+  if (nodes.length > 1) {
+    const missing = snapshot.nodes.filter((n) => subtree.has(n.node) && !selected.has(n.node))
+    const protectedNodes = nodes.filter((n) => !n.editable)
+    const blocked = consumers.length || missing.length || protectedNodes.length
+    const list = (items: CadNode[]) => (
+      <ul>
+        {items.map((n) => (
+          <li key={n.node}>
+            {n.label} · {n.tag}
+          </li>
+        ))}
+      </ul>
+    )
+    return (
+      <ReviewDialog title={blocked ? 'Selection is in use' : 'Delete selected features?'} cancel={cancel}>
+        <p>
+          {nodes.length} definitions in r{snapshot.revision} · one undoable revision
+        </p>
+        {list(nodes)}
+        {!!consumers.length && (
+          <>
+            <b>Dependent operations or bound supports</b>
+            {list(consumers)}
+          </>
+        )}
+        {!!missing.length && (
+          <>
+            <b>Select nested definitions explicitly</b>
+            {list(missing)}
+          </>
+        )}
+        {!!protectedNodes.length && (
+          <>
+            <b>Protected definitions</b>
+            {list(protectedNodes)}
+          </>
+        )}
+        {!!sets.length && (
+          <p>Review named references after rebuilding · {sets.map(([name]) => name).join(', ')}</p>
+        )}
+        <p>Rebuild to refresh bodies and domains. Original import assets remain in project history.</p>
+        <div className="row">
+          <button onClick={cancel}>Cancel</button>
+          {!blocked && (
+            <button className="danger" onClick={remove}>
+              <Trash2 />
+              Delete {nodes.length} features
+            </button>
+          )}
+        </div>
+      </ReviewDialog>
+    )
+  }
   if (node.kind === 'component') {
     const features = snapshot.nodes.filter((n) => subtree.has(n.node) && n.editable)
     const named = Object.keys(snapshot.selections).filter(
