@@ -3,7 +3,7 @@ import { side, type Plane } from './selection.ts'
 export type Shell = { number: number; faces: number[]; alpha: number }
 type Point = number[]
 type Edge = { a: Point; b: Point }
-export type Fill = { domain: number; alpha: number; xyz: Float64Array; area: number }
+export type Fill = { domain: number; alpha: number; xyz: Float64Array; contour: Float64Array; area: number }
 
 // Intersect each shell separately, then sweep the closed segments in plane
 // coordinates. Pair crossings by parity across ALL loops of a domain so a
@@ -44,6 +44,7 @@ export function sectionFill(
     const i = tri[3 * f],
       j = tri[3 * f + 1],
       k = tri[3 * f + 2]
+    if (dist[i] === 0 && dist[j] === 0 && dist[k] === 0) throw Error('Plane coincides with a native face')
     const a = dist[i] > 0,
       b = dist[j] > 0,
       c = dist[k] > 0
@@ -116,7 +117,13 @@ export function sectionFill(
     }
     if (active.size || !Number.isFinite(area)) throw Error('Invalid section')
     if (area > 0)
-      result.push({ domain: shell.number, alpha: shell.alpha, xyz: Float64Array.from(positions), area })
+      result.push({
+        domain: shell.number,
+        alpha: shell.alpha,
+        xyz: Float64Array.from(positions),
+        contour: Float64Array.from([...unique.values()].flatMap((e) => [...e.a, ...e.b])),
+        area,
+      })
   }
   return result
 }

@@ -216,7 +216,9 @@ let capKey = '',
 function displayCaps(next: Style) {
   const p = next.plane
   const enabled = p && !p.open && next.visible && next.mode !== 'Wire'
-  const key = enabled ? JSON.stringify([p.normal, p.offset, p.flip, next.shells, next.muted]) : ''
+  const key = enabled
+    ? JSON.stringify([p.normal, p.offset, p.flip, next.shells, next.muted, next.edges])
+    : ''
   if (key === capKey) return
   capKey = key
   for (const a of caps.values()) a.actor.setVisibility(0)
@@ -242,6 +244,11 @@ function displayCaps(next: Style) {
             ][tone]
         if (!groups.has(k)) groups.set(k, { color, alpha: part.alpha, parts: [] })
         groups.get(k)!.parts.push(part)
+        if (next.edges) {
+          const rim = 'edge-' + part.alpha
+          if (!groups.has(rim)) groups.set(rim, { color: [0.28, 0.2, 0.17], alpha: part.alpha, parts: [] })
+          groups.get(rim)!.parts.push(part)
+        }
         areas.push(part.area)
         if (!i) capTriangles.push(part)
       }
@@ -255,18 +262,21 @@ function displayCaps(next: Style) {
     if (!caps.has(key)) caps.set(key, layer(false, ...color))
     const a = caps.get(key)!,
       start = owned.length
-    const coords = new Float64Array(parts.reduce((n, t) => n + t.xyz.length, 0))
+    const lines = key.startsWith('edge-')
+    const buffer = lines ? 'contour' : 'xyz'
+    if (!lines) a.mapper.setRelativeCoincidentTopologyPolygonOffsetParameters(1, 1)
+    const coords = new Float64Array(parts.reduce((n, t) => n + t[buffer].length, 0))
     let at = 0
     for (const part of parts) {
-      coords.set(part.xyz, at)
-      at += part.xyz.length
+      coords.set(part[buffer], at)
+      at += part[buffer].length
     }
     const positions = keep(vtk.vtkPoints())
     positions.setData(array(coords, 3))
     a.mapper.setInputData(
       poly(
         Int32Array.from({ length: at / 3 }, (_, i) => i),
-        3,
+        lines ? 2 : 3,
         positions,
       ),
     )
