@@ -189,13 +189,21 @@ try {
     await page.getByLabel('Entity IDs').fill('7,14,43')
     await click('Select IDs')
     await page.getByText('Provisional selection · 3 / 43').waitFor()
+    await page.locator('canvas[data-highlights="3"]').waitFor()
     await shot('contacts')
   }
   for (let i = 0; i < 6; i++) {
     const draws = await canvas.getAttribute('data-draws')
     const t = performance.now()
     await page.locator('.cadChips button').nth(i).click()
-    await page.waitForFunction((d) => document.querySelector('canvas').dataset.draws !== d, draws)
+    const selected = await page.locator('.cadChips button[aria-pressed="true"]').count()
+    await page.waitForFunction(
+      ([d, n]) => {
+        const data = document.querySelector('canvas').dataset
+        return data.draws !== d && +data.highlights === n
+      },
+      [draws, selected],
+    )
     log.selections.push(performance.now() - t)
     log.frames.push(Number(await canvas.getAttribute('data-render-ms')))
   }

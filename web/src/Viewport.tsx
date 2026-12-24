@@ -24,7 +24,14 @@ import { palette } from './scene'
 import { download, explain, type Client, type Evidence } from './api'
 
 type Events = {
-  picked: (ids: number[], epoch: number, intent: Intent, box: boolean, hover?: number) => void
+  picked: (
+    ids: number[],
+    epoch: number,
+    intent: Intent,
+    box: boolean,
+    window: boolean,
+    hover?: number,
+  ) => void
   selectionError: (s: string) => void
   onFrame: (f: Frame, m?: Manifest) => void
   error: (s: string) => void
@@ -63,7 +70,7 @@ class View implements Renderer {
       if (!this.raw) {
         if (data.frame) events.onFrame(data.frame, data.manifest)
         if (data.selectionError) events.selectionError(data.selectionError)
-        for (const p of data.picks || []) events.picked(p.ids, p.epoch, p.intent, p.box, p.hover)
+        for (const p of data.picks || []) events.picked(p.ids, p.epoch, p.intent, p.box, p.window, p.hover)
       }
       this.flush()
     }
@@ -168,7 +175,7 @@ type Props = {
     selectedCount: number
     ids: number[]
     open: () => void
-    pick: (hits: number[], intent: Intent, box: boolean) => void
+    pick: (hits: number[], intent: Intent, box: boolean, window: boolean) => void
     apply: (ids: number[], intent: Intent) => void
     hint: (hits: number[], intent: Intent) => string
     cycle: () => void
@@ -244,7 +251,7 @@ export function Viewport(props: Props) {
         ready: () => setReady(true),
         error,
         selectionError: warn,
-        picked: (ids, epoch, intent, box, token) => {
+        picked: (ids, epoch, intent, box, window, token) => {
           const a = manifest.current,
             p = latest.current
           if (
@@ -258,7 +265,7 @@ export function Viewport(props: Props) {
             if (token !== undefined) {
               if (p.cad && token === hover.current) setHint(p.cad.hint(ids, intent))
             } else if (document.activeElement === canvas.current)
-              p.cad ? p.cad.pick(ids, intent, box) : p.onPick(a, ids, intent, true)
+              p.cad ? p.cad.pick(ids, intent, box, window) : p.onPick(a, ids, intent, true)
           }
         },
         onFrame: (f, m) => {
@@ -515,6 +522,7 @@ export function Viewport(props: Props) {
           data-heap={frame?.heap}
           data-camera={JSON.stringify(frame?.camera)}
           data-draws={frame?.draws}
+          data-highlights={frame?.highlights}
           data-render-ms={frame?.ms}
           data-pixels={frame?.pixels.join('x')}
           data-disk={JSON.stringify(frame?.disk)}

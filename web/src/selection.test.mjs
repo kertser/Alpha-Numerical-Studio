@@ -72,3 +72,16 @@ test('crossing a projected segment requires touching the line', () => {
   assert.deepEqual(hit([0.9, 0.1, 0.7, 0.2]), [])
   assert.deepEqual(hit([0.6, 0.4, 0.45, 0.55]), [8])
 })
+
+test('a window must contain all faces and all bodies in a compound', async () => {
+  const { collectGroups } = await import('./selection.ts')
+  const domains = [
+    { number: 1, down: [1, 2, 3] },
+    { number: 2, down: [3, 4, 5] },
+  ]
+  const objects = [{ number: 1, down: [1, 2] }]
+  assert.deepEqual(collectGroups([5, 4, 3], domains, false), [2, 1])
+  assert.deepEqual(collectGroups([5, 4, 3], domains, true), [2])
+  assert.deepEqual(collectGroups([2], objects, true), [])
+  assert.deepEqual(collectGroups([2, 1], objects, true), [1])
+})

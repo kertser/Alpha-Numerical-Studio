@@ -77,6 +77,7 @@ export type Frame = {
   ms: number
   png?: Blob
   pixels: number[]
+  highlights: number
   draws: number
 }
 export type Filter = {

@@ -27,7 +27,7 @@ import { Brand } from './Studio'
 import { Dock } from './Dock'
 import { initialStyle, Viewport } from './Viewport'
 import { editLayout, labels, restore, show, travel, type Layout, type Panel, type Journal } from './layout'
-import { combine, parseIds, type Intent } from './selection'
+import { combine, collectGroups, parseIds, type Intent } from './selection'
 import type { Camera, Style } from './scene'
 import './cad.css'
 
@@ -282,25 +282,14 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
     candidates([])
     typeIds('')
   }
-  function resolveHits(ids: number[]) {
+  function resolveHits(ids: number[], window = false) {
     if (!scene || !live) return []
-    let matched = ids
-    if (highlight === 'face' && level !== surface) {
-      // Preserve front-to-back order even when an object spans several picked faces.
-      const domains =
-        scene.dimension === 2 ? ids : ids.flatMap((id) => scene.entities.boundary[id - 1]?.up ?? [])
-      if (level === 'object') {
-        const owners = new Map<number, number[]>()
-        for (const item of items)
-          for (const d of item.down) owners.set(d, [...(owners.get(d) || []), item.number])
-        matched = domains.flatMap((id) => owners.get(id) || [])
-      } else matched = domains
-      matched = [...new Set(matched)]
-    }
-    return matched
+    if (highlight !== 'face' || level === surface) return ids
+    const domains = scene.dimension === 2 ? ids : collectGroups(ids, scene.entities.domain, window)
+    return level === 'object' ? collectGroups(domains, items, window) : domains
   }
-  function hit(ids: number[], intent: Intent, box: boolean) {
-    const matched = resolveHits(ids)
+  function hit(ids: number[], intent: Intent, box: boolean, window: boolean) {
+    const matched = resolveHits(ids, window)
     candidates(box ? [] : matched)
     pick((prev) => combine(prev, box ? matched : matched.slice(0, 1), intent))
   }

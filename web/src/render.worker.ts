@@ -145,7 +145,8 @@ function load(data: NonNullable<typeof scene>) {
 function display(next: Style, selected: number[]) {
   if (!scene) return
   const key = next.hidden?.join() ?? ''
-  if (scene.m.cad && key !== hiddenKey) {
+  const visibilityChanged = scene.m.cad && key !== hiddenKey
+  if (visibilityChanged) {
     hiddenKey = key
     const excluded = new Set(next.hidden)
     activeFaces = scene.faces.filter((id) => !excluded.has(id))
@@ -165,7 +166,7 @@ function display(next: Style, selected: number[]) {
   main.prop.setEdgeVisibility(+(next.mode === 'Mesh'))
   main.prop.setEdgeColor(0.15, 0.24, 0.34)
   edges.actor.setVisibility(+(next.visible && next.edges && !hiddenKey))
-  if (style?.highlight !== next.highlight || selection.join() !== selected.join()) {
+  if (visibilityChanged || style?.highlight !== next.highlight || selection.join() !== selected.join()) {
     selection = selected
     const cells: number[] = [],
       set = new Set(selected)
@@ -324,6 +325,7 @@ async function update(data: any) {
       picks.push({
         ids: detail ? ids : ids.filter((n) => valid.has(n)),
         box: !!box,
+        window: !!box && box[0] <= box[2],
         intent,
         epoch: g.epoch,
         hover: g.query.hover,
@@ -367,6 +369,7 @@ async function update(data: any) {
     png,
     pixels: [canvas.width, canvas.height],
     draws: ++draws,
+    highlights: selection.length,
   }
   self.postMessage({ frame, picks, manifest: data.raw ? scene.m : undefined })
 }

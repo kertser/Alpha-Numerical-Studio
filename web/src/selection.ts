@@ -208,3 +208,23 @@ export function detailHits(
   }
   return [...hits.keys()].sort((a, b) => hits.get(a)! - hits.get(b)!)
 }
+
+// A window must contain every displayed member of a body or object.
+// A crossing or click takes its order from the first intersected member.
+export function collectGroups(
+  members: number[],
+  groups: { number: number; down: number[] }[],
+  window: boolean,
+) {
+  const rank = new Map<number, number>()
+  members.forEach((v, i) => {
+    if (!rank.has(v)) rank.set(v, i)
+  })
+  const matches: { number: number; order: number }[] = []
+  for (const group of groups) {
+    const hits = group.down.filter((n) => rank.has(n))
+    if (hits.length && (!window || hits.length === group.down.length))
+      matches.push({ number: group.number, order: Math.min(...hits.map((n) => rank.get(n)!)) })
+  }
+  return matches.sort((a, b) => a.order - b.order).map((m) => m.number)
+}
