@@ -227,8 +227,9 @@ def test_legacy_import_execution(tmp_path, value, reason):
             assert c.call("snapshot")["diagnostics"][0]["error"] == reason
             with pytest.raises(Error, match=reason):
                 c.call("preflight", base=1)
-            with pytest.raises(Error, match=reason):
-                c.call("solve", base=1, study=c.ids["std1"], key="x")
+            for operation in ("mesh", "solve"):
+                with pytest.raises(Error, match=reason):
+                    c.call(operation, base=1, study=c.ids["std1"], key=operation)
             assert c.call("snapshot")["runs"] == []
         rev = c.apply([c.set("20[degC]")])["revision"]
         assert c.call("preflight", base=rev)["inputs"]["T0"]["si"] == 293.15

@@ -85,7 +85,7 @@ def test_components_have_their_own_geometry_and_the_active_one_follows_the_selec
     assert len(tags) == len(set(tags))
 
 
-def test_unit_warnings_show_in_the_field_and_the_tree(win):
+def test_typed_quantity_blocks_dimension_mismatch_and_legacy_tree_warns(win, tmp_path):
     w = win
     m = _model(w)
     feat = B.add_feature(m, m.component.child("physics.ht"), "ht.temperature", [1], T0="300[K]")
@@ -93,16 +93,27 @@ def test_unit_warnings_show_in_the_field_and_the_tree(win):
     _settle(w)
     e = w.settings.editor("T0")
     e.setText("2[m]")
-    assert e.property("warn") is True and not e.blocking
+    assert e.blocking and e.property("error")
     assert e.note.isVisibleTo(w.settings) and "[m] deduced" in e.note.text() and "[K] expected" in e.note.text()
-    w.settings._commit_expr(e, next(p for p in __import__("studio.core.model", fromlist=["R"]).REGISTRY[
-        feat.kind].props if p.key == "T0"), lambda v: w.set_prop(feat, "T0", v))
-    assert feat.props["T0"] == "2[m]"                      # used, as COMSOL does
+    e.editingFinished.emit()
     _settle(w)
-    assert any(lv == "warning" and "Unit:" in t for lv, t in w.node_issues(feat))
-    e = w.settings.editor("T0")
+    assert e.text() == "2[m]" and feat.props["T0"] == "300[K]"
     e.setText("310[K]")
-    assert not e.property("warn") and not e.note.isVisibleTo(w.settings)       # control
+    assert not e.blocking and not e.note.isVisibleTo(w.settings)
+    e.editingFinished.emit()
+    _settle(w)
+    assert feat.props["T0"] == "310[K]"
+    # Simulate a pre-existing value, independently of the typed edit route.
+    legacy = B.add_feature(m, m.component.child("physics.ht"), "ht.temperature", [2], T0="2[m]")
+    path = str(tmp_path / "legacy.esm")
+    project.save(m, path, None, include_solutions=False)
+    w.dirty = False
+    w.open_file(path)
+    legacy = w.model.by_tag(legacy.tag)
+    w.tree.refresh(select=legacy)
+    _settle(w)
+    assert legacy.props["T0"] == "2[m]"
+    assert any(lv == "warning" and "Unit:" in t for lv, t in w.node_issues(legacy))
 
 
 def test_a_lost_entity_is_marked(win):
