@@ -1814,7 +1814,8 @@ class MainWindow(QMainWindow):
             self._update_title()
 
     def _mark(self, node: Node):
-        if node.kind == "params" or node.kind.startswith("func.") or node.kind == "variables":
+        from ..core.editing import global_change
+        if global_change(node):
             self._all_stale()
             return
         comp = self.model.component_of(node)
@@ -1881,32 +1882,15 @@ class MainWindow(QMainWindow):
         if node.selection is None:
             return
         self._push_undo()
-        sel = node.selection
-        if all_ is not None:
-            sel.all = all_
-            sel.named = ""
-        if entities is not None:
-            sel.entities = list(entities)
-            sel.all = False
-            sel.named = ""
-        if named:
-            sel.named, sel.all = named, False
-            hit = self.geo.named.get(named) if self.geo is not None else None
-            if hit is not None and hit[0] == sel.level:
-                sel.entities = list(hit[1])
+        from ..core.editing import change_selection
+        change_selection(node, self.geo, all_, entities, named)
         self._sign(node)
         self._mark(node)
         self.settings.refresh()
 
     def _sign(self, node: Node):
-        """A selection edited on the current geometry: remember what its entities are (so they are found again after
-        the geometry changes), and forget entities it had lost."""
-        sel = node.selection
-        node.meta.pop("lost", None)
-        geo = self.geo if not self.geo_stale else None
-        if sel is None or geo is None or sel.all or sel.named:
-            return
-        sel.sig = {str(e): geo.signature(sel.level, e) for e in sel.entities if geo.signature(sel.level, e)}
+        from ..core.editing import sign_selection
+        sign_selection(node, self.geo if not self.geo_stale else None)
 
     def remove_entities(self, node, ents):
         if node.selection is None or not ents:

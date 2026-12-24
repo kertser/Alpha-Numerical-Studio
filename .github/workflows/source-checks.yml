@@ -90,6 +90,10 @@ jobs:
           python -I -m studio --no-new --quit-after 0.1 --selftest-out "${{ github.workspace }}/qt-smoke.json"
       - name: Run portable regression checks
         run: python tools/verification/run.py core --output verification
+      - name: Verify portable P2 contracts without a solver
+        run: |
+          python -m pip install 'pydantic>=2.10,<3'
+          python -m pytest -q experiments/p2/test_contracts.py --junitxml=verification/contracts.xml
       - name: Upload test evidence
         if: always()
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
@@ -100,6 +104,46 @@ jobs:
             verification/
             optical-smoke.json
             qt-smoke.json
+
+  engineering:
+    name: Engineering service (Linux serial Elmer)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a309ff8b426b58ec0e2a45f0f869d46889d02405 # v6.2.0
+        with:
+          python-version: '3.12'
+      - name: Isolate runner configuration
+        run: python tools/verification/configure_ci.py
+      - name: Install local service and native libraries
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libgl1 libglu1-mesa libegl1 libgl1-mesa-dri openmpi-bin
+          python -m pip install '.[engineering]' pytest PyYAML pyarrow
+          python -m pip check
+      - name: Check generated projections and solver-independent service behavior
+        run: |
+          python tools/capability_ledger.py --check
+          python -m experiments.p2.schema --check
+          python -m pytest -q experiments/p2/test_commands.py experiments/p2/test_local.py tests/test_gui_m2.py --junitxml=commands.xml
+      - name: Install checksum-pinned Elmer
+        env:
+          ALPHA_NUMERICAL_OFFLINE: '0'
+        run: python -I -m studio.core.solvers install elmer
+      - name: Exercise supervised execution, recovery and scientific checks offline
+        run: python -m pytest -q experiments/p2/test_jobs.py tests/qualification/test_busbar.py --junitxml=jobs.xml
+      - name: Retain engineering test results
+        if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        with:
+          name: engineering-linux
+          retention-days: 14
+          path: |
+            commands.xml
+            jobs.xml
 
   documentation:
     name: Documentation build
@@ -138,13 +182,14 @@ jobs:
   quality-gate:
     name: Main quality gate
     if: always()
-    needs: [source, documentation, secrets]
+    needs: [source, documentation, secrets, engineering]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
       - name: Require all source checks to succeed
         env:
+          ENGINEERING: ${{ needs.engineering.result }}
           SOURCE: ${{ needs.source.result }}
           DOCS: ${{ needs.documentation.result }}
           SECRETS: ${{ needs.secrets.result }}
-        run: test "$SOURCE" = success && test "$DOCS" = success && test "$SECRETS" = success
+        run: test "$ENGINEERING" = success && test "$SOURCE" = success && test "$DOCS" = success && test "$SECRETS" = success

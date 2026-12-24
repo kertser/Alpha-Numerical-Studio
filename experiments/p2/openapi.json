@@ -1,0 +1,1525 @@
+{
+  "components": {
+    "schemas": {
+      "Artifact": {
+        "additionalProperties": false,
+        "properties": {
+          "artifact": {
+            "pattern": "^[a-f0-9]{64}$",
+            "title": "Artifact",
+            "type": "string"
+          },
+          "project": {
+            "pattern": "^[a-f0-9]{32}$",
+            "title": "Project",
+            "type": "string"
+          },
+          "run": {
+            "pattern": "^[a-f0-9]{32}$",
+            "title": "Run",
+            "type": "string"
+          },
+          "version": {
+            "const": 1,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version",
+          "project",
+          "run",
+          "artifact"
+        ],
+        "title": "Artifact",
+        "type": "object"
+      },
+      "Chart": {
+        "additionalProperties": false,
+        "properties": {
+          "interpolation": {
+            "const": "none",
+            "title": "Interpolation",
+            "type": "string"
+          },
+          "scale": {
+            "const": "linear",
+            "title": "Scale",
+            "type": "string"
+          },
+          "series": {
+            "items": {
+              "enum": [
+                "volume_mean",
+                "nodal_mean",
+                "maximum",
+                "minimum"
+              ],
+              "type": "string"
+            },
+            "title": "Series",
+            "type": "array"
+          },
+          "x": {
+            "const": "width_mm",
+            "title": "X",
+            "type": "string"
+          }
+        },
+        "required": [
+          "x",
+          "series",
+          "scale",
+          "interpolation"
+        ],
+        "title": "Chart",
+        "type": "object"
+      },
+      "Claim": {
+        "additionalProperties": false,
+        "properties": {
+          "evidence": {
+            "$ref": "#/components/schemas/Source"
+          },
+          "limits": {
+            "title": "Limits",
+            "type": "string"
+          },
+          "scope": {
+            "title": "Scope",
+            "type": "string"
+          },
+          "supported": {
+            "title": "Supported",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "scope",
+          "supported",
+          "evidence",
+          "limits"
+        ],
+        "title": "Claim",
+        "type": "object"
+      },
+      "Command": {
+        "discriminator": {
+          "mapping": {
+            "adopt": "#/components/schemas/Decide",
+            "commit": "#/components/schemas/Commit",
+            "describe": "#/components/schemas/Describe",
+            "draft": "#/components/schemas/Preview",
+            "evaluate": "#/components/schemas/Evaluate",
+            "events": "#/components/schemas/Events",
+            "evidence": "#/components/schemas/Query",
+            "geometry": "#/components/schemas/Read",
+            "mesh": "#/components/schemas/Submit",
+            "preflight": "#/components/schemas/Read",
+            "preview": "#/components/schemas/Preview",
+            "propose": "#/components/schemas/Commit",
+            "reject": "#/components/schemas/Decide",
+            "revision": "#/components/schemas/History",
+            "run": "#/components/schemas/Query",
+            "snapshot": "#/components/schemas/Snapshot",
+            "solve": "#/components/schemas/Submit",
+            "stop": "#/components/schemas/Stop",
+            "undo": "#/components/schemas/Undo"
+          },
+          "propertyName": "op"
+        },
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/History"
+          },
+          {
+            "$ref": "#/components/schemas/Snapshot"
+          },
+          {
+            "$ref": "#/components/schemas/Read"
+          },
+          {
+            "$ref": "#/components/schemas/Describe"
+          },
+          {
+            "$ref": "#/components/schemas/Preview"
+          },
+          {
+            "$ref": "#/components/schemas/Commit"
+          },
+          {
+            "$ref": "#/components/schemas/Undo"
+          },
+          {
+            "$ref": "#/components/schemas/Decide"
+          },
+          {
+            "$ref": "#/components/schemas/Submit"
+          },
+          {
+            "$ref": "#/components/schemas/Stop"
+          },
+          {
+            "$ref": "#/components/schemas/Query"
+          },
+          {
+            "$ref": "#/components/schemas/Evaluate"
+          },
+          {
+            "$ref": "#/components/schemas/Events"
+          }
+        ],
+        "title": "Command"
+      },
+      "Commit": {
+        "additionalProperties": false,
+        "properties": {
+          "base": {
+            "maximum": 9007199254740991,
+            "minimum": 1,
+            "title": "Base",
+            "type": "integer"
+          },
+          "changes": {
+            "items": {
+              "discriminator": {
+                "mapping": {
+                  "delete": "#/components/schemas/Copy",
+                  "duplicate": "#/components/schemas/Copy",
+                  "set": "#/components/schemas/SetValue",
+                  "terminal": "#/components/schemas/Terminal"
+                },
+                "propertyName": "op"
+              },
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/SetValue"
+                },
+                {
+                  "$ref": "#/components/schemas/Terminal"
+                },
+                {
+                  "$ref": "#/components/schemas/Copy"
+                }
+              ]
+            },
+            "maxItems": 12,
+            "minItems": 1,
+            "title": "Changes",
+            "type": "array"
+          },
+          "key": {
+            "pattern": "^[a-zA-Z0-9_.-]{1,64}$",
+            "title": "Key",
+            "type": "string"
+          },
+          "op": {
+            "enum": [
+              "commit",
+              "propose"
+            ],
+            "title": "Op",
+            "type": "string"
+          },
+          "plan": {
+            "pattern": "^[a-f0-9]{64}$",
+            "title": "Plan",
+            "type": "string"
+          },
+          "project": {
+            "pattern": "^[a-f0-9]{32}$",
+            "title": "Project",
+            "type": "string"
+          },
+          "version": {
+            "const": 1,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version",
+          "project",
+          "base",
+          "key",
+          "op",
+          "changes",
+          "plan"
+        ],
+        "title": "Commit",
+        "type": "object"
+      },
+      "Copy": {
+        "additionalProperties": false,
+        "properties": {
+          "node": {
+            "pattern": "^[a-f0-9]{32}$",
+            "title": "Node",
+            "type": "string"
+          },
+          "op": {
+            "enum": [
+              "duplicate",
+              "delete"
+            ],
+            "title": "Op",
+            "type": "string"
+          }
+        },
+        "required": [
+          "op",
+          "node"
+        ],
+        "title": "Copy",
+        "type": "object"
+      },
+      "Decide": {
+        "additionalProperties": false,
+        "properties": {
+          "base": {
+            "maximum": 9007199254740991,
+            "minimum": 1,
+            "title": "Base",
+            "type": "integer"
+          },
+          "key": {
+            "pattern": "^[a-zA-Z0-9_.-]{1,64}$",
+            "title": "Key",
+            "type": "string"
+          },
+          "op": {
+            "enum": [
+              "adopt",
+              "reject"
+            ],
+            "title": "Op",
+            "type": "string"
+          },
+          "plan": {
+            "pattern": "^[a-f0-9]{64}$",
+            "title": "Plan",
+            "type": "string"
+          },
+          "project": {
+            "pattern": "^[a-f0-9]{32}$",
+            "title": "Project",
+            "type": "string"
+          },
+          "proposal": {
+            "pattern": "^[a-f0-9]{32}$",
+            "title": "Proposal",
+            "type": "string"
+          },
+          "version": {
+            "const": 1,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version",
+          "project",
+          "base",
+          "key",
+          "op",
+          "proposal",
+          "plan"
+        ],
+        "title": "Decide",
+        "type": "object"
+      },
+      "Describe": {
+        "additionalProperties": false,
+        "properties": {
+          "base": {
+            "maximum": 9007199254740991,
+            "minimum": 1,
+            "title": "Base",
+            "type": "integer"
+          },
+          "node": {
+            "pattern": "^[a-f0-9]{32}$",
+            "title": "Node",
+            "type": "string"
+          },
+          "op": {
+            "const": "describe",
+            "title": "Op",
+            "type": "string"
+          },
+          "project": {
+            "pattern": "^[a-f0-9]{32}$",
+            "title": "Project",
+            "type": "string"
+          },
+          "version": {
+            "const": 1,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version",
+          "project",
+          "base",
+          "op",
+          "node"
+        ],
+        "title": "Describe",
+        "type": "object"
+      },
+      "Entity": {
+        "additionalProperties": false,
+        "properties": {
+          "build": {
+            "pattern": "^[a-f0-9]{64}$",
+            "title": "Build",
+            "type": "string"
+          },
+          "component": {
+            "pattern": "^[a-f0-9]{32}$",
+            "title": "Component",
+            "type": "string"
+          },
+          "level": {
+            "const": "boundary",
+            "title": "Level",
+            "type": "string"
+          },
+          "number": {
+            "exclusiveMinimum": 0,
+            "title": "Number",
+            "type": "integer"
+          },
+          "owner": {
+            "pattern": "^[a-f0-9]{32}$",
+            "title": "Owner",
+            "type": "string"
+          },
+          "project": {
+            "pattern": "^[a-f0-9]{32}$",
+            "title": "Project",
+            "type": "string"
+          },
+          "revision": {
+            "maximum": 9007199254740991,
+            "minimum": 1,
+            "title": "Revision",
+            "type": "integer"
+          },
+          "signature": {
+            "pattern": "^[a-f0-9]{64}$",
+            "title": "Signature",
+            "type": "string"
+          },
+          "topology": {
+            "pattern": "^[a-f0-9]{64}$",
+            "title": "Topology",
+            "type": "string"
+          }
+        },
+        "required": [
+          "project",
+          "revision",
+          "component",
+          "build",
+          "topology",
+          "level",
+          "number",
+          "owner",
+          "signature"
+        ],
+        "title": "Entity",
+        "type": "object"
+      },
+      "Evaluate": {
+        "additionalProperties": false,
+        "properties": {
+          "artifact": {
+            "pattern": "^[a-f0-9]{64}$",
+            "title": "Artifact",
+            "type": "string"
+          },
+          "association": {
+            "const": "point",
+            "title": "Association",
+            "type": "string"
+          },
+          "field": {
+            "const": "T",
+            "title": "Field",
+            "type": "string"
+          },
+          "frame": {
+            "const": 0,
+            "title": "Frame",
+            "type": "integer"
+          },
+          "method": {
+            "enum": [
+              "volume_mean",
+              "nodal_mean",
+              "minimum",
+              "maximum"
+            ],
+            "title": "Method",
+            "type": "string"
+          },
+          "op": {
+            "const": "evaluate",
+            "title": "Op",
+            "type": "string"
+          },
+          "project": {
+            "pattern": "^[a-f0-9]{32}$",
+            "title": "Project",
+            "type": "string"
+          },
+          "run": {
+            "pattern": "^[a-f0-9]{32}$",
+            "title": "Run",
+            "type": "string"
+          },
+          "version": {
+            "const": 1,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version",
+          "project",
+          "op",
+          "run",
+          "artifact",
+          "field",
+          "frame",
+          "association",
+          "method"
+        ],
+        "title": "Evaluate",
+        "type": "object"
+      },
+      "Event": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "additionalProperties": true,
+            "title": "Data",
+            "type": "object"
+          },
+          "kind": {
+            "pattern": "^[a-zA-Z0-9_.-]{1,64}$",
+            "title": "Kind",
+            "type": "string"
+          },
+          "producer": {
+            "enum": [
+              "owner",
+              "worker",
+              "agent"
+            ],
+            "title": "Producer",
+            "type": "string"
+          },
+          "project": {
+            "pattern": "^[a-f0-9]{32}$",
+            "title": "Project",
+            "type": "string"
+          },
+          "seq": {
+            "maximum": 9007199254740991,
+            "minimum": 1,
+            "title": "Seq",
+            "type": "integer"
+          },
+          "time": {
+            "title": "Time",
+            "type": "number"
+          },
+          "version": {
+            "const": 1,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version",
+          "project",
+          "seq",
+          "time",
+          "producer",
+          "kind",
+          "data"
+        ],
+        "title": "Event",
+        "type": "object"
+      },
+      "Events": {
+        "additionalProperties": false,
+        "properties": {
+          "after": {
+            "maximum": 9007199254740991,
+            "minimum": 0,
+            "title": "After",
+            "type": "integer"
+          },
+          "op": {
+            "const": "events",
+            "title": "Op",
+            "type": "string"
+          },
+          "project": {
+            "pattern": "^[a-f0-9]{32}$",
+            "title": "Project",
+            "type": "string"
+          },
+          "version": {
+            "const": 1,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version",
+          "project",
+          "op",
+          "after"
+        ],
+        "title": "Events",
+        "type": "object"
+      },
+      "Evidence": {
+        "additionalProperties": false,
+        "properties": {
+          "block": {
+            "$ref": "#/components/schemas/ReportBlock"
+          },
+          "checks": {
+            "additionalProperties": {
+              "type": "boolean"
+            },
+            "title": "Checks",
+            "type": "object"
+          },
+          "claim": {
+            "$ref": "#/components/schemas/Claim"
+          },
+          "conditions": {
+            "additionalProperties": true,
+            "title": "Conditions",
+            "type": "object"
+          },
+          "convergence": {
+            "enum": [
+              "converged",
+              "not converged",
+              "unknown"
+            ],
+            "title": "Convergence",
+            "type": "string"
+          },
+          "criteria": {
+            "additionalProperties": true,
+            "title": "Criteria",
+            "type": "object"
+          },
+          "diagnostics": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Diagnostics",
+            "type": "array"
+          },
+          "elapsed": {
+            "title": "Elapsed",
+            "type": "number"
+          },
+          "environment": {
+            "additionalProperties": true,
+            "title": "Environment",
+            "type": "object"
+          },
+          "execution": {
+            "const": "completed",
+            "title": "Execution",
+            "type": "string"
+          },
+          "mesh": {
+            "additionalProperties": true,
+            "title": "Mesh",
+            "type": "object"
+          },
+          "physical_validation": {
+            "const": "unknown",
+            "title": "Physical Validation",
+            "type": "string"
+          },
+          "protocol": {
+            "additionalProperties": true,
+            "title": "Protocol",
+            "type": "object"
+          },
+          "returncode": {
+            "const": 0,
+            "title": "Returncode",
+            "type": "integer"
+          },
+          "series": {
+            "const": "not evaluated",
+            "title": "Series",
+            "type": "string"
+          },
+          "source": {
+            "$ref": "#/components/schemas/Source"
+          },
+          "uncertainty": {
+            "const": "not quantified",
+            "title": "Uncertainty",
+            "type": "string"
+          },
+          "values": {
+            "$ref": "#/components/schemas/Values"
+          },
+          "verification": {
+            "enum": [
+              "pass",
+              "fail",
+              "inconclusive"
+            ],
+            "title": "Verification",
+            "type": "string"
+          }
+        },
+        "required": [
+          "source",
+          "values",
+          "conditions",
+          "mesh",
+          "protocol",
+          "execution",
+          "returncode",
+          "convergence",
+          "criteria",
+          "diagnostics",
+          "environment",
+          "elapsed",
+          "checks",
+          "verification",
+          "series",
+          "physical_validation",
+          "uncertainty",
+          "claim",
+          "block"
+        ],
+        "title": "Evidence",
+        "type": "object"
+      },
+      "History": {
+        "additionalProperties": false,
+        "properties": {
+          "op": {
+            "const": "revision",
+            "title": "Op",
+            "type": "string"
+          },
+          "project": {
+            "pattern": "^[a-f0-9]{32}$",
+            "title": "Project",
+            "type": "string"
+          },
+          "revision": {
+            "maximum": 9007199254740991,
+            "minimum": 1,
+            "title": "Revision",
+            "type": "integer"
+          },
+          "version": {
+            "const": 1,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version",
+          "project",
+          "op",
+          "revision"
+        ],
+        "title": "History",
+        "type": "object"
+      },
+      "Preview": {
+        "additionalProperties": false,
+        "properties": {
+          "base": {
+            "maximum": 9007199254740991,
+            "minimum": 1,
+            "title": "Base",
+            "type": "integer"
+          },
+          "changes": {
+            "items": {
+              "discriminator": {
+                "mapping": {
+                  "delete": "#/components/schemas/Copy",
+                  "duplicate": "#/components/schemas/Copy",
+                  "set": "#/components/schemas/SetValue",
+                  "terminal": "#/components/schemas/Terminal"
+                },
+                "propertyName": "op"
+              },
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/SetValue"
+                },
+                {
+                  "$ref": "#/components/schemas/Terminal"
+                },
+                {
+                  "$ref": "#/components/schemas/Copy"
+                }
+              ]
+            },
+            "maxItems": 12,
+            "minItems": 1,
+            "title": "Changes",
+            "type": "array"
+          },
+          "op": {
+            "enum": [
+              "preview",
+              "draft"
+            ],
+            "title": "Op",
+            "type": "string"
+          },
+          "project": {
+            "pattern": "^[a-f0-9]{32}$",
+            "title": "Project",
+            "type": "string"
+          },
+          "version": {
+            "const": 1,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version",
+          "project",
+          "base",
+          "op",
+          "changes"
+        ],
+        "title": "Preview",
+        "type": "object"
+      },
+      "Quantity": {
+        "additionalProperties": false,
+        "properties": {
+          "association": {
+            "const": "point",
+            "title": "Association",
+            "type": "string"
+          },
+          "components": {
+            "const": 1,
+            "title": "Components",
+            "type": "integer"
+          },
+          "configuration": {
+            "const": "undeformed",
+            "title": "Configuration",
+            "type": "string"
+          },
+          "dtype": {
+            "const": "float64",
+            "title": "Dtype",
+            "type": "string"
+          },
+          "field": {
+            "const": "T",
+            "title": "Field",
+            "type": "string"
+          },
+          "frame": {
+            "const": 0,
+            "title": "Frame",
+            "type": "integer"
+          },
+          "selection": {
+            "const": "all domains",
+            "title": "Selection",
+            "type": "string"
+          },
+          "step": {
+            "const": 0,
+            "title": "Step",
+            "type": "integer"
+          },
+          "study": {
+            "const": "stationary",
+            "title": "Study",
+            "type": "string"
+          },
+          "unit": {
+            "const": "K",
+            "title": "Unit",
+            "type": "string"
+          }
+        },
+        "required": [
+          "field",
+          "unit",
+          "association",
+          "frame",
+          "step",
+          "study",
+          "configuration",
+          "selection",
+          "dtype",
+          "components"
+        ],
+        "title": "Quantity",
+        "type": "object"
+      },
+      "Query": {
+        "additionalProperties": false,
+        "properties": {
+          "op": {
+            "enum": [
+              "run",
+              "evidence"
+            ],
+            "title": "Op",
+            "type": "string"
+          },
+          "project": {
+            "pattern": "^[a-f0-9]{32}$",
+            "title": "Project",
+            "type": "string"
+          },
+          "run": {
+            "pattern": "^[a-f0-9]{32}$",
+            "title": "Run",
+            "type": "string"
+          },
+          "version": {
+            "const": 1,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version",
+          "project",
+          "op",
+          "run"
+        ],
+        "title": "Query",
+        "type": "object"
+      },
+      "Read": {
+        "additionalProperties": false,
+        "properties": {
+          "base": {
+            "maximum": 9007199254740991,
+            "minimum": 1,
+            "title": "Base",
+            "type": "integer"
+          },
+          "op": {
+            "enum": [
+              "geometry",
+              "preflight"
+            ],
+            "title": "Op",
+            "type": "string"
+          },
+          "project": {
+            "pattern": "^[a-f0-9]{32}$",
+            "title": "Project",
+            "type": "string"
+          },
+          "version": {
+            "const": 1,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version",
+          "project",
+          "base",
+          "op"
+        ],
+        "title": "Read",
+        "type": "object"
+      },
+      "ReportBlock": {
+        "additionalProperties": false,
+        "properties": {
+          "caption": {
+            "title": "Caption",
+            "type": "string"
+          },
+          "chart": {
+            "$ref": "#/components/schemas/Chart"
+          },
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/Values"
+            },
+            "title": "Data",
+            "type": "array"
+          },
+          "id": {
+            "pattern": "^[a-f0-9]{32}$",
+            "title": "Id",
+            "type": "string"
+          },
+          "linked": {
+            "const": true,
+            "title": "Linked",
+            "type": "boolean"
+          },
+          "origin": {
+            "const": "simulation",
+            "title": "Origin",
+            "type": "string"
+          },
+          "revision": {
+            "maximum": 9007199254740991,
+            "minimum": 1,
+            "title": "Revision",
+            "type": "integer"
+          },
+          "source": {
+            "$ref": "#/components/schemas/Source"
+          },
+          "status": {
+            "const": "draft",
+            "title": "Status",
+            "type": "string"
+          },
+          "table": {
+            "$ref": "#/components/schemas/Table"
+          },
+          "units": {
+            "additionalProperties": {
+              "enum": [
+                "mm",
+                "K"
+              ],
+              "type": "string"
+            },
+            "title": "Units",
+            "type": "object"
+          }
+        },
+        "required": [
+          "id",
+          "revision",
+          "origin",
+          "source",
+          "data",
+          "status",
+          "caption",
+          "linked",
+          "chart",
+          "table",
+          "units"
+        ],
+        "title": "ReportBlock",
+        "type": "object"
+      },
+      "SetValue": {
+        "additionalProperties": false,
+        "properties": {
+          "display_unit": {
+            "anyOf": [
+              {
+                "maxLength": 24,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Display Unit"
+          },
+          "expression": {
+            "maxLength": 160,
+            "title": "Expression",
+            "type": "string"
+          },
+          "field": {
+            "pattern": "^[a-zA-Z0-9_.-]{1,64}$",
+            "title": "Field",
+            "type": "string"
+          },
+          "node": {
+            "pattern": "^[a-f0-9]{32}$",
+            "title": "Node",
+            "type": "string"
+          },
+          "op": {
+            "const": "set",
+            "title": "Op",
+            "type": "string"
+          }
+        },
+        "required": [
+          "op",
+          "node",
+          "field",
+          "expression"
+        ],
+        "title": "SetValue",
+        "type": "object"
+      },
+      "Snapshot": {
+        "additionalProperties": false,
+        "properties": {
+          "op": {
+            "const": "snapshot",
+            "title": "Op",
+            "type": "string"
+          },
+          "project": {
+            "pattern": "^[a-f0-9]{32}$",
+            "title": "Project",
+            "type": "string"
+          },
+          "version": {
+            "const": 1,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version",
+          "project",
+          "op"
+        ],
+        "title": "Snapshot",
+        "type": "object"
+      },
+      "Source": {
+        "additionalProperties": false,
+        "properties": {
+          "artifact": {
+            "pattern": "^[a-f0-9]{64}$",
+            "title": "Artifact",
+            "type": "string"
+          },
+          "attempt": {
+            "pattern": "^[a-f0-9]{32}$",
+            "title": "Attempt",
+            "type": "string"
+          },
+          "field_hash": {
+            "pattern": "^[a-f0-9]{64}$",
+            "title": "Field Hash",
+            "type": "string"
+          },
+          "input_hash": {
+            "pattern": "^[a-f0-9]{64}$",
+            "title": "Input Hash",
+            "type": "string"
+          },
+          "mesh_hash": {
+            "pattern": "^[a-f0-9]{64}$",
+            "title": "Mesh Hash",
+            "type": "string"
+          },
+          "project": {
+            "pattern": "^[a-f0-9]{32}$",
+            "title": "Project",
+            "type": "string"
+          },
+          "quantity": {
+            "$ref": "#/components/schemas/Quantity"
+          },
+          "revision": {
+            "maximum": 9007199254740991,
+            "minimum": 1,
+            "title": "Revision",
+            "type": "integer"
+          },
+          "run": {
+            "pattern": "^[a-f0-9]{32}$",
+            "title": "Run",
+            "type": "string"
+          },
+          "study": {
+            "pattern": "^[a-f0-9]{32}$",
+            "title": "Study",
+            "type": "string"
+          }
+        },
+        "required": [
+          "project",
+          "revision",
+          "study",
+          "run",
+          "attempt",
+          "input_hash",
+          "artifact",
+          "field_hash",
+          "mesh_hash",
+          "quantity"
+        ],
+        "title": "Source",
+        "type": "object"
+      },
+      "Stop": {
+        "additionalProperties": false,
+        "properties": {
+          "key": {
+            "pattern": "^[a-zA-Z0-9_.-]{1,64}$",
+            "title": "Key",
+            "type": "string"
+          },
+          "op": {
+            "const": "stop",
+            "title": "Op",
+            "type": "string"
+          },
+          "project": {
+            "pattern": "^[a-f0-9]{32}$",
+            "title": "Project",
+            "type": "string"
+          },
+          "run": {
+            "pattern": "^[a-f0-9]{32}$",
+            "title": "Run",
+            "type": "string"
+          },
+          "version": {
+            "const": 1,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version",
+          "project",
+          "op",
+          "run",
+          "key"
+        ],
+        "title": "Stop",
+        "type": "object"
+      },
+      "Submit": {
+        "additionalProperties": false,
+        "properties": {
+          "base": {
+            "maximum": 9007199254740991,
+            "minimum": 1,
+            "title": "Base",
+            "type": "integer"
+          },
+          "key": {
+            "pattern": "^[a-zA-Z0-9_.-]{1,64}$",
+            "title": "Key",
+            "type": "string"
+          },
+          "op": {
+            "enum": [
+              "mesh",
+              "solve"
+            ],
+            "title": "Op",
+            "type": "string"
+          },
+          "project": {
+            "pattern": "^[a-f0-9]{32}$",
+            "title": "Project",
+            "type": "string"
+          },
+          "study": {
+            "pattern": "^[a-f0-9]{32}$",
+            "title": "Study",
+            "type": "string"
+          },
+          "version": {
+            "const": 1,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version",
+          "project",
+          "base",
+          "key",
+          "op",
+          "study"
+        ],
+        "title": "Submit",
+        "type": "object"
+      },
+      "Table": {
+        "additionalProperties": false,
+        "properties": {
+          "columns": {
+            "items": {
+              "enum": [
+                "width_mm",
+                "volume_mean",
+                "nodal_mean",
+                "maximum",
+                "minimum"
+              ],
+              "type": "string"
+            },
+            "title": "Columns",
+            "type": "array"
+          },
+          "precision": {
+            "maximum": 17,
+            "minimum": 1,
+            "title": "Precision",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "columns",
+          "precision"
+        ],
+        "title": "Table",
+        "type": "object"
+      },
+      "Terminal": {
+        "additionalProperties": false,
+        "properties": {
+          "face": {
+            "$ref": "#/components/schemas/Entity"
+          },
+          "node": {
+            "pattern": "^[a-f0-9]{32}$",
+            "title": "Node",
+            "type": "string"
+          },
+          "op": {
+            "const": "terminal",
+            "title": "Op",
+            "type": "string"
+          }
+        },
+        "required": [
+          "op",
+          "node",
+          "face"
+        ],
+        "title": "Terminal",
+        "type": "object"
+      },
+      "Undo": {
+        "additionalProperties": false,
+        "properties": {
+          "base": {
+            "maximum": 9007199254740991,
+            "minimum": 1,
+            "title": "Base",
+            "type": "integer"
+          },
+          "key": {
+            "pattern": "^[a-zA-Z0-9_.-]{1,64}$",
+            "title": "Key",
+            "type": "string"
+          },
+          "op": {
+            "const": "undo",
+            "title": "Op",
+            "type": "string"
+          },
+          "project": {
+            "pattern": "^[a-f0-9]{32}$",
+            "title": "Project",
+            "type": "string"
+          },
+          "version": {
+            "const": 1,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version",
+          "project",
+          "base",
+          "key",
+          "op"
+        ],
+        "title": "Undo",
+        "type": "object"
+      },
+      "Values": {
+        "additionalProperties": false,
+        "properties": {
+          "maximum": {
+            "title": "Maximum",
+            "type": "number"
+          },
+          "minimum": {
+            "title": "Minimum",
+            "type": "number"
+          },
+          "nodal_mean": {
+            "title": "Nodal Mean",
+            "type": "number"
+          },
+          "volume_mean": {
+            "title": "Volume Mean",
+            "type": "number"
+          },
+          "width_mm": {
+            "title": "Width Mm",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "width_mm",
+          "volume_mean",
+          "nodal_mean",
+          "maximum",
+          "minimum"
+        ],
+        "title": "Values",
+        "type": "object"
+      }
+    },
+    "securitySchemes": {
+      "bearer": {
+        "scheme": "bearer",
+        "type": "http"
+      },
+      "csrf": {
+        "in": "header",
+        "name": "X-Studio-CSRF",
+        "type": "apiKey"
+      }
+    }
+  },
+  "info": {
+    "title": "Studio engineering preview",
+    "version": "1"
+  },
+  "openapi": "3.1.0",
+  "paths": {
+    "/v1/artifact": {
+      "post": {
+        "operationId": "artifact",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Artifact"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Operation result"
+          },
+          "default": {
+            "description": "Rejected. See error and details."
+          }
+        },
+        "security": [
+          {
+            "bearer": [],
+            "csrf": []
+          }
+        ]
+      }
+    },
+    "/v1/command": {
+      "post": {
+        "operationId": "command",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Command"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Operation result"
+          },
+          "default": {
+            "description": "Rejected. See error and details."
+          }
+        },
+        "security": [
+          {
+            "bearer": [],
+            "csrf": []
+          }
+        ]
+      }
+    },
+    "/v1/session": {
+      "post": {
+        "operationId": "session",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "maxProperties": 0,
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Operation result"
+          },
+          "default": {
+            "description": "Rejected. See error and details."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    }
+  }
+}

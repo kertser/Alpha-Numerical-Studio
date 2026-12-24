@@ -1,0 +1,210 @@
+"""Trusted host API. Bind a principal once, outside the command envelope."""
+from __future__ import annotations
+
+import time
+from contextlib import ExitStack
+
+from . import contracts, domain, evidence, jobs
+from .contracts import Error, decode, digest, encode, require, uid
+from .storage import Workspace, event, load, save
+
+
+class Service(Workspace):
+    @classmethod
+    def create(cls, path):
+        return cls(path, domain.initial(domain.reference()))
+
+    def __init__(self, path, state=None, lineage=None):
+        super().__init__(path, state, lineage)
+        try:
+            with self.tx() as db:
+                # Additive v1 upgrade. Preserve pending stops from pre-hardening workspaces.
+                db.execute("CREATE TABLE IF NOT EXISTS cancellations(run TEXT PRIMARY KEY)")
+                db.execute("INSERT OR IGNORE INTO cancellations SELECT run FROM jobs WHERE status='stopping'")
+                jobs.reconcile(self.root, db, verify=True)
+        except BaseException:
+            self.close()
+            raise
+
+    @classmethod
+    def import_copy(cls, path, archive):
+        from .ingest import ingest
+        state, lineage = ingest(archive)
+        return cls(path, state, lineage)
+
+    def export_copy(self, destination, base):
+        from .ingest import export_copy
+        with self.tx() as db:
+            head, state = load(db)
+            require(base == head, "stale", head=head)
+            checksum = export_copy(domain.model_at(state), destination)
+            event(db, "exported", "owner", revision=head, checksum=checksum)
+            return checksum
+
+    def fork(self, path, base):
+        with self.tx() as db:
+            head, state = load(db)
+            require(base == head, "stale", head=head)
+            return Service(path, state, dict(project=self.project, revision=head, hash=digest(state)))
+
+    def artifact(self, request):
+        """Exact original mesh NPZ or native solved ESM. No arbitrary file names."""
+        try:
+            ref = contracts.Artifact.model_validate(request)
+        except contracts.ValidationError as exc:
+            raise Error("malformed") from exc
+        require(ref.project == self.project, "forbidden")
+        with self.tx(False) as db:
+            row = jobs.get(db, ref.run)
+            require(row["status"] == "completed" and jobs.valid(row), "unavailable")
+            require(digest(row["artifact"]) == ref.artifact, "artifact-mismatch")
+            return row["artifact"]
+
+    def grant(self, base, seconds=600):
+        """One local proposal on this revision, no run, egress, event or historical access."""
+        require(type(seconds) is int and 0 < seconds <= 3600, "invalid-expiry")
+        with self.tx() as db:
+            require(base == load(db)[0], "stale")
+            principal = uid()
+            db.execute("INSERT INTO grants VALUES(?,?,?,0,1)", (principal, base, time.time()+seconds))
+            event(db, "granted", "owner", revision=base)
+        return principal
+
+    def revoke(self, principal):
+        with self.tx() as db:
+            require(db.execute("UPDATE grants SET revoked=1 WHERE id=?", (principal,)).rowcount, "missing-grant")
+            event(db, "revoked", "owner")
+
+    def _authorize(self, db, principal, cmd, head):
+        require(cmd.project == self.project, "forbidden")
+        if principal != "owner":
+            grant = db.execute("SELECT * FROM grants WHERE id=?", (principal,)).fetchone()
+            require(grant and not grant["revoked"] and time.time() < grant["expires"]
+                    and grant["base"] == head == getattr(cmd, "base", head)
+                    and cmd.op in ("snapshot", "geometry", "preflight", "describe", "draft", "preview", "propose"),
+                    "forbidden")
+
+    def execute(self, request):
+        """Direct manual route for the trusted local application."""
+        return self._execute(request, "owner")
+
+    def agent(self, principal):
+        require(principal != "owner", "forbidden")
+        return lambda request: self._execute(request, principal)
+
+    def _execute(self, request, principal):
+        cmd = contracts.parse(request)
+        launch = None
+        with ExitStack() as stack:
+            with self.tx() as db:
+                head, state = load(db)
+                self._authorize(db, principal, cmd, head)
+                jobs.reconcile(self.root, db)
+                if hasattr(cmd, "key"):
+                    key = (principal, cmd.key)
+                    signature = digest(cmd.model_dump())
+                    prior = db.execute("SELECT * FROM receipts WHERE principal=? AND key=?", key).fetchone()
+                    if prior:
+                        require(prior["request"] == signature, "key-conflict")
+                        return decode(prior["reply"])
+                if isinstance(cmd, contracts.Base):
+                    require(cmd.base == head, "stale", head=head, base=cmd.base)
+                if isinstance(cmd, contracts.Submit):
+                    reply, launch = jobs.reserve(self.root, db, cmd, state, stack)
+                else:
+                    reply = self._apply(db, cmd, head, state, principal)
+                self._authorize(db, principal, cmd, head)
+                if hasattr(cmd, "key"):
+                    db.execute("INSERT INTO receipts VALUES(?,?,?,?)", (*key, signature, encode(reply)))
+            if launch:
+                jobs.dispatch(self.root, reply, launch)
+        return decode(encode(reply))
+
+    def _apply(self, db, cmd, head, state, principal):
+        op = cmd.op
+        agent = principal != "owner"
+        model, ids = domain.model_at(state), state["ids"]
+        scope = dict(project=self.project, revision=head)
+        if op == "revision":
+            _, historical = load(db, cmd.revision)
+            record = db.execute("SELECT decision FROM revisions WHERE rev=?", (cmd.revision,)).fetchone()
+            return dict(project=self.project, revision=cmd.revision, historical=cmd.revision != head,
+                        decision=decode(record["decision"]), ids=historical["ids"],
+                        model_hash=digest(historical), **domain.diagnose(domain.model_at(historical)))
+        if op == "snapshot":
+            nodes = [dict(node=ids[n.tag], tag=n.tag, label=n.label, kind=n.kind,
+                          enabled=n.enabled, parent=ids[n.parent.tag] if n.parent else None) for n in model.root.walk()]
+            view = dict(**scope, nodes=nodes, **domain.diagnose(model), model_hash=digest(state))
+            if not agent:
+                view.update(lineage=self.lineage, watermark=db.execute("SELECT MAX(seq) FROM events").fetchone()[0],
+                            runs=[dict(r) for r in db.execute("SELECT run,attempt,rev,op,status FROM jobs")],
+                            proposals=[dict(id=r["id"], base=r["base"], status=r["status"], diff=decode(r["body"]))
+                                       for r in db.execute("SELECT * FROM proposals")])
+            return view
+        if op == "describe":
+            return dict(**scope, **domain.describe(model, ids, cmd.node, agent))
+        if op == "geometry":
+            return domain.faces(model, ids, self.project, head)
+        if op == "preflight":
+            from importlib.resources import files
+            ledger = decode(files("studio.engineering").joinpath("ledger.json").read_bytes())
+            facts = domain.inputs(model)
+            geo, _ = domain.geometry_at(facts["wbb"]["si"])
+            domain.remap(model, geo)
+            try:
+                _, profile = jobs.binding()
+            except Error:
+                profile = None
+            return dict(**scope, inputs=facts, solver=profile, available=profile is not None,
+                        availability="available" if profile else "unavailable",
+                        qualification="preview", capabilities=ledger, protocol=evidence.PROTOCOL)
+        if op == "events":
+            rows = db.execute("SELECT * FROM events ORDER BY seq").fetchall()
+            require(rows[0]["seq"]-1 <= cmd.after <= rows[-1]["seq"], "snapshot-required")
+            return dict(events=[dict(version=1, project=self.project, seq=r["seq"], time=r["time"],
+                                     producer=r["producer"], kind=r["kind"], data=decode(r["data"]))
+                                for r in rows if r["seq"] > cmd.after])
+        if op in ("run", "evidence", "evaluate"):
+            result = jobs.read(db, cmd.run, head, op)
+            if op == "evaluate":
+                require(cmd.artifact == result["source"]["artifact"], "artifact-mismatch")
+                return dict(source=result["source"], method=cmd.method, value=result["values"][cmd.method],
+                            unit="K", convergence=result["convergence"], verification=result["verification"])
+            return result
+        if op == "stop":
+            return jobs.stop(db, cmd.run)
+        if op == "undo":
+            require(head > 1, "nothing-to-undo")
+            _, previous = load(db, head-1)
+            return dict(revision=save(db, previous, dict(op=op, restored=head-1, parent=head)))
+        proposal = None
+        if op in ("adopt", "reject"):
+            row = db.execute("SELECT * FROM proposals WHERE id=?", (cmd.proposal,)).fetchone()
+            require(row and row["base"] == head and row["plan"] == cmd.plan
+                    and row["status"] == "pending", "proposal-conflict")
+            proposal = cmd.proposal
+            db.execute("UPDATE proposals SET status=? WHERE id=?", (op, proposal))
+            event(db, op, "owner", proposal=proposal)
+            if op == "reject":
+                return dict(status="rejected", revision=head)
+            cmd = contracts.Preview(version=1, project=self.project, op="preview", base=head,
+                                    changes=decode(row["body"])["changes"])
+        try:
+            candidate, diff = domain.preview(state, cmd, agent)
+        except Error as exc:
+            if op == "draft":
+                return dict(**scope, changes=cmd.model_dump()["changes"], diagnostics=[exc.payload()])
+            raise
+        if op in ("preview", "draft"):
+            return dict(**scope, diagnostics=[], **diff)
+        require(diff["plan"] == (row["plan"] if proposal else cmd.plan), "plan-conflict")
+        if op == "propose":
+            require(agent and db.execute("UPDATE grants SET remaining=remaining-1 WHERE id=? AND remaining>0",
+                                         (principal,)).rowcount, "budget")
+            proposal = uid()
+            db.execute("INSERT INTO proposals VALUES(?,?,?,?,?,?)",
+                       (proposal, principal, head, cmd.plan, encode(diff), "pending"))
+            event(db, "proposed", "agent", proposal=proposal)
+            return dict(proposal=proposal, revision=head, plan=cmd.plan)
+        rev = save(db, candidate, dict(op=op, proposal=proposal, parent=head, diff=diff))
+        return dict(revision=rev, plan=diff["plan"], effects=diff["effects"])
