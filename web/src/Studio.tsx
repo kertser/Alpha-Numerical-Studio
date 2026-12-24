@@ -151,14 +151,20 @@ export function Studio({ client, snap: initialSnap }: { client: Client; snap: Sn
     if (layout.max === p) return
     change((l) => show(l, p))
   }
+  function invalidatePreview() {
+    previewSeq.current++
+    setReview(undefined)
+  }
   function goTo(id: string) {
     viewSeq.current++
+    invalidatePreview()
     go((prev) =>
       prev.trail[prev.i] === id ? prev : { trail: [...prev.trail.slice(0, prev.i + 1), id], i: prev.i + 1 },
     )
   }
   function pick(ids: number[]) {
     viewSeq.current++
+    invalidatePreview()
     if (!geo || geo.revision !== base) return
     if (layer.revision !== base) cad()
     select({ ids, revision: base, topology: geo.topology })
@@ -201,8 +207,7 @@ export function Studio({ client, snap: initialSnap }: { client: Client; snap: Sn
   }
   function edit(field: string, value?: string, unit = '') {
     viewSeq.current++
-    previewSeq.current++
-    setReview(undefined)
+    invalidatePreview()
     setDrafts((ds) => [
       ...ds.filter((d) => d.node !== current || d.field !== field),
       ...(value === undefined ? [] : [{ node: current, field, expression: value, unit, base }]),
@@ -235,8 +240,7 @@ export function Studio({ client, snap: initialSnap }: { client: Client; snap: Sn
       if (adopt) {
         ++pollSeq.current
         setSnap(next)
-        previewSeq.current++
-        setReview(undefined)
+        invalidatePreview()
         viewSeq.current++
       }
       const r = next.runs.find(live)
@@ -669,6 +673,7 @@ export function Studio({ client, snap: initialSnap }: { client: Client; snap: Sn
               setExpand={setExpand}
               nav={(dir) => {
                 viewSeq.current++
+                invalidatePreview()
                 go({ ...where, i: where.i + dir })
               }}
               prev={where.i > 0}

@@ -1,5 +1,5 @@
 import { Play, Square, Hexagon, Download, ChevronRight, FlaskConical } from 'lucide-react'
-import { useState } from 'react'
+import { useState, useRef } from 'react'
 import {
   download,
   explain,
@@ -159,7 +159,8 @@ export function Results({
   select: (e: Evidence) => void
   notify: (s: string) => void
 }) {
-  const [value, setValue] = useState('')
+  const [value, setValue] = useState<{ run: string; text: string }>()
+  const evaluationSeq = useRef(0)
   const record = focus || records.at(-1)
   if (!record) return <p>Open a completed Elmer solve in Studies to inspect the stationary point field.</p>
   const { source: s } = record,
@@ -198,6 +199,7 @@ export function Results({
     download(new Blob([rows.map((r) => r.join(',')).join('\n')], { type: 'text/csv' }), 'stationary.csv')
   }
   async function evaluate(method: Method) {
+    const id = ++evaluationSeq.current
     try {
       const result = await client.query<{ value: number; unit: string }>({
         op: 'evaluate',
@@ -208,7 +210,11 @@ export function Results({
         association: 'point',
         frame: 0,
       })
-      setValue(s.run.slice(0, 8) + ' · ' + stats[method] + ' = ' + result.value + ' ' + result.unit)
+      if (id === evaluationSeq.current)
+        setValue({
+          run: s.run,
+          text: s.run.slice(0, 8) + ' · ' + stats[method] + ' = ' + result.value + ' ' + result.unit,
+        })
     } catch (e) {
       notify(explain(e))
     }
@@ -310,7 +316,7 @@ export function Results({
             </button>
           ))}
         </div>
-        <p>{value}</p>
+        <p>{value?.run === s.run && value.text}</p>
         <details>
           <summary>Checks, criteria and pinned source</summary>
           <pre>{JSON.stringify(record, null, 2)}</pre>
