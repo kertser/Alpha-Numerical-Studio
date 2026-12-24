@@ -199,7 +199,8 @@ def evaluate(state, cmd):
         build = digest([cmd["project"], cmd["base"], cmd["target"], topology, stamp, gmsh.__version__])
         info = dict(project=cmd["project"], component=ids[comp.tag], revision=cmd["base"], target=cmd["target"],
                     final=final, local=local, dimension=geo.sdim, unit=geo.unit, scale=geo.scale, prefix=stamp,
-                    topology=topology, build=build, entities=entities, messages=geo.messages, named=geo.named,
+                    topology=topology, build=build, entities=entities, messages=geo.messages,
+                    named={k: dict(level=l, numbers=nums) for k, (l, nums) in geo.named.items()},
                     frames={ids[t]: [list(v) for v in w["frame"]] for t, w in gb.wp_objects.items()},
                     imports=gb.imports, mappings={}, kernel=gmsh.__version__)
         for name, group in state["selections"].items():

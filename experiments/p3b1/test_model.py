@@ -102,3 +102,30 @@ os._exit(41)
         with pytest.raises(Error, match="malformed"):
             writer.execute(dict(request, patch={"props": {}}))
         assert e.snap == e.call("snapshot")
+
+
+def test_descriptors_and_component_scope(tmp_path):
+    from studio.engineering import contracts
+    with Service.blank(tmp_path/"project") as s:
+        e = Editor(s)
+        solid = e.edit("component", dimension="3D")
+        part = e.insert("block")
+        build = e.build()
+        e.edit("selection", build=build["build"], level="domain", name="First", numbers=[1])
+        plane = e.insert("workplane")
+        flat = e.edit("component", dimension="2D")
+        for parent in (solid, plane, flat):
+            lib = e.call("library", base=e.base, node=parent)
+            contracts.CadLibrary.model_validate(lib)
+            for kind in lib["kinds"]:
+                menu = e.call("library", base=e.base, node=parent, kind=kind["kind"])
+                contracts.CadLibrary.model_validate(menu)
+        e.insert("rectangle", flat)
+        other = e.build(flat)
+        assert "First" not in other["mappings"]
+        with pytest.raises(Error, match="missing-input"):
+            e.insert("move", flat, input=[part])
+        with pytest.raises(Error, match="build-previous-feature"):
+            e.edit("selection", build=build["build"], name="Other", level="boundary", numbers=[1])
+        contracts.CadBuild.model_validate(other)
+        contracts.CadSnapshot.model_validate(e.snap)

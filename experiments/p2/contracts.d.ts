@@ -5,7 +5,7 @@
  * and run json-schema-to-typescript to regenerate this file.
  */
 
-export type Engineering = Command | Artifact1 | Event | Evidence;
+export type Engineering = Command | Artifact1 | Event | Evidence | CadSnapshot | CadBuild | CadLibrary;
 export type Command =
   | History
   | Snapshot
@@ -250,6 +250,95 @@ export type Returncode = 0;
 export type Series1 = "not evaluated";
 export type Uncertainty = "not quantified";
 export type Verification = "pass" | "fail" | "inconclusive";
+export type Capability = "cad-v1";
+export type Historical = boolean | null;
+export type Hash = string;
+export type Project23 = string;
+export type Revision4 = number;
+export type ModelHash = string;
+export type Component2 = string | null;
+export type Dimension1 = ("2D" | "3D") | null;
+export type Editable = boolean;
+export type Enabled = boolean;
+export type Kind3 = string;
+export type Label1 = string;
+export type Node8 = string;
+export type Parent1 = string | null;
+export type Bounds = number[];
+export type Down = number[];
+export type Measure = number | null;
+export type Number1 = number;
+export type Owners = string[];
+export type Signature1 = (number | string)[];
+export type Up = number[];
+export type Entities = CadEntity[];
+export type Level2 = "object" | "domain" | "boundary" | "edge" | "point";
+export type Prefix = string;
+export type Build2 = string;
+export type Component3 = string;
+export type Project24 = string;
+export type Revision5 = number;
+export type Target1 = string;
+export type Topology1 = string;
+export type Tag = string;
+export type Unit1 = string | null;
+export type Uses = string[];
+export type Nodes = CadNode[];
+export type Expr1 = string;
+export type Name3 = string;
+export type Si = number;
+export type Symbols = string[];
+export type Unit2 = string;
+export type Parameters1 = CadParameter[];
+export type Project25 = string;
+export type Revision6 = number;
+export type Entities1 = CadEntity[];
+export type Level3 = "object" | "domain" | "boundary" | "edge" | "point";
+export type Build3 = string;
+export type Component4 = string;
+export type Dimension2 = 2 | 3;
+export type Final1 = boolean;
+export type Asset = string;
+export type Bodies = number;
+export type Heal = boolean;
+export type Measure1 = number;
+export type Messages = string[];
+export type Node9 = string;
+export type Tolerance = number;
+export type Unit3 = string;
+export type Imports = CadImport[];
+export type Kernel = string;
+export type Local = boolean;
+export type Number2 = number | null;
+export type Previous = number;
+export type Status1 = "lost-selection" | "ambiguous-selection" | "unchanged" | "remapped";
+export type Messages1 = string[];
+export type Level4 = "object" | "domain" | "boundary" | "edge" | "point";
+export type Numbers1 = number[];
+export type Packet = string;
+export type Prefix1 = string;
+export type Project26 = string;
+export type Revision7 = number;
+export type Scale1 = number;
+export type Target2 = string;
+export type Topology2 = string;
+export type Unit4 = string;
+export type Id1 = string;
+export type Label2 = string;
+export type Choices1 = CadOption[];
+export type Editor = string;
+export type Help = string;
+export type Key6 = string;
+export type Label3 = string;
+export type Section = string;
+export type Unit5 = string;
+export type Value = string | boolean | number | string[];
+export type Fields2 = CadField[];
+export type Kind4 = string;
+export type Title = string;
+export type Kinds = CadKind[];
+export type Node10 = string;
+export type Revision8 = number;
 
 export interface History {
   op: Op;
@@ -607,4 +696,149 @@ export interface Mesh {
 }
 export interface Protocol {
   [k: string]: unknown;
+}
+export interface CadSnapshot {
+  capability: Capability;
+  historical?: Historical;
+  lineage?: Lineage | null;
+  model_hash: ModelHash;
+  nodes: Nodes;
+  parameters: Parameters1;
+  project: Project25;
+  revision: Revision6;
+  selections: Selections;
+}
+export interface Lineage {
+  hash: Hash;
+  project: Project23;
+  revision: Revision4;
+}
+export interface CadNode {
+  component: Component2;
+  dimension: Dimension1;
+  editable: Editable;
+  enabled: Enabled;
+  kind: Kind3;
+  label: Label1;
+  node: Node8;
+  parent: Parent1;
+  support: CadSupport | null;
+  tag: Tag;
+  unit: Unit1;
+  uses: Uses;
+}
+export interface CadSupport {
+  entities: Entities;
+  level: Level2;
+  prefix: Prefix;
+  source: CadSource;
+}
+export interface CadEntity {
+  bounds: Bounds;
+  down: Down;
+  measure: Measure;
+  number: Number1;
+  owners: Owners;
+  signature: Signature1;
+  up: Up;
+}
+export interface CadSource {
+  build: Build2;
+  component: Component3;
+  project: Project24;
+  revision: Revision5;
+  target: Target1;
+  topology: Topology1;
+}
+export interface CadParameter {
+  expr: Expr1;
+  name: Name3;
+  si: Si;
+  symbols: Symbols;
+  unit: Unit2;
+}
+export interface Selections {
+  [k: string]: CadSet;
+}
+export interface CadSet {
+  entities: Entities1;
+  level: Level3;
+  source: CadSource;
+}
+export interface CadBuild {
+  build: Build3;
+  component: Component4;
+  dimension: Dimension2;
+  entities: Entities2;
+  final: Final1;
+  frames: Frames;
+  imports: Imports;
+  kernel: Kernel;
+  local: Local;
+  mappings: Mappings;
+  messages: Messages1;
+  named: Named;
+  packet: Packet;
+  prefix: Prefix1;
+  project: Project26;
+  revision: Revision7;
+  scale: Scale1;
+  target: Target2;
+  topology: Topology2;
+  unit: Unit4;
+}
+export interface Entities2 {
+  [k: string]: CadEntity[];
+}
+export interface Frames {
+  [k: string]: number[][];
+}
+export interface CadImport {
+  asset: Asset;
+  bodies: Bodies;
+  heal: Heal;
+  measure: Measure1;
+  messages: Messages;
+  node: Node9;
+  tolerance: Tolerance;
+  unit: Unit3;
+}
+export interface Mappings {
+  [k: string]: CadMapping[];
+}
+export interface CadMapping {
+  number?: Number2;
+  previous: Previous;
+  status: Status1;
+}
+export interface Named {
+  [k: string]: CadGroup;
+}
+export interface CadGroup {
+  level: Level4;
+  numbers: Numbers1;
+}
+export interface CadLibrary {
+  fields: Fields2;
+  kinds: Kinds;
+  node: Node10;
+  revision: Revision8;
+}
+export interface CadField {
+  choices: Choices1;
+  editor: Editor;
+  help: Help;
+  key: Key6;
+  label: Label3;
+  section: Section;
+  unit: Unit5;
+  value: Value;
+}
+export interface CadOption {
+  id: Id1;
+  label: Label2;
+}
+export interface CadKind {
+  kind: Kind4;
+  title: Title;
 }

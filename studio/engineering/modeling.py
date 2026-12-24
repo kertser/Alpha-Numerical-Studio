@@ -8,7 +8,7 @@ from studio.core import builder, deps, editing, geometry, units
 from studio.core.model import Node, node_type, space_dim
 
 from . import domain
-from .contracts import Error, digest, encode, require
+from .contracts import CadLibrary, CadSnapshot, Error, digest, encode, require
 from .storage import load, save
 
 # Positive admission independent of future additions to the native registry.
@@ -77,9 +77,10 @@ def library(model, ids, cmd):
             value = [ids[t] for t in value]
             options = [(ids[t], model.by_tag(t).label+" · "+t) for t in available(n)]
         fields.append(dict(key=k, label=p.label, editor=p.kind, section=p.section, unit=p.unit,
-                           choices=options, value=value, help=p.tip if k != "file" else "STEP, IGES or BREP · 2 MiB"))
-    return dict(node=cmd.node, revision=cmd.base, fields=fields,
-                kinds=[dict(kind=k, title=node_type(k).title) for k in kinds])
+                           choices=[dict(id=key, label=label) for key, label in options], value=value,
+                           help=p.tip if k != "file" else "STEP, IGES or BREP · 2 MiB"))
+    return CadLibrary(node=cmd.node, revision=cmd.base, fields=fields,
+                      kinds=[dict(kind=k, title=node_type(k).title) for k in kinds]).model_dump()
 
 
 def expression(text, values, dims, field, expected=None):
@@ -279,12 +280,16 @@ def snapshot(state, model):
 def execute(service, db, cmd, head, state):
     model = domain.model_at(state)
     scope = dict(project=service.project, revision=head)
-    if cmd.op == "snapshot":
-        return dict(**scope, lineage=service.lineage, model_hash=digest(state), **snapshot(state, model))
-    if cmd.op == "revision":
-        _, old = load(db, cmd.revision)
-        return dict(project=service.project, revision=cmd.revision, model_hash=digest(old),
-                    historical=cmd.revision != head, **snapshot(old, domain.model_at(old)))
+    if cmd.op in ("snapshot", "revision"):
+        if cmd.op == "revision":
+            _, state = load(db, cmd.revision)
+            model = domain.model_at(state)
+            scope.update(revision=cmd.revision, historical=cmd.revision != head)
+        else:
+            scope.update(lineage=service.lineage)
+        reply = dict(**scope, model_hash=digest(state), **snapshot(state, model))
+        CadSnapshot.model_validate(reply)
+        return reply
     if cmd.op == "library":
         return library(model, state["ids"], cmd)
     if cmd.op == "upload":

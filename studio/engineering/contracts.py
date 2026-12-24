@@ -402,3 +402,138 @@ class Evidence(Record):
     uncertainty: Literal["not quantified"]
     claim: Claim
     block: ReportBlock
+
+
+class CadSource(Record):
+    project: Id
+    revision: Revision
+    component: Id
+    target: Id
+    build: Hash
+    topology: Hash
+
+
+class CadEntity(Record):
+    number: Annotated[int, Field(gt=0)]
+    owners: list[Id]
+    signature: list[float | str]
+    bounds: list[float]
+    up: list[int]
+    down: list[int]
+    measure: float | None
+
+
+class CadSet(Record):
+    source: CadSource
+    level: Level
+    entities: list[CadEntity]
+
+
+class CadSupport(CadSet):
+    prefix: Hash
+
+
+class CadNode(Record):
+    node: Id
+    kind: str
+    tag: str
+    label: str
+    enabled: bool
+    editable: bool
+    parent: Id | None
+    uses: list[Id]
+    component: Id | None
+    dimension: Literal["2D", "3D"] | None
+    unit: str | None
+    support: CadSupport | None
+
+
+class CadParameter(Parameter):
+    si: float
+    unit: str
+    symbols: list[str]
+
+
+class Lineage(Record):
+    project: Id
+    revision: Revision
+    hash: Hash
+
+
+class CadSnapshot(Record):
+    capability: Literal["cad-v1"]
+    project: Id
+    revision: Revision
+    model_hash: Hash
+    lineage: Lineage | None = None
+    historical: bool | None = None
+    nodes: list[CadNode]
+    parameters: list[CadParameter]
+    selections: dict[str, CadSet]
+
+
+class CadImport(Record):
+    node: Id
+    asset: Annotated[str, Field(pattern=r"^[0-9a-f]{64}\.(step|stp|iges|igs|brep)$")]
+    unit: str
+    bodies: int
+    measure: float
+    heal: bool
+    tolerance: float
+    messages: list[str]
+
+
+class CadMapping(Record):
+    previous: int
+    status: Literal["lost-selection", "ambiguous-selection", "unchanged", "remapped"]
+    number: int | None = None
+
+
+class CadGroup(Record):
+    level: Level
+    numbers: list[int]
+
+
+class CadBuild(CadSource):
+    dimension: Literal[2, 3]
+    final: bool
+    local: bool
+    unit: str
+    scale: float
+    prefix: Hash
+    packet: Hash
+    kernel: str
+    messages: list[str]
+    entities: dict[str, list[CadEntity]]
+    frames: dict[str, list[list[float]]]
+    imports: list[CadImport]
+    named: dict[str, CadGroup]
+    mappings: dict[str, list[CadMapping]]
+
+
+class CadOption(Record):
+    id: str
+    label: str
+
+
+class CadField(Record):
+    key: Key
+    label: str
+    editor: str
+    section: str
+    unit: str
+    choices: list[CadOption]
+    value: Union[str, bool, int, list[Id]]
+    help: str
+
+
+class CadKind(Record):
+    kind: Key
+    title: str
+
+
+class CadLibrary(Record):
+    node: Id
+    revision: Revision
+    fields: list[CadField]
+    kinds: list[CadKind]

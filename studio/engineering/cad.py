@@ -12,7 +12,7 @@ import threading
 from pathlib import Path
 
 from . import domain
-from .contracts import Error, decode, digest, encode, require
+from .contracts import CadBuild, ValidationError, Error, decode, digest, encode, require
 from .storage import load
 
 LIMIT = 2 << 20
@@ -102,6 +102,16 @@ class Evaluator:
                 info, packet = decode(raw[4:4+size]), raw[4+size:]
                 if "error" in info:
                     raise Error(info["error"], **info["details"])
+                try:
+                    CadBuild.model_validate_json(raw[4:4+size])
+                except ValidationError as exc:
+                    raise Error("invalid-scene") from exc
+                levels = {"object", "domain", "boundary", "point"}
+                if info["dimension"] == 3:
+                    levels.add("edge")
+                require(set(info["entities"]) == levels and digest(info["entities"]) == info["topology"]
+                        and all(item["number"] == i for group in info["entities"].values()
+                                for i, item in enumerate(group, 1)), "invalid-topology")
                 require(info["project"] == service.project and info["revision"] == head
                         and info["target"] == cmd.target and digest(packet) == info["packet"], "invalid-scene")
                 with service.tx(False) as db:
