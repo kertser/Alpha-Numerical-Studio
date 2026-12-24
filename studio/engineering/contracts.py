@@ -194,6 +194,7 @@ Level = Literal["object", "domain", "boundary", "edge", "point"]
 class Parameter(Record):
     name: Annotated[str, Field(pattern=r"^[A-Za-z][A-Za-z0-9_]{0,31}$")]
     expr: Expression
+    descr: Annotated[str, Field(max_length=256, pattern=r"^[^\x00-\x1f]*$")] = ""
 
 
 class Parameters(Record):
@@ -268,6 +269,15 @@ class Library(Base):
     choices: dict[Key, Key] = Field(default_factory=dict)
 
 
+class CadEvaluate(Base):
+    op: Literal["cad-evaluate"]
+    node: Id
+    kind: Key | None = None
+    choices: dict[Key, Key] = Field(default_factory=dict)
+    expressions: Annotated[dict[Key, Expression], Field(max_length=32)] = Field(default_factory=dict)
+    rows: Annotated[list[Parameter], Field(max_length=64)] | None = None
+
+
 class Construct(Base):
     op: Literal["construct"]
     target: Id
@@ -290,7 +300,7 @@ class Upload(Base):
 
 COMMAND = TypeAdapter(Annotated[Union[History, Snapshot, Read, Describe, Preview, Commit, Undo,
                                       Decide, Submit, Stop, Query, Evaluate, Events, ModelPreview,
-                                      ModelCommit, Library, Construct, CancelBuild, Upload],
+                                      ModelCommit, Library, CadEvaluate, Construct, CancelBuild, Upload],
                                 Field(discriminator="op")])
 
 
@@ -516,7 +526,19 @@ class CadOption(Record):
     label: str
 
 
+class CadQuantity(Record):
+    value: float
+    unit: str
+
+
+class CadEvaluation(Record):
+    revision: Revision
+    quantities: dict[str, CadQuantity]
+    issues: dict[str, str]
+
+
 class CadField(Record):
+    dimension: str
     key: Key
     label: str
     editor: str

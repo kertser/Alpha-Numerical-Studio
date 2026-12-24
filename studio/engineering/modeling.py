@@ -8,7 +8,7 @@ from studio.core import builder, deps, editing, geometry, units
 from studio.core.model import Node, node_type, space_dim
 
 from . import domain
-from .contracts import CadLibrary, CadSnapshot, Error, digest, encode, require
+from .contracts import CadEvaluation, CadLibrary, CadSnapshot, Error, digest, encode, require
 from .storage import load, save
 
 # Positive admission independent of future additions to the native registry.
@@ -60,7 +60,7 @@ def available(n):
             if not t.startswith("boxsel")]
 
 
-def library(model, ids, cmd):
+def context(model, ids, cmd):
     node = domain.resolve(model, ids, cmd.node)
     kinds = children(node)
     n = node
@@ -69,6 +69,11 @@ def library(model, ids, cmd):
         n = Node(cmd.kind)
         n.parent = node
     settings(model, n, cmd.choices, ids, True)
+    return n, kinds
+
+
+def library(model, ids, cmd):
+    n, kinds = context(model, ids, cmd)
     fields = []
     for k, p in visible(model, n).items():
         value = n.get(k)
@@ -77,15 +82,20 @@ def library(model, ids, cmd):
             value = [ids[t] for t in value]
             options = [(ids[t], model.by_tag(t).label+" · "+t) for t in available(n)]
         fields.append(dict(key=k, label=p.label, editor=p.kind, section=p.section, unit=p.unit,
+                           dimension=units.fmt_dim(units.unit_dims(p.unit)) if p.kind == "expr" else "",
                            choices=[dict(id=key, label=label) for key, label in options], value=value,
                            help=p.tip if k != "file" else "STEP, IGES or BREP · 2 MiB"))
     return CadLibrary(node=cmd.node, revision=cmd.base, fields=fields,
                       kinds=[dict(kind=k, title=node_type(k).title) for k in kinds]).model_dump()
 
 
-def expression(text, values, dims, field, expected=None):
+def bounded(text):
     # Same bounded arithmetic as P2, plus selected unary functions for sampled curves.
     domain.bounded(re.sub(r"\b(?:sin|cos|abs)\s*\(", "(", text))
+
+
+def expression(text, values, dims, field, expected=None):
+    bounded(text)
     val = float(units.evaluate(text, values))
     require(math.isfinite(val) and abs(val) <= 1e9, "range", field=field)
     dim, plain, warnings = units.expr_dims(text, dims)
@@ -99,13 +109,65 @@ def parameters(model):
     require(len({k for k, _ in rows}) == len(rows), "duplicate-name")
     for k, e in rows:
         require(k not in units.CONSTANTS and k not in units.MATH_FUNCS and "__" not in k, "reserved-name", name=k)
-        domain.bounded(e)
+        bounded(e)
     values, errors = units.evaluate_parameters(rows)
     require(not errors, "parameters", issues=errors)
     dims = units.parameter_dims(rows)
     for k, e in rows:
         expression(e, values, dims, k)
     return values, dims
+
+
+def evaluate_draft(model, ids, cmd):
+    """Evaluate a draft on the private revision copy without publishing it or building geometry."""
+    n, _ = context(model, ids, cmd)
+    issues, quantities = {}, {}
+    if cmd.rows is not None:
+        require(n.kind == "params" and not cmd.expressions, "unsupported-kind")
+        n.props["table"] = [r.model_dump() for r in cmd.rows]
+        rows = model.parameter_rows()
+        require(len(set(k for k, _ in rows)) == len(rows), "duplicate-name")
+        for k, text in rows:
+            try:
+                bounded(text)
+                require(k not in units.CONSTANTS and k not in units.MATH_FUNCS and "__" not in k, "reserved-name")
+            except Error as exc:
+                issues[k] = exc.code
+        if not issues:
+            values, errors = units.evaluate_parameters(rows)
+            issues.update(errors)
+            if not errors:
+                dims = units.parameter_dims(rows)
+                for k, text in rows:
+                    try:
+                        value = expression(text, values, dims, k)
+                        quantities[k] = dict(value=value, unit=units.fmt_dim(dims[k][0]))
+                    except Error as exc:
+                        issues[k] = exc.code
+    else:
+        values, dims = parameters(model)
+        props = visible(model, n)
+        geom = model.component_of(n)
+        require(geom, "unsupported-kind")
+        builder = geometry.GeometryBuilder(model, geom.child("geometry"))
+        for key, text in cmd.expressions.items():
+            prop = props.get(key)
+            require(prop and prop.kind == "expr", "unknown-field", field=key)
+            try:
+                expression(text, values, dims, key, prop.unit)
+                n.props[key] = text
+                if prop.unit == "LEN":
+                    value, unit = builder.L(n, key), builder.unit
+                elif prop.unit == "deg":
+                    value, unit = builder.A(n, key), "rad"
+                else:
+                    value, unit = builder.N(n, key), units.fmt_dim(units.unit_dims(prop.unit))
+                quantities[key] = dict(value=value, unit=unit)
+            except Error as exc:
+                issues[key] = exc.code
+            except (ValueError, ArithmeticError, TypeError, SyntaxError, RecursionError) as exc:
+                issues[key] = str(exc)[:160]
+    return CadEvaluation(revision=cmd.base, quantities=quantities, issues=issues).model_dump()
 
 
 def validate(model, db):
@@ -273,8 +335,8 @@ def snapshot(state, model):
                           component=ids[comp.tag] if comp else None, dimension=comp.get("sdim") if comp else None,
                           editable=n.kind in FEATURES, unit=n.get("unit"), support=support))
     return dict(capability="cad-v1", nodes=nodes, selections=state["selections"],
-                parameters=[dict(name=k, expr=e, si=values[k], unit=units.fmt_dim(dims[k][0]),
-                                 symbols=sorted(units.free_symbols(e))) for k, e in model.parameter_rows()])
+                parameters=[dict(name=k, expr=e, descr=row.get("descr", ""), si=values[k], unit=units.fmt_dim(dims[k][0]),
+                                 symbols=sorted(units.free_symbols(e))) for (k, e), row in zip(model.parameter_rows(), model.by_tag("param").get("table", []))])
 
 
 def execute(service, db, cmd, head, state):
@@ -290,6 +352,11 @@ def execute(service, db, cmd, head, state):
         reply = dict(**scope, model_hash=digest(state), **snapshot(state, model))
         CadSnapshot.model_validate(reply)
         return reply
+    if cmd.op == "cad-evaluate":
+        try:
+            return evaluate_draft(model, state["ids"], cmd)
+        except (ValueError, ArithmeticError, TypeError, SyntaxError, RecursionError) as exc:
+            raise Error("invalid-expression", reason=str(exc)[:160]) from exc
     if cmd.op == "library":
         return library(model, state["ids"], cmd)
     if cmd.op == "upload":

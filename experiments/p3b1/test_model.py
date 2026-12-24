@@ -153,3 +153,32 @@ def test_subtree_identity_and_enabled_state(tmp_path):
         e.edit("enable", node=copy)
         assert e.build(new_ids[-1])["local"]
         assert any(n["label"] == "Profile" and n["node"] == copy for n in e.snap["nodes"])
+
+
+def test_draft_quantities_are_scoped_read_only_and_match_native(tmp_path):
+    with Service.blank(tmp_path/"draft") as writer:
+        e = Editor(writer)
+        g = e.edit("component", dimension="3D")
+        e.edit("configure", node=g, fields={"unit": "mm"})
+        table = [dict(name="span", expr="cos(0)*2[cm]", descr="Full width"),
+                 dict(name="period", expr="3[s]"), dict(name="half", expr="span/2")]
+        initial = e.snap
+        draft = e.call("cad-evaluate", base=e.base, node=e.ids["param"], rows=table)
+        assert draft["quantities"]["half"] == dict(unit="m", value=.01)
+        assert e.call("snapshot") == initial
+        e.edit("parameters", rows=table)
+        kw = dict(node=g, base=e.base, kind="geom.block")
+        q = e.call("cad-evaluate", **kw, expressions=dict(w="half", d="2", h="period", x="unknown"))
+        assert q["quantities"] == dict(w=dict(value=10, unit="mm"), d=dict(value=2, unit="mm"))
+        assert q["issues"]["h"] == "dimension" and "unknown" in q["issues"]["x"]
+        with pytest.raises(Error, match="unknown-field"):
+            e.call("cad-evaluate", **kw, expressions={"file":"0"})
+        with pytest.raises(Error, match="dimension"):
+            e.insert("block", w="period")
+        e.insert("block", w="half", d="2")
+        with pytest.raises(Error, match="stale"):
+            e.call("cad-evaluate", **kw, expressions={"w":"1"})
+    with Service(tmp_path/"draft") as writer:
+        e = Editor(writer)
+        assert e.snap["parameters"][0]["descr"] == "Full width"
+        assert e.build()["entities"]["domain"][0]["measure"] == pytest.approx(20e-9)

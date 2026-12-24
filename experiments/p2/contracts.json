@@ -260,6 +260,128 @@
       "title": "CadEntity",
       "type": "object"
     },
+    "CadEvaluate": {
+      "additionalProperties": false,
+      "properties": {
+        "base": {
+          "maximum": 9007199254740991,
+          "minimum": 1,
+          "title": "Base",
+          "type": "integer"
+        },
+        "choices": {
+          "patternProperties": {
+            "^[a-zA-Z0-9_.-]{1,64}$": {
+              "pattern": "^[a-zA-Z0-9_.-]{1,64}$",
+              "type": "string"
+            }
+          },
+          "title": "Choices",
+          "type": "object"
+        },
+        "expressions": {
+          "maxProperties": 32,
+          "patternProperties": {
+            "^[a-zA-Z0-9_.-]{1,64}$": {
+              "maxLength": 160,
+              "type": "string"
+            }
+          },
+          "title": "Expressions",
+          "type": "object"
+        },
+        "kind": {
+          "anyOf": [
+            {
+              "pattern": "^[a-zA-Z0-9_.-]{1,64}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Kind"
+        },
+        "node": {
+          "pattern": "^[a-f0-9]{32}$",
+          "title": "Node",
+          "type": "string"
+        },
+        "op": {
+          "const": "cad-evaluate",
+          "title": "Op",
+          "type": "string"
+        },
+        "project": {
+          "pattern": "^[a-f0-9]{32}$",
+          "title": "Project",
+          "type": "string"
+        },
+        "rows": {
+          "anyOf": [
+            {
+              "items": {
+                "$ref": "#/$defs/Parameter"
+              },
+              "maxItems": 64,
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Rows"
+        },
+        "version": {
+          "const": 1,
+          "title": "Version",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "version",
+        "project",
+        "base",
+        "op",
+        "node"
+      ],
+      "title": "CadEvaluate",
+      "type": "object"
+    },
+    "CadEvaluation": {
+      "additionalProperties": false,
+      "properties": {
+        "issues": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "title": "Issues",
+          "type": "object"
+        },
+        "quantities": {
+          "additionalProperties": {
+            "$ref": "#/$defs/CadQuantity"
+          },
+          "title": "Quantities",
+          "type": "object"
+        },
+        "revision": {
+          "maximum": 9007199254740991,
+          "minimum": 1,
+          "title": "Revision",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "revision",
+        "quantities",
+        "issues"
+      ],
+      "title": "CadEvaluation",
+      "type": "object"
+    },
     "CadField": {
       "additionalProperties": false,
       "properties": {
@@ -269,6 +391,10 @@
           },
           "title": "Choices",
           "type": "array"
+        },
+        "dimension": {
+          "title": "Dimension",
+          "type": "string"
         },
         "editor": {
           "title": "Editor",
@@ -318,6 +444,7 @@
         }
       },
       "required": [
+        "dimension",
         "key",
         "label",
         "editor",
@@ -644,6 +771,13 @@
     "CadParameter": {
       "additionalProperties": false,
       "properties": {
+        "descr": {
+          "default": "",
+          "maxLength": 256,
+          "pattern": "^[^\\x00-\\x1f]*$",
+          "title": "Descr",
+          "type": "string"
+        },
         "expr": {
           "maxLength": 160,
           "title": "Expr",
@@ -678,6 +812,25 @@
         "symbols"
       ],
       "title": "CadParameter",
+      "type": "object"
+    },
+    "CadQuantity": {
+      "additionalProperties": false,
+      "properties": {
+        "unit": {
+          "title": "Unit",
+          "type": "string"
+        },
+        "value": {
+          "title": "Value",
+          "type": "number"
+        }
+      },
+      "required": [
+        "value",
+        "unit"
+      ],
+      "title": "CadQuantity",
       "type": "object"
     },
     "CadSet": {
@@ -985,6 +1138,7 @@
       "discriminator": {
         "mapping": {
           "adopt": "#/$defs/Decide",
+          "cad-evaluate": "#/$defs/CadEvaluate",
           "cancel-build": "#/$defs/CancelBuild",
           "commit": "#/$defs/Commit",
           "construct": "#/$defs/Construct",
@@ -1060,6 +1214,9 @@
         },
         {
           "$ref": "#/$defs/Library"
+        },
+        {
+          "$ref": "#/$defs/CadEvaluate"
         },
         {
           "$ref": "#/$defs/Construct"
@@ -2198,6 +2355,13 @@
     "Parameter": {
       "additionalProperties": false,
       "properties": {
+        "descr": {
+          "default": "",
+          "maxLength": 256,
+          "pattern": "^[^\\x00-\\x1f]*$",
+          "title": "Descr",
+          "type": "string"
+        },
         "expr": {
           "maxLength": 160,
           "title": "Expr",
@@ -3035,6 +3199,9 @@
     },
     {
       "$ref": "#/$defs/CadLibrary"
+    },
+    {
+      "$ref": "#/$defs/CadEvaluation"
     }
   ],
   "title": "Engineering"
