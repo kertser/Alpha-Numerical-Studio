@@ -1,6 +1,8 @@
 # P3B1 · Native parametric CAD review
 
-[Current owner walkthrough and acceptance evidence](SEMANTICS.md) · [Earlier viewport review](VIEWPORT.md) · [Future priorities](ROADMAP.md) · [Desktop review, evidence and owner checks](REFINEMENT.md) · [Workbench amendment and acceptance evidence](AMENDMENT.md) · [Engineering report](REPORT.md) · [Qualification protocol](PROTOCOL.md) · [Decisions and P3B2 proposal](DECISIONS.md) · [Parity](PARITY.md)
+[Finalization candidate, owner checks and remaining acceptance gates](FINALIZATION.md) · Evidence below describes the preceding review.
+
+[Earlier ownership and section evidence](SEMANTICS.md) · [Earlier viewport review](VIEWPORT.md) · [Future priorities](ROADMAP.md) · [Desktop review, evidence and owner checks](REFINEMENT.md) · [Workbench amendment and acceptance evidence](AMENDMENT.md) · [Engineering report](REPORT.md) · [Qualification protocol](PROTOCOL.md) · [Decisions and P3B2 proposal](DECISIONS.md) · [Parity](PARITY.md)
 
 This is a geometry preview on the P3A workbench. The owner decides acceptance. A new CAD project has no component, solver or physical interpretation. The existing coupled example stays available in its own project.
 

@@ -16,3 +16,15 @@ These priorities are proposed gates. The owner decides when to authorize each in
 | 3 · Connection Manager, P4 and P5 | Keep the [Connection Manager](SCALABILITY.md) requirement for secure profiles, compatibility diagnostics and one-click launch. Preserve manual operation. Future authorized clients use the same commands, proposed changes, diagnostics, measurements and view records. P5 adds editable reports and revision-pinned illustrations with independent document history. | Verify owner grants, source disclosure, proposal review, refusal, cancellation, manual takeover and audit. Reproduce report evidence without an external provider. Test ordinary users on clean Windows and Linux machines. |
 
 P6 retains existing parity first. Complex CFD patch mapping precedes free surfaces, multiphase and coupled hydro-optics. Mechanics, new meshers and solver integrations require independent evidence and licensing review. No new numerical backend is part of this increment.
+
+## Follow-up to the finalization candidate
+
+Before owner acceptance, run the reviewed and candidate browser cases in the same environment. Inspect narrow, wide, docked and floating workspaces, masked transparent sections, picking, context recovery, scalar legends and interaction timing. Keep physical Windows GPU evidence distinct from Linux software rendering.
+
+* Retain the light theme until all controls, chart labels, viewport overlays, selection and diagnostic contrasts can be verified together. Extend the shared semantic tokens in that review.
+* Retain the current VTK-Wasm fallback pending browser and hardware measurements of multisampling or a supported postprocess method. Record device scale, picking and section accuracy, frame latency, memory and context recovery before offering a quality setting.
+* Defer screen scale and bounding-box overlays until projection depth, unit scaling and viewport resizing have reference tests. Keep selected native point readings available.
+* Extend field scales with manual bounds, invalid and clipped-value rules and validated log transforms together with source-aware field descriptors. Preserve linear automatic ranges in this increment.
+* Consider additional inspector extraction and type-aware literal stepping after interaction qualification. Preserve expression text and explicit Apply.
+
+These follow-ups do not authorize P3B2 or change the existing roadmap.

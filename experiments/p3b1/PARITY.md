@@ -1,6 +1,20 @@
 # P3B1 implementation register
 
-This is a delta to the [P1 inventory](../p1/PARITY.md) and [P3A register](../p3a/PARITY.md). Every row below is **partial** at the family level. The [current semantic checks](SEMANTICS.md), [viewport checks](VIEWPORT.md), [desktop and history review](REFINEMENT.md), [amendment](AMENDMENT.md), [protocol](PROTOCOL.md), [measured report](REPORT.md) and [owner walkthrough](README.md) identify the exercised subset. A listed operation has no scientific qualification by association. The native ledger, previous statuses and owner decisions remain in force.
+This is a delta to the [P1 inventory](../p1/PARITY.md) and [P3A register](../p3a/PARITY.md). Every row below is **partial** at the family level. The [preceding semantic checks](SEMANTICS.md), [viewport checks](VIEWPORT.md), [desktop and history review](REFINEMENT.md), [amendment](AMENDMENT.md), [protocol](PROTOCOL.md), [measured report](REPORT.md) and [owner walkthrough](README.md) identify the exercised subset. A listed operation has no scientific qualification by association. The native ledger, previous statuses and owner decisions remain in force.
+
+## Finalization delta
+
+The [qualification report](FINALIZATION.md) distinguishes local evidence from pending browser and hardware checks. These additions leave family status **partial**.
+
+| Family | Added coverage | Unverified or excluded |
+|---|---|---|
+| D4, G1, G4 | Independent ordering in Feature tree. [Set validation and revision recovery](test_viewport.py) include an operation with its inputs, protected anchors and nested definitions. | Real keyboard, drag, review, cancellation and automatic build replay. No cross-component deletion. |
+| D5, B1 | Explicit degrees, evaluated radians, tuple coordinates, local expression cancellation, significant digits and raw readings. Shared Studio controls and CAD icons. | Narrow, floating and high-DPI comparison. No implicit symbolic stepping. |
+| G7 | Original STEP digest and topology recovered after group deletion and compensation. | Existing import and scale limits remain. |
+| S1–S3 | [Native projection and history](evidence/finalization/projection.json) distinguish a hidden contributor from a hole. Stable ownership and unique signatures guard display masks. | Real GPU picking, section interactions, reopening and combined views. Unresolved display references require reselection. |
+| V1–V2 | Surface and interface policies, display facets, native domain table and raw export. Sequential and explicitly centred palettes for existing result fields. | Pixel comparisons, antialiasing, GPU costs, nonlinear field scales and dark theme. |
+
+## Preceding evidence and remaining scope
 
 | Family | Evidence in this increment | Remaining gate |
 |---|---|---|

@@ -1,0 +1,116 @@
+{
+  "candidate": "359afe19eda198584f86d80c2ee5a46135261d54",
+  "base": "2c920ecf98fa5f4df0ed70cf80f0d5e29826d73e",
+  "environment": "Linux x86_64, native Gmsh and Node CPU projection. No browser or GPU.",
+  "command": "python -m experiments.p3b1.qualify_display",
+  "cases": [
+    "block with cylinder hidden",
+    "block with cylinder and cone hidden",
+    "Boolean difference with real bore"
+  ],
+  "history_steps": [
+    "resize",
+    "undo",
+    "reorder",
+    "delete and replace"
+  ],
+  "node": "v22.23.5",
+  "kernel": "4.15.2",
+  "cpu": "Mask and native edge eligibility only, microseconds per update averaged over 200 iterations",
+  "checks": [
+    {
+      "topology": "c86fb5d5304577b390dcaead44c740e354d781dd9bdde83cd6bce732be64ecd7",
+      "domains": 4,
+      "objects": 2,
+      "before": {
+        "edges": 15,
+        "median_us": 4.512890000000027,
+        "p95_us": 22.459360000000007
+      },
+      "surface": {
+        "edges": 12,
+        "median_us": 9.116730000000075,
+        "p95_us": 23.738089999999943
+      },
+      "inspection": 15
+    },
+    {
+      "topology": "2cb8acd44bb30827d165040d5d5dd9b216b5fbfc6b1b908bef8c5dd82b1fbbb6",
+      "domains": 10,
+      "objects": 3,
+      "before": {
+        "edges": 28,
+        "median_us": 14.564805000000263,
+        "p95_us": 15.404629999999884
+      },
+      "surface": {
+        "edges": 12,
+        "median_us": 35.41198500000007,
+        "p95_us": 36.73366999999985
+      },
+      "inspection": 28
+    },
+    {
+      "topology": "988002d475df5d16ababb8ec5c60e23b839873200d91d75f9658ff9cc5ee92a3",
+      "domains": 1,
+      "objects": 1,
+      "before": {
+        "edges": 15,
+        "median_us": 2.0772550000003775,
+        "p95_us": 2.9381200000000263
+      },
+      "surface": {
+        "edges": 14,
+        "median_us": 4.910694999999805,
+        "p95_us": 5.747029999999995
+      },
+      "inspection": 15
+    }
+  ],
+  "history": [
+    {
+      "revision": 6,
+      "topology": "02b78e292689f1b246303e81f63a2d03bbddb61b173b9f55bb3547e7a5495931",
+      "hidden": [
+        1
+      ],
+      "opacity": {
+        "2": 40
+      },
+      "released": []
+    },
+    {
+      "revision": 7,
+      "topology": "8ea47805fa642ad79ee7d72645ded54508a7ff8674dfefaa07d75007ebaf3904",
+      "hidden": [
+        1
+      ],
+      "opacity": {
+        "2": 40
+      },
+      "released": []
+    },
+    {
+      "revision": 8,
+      "topology": "a0f7e8439a1bfa45832b79a707a464a8b48c33b7e52ccf7e1d81f2bb8354f6c6",
+      "hidden": [
+        1
+      ],
+      "opacity": {
+        "1": 40
+      },
+      "released": []
+    },
+    {
+      "revision": 10,
+      "topology": "b61cc8643dc2963cc426ea658975294170110f3318878aeb31bb611bfd835f5c",
+      "hidden": [],
+      "opacity": {
+        "1": 40
+      },
+      "released": [
+        "hidden domain #1 (unavailable)"
+      ]
+    }
+  ]
+}

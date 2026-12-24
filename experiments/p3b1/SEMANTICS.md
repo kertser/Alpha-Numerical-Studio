@@ -1,5 +1,7 @@
 # P3B1 · Geometry ownership and solid sections
 
+[Finalization candidate, owner checks and remaining acceptance gates](FINALIZATION.md) · Evidence below describes the preceding review.
+
 Owner review is open. The comparison starts at `c9037ca`. The application uses the existing native Gmsh 4.15.2 / OCC builder, revision service and VTK-Wasm worker. [Decisions](DECISIONS.md) · [Parity](PARITY.md) · [Future priorities](ROADMAP.md)
 
 ## What changed in the running workbench
