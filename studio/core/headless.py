@@ -53,14 +53,11 @@ def _apply_params(model: Model, overrides: dict[str, str]) -> None:
         if not overrides:
             return
         raise HeadlessError("model has no parameter table; cannot apply overrides")
-    table = list(params.props.get("table") or [])
-    names = {str(row.get("name")) for row in table}
-    for k, v in overrides.items():
-        if k not in names:
-            raise HeadlessError(f"unknown parameter '{k}' (available: {sorted(names)})")
-        row = next(r for r in table if str(r.get("name")) == k)
-        row["expr"] = str(v)
-    params.props["table"] = table
+    from .editing import set_parameters
+    try:
+        set_parameters(params, overrides)
+    except ValueError as exc:
+        raise HeadlessError(str(exc)) from exc
 
 
 def _load_source(source: str | None, example: str | None) -> tuple[Model, str, str | None]:

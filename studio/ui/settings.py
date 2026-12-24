@@ -14,7 +14,7 @@ from PySide6.QtWidgets import (QAbstractItemView, QApplication, QCheckBox, QColo
                                QVBoxLayout, QWidget)
 
 from ..core import units
-from ..core.builder import study_steps
+from ..core.editing import property_context
 from ..core.geometry import named_selections
 from ..core.materials import MATPROPS
 from ..core.model import REGISTRY, Node, Prop, level_plural, space_dim, type_title
@@ -595,20 +595,7 @@ class SettingsWindow(QWidget):
         return s
 
     def _vis_props(self, node):
-        d = dict(node.props)
-        d["__sdim"] = self.ctx.sdim()
-        d["__axi"] = self.ctx.is_axi()
-        ph = node.ancestor("physics.")                 # a feature's fields may depend on its interface's settings
-        d["__physics"] = dict(ph.props) if ph is not None else {}
-        flow = node if node.kind == "physics.spf" else ph
-        if flow is not None and flow.kind == "physics.spf":
-            backends = {st.get("backend", "elmer") for st in self.ctx.model.studies()
-                        if st.enabled and any(step.kind in ("study.stationary", "study.time")
-                                              and step.get("physics", {}).get(flow.tag, True)
-                                              for step in study_steps(st))}
-            d["__flow_backend"] = next(iter(backends)) if len(backends) == 1 else None
-            d["__physics"]["__flow_backend"] = d["__flow_backend"]
-        return d
+        return property_context(self.ctx.model, node, self.ctx.sdim(), self.ctx.is_axi())
 
     def _build(self, node: Node, nt):
         # label / name
