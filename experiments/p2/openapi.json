@@ -613,7 +613,8 @@
           "convergence": {
             "enum": [
               "converged",
-              "not converged"
+              "not converged",
+              "unknown"
             ],
             "title": "Convergence",
             "type": "string"

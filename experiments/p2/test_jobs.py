@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 import copy
-import json
 import os
 import subprocess
 import sys
@@ -60,6 +59,10 @@ def test_real_late_solution_and_fault_control(c, tmp_path):
         assert row["returncode"] == 0 and row["convergence"] == "converged"
         assert row["verification"] == "pass" and row["physical_validation"] == "unknown"
         assert row["claim"]["supported"] and row["series"] == "not evaluated"
+        assert {"static current", "heat equation"} <= row["criteria"]["observed"].keys()
+        missing, _ = evidence.convergence(dict(convergence=row["criteria"], status="converged"), "")
+        assert missing == "unknown"
+        assert not evidence.check(row["protocol"], dict(row, convergence=missing))["claim"]["supported"]
         assert row["source"]["revision"] == 1 and row["conditions"]["V0"] == .02
         assert row["values"]["maximum"] > 300 and row["values"]["maximum"]-row["values"]["minimum"] < 10
         assert row["mesh"]["domains"] == 7
@@ -238,3 +241,64 @@ def test_hard_crash_recovery(c, point):
             assert job["status"] == "interrupted" and "result" not in job
             with s.tx(False) as db:
                 assert jobs.get(db, job["run"])["artifact"] is None
+
+
+def test_missing_attempt_lock_is_not_clearance(c, monkeypatch):
+    monkeypatch.setattr(jobs, "dispatch", lambda *args: None)
+    receipt = submit(c)
+    (c.service.root/receipt["attempt"]/"live").unlink()
+    assert c.call("run", run=receipt["run"])["status"] == "unknown"
+    assert submit(c) == receipt
+    with pytest.raises(Error, match="busy"):
+        submit(c, key="retry")
+
+
+def test_binding_changed_and_launch_failed(c, monkeypatch):
+    def changed(root, receipt, fds):
+        with monkeypatch.context() as patch:
+            original = jobs.binding
+            patch.setattr(jobs, "binding", lambda: (original()[0], {"binary": "different"}))
+            worker.perform(root, receipt["run"], fds)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(jobs, "dispatch", changed)
+        assert wait(c, submit(c)["run"])["failure"]["code"] == "profile-changed"
+
+    def failed(*args, **kw):
+        raise OSError("launch failed")
+
+    monkeypatch.setattr(jobs.subprocess, "Popen", failed)
+    assert wait(c, submit(c, key="retry")["run"])["status"] == "launch-failed"
+
+
+def test_worker_death_does_not_release_living_solver(c):
+    receipt = submit(c)
+    run = receipt["run"]
+    deadline = time.monotonic()+90
+    while True:
+        progress = c.call("run", run=run)["progress"]
+        if progress:
+            owner = psutil.Process(progress["worker"])
+            assert owner.create_time() == progress["started"] and owner.ppid() == os.getpid()
+            children = [p for p in owner.children() if p.name() == "ElmerSolver"]
+            if children:
+                break
+        assert time.monotonic() < deadline
+        time.sleep(.1)
+    solver = children[0]
+    try:
+        owner.kill()
+        owner.wait(timeout=10)
+        with c.service.tx() as db:
+            db.execute("UPDATE jobs SET heartbeat=0 WHERE run=?", (run,))
+        assert c.call("run", run=run)["status"] == "unknown"
+        assert submit(c) == receipt
+        with pytest.raises(Error, match="busy"):
+            submit(c, key="not-safe")
+        with pytest.raises(SolverError, match="simulation is active"):
+            with update_activity.idle_for_activation(update_activity.default_update_root()):
+                pass
+    finally:
+        if solver.is_running():
+            solver.kill()
+    assert wait(c, run, timeout=20)["status"] == "interrupted"

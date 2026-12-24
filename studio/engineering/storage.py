@@ -119,6 +119,25 @@ class Workspace:
             self.close()
             raise
 
+    @staticmethod
+    def inspect(path):
+        """Trusted local read-only fallback. No recovery, credentials, jobs or mutation."""
+        root = Path(path).absolute()
+        file = root / "project.sqlite"
+        require(root.stat().st_uid == os.getuid() and root.stat().st_mode & 0o077 == 0
+                and not root.is_symlink() and not file.is_symlink(), "private-workspace-required")
+        db = sqlite3.connect(file.as_uri()+"?mode=ro", uri=True)
+        db.row_factory = sqlite3.Row
+        try:
+            db.execute("PRAGMA trusted_schema=OFF")
+            db.execute("BEGIN")
+            require(db.execute("PRAGMA user_version").fetchone()[0] == 1, "unsupported-schema")
+            revision, state = load(db)
+            return dict(project=db.execute("SELECT id FROM project").fetchone()[0],
+                        revision=revision, read_only=True, model_hash=digest(state), snapshot=state)
+        finally:
+            db.close()
+
     def check(self, db):
         row = db.execute("SELECT * FROM project").fetchone()
         try:

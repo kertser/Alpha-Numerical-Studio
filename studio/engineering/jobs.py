@@ -2,10 +2,12 @@
 from __future__ import annotations
 
 import os
+import re
 import subprocess
 import sys
 import threading
 import time
+from importlib.metadata import version
 from pathlib import Path
 
 from studio.core.solver_manager import SolverManager
@@ -14,18 +16,29 @@ from studio.core.update_activity import simulation_lease
 
 from . import domain, evidence
 from .contracts import Error, decode, digest, encode, require, uid
-from .storage import ACTIVE, event, transaction
+from .storage import ACTIVE, event, location, transaction
 
 
 def binding():
     try:
-        inst = SolverManager().resolve("elmer")
+        manager = SolverManager()
+        selected = manager.configuration()["active"].get("elmer")
+        inst = manager.resolve("elmer", profile=selected)
         require(inst, "unavailable")
         inst = inst.snapshot()
-        return inst, dict(solver="elmer", binary=digest(Path(inst.solver).read_bytes()),
+        return inst, dict(solver="elmer", profile=selected or "auto", binary=digest(Path(inst.solver).read_bytes()),
                           distribution=inst.distribution_digest, processes=1, openmp_threads=2)
     except (OSError, SolverError) as exc:
         raise Error("unavailable") from exc
+
+
+def implementation():
+    # Source and installed wheels use the same relative paths. No machine-local names.
+    package = Path(__file__).resolve().parents[1]
+    sources = {str(p.relative_to(package)): digest(p.read_bytes())
+               for name in ("core", "engineering") for p in sorted((package/name).rglob("*.py"))}
+    return dict(source=digest(sources), python=sys.version.split()[0],
+                packages={k: version(k) for k in ("gmsh", "numpy", "vtk", "pyvista")})
 
 
 def status(db, run, status, **data):
@@ -40,27 +53,44 @@ def get(db, run):
 
 
 def valid(row):
-    result = decode(row["result"])
-    blob = row["artifact"]
-    return (blob and digest([row["intent"], result, digest(blob)]) == row["seal"]
-            and digest(blob) == result.get("source", result).get("artifact"))
+    try:
+        result = decode(row["result"])
+        blob_hash = digest(row["artifact"])
+        intent = decode(row["intent"])
+        source = result.get("source", result)
+        return (row["artifact"] is not None
+                and intent["attempt"] == row["attempt"] and intent["run"] == row["run"]
+                and row["rev"] == intent["revision"] and intent["op"] == row["op"]
+                and digest([row["intent"], result, blob_hash]) == row["seal"]
+                and blob_hash == source.get("artifact"))
+    except (Error, ValueError, TypeError, AttributeError, KeyError):
+        return False
 
 
 def reconcile(root, db, verify=False):
-    rows = db.execute("SELECT run,attempt,status,heartbeat FROM jobs").fetchall()
+    rows = db.execute("SELECT run,attempt,status,heartbeat,intent FROM jobs").fetchall()
     for row in rows:
         run = row["run"]
         if row["status"] in ACTIVE:
+            # A missing or replaced lock is not proof the old computation is dead.
             try:
-                with FileLock(root / row["attempt"] / "live", wait=0):
-                    # No dispatcher, worker or solver owns this attempt. Fence late starts.
+                attempt = row["attempt"]
+                require(re.fullmatch("[a-f0-9]{32}", attempt), "corrupt-attempt")
+                live = root / attempt / "live"
+                stamp = decode(row["intent"])["lease"]
+                require(not live.parent.is_symlink() and not live.is_symlink()
+                        and location(live) == stamp, "lease-lost")
+                with FileLock(live, wait=0):
+                    require(location(live) == stamp, "lease-lost")
                     status(db, run, "interrupted")
             except SolverError:
-                if row["status"] == "running" and time.time()-row["heartbeat"] > 15:
+                if row["status"] in ("running", "queued") and time.time()-row["heartbeat"] > 15:
                     status(db, run, "unknown")
-        elif verify and row["status"] == "completed":
-            if not valid(get(db, run)):
-                status(db, run, "quarantined")
+            except (Error, OSError, KeyError, TypeError):
+                if row["status"] not in ("unknown", "stopping"):
+                    status(db, run, "unknown")
+        elif verify and row["status"] == "completed" and not valid(get(db, run)):
+            status(db, run, "quarantined")
 
 
 def reserve(root, db, command, state, stack):
@@ -80,6 +110,7 @@ def reserve(root, db, command, state, stack):
     intent = dict(project=command.project, revision=command.base, study=command.study, run=run,
                   attempt=attempt, op=command.op, profile=profile, input_hash=digest(state),
                   protocol=evidence.PROTOCOL, inputs=facts, topology=domain.topology(geo),
+                  lease=location(folder/"live"), implementation=implementation(),
                   requested=time.time(), policy="rebuild on pinned revision")
     db.execute("INSERT INTO jobs(run,attempt,rev,op,status,intent,heartbeat) VALUES (?,?,?,?,?,?,?)",
                (run, attempt, command.base, command.op, "queued", encode(intent), time.time()))

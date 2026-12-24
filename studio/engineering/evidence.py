@@ -5,7 +5,7 @@ from pathlib import Path
 
 import numpy as np
 
-from studio.core import project
+from studio.core import elmer, project
 from studio.core.results import Solution, topology_to_npz
 
 from .contracts import Evidence, digest, require
@@ -23,6 +23,8 @@ PROTOCOL = dict(version="tutorial-busbar/1", quantity=FIELD, source="tests/test_
 def check(protocol, row):
     """Run checks at publication only. Do not upgrade old evidence on read."""
     require(protocol == PROTOCOL and row["source"]["quantity"] == FIELD, "evidence-mismatch")
+    require(row.get("returncode") == 0 and row.get("execution") == "completed"
+            and row.get("criteria") and row.get("protocol") == protocol, "missing-evidence")
     q = row["values"]
     require(all(np.isfinite(list(q.values()))) and q["minimum"] <= q["maximum"], "invalid-values")
     ref = {k: row["conditions"][k] for k in protocol["reference"]}
@@ -33,7 +35,8 @@ def check(protocol, row):
         tests.update(peak=q["maximum"] > protocol["minimum_peak_exclusive_K"],
                      span=q["maximum"]-q["minimum"] < protocol["maximum_span_exclusive_K"])
     passed = all(tests.values())
-    supported = applicable and first and row["convergence"] == "converged" and passed
+    supported = (applicable and first and row["convergence"] == "converged"
+                 and row.get("diagnostics") == [] and passed)
     return dict(checks=tests, verification="pass" if supported else
                 "fail" if not passed else "inconclusive", series="not evaluated",
                 physical_validation="unknown", uncertainty="not quantified",
@@ -44,7 +47,10 @@ def check(protocol, row):
 def series(rows):
     require(len(rows) == len(WIDTHS), "incomplete-series")
     for width, row in zip(WIDTHS, rows):
-        require(row["source"]["quantity"] == FIELD and row["values"]["width_mm"] == width
+        Evidence.model_validate(row)
+        finding = check(PROTOCOL, row)
+        require(finding["verification"] == row["verification"] and not row["diagnostics"]
+                and row["source"]["quantity"] == FIELD and row["values"]["width_mm"] == width
                 and row["protocol"] == PROTOCOL and row["conditions"] == PROTOCOL["reference"]
                 and row["convergence"] == "converged" and row["checks"]["domains"], "evidence-mismatch")
     means = [r["values"]["volume_mean"] for r in rows]
@@ -56,6 +62,22 @@ def series(rows):
 def mesh_metadata(mesh):
     return dict(nodes=len(mesh.nodes), domains=len(mesh.bulk), elements=mesh.stats["elements"],
                 topology=topology(mesh.geometry), order=mesh.order, family="tetrahedron")
+
+
+def convergence(meta, log):
+    """A missing coupling record cannot support a positive convergence statement."""
+    history = elmer.RunState()
+    for line in log.splitlines():
+        history.feed(line)
+    criteria = meta["convergence"]
+    observed = {eq.strip().lower(): {"iteration": it, "relative_change": rel}
+                for _, eq, kind, rel, it in history.conv if kind == "SS" and np.isfinite(rel)}
+    required = {s["equation"] for s in criteria["solvers"] if not s["post"]}
+    status = meta["status"]
+    if status == "converged" and (not required or not required <= observed.keys()
+                                  or elmer.convergence_problems(history.conv, criteria)):
+        status = "unknown"
+    return status, dict(criteria, observed=observed)
 
 
 def measure(folder, model, mesh, intent, work):
@@ -91,9 +113,10 @@ def measure(folder, model, mesh, intent, work):
     source = {k: intent[k] for k in ("project", "revision", "study", "run", "attempt", "input_hash")}
     source.update(artifact=digest(blob), field_hash=digest(values.astype("<f8").tobytes()),
                   mesh_hash=digest((Path(folder)/"mesh.npz").read_bytes()), quantity=FIELD)
+    status, criteria = convergence(meta, (Path(folder)/"solver.log").read_text(errors="replace"))
     row = dict(source=source, values=data, conditions=conditions, mesh=mesh_metadata(mesh),
                protocol=intent["protocol"], execution="completed", returncode=meta["returncode"],
-               convergence=meta["status"], criteria=meta["convergence"], diagnostics=meta["diagnostics"],
+               convergence=status, criteria=criteria, diagnostics=meta["diagnostics"],
                environment=meta["computational_environment"], elapsed=meta["elapsed"])
     row.update(check(row["protocol"], row))
     block = dict(id=intent["attempt"], revision=1, origin="simulation", source=source, data=[data],

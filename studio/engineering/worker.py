@@ -19,7 +19,7 @@ from studio.core.study_runner import (
 
 from . import domain, evidence, jobs
 from .contracts import Error, decode, digest, encode, require
-from .storage import load, transaction
+from .storage import load, location, transaction
 
 
 def publish(root, run, attempt, result, blob):
@@ -27,6 +27,10 @@ def publish(root, run, attempt, result, blob):
     with transaction(root) as db:
         row = jobs.get(db, run)
         require(row["attempt"] == attempt and row["status"] in ("running", "unknown", "stopping"), "fenced")
+        intent = decode(row["intent"])
+        _, state = load(db, row["rev"])
+        require(intent["input_hash"] == digest(state) and location(root / attempt / "live") == intent["lease"],
+                "fenced")
         if row["status"] == "stopping" and row["op"] == "mesh":
             raise StudyCancelled()
         db.execute("UPDATE jobs SET result=?,seal=?,artifact=? WHERE run=?",
@@ -40,7 +44,7 @@ def perform(root, run, fds):
         intent = decode(row["intent"])
         attempt = intent["attempt"]
         folder = root / attempt
-        require(os.path.samestat(os.fstat(fds[0]), (folder / "live").stat())
+        require(location(folder / "live") == intent["lease"] and os.path.samestat(os.fstat(fds[0]), (folder / "live").stat())
                 and row["attempt"] == attempt and intent["run"] == run, "fenced")
         if row["status"] == "stopping":
             jobs.status(db, run, "cancelled")
@@ -54,20 +58,25 @@ def perform(root, run, fds):
     progress = {"phase": phase, "worker": os.getpid(), "started": psutil.Process().create_time()}
 
     def supervise():
+        last = 0.
+        last_phase = None
         while not done.wait(.25):
             with transaction(root) as db:
                 current = db.execute("SELECT status FROM jobs WHERE run=?", (run,)).fetchone()[0]
                 if current not in jobs.ACTIVE:
                     return
-                db.execute("UPDATE jobs SET heartbeat=?,progress=? WHERE run=?",
-                           (time.time(), encode(progress), run))
                 if current == "stopping" and runner:
                     runner.stop()
+                if time.monotonic() - last >= 2 or progress["phase"] != last_phase:
+                    last, last_phase = time.monotonic(), progress["phase"]
+                    db.execute("UPDATE jobs SET heartbeat=?,progress=? WHERE run=?",
+                               (time.time(), encode(progress), run))
 
     monitor = threading.Thread(target=supervise, daemon=True)
     monitor.start()
     try:
         require(digest(state) == intent["input_hash"] and intent["protocol"] == evidence.PROTOCOL, "input-mismatch")
+        require(intent["implementation"] == jobs.implementation(), "runtime-changed")
         model = domain.model_at(state)
         require(domain.inputs(model) == intent["inputs"], "input-mismatch")
         inst, profile = jobs.binding()
@@ -80,7 +89,13 @@ def perform(root, run, fds):
             result, blob = evidence.mesh_record(mesh, folder)
         else:
             progress["phase"] = phase = "solving"
-            runner = StudyRunner(model, model.studies()[0], str(folder), inst, mesh_cache=mesh, lease_fds=fds)
+            def observe(kind, payload):
+                if kind == "conv":
+                    progress["iteration"] = int(payload[-1])
+                    progress["equation"] = str(payload[1])[:80]
+
+            runner = StudyRunner(model, model.studies()[0], str(folder), inst, mesh_cache=mesh,
+                                 on_event=observe, lease_fds=fds)
             with transaction(root, False) as db:
                 if jobs.get(db, run)["status"] == "stopping":
                     raise StudyCancelled()
@@ -103,6 +118,8 @@ def perform(root, run, fds):
             meta = decode((Path(exc.folder)/"meta.json").read_bytes())
             failure.update(returncode=meta.get("returncode"), convergence=meta.get("status"))
         with transaction(root) as db:
+            if jobs.get(db, run)["status"] not in jobs.ACTIVE:
+                return
             db.execute("UPDATE jobs SET result=? WHERE run=?", (encode(failure), run))
             jobs.status(db, run, "failed", **failure)
     finally:
@@ -111,4 +128,12 @@ def perform(root, run, fds):
 
 
 if __name__ == "__main__":
+    # Only the supervised child and its serial solver inherit these Linux limits.
+    import resource
+
+    for limit, bound in ((resource.RLIMIT_CPU, 1800), (resource.RLIMIT_FSIZE, 128 * 1024**2),
+                         (resource.RLIMIT_AS, 8 * 1024**3)):
+        soft, hard = resource.getrlimit(limit)
+        cap = min(x for x in (soft, hard, bound) if x != resource.RLIM_INFINITY)
+        resource.setrlimit(limit, (cap, cap))
     perform(Path(sys.argv[1]), sys.argv[2], tuple(map(int, sys.argv[3:])))

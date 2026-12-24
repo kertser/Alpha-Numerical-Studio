@@ -176,7 +176,16 @@ def unique_match(geo, level, signature):
     return hit
 
 
-def remap(model, geo):
+@lru_cache(maxsize=512)
+def _matched(width, stamp, level, signature):
+    # Only cache against the six immutable reference builds. Both the topology
+    # and the complete prior signature participate. Worker meshes never use this.
+    geo, _ = geometry_at(width)
+    return unique_match(geo, level, signature)
+
+
+def remap(model, geo, *, reference_width=None):
+    stamp = topology(geo) if reference_width is not None else None
     changes = []
     for n in model.component.walk():
         sel = n.selection
@@ -184,7 +193,10 @@ def remap(model, geo):
             continue
         old = list(sel.entities)
         require(set(sel.sig) == set(map(str, old)), "unsigned-selection", node=n.tag)
-        new = [unique_match(geo, sel.level, sel.sig[str(i)]) for i in old]
+        if reference_width is None:
+            new = [unique_match(geo, sel.level, sel.sig[str(i)]) for i in old]
+        else:
+            new = [_matched(reference_width, stamp, sel.level, tuple(sel.sig[str(i)])) for i in old]
         require(len(new) == len(set(new)), "ambiguous-selection", node=n.tag)
         changes.append(dict(tag=n.tag, before=old, after=sorted(new),
                             mapping=list(zip(old, new)), status="unchanged" if old == new else "remapped"))
@@ -240,11 +252,15 @@ def preview(state, command, agent=False):
     ids = state["ids"].copy()
     effects = {"results"}
     before = diagnose(model)
+    written = set()
     selected = None
     previous_terminal = list(model.by_tag("pot1").selection.entities)
     for change in command.changes:
         n = resolve(model, ids, change.node)
         if change.op == "set":
+            target = (change.node, change.field)
+            require(target not in written, "duplicate-target")
+            written.add(target)
             assign(model, n, change.field, change.expression, change.display_unit)
             if editing.global_change(n):
                 effects.update(("geometry", "mesh"))
@@ -275,7 +291,7 @@ def preview(state, command, agent=False):
                 n.parent.remove(n)
     facts = inputs(model)
     geo, contacts = geometry_at(facts["wbb"]["si"])
-    mappings = remap(model, geo)
+    mappings = remap(model, geo, reference_width=facts["wbb"]["si"])
     ec = model.component.child("physics.ec")
     require(set(ec.child("ec.pot").selection.entities + ec.child("ec.ground").selection.entities)
             == set(contacts), "lost-selection")

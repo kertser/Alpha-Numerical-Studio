@@ -287,7 +287,7 @@ class Evidence(Record):
     protocol: dict
     execution: Literal["completed"]
     returncode: Literal[0]
-    convergence: Literal["converged", "not converged"]
+    convergence: Literal["converged", "not converged", "unknown"]
     criteria: dict
     diagnostics: list[str]
     environment: dict

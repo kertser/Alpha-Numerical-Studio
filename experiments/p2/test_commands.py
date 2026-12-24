@@ -264,3 +264,29 @@ def test_bad_archives_never_replace_project(c, tmp_path, monkeypatch):
     with pytest.raises(Error, match="import-interrupted"):
         Service.import_copy(tmp_path/"broken", archive(raw))
     assert c.call("snapshot")["revision"] == 1
+
+
+def test_atomic_save_and_inspection(c, tmp_path, monkeypatch):
+    import os
+
+    view = Service.inspect(c.service.root)
+    assert view["read_only"] and view["model_hash"] == c.call("snapshot")["model_hash"]
+    destination = tmp_path/"transfer.esm"
+
+    def interrupted(*args):
+        raise OSError("before link")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(os, "link", interrupted)
+        with pytest.raises(OSError, match="before link"):
+            c.service.export_copy(destination, 1)
+    assert not destination.exists() and Service.inspect(c.service.root) == view
+    with c.service.tx() as db:
+        db.execute("UPDATE revisions SET hash='broken'")
+    with pytest.raises(Error, match="corrupt-revision"):
+        Service.inspect(c.service.root)
+
+
+def test_no_bypass_by_overwriting_bad_typed_edit(c):
+    with pytest.raises(Error, match="duplicate-target"):
+        c.apply([c.set("2[m]"), c.set("300[K]")])

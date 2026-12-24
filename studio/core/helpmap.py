@@ -18,7 +18,7 @@ from .. import APP_NAME, PACKAGE_VERSION
 # Match the node registry and tables imported by tools/gen_docs_reference.py.
 # Include the desktop Settings and help address rules used to select a typed field.
 REFERENCE_SCHEMA_FILES = (
-    "core/dose_nodes.py", "core/geometry.py", "core/helpmap.py", "core/materials.py",
+    "core/dose_nodes.py", "core/editing.py", "core/geometry.py", "core/helpmap.py", "core/materials.py",
     "core/meshing.py", "core/model.py", "core/nodes.py", "core/optical_nodes.py",
     "core/particle_nodes.py", "core/physics.py", "core/probes.py", "core/ray_optics.py",
     "core/results.py", "core/units.py", "ui/settings.py",

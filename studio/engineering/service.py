@@ -4,7 +4,7 @@ from __future__ import annotations
 import time
 from contextlib import ExitStack
 
-from . import contracts, domain, jobs
+from . import contracts, domain, evidence, jobs
 from .contracts import Error, decode, digest, encode, require, uid
 from .storage import Workspace, event, load, save
 
@@ -153,7 +153,8 @@ class Service(Workspace):
             except Error:
                 profile = None
             return dict(**scope, inputs=facts, solver=profile, available=profile is not None,
-                        qualification="preview", capabilities=ledger, protocol=jobs.evidence.PROTOCOL)
+                        availability="available" if profile else "unavailable",
+                        qualification="preview", capabilities=ledger, protocol=evidence.PROTOCOL)
         if op == "events":
             rows = db.execute("SELECT * FROM events ORDER BY seq").fetchall()
             require(rows[0]["seq"]-1 <= cmd.after <= rows[-1]["seq"], "snapshot-required")

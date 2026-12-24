@@ -13,6 +13,7 @@ def main():
     parser = argparse.ArgumentParser(prog="python -m studio.engineering")
     parser.add_argument("workspace", type=Path)
     mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--inspect", action="store_true")
     mode.add_argument("--create", action="store_true")
     mode.add_argument("--import-copy", type=Path)
     action = parser.add_mutually_exclusive_group()
@@ -21,6 +22,9 @@ def main():
     action.add_argument("--fork", type=Path)
     parser.add_argument("--base", type=int)
     args = parser.parse_args()
+    if args.inspect:
+        print(encode(Service.inspect(args.workspace)))
+        return
     if args.create:
         service = Service.create(args.workspace)
     elif args.import_copy:
