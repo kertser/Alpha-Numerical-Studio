@@ -76,10 +76,10 @@ export function boxHits(uv: Float64Array, tri: Int32Array, faces: Int32Array, [x
       dy = uv[j + 1] - uv[i + 1]
     const side = (s: number, h: number) => dx * (h - uv[i + 1]) - dy * (s - uv[i])
     const d = side(uv[k], uv[k + 1])
-    return (
-      d === 0 ||
-      (d > 0 ? side(dy > 0 ? l : r, dx > 0 ? b : t) >= 0 : side(dy > 0 ? r : l, dx > 0 ? t : b) <= 0)
-    )
+    // Projected edge-on triangles and polylines straddle the box on both sides.
+    const max = side(dy > 0 ? l : r, dx > 0 ? b : t)
+    const min = side(dy > 0 ? r : l, dx > 0 ? t : b)
+    return (d < 0 || max >= 0) && (d > 0 || min <= 0)
   }
   for (let n = 0; n < faces.length; n++) {
     const face = faces[n]

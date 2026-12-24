@@ -169,6 +169,7 @@ type Props = {
     ids: number[]
     open: () => void
     pick: (hits: number[], intent: Intent, box: boolean) => void
+    apply: (ids: number[], intent: Intent) => void
     cycle: () => void
     local: boolean
   }
@@ -313,7 +314,7 @@ export function Viewport(props: Props) {
   function apply(hits: number[], intent: Intent = 'replace') {
     if (!editable || !scene) return
     props.epoch.current++
-    if (props.cad) props.cad.pick(hits, intent, true)
+    if (props.cad) props.cad.apply(hits, intent)
     else props.onPick(scene, hits, intent)
   }
   function clear() {

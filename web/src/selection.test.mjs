@@ -65,3 +65,10 @@ test('a projected edge or vertex returns its own ID, including crossing box sele
   assert.deepEqual(hits(false, { box: [0.2, 0.2, 0.3, 0.3] }), [])
   assert.deepEqual(hits(false, { box: [0.3, 0.6, 0.2, 0.7] }), [])
 })
+
+test('crossing a projected segment requires touching the line', () => {
+  const uv = new Float64Array([0, 0, 1, 1])
+  const hit = (box) => boxHits(uv, new Int32Array([0, 1, 1]), new Int32Array([8]), box)
+  assert.deepEqual(hit([0.9, 0.1, 0.7, 0.2]), [])
+  assert.deepEqual(hit([0.6, 0.4, 0.45, 0.55]), [8])
+})

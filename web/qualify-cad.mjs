@@ -12,6 +12,7 @@ const host = server ? await tunnel(server, checkout, root) : await start([root, 
 let browser, page
 const log = {
   profile,
+  forwarded: !!server,
   edits: [],
   builds: [],
   tree: [],
@@ -106,6 +107,7 @@ try {
     await edit('Apply parameters')
   }
   await page.goto(host.origin)
+  if (server) await page.getByText(/Remote · SSH/).waitFor()
   await edit('3D component')
   if (profile === 'busbar') {
     await params(
@@ -181,7 +183,14 @@ try {
   await page.locator('.cadChips button').first().click()
   await page.getByLabel('Entity level').selectOption('domain')
   await page.locator('.cadChips button').first().click()
-  await click('Isolate')
+  const bodies = await page.locator('.cadChips button').count()
+  await canvas.press('Control+a')
+  await page.getByText('Provisional selection · ' + bodies + ' / ' + bodies).waitFor()
+  await canvas.press('Control+i')
+  await page.getByText('Provisional selection · 0 / ' + bodies).waitFor()
+  await page.locator('.cadChips button').first().click()
+  // A single domain already occupies the whole scene.
+  await click(profile === 'independent' ? 'Hide' : 'Isolate')
   await click('Show all')
   await page.locator('.cadChips button').first().click()
   await page.getByLabel('Selection name').fill('Body')

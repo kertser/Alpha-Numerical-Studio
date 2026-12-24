@@ -238,8 +238,14 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
     const id = setTimeout(() => client.save(undefined, JSON.stringify(book)).catch(issue), 400)
     return () => clearTimeout(id)
   }, [book])
-  async function refresh(next?: string) {
+  async function refresh(next?: string, committed = false) {
     const s = await client.query<CadSnapshot>({ op: 'snapshot' })
+    if (s.revision !== base && !committed && (Object.keys(drafts).length || paramText !== undefined)) {
+      if (!window.confirm('Revision changed. Discard unapplied fields and reload the latest revision?'))
+        return
+      draft({})
+      write(undefined)
+    }
     latest.current = s.revision
     setSnap(s)
     review(undefined)
@@ -272,7 +278,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
           delete d[key]
           return d
         })
-      await refresh(next)
+      await refresh(next, true)
       note(
         (change?.op || 'Compensating revision') +
           ' · r' +
@@ -329,12 +335,19 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
   }
   function hit(ids: number[], intent: Intent, box: boolean) {
     if (!scene || !live) return
-    const matched =
-      highlight !== 'face' || level === surface
-        ? ids
-        : items
-            .filter((it) => viewIds(scene, level, [it.number]).some((n) => ids.includes(n)))
-            .map((x) => x.number)
+    let matched = ids
+    if (highlight === 'face' && level !== surface) {
+      // Preserve front-to-back order even when an object spans several picked faces.
+      const domains =
+        scene.dimension === 2 ? ids : ids.flatMap((id) => scene.entities.boundary[id - 1]?.up ?? [])
+      if (level === 'object') {
+        const owners = new Map<number, number[]>()
+        for (const item of items)
+          for (const d of item.down) owners.set(d, [...(owners.get(d) || []), item.number])
+        matched = domains.flatMap((id) => owners.get(id) || [])
+      } else matched = domains
+      matched = [...new Set(matched)]
+    }
     candidates(box ? [] : matched)
     pick((prev) => combine(prev, box ? matched : matched.slice(0, 1), intent))
   }
@@ -1045,6 +1058,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
         selectedCount: picked.length,
         cycle,
         pick: hit,
+        apply: (ids, intent) => set(level, combine(picked, ids, intent)),
         open: () => activate('jobs'),
         level,
         local: scene.dimension === 2,
