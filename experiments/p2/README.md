@@ -1,6 +1,10 @@
 # Alpha-Numerical Studio · P2 engineering report
 
-**W2 acceptance review · 24 December 2026**
+**Current gate** · [Acceptance hardening and final qualification](ACCEPTANCE.md)
+supersedes the initial results below. The original evidence remains available
+for comparison, including the previous D5 failure and generated page mismatch.
+
+**Original W2 acceptance review · 24 December 2026**
 Branch `phase3/p2-engineering-api` · implementation `d6a6d99` · accepted
 P1 `6bfee7077798c8bd88870ec5278156f366c0be72` tagged `alpha-numerical-phase-3-p1`
 
@@ -203,6 +207,5 @@ active work and reconcile the receipt first. Keep the workspace and exported
 snapshots, close the service and use the accepted Studio installation with a
 separate verified .esm. A legacy save alone does not contain service history.
 
-Stop here for independent W2 review. Owner disposition is needed on the
-inherited D5 expectation and the remaining performance gap. The unified
-frontend and production migration gates stay closed.
+The owner authorized correction of the inherited D5 assertion after independent
+review of c8c8a07. See the [dispositions and outstanding gates](ACCEPTANCE.md).

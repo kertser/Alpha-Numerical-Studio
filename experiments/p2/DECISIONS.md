@@ -66,12 +66,12 @@ backend evidence is a generated projection of the capability ledger.
 | Execution | Revalidate on preflight, reservation and inside the worker. A missing unit warning alone proves nothing. Invalid revisions cannot launch mesh or solve. |
 | Transitional Qt | Generic warnings still diagnose legacy data. The quantity editor already blocks a substituted dimension. The offscreen keyboard probe verified that 2[m] retained 300[K], followed by successful 310[K]. Older trusted editors can retain unresolved names and have broader semantics. Their saved copies must pass W2 admission again. |
 
-The inherited warning-only assertion in `tests/test_gui_m2.py:96` contradicts
-the actual editor and the accepted typed policy. It fails at baseline and in
-the targeted run. P1 explicitly withheld permission to change that test. It
-remains unchanged and visible. No relaxation of the editor or of the core
-diagnostics was made to make it pass. The [new checks](test_commands.py) and
-[Qt probe](qt_check.py) cover the stricter behavior.
+Following owner authorization, the [Qt regression](../../tests/test_gui_m2.py)
+now drives the connected editingFinished handler. It checks the retained draft
+and applied value separately, commits a correction and reopens a saved model
+with a pre-existing mismatch to check the tree warning. [Service tests](test_commands.py)
+preserve v1 input text, diagnose, refuse preflight and both execution routes,
+repair and round-trip v2. No change to production validation or physics.
 
 The isolated importer accepts only model.json and optionally manifest.json,
 256 KiB compressed and expanded totals, at most two regular entries, stored
@@ -146,3 +146,49 @@ adopt the exact revalidated plan, reject it, or edit independently. No model
 provider, task graph, autonomous execution or multi-agent runtime. A report
 block pins the simulation data and a separate editable display specification.
 There is no document editor, release, transmission or claim of physical safety.
+
+
+## 5. Separate durable stop intent from supervision health
+
+**Finding.** In c8c8a07 a single database timeout could end the monitor
+while StudyRunner was blocked reading solver output. Stopping also overwrote
+the last heartbeat and was exempt from stale detection. A longer database
+timeout alone would still hide loss and delay a committed stop.
+
+**Decision.** Keep the same process and lease architecture. Store each
+accepted stop in an additive cancellations table in the same transaction
+as its receipt. Backfill v1 stopping rows at open. Drain and reconcile
+before changing service versions. Mixed live worker versions are unsupported.
+The immutable intent, active attempt and original live lock identity fence
+worker writes. Initial progress is the claim marker. Stop and reconciliation
+do not manufacture a fresh worker heartbeat.
+
+* Poll committed intent through a WAL reader at 250 ms intervals when
+  scheduled. Call stop outside the transaction. Write on phase change,
+  recovery or after two seconds. Retry BUSY/LOCKED with a short SQLite
+  wait (200 ms per operation) until 15 seconds since the last successful
+  heartbeat. Both running and stopping can become unknown on reconciliation.
+  A matching worker can restore running or stopping with a fresh heartbeat.
+* On prolonged contention, exception or unexpected monitor exit, latch
+  supervision loss, repeat local stop across child creation, and withhold
+  publication. Join before finalization. A reader exception with a live
+  solver requires stopping and waiting before terminal failure. No result
+  can qualify from an attempt with detected monitor loss. A worker unable
+  to persist unknown leaves its reservation for normal recovery.
+* The run query exposes stop_requested even when status is unknown.
+  A stop receipt reports its original processing status. Poll run for the
+  current outcome. A confirmed user cancellation remains distinct from
+  monitor failure. A late successful solve may still win a stop race.
+  The stop bit records the request in either case.
+* With missing or replaced lock identity, keep unknown. With a held lock,
+  reserve the attempt even through heartbeat loss. Only a free matching
+  lock permits recovery to interrupted. Activation also requires its own
+  inherited lease to clear. No retry loop, PID-based killing or recovery
+  launch. A stopped or lost worker can leave a living solver holding both
+  locks until actual exit. Manual investigation may be required.
+
+**Limits.** Watchdog intervals are scheduling targets. Full filesystem stalls,
+uninterruptible native calls, suspended processes or an unavailable database
+can delay observation and termination. There is no independent daemon.
+Revisit process-tree containment and liveness before MPI, remote execution
+or other platforms. See [reproduction and controls](ACCEPTANCE.md).
