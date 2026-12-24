@@ -7,7 +7,7 @@ import { resolve } from 'node:path'
 
 const [workspace, output, profile = 'workflow'] = process.argv.slice(2)
 if (!workspace || !output) throw Error('Provide a disposable project directory and output directory')
-if (['workflow', 'concurrent', 'editing'].includes(profile) && existsSync(workspace))
+if (['workflow', 'layout', 'concurrent', 'editing'].includes(profile) && existsSync(workspace))
   throw Error('Editing tests require a new project')
 mkdirSync(output, { recursive: true })
 const out = (name) => resolve(output, name)
@@ -150,6 +150,10 @@ async function shell() {
   ok((await bar.boundingBox()).x === pos.x, 'one layout undo per drag')
   await page.keyboard.press('Control+Alt+y')
   await wait(450)
+  ok(
+    await page.locator('.float .toolbar').evaluate((el) => el.scrollWidth <= el.clientWidth),
+    'floating view fits uncompressed tools',
+  )
   await shot('floating')
   await bar.locator('.tabs button').dblclick()
   await bar.waitFor({ state: 'hidden' })

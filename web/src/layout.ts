@@ -120,7 +120,14 @@ export function move(l: Layout, p: Panel, dest: Panel | null, edge = 'tab') {
   if (!dest) {
     if (l.floats.some((f) => f.panel === p)) return
     const offset = l.floats.length * 25
-    l.floats.push({ panel: p, home: true, top: 32 + offset, left: 74 + offset, width: 460, height: 400 })
+    l.floats.push({
+      panel: p,
+      home: true,
+      top: 32 + offset,
+      left: 74 + offset,
+      width: p === 'view' ? 680 : 460,
+      height: p === 'view' ? 460 : 400,
+    })
     show(l, p)
     return
   }

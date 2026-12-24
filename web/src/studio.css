@@ -594,6 +594,9 @@ summary {
   padding: 6px 10px;
   border-bottom: 1px solid var(--line);
 }
+.toolbar > * {
+  flex-shrink: 0;
+}
 .toolbar button {
   font-size: 12px;
   padding: 5px 6px;

@@ -17,10 +17,12 @@ function drag(e: PointerEvent, move: (dx: number, dy: number, gesture: symbol) =
     startY = e.clientY
   const onmove = (m: globalThis.PointerEvent) => move(m.clientX - startX, m.clientY - startY, gesture)
   function end() {
+    window.removeEventListener('blur', end)
     window.removeEventListener('pointermove', onmove)
     window.removeEventListener('pointerup', end)
     window.removeEventListener('pointercancel', end)
   }
+  window.addEventListener('blur', end)
   window.addEventListener('pointermove', onmove)
   window.addEventListener('pointerup', end)
   window.addEventListener('pointercancel', end)
