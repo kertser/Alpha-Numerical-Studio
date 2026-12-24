@@ -16,6 +16,7 @@ let page, browser
 try {
   browser = await chromium.launch({
     headless: false,
+    ...(process.env.STUDIO_SYSTEM_CHROME ? { channel: 'chrome' } : {}),
     chromiumSandbox: true,
     args: ['--use-angle=swiftshader'],
   })
@@ -157,7 +158,58 @@ try {
       [...png],
     )
   }
-  if (process.env.STUDIO_CASE === 'tree') {
+  if (process.env.STUDIO_CASE === 'owner') {
+    const baseline = process.env.STUDIO_BASELINE === '1'
+    const cylinder = tag('cyl1').locator('..').locator('.treeEye')
+    await insert('block')
+    await insert('cylinder', { r: '0.32', x: '0.5', y: '0.5', z: '-0.4', h: '1.8' })
+    await page.keyboard.press('F8')
+    await built()
+    await settle()
+    await cylinder.click()
+    await settle()
+    await shot('hidden')
+    const first = last
+    assert.match(await cylinder.getAttribute('title'), /^Show /)
+    await page.keyboard.press('F8')
+    await page.waitForFunction(() => !document.querySelector('progress[aria-label="Native construction"]'))
+    await settle()
+    await built()
+    assert.equal(report.builds.length, 2)
+    assert.equal(first.topology, last.topology)
+    await shot('rebuilt')
+    check((await cylinder.getAttribute('title')).startsWith(baseline ? 'Hide ' : 'Show '),
+      baseline ? 'Reproduced visibility reset after F8' : 'Hidden object retained through F8')
+    if (!baseline) await cylinder.click()
+    await tag('blk1').click()
+    await tag('cyl1').click({ modifiers: ['Control'] })
+    await page.locator('.chosenFeatures [data-command="geom.union"]').click()
+    await edit('Add feature')
+    await tag('uni1').click()
+    await insert('block', { x: '2' })
+    const independent = tag('blk2')
+    await independent.press('Alt+ArrowUp')
+    if (!baseline) await saved()
+    await shot('order')
+    check((await independent.getAttribute('draggable')) === String(!baseline),
+      baseline ? 'Reproduced disabled tree drag' : 'Primary tree drag available')
+    await independent.click()
+    await tag('uni1').click({ modifiers: ['Control'] })
+    assert.equal(await page.locator('.modelRow[data-active=true]').count(), 2)
+    await tag('uni1').press('Delete')
+    await settle()
+    await shot('delete')
+    check((await page.getByRole('dialog').count()) === Number(!baseline),
+      baseline ? 'Reproduced missing group review' : 'Group confirmation available')
+    if (!baseline) {
+      await page.keyboard.press('Escape')
+      await tag('uni1').press('Delete')
+      await edit('Delete 2 features')
+      assert.equal(await independent.count(), 0)
+      await edit('Undo')
+      await independent.waitFor()
+    }
+  } else if (process.env.STUDIO_CASE === 'tree') {
     const treeMode = page.getByLabel('Geometry tree')
     assert.equal(await treeMode.inputValue(), 'Composition')
     await insert('block')

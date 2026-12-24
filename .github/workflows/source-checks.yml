@@ -177,6 +177,15 @@ jobs:
           npm ci --ignore-scripts --no-audit --no-fund
           npm test
           npm run build
+      - name: Replay owner CAD interactions with sandboxed Chrome
+        env:
+          STUDIO_SYSTEM_CHROME: '1'
+          STUDIO_BASELINE: '1'
+          STUDIO_CASE: owner
+        run: |
+          mkdir -m 700 -p local-data
+          git rev-parse HEAD > local-data/revision.txt
+          xvfb-run -a node --experimental-strip-types web/qualify-viewport.mjs "$PWD/local-data/owner" local-data/replay 1
       - name: Install checksum-pinned Elmer
         env:
           ALPHA_NUMERICAL_OFFLINE: '0'
@@ -192,6 +201,8 @@ jobs:
           name: engineering-linux
           retention-days: 14
           path: |
+            local-data/revision.txt
+            local-data/replay/
             commands.xml
             jobs.xml
 
