@@ -23,14 +23,18 @@ function App() {
             const snap = await client.query<Snapshot>({ op: 'snapshot' })
             set({ client, snap })
           } catch (e) {
-            fail(explain(e) + ' · Request a fresh code from the local launcher.')
+            fail(explain(e) + ' · Reload to request a fresh pairing code.')
           } finally {
             wait(false)
           }
         }}
       >
-        <img className="productLogo" src="/identity/alpha-numerical-studio.jpeg" alt="Alpha-Numerical Studio" />
-        <h2>Connect to the local project</h2>
+        <img
+          className="productLogo"
+          src="/identity/alpha-numerical-studio.jpeg"
+          alt="Alpha-Numerical Studio"
+        />
+        <h2>Connect to Studio</h2>
         <label>
           One-time launch code
           <input name="pair" type="password" required autoComplete="off" />
