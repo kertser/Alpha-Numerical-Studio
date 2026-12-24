@@ -4,9 +4,17 @@
 
 **Recommendation.** Accept the shared command boundary, investigation workflow and local browser as the next development target. Keep the production renderer, desktop host and cutover gates open. The experiment can display a real solved field and follow it into an editable draft. On this machine no web configuration met all graphics criteria. WebGPU availability, JSPI, shader execution, startup, memory release and strict CSP are material constraints.
 
-[Architecture decisions](DECISIONS.md) · [R0 dependencies and migration](MIGRATION.md) · [Measurements and host choices](CAPABILITY_MATRIX.md) · [Product exploration and walkthrough](PRODUCT.md) · [Draft example](evidence/note.json)
+[Parity and enhancement matrix](PARITY.md) · [Architecture decisions](DECISIONS.md) · [R0 dependencies and migration](MIGRATION.md) · [Measurements and host choices](CAPABILITY_MATRIX.md) · [Product exploration and walkthrough](PRODUCT.md) · [Draft example](evidence/note.json)
 
 ![Manual investigation of the 3D busbar at 50 mm](evidence/gl.png)
+
+## Owner review amendment
+
+Keep the visual direction and the investigation beside the field. The product is a configurable engineering workstation. A complete operational model hierarchy, professional CAD and selection, editable controls for scientific views and a persistent report workspace are part of the design. The P1 screen explores one workflow. Neither its fixed panels nor its note dialog defines an accepted product limit.
+
+The [74-workflow matrix](PARITY.md) assigns a preservation target, improvement, migration increment, qualification task and starting regression tests. The [review index](evidence/parity.json) accounts for all 177 named actions, 255 node kinds, 105 physics feature keys, 18 graphics tools, seven docks and 20 ledger backend records. The regenerated R0 audit matched the saved catalogue. This is inventory coverage only. Every unified frontend gate remains open.
+
+**Two additional parity risks surfaced.** The [targeted R0 run](evidence/parity-tests.json) had 133 passes, one failure and no skips. The desktop plot builder and direct VTK produced different geometry for one isosurface at the same scalar value. The generic expression validator and the quantity editor also disagree on a temperature input with a length unit. See [the measurements and targeted regression run](PARITY.md#additional-r0-evidence). Carry both as explicit decisions before qualifying the affected operations.
 
 ## What the evidence changes
 
@@ -100,6 +108,7 @@ Qt requires PySide6 WebEngine. GTK uses system Python with PyGObject, Cairo, Gtk
 
 ```bash
 python3 experiments/p1/audit.py "$D/catalog.json"
+python3 experiments/p1/parity.py --catalog "$D/catalog.json"
 python3 experiments/p1/semantics.py > "$D/semantics.json"
 python3 tools/verification/identity.py
 python3 tools/capability_ledger.py --check
@@ -116,15 +125,20 @@ python3 -m pytest -q -p no:cacheprovider --tb=short --junitxml="$D/optical.xml" 
 
 ## Plan after review
 
-| Increment | Smallest useful outcome | Exit evidence |
+Stage by complete human tasks. W2 establishes the common semantics. W3 starts with the busbar and expands through CAD, inspection and analysis before declaring a usable workstation. W4R can advance independently of provider work. Retain the accepted manual route for every unported operation. Test each newly exposed action without an assistant or network in the local installation. Browser and desktop share a client build. The [row-level exit rules](PARITY.md#exit-rules) apply to every increment.
+
+| Increment | Required outcome | Exit evidence |
 |---|---|---|
-| P2 / W2 | One shared descriptor, property, selection and study path. Isolate jobs, .esm import/export, typed receipts, revisions and event replay | Compare GUI, Python, CLI and API semantics including Qt side effects. Wrong dimensions, unknown symbol, duplicate key, concurrent update, ambiguous topology, crash around launch, reconnect, cancellation and update activation. Preserve qualified cases and tolerances |
-| P3 / W3 | Complete one manual busbar from creation through solve, result, plot and saved evidence in the shared client | AI disabled, keyboard and pointer, diagnostics, F1, recovery and offline. Require secure runtime and operation-specific hardware tests before enabling 3D on each host. Keep native fallback |
-| P4 / W4 | Read-only discovery followed by one bounded study with a real provider in an authorized environment | Compare manual and agent outcomes, actual tool and budget receipts, failure controls, stale grants, revocation, provider outage, takeover and independent scientific checks |
-| P5 / W4R | Author manually with linked blocks, preview agent drafts, review, freeze, export and reopen | Source preservation through rerun, precision and unit checks, stale claims, conflicts, unsupported format warning, frozen output equivalence. W4R and W4 share the same evidence model |
-| P6 / W5–W6 | Specialist workflows, missing FEM/CFD surfaces, desktop integration | Parity by ledger entry, scientific plots and cases, installer and upgrade tests on Windows and Linux, offline docs and solvers, accessibility, security and redistribution checks |
-| P7 / W7 | Independent review of cutover readiness | No unresolved critical scientific, access, recovery, manual or rollback gaps. Owner decides separately |
+| P2 / W2 | Descriptors, edits and undo, selection and topology provenance, project recovery, supervised jobs and versioned evidence references. Define separate per-user view state and persistent document state | Replay R0 consequences via Qt, Python, CLI and API. Resolve the D5 editor conflict. Test partial builds, ambiguous remaps, override order, concurrent edits, idempotency, interrupted work and lossless archive handoff |
+| P3 / W3 · workbench | Configurable dockable, resizable, floating and tabbed panels, accessible tree, inspector, shortcuts, contextual commands and layouts. Stable renderer per view | D1–D8, V1–V2. Preserve drafts, focus, picks, camera and running jobs across redocking, display changes and restart. Compare command reachability at R0 sizes and scaling |
+| P3 / W3 · modeling | Build a parametric busbar from its work planes. Also import, repair, transform and modify a multi-body part. Apply material, mesh, boundary conditions and coupled electrical/thermal study | G1–G7, S1–S3, B1–B3, M1/M3 and first P/R cases. Compare geometry, hidden picks, selection histories, units, solver inputs, numerical results, stop and reopen. Preserve the rest in R0 |
+| P3 / W3 · investigation | Inspect and compare results, move planes and levels with sliders, handles and exact values. Edit plots and tables, insert linked evidence into a saved draft, keep quick export | First L1–L13 and F1 cases. Qualify each exposed filter against actual desktop algorithms and reference cases. Require secure initialization and tested fallback. No claims for unverified operations |
+| P4 / W4 | Opt-in explanation, bounded delegated study and manual takeover in the same workspace | A1–A2. Compare commands and errors, review receipts and stale grants, disconnect during manual work. Neither layout nor active model changes without consent |
+| P5 / W4R | Independently openable report editor with outline, equations, citations, chart, table and figure editing, cross-references, autosave, review and frozen editions | F2–F3. Complete a report from blank without AI, reopen and edit beside the field, recover, refresh selected evidence, reject stale changes, verify frozen exports and conflict resolution |
+| P6 / W5 | Complete outstanding CAD assemblies, discretization, multiple components, all physics, couplings, solvers, probes, derived data, graphics, animations, specialist editors and trusted automation | Close remaining G–O and H1 combinations against the actual ledger, native fixtures and additional workflow tests. Include a thermal-stress or flow/heat chain and a flow → particles → optical dose → response study |
+| P6 / W6 | Installed Linux and Windows operation, offline resources, host actions and update lifecycle | Verify H2–H3, project/report portability, hardware matrix, solver management, authorization, recovery and rollback. Repeat applicable workflow gates in both hosts |
+| P7 / W7 | Independent reconciliation of every row and supported variant, including dynamic controls, shortcuts and saved projects | No silent omissions, unresolved data loss, blocked manual task or assumed equivalence. Record exceptions and explicit owner disposition. Cutover is a separate decision |
 
 **Rollback.** Close the disposable viewer. Nothing registers itself, migrates a user project or modifies the installed runtime. Keep using R0. Future slices must keep the accepted desktop and a reversible project path until compatibility and cutover are approved.
 
-**Stop here.** The only requested decision is whether to accept this P1 direction for a separately authorized W2. No production implementation, merge or release is implied.
+**P1 acceptance gate.** The amended direction is ready for owner review. W2, product implementation, merge and release remain outside this work.

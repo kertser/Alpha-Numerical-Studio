@@ -2,6 +2,12 @@
 
 **Decision.** Keep C++ VTK in Wasm. Prioritize WebGL2 on qualified hosts, with WebGPU behind a separate per-feature gate. No browser or shell is qualified by this experiment. Preserve native inspection as the supported path during migration. A real field, a correct pick and a usable frame budget are three independent tests.
 
+### Owner review qualification boundary
+
+This matrix covers rendering experiments. The [workflow register](PARITY.md) covers the complete engineering environment. A graphics pass also requires the [actual desktop comparison](evidence/plot-comparison.json). Its midplane agreed on the measured quantities. The quadratic isosurface differed by 144 cells and 62.7 µm at one bound. With desktop tessellation the native control matched the desktop counts, bounds and extrema. Wasm was tested on the direct path only. L6 stays open pending that preprocessing on the target path, pointwise samples and a known curved solution.
+
+For V1, S1 and L5–L8, time pointer-to-visible-camera response, hit-to-highlight and slider-to-preview separately from computation through the final exact frame. Measure p50/p95 at native and scaled resolutions, while resizing panels, with two linked views and during a background solve. Log dropped or stale results, memory per view, wrong targets and frame restoration. Proposed slider targets are feedback within 100 ms p95, accurate final values, zero stale adoption and one undo step per committed edit. No such interactive slider or multi-view timing was measured in P1.
+
 ## Measurement conditions
 
 Linux Mint 22.3 x86-64, kernel 7.0.0-44, Xeon E5620 2.40 GHz, four online cores, about 23 GiB RAM, GeForce GT 730 (NV106, nouveau, Mesa 25.2.8). Single machine, ordinary running desktop, no performance isolation. [Environment and references](evidence/baseline.json). 1440 × 940 window with 850 × 676 backing store at DPR 1, no multisampling. [Scene 0](evidence/manifest.json) is a 50 mm conductor, 37,268 nodes, 20,889 quadratic tetrahedra, 40,104 display triangles. World coordinates in metres, point temperatures in kelvin. Other widths rise to 78,792 display triangles.

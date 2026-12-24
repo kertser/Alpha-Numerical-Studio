@@ -49,6 +49,28 @@ This is compelling for ranking, weak for construction and risky on low-memory cl
 
 **Choice.** A minimizes the distance from boundary to property, has a persistent place for the inspector and avoids requiring a document or campaign before an engineer can begin. It borrows one-click evidence insertion from B and the navigation strip from C. B is the better writing mode and C the better batch review mode. Both should reopen the same object and evidence, never fork the scientific state implicitly. These are design judgements. No user preference or speed advantage over Qt has been measured.
 
+## Owner review · One project, several ways to work
+
+Keep the field and investigation visually connected. A user may instead start in a dense model-building arrangement, work across several plots, or open a paper full screen. These are examples of user-configured arrangements, with one shared command set. The six-row prototype is a research instrument. Its short tree, fixed views and dialog are not the extent of the workstation. See the [preservation and enhancement register](PARITY.md).
+
+### Journey 1 · Repair a part and change a boundary
+
+Open an imported assembly. Inspect the file unit, proposed repair, solids and voids before committing. Filter the hierarchy by an electrode label, follow the boundary back to the feature, then reveal the complete geometry sequence. Build through the feature, orient to its work plane, inspect the normal and change a dimension. Compare the next build with the last valid shape. Review identities lost or split across the edit before applying it to the mesh and coupled model.
+
+Float the property editor and resize the graphics area. Cycle through the hits under the cursor, inspect both sides of an interface and verify the intended feature with labels or by entering numbers. Highlight all members of a named selection without losing the working set. Review what a lower boundary condition overrides. A graph or task update never steals the active picking target. Return via history to the exact node and restore its expanded neighbors.
+
+### Journey 2 · Test a hot spot, then write about it
+
+Link two views of the same saved sweep with a shared camera and an explicitly locked temperature scale. Keep the 50 mm reference pinned while exploring the 80 mm run. Slide the plane through the contact. Step to an exact coordinate with the keyboard or type it with a unit. Add perpendicular planes, isolate a domain and adjust an isosurface by threshold or count. A precise readout names the value, frame, units and whether a proxy is showing. A changed threshold can invalidate the current pick. An empty contour is a visible result, distinct from a failed filter.
+
+Select an original result point, inspect the material coordinates and compare its evaluation to the volume mean, with weighting visible. Insert a linked figure, table and series into the current report section. Keep the report open while adjusting the plot. The author decides whether to refresh the inserted figure, add a second one, or leave the evidence as cited. Changing a view never changes the meaning of an existing sentence.
+
+### Journey 3 · Alternate between independent and assisted work
+
+Start a report offline before any solve. Keep it open beside the model, rearrange sections, enter equations and cite the chosen material law. Dock the residual plot beside a table during a thermal-stress study. If assistance is available, ask for a critique scoped to one assumption and one run. A suggested paragraph and alternate chart appear as a reviewable change at that location. The human can accept the chart only, revise its caption or reject both. A manual route to the same chart and the underlying evaluation remains available throughout.
+
+Take over after disconnect. Inspect the run and remaining authorization, stop or retain the job, continue editing, then recover after closing and reopening the project. Restore the cursor, source links, pending suggestions and unsaved work independently of where the windows were placed. Freeze a reviewed edition and retain the original when later results arrive.
+
 ## Task walkthroughs on the working prototype
 
 [Browser checks](trial.mjs) automate the paths. Counts below describe intentional actions on the loaded 50 mm example. They exclude field entry, waiting, camera positioning and scrolling. The UI names the local experiment and saved results throughout.
@@ -72,11 +94,11 @@ This is compelling for ranking, weak for construction and risky on low-memory cl
 
 ![Manual composition with an editable series and source pin](evidence/gl-note.png)
 
-[Table, equation and citation](evidence/gl-table.png) · [Source values and hashes](evidence/note.json) · [Version and release design](DECISIONS.md#10-and-11--interaction-and-report-model)
+[Table, equation and citation](evidence/gl-table.png) · [Source values and hashes](evidence/note.json) · [Version and release design](DECISIONS.md#11--editable-scientific-documents)
 
 The plot may show the nodal maximum while the interpretation discusses the volume mean. The linked table includes both. The distinction is intentional and the author should be prompted to check the caption and claim when a series changes. Numeric rows are read-only, with editable precision. Graph and table are regenerated from structured records. Editing prose, changing a series, selecting precision, or closing and reopening the note leaves underlying values intact. A run switch alone cannot update evidence. Pin current run or insert again deliberately replaces the one local binding. The export counter is session-local. Refreshing the browser discards unsaved work. The JSON is inspectable and has no importer in P1. Equations and citations are text, with no bibliographic resolution or typesetting.
 
-**Target experience.** Select a dataset, expression or part of a chart and insert at the current writing position. Enter a full-page document with a margin for source, assumptions and unresolved checks. Return to the exact view with the cursor preserved. Pin a figure with its camera and scale, link its underlying table, and edit axes and references independently. A researcher can request a draft explanation of a single selection, compare it inline, adopt sentences individually or keep the original. Rejecting prose preserves the measurements. Concurrent edits to the same block require a three-way review. A reviewed edition is frozen. A later refresh shows a new edition alongside the original.
+**Target workspace.** Reports open independently, support multiple drafts and retain the author’s place when moved, docked or maximized. A writer can start without an investigation, model selection, solver or AI. The document owns an outline, cross-references, revision history, recovery and export checks. Select a dataset, expression or part of a chart and insert at the current writing position. Enter a full-page document with a margin for source, assumptions and unresolved checks. Return to the exact view with the cursor preserved. Pin a figure with its camera and scale, link its underlying table, and edit axes and references independently. A researcher can request a draft explanation of a single selection, compare it inline, adopt sentences individually or keep the original. Rejecting prose preserves the measurements. Concurrent edits to the same block require a three-way review. A reviewed edition is frozen. A later refresh shows a new edition alongside the original.
 
 ## Beyond this fixture — behavior to test, not implemented in the lab
 
@@ -88,8 +110,15 @@ The plot may show the nodal maximum while the interpretation discusses the volum
 
 ## UX risk and next test
 
+The first three journeys above are proposed usability tests. The screenshots and automated walkthrough below the journeys cover only the smaller P1 trial. The most consequential failures involve plausible-looking results and lost work.
+
 | Risk | Evidence or hypothesis | Next gate |
 |---|---|---|
+| Silent loss behind a compact interface | Toolbar checks alone omit context-only sketch operations, property dialogs and coupled workflows | Replay the complete CAD-to-solve path from tree, commands and keyboard. Preserve an unfiltered hierarchy and reasons for disabled operations. Track every exception by register ID |
+| Layout damage or lost edits | Reparenting a canvas can reset camera and picking geometry. A detached panel can disappear with a display | Test split, resize, tab, detach and restore with an active draft, a running job and a report cursor. Recover all windows on a single screen and verify exact picks |
+| Stale slice becomes evidence | Rapid dragging may finish out of order. Desktop and direct quadratic contours differ on the measured busbar | Reverse slider direction under load. Require last-value agreement with exact input, cancellable preview and no export from stale or approximate frames |
+| Misleading model edits | Similar part names, scope changes, implicit overrides and conflicting unit policies can change the physical problem | Compare generated inputs and invalidation before adoption. Explicitly adjudicate the [temperature editor discrepancy](evidence/unit-editor.json) before claiming shared validation |
+| Report becomes a snapshot gallery | Modal editing loses context and makes linked revisions hard to inspect | Keep editor and evidence open simultaneously. Test independent save/recovery, manual edits, rejection of stale refreshes, conflicting block changes and immutable published values |
 | Apparently identical colours between widths | Each view uses its own full range and cube-root scale. A yellow spot can be cooler than a different blue one | Lock the scale by default for paired views. Require readers to identify units, statistic, run and range before interpreting colour |
 | False selection confidence | The same three numbers recur across different geometry hashes. A mesh highlight can obscure temperature | Show source revision, clear or reconfirm selection, add outline-only highlight, candidate cycling and linked keyboard navigation. Zero wrong bindings |
 | Lost context or focus | The compact layout fits the tested width. The review may need vertical scrolling and rebuilding controls can lose focus | Test tab order, 200% zoom, high contrast, screen reader and focus return. Announce review changes without taking focus. No task should require a pointer |
@@ -97,4 +126,4 @@ The plot may show the nodal maximum while the interpretation discusses the volum
 | Overconfidence in assistant or graph | A smooth connecting line joins six samples. A proposed change may be mistaken for a completed run | Distinguish sampled values, estimates, checks and claims. Require a reviewer to explain what happened after reject, stale review, interruption and adoption |
 | Draft or evidence loss | One in-memory note and explicit JSON save only | Durable drafts, crash recovery, conflict and stale-source tests before relying on web authoring |
 
-Next run a counterbalanced comparison with experienced Studio users, a first-time engineer and a research lead. Start in either R0 or the new client, alternate order, keep the model and prompts identical. Ask them to find the voltage boundary, distinguish the two means, reject a stale proposal, recover after interruption, and author a finding without assistance. Record task completion, misbindings, intervention, time to first correct choice, keyboard-only completion and ability to explain what changed. Treat any incorrect scientific attribution, unintended adoption, blocked manual task or lost draft as a release blocker. The automated walkthrough establishes operability only.
+Next run a counterbalanced comparison with experienced Studio users, a first-time engineer and a research lead. Start in either R0 or the new client, alternate order, keep the model and prompts identical. Ask them to find the voltage boundary, distinguish the two means, reject a stale proposal, recover after interruption, and author a finding without assistance. Include a second task on an imported part and a coupled study. Ask the participant to restore a lost panel, move an exact slice and reopen a report after a rerun. Record task completion, misbindings, intervention, time to first correct choice, keyboard-only completion and ability to explain what changed. Treat any incorrect scientific attribution, unintended adoption, blocked manual task or lost draft as a release blocker. The automated walkthrough establishes operability only.

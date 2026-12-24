@@ -2,6 +2,12 @@
 
 All source paths refer to [bf00a80](https://github.com/kertser/Alpha-Numerical-Studio/tree/bf00a80ca9c37d7c642ff60b96518cc51c53bcb2). The Python package is already `studio`. Do not repeat the rename. The current [desktop guide](../../docs/modules/ROOT/pages/user-interface.adoc) describes the ribbon, shared shortcuts/context menus, two persistent layouts and hidden panes. Preserve access to those operations throughout migration.
 
+## From source inventory to task acceptance
+
+Use the [workflow register](PARITY.md) and its [machine index](evidence/parity.json) for manual operation and cutover review. The family heuristics below locate source sites. The index assigns explicit review rows and preserves separate entries for commands that share a caption. For example the ribbon's 3D fillet action is rebound inside a 2D sketch, while both underlying node kinds belong to G6. Cross-check [dynamic children](../../studio/ui/main_window.py#L2719), [settings headers](../../studio/ui/main_window.py#L2329), [graphics tools](../../studio/ui/graphics.py#L143), custom dialogs and [the seven docks](../../studio/ui/main_window.py#L662). None can be inferred completely from named actions alone.
+
+**Validation correction.** A dimensional warning from the core has different implications depending on editor kind. The [quantity editor](../../studio/ui/settings.py#L895) converts a literal in the selected display unit and turns the same unit-warning text into a blocking result. Preserve draft, import and solve semantics separately. Resolve [D5](PARITY.md#additional-r0-evidence) before extracting shared validation.
+
 ## Inventory and how to use it
 
 [Machine-readable catalogue](evidence/catalog.json) from [audit.py](audit.py) combines the instantiated Qt action registry with source sites and the populated core registry. Look up an action key for [caption, shortcuts, family], then use the family row below, the cited callback, and the specific registry help address. The registry includes ordered [key, editor, unit, read-only, visibility callback, enabling callback, choice count] and [selection level, all, locked, single, visibility callback]. `children=dynamic` means re-evaluate on a concrete node. For example `ec.pot.V0` uses [this reference](../../docs/modules/reference/pages/physics-ec.adoc#ec-pot-field-V0). Resolve property anchors via [helpmap](../../studio/core/helpmap.py), not by concatenating translated labels.
