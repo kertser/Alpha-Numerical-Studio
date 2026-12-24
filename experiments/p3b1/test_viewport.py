@@ -72,3 +72,30 @@ def test_import_history(tmp_path):
         assert again["imports"][0]["asset"] == digest(raw)+".step"
         assert again["topology"] == shape["topology"]
         assert again["mappings"]["Shell"][0]["number"] == 1
+
+
+def test_circular_metrics_and_disabled_prefix(tmp_path):
+    import math
+
+    with Service.blank(tmp_path/"inspection") as s:
+        e = Editor(s)
+        g = e.edit("component", dimension="3D")
+        e.edit("configure", node=g, fields={"unit": "mm"})
+        suppressed = e.insert("block")
+        e.edit("disable", node=suppressed)
+        part = e.insert("cylinder", r="3", h="8")
+        shape = e.build(part)
+        assert shape["metrics"]["domain"][0]["centroid"] == pytest.approx([0, 0, 4], abs=1e-10)
+        circles = [i for i, m in enumerate(shape["metrics"]["edge"]) if m["radius"] is not None]
+        assert len(circles) == 2
+        for i in circles:
+            assert shape["metrics"]["edge"][i]["radius"] == pytest.approx(3, abs=1e-10)
+            assert shape["entities"]["edge"][i]["measure"] == pytest.approx(.006*math.pi, abs=1e-12)
+        top = next(i for i, m in enumerate(shape["metrics"]["boundary"], 1)
+                   if m["normal"] and m["centroid"][2] > 7)
+        wp = e.insert("workplane", ptype="face", face=top, support=shape["build"])
+        consumer = next(n for n in e.snap["nodes"] if n["node"] == wp)
+        assert suppressed in consumer["uses"]
+        with pytest.raises(Error, match="rebind-required"):
+            e.edit("delete", node=suppressed)
+        assert e.call("snapshot") == e.snap

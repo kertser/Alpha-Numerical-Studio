@@ -384,11 +384,14 @@ def snapshot(state, model):
         uses = [ids[k.tag] for k in deps.uses(model, n)]
         support = state["supports"].get(ids[n.tag])
         if support:
-            uses.extend(ids[x.tag] for x in n.parent.children[:n.parent.children.index(n)] if x.enabled)
+            # Project the same prefix as bind(), including disabled steps and sketch children.
+            uses.extend(ids[x.tag] for earlier in n.parent.children[:n.parent.children.index(n)]
+                        for x in earlier.walk())
         operands = {key: [ids[t] for t in n.props[key]] for key in ("input", "tools")
                     if n.kind in FEATURES and n.props.get(key)}
         construction = prefix(model, ids, n, len(n.children)) if n.kind == "geometry" else None
-        nodes.append(dict(operands=operands, construction=construction, transferable=transferable(n), node=ids[n.tag], tag=n.tag, label=n.label, kind=n.kind, enabled=n.enabled,
+        nodes.append(dict(operands=operands, construction=construction, transferable=transferable(n),
+                          node=ids[n.tag], tag=n.tag, label=n.label, kind=n.kind, enabled=n.enabled,
                           parent=ids[n.parent.tag] if n.parent else None, uses=sorted(set(uses)),
                           component=ids[comp.tag] if comp else None, dimension=comp.get("sdim") if comp else None,
                           editable=n.kind in FEATURES, unit=n.get("unit"), support=support))
