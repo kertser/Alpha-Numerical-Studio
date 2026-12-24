@@ -65,6 +65,9 @@ def test_import_history(tmp_path):
             e.edit("transfer", node=imp, destination=e.ids["geom1"], mode="move")
         e.edit("delete", node=imp)
         assert "Shell" in e.snap["selections"]
+        with pytest.raises(Error, match="named-reference"):
+            e.edit("delete", node=e.ids["comp2"])
+        assert e.snap == e.call("snapshot")
         undo(e)
         assert imp in e.ids.values()
     with Service(tmp_path/"cad") as s:
@@ -98,4 +101,29 @@ def test_circular_metrics_and_disabled_prefix(tmp_path):
         assert suppressed in consumer["uses"]
         with pytest.raises(Error, match="rebind-required"):
             e.edit("delete", node=suppressed)
+        assert e.call("snapshot") == e.snap
+
+
+def test_shared_volume_ownership(tmp_path):
+    import math
+
+    with Service.blank(tmp_path/"overlap") as service:
+        e = Editor(service)
+        e.edit("component", dimension="3D")
+        block = e.insert("block")
+        cylinder = e.insert("cylinder", x=".5", y=".5", z="-.4", r=".32", h="1.8")
+        shape = e.build()
+        entities = shape["entities"]
+        faces, domains = entities["boundary"], entities["domain"]
+        assert len(domains) == 4 and len(faces) == 13
+        assert sum(len(f["up"]) == 2 for f in faces) == 3
+        for d in domains:
+            assert sorted(d["down"]) == [f["number"] for f in faces if d["number"] in f["up"]]
+        parts = {o["owners"][0]: set(o["down"]) for o in entities["object"]}
+        common = parts[block] & parts[cylinder]
+        assert len(common) == 1
+        area = math.pi * .32**2
+        for group, expected in ((common, area), (parts[block], 1), (parts[cylinder], area*1.8)):
+            actual = sum(d["measure"] for d in domains if d["number"] in group)
+            assert actual == pytest.approx(expected, abs=1e-10)
         assert e.call("snapshot") == e.snap
