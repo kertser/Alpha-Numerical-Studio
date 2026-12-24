@@ -103,11 +103,18 @@ export async function readScene(raw: ArrayBuffer, expected: Layer) {
       s.artifact !== m.artifact ||
       s.project !== m.project ||
       s.revision !== m.revision ||
+      s.attempt !== expected.source?.attempt ||
+      s.input_hash !== expected.source?.input_hash ||
+      s.study !== expected.source?.study ||
       s.mesh_hash !== expected.source?.mesh_hash ||
       s.field_hash !== expected.source?.field_hash ||
       s.quantity.field !== 'T' ||
       s.quantity.unit !== 'K' ||
       s.quantity.frame !== 0 ||
+      s.quantity.components !== 1 ||
+      s.quantity.study !== 'stationary' ||
+      s.quantity.selection !== 'all domains' ||
+      s.quantity.step !== 0 ||
       s.quantity.association !== 'point' ||
       s.quantity.dtype !== 'float64' ||
       s.quantity.configuration !== 'undeformed')

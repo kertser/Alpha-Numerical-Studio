@@ -1,0 +1,429 @@
+import { chromium } from 'playwright'
+import { start, localPage, publishDownload } from './launch.mjs'
+import { mkdirSync, readFileSync, writeFileSync, existsSync } from 'node:fs'
+import { once } from 'node:events'
+import assert from 'node:assert/strict'
+import { resolve } from 'node:path'
+
+const [workspace, output, profile = 'workflow'] = process.argv.slice(2)
+if (!workspace || !output) throw Error('Provide a disposable project directory and output directory')
+if (profile === 'workflow' && existsSync(workspace)) throw Error('Workflow requires a new project')
+mkdirSync(output, { recursive: true })
+const out = (name) => resolve(output, name)
+const args = profile === 'default' ? [] : ['--use-angle=swiftshader']
+const results = { profile, args, checks: [], metrics: {}, external: [], errors: [], rss: [] }
+const ok = (value, label) => {
+  assert.ok(value, label)
+  results.checks.push(label)
+  console.log(label)
+}
+const save = () => writeFileSync(out(profile + '.json'), JSON.stringify(results, null, 2) + '\n')
+const startTime = performance.now()
+let host, browser, page
+const button = (name) => page.getByRole('button', { name, exact: true })
+const shot = (name) => page.screenshot({ path: out(name + '.png'), timeout: 60000 })
+const canvas = () => page.locator('canvas')
+const stage = () => page.locator('.stage .caption')
+const input = () => page.getByRole('textbox', { name: 'Vtot', exact: true })
+const text = (s) => page.getByText(s, { exact: false }).first()
+const wait = async (n) => page.waitForTimeout(n)
+async function open() {
+  page = await localPage(browser, host, {
+    viewport: { width: 1480, height: 980 },
+    deviceScaleFactor: profile === 'scaled' ? 2 : 1,
+  })
+  page.setDefaultTimeout(45000)
+  page.on('pageerror', (e) => results.errors.push(e.message))
+  page.on('request', (r) => {
+    if (new URL(r.url()).origin !== host.origin) results.external.push(new URL(r.url()).origin)
+  })
+  page.on('console', (m) => {
+    if (m.type() === 'error' && m.text().includes('Content Security Policy')) results.errors.push(m.text())
+  })
+  await page.addInitScript(() => {
+    window.workerLog = []
+    const Base = window.Worker
+    window.Worker = class extends Base {
+      constructor(...a) {
+        super(...a)
+        window.workerLog.push(this)
+      }
+    }
+  })
+  if (profile === 'failure') await page.route('**/vtkWebAssembly.wasm', (r) => r.abort())
+  const res = await page.goto(host.origin)
+  const csp = res.headers()['content-security-policy']
+  ok(
+    csp.includes("'wasm-unsafe-eval'") && !csp.includes("'unsafe-eval'") && !csp.includes('blob:'),
+    'strict CSP on shell',
+  )
+  await input().waitFor()
+  results.metrics.shellMs ??= await page.evaluate(() => performance.now())
+}
+async function memory(label) {
+  const cdp = await browser.newBrowserCDPSession()
+  const { processInfo } = await cdp.send('SystemInfo.getProcessInfo')
+  const rss = {}
+  for (const { id, type } of processInfo) {
+    try {
+      const kb = Number(readFileSync('/proc/' + id + '/status', 'utf8').match(/VmRSS:\s+(\d+)/)[1])
+      rss[type] = (rss[type] || 0) + kb
+    } catch {}
+  }
+  results.rss.push({ label, KiB: rss, wasmBytes: Number(await canvas().getAttribute('data-heap')) })
+  await cdp.detach()
+}
+async function preview(expression) {
+  await input().fill(expression)
+  await button('Preview changes').click()
+  await button('Commit revision').waitFor()
+}
+async function commit() {
+  const start = performance.now()
+  await button('Commit revision').click()
+  await page.locator('.review').waitFor({ state: 'hidden' })
+  results.metrics.commitRoundtripMs = performance.now() - start
+}
+async function ready() {
+  await stage().waitFor()
+  await wait(200)
+}
+async function waitStatus(status, timeout = 240000) {
+  await page.locator('.jobs tbody tr').first().getByText(status, { exact: true }).waitFor({ timeout })
+}
+async function shell() {
+  await ready()
+  results.metrics.firstViewMs = await page.evaluate(() => performance.now())
+  results.metrics.launchThroughViewMs = performance.now() - startTime
+  ok((await page.locator('.node').count()) > 12, 'expanded service model')
+  await button('Expand all').click()
+  ok((await page.locator('.node').count()) === 47, 'complete tutorial hierarchy')
+  await button('Collapse branches').click()
+  await button('Reveal selection').click()
+  await page.keyboard.press('Control+k')
+  await page.locator('dialog input').fill('electric potential')
+  await page.keyboard.press('Enter')
+  await page.keyboard.press('Enter')
+  await button('Face 43').waitFor()
+  ok(
+    (await button('Face 43').getAttribute('aria-pressed')) === 'true',
+    'keyboard command and potential highlight',
+  )
+  await button('Parameters').click()
+  await input().fill('21[')
+  await input().press('Enter')
+  await page.locator('.review .warning').filter({ hasNotText: 'Checking' }).waitFor()
+  ok((await input().inputValue()) === '21[', 'incomplete expression preserved')
+  await input().fill('2[m]')
+  await button('Preview changes').click()
+  await text('dimension').waitFor()
+  ok(!(await button('Commit revision').count()), 'wrong dimension refused')
+  await input().fill('21[')
+  await input().focus()
+  const original = await canvas().elementHandle()
+  const before = await canvas().getAttribute('data-camera')
+  await page.getByRole('separator').first().press('ArrowRight')
+  await page.getByLabel('Move 3D View', { exact: true }).selectOption('float')
+  await page.locator('.float canvas').waitFor()
+  await wait(550)
+  ok(
+    (await input().inputValue()) === '21[' &&
+      (await original.evaluate((el) => el === document.querySelector('canvas'))),
+    'draft and canvas survive float',
+  )
+  ok((await canvas().getAttribute('data-camera')) === before, 'camera survives resize and float')
+  await page.getByLabel('Move 3D View', { exact: true }).selectOption('right/tree')
+  await button('Panels').click()
+  await page.getByPlaceholder('New layout name').fill('Review')
+  await button('Save as').click()
+  await button('Reset').click()
+  await button('Close').click()
+  await wait(600)
+  await page.reload()
+  await input().waitFor()
+  ok(
+    (await input().inputValue()) === '21[' && (await button('Review').isVisible()),
+    'reload recovers draft and named arrangement',
+  )
+  await input().press('Escape')
+  await ready()
+  results.metrics.reloadMs = await page.evaluate(() => performance.now())
+  await button('Parameters').click()
+  await preview('21[mV]')
+  await shot('preview')
+  await commit()
+  await text('r2 · saved').waitFor()
+  ok((await input().inputValue()) === '21[mV]', 'durable physical edit')
+  await button('Undo').click()
+  await text('r3 · saved').waitFor()
+  ok((await input().inputValue()) === '20[mV]', 'compensating undo restores protocol 1')
+}
+async function workflow() {
+  await shell()
+  await page.locator('.menu').getByText('Build mesh').click()
+  await waitStatus('completed')
+  await button('Open mesh').click()
+  await text('Quadratic mesh').waitFor()
+  await wait(500)
+  await shot('mesh')
+  ok((await stage().innerText()).includes('tri6'), 'inspection mesh loaded')
+  await page.locator('.menu').getByText('Solve').click()
+  await page.locator('.live').filter({ hasText: 'solving' }).waitFor({ timeout: 120000 })
+  await page.locator('.menu').getByText('Stop job').click()
+  await waitStatus('cancelled', 120000)
+  ok(true, 'confirmed real solver cancellation')
+  await page.locator('.menu').getByText('Solve').click()
+  await page.locator('.live').filter({ hasText: 'solving' }).waitFor({ timeout: 120000 })
+  await shot('running')
+  await input().fill('22[')
+  await wait(600)
+  await page.reload()
+  await input().waitFor()
+  await page.locator('.live').waitFor()
+  ok((await input().inputValue()) === '22[', 'live attempt and draft after reload')
+  await input().press('Escape')
+  await waitStatus('completed', 480000)
+  ok((await page.locator('.jobs tbody tr').count()) === 3, 'one mesh, one cancelled, one solved')
+  await button('Open result').click()
+  await page.locator('.legend').waitFor()
+  const download = page.waitForEvent('download')
+  await button('Evidence').click()
+  const file = await download
+  const evidence = JSON.parse(readFileSync(await file.path()))
+  results.evidence = evidence
+  ok(
+    evidence.source.revision === 3 &&
+      evidence.verification === 'pass' &&
+      evidence.convergence === 'converged' &&
+      evidence.physical_validation === 'unknown' &&
+      evidence.source.quantity.dtype === 'float64',
+    'P2 protocol 1 supported on revision 3',
+  )
+  await button('Volume mean').click()
+  await text(String(evidence.values.volume_mean)).waitFor()
+  ok(
+    evidence.values.nodal_mean !== evidence.values.volume_mean,
+    'volume evaluation agrees with pinned evidence',
+  )
+  const copy = page.waitForEvent('download')
+  await button('Save copy').click()
+  const exported = await publishDownload(await copy, workspace)
+  ok(readFileSync(exported).subarray(0, 2).toString() === 'PK', 'persistent model-only download')
+  await page.locator('.data').evaluate((el) => (el.scrollTop = 0))
+  await shot('temperature')
+  await page.close()
+  host.close()
+  await once(host.child, 'exit')
+  host = await start([workspace])
+  await open()
+  await button('Studies').click()
+  await button('Open result').click()
+  await page.locator('.legend').waitFor()
+  ok(
+    (await stage().innerText()).includes(evidence.source.run.slice(0, 8)),
+    'same project and sealed run after process reopen',
+  )
+}
+function stats(values) {
+  const samples = [...values].sort((a, b) => a - b)
+  return {
+    n: samples.length,
+    p50: samples[Math.ceil(samples.length * 0.5) - 1],
+    p95: samples[Math.ceil(samples.length * 0.95) - 1],
+    samples: values,
+  }
+}
+async function frameAfter(action) {
+  const draw = await canvas().getAttribute('data-draws')
+  const t = performance.now()
+  await action()
+  await page.waitForFunction(
+    (n) => Number(document.querySelector('canvas').dataset.draws) > Number(n),
+    draw,
+  )
+  await page.evaluate(
+    () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))),
+  )
+  return performance.now() - t
+}
+async function graphics() {
+  await ready()
+  results.metrics.firstViewMs = await page.evaluate(() => performance.now())
+  await button('Graphics diagnostics').click()
+  results.graphics = await page.locator('.gfx').innerText()
+  await button('Graphics diagnostics').click()
+  await memory('CAD')
+  const cdp = await browser.newBrowserCDPSession()
+  const { gpu } = await cdp.send('SystemInfo.getInfo')
+  results.gpu = {
+    devices: gpu.devices.map(({ vendorId, deviceId, driverVersion }) => ({
+      vendorId,
+      deviceId,
+      driverVersion,
+    })),
+    webgl: gpu.featureStatus.webgl,
+    webgl2: gpu.featureStatus.webgl2,
+  }
+  await cdp.detach()
+  const timing = [],
+    picks = []
+  await input().focus()
+  const paint = await page.evaluate(async () => {
+    const a = [],
+      input = document.getElementById('field-Vtot')
+    for (let i = 0; i < 20; i++) {
+      const t = performance.now()
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(input, '21[' + i)
+      input.dispatchEvent(new Event('input', { bubbles: true }))
+      await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => done())))
+      a.push(performance.now() - t)
+    }
+    return a
+  })
+  results.metrics.inputTwoFramesMs = stats(paint)
+  const grip = await page.locator('.divider').first().boundingBox()
+  await page.mouse.move(grip.x + 2, grip.y + 15)
+  await page.mouse.down()
+  await page.mouse.move(grip.x + 24, grip.y + 15)
+  await page.mouse.up()
+  ok(
+    await input().evaluate((el) => document.activeElement === el),
+    'editor focus retained across pointer resize',
+  )
+  await input().press('Escape')
+  await button('Contacts').click()
+  await button('Face 43').waitFor()
+  await wait(600)
+  const expected = await page.locator('.contacts button').allTextContents()
+  async function contacts() {
+    assert.equal(expected.length, 3)
+    for (let i = 0; i < 3; i++) {
+      const disk = JSON.parse(await canvas().getAttribute('data-disk'))[i]
+      const r = await canvas().boundingBox()
+      const target = expected[i].split(' ')[1]
+      const start = performance.now()
+      await page.mouse.click(r.x + disk[0] * r.width, r.y + disk[1] * r.height)
+      await page
+        .locator('.viewfoot span')
+        .filter({ hasText: new RegExp('Boundary ' + target + '$') })
+        .waitFor({ timeout: 8000 })
+      picks.push(performance.now() - start)
+      ok(true, 'picked native disk ' + target + ' on ' + (await stage().innerText()).split('\n')[0])
+    }
+  }
+  await contacts()
+  await button('Inspect contact').click()
+  await shot('contact-' + profile)
+  await page.getByLabel('Move 3D View', { exact: true }).selectOption('float')
+  await wait(1200)
+  await contacts()
+  await button('Panels').click()
+  await button('Reset').click()
+  await button('Close').click()
+  await wait(1000)
+  await button('Parameters').click()
+  await button('Studies').click()
+  await button('Open result').first().click()
+  await page.locator('.legend').waitFor()
+  await wait(700)
+  await memory('temperature')
+  await contacts()
+  for (let i = 0; i < 20; i++)
+    timing.push(await frameAfter(() => canvas().press(i < 10 ? 'ArrowRight' : 'ArrowLeft')))
+  results.metrics.keysThroughTwoFramesMs = stats(timing)
+  results.metrics.diskToSelectionMs = stats(picks)
+  await frameAfter(() => canvas().press('Shift+ArrowUp'))
+  await frameAfter(() => page.getByTitle('Switch projection').click())
+  const state = JSON.parse(await canvas().getAttribute('data-camera'))
+  ok(!state.parallel, 'perspective camera after orbit and pan')
+  await frameAfter(() => page.getByTitle('Switch projection').click())
+  await frameAfter(() => button('Iso').click())
+  const download = page.waitForEvent('download')
+  await button('Save viewport PNG without overlays').click()
+  const png = await download
+  await png.saveAs(out('viewport-' + profile + '.png'))
+  ok(readFileSync(out('viewport-' + profile + '.png')).length > 10000, 'VTK PNG contains image data')
+  if (profile === 'graphics') {
+    for (let i = 0; i < 10; i++) {
+      await button('Current CAD').click()
+      await page.locator('.caption').filter({ hasText: 'CAD' }).waitFor()
+      await button('Studies').click()
+      await button('Open result').first().click()
+      await page.locator('.legend').waitFor()
+      if (i === 4 || i === 9) await memory('swaps ' + (i + 1) * 2)
+    }
+    ok(await page.evaluate(() => window.workerLog.length === 1), 'single worker across 20 scene swaps')
+  }
+  const camera = await canvas().getAttribute('data-camera')
+  await page.evaluate(() => window.workerLog[0].postMessage({ lose: true }))
+  await text('Graphics unavailable').waitFor()
+  ok(await page.locator('div.results').isVisible(), 'numerical results during real WEBGL_lose_context')
+  await shot('lost-' + profile)
+  await button('Rebuild view').click()
+  await ready()
+  ok((await canvas().getAttribute('data-camera')) === camera, 'camera restored after worker replacement')
+  await page.setViewportSize({ width: 760, height: 680 })
+  await button('Properties').click()
+  await button('Parameters').click()
+  await input().fill('23[')
+  await button('3D View').click()
+  await wait(900)
+  await shot('narrow-' + profile)
+  await button('Properties').click()
+  ok((await input().inputValue()) === '23[', 'narrow tabs preserve editor')
+}
+async function concurrent() {
+  await ready()
+  await input().fill('25[')
+  const first = page
+  await open()
+  await preview('21[mV]')
+  await commit()
+  page = first
+  await text('Project advanced').waitFor({ timeout: 18000 })
+  ok(
+    (await input().inputValue()) === '25[' &&
+      (await input().evaluate((el) => document.activeElement === el)),
+    'concurrent update preserves selection, focus and draft',
+  )
+  await button('Refresh').click()
+  await text('Draft from another revision').waitFor()
+  ok((await input().inputValue()) === '25[', 'explicit refresh retains stale draft')
+  await button('Review against r2').click()
+  await preview('22[mV]')
+  ok(await text('Review · r2').isVisible(), 'explicit re-preview on new revision')
+}
+
+try {
+  host = await start([workspace])
+  browser = await chromium.launch({ headless: false, chromiumSandbox: true, args })
+  results.chromium = browser.version()
+  await open()
+  if (profile === 'workflow') await workflow()
+  else if (profile === 'failure' || profile === 'default') {
+    await page.locator('.cover b,.caption b').first().waitFor({ timeout: 65000 })
+    results.display = await page.locator('.stage').innerText()
+    if (profile === 'failure')
+      ok(results.display.includes('Graphics unavailable'), 'missing Wasm visibly refused')
+    await preview('21[mV]')
+    ok(
+      await button('Commit revision').isEnabled(),
+      'manual preview available with graphics status recorded',
+    )
+    await shot(profile)
+  } else if (profile === 'concurrent') await concurrent()
+  else await graphics()
+  ok(
+    !results.errors.length && !results.external.length,
+    'no page errors, CSP violations or external page requests',
+  )
+  results.completed = true
+} catch (e) {
+  console.error(e)
+  if (page && !page.isClosed()) await shot('failure-' + profile).catch(() => {})
+  process.exitCode = 1
+} finally {
+  save()
+  host?.close()
+  await browser?.close()
+}

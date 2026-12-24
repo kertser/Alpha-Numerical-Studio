@@ -1,0 +1,79 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { createHash } from 'node:crypto'
+import { readScene } from './scene.ts'
+
+// Tiny transport fault fixture only. Scientific values are tested with native Elmer.
+const ref = { project: 'p', revision: 3, run: 'r', artifact: 'a' }
+const source = {
+  ...ref,
+  mesh_hash: 'mesh',
+  input_hash: 'input',
+  attempt: 'attempt',
+  study: 'study',
+  field_hash: 'field',
+  quantity: {
+    field: 'T',
+    association: 'point',
+    frame: 0,
+    configuration: 'undeformed',
+    unit: 'K',
+    step: 0,
+    components: 1,
+    study: 'stationary',
+    dtype: 'float64',
+    selection: 'all domains',
+  },
+}
+const layer = { ...ref, source }
+function packet(meta = {}, index = 2) {
+  const bytes = Buffer.concat([
+    Buffer.from(new Float64Array([0, 0, 0, 1, 0, 0, 0, 1, 0, 300, 301, 302]).buffer),
+    Buffer.from(new Int32Array([0, 1, index, 43, 0, 1]).buffer),
+  ])
+  const header = Buffer.from(
+    JSON.stringify({
+      ...layer,
+      world: 'm',
+      points: 3,
+      triangles: 1,
+      lines: 1,
+      owners: { 43: 'owner' },
+      version: 1,
+      hash: createHash('sha256').update(bytes).digest('hex'),
+      ...meta,
+    }),
+  )
+  const size = Buffer.alloc(4)
+  size.writeUInt32LE(header.length)
+  return Uint8Array.from(Buffer.concat([size, header, bytes])).buffer
+}
+test('preserves Float64 and checks byte counts, hash and connectivity', async () => {
+  const s = await readScene(packet(), layer)
+  assert.ok(s.xyz instanceof Float64Array && s.temp instanceof Float64Array)
+  assert.deepEqual([...s.faces], [43])
+  const bad = packet()
+  new Uint8Array(bad)[bad.byteLength - 1] ^= 1
+  await assert.rejects(readScene(bad, layer), /Damaged/)
+  await assert.rejects(readScene(packet({ points: 10 }), layer), /Damaged/)
+  await assert.rejects(readScene(packet({}, 3), layer), /connectivity/)
+})
+test('rejects mismatched scientific identities and quantities', async () => {
+  await assert.rejects(readScene(packet({ revision: 4 }), layer), /identity/)
+  for (const change of [
+    { unit: 'm' },
+    { association: 'cell' },
+    { frame: 1 },
+    { step: 2 },
+    { components: 2 },
+  ]) {
+    const modified = { ...source, quantity: { ...source.quantity, ...change } }
+    await assert.rejects(readScene(packet({ source: modified }), layer), /Field source mismatch/)
+  }
+  for (const change of [{ mesh_hash: 'x' }, { input_hash: 'x' }, { attempt: 'x' }, { study: 'x' }]) {
+    await assert.rejects(
+      readScene(packet({ source: { ...source, ...change } }), layer),
+      /Field source mismatch/,
+    )
+  }
+})
