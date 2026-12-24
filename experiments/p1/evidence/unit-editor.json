@@ -1,0 +1,28 @@
+[
+  {
+    "input": "2[m]",
+    "generic": [
+      true,
+      "Unit: unit [m] deduced, [K] expected (the SI value is used as it is)\n2[m]\n= 2 K (SI)"
+    ],
+    "quantity": [
+      false,
+      "Unit: unit [m] deduced, [K] expected\n2[m]\n= 2 K (SI)"
+    ],
+    "warn": false,
+    "blocking": true
+  },
+  {
+    "input": "310[K]",
+    "generic": [
+      true,
+      "310[K]\n= 310 K (SI)"
+    ],
+    "quantity": [
+      true,
+      "310[K]\n= 310 K (SI)"
+    ],
+    "warn": false,
+    "blocking": false
+  }
+]

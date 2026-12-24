@@ -1,0 +1,88 @@
+{
+  "profile": "hw",
+  "args": [
+    "--enable-gpu",
+    "--use-angle=gl"
+  ],
+  "errors": [
+    "2026-12-24 01:38:12.647 (  15.120s) [          B309A4]   vtkShaderProgram.cxx:1284   ERR| vtkShaderProgram (0xf4c990): 1: #version 300 es",
+    "2: #ifndef GL_ES",
+    "3: #define highp",
+    "4: #define mediump",
+    "5: #define lowp",
+    "6: #else",
+    "7: #define texelFetchBuffer(a,b) texelFetch(a, Get2DIndexFrom1DIndex(b, textureSize(a, 0)), 0)",
+    "8: #endif // GL_ES",
+    "9: #define attribute in",
+    "10: #define varying out",
+    "11: ivec2 Get2DIndexFrom1DIndex(int idx, ivec2 texSize)",
+    "12: {",
+    "13:   int w = texSize.x;",
+    "14:   int i = idx % w;",
+    "15:   int j = (idx - i) / texSize.x;",
+    "16:   return ivec2(i, j);"
+  ],
+  "warnings": [
+    "No available adapters.",
+    "WebGL: CONTEXT_LOST_WEBGL: loseContext: context lost"
+  ],
+  "external": [],
+  "rss": [
+    {
+      "label": "empty",
+      "KiB": {
+        "browser": 232376,
+        "renderer": 327292,
+        "GPU": 145568,
+        "network.mojom.NetworkService": 107544,
+        "storage.mojom.StorageService": 55228
+      }
+    },
+    {
+      "label": "first",
+      "KiB": {
+        "browser": 246976,
+        "renderer": 757052,
+        "network.mojom.NetworkService": 122180,
+        "storage.mojom.StorageService": 57420,
+        "GPU": 176296
+      }
+    }
+  ],
+  "tests": [
+    "bare origin refused",
+    "foreign origin refused",
+    "no command route",
+    "saved table available without graphics"
+  ],
+  "version": "161.0.8219.4",
+  "cold": {
+    "stats": {
+      "dpr": 1,
+      "js": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/161.0.0.0 Safari/537.36",
+      "loads": [
+        {
+          "index": 0,
+          "fetchHash": 50.59999990463257,
+          "copyBuild": 87.90000009536743,
+          "display": 14895.899999856949,
+          "heap": 20185088,
+          "total": 15034.399999856949
+        }
+      ],
+      "filters": [],
+      "cacheHits": 0,
+      "gpu": null,
+      "runtimeMs": 1543.7999999523163,
+      "window": "vtkWebAssemblyOpenGLRenderWindow",
+      "viewport": [
+        850,
+        676
+      ],
+      "gl": "WebGL 2.0 ()",
+      "renderer": ""
+    },
+    "ms": 17384.299999952316,
+    "unavailable": true
+  }
+}

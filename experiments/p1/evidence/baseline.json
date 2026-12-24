@@ -1,0 +1,3278 @@
+{
+  "source": "bf00a80ca9c37d7c642ff60b96518cc51c53bcb2",
+  "date": "2026-12-24",
+  "machine": {
+    "os": "Linux Mint 22.3",
+    "cpu": "Intel Xeon E5620 @ 2.40 GHz",
+    "online": 4,
+    "memory": "23 GiB",
+    "graphics": "NVIDIA GeForce GT 730 (NV106), nouveau, Mesa 25.2.8",
+    "node": "22.23.5",
+    "playwright": "1.66.1",
+    "vtk-wasm": "3.0.6"
+  },
+  "wheel": {
+    "wheel": "alpha_numerical_studio-0.1.0.dev0-py3-none-any.whl",
+    "bytes": 813239,
+    "sha256": "5dd9f4f4d1e25f510bce3521e1644a731bab1cbef1a274e41256bbd9ee45bad7",
+    "importAndHelp": true
+  },
+  "identity": "passed on tracked R0 (30 reviewed files) and wheel (11 reviewed files)",
+  "capabilityLedger": {
+    "evidenceIssues": [],
+    "generatedPageDiff": [
+      "-:description: Versioned capability ledger for Alpha-Numerical Studio physics interfaces, formulations, studies, and backends.",
+      "+:description: Versioned capability ledger for Studio physics interfaces, formulations, studies, and backends."
+    ]
+  },
+  "suites": {
+    "core": {
+      "solvers": {},
+      "pytest_exit": 0,
+      "cases": [
+        {
+          "class": "tests.test_core",
+          "name": "test_unit_expressions[10[mm]-0.01]",
+          "seconds": 0.003,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.test_core",
+          "name": "test_unit_expressions[20[degC]-293.15]",
+          "seconds": 0.001,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.test_core",
+          "name": "test_unit_expressions[1[kW]/2[m^2]-500.0]",
+          "seconds": 0.001,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.test_core",
+          "name": "test_unit_expressions[2[bar]-200000.0]",
+          "seconds": 0.001,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.test_core",
+          "name": "test_unit_expressions[sqrt(16)*pi-12.566370614359172]",
+          "seconds": 0.001,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.test_core",
+          "name": "test_unit_expressions[3^2-9.0]",
+          "seconds": 0.001,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.test_core",
+          "name": "test_unit_expressions[1[MPa]-1000000.0]",
+          "seconds": 0.001,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.test_core",
+          "name": "test_unit_expressions[30[deg]-0.5235987755982988]",
+          "seconds": 0.001,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.test_core",
+          "name": "test_compound_units_and_parameters",
+          "seconds": 0.001,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.test_core",
+          "name": "test_matc_translation",
+          "seconds": 0.001,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.test_core",
+          "name": "test_parse_list",
+          "seconds": 0.001,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.test_core",
+          "name": "test_geometry_numbering_and_selection",
+          "seconds": 0.022,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.test_core",
+          "name": "test_mesh_and_elmer_writer",
+          "seconds": 0.157,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.test_core",
+          "name": "test_sif_generation_rules",
+          "seconds": 0.042,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.test_core",
+          "name": "test_default_boundary_features_skip_interior",
+          "seconds": 0.008,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.test_core",
+          "name": "test_missing_material_is_reported",
+          "seconds": 0.011,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.test_core",
+          "name": "test_project_roundtrip",
+          "seconds": 0.004,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.test_core",
+          "name": "test_examples_build_and_generate_sif[busbar]",
+          "seconds": 0.109,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.test_core",
+          "name": "test_examples_build_and_generate_sif[heat_sink]",
+          "seconds": 0.117,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.test_core",
+          "name": "test_examples_build_and_generate_sif[cantilever]",
+          "seconds": 0.012,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.test_core",
+          "name": "test_examples_build_and_generate_sif[flow_cylinder]",
+          "seconds": 0.017,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.test_core",
+          "name": "test_examples_build_and_generate_sif[particle_cylinder]",
+          "seconds": 0.032,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.test_core",
+          "name": "test_examples_build_and_generate_sif[capacitor]",
+          "seconds": 0.02,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.test_core",
+          "name": "test_examples_build_and_generate_sif[capacitance_matrix]",
+          "seconds": 0.493,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.test_core",
+          "name": "test_examples_build_and_generate_sif[coil]",
+          "seconds": 0.045,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.test_core",
+          "name": "test_examples_build_and_generate_sif[sphere]",
+          "seconds": 0.01,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.test_core",
+          "name": "test_examples_build_and_generate_sif[loudspeaker]",
+          "seconds": 0.079,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.test_core",
+          "name": "test_examples_build_and_generate_sif[scatterer]",
+          "seconds": 0.076,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.test_core",
+          "name": "test_coordinates_with_units_follow_the_geometry_unit",
+          "seconds": 0.002,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.test_core",
+          "name": "test_named_selection_is_never_all",
+          "seconds": 0.001,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.test_asset_integrity",
+          "name": "test_asset_digest_verified_on_load",
+          "seconds": 0.018,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.test_asset_integrity",
+          "name": "test_clean_asset_loads_without_problems",
+          "seconds": 0.006,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.test_asset_integrity",
+          "name": "test_changed_live_original_is_reported",
+          "seconds": 0.007,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.test_asset_integrity",
+          "name": "test_corrupt_asset_produces_load_problem",
+          "seconds": 0.005,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.test_asset_integrity",
+          "name": "test_solutions_current_clean_asset",
+          "seconds": 0.005,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.test_asset_integrity",
+          "name": "test_solutions_current_tampered_asset",
+          "seconds": 0.016,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.test_asset_integrity",
+          "name": "test_solutions_current_changed_live_original",
+          "seconds": 0.005,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.test_asset_integrity",
+          "name": "test_solutions_current_missing_asset",
+          "seconds": 0.009,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.test_asset_integrity",
+          "name": "test_solutions_current_no_digest_archive",
+          "seconds": 0.005,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.test_asset_integrity",
+          "name": "test_no_digest_archive_still_relinks_to_embedded_when_original_missing",
+          "seconds": 0.005,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.test_alpha_migration",
+          "name": "test_separate_application_paths",
+          "seconds": 0.002,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.test_alpha_migration",
+          "name": "test_copy_library_captures_sqlite_wal_and_leaves_original",
+          "seconds": 0.07,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.test_alpha_migration",
+          "name": "test_migration_failure_leaves_no_partial_library",
+          "seconds": 0.012,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.test_alpha_migration",
+          "name": "test_context_help_links_to_new_source_and_preserves_rendered_site_paths",
+          "seconds": 0.001,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.test_alpha_migration",
+          "name": "test_offline_help_selects_matching_version_and_exact_field",
+          "seconds": 0.013,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.test_alpha_migration",
+          "name": "test_frozen_help_requires_matching_build_revision",
+          "seconds": 0.022,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.test_alpha_migration",
+          "name": "test_desktop_help_uses_focused_parameter_with_offline_manual",
+          "seconds": 2.639,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.test_alpha_migration",
+          "name": "test_legacy_environment",
+          "seconds": 0.001,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.test_recent_projects",
+          "name": "test_old_settings_and_compact_menu",
+          "seconds": 2.206,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.test_recent_projects",
+          "name": "test_temporary_environment_preserves_regular_history[False]",
+          "seconds": 1.502,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.test_recent_projects",
+          "name": "test_temporary_environment_preserves_regular_history[True]",
+          "seconds": 1.638,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.test_recent_projects",
+          "name": "test_open_save_restart_and_clear",
+          "seconds": 8.273,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.test_recent_projects",
+          "name": "test_disconnected_project_can_be_opened_after_reconnect",
+          "seconds": 3.554,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.test_recent_projects",
+          "name": "test_history_is_bounded_and_inaccessible_projects_do_not_prompt",
+          "seconds": 8.527,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.test_solvers",
+          "name": "test_every_pin_is_complete",
+          "seconds": 0.001,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.test_solvers",
+          "name": "test_install_from_bundle_writes_marker",
+          "seconds": 0.421,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.test_solvers",
+          "name": "test_tampered_bundle_is_refused",
+          "seconds": 0.19,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.test_solvers",
+          "name": "test_new_pin_is_not_mistaken_for_the_old_install",
+          "seconds": 0.432,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.test_solvers",
+          "name": "test_archive_leaving_the_folder_is_refused",
+          "seconds": 0.214,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.test_solvers",
+          "name": "test_no_bundle_and_no_download_is_a_clear_error",
+          "seconds": 0.003,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.test_solvers",
+          "name": "test_download_is_checked",
+          "seconds": 0.802,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.test_solvers",
+          "name": "test_old_glibc_is_reported",
+          "seconds": 0.001,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.test_solvers",
+          "name": "test_find_elmer_prefers_setting_then_elmer_home_then_own",
+          "seconds": 0.398,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.test_solvers",
+          "name": "test_offline_never_downloads",
+          "seconds": 0.004,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.test_solvers",
+          "name": "test_explicit_preference_validation_does_not_accept_fallback",
+          "seconds": 0.002,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.test_solver_manager",
+          "name": "test_discovery_reads_multiple_hosts_without_creating_data",
+          "seconds": 0.012,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.test_solver_manager",
+          "name": "test_offline_side_by_side_and_rollback",
+          "seconds": 1.858,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.test_solver_manager",
+          "name": "test_cancel_and_recover_preserve_unowned_data",
+          "seconds": 0.114,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.test_solver_manager",
+          "name": "test_nonportable_zip_members_are_rejected[..//outside]",
+          "seconds": 0.012,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.test_solver_manager",
+          "name": "test_nonportable_zip_members_are_rejected[C:/target]",
+          "seconds": 0.002,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.test_solver_manager",
+          "name": "test_nonportable_zip_members_are_rejected[NUL.txt]",
+          "seconds": 0.002,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.test_solver_manager",
+          "name": "test_nonportable_zip_members_are_rejected[root/file:stream]",
+          "seconds": 0.002,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.test_solver_manager",
+          "name": "test_nonportable_zip_members_are_rejected[root\\\\..\\\\outside]",
+          "seconds": 0.002,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.test_solver_manager",
+          "name": "test_tar_rejects_links_even_without_tarfile_data_filter",
+          "seconds": 0.002,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.test_solver_manager",
+          "name": "test_processes_share_the_same_install_transaction",
+          "seconds": 0.784,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.test_solver_manager",
+          "name": "test_process_exit_releases_lock_and_retry_recovers",
+          "seconds": 0.791,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.test_solver_manager",
+          "name": "test_mpi_family_mismatch_has_actionable_diagnostic",
+          "seconds": 0.008,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.test_solver_manager",
+          "name": "test_corrupt_profile_store_is_preserved",
+          "seconds": 0.003,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.test_solver_manager",
+          "name": "test_qt_manager_lists_synthetic_inventory",
+          "seconds": 0.046,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.test_solver_profile_sessions",
+          "name": "test_cross_process_activation_unavailable_and_rollback",
+          "seconds": 0.973,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.test_solver_profile_sessions",
+          "name": "test_explicit_elmer_path_observes_active_mpi_and_not_elmer_profile_override",
+          "seconds": 0.787,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.test_solver_profile_sessions",
+          "name": "test_desktop_queued_job_resolves_then_keeps_its_binding[elmer]",
+          "seconds": 2.714,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.test_solver_profile_sessions",
+          "name": "test_desktop_queued_job_resolves_then_keeps_its_binding[openfoam]",
+          "seconds": 3.775,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.test_solver_profile_sessions",
+          "name": "test_profile_publication_retries_windows_sharing_violation",
+          "seconds": 0.206,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.test_updates",
+          "name": "test_real_upgrade_and_rollback_preserve_user_data[linux-appimage]",
+          "seconds": 2.804,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.test_updates",
+          "name": "test_real_upgrade_and_rollback_preserve_user_data[python-runtime]",
+          "seconds": 27.032,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.test_updates",
+          "name": "test_release_identity_channel_expiry_and_compatibility",
+          "seconds": 0.858,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.test_updates",
+          "name": "test_root_rotation_and_interrupted_cache_pointer",
+          "seconds": 0.428,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.test_updates",
+          "name": "test_cancellation_corruption_and_owned_recovery",
+          "seconds": 0.832,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.test_updates",
+          "name": "test_cross_process_activity_and_transactional_activation",
+          "seconds": 1.394,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.test_updates",
+          "name": "test_failed_candidate_health_never_changes_pointer",
+          "seconds": 0.731,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.test_updates",
+          "name": "test_library_lifecycle_requires_distributable_data_and_safe_paths",
+          "seconds": 1.393,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.test_updates",
+          "name": "test_managed_elmer_update_keeps_profiles_and_installs_side_by_side",
+          "seconds": 0.161,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.test_updates",
+          "name": "test_two_processes_stage_the_same_release",
+          "seconds": 0.972,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.test_updates",
+          "name": "test_original_launch_bypasses_bad_pointer_for_one_session",
+          "seconds": 0.416,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.test_updates",
+          "name": "test_phase2_python_slot_rollback",
+          "seconds": 23.446,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.test_optical_exposure",
+          "name": "test_independent_3d_mesh_exposure_no_narrow_region_skipping",
+          "seconds": 3.38,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.test_optical_exposure",
+          "name": "test_segment_exposure_outside_and_spectral_action_weights",
+          "seconds": 0.066,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.test_particles",
+          "name": "test_parquet_export_round_trip",
+          "seconds": 0.34,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.test_optics",
+          "name": "test_beer_lambert_volume_estimator_zero_absorption[0]",
+          "seconds": 0.249,
+          "status": "passed",
+          "detail": null,
+          "measurements": [
+            {
+              "name": "transmitted optical power",
+              "unit": "W",
+              "parameters": {
+                "absorption_m_inverse": 0,
+                "source_W": 3,
+                "length_m": 1,
+                "slabs": 8,
+                "packets": 16000,
+                "batches": 16
+              },
+              "observed": 3.000000000000002,
+              "reference": 3.0,
+              "absolute_error": 2.220446049250313e-15,
+              "relative_tolerance": 0.0,
+              "absolute_tolerance": 2e-08,
+              "within_tolerance": true
+            },
+            {
+              "name": "optical power closure residual",
+              "unit": "W",
+              "parameters": {
+                "absorption_m_inverse": 0,
+                "source_W": 3,
+                "length_m": 1,
+                "slabs": 8,
+                "packets": 16000,
+                "batches": 16
+              },
+              "observed": 0.0,
+              "reference": 0.0,
+              "absolute_error": 0.0,
+              "relative_tolerance": 0.0,
+              "absolute_tolerance": 1e-11,
+              "within_tolerance": true
+            }
+          ]
+        },
+        {
+          "class": "tests.test_optics",
+          "name": "test_beer_lambert_volume_estimator_zero_absorption[1e-10]",
+          "seconds": 0.236,
+          "status": "passed",
+          "detail": null,
+          "measurements": [
+            {
+              "name": "transmitted optical power",
+              "unit": "W",
+              "parameters": {
+                "absorption_m_inverse": 1e-10,
+                "source_W": 3,
+                "length_m": 1,
+                "slabs": 8,
+                "packets": 16000,
+                "batches": 16
+              },
+              "observed": 2.9999999996999445,
+              "reference": 2.9999999997,
+              "absolute_error": 5.551115123125783e-14,
+              "relative_tolerance": 0.0,
+              "absolute_tolerance": 2e-08,
+              "within_tolerance": true
+            },
+            {
+              "name": "optical power closure residual",
+              "unit": "W",
+              "parameters": {
+                "absorption_m_inverse": 1e-10,
+                "source_W": 3,
+                "length_m": 1,
+                "slabs": 8,
+                "packets": 16000,
+                "batches": 16
+              },
+              "observed": 5.773159728050814e-14,
+              "reference": 0.0,
+              "absolute_error": 5.773159728050814e-14,
+              "relative_tolerance": 0.0,
+              "absolute_tolerance": 1e-11,
+              "within_tolerance": true
+            }
+          ]
+        },
+        {
+          "class": "tests.test_optics",
+          "name": "test_beer_lambert_volume_estimator_zero_absorption[0.7]",
+          "seconds": 0.236,
+          "status": "passed",
+          "detail": null,
+          "measurements": [
+            {
+              "name": "transmitted optical power",
+              "unit": "W",
+              "parameters": {
+                "absorption_m_inverse": 0.7,
+                "source_W": 3,
+                "length_m": 1,
+                "slabs": 8,
+                "packets": 16000,
+                "batches": 16
+              },
+              "observed": 1.4897559114785262,
+              "reference": 1.4897559113742287,
+              "absolute_error": 1.0429745955775616e-10,
+              "relative_tolerance": 0.0,
+              "absolute_tolerance": 2e-08,
+              "within_tolerance": true
+            },
+            {
+              "name": "optical power closure residual",
+              "unit": "W",
+              "parameters": {
+                "absorption_m_inverse": 0.7,
+                "source_W": 3,
+                "length_m": 1,
+                "slabs": 8,
+                "packets": 16000,
+                "batches": 16
+              },
+              "observed": -1.3766765505351941e-14,
+              "reference": 0.0,
+              "absolute_error": 1.3766765505351941e-14,
+              "relative_tolerance": 0.0,
+              "absolute_tolerance": 1e-11,
+              "within_tolerance": true
+            }
+          ]
+        },
+        {
+          "class": "tests.test_optics",
+          "name": "test_beer_lambert_volume_estimator_zero_absorption[40]",
+          "seconds": 0.233,
+          "status": "passed",
+          "detail": null,
+          "measurements": [
+            {
+              "name": "transmitted optical power",
+              "unit": "W",
+              "parameters": {
+                "absorption_m_inverse": 40,
+                "source_W": 3,
+                "length_m": 1,
+                "slabs": 8,
+                "packets": 16000,
+                "batches": 16
+              },
+              "observed": 1.2745062816854847e-17,
+              "reference": 1.2745062765874767e-17,
+              "absolute_error": 5.098008053312549e-26,
+              "relative_tolerance": 0.0,
+              "absolute_tolerance": 2e-08,
+              "within_tolerance": true
+            },
+            {
+              "name": "optical power closure residual",
+              "unit": "W",
+              "parameters": {
+                "absorption_m_inverse": 40,
+                "source_W": 3,
+                "length_m": 1,
+                "slabs": 8,
+                "packets": 16000,
+                "batches": 16
+              },
+              "observed": 3.68594044175552e-14,
+              "reference": 0.0,
+              "absolute_error": 3.68594044175552e-14,
+              "relative_tolerance": 0.0,
+              "absolute_tolerance": 1e-11,
+              "within_tolerance": true
+            }
+          ]
+        },
+        {
+          "class": "tests.test_optics",
+          "name": "test_spectral_heterogeneity_and_surface_accounting",
+          "seconds": 0.387,
+          "status": "passed",
+          "detail": null,
+          "measurements": [
+            {
+              "name": "escaped spectral power",
+              "unit": "W",
+              "parameters": {
+                "wavelengths_nm": [
+                  200,
+                  300
+                ],
+                "sources_W": [
+                  2,
+                  3
+                ],
+                "absorbing_length_m": 0.5,
+                "absorption_m_inverse": [
+                  1,
+                  2
+                ],
+                "surface_absorptance": 0.25,
+                "packets": 16000
+              },
+              "observed": 1.7375247322047007,
+              "reference": 1.7375247322046954,
+              "absolute_error": 5.329070518200751e-15,
+              "relative_tolerance": 0.0,
+              "absolute_tolerance": 1e-08,
+              "within_tolerance": true
+            },
+            {
+              "name": "surface absorbed power",
+              "unit": "W",
+              "parameters": {
+                "wavelengths_nm": [
+                  200,
+                  300
+                ],
+                "sources_W": [
+                  2,
+                  3
+                ],
+                "absorbing_length_m": 0.5,
+                "absorption_m_inverse": [
+                  1,
+                  2
+                ],
+                "surface_absorptance": 0.25,
+                "packets": 16000
+              },
+              "observed": 0.5791749107348962,
+              "reference": 0.5791749107348985,
+              "absolute_error": 2.220446049250313e-15,
+              "relative_tolerance": 0.0,
+              "absolute_tolerance": 1e-08,
+              "within_tolerance": true
+            }
+          ]
+        },
+        {
+          "class": "tests.test_optical_dose",
+          "name": "test_lagrangian_multiband_stationary_narrow_and_partial",
+          "seconds": 0.116,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.test_optical_dose",
+          "name": "test_weighted_distribution_and_explicit_excluded_bins",
+          "seconds": 0.003,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.test_optical_dose",
+          "name": "test_outlet_reports_use_the_saved_weights_and_own_denominators",
+          "seconds": 0.052,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.test_optical_dose",
+          "name": "test_static_surface_and_correlated_mean_batch_uncertainty",
+          "seconds": 0.057,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.test_optical_dose",
+          "name": "test_real_optical_sweep_retroactive_gui_independent_archive",
+          "seconds": 1.256,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.test_ci_wiring",
+          "name": "test_workflows_keep_untrusted_code_on_hosted_read_only_runners",
+          "seconds": 0.029,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.test_ci_wiring",
+          "name": "test_verification_matrix_uses_known_solvers_and_existing_tests",
+          "seconds": 0.012,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.test_ci_wiring",
+          "name": "test_packaging_runs_only_on_trusted_refs_and_uploads_review_evidence",
+          "seconds": 0.238,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        }
+      ],
+      "status": "passed",
+      "count": 112
+    },
+    "transport": {
+      "solvers": {},
+      "kernel_sha256": "0e75017fc9ce3fb0d4b25ce00fc7c998628071f8ad1d2a5b9bde5fad2e2bcfa6",
+      "pytest_exit": 0,
+      "cases": [
+        {
+          "class": "tests.test_particles",
+          "name": "test_uniform_exit_and_scalar",
+          "seconds": 0.933,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.test_particles",
+          "name": "test_spatial_scalar",
+          "seconds": 0.136,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.test_particles",
+          "name": "test_rotation_accuracy_and_step_sensitivity",
+          "seconds": 0.841,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.test_particles",
+          "name": "test_transient_physical_time_and_zero_velocity",
+          "seconds": 0.067,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.test_particles",
+          "name": "test_internal_obstacle_cannot_be_skipped",
+          "seconds": 0.285,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.test_particles",
+          "name": "test_statuses_weights_cancellation_and_stagnation",
+          "seconds": 0.219,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.test_particles",
+          "name": "test_release_modes_schedule_and_reproducibility",
+          "seconds": 0.176,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.test_particles",
+          "name": "test_flux_weighted_inlet_statistics",
+          "seconds": 1.692,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.test_particles",
+          "name": "test_3d_uniform_and_motion_sampling",
+          "seconds": 0.038,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.test_particles",
+          "name": "test_3d_flux_release_and_quadratic_tetrahedron",
+          "seconds": 0.496,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.test_particles",
+          "name": "test_partial_cancellation_and_time_resolution",
+          "seconds": 0.195,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.test_particles",
+          "name": "test_short_tracking_intervals_and_large_absolute_time",
+          "seconds": 0.069,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.test_particles",
+          "name": "test_quadratic_poiseuille_interpolation_and_rtd",
+          "seconds": 0.115,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.test_particles",
+          "name": "test_performance_uniform_batch[1000]",
+          "seconds": 0.251,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.test_particles",
+          "name": "test_performance_uniform_batch[10000]",
+          "seconds": 2.292,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.test_particles",
+          "name": "test_fast_location_and_boundary_clearance_are_exact",
+          "seconds": 0.13,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.test_particles",
+          "name": "test_hydraulic_residence_time_matches_flux_weighted_rtd",
+          "seconds": 7.077,
+          "status": "passed",
+          "detail": null,
+          "measurements": [
+            {
+              "name": "hydraulic residence time",
+              "unit": "s",
+              "parameters": {
+                "transverse_nodes": 41
+              },
+              "observed": 0.8574490889603428,
+              "reference": 0.8571428571428572,
+              "absolute_error": 0.0003062318174855694,
+              "relative_tolerance": 0.001,
+              "absolute_tolerance": 0.0,
+              "within_tolerance": true
+            },
+            {
+              "name": "flux-weighted mean transit time",
+              "unit": "s",
+              "parameters": {
+                "particles": 1500,
+                "seed": 11,
+                "max_step_s": 0.25
+              },
+              "observed": 0.8506934362954202,
+              "reference": 0.8574490889603428,
+              "absolute_error": 0.006755652664922618,
+              "relative_tolerance": 0.025,
+              "absolute_tolerance": 0.0,
+              "within_tolerance": true
+            }
+          ]
+        },
+        {
+          "class": "tests.test_particles",
+          "name": "test_rtd_with_transit_times_one_ulp_apart",
+          "seconds": 0.088,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.test_particles",
+          "name": "test_column_export_matches_csv",
+          "seconds": 0.105,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.test_particles",
+          "name": "test_parquet_export_round_trip",
+          "seconds": 0.307,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.test_particles",
+          "name": "test_parquet_without_pyarrow_is_a_clear_error",
+          "seconds": 0.084,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.test_optics",
+          "name": "test_beer_lambert_volume_estimator_zero_absorption[0]",
+          "seconds": 0.205,
+          "status": "passed",
+          "detail": null,
+          "measurements": [
+            {
+              "name": "transmitted optical power",
+              "unit": "W",
+              "parameters": {
+                "absorption_m_inverse": 0,
+                "source_W": 3,
+                "length_m": 1,
+                "slabs": 8,
+                "packets": 16000,
+                "batches": 16
+              },
+              "observed": 3.000000000000002,
+              "reference": 3.0,
+              "absolute_error": 2.220446049250313e-15,
+              "relative_tolerance": 0.0,
+              "absolute_tolerance": 2e-08,
+              "within_tolerance": true
+            },
+            {
+              "name": "optical power closure residual",
+              "unit": "W",
+              "parameters": {
+                "absorption_m_inverse": 0,
+                "source_W": 3,
+                "length_m": 1,
+                "slabs": 8,
+                "packets": 16000,
+                "batches": 16
+              },
+              "observed": 0.0,
+              "reference": 0.0,
+              "absolute_error": 0.0,
+              "relative_tolerance": 0.0,
+              "absolute_tolerance": 1e-11,
+              "within_tolerance": true
+            }
+          ]
+        },
+        {
+          "class": "tests.test_optics",
+          "name": "test_beer_lambert_volume_estimator_zero_absorption[1e-10]",
+          "seconds": 0.226,
+          "status": "passed",
+          "detail": null,
+          "measurements": [
+            {
+              "name": "transmitted optical power",
+              "unit": "W",
+              "parameters": {
+                "absorption_m_inverse": 1e-10,
+                "source_W": 3,
+                "length_m": 1,
+                "slabs": 8,
+                "packets": 16000,
+                "batches": 16
+              },
+              "observed": 2.9999999996999445,
+              "reference": 2.9999999997,
+              "absolute_error": 5.551115123125783e-14,
+              "relative_tolerance": 0.0,
+              "absolute_tolerance": 2e-08,
+              "within_tolerance": true
+            },
+            {
+              "name": "optical power closure residual",
+              "unit": "W",
+              "parameters": {
+                "absorption_m_inverse": 1e-10,
+                "source_W": 3,
+                "length_m": 1,
+                "slabs": 8,
+                "packets": 16000,
+                "batches": 16
+              },
+              "observed": 5.773159728050814e-14,
+              "reference": 0.0,
+              "absolute_error": 5.773159728050814e-14,
+              "relative_tolerance": 0.0,
+              "absolute_tolerance": 1e-11,
+              "within_tolerance": true
+            }
+          ]
+        },
+        {
+          "class": "tests.test_optics",
+          "name": "test_beer_lambert_volume_estimator_zero_absorption[0.7]",
+          "seconds": 0.224,
+          "status": "passed",
+          "detail": null,
+          "measurements": [
+            {
+              "name": "transmitted optical power",
+              "unit": "W",
+              "parameters": {
+                "absorption_m_inverse": 0.7,
+                "source_W": 3,
+                "length_m": 1,
+                "slabs": 8,
+                "packets": 16000,
+                "batches": 16
+              },
+              "observed": 1.4897559114785262,
+              "reference": 1.4897559113742287,
+              "absolute_error": 1.0429745955775616e-10,
+              "relative_tolerance": 0.0,
+              "absolute_tolerance": 2e-08,
+              "within_tolerance": true
+            },
+            {
+              "name": "optical power closure residual",
+              "unit": "W",
+              "parameters": {
+                "absorption_m_inverse": 0.7,
+                "source_W": 3,
+                "length_m": 1,
+                "slabs": 8,
+                "packets": 16000,
+                "batches": 16
+              },
+              "observed": -1.3766765505351941e-14,
+              "reference": 0.0,
+              "absolute_error": 1.3766765505351941e-14,
+              "relative_tolerance": 0.0,
+              "absolute_tolerance": 1e-11,
+              "within_tolerance": true
+            }
+          ]
+        },
+        {
+          "class": "tests.test_optics",
+          "name": "test_beer_lambert_volume_estimator_zero_absorption[40]",
+          "seconds": 0.23,
+          "status": "passed",
+          "detail": null,
+          "measurements": [
+            {
+              "name": "transmitted optical power",
+              "unit": "W",
+              "parameters": {
+                "absorption_m_inverse": 40,
+                "source_W": 3,
+                "length_m": 1,
+                "slabs": 8,
+                "packets": 16000,
+                "batches": 16
+              },
+              "observed": 1.2745062816854847e-17,
+              "reference": 1.2745062765874767e-17,
+              "absolute_error": 5.098008053312549e-26,
+              "relative_tolerance": 0.0,
+              "absolute_tolerance": 2e-08,
+              "within_tolerance": true
+            },
+            {
+              "name": "optical power closure residual",
+              "unit": "W",
+              "parameters": {
+                "absorption_m_inverse": 40,
+                "source_W": 3,
+                "length_m": 1,
+                "slabs": 8,
+                "packets": 16000,
+                "batches": 16
+              },
+              "observed": 3.68594044175552e-14,
+              "reference": 0.0,
+              "absolute_error": 3.68594044175552e-14,
+              "relative_tolerance": 0.0,
+              "absolute_tolerance": 1e-11,
+              "within_tolerance": true
+            }
+          ]
+        },
+        {
+          "class": "tests.test_optics",
+          "name": "test_fresnel_snell_tir_and_multilayer",
+          "seconds": 0.473,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.test_optics",
+          "name": "test_scattering_mean_path_invariance[isotropic-0-0]",
+          "seconds": 0.356,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.test_optics",
+          "name": "test_scattering_mean_path_invariance[isotropic-0-8]",
+          "seconds": 0.397,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.test_optics",
+          "name": "test_scattering_mean_path_invariance[HG-0.8-12]",
+          "seconds": 0.432,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.test_optics",
+          "name": "test_scattering_mean_path_invariance[Rayleigh-0-8]",
+          "seconds": 0.411,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.test_optics",
+          "name": "test_spectral_heterogeneity_and_surface_accounting",
+          "seconds": 0.419,
+          "status": "passed",
+          "detail": null,
+          "measurements": [
+            {
+              "name": "escaped spectral power",
+              "unit": "W",
+              "parameters": {
+                "wavelengths_nm": [
+                  200,
+                  300
+                ],
+                "sources_W": [
+                  2,
+                  3
+                ],
+                "absorbing_length_m": 0.5,
+                "absorption_m_inverse": [
+                  1,
+                  2
+                ],
+                "surface_absorptance": 0.25,
+                "packets": 16000
+              },
+              "observed": 1.7375247322047007,
+              "reference": 1.7375247322046954,
+              "absolute_error": 5.329070518200751e-15,
+              "relative_tolerance": 0.0,
+              "absolute_tolerance": 1e-08,
+              "within_tolerance": true
+            },
+            {
+              "name": "surface absorbed power",
+              "unit": "W",
+              "parameters": {
+                "wavelengths_nm": [
+                  200,
+                  300
+                ],
+                "sources_W": [
+                  2,
+                  3
+                ],
+                "absorbing_length_m": 0.5,
+                "absorption_m_inverse": [
+                  1,
+                  2
+                ],
+                "surface_absorptance": 0.25,
+                "packets": 16000
+              },
+              "observed": 0.5791749107348962,
+              "reference": 0.5791749107348985,
+              "absolute_error": 2.220446049250313e-15,
+              "relative_tolerance": 0.0,
+              "absolute_tolerance": 1e-08,
+              "within_tolerance": true
+            }
+          ]
+        },
+        {
+          "class": "tests.test_optics",
+          "name": "test_reflective_cavity_and_divergence_guard",
+          "seconds": 0.751,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.test_optics",
+          "name": "test_thread_reproducibility_uncertainty_and_roundtrip",
+          "seconds": 0.256,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.test_optics",
+          "name": "test_partial_results_are_not_silent_physical_fields",
+          "seconds": 0.048,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.test_optics",
+          "name": "test_validation_properties_and_transmission",
+          "seconds": 0.002,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.test_optics",
+          "name": "test_cpu_performance",
+          "seconds": 0.988,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.test_optics",
+          "name": "test_independent_voxel_tracklength_not_resampled_cell_averages",
+          "seconds": 0.093,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.test_optics",
+          "name": "test_independent_grid_scores_repeated_scattering_paths",
+          "seconds": 0.244,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.test_optics",
+          "name": "test_actual_native_phase_function_moments[isotropic-0-0-0.3333333333333333]",
+          "seconds": 0.007,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.test_optics",
+          "name": "test_actual_native_phase_function_moments[HG-0.8-0.8-0.7600000000000001]",
+          "seconds": 0.011,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.test_optics",
+          "name": "test_actual_native_phase_function_moments[HG-0.99-0.99-0.9867333333333334]",
+          "seconds": 0.011,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.test_optics",
+          "name": "test_actual_native_phase_function_moments[HG--0.5--0.5-0.5]",
+          "seconds": 0.011,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.test_optics",
+          "name": "test_actual_native_phase_function_moments[Rayleigh-0-0-0.4]",
+          "seconds": 0.015,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.test_optics",
+          "name": "test_actual_native_phase_function_moments[tabulated-0-0.2-0.3333333333333333]",
+          "seconds": 0.012,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.test_optics",
+          "name": "test_tabulated_scattering_mean_path_and_normalisation",
+          "seconds": 0.483,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.test_optics",
+          "name": "test_spatially_uniform_radiance_equilibrium[0-8]",
+          "seconds": 1.668,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.test_optics",
+          "name": "test_spatially_uniform_radiance_equilibrium[2-8]",
+          "seconds": 1.971,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.test_optics",
+          "name": "test_isotropic_point_source_inverse_square_volume_field",
+          "seconds": 2.061,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.test_optics",
+          "name": "test_native_refraction_and_total_internal_reflection_histories",
+          "seconds": 0.075,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.test_optics",
+          "name": "test_surface_export_and_histories_across_native_waves",
+          "seconds": 0.066,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.test_optics",
+          "name": "test_packet_count_uncertainty_convergence",
+          "seconds": 4.085,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.test_optics",
+          "name": "test_lambertian_surface_reflection_angular_moments",
+          "seconds": 0.363,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.test_optics",
+          "name": "test_curved_dielectric_sphere_mesh_convergence",
+          "seconds": 16.366,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.test_optical_exposure",
+          "name": "test_independent_3d_mesh_exposure_no_narrow_region_skipping",
+          "seconds": 0.51,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.test_optical_exposure",
+          "name": "test_segment_exposure_outside_and_spectral_action_weights",
+          "seconds": 0.063,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.test_optical_dose",
+          "name": "test_lagrangian_multiband_stationary_narrow_and_partial",
+          "seconds": 0.073,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.test_optical_dose",
+          "name": "test_weighted_distribution_and_explicit_excluded_bins",
+          "seconds": 0.003,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.test_optical_dose",
+          "name": "test_outlet_reports_use_the_saved_weights_and_own_denominators",
+          "seconds": 0.054,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.test_optical_dose",
+          "name": "test_static_surface_and_correlated_mean_batch_uncertainty",
+          "seconds": 0.055,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.test_optical_dose",
+          "name": "test_real_optical_sweep_retroactive_gui_independent_archive",
+          "seconds": 1.126,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.test_spectral_response",
+          "name": "test_profile_metadata_normalization_and_no_extrapolation",
+          "seconds": 2.677,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.test_spectral_response",
+          "name": "test_linear_exposure_preserves_joint_batches_and_immutable_source",
+          "seconds": 0.009,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.test_spectral_response",
+          "name": "test_unity_energy_response_recovers_physical_exposure_in_all_modes[lagrangian-fluence]",
+          "seconds": 0.005,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.test_spectral_response",
+          "name": "test_unity_energy_response_recovers_physical_exposure_in_all_modes[volume-fluence]",
+          "seconds": 0.005,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.test_spectral_response",
+          "name": "test_unity_energy_response_recovers_physical_exposure_in_all_modes[surface-incident]",
+          "seconds": 0.007,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.test_spectral_response",
+          "name": "test_photon_conversion_and_rejection_of_incompatible_input",
+          "seconds": 0.011,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.test_spectral_response",
+          "name": "test_binned_product_convergence_and_edge_validity",
+          "seconds": 0.007,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.test_spectral_response",
+          "name": "test_log_linear_interpolation_and_reference_normalization",
+          "seconds": 0.001,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.test_spectral_response",
+          "name": "test_tracepro_spectral_basis_keeps_prior_response_weighting_reference_only",
+          "seconds": 0.016,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.test_optical_integrity",
+          "name": "test_preview_cancel_and_failed_run_preserve_production",
+          "seconds": 4.105,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.test_optical_integrity",
+          "name": "test_particle_dataset_resolves_exact_case_and_reopens",
+          "seconds": 6.79,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.test_optical_integrity",
+          "name": "test_nonfinite_coating_and_tally_are_rejected",
+          "seconds": 0.063,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.test_optical_integrity",
+          "name": "test_legacy_conversion_preserves_disabled_source",
+          "seconds": 1.59,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.test_optical_integrity",
+          "name": "test_small_ambient_gap_keeps_second_intersection",
+          "seconds": 0.082,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.test_optical_integrity",
+          "name": "test_native_line_and_real_independent_mesh_exposure",
+          "seconds": 1.435,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.test_optical_integrity",
+          "name": "test_native_reflector_power_partition[0]",
+          "seconds": 0.043,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.test_optical_integrity",
+          "name": "test_native_reflector_power_partition[0.35]",
+          "seconds": 0.031,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.test_optical_integrity",
+          "name": "test_native_reflector_power_partition[1]",
+          "seconds": 0.03,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.test_optical_integrity",
+          "name": "test_optical_edits_preserve_fem_status_signature",
+          "seconds": 0.274,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.test_optical_integrity",
+          "name": "test_geometry_refresh_preserves_optical_and_exposure_identity",
+          "seconds": 2.769,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        }
+      ],
+      "status": "passed",
+      "count": 80
+    },
+    "gui": {
+      "solvers": {},
+      "kernel_sha256": "0e75017fc9ce3fb0d4b25ce00fc7c998628071f8ad1d2a5b9bde5fad2e2bcfa6",
+      "pytest_exit": 0,
+      "cases": [
+        {
+          "class": "tests.test_recent_projects",
+          "name": "test_old_settings_and_compact_menu",
+          "seconds": 7.277,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.test_recent_projects",
+          "name": "test_temporary_environment_preserves_regular_history[False]",
+          "seconds": 1.234,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.test_recent_projects",
+          "name": "test_temporary_environment_preserves_regular_history[True]",
+          "seconds": 1.205,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.test_recent_projects",
+          "name": "test_open_save_restart_and_clear",
+          "seconds": 7.602,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.test_recent_projects",
+          "name": "test_disconnected_project_can_be_opened_after_reconnect",
+          "seconds": 4.331,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.test_recent_projects",
+          "name": "test_history_is_bounded_and_inaccessible_projects_do_not_prompt",
+          "seconds": 9.877,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.test_gui_state",
+          "name": "test_modified_flag_follows_the_undo_history",
+          "seconds": 2.317,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.test_gui_state",
+          "name": "test_failed_save_as_changes_nothing",
+          "seconds": 1.042,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.test_gui_state",
+          "name": "test_stop_drops_the_queue_and_discards_an_uninterruptible_build",
+          "seconds": 0.616,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.test_gui_state",
+          "name": "test_a_geometry_built_from_an_older_model_stays_stale",
+          "seconds": 0.726,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.test_gui_state",
+          "name": "test_select_all_and_clear_are_one_edit_each",
+          "seconds": 0.271,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.test_gui_state",
+          "name": "test_a_syntax_error_is_not_applied_an_unknown_name_is",
+          "seconds": 0.654,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.test_gui_state",
+          "name": "test_a_work_plane_offers_the_sketch_primitives",
+          "seconds": 0.105,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.test_gui_state",
+          "name": "test_adding_a_second_heat_transfer_is_refused_in_the_window",
+          "seconds": 0.428,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.test_selftest_exit",
+          "name": "test_a_bare_launch_without_a_model_is_not_a_failure",
+          "seconds": 11.688,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.test_selftest_exit",
+          "name": "test_a_requested_example_that_builds_passes",
+          "seconds": 10.94,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        }
+      ],
+      "status": "passed",
+      "count": 16
+    },
+    "cfd": {
+      "solvers": {
+        "openfoam": {
+          "version": "13",
+          "distribution": "OpenFOAM Foundation 13 (Linux) at /opt/openfoam13",
+          "root": "/opt/openfoam13"
+        }
+      },
+      "mpi": "mpiexec (OpenRTE) 4.1.6",
+      "kernel_sha256": "0e75017fc9ce3fb0d4b25ce00fc7c998628071f8ad1d2a5b9bde5fad2e2bcfa6",
+      "pytest_exit": 0,
+      "cases": [
+        {
+          "class": "tests.test_foam_qualification",
+          "name": "test_the_control_cases_of_the_review",
+          "seconds": 0.001,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.test_foam_qualification",
+          "name": "test_a_finite_residual_converges",
+          "seconds": 0.001,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.test_foam_qualification",
+          "name": "test_a_residual_above_the_tolerance_is_not_converged",
+          "seconds": 0.001,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.test_foam_qualification",
+          "name": "test_a_nonfinite_residual_is_not_converged",
+          "seconds": 0.001,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.test_foam_qualification",
+          "name": "test_a_log_without_a_solve_is_not_converged",
+          "seconds": 0.001,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.test_foam_qualification",
+          "name": "test_a_log_without_end_is_reported_as_incomplete",
+          "seconds": 0.001,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.test_foam_qualification",
+          "name": "test_a_transient_run_that_stops_before_the_end_time_is_not_converged",
+          "seconds": 0.001,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.test_foam_qualification",
+          "name": "test_a_transient_run_that_reaches_the_end_time_converges",
+          "seconds": 0.001,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.test_foam_qualification",
+          "name": "test_a_transient_run_with_a_rounded_printed_time_converges",
+          "seconds": 0.001,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.test_foam_qualification",
+          "name": "test_a_written_field_with_a_nonfinite_value_does_not_qualify",
+          "seconds": 0.003,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.test_foam_qualification",
+          "name": "test_a_written_field_with_an_infinite_value_does_not_qualify",
+          "seconds": 0.001,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.test_foam_qualification",
+          "name": "test_a_written_finite_field_qualifies",
+          "seconds": 0.001,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.test_openfoam",
+          "name": "test_poiseuille_profile_and_pressure_drop",
+          "seconds": 6.775,
+          "status": "passed",
+          "detail": null,
+          "measurements": [
+            {
+              "name": "normalized axial velocity error",
+              "unit": "1",
+              "parameters": {
+                "height_m": 0.01,
+                "length_m": 0.02,
+                "mean_speed_m_s": 0.001,
+                "transverse_cells": 16
+              },
+              "observed": 0.005799455378241679,
+              "reference": 0.0,
+              "absolute_error": 0.005799455378241679,
+              "relative_tolerance": 0.0,
+              "absolute_tolerance": 0.01,
+              "within_tolerance": true
+            },
+            {
+              "name": "normalized interior pressure drop error",
+              "unit": "1",
+              "parameters": {
+                "height_m": 0.01,
+                "length_m": 0.02,
+                "mean_speed_m_s": 0.001,
+                "transverse_cells": 16
+              },
+              "observed": -0.006075559929388241,
+              "reference": 0.0,
+              "absolute_error": 0.006075559929388241,
+              "relative_tolerance": 0.0,
+              "absolute_tolerance": 0.01,
+              "within_tolerance": true
+            }
+          ]
+        },
+        {
+          "class": "tests.test_openfoam",
+          "name": "test_poiseuille_mesh_convergence_is_second_order",
+          "seconds": 20.69,
+          "status": "passed",
+          "detail": null,
+          "measurements": [
+            {
+              "name": "pressure drop mesh convergence order",
+              "unit": "1",
+              "parameters": {
+                "coarse_cells": 8,
+                "fine_cells": 16
+              },
+              "observed": 2.0201354996169667,
+              "reference": 2.0,
+              "absolute_error": 0.0201354996169667,
+              "relative_tolerance": 0.0,
+              "absolute_tolerance": 0.2,
+              "within_tolerance": true
+            },
+            {
+              "name": "pressure drop mesh convergence order",
+              "unit": "1",
+              "parameters": {
+                "coarse_cells": 16,
+                "fine_cells": 32
+              },
+              "observed": 1.9907072511868724,
+              "reference": 2.0,
+              "absolute_error": 0.009292748813127583,
+              "relative_tolerance": 0.0,
+              "absolute_tolerance": 0.2,
+              "within_tolerance": true
+            },
+            {
+              "name": "velocity mesh convergence order",
+              "unit": "1",
+              "parameters": {
+                "coarse_cells": 8,
+                "fine_cells": 16
+              },
+              "observed": 1.964467066311851,
+              "reference": 2.0,
+              "absolute_error": 0.035532933688148916,
+              "relative_tolerance": 0.0,
+              "absolute_tolerance": 0.2,
+              "within_tolerance": true
+            },
+            {
+              "name": "velocity mesh convergence order",
+              "unit": "1",
+              "parameters": {
+                "coarse_cells": 16,
+                "fine_cells": 32
+              },
+              "observed": 1.9914732351233253,
+              "reference": 2.0,
+              "absolute_error": 0.008526764876674697,
+              "relative_tolerance": 0.0,
+              "absolute_tolerance": 0.2,
+              "within_tolerance": true
+            }
+          ]
+        },
+        {
+          "class": "tests.test_openfoam",
+          "name": "test_boundary_integrals_use_studio_numbers",
+          "seconds": 22.106,
+          "status": "passed",
+          "detail": null,
+          "measurements": [
+            {
+              "name": "outlet face volume flux per unit depth",
+              "unit": "m²/s",
+              "parameters": {
+                "transverse_cells": 20,
+                "height_m": 0.01,
+                "mean_speed_m_s": 0.001
+              },
+              "observed": 9.999999998690776e-06,
+              "reference": 1e-05,
+              "absolute_error": 1.3092249452530819e-15,
+              "relative_tolerance": 1e-06,
+              "absolute_tolerance": 0.0,
+              "within_tolerance": true
+            },
+            {
+              "name": "outlet face volume flux per unit depth",
+              "unit": "m²/s",
+              "parameters": {
+                "transverse_cells": 40,
+                "height_m": 0.01,
+                "mean_speed_m_s": 0.001
+              },
+              "observed": 1.0000000000639312e-05,
+              "reference": 1e-05,
+              "absolute_error": 6.3931166946733925e-16,
+              "relative_tolerance": 1e-06,
+              "absolute_tolerance": 0.0,
+              "within_tolerance": true
+            }
+          ]
+        },
+        {
+          "class": "tests.test_openfoam",
+          "name": "test_heat_source_slab_and_its_controls",
+          "seconds": 21.59,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.test_openfoam",
+          "name": "test_transient_conduction_against_the_series_solution",
+          "seconds": 6.015,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.test_openfoam",
+          "name": "test_a_saved_openfoam_solution_reopens_elsewhere",
+          "seconds": 6.089,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.test_openfoam_complete",
+          "name": "test_parallel_decompose_and_reconstruct",
+          "seconds": 17.985,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        }
+      ],
+      "status": "passed",
+      "count": 19
+    }
+  },
+  "pytest": {
+    "selection_cli_units_optical": {
+      "time": "39.126",
+      "tests": "38",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "1",
+      "cases": [
+        {
+          "class": "tests.test_selection_provenance",
+          "name": "test_numbers_follow_their_entities_through_a_renumbering",
+          "seconds": 0.055,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.test_selection_provenance",
+          "name": "test_a_removed_entity_is_reported_not_replaced",
+          "seconds": 0.028,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.test_selection_provenance",
+          "name": "test_object_selections_follow_the_object",
+          "seconds": 0.047,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.test_selection_provenance",
+          "name": "test_signatures_are_saved_and_old_files_get_them",
+          "seconds": 0.011,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.test_selection_provenance",
+          "name": "test_the_physics_still_applies_where_it_did",
+          "seconds": 0.995,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.test_plot_selections",
+          "name": "test_box_selection_line_graph_sweep_axes_and_partial_physics",
+          "seconds": 1.554,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.test_optical_jobs",
+          "name": "test_bounded_jobs_progress_persistence_and_no_duplicate_execution",
+          "seconds": 1.508,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.test_optical_jobs",
+          "name": "test_job_resource_limit_and_symlink_boundary",
+          "seconds": 0.02,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.test_optical_jobs",
+          "name": "test_optional_mcp_real_stdio_roundtrip",
+          "seconds": 0.002,
+          "status": "unexpected_skip",
+          "detail": "could not import 'mcp': No module named 'mcp'",
+          "measurements": []
+        },
+        {
+          "class": "tests.test_headless_cli",
+          "name": "test_headless_run_example_json",
+          "seconds": 2.509,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.test_headless_cli",
+          "name": "test_headless_param_override",
+          "seconds": 2.638,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.test_headless_cli",
+          "name": "test_headless_exports",
+          "seconds": 4.961,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.test_headless_cli",
+          "name": "test_headless_bad_param_format_returns_exit2",
+          "seconds": 1.0,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.test_headless_cli",
+          "name": "test_headless_unknown_param_returns_exit2",
+          "seconds": 1.195,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.test_headless_cli",
+          "name": "test_headless_missing_file_returns_exit2",
+          "seconds": 1.112,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.test_headless_cli",
+          "name": "test_headless_bad_example_returns_exit2",
+          "seconds": 1.038,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.test_headless_cli",
+          "name": "test_headless_bad_export_kind_returns_exit2",
+          "seconds": 0.924,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.test_headless_cli",
+          "name": "test_bad_export_kind_is_rejected_before_any_solve",
+          "seconds": 0.047,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.test_headless_cli",
+          "name": "test_headless_json_dash_is_stdout_also_for_errors",
+          "seconds": 1.115,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.test_headless_cli",
+          "name": "test_headless_keep_keeps_the_case_folders_and_plot_export_does_not_leak_off_screen",
+          "seconds": 1.488,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.test_headless_cli",
+          "name": "test_headless_example_lists_examples",
+          "seconds": 1.042,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.test_headless_cli",
+          "name": "test_headless_nonconverged_returns_exit1[stop]",
+          "seconds": 1.945,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.test_headless_cli",
+          "name": "test_headless_nonconverged_returns_exit1[keep]",
+          "seconds": 2.376,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.test_headless_cli",
+          "name": "test_headless_nonconverged_report_goes_to_stderr_without_json[stop]",
+          "seconds": 2.043,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.test_headless_cli",
+          "name": "test_headless_nonconverged_report_goes_to_stderr_without_json[keep]",
+          "seconds": 2.567,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.test_headless_cli",
+          "name": "test_headless_corrupt_file_returns_exit3",
+          "seconds": 1.118,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.test_headless_cli",
+          "name": "test_derived_values_match_independent_read",
+          "seconds": 0.947,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.test_headless_cli",
+          "name": "test_derived_values_change_when_result_corrupted",
+          "seconds": 1.06,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.test_units_dims",
+          "name": "test_a_unit_binds_to_its_operand",
+          "seconds": 0.001,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.test_units_dims",
+          "name": "test_deduced_units",
+          "seconds": 0.003,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.test_units_dims",
+          "name": "test_dimensionally_invalid_expressions_are_reported[1[m]+1[s]-None-inconsistent units in a sum]",
+          "seconds": 0.001,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.test_units_dims",
+          "name": "test_dimensionally_invalid_expressions_are_reported[2930[K]-kg/m^3-[K] deduced, [kg/m^3] expected]",
+          "seconds": 0.001,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.test_units_dims",
+          "name": "test_dimensionally_invalid_expressions_are_reported[sin(2[m])-1-sin() of a quantity with a unit]",
+          "seconds": 0.001,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.test_units_dims",
+          "name": "test_dimensionally_invalid_expressions_are_reported[2^(1[s])-None-an exponent with a unit]",
+          "seconds": 0.001,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.test_units_dims",
+          "name": "test_dimensionally_invalid_expressions_are_reported[(T > 300[m])-None-inconsistent units in a comparison]",
+          "seconds": 0.001,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.test_units_dims",
+          "name": "test_deduced_units_do_not_depend_on_row_order",
+          "seconds": 0.004,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.test_units_dims",
+          "name": "test_the_model_report_names_the_setting",
+          "seconds": 0.004,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.test_units_dims",
+          "name": "test_identical_results_in_other_units",
+          "seconds": 1.347,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        }
+      ]
+    },
+    "qualification": {
+      "time": "171.426",
+      "tests": "29",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0",
+      "cases": [
+        {
+          "class": "tests.qualification.test_assembly",
+          "name": "test_assembly_changed_variant",
+          "seconds": 1.32,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.qualification.test_assembly",
+          "name": "test_assembly_3d_changed_variant",
+          "seconds": 1.179,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.qualification.test_asset_integrity_changed",
+          "name": "test_asset_integrity_changed_geometry",
+          "seconds": 0.007,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.qualification.test_busbar",
+          "name": "test_busbar_correct_baseline",
+          "seconds": 0.91,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.qualification.test_busbar",
+          "name": "test_busbar_short_circuit",
+          "seconds": 0.984,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.qualification.test_busbar",
+          "name": "test_busbar_omitted_thermal_coupling",
+          "seconds": 0.987,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.qualification.test_busbar",
+          "name": "test_busbar_reversed_polarity_gives_the_same_heating",
+          "seconds": 1.874,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.qualification.test_busbar",
+          "name": "test_busbar_changed_variant",
+          "seconds": 1.042,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.qualification.test_click_evaluate_changed",
+          "name": "test_changed_click_ht_2d",
+          "seconds": 20.375,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.qualification.test_click_evaluate_changed",
+          "name": "test_changed_click_es_2d_uniform_gap",
+          "seconds": 16.302,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.qualification.test_click_evaluate_changed",
+          "name": "test_changed_click_spf_2d_poiseuille",
+          "seconds": 18.422,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.qualification.test_click_evaluate_changed",
+          "name": "test_changed_click_ht_3d_block",
+          "seconds": 15.686,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.qualification.test_laminar_channel",
+          "name": "test_laminar_channel_changed_variant",
+          "seconds": 5.516,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.qualification.test_laminar_channel",
+          "name": "test_laminar_channel_wrong_slip",
+          "seconds": 3.76,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.qualification.test_laminar_channel",
+          "name": "test_laminar_channel_pressure_drop_scales_with_viscosity",
+          "seconds": 7.522,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.qualification.test_recovery_changed",
+          "name": "test_a_crashed_session_of_another_model_is_recovered[structural_3d]",
+          "seconds": 10.671,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.qualification.test_recovery_changed",
+          "name": "test_a_crashed_session_of_another_model_is_recovered[time_dependent]",
+          "seconds": 10.14,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.qualification.test_recovery_changed",
+          "name": "test_a_crashed_session_of_another_model_is_recovered[assembly_multiphysics]",
+          "seconds": 10.723,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.qualification.test_recovery_changed",
+          "name": "test_a_crashed_session_of_another_model_is_recovered[parametrised_geometry]",
+          "seconds": 10.765,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.qualification.test_structural_rod",
+          "name": "test_rod_beam_changed_variant",
+          "seconds": 0.958,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.qualification.test_structural_rod",
+          "name": "test_rod_beam_eigen_changed_variant",
+          "seconds": 0.826,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.qualification.test_structural_rod",
+          "name": "test_rod_beam_transient_changed_variant",
+          "seconds": 23.076,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.qualification.test_structural_rod",
+          "name": "test_eigen_sif_asks_for_a_wide_krylov_space",
+          "seconds": 0.005,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.qualification.test_transient_decay",
+          "name": "test_transient_decay_wrong_time_origin",
+          "seconds": 0.978,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.qualification.test_transient_decay",
+          "name": "test_transient_decay_missing_frame",
+          "seconds": 0.964,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.qualification.test_transient_decay",
+          "name": "test_transient_decay_changed_variant",
+          "seconds": 1.354,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.qualification.test_transient_decay",
+          "name": "test_transient_decay_parametric_sweep",
+          "seconds": 2.041,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.qualification.test_two_species",
+          "name": "test_two_species_changed_variant",
+          "seconds": 0.88,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.qualification.test_two_species",
+          "name": "test_two_species_changed_order",
+          "seconds": 0.916,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        }
+      ]
+    },
+    "optical_with_mcp_1.30.0": {
+      "time": "6.417",
+      "tests": "3",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0",
+      "cases": [
+        {
+          "class": "tests.test_optical_jobs",
+          "name": "test_bounded_jobs_progress_persistence_and_no_duplicate_execution",
+          "seconds": 1.758,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.test_optical_jobs",
+          "name": "test_job_resource_limit_and_symlink_boundary",
+          "seconds": 0.017,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.test_optical_jobs",
+          "name": "test_optional_mcp_real_stdio_roundtrip",
+          "seconds": 4.121,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        }
+      ]
+    },
+    "fem_other": {
+      "time": "23.922",
+      "tests": "11",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0",
+      "cases": [
+        {
+          "class": "tests.test_time_steps",
+          "name": "test_time_groups",
+          "seconds": 0.001,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.test_time_steps",
+          "name": "test_growing_steps_in_the_sif",
+          "seconds": 0.009,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.test_time_steps",
+          "name": "test_solver_steps_per_output_step_save_at_the_output_times",
+          "seconds": 1.285,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.test_time_steps",
+          "name": "test_growing_steps_decay_at_the_exact_rate",
+          "seconds": 2.159,
+          "status": "passed",
+          "detail": null,
+          "measurements": [
+            {
+              "name": "transient concentration ratio",
+              "unit": "1",
+              "parameters": {
+                "time_s": 0.01,
+                "time_steps_s": [
+                  0.001,
+                  0.01
+                ],
+                "decay_rate_s_inverse": 1
+              },
+              "observed": 0.9900505859978354,
+              "reference": 0.9900498337491681,
+              "absolute_error": 7.522486672462136e-07,
+              "relative_tolerance": 0.0002,
+              "absolute_tolerance": 0.0,
+              "within_tolerance": true
+            },
+            {
+              "name": "transient concentration ratio",
+              "unit": "1",
+              "parameters": {
+                "time_s": 0.02,
+                "time_steps_s": [
+                  0.001,
+                  0.01
+                ],
+                "decay_rate_s_inverse": 1
+              },
+              "observed": 0.980199321974298,
+              "reference": 0.9801986733067553,
+              "absolute_error": 6.48667542790804e-07,
+              "relative_tolerance": 0.0002,
+              "absolute_tolerance": 0.0,
+              "within_tolerance": true
+            },
+            {
+              "name": "transient concentration ratio",
+              "unit": "1",
+              "parameters": {
+                "time_s": 1.0,
+                "time_steps_s": [
+                  0.001,
+                  0.01
+                ],
+                "decay_rate_s_inverse": 1
+              },
+              "observed": 0.36786760133184876,
+              "reference": 0.36787944117144233,
+              "absolute_error": 1.1839839593574819e-05,
+              "relative_tolerance": 0.0002,
+              "absolute_tolerance": 0.0,
+              "within_tolerance": true
+            }
+          ]
+        },
+        {
+          "class": "tests.test_runner_results",
+          "name": "test_runner_and_project",
+          "seconds": 1.796,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.test_particle_integration",
+          "name": "test_solution_adapter_si_expression_and_time",
+          "seconds": 0.844,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.test_particle_integration",
+          "name": "test_model_configuration_and_persistence",
+          "seconds": 0.346,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.test_particle_integration",
+          "name": "test_velocity_domain_restriction_excludes_solids",
+          "seconds": 0.409,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.test_particle_integration",
+          "name": "test_flow_past_cylinder[False]",
+          "seconds": 3.47,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.test_particle_integration",
+          "name": "test_flow_past_cylinder[True]",
+          "seconds": 2.242,
+          "status": "passed",
+          "detail": null,
+          "measurements": []
+        },
+        {
+          "class": "tests.test_optical_demo",
+          "name": "test_real_3d_cad_elmer_optics_exposure_and_project",
+          "seconds": 9.755,
+          "status": "passed",
+          "detail": null,
+          "measurements": [
+            {
+              "name": "mean particle residence time",
+              "unit": "s",
+              "parameters": {
+                "packets": 32000,
+                "threads": 2
+              },
+              "observed": 9.99999998539193,
+              "reference": 10.0,
+              "absolute_error": 1.4608069420773973e-08,
+              "relative_tolerance": 0.0,
+              "absolute_tolerance": 1e-05,
+              "within_tolerance": true
+            },
+            {
+              "name": "relative mean fluence error",
+              "unit": "1",
+              "parameters": {
+                "packets": 32000,
+                "threads": 2
+              },
+              "observed": 0.0004336452793306522,
+              "reference": 0.0,
+              "absolute_error": 0.0004336452793306522,
+              "relative_tolerance": 0.0,
+              "absolute_tolerance": 0.04,
+              "within_tolerance": true
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "fem": {
+    "status": "incomplete",
+    "detail": "Original tutorial sweep interrupted after four widths. Remaining two run separately. See manifest.json for reconstructed evidence. Other cases run via pytest."
+  },
+  "environment": {
+    "python": "3.12.3 (main, Dec 15 2026, 18:28:39) [GCC 13.3.0]",
+    "platform": "Linux-7.0.0-44-generic-x86_64-with-glibc2.39",
+    "compiler": "x86_64-linux-gnu-g++-13 (Ubuntu 13.3.0-6ubuntu2~24.04.2) 13.3.0",
+    "dependencies": {
+      "urllib3": "2.8.1",
+      "pyarrow": "27.0.0",
+      "pycparser": "3.12",
+      "alpha-numerical-studio": "0.1.0.dev0",
+      "cryptography": "51.0.1",
+      "cffi": "2.1.1",
+      "securesystemslib": "1.6.0",
+      "tuf": "7.0.1",
+      "PySide6_Essentials": "6.12.1",
+      "docstring_parser": "0.18.0",
+      "psutil": "7.2.2",
+      "gmsh": "4.15.2",
+      "PySide6_Pdf": "6.12.1.140",
+      "PySide6_Addons": "6.12.1",
+      "typing_extensions": "4.16.0",
+      "python-dateutil": "4.0.0",
+      "pytest": "9.2.0",
+      "kiwisolver": "1.5.1",
+      "Pygments": "2.21.0",
+      "scooby": "0.12.1",
+      "pyvista-validation": "0.2.2",
+      "requests": "2.34.2",
+      "PySide6": "6.12.1",
+      "shiboken6": "6.12.1",
+      "packaging": "26.4",
+      "cycler": "0.12.1",
+      "tzdata": "2026.6",
+      "fonttools": "4.69.1",
+      "mdurl": "0.1.2",
+      "charset-normalizer": "3.5.3",
+      "iniconfig": "2.3.1",
+      "pooch": "1.9.0",
+      "rich-rst": "2.2.0",
+      "pyparsing": "3.3.4",
+      "cyclopts": "5.7.6",
+      "platformdirs": "4.15.1",
+      "pluggy": "1.7.0",
+      "markdown-it-py": "4.4.0",
+      "numpy": "2.5.5",
+      "pyvista": "0.49.3",
+      "idna": "3.22",
+      "attrs": "26.1.0",
+      "contourpy": "1.4.0",
+      "PySide6_WebEngine": "6.12.1.140",
+      "PyYAML": "6.0.5",
+      "matplotlib": "3.11.2",
+      "pyvistaqt": "0.14.2",
+      "certifi": "2026.11.20",
+      "pillow": "13.0.0",
+      "pip": "24.0",
+      "vtk": "9.7.2",
+      "QtPy": "2.4.3",
+      "rich": "15.0.0"
+    }
+  }
+}

@@ -1,0 +1,1504 @@
+{
+  "baseline": "bf00a80",
+  "rows": {
+    "D1": {
+      "target": "W3",
+      "startingTests": [
+        "tests/test_desktop.py",
+        "tests/test_desktop_scaling.py"
+      ],
+      "actions": [
+        "layout",
+        "layout_regular",
+        "layout_widescreen",
+        "maximize",
+        "reset_desktop"
+      ],
+      "docks": [
+        "log",
+        "materials",
+        "messages",
+        "model_builder",
+        "progress",
+        "settings_window",
+        "table"
+      ]
+    },
+    "D2": {
+      "target": "W3",
+      "startingTests": [
+        "tests/test_desktop.py",
+        "tests/test_desktop_scaling.py"
+      ],
+      "actions": [
+        "focus_settings",
+        "focus_tree",
+        "minimize_ribbon",
+        "next_section",
+        "next_window",
+        "prev_section",
+        "prev_window"
+      ]
+    },
+    "D3": {
+      "target": "W3",
+      "startingTests": [
+        "tests/test_desktop.py",
+        "tests/test_gui_m2.py",
+        "tests/test_gui_final_stabilization.py"
+      ],
+      "actions": [
+        "filter_tree",
+        "go_back",
+        "go_forward"
+      ]
+    },
+    "D4": {
+      "target": "W2",
+      "startingTests": [
+        "tests/test_desktop.py",
+        "tests/test_model_integrity.py",
+        "tests/test_effective_dependencies.py"
+      ],
+      "actions": [
+        "delete",
+        "disable",
+        "duplicate",
+        "enable",
+        "move_down",
+        "move_up",
+        "redo",
+        "rename",
+        "undo"
+      ]
+    },
+    "D5": {
+      "target": "W2",
+      "startingTests": [
+        "tests/test_desktop.py",
+        "tests/test_units_dims.py",
+        "tests/test_gui_m2.py",
+        "tests/test_gui_final_stabilization.py"
+      ],
+      "actions": [
+        "prefs"
+      ]
+    },
+    "D6": {
+      "target": "W2",
+      "startingTests": [
+        "tests/test_alpha_migration.py",
+        "tests/test_recovery.py",
+        "tests/test_asset_integrity.py",
+        "tests/test_recent_projects.py"
+      ],
+      "actions": [
+        "open",
+        "recovery_files",
+        "save",
+        "save_as"
+      ],
+      "nodes": [
+        "root"
+      ]
+    },
+    "D7": {
+      "target": "W3",
+      "startingTests": [
+        "tests/test_examples.py",
+        "tests/test_gui_m2.py",
+        "tests/test_gui_m5_maintenance.py"
+      ],
+      "actions": [
+        "add_comp",
+        "new"
+      ],
+      "nodes": [
+        "component"
+      ]
+    },
+    "D8": {
+      "target": "W3",
+      "startingTests": [
+        "tests/test_desktop.py",
+        "tests/test_docs_quick_start.py",
+        "tests/test_docs_code_blocks.py"
+      ],
+      "actions": [
+        "about",
+        "docs",
+        "docs_folder",
+        "help"
+      ]
+    },
+    "G1": {
+      "target": "W3",
+      "startingTests": [
+        "tests/test_tutorial_features.py",
+        "tests/test_model_integrity.py"
+      ],
+      "actions": [
+        "build_all",
+        "build_selected",
+        "geom_build",
+        "geom_build2"
+      ],
+      "nodes": [
+        "geometry"
+      ]
+    },
+    "G2": {
+      "target": "W3",
+      "startingTests": [
+        "tests/test_tutorial_features.py",
+        "tests/test_examples.py"
+      ],
+      "actions": [
+        "geom.block",
+        "geom.circle",
+        "geom.cone",
+        "geom.cylinder",
+        "geom.ellipse",
+        "geom.ellipsoid",
+        "geom.paramcurve",
+        "geom.polygon",
+        "geom.rectangle",
+        "geom.sphere",
+        "geom.torus",
+        "geom.tosolid"
+      ],
+      "nodes": [
+        "geom.block",
+        "geom.circle",
+        "geom.cone",
+        "geom.cylinder",
+        "geom.ellipse",
+        "geom.ellipsoid",
+        "geom.paramcurve",
+        "geom.polygon",
+        "geom.rectangle",
+        "geom.sphere",
+        "geom.torus",
+        "geom.tosolid"
+      ]
+    },
+    "G3": {
+      "target": "W3",
+      "startingTests": [
+        "tests/test_tutorial_busbar.py",
+        "tests/test_tutorial_features.py"
+      ],
+      "actions": [
+        "geom.extrude",
+        "geom.revolve",
+        "geom.workplane"
+      ],
+      "nodes": [
+        "geom.extrude",
+        "geom.revolve",
+        "geom.workplane"
+      ]
+    },
+    "G4": {
+      "target": "W3",
+      "startingTests": [
+        "tests/test_tutorial_features.py",
+        "tests/test_selection_provenance.py"
+      ],
+      "actions": [
+        "geom.difference",
+        "geom.intersection",
+        "geom.union"
+      ],
+      "nodes": [
+        "geom.difference",
+        "geom.intersection",
+        "geom.union"
+      ]
+    },
+    "G5": {
+      "target": "W3",
+      "startingTests": [
+        "tests/test_examples.py",
+        "tests/test_selection_provenance.py"
+      ],
+      "actions": [
+        "geom.array",
+        "geom.copy",
+        "geom.mirror",
+        "geom.move",
+        "geom.rotate",
+        "geom.scale"
+      ],
+      "nodes": [
+        "geom.array",
+        "geom.copy",
+        "geom.mirror",
+        "geom.move",
+        "geom.rotate",
+        "geom.scale"
+      ]
+    },
+    "G6": {
+      "target": "W3",
+      "startingTests": [
+        "tests/test_tutorial_features.py",
+        "tests/test_tutorial_wrench.py"
+      ],
+      "actions": [
+        "geom.chamfer3d",
+        "geom.fillet3d"
+      ],
+      "nodes": [
+        "geom.chamfer2d",
+        "geom.chamfer3d",
+        "geom.fillet2d",
+        "geom.fillet3d"
+      ]
+    },
+    "G7": {
+      "target": "W3",
+      "startingTests": [
+        "tests/test_step_import.py",
+        "tests/test_model_integrity.py"
+      ],
+      "actions": [
+        "import",
+        "import2"
+      ],
+      "nodes": [
+        "geom.import"
+      ]
+    },
+    "G8": {
+      "target": "W5",
+      "startingTests": [
+        "tests/test_assembly_pairs.py",
+        "tests/test_gui_m2.py"
+      ],
+      "nodes": [
+        "geom.finalize",
+        "pair.identity"
+      ]
+    },
+    "S1": {
+      "target": "W3",
+      "startingTests": [
+        "tests/test_desktop.py",
+        "tests/test_click_evaluate.py"
+      ]
+    },
+    "S2": {
+      "target": "W3",
+      "startingTests": [
+        "tests/test_desktop.py",
+        "tests/test_plot_selections.py",
+        "tests/test_selection_provenance.py"
+      ],
+      "actions": [
+        "geom.boxsel",
+        "sel_all",
+        "sel_clear"
+      ],
+      "nodes": [
+        "geom.boxsel"
+      ],
+      "graphics": [
+        "clear_selection",
+        "select_all"
+      ]
+    },
+    "S3": {
+      "target": "W2",
+      "startingTests": [
+        "tests/test_selection_provenance.py",
+        "tests/test_multicomponent.py"
+      ]
+    },
+    "V1": {
+      "target": "W3",
+      "startingTests": [
+        "tests/test_desktop.py",
+        "tests/test_desktop_scaling.py"
+      ],
+      "actions": [
+        "zoom_extents"
+      ],
+      "graphics": [
+        "perspective",
+        "view_default",
+        "view_xy",
+        "view_yz",
+        "view_zx",
+        "zoom_box",
+        "zoom_extents",
+        "zoom_in",
+        "zoom_out"
+      ]
+    },
+    "V2": {
+      "target": "W3",
+      "startingTests": [
+        "tests/test_desktop.py",
+        "tests/test_gui_m2.py"
+      ],
+      "graphics": [
+        "axes",
+        "grid",
+        "legend",
+        "scene_light",
+        "transparency",
+        "wireframe"
+      ]
+    },
+    "B1": {
+      "target": "W2",
+      "startingTests": [
+        "tests/test_units_dims.py",
+        "tests/test_quantity_units.py",
+        "tests/test_model_integrity.py"
+      ],
+      "actions": [
+        "an",
+        "funcs",
+        "interp",
+        "params",
+        "params2",
+        "vars",
+        "vars2"
+      ],
+      "nodes": [
+        "constants",
+        "definitions",
+        "func.analytic",
+        "func.interp",
+        "global",
+        "params",
+        "variables"
+      ]
+    },
+    "B2": {
+      "target": "W3",
+      "startingTests": [
+        "tests/test_tutorial_features.py",
+        "tests/test_multicomponent.py",
+        "tests/test_result_qualification.py"
+      ],
+      "actions": [
+        "cpl_average",
+        "cpl_integration",
+        "cpl_maximum",
+        "cpl_minimum"
+      ],
+      "nodes": [
+        "cpl.average",
+        "cpl.integration",
+        "cpl.maximum",
+        "cpl.minimum"
+      ]
+    },
+    "B3": {
+      "target": "W3",
+      "startingTests": [
+        "tests/test_core.py",
+        "tests/test_model_integrity.py",
+        "tests/test_pipeline.py"
+      ],
+      "actions": [
+        "add_mat",
+        "add_mat2",
+        "blank_mat"
+      ],
+      "nodes": [
+        "material",
+        "materials"
+      ]
+    },
+    "B4": {
+      "target": "W5",
+      "startingTests": [
+        "tests/test_probes.py",
+        "tests/test_gui_m3.py"
+      ],
+      "nodes": [
+        "probe.boundary",
+        "probe.domain",
+        "probe.global",
+        "probe.point"
+      ]
+    },
+    "M1": {
+      "target": "W3",
+      "startingTests": [
+        "tests/test_tutorial_wrench.py",
+        "tests/test_tutorial_acoustics.py",
+        "tests/test_core.py"
+      ],
+      "actions": [
+        "mesh_build",
+        "mesh_build2",
+        "mesh_size",
+        "mesh_size2",
+        "mesh_sizen"
+      ],
+      "nodes": [
+        "mesh",
+        "mesh.size"
+      ]
+    },
+    "M2": {
+      "target": "W5",
+      "startingTests": [
+        "tests/test_boundary_layers.py",
+        "tests/test_elmergrid.py",
+        "tests/test_electrochemistry.py"
+      ],
+      "actions": [
+        "mesh_dist",
+        "mesh_fquad",
+        "mesh_ftet",
+        "mesh_ftri",
+        "mesh_mapped"
+      ],
+      "nodes": [
+        "mesh.bl",
+        "mesh.distribution",
+        "mesh.fquad",
+        "mesh.ftet",
+        "mesh.ftri",
+        "mesh.mapped"
+      ]
+    },
+    "M3": {
+      "target": "W3",
+      "startingTests": [
+        "tests/test_desktop.py",
+        "tests/test_runner_results.py"
+      ],
+      "actions": [
+        "mesh_clear",
+        "mesh_qual",
+        "mesh_stats"
+      ]
+    },
+    "M4": {
+      "target": "W5",
+      "startingTests": [
+        "tests/test_deforming.py",
+        "tests/test_model_integrity.py",
+        "tests/test_click_evaluate.py"
+      ],
+      "actions": [
+        "dg_ddom",
+        "dg_pnmv"
+      ],
+      "nodes": [
+        "dg.ddom",
+        "dg.pnmv"
+      ]
+    },
+    "P1": {
+      "target": "W3",
+      "startingTests": [
+        "tests/test_override_marker.py",
+        "tests/test_model_integrity.py",
+        "tests/test_keyword_guard.py"
+      ],
+      "actions": [
+        "add_phys",
+        "add_phys2",
+        "phys_bnd",
+        "phys_dom"
+      ]
+    },
+    "P2": {
+      "target": "W3",
+      "startingTests": [
+        "tests/test_pipeline.py",
+        "tests/test_assembly_pairs.py",
+        "tests/test_time_steps.py"
+      ],
+      "nodes": [
+        "ht.fluid",
+        "ht.heatflux",
+        "ht.init",
+        "ht.insulation",
+        "ht.radiation",
+        "ht.solid",
+        "ht.source",
+        "ht.symmetry",
+        "ht.temperature",
+        "physics.ht"
+      ],
+      "features": [
+        "ht.fluid",
+        "ht.fluid.eq",
+        "ht.heatflux",
+        "ht.init",
+        "ht.insulation",
+        "ht.radiation",
+        "ht.solid",
+        "ht.source",
+        "ht.symmetry",
+        "ht.temperature"
+      ]
+    },
+    "P3": {
+      "target": "W5",
+      "startingTests": [
+        "tests/test_solid_dynamics.py",
+        "tests/test_plate.py",
+        "tests/test_gossamer_structures.py",
+        "tests/test_eigen_modeshapes.py"
+      ],
+      "nodes": [
+        "physics.plate",
+        "physics.solid",
+        "plate.clamped",
+        "plate.disp",
+        "plate.free",
+        "plate.lemm",
+        "plate.load",
+        "plate.simple",
+        "solid.bload",
+        "solid.bodyload",
+        "solid.damp",
+        "solid.disp",
+        "solid.fixed",
+        "solid.free",
+        "solid.gravity",
+        "solid.init",
+        "solid.lemm",
+        "solid.roller",
+        "solid.rotframe",
+        "solid.spring",
+        "solid.symmetry"
+      ],
+      "features": [
+        "plate.clamped",
+        "plate.disp",
+        "plate.free",
+        "plate.lemm",
+        "plate.load",
+        "plate.simple",
+        "solid.bload",
+        "solid.bodyload",
+        "solid.damp",
+        "solid.disp",
+        "solid.fixed",
+        "solid.free",
+        "solid.gravity",
+        "solid.init",
+        "solid.lemm",
+        "solid.roller",
+        "solid.rotframe",
+        "solid.spring",
+        "solid.symmetry"
+      ]
+    },
+    "P4": {
+      "target": "W3",
+      "startingTests": [
+        "tests/test_tutorial_busbar.py",
+        "tests/test_gui_capacitance.py",
+        "tests/test_magnetic_energy.py",
+        "tests/test_circuits_magnetodynamics.py"
+      ],
+      "nodes": [
+        "cir.isource",
+        "cir.resistor",
+        "cir.vsource",
+        "ec.cc",
+        "ec.ground",
+        "ec.init",
+        "ec.ins",
+        "ec.ncd",
+        "ec.pot",
+        "es.ccm",
+        "es.ground",
+        "es.infinity",
+        "es.init",
+        "es.pot",
+        "es.scd",
+        "es.scharge",
+        "es.terminal",
+        "es.zc",
+        "mf.al",
+        "mf.coil",
+        "mf.ecd",
+        "mf.init",
+        "mf.mi",
+        "mf.pmc",
+        "mf.pot",
+        "physics.cir",
+        "physics.ec",
+        "physics.es",
+        "physics.mf"
+      ],
+      "features": [
+        "cir.isource",
+        "cir.resistor",
+        "cir.vsource",
+        "ec.cc",
+        "ec.ground",
+        "ec.init",
+        "ec.ins",
+        "ec.ncd",
+        "ec.pot",
+        "es.ccm",
+        "es.ground",
+        "es.infinity",
+        "es.init",
+        "es.pot",
+        "es.scd",
+        "es.scharge",
+        "es.terminal",
+        "es.zc",
+        "mf.al",
+        "mf.coil",
+        "mf.ecd",
+        "mf.init",
+        "mf.mi",
+        "mf.pmc",
+        "mf.pot"
+      ]
+    },
+    "P5": {
+      "target": "W5",
+      "startingTests": [
+        "tests/test_electrochemistry.py",
+        "tests/test_current_control.py",
+        "tests/test_deforming.py"
+      ],
+      "nodes": [
+        "cd.elyte",
+        "cd.es",
+        "cd.init",
+        "cd.ins",
+        "cd.ncd",
+        "cd.pot",
+        "cd.source",
+        "cd.sym",
+        "physics.cd"
+      ],
+      "features": [
+        "cd.elyte",
+        "cd.elyte.eq",
+        "cd.es",
+        "cd.init",
+        "cd.ins",
+        "cd.ncd",
+        "cd.pot",
+        "cd.source",
+        "cd.sym"
+      ]
+    },
+    "P6": {
+      "target": "W5",
+      "startingTests": [
+        "tests/test_flow_body_force.py",
+        "tests/test_flow_rate_inlet.py",
+        "tests/test_turbulent_flow.py",
+        "tests/test_gui_m5_maintenance.py"
+      ],
+      "nodes": [
+        "physics.spf",
+        "spf.fp",
+        "spf.gravity",
+        "spf.init",
+        "spf.inlet",
+        "spf.open",
+        "spf.outlet",
+        "spf.symmetry",
+        "spf.vf",
+        "spf.wall"
+      ],
+      "features": [
+        "spf.fp",
+        "spf.gravity",
+        "spf.init",
+        "spf.inlet",
+        "spf.open",
+        "spf.outlet",
+        "spf.symmetry",
+        "spf.vf",
+        "spf.wall"
+      ]
+    },
+    "P7": {
+      "target": "W5",
+      "startingTests": [
+        "tests/test_tutorial_acoustics.py",
+        "tests/test_tutorial_postprocessing.py"
+      ],
+      "nodes": [
+        "acpr.efc",
+        "acpr.hard",
+        "acpr.imp",
+        "acpr.init",
+        "acpr.nacc",
+        "acpr.pam",
+        "acpr.pressure",
+        "acpr.pwr",
+        "acpr.soft",
+        "acpr.swr",
+        "physics.acpr"
+      ],
+      "features": [
+        "acpr.efc",
+        "acpr.hard",
+        "acpr.imp",
+        "acpr.init",
+        "acpr.nacc",
+        "acpr.pam",
+        "acpr.pressure",
+        "acpr.pwr",
+        "acpr.soft",
+        "acpr.swr"
+      ]
+    },
+    "P8": {
+      "target": "W5",
+      "startingTests": [
+        "tests/test_pde_instances.py",
+        "tests/test_stabilization.py",
+        "tests/test_model_integrity.py"
+      ],
+      "nodes": [
+        "pde.cfeq",
+        "pde.dir",
+        "pde.flux",
+        "pde.init",
+        "pde.zf",
+        "physics.pde",
+        "physics.tds",
+        "tds.conc",
+        "tds.esc",
+        "tds.flux",
+        "tds.init",
+        "tds.nf",
+        "tds.outflow",
+        "tds.reac",
+        "tds.sym",
+        "tds.tp"
+      ],
+      "features": [
+        "pde.cfeq",
+        "pde.cfeq.src",
+        "pde.dir",
+        "pde.flux",
+        "pde.init",
+        "pde.zf",
+        "tds.conc",
+        "tds.esc",
+        "tds.flux",
+        "tds.init",
+        "tds.nf",
+        "tds.outflow",
+        "tds.reac",
+        "tds.reac.mat",
+        "tds.sym",
+        "tds.tp",
+        "tds.tp.eq"
+      ]
+    },
+    "P9": {
+      "target": "W3",
+      "startingTests": [
+        "tests/test_tutorial_busbar.py",
+        "tests/test_pipeline.py",
+        "tests/test_effective_dependencies.py"
+      ],
+      "couplingInputs": {
+        "mp.jh": [
+          "ec",
+          "ht"
+        ],
+        "mp.te": [
+          "solid",
+          "ht"
+        ],
+        "mp.nitf": [
+          "spf",
+          "ht"
+        ]
+      },
+      "actions": [
+        "mp",
+        "mp2"
+      ],
+      "nodes": [
+        "mp.jh",
+        "mp.nitf",
+        "mp.te",
+        "multiphysics"
+      ]
+    },
+    "P10": {
+      "target": "W5",
+      "startingTests": [
+        "tests/test_multicomponent.py",
+        "tests/test_study_graph.py",
+        "tests/test_step_selection.py"
+      ]
+    },
+    "R1": {
+      "target": "W3",
+      "startingTests": [
+        "tests/test_study_graph.py",
+        "tests/test_step_selection.py",
+        "tests/test_time_steps.py",
+        "tests/test_eigen_small_mesh.py"
+      ],
+      "actions": [
+        "add_study",
+        "add_study2",
+        "steps"
+      ],
+      "nodes": [
+        "study",
+        "study.eigen",
+        "study.freq",
+        "study.stationary",
+        "study.time"
+      ]
+    },
+    "R2": {
+      "target": "W3",
+      "startingTests": [
+        "tests/test_tutorial_busbar.py",
+        "tests/test_study_run_errors.py",
+        "tests/test_plot_selections.py"
+      ],
+      "actions": [
+        "sweep"
+      ],
+      "nodes": [
+        "study.sweep"
+      ]
+    },
+    "R3": {
+      "target": "W3",
+      "startingTests": [
+        "tests/test_parallel.py",
+        "tests/test_keyword_runner.py",
+        "tests/test_unconverged_display.py"
+      ],
+      "actions": [
+        "show_solver"
+      ],
+      "nodes": [
+        "study.solver",
+        "study.solvers"
+      ]
+    },
+    "R4": {
+      "target": "W2",
+      "startingTests": [
+        "tests/test_study_run_errors.py",
+        "tests/test_runner_results.py",
+        "tests/test_openfoam_cancel.py",
+        "tests/test_gui_stabilization.py"
+      ],
+      "actions": [
+        "clear_sol",
+        "compute",
+        "compute2",
+        "stop"
+      ]
+    },
+    "R5": {
+      "target": "W3",
+      "startingTests": [
+        "tests/test_headless_cli.py",
+        "tests/test_keyword_guard.py",
+        "tests/test_runner_results.py"
+      ],
+      "actions": [
+        "export_case",
+        "export_case2",
+        "open_case",
+        "show_sif",
+        "show_sif2"
+      ]
+    },
+    "R6": {
+      "target": "W5",
+      "startingTests": [
+        "tests/test_nastran.py",
+        "tests/test_explicit_dynamics.py",
+        "tests/test_openfoam_dialects.py",
+        "tests/test_foam_qualification.py"
+      ],
+      "nodes": [
+        "study.explicit"
+      ]
+    },
+    "L1": {
+      "target": "W3",
+      "startingTests": [
+        "tests/test_runner_results.py",
+        "tests/test_gui_final_stabilization.py"
+      ],
+      "nodes": [
+        "dset.solution",
+        "results",
+        "results.datasets"
+      ]
+    },
+    "L2": {
+      "target": "W5",
+      "startingTests": [
+        "tests/test_tutorial_postprocessing.py",
+        "tests/test_revolve.py",
+        "tests/test_tutorial_acoustics.py"
+      ],
+      "actions": [
+        "r_dset.cutline",
+        "r_dset.cutplane",
+        "r_dset.cutpoint",
+        "r_dset.grid2d",
+        "r_dset.grid3d",
+        "r_dset.mirror",
+        "r_dset.paramcurve",
+        "r_dset.parext",
+        "r_dset.revolution"
+      ],
+      "nodes": [
+        "dset.cutline",
+        "dset.cutplane",
+        "dset.cutpoint",
+        "dset.grid2d",
+        "dset.grid3d",
+        "dset.mirror",
+        "dset.paramcurve",
+        "dset.parext",
+        "dset.revolution"
+      ]
+    },
+    "L3": {
+      "target": "W3",
+      "startingTests": [
+        "tests/test_click_evaluate.py",
+        "tests/test_desktop.py",
+        "tests/test_plot_selections.py"
+      ],
+      "actions": [
+        "add_pg",
+        "pg1",
+        "pg2",
+        "pg3",
+        "pg_plot",
+        "pgp",
+        "r_def",
+        "r_plot.colorexpr",
+        "r_plot.selection"
+      ],
+      "nodes": [
+        "pg2d",
+        "pg3d",
+        "plot.colorexpr",
+        "plot.deform",
+        "plot.selection"
+      ]
+    },
+    "L4": {
+      "target": "W3",
+      "startingTests": [
+        "tests/test_tutorial_postprocessing.py",
+        "tests/test_result_qualification.py"
+      ],
+      "actions": [
+        "r_plot.annotation",
+        "r_plot.line",
+        "r_plot.mesh",
+        "r_plot.surface",
+        "r_plot.volume"
+      ],
+      "nodes": [
+        "plot.annotation",
+        "plot.line",
+        "plot.mesh",
+        "plot.surface",
+        "plot.volume"
+      ]
+    },
+    "L5": {
+      "target": "W3",
+      "startingTests": [
+        "tests/test_tutorial_postprocessing.py",
+        "tests/test_click_evaluate.py"
+      ],
+      "actions": [
+        "r_plot.multislice",
+        "r_plot.slice"
+      ],
+      "nodes": [
+        "plot.multislice",
+        "plot.slice"
+      ]
+    },
+    "L6": {
+      "target": "W3",
+      "startingTests": [
+        "tests/test_tutorial_postprocessing.py",
+        "tests/test_result_qualification.py"
+      ],
+      "actions": [
+        "r_plot.contour",
+        "r_plot.isosurface"
+      ],
+      "nodes": [
+        "plot.contour",
+        "plot.isosurface"
+      ]
+    },
+    "L7": {
+      "target": "W5",
+      "startingTests": [
+        "tests/test_tutorial_postprocessing.py",
+        "tests/test_tutorial_acoustics.py"
+      ],
+      "actions": [
+        "r_plot.arrow",
+        "r_plot.radiation",
+        "r_plot.streamline"
+      ],
+      "nodes": [
+        "plot.arrow",
+        "plot.radiation",
+        "plot.streamline"
+      ]
+    },
+    "L8": {
+      "target": "W3",
+      "startingTests": [
+        "tests/test_click_evaluate.py",
+        "tests/test_result_qualification.py"
+      ]
+    },
+    "L9": {
+      "target": "W3",
+      "startingTests": [
+        "tests/test_result_qualification.py",
+        "tests/test_electrochemistry.py",
+        "tests/test_tutorial_busbar.py"
+      ],
+      "actions": [
+        "r_eval.avg",
+        "r_eval.max",
+        "r_eval.min",
+        "r_eval.point",
+        "r_eval.surfint",
+        "r_eval.volint",
+        "r_glob"
+      ],
+      "nodes": [
+        "eval.avg",
+        "eval.global",
+        "eval.max",
+        "eval.min",
+        "eval.point",
+        "eval.surfint",
+        "eval.volint",
+        "results.derived"
+      ]
+    },
+    "L10": {
+      "target": "W3",
+      "startingTests": [
+        "tests/test_plot_selections.py",
+        "tests/test_tutorial_postprocessing.py",
+        "tests/test_tutorial_acoustics.py"
+      ],
+      "actions": [
+        "r_plot.directivity",
+        "r_plot.globalgraph",
+        "r_plot.linegraph",
+        "r_plot.pointgraph",
+        "r_plot.tablegraph"
+      ],
+      "nodes": [
+        "pg1d",
+        "pgpolar",
+        "plot.directivity",
+        "plot.globalgraph",
+        "plot.linegraph",
+        "plot.pointgraph",
+        "plot.polar",
+        "plot.tablegraph"
+      ]
+    },
+    "L11": {
+      "target": "W3",
+      "startingTests": [
+        "tests/test_capacitance_table.py",
+        "tests/test_gui_capacitance.py",
+        "tests/test_probes.py"
+      ],
+      "nodes": [
+        "results.tables",
+        "table"
+      ]
+    },
+    "L12": {
+      "target": "W5",
+      "startingTests": [
+        "tests/test_gui_m3.py",
+        "tests/test_time_steps.py"
+      ],
+      "actions": [
+        "r_export.anim"
+      ],
+      "nodes": [
+        "export.anim"
+      ]
+    },
+    "L13": {
+      "target": "W3",
+      "startingTests": [
+        "tests/test_headless_cli.py",
+        "tests/test_runner_results.py",
+        "tests/test_result_qualification.py"
+      ],
+      "actions": [
+        "pg_snap",
+        "r_export.data",
+        "r_export.image",
+        "r_export.vtu"
+      ],
+      "nodes": [
+        "export.data",
+        "export.image",
+        "export.vtu",
+        "results.export"
+      ],
+      "graphics": [
+        "snapshot"
+      ]
+    },
+    "O1": {
+      "target": "W5",
+      "startingTests": [
+        "tests/test_optical_catalog.py",
+        "tests/test_tracepro_import.py",
+        "tests/test_gui_property_repository.py",
+        "tests/test_gui_final_stabilization.py"
+      ],
+      "actions": [
+        "optical_library"
+      ]
+    },
+    "O2": {
+      "target": "W5",
+      "startingTests": [
+        "tests/test_ray_optics.py",
+        "tests/test_optical_preparation.py",
+        "tests/test_optical_integrity.py"
+      ],
+      "nodes": [
+        "optics.detector",
+        "optics.finish",
+        "optics.medium",
+        "optics.raysrc",
+        "optics.regsrc",
+        "optics.surfsrc",
+        "physics.optics"
+      ],
+      "features": [
+        "optics.detector",
+        "optics.finish",
+        "optics.medium",
+        "optics.raysrc",
+        "optics.regsrc",
+        "optics.surfsrc"
+      ]
+    },
+    "O3": {
+      "target": "W5",
+      "startingTests": [
+        "tests/test_gui_ray_optics.py",
+        "tests/test_optical_workbench_m4.py",
+        "tests/test_m5_maintenance.py"
+      ],
+      "actions": [
+        "opticopt"
+      ],
+      "nodes": [
+        "study.opticopt",
+        "study.raytrace"
+      ]
+    },
+    "O4": {
+      "target": "W5",
+      "startingTests": [
+        "tests/test_optical_medium_measurements.py",
+        "tests/test_gui_optical_workbench_m4.py",
+        "tests/test_optics.py"
+      ],
+      "nodes": [
+        "dset.optical",
+        "raytrace.plot",
+        "raytrace.report"
+      ]
+    },
+    "O5": {
+      "target": "W5",
+      "startingTests": [
+        "tests/test_gui_optics.py",
+        "tests/test_optical_demo.py"
+      ],
+      "actions": [
+        "optical_transport"
+      ],
+      "nodes": [
+        "optical.detector",
+        "optical.material",
+        "optical.source",
+        "optical.surface",
+        "results.optical"
+      ]
+    },
+    "O6": {
+      "target": "W5",
+      "startingTests": [
+        "tests/test_particles.py",
+        "tests/test_particle_integration.py",
+        "tests/test_gui_particles.py"
+      ],
+      "actions": [
+        "particle_tracing"
+      ],
+      "nodes": [
+        "particle.outlet",
+        "particle.wall",
+        "results.particles"
+      ]
+    },
+    "O7": {
+      "target": "W5",
+      "startingTests": [
+        "tests/test_optical_dose.py",
+        "tests/test_optical_exposure.py",
+        "tests/test_gui_optical_dose.py"
+      ],
+      "actions": [
+        "dose_analysis"
+      ],
+      "nodes": [
+        "results.dose"
+      ]
+    },
+    "O8": {
+      "target": "W5",
+      "startingTests": [
+        "tests/test_spectral_response.py",
+        "tests/test_biological_response.py",
+        "tests/test_photochemistry.py",
+        "tests/test_gui_process_response.py"
+      ]
+    },
+    "F1": {
+      "target": "W3",
+      "startingTests": [
+        "tests/test_tutorial_postprocessing.py",
+        "tests/test_headless_cli.py"
+      ],
+      "actions": [
+        "r_report"
+      ],
+      "nodes": [
+        "export.report"
+      ]
+    },
+    "F2": {
+      "target": "W4R",
+      "startingTests": [
+        "tests/test_plot_selections.py",
+        "tests/test_probes.py",
+        "tests/test_gui_final_stabilization.py"
+      ]
+    },
+    "F3": {
+      "target": "W4R",
+      "startingTests": [
+        "tests/test_asset_integrity.py",
+        "tests/test_recovery.py",
+        "tests/test_optical_integrity.py"
+      ]
+    },
+    "A1": {
+      "target": "W4",
+      "startingTests": [
+        "tests/test_optical_jobs.py",
+        "tests/test_headless_cli.py"
+      ]
+    },
+    "A2": {
+      "target": "W4",
+      "startingTests": [
+        "tests/test_optical_jobs.py",
+        "tests/test_study_run_errors.py",
+        "tests/test_gui_stabilization.py"
+      ]
+    },
+    "H1": {
+      "target": "W2",
+      "startingTests": [
+        "tests/test_headless_cli.py",
+        "tests/test_optical_jobs.py",
+        "tests/test_docs_code_blocks.py"
+      ],
+      "actions": [
+        "run_script"
+      ]
+    },
+    "H2": {
+      "target": "W6",
+      "startingTests": [
+        "tests/test_solver_manager.py",
+        "tests/test_solver_profile_sessions.py",
+        "tests/test_solvers.py",
+        "tests/test_m5_maintenance.py"
+      ],
+      "actions": [
+        "prefs2",
+        "solvers"
+      ]
+    },
+    "H3": {
+      "target": "W6",
+      "startingTests": [
+        "tests/test_packaging.py",
+        "tests/test_updates.py",
+        "tests/test_selftest_report.py",
+        "tests/test_studio_identity.py"
+      ],
+      "actions": [
+        "updates"
+      ]
+    }
+  },
+  "ledger": [
+    {
+      "interface": "ht",
+      "backend": "Elmer HeatSolver",
+      "status": "qualified",
+      "row": "P2"
+    },
+    {
+      "interface": "ht",
+      "backend": "OpenFOAM v2606 (laplacianFoam)",
+      "status": "partly qualified",
+      "row": "P2"
+    },
+    {
+      "interface": "solid",
+      "backend": "Elmer StressSolver",
+      "status": "qualified",
+      "row": "P3"
+    },
+    {
+      "interface": "solid",
+      "backend": "Elmer ElasticSolve (geometric nonlinearity)",
+      "status": "qualified",
+      "row": "P3"
+    },
+    {
+      "interface": "solid",
+      "backend": "OpenCourant (explicit dynamics)",
+      "status": "partly qualified",
+      "row": "P3"
+    },
+    {
+      "interface": "solid",
+      "backend": "OpenFOAM (solidDisplacementFoam)",
+      "status": "not qualified",
+      "row": "P3"
+    },
+    {
+      "interface": "plate",
+      "backend": "Elmer Smitc",
+      "status": "qualified",
+      "row": "P3"
+    },
+    {
+      "interface": "es",
+      "backend": "Elmer StatElecSolver",
+      "status": "qualified",
+      "row": "P4"
+    },
+    {
+      "interface": "ec",
+      "backend": "Elmer StatCurrentSolver",
+      "status": "partly qualified",
+      "row": "P4"
+    },
+    {
+      "interface": "cd",
+      "backend": "Elmer StatCurrentSolve (primary)",
+      "status": "qualified",
+      "row": "P5"
+    },
+    {
+      "interface": "cd",
+      "backend": "Elmer HeatSolve (Robin form, kinetics)",
+      "status": "partly qualified",
+      "row": "P5"
+    },
+    {
+      "interface": "cd",
+      "backend": "Elmer ModelPDE (AdvDiffSolver, Robin form)",
+      "status": "not qualified",
+      "row": "P5"
+    },
+    {
+      "interface": "mf",
+      "backend": "Elmer MagnetoDynamics2D / MagnetoDynamics2DHarmonic",
+      "status": "partly qualified",
+      "row": "P4"
+    },
+    {
+      "interface": "cir",
+      "backend": "Elmer CircuitsAndDynamics / CircuitsAndDynamicsHarmonic",
+      "status": "qualified",
+      "row": "P4"
+    },
+    {
+      "interface": "spf",
+      "backend": "Elmer FlowSolve (NavierStokesSolver)",
+      "status": "qualified",
+      "row": "P6"
+    },
+    {
+      "interface": "spf",
+      "backend": "Elmer KESolver (k-epsilon)",
+      "status": "partly qualified",
+      "row": "P6"
+    },
+    {
+      "interface": "spf",
+      "backend": "OpenFOAM v2606 (simpleFoam/pimpleFoam)",
+      "status": "partly qualified",
+      "row": "P6"
+    },
+    {
+      "interface": "acpr",
+      "backend": "Elmer HelmholtzSolver",
+      "status": "qualified",
+      "row": "P7"
+    },
+    {
+      "interface": "tds",
+      "backend": "Elmer AdvDiffSolver (ModelPDE)",
+      "status": "qualified",
+      "row": "P8"
+    },
+    {
+      "interface": "pde",
+      "backend": "Elmer ModelPDE",
+      "status": "partly qualified",
+      "row": "P8"
+    }
+  ]
+}

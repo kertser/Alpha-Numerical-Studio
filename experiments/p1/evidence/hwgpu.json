@@ -1,0 +1,56 @@
+{
+  "profile": "hwgpu",
+  "args": [
+    "--enable-gpu",
+    "--use-angle=gl"
+  ],
+  "errors": [
+    "Error: WebGPU adapter unavailable\n    at View.init (view.js:23:51)\n    at async startView (app.js:281:3)\n    at async run (app.js:120:8)\n    at async main (app.js:337:3)"
+  ],
+  "warnings": [
+    "No available adapters."
+  ],
+  "external": [],
+  "rss": [
+    {
+      "label": "empty",
+      "KiB": {
+        "browser": 229912,
+        "renderer": 315508,
+        "GPU": 140524,
+        "network.mojom.NetworkService": 107268,
+        "storage.mojom.StorageService": 54116
+      }
+    },
+    {
+      "label": "first",
+      "KiB": {
+        "browser": 244840,
+        "renderer": 378152,
+        "GPU": 182416,
+        "network.mojom.NetworkService": 121528,
+        "storage.mojom.StorageService": 54948
+      }
+    }
+  ],
+  "tests": [
+    "bare origin refused",
+    "foreign origin refused",
+    "no command route",
+    "saved table available without graphics"
+  ],
+  "version": "161.0.8219.4",
+  "cold": {
+    "stats": {
+      "dpr": 1,
+      "js": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/161.0.0.0 Safari/537.36",
+      "loads": [],
+      "filters": [],
+      "cacheHits": 0,
+      "gpu": null,
+      "failure": "Error: WebGPU adapter unavailable"
+    },
+    "ms": 5205.200000047684,
+    "unavailable": true
+  }
+}

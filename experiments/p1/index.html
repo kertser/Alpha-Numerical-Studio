@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Joule heating · Alpha-Numerical Studio | P1</title>
+<link rel="icon" href="data:,"><link rel="stylesheet" href="style.css">
+<script defer src="vtk.js"></script><script defer src="view.js"></script><script defer src="app.js"></script>
+</head>
+<body>
+<header>
+  <svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true">
+    <path fill="none" stroke="#56dece" stroke-width="2.6" d="M2 25 13 5h5l11 20h-6L12 6M7 18h18M15 18l-4 7"/>
+  </svg>
+  <strong>Alpha-Numerical <b>Studio</b></strong><span class="divider"></span>
+  <span class="crumb">Joule heating &nbsp; / &nbsp; Busbar</span>
+  <small>P1 · Local prototype</small>
+  <button id="assist" hidden>Test assistant</button>
+  <button id="report">Research note <span id="count">0</span></button>
+</header>
+<main>
+ <aside>
+  <h2>Model</h2>
+  <div class="tree">
+   <div class="group">Component 1 <small>3D</small></div>
+   <button data-view="solid"><i>◇</i> Geometry</button>
+   <button data-view="mesh"><i>▦</i> Mesh</button>
+   <div class="group">Physics</div>
+   <button id="potential"><i>∿</i> Electric potential</button>
+   <button id="ground"><i>⏚</i> Ground</button>
+   <div class="group">Study 1 <small>Elmer</small></div>
+   <button id="study"><i>↳</i> Width sweep</button>
+   <button data-view="field"><i>▧</i> Temperature</button>
+  </div>
+  <section>
+   <div class="eyebrow">Boundary inspector</div>
+   <label for="face" id="faceLabel">Select a face on the model</label>
+   <select id="face" aria-label="Boundary ID"></select>
+   <div id="detail"></div>
+   <button id="explain" hidden>Explain selection · test</button>
+  </section>
+  <details>
+   <summary>Inputs &amp; assumptions</summary>
+   Copper strip, titanium bolts. Stationary electric currents and heat transfer. Convection at 5 W/(m² K), ambient 293.15 K. Thickness 5 mm, length 90 mm.
+  </details>
+ </aside>
+ <article>
+  <nav aria-label="Display">
+   <button data-view="field">Field</button><button data-view="solid">Solid</button>
+   <button data-view="mesh">Mesh</button><button data-view="section">Slice</button><button data-view="iso">Isosurface</button>
+   <button id="fit">Fit ↗</button>
+  </nav>
+  <div id="stage">
+   <div class="plate"><div class="eyebrow" id="source"></div><h1 id="heading">Temperature</h1><div id="subtitle"></div></div>
+   <canvas id="scene" tabindex="0" aria-label="Drag to orbit, click to inspect, arrow keys to rotate, plus and minus to zoom. Use Boundary ID for keyboard selection."></canvas>
+   <svg id="axes" width="90" height="90" aria-label="World axes"></svg>
+   <div id="legend">
+    <strong>T &nbsp; K</strong>
+    <div><canvas width="12" height="256" id="scale"></canvas><div id="ticks"></div></div>
+    <small>∛ scale</small>
+   </div>
+   <div id="hint">Drag to orbit &nbsp; · &nbsp; Pick a boundary</div>
+   <div id="status" role="status">Loading local field…</div>
+  </div>
+  <div id="strip">
+   <div class="row"><strong>Saved solutions</strong><span>Width in mm &nbsp; / &nbsp; Volume mean in K</span></div>
+   <div id="samples"></div>
+  </div>
+ </article>
+ <aside id="research">
+  <div class="eyebrow">Investigation &nbsp; / &nbsp; 01</div>
+  <h2>How does width affect temperature?</h2>
+  <div class="row"><label for="metric">All domains</label>
+   <select id="metric"><option value="mean">Volume mean</option><option value="high">Nodal maximum</option><option value="low">Nodal minimum</option></select>
+  </div>
+  <div id="plot"></div>
+  <div id="outcome"></div>
+  <section id="compare">
+    <div class="eyebrow">Compare with this run</div>
+    <label for="width">Candidate width · saved sweep only</label>
+    <div class="row"><input type="text" id="width" value="80 mm" maxlength="16" spellcheck="false">
+    <button id="preview">Preview</button></div>
+    <div id="feedback" role="status"></div>
+    <div id="delegation" hidden></div>
+    <div id="review" hidden></div>
+  </section>
+  <details id="checks"><summary>Tutorial checks &amp; limits</summary><div id="evidence"></div></details>
+  <button id="insert" class="primary">＋ &nbsp; Insert plot and table</button>
+  <small id="limit">Numerical example · No experimental validation</small>
+ </aside>
+</main>
+<footer>
+ <span id="driver">Starting VTK</span><span id="mesh"></span><span id="stamp"></span><span>Read-only runs · No live solver</span>
+</footer>
+<dialog aria-labelledby="docname">
+ <div class="row"><strong id="docname">Research note &nbsp; / &nbsp; Local draft</strong><button id="close">Return to field &nbsp; ×</button></div>
+ <div class="paper">
+  <label for="title">Title</label><input id="title" value="Thermal response of a busbar">
+  <div id="linked"></div>
+  <label for="note">Interpretation</label>
+  <textarea id="note" rows="3" placeholder="Record a finding and its limits"></textarea>
+  <label for="caption">Figure caption</label><input id="caption" value="Stationary temperature versus busbar width at 20 mV">
+  <div class="row"><label for="series">Plotted quantity</label><select id="series"></select></div>
+  <div class="row"><label for="precision">Table precision</label>
+   <select id="precision"><option value="2">0.01 K</option><option value="3" selected>0.001 K</option><option value="4">0.0001 K</option></select></div>
+  <div id="figure"></div>
+  <label for="equation">Equation · plain text</label><input id="equation" value="⟨T⟩ = ∫Ω T dV / ∫Ω dV">
+  <label for="cite">Citation</label><input id="cite" value="Studio 3D busbar tutorial · tests/test_tutorial_busbar.py · bf00a80">
+  <div id="refs"></div>
+ </div>
+ <div class="row" id="tools"><button id="pin">Pin current run</button><button id="export" class="primary">Save draft JSON</button></div>
+</dialog>
+</body></html>

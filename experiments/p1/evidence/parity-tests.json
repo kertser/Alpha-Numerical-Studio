@@ -1,0 +1,124 @@
+{
+  "baseline": "bf00a80",
+  "scope": "Targeted R0 regression checks, Linux, Python 3.12.3, isolated XDG, offline. CAD batch used LIBGL_ALWAYS_SOFTWARE=1.",
+  "invocation": "python3 -m pytest -v -p no:cacheprovider --tb=short -ra --junitxml=\"$D/<batch>.xml\" <selection>",
+  "total": 134,
+  "results": {
+    "passed": 133,
+    "failure": 1
+  },
+  "batches": [
+    {
+      "batch": "cad",
+      "selection": "tests/test_tutorial_features.py tests/test_step_import.py tests/test_selection_provenance.py tests/test_assembly_pairs.py tests/test_multicomponent.py tests/test_study_graph.py tests/test_step_selection.py",
+      "results": {
+        "passed": 57
+      }
+    },
+    {
+      "batch": "clickA",
+      "selection": "tests/test_click_evaluate.py -k '2d or unit or double'",
+      "results": {
+        "passed": 4
+      }
+    },
+    {
+      "batch": "clickB",
+      "selection": "tests/test_click_evaluate.py -k 'not (2d or unit or double)'",
+      "results": {
+        "passed": 3
+      }
+    },
+    {
+      "batch": "nav",
+      "selection": "tests/test_desktop.py -k 'hidden_face or clicking_a_boundary or paste_selection or tree_shortcuts or keyboard_moves'",
+      "results": {
+        "passed": 5
+      }
+    },
+    {
+      "batch": "views",
+      "selection": "tests/test_tutorial_postprocessing.py tests/test_plot_selections.py tests/test_revolve.py",
+      "results": {
+        "passed": 7
+      }
+    },
+    {
+      "batch": "probe",
+      "selection": "tests/test_probes.py tests/test_unconverged_display.py",
+      "results": {
+        "passed": 17
+      }
+    },
+    {
+      "batch": "multi",
+      "selection": "tests/test_gui_m2.py tests/test_gui_m3.py",
+      "results": {
+        "passed": 4,
+        "failure": 1
+      },
+      "exceptions": [
+        [
+          "tests.test_gui_m2::test_unit_warnings_show_in_the_field_and_the_tree",
+          "failure"
+        ]
+      ]
+    },
+    {
+      "batch": "panes",
+      "selection": "tests/test_desktop.py -k 'widescreen or maximize or ribbon or collapsed or unavailable_commands'",
+      "results": {
+        "passed": 6
+      }
+    },
+    {
+      "batch": "fields",
+      "selection": "tests/test_desktop.py -k 'enter_applies or invalid_expression or completion or pasting_parameter or refresh_keeps or field_that_rebuilds or filter_hides or states_are or elmergrid or message_links or f1_opens or help_section'",
+      "results": {
+        "passed": 12
+      }
+    },
+    {
+      "batch": "scaling",
+      "selection": "tests/test_desktop_scaling.py",
+      "results": {
+        "passed": 5
+      }
+    },
+    {
+      "batch": "labels",
+      "selection": "tests/test_desktop.py -k 'tabs_follow or clipping or constant_field or uniform_current or solution_status'",
+      "results": {
+        "passed": 5
+      }
+    },
+    {
+      "batch": "library",
+      "selection": "tests/test_gui_final_stabilization.py",
+      "results": {
+        "passed": 4
+      }
+    },
+    {
+      "batch": "table",
+      "selection": "tests/test_gui_capacitance.py -k 'not compute_shows'",
+      "results": {
+        "passed": 2
+      }
+    },
+    {
+      "batch": "solveTable",
+      "selection": "tests/test_gui_capacitance.py::test_compute_shows_the_capacitance_matrix",
+      "results": {
+        "passed": 1
+      }
+    },
+    {
+      "batch": "enabled",
+      "selection": "tests/test_desktop.py::test_no_enabled_command_does_nothing",
+      "results": {
+        "passed": 1
+      }
+    }
+  ]
+}

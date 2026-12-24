@@ -1,0 +1,578 @@
+{
+  "profile": "gpu",
+  "args": [
+    "--use-angle=swiftshader",
+    "--enable-unsafe-swiftshader",
+    "--enable-unsafe-webgpu",
+    "--enable-features=Vulkan",
+    "--use-vulkan=swiftshader"
+  ],
+  "errors": [],
+  "warnings": [
+    "WebGPU rendering requires async execution mode. Switching exec to \"async\".",
+    "WebGPU canvas configured with a different format than is preferred by this device (\"rgba8unorm\"). This requires an extra copy, which may impact performance.",
+    "WebGPU rendering requires async execution mode. Switching exec to \"async\".",
+    "WebGPU canvas configured with a different format than is preferred by this device (\"rgba8unorm\"). This requires an extra copy, which may impact performance.",
+    "WebGPU rendering requires async execution mode. Switching exec to \"async\".",
+    "WebGPU canvas configured with a different format than is preferred by this device (\"rgba8unorm\"). This requires an extra copy, which may impact performance."
+  ],
+  "external": [],
+  "rss": [
+    {
+      "label": "empty",
+      "KiB": {
+        "browser": 228340,
+        "renderer": 309532,
+        "GPU": 142388,
+        "network.mojom.NetworkService": 107812,
+        "storage.mojom.StorageService": 55304
+      }
+    },
+    {
+      "label": "first",
+      "KiB": {
+        "browser": 245852,
+        "renderer": 757932,
+        "GPU": 280400,
+        "network.mojom.NetworkService": 123784,
+        "storage.mojom.StorageService": 57476
+      }
+    },
+    {
+      "label": "filters",
+      "KiB": {
+        "browser": 246868,
+        "renderer": 691204,
+        "GPU": 323444,
+        "network.mojom.NetworkService": 124052,
+        "storage.mojom.StorageService": 57492
+      }
+    },
+    {
+      "label": "swap 1",
+      "KiB": {
+        "browser": 246868,
+        "renderer": 702248,
+        "GPU": 324776,
+        "network.mojom.NetworkService": 124052,
+        "storage.mojom.StorageService": 57492
+      }
+    },
+    {
+      "label": "swap 5",
+      "KiB": {
+        "browser": 246868,
+        "renderer": 702996,
+        "GPU": 331664,
+        "network.mojom.NetworkService": 124052,
+        "storage.mojom.StorageService": 57492
+      }
+    },
+    {
+      "label": "swap 10",
+      "KiB": {
+        "browser": 246868,
+        "renderer": 705708,
+        "GPU": 339076,
+        "network.mojom.NetworkService": 124052,
+        "storage.mojom.StorageService": 57492
+      }
+    },
+    {
+      "label": "swap 15",
+      "KiB": {
+        "browser": 246868,
+        "renderer": 699416,
+        "GPU": 349684,
+        "network.mojom.NetworkService": 124052,
+        "storage.mojom.StorageService": 57492
+      }
+    },
+    {
+      "label": "swap 20",
+      "KiB": {
+        "browser": 246868,
+        "renderer": 702432,
+        "GPU": 352664,
+        "network.mojom.NetworkService": 124052,
+        "storage.mojom.StorageService": 57492
+      }
+    },
+    {
+      "label": "before disposal",
+      "KiB": {
+        "browser": 253516,
+        "renderer": 718384,
+        "GPU": 307756,
+        "network.mojom.NetworkService": 124256,
+        "storage.mojom.StorageService": 57920
+      }
+    },
+    {
+      "label": "disposed",
+      "KiB": {
+        "browser": 253532,
+        "renderer": 718656,
+        "GPU": 307756,
+        "network.mojom.NetworkService": 124256,
+        "storage.mojom.StorageService": 57920
+      }
+    },
+    {
+      "label": "closed",
+      "KiB": {
+        "browser": 253152,
+        "renderer": 223476,
+        "GPU": 307804,
+        "network.mojom.NetworkService": 124256,
+        "storage.mojom.StorageService": 58828
+      }
+    }
+  ],
+  "tests": [
+    "bare origin refused",
+    "foreign origin refused",
+    "no command route",
+    "manual by default",
+    "canvas pick 7",
+    "canvas pick 14",
+    "canvas pick 43",
+    "view solid",
+    "view mesh",
+    "view section",
+    "view iso",
+    "view field",
+    "native cut and iso counts, bounds and temperature range",
+    "two-buffer reuse",
+    "scene 1",
+    "scene 2",
+    "scene 3",
+    "scene 4",
+    "scene 5",
+    "scene 0",
+    "wrong unit refused",
+    "keyboard preview",
+    "reject preserves baseline",
+    "editing candidate clears preview",
+    "manual open and clear old pick",
+    "table precision follows draft",
+    "draft exact source rows",
+    "draft stays pinned",
+    "misassociated and wrong-unit scenes rejected",
+    "oversize scene refused before transfer",
+    "compact width",
+    "contextual test explanation",
+    "deny scripted scope",
+    "stale proposal blocked",
+    "offline takeover matches manual",
+    "session and runtime disposed",
+    "no external page requests",
+    "HiDPI contact",
+    "no recorded page or console errors"
+  ],
+  "version": "161.0.8219.4",
+  "cold": {
+    "stats": {
+      "dpr": 1,
+      "js": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/161.0.0.0 Safari/537.36",
+      "loads": [
+        {
+          "index": 0,
+          "fetchHash": 43.299999952316284,
+          "copyBuild": 89.5,
+          "display": 246.5,
+          "heap": 16777216,
+          "total": 379.2999999523163
+        }
+      ],
+      "filters": [],
+      "cacheHits": 0,
+      "gpu": [
+        "google",
+        "swiftshader",
+        "",
+        "",
+        true
+      ],
+      "runtimeMs": 1579.8999998569489,
+      "window": "vtkWebGPURenderWindow",
+      "viewport": [
+        850,
+        676
+      ]
+    },
+    "ms": 4181.800000190735,
+    "unavailable": false
+  },
+  "warm": {
+    "stats": {
+      "dpr": 1,
+      "js": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/161.0.0.0 Safari/537.36",
+      "loads": [
+        {
+          "index": 0,
+          "fetchHash": 39.799999952316284,
+          "copyBuild": 88.29999995231628,
+          "display": 231.40000009536743,
+          "heap": 16777216,
+          "total": 359.5
+        }
+      ],
+      "filters": [],
+      "cacheHits": 0,
+      "gpu": [
+        "google",
+        "swiftshader",
+        "",
+        "",
+        true
+      ],
+      "runtimeMs": 1572.2000000476837,
+      "window": "vtkWebGPURenderWindow",
+      "viewport": [
+        850,
+        676
+      ]
+    },
+    "ms": 3440.899999856949,
+    "unavailable": false
+  },
+  "probes": [
+    [
+      7,
+      262.2361914292702,
+      554.1924427662113
+    ],
+    [
+      14,
+      317.56301963908345,
+      593.6207488025558
+    ],
+    [
+      43,
+      614.1405522521526,
+      258.6265954874777
+    ]
+  ],
+  "pickMs": {
+    "n": 30,
+    "p50": 23.899999856948853,
+    "p95": 53.19999980926514,
+    "samples": [
+      42.5,
+      53.19999980926514,
+      53.5,
+      12.600000143051147,
+      18.399999856948853,
+      13.299999952316284,
+      19.299999952316284,
+      22.200000047683716,
+      18.200000047683716,
+      20.600000143051147,
+      40,
+      23.799999952316284,
+      28,
+      29.899999856948853,
+      38.30000019073486,
+      23.899999856948853,
+      28.09999990463257,
+      26.299999952316284,
+      14.799999952316284,
+      21.600000143051147,
+      26.90000009536743,
+      30.5,
+      24.700000047683716,
+      12.199999809265137,
+      15.200000047683716,
+      27.5,
+      24.5,
+      28,
+      20.40000009536743,
+      20
+    ]
+  },
+  "frameMs": {
+    "n": 40,
+    "p50": 289.60000014305115,
+    "p95": 683.5,
+    "samples": [
+      12.600000143051147,
+      218,
+      865.7000000476837,
+      276.19999980926514,
+      582.7000000476837,
+      28.200000047683716,
+      352,
+      358.90000009536743,
+      362.89999985694885,
+      324,
+      260.2999999523163,
+      267.60000014305115,
+      516.2000000476837,
+      24.899999856948853,
+      289.60000014305115,
+      313.2999999523163,
+      287.2000000476837,
+      289.5,
+      759.2999999523163,
+      406.09999990463257,
+      27.200000047683716,
+      415.90000009536743,
+      683.5,
+      318.7999999523163,
+      24.5,
+      333.5,
+      650.3999998569489,
+      272.90000009536743,
+      35.200000047683716,
+      323.7999999523163,
+      365.2999999523163,
+      610.6000001430511,
+      302.5,
+      266,
+      20.399999856948853,
+      226.5,
+      485.7000000476837,
+      17.90000009536743,
+      246.89999985694885,
+      268.60000014305115
+    ]
+  },
+  "stats": {
+    "dpr": 1,
+    "js": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/161.0.0.0 Safari/537.36",
+    "loads": [
+      {
+        "index": 0,
+        "fetchHash": 39.799999952316284,
+        "copyBuild": 88.29999995231628,
+        "display": 231.40000009536743,
+        "heap": 16777216,
+        "total": 359.5
+      },
+      {
+        "index": 1,
+        "fetchHash": 64.59999990463257,
+        "copyBuild": 84.40000009536743,
+        "display": 341.59999990463257,
+        "heap": 24248320,
+        "total": 490.59999990463257
+      },
+      {
+        "index": 0,
+        "fetchHash": 0,
+        "copyBuild": 16.09999990463257,
+        "display": 465.5,
+        "heap": 24248320,
+        "total": 481.59999990463257
+      },
+      {
+        "index": 1,
+        "fetchHash": 0,
+        "copyBuild": 42,
+        "display": 540.3000001907349,
+        "heap": 24248320,
+        "total": 582.3000001907349
+      },
+      {
+        "index": 0,
+        "fetchHash": 0,
+        "copyBuild": 55.299999952316284,
+        "display": 405.59999990463257,
+        "heap": 24248320,
+        "total": 460.89999985694885
+      },
+      {
+        "index": 1,
+        "fetchHash": 0,
+        "copyBuild": 31.899999856948853,
+        "display": 412.10000014305115,
+        "heap": 24248320,
+        "total": 444
+      },
+      {
+        "index": 0,
+        "fetchHash": 0,
+        "copyBuild": 44.40000009536743,
+        "display": 274.2999999523163,
+        "heap": 24248320,
+        "total": 318.7000000476837
+      },
+      {
+        "index": 1,
+        "fetchHash": 0,
+        "copyBuild": 23.200000047683716,
+        "display": 403.09999990463257,
+        "heap": 24248320,
+        "total": 426.2999999523163
+      },
+      {
+        "index": 0,
+        "fetchHash": 0,
+        "copyBuild": 48.59999990463257,
+        "display": 399.7999999523163,
+        "heap": 24248320,
+        "total": 448.39999985694885
+      },
+      {
+        "index": 1,
+        "fetchHash": 0,
+        "copyBuild": 15,
+        "display": 436.2000000476837,
+        "heap": 24248320,
+        "total": 451.2000000476837
+      },
+      {
+        "index": 0,
+        "fetchHash": 0,
+        "copyBuild": 25,
+        "display": 355.7999999523163,
+        "heap": 24248320,
+        "total": 380.7999999523163
+      },
+      {
+        "index": 1,
+        "fetchHash": 0,
+        "copyBuild": 41.09999990463257,
+        "display": 314.5,
+        "heap": 24248320,
+        "total": 355.59999990463257
+      },
+      {
+        "index": 0,
+        "fetchHash": 0,
+        "copyBuild": 27.100000143051147,
+        "display": 447.89999985694885,
+        "heap": 24248320,
+        "total": 475
+      },
+      {
+        "index": 1,
+        "fetchHash": 0,
+        "copyBuild": 32.90000009536743,
+        "display": 426,
+        "heap": 24248320,
+        "total": 458.90000009536743
+      },
+      {
+        "index": 0,
+        "fetchHash": 0,
+        "copyBuild": 26.09999990463257,
+        "display": 530.1000001430511,
+        "heap": 24248320,
+        "total": 556.2000000476837
+      },
+      {
+        "index": 1,
+        "fetchHash": 0,
+        "copyBuild": 54.700000047683716,
+        "display": 482.09999990463257,
+        "heap": 24248320,
+        "total": 536.7999999523163
+      },
+      {
+        "index": 0,
+        "fetchHash": 0,
+        "copyBuild": 41.700000047683716,
+        "display": 337.7999999523163,
+        "heap": 24248320,
+        "total": 379.5
+      },
+      {
+        "index": 1,
+        "fetchHash": 0,
+        "copyBuild": 17.40000009536743,
+        "display": 307,
+        "heap": 24248320,
+        "total": 324.40000009536743
+      },
+      {
+        "index": 0,
+        "fetchHash": 0,
+        "copyBuild": 13,
+        "display": 423.89999985694885,
+        "heap": 24248320,
+        "total": 436.89999985694885
+      },
+      {
+        "index": 1,
+        "fetchHash": 0,
+        "copyBuild": 29.09999990463257,
+        "display": 334,
+        "heap": 24248320,
+        "total": 363.09999990463257
+      },
+      {
+        "index": 0,
+        "fetchHash": 0,
+        "copyBuild": 14.5,
+        "display": 432.2999999523163,
+        "heap": 24248320,
+        "total": 446.7999999523163
+      }
+    ],
+    "filters": [
+      {
+        "mode": "section",
+        "cells": 5787,
+        "points": 3308,
+        "bounds": [
+          0,
+          0.105,
+          -0.025,
+          -0.025,
+          0,
+          0.1
+        ],
+        "range": [
+          322.4353092503802,
+          330.4494218715606
+        ],
+        "ms": 184.70000004768372
+      },
+      {
+        "mode": "iso",
+        "cells": 1336,
+        "points": 717,
+        "bounds": [
+          0.09908043658135315,
+          0.10091451230802369,
+          -0.030999999999999996,
+          -0.018999999999999993,
+          0.049,
+          0.06100000000000001
+        ],
+        "range": [
+          326.44024741919117,
+          326.4402474191913
+        ],
+        "ms": 59.700000047683716
+      }
+    ],
+    "cacheHits": 19,
+    "gpu": [
+      "google",
+      "swiftshader",
+      "",
+      "",
+      true
+    ],
+    "runtimeMs": 1572.2000000476837,
+    "window": "vtkWebGPURenderWindow",
+    "viewport": [
+      850,
+      676
+    ]
+  },
+  "teardownInfo": "2026-12-24 01:43:45.332 (   7.067s) [          B309A4]vtkWebGPUConfiguration.:628   INFO| Device lost, reason=Destroyed. Device was destroyed.",
+  "disposed": true,
+  "hidpi": {
+    "dpr": 2,
+    "viewport": [
+      1216,
+      1059
+    ],
+    "face": 43
+  },
+  "complete": true
+}
