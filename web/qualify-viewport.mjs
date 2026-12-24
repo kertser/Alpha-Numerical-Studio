@@ -380,17 +380,26 @@ try {
     await built()
     const cap = async (name, area, count = 1, tol = 1e-9) => {
       await settle()
-      const result = JSON.parse((await canvas.getAttribute('data-cap')) || 'null')
+      // GPU frames arrive asynchronously. Keep the same area and domain
+      // assertions while waiting for the frame corresponding to the action.
+      const rendered = await page.waitForFunction(
+        ({ area, count, tol }) => {
+          const result = JSON.parse(document.querySelector('canvas')?.dataset.cap || 'null')
+          return result &&
+            !result.fallback &&
+            result.areas.length === count &&
+            Math.abs(result.areas.reduce((sum, value) => sum + value, 0) - area) < tol
+            ? result
+            : false
+        },
+        { area, count, tol },
+      )
+      const result = await rendered.jsonValue()
+      await rendered.dispose()
       console.log(name, result)
       await shot(name)
       report[name] = result
-      check(
-        result &&
-          !result.fallback &&
-          result.areas.length === count &&
-          Math.abs(result.areas.reduce((s, a) => s + a, 0) - area) < tol,
-        name + ' · checked projected area and domain count',
-      )
+      check(true, name + ' · checked projected area and domain count')
     }
     await showSection()
     await toggleGuide()
