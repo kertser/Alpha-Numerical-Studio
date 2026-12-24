@@ -1,0 +1,127 @@
+{
+  "remote": false,
+  "checks": [
+    "Opaque background, Space restores geometry with the same camera and revision",
+    "Undo automatically restores one block in exactly one build",
+    "Manual undo is historical until rebuild",
+    "Verified through-hole after compensation",
+    "Vertical handle drag moves the section plane",
+    "Section movement and inversion without a build or transfer",
+    "Camera bookmark, opacity and section survive context recovery",
+    "Independent definition copy and move, undo retains copy ID",
+    "Activate and hide independent component layers without new transfers",
+    "Partial visibility survives two active component changes",
+    "Two component section remains display-only",
+    "Reopened combined model and restored saved section"
+  ],
+  "errors": [],
+  "activities": [],
+  "browser": "161.0.8219.4",
+  "builds": [
+    {
+      "revision": 3,
+      "build": "87ef1380ad88ab06cd63ee8cf001f65f284e91712c211b8f043c676477038b21",
+      "component": "0c4e1b315fdfac3756153e541d1b34cc",
+      "topology": "b41e981ef0c970e4a31000a4a5a674ad204c4e2e9d3d09ba799e22b17334a7b7",
+      "kernel": "4.15.2",
+      "volumes": [
+        0.9999999999999998
+      ]
+    },
+    {
+      "revision": 4,
+      "build": "bfe7710f4ca1fe4b57729886d60153392feee0cf63ef86c604c10ed8016279ae",
+      "component": "0c4e1b315fdfac3756153e541d1b34cc",
+      "topology": "d175841e4b825406abaaea12baee2edb75c734f0c08f8579c82a0f1938546650",
+      "kernel": "4.15.2",
+      "volumes": [
+        0.9999999999999998,
+        4.1887902047863905
+      ]
+    },
+    {
+      "revision": 5,
+      "build": "089a824c4ee986ca7b58488fbf6abc17aec68314a8262d1e377658081aaf9188",
+      "component": "0c4e1b315fdfac3756153e541d1b34cc",
+      "topology": "b41e981ef0c970e4a31000a4a5a674ad204c4e2e9d3d09ba799e22b17334a7b7",
+      "kernel": "4.15.2",
+      "volumes": [
+        0.9999999999999998
+      ]
+    },
+    {
+      "revision": 9,
+      "build": "da8ae27a88db7a7a4f5685d4ebd0b25e47e8e6ebf41c306b1746d0bfde1f7f0e",
+      "component": "0c4e1b315fdfac3756153e541d1b34cc",
+      "topology": "87e98ae2c0426e0d60f3f4f1f6ac781950e257b61ff18b0bbc4eaa0a82ddedb2",
+      "kernel": "4.15.2",
+      "volumes": [
+        0.874336293856408
+      ]
+    },
+    {
+      "revision": 14,
+      "build": "708716ad53cfc628d4dabf78c291bc226a5fd213bad1921b66f3efe3b618dfa4",
+      "component": "401825a2603422ec2b19e0230f84747c",
+      "topology": "f13522ba4c5fada6850a144b3ef0c0c217c8a8541cb19c87e0f53f63463ae395",
+      "kernel": "4.15.2",
+      "volumes": [
+        0.9999999999999999
+      ]
+    },
+    {
+      "revision": 14,
+      "build": "b9b85ac993a9598acc8132496f416c307c4014f72a0e0674bdd1a91ec78808e5",
+      "component": "0c4e1b315fdfac3756153e541d1b34cc",
+      "topology": "87e98ae2c0426e0d60f3f4f1f6ac781950e257b61ff18b0bbc4eaa0a82ddedb2",
+      "kernel": "4.15.2",
+      "volumes": [
+        0.874336293856408
+      ]
+    },
+    {
+      "revision": 14,
+      "build": "b9b85ac993a9598acc8132496f416c307c4014f72a0e0674bdd1a91ec78808e5",
+      "component": "0c4e1b315fdfac3756153e541d1b34cc",
+      "topology": "87e98ae2c0426e0d60f3f4f1f6ac781950e257b61ff18b0bbc4eaa0a82ddedb2",
+      "kernel": "4.15.2",
+      "volumes": [
+        0.874336293856408
+      ]
+    },
+    {
+      "revision": 14,
+      "build": "708716ad53cfc628d4dabf78c291bc226a5fd213bad1921b66f3efe3b618dfa4",
+      "component": "401825a2603422ec2b19e0230f84747c",
+      "topology": "f13522ba4c5fada6850a144b3ef0c0c217c8a8541cb19c87e0f53f63463ae395",
+      "kernel": "4.15.2",
+      "volumes": [
+        0.9999999999999999
+      ]
+    }
+  ],
+  "transfers": 9,
+  "dpr": 1,
+  "hidden": [
+    234,
+    239,
+    244,
+    255
+  ],
+  "sectionPixels": [
+    [
+      204,
+      130,
+      79,
+      255
+    ],
+    [
+      227,
+      144,
+      88,
+      255
+    ]
+  ],
+  "sliderInputMs": 502.93633899999986,
+  "sliderLastFrameMs": 371.2999999523163
+}

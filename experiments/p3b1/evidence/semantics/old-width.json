@@ -1,0 +1,111 @@
+{
+  "remote": false,
+  "checks": [],
+  "errors": [],
+  "activities": [],
+  "browser": "161.0.8219.4",
+  "builds": [],
+  "transfers": 0,
+  "dpr": 1,
+  "widths": [
+    [
+      341,
+      [
+        "Move Or Copy To Geometry…",
+        53,
+        53
+      ],
+      [
+        "Earlier",
+        53,
+        53
+      ],
+      [
+        "Later",
+        53,
+        53
+      ],
+      [
+        "Duplicate",
+        53,
+        53
+      ],
+      [
+        "Disable",
+        53,
+        53
+      ],
+      [
+        "Delete",
+        53,
+        53
+      ]
+    ],
+    [
+      422,
+      [
+        "Move Or Copy To Geometry…",
+        67,
+        67
+      ],
+      [
+        "Earlier",
+        67,
+        67
+      ],
+      [
+        "Later",
+        67,
+        67
+      ],
+      [
+        "Duplicate",
+        67,
+        67
+      ],
+      [
+        "Disable",
+        67,
+        67
+      ],
+      [
+        "Delete",
+        67,
+        67
+      ]
+    ],
+    [
+      472,
+      [
+        "Move Or Copy To Geometry…",
+        75,
+        130
+      ],
+      [
+        "Earlier",
+        75,
+        75
+      ],
+      [
+        "Later",
+        75,
+        75
+      ],
+      [
+        "Duplicate",
+        75,
+        75
+      ],
+      [
+        "Disable",
+        75,
+        75
+      ],
+      [
+        "Delete",
+        75,
+        75
+      ]
+    ]
+  ]
+}

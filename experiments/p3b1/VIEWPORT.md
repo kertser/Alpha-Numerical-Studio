@@ -1,6 +1,6 @@
 # P3B1 · Viewport and geometry review
 
-**Owner acceptance pending.** Review against `e9fc8ef222dbd4ed262b7b21bb18bab89354e2fb`. The earlier physical Windows review covers that candidate. The evidence here comes from Linux runs during stabilization. [Design decisions](DECISIONS.md) · [Parity and limits](PARITY.md) · [Next priorities](ROADMAP.md)
+**Historical review of c9037ca.** The [current walkthrough](SEMANTICS.md) supersedes the tree controls, shared-face visibility rules and open-only sections described below. Review against `e9fc8ef222dbd4ed262b7b21bb18bab89354e2fb`. The earlier physical Windows review covers that candidate. The evidence here comes from Linux runs during stabilization. [Design decisions](DECISIONS.md) · [Parity and limits](PARITY.md) · [Next priorities](ROADMAP.md)
 
 ![Uncapped inspection of two independent components](evidence/viewport/combined-section.png)
 
