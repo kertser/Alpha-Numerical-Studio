@@ -72,6 +72,7 @@ import {
   type Mask,
   type Appearance,
 } from './visibility'
+import { capture, frameKey, reapply, type Preferences } from './viewState'
 import './cad.css'
 
 type Level = NamedSelection['level']
@@ -162,7 +163,27 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
   const [contexts, compare] = useState<Build[]>([])
   const [savedMasks, mask] = useState<Record<string, Mask>>({})
   const appearances = useRef<Record<string, Appearance>>({})
-  const [muted, mute] = useState<string[]>([])
+  const previousDisplay = (
+    journal.book as {
+      display?: {
+        project: string
+        views: Record<string, Preferences>
+        muted: string[]
+        mode: Style['mode']
+        edges: boolean
+      }
+    }
+  ).display
+  const stored = previousDisplay?.project === initial.project ? previousDisplay : undefined
+  const views = useRef<Record<string, Preferences>>(
+    stored?.views && typeof stored.views === 'object' ? structuredClone(stored.views) : {},
+  )
+  const [muted, mute] = useState<string[]>(() =>
+    Array.isArray(stored?.muted)
+      ? stored.muted.filter((id) => initial.nodes.some((n) => n.node === id && n.kind === 'component'))
+      : [],
+  )
+  const [unresolved, warnView] = useState<string[]>([])
   const [appearance, alpha] = useState<Appearance>(solid)
   const [currentMask, setMask] = useState<Mask>(clearMask)
   function saveInspection(s: InspectionState) {
@@ -189,7 +210,13 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
   const [discard, askDiscard] = useState(false)
   const [treeObject, showTreeObject] = useState('')
   const [scene, display] = useState<Build>(),
-    [style, setStyle] = useState<Style>(initialStyle),
+    [style, setStyle] = useState<Style>(() =>
+      stored &&
+      ['Surface', 'Interfaces', 'Mesh', 'Wire'].includes(stored.mode) &&
+      typeof stored.edges === 'boolean'
+        ? { ...initialStyle, mode: stored.mode, edges: stored.edges }
+        : initialStyle,
+    ),
     [level, setLevel] = useState<Level>('boundary')
   const [picked, pick] = useState<number[]>([]),
     [through, depth] = useState(false)
@@ -208,10 +235,14 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
   const node = snap.nodes.find((n) => n.node === focus) ?? snap.nodes[0]
   const byId = (id: string) => snap.nodes.find((n) => n.node === id)
   const parent = byId(node.parent || '')
+  const geometries = snap.nodes.filter((n) => n.kind === 'geometry')
   const geom = snap.nodes.find(
     (n) =>
       n.kind === 'geometry' &&
-      n.component === (node.component || snap.nodes.find((x) => x.kind === 'component')?.node),
+      n.component ===
+        (node.component ||
+          scene?.component ||
+          (geometries.length === 1 ? geometries[0].component : undefined)),
   )
   function bookPreference(): { automatic?: boolean; folded?: string[]; sequence?: boolean } {
     const prefs = (journal.book as { cad?: { automatic?: boolean; folded?: string[]; sequence?: boolean } })
@@ -462,18 +493,36 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
     }
   }, [key, base, choiceKey, busy])
   useEffect(() => {
-    const id = setTimeout(
-      () =>
-        client
-          .save(
-            undefined,
-            JSON.stringify({ ...book, inspection, cad: { folded, automatic: auto, sequence: !logical } }),
-          )
-          .catch(issue),
-      400,
-    )
+    if (scene) views.current[frameKey(scene)] = capture(scene, currentMask, appearance)
+  }, [scene, currentMask, appearance])
+  useEffect(() => {
+    const id = setTimeout(() => {
+      const { display: _, ...layout } = book as typeof book & { display?: unknown }
+      const common = { ...layout, inspection, cad: { folded, automatic: auto, sequence: !logical } }
+      const activeViews = Object.fromEntries(
+        Object.entries(views.current).filter(([k]) =>
+          snap.nodes.some((n) => n.kind === 'component' && n.node === k),
+        ),
+      )
+      const payload = JSON.stringify({
+        ...common,
+        display: {
+          project: initial.project,
+          views: activeViews,
+          muted,
+          mode: style.mode,
+          edges: style.edges,
+        },
+      })
+      const fits = new TextEncoder().encode(payload).length <= 32768
+      if (!fits)
+        note(
+          'Display overrides exceed the project preference budget. They will last for this session only.',
+        )
+      client.save(undefined, fits ? payload : JSON.stringify(common)).catch(issue)
+    }, 400)
     return () => clearTimeout(id)
-  }, [book, folded, auto, logical, inspection])
+  }, [book, folded, auto, logical, inspection, scene, currentMask, appearance, muted, style, snap])
   async function refresh(next?: string, committed = false, confirmed = false) {
     const s = await client.query<CadSnapshot>({ op: 'snapshot' })
     if (s.revision !== base && !committed && (Object.keys(drafts).length || rows !== undefined)) {
@@ -697,18 +746,40 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
         camera.current = undefined
       epoch.current++
       pick([])
-      applyMask(clearMask())
+      const problems: string[] = []
+      const restoreView = (result: Build) => {
+        const saved =
+          views.current[frameKey(result)] ?? (!result.local ? views.current[result.component] : undefined)
+        const view = reapply(result, saved)
+        problems.push(...view.unresolved.map((item) => label(result.component) + ' · ' + item))
+        return view
+      }
+      const activeView = restoreView(b)
+      const others: Record<string, Mask> = {}
+      const fades: Record<string, Appearance> = {}
+      for (const peer of companions) {
+        const other = restoreView(peer)
+        others[peer.build] = other.mask
+        fades[peer.build] = other.appearance
+      }
+      warnView(problems)
+      if (problems.length) note('Review unresolved display settings · ' + problems.join(', '))
+      setMask(activeView.mask)
       candidates([])
       setLevel(operand ? 'object' : b.dimension === 2 ? 'domain' : 'boundary')
       track(undefined)
       showTreeObject('')
       measure(false)
-      alpha(solid())
+      alpha(activeView.appearance)
       openLens('')
       compare(companions)
-      appearances.current = {}
-      mask({})
-      mute([])
+      appearances.current = fades
+      mask(others)
+      mute((old) =>
+        activeView.mask.isolation
+          ? companions.map((peer) => peer.component)
+          : old.filter((id) => id !== b.component && model.nodes.some((n) => n.node === id)),
+      )
       if (together && !contexts.length) camera.current = undefined
       display(b)
       for (const evaluated of [b, ...companions]) {
@@ -1177,7 +1248,19 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
       group: 'Geometry',
       Icon: Box,
       off: !targetGeom || !!attempt || busy,
-      run: () => build(targetGeom?.node),
+      run: () => {
+        const together =
+          !!contexts.length &&
+          spatialTargets.length > 1 &&
+          spatialTargets.length <= 3 &&
+          !!targetGeom &&
+          spatialTargets.includes(targetGeom)
+        const active =
+          together && !popup?.context
+            ? spatialTargets.find((n) => n.component === scene?.component)
+            : undefined
+        return build(active?.node || targetGeom?.node, base, false, snap, together)
+      },
     },
     {
       id: 'cancel',
@@ -1212,15 +1295,29 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
       run: () => setStyle({ ...style, edges: !style.edges }),
     },
     {
+      id: 'reset-view',
+      title: 'Reset view',
+      group: 'View',
+      Icon: Focus,
+      off: !scene,
+      run: () => {
+        showEverything()
+        views.current = {}
+        appearances.current = {}
+        alpha(solid())
+        setStyle(initialStyle)
+        saveInspection({ ...inspection, sections: {} })
+        viewAction({ orient: scene?.local ? 'XY' : 'Iso', project: true })
+      },
+    },
+    {
       id: 'show',
       title: 'Show all objects',
       group: 'View',
       Icon: Eye,
       off: !scene,
       run: () => {
-        applyMask(clearMask())
-        mask({})
-        mute([])
+        showEverything()
         setStyle({ ...style, visible: true })
       },
     },
@@ -1321,6 +1418,18 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
   const states = new Map<string, string>()
   if (live && scene) states.set(scene.target, 'Built')
   if (failedNode) states.set(failedNode, 'Build failed')
+  function showEverything() {
+    for (const saved of Object.values(views.current)) {
+      if (Array.isArray(saved?.references)) {
+        saved.references = saved.references.filter((ref) => Array.isArray(ref) && ref[3])
+        delete saved.isolation
+      }
+    }
+    warnView([])
+    applyMask(clearMask())
+    mask({})
+    mute([])
+  }
   function applyMask(value: Mask) {
     epoch.current++
     candidates([])
@@ -1622,7 +1731,9 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
               <h4>{scene.final ? 'Final domains' : 'Intermediate domains'}</h4>
               {scene.entities.domain.map((d) => {
                 const faces = viewIds(scene, 'domain', [d.number]),
-                  off = absent.has(d.number) || faces.every((x) => excluded.has(x))
+                  off =
+                    absent.has(d.number) ||
+                    faces.every((x) => scene.dimension === 3 && currentMask.boundary.includes(x))
                 return (
                   <div key={d.number} className="bodyRow">
                     <button
@@ -2238,6 +2349,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
               </button>
               <button
                 disabled={
+                  !currentMask.isolation &&
                   !currentMask.boundary.length &&
                   !currentMask.object.length &&
                   !currentMask.domain.length &&
@@ -2245,9 +2357,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
                   !Object.keys(savedMasks).length
                 }
                 onClick={() => {
-                  applyMask(clearMask())
-                  mask({})
-                  mute([])
+                  showEverything()
                 }}
               >
                 Show all
@@ -2351,6 +2461,20 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
   )
   const measurements = (
     <div className="pad">
+      {!!unresolved.length && (
+        <details className="warning" open>
+          <summary>Review {unresolved.length} display settings</summary>
+          <p>
+            Unmatched settings were released. Select the intended entities again in Bodies or Selection.
+          </p>
+          <ul>
+            {unresolved.map((x, i) => (
+              <li key={i}>{x}</li>
+            ))}
+          </ul>
+          <button onClick={() => warnView([])}>Dismiss</button>
+        </details>
+      )}
       {scene && (
         <>
           <strong>
@@ -2491,9 +2615,8 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
     // Rebind the inspector before accepting a pick. Component-local IDs cannot cross this boundary.
     const others = [scene, ...contexts].filter((b) => b !== chosen)
     compare(others)
-    const off = hidden.length === scene.entities.boundary.length
-    mute([...muted.filter((x) => x !== id), ...(off ? [scene.component] : [])])
-    mask({ ...savedMasks, [scene.build]: off ? clearMask() : currentMask })
+    mute(muted.filter((x) => x !== id))
+    mask({ ...savedMasks, [scene.build]: currentMask })
     appearances.current[scene.build] = appearance
     applyMask(savedMasks[chosen.build] || clearMask())
     alpha(appearances.current[chosen.build] || solid())
@@ -2560,8 +2683,9 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
         setStyle={(next) => {
           if (next.visible !== style.visible) {
             const allHidden =
-              muted.length === contexts.length && hidden.length === scene.entities[surface].length
-            if (allHidden) mask({})
+              contexts.every((b) => muted.includes(b.component)) &&
+              hidden.length === scene.entities[surface].length
+            if (allHidden) showEverything()
             mute(allHidden ? [] : contexts.map((b) => b.component))
             applyMask(
               allHidden
@@ -2639,7 +2763,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
               </Inspection>
             ) : undefined,
           empty:
-            muted.length === contexts.length &&
+            contexts.every((b) => muted.includes(b.component)) &&
             hidden.length > 0 &&
             hidden.length === scene.entities[surface].length,
           space: () => {
@@ -2648,9 +2772,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
               maskSelection('toggle')
             } else if (visibility.has(focus)) toggleVisibility(focus)
             else if (hidden.length) {
-              applyMask(clearMask())
-              mask({})
-              mute([])
+              showEverything()
             }
           },
           levels: Object.keys(scene.entities),
@@ -2731,7 +2853,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
       </p>
       <p>
         Build together compares two or three populated Cartesian 3D components in metres. Choose the active
-        pick scope in Views. Context layers use a translucent tint. F8 returns to a single geometry.
+        pick scope in Views. Context layers use a translucent tint. F8 rebuilds a combined view together.
       </p>
       <h3>Saving & reopening</h3>
       <p>

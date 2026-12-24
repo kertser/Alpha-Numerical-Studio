@@ -1,6 +1,11 @@
 import type { CadBuild } from '../../experiments/p2/contracts'
 
-export type Mask = { object: number[]; domain: number[]; boundary: number[] }
+export type Mask = {
+  isolation?: 'object' | 'domain' | 'boundary'
+  object: number[]
+  domain: number[]
+  boundary: number[]
+}
 export const clearMask = (): Mask => ({ object: [], domain: [], boundary: [] })
 export type Appearance = { body: Record<number, number>; face: Record<number, number> }
 export const solid = (): Appearance => ({ body: {}, face: {} })
@@ -39,13 +44,14 @@ export function visibilityOf(build: CadBuild, mask: Mask, appearance: Appearance
 export function changeMask(
   build: CadBuild,
   mask: Mask,
-  level: keyof Mask,
+  level: 'object' | 'domain' | 'boundary',
   ids: number[],
   action: 'hide' | 'show' | 'isolate',
 ) {
   const all = build.entities[level].map((e) => e.number)
   const chosen = new Set(ids)
-  if (action === 'isolate') return { ...clearMask(), [level]: all.filter((i) => !chosen.has(i)) }
+  if (action === 'isolate')
+    return { ...clearMask(), isolation: level, [level]: all.filter((i) => !chosen.has(i)) }
   if (action === 'hide') return { ...mask, [level]: [...new Set([...mask[level], ...ids])] }
   if (level === 'boundary') return { ...mask, boundary: mask.boundary.filter((i) => !chosen.has(i)) }
   const volumes = new Set(
