@@ -1,5 +1,7 @@
 # P3A engineering decisions
 
+The [amendment](AMENDMENT.md) extends these decisions to SSH, branding, diagnostics and boundary sets.
+
 Local owner-review scope, derived from the [accepted architecture](../p1/DECISIONS.md), [product studies](../p1/PRODUCT.md), [migration register](../p1/MIGRATION.md) and [P2 decisions](../p2/DECISIONS.md). The [report](README.md) gives the operating limits. These are implementation choices for this increment.
 
 ## 1. A single browser workbench

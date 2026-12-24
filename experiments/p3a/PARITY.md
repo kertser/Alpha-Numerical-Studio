@@ -1,5 +1,7 @@
 # P3A implementation register
 
+Updated for the [owner review amendment](AMENDMENT.md). The [standard](evidence/amendment/select1.json) and [scaled](evidence/amendment/select2.json) browser checks include window, crossing, multi-select and inversion. [Remote recovery](evidence/amendment/ssh-recovery.json) covers a real SSH disconnect during solving.
+
 Read with the [74 P1 families, baselines and acceptance gates](../p1/PARITY.md). This is an overlay for the web client. It makes no changes to the R0 register, P2 service capabilities or existing qualification levels. **All full-family migration gates remain open.** An operation can be verified on the tutorial within a partial family.
 
 * **Verified** means exercised on the stated local path. **Implemented** means present with incomplete direct test coverage.
@@ -22,9 +24,9 @@ Evidence keys are [workflow](evidence/workflow.json), [editing](evidence/editing
 | D8 · partial | Local F1 on Electric Potential, version and criteria in solve evidence | Descriptor-selected local AsciiDoc text and diagnostics | Whole manual browser, field-specific navigation matrix and offline search |
 | V1 · partial | Keyboard orbit, pan, projections, Iso, float/resize pose retention, recovery after real context loss at two scales | Drag orbit, right/Shift pan, wheel and stepped zoom, fit, XY, YZ and ZX | Box zoom, 2D modes, custom pivots, linked views. Interactive timing and default hardware path blocked |
 | V2 · partial | CAD, inspection mesh, T with kelvin legend, pick and highlight, unadorned PNG, loss fallback, DPR 1 and 2 | Outlines, axes, wireframe, whole-layer visibility and representation | Transparency, per-entity isolation, grids, material display, labels and calibrated image export |
-| S1 · partial | Projected contacts 7, 14, 43 on CAD before and after float and on result, with different DPR | Visible front cell to boundary and owner, selected boundary and clear | Occluded cycle, hover, multi-level and precise edge selection. Pick feedback timing blocked |
-| S2 · partial | Contact button, potential reassignment preview and commit, changed pick invalidates plan | P2 one-of-three contact assignment and paired grounding | Arbitrary lists, typed ranges, paste and selection tools |
-| S3 · partial | Stale revision and incorrect source rejection, retained face numbers and midside support | Scoped current terminal signatures only, previous selections marked stale | General topology edits, named sets, ambiguity repair and sweep remapping |
+| S1 · partial | Projected contacts 7, 14, 43 on CAD before and after float and on result, with different DPR | Verified visible front cell, Shift add, Ctrl toggle, clear, through-depth containment and crossing in orthographic and perspective views | Occluded cycle, hover, multi-level and precise edge selection. Pick feedback timing blocked |
+| S2 · partial | Contact button, potential reassignment preview and commit, changed pick invalidates plan | Verified boundary and contact filters, checkboxes, all and invert. P2 one-of-three contact assignment and paired grounding | Arbitrary lists, typed ranges, paste and selection tools |
+| S3 · partial | Stale revision and incorrect source rejection, retained face numbers and midside support | Native boundary signatures plus project, component, build, topology and revision guard. Previous selections marked stale | General topology edits, named sets, ambiguity repair and sweep remapping |
 
 ## Adjacent capabilities
 
@@ -51,4 +53,4 @@ Evidence keys are [workflow](evidence/workflow.json), [editing](evidence/editing
 | A1 | Partial | Verified offline manual paths. Explicit context types and proposal review controls implemented. No provider or inference |
 | A2 | Not yet migrated | Orchestration, investigation grants and task handoff |
 | H1 | Not yet migrated | Existing headless interfaces retained, no new scripting UI |
-| H2–H3 | Partial | Local launcher, solver availability and environment records verified on Linux. Distribution, managed updates, browser fleet, signed installer and desktop host still open |
+| H2–H3 | Partial | Local and headless SSH launch, solver availability, tunnel loss and client rendering verified on Linux. Windows end-to-end testing remains open. Distribution, managed updates, browser fleet, signed installer and desktop host still open |

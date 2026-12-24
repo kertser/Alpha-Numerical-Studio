@@ -10,7 +10,7 @@ The initial development version is **0.1.0-dev**. Start with the Linux source in
 
 ## P3A workbench owner review
 
-The [browser workbench review](experiments/p3a/README.md) includes Linux setup, the local launcher, a live Elmer walkthrough, screenshots and current qualification limits. It uses the accepted P2 service and a separate private project. The desktop instructions below remain available during migration.
+See [the owner review amendment](experiments/p3a/AMENDMENT.md) and [remote workstation setup](experiments/p3a/REMOTE.md). The [browser workbench review](experiments/p3a/README.md) includes Linux setup, the local launcher, a live Elmer walkthrough, screenshots and current qualification limits. It uses the accepted P2 service and a separate private project. The desktop instructions below remain available during migration.
 
 ## Extended engineering workflows
 

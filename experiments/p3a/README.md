@@ -1,5 +1,7 @@
 # Alpha-Numerical Studio · P3A owner review
 
+**Owner review amendment** · [Updated engineering report, selection and branding](AMENDMENT.md) · [SSH connection and Windows GPU benchmark](REMOTE.md). These updates supersede the corresponding initial observations below.
+
 **Ready for local interactive review. Owner acceptance pending.** Branch `phase3/p3a-workbench` starts at `alpha-numerical-phase-3-p2` (`ee38583edea5c1ccf0de46f20d9732e0a088e62f`). The runnable scope is the P2 stationary busbar. Software WebGL2 works on the reference machine. Hardware rendering and interactive performance remain open. No release, product cutover or production update change.
 
 [Engineering decisions](DECISIONS.md) · [Operation status against all P1 families](PARITY.md) · [Native workflow evidence](evidence/workflow.json) · [Display replay](evidence/replay.json) · [Accepted service](../p2/ACCEPTANCE.md)

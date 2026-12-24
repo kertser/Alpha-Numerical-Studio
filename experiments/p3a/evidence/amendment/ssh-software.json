@@ -1,0 +1,187 @@
+{
+  "browser": "161.0.8219.4",
+  "platform": "linux",
+  "requested": "SwiftShader",
+  "devices": [
+    {
+      "vendorId": 65535,
+      "deviceId": 65535,
+      "driverVendor": "SwANGLE",
+      "driverVersion": "5.0.0",
+      "deviceString": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver-5.0.0)"
+    }
+  ],
+  "webgl": "enabled",
+  "frames": [
+    {
+      "actionMs": 1818.5331619999997,
+      "workerMs": 1044.9000000953674
+    },
+    {
+      "actionMs": 739.4258149999987,
+      "workerMs": 90.09999990463257
+    },
+    {
+      "actionMs": 661.190247999999,
+      "workerMs": 40.200000047683716
+    },
+    {
+      "actionMs": 642.0703169999979,
+      "workerMs": 18.300000190734863
+    },
+    {
+      "actionMs": 749.2617519999985,
+      "workerMs": 287.40000009536743
+    },
+    {
+      "actionMs": 422.60853700000007,
+      "workerMs": 9.299999952316284
+    },
+    {
+      "actionMs": 258.6360190000014,
+      "workerMs": 10.900000095367432
+    },
+    {
+      "actionMs": 239.3788719999975,
+      "workerMs": 9.900000095367432
+    },
+    {
+      "actionMs": 204.0028889999994,
+      "workerMs": 8.700000047683716
+    },
+    {
+      "actionMs": 233.90786300000036,
+      "workerMs": 4.900000095367432
+    },
+    {
+      "actionMs": 309.1417590000019,
+      "workerMs": 43.39999985694885
+    },
+    {
+      "actionMs": 351.3336539999982,
+      "workerMs": 46.200000047683716
+    },
+    {
+      "actionMs": 411.1252249999998,
+      "workerMs": 21.200000047683716
+    },
+    {
+      "actionMs": 367.8534209999998,
+      "workerMs": 23.90000009536743
+    },
+    {
+      "actionMs": 291.214941000002,
+      "workerMs": 47.5
+    },
+    {
+      "actionMs": 351.4758440000005,
+      "workerMs": 15.799999952316284
+    },
+    {
+      "actionMs": 517.5263749999976,
+      "workerMs": 37.60000014305115
+    },
+    {
+      "actionMs": 433.92865099999835,
+      "workerMs": 28.700000047683716
+    },
+    {
+      "actionMs": 356.8469330000007,
+      "workerMs": 5.799999952316284
+    },
+    {
+      "actionMs": 363.9054160000014,
+      "workerMs": 62.200000047683716
+    },
+    {
+      "actionMs": 338.486066999998,
+      "workerMs": 15.299999952316284
+    },
+    {
+      "actionMs": 232.0154029999976,
+      "workerMs": 6.5
+    },
+    {
+      "actionMs": 213.4662369999969,
+      "workerMs": 14.5
+    },
+    {
+      "actionMs": 185.82761799999935,
+      "workerMs": 10.400000095367432
+    },
+    {
+      "actionMs": 194.60524499999883,
+      "workerMs": 5.200000047683716
+    },
+    {
+      "actionMs": 274.4917260000002,
+      "workerMs": 16.40000009536743
+    },
+    {
+      "actionMs": 293.78930799999944,
+      "workerMs": 8.800000190734863
+    },
+    {
+      "actionMs": 344.267573000001,
+      "workerMs": 17.800000190734863
+    },
+    {
+      "actionMs": 446.22679199999766,
+      "workerMs": 12.5
+    },
+    {
+      "actionMs": 530.8273149999986,
+      "workerMs": 13.799999952316284
+    },
+    {
+      "actionMs": 442.1877370000002,
+      "workerMs": 82.79999995231628
+    },
+    {
+      "actionMs": 356.7637649999997,
+      "workerMs": 5.400000095367432
+    },
+    {
+      "actionMs": 455.2779190000001,
+      "workerMs": 8.900000095367432
+    },
+    {
+      "actionMs": 456.0891609999999,
+      "workerMs": 89.09999990463257
+    },
+    {
+      "actionMs": 315.8513060000005,
+      "workerMs": 10.400000095367432
+    },
+    {
+      "actionMs": 362.9503480000021,
+      "workerMs": 4.700000047683716
+    },
+    {
+      "actionMs": 387.78719699999783,
+      "workerMs": 10.800000190734863
+    },
+    {
+      "actionMs": 473.2081309999994,
+      "workerMs": 7.900000095367432
+    },
+    {
+      "actionMs": 499.59177900000213,
+      "workerMs": 22.600000143051147
+    },
+    {
+      "actionMs": 424.90535699999964,
+      "workerMs": 73.90000009536743
+    }
+  ],
+  "readyMs": 6514.5,
+  "diagnostics": "vtkWebAssemblyOpenGLRenderWindow · WebGL 2.0 (OpenGL ES 3.0 Chromium) · ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)\n497 × 453 px · 7,218 triangles · Wasm 16 MiB · last render 357 ms\nGoogle Inc. (Google) · WebGL2 pixel check passed · Init 4271 ms · Losses 0\n4,378 points · 43 boundaries · Worker frames (1) p50 356.7 / p95 356.7 ms\nSoftware requested · SwANGLE 5.0.0 ffff/ffff · Software WebGL2 · WebGPU disabled · Display only",
+  "actionMs": {
+    "p50": 362.9503480000021,
+    "p95": 739.4258149999987
+  },
+  "workerMs": {
+    "p50": 15.299999952316284,
+    "p95": 90.09999990463257
+  }
+}

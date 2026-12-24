@@ -1,0 +1,18 @@
+{
+  "browser": "161.0.8219.4",
+  "platform": "linux",
+  "requested": "browser default",
+  "devices": [
+    {
+      "vendorId": 4318,
+      "deviceId": 4743,
+      "driverVendor": "Mesa",
+      "driverVersion": "25.2.8",
+      "deviceString": "ANGLE (Mesa, NV106, OpenGL 4.3 (Core Profile) Mesa 25.2.8-0ubuntu0.24.04.5)"
+    }
+  ],
+  "webgl": "enabled",
+  "frames": [],
+  "readyMs": 3650.4000000953674,
+  "failure": "Graphics unavailable\nError: WebGL2 background readback failed\nRebuild view"
+}
