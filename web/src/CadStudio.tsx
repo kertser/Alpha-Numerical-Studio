@@ -13,8 +13,16 @@ import {
   MousePointer2,
   SquareFunction,
 } from 'lucide-react'
-import type { Change, Fields, NamedSelection, Upload } from '../../experiments/p2/contracts'
-import { download, explain, type Client, type TreeNode } from './api'
+import type {
+  Change,
+  Fields,
+  NamedSelection,
+  Upload,
+  CadSnapshot,
+  CadBuild as Build,
+  CadLibrary as Library,
+} from '../../experiments/p2/contracts'
+import { download, explain, type Client } from './api'
 import { Brand } from './Studio'
 import { Dock } from './Dock'
 import { initialStyle, Viewport } from './Viewport'
@@ -24,66 +32,7 @@ import type { Camera, Style } from './scene'
 import './cad.css'
 
 type Level = NamedSelection['level']
-type Entity = {
-  number: number
-  owners: string[]
-  bounds: number[]
-  measure: number | null
-  up: number[]
-  down: number[]
-}
-type Feature = TreeNode & {
-  editable: boolean
-  uses: string[]
-  dimension: string
-  component: string
-  unit: string
-  support?: { entities: Entity[] }
-}
-type Definition = { name: string; expr: string; si: number; unit: string; symbols: string[] }
-export type CadSnapshot = {
-  project: string
-  revision: number
-  nodes: Feature[]
-  parameters: Definition[]
-  selections: Record<
-    string,
-    { source: { revision: number; component: string }; level: Level; entities: Entity[] }
-  >
-}
-type Library = {
-  fields: {
-    key: string
-    editor: string
-    label: string
-    unit: string
-    section: string
-    choices: [string, string][]
-    value: Fields[string]
-    help: string
-  }[]
-  kinds: { kind: string; title: string }[]
-}
-type Build = {
-  project: string
-  component: string
-  revision: number
-  target: string
-  final: boolean
-  local: boolean
-  unit: string
-  dimension: number
-  topology: string
-  build: string
-  packet: string
-  kernel: string
-  messages: string[]
-  entities: Record<Level, Entity[]>
-  frames: Record<string, number[][]>
-  imports: { node: string; asset: string; heal: boolean; measure: number; bodies: number }[]
-  named: Record<string, [Level, number[]]>
-  mappings: Record<string, { number?: number; status: string; previous: number }[]>
-}
+export type { CadSnapshot }
 const names = { ...labels, jobs: 'Selection', data: 'Measurements', view: 'Geometry view' }
 const uid = () => crypto.randomUUID().replaceAll('-', '')
 const format = (n: number) => Number(n.toPrecision(8)).toString()
@@ -333,8 +282,8 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
     candidates([])
     typeIds('')
   }
-  function hit(ids: number[], intent: Intent, box: boolean) {
-    if (!scene || !live) return
+  function resolveHits(ids: number[]) {
+    if (!scene || !live) return []
     let matched = ids
     if (highlight === 'face' && level !== surface) {
       // Preserve front-to-back order even when an object spans several picked faces.
@@ -348,6 +297,10 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
       } else matched = domains
       matched = [...new Set(matched)]
     }
+    return matched
+  }
+  function hit(ids: number[], intent: Intent, box: boolean) {
+    const matched = resolveHits(ids)
     candidates(box ? [] : matched)
     pick((prev) => combine(prev, box ? matched : matched.slice(0, 1), intent))
   }
@@ -396,6 +349,18 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
   const previous = (kind ? node : parent)?.node
   const siblings = snap.nodes.filter((n) => n.parent === previous && n.enabled && n.editable)
   const prev = kind ? siblings.at(-1) : siblings[siblings.findIndex((n) => n.node === node.node) - 1]
+  // Copy native coordinates only inside a common component and coordinate frame.
+  const position = ['x', 'y', 'z'].filter((k) => lib?.fields.some((p) => p.key === k && p.unit === 'LEN'))
+  const anchor =
+    live &&
+    level === 'point' &&
+    picked.length === 1 &&
+    scene &&
+    scene.component === geom?.component &&
+    position.length === scene.dimension &&
+    (scene.local ? previous === byId(scene.target)?.parent : previous === geom?.node)
+      ? items.find((i) => i.number === picked[0])
+      : undefined
   function saveFeature() {
     if (!lib) return
     const values = Object.fromEntries(lib.fields.map((p) => [p.key, fields[p.key] ?? p.value]))
@@ -607,6 +572,17 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
         {['geom.fillet3d', 'geom.chamfer3d'].includes(actual) && (
           <p>Build the previous step to pick edges. Leave the list blank for all edges.</p>
         )}
+        {anchor && (
+          <button
+            type="button"
+            title="Copy coordinates into the draft. This does not create an associative constraint."
+            onClick={() =>
+              position.forEach((k, i) => edit(k, String((anchor.bounds[i] + anchor.bounds[i + 3]) / 2)))
+            }
+          >
+            Place at vertex {anchor.number} · copy coordinates
+          </button>
+        )}
         {needSupport && (
           <div className="notice">
             Confirm IDs on the previous step before applying. After upstream edits, rebuild that step and
@@ -635,7 +611,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
                   {p.editor === 'objects' ? (
                     <div className="cadObjects">
                       {p.choices.length === 0 && <small>No available inputs in this sequence</small>}
-                      {p.choices.map(([id, l]) => (
+                      {p.choices.map(({ id, label: l }) => (
                         <label key={id}>
                           <input
                             type="checkbox"
@@ -659,7 +635,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
                       value={String(value)}
                       onChange={(e) => edit(p.key, e.target.value)}
                     >
-                      {p.choices.map(([id, l]) => (
+                      {p.choices.map(({ id, label: l }) => (
                         <option key={id} value={id}>
                           {l}
                         </option>
@@ -941,7 +917,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
             return (
               <div className="row wrap" key={name}>
                 <button
-                  disabled={!live || !ids || ids.includes(undefined)}
+                  disabled={!live || !ids || ids.some((id) => id == null)}
                   onClick={() => {
                     title(name)
                     set(s.level, ids as number[])
@@ -959,7 +935,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
               </div>
             )
           })}
-          {Object.entries(scene.named).map(([key, [l, ids]]) => (
+          {Object.entries(scene.named).map(([key, { level: l, numbers: ids }]) => (
             <button key={key} disabled={!live} onClick={() => set(l, ids)}>
               {key} · {ids.length}
             </button>
@@ -1072,6 +1048,19 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
         selectedCount: picked.length,
         cycle,
         pick: hit,
+        hint: (hits, intent) => {
+          const [id] = resolveHits(hits)
+          if (!id) return ''
+          const action =
+            intent === 'toggle'
+              ? picked.includes(id)
+                ? 'Remove'
+                : 'Add'
+              : intent === 'add'
+                ? 'Add'
+                : 'Select'
+          return action + ' ' + level + ' ' + id + ' · ' + items[id - 1].owners.map(label).join(', ')
+        },
         apply: (ids, intent) => set(level, combine(picked, ids, intent)),
         open: () => activate('jobs'),
         level,

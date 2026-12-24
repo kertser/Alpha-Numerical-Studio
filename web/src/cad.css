@@ -172,3 +172,13 @@
 .cad .data td:nth-child(3) {
   min-width: 165px;
 }
+.cadHint {
+  display: inline-block;
+  margin-top: 6px;
+  padding: 4px 8px;
+  background: #16364b;
+  color: white;
+  border-radius: 4px;
+  font-size: 12px;
+  text-shadow: none;
+}

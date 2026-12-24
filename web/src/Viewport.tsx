@@ -24,7 +24,7 @@ import { palette } from './scene'
 import { download, explain, type Client, type Evidence } from './api'
 
 type Events = {
-  picked: (ids: number[], epoch: number, intent: Intent, box: boolean) => void
+  picked: (ids: number[], epoch: number, intent: Intent, box: boolean, hover?: number) => void
   selectionError: (s: string) => void
   onFrame: (f: Frame, m?: Manifest) => void
   error: (s: string) => void
@@ -63,7 +63,7 @@ class View implements Renderer {
       if (!this.raw) {
         if (data.frame) events.onFrame(data.frame, data.manifest)
         if (data.selectionError) events.selectionError(data.selectionError)
-        for (const p of data.picks || []) events.picked(p.ids, p.epoch, p.intent, p.box)
+        for (const p of data.picks || []) events.picked(p.ids, p.epoch, p.intent, p.box, p.hover)
       }
       this.flush()
     }
@@ -170,6 +170,7 @@ type Props = {
     open: () => void
     pick: (hits: number[], intent: Intent, box: boolean) => void
     apply: (ids: number[], intent: Intent) => void
+    hint: (hits: number[], intent: Intent) => string
     cycle: () => void
     local: boolean
   }
@@ -205,6 +206,18 @@ export function Viewport(props: Props) {
     [rectangle, outline] = useState<number[]>(),
     [warning, warn] = useState(''),
     [losses, countLoss] = useState(0)
+  const [hint, setHint] = useState('')
+  const hover = useRef(0),
+    timer = useRef(0)
+  function leave() {
+    hover.current++
+    clearTimeout(timer.current)
+    setHint('')
+  }
+  useEffect(() => {
+    leave()
+    return () => clearTimeout(timer.current)
+  }, [props.cad?.level, props.cad?.through, layer.build, current, style.visible, style.mode, style.hidden])
   const samples = useRef<number[]>([])
   const canvas = useRef<HTMLCanvasElement>(null),
     view = useRef<View | null>(null),
@@ -231,7 +244,7 @@ export function Viewport(props: Props) {
         ready: () => setReady(true),
         error,
         selectionError: warn,
-        picked: (ids, epoch, intent, box) => {
+        picked: (ids, epoch, intent, box, token) => {
           const a = manifest.current,
             p = latest.current
           if (
@@ -240,9 +253,13 @@ export function Viewport(props: Props) {
             a.run === p.layer.run &&
             a.revision === p.layer.revision &&
             p.epoch.current === epoch &&
-            document.activeElement === canvas.current
-          )
-            p.cad ? p.cad.pick(ids, intent, box) : p.onPick(a, ids, intent, true)
+            p.current === a.revision
+          ) {
+            if (token !== undefined) {
+              if (p.cad && token === hover.current) setHint(p.cad.hint(ids, intent))
+            } else if (document.activeElement === canvas.current)
+              p.cad ? p.cad.pick(ids, intent, box) : p.onPick(a, ids, intent, true)
+          }
         },
         onFrame: (f, m) => {
           if (
@@ -505,6 +522,7 @@ export function Viewport(props: Props) {
           aria-label="Engineering view. Arrows orbit, Shift arrows pan, plus or minus zoom, F fits."
           onContextMenu={(e) => e.preventDefault()}
           onKeyDown={(e) => {
+            leave()
             const k = e.key,
               x = k === 'ArrowLeft' ? -1 : k === 'ArrowRight' ? 1 : 0,
               y = k === 'ArrowUp' ? -1 : k === 'ArrowDown' ? 1 : 0
@@ -531,10 +549,13 @@ export function Viewport(props: Props) {
             if (k === '+' || k === '=' || k === '-') send({ zoom: k === '-' ? 1 / 1.15 : 1.15 })
             if (k.toLowerCase() === 'f') send({ orient: 'Fit' })
           }}
+          onPointerLeave={leave}
           onWheel={(e) => {
+            leave()
             if (!e.ctrlKey) send({ zoom: Math.exp(-Math.max(-200, Math.min(200, e.deltaY)) * 0.001) })
           }}
           onPointerDown={(e) => {
+            leave()
             e.currentTarget.setPointerCapture(e.pointerId)
             warn('')
             drag.current = {
@@ -549,7 +570,22 @@ export function Viewport(props: Props) {
           }}
           onPointerMove={(e) => {
             const d = drag.current
-            if (!d) return
+            if (!d) {
+              if (!props.cad || !pickable || boxMode) return
+              leave()
+              const token = hover.current,
+                epoch = props.epoch.current
+              const point = fraction(e.clientX, e.clientY, e.currentTarget.getBoundingClientRect())
+              const intent = e.ctrlKey || e.metaKey ? 'toggle' : e.shiftKey ? 'add' : 'replace'
+              timer.current = window.setTimeout(() => {
+                if (token === hover.current && !view.current?.busy)
+                  send({
+                    epoch,
+                    query: { hover: token, point, intent, through: props.cad?.through, filter },
+                  })
+              }, 120)
+              return
+            }
             const x = e.clientX - d.x,
               y = e.clientY - d.y
             if (!d.moved && Math.hypot(x, y) < 4) return
@@ -613,6 +649,7 @@ export function Viewport(props: Props) {
                 {contextLabel(layer.revision, current, mode ? 'result' : layer.run ? 'mesh' : 'geometry')}{' '}
                 {layer.run ? '· ' + layer.run.slice(0, 8) : ''} · {scene.representation}
               </span>
+              {hint && <strong className="cadHint">{hint}</strong>}
             </div>
             {mode && values && (
               <div className="legend">

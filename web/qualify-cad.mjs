@@ -167,6 +167,24 @@ try {
   await click('Selection')
   const canvas = page.locator('canvas')
   await page.getByLabel('Click depth').selectOption('through')
+  if (profile === 'independent') {
+    const box = await canvas.boundingBox()
+    const before = log.transfer.length
+    for (const dx of [0, -0.1, 0.1, -0.15, 0.15]) {
+      await page.mouse.move(box.x + box.width * (0.5 + dx), box.y + box.height / 2)
+      await page.waitForTimeout(400)
+      if (await page.locator('.cadHint').count()) break
+    }
+    const hover = page.locator('.cadHint')
+    await hover.waitFor({ timeout: 3500 })
+    log.hover = await hover.innerText()
+    await page.mouse.down()
+    await page.mouse.up()
+    await page.getByText(/Provisional selection · 1 \/ /).waitFor()
+    await canvas.press('n')
+    await click('Clear')
+    assert.equal(log.transfer.length, before)
+  }
   if (profile === 'busbar') {
     await page.getByLabel('Entity IDs').fill('7,14,43')
     await click('Select IDs')
@@ -203,6 +221,15 @@ try {
   await build(true)
   await click('Selection')
   await page.getByText(/1 → 1 unchanged/).waitFor()
+  if (profile === 'independent') {
+    await page.getByLabel('Entity level').selectOption('point')
+    await page.locator('.cadChips button').first().click()
+    await tree('geom1')
+    await page.locator('[data-kind="geom.block"]').click()
+    await page.getByRole('button', { name: /Place at vertex 1/ }).click()
+    log.vertex = await Promise.all(['x', 'y', 'z'].map((k) => field(k).inputValue()))
+    assert.deepEqual(log.vertex.map(Number), [5, 0, 0])
+  }
   assert.equal(log.errors.length, 0)
   log.revision = revision
   writeFileSync(join(out, profile + '.json'), JSON.stringify(log, null, 2) + '\n')

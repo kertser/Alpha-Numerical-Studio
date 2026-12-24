@@ -326,6 +326,7 @@ async function update(data: any) {
         box: !!box,
         intent,
         epoch: g.epoch,
+        hover: g.query.hover,
       })
     }
   }

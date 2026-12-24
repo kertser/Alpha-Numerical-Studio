@@ -1,7 +1,14 @@
 import type { Camera, Manifest } from './scene'
 export type Intent = 'replace' | 'add' | 'toggle'
 export type Filter = 'boundary' | 'contact'
-export type Query = { through?: boolean; point?: number[]; box?: number[]; intent: Intent; filter: Filter }
+export type Query = {
+  hover?: number
+  through?: boolean
+  point?: number[]
+  box?: number[]
+  intent: Intent
+  filter: Filter
+}
 export type BoundarySet = Pick<Manifest, 'project' | 'component' | 'build' | 'revision' | 'topology'> & {
   ids: number[]
 }
