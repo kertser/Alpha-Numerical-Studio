@@ -167,7 +167,18 @@ export function CommandMenu({
     close()
     a.run()
   }
-  const width = popup.search ? 490 : 302
+  const split =
+    (popup.group === 'Geometry' || !!popup.context) &&
+    !text &&
+    innerWidth >= 850 &&
+    list.some((a) => a.id.startsWith('geom.'))
+  const columns = split
+    ? [
+        groups.filter((g) => !list.find((a) => a.group === g)?.id.startsWith('geom.')),
+        groups.filter((g) => list.find((a) => a.group === g)?.id.startsWith('geom.')),
+      ]
+    : [groups]
+  const width = split ? 694 : popup.search ? 490 : 302
   return (
     <div
       className={'commandShade' + (popup.search ? ' dim' : '')}
@@ -177,15 +188,19 @@ export function CommandMenu({
     >
       <div
         ref={ref}
-        className="commandMenu"
+        className={'commandMenu' + (split ? ' split' : '')}
         role="dialog"
         aria-label={popup.title}
         style={{
           width,
           left: Math.max(6, Math.min(popup.x, innerWidth - width - 10)),
-          top: Math.max(6, Math.min(popup.y, innerHeight - 460)),
+          top: Math.max(6, Math.min(popup.y, innerHeight - (split ? 598 : 460))),
         }}
         onKeyDown={(e) => {
+          if (e.key === 'Tab') {
+            close()
+            return
+          }
           if (e.key === 'Escape') {
             e.stopPropagation()
             close()
@@ -219,33 +234,37 @@ export function CommandMenu({
           />
         </header>
         <div id="commandList" role="listbox">
-          {groups.map((g) => (
-            <section key={g}>
-              <h4>{g}</h4>
-              {list
-                .filter((a) => a.group === g)
-                .map((a) => {
-                  const i = list.indexOf(a)
-                  return (
-                    <button
-                      role="option"
-                      id={'action-' + i}
-                      key={a.id}
-                      tabIndex={-1}
-                      disabled={a.off}
-                      data-command={a.id}
-                      aria-selected={i === selected}
-                      onMouseDown={(e) => e.preventDefault()}
-                      onMouseMove={() => move(i)}
-                      onClick={() => invoke(a)}
-                    >
-                      <a.Icon />
-                      {a.title}
-                      {a.hint && <kbd>{a.hint}</kbd>}
-                    </button>
-                  )
-                })}
-            </section>
+          {columns.map((groups, i) => (
+            <div key={i}>
+              {groups.map((g) => (
+                <section key={g}>
+                  <h4>{g}</h4>
+                  {list
+                    .filter((a) => a.group === g)
+                    .map((a) => {
+                      const i = list.indexOf(a)
+                      return (
+                        <button
+                          role="option"
+                          id={'action-' + i}
+                          key={a.id}
+                          tabIndex={-1}
+                          disabled={a.off}
+                          data-command={a.id}
+                          aria-selected={i === selected}
+                          onMouseDown={(e) => e.preventDefault()}
+                          onMouseMove={() => move(i)}
+                          onClick={() => invoke(a)}
+                        >
+                          <a.Icon />
+                          {a.title}
+                          {a.hint && <kbd>{a.hint}</kbd>}
+                        </button>
+                      )
+                    })}
+                </section>
+              ))}
+            </div>
           ))}
           {!list.length && <p>No commands available here.</p>}
         </div>

@@ -867,6 +867,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
       },
     })
   const menuActions = [...actions, ...creation].filter((a) => {
+    if (popup?.context && a.id === 'undo') return false
     if (subject.kind === 'params' && ['rename', 'uses'].includes(a.id)) return false
     if (popup?.context && !subject.component && ['selected', 'all', 'show'].includes(a.id)) return false
     if (a.id === 'cancel' && !attempt) return false
