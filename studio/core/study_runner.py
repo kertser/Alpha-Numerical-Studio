@@ -404,7 +404,7 @@ def judge_run(rs, sif_meta, folder, label) -> tuple[str, list[str]]:
 
 class StudyRunner:
     def __init__(self, model: Model, study: Node, workdir: str, inst: ElmerInstall | None, on_event=None,
-                 mesh_cache=None, *, foam=None):
+                 mesh_cache=None, *, foam=None, lease_fds=()):
         self.model = model
         self.study = study
         self.workdir = workdir
@@ -414,6 +414,7 @@ class StudyRunner:
         self.on_event = on_event or (lambda k, p: None)
         self._proc: subprocess.Popen | None = None
         self._stop = threading.Event()
+        self.lease_fds = lease_fds
         self.mesh_cache = mesh_cache
         self.folders: list[str] = []
         self._killer = None                # a backend's own process-tree kill (OpenFOAM runs under bash)
@@ -682,7 +683,7 @@ class StudyRunner:
         rs.processes = nproc
         self._proc = subprocess.Popen(solver_command(self.inst, nproc), cwd=folder, env=self.inst.env(),
                                       stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace",
-                                      creationflags=flags, bufsize=1)
+                                      creationflags=flags, bufsize=1, **({"pass_fds": self.lease_fds} if self.lease_fds else {}))
         for line in self._proc.stdout:
             line = line.rstrip("\n")
             ev = rs.feed(line)

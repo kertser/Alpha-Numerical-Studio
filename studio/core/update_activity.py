@@ -16,7 +16,7 @@ def default_update_root():
 
 
 @contextmanager
-def simulation_lease(root=None):
+def simulation_lease(root=None, *, share=False):
     root = Path(root) if root is not None else default_update_root()
     activity = root / "activity"
     activity.mkdir(parents=True, exist_ok=True)
@@ -25,11 +25,21 @@ def simulation_lease(root=None):
     with FileLock(activity / ".gate"):
         lock.__enter__()
     try:
-        yield
+        # An isolated POSIX worker may inherit the locked open file description.
+        yield lock.file.fileno() if share else None
     finally:
         with FileLock(activity / ".gate"):
             lock.__exit__(None, None, None)
-            lease.unlink(missing_ok=True)
+            if share:
+                # Leave the directory entry visible while a child still holds the lock.
+                # idle_for_activation reaps a stale lease after the last process exits.
+                try:
+                    with FileLock(lease, wait=0):
+                        lease.unlink(missing_ok=True)
+                except SolverError:
+                    pass
+            else:
+                lease.unlink(missing_ok=True)
 
 
 @contextmanager
