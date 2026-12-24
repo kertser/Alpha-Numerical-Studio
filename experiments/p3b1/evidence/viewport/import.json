@@ -1,0 +1,35 @@
+{
+  "remote": false,
+  "checks": [
+    "Normal to planar face and native area converted to square millimetres",
+    "Pick original native inner STEP face through open section",
+    "Import delete, empty sequence and automatic undo recover asset, topology and feature identity"
+  ],
+  "errors": [],
+  "activities": [],
+  "browser": "161.0.8219.4",
+  "builds": [
+    {
+      "revision": 4,
+      "build": "70b4de732c8b7021f1710fb0bd996328d8981b30cc33a4c0b59e20de78095122",
+      "component": "c5526b853c5996ce7f9c66522e33cf41",
+      "topology": "508cc2676d5e198733c1ed353424a85dca9fdb98f0cce0dab33908a9168c974b",
+      "kernel": "4.15.2",
+      "volumes": [
+        9.919999999999996e-7
+      ]
+    },
+    {
+      "revision": 6,
+      "build": "98f154a16da730b60df6b79b08de04c3d208e9883659b6d29ea71b6c4df81059",
+      "component": "c5526b853c5996ce7f9c66522e33cf41",
+      "topology": "508cc2676d5e198733c1ed353424a85dca9fdb98f0cce0dab33908a9168c974b",
+      "kernel": "4.15.2",
+      "volumes": [
+        9.919999999999996e-7
+      ]
+    }
+  ],
+  "transfers": 2,
+  "dpr": 1
+}
