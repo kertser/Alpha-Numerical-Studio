@@ -68,7 +68,7 @@ class View implements Renderer {
     this.worker.onerror = (e) => events.error(e.message || 'Renderer worker unavailable')
     const off = canvas.transferControlToOffscreen()
     this.worker.postMessage({ canvas: off }, [off])
-    this.timer = window.setTimeout(() => events.error('Renderer startup timed out'), 30000)
+    this.timer = window.setTimeout(() => events.error('Renderer startup timed out'), 110000)
     this.observer = new ResizeObserver(this.measure)
     this.observer.observe(canvas)
     window.addEventListener('resize', this.measure)

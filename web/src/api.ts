@@ -88,7 +88,7 @@ export type Preflight = {
 }
 type Request<T = Command> = T extends Command ? Omit<T, 'version' | 'project'> : never
 type Auth = { project: string; csrf: string; session: string }
-type Preferences = { layout: string | null; view: string | null; sequence: number }
+type Preferences = { forwarded: boolean; layout: string | null; view: string | null; sequence: number }
 type Extra =
   | { op: 'preferences'; tab: string; sequence?: number; layout?: string; view?: string }
   | { op: 'help'; base: number; node: string }

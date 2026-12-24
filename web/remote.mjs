@@ -65,7 +65,7 @@ export async function tunnel(target, checkout, project) {
   return control(child, 'http://127.0.0.1:' + port)
 }
 
-async function benchmark(page, browser, software) {
+async function benchmark(page, browser, software, transfers) {
   const cdp = await browser.newBrowserCDPSession()
   const { gpu } = await cdp.send('SystemInfo.getInfo')
   await cdp.detach()
@@ -82,9 +82,10 @@ async function benchmark(page, browser, software) {
     })),
     webgl: gpu.featureStatus.webgl,
     webgl2: gpu.featureStatus.webgl2,
+    transfers,
     frames: [],
   }
-  await page.locator('.cover b,.caption b').first().waitFor({ timeout: 90000 })
+  await page.locator('.cover b,.caption b').first().waitFor({ timeout: 125000 })
   report.readyMs = await page.evaluate(() => performance.now())
   if (await page.locator('.cover b').count()) report.failure = await page.locator('.cover').innerText()
   else {

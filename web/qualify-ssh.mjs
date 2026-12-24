@@ -18,6 +18,7 @@ async function connect() {
   await page.goto(host.origin)
   await page.locator('#field-Vtot').waitFor({ timeout: 60000 })
   await page.locator('.caption').waitFor({ timeout: 60000 })
+  await page.getByText('Remote · SSH', { exact: true }).waitFor()
   return page
 }
 try {

@@ -114,3 +114,28 @@ def test_forwarded_origin_and_port_isolation(tmp_path):
         finally:
             host.shutdown()
             t.join()
+
+
+def test_wasm_write_survives_slow_reader(tmp_path):
+    import gzip
+    import os
+    import time
+
+    path = "/vtkWebAssembly.wasm"
+    data = os.urandom(8 << 20)
+    with Service.create(tmp_path / "owner") as service, Host(service, {path: data}) as host:
+        thread = threading.Thread(target=host.serve_forever)
+        thread.start()
+        try:
+            client = http.client.HTTPConnection(host.authority, timeout=12)
+            client.request("GET", path, headers={"Accept-Encoding": "br, gzip"})
+            response = client.getresponse()
+            time.sleep(3.5)  # exceed the P2 inbound request deadline with a full send buffer
+            payload = response.read()
+            client.close()
+            assert response.getheader("Content-Encoding") == "gzip"
+            assert gzip.decompress(payload) == data
+            assert send(host, path, **{"Accept-Encoding": "gzip;q=0"})[2] == data
+        finally:
+            host.shutdown()
+            thread.join()

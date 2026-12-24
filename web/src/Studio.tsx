@@ -866,7 +866,7 @@ export function Studio({ client, snap: initialSnap }: { client: Client; snap: Sn
       <footer>
         <span className={offline ? 'bad' : 'connected'}>
           <i />
-          {offline ? 'Disconnected' : 'Local session'}
+          {offline ? 'Disconnected' : client.prefs.forwarded ? 'Remote · SSH' : 'Local session'}
         </span>
         <button onClick={() => activate('history')}>r{base} · saved</button>
         <button onClick={() => activate('messages')}>

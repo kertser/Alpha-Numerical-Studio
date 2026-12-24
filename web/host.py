@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import argparse
+import gzip
 import os
 import re
 import sys
@@ -87,9 +88,26 @@ class StaticHandler(local.Handler):
         self.send_header("Referrer-Policy", "no-referrer")
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("Cache-Control", "no-store")
+        wasm = path == "/vtkWebAssembly.wasm"
+        if wasm:
+            self.send_header("Vary", "Accept-Encoding")
+            encodings = self.headers.get("Accept-Encoding", "").lower().split(",")
+            if any(item.strip() == "gzip" for item in encodings):
+                self.send_header("Content-Encoding", "gzip")
+                data = host.compressed
         self.send_header("Content-Length", str(len(data)))
         self.end_headers()
-        self.wfile.write(data)
+        # Leave P2 header, command and body deadlines intact. Only the public
+        # pinned renderer can take longer to drain over a forwarded connection.
+        previous = self.connection.gettimeout()
+        try:
+            if wasm:
+                self.connection.settimeout(45)
+            self.wfile.write(data)
+        except (ConnectionError, TimeoutError):
+            self.close_connection = True
+        finally:
+            self.connection.settimeout(previous)
 
 
 class Host(ThreadingMixIn, local.Loopback):
@@ -106,7 +124,9 @@ class Host(ThreadingMixIn, local.Loopback):
             self.authority = f"127.0.0.1:{client_port}"
             self.origin = "http://" + self.authority
         self.RequestHandlerClass = StaticHandler
+        self.forwarded = bool(client_port)
         self.assets = assets
+        self.compressed = gzip.compress(assets.get("/vtkWebAssembly.wasm", b""), compresslevel=1, mtime=0)
         self.guard = threading.Lock()
         self.slots = threading.BoundedSemaphore(12)
         self.views = {}
@@ -173,7 +193,7 @@ class Host(ThreadingMixIn, local.Loopback):
                 layout = path.read_text() if path.is_file() and path.stat().st_size <= 32768 else None
             except (OSError, UnicodeError):
                 layout = None
-            return dict(layout=layout, view=view, sequence=seq)
+            return dict(layout=layout, view=view, sequence=seq, forwarded=self.forwarded)
         require(request.sequence > seq, "stale-view")
         if request.layout is not None:
             require(len(request.layout.encode()) <= 32768, "layout-limit")

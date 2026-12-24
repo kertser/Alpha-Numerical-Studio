@@ -52,7 +52,12 @@ async function open() {
       }
     }
   })
-  if (profile === 'failure') await page.route('**/vtkWebAssembly.wasm', (r) => r.abort())
+  if (['failure', 'retry'].includes(profile)) {
+    results.wasmAttempts = 0
+    await page.route('**/vtkWebAssembly.wasm', (r) =>
+      ++results.wasmAttempts === 1 || profile === 'failure' ? r.abort() : r.continue(),
+    )
+  }
   const res = await page.goto(host.origin)
   const csp = res.headers()['content-security-policy']
   ok(
@@ -577,9 +582,14 @@ try {
   if (profile === 'workflow') await workflow()
   else if (['select1', 'select2'].includes(profile)) await selection()
   else if (profile === 'editing') await editing()
-  else if (profile === 'failure' || profile === 'default') {
+  else if (['failure', 'retry', 'default'].includes(profile)) {
     await page.locator('.cover b,.caption b').first().waitFor({ timeout: 65000 })
     results.display = await page.locator('.stage').innerText()
+    if (profile === 'retry')
+      ok(
+        results.wasmAttempts === 2 && (await stage().isVisible()),
+        'Emscripten recovered on second Wasm transfer',
+      )
     if (profile === 'failure')
       ok(results.display.includes('Graphics unavailable'), 'missing Wasm visibly refused')
     await preview('21[mV]')

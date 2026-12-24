@@ -128,9 +128,27 @@ export async function review(host, root, software, benchmark) {
         .finally(() => pending.delete(task))
       pending.add(task)
     })
+    const transfers = []
+    if (benchmark) {
+      const wasm = (r) => new URL(r.url()).pathname === '/vtkWebAssembly.wasm'
+      page.on('requestfailed', (r) => {
+        if (wasm(r)) transfers.push({ failure: r.failure()?.errorText })
+      })
+      page.on('response', (r) => {
+        if (wasm(r))
+          transfers.push({
+            status: r.status(),
+            encoding: r.headers()['content-encoding'] || 'identity',
+            bytes: Number(r.headers()['content-length']),
+          })
+      })
+      page.on('requestfinished', (r) => {
+        if (wasm(r)) transfers.push({ received: true })
+      })
+    }
     await page.goto(host.origin)
     if (benchmark) {
-      await benchmark(page, browser, software)
+      await benchmark(page, browser, software, transfers)
       return
     }
     console.log(
