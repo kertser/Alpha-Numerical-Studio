@@ -90,6 +90,10 @@ try {
   async function build(all = false) {
     const t = performance.now()
     await click(all ? 'Build all · F8' : 'Build selected · F7')
+    if (profile === 'import' && !log.builds.length) {
+      await page.locator('footer .taskStrip').waitFor()
+      await shot('import-progress')
+    }
     await page
       .locator('footer')
       .getByText('Viewing r' + revision, { exact: true })
@@ -104,7 +108,11 @@ try {
   const params = async (text) => {
     await tree('param')
     await click('Text entry')
-    await page.getByLabel('Parameters', { exact: true }).filter({ visible: true }).first().fill(text)
+    await page
+      .getByRole('textbox', { name: 'Parameters', exact: true })
+      .filter({ visible: true })
+      .first()
+      .fill(text)
     await click('Use in table')
     await edit('Apply parameters')
   }

@@ -1,11 +1,13 @@
 // Exercise the committed UI project on an independent, disposable copy.
+import { execFile } from 'node:child_process'
+import { promisify } from 'node:util'
 import { chromium } from 'playwright'
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import assert from 'node:assert/strict'
 import { join } from 'node:path'
 import { start, localPage } from './launch.mjs'
 
-const [root, output] = process.argv.slice(2)
+const [root, output, slowCapture] = process.argv.slice(2)
 if (!root || !output || existsSync(output) || !existsSync(join(root, 'project.sqlite')))
   throw Error('Supply a disposable copy of example A and a new output file')
 const host = await start([root])
@@ -19,6 +21,13 @@ try {
   const page = await localPage(browser, host, { software: true, viewport: { width: 1536, height: 990 } })
   page.setDefaultTimeout(45000)
   const canvas = page.locator('canvas')
+  await page.addInitScript(() => {
+    window.stages = []
+    new MutationObserver(() => {
+      const stage = document.querySelector('footer .taskStrip [role=status]')?.textContent
+      if (stage && stage !== window.stages.at(-1)) window.stages.push(stage)
+    }).observe(document, { childList: true, subtree: true, characterData: true })
+  })
   const button = (name) => page.getByRole('button', { name, exact: true }).first()
   const build = button('Build all · F8')
   const log = {
@@ -71,6 +80,11 @@ try {
     log.tree.push(performance.now() - t)
   }
   const field = page.locator('#cad-dist')
+  const delay =
+    slowCapture &&
+    promisify(execFile)('python3', ['-m', 'experiments.p3b1.pause_worker', String(host.child.pid)]).catch(
+      (e) => e,
+    )
   const startBuild = performance.now()
   await build.click()
   await button('Cancel build').waitFor()
@@ -78,6 +92,16 @@ try {
   assert.equal(await field.inputValue(), 'wbb/2')
   log.draftMs = performance.now() - startBuild
   log.duringBuild = await button('Cancel build').isVisible()
+  if (slowCapture) {
+    assert.ok(log.duringBuild)
+    await page.locator('footer .taskStrip').click()
+    await page.waitForTimeout(1600)
+    await page.screenshot({ path: join(slowCapture, 'slow.png') })
+    assert.ok(await button('Cancel build').isVisible())
+    const result = await delay
+    if (result instanceof Error) throw result
+    log.simulatedWorkerPauseSeconds = 7
+  }
   await build.waitFor()
   assert.equal(await field.inputValue(), 'wbb/2')
   await button('Reset').click()
@@ -115,6 +139,7 @@ try {
   assert.equal(log.builds, 3)
   assert.deepEqual(log.errors, [])
   await memory('cancelled')
+  log.activities = await page.evaluate(() => window.stages)
   await cdp.detach()
   writeFileSync(output, JSON.stringify(log, null, 2) + '\n', { flag: 'wx' })
 } finally {
