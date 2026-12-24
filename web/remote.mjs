@@ -30,6 +30,8 @@ export function sshArgs(target, checkout, project, port, remote = port) {
     '-o',
     'BatchMode=yes',
     '-o',
+    'ConnectTimeout=15',
+    '-o',
     'ExitOnForwardFailure=yes',
     '-o',
     'ControlMaster=no',
@@ -123,6 +125,7 @@ async function benchmark(page, browser, software, transfers) {
 if (import.meta.main) {
   const [target, checkout, project, ...options] = process.argv.slice(2)
   if (options.some((s) => !['--software', '--benchmark'].includes(s))) throw Error('Unknown option')
+  console.log('Verifying SSH host, connecting and starting the project service…')
   const host = await tunnel(target, checkout, project)
   await review(
     host,

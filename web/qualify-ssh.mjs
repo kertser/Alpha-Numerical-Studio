@@ -40,8 +40,21 @@ try {
   await again.locator('.legend').waitFor({ timeout: 60000 })
   await again.getByText('pass', { exact: true }).waitFor()
   assert.equal(await rows.count(), 1)
+  await again.locator('.caption').filter({ hasText: 'Current model r1' }).waitFor()
+  await again.locator('#field-Vtot').fill('21[mV]')
+  await again.getByText('Preview changes', { exact: true }).click()
+  await again.getByText('Commit revision', { exact: true }).click()
+  await again.getByText('r2 · saved', { exact: true }).waitFor()
+  await again.getByRole('button', { name: 'Studies', exact: true }).click()
+  await rows.getByText('Open result').click()
+  const historical = 'Historical result r1 · current model r2'
+  await again.locator('.caption').filter({ hasText: historical }).waitFor()
+  await again.locator('.resulthead').filter({ hasText: historical }).waitFor()
+  if (process.argv[5]) await again.screenshot({ path: process.argv[5] })
   console.log(
     JSON.stringify({
+      historical,
+      remoteIndicator: true,
       check: 'forced tunnel loss during solving',
       sameRunPrefix: job,
       jobCount: 1,

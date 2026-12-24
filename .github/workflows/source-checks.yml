@@ -61,7 +61,7 @@ jobs:
           msystem: UCRT64
           install: mingw-w64-ucrt-x86_64-gcc mingw-w64-ucrt-x86_64-libgomp
           cache: false
-      - name: Parse the Windows workbench launcher
+      - name: Exercise the Windows workbench shortcut
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
@@ -69,6 +69,16 @@ jobs:
           foreach ($name in 'Server','Checkout','Project','Benchmark','Software') {
             if (!$launcher.Parameters.ContainsKey($name)) { throw "Missing parameter $name" }
           }
+          $null = Get-Command ./Start-StudioRemote.ps1 -ErrorAction Stop
+          $env:LOCALAPPDATA = Join-Path $env:RUNNER_TEMP 'Studio settings'
+          ./Install-StudioRemote.ps1 -Server test-alias -Checkout '/srv/Studio App' -Project '/private/demo' -Destination $env:RUNNER_TEMP
+          $config = Get-Content (Join-Path $env:LOCALAPPDATA 'Alpha-Numerical Studio\remote.json') -Raw | ConvertFrom-Json
+          if ($config.Server -ne 'test-alias' -or $config.Checkout -ne '/srv/Studio App' -or $config.Project -ne '/private/demo') { throw 'Wrong configuration' }
+          if (@($config.psobject.Properties).Count -ne 3) { throw 'Unexpected configuration fields' }
+          $shell = New-Object -ComObject WScript.Shell
+          $link = $shell.CreateShortcut((Join-Path $env:RUNNER_TEMP 'Studio Remote.lnk'))
+          $script = (Resolve-Path ./Start-StudioRemote.ps1).Path
+          if ($link.Arguments -ne ('-NoProfile -File "' + $script + '"') -or $link.IconLocation -notlike '*studio.ico*') { throw 'Unsafe or invalid shortcut' }
       - name: Select the Windows compiler
         if: runner.os == 'Windows'
         shell: pwsh
@@ -138,7 +148,7 @@ jobs:
           python -m experiments.p2.schema --check
           python -m pytest -q experiments/p2/test_commands.py experiments/p2/test_local.py tests/test_gui_m2.py --junitxml=commands.xml
       - name: Check the workbench host and scene projection
-        run: python -m pytest -q experiments/p3a/test_host.py
+        run: python -m pytest -q experiments/p3a/test_host.py experiments/p3a/test_shortcut.py
       - uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6.4.0
         with:
           node-version: '22'

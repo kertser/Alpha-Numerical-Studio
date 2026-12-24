@@ -32,6 +32,7 @@ export async function start(args) {
 }
 
 export async function control(child, expected) {
+  if (!child.pid) await once(child, 'spawn')
   child.stdin.on('error', () => child.kill())
   const lines = createInterface({ input: child.stdout })[Symbol.asyncIterator]()
   const origin = (await lines.next()).value
@@ -68,8 +69,9 @@ export async function control(child, expected) {
 }
 
 export async function localPage(browser, host, options = {}) {
-  const { software = false, ...settings } = options
-  const context = await browser.newContext({ viewport: null, serviceWorkers: 'block', ...settings })
+  const { software = false, app, ...settings } = options
+  const context =
+    app ?? (await browser.newContext({ viewport: null, serviceWorkers: 'block', ...settings }))
   let adapter = 'Adapter details unavailable'
   const cdp = await browser.newBrowserCDPSession()
   try {
@@ -89,7 +91,7 @@ export async function localPage(browser, host, options = {}) {
   await context.route('**/*', (route) =>
     new URL(route.request().url()).origin === host.origin ? route.continue() : route.abort(),
   )
-  const page = await context.newPage()
+  const page = app ? (context.pages()[0] ?? (await context.waitForEvent('page'))) : await context.newPage()
   page.on('domcontentloaded', async () => {
     if (page.url() === host.origin + '/') {
       try {
@@ -105,6 +107,7 @@ export async function localPage(browser, host, options = {}) {
 if (import.meta.main) {
   const args = process.argv.slice(2)
   const software = !args.includes('--browser-default')
+  console.log('Opening local Studio project…')
   const host = await start(args.filter((a) => a !== '--browser-default'))
   await review(host, args[0], software)
 }
@@ -112,14 +115,27 @@ if (import.meta.main) {
 export async function review(host, root, software, benchmark) {
   let browser
   try {
-    browser = await chromium.launch({
+    console.log('Project open. Starting sandboxed Chromium…')
+    // Fresh disposable profile, blank app window. Attach routing and private
+    // pairing before navigating to the assigned loopback origin.
+    const app = await chromium.launchPersistentContext('', {
       headless: false,
       chromiumSandbox: true,
-      args: software ? ['--use-angle=swiftshader'] : [],
+      viewport: null,
+      serviceWorkers: 'block',
+      ignoreDefaultArgs: ['about:blank'],
+      args: ['--app=about:blank', ...(software ? ['--use-angle=swiftshader'] : [])],
     })
+    browser = app.browser()
+    const page = await localPage(browser, host, { software, app })
     if (host.child.exitCode !== null || host.child.signalCode) throw Error('Connection closed')
-    const page = await localPage(browser, host, { software })
-    const ended = once(host.child, 'exit').then(() => browser.close())
+    const ended = once(host.child, 'exit').then(() => {
+      if (!page.isClosed()) {
+        console.error('Studio connection lost. Reconnect to the same project to recover existing jobs.')
+        process.exitCode = 1
+        return browser.close()
+      }
+    })
     const pending = new Set()
     page.on('download', (download) => {
       const task = publishDownload(download, root)
@@ -146,7 +162,9 @@ export async function review(host, root, software, benchmark) {
         if (wasm(r)) transfers.push({ received: true })
       })
     }
+    console.log('Pairing workbench…')
     await page.goto(host.origin)
+    await page.locator('.studio').waitFor({ timeout: 60000 })
     if (benchmark) {
       await benchmark(page, browser, software, transfers)
       return
