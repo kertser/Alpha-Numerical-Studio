@@ -1,4 +1,6 @@
 :root {
+  --gap: 8px;
+  --radius: 5px;
   font:
     13px/1.45 'Inter',
     'Noto Sans',
@@ -1039,3 +1041,27 @@ dialog .pad > .row + p {
   color: var(--muted);
   font-size: 14px;
 }
+
+.scientificTable {
+  max-height: min(42vh, 28rem);
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  margin-block: var(--gap);
+}
+.scientificTable :is(th,td) {
+  padding: 3px var(--gap);
+  text-align: right;
+  white-space: nowrap;
+}
+.scientificTable th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  box-shadow: inset 0 -1px var(--line);
+}
+.scientificTable td button { width:100%; justify-content:flex-end; }
+.scientificTable tbody tr:hover { background: var(--light); }
+.sourceId { color:var(--muted); padding-block:var(--gap); }
+.sourceId code { user-select:all; }
+summary { cursor:pointer; }

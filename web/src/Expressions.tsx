@@ -100,6 +100,7 @@ export function Expression({
   define,
 }: InputProps) {
   const input = useRef<HTMLInputElement>(null)
+  const original = useRef(value)
   const [open, toggle] = useState(false),
     [above, flip] = useState(false),
     [cursor, move] = useState(0),
@@ -157,6 +158,9 @@ export function Expression({
         aria-expanded={open && !!count}
         aria-controls={id + '-list'}
         aria-activedescendant={open ? id + '-option-' + index : undefined}
+        onFocus={() => {
+          original.current = value
+        }}
         onBlur={() => toggle(false)}
         onClick={() => suggest(false)}
         onChange={(e) => {
@@ -169,7 +173,15 @@ export function Expression({
             suggest()
             return
           }
-          if (!open || !count) return
+          if (!open || !count) {
+            if (id.startsWith('cad-') && (e.key === 'Escape' || e.key === 'Enter')) {
+              e.preventDefault()
+              e.stopPropagation()
+              if (e.key === 'Escape') change(original.current)
+              e.currentTarget.blur()
+            }
+            return
+          }
           if (e.key === 'Escape') {
             e.preventDefault()
             e.stopPropagation()

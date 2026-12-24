@@ -43,22 +43,27 @@ export function DisplayControls({
             ))}
           </select>
         </label>
-        <label>
-          Temperature{' '}
-          <select
-            aria-label="Temperature"
-            value={preview.unit}
-            onChange={(e) => onChange({ ...value, temperature: e.target.value })}
-          >
-            {scales.map(([label]) => (
-              <option key={label}>{label}</option>
-            ))}
-          </select>
-        </label>
+        {!!scales.length && (
+          <label>
+            Temperature{' '}
+            <select
+              aria-label="Temperature"
+              value={preview.unit}
+              onChange={(e) => onChange({ ...value, temperature: e.target.value })}
+            >
+              {scales.map(([label]) => (
+                <option key={label}>{label}</option>
+              ))}
+            </select>
+          </label>
+        )}
       </div>
       <p>
-        Example · {preview.temperature(330.44978353725674)} {preview.unit}. Display digits do not establish
-        accuracy. Inputs, evidence and CSV retain source units and precision.
+        {scales.length
+          ? 'Example · ' + preview.temperature(330.44978353725674) + ' ' + preview.unit + '. '
+          : ''}
+        Display digits do not establish physical accuracy or uncertainty. Inputs, evidence and CSV retain
+        source units and precision.
       </p>
     </>
   )

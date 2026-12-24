@@ -73,14 +73,17 @@ import {
   type Appearance,
 } from './visibility'
 import { capture, frameKey, reapply, type Preferences } from './viewState'
+import { DomainTable, Identifier } from './Measurements'
+import { tuple, quantity } from './measurements'
+import { presentation, defaults } from './numbers'
+import { DisplayControls } from './Display'
 import './cad.css'
 
 type Level = NamedSelection['level']
 export type { CadSnapshot }
 const names = { ...labels, jobs: 'Selection', data: 'Measurements', view: 'Geometry view' }
 const uid = () => crypto.randomUUID().replaceAll('-', '')
-const format = (n: number) => Number(n.toPrecision(8)).toString()
-const numbers = (xs: number[]) => xs.map(format).join('  ·  ')
+
 const now = () => new Date().toLocaleTimeString()
 
 async function upload(client: Client, base: number, file: File, progress: (percent: number) => void) {
@@ -120,6 +123,9 @@ function viewIds(build: Build, level: Level, ids: number[]) {
 }
 
 export function CadStudio({ client, initial }: { client: Client; initial: CadSnapshot }) {
+  const [precision, setPrecision] = useState({ ...defaults, digits: 8 })
+  const { number: format } = useMemo(() => presentation(precision, []), [precision])
+  const numbers = (xs: number[]) => tuple(xs, format)
   const [snap, setSnap] = useState(initial),
     [focus, select] = useState(
       initial.nodes.find((x) => x.kind === 'geometry')?.node || initial.nodes[0].node,
@@ -165,7 +171,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
   const appearances = useRef<Record<string, Appearance>>({})
   const previousDisplay = (
     journal.book as {
-      display?: {
+      cadDisplay?: {
         project: string
         views: Record<string, Preferences>
         muted: string[]
@@ -173,7 +179,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
         edges: boolean
       }
     }
-  ).display
+  ).cadDisplay
   const stored = previousDisplay?.project === initial.project ? previousDisplay : undefined
   const views = useRef<Record<string, Preferences>>(
     stored?.views && typeof stored.views === 'object' ? structuredClone(stored.views) : {},
@@ -497,7 +503,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
   }, [scene, currentMask, appearance])
   useEffect(() => {
     const id = setTimeout(() => {
-      const { display: _, ...layout } = book as typeof book & { display?: unknown }
+      const { cadDisplay: _, ...layout } = book as typeof book & { cadDisplay?: unknown }
       const common = { ...layout, inspection, cad: { folded, automatic: auto, sequence: !logical } }
       const activeViews = Object.fromEntries(
         Object.entries(views.current).filter(([k]) =>
@@ -506,7 +512,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
       )
       const payload = JSON.stringify({
         ...common,
-        display: {
+        cadDisplay: {
           project: initial.project,
           views: activeViews,
           muted,
@@ -2010,7 +2016,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
                                     : 'Input objects'
                                 : p.label}{' '}
                               <small>
-                                {p.unit === 'LEN' ? geom?.unit : p.unit === 'deg' ? 'angle' : p.unit}
+                                {p.unit === 'LEN' ? geom?.unit : p.unit === 'deg' ? '°' : p.unit}
                               </small>
                             </label>
                             {p.editor === 'objects' ? (
@@ -2136,7 +2142,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
                                     }
                                   }}
                                 />
-                                <small>{value}</small>
+                                {value && <Identifier label="Source asset" text={String(value)} />}
                                 {!kind && node.kind === 'geom.import' && value === p.value && (
                                   <button
                                     type="button"
@@ -2388,12 +2394,16 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
                   {links(x.owners)}
                   {x.measure !== null && level !== 'point' && (
                     <span>
-                      {format(x.measure)}{' '}
-                      {level === 'domain' && scene.dimension === 3
-                        ? 'm³'
-                        : level === 'edge' || (scene.dimension === 2 && level === 'boundary')
-                          ? 'm'
-                          : 'm²'}
+                      {quantity(
+                        x.measure,
+                        scene,
+                        level === 'domain'
+                          ? scene.dimension
+                          : level === 'boundary'
+                            ? scene.dimension - 1
+                            : 1,
+                        format,
+                      )}
                     </span>
                   )}
                   <small>
@@ -2485,6 +2495,10 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
             Gmsh {scene.kernel} · {scene.unit} · {scene.entities.domain.length} domains ·{' '}
             {scene.entities.boundary.length} boundaries · {scene.entities.point.length} vertices
           </p>
+          <details>
+            <summary>Number format · {precision.digits} significant digits</summary>
+            <DisplayControls value={precision} scales={[]} onChange={setPrecision} />
+          </details>
           {live && picked.length > 0 && level !== 'object' && (
             <div className="metricReadings">
               <b>
@@ -2552,41 +2566,20 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
             </div>
           ))}
           {scene.imports.map((x) => (
-            <p key={x.node}>
-              {label(x.node)} · {x.bodies} bodies · {format(x.measure)}{' '}
-              {scene.dimension === 3 ? 'm³' : 'm²'} · {x.heal ? 'Native repair requested' : 'As read'} ·
-              SHA-256 {x.asset}
-            </p>
+            <div key={x.node}>
+              {label(x.node)} · {x.bodies} bodies · {quantity(x.measure, scene, scene.dimension, format)} ·{' '}
+              {x.heal ? 'Native repair requested' : 'As read'}
+              <Identifier label="Source asset" text={x.asset} />
+            </div>
           ))}
-          <table>
-            <thead>
-              <tr>
-                <th>Domain</th>
-                <th>{scene.dimension === 3 ? 'Volume · m³' : 'Area · m²'}</th>
-                <th>Bounds · {scene.unit}</th>
-                <th>Boundaries</th>
-              </tr>
-            </thead>
-            <tbody>
-              {scene.entities.domain.map((x) => (
-                <tr key={x.number}>
-                  <td>{x.number}</td>
-                  <td>{format(x.measure!)}</td>
-                  <td>
-                    {numbers(x.bounds.slice(0, 3))} → {numbers(x.bounds.slice(3))}
-                  </td>
-                  <td>{x.down.join(', ')}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          <DomainTable build={scene} format={format} />
           {Object.entries(scene.frames).map(([id, f]) => (
             <p key={id}>
               {label(id)} · origin {numbers(f[0])} · xw {numbers(f[1])} · yw {numbers(f[2])} · normal{' '}
               {numbers(f[3])}
             </p>
           ))}
-          <small>Topology {scene.topology}</small>
+          <Identifier label="Topology" text={scene.topology} />
         </>
       )}
     </div>
@@ -2867,8 +2860,8 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
       </p>
       <h3>Parametric CAD</h3>
       <p>
-        Set parameters with bracketed units. Bare lengths use the geometry unit. Bare angles use the angular
-        unit. Apply saves a revision. Build evaluates saved values only.
+        Set parameters with bracketed units. Bare lengths use the geometry unit. Bare angles use degrees.
+        Evaluations show radians. Apply saves a revision. Build evaluates saved values only.
       </p>
       <p>
         Choose Geometry or Work Plane to add features. Select a feature and press F7 for a prefix or F8 for
