@@ -136,6 +136,13 @@ def test_assets(tmp_path):
             e.insert("import", file=digest(data)+".step")
         asset = upload(e, data)
         imp = e.insert("import", file=asset)
+        assert service.original_cad(service.project, e.base, imp) == data
+        with pytest.raises(Error, match="forbidden"):
+            service.original_cad(uid(), e.base, imp)
+        with pytest.raises(Error, match="unsupported-kind"):
+            service.original_cad(service.project, e.base, geom)
+        with pytest.raises(Error, match="stale"):
+            service.original_cad(service.project, e.base-1, imp)
         e.insert("move", input=[imp], dx="2[mm]")
         shape = e.build()
         assert shape["imports"][0]["heal"] and shape["imports"][0]["bodies"] == 2
@@ -186,3 +193,52 @@ def test_edge_guard(tmp_path, kind):
         e.edit("configure", node=part, fields={"w": "2"})
         with pytest.raises(Error, match="rebind-required"):
             e.build()
+
+
+@pytest.mark.parametrize("action", ["cancel", "commit"])
+def test_interrupted_build(tmp_path, monkeypatch, action):
+    """Interleave an actual worker with a second request while the writer is free."""
+    with Service.blank(tmp_path/"cad") as writer:
+        e = Editor(writer)
+        geom = e.edit("component", dimension="3D")
+        part = e.insert("block")
+        good = e.build()
+        # An in-process caller must not be able to forge provenance on the next command.
+        good["entities"]["boundary"][0]["number"] = 700
+        with pytest.raises(Error, match="selection-limit"):
+            e.edit("selection", level="boundary", numbers=[700], build=good["build"], name="spoof")
+
+        communicate = cad.subprocess.Popen.communicate
+        attempt = uid()
+
+        def interleave(proc, *args, **kwargs):
+            with pytest.raises(Error, match="build-busy"):
+                e.build()
+            if action == "cancel":
+                with pytest.raises(Error, match="inactive"):
+                    e.call("cancel-build", attempt=uid())
+                assert e.call("cancel-build", attempt=attempt)["cancelled"]
+            else:
+                e.edit("configure", node=part, fields={"w": "2"})
+            return communicate(proc, *args, **kwargs)
+
+        with monkeypatch.context() as patch:
+            patch.setattr(cad.subprocess.Popen, "communicate", interleave)
+            with pytest.raises(Error, match="cancelled" if action == "cancel" else "stale"):
+                e.call("construct", base=e.base, target=geom, attempt=attempt)
+        assert list(writer.cad.cache) == [good["build"]]
+        assert e.build()["entities"]["domain"][0]["measure"] == pytest.approx(1 if action == "cancel" else 2)
+
+
+def test_corrupt_asset_is_not_parsed(tmp_path):
+    with Service.blank(tmp_path/"cad") as writer:
+        e = Editor(writer)
+        e.edit("component", dimension="3D")
+        name = upload(e, cubes(tmp_path/"part.step"))
+        e.insert("import", file=name)
+        good = e.build()
+        with writer.tx() as db:
+            db.execute("UPDATE assets SET data=? WHERE name=?", (b"damaged", name))
+        with pytest.raises(Error, match="asset-integrity"):
+            e.build()
+        assert digest(writer.cad.lookup(good["build"], e.base, binary=True)) == good["packet"]

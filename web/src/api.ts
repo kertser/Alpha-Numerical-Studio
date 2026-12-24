@@ -101,6 +101,7 @@ type Extra =
   | { op: 'preferences'; tab: string; sequence?: number; layout?: string; view?: string }
   | { op: 'help'; base: number; node: string }
   | { op: 'export'; base: number }
+  | { op: 'original-cad'; base: number; node: string }
   | { op: 'scene'; revision: number; run: string | null; artifact: string | null; build?: string }
 const id = () => crypto.randomUUID().replaceAll('-', '')
 export function explain(e: unknown) {
@@ -149,6 +150,8 @@ export async function connect(credential: string) {
       query({ op: 'preferences', tab, view, layout, sequence: ++sequence }),
     scene: async ({ revision, run, artifact, build }: Layer) =>
       (await send({ op: 'scene', revision, run, artifact, build })).arrayBuffer(),
+    originalCad: async (base: number, node: string) =>
+      (await send({ op: 'original-cad', base, node })).blob(),
     export: async (base: number) => (await send({ op: 'export', base })).blob(),
     original: async (run: string, artifact: string) =>
       (await post('artifact', { project, version: 1, run, artifact }, auth.session, auth.csrf)).blob(),

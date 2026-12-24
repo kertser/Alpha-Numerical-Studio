@@ -14,7 +14,7 @@ import {
   SquareFunction,
 } from 'lucide-react'
 import type { Change, Fields, NamedSelection, Upload } from '../../experiments/p2/contracts'
-import { explain, type Client, type TreeNode } from './api'
+import { download, explain, type Client, type TreeNode } from './api'
 import { Brand } from './Studio'
 import { Dock } from './Dock'
 import { initialStyle, Viewport } from './Viewport'
@@ -692,6 +692,20 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
                         }}
                       />
                       <small>{value}</small>
+                      {!kind && node.kind === 'geom.import' && value === p.value && (
+                        <button
+                          type="button"
+                          disabled={busy}
+                          onClick={() =>
+                            client
+                              .originalCad(base, node.node)
+                              .then((bytes) => download(bytes, String(value)))
+                              .catch(issue)
+                          }
+                        >
+                          Download original
+                        </button>
+                      )}
                     </>
                   ) : (
                     <input

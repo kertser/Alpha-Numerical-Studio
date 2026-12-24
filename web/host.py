@@ -44,6 +44,12 @@ class Export(OwnerRead):
     base: Revision
 
 
+class Original(OwnerRead):
+    op: Literal["original-cad"]
+    base: Revision
+    node: Id
+
+
 class Help(OwnerRead):
     op: Literal["help"]
     base: Revision
@@ -193,7 +199,7 @@ class Host(ThreadingMixIn, local.Loopback):
     def owner_command(self, data):
         require(isinstance(data, dict), "malformed")
         op = data.get("op")
-        if op not in ("scene", "export", "preferences", "help"):
+        if op not in ("scene", "export", "preferences", "help", "original-cad"):
             return self.service.execute(data)
         require(data.get("project") == self.service.project, "forbidden")
         try:
@@ -201,6 +207,9 @@ class Host(ThreadingMixIn, local.Loopback):
                 return render_data(self.service, Scene.model_validate(data))
             if op == "help":
                 return reference(self.service, Help.model_validate(data))
+            if op == "original-cad":
+                request = Original.model_validate(data)
+                return self.service.original_cad(request.project, request.base, request.node)
             if op == "export":
                 request = Export.model_validate(data)
                 with tempfile.TemporaryDirectory() as tmp:

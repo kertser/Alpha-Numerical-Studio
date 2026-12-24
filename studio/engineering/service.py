@@ -54,6 +54,17 @@ class Service(Workspace):
             return Service(path, state, dict(project=self.project, revision=head, hash=digest(state)),
                            cad.assets(db, state) if state.get("capability") else None)
 
+    def original_cad(self, project, base, node):
+        """Owner-only retrieval of the original for a committed current import."""
+        require(self.project == project, "forbidden")
+        with self.tx(False) as db:
+            head, state = load(db)
+            require(head == base, "stale", head=head)
+            require(state.get("capability") == "cad-v1", "unsupported-capability")
+            asset = domain.resolve(domain.model_at(state), state["ids"], node)
+            require(asset.kind == "geom.import", "unsupported-kind")
+            return cad.assets(db, state)[asset.get("file")]
+
     def artifact(self, request):
         """Exact original mesh NPZ or native solved ESM. No arbitrary file names."""
         try:

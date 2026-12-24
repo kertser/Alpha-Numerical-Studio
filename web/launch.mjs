@@ -11,7 +11,8 @@ import { randomUUID } from 'node:crypto'
 // export inside this project's private directory without trusting a supplied path.
 export async function publishDownload(download, root) {
   const name = download.suggestedFilename()
-  if (!/^[a-zA-Z0-9_-]{1,100}[.](esm|csv|json|png)$/.test(name)) throw Error('Unsupported filename')
+  if (!/^[a-zA-Z0-9_-]{1,100}[.](esm|csv|json|png|step|stp|iges|igs|brep)$/.test(name))
+    throw Error('Unsupported filename')
   const folder = join(root, 'exports')
   await mkdir(folder, { recursive: true, mode: 0o700 })
   const stat = await lstat(folder)

@@ -1,5 +1,5 @@
 import { chromium } from 'playwright'
-import { mkdirSync, existsSync, writeFileSync } from 'node:fs'
+import { mkdirSync, existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import assert from 'node:assert/strict'
 import { start, localPage } from './launch.mjs'
@@ -141,6 +141,11 @@ try {
     await field('unit').selectOption('mm')
     await edit('Apply changes')
     await insert('geom1', 'import', { file: asset })
+    const original = page.waitForEvent('download')
+    await click('Download original')
+    const file = await original
+    assert.deepEqual(readFileSync(await file.path()), readFileSync(asset))
+    log.originalBytes = readFileSync(asset).length
     await insert('geom1', 'move', { dx: '2[mm]' }, [[0, 'imp1']])
   } else {
     await params('width = 2[m]')
