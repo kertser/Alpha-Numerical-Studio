@@ -245,7 +245,6 @@ for (const reopen of [false, true]) {
       await shot('recovery')
       check(build.revision === 8, 'Invalid native build preserves r8')
       await edit('Undo')
-      await page.keyboard.press('F8')
       await built()
       verify(build, 3)
       previous = build

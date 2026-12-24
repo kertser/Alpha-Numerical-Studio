@@ -1,4 +1,4 @@
-import { candidates, detailHits, boxHits, projectPoints, eligible } from './selection'
+import { clippedCells, side, candidates, detailHits, boxHits, projectPoints, eligible } from './selection'
 import { loadAsync } from '@kitware/vtk-wasm'
 import { palette, readScene } from './scene'
 import type { Style, Gesture, Camera, Frame } from './scene'
@@ -13,6 +13,9 @@ let canvas: OffscreenCanvas,
   glVersion = '',
   windowClass = '',
   draws = 0
+let plane: any
+const transparent = new Map<number, ReturnType<typeof layer>>()
+let opaqueCount = 0
 let main: any,
   edges: any,
   mark: any,
@@ -128,6 +131,7 @@ function load(data: NonNullable<typeof scene>) {
   scene = data
   hiddenKey = ''
   activeFaces = data.faces
+  opaqueCount = data.tri.length
   activeTri = data.tri
   activeLines = data.lines
   activeCurves = data.curves
@@ -151,8 +155,9 @@ function load(data: NonNullable<typeof scene>) {
 }
 function display(next: Style, selected: number[]) {
   if (!scene) return
-  const key = next.hidden?.join() ?? ''
+  const key = (next.hidden?.join() ?? '') + (next.opacity ? JSON.stringify(next.opacity) : '')
   const visibilityChanged = scene.m.cad && key !== hiddenKey
+  if (!style || visibilityChanged) for (const a of transparent.values()) a.actor.setVisibility(0)
   if (visibilityChanged) {
     hiddenKey = key
     const excluded = new Set(next.hidden)
@@ -160,7 +165,25 @@ function display(next: Style, selected: number[]) {
     activeTri = scene.tri.filter((_, i) => !excluded.has(scene!.faces[Math.floor(i / 3)]))
     const start = owned.length
     // Empty vtkCellArrays must never be uploaded. Keep the last input dormant.
-    if (activeTri.length) main.mapper.setInputData(poly(activeTri, 3))
+    const alpha = next.opacity || {}
+    const opaque = activeTri.filter((_, i) => !alpha[activeFaces[Math.floor(i / 3)]])
+    opaqueCount = opaque.length
+    if (opaqueCount) main.mapper.setInputData(poly(opaque, 3))
+    // Bounded opacity bins share the original VTK point buffer.
+    for (const value of [20, 40, 60, 80]) {
+      const cells = activeTri.filter((_, i) => alpha[activeFaces[Math.floor(i / 3)]] === value)
+      if (!cells.length) continue
+      if (!transparent.has(value)) {
+        const a = layer(false, 0.96, 0.61, 0.37)
+        a.prop.setLighting(true)
+        a.prop.setAmbient(0.28)
+        a.prop.setOpacity(value / 100)
+        transparent.set(value, a)
+      }
+      const a = transparent.get(value)!
+      a.mapper.setInputData(poly(cells, 3))
+      a.actor.setVisibility(1)
+    }
     const absent = new Set(next.invisibleCurves)
     activeCurves = scene.curves!.filter((id) => !absent.has(id))
     activeLines = scene.lines.filter((_, i) => !absent.has(scene!.curves![i >> 1]))
@@ -168,7 +191,7 @@ function display(next: Style, selected: number[]) {
     for (const obj of owned.splice(start).reverse()) obj.$delete()
   }
   const field = next.mode === 'Temperature' && !!scene.temp
-  main.actor.setVisibility(+(next.visible && !!activeTri.length))
+  main.actor.setVisibility(+(next.visible && !!opaqueCount))
   main.prop.setLighting(!field)
   main.prop.setAmbient(0.28)
   main.prop.setDiffuse(0.73)
@@ -225,9 +248,27 @@ function display(next: Style, selected: number[]) {
     else if (next.highlight === 'curve') mark.prop.setColor(0.02, 0.92, 1)
     else if (next.toolFaces) mark.prop.setColor(0.01, 0.64, 0.6)
     else mark.prop.setColor(0.04, 0.72, 0.94)
+    mark.prop.setLighting(next.highlight === 'face')
+    mark.prop.setAmbient(0.36)
+    mark.prop.setDiffuse(0.67)
   }
   mark.prop.setRepresentation(field ? 1 : 2)
   mark.actor.setVisibility(+(next.visible && selection.length > 0))
+  for (const a of transparent.values()) a.prop.setRepresentation(next.mode === 'Wire' ? 1 : 2)
+  if (scene.m.cad && (next.plane || plane)) {
+    if (!plane) plane = vtk.vtkPlane()
+    if (next.plane) {
+      const { normal, offset, flip } = next.plane
+      plane.setOrigin(...normal.map((x) => x * offset))
+      plane.setNormal(...normal.map((x) => (flip ? -x : x)))
+    }
+    for (const a of [main, edges, mark, cutter, ...transparent.values()]) {
+      if (!a || a.clipped === !!next.plane) continue
+      if (next.plane) a.mapper.addClippingPlane(plane)
+      else a.mapper.removeAllClippingPlanes()
+      a.clipped = !!next.plane
+    }
+  }
   style = next
 }
 function vector(a: number[], b: number[]) {
@@ -240,6 +281,13 @@ function project(pt: number[]) {
 }
 function adjust(g: Gesture) {
   const c = camera
+  if (g.direction) {
+    const delta = vector(c.getPosition(), c.getFocalPoint()),
+      distance = Math.hypot(...delta)
+    c.setPosition(...g.direction.map((x, i) => c.getFocalPoint()[i] + x * distance))
+    c.setViewUp(...(Math.abs(g.direction[2]) > 0.99 ? [0, 1, 0] : [0, 0, 1]))
+    c.orthogonalizeViewUp()
+  }
   if (g.orient) {
     if (g.orient !== 'Fit') {
       const pos = ({ XY: [0, 0, 1], YZ: [1, 0, 0], ZX: [0, -1, 0] } as Record<string, number[]>)[
@@ -346,21 +394,30 @@ async function update(data: any) {
         valid = new Set(eligible(scene.m, filter))
       let ids: number[] = []
       const detail = style.highlight === 'point' || style.highlight === 'curve'
-      if (scene.m.cad && (detail || (g.query.through && point))) {
+      if (scene.m.cad && (detail || ((g.query.through || style.plane || style.opacity) && point))) {
         try {
-          const uv = projectPoints(scene.xyz, state(), canvas.width / canvas.height)
+          const cut =
+            style.plane && style.highlight === 'curve'
+              ? clippedCells(scene.xyz, activeLines, activeCurves!, 2, style.plane)
+              : null
+          const uv = projectPoints(cut?.xyz || scene.xyz, state(), canvas.width / canvas.height)
           ids = detail
             ? detailHits(
                 uv,
-                activeLines,
-                activeCurves!,
+                cut?.cells || activeLines,
+                cut?.ids || activeCurves!,
                 scene.m.vertices!,
                 style.highlight === 'point',
                 g.query,
                 canvas.width / data.pixelScale,
                 canvas.height / data.pixelScale,
               )
-            : candidates(uv, scene.xyz, activeTri, activeFaces, state(), point!)
+            : candidates(uv, scene.xyz, activeTri, activeFaces, state(), point!, style.plane)
+          if (!detail && !g.query.through) ids = ids.slice(0, 1)
+          if (style.plane && style.highlight === 'point')
+            ids = ids.filter(
+              (id) => side(scene!.xyz, scene!.m.points - scene!.m.vertices! + id - 1, style.plane!) >= 0,
+            )
         } catch (error) {
           self.postMessage({ selectionError: String(error) })
           return
@@ -370,8 +427,9 @@ async function update(data: any) {
         if (ok) ids = [activeFaces[Number(picker.getCellId())]]
       } else if (box) {
         try {
-          const uv = projectPoints(scene.xyz, state(), canvas.width / canvas.height)
-          ids = boxHits(uv, activeTri, activeFaces, box)
+          const cut = style.plane ? clippedCells(scene.xyz, activeTri, activeFaces, 3, style.plane) : null
+          const uv = projectPoints(cut?.xyz || scene.xyz, state(), canvas.width / canvas.height)
+          ids = boxHits(uv, cut?.cells || activeTri, cut?.ids || activeFaces, box)
         } catch (error) {
           self.postMessage({ selectionError: String(error) })
           return

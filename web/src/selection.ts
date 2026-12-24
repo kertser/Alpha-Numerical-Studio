@@ -126,6 +126,7 @@ export function candidates(
   faces: Int32Array,
   c: Camera,
   [x, y]: number[],
+  plane?: Plane,
 ) {
   const dir = c.target.map((v, i) => v - c.position[i]),
     hits = new Map<number, number>()
@@ -149,6 +150,11 @@ export function candidates(
       v = (dy * bx - dx * by) / det
     if (u < -1e-10 || v < -1e-10 || u + v > 1 + 1e-10) continue
     const z = (1 - u - v) * depth(a) + u * depth(b) + v * depth(d)
+    if (plane) {
+      // Perspective-correct interpolation of signed world distance.
+      const distance = (i: number) => side(xyz, i, plane) * (c.parallel ? 1 : depth(i))
+      if ((1 - u - v) * distance(a) + u * distance(b) + v * distance(d) < 0) continue
+    }
     hits.set(faces[n], Math.min(c.parallel ? z : 1 / z, hits.get(faces[n]) ?? Infinity))
   }
   return [...hits.keys()].sort((a, b) => hits.get(a)! - hits.get(b)!)
@@ -227,4 +233,54 @@ export function collectGroups(
       matches.push({ number: group.number, order: Math.min(...hits.map((n) => rank.get(n)!)) })
   }
   return matches.sort((a, b) => a.order - b.order).map((m) => m.number)
+}
+
+// The mapper clips in world metres. Only explicit box and curve queries need
+// cut connectivity. Intersection vertices never receive engineering IDs.
+export type Plane = { normal: number[]; offset: number; flip: boolean; guide: boolean }
+export function side(xyz: Float64Array, i: number, p: Plane) {
+  const [a, b, c] = p.normal
+  return (a * xyz[3 * i] + b * xyz[3 * i + 1] + c * xyz[3 * i + 2] - p.offset) * (p.flip ? -1 : 1)
+}
+export function clippedCells(
+  xyz: Float64Array,
+  cells: Int32Array,
+  ids: Int32Array,
+  arity: 2 | 3,
+  p: Plane,
+) {
+  const positions = new Float64Array(xyz.length + ids.length * 6)
+  positions.set(xyz)
+  const indices = new Int32Array(cells.length * 2),
+    names = new Int32Array(ids.length * 2)
+  let vertex = xyz.length / 3,
+    count = 0
+  const polygon = new Int32Array(4)
+  for (let i = 0; i < ids.length; i++) {
+    let size = 0
+    for (let j = 0; j < arity; j++) {
+      const a = cells[i * arity + j],
+        b = cells[i * arity + ((j + 1) % arity)],
+        x = side(xyz, a, p),
+        y = side(xyz, b, p)
+      if (x >= 0) polygon[size++] = a
+      if ((arity === 3 || j === 0) && ((x < 0 && y > 0) || (x > 0 && y < 0))) {
+        const t = x / (x - y)
+        for (let k = 0; k < 3; k++)
+          positions[3 * vertex + k] = xyz[3 * a + k] + t * (xyz[3 * b + k] - xyz[3 * a + k])
+        polygon[size++] = vertex++
+      }
+    }
+    for (let end = arity - 1; end < size; end++) {
+      indices[count * arity] = polygon[0]
+      if (arity === 3) indices[count * 3 + 1] = polygon[end - 1]
+      indices[count * arity + arity - 1] = polygon[end]
+      names[count++] = ids[i]
+    }
+  }
+  return {
+    xyz: positions.subarray(0, vertex * 3),
+    cells: indices.subarray(0, count * arity),
+    ids: names.subarray(0, count),
+  }
 }

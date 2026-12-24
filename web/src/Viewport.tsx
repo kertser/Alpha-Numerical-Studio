@@ -1,3 +1,4 @@
+import { Guide } from './Inspection'
 import { cadCursor } from './cursors'
 import { useDisplay } from './Display'
 import { contextLabel } from './numbers'
@@ -131,6 +132,8 @@ class View implements Renderer {
       this.style &&
       this.style.highlight === style.highlight &&
       this.style.hidden === style.hidden &&
+      this.style.plane === style.plane &&
+      this.style.opacity === style.opacity &&
       this.style.toolFaces?.join() === style.toolFaces?.join() &&
       this.style.mode === style.mode &&
       this.style.edges === style.edges &&
@@ -178,6 +181,9 @@ class View implements Renderer {
 
 type Props = {
   cad?: {
+    overlay?: React.ReactNode
+    bounds: number[]
+    offset: (v: number) => void
     empty: boolean
     space: () => void
     commands: React.Ref<(g: Gesture) => boolean>
@@ -248,7 +254,17 @@ export function Viewport(props: Props) {
   useEffect(() => {
     leave()
     return () => clearTimeout(timer.current)
-  }, [props.cad?.level, props.cad?.through, layer.build, current, style.visible, style.mode, style.hidden])
+  }, [
+    props.cad?.level,
+    props.cad?.through,
+    layer.build,
+    current,
+    style.visible,
+    style.mode,
+    style.hidden,
+    style.opacity,
+    style.plane,
+  ])
   const samples = useRef<number[]>([])
   const canvas = useRef<HTMLCanvasElement>(null),
     view = useRef<View | null>(null),
@@ -621,6 +637,8 @@ export function Viewport(props: Props) {
           key={instance}
           ref={canvas}
           data-tool={cursorMode}
+          data-section={style.plane?.offset}
+          data-build={layer.build}
           style={{ cursor: cadCursor(cursorMode, modifier) }}
           data-heap={frame?.heap}
           data-camera={JSON.stringify(frame?.camera)}
@@ -805,7 +823,22 @@ export function Viewport(props: Props) {
           </div>
         ) : (
           <>
+            {props.cad?.overlay}
+            {props.cad && frame && style.plane?.guide && (
+              <Guide
+                plane={style.plane}
+                frame={frame}
+                bounds={props.cad.bounds}
+                change={props.cad.offset}
+              />
+            )}
             <div className="caption">
+              {style.plane && (
+                <strong>
+                  Section · display only · uncapped
+                  <br />
+                </strong>
+              )}
               <b>
                 {mode
                   ? 'Temperature · T'
@@ -837,7 +870,16 @@ export function Viewport(props: Props) {
             {frame && style.axes && (
               <svg className="axes" viewBox="-48 -48 96 96">
                 {frame.axis.map(([x, y], i) => (
-                  <g key={i} fill={['#b8443e', '#007558', '#335abe'][i]}>
+                  <g
+                    key={i}
+                    onClick={
+                      props.cad
+                        ? (e) =>
+                            send({ direction: [0, 1, 2].map((j) => (i === j ? (e.shiftKey ? -1 : 1) : 0)) })
+                        : undefined
+                    }
+                    fill={['#b8443e', '#007558', '#335abe'][i]}
+                  >
                     <line
                       x1="0"
                       y1="0"
@@ -846,6 +888,12 @@ export function Viewport(props: Props) {
                       stroke={['#b8443e', '#007558', '#335abe'][i]}
                       strokeWidth={2}
                     />
+                    {props.cad && (
+                      <>
+                        <title>{'View along ' + 'XYZ'[i] + ' · Shift for opposite'}</title>
+                        <circle cx={(x * 39) / scale} cy={(-y * 39) / scale} r={9} fill="#ffffffd9" />
+                      </>
+                    )}
                     <text textAnchor="middle" x={(x * 39) / scale} y={4 - (y * 39) / scale}>
                       {'XYZ'[i]}
                     </text>

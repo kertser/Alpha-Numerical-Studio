@@ -47,6 +47,8 @@ export type Camera = {
 }
 export type Style = {
   mode: 'Surface' | 'Mesh' | 'Wire' | 'Temperature'
+  plane?: import('./selection').Plane
+  opacity?: Record<number, number>
   hidden?: number[]
   invisibleCurves?: number[]
   invisiblePoints?: number[]
@@ -61,6 +63,7 @@ export type Gesture = {
   orbit?: number[]
   pan?: number[]
   zoom?: number
+  direction?: number[]
   orient?: string
   project?: boolean
   epoch?: number

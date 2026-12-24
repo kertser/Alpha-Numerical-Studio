@@ -58,6 +58,7 @@ import {
   type Action,
   type Popup,
 } from './CadCommands'
+import { boundsOf, Inspection, restoreInspection, type InspectionState } from './Inspection'
 import { composition } from './composition'
 import { ActivityStrip, ReviewDialog, DeleteFeature, type Activity } from './Engineering'
 import type { CadActivity } from '../../experiments/p2/contracts'
@@ -142,6 +143,15 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
   )
   const logical = treeMode === 'Composition'
   const graph = logical ? composition(snap.nodes) : undefined
+  const [inspection, inspectView] = useState(() =>
+    restoreInspection((journal.book as { inspection?: unknown }).inspection),
+  )
+  const [opacity, alpha] = useState<Record<number, number>>({})
+  function saveInspection(s: InspectionState) {
+    epoch.current++
+    candidates([])
+    inspectView(s)
+  }
   const [measuring, measure] = useState(false)
   const [relocate, transferFeature] = useState<CadNode>()
   const [destination, chooseDestination] = useState('')
@@ -372,12 +382,15 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
     const id = setTimeout(
       () =>
         client
-          .save(undefined, JSON.stringify({ ...book, cad: { folded, automatic: auto, logical } }))
+          .save(
+            undefined,
+            JSON.stringify({ ...book, inspection, cad: { folded, automatic: auto, logical } }),
+          )
           .catch(issue),
       400,
     )
     return () => clearTimeout(id)
-  }, [book, folded, auto, logical])
+  }, [book, folded, auto, logical, inspection])
   async function refresh(next?: string, committed = false, confirmed = false) {
     const s = await client.query<CadSnapshot>({ op: 'snapshot' })
     if (s.revision !== base && !committed && (Object.keys(drafts).length || rows !== undefined)) {
@@ -550,6 +563,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
       track(undefined)
       showTreeObject('')
       measure(false)
+      alpha({})
       display(b)
       for (const warning of b.messages) note(warning)
       if (!operand) activate('data')
@@ -1237,6 +1251,41 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
     const a = actions.find((v) => v.id === id)
     if (a && !a.off) a.run()
   }
+  function fade(faces: number[], name: string) {
+    if (!faces.length) return null
+    const values = new Set(faces.map((id) => opacity[id] || 100))
+    return (
+      <label className="alphaControl">
+        Opacity
+        <select
+          aria-label={'Opacity · ' + name}
+          value={values.size > 1 ? '' : opacity[faces[0]] || 100}
+          onChange={(e) => {
+            const next = { ...opacity },
+              value = +e.target.value
+            for (const id of faces)
+              if (value === 100) delete next[id]
+              else next[id] = value
+            epoch.current++
+            candidates([])
+            alpha(next)
+            set(level)
+          }}
+        >
+          {values.size > 1 && (
+            <option disabled value="">
+              Mixed
+            </option>
+          )}
+          {[100, 80, 60, 40, 20].map((n) => (
+            <option key={n} value={n}>
+              {n}%
+            </option>
+          ))}
+        </select>
+      </label>
+    )
+  }
   const tree = (
     <div className="treeShell">
       <div className="treeModes">
@@ -1298,6 +1347,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
                     >
                       {off ? <EyeOff /> : <Eye />}
                     </button>
+                    {fade(faces, 'Body ' + d.number)}
                   </div>
                 )
               })}
@@ -1793,6 +1843,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
               <button onClick={() => set(level)}>Clear</button>
             </div>
             <div className="row wrap">
+              {highlight === 'face' && fade(visual, 'selection')}
               <input
                 aria-label="Entity IDs"
                 placeholder="1, 3-5"
@@ -1946,6 +1997,67 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
             Gmsh {scene.kernel} · {scene.unit} · {scene.entities.domain.length} domains ·{' '}
             {scene.entities.boundary.length} boundaries · {scene.entities.point.length} vertices
           </p>
+          {live && picked.length > 0 && level !== 'object' && (
+            <div className="metricReadings">
+              <b>
+                Native geometry · {label(scene.component)} · {level}
+              </b>
+              {picked.map((i) => {
+                const e = items[i - 1],
+                  m = scene.metrics[level]?.[i - 1]
+                if (!e) return null
+                const dimension =
+                  level === 'domain' ? scene.dimension : level === 'boundary' ? scene.dimension - 1 : 1
+                return (
+                  <p key={i}>
+                    #{i} ·{' '}
+                    {level === 'point' ? (
+                      'Coordinates ' + numbers(e.bounds.slice(0, 3)) + ' ' + scene.unit
+                    ) : (
+                      <>
+                        {e.measure !== null && (
+                          <>
+                            {['', 'Length', 'Area', 'Volume'][dimension]}{' '}
+                            {format(e.measure / scene.scale ** dimension)} {scene.unit}
+                            {['', '', '²', '³'][dimension]} ·{' '}
+                          </>
+                        )}
+                        {m?.centroid.length === 3 && (
+                          <>
+                            Centroid {numbers(m.centroid)} {scene.unit} ·{' '}
+                          </>
+                        )}
+                        {m?.radius && (
+                          <>
+                            Radius {format(m.radius)} · Ø {format(2 * m.radius)} {scene.unit} ·{' '}
+                          </>
+                        )}
+                        Bounds span {numbers(e.bounds.slice(0, 3).map((x, j) => e.bounds[j + 3] - x))}{' '}
+                        {scene.unit}
+                      </>
+                    )}
+                  </p>
+                )
+              })}
+              {level === 'boundary' &&
+                picked.length === 2 &&
+                (() => {
+                  const [a, b] = picked.map((i) => scene.metrics.boundary?.[i - 1]?.normal)
+                  if (a?.length !== 3 || b?.length !== 3) return null
+                  return (
+                    <p>
+                      Acute plane angle ·{' '}
+                      {format(
+                        (Math.acos(Math.min(1, Math.abs(a.reduce((sum, x, j) => sum + x * b[j], 0)))) *
+                          180) /
+                          Math.PI,
+                      )}
+                      °
+                    </p>
+                  )
+                })()}
+            </div>
+          )}
           {scene.messages.map((m, i) => (
             <div key={i} className="warning">
               {m}
@@ -1993,6 +2105,12 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
   )
   const measured =
     measuring && live && picked.length === 2 ? picked.map((i) => scene!.entities.point[i - 1].bounds) : null
+  const section = scene?.dimension === 3 ? inspection.sections[scene.component] : undefined
+  const bounds = scene ? boundsOf([scene]) : []
+  const normal =
+    live && scene && level === 'boundary' && picked.length === 1
+      ? scene.metrics.boundary?.[picked[0] - 1]?.normal
+      : undefined
   const view =
     !scene && attempt && task ? (
       <div className="cadStart building">
@@ -2042,6 +2160,8 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
         }}
         style={{
           ...style,
+          plane: section?.enabled ? section : undefined,
+          opacity: Object.keys(opacity).length ? opacity : undefined,
           highlight: highlighted.length ? 'face' : highlight,
           hidden,
           invisibleCurves,
@@ -2061,6 +2181,29 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
         geometry={() => build(geom?.node)}
         cad={{
           commands: viewCommand,
+          bounds,
+          offset: (v) => {
+            if (section)
+              saveInspection({
+                ...inspection,
+                sections: { ...inspection.sections, [scene.component]: { ...section, offset: v } },
+              })
+          },
+          overlay:
+            !scene.local && scene.entities.boundary.length ? (
+              <Inspection
+                key={scene.component}
+                build={scene}
+                bounds={bounds}
+                inspection={inspection}
+                save={saveInspection}
+                style={style}
+                apply={setStyle}
+                camera={camera}
+                send={viewAction}
+                face={normal}
+              />
+            ) : undefined,
           empty: hidden.length > 0 && hidden.length === scene.entities[surface].length,
           space: () => {
             if (!live || role) return

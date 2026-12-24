@@ -2,7 +2,7 @@
 const glyphs: Record<string, string> = {
   object: 'M15 18l6-3 6 3v7l-6 3-6-3z M15 18l6 3 6-3M21 21v7',
   domain: 'M16 16h11v11H16z M19 19h5v5h-5z',
-  boundary: 'M14 25l5-9h10l-5 9z',
+  boundary: 'M14 19l8-4 7 4-8 4z M14 19v6l7 4 8-4v-6M21 23v6',
   edge: 'M16 27l11-11M15 25v3h3M25 15h3v3',
   point: 'M21 17a4 4 0 1 0 .01 0M21 21h.1',
   window: 'M15 16h13v10H15z M18 21h7l-3-3m3 3-3 3',
@@ -27,7 +27,9 @@ export function cadCursor(mode: string, modifier = '') {
       path +
       '" stroke="' +
       (mode === 'crossing' ? '#006458' : '#122d4b') +
-      '" stroke-width="1.6"/></g></svg>'
+      '" stroke-width="1.6"/>' +
+      (mode === 'boundary' ? '<path d="M15 19l7-3 6 3-7 3z" fill="#18c5c9"/>' : '') +
+      '</g></svg>'
     icons.set(key, 'url("data:image/svg+xml,' + encodeURIComponent(svg) + '") 9 9, crosshair')
   }
   return icons.get(key)

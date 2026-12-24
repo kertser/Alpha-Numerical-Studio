@@ -1193,3 +1193,124 @@
   justify-content: start;
   overflow-wrap: anywhere;
 }
+.inspection {
+  position: absolute;
+  right: 10px;
+  top: 10px;
+  max-height: calc(100% - 20px);
+  overflow: auto;
+  z-index: 2;
+  max-width: calc(100% - 20px);
+  font-size: 12px;
+}
+.lensBar,
+.lensPanel {
+  background: #ffffffef;
+  box-shadow: 0 2px 8px #26426514;
+  border: 1px solid #cddae4;
+  border-radius: 7px;
+  padding: 3px;
+}
+.lensBar {
+  display: flex;
+  margin-left: auto;
+  width: max-content;
+}
+.cad .inspection button {
+  min-height: 26px;
+  padding: 4px 7px;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+.cad .inspection button[aria-pressed='true'] {
+  background: #d9f4ef;
+  color: #006c66;
+}
+.lensPanel {
+  width: 223px;
+  max-width: 100%;
+  padding: 9px 11px;
+  margin-top: 5px;
+  display: grid;
+  gap: 7px;
+}
+.lensPanel header,
+.lensPanel label,
+.lensPanel .row {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+  justify-content: space-between;
+}
+.lensPanel input[type='number'],
+.lensPanel input:not([type]) {
+  width: 105px;
+  min-height: 26px;
+}
+.lensPanel input[type='range'] {
+  width: 100%;
+  cursor: ew-resize;
+}
+.lensPanel summary {
+  cursor: pointer;
+  padding-block: 4px;
+  color: #345675;
+}
+.planeGuide {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  inset: 0;
+  pointer-events: none;
+  fill: #149ca814;
+  stroke: #007780;
+  stroke-width: 1.4px;
+  stroke-dasharray: 6 3;
+}
+.cad .planeHandle {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  cursor: ns-resize;
+  background: #007780;
+  border: 2px solid white;
+  color: white;
+  min-height: 24px;
+  width: 24px;
+  border-radius: 50%;
+  touch-action: none;
+  box-shadow: 0 1px 4px #15385452;
+}
+.cad .axes g {
+  pointer-events: all;
+  cursor: crosshair;
+}
+.cad .axes g:hover circle {
+  fill: #d6eeee;
+  stroke: #006c66;
+}
+.cad .axes {
+  width: 90px;
+  height: 90px;
+}
+.alphaControl {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  color: #456079;
+}
+.bodyRow .alphaControl {
+  margin-left: 10px;
+  margin-bottom: 6px;
+}
+.alphaControl select {
+  min-height: 24px;
+  padding: 2px 6px;
+}
+.metricReadings {
+  border-left: 3px solid #048478;
+  padding-left: 9px;
+  margin-block: 8px;
+  color: #253b56;
+}
