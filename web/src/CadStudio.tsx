@@ -148,6 +148,8 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
   )
   const [lens, openLens] = useState('')
   const [contexts, compare] = useState<Build[]>([])
+  const [masks, mask] = useState<Record<string, number[]>>({})
+  const appearances = useRef<Record<string, Record<number, number>>>({})
   const [muted, mute] = useState<string[]>([])
   const [opacity, alpha] = useState<Record<number, number>>({})
   function saveInspection(s: InspectionState) {
@@ -559,11 +561,13 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
       id = uid()
     working(id)
     const targetNode = model.nodes.find((n) => n.node === target)
-    const operation = operand
-      ? 'Build inputs'
-      : targetNode?.kind === 'geometry'
-        ? 'Build all'
-        : 'Build selected'
+    const operation = together
+      ? 'Build together'
+      : operand
+        ? 'Build inputs'
+        : targetNode?.kind === 'geometry'
+          ? 'Build all'
+          : 'Build selected'
     track({
       operation,
       stage: (targetNode?.label || 'Native geometry') + ' · r' + revision,
@@ -613,10 +617,14 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
       alpha({})
       openLens('')
       compare(companions)
+      appearances.current = {}
+      mask({})
       mute([])
       if (together && !contexts.length) camera.current = undefined
       display(b)
-      for (const warning of b.messages) note(warning)
+      for (const evaluated of [b, ...companions]) {
+        for (const warning of evaluated.messages) note(label(evaluated.component) + ' · ' + warning)
+      }
       if (!operand) activate('data')
       note(
         'r' +
@@ -1034,6 +1042,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
       off: !scene,
       run: () => {
         hide([])
+        mask({})
         mute([])
         setStyle({ ...style, visible: true })
       },
@@ -1941,9 +1950,10 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
                 Isolate
               </button>
               <button
-                disabled={!hidden.length && !muted.length}
+                disabled={!hidden.length && !muted.length && !contexts.some((b) => masks[b.build]?.length)}
                 onClick={() => {
                   hide([])
+                  mask({})
                   mute([])
                 }}
               >
@@ -2190,8 +2200,10 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
     compare(others)
     const off = hidden.length === scene.entities.boundary.length
     mute([...muted.filter((x) => x !== id), ...(off ? [scene.component] : [])])
-    hide([])
-    alpha({})
+    mask({ ...masks, [scene.build]: off ? [] : hidden })
+    appearances.current[scene.build] = opacity
+    hide(masks[chosen.build] || [])
+    alpha(appearances.current[chosen.build] || {})
     set('boundary')
     go(chosen.target)
     display(chosen)
@@ -2225,17 +2237,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
     ) : (
       <Viewport
         client={client}
-        layer={{
-          project: scene.project,
-          revision: scene.revision,
-          run: null,
-          source: null,
-          artifact: null,
-          build: scene.build,
-          component: scene.component,
-          topology: scene.topology,
-          packet: scene.packet,
-        }}
+        layer={layerOf(scene)}
         current={base}
         selected={preview ? facesFor(operands('input')) : highlighted.length ? highlighted : visual}
         epoch={epoch}
@@ -2250,6 +2252,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
         style={{
           ...style,
           muted,
+          masks,
           plane: section?.enabled ? section : undefined,
           opacity: Object.keys(opacity).length ? opacity : undefined,
           highlight: highlighted.length ? 'face' : highlight,
@@ -2262,6 +2265,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
           if (next.visible !== style.visible) {
             const allHidden =
               muted.length === contexts.length && hidden.length === scene.entities[surface].length
+            if (allHidden) mask({})
             mute(allHidden ? [] : contexts.map((b) => b.component))
             hide(allHidden ? [] : scene.entities[surface].map((e) => e.number))
             set(level)
@@ -2349,6 +2353,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
             } else if (visibility.has(focus)) toggleVisibility(focus)
             else if (hidden.length) {
               hide([])
+              mask({})
               mute([])
             }
           },
@@ -2410,6 +2415,22 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
         restores an available object. Delete opens a review when a feature has tree focus. Right-click the
         view to reveal owners or zoom to a selection. Escape exits the active tool or requests build
         cancellation.
+      </p>
+      <h3>Inspect geometry</h3>
+      <p>
+        History shows construction order. Composition links inputs to operations. An arrow marks a repeated
+        use of one definition. Bodies lists the current object's domains. Hiding and opacity affect shared
+        surface patches together. Use the feature menu to copy or move an independent definition to another
+        compatible geometry.
+      </p>
+      <p>
+        Section clips the display only. Drag the handle vertically or enter a signed distance along the
+        normal. Cut edges and the plane are never assignable. Views saves the camera and section. Click a
+        colored axis to face that direction, Shift for its opposite.
+      </p>
+      <p>
+        Build together compares two or three populated Cartesian 3D components in metres. Choose the active
+        pick scope in Views. Context layers use a translucent tint. F8 returns to a single geometry.
       </p>
       <h3>Saving & reopening</h3>
       <p>
@@ -2564,6 +2585,10 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
                 </option>
               ))}
           </select>
+          {(byId(destination)?.dimension !== relocate.dimension ||
+            byId(destination)?.unit !== byId(relocate.parent!)?.unit) && (
+            <p className="warning">Incompatible target. Choose the same dimension and length unit.</p>
+          )}
           <p>
             Move retains the feature ID and requires independent inputs. Copy creates a new ID without
             assignments.

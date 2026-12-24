@@ -1314,3 +1314,12 @@
   margin-block: 8px;
   color: #253b56;
 }
+.lensPanel select {
+  min-width: 0;
+  width: 137px;
+  font-size: 12px;
+}
+.cad .engineeringDialog select {
+  max-width: 100%;
+  margin-bottom: 10px;
+}

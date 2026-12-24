@@ -47,6 +47,7 @@ export type Camera = {
 }
 export type Style = {
   mode: 'Surface' | 'Mesh' | 'Wire' | 'Temperature'
+  masks?: Record<string, number[]>
   muted?: string[]
   plane?: import('./selection').Plane
   opacity?: Record<number, number>

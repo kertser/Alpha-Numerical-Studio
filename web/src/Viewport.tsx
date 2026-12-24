@@ -136,6 +136,7 @@ class View implements Renderer {
       this.style.highlight === style.highlight &&
       this.style.hidden === style.hidden &&
       this.style.muted === style.muted &&
+      this.style.masks === style.masks &&
       this.style.plane === style.plane &&
       this.style.opacity === style.opacity &&
       this.style.toolFaces?.join() === style.toolFaces?.join() &&
@@ -388,7 +389,9 @@ export function Viewport(props: Props) {
     }
   }, [ready, key])
   useEffect(() => {
-    view.current?.display(style, selected)
+    // A scene transfer may overlap a UI update. Never address the previous mesh
+    // with the new build's vertex IDs. load() takes the latest style and selection.
+    if (!layer.build || layer.build === view.current?.layer?.build) view.current?.display(style, selected)
   }, [style, selected.join(','), instance])
   function send(g: Gesture) {
     view.current?.gesture(g)

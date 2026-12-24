@@ -109,12 +109,12 @@ function keep(obj: any) {
 function array(v: ArrayBufferView, n = 1, name = '') {
   return keep(session.typedArrayInterface.toVTKAoSArray(v, n, name))
 }
-function poly(indices: Int32Array, n: number) {
+function poly(indices: Int32Array, n: number, coordinates = points) {
   const mesh = keep(vtk.vtkPolyData()),
     cells = keep(vtk.vtkCellArray())
   const offsets = Int32Array.from({ length: indices.length / n + 1 }, (_, i) => i * n)
   if (!cells.setData(array(offsets), array(indices))) throw Error('Invalid VTK cells')
-  mesh.setPoints(points)
+  mesh.setPoints(coordinates)
   if (n === 1) mesh.setVerts(cells)
   else if (n === 2) mesh.setLines(cells)
   else mesh.setPolys(cells)
@@ -126,6 +126,7 @@ let hiddenKey = '',
   activeCurves: Int32Array | undefined,
   activeTri: Int32Array
 type Surface = NonNullable<typeof scene>
+const contextPoints: any[] = []
 const contextLayers: ReturnType<typeof layer>[] = []
 let surfaces: Surface[] = []
 let contextVisible = false
@@ -167,6 +168,7 @@ function load(data: Surface) {
   for (const o of owned.reverse()) o.$delete()
   owned = []
   scene = data
+  contextPoints.length = 0
   for (const a of contextLayers) a.actor.setVisibility(0)
   for (const [i, other] of surfaces.slice(1).entries()) {
     if (!contextLayers[i]) {
@@ -178,7 +180,7 @@ function load(data: Surface) {
     }
     points = keep(vtk.vtkPoints())
     points.setData(array(other.xyz, 3))
-    contextLayers[i].mapper.setInputData(poly(other.tri, 3))
+    contextPoints.push(points)
   }
   hiddenKey = ''
   activeFaces = data.faces
@@ -217,11 +219,14 @@ function display(next: Style, selected: number[]) {
     const start = owned.length
     // Empty vtkCellArrays must never be uploaded. Keep the last input dormant.
     const alpha = next.opacity || {}
-    const opaque = activeTri.filter((_, i) => !alpha[activeFaces[Math.floor(i / 3)]])
+    const opaque = !next.opacity
+      ? activeTri
+      : activeTri.filter((_, i) => !alpha[activeFaces[Math.floor(i / 3)]])
     opaqueCount = opaque.length
     if (opaqueCount) main.mapper.setInputData(poly(opaque, 3))
     // Bounded opacity bins share the original VTK point buffer.
-    for (const value of [20, 40, 60, 80]) {
+    for (const value of new Set(Object.values(alpha))) {
+      if (![20, 40, 60, 80].includes(value)) throw Error('Unsupported opacity')
       const cells = activeTri.filter((_, i) => alpha[activeFaces[Math.floor(i / 3)]] === value)
       if (!cells.length) continue
       if (!transparent.has(value)) {
@@ -308,7 +313,18 @@ function display(next: Style, selected: number[]) {
   for (const a of transparent.values()) a.prop.setRepresentation(next.mode === 'Wire' ? 1 : 2)
   contextVisible = false
   for (const [i, context] of surfaces.slice(1).entries()) {
-    const visible = !next.muted?.includes(context.m.component)
+    const mask = next.masks?.[context.m.build]
+    if (!style || mask?.join() !== style.masks?.[context.m.build]?.join()) {
+      const skip = new Set(mask)
+      const tri = skip.size
+        ? context.tri.filter((_, k) => !skip.has(context.faces[Math.floor(k / 3)]))
+        : context.tri
+      const first = owned.length
+      if (tri.length) contextLayers[i].mapper.setInputData(poly(tri, 3, contextPoints[i]))
+      for (const o of owned.splice(first).reverse()) o.$delete()
+    }
+    const visible =
+      !next.muted?.includes(context.m.component) && (!mask || mask.length < context.m.boundaries)
     contextVisible ||= visible
     contextLayers[i].actor.setVisibility(+visible)
     contextLayers[i].prop.setRepresentation(next.mode === 'Wire' ? 1 : 2)
