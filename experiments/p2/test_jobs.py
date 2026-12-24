@@ -6,8 +6,8 @@ import os
 import subprocess
 import sys
 import time
-from unittest.mock import Mock
 from pathlib import Path
+from unittest.mock import Mock
 
 import psutil
 import pytest
@@ -288,11 +288,17 @@ def test_worker_death_does_not_release_living_solver(c):
         time.sleep(.1)
     solver = children[0]
     try:
+        # Prevent an early broken-pipe exit when the worker closes stdout.
+        solver.suspend()
         owner.kill()
         owner.wait(timeout=10)
+        # No worker can acknowledge this request. Losing the stopping
+        # heartbeat must not lose the request or free the orphan's leases.
+        c.call("stop", key="orphan", run=run)
         with c.service.tx() as db:
             db.execute("UPDATE jobs SET heartbeat=0 WHERE run=?", (run,))
-        assert c.call("run", run=run)["status"] == "unknown"
+        stale = c.call("run", run=run)
+        assert stale["status"] == "unknown" and stale["stop_requested"]
         assert submit(c) == receipt
         with pytest.raises(Error, match="busy"):
             submit(c, key="not-safe")
@@ -302,7 +308,8 @@ def test_worker_death_does_not_release_living_solver(c):
     finally:
         if solver.is_running():
             solver.kill()
-    assert wait(c, run, timeout=20)["status"] == "interrupted"
+    final = wait(c, run, timeout=20)
+    assert final["status"] == "interrupted" and final["stop_requested"]
 
 
 @pytest.mark.parametrize("stop_first", [False, True])
@@ -442,3 +449,29 @@ def test_legacy_stop_backfill_and_read_during_write(c, monkeypatch):
 
     monkeypatch.setattr(jobs, "dispatch", dispatch)
     submit(c)
+
+
+def test_reaper_start_failure_does_not_release_spawned_attempt(c, monkeypatch):
+    # Lose the reply after Popen. Keep the real handle for test cleanup.
+    children = []
+    popen = subprocess.Popen
+
+    def launch(*args, **kwargs):
+        children.append(popen(*args, **kwargs))
+        return children[-1]
+
+    threads = Mock()
+    threads.Thread.return_value.start.side_effect = OSError("no reaper")
+    with monkeypatch.context() as patch:
+        patch.setattr(jobs, "threading", threads)
+        patch.setattr(jobs, "subprocess", Mock(Popen=launch, DEVNULL=subprocess.DEVNULL))
+        with pytest.raises(OSError, match="no reaper"):
+            submit(c, "mesh")
+    try:
+        receipt = submit(c, "mesh")
+        assert len(children) == 1
+        result = wait(c, receipt["run"])
+        assert result["status"] == "completed"
+        assert len(c.call("snapshot")["runs"]) == 1
+    finally:
+        children[0].wait(timeout=90)
