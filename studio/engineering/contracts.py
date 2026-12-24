@@ -186,8 +186,152 @@ class Events(Request):
     after: Annotated[int, Field(ge=0, le=2**53 - 1)]
 
 
+Label = Annotated[str, Field(min_length=1, max_length=80, pattern=r"^[^\x00-\x1f/\\]+$")]
+Expression = Annotated[str, Field(max_length=160)]
+Level = Literal["object", "domain", "boundary", "edge", "point"]
+
+
+class Parameter(Record):
+    name: Annotated[str, Field(pattern=r"^[A-Za-z][A-Za-z0-9_]{0,31}$")]
+    expr: Expression
+    descr: Annotated[str, Field(max_length=256, pattern=r"^[^\x00-\x1f]*$")] = ""
+
+
+class Parameters(Record):
+    op: Literal["parameters"]
+    rows: Annotated[list[Parameter], Field(max_length=64)]
+
+
+class Component(Record):
+    op: Literal["component"]
+    dimension: Literal["2D", "3D"]
+
+
+class Rename(Record):
+    op: Literal["rename"]
+    node: Id
+    label: Label
+
+
+class Sequence(Record):
+    op: Literal["duplicate", "delete", "enable", "disable", "earlier", "later"]
+    node: Id
+
+
+class DeleteFeatures(Record):
+    op: Literal["delete-features"]
+    nodes: Annotated[list[Id], Field(min_length=2, max_length=160)]
+
+
+class Transfer(Record):
+    op: Literal["transfer"]
+    node: Id
+    destination: Id
+    mode: Literal["copy", "move"]
+
+
+class Reorder(Record):
+    op: Literal["reorder"]
+    node: Id
+    anchor: Id
+    side: Literal["before", "after"]
+
+
+class Settings(Record):
+    fields: dict[Key, Union[Expression, bool, int, Annotated[list[Id], Field(max_length=32)]]]
+    support: Hash | None = None
+
+
+class Insert(Settings):
+    op: Literal["insert"]
+    parent: Id
+    kind: Key
+
+
+class Configure(Settings):
+    op: Literal["configure"]
+    node: Id
+
+
+class NamedSelection(Record):
+    op: Literal["selection"]
+    name: Label
+    build: Hash
+    level: Level
+    numbers: Annotated[list[Annotated[int, Field(gt=0)]], Field(min_length=1, max_length=512)]
+
+
+class ForgetSelection(Record):
+    op: Literal["forget"]
+    name: Label
+
+
+CadChange = Annotated[Union[Parameters, Component, Rename, Sequence, DeleteFeatures, Reorder, Transfer, Insert, Configure,
+                            NamedSelection, ForgetSelection], Field(discriminator="op")]
+
+
+class ModelPreview(Base):
+    op: Literal["model-preview"]
+    change: CadChange
+
+
+class ModelCommit(Write):
+    op: Literal["model-commit"]
+    change: CadChange
+    plan: Hash
+
+
+class Library(Base):
+    op: Literal["library"]
+    node: Id
+    kind: Key | None = None
+    choices: dict[Key, Key] = Field(default_factory=dict)
+
+
+class CadEvaluate(Base):
+    op: Literal["cad-evaluate"]
+    node: Id
+    kind: Key | None = None
+    choices: dict[Key, Key] = Field(default_factory=dict)
+    expressions: Annotated[dict[Key, Expression], Field(max_length=32)] = Field(default_factory=dict)
+    rows: Annotated[list[Parameter], Field(max_length=64)] | None = None
+
+
+class Construct(Base):
+    op: Literal["construct"]
+    target: Id
+    attempt: Id
+
+
+class BuildActivity(Base):
+    op: Literal["build-activity"]
+    attempt: Id
+
+
+class CadActivity(Record):
+    attempt: Id
+    revision: Revision
+    stage: Literal["starting", "feature", "import", "topology", "tessellation", "validation", "encoding"]
+    node: Id | None = None
+
+
+class CancelBuild(Request):
+    op: Literal["cancel-build"]
+    attempt: Id
+
+
+class Upload(Base):
+    op: Literal["upload"]
+    format: Literal["step", "stp", "iges", "igs", "brep"]
+    checksum: Hash
+    offset: Annotated[int, Field(ge=0, lt=2097152)]
+    chunk: Annotated[str, Field(min_length=4, max_length=49152)]
+    final: bool
+
+
 COMMAND = TypeAdapter(Annotated[Union[History, Snapshot, Read, Describe, Preview, Commit, Undo,
-                                      Decide, Submit, Stop, Query, Evaluate, Events],
+                                      Decide, Submit, Stop, Query, Evaluate, Events, ModelPreview,
+                                      ModelCommit, Library, CadEvaluate, Construct, CancelBuild, BuildActivity, Upload],
                                 Field(discriminator="op")])
 
 
@@ -299,3 +443,161 @@ class Evidence(Record):
     uncertainty: Literal["not quantified"]
     claim: Claim
     block: ReportBlock
+
+
+class CadSource(Record):
+    project: Id
+    revision: Revision
+    component: Id
+    target: Id
+    build: Hash
+    topology: Hash
+
+
+class CadEntity(Record):
+    number: Annotated[int, Field(gt=0)]
+    owners: list[Id]
+    signature: list[float | str]
+    bounds: list[float]
+    up: list[int]
+    down: list[int]
+    measure: float | None
+
+
+class CadSet(Record):
+    source: CadSource
+    level: Level
+    entities: list[CadEntity]
+
+
+class CadSupport(CadSet):
+    prefix: Hash
+
+
+class CadNode(Record):
+    node: Id
+    kind: str
+    tag: str
+    label: str
+    enabled: bool
+    editable: bool
+    parent: Id | None
+    uses: list[Id]
+    operands: dict[str, list[Id]]
+    transferable: bool
+    construction: Hash | None
+    component: Id | None
+    dimension: Literal["2D", "3D"] | None
+    unit: str | None
+    support: CadSupport | None
+
+
+class CadParameter(Parameter):
+    si: float
+    unit: str
+    symbols: list[str]
+
+
+class Lineage(Record):
+    project: Id
+    revision: Revision
+    hash: Hash
+
+
+class CadSnapshot(Record):
+    capability: Literal["cad-v1"]
+    project: Id
+    revision: Revision
+    model_hash: Hash
+    lineage: Lineage | None = None
+    historical: bool | None = None
+    nodes: list[CadNode]
+    parameters: list[CadParameter]
+    selections: dict[str, CadSet]
+
+
+class CadImport(Record):
+    node: Id
+    asset: Annotated[str, Field(pattern=r"^[0-9a-f]{64}\.(step|stp|iges|igs|brep)$")]
+    unit: str
+    bodies: int
+    measure: float
+    heal: bool
+    tolerance: float
+    messages: list[str]
+
+
+class CadMapping(Record):
+    previous: int
+    status: Literal["lost-selection", "ambiguous-selection", "unchanged", "remapped"]
+    number: int | None = None
+
+
+class CadGroup(Record):
+    level: Level
+    numbers: list[int]
+
+
+class CadMetric(Record):
+    centroid: list[float]
+    normal: list[float]
+    radius: float | None
+
+
+class CadBuild(CadSource):
+    smooth: dict[str, list[list[int]]] = Field(default_factory=dict)
+    dimension: Literal[2, 3]
+    final: bool
+    local: bool
+    unit: str
+    scale: float
+    prefix: Hash
+    packet: Hash
+    kernel: str
+    messages: list[str]
+    entities: dict[str, list[CadEntity]]
+    metrics: dict[str, list[CadMetric]]
+    frames: dict[str, list[list[float]]]
+    imports: list[CadImport]
+    named: dict[str, CadGroup]
+    mappings: dict[str, list[CadMapping]]
+
+
+class CadOption(Record):
+    id: str
+    label: str
+
+
+class CadQuantity(Record):
+    value: float
+    unit: str
+
+
+class CadEvaluation(Record):
+    revision: Revision
+    quantities: dict[str, CadQuantity]
+    issues: dict[str, str]
+
+
+class CadField(Record):
+    dimension: str
+    key: Key
+    label: str
+    editor: str
+    section: str
+    unit: str
+    choices: list[CadOption]
+    value: Union[str, bool, int, list[Id]]
+    help: str
+
+
+class CadKind(Record):
+    kind: Key
+    title: str
+
+
+class CadLibrary(Record):
+    node: Id
+    revision: Revision
+    fields: list[CadField]
+    kinds: list[CadKind]

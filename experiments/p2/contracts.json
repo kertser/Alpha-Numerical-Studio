@@ -33,6 +33,1218 @@
       "title": "Artifact",
       "type": "object"
     },
+    "BuildActivity": {
+      "additionalProperties": false,
+      "properties": {
+        "attempt": {
+          "pattern": "^[a-f0-9]{32}$",
+          "title": "Attempt",
+          "type": "string"
+        },
+        "base": {
+          "maximum": 9007199254740991,
+          "minimum": 1,
+          "title": "Base",
+          "type": "integer"
+        },
+        "op": {
+          "const": "build-activity",
+          "title": "Op",
+          "type": "string"
+        },
+        "project": {
+          "pattern": "^[a-f0-9]{32}$",
+          "title": "Project",
+          "type": "string"
+        },
+        "version": {
+          "const": 1,
+          "title": "Version",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "version",
+        "project",
+        "base",
+        "op",
+        "attempt"
+      ],
+      "title": "BuildActivity",
+      "type": "object"
+    },
+    "CadActivity": {
+      "additionalProperties": false,
+      "properties": {
+        "attempt": {
+          "pattern": "^[a-f0-9]{32}$",
+          "title": "Attempt",
+          "type": "string"
+        },
+        "node": {
+          "anyOf": [
+            {
+              "pattern": "^[a-f0-9]{32}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Node"
+        },
+        "revision": {
+          "maximum": 9007199254740991,
+          "minimum": 1,
+          "title": "Revision",
+          "type": "integer"
+        },
+        "stage": {
+          "enum": [
+            "starting",
+            "feature",
+            "import",
+            "topology",
+            "tessellation",
+            "validation",
+            "encoding"
+          ],
+          "title": "Stage",
+          "type": "string"
+        }
+      },
+      "required": [
+        "attempt",
+        "revision",
+        "stage"
+      ],
+      "title": "CadActivity",
+      "type": "object"
+    },
+    "CadBuild": {
+      "additionalProperties": false,
+      "properties": {
+        "build": {
+          "pattern": "^[a-f0-9]{64}$",
+          "title": "Build",
+          "type": "string"
+        },
+        "component": {
+          "pattern": "^[a-f0-9]{32}$",
+          "title": "Component",
+          "type": "string"
+        },
+        "dimension": {
+          "enum": [
+            2,
+            3
+          ],
+          "title": "Dimension",
+          "type": "integer"
+        },
+        "entities": {
+          "additionalProperties": {
+            "items": {
+              "$ref": "#/$defs/CadEntity"
+            },
+            "type": "array"
+          },
+          "title": "Entities",
+          "type": "object"
+        },
+        "final": {
+          "title": "Final",
+          "type": "boolean"
+        },
+        "frames": {
+          "additionalProperties": {
+            "items": {
+              "items": {
+                "type": "number"
+              },
+              "type": "array"
+            },
+            "type": "array"
+          },
+          "title": "Frames",
+          "type": "object"
+        },
+        "imports": {
+          "items": {
+            "$ref": "#/$defs/CadImport"
+          },
+          "title": "Imports",
+          "type": "array"
+        },
+        "kernel": {
+          "title": "Kernel",
+          "type": "string"
+        },
+        "local": {
+          "title": "Local",
+          "type": "boolean"
+        },
+        "mappings": {
+          "additionalProperties": {
+            "items": {
+              "$ref": "#/$defs/CadMapping"
+            },
+            "type": "array"
+          },
+          "title": "Mappings",
+          "type": "object"
+        },
+        "messages": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Messages",
+          "type": "array"
+        },
+        "metrics": {
+          "additionalProperties": {
+            "items": {
+              "$ref": "#/$defs/CadMetric"
+            },
+            "type": "array"
+          },
+          "title": "Metrics",
+          "type": "object"
+        },
+        "named": {
+          "additionalProperties": {
+            "$ref": "#/$defs/CadGroup"
+          },
+          "title": "Named",
+          "type": "object"
+        },
+        "packet": {
+          "pattern": "^[a-f0-9]{64}$",
+          "title": "Packet",
+          "type": "string"
+        },
+        "prefix": {
+          "pattern": "^[a-f0-9]{64}$",
+          "title": "Prefix",
+          "type": "string"
+        },
+        "project": {
+          "pattern": "^[a-f0-9]{32}$",
+          "title": "Project",
+          "type": "string"
+        },
+        "revision": {
+          "maximum": 9007199254740991,
+          "minimum": 1,
+          "title": "Revision",
+          "type": "integer"
+        },
+        "scale": {
+          "title": "Scale",
+          "type": "number"
+        },
+        "smooth": {
+          "additionalProperties": {
+            "items": {
+              "items": {
+                "type": "integer"
+              },
+              "type": "array"
+            },
+            "type": "array"
+          },
+          "title": "Smooth",
+          "type": "object"
+        },
+        "target": {
+          "pattern": "^[a-f0-9]{32}$",
+          "title": "Target",
+          "type": "string"
+        },
+        "topology": {
+          "pattern": "^[a-f0-9]{64}$",
+          "title": "Topology",
+          "type": "string"
+        },
+        "unit": {
+          "title": "Unit",
+          "type": "string"
+        }
+      },
+      "required": [
+        "project",
+        "revision",
+        "component",
+        "target",
+        "build",
+        "topology",
+        "dimension",
+        "final",
+        "local",
+        "unit",
+        "scale",
+        "prefix",
+        "packet",
+        "kernel",
+        "messages",
+        "entities",
+        "metrics",
+        "frames",
+        "imports",
+        "named",
+        "mappings"
+      ],
+      "title": "CadBuild",
+      "type": "object"
+    },
+    "CadEntity": {
+      "additionalProperties": false,
+      "properties": {
+        "bounds": {
+          "items": {
+            "type": "number"
+          },
+          "title": "Bounds",
+          "type": "array"
+        },
+        "down": {
+          "items": {
+            "type": "integer"
+          },
+          "title": "Down",
+          "type": "array"
+        },
+        "measure": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Measure"
+        },
+        "number": {
+          "exclusiveMinimum": 0,
+          "title": "Number",
+          "type": "integer"
+        },
+        "owners": {
+          "items": {
+            "pattern": "^[a-f0-9]{32}$",
+            "type": "string"
+          },
+          "title": "Owners",
+          "type": "array"
+        },
+        "signature": {
+          "items": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "string"
+              }
+            ]
+          },
+          "title": "Signature",
+          "type": "array"
+        },
+        "up": {
+          "items": {
+            "type": "integer"
+          },
+          "title": "Up",
+          "type": "array"
+        }
+      },
+      "required": [
+        "number",
+        "owners",
+        "signature",
+        "bounds",
+        "up",
+        "down",
+        "measure"
+      ],
+      "title": "CadEntity",
+      "type": "object"
+    },
+    "CadEvaluate": {
+      "additionalProperties": false,
+      "properties": {
+        "base": {
+          "maximum": 9007199254740991,
+          "minimum": 1,
+          "title": "Base",
+          "type": "integer"
+        },
+        "choices": {
+          "patternProperties": {
+            "^[a-zA-Z0-9_.-]{1,64}$": {
+              "pattern": "^[a-zA-Z0-9_.-]{1,64}$",
+              "type": "string"
+            }
+          },
+          "title": "Choices",
+          "type": "object"
+        },
+        "expressions": {
+          "maxProperties": 32,
+          "patternProperties": {
+            "^[a-zA-Z0-9_.-]{1,64}$": {
+              "maxLength": 160,
+              "type": "string"
+            }
+          },
+          "title": "Expressions",
+          "type": "object"
+        },
+        "kind": {
+          "anyOf": [
+            {
+              "pattern": "^[a-zA-Z0-9_.-]{1,64}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Kind"
+        },
+        "node": {
+          "pattern": "^[a-f0-9]{32}$",
+          "title": "Node",
+          "type": "string"
+        },
+        "op": {
+          "const": "cad-evaluate",
+          "title": "Op",
+          "type": "string"
+        },
+        "project": {
+          "pattern": "^[a-f0-9]{32}$",
+          "title": "Project",
+          "type": "string"
+        },
+        "rows": {
+          "anyOf": [
+            {
+              "items": {
+                "$ref": "#/$defs/Parameter"
+              },
+              "maxItems": 64,
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Rows"
+        },
+        "version": {
+          "const": 1,
+          "title": "Version",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "version",
+        "project",
+        "base",
+        "op",
+        "node"
+      ],
+      "title": "CadEvaluate",
+      "type": "object"
+    },
+    "CadEvaluation": {
+      "additionalProperties": false,
+      "properties": {
+        "issues": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "title": "Issues",
+          "type": "object"
+        },
+        "quantities": {
+          "additionalProperties": {
+            "$ref": "#/$defs/CadQuantity"
+          },
+          "title": "Quantities",
+          "type": "object"
+        },
+        "revision": {
+          "maximum": 9007199254740991,
+          "minimum": 1,
+          "title": "Revision",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "revision",
+        "quantities",
+        "issues"
+      ],
+      "title": "CadEvaluation",
+      "type": "object"
+    },
+    "CadField": {
+      "additionalProperties": false,
+      "properties": {
+        "choices": {
+          "items": {
+            "$ref": "#/$defs/CadOption"
+          },
+          "title": "Choices",
+          "type": "array"
+        },
+        "dimension": {
+          "title": "Dimension",
+          "type": "string"
+        },
+        "editor": {
+          "title": "Editor",
+          "type": "string"
+        },
+        "help": {
+          "title": "Help",
+          "type": "string"
+        },
+        "key": {
+          "pattern": "^[a-zA-Z0-9_.-]{1,64}$",
+          "title": "Key",
+          "type": "string"
+        },
+        "label": {
+          "title": "Label",
+          "type": "string"
+        },
+        "section": {
+          "title": "Section",
+          "type": "string"
+        },
+        "unit": {
+          "title": "Unit",
+          "type": "string"
+        },
+        "value": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "integer"
+            },
+            {
+              "items": {
+                "pattern": "^[a-f0-9]{32}$",
+                "type": "string"
+              },
+              "type": "array"
+            }
+          ],
+          "title": "Value"
+        }
+      },
+      "required": [
+        "dimension",
+        "key",
+        "label",
+        "editor",
+        "section",
+        "unit",
+        "choices",
+        "value",
+        "help"
+      ],
+      "title": "CadField",
+      "type": "object"
+    },
+    "CadGroup": {
+      "additionalProperties": false,
+      "properties": {
+        "level": {
+          "enum": [
+            "object",
+            "domain",
+            "boundary",
+            "edge",
+            "point"
+          ],
+          "title": "Level",
+          "type": "string"
+        },
+        "numbers": {
+          "items": {
+            "type": "integer"
+          },
+          "title": "Numbers",
+          "type": "array"
+        }
+      },
+      "required": [
+        "level",
+        "numbers"
+      ],
+      "title": "CadGroup",
+      "type": "object"
+    },
+    "CadImport": {
+      "additionalProperties": false,
+      "properties": {
+        "asset": {
+          "pattern": "^[0-9a-f]{64}\\.(step|stp|iges|igs|brep)$",
+          "title": "Asset",
+          "type": "string"
+        },
+        "bodies": {
+          "title": "Bodies",
+          "type": "integer"
+        },
+        "heal": {
+          "title": "Heal",
+          "type": "boolean"
+        },
+        "measure": {
+          "title": "Measure",
+          "type": "number"
+        },
+        "messages": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Messages",
+          "type": "array"
+        },
+        "node": {
+          "pattern": "^[a-f0-9]{32}$",
+          "title": "Node",
+          "type": "string"
+        },
+        "tolerance": {
+          "title": "Tolerance",
+          "type": "number"
+        },
+        "unit": {
+          "title": "Unit",
+          "type": "string"
+        }
+      },
+      "required": [
+        "node",
+        "asset",
+        "unit",
+        "bodies",
+        "measure",
+        "heal",
+        "tolerance",
+        "messages"
+      ],
+      "title": "CadImport",
+      "type": "object"
+    },
+    "CadKind": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "pattern": "^[a-zA-Z0-9_.-]{1,64}$",
+          "title": "Kind",
+          "type": "string"
+        },
+        "title": {
+          "title": "Title",
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "title"
+      ],
+      "title": "CadKind",
+      "type": "object"
+    },
+    "CadLibrary": {
+      "additionalProperties": false,
+      "properties": {
+        "fields": {
+          "items": {
+            "$ref": "#/$defs/CadField"
+          },
+          "title": "Fields",
+          "type": "array"
+        },
+        "kinds": {
+          "items": {
+            "$ref": "#/$defs/CadKind"
+          },
+          "title": "Kinds",
+          "type": "array"
+        },
+        "node": {
+          "pattern": "^[a-f0-9]{32}$",
+          "title": "Node",
+          "type": "string"
+        },
+        "revision": {
+          "maximum": 9007199254740991,
+          "minimum": 1,
+          "title": "Revision",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "node",
+        "revision",
+        "fields",
+        "kinds"
+      ],
+      "title": "CadLibrary",
+      "type": "object"
+    },
+    "CadMapping": {
+      "additionalProperties": false,
+      "properties": {
+        "number": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Number"
+        },
+        "previous": {
+          "title": "Previous",
+          "type": "integer"
+        },
+        "status": {
+          "enum": [
+            "lost-selection",
+            "ambiguous-selection",
+            "unchanged",
+            "remapped"
+          ],
+          "title": "Status",
+          "type": "string"
+        }
+      },
+      "required": [
+        "previous",
+        "status"
+      ],
+      "title": "CadMapping",
+      "type": "object"
+    },
+    "CadMetric": {
+      "additionalProperties": false,
+      "properties": {
+        "centroid": {
+          "items": {
+            "type": "number"
+          },
+          "title": "Centroid",
+          "type": "array"
+        },
+        "normal": {
+          "items": {
+            "type": "number"
+          },
+          "title": "Normal",
+          "type": "array"
+        },
+        "radius": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Radius"
+        }
+      },
+      "required": [
+        "centroid",
+        "normal",
+        "radius"
+      ],
+      "title": "CadMetric",
+      "type": "object"
+    },
+    "CadNode": {
+      "additionalProperties": false,
+      "properties": {
+        "component": {
+          "anyOf": [
+            {
+              "pattern": "^[a-f0-9]{32}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Component"
+        },
+        "construction": {
+          "anyOf": [
+            {
+              "pattern": "^[a-f0-9]{64}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Construction"
+        },
+        "dimension": {
+          "anyOf": [
+            {
+              "enum": [
+                "2D",
+                "3D"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Dimension"
+        },
+        "editable": {
+          "title": "Editable",
+          "type": "boolean"
+        },
+        "enabled": {
+          "title": "Enabled",
+          "type": "boolean"
+        },
+        "kind": {
+          "title": "Kind",
+          "type": "string"
+        },
+        "label": {
+          "title": "Label",
+          "type": "string"
+        },
+        "node": {
+          "pattern": "^[a-f0-9]{32}$",
+          "title": "Node",
+          "type": "string"
+        },
+        "operands": {
+          "additionalProperties": {
+            "items": {
+              "pattern": "^[a-f0-9]{32}$",
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "title": "Operands",
+          "type": "object"
+        },
+        "parent": {
+          "anyOf": [
+            {
+              "pattern": "^[a-f0-9]{32}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Parent"
+        },
+        "support": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/CadSupport"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "tag": {
+          "title": "Tag",
+          "type": "string"
+        },
+        "transferable": {
+          "title": "Transferable",
+          "type": "boolean"
+        },
+        "unit": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Unit"
+        },
+        "uses": {
+          "items": {
+            "pattern": "^[a-f0-9]{32}$",
+            "type": "string"
+          },
+          "title": "Uses",
+          "type": "array"
+        }
+      },
+      "required": [
+        "node",
+        "kind",
+        "tag",
+        "label",
+        "enabled",
+        "editable",
+        "parent",
+        "uses",
+        "operands",
+        "transferable",
+        "construction",
+        "component",
+        "dimension",
+        "unit",
+        "support"
+      ],
+      "title": "CadNode",
+      "type": "object"
+    },
+    "CadOption": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "label": {
+          "title": "Label",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "label"
+      ],
+      "title": "CadOption",
+      "type": "object"
+    },
+    "CadParameter": {
+      "additionalProperties": false,
+      "properties": {
+        "descr": {
+          "default": "",
+          "maxLength": 256,
+          "pattern": "^[^\\x00-\\x1f]*$",
+          "title": "Descr",
+          "type": "string"
+        },
+        "expr": {
+          "maxLength": 160,
+          "title": "Expr",
+          "type": "string"
+        },
+        "name": {
+          "pattern": "^[A-Za-z][A-Za-z0-9_]{0,31}$",
+          "title": "Name",
+          "type": "string"
+        },
+        "si": {
+          "title": "Si",
+          "type": "number"
+        },
+        "symbols": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Symbols",
+          "type": "array"
+        },
+        "unit": {
+          "title": "Unit",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "expr",
+        "si",
+        "unit",
+        "symbols"
+      ],
+      "title": "CadParameter",
+      "type": "object"
+    },
+    "CadQuantity": {
+      "additionalProperties": false,
+      "properties": {
+        "unit": {
+          "title": "Unit",
+          "type": "string"
+        },
+        "value": {
+          "title": "Value",
+          "type": "number"
+        }
+      },
+      "required": [
+        "value",
+        "unit"
+      ],
+      "title": "CadQuantity",
+      "type": "object"
+    },
+    "CadSet": {
+      "additionalProperties": false,
+      "properties": {
+        "entities": {
+          "items": {
+            "$ref": "#/$defs/CadEntity"
+          },
+          "title": "Entities",
+          "type": "array"
+        },
+        "level": {
+          "enum": [
+            "object",
+            "domain",
+            "boundary",
+            "edge",
+            "point"
+          ],
+          "title": "Level",
+          "type": "string"
+        },
+        "source": {
+          "$ref": "#/$defs/CadSource"
+        }
+      },
+      "required": [
+        "source",
+        "level",
+        "entities"
+      ],
+      "title": "CadSet",
+      "type": "object"
+    },
+    "CadSnapshot": {
+      "additionalProperties": false,
+      "properties": {
+        "capability": {
+          "const": "cad-v1",
+          "title": "Capability",
+          "type": "string"
+        },
+        "historical": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Historical"
+        },
+        "lineage": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Lineage"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "model_hash": {
+          "pattern": "^[a-f0-9]{64}$",
+          "title": "Model Hash",
+          "type": "string"
+        },
+        "nodes": {
+          "items": {
+            "$ref": "#/$defs/CadNode"
+          },
+          "title": "Nodes",
+          "type": "array"
+        },
+        "parameters": {
+          "items": {
+            "$ref": "#/$defs/CadParameter"
+          },
+          "title": "Parameters",
+          "type": "array"
+        },
+        "project": {
+          "pattern": "^[a-f0-9]{32}$",
+          "title": "Project",
+          "type": "string"
+        },
+        "revision": {
+          "maximum": 9007199254740991,
+          "minimum": 1,
+          "title": "Revision",
+          "type": "integer"
+        },
+        "selections": {
+          "additionalProperties": {
+            "$ref": "#/$defs/CadSet"
+          },
+          "title": "Selections",
+          "type": "object"
+        }
+      },
+      "required": [
+        "capability",
+        "project",
+        "revision",
+        "model_hash",
+        "nodes",
+        "parameters",
+        "selections"
+      ],
+      "title": "CadSnapshot",
+      "type": "object"
+    },
+    "CadSource": {
+      "additionalProperties": false,
+      "properties": {
+        "build": {
+          "pattern": "^[a-f0-9]{64}$",
+          "title": "Build",
+          "type": "string"
+        },
+        "component": {
+          "pattern": "^[a-f0-9]{32}$",
+          "title": "Component",
+          "type": "string"
+        },
+        "project": {
+          "pattern": "^[a-f0-9]{32}$",
+          "title": "Project",
+          "type": "string"
+        },
+        "revision": {
+          "maximum": 9007199254740991,
+          "minimum": 1,
+          "title": "Revision",
+          "type": "integer"
+        },
+        "target": {
+          "pattern": "^[a-f0-9]{32}$",
+          "title": "Target",
+          "type": "string"
+        },
+        "topology": {
+          "pattern": "^[a-f0-9]{64}$",
+          "title": "Topology",
+          "type": "string"
+        }
+      },
+      "required": [
+        "project",
+        "revision",
+        "component",
+        "target",
+        "build",
+        "topology"
+      ],
+      "title": "CadSource",
+      "type": "object"
+    },
+    "CadSupport": {
+      "additionalProperties": false,
+      "properties": {
+        "entities": {
+          "items": {
+            "$ref": "#/$defs/CadEntity"
+          },
+          "title": "Entities",
+          "type": "array"
+        },
+        "level": {
+          "enum": [
+            "object",
+            "domain",
+            "boundary",
+            "edge",
+            "point"
+          ],
+          "title": "Level",
+          "type": "string"
+        },
+        "prefix": {
+          "pattern": "^[a-f0-9]{64}$",
+          "title": "Prefix",
+          "type": "string"
+        },
+        "source": {
+          "$ref": "#/$defs/CadSource"
+        }
+      },
+      "required": [
+        "source",
+        "level",
+        "entities",
+        "prefix"
+      ],
+      "title": "CadSupport",
+      "type": "object"
+    },
+    "CancelBuild": {
+      "additionalProperties": false,
+      "properties": {
+        "attempt": {
+          "pattern": "^[a-f0-9]{32}$",
+          "title": "Attempt",
+          "type": "string"
+        },
+        "op": {
+          "const": "cancel-build",
+          "title": "Op",
+          "type": "string"
+        },
+        "project": {
+          "pattern": "^[a-f0-9]{32}$",
+          "title": "Project",
+          "type": "string"
+        },
+        "version": {
+          "const": 1,
+          "title": "Version",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "version",
+        "project",
+        "op",
+        "attempt"
+      ],
+      "title": "CancelBuild",
+      "type": "object"
+    },
     "Chart": {
       "additionalProperties": false,
       "properties": {
@@ -106,14 +1318,21 @@
       "discriminator": {
         "mapping": {
           "adopt": "#/$defs/Decide",
+          "build-activity": "#/$defs/BuildActivity",
+          "cad-evaluate": "#/$defs/CadEvaluate",
+          "cancel-build": "#/$defs/CancelBuild",
           "commit": "#/$defs/Commit",
+          "construct": "#/$defs/Construct",
           "describe": "#/$defs/Describe",
           "draft": "#/$defs/Preview",
           "evaluate": "#/$defs/Evaluate",
           "events": "#/$defs/Events",
           "evidence": "#/$defs/Query",
           "geometry": "#/$defs/Read",
+          "library": "#/$defs/Library",
           "mesh": "#/$defs/Submit",
+          "model-commit": "#/$defs/ModelCommit",
+          "model-preview": "#/$defs/ModelPreview",
           "preflight": "#/$defs/Read",
           "preview": "#/$defs/Preview",
           "propose": "#/$defs/Commit",
@@ -123,7 +1342,8 @@
           "snapshot": "#/$defs/Snapshot",
           "solve": "#/$defs/Submit",
           "stop": "#/$defs/Stop",
-          "undo": "#/$defs/Undo"
+          "undo": "#/$defs/Undo",
+          "upload": "#/$defs/Upload"
         },
         "propertyName": "op"
       },
@@ -166,6 +1386,30 @@
         },
         {
           "$ref": "#/$defs/Events"
+        },
+        {
+          "$ref": "#/$defs/ModelPreview"
+        },
+        {
+          "$ref": "#/$defs/ModelCommit"
+        },
+        {
+          "$ref": "#/$defs/Library"
+        },
+        {
+          "$ref": "#/$defs/CadEvaluate"
+        },
+        {
+          "$ref": "#/$defs/Construct"
+        },
+        {
+          "$ref": "#/$defs/CancelBuild"
+        },
+        {
+          "$ref": "#/$defs/BuildActivity"
+        },
+        {
+          "$ref": "#/$defs/Upload"
         }
       ],
       "title": "Command"
@@ -248,6 +1492,139 @@
       "title": "Commit",
       "type": "object"
     },
+    "Component": {
+      "additionalProperties": false,
+      "properties": {
+        "dimension": {
+          "enum": [
+            "2D",
+            "3D"
+          ],
+          "title": "Dimension",
+          "type": "string"
+        },
+        "op": {
+          "const": "component",
+          "title": "Op",
+          "type": "string"
+        }
+      },
+      "required": [
+        "op",
+        "dimension"
+      ],
+      "title": "Component",
+      "type": "object"
+    },
+    "Configure": {
+      "additionalProperties": false,
+      "properties": {
+        "fields": {
+          "patternProperties": {
+            "^[a-zA-Z0-9_.-]{1,64}$": {
+              "anyOf": [
+                {
+                  "maxLength": 160,
+                  "type": "string"
+                },
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "integer"
+                },
+                {
+                  "items": {
+                    "pattern": "^[a-f0-9]{32}$",
+                    "type": "string"
+                  },
+                  "maxItems": 32,
+                  "type": "array"
+                }
+              ]
+            }
+          },
+          "title": "Fields",
+          "type": "object"
+        },
+        "node": {
+          "pattern": "^[a-f0-9]{32}$",
+          "title": "Node",
+          "type": "string"
+        },
+        "op": {
+          "const": "configure",
+          "title": "Op",
+          "type": "string"
+        },
+        "support": {
+          "anyOf": [
+            {
+              "pattern": "^[a-f0-9]{64}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Support"
+        }
+      },
+      "required": [
+        "fields",
+        "op",
+        "node"
+      ],
+      "title": "Configure",
+      "type": "object"
+    },
+    "Construct": {
+      "additionalProperties": false,
+      "properties": {
+        "attempt": {
+          "pattern": "^[a-f0-9]{32}$",
+          "title": "Attempt",
+          "type": "string"
+        },
+        "base": {
+          "maximum": 9007199254740991,
+          "minimum": 1,
+          "title": "Base",
+          "type": "integer"
+        },
+        "op": {
+          "const": "construct",
+          "title": "Op",
+          "type": "string"
+        },
+        "project": {
+          "pattern": "^[a-f0-9]{32}$",
+          "title": "Project",
+          "type": "string"
+        },
+        "target": {
+          "pattern": "^[a-f0-9]{32}$",
+          "title": "Target",
+          "type": "string"
+        },
+        "version": {
+          "const": 1,
+          "title": "Version",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "version",
+        "project",
+        "base",
+        "op",
+        "target",
+        "attempt"
+      ],
+      "title": "Construct",
+      "type": "object"
+    },
     "Copy": {
       "additionalProperties": false,
       "properties": {
@@ -325,6 +1702,32 @@
         "plan"
       ],
       "title": "Decide",
+      "type": "object"
+    },
+    "DeleteFeatures": {
+      "additionalProperties": false,
+      "properties": {
+        "nodes": {
+          "items": {
+            "pattern": "^[a-f0-9]{32}$",
+            "type": "string"
+          },
+          "maxItems": 160,
+          "minItems": 2,
+          "title": "Nodes",
+          "type": "array"
+        },
+        "op": {
+          "const": "delete-features",
+          "title": "Op",
+          "type": "string"
+        }
+      },
+      "required": [
+        "op",
+        "nodes"
+      ],
+      "title": "DeleteFeatures",
       "type": "object"
     },
     "Describe": {
@@ -714,6 +2117,29 @@
       "title": "Evidence",
       "type": "object"
     },
+    "ForgetSelection": {
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "maxLength": 80,
+          "minLength": 1,
+          "pattern": "^[^\\x00-\\x1f/\\\\]+$",
+          "title": "Name",
+          "type": "string"
+        },
+        "op": {
+          "const": "forget",
+          "title": "Op",
+          "type": "string"
+        }
+      },
+      "required": [
+        "op",
+        "name"
+      ],
+      "title": "ForgetSelection",
+      "type": "object"
+    },
     "History": {
       "additionalProperties": false,
       "properties": {
@@ -746,6 +2172,470 @@
         "revision"
       ],
       "title": "History",
+      "type": "object"
+    },
+    "Insert": {
+      "additionalProperties": false,
+      "properties": {
+        "fields": {
+          "patternProperties": {
+            "^[a-zA-Z0-9_.-]{1,64}$": {
+              "anyOf": [
+                {
+                  "maxLength": 160,
+                  "type": "string"
+                },
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "integer"
+                },
+                {
+                  "items": {
+                    "pattern": "^[a-f0-9]{32}$",
+                    "type": "string"
+                  },
+                  "maxItems": 32,
+                  "type": "array"
+                }
+              ]
+            }
+          },
+          "title": "Fields",
+          "type": "object"
+        },
+        "kind": {
+          "pattern": "^[a-zA-Z0-9_.-]{1,64}$",
+          "title": "Kind",
+          "type": "string"
+        },
+        "op": {
+          "const": "insert",
+          "title": "Op",
+          "type": "string"
+        },
+        "parent": {
+          "pattern": "^[a-f0-9]{32}$",
+          "title": "Parent",
+          "type": "string"
+        },
+        "support": {
+          "anyOf": [
+            {
+              "pattern": "^[a-f0-9]{64}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Support"
+        }
+      },
+      "required": [
+        "fields",
+        "op",
+        "parent",
+        "kind"
+      ],
+      "title": "Insert",
+      "type": "object"
+    },
+    "Library": {
+      "additionalProperties": false,
+      "properties": {
+        "base": {
+          "maximum": 9007199254740991,
+          "minimum": 1,
+          "title": "Base",
+          "type": "integer"
+        },
+        "choices": {
+          "patternProperties": {
+            "^[a-zA-Z0-9_.-]{1,64}$": {
+              "pattern": "^[a-zA-Z0-9_.-]{1,64}$",
+              "type": "string"
+            }
+          },
+          "title": "Choices",
+          "type": "object"
+        },
+        "kind": {
+          "anyOf": [
+            {
+              "pattern": "^[a-zA-Z0-9_.-]{1,64}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Kind"
+        },
+        "node": {
+          "pattern": "^[a-f0-9]{32}$",
+          "title": "Node",
+          "type": "string"
+        },
+        "op": {
+          "const": "library",
+          "title": "Op",
+          "type": "string"
+        },
+        "project": {
+          "pattern": "^[a-f0-9]{32}$",
+          "title": "Project",
+          "type": "string"
+        },
+        "version": {
+          "const": 1,
+          "title": "Version",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "version",
+        "project",
+        "base",
+        "op",
+        "node"
+      ],
+      "title": "Library",
+      "type": "object"
+    },
+    "Lineage": {
+      "additionalProperties": false,
+      "properties": {
+        "hash": {
+          "pattern": "^[a-f0-9]{64}$",
+          "title": "Hash",
+          "type": "string"
+        },
+        "project": {
+          "pattern": "^[a-f0-9]{32}$",
+          "title": "Project",
+          "type": "string"
+        },
+        "revision": {
+          "maximum": 9007199254740991,
+          "minimum": 1,
+          "title": "Revision",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "project",
+        "revision",
+        "hash"
+      ],
+      "title": "Lineage",
+      "type": "object"
+    },
+    "ModelCommit": {
+      "additionalProperties": false,
+      "properties": {
+        "base": {
+          "maximum": 9007199254740991,
+          "minimum": 1,
+          "title": "Base",
+          "type": "integer"
+        },
+        "change": {
+          "discriminator": {
+            "mapping": {
+              "component": "#/$defs/Component",
+              "configure": "#/$defs/Configure",
+              "delete": "#/$defs/Sequence",
+              "delete-features": "#/$defs/DeleteFeatures",
+              "disable": "#/$defs/Sequence",
+              "duplicate": "#/$defs/Sequence",
+              "earlier": "#/$defs/Sequence",
+              "enable": "#/$defs/Sequence",
+              "forget": "#/$defs/ForgetSelection",
+              "insert": "#/$defs/Insert",
+              "later": "#/$defs/Sequence",
+              "parameters": "#/$defs/Parameters",
+              "rename": "#/$defs/Rename",
+              "reorder": "#/$defs/Reorder",
+              "selection": "#/$defs/NamedSelection",
+              "transfer": "#/$defs/Transfer"
+            },
+            "propertyName": "op"
+          },
+          "oneOf": [
+            {
+              "$ref": "#/$defs/Parameters"
+            },
+            {
+              "$ref": "#/$defs/Component"
+            },
+            {
+              "$ref": "#/$defs/Rename"
+            },
+            {
+              "$ref": "#/$defs/Sequence"
+            },
+            {
+              "$ref": "#/$defs/DeleteFeatures"
+            },
+            {
+              "$ref": "#/$defs/Reorder"
+            },
+            {
+              "$ref": "#/$defs/Transfer"
+            },
+            {
+              "$ref": "#/$defs/Insert"
+            },
+            {
+              "$ref": "#/$defs/Configure"
+            },
+            {
+              "$ref": "#/$defs/NamedSelection"
+            },
+            {
+              "$ref": "#/$defs/ForgetSelection"
+            }
+          ],
+          "title": "Change"
+        },
+        "key": {
+          "pattern": "^[a-zA-Z0-9_.-]{1,64}$",
+          "title": "Key",
+          "type": "string"
+        },
+        "op": {
+          "const": "model-commit",
+          "title": "Op",
+          "type": "string"
+        },
+        "plan": {
+          "pattern": "^[a-f0-9]{64}$",
+          "title": "Plan",
+          "type": "string"
+        },
+        "project": {
+          "pattern": "^[a-f0-9]{32}$",
+          "title": "Project",
+          "type": "string"
+        },
+        "version": {
+          "const": 1,
+          "title": "Version",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "version",
+        "project",
+        "base",
+        "key",
+        "op",
+        "change",
+        "plan"
+      ],
+      "title": "ModelCommit",
+      "type": "object"
+    },
+    "ModelPreview": {
+      "additionalProperties": false,
+      "properties": {
+        "base": {
+          "maximum": 9007199254740991,
+          "minimum": 1,
+          "title": "Base",
+          "type": "integer"
+        },
+        "change": {
+          "discriminator": {
+            "mapping": {
+              "component": "#/$defs/Component",
+              "configure": "#/$defs/Configure",
+              "delete": "#/$defs/Sequence",
+              "delete-features": "#/$defs/DeleteFeatures",
+              "disable": "#/$defs/Sequence",
+              "duplicate": "#/$defs/Sequence",
+              "earlier": "#/$defs/Sequence",
+              "enable": "#/$defs/Sequence",
+              "forget": "#/$defs/ForgetSelection",
+              "insert": "#/$defs/Insert",
+              "later": "#/$defs/Sequence",
+              "parameters": "#/$defs/Parameters",
+              "rename": "#/$defs/Rename",
+              "reorder": "#/$defs/Reorder",
+              "selection": "#/$defs/NamedSelection",
+              "transfer": "#/$defs/Transfer"
+            },
+            "propertyName": "op"
+          },
+          "oneOf": [
+            {
+              "$ref": "#/$defs/Parameters"
+            },
+            {
+              "$ref": "#/$defs/Component"
+            },
+            {
+              "$ref": "#/$defs/Rename"
+            },
+            {
+              "$ref": "#/$defs/Sequence"
+            },
+            {
+              "$ref": "#/$defs/DeleteFeatures"
+            },
+            {
+              "$ref": "#/$defs/Reorder"
+            },
+            {
+              "$ref": "#/$defs/Transfer"
+            },
+            {
+              "$ref": "#/$defs/Insert"
+            },
+            {
+              "$ref": "#/$defs/Configure"
+            },
+            {
+              "$ref": "#/$defs/NamedSelection"
+            },
+            {
+              "$ref": "#/$defs/ForgetSelection"
+            }
+          ],
+          "title": "Change"
+        },
+        "op": {
+          "const": "model-preview",
+          "title": "Op",
+          "type": "string"
+        },
+        "project": {
+          "pattern": "^[a-f0-9]{32}$",
+          "title": "Project",
+          "type": "string"
+        },
+        "version": {
+          "const": 1,
+          "title": "Version",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "version",
+        "project",
+        "base",
+        "op",
+        "change"
+      ],
+      "title": "ModelPreview",
+      "type": "object"
+    },
+    "NamedSelection": {
+      "additionalProperties": false,
+      "properties": {
+        "build": {
+          "pattern": "^[a-f0-9]{64}$",
+          "title": "Build",
+          "type": "string"
+        },
+        "level": {
+          "enum": [
+            "object",
+            "domain",
+            "boundary",
+            "edge",
+            "point"
+          ],
+          "title": "Level",
+          "type": "string"
+        },
+        "name": {
+          "maxLength": 80,
+          "minLength": 1,
+          "pattern": "^[^\\x00-\\x1f/\\\\]+$",
+          "title": "Name",
+          "type": "string"
+        },
+        "numbers": {
+          "items": {
+            "exclusiveMinimum": 0,
+            "type": "integer"
+          },
+          "maxItems": 512,
+          "minItems": 1,
+          "title": "Numbers",
+          "type": "array"
+        },
+        "op": {
+          "const": "selection",
+          "title": "Op",
+          "type": "string"
+        }
+      },
+      "required": [
+        "op",
+        "name",
+        "build",
+        "level",
+        "numbers"
+      ],
+      "title": "NamedSelection",
+      "type": "object"
+    },
+    "Parameter": {
+      "additionalProperties": false,
+      "properties": {
+        "descr": {
+          "default": "",
+          "maxLength": 256,
+          "pattern": "^[^\\x00-\\x1f]*$",
+          "title": "Descr",
+          "type": "string"
+        },
+        "expr": {
+          "maxLength": 160,
+          "title": "Expr",
+          "type": "string"
+        },
+        "name": {
+          "pattern": "^[A-Za-z][A-Za-z0-9_]{0,31}$",
+          "title": "Name",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "expr"
+      ],
+      "title": "Parameter",
+      "type": "object"
+    },
+    "Parameters": {
+      "additionalProperties": false,
+      "properties": {
+        "op": {
+          "const": "parameters",
+          "title": "Op",
+          "type": "string"
+        },
+        "rows": {
+          "items": {
+            "$ref": "#/$defs/Parameter"
+          },
+          "maxItems": 64,
+          "title": "Rows",
+          "type": "array"
+        }
+      },
+      "required": [
+        "op",
+        "rows"
+      ],
+      "title": "Parameters",
       "type": "object"
     },
     "Preview": {
@@ -956,6 +2846,71 @@
       "title": "Read",
       "type": "object"
     },
+    "Rename": {
+      "additionalProperties": false,
+      "properties": {
+        "label": {
+          "maxLength": 80,
+          "minLength": 1,
+          "pattern": "^[^\\x00-\\x1f/\\\\]+$",
+          "title": "Label",
+          "type": "string"
+        },
+        "node": {
+          "pattern": "^[a-f0-9]{32}$",
+          "title": "Node",
+          "type": "string"
+        },
+        "op": {
+          "const": "rename",
+          "title": "Op",
+          "type": "string"
+        }
+      },
+      "required": [
+        "op",
+        "node",
+        "label"
+      ],
+      "title": "Rename",
+      "type": "object"
+    },
+    "Reorder": {
+      "additionalProperties": false,
+      "properties": {
+        "anchor": {
+          "pattern": "^[a-f0-9]{32}$",
+          "title": "Anchor",
+          "type": "string"
+        },
+        "node": {
+          "pattern": "^[a-f0-9]{32}$",
+          "title": "Node",
+          "type": "string"
+        },
+        "op": {
+          "const": "reorder",
+          "title": "Op",
+          "type": "string"
+        },
+        "side": {
+          "enum": [
+            "before",
+            "after"
+          ],
+          "title": "Side",
+          "type": "string"
+        }
+      },
+      "required": [
+        "op",
+        "node",
+        "anchor",
+        "side"
+      ],
+      "title": "Reorder",
+      "type": "object"
+    },
     "ReportBlock": {
       "additionalProperties": false,
       "properties": {
@@ -1031,6 +2986,34 @@
         "units"
       ],
       "title": "ReportBlock",
+      "type": "object"
+    },
+    "Sequence": {
+      "additionalProperties": false,
+      "properties": {
+        "node": {
+          "pattern": "^[a-f0-9]{32}$",
+          "title": "Node",
+          "type": "string"
+        },
+        "op": {
+          "enum": [
+            "duplicate",
+            "delete",
+            "enable",
+            "disable",
+            "earlier",
+            "later"
+          ],
+          "title": "Op",
+          "type": "string"
+        }
+      },
+      "required": [
+        "op",
+        "node"
+      ],
+      "title": "Sequence",
       "type": "object"
     },
     "SetValue": {
@@ -1318,6 +3301,42 @@
       "title": "Terminal",
       "type": "object"
     },
+    "Transfer": {
+      "additionalProperties": false,
+      "properties": {
+        "destination": {
+          "pattern": "^[a-f0-9]{32}$",
+          "title": "Destination",
+          "type": "string"
+        },
+        "mode": {
+          "enum": [
+            "copy",
+            "move"
+          ],
+          "title": "Mode",
+          "type": "string"
+        },
+        "node": {
+          "pattern": "^[a-f0-9]{32}$",
+          "title": "Node",
+          "type": "string"
+        },
+        "op": {
+          "const": "transfer",
+          "title": "Op",
+          "type": "string"
+        }
+      },
+      "required": [
+        "op",
+        "node",
+        "destination",
+        "mode"
+      ],
+      "title": "Transfer",
+      "type": "object"
+    },
     "Undo": {
       "additionalProperties": false,
       "properties": {
@@ -1356,6 +3375,77 @@
         "op"
       ],
       "title": "Undo",
+      "type": "object"
+    },
+    "Upload": {
+      "additionalProperties": false,
+      "properties": {
+        "base": {
+          "maximum": 9007199254740991,
+          "minimum": 1,
+          "title": "Base",
+          "type": "integer"
+        },
+        "checksum": {
+          "pattern": "^[a-f0-9]{64}$",
+          "title": "Checksum",
+          "type": "string"
+        },
+        "chunk": {
+          "maxLength": 49152,
+          "minLength": 4,
+          "title": "Chunk",
+          "type": "string"
+        },
+        "final": {
+          "title": "Final",
+          "type": "boolean"
+        },
+        "format": {
+          "enum": [
+            "step",
+            "stp",
+            "iges",
+            "igs",
+            "brep"
+          ],
+          "title": "Format",
+          "type": "string"
+        },
+        "offset": {
+          "exclusiveMaximum": 2097152,
+          "minimum": 0,
+          "title": "Offset",
+          "type": "integer"
+        },
+        "op": {
+          "const": "upload",
+          "title": "Op",
+          "type": "string"
+        },
+        "project": {
+          "pattern": "^[a-f0-9]{32}$",
+          "title": "Project",
+          "type": "string"
+        },
+        "version": {
+          "const": 1,
+          "title": "Version",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "version",
+        "project",
+        "base",
+        "op",
+        "format",
+        "checksum",
+        "offset",
+        "chunk",
+        "final"
+      ],
+      "title": "Upload",
       "type": "object"
     },
     "Values": {
@@ -1406,6 +3496,21 @@
     },
     {
       "$ref": "#/$defs/Evidence"
+    },
+    {
+      "$ref": "#/$defs/CadSnapshot"
+    },
+    {
+      "$ref": "#/$defs/CadBuild"
+    },
+    {
+      "$ref": "#/$defs/CadLibrary"
+    },
+    {
+      "$ref": "#/$defs/CadEvaluation"
+    },
+    {
+      "$ref": "#/$defs/CadActivity"
     }
   ],
   "title": "Engineering"

@@ -1,0 +1,137 @@
+{
+  "remote": false,
+  "checks": [
+    "Cancel, confirm, restore empty component and protect populated one",
+    "Toolbar buttons fit at all sampled panel widths",
+    "Range, toggle, keyboard selection and reviewed base and tool",
+    "Nested Boolean definitions edited through the logical tree",
+    "Disconnected through-hole section preserves material",
+    "Chronological sequence and dependency protection remain intact"
+  ],
+  "errors": [],
+  "activities": [],
+  "browser": "161.0.8219.4",
+  "builds": [
+    {
+      "revision": 11,
+      "build": "ab996fa109c8e7c0beb2bd375f09f093d333c82d8b8bec75edaddc43db35e3d8",
+      "component": "4070ec5ed692775b30825dda22206da1",
+      "topology": "0ad57a475b734f79628197c6375715aad39c5c7368b8b7a57f912fb535332aeb",
+      "kernel": "4.15.2",
+      "volumes": [
+        0.9743362938564083,
+        0.9999999999999999
+      ]
+    }
+  ],
+  "transfers": 1,
+  "dpr": 2,
+  "widths": [
+    [
+      266,
+      [
+        "Move or copy to geometry…",
+        41,
+        41
+      ],
+      [
+        "Earlier",
+        41,
+        41
+      ],
+      [
+        "Later",
+        41,
+        41
+      ],
+      [
+        "Duplicate",
+        41,
+        41
+      ],
+      [
+        "Disable",
+        41,
+        41
+      ],
+      [
+        "Delete",
+        41,
+        41
+      ]
+    ],
+    [
+      422,
+      [
+        "Move or copy to geometry…",
+        67,
+        67
+      ],
+      [
+        "Earlier",
+        67,
+        67
+      ],
+      [
+        "Later",
+        67,
+        67
+      ],
+      [
+        "Duplicate",
+        67,
+        67
+      ],
+      [
+        "Disable",
+        67,
+        67
+      ],
+      [
+        "Delete",
+        67,
+        67
+      ]
+    ],
+    [
+      472,
+      [
+        "Move or copy to geometry…",
+        203,
+        203
+      ],
+      [
+        "Earlier",
+        82,
+        82
+      ],
+      [
+        "Later",
+        75,
+        75
+      ],
+      [
+        "Duplicate",
+        99,
+        99
+      ],
+      [
+        "Disable",
+        236,
+        236
+      ],
+      [
+        "Delete",
+        230,
+        230
+      ]
+    ]
+  ],
+  "cap": {
+    "areas": [
+      0.9750956041466735,
+      1
+    ],
+    "fallback": false
+  }
+}

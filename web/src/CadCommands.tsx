@@ -1,0 +1,615 @@
+import { useEffect, useRef, useState } from 'react'
+import {
+  Eye,
+  EyeOff,
+  GripVertical,
+  AlertTriangle,
+  Check,
+  Clock3,
+  LoaderCircle,
+  CircleDashed,
+  Box,
+  Boxes,
+  Square,
+  Circle,
+  Triangle,
+  Folder,
+  SquareFunction,
+  FolderOpen,
+  Scan,
+  Grid3X3,
+  Move3d,
+  RotateCw,
+  FlipHorizontal,
+  Scaling,
+  Copy,
+  Orbit,
+  Cone,
+  Cylinder,
+  Torus,
+  RectangleHorizontal,
+  Radius,
+  Spline,
+  FileInput,
+  ChevronRight,
+  ChevronDown,
+  Search,
+  type LucideIcon,
+} from 'lucide-react'
+import { cadIcons } from './CadIcons'
+import { composition } from './composition'
+import type { CadNode, CadKind } from '../../experiments/p2/contracts'
+
+const art: Record<string, LucideIcon> = {
+  ...cadIcons,
+  chamfer2d: cadIcons.chamfer3d,
+  geometry: Boxes,
+  params: SquareFunction,
+  root: FolderOpen,
+  component: Folder,
+  block: Box,
+  cylinder: Cylinder,
+  torus: Torus,
+  cone: Cone,
+  ellipsoid: Orbit,
+  rectangle: RectangleHorizontal,
+  circle: Circle,
+  ellipse: Circle,
+  polygon: Triangle,
+  paramcurve: Spline,
+  copy: Copy,
+  move: Move3d,
+  rotate: RotateCw,
+  mirror: FlipHorizontal,
+  scale: Scaling,
+  array: Grid3X3,
+  import: FileInput,
+  boxsel: Scan,
+}
+export function symbol(kind: string) {
+  const key = kind.replace(/^geom\./, '')
+  return art[key] || (/fillet|chamfer/.test(key) ? Radius : Square)
+}
+function family(kind: string) {
+  const k = kind.split('.')[1]
+  if (/^(difference|intersection|union)$/.test(k)) return 'Boolean operations'
+  if (/^(move|copy|mirror|rotate|scale|array)$/.test(k)) return 'Transform'
+  if (/^(extrude|revolve|workplane|tosolid)$/.test(k)) return 'Planes & profiles'
+  if (/fillet|chamfer/.test(k)) return 'Finish'
+  if (/import|boxsel/.test(k)) return 'Import & selection'
+  return 'Primitives & curves'
+}
+export type Action = {
+  id: string
+  title: string
+  group: string
+  run: () => void
+  Icon: LucideIcon
+  off?: boolean
+  hint?: string
+}
+export function features(kinds: CadKind[], start: (k: string) => void): Action[] {
+  return kinds.map(({ kind, title }) => ({
+    id: kind,
+    title,
+    Icon: symbol(kind),
+    group: family(kind),
+    run: () => start(kind),
+  }))
+}
+export function ActionButton({ action: a }: { action: Action }) {
+  return (
+    <button
+      type="button"
+      data-command={a.id}
+      aria-label={a.title}
+      title={a.title + (a.hint ? ' · ' + a.hint : '')}
+      disabled={a.off}
+      onClick={a.run}
+    >
+      <a.Icon />
+      {a.title}
+    </button>
+  )
+}
+export function Palette({ actions, search }: { actions: Action[]; search: string }) {
+  const filtered = actions.filter((a) =>
+    (a.title + ' ' + a.group + ' ' + a.id).toLowerCase().includes(search.toLowerCase()),
+  )
+  return (
+    <div className="cadPalette">
+      {Array.from(new Set(filtered.map((a) => a.group))).map((g) => (
+        <section key={g}>
+          <h4>{g}</h4>
+          <div>
+            {filtered
+              .filter((a) => a.group === g)
+              .map((a) => (
+                <button key={a.id} data-kind={a.id} onClick={a.run}>
+                  <a.Icon />
+                  {a.title}
+                </button>
+              ))}
+          </div>
+        </section>
+      ))}
+      {!filtered.length && <p>No matching features in this sequence.</p>}
+    </div>
+  )
+}
+export type Popup = {
+  viewport?: boolean
+  title: string
+  x: number
+  y: number
+  search?: boolean
+  context?: string
+  group?: string
+}
+export function CommandMenu({
+  popup,
+  actions,
+  close,
+}: {
+  popup: Popup
+  actions: Action[]
+  close: () => void
+}) {
+  const [text, filter] = useState(''),
+    [selected, move] = useState(0)
+  const ref = useRef<HTMLDivElement>(null)
+  const visible = actions.filter((a) =>
+    (a.group + ' ' + a.title + ' ' + a.id).toLowerCase().includes(text.toLowerCase()),
+  )
+  const groups = Array.from(new Set(visible.map((a) => a.group)))
+  const list = groups.flatMap((g) => visible.filter((a) => a.group === g))
+  useEffect(() => {
+    const last = document.activeElement as HTMLElement
+    ref.current?.querySelector('input')?.focus()
+    return () => {
+      if (last?.isConnected && document.activeElement === document.body) last.focus()
+    }
+  }, [])
+  function invoke(a?: Action) {
+    if (!a || a.off) return
+    close()
+    a.run()
+  }
+  const split =
+    (popup.group === 'Geometry' || !!popup.context) &&
+    !text &&
+    innerWidth >= 850 &&
+    list.some((a) => a.id.startsWith('geom.'))
+  const columns = split
+    ? [
+        groups.filter((g) => !list.find((a) => a.group === g)?.id.startsWith('geom.')),
+        groups.filter((g) => list.find((a) => a.group === g)?.id.startsWith('geom.')),
+      ]
+    : [groups]
+  const width = split ? 694 : popup.search ? 490 : 302
+  return (
+    <div
+      className={'commandShade' + (popup.search ? ' dim' : '')}
+      onMouseDown={(e) => {
+        if (e.target === e.currentTarget) close()
+      }}
+    >
+      <div
+        ref={ref}
+        className={'commandMenu' + (split ? ' split' : '')}
+        role="dialog"
+        aria-label={popup.title}
+        style={{
+          width,
+          left: Math.max(6, Math.min(popup.x, innerWidth - width - 10)),
+          top: Math.max(6, Math.min(popup.y, innerHeight - (split ? 598 : 460))),
+        }}
+        onKeyDown={(e) => {
+          if (e.key === 'Tab') {
+            close()
+            return
+          }
+          if (e.key === 'Escape') {
+            e.stopPropagation()
+            close()
+          }
+          if (e.key === 'Enter') {
+            e.preventDefault()
+            invoke(list[selected])
+          }
+          if (list.length && ['ArrowDown', 'ArrowUp'].includes(e.key)) {
+            e.preventDefault()
+            const i = (selected + (e.key === 'ArrowUp' ? -1 : 1) + list.length) % list.length
+            move(i)
+            ref.current?.querySelectorAll('button')[i]?.scrollIntoView({ block: 'nearest' })
+          }
+        }}
+      >
+        <header>
+          <Search />
+          <input
+            role="combobox"
+            aria-label={popup.title}
+            aria-expanded
+            aria-controls="commandList"
+            aria-activedescendant={'action-' + selected}
+            placeholder={'Search · ' + popup.title}
+            value={text}
+            onChange={(e) => {
+              filter(e.target.value)
+              move(0)
+            }}
+          />
+        </header>
+        <div id="commandList" role="listbox">
+          {columns.map((groups, i) => (
+            <div key={i}>
+              {groups.map((g) => (
+                <section key={g}>
+                  <h4>{g}</h4>
+                  {list
+                    .filter((a) => a.group === g)
+                    .map((a) => {
+                      const i = list.indexOf(a)
+                      return (
+                        <button
+                          role="option"
+                          id={'action-' + i}
+                          key={a.id}
+                          tabIndex={-1}
+                          disabled={a.off}
+                          data-command={a.id}
+                          aria-selected={i === selected}
+                          onMouseDown={(e) => e.preventDefault()}
+                          onMouseMove={() => move(i)}
+                          onClick={() => invoke(a)}
+                        >
+                          <a.Icon />
+                          {a.title}
+                          {a.hint && <kbd>{a.hint}</kbd>}
+                        </button>
+                      )
+                    })}
+                </section>
+              ))}
+            </div>
+          ))}
+          {!list.length && <p>No commands available here.</p>}
+        </div>
+      </div>
+    </div>
+  )
+}
+
+export function ModelTree({
+  logical,
+  chosen,
+  query,
+  search,
+  nodes,
+  focus,
+  folded,
+  fold,
+  choose,
+  menu,
+  marks,
+  command,
+  locked,
+  moveNode,
+  states,
+  linked,
+  visibility,
+}: {
+  logical: boolean
+  chosen: string[]
+  query: string
+  search: (value: string) => void
+  nodes: CadNode[]
+  focus: string
+  folded: string[]
+  fold: (n: CadNode, collapse: boolean) => void
+  choose: (id: string, toggle: boolean, range: boolean, visible: string[]) => void
+  menu: (id: string, x: number, y: number) => void
+  command: (id: string, action: string) => void
+  moveNode: (node: string, anchor: string, side: 'before' | 'after') => void
+  states: Map<string, string>
+  visibility: Map<string, boolean>
+  linked: Set<string>
+  locked: boolean
+  marks: Map<string, string>
+}) {
+  const [drag, start] = useState<CadNode>()
+  const [drop, indicate] = useState<{ anchor: string; side: 'before' | 'after'; error: string }>()
+  const tree = useRef<HTMLDivElement>(null)
+  const filter = query.trim().toLowerCase()
+  const match = new Set(
+    nodes
+      .filter((n) => (n.label + ' ' + n.tag + ' ' + n.kind).toLowerCase().includes(filter))
+      .map((n) => n.node),
+  )
+  for (const n of [...nodes].reverse()) if (n.parent && match.has(n.node)) match.add(n.parent)
+  const eligible = nodes.filter(
+    (n) => !['results', 'definitions', 'materials', 'mesh'].includes(n.kind.split('.')[0]),
+  )
+  const visible = eligible.filter((n) => match.has(n.node))
+  function destination(n: CadNode, e: React.DragEvent) {
+    const b = e.currentTarget.getBoundingClientRect()
+    const side = e.clientY < b.top + b.height / 2 ? ('before' as const) : ('after' as const)
+    let error = ''
+    if (graph && graph.parent.get(n.node) !== n.parent) error = 'Use Build sequence for nested inputs'
+    else if (!drag || drag.parent !== n.parent || !n.editable)
+      error = 'Choose a feature in the same sequence'
+    else if (drag === n) error = 'Choose another position'
+    else {
+      const original = nodes.filter((f) => f.parent === n.parent)
+      const order = original.filter((f) => f !== drag)
+      order.splice(order.indexOf(n) + Number(side === 'after'), 0, drag)
+      if (order.indexOf(drag) === original.indexOf(drag)) error = 'Already in this position'
+      for (const [i, f] of order.entries()) {
+        if (f.support && (i !== original.indexOf(f) || original.slice(0, i).some((x, j) => order[j] !== x)))
+          error = 'Bound input of ' + f.label
+        if (f.uses.some((id) => order.findIndex((x) => x.node === id) > i))
+          error = 'Keep inputs before ' + f.label
+      }
+    }
+    return { anchor: n.node, side, error }
+  }
+  function finish() {
+    start(undefined)
+    indicate(undefined)
+  }
+  useEffect(() => {
+    if (!filter) tree.current?.querySelector('[data-active=true]')?.scrollIntoView({ block: 'nearest' })
+  }, [focus, filter])
+  const graph = logical && !filter ? composition(nodes) : null
+  const children = (id: string | null) => [
+    ...visible.filter((n) => (graph ? graph.parent.get(n.node) : n.parent) === id),
+    ...(id && graph ? graph.refs.get(id) || [] : []),
+  ]
+  function selectRow(id: string, e: React.MouseEvent | React.KeyboardEvent) {
+    const visible = Array.from(
+      tree.current!.querySelectorAll<HTMLElement>('[data-id]'),
+      (item) => item.dataset.id!,
+    )
+    choose(id, e.ctrlKey || e.metaKey, e.shiftKey, visible)
+  }
+  function branch(parent: string | null, level: number): React.ReactNode {
+    return children(parent).map((n) => {
+      const id = n.node,
+        reference = !!graph && graph.parent.get(id) !== parent,
+        movable =
+          n.editable && !filter && !reference && (!logical || parent === n.parent) && chosen.length <= 1,
+        relation = parent && graph?.roles.get(parent + id),
+        selected = chosen.length ? chosen.includes(id) : focus === id,
+        has = !reference && children(id).length > 0,
+        expanded = !!filter || !folded.includes(id),
+        Icon = symbol(n.kind),
+        Toggle = expanded ? ChevronDown : ChevronRight
+      return (
+        <div key={id} role="none">
+          <div
+            className={'modelRow ' + (marks.get(id) || '')}
+            style={{ paddingLeft: level * 14, '--indent': level * 10 + 'px' } as React.CSSProperties}
+            data-active={selected}
+            data-linked={linked.has(id)}
+            data-drop={drop?.anchor === id ? (drop.error ? 'invalid' : drop.side) : undefined}
+            onDragOver={(e) => {
+              if (!drag) return
+              e.preventDefault()
+              const d = destination(n, e)
+              e.dataTransfer.dropEffect = d.error ? 'none' : 'move'
+              indicate(d)
+            }}
+            onDrop={(e) => {
+              if (!drag) return
+              e.preventDefault()
+              const d = destination(n, e)
+              if (!d.error && !locked) moveNode(drag.node, id, d.side)
+              finish()
+            }}
+            onContextMenu={(e) => {
+              e.preventDefault()
+              menu(id, e.clientX, e.clientY)
+            }}
+          >
+            {has ? (
+              <button
+                tabIndex={-1}
+                aria-label={(expanded ? 'Collapse ' : 'Expand ') + n.label}
+                onClick={() => fold(n, expanded)}
+              >
+                <Toggle />
+              </button>
+            ) : (
+              <i />
+            )}
+            <button
+              role="treeitem"
+              draggable={movable && !locked}
+              title={
+                n.label +
+                ' · ' +
+                n.tag +
+                (states.get(id) ? ' · ' + states.get(id) : '') +
+                (logical && n.editable && parent !== n.parent
+                  ? ' · Linked definition · Reorder in Build sequence'
+                  : n.editable
+                    ? ' · Drag to reorder construction only · Alt ↑ ↓ · F2 rename · Del delete'
+                    : '')
+              }
+              onDragStart={(e) => {
+                if (!movable || locked) {
+                  e.preventDefault()
+                  return
+                }
+                e.dataTransfer.effectAllowed = 'move'
+                e.dataTransfer.setData('application/x-studio-feature', 'move')
+                start(n)
+              }}
+              onDragEnd={finish}
+              onDoubleClick={() => command(id, 'edit')}
+              data-id={id}
+              data-tag={n.tag}
+              aria-expanded={has ? expanded : undefined}
+              aria-level={level + 1}
+              aria-selected={selected}
+              aria-pressed={selected}
+              onClick={(e) => selectRow(id, e)}
+              onKeyDown={(e) => {
+                if ((e.ctrlKey || e.metaKey || e.shiftKey) && (e.key === ' ' || e.key === 'Enter')) {
+                  e.preventDefault()
+                  selectRow(id, e)
+                  return
+                }
+                if (n.kind === 'component' && e.key === 'Delete') {
+                  e.preventDefault()
+                  if (!e.repeat) command(id, 'delete')
+                  return
+                }
+                if (n.editable) {
+                  const action = e.altKey
+                    ? e.key === 'ArrowUp'
+                      ? 'earlier'
+                      : e.key === 'ArrowDown'
+                        ? 'later'
+                        : ''
+                    : e.key === 'Delete'
+                      ? 'delete'
+                      : e.key === 'F2'
+                        ? 'rename'
+                        : e.key === ' '
+                          ? 'visibility'
+                          : ''
+                  if (action) {
+                    e.preventDefault()
+                    e.stopPropagation()
+                    if (!e.repeat) command(id, action)
+                    return
+                  }
+                }
+                const b = e.currentTarget,
+                  items = [...b.closest('[role=tree]')!.querySelectorAll<HTMLButtonElement>('[data-tag]')]
+                const i = items.indexOf(b)
+                if (e.shiftKey && !e.altKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) {
+                  e.preventDefault()
+                  const next = items[i + (e.key === 'ArrowUp' ? -1 : 1)]
+                  if (next) {
+                    next.focus()
+                    selectRow(next.dataset.id!, e)
+                  }
+                  return
+                }
+                switch (e.key) {
+                  case 'ArrowUp':
+                    items[i - 1]?.focus()
+                    break
+                  case 'ArrowDown':
+                    items[i + 1]?.focus()
+                    break
+                  case 'Home':
+                    items[0]?.focus()
+                    break
+                  case 'End':
+                    items.at(-1)?.focus()
+                    break
+                  case 'ArrowRight':
+                    if (has) {
+                      if (!expanded) fold(n, false)
+                      else items[i + 1]?.focus()
+                    }
+                    break
+                  case 'ArrowLeft':
+                    if (has && expanded) fold(n, true)
+                    else items.find((b) => b.dataset.id === parent)?.focus()
+                    break
+                  case 'ContextMenu':
+                  case 'F10': {
+                    if (e.key === 'F10' && !e.shiftKey) return
+                    const rect = b.getBoundingClientRect()
+                    menu(id, rect.left + 30, rect.bottom)
+                    break
+                  }
+                  default:
+                    return
+                }
+                e.preventDefault()
+              }}
+            >
+              <Icon />
+              <span>
+                {n.label}
+                {n.kind === 'component' ? ' · ' + n.dimension : ''}
+                {!n.enabled ? ' (off)' : ''}
+              </span>
+              {states.get(id) === 'Not built' ? (
+                <CircleDashed aria-label="Not built" />
+              ) : states.get(id) === 'Building' ? (
+                <LoaderCircle aria-label="Building" />
+              ) : states.get(id) === 'Outdated' ? (
+                <Clock3 aria-label="Outdated" />
+              ) : states.get(id) === 'Build failed' ? (
+                <AlertTriangle aria-label="Build failed" className="failedIcon" />
+              ) : states.get(id) === 'Built' ? (
+                <Check aria-label="Built" className="builtIcon" />
+              ) : (
+                movable && <GripVertical className="gripIcon" />
+              )}
+              <small data-operand={relation || marks.get(id) || undefined}>
+                {reference ? '↗ ' : ''}
+                {marks.get(id) || relation || n.tag}
+              </small>
+            </button>
+            {visibility.has(id) && (
+              <button
+                className="treeEye"
+                title={(visibility.get(id) ? 'Show ' : 'Hide ') + n.label + ' · Space'}
+                onClick={() => command(id, 'visibility')}
+              >
+                {visibility.get(id) ? <EyeOff /> : <Eye />}
+              </button>
+            )}
+          </div>
+          {has && expanded && branch(id, level + 1)}
+        </div>
+      )
+    })
+  }
+  return (
+    <div className="treeShell">
+      <label className="treeSearch">
+        <Search />
+        <input
+          type="search"
+          value={query}
+          aria-label="Find model node"
+          placeholder="Find name or tag"
+          onChange={(e) => search(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'Escape') search('')
+          }}
+        />
+      </label>
+      <div
+        ref={tree}
+        className="cadTree"
+        role="tree"
+        aria-multiselectable="true"
+        aria-label="Model structure"
+      >
+        {branch(null, 0)}
+        {!visible.length && <p>No matching model nodes</p>}
+      </div>
+      {drag && (
+        <div className="dropHint" role="status">
+          {drop?.error ||
+            'Move ' +
+              drag.label +
+              ' ' +
+              (drop
+                ? drop.side + ' ' + nodes.find((n) => n.node === drop.anchor)?.label + ' in build order'
+                : 'within the sequence')}
+        </div>
+      )}
+    </div>
+  )
+}

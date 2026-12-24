@@ -44,6 +44,12 @@ class Export(OwnerRead):
     base: Revision
 
 
+class Original(OwnerRead):
+    op: Literal["original-cad"]
+    base: Revision
+    node: Id
+
+
 class Help(OwnerRead):
     op: Literal["help"]
     base: Revision
@@ -193,7 +199,7 @@ class Host(ThreadingMixIn, local.Loopback):
     def owner_command(self, data):
         require(isinstance(data, dict), "malformed")
         op = data.get("op")
-        if op not in ("scene", "export", "preferences", "help"):
+        if op not in ("scene", "export", "preferences", "help", "original-cad"):
             return self.service.execute(data)
         require(data.get("project") == self.service.project, "forbidden")
         try:
@@ -201,6 +207,9 @@ class Host(ThreadingMixIn, local.Loopback):
                 return render_data(self.service, Scene.model_validate(data))
             if op == "help":
                 return reference(self.service, Help.model_validate(data))
+            if op == "original-cad":
+                request = Original.model_validate(data)
+                return self.service.original_cad(request.project, request.base, request.node)
             if op == "export":
                 request = Export.model_validate(data)
                 with tempfile.TemporaryDirectory() as tmp:
@@ -257,6 +266,7 @@ def files():
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("workspace", type=Path)
+    parser.add_argument("--cad", action="store_true")
     parser.add_argument("--import-copy", type=Path)
     parser.add_argument("--forward-port", type=int, default=0)
     parser.add_argument('--client-port', type=int, default=0)
@@ -270,7 +280,7 @@ def main():
     elif args.workspace.exists():
         service = Service(args.workspace)
     else:
-        service = Service.create(args.workspace)
+        service = Service.blank(args.workspace) if args.cad else Service.create(args.workspace)
     with service, Host(service, files(), args.forward_port, args.client_port) as host:
         thread = threading.Thread(target=host.serve_forever, daemon=True)
         thread.start()

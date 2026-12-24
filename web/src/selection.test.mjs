@@ -38,3 +38,50 @@ test('top-left CSS coordinates agree at both scales and in perspective', () => {
     assert.ok(projectPoints(p, camera, 2).every((x, i) => Math.abs(uv[i] - x) < 1e-9))
   }
 })
+
+import { candidates, detailHits, parseIds } from './selection.ts'
+test('bounded typed ID sets reject unsupported tokens and missing IDs', () => {
+  assert.deepEqual(parseIds('1, 3-4 3', [1, 3, 4]), [1, 3, 4])
+  for (const input of ['2', '4-2', '1-999999999', '-3', '0', 'a'])
+    assert.throws(() => parseIds(input, [1, 3, 4]))
+})
+test('through candidates are ordered front to back and grouped by native face', () => {
+  const xyz = Float64Array.from([-1, -1, 0, 1, -1, 0, 0, 1, 0, -1, -1, 1, 1, -1, 1, 0, 1, 1])
+  for (const parallel of [true, false]) {
+    const camera = { position: [0, 0, 2], target: [0, 0, 0], up: [0, 1, 0], scale: 2, angle: 90, parallel }
+    const uv = projectPoints(xyz, camera, 1)
+    assert.deepEqual(
+      candidates(uv, xyz, [0, 1, 2, 3, 4, 5, 3, 4, 5], [7, 43, 43], camera, [0.5, 0.5]),
+      [43, 7],
+    )
+  }
+})
+test('a projected edge or vertex returns its own ID, including crossing box selection', () => {
+  const uv = Float64Array.from([0, 0, 0.5, 0.5, 1, 1])
+  const hits = (points, q) => detailHits(uv, [0, 1, 1, 2], [4, 4], 3, points, q, 600, 600)
+  assert.deepEqual(hits(true, { point: [0.5, 0.503] }), [2])
+  assert.deepEqual(hits(false, { point: [0.25, 0.25] }), [4])
+  assert.deepEqual(hits(false, { box: [0.3, 0.2, 0.2, 0.3] }), [4])
+  assert.deepEqual(hits(false, { box: [0.2, 0.2, 0.3, 0.3] }), [])
+  assert.deepEqual(hits(false, { box: [0.3, 0.6, 0.2, 0.7] }), [])
+})
+
+test('crossing a projected segment requires touching the line', () => {
+  const uv = new Float64Array([0, 0, 1, 1])
+  const hit = (box) => boxHits(uv, new Int32Array([0, 1, 1]), new Int32Array([8]), box)
+  assert.deepEqual(hit([0.9, 0.1, 0.7, 0.2]), [])
+  assert.deepEqual(hit([0.6, 0.4, 0.45, 0.55]), [8])
+})
+
+test('a window must contain all faces and all bodies in a compound', async () => {
+  const { collectGroups } = await import('./selection.ts')
+  const domains = [
+    { number: 1, down: [1, 2, 3] },
+    { number: 2, down: [3, 4, 5] },
+  ]
+  const objects = [{ number: 1, down: [1, 2] }]
+  assert.deepEqual(collectGroups([5, 4, 3], domains, false), [2, 1])
+  assert.deepEqual(collectGroups([5, 4, 3], domains, true), [2])
+  assert.deepEqual(collectGroups([2], objects, true), [])
+  assert.deepEqual(collectGroups([2, 1], objects, true), [1])
+})

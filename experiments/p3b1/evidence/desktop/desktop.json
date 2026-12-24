@@ -1,0 +1,45 @@
+{
+  "remote": true,
+  "initial": {
+    "left": 0,
+    "top": 32,
+    "width": 1920,
+    "height": 1008,
+    "windowState": "maximized",
+    "chrome": 0,
+    "widthInset": 0,
+    "dpr": 1
+  },
+  "workbenchInset": 0,
+  "auth": "No password field during pairing. Reload acquired a fresh session at the bare origin.",
+  "restore": {
+    "left": 90,
+    "top": 70,
+    "width": 1100,
+    "height": 740,
+    "windowState": "normal",
+    "chrome": 0,
+    "widthInset": 0,
+    "dpr": 1
+  },
+  "recover": {
+    "left": 0,
+    "top": 32,
+    "width": 1920,
+    "height": 1008,
+    "windowState": "maximized",
+    "chrome": 0,
+    "widthInset": 0,
+    "dpr": 1
+  },
+  "browser": {
+    "left": 0,
+    "top": 0,
+    "width": 1920,
+    "height": 1040,
+    "windowState": "maximized",
+    "chrome": 43,
+    "widthInset": -44,
+    "dpr": 1
+  }
+}

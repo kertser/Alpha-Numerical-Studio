@@ -1,0 +1,1434 @@
+.cad .menu {
+  flex-wrap: wrap;
+  overflow: visible;
+  flex-shrink: 0;
+}
+.cad .top {
+  flex-wrap: wrap;
+  padding-block: var(--gap-sm);
+}
+.cadTree {
+  overflow: auto;
+  padding: 10px 4px;
+}
+.cadTree button {
+  justify-content: flex-start;
+  width: 100%;
+  font-weight: 500;
+  min-height: 30px;
+  gap: var(--gap);
+}
+.cadTree span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.cadTree small {
+  margin-left: auto;
+  font: 11px monospace;
+  color: var(--muted);
+}
+.cadTree svg {
+  color: #577495;
+}
+.cadTree [aria-pressed='true'],
+.cadChips [aria-pressed='true'] {
+  background: var(--tint);
+  color: var(--teal);
+  font-weight: 650;
+}
+.cadTree [aria-pressed='true'] svg {
+  color: var(--teal);
+}
+.cadStart {
+  margin: auto;
+  text-align: center;
+  max-width: 350px;
+  color: var(--muted);
+}
+.cadStart > .pad h3 {
+  display: none;
+}
+.cadStart > .pad .row {
+  justify-content: center;
+}
+.cadStart > svg {
+  width: 55px;
+  height: 55px;
+  color: var(--teal);
+}
+.cadTitle {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  background: var(--light);
+  border-bottom: 1px solid var(--line);
+  padding: 12px;
+  gap: 5px;
+  overflow-wrap: anywhere;
+}
+.cad .row {
+  gap: 5px;
+  margin-bottom: 6px;
+}
+.cadPalette {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(118px, 1fr));
+  gap: var(--gap-sm);
+  margin: 8px 0 14px;
+}
+.cadPalette button {
+  justify-content: flex-start;
+  white-space: normal;
+  text-align: left;
+}
+.cadPalette svg {
+  color: var(--teal);
+  width: 13px;
+}
+.cad .pad input:not([type='checkbox']),
+.cad .pad select {
+  min-width: 0;
+  max-width: 100%;
+}
+.cad .inspect input:not([type='checkbox']),
+.cad .inspect select {
+  width: 100%;
+}
+.cad .inspect textarea {
+  width: 100%;
+  display: block;
+  border: 1px solid #acbdcf;
+  border-radius: var(--radius-sm);
+  padding: 8px;
+  line-height: 1.6;
+  margin: 10px 0;
+}
+.cadField {
+  display: grid;
+  grid-template-columns: minmax(80px, 1fr) minmax(90px, 1.2fr);
+  margin: 6px 0;
+  gap: 6px;
+  align-items: center;
+}
+.cadField h4,
+.cadField button,
+.cadField small,
+.cadObjects,
+.cadField input[type='file'] {
+  grid-column: 1/-1;
+}
+.cadObjects label,
+.cadMeasure small {
+  display: block;
+}
+.cadField input[type='checkbox'] {
+  justify-self: start;
+}
+.cadForm h4 {
+  margin: 9px 0 2px;
+  color: var(--muted);
+}
+.cadApply {
+  position: sticky;
+  bottom: 0;
+  padding: 10px 0;
+  background: var(--paper);
+  border-top: 1px solid var(--line);
+}
+.cadActions button svg {
+  flex: none;
+}
+.cad .cadActions button:only-child {
+  font-size: var(--small);
+  gap: 6px;
+}
+.cad .commandMenu button,
+.cad .cadChips button,
+.cad .cadForm button {
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.cadSelect {
+  border: 0;
+  padding: 6px 0;
+  margin: 0;
+  min-width: 0;
+}
+.cadChips {
+  display: flex;
+  gap: var(--gap-sm);
+  flex-wrap: wrap;
+  margin: 6px 0;
+  max-height: 124px;
+  overflow: auto;
+}
+.cadMeasure {
+  margin: 5px 0;
+}
+.cadMeasure span {
+  margin-left: 8px;
+  color: var(--teal);
+}
+.cad footer {
+  gap: 16px;
+}
+.cad .top select {
+  background: #253c56;
+  color: white;
+  border-color: #49617a;
+}
+.cad .data td {
+  white-space: normal;
+  overflow-wrap: normal;
+}
+
+.cadHint {
+  display: inline-block;
+  margin-top: 6px;
+  padding: 4px 8px;
+  background: #16364b;
+  color: white;
+  border-radius: var(--radius-sm);
+  font-size: var(--small);
+  text-shadow: none;
+}
+
+/* Keep command surfaces outside the docking geometry. */
+.mainCommands {
+  display: flex;
+  align-items: center;
+  gap: 1px;
+}
+.cad .top .mainCommands button {
+  font-size: var(--body);
+  padding: 5px 9px;
+}
+.cad .menu [data-command='all'] {
+  background: var(--teal);
+  color: white;
+}
+.cad .menu [data-command='all'] svg {
+  color: white !important;
+}
+.cad .menu [data-command='cancel'] {
+  background: var(--danger-bg);
+  color: var(--danger-ink);
+}
+.cad .menu select {
+  background: #f1f6fa;
+  border-color: #dce5ed;
+  color: #314c68;
+}
+.commandShade {
+  position: fixed;
+  inset: 0;
+  z-index: 500;
+}
+.commandShade.dim,
+.parameterSheet::backdrop {
+  background: #13294440;
+}
+.commandMenu,
+.parameterSheet {
+  color: var(--ink);
+  border: 1px solid #bfccda;
+  background: var(--paper);
+  border-radius: 10px;
+  box-shadow: 0 12px 48px #071c3940;
+  overflow: hidden;
+}
+.commandMenu {
+  position: absolute;
+  max-width: 97vw;
+  max-height: min(450px, 94vh);
+  display: flex;
+  flex-direction: column;
+}
+.commandMenu header,
+.parameterSheet header {
+  display: flex;
+  gap: var(--gap);
+  align-items: center;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--line);
+  background: var(--light);
+}
+.commandMenu input {
+  width: 100%;
+  border: none;
+  background: transparent;
+}
+.commandMenu [role='listbox'] {
+  padding: 5px;
+  overflow: auto;
+}
+.commandMenu h4,
+.cadPalette h4 {
+  font-size: var(--micro);
+  letter-spacing: 0.055em;
+  text-transform: uppercase;
+  font-weight: 650;
+  color: #506986;
+  margin: 10px 9px 4px;
+}
+.commandMenu button {
+  width: 100%;
+  text-align: left;
+  justify-content: flex-start;
+  gap: 10px;
+  min-height: 32px;
+  white-space: normal;
+}
+.commandMenu button[aria-selected='true'] {
+  background: var(--tint);
+  color: var(--teal);
+}
+.commandMenu svg {
+  color: #315c83;
+}
+.commandMenu kbd {
+  margin-left: auto;
+  color: var(--muted);
+}
+.cad .cadPalette {
+  display: block;
+}
+.cadPalette section > div {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(133px, 1fr));
+  gap: var(--gap-sm);
+}
+.cadPalette section h4 {
+  margin: 15px 0 6px;
+}
+.cadPalette button {
+  border-color: #d9e3ed;
+  gap: 9px;
+  min-height: 37px;
+  font-size: var(--body);
+}
+.cadPalette button:hover {
+  background: #e9f8f5;
+  border-color: #66b5ac;
+}
+.cadPalette svg {
+  width: 18px;
+  height: 18px;
+}
+.modelRow {
+  display: flex;
+  align-items: center;
+  border-radius: var(--radius);
+}
+.modelRow[data-active='true'] {
+  background: var(--tint);
+}
+.modelRow > i,
+.modelRow > button[aria-label] {
+  flex: 0 0 20px;
+  width: 20px;
+  padding: 0 2px;
+}
+.modelRow > button[data-tag] {
+  min-width: 0;
+  flex: 1;
+  padding: 4px;
+  overflow: hidden;
+}
+.modelRow > button[data-tag] small {
+  flex-shrink: 0;
+}
+.modelRow.Tool,
+.operandBox.tools {
+  --tone: var(--tool-ink);
+  --wash: var(--tool-bg);
+}
+.modelRow.Base,
+.modelRow.Input,
+.operandBox.input {
+  --tone: var(--input-ink);
+  --wash: var(--input-bg);
+}
+.modelRow:is(.Tool, .Input, .Base) {
+  background: var(--wash);
+}
+.modelRow:is(.Tool, .Input, .Base) small {
+  font-weight: bold;
+  color: var(--tone);
+}
+.cad .cadField.operandBox {
+  display: block;
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--tone);
+  border-radius: 6px;
+  padding: 10px;
+  margin-block: 10px;
+}
+.operandBox > label,
+.operandBox button[aria-pressed] {
+  color: var(--tone);
+  font-weight: 650;
+}
+.operandBox button[aria-pressed] {
+  background: var(--wash);
+  gap: 6px;
+  margin: 6px 0;
+}
+.operandBox button[aria-pressed='true'] {
+  border-color: var(--tone);
+}
+.assigned {
+  display: flex;
+  align-items: center;
+  padding: 2px 4px;
+  border-radius: var(--radius-sm);
+  background: var(--wash);
+  margin-bottom: 4px;
+  color: var(--tone);
+}
+.assigned b {
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+.assigned button {
+  color: inherit;
+  font-size: var(--small);
+  padding: 2px 4px;
+}
+.cadObjects label {
+  padding-block: 4px;
+  cursor: pointer;
+}
+.operandNote {
+  color: #375875;
+  background: var(--light);
+  border-radius: var(--radius);
+  padding: 9px;
+}
+.operandNote button {
+  color: var(--teal);
+  font-weight: bold;
+}
+.formula {
+  position: relative;
+  min-width: 0;
+}
+.formula input {
+  padding-right: 31px;
+  width: 100%;
+}
+.formula .fx {
+  position: absolute;
+  right: 2px;
+  top: 1px;
+  color: #256283;
+  min-height: 26px;
+  padding: 0 6px;
+  font-size: var(--body);
+  font-style: italic;
+}
+.formula > .computed,
+.invalid {
+  display: block;
+  font-size: var(--small);
+  margin-top: 2px;
+  white-space: normal;
+}
+.formula > .computed {
+  color: var(--teal);
+}
+.invalid {
+  color: #a33c21;
+}
+.formula input[aria-invalid='true'] {
+  border-color: #c65538;
+  background: #fffbf9;
+}
+.symbols {
+  position: absolute;
+  z-index: 15;
+  right: 0;
+  top: 30px;
+  width: max(100%, 205px);
+  max-height: 185px;
+  overflow: auto;
+  padding: 4px;
+  border: 1px solid #c2d2df;
+  border-radius: 6px;
+  background: var(--paper);
+  box-shadow: 0 6px 22px #0c223529;
+}
+.symbols [role='option'] {
+  padding: 6px 8px;
+  border-radius: var(--radius-sm);
+  display: grid;
+  grid-template-columns: 1fr auto;
+  cursor: pointer;
+  gap: 2px 6px;
+  text-align: left;
+}
+.symbols [role='option']:hover,
+.symbols [aria-selected='true'] {
+  background: var(--tint);
+}
+.symbols b {
+  color: var(--teal);
+  overflow-wrap: anywhere;
+}
+.symbols span,
+.symbols small {
+  font-size: var(--small);
+  color: #48617c;
+}
+.symbols small {
+  grid-column: 1/-1;
+  white-space: normal;
+}
+.parameterSheet {
+  padding: 0;
+  width: min(1000px, 94vw);
+  max-height: 90vh;
+}
+.parameterSheet header {
+  justify-content: space-between;
+  padding: 18px 22px;
+}
+.parameterSheet header span {
+  font-size: var(--small);
+  color: var(--muted);
+}
+.parameterSheet fieldset {
+  padding: 14px 18px 4px;
+  margin: 0;
+  border: none;
+  min-width: 0;
+}
+.parameterSheet .paramGrid {
+  max-height: 54vh;
+  min-height: min(300px, 40vh);
+  overflow: auto;
+  margin: 12px 0;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+.paramGrid table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  min-width: 820px;
+}
+.paramGrid td,
+.paramGrid th {
+  text-align: left;
+  padding: 6px 8px;
+  vertical-align: top;
+  border-bottom: 1px solid var(--line);
+  color: var(--ink);
+}
+.paramGrid th {
+  position: sticky;
+  top: 0;
+  background: #ebf2f7;
+  color: #3e5872;
+  z-index: 1;
+}
+.paramGrid th:nth-child(1) {
+  width: 16%;
+}
+.paramGrid th:nth-child(2),
+.paramGrid th:nth-child(5) {
+  width: 25%;
+}
+.paramGrid td:nth-child(3),
+.paramGrid td:nth-child(4) {
+  padding-top: 12px;
+  text-align: right;
+  color: var(--teal);
+}
+.paramGrid td:last-child {
+  white-space: nowrap;
+}
+.paramGrid td button {
+  padding-inline: 4px;
+}
+.paramGrid input {
+  border-color: #dae4ed;
+  width: 100%;
+  min-width: 0;
+}
+.paramGrid tr:focus-within {
+  background: #f4fafb;
+}
+.paramGrid tr:focus-within input:focus {
+  border-color: var(--teal);
+}
+.paramGrid .symbols {
+  left: 0;
+  right: auto;
+}
+.sheetActions {
+  padding: 8px 0;
+  color: var(--muted);
+}
+.parameterSheet textarea {
+  width: 100%;
+  padding: 12px;
+  border: 1px solid var(--line);
+  font: 14px/1.6 monospace;
+}
+.cadToast {
+  position: fixed;
+  z-index: 300;
+  bottom: 42px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  border-radius: 7px;
+  box-shadow: 0 6px 32px #16304730;
+  background: #fff9ee;
+  border: 1px solid #ecc489;
+  padding: 9px 14px;
+  max-width: min(720px, 90vw);
+  overflow-wrap: anywhere;
+}
+.cadToast button {
+  color: #853a17;
+}
+.cad footer.outdated {
+  background: #fff4d9;
+  color: #764308;
+}
+.cad footer.building {
+  box-shadow: inset 0 2px #21a196;
+}
+.cad footer.building span:nth-child(2)::before {
+  content: '';
+  display: inline-block;
+  margin-right: 8px;
+  border-radius: 50%;
+  height: 9px;
+  width: 9px;
+  background: #12b69d;
+  animation: pulseBuild 1.1s alternate infinite;
+}
+@keyframes pulseBuild {
+  to {
+    opacity: 0.25;
+  }
+}
+@media (max-width: 1350px) {
+  .cad .top .brand span {
+    display: none;
+  }
+  .cad .top {
+    gap: 7px;
+  }
+  .mainCommands button {
+    padding: 4px;
+  }
+}
+.cadInputs {
+  min-width: 0;
+  border: 0;
+  padding: 0;
+  margin: 0;
+}
+.symbols.above {
+  top: auto;
+  bottom: 100%;
+}
+.commandMenu.split {
+  max-height: min(588px, 94vh);
+}
+.commandMenu.split [role='listbox'] {
+  display: grid;
+  grid-template-columns: 220px 1fr;
+  gap: 5px;
+  overflow: hidden;
+}
+.commandMenu.split [role='listbox'] > div {
+  overflow: auto;
+  min-width: 0;
+}
+.commandMenu.split [role='listbox'] > div + div {
+  border-left: 1px solid var(--line);
+  padding-left: 6px;
+}
+.commandMenu.split [role='listbox'] > div + div section {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.commandMenu.split [role='listbox'] > div + div h4 {
+  grid-column: 1 / -1;
+}
+.commandMenu.split [role='listbox'] > div + div button {
+  gap: 6px;
+  font-size: var(--body);
+}
+.commandMenu.split [role='listbox'] > div + div svg {
+  color: var(--teal);
+}
+/* Inspection surfaces respond to the dock, including floating and split panels. */
+.cad .body.inspect,
+.cad .body.tree,
+.cad .body.view {
+  container-type: inline-size;
+}
+.cad .panelbar {
+  container-type: inline-size;
+}
+@container (max-width:350px) {
+  .cad .tabs button {
+    font-size: var(--small);
+    padding-inline: 6px;
+  }
+}
+.cad .tabs button {
+  flex: none;
+  white-space: nowrap;
+}
+.cad .body {
+  scrollbar-gutter: auto;
+}
+.cadTitle {
+  background: var(--paper);
+  padding: 14px 15px 12px;
+  border: 0;
+  align-items: baseline;
+}
+.cadTitle strong {
+  font-size: 16px;
+  letter-spacing: -0.25px;
+}
+.cadTitle small {
+  color: #52708c;
+  overflow-wrap: anywhere;
+}
+.cadForm > .pad {
+  padding: 0 14px 16px;
+}
+.cadForm #renameFeature {
+  margin-bottom: 4px;
+  border-top: 1px solid #e3e9ef;
+  padding: 8px 0;
+  font-size: var(--small);
+  color: #426181;
+}
+.cadForm #renameFeature summary {
+  margin-bottom: 0;
+  cursor: pointer;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+.cadForm #renameFeature[open] summary {
+  margin-bottom: 6px;
+}
+.cadForm .cadActions {
+  gap: 2px;
+  padding: 0 0 8px;
+  margin: 0;
+  flex-wrap: wrap;
+}
+.cadForm .cadActions button {
+  flex: 1 0 31px;
+  padding: 4px;
+  min-height: 29px;
+  font-size: 0;
+  gap: 0;
+  background: #f3f6fa;
+  border-color: transparent;
+  color: #355373;
+}
+.cadForm .cadActions :is(button:hover, button:focus-visible) {
+  background: var(--hover);
+  color: var(--blue);
+}
+.cadForm .cadActions [data-command='delete'] {
+  color: #a64030;
+}
+.cadForm .cadActions [data-command='delete']:hover {
+  background: #fceee9;
+}
+.cadInputs .propertyGroup {
+  border-top: 1px solid #dce5ed;
+  padding: 0 0 8px;
+}
+.cad .propertySection {
+  border: 0;
+  display: flex;
+  width: 100%;
+  justify-content: flex-start;
+  background: transparent;
+  padding: 6px 0;
+  color: #244162;
+  font-weight: 650;
+  text-align: left;
+  border-radius: 0;
+}
+.cad .propertySection svg {
+  width: 14px;
+  height: 14px;
+  color: #5c7794;
+}
+.propertySection[aria-expanded='false'] svg {
+  transform: rotate(-90deg);
+}
+.cadField {
+  grid-template-columns: minmax(76px, 39%) minmax(0, 1fr);
+  margin: 0 0 5px;
+  gap: 4px 10px;
+  align-items: start;
+}
+.cadField > label {
+  font-size: 12.5px;
+  line-height: 18px;
+  overflow-wrap: anywhere;
+  display: flex;
+  justify-content: space-between;
+  gap: var(--gap-sm);
+  padding-top: 6px;
+  color: #354d66;
+}
+.cadField > label small:not(:empty) {
+  font-size: var(--micro);
+  color: #506b86;
+  font-weight: 550;
+}
+.cadField input[type='checkbox'] {
+  margin-top: 8px;
+  accent-color: var(--teal);
+}
+.cadField input:not([type='checkbox']),
+.cadField > select,
+.parameterSheet input:not([type='file']) {
+  height: 31px;
+  padding-block: 4px;
+  font-variant-numeric: tabular-nums;
+  background-color: #fbfcfe;
+  border-color: #cdd9e6;
+}
+.cadField .formula input {
+  font:
+    13px/1.45 'Cascadia Mono',
+    Consolas,
+    monospace;
+}
+.cadField input:not([type='checkbox']):focus,
+.cadField select:focus,
+.parameterSheet input:focus {
+  background: var(--paper);
+  border-color: var(--teal);
+}
+.cadField .formula .fx {
+  border: none;
+  background: transparent;
+  padding: 3px 6px;
+  color: #426a8f;
+}
+.cadField .formula .fx:hover {
+  background: #e3ecf5;
+}
+.cadField .formula > .computed {
+  font-size: 11.5px;
+  padding-left: 3px;
+  margin-top: 2px;
+  overflow-wrap: anywhere;
+}
+.cadField .formula {
+  min-height: 31px;
+}
+.cadField > small {
+  overflow-wrap: anywhere;
+}
+.cadField .cadObjects {
+  max-height: 240px;
+  scrollbar-width: thin;
+}
+.cadField.operandBox > label {
+  padding: 0 0 4px;
+}
+.cadApply {
+  margin: 0;
+  padding: 10px 0 9px;
+  z-index: 3;
+}
+.cadApply .primary {
+  padding-inline: 14px;
+}
+.cadForm h4 {
+  font-size: var(--small);
+  letter-spacing: 0.02em;
+  color: var(--heading);
+}
+.cadForm .pad > button {
+  overflow-wrap: anywhere;
+}
+.cad .toolbar .levelFilter {
+  color: var(--teal);
+  background: #eff9f8;
+  border-color: #cae5e2;
+  min-width: 86px;
+}
+.treeShell {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  height: 100%;
+}
+.treeSearch {
+  display: flex;
+  align-items: center;
+  gap: var(--gap);
+  margin: 10px 10px 4px;
+  padding: 0 9px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: #f6f8fb;
+  color: #6c829b;
+}
+.treeSearch input {
+  min-width: 0;
+  width: 100%;
+  padding: 6px 0;
+  border: none;
+  background: transparent;
+  font-size: var(--small);
+  outline: none;
+}
+.treeSearch:focus-within {
+  border-color: var(--teal);
+  background: var(--paper);
+  box-shadow: 0 0 0 2px #00746817;
+}
+.treeSearch svg {
+  width: 14px;
+}
+.cadTree {
+  padding: 4px 6px 15px;
+  scrollbar-width: thin;
+}
+.modelRow {
+  position: relative;
+}
+.modelRow:hover {
+  background: #eef4fa;
+}
+.modelRow[data-linked='true'] {
+  box-shadow: inset 3px 0 #0587b4;
+  background: #e2f4fc;
+}
+.modelRow button[data-tag] {
+  min-height: 31px;
+  gap: 6px;
+  font-size: 12.5px;
+}
+.modelRow button[data-tag] span {
+  white-space: nowrap;
+}
+.modelRow .gripIcon {
+  display: none;
+}
+.modelRow:hover .gripIcon {
+  display: inline;
+  order: -1;
+  cursor: grab;
+  width: 12px;
+  margin-left: -13px;
+  color: #7388a3;
+}
+.modelRow .failedIcon {
+  color: #bb4428;
+}
+.modelRow .builtIcon {
+  color: var(--teal);
+  width: 13px;
+}
+.modelRow .treeEye {
+  width: 23px;
+  flex: none;
+  padding: 0 3px;
+  opacity: 0.7;
+}
+.modelRow .treeEye:hover {
+  opacity: 1;
+}
+.modelRow[data-drop]::after {
+  content: '';
+  position: absolute;
+  inset-inline: 10px 6px;
+  height: 2px;
+  background: var(--teal);
+  pointer-events: none;
+  z-index: 1;
+}
+.modelRow[data-drop='before']::after {
+  top: -1px;
+}
+.modelRow[data-drop='after']::after {
+  bottom: -1px;
+}
+.modelRow[data-drop='invalid'] {
+  background: #fae9e4;
+  color: #9a3d27;
+}
+.modelRow[data-drop='invalid']::after {
+  display: none;
+}
+.dropHint {
+  margin-top: auto;
+  padding: 9px 12px;
+  color: #345779;
+  background: #edf3f9;
+  border-top: 1px solid var(--line);
+}
+.engineeringDialog {
+  color: var(--ink);
+  width: min(420px, 92vw);
+  padding: 22px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  box-shadow: 0 16px 48px #0f283247;
+  overflow-wrap: anywhere;
+}
+.engineeringDialog::backdrop {
+  background: #14294255;
+}
+.engineeringDialog header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 18px;
+}
+.engineeringDialog header > svg {
+  width: 21px;
+  height: 21px;
+  color: #ae5229;
+}
+.engineeringDialog header button {
+  margin-left: auto;
+}
+.engineeringDialog h2 {
+  font-size: 17px;
+  margin: 0;
+}
+.engineeringDialog .hint {
+  color: #526d86;
+  padding: 10px 0 16px;
+  border-bottom: 1px solid var(--line);
+}
+.engineeringDialog .row {
+  justify-content: flex-end;
+  gap: 10px;
+}
+.engineeringDialog .danger {
+  background: #aa392d;
+  color: white;
+  padding: 6px 12px;
+}
+.engineeringDialog .danger:hover {
+  background: #902c24;
+  color: white;
+}
+.cad .taskStrip {
+  font-size: var(--small);
+  min-width: 0;
+  min-height: 22px;
+  gap: 10px;
+  color: inherit;
+  padding: 0 5px;
+  display: inline-flex;
+  line-height: 1.25;
+}
+.taskStrip svg {
+  width: 14px;
+  height: 14px;
+  animation: spinTask 1.25s linear infinite;
+}
+@keyframes spinTask {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.taskStrip span {
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.taskStrip time,
+.taskStrip b {
+  white-space: nowrap;
+}
+.taskStrip progress {
+  height: 6px;
+  width: 98px;
+  accent-color: #21b9a4;
+}
+.cad .taskSummary {
+  display: none;
+}
+.cad .messages .taskStrip {
+  color: var(--teal);
+  padding: 8px;
+  max-width: 100%;
+  background: var(--tint);
+}
+.cad .messages p {
+  padding: 6px 3px;
+  border-bottom: 1px solid var(--line);
+  margin: 0;
+  font-size: var(--small);
+}
+@container (max-width: 300px) {
+  .cadField:not(:has(input[type='checkbox'])) {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--gap-sm);
+  }
+  .cadField > label {
+    padding: 0;
+  }
+  .cadTitle {
+    padding-inline: 10px;
+    flex-wrap: wrap;
+  }
+  .cadForm > .pad {
+    padding-inline: 10px;
+  }
+  .modelRow button[data-tag] small:not([data-operand]),
+  .modelRow .gripIcon {
+    display: none;
+  }
+  .modelRow {
+    padding-left: min(var(--indent), 34px) !important;
+  }
+}
+@container (min-width:480px) {
+  .cadField {
+    grid-template-columns: minmax(130px, 32%) minmax(0, 1fr);
+  }
+  .cadForm .cadActions button {
+    flex: 1 0 max-content;
+    font-size: var(--small);
+    gap: 5px;
+  }
+  .cadField .formula {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(84px, 31%);
+    min-height: 32px;
+    align-items: center;
+    gap: 9px;
+  }
+  .cadField .formula > .computed {
+    grid-column: 2;
+    margin-top: 0;
+  }
+  .cadField .formula .fx {
+    right: calc(31% + 11px);
+  }
+  .cadField .formula .symbols {
+    right: calc(31% + 9px);
+    width: 69%;
+  }
+}
+@container (max-width:870px) {
+  .cad .toolbar {
+    padding: 4px 6px;
+    gap: 2px;
+    flex-wrap: wrap;
+  }
+  .cad .toolbar button {
+    padding: 4px;
+  }
+}
+
+.cadStart.building {
+  width: min(340px, 90%);
+}
+.cadStart.building h2 {
+  color: var(--ink);
+  margin-bottom: 6px;
+}
+.cadStart.building p {
+  margin: 0 0 16px;
+  overflow-wrap: anywhere;
+}
+.cadStart.building progress {
+  width: 100%;
+  accent-color: var(--teal);
+  height: 7px;
+}
+.cadStart.building button {
+  margin-top: 12px;
+  color: var(--teal);
+}
+@media (prefers-reduced-motion: reduce) {
+  .taskStrip svg {
+    animation: none;
+  }
+}
+.treeShell > .treeShell {
+  height: auto;
+  flex: 1;
+}
+.treeModes {
+  display: flex;
+  margin: 8px 9px 0;
+  border-radius: 6px;
+  background: #edf2f7;
+  padding: 3px;
+  flex-wrap: wrap;
+}
+.cad .treeModes button {
+  flex: 1;
+  font-size: var(--small);
+  min-height: 25px;
+  padding: 2px 5px;
+  border: 0;
+}
+.cad .treeModes button[aria-pressed='true'] {
+  background: var(--paper);
+  color: #006c66;
+  box-shadow: 0 1px 3px #1a406426;
+  font-weight: 650;
+}
+.treeNote {
+  margin: 5px 12px 0;
+}
+.bodyRow {
+  display: grid;
+  grid-template-columns: 1fr auto;
+}
+.cad .bodyRow button:first-child {
+  justify-content: start;
+  overflow-wrap: anywhere;
+}
+.inspection {
+  position: absolute;
+  right: 10px;
+  top: 10px;
+  max-height: calc(100% - 20px);
+  overflow: auto;
+  z-index: 2;
+  max-width: calc(100% - 20px);
+  font-size: var(--small);
+}
+.lensBar,
+.lensPanel {
+  background: #ffffffef;
+  box-shadow: 0 2px 8px #26426514;
+  border: 1px solid #cddae4;
+  border-radius: 7px;
+  padding: 3px;
+}
+.lensBar {
+  display: flex;
+  margin-left: auto;
+  width: max-content;
+}
+.cad .inspection button {
+  min-height: 26px;
+  padding: 4px 7px;
+  font-size: var(--small);
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+.cad .inspection button[aria-pressed='true'] {
+  background: #d9f4ef;
+  color: #006c66;
+}
+.lensPanel {
+  width: 223px;
+  max-width: 100%;
+  padding: 9px 11px;
+  margin-top: 5px;
+  display: grid;
+  gap: 7px;
+}
+.lensPanel header,
+.lensPanel label,
+.lensPanel .row {
+  display: flex;
+  gap: var(--gap-sm);
+  align-items: center;
+  justify-content: space-between;
+}
+.lensPanel input[type='number'],
+.lensPanel input:not([type]) {
+  width: 105px;
+  min-height: 26px;
+}
+.lensPanel input[type='range'] {
+  width: 100%;
+  cursor: ew-resize;
+}
+.lensPanel summary {
+  cursor: pointer;
+  padding-block: 4px;
+  color: #345675;
+}
+.planeGuide {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  inset: 0;
+  pointer-events: none;
+  fill: #149ca814;
+  stroke: #007780;
+  stroke-width: 1.4px;
+  stroke-dasharray: 6 3;
+}
+.cad .planeHandle {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  cursor: ns-resize;
+  background: #007780;
+  border: 2px solid white;
+  color: white;
+  min-height: 24px;
+  width: 24px;
+  border-radius: 50%;
+  touch-action: none;
+  box-shadow: 0 1px 4px #15385452;
+}
+.cad .axes g {
+  pointer-events: all;
+  cursor: crosshair;
+}
+.cad .axes g:hover circle {
+  fill: #d6eeee;
+  stroke: #006c66;
+}
+.cad .axes {
+  width: 90px;
+  height: 90px;
+}
+.alphaControl {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--gap);
+  font-size: var(--small);
+  color: #456079;
+}
+.bodyRow .alphaControl {
+  margin-left: 10px;
+  margin-bottom: 6px;
+}
+.alphaControl select {
+  min-height: 24px;
+  padding: 2px 6px;
+}
+.metricReadings {
+  border-left: 3px solid #048478;
+  padding-left: 9px;
+  margin-block: 8px;
+  color: #253b56;
+}
+.lensPanel select {
+  min-width: 0;
+  width: 137px;
+  font-size: var(--small);
+}
+.cad .engineeringDialog select {
+  max-width: 100%;
+  margin-bottom: 10px;
+}
+.treeModes select {
+  min-width: 0;
+  flex: 2 1 115px;
+  border: 0;
+  padding-inline: 7px;
+  background: var(--paper);
+  font-weight: 600;
+  color: #245064;
+}
+.cad .treeModes button {
+  flex: 1 0 auto;
+}
+.chosenFeatures {
+  background: #edf6fa;
+  color: #23455c;
+  padding: 8px;
+  border-left: 3px solid var(--teal);
+  margin-bottom: 10px;
+  overflow-wrap: anywhere;
+}
+.chosenFeatures > div {
+  margin: 4px 0;
+}
+.chosenFeatures button {
+  background: var(--paper);
+}
+.cad .bodyRow button {
+  white-space: normal;
+  min-width: 0;
+}
+.cad .bodyRow .alphaControl {
+  grid-column: 1/-1;
+}
+
+.cad .menu .createFeature {
+  background: var(--tint);
+  border-color: #acdad3;
+  color: var(--teal);
+  margin-right: var(--gap-sm);
+  font-weight: 600;
+}
+.cad .menu .createFeature svg {
+  color: currentColor;
+}
+.cad .menu .createFeature:hover:not(:disabled) {
+  background: #c5ebe1;
+}
+.cad .menu [data-command='undo'] {
+  margin-right: var(--gap-sm);
+  border-right-color: var(--line);
+}
+.pendingEdit {
+  padding-left: var(--gap);
+  border-left: 3px solid var(--warning-ink);
+  color: var(--warning-ink);
+}
+.cad .cadApply {
+  flex-wrap: wrap;
+}
+.cad .mainCommands {
+  flex-wrap: wrap;
+}
+.cad .file {
+  overflow-wrap: anywhere;
+}
+.cad .modelRow [draggable='true'] {
+  cursor: grab;
+}
+.cad .modelRow svg[aria-label] {
+  width: 14px;
+}
+.cad .modelRow svg[aria-label='Outdated'] {
+  color: var(--warning-ink);
+}
+.cad .modelRow svg[aria-label='Not built'] {
+  color: var(--muted);
+}
+.cad .inspection {
+  max-height: calc(100% - 20px);
+  overflow: auto;
+}
+.cad .lensPanel label {
+  flex-wrap: wrap;
+}
+.cad .stage .caption {
+  max-width: calc(100% - 190px);
+  overflow-wrap: anywhere;
+}
+@container (max-width: 480px) {
+  .cad .stage .caption {
+    top: 54px;
+    max-width: calc(100% - 32px);
+  }
+  .cad .viewfoot {
+    flex-wrap: wrap;
+  }
+}

@@ -1,7 +1,9 @@
-import { boxHits, projectPoints, eligible } from './selection'
+import { sectionFill, type Fill } from './caps'
+import { clippedCells, side, candidates, detailHits, boxHits, projectPoints, eligible } from './selection'
 import { loadAsync } from '@kitware/vtk-wasm'
-import { palette, readScene } from './scene'
-import type { Style, Gesture, Camera, Frame } from './scene'
+import { readScene } from './scene'
+import { transfer, rgba } from './colors'
+import type { Layer, Style, Gesture, Camera, Frame } from './scene'
 
 // The upstream JS proxy resolves C++ methods at runtime. Keep it behind this worker.
 let session: any, runtime: any, vtk: any, win: any, renderer: any, camera: any, picker: any
@@ -13,9 +15,14 @@ let canvas: OffscreenCanvas,
   glVersion = '',
   windowClass = '',
   draws = 0
+let plane: any
+const transparent = new Map<number, ReturnType<typeof layer>>()
+let scalar: Frame['scalar']
+let opaqueCount = 0
 let main: any,
   edges: any,
   mark: any,
+  cutter: any,
   points: any,
   owned: any[] = []
 let scene: Awaited<ReturnType<typeof readScene>> | undefined
@@ -26,6 +33,24 @@ let style: Style,
 function fail(reason: unknown) {
   lost = true
   self.postMessage({ error: String(reason) })
+}
+function layer(pickable: boolean, ...color: number[]) {
+  const actor = vtk.vtkActor(),
+    mapper = vtk.vtkPolyDataMapper(),
+    prop = actor.getProperty()
+  actor.setMapper(mapper)
+  actor.setPickable(+pickable)
+  prop.setColor(...color)
+  prop.setLighting(false)
+  mapper.setScalarVisibility(0)
+  renderer.addActor(actor)
+  actor.setVisibility(0)
+  return { actor, mapper, prop }
+}
+function setTable(lut: any, stops: ReturnType<typeof transfer>['stops']) {
+  const table = session.typedArrayInterface.toVTKAoSArray(rgba(stops), 4, 'RGBA')
+  lut.setTable(table)
+  table.$delete()
 }
 async function init(target: OffscreenCanvas) {
   const start = performance.now()
@@ -50,32 +75,12 @@ async function init(target: OffscreenCanvas) {
   camera = renderer.getActiveCamera()
   picker = vtk.vtkCellPicker()
   picker.setTolerance(0.00001)
-  function layer(pickable: boolean, ...color: number[]) {
-    const actor = vtk.vtkActor(),
-      mapper = vtk.vtkPolyDataMapper(),
-      prop = actor.getProperty()
-    actor.setMapper(mapper)
-    actor.setPickable(+pickable)
-    prop.setColor(...color)
-    prop.setLighting(false)
-    mapper.setScalarVisibility(0)
-    renderer.addActor(actor)
-    actor.setVisibility(0)
-    return { actor, mapper, prop }
-  }
   main = layer(true, 0.91, 0.56, 0.34)
   edges = layer(false, 0.16, 0.215, 0.29)
   mark = layer(false, 0.04, 0.72, 0.94)
   mark.mapper.setRelativeCoincidentTopologyPolygonOffsetParameters(-3, -3)
-  const lut = vtk.vtkLookupTable(),
-    colors = new Uint8Array(1024 * 4)
-  const rgb = palette.map((p) => [1, 3, 5].map((i) => parseInt(p.slice(i, i + 2), 16)))
-  for (let i = 0; i < 1024; i++) {
-    const t = (i * (rgb.length - 1)) / 1023,
-      k = Math.min(rgb.length - 2, Math.floor(t))
-    colors.set([...rgb[k].map((v, j) => Math.round(v + (rgb[k + 1][j] - v) * (t - k))), 255], i * 4)
-  }
-  lut.setTable(session.typedArrayInterface.toVTKAoSArray(colors, 4, 'RGBA'))
+  const lut = vtk.vtkLookupTable()
+  setTable(lut, transfer('Viridis', undefined, 0, 1).stops)
   main.mapper.setLookupTable(lut)
   main.lut = lut
   // Capability probe before requesting any project arrays.
@@ -105,40 +110,241 @@ function keep(obj: any) {
 function array(v: ArrayBufferView, n = 1, name = '') {
   return keep(session.typedArrayInterface.toVTKAoSArray(v, n, name))
 }
-function poly(indices: Int32Array, n: number) {
+function poly(indices: Int32Array, n: number, coordinates = points) {
   const mesh = keep(vtk.vtkPolyData()),
     cells = keep(vtk.vtkCellArray())
   const offsets = Int32Array.from({ length: indices.length / n + 1 }, (_, i) => i * n)
   if (!cells.setData(array(offsets), array(indices))) throw Error('Invalid VTK cells')
-  mesh.setPoints(points)
-  if (n === 2) mesh.setLines(cells)
+  mesh.setPoints(coordinates)
+  if (n === 1) mesh.setVerts(cells)
+  else if (n === 2) mesh.setLines(cells)
   else mesh.setPolys(cells)
   return mesh
 }
-function load(data: NonNullable<typeof scene>) {
+let curveCount = 0
+let hiddenKey = '',
+  activeFaces: Int32Array,
+  activeLines: Int32Array,
+  activeCurves: Int32Array | undefined,
+  activeTri: Int32Array
+type Surface = NonNullable<typeof scene>
+const contextPoints: any[] = []
+const contextLayers: ReturnType<typeof layer>[] = []
+let surfaces: Surface[] = []
+let contextVisible = false
+async function resolveLayers(packets: { layer: Layer; raw: ArrayBuffer | true }[]) {
+  if (packets.length > 3) throw Error('Too many context layers')
+  const next = await Promise.all(
+    packets.map(async ({ raw, layer }) => {
+      if (raw !== true) return readScene(raw, layer)
+      const previous = surfaces.find(
+        (x) =>
+          x.m.build === layer.build &&
+          x.m.topology === layer.topology &&
+          x.m.project === layer.project &&
+          x.m.revision === layer.revision &&
+          x.m.component === layer.component &&
+          layer.packet === x.m.packet,
+      )
+      if (!previous) throw Error('Stale layer. Rebuild view.')
+      return previous
+    }),
+  )
+  if (
+    next.length > 1 &&
+    (new Set(next.map((x) => x.m.component)).size !== next.length ||
+      next.some(
+        (x) =>
+          !x.m.cad ||
+          x.m.surface !== 'boundary' ||
+          x.m.project !== next[0].m.project ||
+          x.m.revision !== next[0].m.revision,
+      ))
+  )
+    throw Error('Incompatible context')
+  for (const [i, entry] of next.entries()) entry.m.packet = packets[i].layer.packet
+  surfaces = next
+  load(next[0])
+}
+function load(data: Surface) {
   for (const o of owned.reverse()) o.$delete()
   owned = []
   scene = data
+  contextPoints.length = 0
+  for (const a of contextLayers) a.actor.setVisibility(0)
+  for (const [i, other] of surfaces.slice(1).entries()) {
+    if (!contextLayers[i]) {
+      const a = layer(false, ...(i ? [0.39, 0.65, 0.55] : [0.34, 0.56, 0.76]))
+      a.prop.setLighting(true)
+      a.prop.setAmbient(0.36)
+      a.prop.setOpacity(0.62)
+      contextLayers.push(a)
+    }
+    points = keep(vtk.vtkPoints())
+    points.setData(array(other.xyz, 3))
+    contextPoints.push(points)
+  }
+  hiddenKey = ''
+  capKey = 'reload'
+  activeFaces = data.faces
+  opaqueCount = data.tri.length
+  activeTri = data.tri
+  activeLines = data.lines
+  activeCurves = data.curves
   points = keep(vtk.vtkPoints())
   points.setData(array(data.xyz, 3))
   const skin = poly(data.tri, 3)
   if (skin.getNumberOfCells() !== data.m.triangles) throw Error('Triangle count mismatch')
+  scalar = undefined
   if (data.temp) {
     const t = array(data.temp, 1, 'T')
     skin.getPointData().setScalars(t)
     const range = t.getRange(0)
+    scalar = { minimum: range[0], maximum: range[1] }
     main.mapper.setScalarRange(...range)
     main.lut.setTableRange(range)
   }
   main.mapper.setInputData(skin)
-  edges.mapper.setInputData(poly(data.lines, 2))
+  if (data.lines.length) edges.mapper.setInputData(poly(data.lines, 2))
   selection = []
+  if (cutter) cutter.actor.setVisibility(0)
+  style = undefined!
   mark.actor.setVisibility(0)
+}
+// Display-only meshes have no cell-to-boundary mapping or picker registration.
+const caps = new Map<string, ReturnType<typeof layer>>()
+let capKey = '',
+  capState: Frame['cap'],
+  capTriangles: Fill[] = []
+function displayCaps(next: Style) {
+  const p = next.plane
+  const enabled = p && !p.open && next.visible && next.mode !== 'Wire'
+  const key = enabled
+    ? JSON.stringify([p.normal, p.offset, p.flip, next.shells, next.muted, next.edges, next.mode])
+    : ''
+  if (key === capKey) return
+  capKey = key
+  for (const a of caps.values()) a.actor.setVisibility(0)
+  capTriangles = []
+  capState = undefined
+  if (!enabled) return
+  const groups = new Map<string, { color: number[]; alpha: number; parts: Fill[] }>()
+  const areas: number[] = []
+  try {
+    for (const [i, b] of surfaces.entries()) {
+      if (next.muted?.includes(b.m.component!)) continue
+      const shells = next.shells?.[b.m.build!]
+      if (!shells) throw Error('Missing shell membership')
+      for (const part of sectionFill(b.xyz, b.tri, b.faces, shells, p)) {
+        const tone = next.mode === 'Surface' ? 0 : part.domain % 3,
+          k = i + '-' + tone + '-' + part.alpha
+        const color = i
+          ? [0.38, 0.72, 0.78]
+          : [
+              [0.98, 0.78, 0.48],
+              [1, 0.69, 0.34],
+              [0.89, 0.52, 0.26],
+            ][tone]
+        if (!groups.has(k)) groups.set(k, { color, alpha: part.alpha, parts: [] })
+        groups.get(k)!.parts.push(part)
+        if (next.edges && next.mode !== 'Surface') {
+          const rim = 'edge-' + part.alpha
+          if (!groups.has(rim)) groups.set(rim, { color: [0.28, 0.2, 0.17], alpha: part.alpha, parts: [] })
+          groups.get(rim)!.parts.push(part)
+        }
+        areas.push(part.area)
+        if (!i) capTriangles.push(part)
+      }
+    }
+  } catch {
+    capTriangles = []
+    capState = { areas: [], fallback: true }
+    return
+  }
+  for (const [key, { color, alpha, parts }] of groups) {
+    if (!caps.has(key)) caps.set(key, layer(false, ...color))
+    const a = caps.get(key)!,
+      start = owned.length
+    const lines = key.startsWith('edge-')
+    const buffer = lines ? 'contour' : 'xyz'
+    if (!lines) a.mapper.setRelativeCoincidentTopologyPolygonOffsetParameters(1, 1)
+    const coords = new Float64Array(parts.reduce((n, t) => n + t[buffer].length, 0))
+    let at = 0
+    for (const part of parts) {
+      coords.set(part[buffer], at)
+      at += part[buffer].length
+    }
+    const positions = keep(vtk.vtkPoints())
+    positions.setData(array(coords, 3))
+    a.mapper.setInputData(
+      poly(
+        Int32Array.from({ length: at / 3 }, (_, i) => i),
+        lines ? 2 : 3,
+        positions,
+      ),
+    )
+    a.prop.setOpacity(alpha / 100)
+    a.actor.setVisibility(1)
+    for (const o of owned.splice(start).reverse()) o.$delete()
+  }
+  capState = { areas, fallback: false }
 }
 function display(next: Style, selected: number[]) {
   if (!scene) return
+  const key = JSON.stringify([next.hidden, next.invisibleCurves, next.opacity])
+  const visibilityChanged = scene.m.cad && key !== hiddenKey
+  if (!style || visibilityChanged) for (const a of transparent.values()) a.actor.setVisibility(0)
+  if (visibilityChanged) {
+    hiddenKey = key
+    const excluded = new Set(next.hidden)
+    activeFaces = excluded.size ? scene.faces.filter((id) => !excluded.has(id)) : scene.faces
+    activeTri = excluded.size
+      ? scene.tri.filter((_, i) => !excluded.has(scene!.faces[Math.floor(i / 3)]))
+      : scene.tri
+    const start = owned.length
+    // Empty vtkCellArrays must never be uploaded. Keep the last input dormant.
+    const alpha = next.opacity || {}
+    const opaque = !next.opacity
+      ? activeTri
+      : activeTri.filter((_, i) => !alpha[activeFaces[Math.floor(i / 3)]])
+    opaqueCount = opaque.length
+    if (opaqueCount) main.mapper.setInputData(poly(opaque, 3))
+    // Bounded opacity bins share the original VTK point buffer.
+    for (const value of new Set(Object.values(alpha))) {
+      if (![20, 40, 60, 80].includes(value)) throw Error('Unsupported opacity')
+      const cells = activeTri.filter((_, i) => alpha[activeFaces[Math.floor(i / 3)]] === value)
+      if (!cells.length) continue
+      if (!transparent.has(value)) {
+        const a = layer(false, 0.96, 0.61, 0.37)
+        a.prop.setLighting(true)
+        a.prop.setAmbient(0.28)
+        a.prop.setOpacity(value / 100)
+        transparent.set(value, a)
+      }
+      const a = transparent.get(value)!
+      a.mapper.setInputData(poly(cells, 3))
+      a.actor.setVisibility(1)
+    }
+    const absent = new Set(next.invisibleCurves)
+    activeCurves = absent.size ? scene.curves!.filter((id) => !absent.has(id)) : scene.curves!
+    curveCount = new Set(activeCurves).size
+    activeLines = absent.size
+      ? scene.lines.filter((_, i) => !absent.has(scene!.curves![i >> 1]))
+      : scene.lines
+    if (activeLines.length) edges.mapper.setInputData(poly(activeLines, 2))
+    for (const obj of owned.splice(start).reverse()) obj.$delete()
+  }
   const field = next.mode === 'Temperature' && !!scene.temp
-  main.actor.setVisibility(+next.visible)
+  if (
+    field &&
+    scalar &&
+    (style?.mode !== next.mode || style?.palette !== next.palette || style?.centerK !== next.centerK)
+  ) {
+    const { minimum, maximum } = scalar
+    scalar = { minimum, maximum, palette: next.palette, center: next.centerK }
+    setTable(main.lut, transfer(next.palette, next.centerK, minimum, maximum).stops)
+  }
+  main.actor.setVisibility(+(next.visible && !!opaqueCount))
   main.prop.setLighting(!field)
   main.prop.setAmbient(0.28)
   main.prop.setDiffuse(0.73)
@@ -147,21 +353,97 @@ function display(next: Style, selected: number[]) {
   main.prop.setRepresentation(next.mode === 'Wire' ? 1 : 2)
   main.prop.setEdgeVisibility(+(next.mode === 'Mesh'))
   main.prop.setEdgeColor(0.15, 0.24, 0.34)
-  edges.actor.setVisibility(+(next.visible && next.edges))
-  if (selection.join() !== selected.join()) {
+  edges.actor.setVisibility(+(next.visible && next.edges && activeLines.length > 0))
+  if (visibilityChanged || style?.highlight !== next.highlight || selection.join() !== selected.join()) {
     selection = selected
     const cells: number[] = [],
       set = new Set(selected)
-    scene.faces.forEach((id, i) => {
-      if (set.has(id)) cells.push(...scene!.tri.subarray(i * 3, i * 3 + 3))
-    })
+    const arity = next.highlight === 'point' ? 1 : next.highlight === 'curve' ? 2 : 3
+    if (arity === 1)
+      for (const id of set) {
+        if (!next.invisiblePoints?.includes(id)) cells.push(scene.m.points - scene.m.vertices! + id - 1)
+      }
+    else if (arity === 2)
+      activeCurves!.forEach((id, i) => {
+        if (set.has(id)) cells.push(...activeLines.subarray(i * 2, i * 2 + 2))
+      })
+    else
+      activeFaces.forEach((id, i) => {
+        if (set.has(id)) cells.push(...activeTri.subarray(i * 3, i * 3 + 3))
+      })
     const start = owned.length
-    if (cells.length) mark.mapper.setInputData(poly(Int32Array.from(cells), 3))
+    if (cells.length) mark.mapper.setInputData(poly(Int32Array.from(cells), arity))
     for (const o of owned.splice(start).reverse()) o.$delete()
     if (!cells.length) selection = []
   }
+  if (scene.m.cad) {
+    // The tool overlay shares the existing VTK points and never participates in picking.
+    if (next.toolFaces?.length && !cutter) {
+      cutter = layer(false, 0.97, 0.34, 0.12)
+      cutter.mapper.setRelativeCoincidentTopologyPolygonOffsetParameters(-4, -4)
+    }
+    if (cutter) {
+      if (visibilityChanged || style?.toolFaces?.join() !== next.toolFaces?.join()) {
+        const ids = new Set(next.toolFaces),
+          cells: number[] = []
+        if (ids.size)
+          activeFaces.forEach((id, i) => {
+            if (ids.has(id)) cells.push(...activeTri.subarray(i * 3, i * 3 + 3))
+          })
+        const first = owned.length
+        if (cells.length) cutter.mapper.setInputData(poly(Int32Array.from(cells), 3))
+        for (const o of owned.splice(first).reverse()) o.$delete()
+        cutter.count = cells.length
+      }
+      cutter.actor.setVisibility(+(next.visible && !!cutter.count && !!next.toolFaces?.length))
+    }
+    if (next.highlight === 'point') mark.prop.setColor(0.02, 0.92, 1)
+    else if (next.highlight === 'curve') mark.prop.setColor(0.02, 0.92, 1)
+    else if (next.toolFaces) mark.prop.setColor(0.01, 0.64, 0.6)
+    else mark.prop.setColor(0.04, 0.72, 0.94)
+    mark.prop.setLighting(next.highlight === 'face')
+    mark.prop.setAmbient(0.36)
+    mark.prop.setDiffuse(0.67)
+  }
   mark.prop.setRepresentation(field ? 1 : 2)
   mark.actor.setVisibility(+(next.visible && selection.length > 0))
+  for (const a of transparent.values()) {
+    a.prop.setRepresentation(next.mode === 'Wire' ? 1 : 2)
+    a.prop.setEdgeVisibility(+(next.mode === 'Mesh'))
+  }
+  contextVisible = false
+  for (const [i, context] of surfaces.slice(1).entries()) {
+    const mask = next.masks?.[context.m.build]
+    if (!style || mask?.join() !== style.masks?.[context.m.build]?.join()) {
+      const skip = new Set(mask)
+      const tri = skip.size
+        ? context.tri.filter((_, k) => !skip.has(context.faces[Math.floor(k / 3)]))
+        : context.tri
+      const first = owned.length
+      if (tri.length) contextLayers[i].mapper.setInputData(poly(tri, 3, contextPoints[i]))
+      for (const o of owned.splice(first).reverse()) o.$delete()
+    }
+    const visible =
+      !next.muted?.includes(context.m.component) && (!mask || mask.length < context.m.boundaries)
+    contextVisible ||= visible
+    contextLayers[i].actor.setVisibility(+visible)
+    contextLayers[i].prop.setRepresentation(next.mode === 'Wire' ? 1 : 2)
+  }
+  if (scene.m.cad && (next.plane || plane)) {
+    if (!plane) plane = vtk.vtkPlane()
+    if (next.plane) {
+      const { normal, offset, flip } = next.plane
+      plane.setOrigin(...normal.map((x) => x * offset))
+      plane.setNormal(...normal.map((x) => (flip ? -x : x)))
+    }
+    for (const a of [main, edges, mark, cutter, ...contextLayers, ...transparent.values()]) {
+      if (!a || a.clipped === !!next.plane) continue
+      if (next.plane) a.mapper.addClippingPlane(plane)
+      else a.mapper.removeAllClippingPlanes()
+      a.clipped = !!next.plane
+    }
+  }
+  displayCaps(next)
   style = next
 }
 function vector(a: number[], b: number[]) {
@@ -174,6 +456,13 @@ function project(pt: number[]) {
 }
 function adjust(g: Gesture) {
   const c = camera
+  if (g.direction) {
+    const delta = vector(c.getPosition(), c.getFocalPoint()),
+      distance = Math.hypot(...delta)
+    c.setPosition(...g.direction.map((x, i) => c.getFocalPoint()[i] + x * distance))
+    c.setViewUp(...(Math.abs(g.direction[2]) > 0.99 ? [0, 1, 0] : [0, 0, 1]))
+    c.orthogonalizeViewUp()
+  }
   if (g.orient) {
     if (g.orient !== 'Fit') {
       const pos = ({ XY: [0, 0, 1], YZ: [1, 0, 0], ZX: [0, -1, 0] } as Record<string, number[]>)[
@@ -184,6 +473,20 @@ function adjust(g: Gesture) {
       c.setViewUp(...(g.orient === 'XY' ? [0, 1, 0] : [0, 0, 1]))
     }
     renderer.resetCamera()
+  }
+  if (g.bounds) {
+    const b = g.bounds,
+      center = b.slice(0, 3).map((v, i) => (v + b[i + 3]) / 2)
+    const old = vector(c.getPosition(), c.getFocalPoint())
+    const length = Math.hypot(...old) || 1
+    const radius = Math.hypot(...center.map((v, i) => v - b[i]))
+    const half =
+      (radius > 1e-11 ? 1.18 * radius : c.getParallelScale() * 0.2) *
+      Math.max(1, canvas.height / canvas.width)
+    const distance = half / Math.sin((c.getViewAngle() * Math.PI) / 360)
+    c.setFocalPoint(...center)
+    c.setPosition(...center.map((v, i) => v + (old[i] * distance) / length))
+    c.setParallelScale(half)
   }
   if (g.restore) {
     const a = g.restore
@@ -250,8 +553,12 @@ async function update(data: any) {
   if (lost) return
   const start = performance.now()
   if (data.size) win.setSize(...data.size)
-  if (data.raw) load(await readScene(data.raw, data.layer))
+  if (data.raw) await resolveLayers([{ raw: data.raw, layer: data.layer }, ...data.extra])
   if (!scene) return
+  if (scene.m.cad && (data.size || data.raw)) {
+    mark.prop.setPointSize(10 * data.pixelScale)
+    mark.prop.setLineWidth(3 * data.pixelScale)
+  }
   if (data.style) display(data.style, data.selected)
   let png: Blob | undefined
   const picks = []
@@ -261,19 +568,81 @@ async function update(data: any) {
       const { point, box, intent, filter } = g.query,
         valid = new Set(eligible(scene.m, filter))
       let ids: number[] = []
-      if (point) {
+      const detail = style.highlight === 'point' || style.highlight === 'curve'
+      if (scene.m.cad && (detail || ((g.query.through || style.plane || style.opacity) && point))) {
+        try {
+          const cut =
+            style.plane && style.highlight === 'curve'
+              ? clippedCells(scene.xyz, activeLines, activeCurves!, 2, style.plane)
+              : null
+          const uv = projectPoints(cut?.xyz || scene.xyz, state(), canvas.width / canvas.height)
+          const depths = new Map<number, number>()
+          ids = detail
+            ? detailHits(
+                uv,
+                cut?.cells || activeLines,
+                cut?.ids || activeCurves!,
+                scene.m.vertices!,
+                style.highlight === 'point',
+                g.query,
+                canvas.width / data.pixelScale,
+                canvas.height / data.pixelScale,
+              )
+            : candidates(uv, scene.xyz, activeTri, activeFaces, state(), point!, style.plane, depths)
+          if (!detail && !g.query.through && ids.length && capTriangles.length) {
+            // A click on the cut must not select a wall behind it. Through mode
+            // still enumerates original native candidates, never cap triangles.
+            for (const part of capTriangles) {
+              const projected = projectPoints(part.xyz, state(), canvas.width / canvas.height)
+              const indices = Int32Array.from({ length: part.xyz.length / 3 }, (_, i) => i)
+              candidates(
+                projected,
+                part.xyz,
+                indices,
+                new Int32Array(indices.length / 3),
+                state(),
+                point!,
+                undefined,
+                depths,
+              )
+              if ((depths.get(0) ?? Infinity) < depths.get(ids[0])!) {
+                ids = []
+                break
+              }
+            }
+          }
+          if (!detail && !g.query.through) ids = ids.slice(0, 1)
+          if (style.plane && style.highlight === 'point')
+            ids = ids.filter(
+              (id) => side(scene!.xyz, scene!.m.points - scene!.m.vertices! + id - 1, style.plane!) >= 0,
+            )
+        } catch (error) {
+          self.postMessage({ selectionError: String(error) })
+          return
+        }
+      } else if (point) {
         const ok = picker.pick([point[0] * canvas.width, (1 - point[1]) * canvas.height, 0], renderer)
-        if (ok) ids = [scene.faces[Number(picker.getCellId())]]
+        if (ok) ids = [activeFaces[Number(picker.getCellId())]]
       } else if (box) {
         try {
-          const uv = projectPoints(scene.xyz, state(), canvas.width / canvas.height)
-          ids = boxHits(uv, scene.tri, scene.faces, box)
+          const cut = style.plane ? clippedCells(scene.xyz, activeTri, activeFaces, 3, style.plane) : null
+          const uv = projectPoints(cut?.xyz || scene.xyz, state(), canvas.width / canvas.height)
+          ids = boxHits(uv, cut?.cells || activeTri, cut?.ids || activeFaces, box)
         } catch (error) {
           self.postMessage({ selectionError: String(error) })
           return
         }
       }
-      picks.push({ ids: ids.filter((n) => valid.has(n)), intent, epoch: g.epoch })
+      picks.push({
+        ids: detail
+          ? ids.filter((id) => style.highlight !== 'point' || !style.invisiblePoints?.includes(id))
+          : ids.filter((n) => valid.has(n)),
+        box: !!box,
+        window: !!box && box[0] <= box[2],
+        intent,
+        epoch: g.epoch,
+        hover: g.query.hover,
+      })
     }
   }
   if (
@@ -286,8 +655,16 @@ async function update(data: any) {
     self.postMessage({ picks })
     return
   }
-  renderer.resetCameraClippingRange()
+  if (contextVisible || (style.visible && (activeTri.length || activeLines.length)))
+    renderer.resetCameraClippingRange()
   await win.render()
+  if (scene.m.cad && !contextVisible && !activeTri.length && !activeLines.length) {
+    // A frame with no actors still needs an opaque background on an OffscreenCanvas.
+    const color = gl.getParameter(gl.COLOR_CLEAR_VALUE)
+    gl.clearColor(0.918, 0.937, 0.957, 1)
+    gl.clear(gl.COLOR_BUFFER_BIT)
+    gl.clearColor(...(Array.from(color) as [number, number, number, number]))
+  }
   if (gl.isContextLost()) throw Error('Context lost')
   if (data.gestures.some((g: Gesture) => g.snapshot)) png = await canvas.convertToBlob()
   const c = state(),
@@ -312,7 +689,11 @@ async function update(data: any) {
     ms: performance.now() - start,
     png,
     pixels: [canvas.width, canvas.height],
+    cap: capState,
+    scalar,
     draws: ++draws,
+    highlights: selection.length,
+    curveCount: scene.m.cad ? curveCount : undefined,
   }
   self.postMessage({ frame, picks, manifest: data.raw ? scene.m : undefined })
 }

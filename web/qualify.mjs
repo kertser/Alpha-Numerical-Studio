@@ -386,6 +386,14 @@ async function graphics() {
   async function contacts() {
     assert.equal(expected.length, 3)
     for (let i = 0; i < 3; i++) {
+      // Projected disk positions belong to a specific rendered frame, including after undocking.
+      await page.waitForFunction(() => {
+        const c = document.querySelector('canvas')
+        const b = c.getBoundingClientRect()
+        return (
+          c.dataset.pixels === [b.width, b.height].map((n) => Math.round(n * devicePixelRatio)).join('x')
+        )
+      })
       const disk = JSON.parse(await canvas().getAttribute('data-disk'))[i]
       const r = await canvas().boundingBox()
       const target = expected[i].split(' ')[1]

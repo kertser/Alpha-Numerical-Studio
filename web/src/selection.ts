@@ -1,7 +1,14 @@
 import type { Camera, Manifest } from './scene'
 export type Intent = 'replace' | 'add' | 'toggle'
 export type Filter = 'boundary' | 'contact'
-export type Query = { point?: number[]; box?: number[]; intent: Intent; filter: Filter }
+export type Query = {
+  hover?: number
+  through?: boolean
+  point?: number[]
+  box?: number[]
+  intent: Intent
+  filter: Filter
+}
 export type BoundarySet = Pick<Manifest, 'project' | 'component' | 'build' | 'revision' | 'topology'> & {
   ids: number[]
 }
@@ -76,10 +83,10 @@ export function boxHits(uv: Float64Array, tri: Int32Array, faces: Int32Array, [x
       dy = uv[j + 1] - uv[i + 1]
     const side = (s: number, h: number) => dx * (h - uv[i + 1]) - dy * (s - uv[i])
     const d = side(uv[k], uv[k + 1])
-    return (
-      d === 0 ||
-      (d > 0 ? side(dy > 0 ? l : r, dx > 0 ? b : t) >= 0 : side(dy > 0 ? r : l, dx > 0 ? t : b) <= 0)
-    )
+    // Projected edge-on triangles and polylines straddle the box on both sides.
+    const max = side(dy > 0 ? l : r, dx > 0 ? b : t)
+    const min = side(dy > 0 ? r : l, dx > 0 ? t : b)
+    return (d < 0 || max >= 0) && (d > 0 || min <= 0)
   }
   for (let n = 0; n < faces.length; n++) {
     const face = faces[n]
@@ -108,4 +115,172 @@ export function boxHits(uv: Float64Array, tri: Int32Array, faces: Int32Array, [x
       result.add(face)
   }
   return [...result].sort((a, b) => a - b)
+}
+
+// Through-depth click on the same display triangles as VTK. Perspective depth
+// uses reciprocal interpolation. A shared diagonal must yield only one face.
+export function candidates(
+  uv: Float64Array,
+  xyz: Float64Array,
+  tri: Int32Array,
+  faces: Int32Array,
+  c: Camera,
+  [x, y]: number[],
+  plane?: Plane,
+  hits = new Map<number, number>(),
+) {
+  const dir = c.target.map((v, i) => v - c.position[i])
+  function depth(i: number) {
+    const z = dir.reduce((s, v, j) => s + v * (xyz[i * 3 + j] - c.position[j]), 0)
+    return c.parallel ? z : 1 / z
+  }
+  for (let n = 0; n < faces.length; n++) {
+    const a = tri[n * 3],
+      b = tri[n * 3 + 1],
+      d = tri[n * 3 + 2]
+    const dx = x - uv[2 * a],
+      dy = y - uv[2 * a + 1],
+      bx = uv[2 * b] - uv[2 * a],
+      by = uv[2 * b + 1] - uv[2 * a + 1],
+      cx = uv[2 * d] - uv[2 * a],
+      cy = uv[2 * d + 1] - uv[2 * a + 1],
+      det = bx * cy - by * cx
+    if (Math.abs(det) < 1e-16) continue
+    const u = (dx * cy - dy * cx) / det,
+      v = (dy * bx - dx * by) / det
+    if (u < -1e-10 || v < -1e-10 || u + v > 1 + 1e-10) continue
+    const z = (1 - u - v) * depth(a) + u * depth(b) + v * depth(d)
+    if (plane) {
+      // Perspective-correct interpolation of signed world distance.
+      const distance = (i: number) => side(xyz, i, plane) * (c.parallel ? 1 : depth(i))
+      if ((1 - u - v) * distance(a) + u * distance(b) + v * distance(d) < 0) continue
+    }
+    hits.set(faces[n], Math.min(c.parallel ? z : 1 / z, hits.get(faces[n]) ?? Infinity))
+  }
+  return [...hits.keys()].sort((a, b) => hits.get(a)! - hits.get(b)!)
+}
+
+export function parseIds(text: string, valid: number[]) {
+  const allowed = new Set(valid),
+    ids = new Set<number>()
+  for (const token of text.trim().split(/[,\s]+/)) {
+    if (!/^\d{1,6}(-\d{1,6})?$/.test(token)) throw Error('Use IDs or ranges such as 1, 3-5')
+    const [a, b = a] = token.split('-').map(Number)
+    if (b < a || b - a >= allowed.size) throw Error('Invalid range')
+    for (let i = a; i <= b; i++) {
+      if (!allowed.has(i)) throw Error('Unknown entity ' + i)
+      ids.add(i)
+    }
+  }
+  return [...ids]
+}
+
+// Distance to a projected native polyline or vertex in CSS pixels.
+// Box queries test whole polylines for containment and segment intersection for crossing.
+export function detailHits(
+  uv: Float64Array,
+  lines: Int32Array,
+  curves: Int32Array,
+  vertices: number,
+  points: boolean,
+  q: Query,
+  width: number,
+  height: number,
+) {
+  const n = points ? vertices : curves.length,
+    hits = new Map<number, number>()
+  const first = uv.length / 2 - vertices
+  if (q.box) {
+    const indices = new Int32Array(3 * n)
+    for (let i = 0; i < n; i++) {
+      const a = points ? first + i : lines[2 * i],
+        b = points ? a : lines[2 * i + 1]
+      indices.set([a, b, b], 3 * i)
+    }
+    return boxHits(uv, indices, points ? Int32Array.from({ length: n }, (_, i) => i + 1) : curves, q.box)
+  }
+  const [x, y] = q.point!
+  for (let i = 0; i < n; i++) {
+    const a = points ? first + i : lines[2 * i],
+      b = points ? a : lines[2 * i + 1]
+    const dx = (uv[2 * b] - uv[2 * a]) * width,
+      dy = (uv[2 * b + 1] - uv[2 * a + 1]) * height
+    const px = (x - uv[2 * a]) * width,
+      py = (y - uv[2 * a + 1]) * height
+    const t = Math.min(1, Math.max(0, (px * dx + py * dy) / (dx * dx + dy * dy || 1)))
+    const dist = Math.hypot(px - t * dx, py - t * dy),
+      id = points ? i + 1 : curves[i]
+    if (dist < 9) hits.set(id, Math.min(dist, hits.get(id) ?? Infinity))
+  }
+  return [...hits.keys()].sort((a, b) => hits.get(a)! - hits.get(b)!)
+}
+
+// A window must contain every displayed member of a body or object.
+// A crossing or click takes its order from the first intersected member.
+export function collectGroups(
+  members: number[],
+  groups: { number: number; down: number[] }[],
+  window: boolean,
+) {
+  const rank = new Map<number, number>()
+  members.forEach((v, i) => {
+    if (!rank.has(v)) rank.set(v, i)
+  })
+  const matches: { number: number; order: number }[] = []
+  for (const group of groups) {
+    const hits = group.down.filter((n) => rank.has(n))
+    if (hits.length && (!window || hits.length === group.down.length))
+      matches.push({ number: group.number, order: Math.min(...hits.map((n) => rank.get(n)!)) })
+  }
+  return matches.sort((a, b) => a.order - b.order).map((m) => m.number)
+}
+
+// The mapper clips in world metres. Only explicit box and curve queries need
+// cut connectivity. Intersection vertices never receive engineering IDs.
+export type Plane = { normal: number[]; offset: number; flip: boolean; guide: boolean; open?: boolean }
+export function side(xyz: Float64Array, i: number, p: Plane) {
+  const [a, b, c] = p.normal
+  return (a * xyz[3 * i] + b * xyz[3 * i + 1] + c * xyz[3 * i + 2] - p.offset) * (p.flip ? -1 : 1)
+}
+export function clippedCells(
+  xyz: Float64Array,
+  cells: Int32Array,
+  ids: Int32Array,
+  arity: 2 | 3,
+  p: Plane,
+) {
+  const positions = new Float64Array(xyz.length + ids.length * 6)
+  positions.set(xyz)
+  const indices = new Int32Array(cells.length * 2),
+    names = new Int32Array(ids.length * 2)
+  let vertex = xyz.length / 3,
+    count = 0
+  const polygon = new Int32Array(4)
+  for (let i = 0; i < ids.length; i++) {
+    let size = 0
+    for (let j = 0; j < arity; j++) {
+      const a = cells[i * arity + j],
+        b = cells[i * arity + ((j + 1) % arity)],
+        x = side(xyz, a, p),
+        y = side(xyz, b, p)
+      if (x >= 0) polygon[size++] = a
+      if ((arity === 3 || j === 0) && ((x < 0 && y > 0) || (x > 0 && y < 0))) {
+        const t = x / (x - y)
+        for (let k = 0; k < 3; k++)
+          positions[3 * vertex + k] = xyz[3 * a + k] + t * (xyz[3 * b + k] - xyz[3 * a + k])
+        polygon[size++] = vertex++
+      }
+    }
+    for (let end = arity - 1; end < size; end++) {
+      indices[count * arity] = polygon[0]
+      if (arity === 3) indices[count * 3 + 1] = polygon[end - 1]
+      indices[count * arity + arity - 1] = polygon[end]
+      names[count++] = ids[i]
+    }
+  }
+  return {
+    xyz: positions.subarray(0, vertex * 3),
+    cells: indices.subarray(0, count * arity),
+    ids: names.subarray(0, count),
+  }
 }

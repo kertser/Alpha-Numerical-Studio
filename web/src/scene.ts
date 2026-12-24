@@ -11,6 +11,10 @@ export type Geometry = {
   terminals: { ref: Entity; bounds_m: number[] }[]
 }
 export type Layer = {
+  build?: string
+  packet?: string
+  topology?: string
+  component?: string
   project: string
   revision: number
   run: string | null
@@ -19,6 +23,10 @@ export type Layer = {
 }
 export type Manifest = Geometry &
   Layer & {
+    cad?: boolean
+    surface?: 'boundary' | 'domain'
+    vertices?: number
+    curves?: number
     version: number
     points: number
     triangles: number
@@ -38,15 +46,29 @@ export type Camera = {
   parallel: boolean
 }
 export type Style = {
-  mode: 'Surface' | 'Mesh' | 'Wire' | 'Temperature'
+  palette?: import('./colors').Palette
+  centerK?: number
+  mode: 'Surface' | 'Interfaces' | 'Mesh' | 'Wire' | 'Temperature'
+  shells?: Record<string, import('./caps').Shell[]>
+  masks?: Record<string, number[]>
+  muted?: string[]
+  plane?: import('./selection').Plane
+  opacity?: Record<number, number>
+  hidden?: number[]
+  invisibleCurves?: number[]
+  invisiblePoints?: number[]
+  toolFaces?: number[]
+  highlight?: 'face' | 'curve' | 'point'
   visible: boolean
   edges: boolean
   axes: boolean
 }
 export type Gesture = {
+  bounds?: number[]
   orbit?: number[]
   pan?: number[]
   zoom?: number
+  direction?: number[]
   orient?: string
   project?: boolean
   epoch?: number
@@ -55,6 +77,7 @@ export type Gesture = {
   restore?: Camera
 }
 export type Frame = {
+  scalar?: { minimum: number; maximum: number; palette?: Style['palette']; center?: number }
   camera: Camera
   axis: number[][]
   disk: number[][]
@@ -67,6 +90,9 @@ export type Frame = {
   ms: number
   png?: Blob
   pixels: number[]
+  highlights: number
+  curveCount?: number
+  cap?: { areas: number[]; fallback: boolean }
   draws: number
 }
 export type Filter = {
@@ -83,6 +109,12 @@ export interface Renderer {
 }
 
 export async function readScene(raw: ArrayBuffer, expected: Layer) {
+  if (expected.packet) {
+    const actual = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', raw)), (x) =>
+      x.toString(16).padStart(2, '0'),
+    ).join('')
+    if (actual !== expected.packet) throw Error('CAD packet mismatch')
+  }
   const size = new DataView(raw).getUint32(0, true)
   if (size > 32768 || raw.byteLength > 17 * 1024 * 1024) throw Error('Scene exceeds display budget')
   const m: Manifest = JSON.parse(new TextDecoder().decode(new Uint8Array(raw, 4, size)))
@@ -95,7 +127,22 @@ export async function readScene(raw: ArrayBuffer, expected: Layer) {
     m.run !== expected.run ||
     m.artifact !== expected.artifact ||
     !!s !== !!expected.source ||
-    ![n, c, l].every((v) => Number.isSafeInteger(v) && v > 0 && v <= 750000)
+    !!expected.build !== !!m.cad ||
+    (m.cad &&
+      (m.build !== expected.build ||
+        !expected.packet ||
+        m.topology !== expected.topology ||
+        m.component !== expected.component ||
+        !Number.isSafeInteger(m.vertices) ||
+        m.vertices! < 0 ||
+        m.vertices! > n ||
+        !Number.isSafeInteger(m.curves) ||
+        m.curves! < 0 ||
+        !['domain', 'boundary'].includes(m.surface!) ||
+        c > 250000 ||
+        n > 250000 ||
+        (!c && !l))) ||
+    ![n, c, l].every((v) => Number.isSafeInteger(v) && v >= (m.cad ? 0 : 1) && v <= 750000)
   )
     throw Error('Scene identity mismatch')
   if (
@@ -125,15 +172,17 @@ export async function readScene(raw: ArrayBuffer, expected: Layer) {
   const hash = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', data)), (x) =>
     x.toString(16).padStart(2, '0'),
   ).join('')
-  if (hash !== m.hash || data.byteLength !== (s ? 32 : 24) * n + 16 * c + 8 * l)
+  if (hash !== m.hash || data.byteLength !== (s ? 32 : 24) * n + 16 * c + (m.cad ? 12 : 8) * l)
     throw Error('Damaged display data')
   const xyz = new Float64Array(data, 0, n * 3),
     temp = s ? new Float64Array(data, 24 * n, n) : null
   const offset = (s ? 32 : 24) * n
   const tri = new Int32Array(data, offset, 3 * c),
     faces = new Int32Array(data, offset + c * 12, c),
-    lines = new Int32Array(data, offset + c * 16, l * 2)
+    lines = new Int32Array(data, offset + c * 16, l * 2),
+    curves = m.cad ? new Int32Array(data, offset + c * 16 + l * 8, l) : undefined
   if (
+    (curves && !curves.every((i) => i > 0 && i <= m.curves!)) ||
     !xyz.every(Number.isFinite) ||
     (temp && !temp.every(Number.isFinite)) ||
     !tri.every((i) => i >= 0 && i < n) ||
@@ -153,17 +202,5 @@ export async function readScene(raw: ArrayBuffer, expected: Layer) {
     )
       throw Error('Terminal identity mismatch')
   }
-  return { m, xyz, temp, tri, faces, lines }
+  return { m, xyz, temp, tri, faces, lines, curves }
 }
-// Linear interpolation of the same palette stops in the legend and lookup table.
-export const palette = [
-  '#352a87',
-  '#2155a8',
-  '#1487b9',
-  '#16b2ad',
-  '#76cd83',
-  '#d6df55',
-  '#ffbc38',
-  '#f57024',
-  '#b92435',
-]

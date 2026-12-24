@@ -1,0 +1,132 @@
+{
+  "browser": "161.0.8219.4",
+  "errors": [],
+  "rss": [
+    {
+      "label": "loaded",
+      "kib": {
+        "browser": 245520,
+        "renderer": 682640,
+        "GPU": 290036,
+        "network.mojom.NetworkService": 122248,
+        "storage.mojom.StorageService": 57768
+      },
+      "heap": 16777216
+    },
+    {
+      "label": "after 12 camera and 12 selection updates",
+      "kib": {
+        "browser": 247184,
+        "renderer": 602548,
+        "GPU": 282112,
+        "network.mojom.NetworkService": 122592,
+        "storage.mojom.StorageService": 57772
+      },
+      "heap": 16777216
+    },
+    {
+      "label": "cancelled",
+      "kib": {
+        "browser": 247200,
+        "renderer": 597012,
+        "GPU": 281644,
+        "network.mojom.NetworkService": 122596,
+        "storage.mojom.StorageService": 57772
+      },
+      "heap": 16777216
+    }
+  ],
+  "orbit": [
+    {
+      "ms": 638.0367759999972,
+      "worker": 487.10000014305115
+    },
+    {
+      "ms": 169.6569329999984,
+      "worker": 105.70000004768372
+    },
+    {
+      "ms": 153.97111999999834,
+      "worker": 121.89999985694885
+    },
+    {
+      "ms": 255.24620399999912,
+      "worker": 104.39999985694885
+    },
+    {
+      "ms": 484.8334620000023,
+      "worker": 232
+    },
+    {
+      "ms": 148.19577500000014,
+      "worker": 63.299999952316284
+    },
+    {
+      "ms": 204.2738610000015,
+      "worker": 74.30000019073486
+    },
+    {
+      "ms": 278.43952199999694,
+      "worker": 88.5
+    },
+    {
+      "ms": 347.4999490000009,
+      "worker": 122.79999995231628
+    },
+    {
+      "ms": 289.8532500000001,
+      "worker": 108
+    },
+    {
+      "ms": 329.2188290000013,
+      "worker": 101.70000004768372
+    },
+    {
+      "ms": 281.56282700000156,
+      "worker": 88.5
+    }
+  ],
+  "tree": [
+    2124.0880239999988,
+    611.4950709999994,
+    456.326595999999,
+    446.32460900000115,
+    515.6341079999984,
+    567.8123960000012,
+    890.6981830000004,
+    378.510287000001
+  ],
+  "selection": [
+    327.32704699999886,
+    391.07858699999997,
+    495.34522800000195,
+    409.5294670000003,
+    492.54207400000087,
+    394.4606879999992,
+    493.27834900000016,
+    1264.174246999999,
+    62.69109799999933,
+    372.39116099999956,
+    503.7677159999985,
+    1244.7612569999983
+  ],
+  "packets": 1,
+  "builds": 3,
+  "draftMs": 688.7385429999995,
+  "duringBuild": true,
+  "activities": [
+    "Geometry 1 · r1",
+    "Starting native worker",
+    "Building · Extrude 3",
+    "Tessellating display surfaces",
+    "Transferring verified scene",
+    "Checking and preparing display",
+    "Geometry 1 · r1",
+    "Starting native worker",
+    "Building · Extrude 3",
+    "Tessellating display surfaces",
+    "Geometry 1 · r1",
+    "Starting native worker",
+    "Cancellation requested · waiting for worker"
+  ]
+}

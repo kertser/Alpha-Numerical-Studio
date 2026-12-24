@@ -1,0 +1,248 @@
+import base64
+import math
+
+import numpy as np
+import pytest
+
+from studio.core import geometry, tutorial_busbar, deps
+from studio.engineering import cad
+from studio.engineering.contracts import Error, digest, uid
+from studio.engineering.service import Service
+from studio.engineering.storage import load
+from web.scene import Scene, render_data
+
+from .test_model import Editor
+
+
+def near(x, y):
+    np.testing.assert_allclose(x, y, rtol=1e-10, atol=1e-12)
+
+
+def busbar(e):
+    e.edit("component", dimension="3D")
+    e.edit("parameters", rows=[dict(name=k, expr=v) for k, v, _ in tutorial_busbar.PARAMS])
+    wp = e.insert("workplane", plane="xz")
+    a = e.insert("rectangle", wp, w="L+2*tbb", h="0.1")
+    b = e.insert("rectangle", wp, w="L+tbb", h="0.1-tbb", y="tbb")
+    cut = e.insert("difference", wp, input=[a], tools=[b])
+    f = e.insert("fillet2d", wp, points="3", r="tbb", support=e.build(cut)["build"])
+    e.insert("fillet2d", wp, points="6", r="2*tbb", support=e.build(f)["build"])
+    first = e.insert("extrude", input=[wp], dist="wbb")
+    plane = e.insert("workplane", ptype="face", face=8, support=e.build(first)["build"])
+    e.insert("circle", plane, r="rad_1")
+    second = e.insert("extrude", input=[plane], dist="-2*tbb")
+    plane = e.insert("workplane", ptype="face", face=4, support=e.build(second)["build"])
+    bolt = e.insert("circle", plane, x="-L/2+1.5[cm]", y="-wbb/4", r="rad_1")
+    e.insert("copy", plane, input=[bolt], dy="wbb/2")
+    e.insert("extrude", input=[plane], dist="-2*tbb")
+    return e.build()
+
+
+def compare(e, actual):
+    original = tutorial_busbar.build_model()
+    with geometry.session("reference"):
+        ref = geometry.GeometryBuilder(original, original.component.child("geometry"))
+        geo = ref.build(display=False)
+        for name, frame in ref.wp_objects.items():
+            near(actual["frames"][e.ids[name]], frame["frame"])
+    for level, numbers in geo.numbers.items():
+        entities = actual["entities"][level]
+        assert [item["number"] for item in entities] == numbers
+        for item in entities:
+            i = item["number"]
+            near(item["bounds"], geo.bbox_of[level][i])
+            assert item["signature"] == geo.signature(level, i)
+            assert item["up"] == geo.adj_up[level].get(i, [])
+            assert item["down"] == geo.adj_down[level].get(i, [])
+            near(item["measure"], geo.measure.get(level, {}).get(i, 0))
+    assert {e.ids[name]: ds for name, ds in geo.object_domains.items()} == {
+        o["owners"][0]: o["down"] for o in actual["entities"]["object"]}
+    contacts = tutorial_busbar.bolt_contact_faces(geo)
+    assert sorted(contacts) == [7, 14, 43]
+    with e.s.tx(False) as db:
+        m = cad.domain.model_at(load(db)[1])
+    def sequence(model):
+        return [(n.tag, n.kind, n.props, [k.tag for k in deps.uses(model, n)])
+                for n in model.component.child("geometry").walk()]
+    assert sequence(m) == sequence(original)
+
+
+def test_reference(tmp_path):
+    with Service.blank(tmp_path/"new") as service:
+        e = Editor(service)
+        compare(e, busbar(e))
+
+
+def test_independent(tmp_path):
+    with Service.blank(tmp_path/"new") as service:
+        e = Editor(service)
+        e.edit("component", dimension="3D")
+        e.edit("parameters", rows=[dict(name="width", expr="2[m]")])
+        block = e.insert("block", w="width")
+        hole = e.insert("cylinder", x="width/2", y="0.5", r="0.2", h="3", z="-1")
+        near(e.build(block)["entities"]["domain"][0]["measure"], 2)
+        cut = e.insert("difference", input=[block], tools=[hole])
+        move = e.insert("move", input=[cut], dx="5")
+        with pytest.raises(Error, match="unavailable-input"):
+            e.edit("earlier", node=move)
+        shape = e.build()
+        near(shape["entities"]["domain"][0]["measure"], 2-math.pi*.04)
+        near(shape["entities"]["domain"][0]["bounds"], [5, 0, 0, 7, 1, 1])
+        e.edit("selection", name="Part", build=shape["build"], level="domain", numbers=[1])
+        e.edit("earlier", node=hole)
+        e.edit("parameters", rows=[dict(name="width", expr="3[m]")])
+        good = e.build()
+        near(good["entities"]["domain"][0]["measure"], 3-math.pi*.04)
+        assert good["mappings"]["Part"][0]["status"] == "remapped"
+        e.edit("configure", node=block, fields=dict(w="-1"))
+        with pytest.raises(Error, match="geometry-failed"):
+            e.build()
+        packet = render_data(service, Scene(version=1, project=service.project, revision=good["revision"],
+                                            build=good["build"], op="scene"))
+        assert digest(packet) == good["packet"]
+        with pytest.raises(Error, match="build-previous-feature"):
+            e.edit("selection", name="Bad", build=good["build"], level="domain", numbers=[1])
+        e.call("undo", base=e.base, key=uid())
+        e.refresh()
+        e.edit("delete", node=move)
+        e.insert("move", input=[cut], dx="5")
+        assert e.build()["mappings"]["Part"][0]["status"] == "lost-selection"
+
+
+def cubes(path):
+    with geometry.session("two bodies") as g:
+        g.option.setString("Geometry.OCCTargetUnit", "MM")
+        for x in (0, 20):
+            g.model.occ.addBox(x, 0, 0, 10, 10, 10)
+        g.model.occ.synchronize()
+        g.write(str(path))
+    return path.read_bytes()
+
+
+def upload(e, data, fmt="step"):
+    for offset in range(0, len(data), 30000):
+        result = e.call("upload", base=e.base, format=fmt, offset=offset, checksum=digest(data),
+                        chunk=base64.b64encode(data[offset:offset+30000]).decode(), final=offset+30000 >= len(data))
+    return result["name"]
+
+
+def test_assets(tmp_path):
+    data = cubes(tmp_path/"two.step")
+    with Service.blank(tmp_path/"new") as service:
+        e = Editor(service)
+        geom = e.edit("component", dimension="3D")
+        e.edit("configure", node=geom, fields=dict(unit="mm"))
+        with pytest.raises(Error, match="missing-asset"):
+            e.insert("import", file=digest(data)+".step")
+        asset = upload(e, data)
+        imp = e.insert("import", file=asset)
+        assert service.original_cad(service.project, e.base, imp) == data
+        with pytest.raises(Error, match="forbidden"):
+            service.original_cad(uid(), e.base, imp)
+        with pytest.raises(Error, match="unsupported-kind"):
+            service.original_cad(service.project, e.base, geom)
+        with pytest.raises(Error, match="stale"):
+            service.original_cad(service.project, e.base-1, imp)
+        e.insert("move", input=[imp], dx="2[mm]")
+        shape = e.build()
+        assert shape["imports"][0]["heal"] and shape["imports"][0]["bodies"] == 2
+        near(sum(o["measure"] for o in shape["entities"]["domain"]), 2e-6)
+        near(shape["entities"]["domain"][0]["bounds"], [2, 0, 0, 12, 10, 10])
+        with service.fork(tmp_path/"fork", e.base) as copy:
+            assert copy.project != service.project and copy.lineage["project"] == service.project
+            assert Editor(copy).build()["topology"] == shape["topology"]
+        with pytest.raises(Error, match="asset-limit"):
+            upload(e, b"x"*(cad.LIMIT+1))
+        e.insert("import", file=upload(e, b"bad"))
+        with pytest.raises(Error):
+            e.build()
+        e.call("undo", key=uid(), base=e.base)
+    (tmp_path/"new").rename(tmp_path/"moved")
+    with Service(tmp_path/"moved") as reopened:
+        assert Editor(reopened).build()["topology"] == shape["topology"]
+        with reopened.tx(False) as db:
+            assert cad.assets(db, load(db)[1])[asset] == data
+
+
+def test_plane_selection(tmp_path):
+    with Service.blank(tmp_path/"new") as service:
+        e = Editor(service)
+        e.edit("component", dimension="2D")
+        r = e.insert("rectangle", w="2", h="0.4")
+        shape = e.build()
+        near(shape["entities"]["domain"][0]["measure"], .8)
+        e.edit("selection", name="Right", build=shape["build"], level="boundary", numbers=[4])
+        e.edit("configure", node=r, fields=dict(w="3"))
+        e.insert("circle", x="-0.5", r="0.1")
+        right = e.build()["mappings"]["Right"][0]
+        assert right["status"] == "remapped" and right["number"] != 4
+
+
+@pytest.mark.parametrize("kind", ["fillet3d", "chamfer3d"])
+def test_edge_guard(tmp_path, kind):
+    with Service.blank(tmp_path/"shape") as service:
+        e = Editor(service)
+        e.edit("component", dimension="3D")
+        part = e.insert("block")
+        prefix = e.build(part)
+        e.insert(kind, input=[part], edges="1", support=prefix["build"])
+        shape = e.build()
+        assert len(shape["entities"]["boundary"]) == 7
+        expected = .99+math.pi*.0025 if kind == "fillet3d" else .995
+        near(shape["entities"]["domain"][0]["measure"], expected)
+        e.edit("configure", node=part, fields={"w": "2"})
+        with pytest.raises(Error, match="rebind-required"):
+            e.build()
+
+
+@pytest.mark.parametrize("action", ["cancel", "commit"])
+def test_interrupted_build(tmp_path, monkeypatch, action):
+    """Interleave an actual worker with a second request while the writer is free."""
+    with Service.blank(tmp_path/"cad") as writer:
+        e = Editor(writer)
+        geom = e.edit("component", dimension="3D")
+        part = e.insert("block")
+        good = e.build()
+        # An in-process caller must not be able to forge provenance on the next command.
+        good["entities"]["boundary"][0]["number"] = 700
+        with pytest.raises(Error, match="selection-limit"):
+            e.edit("selection", level="boundary", numbers=[700], build=good["build"], name="spoof")
+
+        communicate = cad.subprocess.Popen.communicate
+        attempt = uid()
+
+        def interleave(proc, *args, **kwargs):
+            with pytest.raises(Error, match="build-busy"):
+                e.build()
+            status = e.call("build-activity", attempt=attempt, base=e.base)
+            assert status["attempt"] == attempt and status["revision"] == e.base
+            with pytest.raises(Error, match="inactive"):
+                e.call("build-activity", attempt=uid(), base=e.base)
+            if action == "cancel":
+                with pytest.raises(Error, match="inactive"):
+                    e.call("cancel-build", attempt=uid())
+                assert e.call("cancel-build", attempt=attempt)["cancelled"]
+            else:
+                e.edit("configure", node=part, fields={"w": "2"})
+            return communicate(proc, *args, **kwargs)
+
+        with monkeypatch.context() as patch:
+            patch.setattr(cad.subprocess.Popen, "communicate", interleave)
+            with pytest.raises(Error, match="cancelled" if action == "cancel" else "stale"):
+                e.call("construct", base=e.base, target=geom, attempt=attempt)
+        assert list(writer.cad.cache) == [good["build"]]
+        assert e.build()["entities"]["domain"][0]["measure"] == pytest.approx(1 if action == "cancel" else 2)
+
+
+def test_corrupt_asset_is_not_parsed(tmp_path):
+    with Service.blank(tmp_path/"cad") as writer:
+        e = Editor(writer)
+        e.edit("component", dimension="3D")
+        name = upload(e, cubes(tmp_path/"part.step"))
+        e.insert("import", file=name)
+        good = e.build()
+        with writer.tx() as db:
+            db.execute("UPDATE assets SET data=? WHERE name=?", (b"damaged", name))
+        with pytest.raises(Error, match="asset-integrity"):
+            e.build()
+        assert digest(writer.cad.lookup(good["build"], e.base, binary=True)) == good["packet"]

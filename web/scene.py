@@ -22,6 +22,7 @@ from studio.engineering.storage import load
 class Scene(Scope):
     version: Literal[1]
     op: Literal["scene"]
+    build: Hash | None = None
     run: Id | None = None
     artifact: Hash | None = None
 
@@ -82,6 +83,10 @@ def render_data(service: Service, request: Scene) -> bytes:
     require(request.project == service.project, "forbidden")
     with service.tx(False) as db:
         _, state = load(db, request.revision)
+        if request.build:
+            require(not request.run and not request.artifact, "malformed")
+            return service.cad.lookup(request.build, request.revision, binary=True)
+        require(not state.get("capability"), "unsupported-capability")
     model = domain.model_at(state)
     geo, _ = domain.geometry_at(domain.inputs(model)["wbb"]["si"])
     info = domain.faces(model, state["ids"], request.project, request.revision)

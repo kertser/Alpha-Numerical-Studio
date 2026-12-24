@@ -4,7 +4,7 @@ from __future__ import annotations
 import time
 from contextlib import ExitStack
 
-from . import contracts, domain, evidence, jobs
+from . import cad, modeling, contracts, domain, evidence, jobs
 from .contracts import Error, decode, digest, encode, require, uid
 from .storage import Workspace, event, load, save
 
@@ -14,8 +14,13 @@ class Service(Workspace):
     def create(cls, path):
         return cls(path, domain.initial(domain.reference()))
 
-    def __init__(self, path, state=None, lineage=None):
-        super().__init__(path, state, lineage)
+    @classmethod
+    def blank(cls, path):
+        return cls(path, modeling.blank())
+
+    def __init__(self, path, state=None, lineage=None, blobs=None):
+        self.cad = cad.Evaluator()
+        super().__init__(path, state, lineage, blobs)
         try:
             with self.tx() as db:
                 # Additive v1 upgrade. Preserve pending stops from pre-hardening workspaces.
@@ -37,6 +42,7 @@ class Service(Workspace):
         with self.tx() as db:
             head, state = load(db)
             require(base == head, "stale", head=head)
+            require(not state.get("capability"), "cad-workspace-only")
             checksum = export_copy(domain.model_at(state), destination)
             event(db, "exported", "owner", revision=head, checksum=checksum)
             return checksum
@@ -45,7 +51,19 @@ class Service(Workspace):
         with self.tx() as db:
             head, state = load(db)
             require(base == head, "stale", head=head)
-            return Service(path, state, dict(project=self.project, revision=head, hash=digest(state)))
+            return Service(path, state, dict(project=self.project, revision=head, hash=digest(state)),
+                           cad.assets(db, state) if state.get("capability") else None)
+
+    def original_cad(self, project, base, node):
+        """Owner-only retrieval of the original for a committed current import."""
+        require(self.project == project, "forbidden")
+        with self.tx(False) as db:
+            head, state = load(db)
+            require(head == base, "stale", head=head)
+            require(state.get("capability") == "cad-v1", "unsupported-capability")
+            asset = domain.resolve(domain.model_at(state), state["ids"], node)
+            require(asset.kind == "geom.import", "unsupported-kind")
+            return cad.assets(db, state)[asset.get("file")]
 
     def artifact(self, request):
         """Exact original mesh NPZ or native solved ESM. No arbitrary file names."""
@@ -94,6 +112,9 @@ class Service(Workspace):
 
     def _execute(self, request, principal):
         cmd = contracts.parse(request)
+        if isinstance(cmd, (contracts.Construct, contracts.CancelBuild, contracts.BuildActivity)):
+            require(principal == "owner" and cmd.project == self.project, "forbidden")
+            return self.cad.run(self, cmd)
         launch = None
         with ExitStack() as stack:
             with self.tx() as db:
@@ -109,7 +130,15 @@ class Service(Workspace):
                         return decode(prior["reply"])
                 if isinstance(cmd, contracts.Base):
                     require(cmd.base == head, "stale", head=head, base=cmd.base)
-                if isinstance(cmd, contracts.Submit):
+                if state.get("capability"):
+                    require(state["capability"] == "cad-v1" and principal == "owner", "forbidden")
+                    if cmd.op in ("undo", "events"):
+                        reply = self._apply(db, cmd, head, state, principal)
+                    else:
+                        reply = modeling.execute(self, db, cmd, head, state)
+                elif isinstance(cmd, (contracts.ModelPreview, contracts.ModelCommit, contracts.Library, contracts.CadEvaluate, contracts.Upload)):
+                    raise Error("unsupported-capability")
+                elif isinstance(cmd, contracts.Submit):
                     reply, launch = jobs.reserve(self.root, db, cmd, state, stack)
                 else:
                     reply = self._apply(db, cmd, head, state, principal)

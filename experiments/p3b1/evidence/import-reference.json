@@ -1,0 +1,406 @@
+[
+  {
+    "case": "cavities",
+    "format": "step",
+    "kernel": "4.15.2",
+    "imported": {
+      "asset": "cb34939153614c24b61754c5f737af9bbae952ff079a1e1623dbee4c706250c4.step",
+      "bodies": 1,
+      "heal": true,
+      "measure": 5.225515780471023e-07,
+      "messages": [
+        "Import 1: the repair was not applied (1 solid(s) of measure 522.552 became 6 of dimension 2 and measure 640.885); trying a repair without sewing",
+        "Import 1: the repair without sewing was not applied (the repaired surfaces cannot be meshed); the file is used as read",
+        "Import 1: imported without repair"
+      ],
+      "node": "1774da121fcbb1e0880526940784e354",
+      "tolerance": 0.001,
+      "unit": "mm"
+    },
+    "bytes": 2967,
+    "expected_m3": [
+      5.225515780471022e-07
+    ],
+    "relative_tolerance": 1e-06,
+    "measured_m3": [
+      5.225515780471023e-07
+    ],
+    "counts": {
+      "domain": 1,
+      "boundary": 3,
+      "edge": 9,
+      "point": 6
+    },
+    "signatures": {
+      "domain": "acf5a18885e432a3527db2917e210a8eb4539ece36a2a9a1e9baaa2e53c354ca",
+      "boundary": "2044d08808e59908022c42aaf2baa8298f544e8b0d606afd4adc793efb3444e9",
+      "edge": "8d10ac32d2703d7d33109a3a1624f1982eca0c29b50ac39920b957b447c53395",
+      "point": "769f1468dbb6bf83aea8df1b9d80c54e128a930045cce7324fe860baab1f88fb"
+    },
+    "incidence": "8b266762d58793e8904eb48e55be0ec1507559cbf9341f6282ea3f0aaa064b0f",
+    "topology": "6407d3fe0ee927444eb7af63187cabba2b0101671938377f49b4901e3d20fdd0",
+    "assignments_after_relocation": {
+      "mat1": {
+        "numbers": [
+          1
+        ],
+        "checksum": "a65cdc5670b31ae6af43395ad798ff3e22d57117017143fc0dde4d65753d60cb"
+      },
+      "temp1": {
+        "numbers": [
+          1,
+          2,
+          3
+        ],
+        "checksum": "d30f46798ae122f43e645b4c78ddc97ed382561728e91e60073e9c2a1480cfcd"
+      }
+    },
+    "unchanged_after_reopen": {
+      "boundary": [
+        1,
+        2,
+        3
+      ],
+      "domain": [
+        1
+      ]
+    }
+  },
+  {
+    "case": "void",
+    "format": "step",
+    "kernel": "4.15.2",
+    "imported": {
+      "asset": "e1865fa8eda49ecb2a02c2a06db7baf0e526e380b2a80d2da37cf664fa5d5e59.step",
+      "bodies": 1,
+      "heal": true,
+      "measure": 9.919999999999996e-07,
+      "messages": [],
+      "node": "24a5c812fc036567ac8e12dea073a0a7",
+      "tolerance": 0.001,
+      "unit": "mm"
+    },
+    "bytes": 29305,
+    "expected_m3": [
+      9.92e-07
+    ],
+    "relative_tolerance": 1e-09,
+    "measured_m3": [
+      9.919999999999996e-07
+    ],
+    "counts": {
+      "domain": 1,
+      "boundary": 12,
+      "edge": 24,
+      "point": 16
+    },
+    "signatures": {
+      "domain": "258655cf6184c01b65ef8e73f794874058c1ea887d96416cd45853184c1964b7",
+      "boundary": "fb985df5d5f026904cafae280900b26d01305133b6163fd0330d7d55dc66cd23",
+      "edge": "1795a5d9a8d8df31740bfd0a83d8894933e62a13e40dfa4b15f3139fdbdf3db6",
+      "point": "3ca9deabbea08f313244f4f33727d4a2ce0c118612164ec8ef6def036535202f"
+    },
+    "incidence": "bbb0ecb38d905a2830bd70098fc97c5c59ebbd581775d2a10a9af127958131d7",
+    "topology": "af569ab31fbf9448bff70bf033debf72129363409f2d079e36c663b9f1631d69",
+    "assignments_after_relocation": {
+      "mat1": {
+        "numbers": [
+          1
+        ],
+        "checksum": "696a5f3c5c91a65528149967e283e9c66f21e968b566eae7931d320e985bc99c"
+      },
+      "temp1": {
+        "numbers": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12
+        ],
+        "checksum": "d1d72e5a93d6fbc31b32f8f190dd1c90340e3274e5534842c7b64e71b1012b0d"
+      }
+    },
+    "unchanged_after_reopen": {
+      "boundary": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12
+      ],
+      "domain": [
+        1
+      ]
+    }
+  },
+  {
+    "case": "apart",
+    "format": "iges",
+    "kernel": "4.15.2",
+    "imported": {
+      "asset": "f0d1a1b2aad300263eecdd19464c90a01994eefd4f9301f83b898e77f981d8c4.iges",
+      "bodies": 2,
+      "heal": true,
+      "measure": 1.2799999999999998e-07,
+      "messages": [
+        "Import 1: the file holds surfaces only; the 2 region(s) they enclose became solids"
+      ],
+      "node": "609f851d84ebad5788f2f899f56e696b",
+      "tolerance": 0.001,
+      "unit": "mm"
+    },
+    "bytes": 24543,
+    "expected_m3": [
+      6.4e-08,
+      6.4e-08
+    ],
+    "relative_tolerance": 1e-06,
+    "measured_m3": [
+      6.399999999999999e-08,
+      6.399999999999999e-08
+    ],
+    "counts": {
+      "domain": 2,
+      "boundary": 12,
+      "edge": 24,
+      "point": 16
+    },
+    "signatures": {
+      "domain": "dd020e5d816913fb7230962c81f2f093b69d0f83b3ba551af081c335ea65acc0",
+      "boundary": "4fe587a4e7559c4a5cb3c4823c6a63307f67a20bdb3df3261f43a2302b9c9289",
+      "edge": "387aa716ce001300bdc8f80d43336d1c4f94a04c450e8c03e8267c9fab102b3f",
+      "point": "b2e8ad06f54066052c1195e8a82fbd049c95f85736127b07e30c2c3c7f204e9a"
+    },
+    "incidence": "beccf8c47b3e29ff8b05c80801904c89477a36efec845f42b44475ae3f1f0124",
+    "topology": "74bea67c9ec1fbdec09f1b0cb45b6b547b07e0d854577498fcee59345eba9878",
+    "assignments_after_relocation": {
+      "mat1": {
+        "numbers": [
+          1
+        ],
+        "checksum": "325a0d88ea574d94a2cf4e2377b9a781367080dbaa61db72e0ca6492576429f6"
+      },
+      "temp1": {
+        "numbers": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12
+        ],
+        "checksum": "ab115898a24de366efc9fe70ecf98960b1cae664565dd8cca6a87ba8a3b88f4a"
+      }
+    },
+    "unchanged_after_reopen": {
+      "boundary": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12
+      ],
+      "domain": [
+        1,
+        2
+      ]
+    }
+  },
+  {
+    "case": "touching",
+    "format": "iges",
+    "kernel": "4.15.2",
+    "imported": {
+      "asset": "aa615515ab5cdb92b22ee98281b0309753b1f647b4603bcd117e73938254ec1c.iges",
+      "bodies": 2,
+      "heal": true,
+      "measure": 1.2799999999999998e-07,
+      "messages": [
+        "Import 1: the file holds surfaces only; the 2 region(s) they enclose became solids"
+      ],
+      "node": "b4499e661a93df7b658d2d046728ed19",
+      "tolerance": 0.001,
+      "unit": "mm"
+    },
+    "bytes": 24543,
+    "expected_m3": [
+      6.4e-08,
+      6.4e-08
+    ],
+    "relative_tolerance": 1e-06,
+    "measured_m3": [
+      6.399999999999999e-08,
+      6.399999999999999e-08
+    ],
+    "counts": {
+      "domain": 2,
+      "boundary": 11,
+      "edge": 20,
+      "point": 12
+    },
+    "signatures": {
+      "domain": "fa233f1deaaf4da229204cf374d29dbbd6b9d13f0e34e251491482dc031a1d67",
+      "boundary": "083d3c32146d2c191556c091275185919a587a23af1446c9b93ae792a72a152f",
+      "edge": "1b7901661f850c481d566db38e3c0e9a9263b1701c352259d4f1124cff27fc8e",
+      "point": "cc375ef1b98b6e25d2a1bb3950be69249b96918d8db3506621439d3ffef67028"
+    },
+    "incidence": "32966735d58de50fdb3a6e15f628473c50807a36dc4f7710bceccb6df523cda0",
+    "topology": "b134f748b29ba3f909a48d93b55a9c4ba7165e8c11006c1646d504a9f55b5ae2",
+    "assignments_after_relocation": {
+      "mat1": {
+        "numbers": [
+          1
+        ],
+        "checksum": "21230748d19f3363226197dd38cfb82dc91306d666371fa9d051253700ae4cf5"
+      },
+      "temp1": {
+        "numbers": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11
+        ],
+        "checksum": "694566edcefb22d0e813f37c4a0f3a73bc5dd1aed5784e43ceec685e96b84b0d"
+      }
+    },
+    "unchanged_after_reopen": {
+      "boundary": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11
+      ],
+      "domain": [
+        1,
+        2
+      ]
+    }
+  },
+  {
+    "case": "void",
+    "format": "iges",
+    "kernel": "4.15.2",
+    "imported": {
+      "asset": "e12b144f2adcd26a5938eb677109b8247d32bf4e1d6dba0548c6e5cd755838d6.iges",
+      "bodies": 2,
+      "heal": true,
+      "measure": 9.999999999999995e-07,
+      "messages": [
+        "Import 1: the file holds surfaces only; the 2 region(s) they enclose became solids"
+      ],
+      "node": "8d4ee97d9af797d38a89dbf5e8fcd368",
+      "tolerance": 0.001,
+      "unit": "mm"
+    },
+    "bytes": 24543,
+    "expected_m3": [
+      8e-09,
+      9.92e-07
+    ],
+    "relative_tolerance": 1e-06,
+    "measured_m3": [
+      7.999999999999999e-09,
+      9.919999999999996e-07
+    ],
+    "counts": {
+      "domain": 2,
+      "boundary": 12,
+      "edge": 24,
+      "point": 16
+    },
+    "signatures": {
+      "domain": "3df200c8d4980f71e2d6910f47cde9059efc3537fbdaa6ebaefde23d1580b21c",
+      "boundary": "fb985df5d5f026904cafae280900b26d01305133b6163fd0330d7d55dc66cd23",
+      "edge": "1795a5d9a8d8df31740bfd0a83d8894933e62a13e40dfa4b15f3139fdbdf3db6",
+      "point": "3ca9deabbea08f313244f4f33727d4a2ce0c118612164ec8ef6def036535202f"
+    },
+    "incidence": "a4c01fe8b3a41a4d063d85da20d129bdafb9c25b24e7f5e18b463cedca437746",
+    "topology": "5c8c31688361678d80707fce954ce4a124101aa66a7ff73c6c509b6bb653496d",
+    "assignments_after_relocation": {
+      "mat1": {
+        "numbers": [
+          1
+        ],
+        "checksum": "696a5f3c5c91a65528149967e283e9c66f21e968b566eae7931d320e985bc99c"
+      },
+      "temp1": {
+        "numbers": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12
+        ],
+        "checksum": "d1d72e5a93d6fbc31b32f8f190dd1c90340e3274e5534842c7b64e71b1012b0d"
+      }
+    },
+    "unchanged_after_reopen": {
+      "boundary": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12
+      ],
+      "domain": [
+        1,
+        2
+      ]
+    }
+  }
+]

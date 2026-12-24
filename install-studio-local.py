@@ -2,6 +2,7 @@
 """Install a local Studio application-menu entry for the current Linux user."""
 import argparse
 import os
+import shutil
 from pathlib import Path
 
 
@@ -18,19 +19,24 @@ def quote(path):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('project', type=Path, help="Local Studio project directory")
+    parser.add_argument('--terminal', action='store_true', help='Keep terminal diagnostics visible')
     args = parser.parse_args()
+    terminal = args.terminal or not shutil.which('zenity')
     root = Path(__file__).resolve().parent
     data = Path(os.environ.get('XDG_DATA_HOME') or Path.home() / '.local/share')
     destination = data / 'applications/alpha-numerical-studio.desktop'
     destination.parent.mkdir(parents=True, exist_ok=True)
     command = quote(root / 'review-studio.sh') + ' ' + quote(args.project.absolute())
+    if not terminal:
+        command += ' --desktop'
     destination.write_text(f"""[Desktop Entry]
 Type=Application
 Name=Alpha-Numerical Studio
 Comment=Open the local engineering workbench
 Exec={command}
 Icon={root}/web/public/identity/studio.svg
-Terminal=true
+StartupWMClass=alpha-numerical-studio
+Terminal={str(terminal).lower()}
 Categories=Science;Engineering;
 """, encoding="utf-8")
     print(f"Installed {destination}")

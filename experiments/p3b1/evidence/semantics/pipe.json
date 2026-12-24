@@ -1,0 +1,42 @@
+{
+  "remote": false,
+  "checks": [
+    "Annular display agrees with analytical material area within 2%",
+    "Native hollow cylinder volume",
+    "Inversion preserves material occupancy",
+    "Nested Intersection consumes pipe and block and leaves a half pipe"
+  ],
+  "errors": [],
+  "activities": [],
+  "browser": "161.0.8219.4",
+  "builds": [
+    {
+      "revision": 5,
+      "build": "9bb04cb833c17779b7de1fe2b14a45c68f2a2640353810504b9d97c493e187a6",
+      "component": "41a7420f15529d9949897db33c88cb1a",
+      "topology": "6de789dcb81c8bdc1992b022607d60c2c8fa8e3d700cf7ed9b8add5cef17e9df",
+      "kernel": "4.15.2",
+      "volumes": [
+        4.712388980384691
+      ]
+    },
+    {
+      "revision": 7,
+      "build": "b3141de0a2aceaeaabc8dd50db9b0a43136b30463ad2bc3d6bc5a0570438b1d6",
+      "component": "41a7420f15529d9949897db33c88cb1a",
+      "topology": "486fe8ac84adc1fd79bbf0f49dbe5ee1a7859b3112f0c7ebc78688bfc0ea95d7",
+      "kernel": "4.15.2",
+      "volumes": [
+        2.356194490192345
+      ]
+    }
+  ],
+  "transfers": 2,
+  "dpr": 1,
+  "pipe": {
+    "areas": [
+      2.3410197168390154
+    ],
+    "fallback": false
+  }
+}

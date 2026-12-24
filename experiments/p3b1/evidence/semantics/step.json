@@ -1,0 +1,42 @@
+{
+  "remote": false,
+  "checks": [
+    "10 mm STEP cube section excludes 2 mm cavity",
+    "Normal to planar face and native area converted to square millimetres",
+    "Pick original native inner STEP face through open section",
+    "Import delete, empty sequence and automatic undo recover asset, topology and feature identity"
+  ],
+  "errors": [],
+  "activities": [],
+  "browser": "161.0.8219.4",
+  "builds": [
+    {
+      "revision": 4,
+      "build": "030d6f6d361af2c47274f8be28cb929ecfc9613f993e2ef27825a5d13c970101",
+      "component": "8e262d9913571f5f6a8cc240078ceee3",
+      "topology": "5fef88a6c067ac6068f8fcaafd9abf7376bf9822c593d60cdddbbb121264c88c",
+      "kernel": "4.15.2",
+      "volumes": [
+        9.919999999999996e-7
+      ]
+    },
+    {
+      "revision": 6,
+      "build": "606d956766738f0e1ba63f32cfda5361b7c6d8fc7a4f270034406bbae0a0f598",
+      "component": "8e262d9913571f5f6a8cc240078ceee3",
+      "topology": "5fef88a6c067ac6068f8fcaafd9abf7376bf9822c593d60cdddbbb121264c88c",
+      "kernel": "4.15.2",
+      "volumes": [
+        9.919999999999996e-7
+      ]
+    }
+  ],
+  "transfers": 2,
+  "dpr": 2,
+  "cap": {
+    "areas": [
+      0.00009600000000000002
+    ],
+    "fallback": false
+  }
+}

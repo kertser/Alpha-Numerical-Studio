@@ -1,0 +1,121 @@
+{
+  "forwarded": false,
+  "software": true,
+  "checks": [
+    "Draft JSON round trip restores the removed row",
+    "No-change Apply closes quietly and keeps the revision",
+    "Incompatible time quantity blocks length entry",
+    "Length symbol ranks above time",
+    "Context menu, keyboard tree navigation and command search",
+    "Both operands picked on canvas without a second build",
+    "Overlapping replacement refused",
+    "Through-hole volume and topology at r6",
+    "Through-hole volume and topology at r8",
+    "Assisted build remaps the unique domain",
+    "Invalid native build preserves r8",
+    "Through-hole volume and topology at r10",
+    "Project menu exports the active viewport PNG",
+    "Expansion state and build mode survive restart",
+    "Through-hole volume and topology at r10",
+    "Reopen preserves project, component, topology, signatures and membership",
+    "Saved assignment resolves after closing and reopening"
+  ],
+  "builds": [
+    {
+      "revision": 5,
+      "final": false,
+      "kernel": "4.15.2",
+      "ms": 1291.059,
+      "topology": "f99d663ec9a99353b2644da51eacd39ef05ef33bf3d224dd0abc4ee747749b44",
+      "volume": [
+        1.9999999999999996,
+        0.37699111843077515
+      ]
+    },
+    {
+      "revision": 6,
+      "final": true,
+      "kernel": "4.15.2",
+      "ms": 2085.332,
+      "topology": "e22504bb86a7eee0e95d8f57eed0ea50dfcf373cbb6588590917c7c8978af84b",
+      "volume": [
+        1.874336293856408
+      ]
+    },
+    {
+      "revision": 8,
+      "final": true,
+      "kernel": "4.15.2",
+      "ms": 1660.397,
+      "topology": "086bda58c9e8f40d79907547563d21082dcd4c973ef240fa255c8892df9c4782",
+      "volume": [
+        2.8743362938564077
+      ],
+      "mapping": [
+        {
+          "number": 1,
+          "previous": 1,
+          "status": "remapped"
+        }
+      ]
+    },
+    {
+      "revision": 10,
+      "final": true,
+      "kernel": "4.15.2",
+      "ms": 1839.9689999999998,
+      "topology": "086bda58c9e8f40d79907547563d21082dcd4c973ef240fa255c8892df9c4782",
+      "volume": [
+        2.8743362938564077
+      ],
+      "mapping": [
+        {
+          "number": 1,
+          "previous": 1,
+          "status": "remapped"
+        }
+      ]
+    },
+    {
+      "revision": 10,
+      "final": true,
+      "kernel": "4.15.2",
+      "ms": 1123.4360000000001,
+      "topology": "086bda58c9e8f40d79907547563d21082dcd4c973ef240fa255c8892df9c4782",
+      "volume": [
+        2.8743362938564077
+      ],
+      "mapping": [
+        {
+          "number": 1,
+          "previous": 1,
+          "status": "remapped"
+        }
+      ]
+    }
+  ],
+  "transfer": [
+    {
+      "ms": 12.267999999999999,
+      "bytes": 151876
+    },
+    {
+      "ms": 45.224,
+      "bytes": 83080
+    },
+    {
+      "ms": 25.168999999999997,
+      "bytes": 76176
+    },
+    {
+      "ms": 31.775000000000002,
+      "bytes": 76177
+    },
+    {
+      "ms": 9.969000000000001,
+      "bytes": 76177
+    }
+  ],
+  "errors": [],
+  "browser": "161.0.8219.4"
+}

@@ -1,0 +1,19 @@
+{
+  "password": 1,
+  "window": {
+    "left": 10,
+    "top": 10,
+    "width": 945,
+    "height": 1020,
+    "windowState": "normal"
+  },
+  "screen": [
+    1920,
+    1040
+  ],
+  "cursor": "grab",
+  "afterKey": 1,
+  "draggable": false,
+  "afterMenu": 1,
+  "footer": "Remote · SSH · r3 saved\nViewing r3\nManual build · saved values only"
+}

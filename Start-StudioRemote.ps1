@@ -1,5 +1,5 @@
 $ErrorActionPreference = 'Stop'
-$Host.UI.RawUI.WindowTitle = 'Alpha-Numerical Studio Remote'
+$Shell = New-Object -ComObject WScript.Shell
 $Settings = Join-Path $env:LOCALAPPDATA 'Alpha-Numerical Studio\remote.json'
 do {
     try {
@@ -11,7 +11,6 @@ do {
     } catch {
         Write-Warning $_.Exception.Message
     }
-    Write-Host 'Check client dependencies, SSH host key, unlocked agent, server paths and project lock.'
-    Write-Host 'Reconnecting reopens the project. It does not start a new solve.'
-} while ((Read-Host 'Press R to reconnect or Enter to exit') -eq 'R')
+    $Message = 'Studio could not open the remote workspace. Check Node.js, OpenSSH, the verified host key, your unlocked SSH agent and the server project lock. Retry the connection?'
+} while ($Shell.Popup($Message, 0, 'Alpha-Numerical Studio Remote', 21) -eq 4)
 exit 1

@@ -1,0 +1,34 @@
+{
+  "remote": false,
+  "checks": [
+    "Tree selection highlights the six native boundaries",
+    "Space hides and restores the body without an edit",
+    "boundary hover, cursor hotspot and committed visual pick",
+    "edge hover, cursor hotspot and committed visual pick",
+    "point hover, cursor hotspot and committed visual pick",
+    "Shift adds a vertex and Ctrl toggles it",
+    "Object pick, focus owner and zoom to selection",
+    "Orbit and pan keep selection, crossing drag cancelled with Escape",
+    "Double click edits, text Delete safe, cancel, menu delete and undo restore identity",
+    "F2 rename, disable, enable, duplicate and Del confirmation",
+    "Filtered tree, atomic two-position drag, undo, keyboard and menu reorder",
+    "Illegal drop and dependent deletion refused. Reload restores stable identities and order"
+  ],
+  "errors": [],
+  "activities": [
+    "Build all\nGeometry 1 · r3\n0 s"
+  ],
+  "browser": "161.0.8219.4",
+  "dpr": 2,
+  "widths": [
+    {
+      "width": 294,
+      "scroll": 294
+    },
+    {
+      "width": 500,
+      "scroll": 500
+    }
+  ],
+  "revision": 18
+}

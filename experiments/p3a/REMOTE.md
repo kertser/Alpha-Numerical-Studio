@@ -43,16 +43,16 @@ Update the client checkout and the server build together. Keep the client in a s
 .\Install-StudioRemote.ps1
 ~~~
 
-At the prompts supply your verified SSH alias, absolute Linux checkout directory and absolute Linux project directory. Choose the existing project to reopen its computations. The [installer](../../Install-StudioRemote.ps1) creates **Studio Remote** on your desktop. It saves those three strings in %LOCALAPPDATA%\Alpha-Numerical Studio\remote.json. Host, account, key selection and port may live in your user OpenSSH config. Keep credentials in the SSH agent. The shortcut contains only local launch information. The installer prints the selected executable. It prefers the running PowerShell 7 installation, then the standard Program Files PowerShell 7 installation, then pwsh.exe on the trusted user PATH. When those are unavailable it warns and uses the system Windows PowerShell if installed. The shortcut uses only -NoProfile and -File with the local startup script. Normal execution policies apply. Node and OpenSSH must be on the normal user PATH.
+At the prompts supply your verified SSH alias, absolute Linux checkout directory and absolute Linux project directory. Choose the existing project to reopen its computations. The [installer](../../Install-StudioRemote.ps1) creates **Studio Remote** on your desktop. It saves those three strings in %LOCALAPPDATA%\Alpha-Numerical Studio\remote.json. Host, account, key selection and port may live in your user OpenSSH config. Keep credentials in the SSH agent. The shortcut contains only local launch information. The installer prints the selected executable. It prefers the running PowerShell 7 installation, then the standard Program Files PowerShell 7 installation, then pwsh.exe on the trusted user PATH. When those are unavailable it warns and uses the system Windows PowerShell if installed. The P3B1 shortcut invokes the local startup script with `-NoProfile -WindowStyle Hidden -File`. Normal execution policies apply. Node and OpenSSH must be on the normal user PATH.
 
-1. Open **Studio Remote**. Follow progress in the terminal through SSH verification, owner startup, browser launch and pairing. The same authenticated frontend opens in a disposable Chromium app window. No independent server startup is needed.
+1. Open **Studio Remote**. The application window reports connection, authentication and project loading. The shortcut keeps PowerShell in the background. The same authenticated frontend opens in a disposable Chromium app window. No independent server startup is needed.
 2. Check **Remote · SSH** in the footer. Use **Studies** to resume inspection of a running job. Use Ctrl+R for a client reload while connected.
-3. On connection failure, inspect the terminal and correct any SSH, dependency or owner-lock error. Press **R** then Enter to reconnect or Enter to quit. After clean shutdown, open the shortcut again. Never retry an uncertain computation until you have checked its recorded state.
+3. On connection failure, close the error surface. Check SSH, dependencies and the project lock. Use **Retry** or **Cancel** in the launcher dialog. For detailed errors run the direct client command below. Use **Reconnect** inside Studio to request a fresh session while the host is connected. After clean shutdown, open the shortcut again. Never retry an uncertain computation until you have checked its recorded state.
 4. To change connection details rerun the installer without switches. To move the checkout or repair an existing link while keeping your settings, use the instructions below. To remove the shortcut delete it and its remote.json. Retain project data and any client exports.
 
 ### Repair an existing shortcut
 
-If a working shortcut already targets the correct pwsh.exe, keep it. If the shortcut targets Windows PowerShell 5.1 and scripts are disabled there, open your approved **PowerShell 7** session (the owner used 7.6). In the updated client checkout run
+Refresh an existing link once to enable quiet launch in P3B1. Open your approved **PowerShell 7** session (the owner used 7.6). In the updated client checkout run
 
 ~~~powershell
 $PSVersionTable.PSVersion
@@ -60,6 +60,12 @@ $PSVersionTable.PSVersion
 ~~~
 
 Verify the printed executable and the shortcut's **Properties → Target**. The repair reuses the saved connection file without rewriting it. If settings are missing, configure a new connection. If no suitable executable is available, install an approved PowerShell 7 or use the direct Node launch below. If policy blocks the script in your chosen shell, check **Get-ExecutionPolicy -List** with your administrator. Leave the policy and SSH verification intact. A script-policy error occurs before connection to the engineering server.
+
+## Desktop and browser modes
+
+The default is a maximized Studio window on first launch. Resize and position it, then leave it settled for a second before closing. The launcher samples placement in the client home under `.alpha-numerical-studio/workbench-window.json`. Invalid or unavailable positions fall back to maximized where the window manager permits. Close Studio and move this file aside to reset placement. This file carries no credentials, project data or panel layout. See [desktop scope and physical checks](../p3b1/REFINEMENT.md).
+
+Append `-Browser` to the direct PowerShell command or `--browser` to the Node command for a managed browser window. The normal GPU path and optional software rendering switch are independent of this choice.
 
 ## Connect on Windows without a shortcut
 
@@ -84,11 +90,11 @@ node web/remote.mjs studio-linux /home/mike/Alpha-Numerical-Studio-p3a /home/mik
 
 The review machine already contains this project. On another server this creates a fresh tutorial at that path. Use simple absolute paths with letters, numbers, spaces, dots, underscores, plus signs or hyphens. The validated paths do not expand tilde or variables. Keep the launching terminal open. The shell and client use the server's build, regardless of local build products. Neither launch command forces software graphics. Use the information icon to inspect the pixel check, adapter, driver when available, frame times, losses and scene size. Opt into software on a failing workstation with `-Software` on PowerShell or `--software` on Node. Check the button for rebuilding a failed view. Model and numerical operations remain available.
 
-Downloads go to the **client** user's .alpha-numerical-studio/exports directory. Keep the home directory private, including its Windows ACL. Save before disconnecting. Wait for the terminal's saved-file confirmation. There is no background upload.
+Downloads go to the **client** user's .alpha-numerical-studio/exports directory. Keep the home directory private, including its Windows ACL. Save before disconnecting. Check the exported file on the client. Direct launches also print a saved-file confirmation. There is no background upload.
 
 ## Disconnect and reconnect
 
-Close the Studio window, wait for the launcher to exit, then close the terminal. This closes browser and SSH, sends EOF to the headless owner and releases its project lock. Closing the client never sends Stop. Use Studies → Stop job to request scientific cancellation explicitly. On a tunnel outage, wait for SSH connection cleanup, then repeat the same client command with the same absolute project directory. A port collision also requires a fresh launch. If the previous owner still holds the project, reconnect after it exits. Never remove lock files. Inspect Studies and Revisions before retrying any action whose receipt was lost. There is no automatic compute submission. Run history and completed artifacts belong to P2. Provisional edits survive normal tab reloads within one owner process only. A lost SSH session may lose unsaved drafts.
+Close the Studio window. When using a terminal, wait for the launcher to exit before closing it. This closes browser and SSH, sends EOF to the headless owner and releases its project lock. Closing the client never sends Stop. Use Studies → Stop job to request scientific cancellation explicitly. On a tunnel outage, wait for SSH connection cleanup, then repeat the same client command with the same absolute project directory. A port collision also requires a fresh launch. If the previous owner still holds the project, reconnect after it exits. Never remove lock files. Inspect Studies and Revisions before retrying any action whose receipt was lost. There is no automatic compute submission. Run history and completed artifacts belong to P2. Provisional edits survive normal tab reloads within one owner process only. A lost SSH session may lose unsaved drafts.
 
 P2 launches the worker in a separate session with independent file descriptors. Use a server whose session policy permits independent jobs after logout. Verify the forced disconnect test below on the intended host before relying on long jobs. Host shutdown, session-wide process cleanup and administrative job termination can still interrupt execution. Reconcile unknown attempts before retrying.
 
@@ -96,7 +102,7 @@ P2 launches the worker in a separate session with independent file descriptors. 
 
 The [launcher](../../web/remote.mjs) reserves a dynamic client loopback port, selects a separate high server port and uses one SSH process with strict host-key validation, batch authentication, forwarding failure checks, keepalives and agent/X11 forwarding disabled. The server starts through `./review-studio.sh --server-only PROJECT --forward-port REMOTE --client-port LOCAL` over private standard streams. The server binds 127.0.0.1 only and compares Host and Origin with the exact forwarded browser origin. No proxy headers are trusted. Both ports fail closed on collision. The local listener serves only the SSH forward. The server exposes fixed public assets and the authenticated P2 endpoints.
 
-A one-time invitation is sent through SSH stdout into the trusted launcher and supplied to the managed page after origin checks. Never redirect that control stream to a log. Never send a credential in a URL, command argument, screenshot or pasted transcript. The invitation expires after 60 seconds. The resulting P2 session uses CSRF and expires after an hour. Reload to re-pair. No remote debugging socket, Vite server or CSP exception is needed.
+A one-time invitation is sent through SSH stdout into the trusted launcher and delivered in memory once the exact loopback page signals readiness. There is no password form. SSH still requires a verified host and a working non-interactive key. Never redirect that control stream to a log. Never send a credential in a URL, command argument, screenshot or pasted transcript. The invitation expires after 60 seconds. The resulting P2 session uses CSRF and expires after an hour. Reload to re-pair. No remote debugging socket, Vite server or CSP exception is needed.
 
 For a repeat on the Quadro RTX 5000 or a new GTX 1660 Ti measurement use a new benchmark project, a consistent window and display scaling, and an idle local desktop. Keep the benchmark window visible. Run these sequentially on the Windows client.
 
