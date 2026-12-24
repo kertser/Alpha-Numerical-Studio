@@ -169,7 +169,7 @@ export function parseIds(text: string, valid: number[]) {
   return [...ids]
 }
 
-// Distance to a projected native polyline or vertex in backing pixels.
+// Distance to a projected native polyline or vertex in CSS pixels.
 // Box queries test whole polylines for containment and segment intersection for crossing.
 export function detailHits(
   uv: Float64Array,

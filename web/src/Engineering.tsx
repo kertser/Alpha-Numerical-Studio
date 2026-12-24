@@ -1,0 +1,128 @@
+import { useRef, useState, useEffect } from 'react'
+import { AlertTriangle, LoaderCircle, Trash2, X } from 'lucide-react'
+import type { CadNode, CadSnapshot } from '../../experiments/p2/contracts'
+
+export type Activity = {
+  operation: string
+  stage: string
+  started: number
+  progress?: number
+  pending?: boolean
+}
+export function ActivityStrip({ task, detail }: { task: Activity; detail: () => void }) {
+  const [now, tick] = useState(performance.now())
+  useEffect(() => {
+    const id = setInterval(() => tick(performance.now()), 500)
+    return () => clearInterval(id)
+  }, [])
+  return (
+    <button className="taskStrip" type="button" title="Open engineering diagnostics" onClick={detail}>
+      <LoaderCircle />
+      <b>{task.operation}</b>
+      <span role="status">{task.pending ? 'Cancellation requested · waiting for worker' : task.stage}</span>
+      <progress aria-label={task.operation} max={100} value={task.progress} />
+      <time>{Math.max(0, Math.floor((now - task.started) / 1000))} s</time>
+    </button>
+  )
+}
+
+export function DeleteFeature({
+  node,
+  snapshot,
+  cancel,
+  remove,
+}: {
+  node: CadNode
+  snapshot: CadSnapshot
+  cancel: () => void
+  remove: () => void
+}) {
+  const subtree = new Set([node.node])
+  for (const child of snapshot.nodes) if (child.parent && subtree.has(child.parent)) subtree.add(child.node)
+  const consumers = snapshot.nodes.filter(
+    (n) => !subtree.has(n.node) && n.uses.some((id) => subtree.has(id)),
+  )
+  const sets = Object.entries(snapshot.selections).filter(([, s]) =>
+    s.entities.some((e) => e.owners.some((id) => subtree.has(id))),
+  )
+  return (
+    <ReviewDialog title={consumers.length ? 'Feature is in use' : 'Delete feature?'} cancel={cancel}>
+      <p>
+        <b>{node.label}</b> · {node.tag} · r{snapshot.revision}
+      </p>
+      {consumers.length ? (
+        <p>Change the inputs or remove these dependent operations first.</p>
+      ) : (
+        <p>
+          Remove this definition{subtree.size > 1 ? ' and ' + (subtree.size - 1) + ' nested features' : ''}{' '}
+          from the history and rebuild its outputs. Undo restores the saved definition.
+        </p>
+      )}
+      {consumers.length > 0 && (
+        <ul>
+          {consumers.map((n) => (
+            <li key={n.node}>
+              {n.label} · {n.tag}
+            </li>
+          ))}
+        </ul>
+      )}
+      {sets.length > 0 && (
+        <p>
+          Named references may become unresolved after rebuild. Review {sets.map(([k]) => k).join(', ')}.
+          The original assignments stay in history.
+        </p>
+      )}
+      <p className="hint">
+        To change the view only, use Hide. To cut a body, use a geometry operation such as Difference.
+      </p>
+      <div className="row">
+        <button onClick={cancel}>Cancel</button>
+        {!consumers.length && (
+          <button className="danger" onClick={remove}>
+            <Trash2 />
+            Delete feature
+          </button>
+        )}
+      </div>
+    </ReviewDialog>
+  )
+}
+
+export function ReviewDialog({
+  title,
+  cancel,
+  children,
+}: {
+  title: string
+  cancel: () => void
+  children: React.ReactNode
+}) {
+  const dialog = useRef<HTMLDialogElement>(null)
+  useEffect(() => {
+    const d = dialog.current!
+    d.showModal()
+    d.querySelector('button')?.focus()
+    return () => d.close()
+  }, [])
+  return (
+    <dialog
+      className="engineeringDialog"
+      aria-labelledby="reviewTitle"
+      ref={dialog}
+      onCancel={(e) => {
+        e.preventDefault()
+        cancel()
+      }}
+    >
+      <header>
+        <AlertTriangle />
+        <h2 id="reviewTitle">{title}</h2>
+        <button aria-label="Close confirmation" onClick={cancel}>
+          <X />
+        </button>
+      </header>
+      {children}
+    </dialog>
+  )
+}

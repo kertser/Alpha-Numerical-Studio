@@ -1,5 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
 import {
+  Eye,
+  EyeOff,
+  GripVertical,
+  AlertTriangle,
+  Check,
   Box,
   Boxes,
   Square,
@@ -99,7 +104,14 @@ export function features(kinds: CadKind[], start: (k: string) => void): Action[]
 }
 export function ActionButton({ action: a }: { action: Action }) {
   return (
-    <button type="button" data-command={a.id} disabled={a.off} onClick={a.run}>
+    <button
+      type="button"
+      data-command={a.id}
+      aria-label={a.title}
+      title={a.title + (a.hint ? ' · ' + a.hint : '')}
+      disabled={a.off}
+      onClick={a.run}
+    >
       <a.Icon />
       {a.title}
     </button>
@@ -131,6 +143,7 @@ export function Palette({ actions, search }: { actions: Action[]; search: string
   )
 }
 export type Popup = {
+  viewport?: boolean
   title: string
   x: number
   y: number
@@ -274,6 +287,8 @@ export function CommandMenu({
 }
 
 export function ModelTree({
+  query,
+  search,
   nodes,
   focus,
   folded,
@@ -281,32 +296,100 @@ export function ModelTree({
   choose,
   menu,
   marks,
+  command,
+  locked,
+  moveNode,
+  states,
+  linked,
+  visibility,
 }: {
+  query: string
+  search: (value: string) => void
   nodes: CadNode[]
   focus: string
   folded: string[]
   fold: (n: CadNode, collapse: boolean) => void
   choose: (id: string) => void
   menu: (id: string, x: number, y: number) => void
+  command: (id: string, action: string) => void
+  moveNode: (node: string, anchor: string, side: 'before' | 'after') => void
+  states: Map<string, string>
+  visibility: Map<string, boolean>
+  linked: Set<string>
+  locked: boolean
   marks: Map<string, string>
 }) {
-  const visible = nodes.filter(
+  const [drag, start] = useState<CadNode>()
+  const [drop, indicate] = useState<{ anchor: string; side: 'before' | 'after'; error: string }>()
+  const tree = useRef<HTMLDivElement>(null)
+  const filter = query.trim().toLowerCase()
+  const match = new Set(
+    nodes
+      .filter((n) => (n.label + ' ' + n.tag + ' ' + n.kind).toLowerCase().includes(filter))
+      .map((n) => n.node),
+  )
+  for (const n of [...nodes].reverse()) if (n.parent && match.has(n.node)) match.add(n.parent)
+  const eligible = nodes.filter(
     (n) => !['results', 'definitions', 'materials', 'mesh'].includes(n.kind.split('.')[0]),
   )
+  const visible = eligible.filter((n) => match.has(n.node))
+  function destination(n: CadNode, e: React.DragEvent) {
+    const b = e.currentTarget.getBoundingClientRect()
+    const side = e.clientY < b.top + b.height / 2 ? ('before' as const) : ('after' as const)
+    let error = ''
+    if (!drag || drag.parent !== n.parent || !n.editable) error = 'Choose a feature in the same sequence'
+    else if (drag === n) error = 'Choose another position'
+    else {
+      const original = nodes.filter((f) => f.parent === n.parent)
+      const order = original.filter((f) => f !== drag)
+      order.splice(order.indexOf(n) + Number(side === 'after'), 0, drag)
+      if (order.indexOf(drag) === original.indexOf(drag)) error = 'Already in this position'
+      for (const [i, f] of order.entries()) {
+        if (f.support && (i !== original.indexOf(f) || original.slice(0, i).some((x, j) => order[j] !== x)))
+          error = 'Bound input of ' + f.label
+        if (f.uses.some((id) => order.findIndex((x) => x.node === id) > i))
+          error = 'Keep inputs before ' + f.label
+      }
+    }
+    return { anchor: n.node, side, error }
+  }
+  function finish() {
+    start(undefined)
+    indicate(undefined)
+  }
+  useEffect(() => {
+    if (!filter) tree.current?.querySelector('[data-active=true]')?.scrollIntoView({ block: 'nearest' })
+  }, [focus, filter])
   const children = (id: string | null) => visible.filter((n) => n.parent === id)
   function branch(parent: string | null, level: number): React.ReactNode {
     return children(parent).map((n) => {
       const id = n.node,
         has = children(id).length > 0,
-        expanded = !folded.includes(id),
+        expanded = !!filter || !folded.includes(id),
         Icon = symbol(n.kind),
         Toggle = expanded ? ChevronDown : ChevronRight
       return (
         <div key={id} role="none">
           <div
             className={'modelRow ' + (marks.get(id) || '')}
-            style={{ paddingLeft: level * 14 }}
+            style={{ paddingLeft: level * 14, '--indent': level * 10 + 'px' } as React.CSSProperties}
             data-active={focus === id}
+            data-linked={linked.has(id)}
+            data-drop={drop?.anchor === id ? (drop.error ? 'invalid' : drop.side) : undefined}
+            onDragOver={(e) => {
+              if (!drag) return
+              e.preventDefault()
+              const d = destination(n, e)
+              e.dataTransfer.dropEffect = d.error ? 'none' : 'move'
+              indicate(d)
+            }}
+            onDrop={(e) => {
+              if (!drag) return
+              e.preventDefault()
+              const d = destination(n, e)
+              if (!d.error && !locked) moveNode(drag.node, id, d.side)
+              finish()
+            }}
             onContextMenu={(e) => {
               e.preventDefault()
               menu(id, e.clientX, e.clientY)
@@ -325,6 +408,25 @@ export function ModelTree({
             )}
             <button
               role="treeitem"
+              draggable={n.editable && !locked && !filter}
+              title={
+                n.label +
+                ' · ' +
+                n.tag +
+                (states.get(id) ? ' · ' + states.get(id) : '') +
+                (n.editable ? ' · Drag to reorder · Alt ↑ ↓ · F2 rename · Del delete' : '')
+              }
+              onDragStart={(e) => {
+                if (!n.editable || locked || filter) {
+                  e.preventDefault()
+                  return
+                }
+                e.dataTransfer.effectAllowed = 'move'
+                e.dataTransfer.setData('application/x-studio-feature', 'move')
+                start(n)
+              }}
+              onDragEnd={finish}
+              onDoubleClick={() => command(id, 'edit')}
               data-id={id}
               data-tag={n.tag}
               aria-expanded={has ? expanded : undefined}
@@ -333,6 +435,27 @@ export function ModelTree({
               aria-pressed={focus === id}
               onClick={() => choose(id)}
               onKeyDown={(e) => {
+                if (n.editable) {
+                  const action = e.altKey
+                    ? e.key === 'ArrowUp'
+                      ? 'earlier'
+                      : e.key === 'ArrowDown'
+                        ? 'later'
+                        : ''
+                    : e.key === 'Delete'
+                      ? 'delete'
+                      : e.key === 'F2'
+                        ? 'rename'
+                        : e.key === ' '
+                          ? 'visibility'
+                          : ''
+                  if (action) {
+                    e.preventDefault()
+                    e.stopPropagation()
+                    if (!e.repeat) command(id, action)
+                    return
+                  }
+                }
                 const b = e.currentTarget,
                   items = [...b.closest('[role=tree]')!.querySelectorAll<HTMLButtonElement>('[data-tag]')]
                 const i = items.indexOf(b)
@@ -378,8 +501,24 @@ export function ModelTree({
                 {n.kind === 'component' ? ' · ' + n.dimension : ''}
                 {!n.enabled ? ' (off)' : ''}
               </span>
+              {states.get(id) === 'Build failed' ? (
+                <AlertTriangle className="failedIcon" />
+              ) : states.get(id) === 'Built' ? (
+                <Check className="builtIcon" />
+              ) : (
+                n.editable && <GripVertical className="gripIcon" />
+              )}
               <small>{marks.get(id) || n.tag}</small>
             </button>
+            {visibility.has(id) && (
+              <button
+                className="treeEye"
+                title={(visibility.get(id) ? 'Show ' : 'Hide ') + n.label + ' · Space'}
+                onClick={() => command(id, 'visibility')}
+              >
+                {visibility.get(id) ? <EyeOff /> : <Eye />}
+              </button>
+            )}
           </div>
           {has && expanded && branch(id, level + 1)}
         </div>
@@ -387,8 +526,29 @@ export function ModelTree({
     })
   }
   return (
-    <div className="cadTree" role="tree" aria-label="Model structure">
-      {branch(null, 0)}
+    <div className="treeShell">
+      <label className="treeSearch">
+        <Search />
+        <input
+          type="search"
+          value={query}
+          aria-label="Find model node"
+          placeholder="Find name or tag"
+          onChange={(e) => search(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'Escape') search('')
+          }}
+        />
+      </label>
+      <div ref={tree} className="cadTree" role="tree" aria-label="Model structure">
+        {branch(null, 0)}
+        {!visible.length && <p>No matching model nodes</p>}
+      </div>
+      {drag && (
+        <div className="dropHint" role="status">
+          {drop?.error || 'Move ' + drag.label + ' ' + (drop?.side || 'within the sequence')}
+        </div>
+      )}
     </div>
   )
 }

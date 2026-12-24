@@ -55,6 +55,7 @@ export type Style = {
   axes: boolean
 }
 export type Gesture = {
+  bounds?: number[]
   orbit?: number[]
   pan?: number[]
   zoom?: number

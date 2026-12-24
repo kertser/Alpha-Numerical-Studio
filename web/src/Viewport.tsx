@@ -1,3 +1,4 @@
+import { cadCursor } from './cursors'
 import { useDisplay } from './Display'
 import { contextLabel } from './numbers'
 import { eligible, fraction, type Filter, type Intent } from './selection'
@@ -7,6 +8,7 @@ import {
   Camera as Capture,
   Eye,
   EyeOff,
+  Ruler,
   BoxSelect,
   MousePointer2,
   ListChecks,
@@ -43,6 +45,7 @@ class View implements Renderer {
   observer: ResizeObserver
   pending: Gesture[] = []
   size?: number[]
+  pixelScale = 1
   lastSize = ''
   scheduled = 0
   dirty = false
@@ -92,7 +95,8 @@ class View implements Renderer {
       Math.sqrt(6000000 / (width * height)),
     )
     const next = [Math.round(width * scale), Math.round(height * scale)]
-    if (this.lastSize === next.join()) return
+    if (this.lastSize === next.join() && this.pixelScale === scale) return
+    this.pixelScale = scale
     this.lastSize = next.join()
     this.size = next
     this.schedule()
@@ -112,6 +116,8 @@ class View implements Renderer {
     this.flush()
   }
   gesture(g: Gesture) {
+    // Retain at most the latest preselection behind a slow frame. Explicit picks always win.
+    if (this.pending.at(-1)?.query?.hover !== undefined) this.pending.pop()
     const last = this.pending.at(-1)
     if (g.orbit && last?.orbit) last.orbit = last.orbit.map((x, i) => x + g.orbit![i])
     else if (g.pan && last?.pan) last.pan = last.pan.map((x, i) => x + g.pan![i])
@@ -147,6 +153,7 @@ class View implements Renderer {
         raw: this.raw,
         layer: this.layer,
         size: this.size,
+        pixelScale: this.pixelScale,
         style: this.dirty ? this.style : undefined,
         selected: this.selected,
       },
@@ -172,6 +179,14 @@ class View implements Renderer {
 type Props = {
   cad?: {
     commands: React.Ref<(g: Gesture) => boolean>
+    prepare: (stage?: string) => void
+    menu: (x: number, y: number) => void
+    operand: string
+    measure: () => void
+    levels: string[]
+    filter: (level: string) => void
+    measuring: boolean
+    measurement: string
     preview?: string
     through: boolean
     level: string
@@ -216,6 +231,10 @@ export function Viewport(props: Props) {
     [rectangle, outline] = useState<number[]>(),
     [warning, warn] = useState(''),
     [losses, countLoss] = useState(0)
+  const [motion, cursor] = useState('')
+  const [modifier, modify] = useState('')
+  const wheel = useRef(0)
+  useEffect(() => () => clearTimeout(wheel.current), [])
   const [hint, setHint] = useState('')
   const hover = useRef(0),
     timer = useRef(0)
@@ -240,12 +259,14 @@ export function Viewport(props: Props) {
     pan: boolean
     moved: boolean
     box: boolean
+    pixels?: string
     intent: Intent
     epoch: number
   } | null>(null)
   useEffect(() => {
     function error(s: string) {
       if (/context lost/i.test(s)) countLoss((n) => n + 1)
+      latest.current.cad?.prepare()
       setFailure(s)
       view.current?.dispose()
     }
@@ -279,6 +300,7 @@ export function Viewport(props: Props) {
             m.run === latest.current.layer.run
           ) {
             manifest.current = m
+            latest.current.cad?.prepare()
             latest.current.onScene(m)
             setScene(m)
           }
@@ -300,12 +322,14 @@ export function Viewport(props: Props) {
   useEffect(() => {
     if (!ready) return
     let live = true
+    latest.current.cad?.prepare('Transferring verified scene')
     setScene(undefined)
     manifest.current = undefined
     client
       .scene(layer)
       .then((raw) => {
         if (!live) return
+        latest.current.cad?.prepare('Checking and preparing display')
         const c = latest.current.camera.current,
           v = view.current!
         v.loaded = false
@@ -315,7 +339,10 @@ export function Viewport(props: Props) {
         v.load(raw, layer)
       })
       .catch((e) => {
-        if (live) setFailure(explain(e))
+        if (live) {
+          latest.current.cad?.prepare()
+          setFailure(explain(e))
+        }
       })
     return () => {
       live = false
@@ -361,8 +388,18 @@ export function Viewport(props: Props) {
   }
   function resetDrag() {
     drag.current = null
+    cursor('')
     outline(undefined)
   }
+  const cursorMode =
+    motion ||
+    (!pickable
+      ? 'default'
+      : boxMode
+        ? 'window'
+        : props.cad?.measuring
+          ? 'measure'
+          : props.cad?.level || 'boundary')
   const count = props.cad?.selectedCount ?? selected.length
   const timings = [...samples.current].sort((a, b) => a - b)
   const change = (s: Partial<Style>) => setStyle({ ...style, ...s })
@@ -393,6 +430,49 @@ export function Viewport(props: Props) {
         >
           <ListChecks /> {count}
         </button>
+        {props.cad && (
+          <>
+            <select
+              className="levelFilter"
+              aria-label="Pick level"
+              title="Filter the entities eligible for selection"
+              value={props.cad.level}
+              disabled={!editable || !!props.cad.operand}
+              onChange={(e) => {
+                boxTool(false)
+                props.cad?.filter(e.target.value)
+              }}
+            >
+              {props.cad.levels.map((l) => (
+                <option key={l} value={l}>
+                  {
+                    (
+                      {
+                        object: 'Objects',
+                        domain: 'Domains',
+                        boundary: 'Boundaries',
+                        edge: 'Edges',
+                        point: 'Vertices',
+                      } as Record<string, string>
+                    )[l]
+                  }
+                </option>
+              ))}
+            </select>
+            <button
+              title="Measure between two native vertices"
+              aria-label="Measure distance"
+              disabled={!editable || !!props.cad.operand}
+              aria-pressed={props.cad.measuring}
+              onClick={() => {
+                boxTool(false)
+                props.cad?.measure()
+              }}
+            >
+              <Ruler />
+            </button>
+          </>
+        )}
         <select
           aria-label="Representation"
           value={style.mode}
@@ -531,6 +611,8 @@ export function Viewport(props: Props) {
         <canvas
           key={instance}
           ref={canvas}
+          data-tool={cursorMode}
+          style={{ cursor: cadCursor(cursorMode, modifier) }}
           data-heap={frame?.heap}
           data-camera={JSON.stringify(frame?.camera)}
           data-draws={frame?.draws}
@@ -540,16 +622,33 @@ export function Viewport(props: Props) {
           data-disk={JSON.stringify(frame?.disk)}
           tabIndex={0}
           aria-label="Engineering view. Arrows orbit, Shift arrows pan, plus or minus zoom, F fits."
-          onContextMenu={(e) => e.preventDefault()}
+          onContextMenu={(e) => {
+            e.preventDefault()
+            if (e.nativeEvent.detail === 0 && e.nativeEvent.button !== 2)
+              props.cad?.menu(e.clientX, e.clientY)
+          }}
           onKeyDown={(e) => {
             leave()
+            if (e.shiftKey || e.ctrlKey || e.metaKey) modify(e.shiftKey ? 'add' : 'toggle')
             const k = e.key,
               x = k === 'ArrowLeft' ? -1 : k === 'ArrowRight' ? 1 : 0,
               y = k === 'ArrowUp' ? -1 : k === 'ArrowDown' ? 1 : 0
             if (k.toLowerCase() === 'n' && editable) props.cad?.cycle()
             if (k === 'Escape') {
-              if (drag.current) resetDrag()
-              else clear()
+              if (drag.current) {
+                if (drag.current.box) boxTool(false)
+                resetDrag()
+                e.preventDefault()
+              } else if (boxMode) {
+                boxTool(false)
+                e.preventDefault()
+              } else if (props.cad?.measuring) {
+                props.cad.measure()
+                e.preventDefault()
+              } else if (!props.cad?.operand && count) {
+                clear()
+                e.preventDefault()
+              }
               return
             }
             if ((e.ctrlKey || e.metaKey) && ['a', 'i'].includes(k.toLowerCase())) {
@@ -569,16 +668,34 @@ export function Viewport(props: Props) {
             if (k === '+' || k === '=' || k === '-') send({ zoom: k === '-' ? 1 / 1.15 : 1.15 })
             if (k.toLowerCase() === 'f') send({ orient: 'Fit' })
           }}
-          onPointerLeave={leave}
+          onKeyUp={(e) => modify(e.shiftKey ? 'add' : e.ctrlKey || e.metaKey ? 'toggle' : '')}
+          onPointerLeave={() => {
+            leave()
+            modify('')
+          }}
+          onBlur={() => {
+            resetDrag()
+            modify('')
+            leave()
+          }}
           onWheel={(e) => {
             leave()
+            if (!e.ctrlKey) {
+              clearTimeout(wheel.current)
+              cursor(e.deltaY < 0 ? 'zoom-in' : 'zoom-out')
+              wheel.current = window.setTimeout(() => cursor(''), 180)
+            }
             if (!e.ctrlKey) send({ zoom: Math.exp(-Math.max(-200, Math.min(200, e.deltaY)) * 0.001) })
           }}
           onPointerDown={(e) => {
             leave()
+            clearTimeout(wheel.current)
+            cursor('')
             e.currentTarget.setPointerCapture(e.pointerId)
             warn('')
+            view.current?.measure()
             drag.current = {
+              pixels: frame?.pixels.join(),
               x: e.clientX,
               y: e.clientY,
               pan: e.button !== 0 || (!boxMode && !e.altKey && e.shiftKey),
@@ -591,6 +708,7 @@ export function Viewport(props: Props) {
           onPointerMove={(e) => {
             const d = drag.current
             if (!d) {
+              modify(e.ctrlKey || e.metaKey ? 'toggle' : e.shiftKey ? 'add' : '')
               if (!props.cad || !pickable || boxMode) return
               leave()
               const token = hover.current,
@@ -598,7 +716,7 @@ export function Viewport(props: Props) {
               const point = fraction(e.clientX, e.clientY, e.currentTarget.getBoundingClientRect())
               const intent = e.ctrlKey || e.metaKey ? 'toggle' : e.shiftKey ? 'add' : 'replace'
               timer.current = window.setTimeout(() => {
-                if (token === hover.current && !view.current?.busy)
+                if (token === hover.current)
                   send({
                     epoch,
                     query: { hover: token, point, intent, through: props.cad?.through, filter },
@@ -609,6 +727,8 @@ export function Viewport(props: Props) {
             const x = e.clientX - d.x,
               y = e.clientY - d.y
             if (!d.moved && Math.hypot(x, y) < 4) return
+            if (d.box) cursor(x < 0 ? 'crossing' : 'window')
+            else if (!d.moved) cursor(d.pan ? 'move' : 'rotate')
             d.moved = true
             if (d.box) {
               const b = e.currentTarget.getBoundingClientRect()
@@ -627,7 +747,16 @@ export function Viewport(props: Props) {
           onPointerUp={(e) => {
             const d = drag.current
             resetDrag()
+            if (d && !d.moved && e.button === 2 && Math.hypot(e.clientX - d.x, e.clientY - d.y) < 4)
+              props.cad?.menu(e.clientX, e.clientY)
+            if (d && !d.moved && Math.hypot(e.clientX - d.x, e.clientY - d.y) >= 4) return
             if (!pickable || !d || e.button !== 0 || (d.moved && !d.box)) return
+            // A resized canvas may still display the previous projection until the worker catches up.
+            view.current?.measure()
+            if (d.pixels !== view.current?.lastSize || frame?.pixels.join() !== d.pixels) {
+              warn('View resized · pick again when the view settles')
+              return
+            }
             const b = e.currentTarget.getBoundingClientRect(),
               end = fraction(e.clientX, e.clientY, b)
             const query = d.moved ? { box: [...fraction(d.x, d.y, b), ...end] } : { point: end }
@@ -739,9 +868,11 @@ export function Viewport(props: Props) {
         {layer.run && <button onClick={props.geometry}>Current CAD</button>}
         <span>
           {warning ||
+            props.cad?.measurement ||
+            (props.cad?.operand ? props.cad.operand + ' · select in view or tree' : '') ||
             props.cad?.preview ||
             (props.cad && count
-              ? props.cad.level + ' · ' + count
+              ? 'Shift adds · Ctrl toggles · Esc clears'
               : selected.length === 1
                 ? 'Boundary ' + selected[0]
                 : selected.length

@@ -209,10 +209,8 @@ function display(next: Style, selected: number[]) {
       }
       cutter.actor.setVisibility(+(next.visible && !!cutter.count && !!next.toolFaces?.length))
     }
-    mark.prop.setPointSize(12)
-    mark.prop.setLineWidth(5)
-    if (next.highlight === 'point') mark.prop.setColor(0.99, 0.28, 0.1)
-    else if (next.highlight === 'curve') mark.prop.setColor(0.94, 0.24, 0.09)
+    if (next.highlight === 'point') mark.prop.setColor(0.02, 0.92, 1)
+    else if (next.highlight === 'curve') mark.prop.setColor(0.02, 0.92, 1)
     else if (next.toolFaces) mark.prop.setColor(0.01, 0.64, 0.6)
     else mark.prop.setColor(0.04, 0.72, 0.94)
   }
@@ -240,6 +238,20 @@ function adjust(g: Gesture) {
       c.setViewUp(...(g.orient === 'XY' ? [0, 1, 0] : [0, 0, 1]))
     }
     renderer.resetCamera()
+  }
+  if (g.bounds) {
+    const b = g.bounds,
+      center = b.slice(0, 3).map((v, i) => (v + b[i + 3]) / 2)
+    const old = vector(c.getPosition(), c.getFocalPoint())
+    const length = Math.hypot(...old) || 1
+    const radius = Math.hypot(...center.map((v, i) => v - b[i]))
+    const half =
+      (radius > 1e-11 ? 1.18 * radius : c.getParallelScale() * 0.2) *
+      Math.max(1, canvas.height / canvas.width)
+    const distance = half / Math.sin((c.getViewAngle() * Math.PI) / 360)
+    c.setFocalPoint(...center)
+    c.setPosition(...center.map((v, i) => v + (old[i] * distance) / length))
+    c.setParallelScale(half)
   }
   if (g.restore) {
     const a = g.restore
@@ -308,6 +320,10 @@ async function update(data: any) {
   if (data.size) win.setSize(...data.size)
   if (data.raw) load(await readScene(data.raw, data.layer))
   if (!scene) return
+  if (scene.m.cad && (data.size || data.raw)) {
+    mark.prop.setPointSize(10 * data.pixelScale)
+    mark.prop.setLineWidth(3 * data.pixelScale)
+  }
   if (data.style) display(data.style, data.selected)
   let png: Blob | undefined
   const picks = []
@@ -329,8 +345,8 @@ async function update(data: any) {
                 scene.m.vertices!,
                 style.highlight === 'point',
                 g.query,
-                canvas.width,
-                canvas.height,
+                canvas.width / data.pixelScale,
+                canvas.height / data.pixelScale,
               )
             : candidates(uv, scene.xyz, activeTri, activeFaces, state(), point!)
         } catch (error) {
