@@ -132,7 +132,7 @@ jobs:
           python -m pytest -q experiments/p2/test_contracts.py --junitxml=verification/contracts.xml
       - name: Upload test evidence
         if: always()
-        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: source-${{ matrix.os }}-${{ matrix.python }}
           retention-days: 14
@@ -231,7 +231,7 @@ jobs:
           done
       - name: Retain engineering test results
         if: always()
-        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: engineering-linux
           retention-days: 14
