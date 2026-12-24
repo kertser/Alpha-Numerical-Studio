@@ -1,0 +1,22 @@
+{
+  "profile": "retry",
+  "args": [
+    "--use-angle=swiftshader"
+  ],
+  "checks": [
+    "strict CSP on shell",
+    "Emscripten recovered on second Wasm transfer",
+    "manual preview available with graphics status recorded",
+    "no page errors, CSP violations or external page requests"
+  ],
+  "metrics": {
+    "shellMs": 2689.5
+  },
+  "external": [],
+  "errors": [],
+  "rss": [],
+  "chromium": "161.0.8219.4",
+  "wasmAttempts": 2,
+  "display": "Geometry\nr1 · CAD tessellation\nX\nY\nZ",
+  "completed": true
+}

@@ -1,0 +1,36 @@
+{
+  "profile": "layout",
+  "args": [
+    "--use-angle=swiftshader"
+  ],
+  "checks": [
+    "strict CSP on shell",
+    "expanded service model",
+    "complete tutorial hierarchy",
+    "keyboard command and potential highlight",
+    "incomplete expression preserved",
+    "wrong dimension refused",
+    "draft and canvas survive float",
+    "camera survives resize and float",
+    "title drag moves panel",
+    "one layout undo per drag",
+    "floating view fits uncompressed tools",
+    "redock by title and keyboard retains camera, worker and draft",
+    "reload recovers draft and named arrangement",
+    "durable physical edit",
+    "compensating undo restores protocol 1",
+    "no page errors, CSP violations or external page requests"
+  ],
+  "metrics": {
+    "shellMs": 1961.2000000476837,
+    "firstViewMs": 8108,
+    "launchThroughViewMs": 14110.944162,
+    "reloadMs": 4206.799999952316,
+    "commitRoundtripMs": 643.0198850000015
+  },
+  "external": [],
+  "errors": [],
+  "rss": [],
+  "chromium": "161.0.8219.4",
+  "completed": true
+}

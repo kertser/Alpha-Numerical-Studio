@@ -1,0 +1,23 @@
+{
+  "profile": "concurrent",
+  "args": [
+    "--use-angle=swiftshader"
+  ],
+  "checks": [
+    "strict CSP on shell",
+    "strict CSP on shell",
+    "concurrent update preserves selection, focus and draft",
+    "explicit refresh retains stale draft",
+    "explicit re-preview on new revision",
+    "no page errors, CSP violations or external page requests"
+  ],
+  "metrics": {
+    "shellMs": 1723.2999999523163,
+    "commitRoundtripMs": 1854.0132599999997
+  },
+  "external": [],
+  "errors": [],
+  "rss": [],
+  "chromium": "161.0.8219.4",
+  "completed": true
+}

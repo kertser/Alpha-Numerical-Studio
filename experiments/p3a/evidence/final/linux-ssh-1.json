@@ -1,0 +1,197 @@
+{
+  "browser": "161.0.8219.4",
+  "platform": "linux",
+  "requested": "SwiftShader",
+  "devices": [
+    {
+      "vendorId": 65535,
+      "deviceId": 65535,
+      "driverVendor": "SwANGLE",
+      "driverVersion": "5.0.0",
+      "deviceString": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver-5.0.0)"
+    }
+  ],
+  "webgl": "enabled",
+  "transfers": [
+    {
+      "status": 200,
+      "encoding": "gzip",
+      "bytes": 16874576
+    },
+    {
+      "received": true
+    }
+  ],
+  "frames": [
+    {
+      "actionMs": 2045.7888979999989,
+      "workerMs": 1283.8999998569489
+    },
+    {
+      "actionMs": 640.6619250000003,
+      "workerMs": 118.5
+    },
+    {
+      "actionMs": 527.9124470000024,
+      "workerMs": 24.399999856948853
+    },
+    {
+      "actionMs": 563.6559119999984,
+      "workerMs": 147.79999995231628
+    },
+    {
+      "actionMs": 624.3140569999996,
+      "workerMs": 16
+    },
+    {
+      "actionMs": 559.7046569999984,
+      "workerMs": 94.40000009536743
+    },
+    {
+      "actionMs": 370.6014810000015,
+      "workerMs": 11.099999904632568
+    },
+    {
+      "actionMs": 306.5477380000011,
+      "workerMs": 41.700000047683716
+    },
+    {
+      "actionMs": 356.6475019999998,
+      "workerMs": 7.699999809265137
+    },
+    {
+      "actionMs": 447.5198279999968,
+      "workerMs": 9.600000143051147
+    },
+    {
+      "actionMs": 243.28256300000066,
+      "workerMs": 16.600000143051147
+    },
+    {
+      "actionMs": 381.00476400000116,
+      "workerMs": 17.299999952316284
+    },
+    {
+      "actionMs": 354.9417210000029,
+      "workerMs": 46.700000047683716
+    },
+    {
+      "actionMs": 465.8165059999992,
+      "workerMs": 12.400000095367432
+    },
+    {
+      "actionMs": 423.18069099999775,
+      "workerMs": 111.70000004768372
+    },
+    {
+      "actionMs": 216.51382000000012,
+      "workerMs": 8.600000143051147
+    },
+    {
+      "actionMs": 332.51938399999926,
+      "workerMs": 39.39999985694885
+    },
+    {
+      "actionMs": 247.21887200000128,
+      "workerMs": 14
+    },
+    {
+      "actionMs": 237.6941250000018,
+      "workerMs": 7.5
+    },
+    {
+      "actionMs": 242.41909099999611,
+      "workerMs": 7.5
+    },
+    {
+      "actionMs": 186.61180899999454,
+      "workerMs": 5.200000047683716
+    },
+    {
+      "actionMs": 267.9714200000017,
+      "workerMs": 8.099999904632568
+    },
+    {
+      "actionMs": 240.70278699999471,
+      "workerMs": 10.099999904632568
+    },
+    {
+      "actionMs": 291.2217870000022,
+      "workerMs": 5
+    },
+    {
+      "actionMs": 318.51855900000373,
+      "workerMs": 6.599999904632568
+    },
+    {
+      "actionMs": 346.4168950000021,
+      "workerMs": 7.400000095367432
+    },
+    {
+      "actionMs": 312.2992680000025,
+      "workerMs": 7.8999998569488525
+    },
+    {
+      "actionMs": 271.4333939999997,
+      "workerMs": 13.799999952316284
+    },
+    {
+      "actionMs": 279.53705900000205,
+      "workerMs": 6.8999998569488525
+    },
+    {
+      "actionMs": 586.237540999995,
+      "workerMs": 37.40000009536743
+    },
+    {
+      "actionMs": 335.2599210000044,
+      "workerMs": 7.1000001430511475
+    },
+    {
+      "actionMs": 264.2859030000036,
+      "workerMs": 13.099999904632568
+    },
+    {
+      "actionMs": 272.34594800000195,
+      "workerMs": 13.700000047683716
+    },
+    {
+      "actionMs": 423.4782970000015,
+      "workerMs": 33.59999990463257
+    },
+    {
+      "actionMs": 339.1088860000018,
+      "workerMs": 33.5
+    },
+    {
+      "actionMs": 314.9429670000027,
+      "workerMs": 10.599999904632568
+    },
+    {
+      "actionMs": 359.67231999999785,
+      "workerMs": 14.599999904632568
+    },
+    {
+      "actionMs": 200.563098000006,
+      "workerMs": 8.900000095367432
+    },
+    {
+      "actionMs": 385.08178300000145,
+      "workerMs": 7.5
+    },
+    {
+      "actionMs": 277.79853300000104,
+      "workerMs": 37
+    }
+  ],
+  "readyMs": 10779.899999856949,
+  "diagnostics": "vtkWebAssemblyOpenGLRenderWindow · WebGL 2.0 (OpenGL ES 3.0 Chromium) · ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)\n497 × 453 px · 7,218 triangles · Wasm 16 MiB · last render 530 ms\nGoogle Inc. (Google) · WebGL2 pixel check passed · Init 6101 ms · Losses 0\n4,378 points · 43 boundaries · Worker frames (1) p50 530.2 / p95 530.2 ms\nSoftware requested · SwANGLE 5.0.0 ffff/ffff · Software WebGL2 · WebGPU disabled · Display only",
+  "actionMs": {
+    "p50": 332.51938399999926,
+    "p95": 624.3140569999996
+  },
+  "workerMs": {
+    "p50": 13.099999904632568,
+    "p95": 118.5
+  }
+}

@@ -1,0 +1,41 @@
+{
+  "base": "ee38583edea5c1ccf0de46f20d9732e0a088e62f",
+  "pytest": [
+    {
+      "totals": {
+        "errors": "0",
+        "failures": "0",
+        "skipped": "0",
+        "tests": "86",
+        "time": "515.667",
+        "timestamp": "2026-12-24T14:00:27.401308+02:00"
+      },
+      "modules": {
+        "experiments.p2.test_commands": 23,
+        "experiments.p2.test_contracts": 4,
+        "experiments.p2.test_jobs": 23,
+        "experiments.p2.test_local": 3,
+        "tests.test_alpha_migration": 8,
+        "tests.test_quantity_units": 1,
+        "tests.test_units_dims": 10,
+        "tests.test_selection_provenance": 5,
+        "tests.test_gui_m2": 4,
+        "tests.qualification.test_busbar": 5
+      }
+    },
+    {
+      "totals": {
+        "errors": "0",
+        "failures": "0",
+        "skipped": "0",
+        "tests": "5",
+        "time": "10.960",
+        "timestamp": "2026-12-24T14:22:41.152520+02:00"
+      },
+      "modules": {
+        "tests.test_ci_wiring": 3,
+        "experiments.p3a.test_host": 2
+      }
+    }
+  ]
+}

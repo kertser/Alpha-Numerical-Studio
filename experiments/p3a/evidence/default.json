@@ -1,0 +1,18 @@
+{
+  "profile": "default",
+  "args": [],
+  "checks": [
+    "strict CSP on shell",
+    "manual preview available with graphics status recorded",
+    "no page errors, CSP violations or external page requests"
+  ],
+  "metrics": {
+    "shellMs": 2341.7999999523163
+  },
+  "external": [],
+  "errors": [],
+  "rss": [],
+  "chromium": "161.0.8219.4",
+  "display": "Graphics unavailable\nError: WebGL2 background readback failed\nRebuild view",
+  "completed": true
+}

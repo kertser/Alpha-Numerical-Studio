@@ -1,0 +1,192 @@
+import type { UnitScale } from './numbers'
+import type {
+  Command,
+  Changes,
+  Evidence,
+  Source,
+  ReportBlock,
+  Chart,
+  Table,
+} from '../../experiments/p2/contracts'
+import type { Layer, Camera, Style } from './scene'
+export type { Changes, Evidence, Source }
+export type TreeNode = {
+  node: string
+  kind: string
+  label: string
+  tag: string
+  enabled: boolean
+  parent: string | null
+}
+type Fact = { expression: string; si: number; unit: string; dependencies: string[]; implicit_si: boolean }
+export type Facts = Record<string, Fact>
+export type Problem = { error: string; details: Record<string, unknown> }
+export type Preview = {
+  plan: string
+  before: { inputs: Facts | null }
+  after: Facts
+  diagnostics: Problem[]
+  changes: Changes
+  effects: string[]
+  potential_before: number[]
+  potential_after: number[]
+  nodes_added: string[]
+  nodes_removed: string[]
+}
+export type Row = { run: string; attempt: string; rev: number; op: 'mesh' | 'solve'; status: string }
+export type Snapshot = {
+  project: string
+  revision: number
+  nodes: TreeNode[]
+  inputs: Facts | null
+  model_hash: string
+  watermark: number
+  runs: Row[]
+  diagnostics: Problem[]
+  proposals: { id: string; diff: Preview; status: string; base: number }[]
+}
+export type Field = {
+  field: string
+  label: string
+  section: string
+  value: unknown
+  unit: string
+  display_units: [string, string][]
+  visible: boolean
+  writable: boolean
+  reason: string | null
+  help: string
+}
+export type Descriptor = {
+  revision: number
+  node: string
+  fields: Field[]
+  actions: string[]
+  help: string[]
+  selection?: { level: string; entities: number[]; all: boolean }
+  parameters: { name: string; expression: string; unit: string; writable: boolean }[]
+}
+export type Run = {
+  status: string
+  revision: number
+  stop_requested: boolean
+  progress?: { phase: string; iteration?: number; equation?: string }
+  result?: Evidence | { artifact: string; mesh: Record<string, number> }
+  failure?: unknown
+  intent: { topology: string; profile: { profile: string }; op: string }
+}
+export type Revision = {
+  revision: number
+  decision: { op: string; restored?: number; diff?: Preview }
+  inputs: Facts | null
+  model_hash: string
+}
+export type Preflight = {
+  available: boolean
+  solver?: { profile: string; openmp_threads: number }
+  qualification: string
+  protocol: { version: string }
+}
+type Request<T = Command> = T extends Command ? Omit<T, 'version' | 'project'> : never
+type Auth = { project: string; csrf: string; session: string }
+type Preferences = {
+  temperatures: UnitScale[]
+  forwarded: boolean
+  layout: string | null
+  view: string | null
+  sequence: number
+}
+type Extra =
+  | { op: 'preferences'; tab: string; sequence?: number; layout?: string; view?: string }
+  | { op: 'help'; base: number; node: string }
+  | { op: 'export'; base: number }
+  | { op: 'scene'; revision: number; run: string | null; artifact: string | null }
+const id = () => crypto.randomUUID().replaceAll('-', '')
+export function explain(e: unknown) {
+  const p = e as Problem
+  return p?.error
+    ? [p.error, ...Object.entries(p.details || {}).map(([k, v]) => k + ' ' + String(v))].join(' · ')
+    : String(e)
+}
+async function post(path: string, data: object, bearer: string, csrf?: string) {
+  const r = await fetch('/v1/' + path, {
+    method: 'POST',
+    keepalive: 'op' in data && data.op === 'preferences',
+    mode: 'same-origin',
+    credentials: 'omit',
+    cache: 'no-store',
+    redirect: 'error',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: 'Bearer ' + bearer,
+      ...(csrf ? { 'X-Studio-CSRF': csrf } : {}),
+    },
+    body: JSON.stringify(data),
+  })
+  if (!r.ok) throw await r.json()
+  return r
+}
+export async function connect(credential: string) {
+  const auth: Auth = await (await post('session', {}, credential.trim())).json()
+  const project = auth.project
+  const tab = (sessionStorage.studioTab ||= id())
+  const send = (cmd: Request | Extra) =>
+    post('command', { ...cmd, project, version: 1 }, auth.session, auth.csrf)
+  const query = async <T>(cmd: Request | Extra): Promise<T> => (await send(cmd)).json()
+  const prefs = await query<Preferences>({ op: 'preferences', tab })
+  let sequence = prefs.sequence
+  return {
+    project,
+    query,
+    prefs,
+    save: (view?: string, layout?: string) =>
+      query({ op: 'preferences', tab, view, layout, sequence: ++sequence }),
+    scene: async ({ revision, run, artifact }: Layer) =>
+      (await send({ op: 'scene', revision, run, artifact })).arrayBuffer(),
+    export: async (base: number) => (await send({ op: 'export', base })).blob(),
+    original: async (run: string, artifact: string) =>
+      (await post('artifact', { project, version: 1, run, artifact }, auth.session, auth.csrf)).blob(),
+  }
+}
+export type Client = Awaited<ReturnType<typeof connect>>
+export function download(file: Blob, name: string) {
+  const a = document.createElement('a')
+  a.download = name
+  a.href = URL.createObjectURL(file)
+  a.click()
+  setTimeout(() => URL.revokeObjectURL(a.href), 30000)
+}
+// Reference-only extension contracts. No grants, data transfer or document mutation.
+type Handle = { project: string; id: string; revision: number }
+export type EvaluationRef = {
+  source: Source
+  method: keyof Omit<Evidence['values'], 'width_mm'>
+  protocol: string
+}
+export type FigureRef = {
+  source: Source
+  camera: Camera
+  style: Style
+  renderer: string
+  representation: string
+}
+export type DocumentRef = Handle & {
+  block: Pick<ReportBlock, 'id' | 'revision'>
+  evidence: EvaluationRef[]
+  content: FigureRef | Chart | Table
+  mode: 'linked' | 'frozen'
+}
+export type SharedContext = {
+  model: Handle
+  nodes: string[]
+  investigation?: Handle
+  evidence: Source[]
+  document?: DocumentRef
+}
+export type CollaborationEvent = { context: SharedContext } & (
+  | { kind: 'explanation' | 'suggestion'; text: string }
+  | { kind: 'proposal'; plan: Preview }
+  | { kind: 'approval'; plan: string; decisionId: string }
+  | { kind: 'execution'; run: Row }
+  | { kind: 'evidence'; record: Evidence }
+)

@@ -1,0 +1,26 @@
+{
+  "profile": "editing",
+  "args": [
+    "--use-angle=swiftshader"
+  ],
+  "checks": [
+    "strict CSP on shell",
+    "local F1 reference for selected physics feature",
+    "changed pick invalidates previous contact plan",
+    "contact commit and disabled duplicate",
+    "deleted UUID absent",
+    "Celsius literal accepted by P2",
+    "strict CSP on shell",
+    "corrupted layout resets without changing revision",
+    "no page errors, CSP violations or external page requests"
+  ],
+  "metrics": {
+    "shellMs": 2355.5,
+    "commitRoundtripMs": 501.43564200000037
+  },
+  "external": [],
+  "errors": [],
+  "rss": [],
+  "chromium": "161.0.8219.4",
+  "completed": true
+}

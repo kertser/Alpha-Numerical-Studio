@@ -8,6 +8,10 @@ For the offline manual, run `npm ci --ignore-scripts` and `npm run docs` from a 
 
 The initial development version is **0.1.0-dev**. Start with the Linux source installation below. The Python distribution is `alpha-numerical-studio` and the installed command has the same name. Update Python imports to `studio`. Existing `.esm` archives remain readable. See the [migration and development guide](docs/modules/ROOT/pages/alpha-migration.adoc) for library and solver reuse.
 
+## P3A workbench owner review
+
+See [the owner review amendment](experiments/p3a/AMENDMENT.md) and [remote workstation setup](experiments/p3a/REMOTE.md). The [browser workbench review](experiments/p3a/README.md) includes Linux setup, the local launcher, a live Elmer walkthrough, screenshots and current qualification limits. It uses the accepted P2 service and a separate private project. The desktop instructions below remain available during migration.
+
 ## Extended engineering workflows
 
 - [Elmer FEM and OpenFOAM](docs/modules/user-guide/pages/openfoam.adoc) share Studio geometry, model settings, and result tools. Native Linux checks cover Foundation 13, selected Foundation 14 workflows, and OpenCFD 2606.

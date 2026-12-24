@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Alpha-Numerical Studio">
+  <defs>
+    <linearGradient id="field" x1=".2" y1="0" x2=".74" y2="1">
+      <stop stop-color="#ffe05d"/><stop offset=".38" stop-color="#ff8737"/>
+      <stop offset=".68" stop-color="#f03983"/><stop offset="1" stop-color="#7131cd"/>
+    </linearGradient>
+    <linearGradient id="rise" x1=".25" y1="1" x2=".82" y2="0">
+      <stop stop-color="#ad40ed"/><stop offset=".42" stop-color="#ff5898"/>
+      <stop offset="1" stop-color="#ffe979"/>
+    </linearGradient>
+  </defs>
+  <rect x=".5" y=".5" width="63" height="63" rx="15" fill="#101e35" stroke="#46546c"/>
+  <path fill="url(#field)" d="M23 51C3 51 6 13 26 13C47 13 36 49 56 41C53 53 40 53 36 41C32 31 34 20 26 20C16 20 14 44 24 44Z"/>
+  <path fill="url(#rise)" d="M23 51C16 51 11 46 10 39C16 44 22 47 29 40C37 32 40 13 54 13C49 21 44 32 38 40C33 47 29 51 23 51Z"/>
+</svg>

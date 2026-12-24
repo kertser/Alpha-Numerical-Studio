@@ -1,0 +1,662 @@
+import { useDisplay } from './Display'
+import { contextLabel } from './numbers'
+import { eligible, fraction, type Filter, type Intent } from './selection'
+import { useEffect, useRef, useState } from 'react'
+import {
+  Box,
+  Camera as Capture,
+  Eye,
+  EyeOff,
+  BoxSelect,
+  MousePointer2,
+  ListChecks,
+  Focus,
+  Minus,
+  Plus,
+  Rotate3D,
+  Axis3d,
+  Layers,
+  Info,
+  RefreshCcw,
+} from 'lucide-react'
+import type { Camera, Frame, Layer, Manifest, Style, Gesture, Renderer } from './scene'
+import { palette } from './scene'
+import { download, explain, type Client, type Evidence } from './api'
+
+type Events = {
+  picked: (ids: number[], epoch: number, intent: Intent) => void
+  selectionError: (s: string) => void
+  onFrame: (f: Frame, m?: Manifest) => void
+  error: (s: string) => void
+  ready: () => void
+}
+// One outstanding render. Coalesce pointer motion, retain explicit operations.
+class View implements Renderer {
+  worker = new Worker(new URL('./render.worker.ts', import.meta.url), { type: 'module' })
+  observer: ResizeObserver
+  pending: Gesture[] = []
+  size?: number[]
+  lastSize = ''
+  scheduled = 0
+  dirty = false
+  busy = false
+  loaded = false
+  disposed = false
+  raw?: ArrayBuffer
+  layer?: Layer
+  style!: Style
+  selected: number[] = []
+  timer = 0
+  constructor(
+    public canvas: HTMLCanvasElement,
+    public events: Events,
+  ) {
+    this.worker.onmessage = ({ data }) => {
+      if (this.disposed) return
+      if (data.error) return events.error(data.error)
+      if (data.ready) {
+        clearTimeout(this.timer)
+        events.ready()
+        return
+      }
+      this.busy = false
+      if (!this.raw) {
+        if (data.frame) events.onFrame(data.frame, data.manifest)
+        if (data.selectionError) events.selectionError(data.selectionError)
+        for (const p of data.picks || []) events.picked(p.ids, p.epoch, p.intent)
+      }
+      this.flush()
+    }
+    this.worker.onerror = (e) => events.error(e.message || 'Renderer worker unavailable')
+    const off = canvas.transferControlToOffscreen()
+    this.worker.postMessage({ canvas: off }, [off])
+    this.timer = window.setTimeout(() => events.error('Renderer startup timed out'), 110000)
+    this.observer = new ResizeObserver(this.measure)
+    this.observer.observe(canvas)
+    window.addEventListener('resize', this.measure)
+  }
+  measure = () => {
+    const { width, height } = this.canvas.getBoundingClientRect()
+    if (width < 2 || height < 2) return
+    const scale = Math.min(
+      devicePixelRatio,
+      4096 / width,
+      4096 / height,
+      Math.sqrt(6000000 / (width * height)),
+    )
+    const next = [Math.round(width * scale), Math.round(height * scale)]
+    if (this.lastSize === next.join()) return
+    this.lastSize = next.join()
+    this.size = next
+    this.schedule()
+  }
+  schedule() {
+    if (!this.scheduled)
+      this.scheduled = requestAnimationFrame(() => {
+        this.scheduled = 0
+        this.flush()
+      })
+  }
+  load(raw: ArrayBuffer, layer: Layer) {
+    this.raw = raw
+    this.layer = layer
+    this.loaded = true
+    this.dirty = true
+    this.flush()
+  }
+  gesture(g: Gesture) {
+    const last = this.pending.at(-1)
+    if (g.orbit && last?.orbit) last.orbit = last.orbit.map((x, i) => x + g.orbit![i])
+    else if (g.pan && last?.pan) last.pan = last.pan.map((x, i) => x + g.pan![i])
+    else if (g.zoom && last?.zoom) last.zoom *= g.zoom
+    else this.pending.push(g)
+    if (g.zoom || g.orbit || g.pan) this.schedule()
+    else this.flush()
+  }
+  display(style: Style, faces: number[]) {
+    if (
+      this.style &&
+      this.style.mode === style.mode &&
+      this.style.edges === style.edges &&
+      this.style.visible === style.visible &&
+      this.selected.join() === faces.join()
+    )
+      return
+    this.style = style
+    this.selected = faces
+    this.dirty = true
+    this.flush()
+  }
+  flush() {
+    if (!this.loaded || this.busy || this.disposed || (!this.pending.length && !this.dirty && !this.size))
+      return
+    this.busy = true
+    this.worker.postMessage(
+      {
+        gestures: this.pending,
+        raw: this.raw,
+        layer: this.layer,
+        size: this.size,
+        style: this.dirty ? this.style : undefined,
+        selected: this.selected,
+      },
+      this.raw ? [this.raw] : [],
+    )
+    this.pending = []
+    this.raw = undefined
+    this.size = undefined
+    this.dirty = false
+  }
+  dispose() {
+    if (this.disposed) return
+    this.disposed = true
+    cancelAnimationFrame(this.scheduled)
+    this.observer.disconnect()
+    window.removeEventListener('resize', this.measure)
+    clearTimeout(this.timer)
+    this.worker.postMessage({ dispose: true })
+    setTimeout(() => this.worker.terminate(), 350)
+  }
+}
+
+type Props = {
+  client: Client
+  layer: Layer
+  current: number
+  selected: number[]
+  epoch: { current: number }
+  onScene: (m: Manifest) => void
+  onPick: (m: Manifest, ids: number[], intent: Intent, reveal?: boolean) => void
+  inspectOwner: (id: string) => void
+  describeOwner: (id: string) => string
+  camera: { current: Camera | undefined }
+  setCamera: (a: Camera) => void
+  style: Style
+  setStyle: (s: Style) => void
+  record?: Evidence
+  geometry: () => void
+}
+export const initialStyle: Style = { visible: true, edges: true, mode: 'Surface', axes: true }
+export function Viewport(props: Props) {
+  const { temperature, unit } = useDisplay()
+  const { client, layer, current, selected, style, setStyle, record } = props
+  const [instance, restart] = useState(0),
+    [ready, setReady] = useState(false),
+    [failure, setFailure] = useState(''),
+    [frame, setFrame] = useState<Frame>(),
+    [scene, setScene] = useState<Manifest>()
+  const [info, setInfo] = useState(false)
+  const [boxMode, boxTool] = useState(false),
+    [list, showList] = useState(false),
+    [filter, setFilter] = useState<Filter>('boundary'),
+    [rectangle, outline] = useState<number[]>(),
+    [warning, warn] = useState(''),
+    [losses, countLoss] = useState(0)
+  const samples = useRef<number[]>([])
+  const canvas = useRef<HTMLCanvasElement>(null),
+    view = useRef<View | null>(null),
+    latest = useRef(props),
+    manifest = useRef<Manifest | undefined>(undefined)
+  latest.current = props
+  const drag = useRef<{
+    x: number
+    y: number
+    pan: boolean
+    moved: boolean
+    box: boolean
+    intent: Intent
+    epoch: number
+  } | null>(null)
+  useEffect(() => {
+    function error(s: string) {
+      if (/context lost/i.test(s)) countLoss((n) => n + 1)
+      setFailure(s)
+      view.current?.dispose()
+    }
+    try {
+      view.current = new View(canvas.current!, {
+        ready: () => setReady(true),
+        error,
+        selectionError: warn,
+        picked: (ids, epoch, intent) => {
+          const a = manifest.current,
+            p = latest.current
+          if (
+            a &&
+            a.run === p.layer.run &&
+            a.revision === p.layer.revision &&
+            p.epoch.current === epoch &&
+            document.activeElement === canvas.current
+          )
+            p.onPick(a, ids, intent, true)
+        },
+        onFrame: (f, m) => {
+          if (m && m.revision === latest.current.layer.revision && m.run === latest.current.layer.run) {
+            manifest.current = m
+            latest.current.onScene(m)
+            setScene(m)
+          }
+          const a = manifest.current,
+            p = latest.current
+          if (!a || a.run !== p.layer.run || a.revision !== p.layer.revision) return
+          samples.current = [...samples.current.slice(-39), f.ms]
+          setFrame(f)
+          p.setCamera(f.camera)
+          if (f.png) download(f.png, 'studio-r' + a.revision + '-' + (a.run || 'cad') + '.png')
+        },
+      })
+    } catch (e) {
+      error(explain(e))
+    }
+    return () => view.current?.dispose()
+  }, [instance])
+  const key = layer.run || 'cad' + layer.revision
+  useEffect(() => {
+    if (!ready) return
+    let live = true
+    setScene(undefined)
+    manifest.current = undefined
+    client
+      .scene(layer)
+      .then((raw) => {
+        if (!live) return
+        const c = latest.current.camera.current,
+          v = view.current!
+        v.loaded = false
+        v.pending = []
+        v.gesture(c ? { restore: c } : { orient: 'Iso', project: true })
+        v.display(latest.current.style, latest.current.selected)
+        v.load(raw, layer)
+      })
+      .catch((e) => {
+        if (live) setFailure(explain(e))
+      })
+    return () => {
+      live = false
+    }
+  }, [ready, key])
+  useEffect(() => {
+    view.current?.display(style, selected)
+  }, [style, selected.join(','), instance])
+  function send(g: Gesture) {
+    view.current?.gesture(g)
+  }
+  const loaded = scene && scene.run === layer.run && scene.revision === layer.revision && !failure
+  const mode = style.mode === 'Temperature' && record
+  const values = record?.values
+  const editable = !!loaded && layer.revision === current
+  const pickable = editable && style.visible && style.mode !== 'Wire'
+  const ids = scene ? eligible(scene, filter) : []
+  function apply(hits: number[], intent: Intent = 'replace') {
+    if (!editable || !scene) return
+    props.epoch.current++
+    props.onPick(scene, hits, intent)
+  }
+  function clear() {
+    apply([])
+  }
+  function invert() {
+    apply(ids, 'toggle')
+  }
+  function resetDrag() {
+    drag.current = null
+    outline(undefined)
+  }
+  const timings = [...samples.current].sort((a, b) => a - b)
+  const change = (s: Partial<Style>) => setStyle({ ...style, ...s })
+  const scale = Math.max(...(frame?.axis.map((a) => Math.hypot(a[0], a[1])) || [1]))
+  return (
+    <>
+      <div className="toolbar">
+        <button
+          aria-label="Single selection"
+          title="Click to replace · Shift click adds · Ctrl click toggles"
+          aria-pressed={!boxMode}
+          onClick={() => boxTool(false)}
+        >
+          <MousePointer2 />
+        </button>
+        <button
+          aria-label="Rectangle selection"
+          title="Rectangle (B) · Window → · Crossing ← · Through all depths"
+          aria-pressed={boxMode}
+          onClick={() => boxTool(!boxMode)}
+        >
+          <BoxSelect />
+        </button>
+        <button title="Selection inspector" aria-pressed={list} onClick={() => showList(!list)}>
+          <ListChecks /> {selected.length}
+        </button>
+        <select
+          aria-label="Representation"
+          value={style.mode}
+          onChange={(e) => change({ mode: e.target.value as Style['mode'] })}
+        >
+          <option>Surface</option>
+          <option>Mesh</option>
+          <option>Wire</option>
+          {record && <option>Temperature</option>}
+        </select>
+        <button title="Fit (F)" onClick={() => send({ orient: 'Fit' })}>
+          <Focus />
+        </button>
+        <button title="Zoom in (+)" onClick={() => send({ zoom: 1.2 })}>
+          <Plus />
+        </button>
+        <button title="Zoom out (-)" onClick={() => send({ zoom: 1 / 1.2 })}>
+          <Minus />
+        </button>
+        {['Iso', 'XY', 'YZ', 'ZX'].map((orient) => (
+          <button key={orient} onClick={() => send({ orient })}>
+            {orient}
+          </button>
+        ))}
+        <button title="Switch projection" onClick={() => send({ project: !frame?.camera.parallel })}>
+          <Box />
+          {frame?.camera.parallel ? 'Ortho' : 'Perspective'}
+        </button>
+        <button
+          title="Toggle outlines"
+          aria-pressed={style.edges}
+          onClick={() => change({ edges: !style.edges })}
+        >
+          <Layers />
+        </button>
+        <button title="Show axes" aria-pressed={style.axes} onClick={() => change({ axes: !style.axes })}>
+          <Axis3d />
+        </button>
+        <button title="Show or hide object" onClick={() => change({ visible: !style.visible })}>
+          {style.visible ? <Eye /> : <EyeOff />}
+        </button>
+        <button
+          title="Save viewport PNG without overlays"
+          disabled={!loaded}
+          onClick={() => send({ snapshot: true })}
+        >
+          <Capture />
+        </button>
+        <button title="Graphics diagnostics" onClick={() => setInfo(!info)}>
+          <Info />
+        </button>
+      </div>
+      <div className={'stage' + (boxMode ? ' boxing' : '')}>
+        {list && (
+          <aside className="selectionPanel" aria-label="Selection inspector">
+            <strong>Selection · {selected.length}</strong>
+            <button aria-label="Close selection inspector" onClick={() => showList(false)}>
+              ×
+            </button>
+            <select
+              aria-label="Entity filter"
+              value={filter}
+              onChange={(e) => {
+                props.epoch.current++
+                setFilter(e.target.value as Filter)
+              }}
+            >
+              <option value="boundary">Boundaries</option>
+              <option value="contact">Contact faces</option>
+              <option disabled>Domains · unavailable</option>
+              <option disabled>Edges · unavailable</option>
+              <option disabled>Points · unavailable</option>
+            </select>
+            <div className="row">
+              <button disabled={!editable} onClick={() => apply(ids)}>
+                Select all
+              </button>
+              <button disabled={!editable} onClick={invert}>
+                Invert
+              </button>
+              <button disabled={!editable} onClick={clear}>
+                Clear
+              </button>
+            </div>
+            <small>
+              Shift adds · Ctrl toggles · B for box
+              <br />
+              Window → · Crossing ← · Through all depths
+              <br />
+              Inspection only · no assignment
+            </small>
+            {!editable && <p>Open current geometry to select.</p>}
+            {scene &&
+              ids.map((id) => {
+                const owner = scene.owners[id]
+                return (
+                  <div className="boundaryRow" key={id} title={scene.signatures[id]}>
+                    <label>
+                      <input
+                        type="checkbox"
+                        checked={selected.includes(id)}
+                        disabled={!editable}
+                        onChange={() => apply([id], 'toggle')}
+                      />{' '}
+                      {id}
+                    </label>
+                    {owner ? (
+                      <button
+                        disabled={!editable}
+                        title={'Reveal owner ' + owner}
+                        onClick={() => props.inspectOwner(owner)}
+                      >
+                        {props.describeOwner(owner)}
+                      </button>
+                    ) : (
+                      <small>No feature</small>
+                    )}
+                  </div>
+                )
+              })}
+          </aside>
+        )}
+        {rectangle && (
+          <div
+            className={'marquee ' + (rectangle[2] < rectangle[0] ? 'crossing' : '')}
+            style={{
+              left: Math.min(rectangle[0], rectangle[2]) * 100 + '%',
+              top: Math.min(rectangle[1], rectangle[3]) * 100 + '%',
+              width: Math.abs(rectangle[0] - rectangle[2]) * 100 + '%',
+              height: Math.abs(rectangle[1] - rectangle[3]) * 100 + '%',
+            }}
+          >
+            {rectangle[2] < rectangle[0] ? 'Crossing' : 'Window'}
+          </div>
+        )}
+        <canvas
+          key={instance}
+          ref={canvas}
+          data-heap={frame?.heap}
+          data-camera={JSON.stringify(frame?.camera)}
+          data-draws={frame?.draws}
+          data-render-ms={frame?.ms}
+          data-pixels={frame?.pixels.join('x')}
+          data-disk={JSON.stringify(frame?.disk)}
+          tabIndex={0}
+          aria-label="Engineering view. Arrows orbit, Shift arrows pan, plus or minus zoom, F fits."
+          onContextMenu={(e) => e.preventDefault()}
+          onKeyDown={(e) => {
+            const k = e.key,
+              x = k === 'ArrowLeft' ? -1 : k === 'ArrowRight' ? 1 : 0,
+              y = k === 'ArrowUp' ? -1 : k === 'ArrowDown' ? 1 : 0
+            if (k === 'Escape') {
+              if (drag.current) resetDrag()
+              else clear()
+              return
+            }
+            if ((e.ctrlKey || e.metaKey) && ['a', 'i'].includes(k.toLowerCase())) {
+              e.preventDefault()
+              if (k.toLowerCase() === 'a') apply(ids)
+              else invert()
+              return
+            }
+            if (k.toLowerCase() === 'b') {
+              boxTool(!boxMode)
+              return
+            }
+            if (x || y) {
+              e.preventDefault()
+              send(e.shiftKey ? { pan: [x * 0.05, y * 0.05] } : { orbit: [x * 8, y * 8] })
+            }
+            if (k === '+' || k === '=' || k === '-') send({ zoom: k === '-' ? 1 / 1.15 : 1.15 })
+            if (k.toLowerCase() === 'f') send({ orient: 'Fit' })
+          }}
+          onWheel={(e) => {
+            if (!e.ctrlKey) send({ zoom: Math.exp(-Math.max(-200, Math.min(200, e.deltaY)) * 0.001) })
+          }}
+          onPointerDown={(e) => {
+            e.currentTarget.setPointerCapture(e.pointerId)
+            warn('')
+            drag.current = {
+              x: e.clientX,
+              y: e.clientY,
+              pan: e.button !== 0 || (!boxMode && !e.altKey && e.shiftKey),
+              moved: false,
+              box: e.button === 0 && (boxMode || e.altKey),
+              intent: e.ctrlKey || e.metaKey ? 'toggle' : e.shiftKey ? 'add' : 'replace',
+              epoch: props.epoch.current,
+            }
+          }}
+          onPointerMove={(e) => {
+            const d = drag.current
+            if (!d) return
+            const x = e.clientX - d.x,
+              y = e.clientY - d.y
+            if (!d.moved && Math.hypot(x, y) < 4) return
+            d.moved = true
+            if (d.box) {
+              const b = e.currentTarget.getBoundingClientRect()
+              outline([...fraction(d.x, d.y, b), ...fraction(e.clientX, e.clientY, b)])
+              return
+            }
+            d.x = e.clientX
+            d.y = e.clientY
+            send(
+              d.pan
+                ? { pan: [x / e.currentTarget.clientWidth, y / e.currentTarget.clientHeight] }
+                : { orbit: [-0.35 * x, 0.35 * y] },
+            )
+          }}
+          onPointerCancel={resetDrag}
+          onPointerUp={(e) => {
+            const d = drag.current
+            resetDrag()
+            if (!pickable || !d || e.button !== 0 || (d.moved && !d.box)) return
+            const b = e.currentTarget.getBoundingClientRect(),
+              end = fraction(e.clientX, e.clientY, b)
+            const query = d.moved ? { box: [...fraction(d.x, d.y, b), ...end] } : { point: end }
+            send({ epoch: d.epoch, query: { ...query, filter, intent: d.intent } })
+          }}
+        />
+        {!loaded ? (
+          <div className="cover">
+            {failure ? (
+              <>
+                <b>Graphics unavailable</b>
+                <span>{failure}</span>
+                <button
+                  onClick={() => {
+                    setReady(false)
+                    setFailure('')
+                    setScene(undefined)
+                    restart(instance + 1)
+                  }}
+                >
+                  <RefreshCcw /> Rebuild view
+                </button>
+              </>
+            ) : (
+              <>
+                <Rotate3D />
+                {ready ? 'Preparing surface…' : 'Starting VTK · WebGL2…'}
+              </>
+            )}
+          </div>
+        ) : (
+          <>
+            <div className="caption">
+              <b>{mode ? 'Temperature · T' : layer.run ? 'Quadratic mesh' : 'Geometry'} </b>
+              <span>
+                {contextLabel(layer.revision, current, mode ? 'result' : layer.run ? 'mesh' : 'geometry')}{' '}
+                {layer.run ? '· ' + layer.run.slice(0, 8) : ''} · {scene.representation}
+              </span>
+            </div>
+            {mode && values && (
+              <div className="legend">
+                <b>{unit}</b>
+                <div
+                  className="scale"
+                  style={{ background: 'linear-gradient(to top,' + palette.join(',') + ')' }}
+                />
+                {Array.from({ length: 5 }, (_, i) => (
+                  <span key={i}>
+                    {temperature(values.maximum - ((values.maximum - values.minimum) * i) / 4)}
+                  </span>
+                ))}
+              </div>
+            )}
+            {frame && style.axes && (
+              <svg className="axes" viewBox="-48 -48 96 96">
+                {frame.axis.map(([x, y], i) => (
+                  <g key={i} fill={['#b8443e', '#007558', '#335abe'][i]}>
+                    <line
+                      x1="0"
+                      y1="0"
+                      x2={(x * 30) / scale}
+                      y2={(-y * 30) / scale}
+                      stroke={['#b8443e', '#007558', '#335abe'][i]}
+                      strokeWidth={2}
+                    />
+                    <text textAnchor="middle" x={(x * 39) / scale} y={4 - (y * 39) / scale}>
+                      {'XYZ'[i]}
+                    </text>
+                  </g>
+                ))}
+              </svg>
+            )}
+            {info && frame && (
+              <div className="gfx">
+                {frame.window} · {frame.gl} · {frame.driver}
+                <br />
+                {frame.pixels.join(' × ')} px · {scene.triangles.toLocaleString()} triangles · Wasm{' '}
+                {frame.heap / 1048576} MiB · last render {frame.ms.toFixed()} ms
+                <br />
+                {frame.vendor} · WebGL2 pixel check passed · Init {frame.initMs.toFixed()} ms · Losses{' '}
+                {losses}
+                <br />
+                {scene.points.toLocaleString()} points · {scene.boundaries} boundaries · Worker frames (
+                {timings.length}) p50 {timings[Math.ceil(timings.length * 0.5) - 1]?.toFixed(1)} / p95{' '}
+                {timings[Math.ceil(timings.length * 0.95) - 1]?.toFixed(1)} ms
+                <br />
+                {document.documentElement.dataset.adapter} ·{' '}
+                {document.documentElement.dataset.adapter?.startsWith('Software requested') &&
+                /SwiftShader/.test(frame.driver)
+                  ? 'Software WebGL2'
+                  : 'Acceleration unverified'}{' '}
+                · WebGPU disabled · Display only
+              </div>
+            )}
+          </>
+        )}
+      </div>
+      <div className="viewfoot">
+        {layer.run && <button onClick={props.geometry}>Current CAD</button>}
+        <span>
+          {warning ||
+            (selected.length === 1
+              ? 'Boundary ' + selected[0]
+              : selected.length
+                ? selected.length + ' boundaries'
+                : !pickable
+                  ? 'Picking unavailable'
+                  : boxMode
+                    ? 'Window → · Crossing ← · Through all depths'
+                    : 'Drag to orbit · Right drag to pan · Wheel to zoom')}
+        </span>
+        <button title="Selection inspector and controls" onClick={() => showList(!list)}>
+          {boxMode ? 'Box · through' : filter === 'contact' ? 'Contact faces' : 'Boundaries'} ·{' '}
+          {selected.length}
+        </button>
+      </div>
+    </>
+  )
+}
