@@ -78,19 +78,24 @@ class Evaluator:
                     return dict(cancelled=True)
             require(head == cmd.base, "stale", head=head)
             blobs = assets(db, state)
-        with tempfile.TemporaryDirectory() as tmp, tempfile.TemporaryFile() as output:
+        # Stage stdin before publishing the process. A simultaneous cancellation
+        # must never leave the writer sending a snapshot to a closed pipe.
+        with (tempfile.TemporaryDirectory() as tmp, tempfile.TemporaryFile() as output,
+              tempfile.TemporaryFile() as request):
+            request.write(encode([state, cmd.model_dump()]).encode())
+            request.seek(0)
             for name, data in blobs.items():
                 (Path(tmp)/name).write_bytes(data)
             fd = output.fileno()
             with self.guard:
                 require(self.active is None, "build-busy")
                 proc = subprocess.Popen([sys.executable, "-m", "studio.engineering.cad_worker", tmp, str(fd)],
-                                        stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                                        stdin=request, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                                         pass_fds=(fd,), env=dict(OPENBLAS_NUM_THREADS="1", OMP_NUM_THREADS="1",
                                         PYTHONDONTWRITEBYTECODE="1", HOME=tmp))
                 self.active = (cmd.attempt, proc)
             try:
-                proc.communicate(encode([state, cmd.model_dump()]).encode(), timeout=35)
+                proc.communicate(timeout=35)
                 with self.guard:
                     require(self.active and self.active[1] is proc, "cancelled")
                 require(proc.returncode == 0, "native-build-interrupted")
