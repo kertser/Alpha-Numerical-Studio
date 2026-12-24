@@ -404,6 +404,9 @@ async function concurrent() {
 }
 
 async function selection() {
+  await button('Panels').click()
+  await button('Reset').click()
+  await button('Close').click()
   await ready()
   const inspector = () => page.getByTitle('Selection inspector', { exact: true })
   const count = async (n) => {
@@ -454,7 +457,7 @@ async function selection() {
   await page.getByTitle('Maximize 3D View').click()
   await wait(3000)
   await shot('selection-' + profile)
-  await page.getByTitle('Restore panels').click()
+  await button('Restore panels').click()
   await wait(1600)
   await button('Clear').click()
   await count(0)
