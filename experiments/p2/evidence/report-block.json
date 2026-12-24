@@ -1,0 +1,250 @@
+{
+  "block": {
+    "caption": "Stationary busbar temperatures",
+    "chart": {
+      "interpolation": "none",
+      "scale": "linear",
+      "series": [
+        "volume_mean",
+        "maximum"
+      ],
+      "x": "width_mm"
+    },
+    "data": [
+      {
+        "maximum": 330.4497835372134,
+        "minimum": 322.43071130120813,
+        "nodal_mean": 322.8845186592601,
+        "volume_mean": 322.7501770886039,
+        "width_mm": 50
+      }
+    ],
+    "id": "9456277236724220b1da9aa0920fafac",
+    "linked": true,
+    "origin": "simulation",
+    "revision": 1,
+    "source": {
+      "artifact": "f06ac1f1e80470eb31ef971f4a88dbffa793f220b58e7b3faf8012fdf38b2c3d",
+      "attempt": "9456277236724220b1da9aa0920fafac",
+      "field_hash": "eaef70fdc238e51e5f2148492ebbbf785162d4edbeb5f9a9f076382359182d0a",
+      "input_hash": "ddc7214cbc47284df120ead5bd1e8c855cd2619562ddd5445d4e9914622b3aaa",
+      "mesh_hash": "96dec96851c9866ccd18ecb0eb2edb74a4e0d1a4b7efdff3637a992987f46292",
+      "project": "e39f627a9b924560bd3e745b878d7e73",
+      "quantity": {
+        "association": "point",
+        "components": 1,
+        "configuration": "undeformed",
+        "dtype": "float64",
+        "field": "T",
+        "frame": 0,
+        "selection": "all domains",
+        "step": 0,
+        "study": "stationary",
+        "unit": "K"
+      },
+      "revision": 2,
+      "run": "6c384cd06cc4423eb6f8eda01f2cc7d1",
+      "study": "a2f5f6d4327540dabaf351c3083602a3"
+    },
+    "status": "draft",
+    "table": {
+      "columns": [
+        "width_mm",
+        "minimum",
+        "maximum",
+        "nodal_mean",
+        "volume_mean"
+      ],
+      "precision": 6
+    },
+    "units": {
+      "maximum": "K",
+      "minimum": "K",
+      "nodal_mean": "K",
+      "volume_mean": "K",
+      "width_mm": "mm"
+    }
+  },
+  "checks": {
+    "domains": true,
+    "peak": true,
+    "span": true
+  },
+  "claim": {
+    "evidence": {
+      "artifact": "f06ac1f1e80470eb31ef971f4a88dbffa793f220b58e7b3faf8012fdf38b2c3d",
+      "attempt": "9456277236724220b1da9aa0920fafac",
+      "field_hash": "eaef70fdc238e51e5f2148492ebbbf785162d4edbeb5f9a9f076382359182d0a",
+      "input_hash": "ddc7214cbc47284df120ead5bd1e8c855cd2619562ddd5445d4e9914622b3aaa",
+      "mesh_hash": "96dec96851c9866ccd18ecb0eb2edb74a4e0d1a4b7efdff3637a992987f46292",
+      "project": "e39f627a9b924560bd3e745b878d7e73",
+      "quantity": {
+        "association": "point",
+        "components": 1,
+        "configuration": "undeformed",
+        "dtype": "float64",
+        "field": "T",
+        "frame": 0,
+        "selection": "all domains",
+        "step": 0,
+        "study": "stationary",
+        "unit": "K"
+      },
+      "revision": 2,
+      "run": "6c384cd06cc4423eb6f8eda01f2cc7d1",
+      "study": "a2f5f6d4327540dabaf351c3083602a3"
+    },
+    "limits": "No mesh refinement or experimental comparison.",
+    "scope": "50 mm tutorial bounds only",
+    "supported": true
+  },
+  "conditions": {
+    "T0": 293.15,
+    "Text": 293.15,
+    "V0": 0.02,
+    "h": 5.0,
+    "terminal": "upper"
+  },
+  "convergence": "converged",
+  "criteria": {
+    "solvers": [
+      {
+        "cross_depends": false,
+        "equation": "static current",
+        "is_nonlinear": false,
+        "nl_maxit": 1,
+        "nl_tol": 1e-07,
+        "post": false,
+        "ss_tol": 1e-06
+      },
+      {
+        "cross_depends": false,
+        "equation": "heat equation",
+        "is_nonlinear": false,
+        "nl_maxit": 1,
+        "nl_tol": 1e-07,
+        "post": false,
+        "ss_tol": 1e-06
+      },
+      {
+        "cross_depends": false,
+        "equation": "heat flux solver",
+        "is_nonlinear": false,
+        "nl_maxit": 1,
+        "nl_tol": 1e-07,
+        "post": true,
+        "ss_tol": 1e-06
+      },
+      {
+        "cross_depends": false,
+        "equation": "result output",
+        "is_nonlinear": false,
+        "nl_maxit": 1,
+        "nl_tol": 1e-07,
+        "post": true,
+        "ss_tol": 1e-06
+      }
+    ],
+    "ss_maxit": 30
+  },
+  "diagnostics": [],
+  "elapsed": 55.721455812454224,
+  "environment": {
+    "application_version": "0.1.0-dev",
+    "archive_sha256": null,
+    "distribution_version": null,
+    "executable": "ElmerSolver",
+    "host": {
+      "architecture": "x86_64",
+      "glibc": "2.39",
+      "platform": "Linux"
+    },
+    "mpi": null,
+    "openmp_threads": "2",
+    "ownership": "host-managed",
+    "processes": 1,
+    "schema": 1,
+    "solver": "elmer",
+    "version": "26.2-unknown (Rev: unknown, Compiled: 2026-12-21)"
+  },
+  "execution": "completed",
+  "mesh": {
+    "domains": 7,
+    "elements": 20889,
+    "family": "tetrahedron",
+    "nodes": 37268,
+    "order": 2,
+    "topology": "95361def533742faf1112c563d77295c1c7de7621c69aa218168ded631309e00"
+  },
+  "physical_validation": "unknown",
+  "protocol": {
+    "domains": 7,
+    "evaluation": "Solution.evaluate and Solution.integrate(average=True)",
+    "maximum_span_exclusive_K": 10,
+    "minimum_peak_exclusive_K": 300,
+    "quantity": {
+      "association": "point",
+      "components": 1,
+      "configuration": "undeformed",
+      "dtype": "float64",
+      "field": "T",
+      "frame": 0,
+      "selection": "all domains",
+      "step": 0,
+      "study": "stationary",
+      "unit": "K"
+    },
+    "reference": {
+      "T0": 293.15,
+      "Text": 293.15,
+      "V0": 0.02,
+      "h": 5.0,
+      "terminal": "upper"
+    },
+    "source": "tests/test_tutorial_busbar.py",
+    "trend": "strictly decreasing volume mean",
+    "version": "tutorial-busbar/1",
+    "widths_mm": [
+      50,
+      60,
+      70,
+      80,
+      90,
+      100
+    ]
+  },
+  "returncode": 0,
+  "series": "not evaluated",
+  "source": {
+    "artifact": "f06ac1f1e80470eb31ef971f4a88dbffa793f220b58e7b3faf8012fdf38b2c3d",
+    "attempt": "9456277236724220b1da9aa0920fafac",
+    "field_hash": "eaef70fdc238e51e5f2148492ebbbf785162d4edbeb5f9a9f076382359182d0a",
+    "input_hash": "ddc7214cbc47284df120ead5bd1e8c855cd2619562ddd5445d4e9914622b3aaa",
+    "mesh_hash": "96dec96851c9866ccd18ecb0eb2edb74a4e0d1a4b7efdff3637a992987f46292",
+    "project": "e39f627a9b924560bd3e745b878d7e73",
+    "quantity": {
+      "association": "point",
+      "components": 1,
+      "configuration": "undeformed",
+      "dtype": "float64",
+      "field": "T",
+      "frame": 0,
+      "selection": "all domains",
+      "step": 0,
+      "study": "stationary",
+      "unit": "K"
+    },
+    "revision": 2,
+    "run": "6c384cd06cc4423eb6f8eda01f2cc7d1",
+    "study": "a2f5f6d4327540dabaf351c3083602a3"
+  },
+  "uncertainty": "not quantified",
+  "values": {
+    "maximum": 330.4497835372134,
+    "minimum": 322.43071130120813,
+    "nodal_mean": 322.8845186592601,
+    "volume_mean": 322.7501770886039,
+    "width_mm": 50
+  },
+  "verification": "pass"
+}

@@ -1,0 +1,177 @@
+{
+  "baseline": "6bfee7077798c8bd88870ec5278156f366c0be72",
+  "native": [
+    {
+      "width_mm": 50,
+      "minimum": 322.43071130121916,
+      "maximum": 330.4497835372239,
+      "volume_mean": 322.75017708861395,
+      "nodal_mean": 322.88451865927067,
+      "elapsed": 54.222148418426514,
+      "convergence": "converged",
+      "nodes": 37268
+    },
+    {
+      "width_mm": 60,
+      "minimum": 318.2393879014276,
+      "maximum": 326.40990619405545,
+      "volume_mean": 318.5147944361694,
+      "nodal_mean": 318.63305118931476,
+      "elapsed": 126.09202337265015,
+      "convergence": "converged",
+      "nodes": 44305
+    },
+    {
+      "width_mm": 70,
+      "minimum": 315.0759614205388,
+      "maximum": 323.34951533647563,
+      "volume_mean": 315.3180277794822,
+      "nodal_mean": 315.42100826660044,
+      "elapsed": 223.9229221343994,
+      "convergence": "converged",
+      "nodes": 52884
+    },
+    {
+      "width_mm": 80,
+      "minimum": 312.63232638306306,
+      "maximum": 320.97963248713245,
+      "volume_mean": 312.84828493494166,
+      "nodal_mean": 312.93404325356477,
+      "elapsed": 351.5142045021057,
+      "convergence": "converged",
+      "nodes": 60795
+    },
+    {
+      "width_mm": 90,
+      "minimum": 310.66082588987155,
+      "maximum": 319.0777729008532,
+      "volume_mean": 310.8560064857613,
+      "nodal_mean": 310.93516263308965,
+      "elapsed": 510.2876033782959,
+      "convergence": "converged",
+      "nodes": 68520
+    },
+    {
+      "width_mm": 100,
+      "minimum": 309.05799964305936,
+      "maximum": 317.52460201683436,
+      "volume_mean": 309.2363188452203,
+      "nodal_mean": 309.3019440937768,
+      "elapsed": 752.2283537387848,
+      "convergence": "converged",
+      "nodes": 77372
+    }
+  ],
+  "qt": {
+    "draft": "2[m]",
+    "retained": "300[K]",
+    "corrected": "310[K]",
+    "status": "converged",
+    "potential": {
+      "level": "boundary",
+      "entities": [
+        43
+      ],
+      "all": false,
+      "sig": {
+        "43": [
+          0.105,
+          -0.025,
+          0.055,
+          0.0,
+          0.012,
+          0.012,
+          0.0001130973355292325,
+          "ext2",
+          1.0,
+          0.5,
+          0.5,
+          0.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    "nodes": 37268,
+    "volume_mean": 322.75017708862947,
+    "maximum": 330.4497835372395,
+    "minimum": 322.4307113012336
+  },
+  "headless": {
+    "columns": [
+      "frame",
+      "time",
+      "Temperature mean",
+      "Temperature max",
+      "Temperature min",
+      "Temperature integral"
+    ],
+    "rows": [
+      [
+        1,
+        0.0,
+        322.88451865924543,
+        330.44978353719966,
+        322.430711301193,
+        0.01602018418422185
+      ]
+    ],
+    "errors": []
+  },
+  "deltas_service_minus_native": [
+    {
+      "width_mm": 50,
+      "delta_K": {
+        "maximum": -1.0459189070388675e-11,
+        "minimum": -1.1027623258996755e-11,
+        "nodal_mean": -1.057287590811029e-11,
+        "volume_mean": -1.0061285138363019e-11
+      }
+    },
+    {
+      "width_mm": 60,
+      "delta_K": {
+        "maximum": 2.944489096989855e-11,
+        "minimum": 2.773958840407431e-11,
+        "nodal_mean": 2.8478552849264815e-11,
+        "volume_mean": 2.8478552849264815e-11
+      }
+    },
+    {
+      "width_mm": 70,
+      "delta_K": {
+        "maximum": 6.94626578479074e-11,
+        "minimum": 7.02584657119587e-11,
+        "nodal_mean": 7.02016222930979e-11,
+        "volume_mean": 7.128164725145325e-11
+      }
+    },
+    {
+      "width_mm": 80,
+      "delta_K": {
+        "maximum": 1.1766587704187259e-11,
+        "minimum": 1.2448708730516955e-11,
+        "nodal_mean": 1.2789769243681803e-11,
+        "volume_mean": 1.2221335055073723e-11
+      }
+    },
+    {
+      "width_mm": 90,
+      "delta_K": {
+        "maximum": 3.5697667044587433e-11,
+        "minimum": 3.7630343285854906e-11,
+        "nodal_mean": 3.7061909097246826e-11,
+        "volume_mean": 3.7346126191550866e-11
+      }
+    },
+    {
+      "width_mm": 100,
+      "delta_K": {
+        "maximum": 6.690470399917103e-11,
+        "minimum": 6.605205271625891e-11,
+        "nodal_mean": 6.73594513500575e-11,
+        "volume_mean": 6.781419870094396e-11
+      }
+    }
+  ]
+}

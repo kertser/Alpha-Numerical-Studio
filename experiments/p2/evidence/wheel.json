@@ -1,0 +1,24 @@
+{
+  "filename": "alpha_numerical_studio-0.1.0.dev0-py3-none-any.whl",
+  "sha256": "5df6964f91d0472a37cde8a6dbf5228c7896d70a30679d6a8afc93b11545d061",
+  "bytes": 844335,
+  "implementation": {
+    "source": "ce1824d149d767dae2a4fa32de5fc816faaa51b70432faf43e89325c9998bda7",
+    "python": "3.12.3",
+    "packages": {
+      "gmsh": "4.15.2",
+      "numpy": "2.5.5",
+      "vtk": "9.7.2",
+      "pyvista": "0.49.3"
+    }
+  },
+  "checks": [
+    "import outside checkout",
+    "create",
+    "reopen",
+    "preflight",
+    "ledger",
+    "export",
+    "isolated import"
+  ]
+}
