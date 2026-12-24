@@ -252,6 +252,18 @@ async function update(data: any) {
       pick = ok ? scene.faces[Number(picker.getCellId())] || 0 : 0
     }
   }
+  // Picking is read-only. Submit the new highlight after the UI has verified
+  // its epoch and source, without a redundant redraw of the previous frame.
+  if (
+    !data.raw &&
+    !data.style &&
+    !data.size &&
+    data.gestures.length &&
+    data.gestures.every((g: Gesture) => g.pick)
+  ) {
+    self.postMessage({ pick, epoch })
+    return
+  }
   renderer.resetCameraClippingRange()
   await win.render()
   if (gl.isContextLost()) throw Error('Context lost')
@@ -274,13 +286,11 @@ async function update(data: any) {
     driver,
     window: win.$state.className,
     ms: performance.now() - start,
-    pick,
-    epoch,
     png,
     pixels: [canvas.width, canvas.height],
     draws: ++draws,
   }
-  self.postMessage({ frame, manifest: data.raw ? scene.m : undefined })
+  self.postMessage({ frame, pick, epoch, manifest: data.raw ? scene.m : undefined })
 }
 let queue = Promise.resolve()
 self.onmessage = (e) => {

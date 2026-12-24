@@ -266,21 +266,25 @@ async function graphics() {
   }
   await cdp.detach()
   const timing = [],
+    workerMs = [],
     picks = []
   await input().focus()
   const paint = await page.evaluate(async () => {
     const a = [],
+      dispatch = [],
       input = document.getElementById('field-Vtot')
     for (let i = 0; i < 20; i++) {
       const t = performance.now()
       Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(input, '21[' + i)
       input.dispatchEvent(new Event('input', { bubbles: true }))
+      dispatch.push(performance.now() - t)
       await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => done())))
       a.push(performance.now() - t)
     }
-    return a
+    return { a, dispatch }
   })
-  results.metrics.inputTwoFramesMs = stats(paint)
+  results.metrics.inputTwoFramesMs = stats(paint.a)
+  results.metrics.inputDispatchMs = stats(paint.dispatch)
   const grip = await page.locator('.divider').first().boundingBox()
   await page.mouse.move(grip.x + 2, grip.y + 15)
   await page.mouse.down()
@@ -328,8 +332,11 @@ async function graphics() {
   await wait(700)
   await memory('temperature')
   await contacts()
-  for (let i = 0; i < 20; i++)
+  for (let i = 0; i < 20; i++) {
     timing.push(await frameAfter(() => canvas().press(i < 10 ? 'ArrowRight' : 'ArrowLeft')))
+    workerMs.push(Number(await canvas().getAttribute('data-render-ms')))
+  }
+  results.metrics.workerFrameMs = stats(workerMs)
   results.metrics.keysThroughTwoFramesMs = stats(timing)
   results.metrics.diskToSelectionMs = stats(picks)
   await frameAfter(() => canvas().press('Shift+ArrowUp'))

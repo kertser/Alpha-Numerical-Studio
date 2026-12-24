@@ -17,7 +17,12 @@ import type { Camera, Frame, Layer, Manifest, Style, Gesture, Renderer } from '.
 import { palette } from './scene'
 import { download, explain, type Client, type Evidence } from './api'
 
-type Events = { onFrame: (f: Frame, m?: Manifest) => void; error: (s: string) => void; ready: () => void }
+type Events = {
+  picked: (id: number, epoch: number) => void
+  onFrame: (f: Frame, m?: Manifest) => void
+  error: (s: string) => void
+  ready: () => void
+}
 // One outstanding render. Coalesce pointer motion, retain explicit operations.
 class View implements Renderer {
   worker = new Worker(new URL('./render.worker.ts', import.meta.url), { type: 'module' })
@@ -46,7 +51,10 @@ class View implements Renderer {
         return
       }
       this.busy = false
-      if (!this.raw) events.onFrame(data.frame, data.manifest)
+      if (!this.raw) {
+        if (data.frame) events.onFrame(data.frame, data.manifest)
+        if (data.pick !== undefined) events.picked(data.pick, data.epoch)
+      }
       this.flush()
     }
     this.worker.onerror = (e) => events.error(e.message || 'Renderer worker unavailable')
@@ -129,7 +137,7 @@ type Props = {
   epoch: { current: number }
   onScene: (m: Manifest) => void
   onPick: (m: Manifest, id: number) => void
-  camera?: Camera
+  camera: { current: Camera | undefined }
   setCamera: (a: Camera) => void
   style: Style
   setStyle: (s: Style) => void
@@ -160,6 +168,18 @@ export function Viewport(props: Props) {
       view.current = new View(canvas.current!, {
         ready: () => setReady(true),
         error,
+        picked: (id, epoch) => {
+          const a = manifest.current,
+            p = latest.current
+          if (
+            a &&
+            a.run === p.layer.run &&
+            a.revision === p.layer.revision &&
+            p.epoch.current === epoch &&
+            document.activeElement === canvas.current
+          )
+            p.onPick(a, id)
+        },
         onFrame: (f, m) => {
           if (m && m.revision === latest.current.layer.revision && m.run === latest.current.layer.run) {
             manifest.current = m
@@ -171,12 +191,6 @@ export function Viewport(props: Props) {
           if (!a || a.run !== p.layer.run || a.revision !== p.layer.revision) return
           setFrame(f)
           p.setCamera(f.camera)
-          if (
-            f.pick !== undefined &&
-            p.epoch.current === f.epoch &&
-            document.activeElement === canvas.current
-          )
-            p.onPick(a, f.pick)
           if (f.png) download(f.png, 'studio-r' + a.revision + '-' + (a.run || 'cad') + '.png')
         },
       })
@@ -195,7 +209,7 @@ export function Viewport(props: Props) {
       .scene(layer)
       .then((raw) => {
         if (!live) return
-        const c = latest.current.camera,
+        const c = latest.current.camera.current,
           v = view.current!
         v.loaded = false
         v.pending = []
@@ -283,6 +297,7 @@ export function Viewport(props: Props) {
           data-heap={frame?.heap}
           data-camera={JSON.stringify(frame?.camera)}
           data-draws={frame?.draws}
+          data-render-ms={frame?.ms}
           data-pixels={frame?.pixels.join('x')}
           data-disk={JSON.stringify(frame?.disk)}
           tabIndex={0}

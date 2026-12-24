@@ -96,7 +96,8 @@ export function Studio({ client, snap: initialSnap }: { client: Client; snap: Sn
     [review, setReview] = useState<Review>(),
     previewSeq = useRef(0)
   const [selection, select] = useState(saved?.selection),
-    [camera, setCamera] = useState<Camera | undefined>(saved?.camera),
+    camera = useRef(saved?.camera),
+    scheduleSave = useRef(() => {}),
     [style, setStyle] = useState<Style>(saved?.style || initialStyle)
   const [runLayer, display] = useState<Layer>(),
     [records, addRecords] = useState<Evidence[]>([]),
@@ -376,10 +377,17 @@ export function Studio({ client, snap: initialSnap }: { client: Client; snap: Sn
     const row = snap.runs.find((r) => r.run === saved?.run)
     if (row) loadRun(row, true)
   }, [])
+  const detailSeq = useRef(0)
   function check(r: Row) {
+    const seq = ++detailSeq.current
     open('run')
     setDetail(undefined)
-    client.query<Run>({ op: 'run', run: r.run }).then(setDetail).catch(actionError)
+    client
+      .query<Run>({ op: 'run', run: r.run })
+      .then((job) => {
+        if (seq === detailSeq.current) setDetail(job)
+      })
+      .catch(actionError)
   }
   const [help, setHelp] = useState('Select a node and press F1 for the local reference.'),
     helpSeq = useRef(0)
@@ -440,7 +448,6 @@ export function Studio({ client, snap: initialSnap }: { client: Client; snap: Sn
     drafts,
     expand,
     selection,
-    camera,
     style,
     run: layer.run || undefined,
     panel,
@@ -448,10 +455,15 @@ export function Studio({ client, snap: initialSnap }: { client: Client; snap: Sn
   const lastBook = useRef(book),
     savedText = JSON.stringify(data)
   useEffect(() => {
-    const changed = lastBook.current !== book
+    let timer = 0
     const flush = () => {
+      clearTimeout(timer)
+      const changed = lastBook.current !== book
       client
-        .save(savedText, changed ? JSON.stringify(book) : undefined)
+        .save(
+          JSON.stringify({ ...data, camera: camera.current }),
+          changed ? JSON.stringify(book) : undefined,
+        )
         .then(() => {
           if (changed) lastBook.current = book
         })
@@ -459,7 +471,13 @@ export function Studio({ client, snap: initialSnap }: { client: Client; snap: Sn
           if (e.error !== 'stale-view') notify('State save failed · ' + explain(e))
         })
     }
-    const timer = setTimeout(flush, 100)
+    // Camera frames stay local to the viewport. Persist the most recent pose
+    // with the same draft and layout sequence, including on pagehide.
+    scheduleSave.current = () => {
+      clearTimeout(timer)
+      timer = window.setTimeout(flush, 100)
+    }
+    scheduleSave.current()
     window.addEventListener('pagehide', flush)
     return () => {
       clearTimeout(timer)
@@ -707,7 +725,10 @@ export function Studio({ client, snap: initialSnap }: { client: Client; snap: Sn
                   manifest.current = m
                 },
                 camera,
-                setCamera,
+                setCamera: (pose: Camera) => {
+                  camera.current = pose
+                  scheduleSave.current()
+                },
                 style,
                 setStyle,
                 record,

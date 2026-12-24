@@ -62,8 +62,6 @@ export type Frame = {
   driver: string
   window: string
   ms: number
-  epoch?: number
-  pick?: number
   png?: Blob
   pixels: number[]
   draws: number
