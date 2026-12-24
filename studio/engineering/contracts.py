@@ -186,8 +186,111 @@ class Events(Request):
     after: Annotated[int, Field(ge=0, le=2**53 - 1)]
 
 
+Label = Annotated[str, Field(min_length=1, max_length=80, pattern=r"^[^\x00-\x1f/\\]+$")]
+Expression = Annotated[str, Field(max_length=160)]
+Level = Literal["object", "domain", "boundary", "edge", "point"]
+
+
+class Parameter(Record):
+    name: Annotated[str, Field(pattern=r"^[A-Za-z][A-Za-z0-9_]{0,31}$")]
+    expr: Expression
+
+
+class Parameters(Record):
+    op: Literal["parameters"]
+    rows: Annotated[list[Parameter], Field(max_length=64)]
+
+
+class Component(Record):
+    op: Literal["component"]
+    dimension: Literal["2D", "3D"]
+
+
+class Rename(Record):
+    op: Literal["rename"]
+    node: Id
+    label: Label
+
+
+class Sequence(Record):
+    op: Literal["duplicate", "delete", "enable", "disable", "earlier", "later"]
+    node: Id
+
+
+class Settings(Record):
+    fields: dict[Key, Union[Expression, bool, int, Annotated[list[Id], Field(max_length=32)]]]
+    support: Hash | None = None
+
+
+class Insert(Settings):
+    op: Literal["insert"]
+    parent: Id
+    kind: Key
+
+
+class Configure(Settings):
+    op: Literal["configure"]
+    node: Id
+
+
+class NamedSelection(Record):
+    op: Literal["selection"]
+    name: Label
+    build: Hash
+    level: Level
+    numbers: Annotated[list[Annotated[int, Field(gt=0)]], Field(min_length=1, max_length=512)]
+
+
+class ForgetSelection(Record):
+    op: Literal["forget"]
+    name: Label
+
+
+CadChange = Annotated[Union[Parameters, Component, Rename, Sequence, Insert, Configure,
+                            NamedSelection, ForgetSelection], Field(discriminator="op")]
+
+
+class ModelPreview(Base):
+    op: Literal["model-preview"]
+    change: CadChange
+
+
+class ModelCommit(Write):
+    op: Literal["model-commit"]
+    change: CadChange
+    plan: Hash
+
+
+class Library(Base):
+    op: Literal["library"]
+    node: Id
+    kind: Key | None = None
+    choices: dict[Key, Key] = Field(default_factory=dict)
+
+
+class Construct(Base):
+    op: Literal["construct"]
+    target: Id
+    attempt: Id
+
+
+class CancelBuild(Request):
+    op: Literal["cancel-build"]
+    attempt: Id
+
+
+class Upload(Base):
+    op: Literal["upload"]
+    format: Literal["step", "stp", "iges", "igs", "brep"]
+    checksum: Hash
+    offset: Annotated[int, Field(ge=0, lt=2097152)]
+    chunk: Annotated[str, Field(min_length=4, max_length=49152)]
+    final: bool
+
+
 COMMAND = TypeAdapter(Annotated[Union[History, Snapshot, Read, Describe, Preview, Commit, Undo,
-                                      Decide, Submit, Stop, Query, Evaluate, Events],
+                                      Decide, Submit, Stop, Query, Evaluate, Events, ModelPreview,
+                                      ModelCommit, Library, Construct, CancelBuild, Upload],
                                 Field(discriminator="op")])
 
 

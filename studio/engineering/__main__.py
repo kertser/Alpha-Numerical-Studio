@@ -14,6 +14,7 @@ def main():
     parser.add_argument("workspace", type=Path)
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--inspect", action="store_true")
+    mode.add_argument("--cad", action="store_true")
     mode.add_argument("--create", action="store_true")
     mode.add_argument("--import-copy", type=Path)
     action = parser.add_mutually_exclusive_group()
@@ -25,7 +26,9 @@ def main():
     if args.inspect:
         print(encode(Service.inspect(args.workspace)))
         return
-    if args.create:
+    if args.cad:
+        service = Service.blank(args.workspace)
+    elif args.create:
         service = Service.create(args.workspace)
     elif args.import_copy:
         with args.import_copy.open("rb") as src:

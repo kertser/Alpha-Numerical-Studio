@@ -1,0 +1,305 @@
+"""Geometry-only capability. Registry projections and transactions on private native models."""
+from __future__ import annotations
+
+import math
+import re
+
+from studio.core import builder, deps, editing, geometry, units
+from studio.core.model import Node, node_type, space_dim
+
+from . import domain
+from .contracts import Error, digest, require
+from .storage import load, save
+
+# Positive admission independent of future additions to the native registry.
+FEATURES = {"geom."+k for k in (
+    "block sphere cylinder cone torus ellipsoid rectangle circle ellipse polygon paramcurve tosolid "
+    "workplane extrude revolve union difference intersection move copy rotate mirror scale array "
+    "fillet2d chamfer2d fillet3d chamfer3d import boxsel").split()}
+CONTAINERS = ("geometry", "geom.workplane")
+CORNERS = ("geom.fillet2d", "geom.chamfer2d")
+BOOLEANS = ("geom.union", "geom.difference", "geom.intersection")
+
+
+def blank():
+    return dict(domain.initial(builder.new_model(None, study=None)), capability="cad-v1", selections={}, supports={})
+
+
+def children(parent):
+    return [k for k in parent.type.child_kinds(parent) if k in FEATURES] if parent.kind in CONTAINERS else []
+
+
+def visible(model, n):
+    if n.kind not in FEATURES | {"geometry"}:
+        return {}
+    sd = 2 if n.parent.kind == "geom.workplane" else space_dim(model.component_of(n))
+    ctx = editing.property_context(model, n, sd, False)
+    return {p.key: p for p in n.type.props if p.key not in ("repair_tol", "edges")
+            and not p.readonly and (not p.visible or p.visible(ctx))
+            and (not p.enabled_if or p.enabled_if(ctx))}
+
+
+def settings(model, n, fields, ids, choices=False):
+    for key, val in fields.items():
+        p = n.type.prop(key)
+        require(p and (not choices or p.kind == "choice"), "unknown-field", field=key)
+        if p.kind == "objects":
+            require(isinstance(val, list) and len(set(val)) == len(val), "objects", field=key)
+            val = [domain.resolve(model, ids, ref).tag for ref in val]
+        elif p.kind == "choice":
+            require(val in dict(p.choices), "invalid-choice", field=key)
+        else:
+            expected = {"int": int, "bool": bool}.get(p.kind, str)
+            require(type(val) is expected, "field-type", field=key)
+        n.props[key] = val
+    require(fields.keys() <= visible(model, n).keys(), "unsupported-field")
+
+
+def available(n):
+    return [t for t in geometry.object_names_before(n.parent, n)
+            if not t.startswith("boxsel")]
+
+
+def library(model, ids, cmd):
+    node = domain.resolve(model, ids, cmd.node)
+    kinds = children(node)
+    n = node
+    if cmd.kind:
+        require(cmd.kind in kinds, "unsupported-kind")
+        n = Node(cmd.kind)
+        n.parent = node
+    settings(model, n, cmd.choices, ids, True)
+    fields = []
+    for k, p in visible(model, n).items():
+        value = n.get(k)
+        options = p.choices
+        if p.kind == "objects":
+            value = [ids[t] for t in value]
+            options = [(ids[t], model.by_tag(t).label+" · "+t) for t in available(n)]
+        fields.append(dict(key=k, label=p.label, editor=p.kind, section=p.section, unit=p.unit,
+                           choices=options, value=value, help=p.tip if k != "file" else "STEP, IGES or BREP · 2 MiB"))
+    return dict(node=cmd.node, revision=cmd.base, fields=fields,
+                kinds=[dict(kind=k, title=node_type(k).title) for k in kinds])
+
+
+def expression(text, values, dims, field, expected=None):
+    # Same bounded arithmetic as P2, plus selected unary functions for sampled curves.
+    domain.bounded(re.sub(r"\b(?:sin|cos|abs)\s*\(", "(", text))
+    val = float(units.evaluate(text, values))
+    require(math.isfinite(val) and abs(val) <= 1e9, "range", field=field)
+    dim, plain, warnings = units.expr_dims(text, dims)
+    require(dim is not None and not warnings and (expected is None or plain or dim == units.unit_dims(expected)),
+            "dimension", field=field, expected=expected, warnings=warnings)
+    return val
+
+
+def parameters(model):
+    rows = model.parameter_rows()
+    require(len({k for k, _ in rows}) == len(rows), "duplicate-name")
+    for k, e in rows:
+        require(k not in units.CONSTANTS and k not in units.MATH_FUNCS and "__" not in k, "reserved-name", name=k)
+        domain.bounded(e)
+    values, errors = units.evaluate_parameters(rows)
+    require(not errors, "parameters", issues=errors)
+    dims = units.parameter_dims(rows)
+    for k, e in rows:
+        expression(e, values, dims, k)
+    return values, dims
+
+
+def validate(model, db):
+    values, dims = parameters(model)
+    require(len(list(model.root.walk())) <= 160 and len(model.components()) <= 8, "model-limit")
+    for n in model.root.walk():
+        if n.kind not in FEATURES:
+            continue
+        require(n.kind in children(n.parent), "unsupported-kind")
+        for key, prop in visible(model, n).items():
+            val = n.get(key)
+            if prop.kind == "objects":
+                require(val and all(model.by_tag(t) and model.by_tag(t).parent is n.parent for t in val),
+                        "missing-input", feature=n.label, field=key)
+                if n.enabled:
+                    require(set(val) <= set(available(n)), "unavailable-input", feature=n.label, field=key)
+                if n.kind in ("geom.extrude", "geom.revolve"):
+                    require(len(val) == 1 and model.by_tag(val[0]).kind == "geom.workplane", "work-plane-required")
+            elif prop.kind == "expr" and (val or prop.default != ""):
+                expression(val, values, dims, n.tag+"."+key, prop.unit)
+            elif key in ("xs", "ys"):
+                for token in re.split(r"[,;\s]+", val.strip()):
+                    expression(token, values, dims, key, "LEN")
+            elif key == "points":
+                require(re.fullmatch(r"[1-9]\d{0,4}(?:[ ,]+[1-9]\d{0,4})*", val), "point-list")
+            elif key == "face":
+                require(0 < val <= 10000, "face-number")
+            elif key == "file":
+                require(re.fullmatch(r"[0-9a-f]{64}\.(step|stp|iges|igs|brep)", val)
+                        and db.execute("SELECT 1 FROM assets WHERE name=?", (val,)).fetchone(), "missing-asset")
+        if n.kind == "geom.paramcurve":
+            s = n.get("par")
+            require(re.fullmatch("[a-zA-Z][a-zA-Z0-9]{0,15}", s) and s not in values
+                    and s not in units.CONSTANTS and 2 <= n.get("npts") <= 256, "curve-parameter")
+            for k in ("smin", "smax"):
+                expression(n.get(k), values, dims, k, "")
+            for k in ("xexpr", "yexpr"):
+                expression(n.get(k), {**values, s: 0.5}, {**dims, s: (units.unit_dims(""), True)}, k, "LEN")
+        if n.kind == "geom.array":
+            counts = [n.get(k) for k in ("nx", "ny", "nz")]
+            require(min(counts) > 0 and math.prod(counts) <= 128, "array-limit")
+        if n.kind == "geom.difference":
+            require(not set(n.get("input")) & set(n.get("tools")), "overlap")
+        if n.kind == "geom.boxsel":
+            require(n.get("level") in geometry.levels_for(space_dim(model.component_of(n))), "level")
+
+
+def prefix(model, ids, parent, stop):
+    """Identity of the ordered live inputs in one local or global coordinate frame."""
+    seq = parent.children[:stop]
+    geom = model.component_of(parent).child("geometry")
+    return digest([ids[parent.tag], geom.props, model.parameter_rows(),
+                   [[ids[f.tag], f.kind, f.enabled, f.props] for n in seq for f in n.walk()]])
+
+
+def bind(state, model, node, change, lookup):
+    ids = state["ids"]
+    ref = ids[node.tag]
+    if node.kind in CORNERS:
+        level, nums = "point", [int(v) for v in re.split("[ ,]+", node.get("points"))]
+    elif node.kind == "geom.workplane" and node.get("ptype") == "face":
+        level, nums = "boundary", [node.get("face")]
+    else:
+        state["supports"].pop(ref, None)
+        return
+    scene = lookup(change.support)
+    p = node.parent
+    require(scene["prefix"] == prefix(model, ids, p, p.children.index(node)), "build-previous-feature")
+    entities = [item for item in scene["entities"][level] if item["number"] in nums]
+    require(len(entities) == len(nums), "missing-entity")
+    state["supports"][ref] = dict(source=source(scene), prefix=scene["prefix"], level=level, entities=entities)
+
+
+def source(scene):
+    return {k: scene[k] for k in ("project", "revision", "component", "build", "topology", "target")}
+
+
+def copy_feature(model, node):
+    duplicate = Node.from_dict(node.to_dict())
+    duplicate.label = model.new_label(node.label+" copy", node.parent)
+    node.parent.add(duplicate, node.parent.children.index(node)+1)
+    tags = {}
+    for item in duplicate.walk():
+        tags[item.tag] = item.tag = model.new_tag(item.type.prefix)
+    for item in duplicate.walk():
+        for key in ("input", "tools"):
+            if key in item.props:
+                item.props[key] = [tags.get(t, t) for t in item.props[key]]
+    return duplicate
+
+
+def apply(state, model, change, lookup):
+    op, ids = change.op, state["ids"]
+    if op == "component":
+        return builder.add_component(model, change.dimension).child("geometry")
+    if op == "parameters":
+        n = model.by_tag("param")
+        n.props["table"] = [r.model_dump() for r in change.rows]
+        return n
+    if op in ("selection", "forget"):
+        sets = state["selections"]
+        if op == "forget":
+            require(change.name in sets, "missing-selection")
+            del sets[change.name]
+        else:
+            scene = lookup(change.build)
+            require(scene["final"] and change.level in scene["entities"], "final-build-required")
+            items = [e for e in scene["entities"][change.level] if e["number"] in change.numbers]
+            require(len(items) == len(change.numbers) and (change.name in sets or len(sets) < 24), "selection-limit")
+            sets[change.name] = dict(source=source(scene), level=change.level, entities=items)
+        return None
+    if op == "insert":
+        parent = domain.resolve(model, ids, change.parent)
+        require(change.kind in children(parent), "unsupported-kind")
+        node = model.create(change.kind, parent, index=-1 if parent.kind == "geometry" else None)
+        settings(model, node, change.fields, ids)
+        return node
+    n = domain.resolve(model, ids, change.node)
+    if op == "rename":
+        require(change.label.strip(), "empty-label")
+        n.label = change.label
+    elif op == "configure":
+        require(n.kind in FEATURES | {"geometry"}, "unsupported-kind")
+        settings(model, n, change.fields, ids)
+    else:
+        require(n.kind in FEATURES, "protected-node")
+        if op == "duplicate":
+            require(not any(ids[k.tag] in state["supports"] for k in n.walk()), "rebind-required")
+            return copy_feature(model, n)
+        if op == "delete":
+            p = n.parent
+            p.remove(n)
+            return p
+        if op in ("earlier", "later"):
+            seq = n.parent.children
+            i = seq.index(n)
+            j = i + (1 if op == "later" else -1)
+            require(0 <= j < len(seq) and seq[j].kind in FEATURES, "order")
+            seq[i], seq[j] = seq[j], seq[i]
+        else:
+            n.enabled = op == "enable"
+    return n
+
+
+def snapshot(state, model):
+    ids = state["ids"]
+    values, dims = parameters(model)
+    nodes = []
+    for n in model.root.walk():
+        comp = model.component_of(n)
+        uses = [ids[k.tag] for k in deps.uses(model, n)]
+        support = state["supports"].get(ids[n.tag])
+        if support:
+            uses.extend(ids[x.tag] for x in n.parent.children[:n.parent.children.index(n)] if x.enabled)
+        nodes.append(dict(node=ids[n.tag], tag=n.tag, label=n.label, kind=n.kind, enabled=n.enabled,
+                          parent=ids[n.parent.tag] if n.parent else None, uses=sorted(set(uses)),
+                          component=ids[comp.tag] if comp else None, dimension=comp.get("sdim") if comp else None,
+                          editable=n.kind in FEATURES, unit=n.get("unit"), support=support))
+    return dict(capability="cad-v1", nodes=nodes, selections=state["selections"],
+                parameters=[dict(name=k, expr=e, si=values[k], unit=units.fmt_dim(dims[k][0]),
+                                 symbols=sorted(units.free_symbols(e))) for k, e in model.parameter_rows()])
+
+
+def execute(service, db, cmd, head, state):
+    model = domain.model_at(state)
+    scope = dict(project=service.project, revision=head)
+    if cmd.op == "snapshot":
+        return dict(**scope, lineage=service.lineage, model_hash=digest(state), **snapshot(state, model))
+    if cmd.op == "revision":
+        _, old = load(db, cmd.revision)
+        return dict(project=service.project, revision=cmd.revision, model_hash=digest(old),
+                    historical=cmd.revision != head, **snapshot(old, domain.model_at(old)))
+    if cmd.op == "library":
+        return library(model, state["ids"], cmd)
+    if cmd.op == "upload":
+        return service.cad.upload(db, cmd)
+    require(cmd.op in ("model-preview", "model-commit"), "unsupported-capability")
+    change = cmd.change
+    before = digest(state)
+    plan = digest([scope, before, change.model_dump()])
+    lookup = lambda stamp: service.cad.lookup(stamp, head)
+    try:
+        node = apply(state, model, change, lookup)
+        validate(model, db)
+        ids = state["ids"] = {n.tag: state["ids"].get(n.tag, digest([plan, n.tag])[:32]) for n in model.root.walk()}
+        state["supports"] = {k: v for k, v in state["supports"].items() if k in ids.values()}
+        if change.op in ("insert", "configure"):
+            bind(state, model, node, change, lookup)
+        state["model"] = model.to_dict()
+    except (ValueError, ArithmeticError, TypeError, SyntaxError, RecursionError) as exc:
+        raise Error("invalid-expression", reason=str(exc)[:160]) from exc
+    require(before != digest(state), "no-change")
+    plan = digest([plan, digest(state)])
+    reply = dict(plan=plan, focus=ids[node.tag] if node else None, effects=["Rebuild geometry to refresh references"])
+    if cmd.op == "model-preview":
+        return dict(**scope, **reply)
+    require(plan == cmd.plan, "plan-conflict")
+    return dict(revision=save(db, state, dict(op=change.op, plan=plan, parent=head)), **reply)

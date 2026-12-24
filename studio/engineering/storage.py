@@ -79,7 +79,7 @@ def load(db, rev=None):
 
 
 class Workspace:
-    def __init__(self, path, state=None, lineage=None):
+    def __init__(self, path, state=None, lineage=None, blobs=None):
         root = self.root = Path(path).absolute()
         if state is not None:
             root.mkdir(mode=0o700)
@@ -98,6 +98,9 @@ class Workspace:
                     require(db.execute("PRAGMA journal_mode=WAL").fetchone()[0] == "wal", "storage")
                     db.executescript(SCHEMA)
                     db.execute("INSERT INTO project VALUES(?,?,?,?)", (uid(), location(root), encode(lineage), self.owner))
+                    if state.get("capability") == "cad-v1":
+                        db.execute("CREATE TABLE assets(name TEXT PRIMARY KEY, data BLOB NOT NULL)")
+                        db.executemany("INSERT INTO assets VALUES(?,?)", (blobs or {}).items())
                     save(db, state, {"op": "create", "lineage": lineage})
                     db.commit()
                 require(db.execute("PRAGMA user_version").fetchone()[0] == 1, "unsupported-schema")

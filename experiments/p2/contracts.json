@@ -33,6 +33,39 @@
       "title": "Artifact",
       "type": "object"
     },
+    "CancelBuild": {
+      "additionalProperties": false,
+      "properties": {
+        "attempt": {
+          "pattern": "^[a-f0-9]{32}$",
+          "title": "Attempt",
+          "type": "string"
+        },
+        "op": {
+          "const": "cancel-build",
+          "title": "Op",
+          "type": "string"
+        },
+        "project": {
+          "pattern": "^[a-f0-9]{32}$",
+          "title": "Project",
+          "type": "string"
+        },
+        "version": {
+          "const": 1,
+          "title": "Version",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "version",
+        "project",
+        "op",
+        "attempt"
+      ],
+      "title": "CancelBuild",
+      "type": "object"
+    },
     "Chart": {
       "additionalProperties": false,
       "properties": {
@@ -106,14 +139,19 @@
       "discriminator": {
         "mapping": {
           "adopt": "#/$defs/Decide",
+          "cancel-build": "#/$defs/CancelBuild",
           "commit": "#/$defs/Commit",
+          "construct": "#/$defs/Construct",
           "describe": "#/$defs/Describe",
           "draft": "#/$defs/Preview",
           "evaluate": "#/$defs/Evaluate",
           "events": "#/$defs/Events",
           "evidence": "#/$defs/Query",
           "geometry": "#/$defs/Read",
+          "library": "#/$defs/Library",
           "mesh": "#/$defs/Submit",
+          "model-commit": "#/$defs/ModelCommit",
+          "model-preview": "#/$defs/ModelPreview",
           "preflight": "#/$defs/Read",
           "preview": "#/$defs/Preview",
           "propose": "#/$defs/Commit",
@@ -123,7 +161,8 @@
           "snapshot": "#/$defs/Snapshot",
           "solve": "#/$defs/Submit",
           "stop": "#/$defs/Stop",
-          "undo": "#/$defs/Undo"
+          "undo": "#/$defs/Undo",
+          "upload": "#/$defs/Upload"
         },
         "propertyName": "op"
       },
@@ -166,6 +205,24 @@
         },
         {
           "$ref": "#/$defs/Events"
+        },
+        {
+          "$ref": "#/$defs/ModelPreview"
+        },
+        {
+          "$ref": "#/$defs/ModelCommit"
+        },
+        {
+          "$ref": "#/$defs/Library"
+        },
+        {
+          "$ref": "#/$defs/Construct"
+        },
+        {
+          "$ref": "#/$defs/CancelBuild"
+        },
+        {
+          "$ref": "#/$defs/Upload"
         }
       ],
       "title": "Command"
@@ -246,6 +303,139 @@
         "plan"
       ],
       "title": "Commit",
+      "type": "object"
+    },
+    "Component": {
+      "additionalProperties": false,
+      "properties": {
+        "dimension": {
+          "enum": [
+            "2D",
+            "3D"
+          ],
+          "title": "Dimension",
+          "type": "string"
+        },
+        "op": {
+          "const": "component",
+          "title": "Op",
+          "type": "string"
+        }
+      },
+      "required": [
+        "op",
+        "dimension"
+      ],
+      "title": "Component",
+      "type": "object"
+    },
+    "Configure": {
+      "additionalProperties": false,
+      "properties": {
+        "fields": {
+          "patternProperties": {
+            "^[a-zA-Z0-9_.-]{1,64}$": {
+              "anyOf": [
+                {
+                  "maxLength": 160,
+                  "type": "string"
+                },
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "integer"
+                },
+                {
+                  "items": {
+                    "pattern": "^[a-f0-9]{32}$",
+                    "type": "string"
+                  },
+                  "maxItems": 32,
+                  "type": "array"
+                }
+              ]
+            }
+          },
+          "title": "Fields",
+          "type": "object"
+        },
+        "node": {
+          "pattern": "^[a-f0-9]{32}$",
+          "title": "Node",
+          "type": "string"
+        },
+        "op": {
+          "const": "configure",
+          "title": "Op",
+          "type": "string"
+        },
+        "support": {
+          "anyOf": [
+            {
+              "pattern": "^[a-f0-9]{64}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Support"
+        }
+      },
+      "required": [
+        "fields",
+        "op",
+        "node"
+      ],
+      "title": "Configure",
+      "type": "object"
+    },
+    "Construct": {
+      "additionalProperties": false,
+      "properties": {
+        "attempt": {
+          "pattern": "^[a-f0-9]{32}$",
+          "title": "Attempt",
+          "type": "string"
+        },
+        "base": {
+          "maximum": 9007199254740991,
+          "minimum": 1,
+          "title": "Base",
+          "type": "integer"
+        },
+        "op": {
+          "const": "construct",
+          "title": "Op",
+          "type": "string"
+        },
+        "project": {
+          "pattern": "^[a-f0-9]{32}$",
+          "title": "Project",
+          "type": "string"
+        },
+        "target": {
+          "pattern": "^[a-f0-9]{32}$",
+          "title": "Target",
+          "type": "string"
+        },
+        "version": {
+          "const": 1,
+          "title": "Version",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "version",
+        "project",
+        "base",
+        "op",
+        "target",
+        "attempt"
+      ],
+      "title": "Construct",
       "type": "object"
     },
     "Copy": {
@@ -714,6 +904,29 @@
       "title": "Evidence",
       "type": "object"
     },
+    "ForgetSelection": {
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "maxLength": 80,
+          "minLength": 1,
+          "pattern": "^[^\\x00-\\x1f/\\\\]+$",
+          "title": "Name",
+          "type": "string"
+        },
+        "op": {
+          "const": "forget",
+          "title": "Op",
+          "type": "string"
+        }
+      },
+      "required": [
+        "op",
+        "name"
+      ],
+      "title": "ForgetSelection",
+      "type": "object"
+    },
     "History": {
       "additionalProperties": false,
       "properties": {
@@ -746,6 +959,411 @@
         "revision"
       ],
       "title": "History",
+      "type": "object"
+    },
+    "Insert": {
+      "additionalProperties": false,
+      "properties": {
+        "fields": {
+          "patternProperties": {
+            "^[a-zA-Z0-9_.-]{1,64}$": {
+              "anyOf": [
+                {
+                  "maxLength": 160,
+                  "type": "string"
+                },
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "integer"
+                },
+                {
+                  "items": {
+                    "pattern": "^[a-f0-9]{32}$",
+                    "type": "string"
+                  },
+                  "maxItems": 32,
+                  "type": "array"
+                }
+              ]
+            }
+          },
+          "title": "Fields",
+          "type": "object"
+        },
+        "kind": {
+          "pattern": "^[a-zA-Z0-9_.-]{1,64}$",
+          "title": "Kind",
+          "type": "string"
+        },
+        "op": {
+          "const": "insert",
+          "title": "Op",
+          "type": "string"
+        },
+        "parent": {
+          "pattern": "^[a-f0-9]{32}$",
+          "title": "Parent",
+          "type": "string"
+        },
+        "support": {
+          "anyOf": [
+            {
+              "pattern": "^[a-f0-9]{64}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Support"
+        }
+      },
+      "required": [
+        "fields",
+        "op",
+        "parent",
+        "kind"
+      ],
+      "title": "Insert",
+      "type": "object"
+    },
+    "Library": {
+      "additionalProperties": false,
+      "properties": {
+        "base": {
+          "maximum": 9007199254740991,
+          "minimum": 1,
+          "title": "Base",
+          "type": "integer"
+        },
+        "choices": {
+          "patternProperties": {
+            "^[a-zA-Z0-9_.-]{1,64}$": {
+              "pattern": "^[a-zA-Z0-9_.-]{1,64}$",
+              "type": "string"
+            }
+          },
+          "title": "Choices",
+          "type": "object"
+        },
+        "kind": {
+          "anyOf": [
+            {
+              "pattern": "^[a-zA-Z0-9_.-]{1,64}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Kind"
+        },
+        "node": {
+          "pattern": "^[a-f0-9]{32}$",
+          "title": "Node",
+          "type": "string"
+        },
+        "op": {
+          "const": "library",
+          "title": "Op",
+          "type": "string"
+        },
+        "project": {
+          "pattern": "^[a-f0-9]{32}$",
+          "title": "Project",
+          "type": "string"
+        },
+        "version": {
+          "const": 1,
+          "title": "Version",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "version",
+        "project",
+        "base",
+        "op",
+        "node"
+      ],
+      "title": "Library",
+      "type": "object"
+    },
+    "ModelCommit": {
+      "additionalProperties": false,
+      "properties": {
+        "base": {
+          "maximum": 9007199254740991,
+          "minimum": 1,
+          "title": "Base",
+          "type": "integer"
+        },
+        "change": {
+          "discriminator": {
+            "mapping": {
+              "component": "#/$defs/Component",
+              "configure": "#/$defs/Configure",
+              "delete": "#/$defs/Sequence",
+              "disable": "#/$defs/Sequence",
+              "duplicate": "#/$defs/Sequence",
+              "earlier": "#/$defs/Sequence",
+              "enable": "#/$defs/Sequence",
+              "forget": "#/$defs/ForgetSelection",
+              "insert": "#/$defs/Insert",
+              "later": "#/$defs/Sequence",
+              "parameters": "#/$defs/Parameters",
+              "rename": "#/$defs/Rename",
+              "selection": "#/$defs/NamedSelection"
+            },
+            "propertyName": "op"
+          },
+          "oneOf": [
+            {
+              "$ref": "#/$defs/Parameters"
+            },
+            {
+              "$ref": "#/$defs/Component"
+            },
+            {
+              "$ref": "#/$defs/Rename"
+            },
+            {
+              "$ref": "#/$defs/Sequence"
+            },
+            {
+              "$ref": "#/$defs/Insert"
+            },
+            {
+              "$ref": "#/$defs/Configure"
+            },
+            {
+              "$ref": "#/$defs/NamedSelection"
+            },
+            {
+              "$ref": "#/$defs/ForgetSelection"
+            }
+          ],
+          "title": "Change"
+        },
+        "key": {
+          "pattern": "^[a-zA-Z0-9_.-]{1,64}$",
+          "title": "Key",
+          "type": "string"
+        },
+        "op": {
+          "const": "model-commit",
+          "title": "Op",
+          "type": "string"
+        },
+        "plan": {
+          "pattern": "^[a-f0-9]{64}$",
+          "title": "Plan",
+          "type": "string"
+        },
+        "project": {
+          "pattern": "^[a-f0-9]{32}$",
+          "title": "Project",
+          "type": "string"
+        },
+        "version": {
+          "const": 1,
+          "title": "Version",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "version",
+        "project",
+        "base",
+        "key",
+        "op",
+        "change",
+        "plan"
+      ],
+      "title": "ModelCommit",
+      "type": "object"
+    },
+    "ModelPreview": {
+      "additionalProperties": false,
+      "properties": {
+        "base": {
+          "maximum": 9007199254740991,
+          "minimum": 1,
+          "title": "Base",
+          "type": "integer"
+        },
+        "change": {
+          "discriminator": {
+            "mapping": {
+              "component": "#/$defs/Component",
+              "configure": "#/$defs/Configure",
+              "delete": "#/$defs/Sequence",
+              "disable": "#/$defs/Sequence",
+              "duplicate": "#/$defs/Sequence",
+              "earlier": "#/$defs/Sequence",
+              "enable": "#/$defs/Sequence",
+              "forget": "#/$defs/ForgetSelection",
+              "insert": "#/$defs/Insert",
+              "later": "#/$defs/Sequence",
+              "parameters": "#/$defs/Parameters",
+              "rename": "#/$defs/Rename",
+              "selection": "#/$defs/NamedSelection"
+            },
+            "propertyName": "op"
+          },
+          "oneOf": [
+            {
+              "$ref": "#/$defs/Parameters"
+            },
+            {
+              "$ref": "#/$defs/Component"
+            },
+            {
+              "$ref": "#/$defs/Rename"
+            },
+            {
+              "$ref": "#/$defs/Sequence"
+            },
+            {
+              "$ref": "#/$defs/Insert"
+            },
+            {
+              "$ref": "#/$defs/Configure"
+            },
+            {
+              "$ref": "#/$defs/NamedSelection"
+            },
+            {
+              "$ref": "#/$defs/ForgetSelection"
+            }
+          ],
+          "title": "Change"
+        },
+        "op": {
+          "const": "model-preview",
+          "title": "Op",
+          "type": "string"
+        },
+        "project": {
+          "pattern": "^[a-f0-9]{32}$",
+          "title": "Project",
+          "type": "string"
+        },
+        "version": {
+          "const": 1,
+          "title": "Version",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "version",
+        "project",
+        "base",
+        "op",
+        "change"
+      ],
+      "title": "ModelPreview",
+      "type": "object"
+    },
+    "NamedSelection": {
+      "additionalProperties": false,
+      "properties": {
+        "build": {
+          "pattern": "^[a-f0-9]{64}$",
+          "title": "Build",
+          "type": "string"
+        },
+        "level": {
+          "enum": [
+            "object",
+            "domain",
+            "boundary",
+            "edge",
+            "point"
+          ],
+          "title": "Level",
+          "type": "string"
+        },
+        "name": {
+          "maxLength": 80,
+          "minLength": 1,
+          "pattern": "^[^\\x00-\\x1f/\\\\]+$",
+          "title": "Name",
+          "type": "string"
+        },
+        "numbers": {
+          "items": {
+            "exclusiveMinimum": 0,
+            "type": "integer"
+          },
+          "maxItems": 512,
+          "minItems": 1,
+          "title": "Numbers",
+          "type": "array"
+        },
+        "op": {
+          "const": "selection",
+          "title": "Op",
+          "type": "string"
+        }
+      },
+      "required": [
+        "op",
+        "name",
+        "build",
+        "level",
+        "numbers"
+      ],
+      "title": "NamedSelection",
+      "type": "object"
+    },
+    "Parameter": {
+      "additionalProperties": false,
+      "properties": {
+        "expr": {
+          "maxLength": 160,
+          "title": "Expr",
+          "type": "string"
+        },
+        "name": {
+          "pattern": "^[A-Za-z][A-Za-z0-9_]{0,31}$",
+          "title": "Name",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "expr"
+      ],
+      "title": "Parameter",
+      "type": "object"
+    },
+    "Parameters": {
+      "additionalProperties": false,
+      "properties": {
+        "op": {
+          "const": "parameters",
+          "title": "Op",
+          "type": "string"
+        },
+        "rows": {
+          "items": {
+            "$ref": "#/$defs/Parameter"
+          },
+          "maxItems": 64,
+          "title": "Rows",
+          "type": "array"
+        }
+      },
+      "required": [
+        "op",
+        "rows"
+      ],
+      "title": "Parameters",
       "type": "object"
     },
     "Preview": {
@@ -956,6 +1574,35 @@
       "title": "Read",
       "type": "object"
     },
+    "Rename": {
+      "additionalProperties": false,
+      "properties": {
+        "label": {
+          "maxLength": 80,
+          "minLength": 1,
+          "pattern": "^[^\\x00-\\x1f/\\\\]+$",
+          "title": "Label",
+          "type": "string"
+        },
+        "node": {
+          "pattern": "^[a-f0-9]{32}$",
+          "title": "Node",
+          "type": "string"
+        },
+        "op": {
+          "const": "rename",
+          "title": "Op",
+          "type": "string"
+        }
+      },
+      "required": [
+        "op",
+        "node",
+        "label"
+      ],
+      "title": "Rename",
+      "type": "object"
+    },
     "ReportBlock": {
       "additionalProperties": false,
       "properties": {
@@ -1031,6 +1678,34 @@
         "units"
       ],
       "title": "ReportBlock",
+      "type": "object"
+    },
+    "Sequence": {
+      "additionalProperties": false,
+      "properties": {
+        "node": {
+          "pattern": "^[a-f0-9]{32}$",
+          "title": "Node",
+          "type": "string"
+        },
+        "op": {
+          "enum": [
+            "duplicate",
+            "delete",
+            "enable",
+            "disable",
+            "earlier",
+            "later"
+          ],
+          "title": "Op",
+          "type": "string"
+        }
+      },
+      "required": [
+        "op",
+        "node"
+      ],
+      "title": "Sequence",
       "type": "object"
     },
     "SetValue": {
@@ -1356,6 +2031,77 @@
         "op"
       ],
       "title": "Undo",
+      "type": "object"
+    },
+    "Upload": {
+      "additionalProperties": false,
+      "properties": {
+        "base": {
+          "maximum": 9007199254740991,
+          "minimum": 1,
+          "title": "Base",
+          "type": "integer"
+        },
+        "checksum": {
+          "pattern": "^[a-f0-9]{64}$",
+          "title": "Checksum",
+          "type": "string"
+        },
+        "chunk": {
+          "maxLength": 49152,
+          "minLength": 4,
+          "title": "Chunk",
+          "type": "string"
+        },
+        "final": {
+          "title": "Final",
+          "type": "boolean"
+        },
+        "format": {
+          "enum": [
+            "step",
+            "stp",
+            "iges",
+            "igs",
+            "brep"
+          ],
+          "title": "Format",
+          "type": "string"
+        },
+        "offset": {
+          "exclusiveMaximum": 2097152,
+          "minimum": 0,
+          "title": "Offset",
+          "type": "integer"
+        },
+        "op": {
+          "const": "upload",
+          "title": "Op",
+          "type": "string"
+        },
+        "project": {
+          "pattern": "^[a-f0-9]{32}$",
+          "title": "Project",
+          "type": "string"
+        },
+        "version": {
+          "const": 1,
+          "title": "Version",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "version",
+        "project",
+        "base",
+        "op",
+        "format",
+        "checksum",
+        "offset",
+        "chunk",
+        "final"
+      ],
+      "title": "Upload",
       "type": "object"
     },
     "Values": {

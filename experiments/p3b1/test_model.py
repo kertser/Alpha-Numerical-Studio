@@ -1,0 +1,67 @@
+import pytest
+
+from studio.engineering.contracts import Error, uid
+from studio.engineering.service import Service
+
+
+class Editor:
+    def __init__(self, service):
+        self.s = service
+        self.refresh()
+
+    def call(self, op, **kw):
+        return self.s.execute(dict(version=1, project=self.s.project, op=op, **kw))
+
+    def refresh(self):
+        self.snap = self.call("snapshot")
+        self.base = self.snap["revision"]
+        self.ids = {n["tag"]: n["node"] for n in self.snap["nodes"]}
+
+    def edit(self, op, **kw):
+        request = dict(base=self.base, change=dict(op=op, **kw))
+        preview = self.call("model-preview", **request)
+        command = dict(**request, key=uid(), plan=preview["plan"])
+        result = self.call("model-commit", **command)
+        assert result == self.call("model-commit", **command)
+        self.refresh()
+        return result["focus"]
+
+    def insert(self, kind, parent=None, support=None, **fields):
+        return self.edit("insert", parent=parent or self.ids["geom1"], kind="geom."+kind,
+                         fields=fields, support=support)
+
+    def build(self, target=None):
+        return self.call("construct", target=target or self.ids["geom1"], base=self.base, attempt=uid())
+
+
+def test_model(tmp_path):
+    with Service.blank(tmp_path/"cad") as service:
+        e = Editor(service)
+        assert "comp1" not in e.ids
+        geom = e.edit("component", dimension="3D")
+        choices = e.call("library", base=e.base, node=geom)
+        assert "geom.block" in [k["kind"] for k in choices["kinds"]]
+        e.edit("parameters", rows=[dict(name="side", expr="10[mm]")])
+        a = e.insert("block", w="side")
+        b = e.edit("duplicate", node=a)
+        assert a != b
+        e.edit("delete", node=b)
+        assert e.insert("block") != b
+        with pytest.raises(Error, match="dimension"):
+            e.insert("block", w="1[s]")
+        with pytest.raises(Error, match="parameters"):
+            e.edit("parameters", rows=[dict(name="side", expr="side")])
+        with pytest.raises(Error, match="unsupported-kind"):
+            e.insert("circle")
+        with pytest.raises(Error, match="unsupported-capability"):
+            e.call("solve", base=e.base, study=a, key=uid())
+        with pytest.raises(Error, match="stale"):
+            e.call("library", base=1, node=geom)
+        with pytest.raises(Error, match="forbidden"):
+            service.agent(service.grant(e.base))(dict(version=1, project=service.project, op="snapshot"))
+        assert e.call("snapshot") == e.snap
+        e.call("undo", base=e.base, key=uid())
+        e.refresh()
+        assert b not in e.ids.values()
+        e.call("undo", base=e.base, key=uid())
+        assert len(e.call("snapshot")["nodes"]) == len(e.snap["nodes"])+1

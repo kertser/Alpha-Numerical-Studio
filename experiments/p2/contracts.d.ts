@@ -7,7 +7,25 @@
 
 export type Engineering = Command | Artifact1 | Event | Evidence;
 export type Command =
-  History | Snapshot | Read | Describe | Preview | Commit | Undo | Decide | Submit | Stop | Query | Evaluate | Events;
+  | History
+  | Snapshot
+  | Read
+  | Describe
+  | Preview
+  | Commit
+  | Undo
+  | Decide
+  | Submit
+  | Stop
+  | Query
+  | Evaluate
+  | Events
+  | ModelPreview
+  | ModelCommit
+  | Library
+  | Construct
+  | CancelBuild
+  | Upload;
 export type Op = "revision";
 export type Project = string;
 export type Revision = number;
@@ -102,16 +120,87 @@ export type After = number;
 export type Op15 = "events";
 export type Project13 = string;
 export type Version12 = 1;
-export type Artifact2 = string;
-export type Project14 = string;
-export type Run3 = string;
-export type Version13 = 1;
+export type Base7 = number;
+export type Change =
+  Parameters | Component1 | Rename | Sequence | Insert | Configure | NamedSelection | ForgetSelection;
+export type Op16 = "parameters";
+export type Expr = string;
+export type Name = string;
+/**
+ * @maxItems 64
+ */
+export type Rows = Parameter[];
+export type Dimension = "2D" | "3D";
+export type Op17 = "component";
+export type Label = string;
+export type Node4 = string;
+export type Op18 = "rename";
+export type Node5 = string;
+export type Op19 = "duplicate" | "delete" | "enable" | "disable" | "earlier" | "later";
 export type Kind = string;
-export type Producer = "owner" | "worker" | "agent";
+export type Op20 = "insert";
+export type Parent = string;
+export type Support = string | null;
+export type Node6 = string;
+export type Op21 = "configure";
+export type Support1 = string | null;
+export type Build1 = string;
+export type Level1 = "object" | "domain" | "boundary" | "edge" | "point";
+export type Name1 = string;
+/**
+ * @minItems 1
+ * @maxItems 512
+ */
+export type Numbers = [number, ...number[]];
+export type Op22 = "selection";
+export type Name2 = string;
+export type Op23 = "forget";
+export type Op24 = "model-preview";
+export type Project14 = string;
+export type Version13 = 1;
+export type Base8 = number;
+export type Change1 =
+  Parameters | Component1 | Rename | Sequence | Insert | Configure | NamedSelection | ForgetSelection;
+export type Key5 = string;
+export type Op25 = "model-commit";
+export type Plan2 = string;
 export type Project15 = string;
+export type Version14 = 1;
+export type Base9 = number;
+export type Kind1 = string | null;
+export type Node7 = string;
+export type Op26 = "library";
+export type Project16 = string;
+export type Version15 = 1;
+export type Attempt = string;
+export type Base10 = number;
+export type Op27 = "construct";
+export type Project17 = string;
+export type Target = string;
+export type Version16 = 1;
+export type Attempt1 = string;
+export type Op28 = "cancel-build";
+export type Project18 = string;
+export type Version17 = 1;
+export type Base11 = number;
+export type Checksum = string;
+export type Chunk = string;
+export type Final = boolean;
+export type Format = "step" | "stp" | "iges" | "igs" | "brep";
+export type Offset = number;
+export type Op29 = "upload";
+export type Project19 = string;
+export type Version18 = 1;
+export type Artifact2 = string;
+export type Project20 = string;
+export type Run3 = string;
+export type Version19 = 1;
+export type Kind2 = string;
+export type Producer = "owner" | "worker" | "agent";
+export type Project21 = string;
 export type Seq = number;
 export type Time = number;
-export type Version14 = 1;
+export type Version20 = 1;
 export type Caption = string;
 export type Interpolation = "none";
 export type Scale = "linear";
@@ -128,11 +217,11 @@ export type Linked = true;
 export type Origin = "simulation";
 export type Revision2 = number;
 export type Artifact3 = string;
-export type Attempt = string;
+export type Attempt2 = string;
 export type FieldHash = string;
 export type InputHash = string;
 export type MeshHash = string;
-export type Project16 = string;
+export type Project22 = string;
 export type Association1 = "point";
 export type Components = 1;
 export type Configuration = "undeformed";
@@ -283,20 +372,136 @@ export interface Events {
   project: Project13;
   version: Version12;
 }
+export interface ModelPreview {
+  base: Base7;
+  change: Change;
+  op: Op24;
+  project: Project14;
+  version: Version13;
+}
+export interface Parameters {
+  op: Op16;
+  rows: Rows;
+}
+export interface Parameter {
+  expr: Expr;
+  name: Name;
+}
+export interface Component1 {
+  dimension: Dimension;
+  op: Op17;
+}
+export interface Rename {
+  label: Label;
+  node: Node4;
+  op: Op18;
+}
+export interface Sequence {
+  node: Node5;
+  op: Op19;
+}
+export interface Insert {
+  fields: Fields;
+  kind: Kind;
+  op: Op20;
+  parent: Parent;
+  support?: Support;
+}
+export interface Fields {
+  /**
+   * This interface was referenced by `Fields`'s JSON-Schema definition
+   * via the `patternProperty` "^[a-zA-Z0-9_.-]{1,64}$".
+   */
+  [k: string]: string | boolean | number | string[];
+}
+export interface Configure {
+  fields: Fields1;
+  node: Node6;
+  op: Op21;
+  support?: Support1;
+}
+export interface Fields1 {
+  /**
+   * This interface was referenced by `Fields1`'s JSON-Schema definition
+   * via the `patternProperty` "^[a-zA-Z0-9_.-]{1,64}$".
+   */
+  [k: string]: string | boolean | number | string[];
+}
+export interface NamedSelection {
+  build: Build1;
+  level: Level1;
+  name: Name1;
+  numbers: Numbers;
+  op: Op22;
+}
+export interface ForgetSelection {
+  name: Name2;
+  op: Op23;
+}
+export interface ModelCommit {
+  base: Base8;
+  change: Change1;
+  key: Key5;
+  op: Op25;
+  plan: Plan2;
+  project: Project15;
+  version: Version14;
+}
+export interface Library {
+  base: Base9;
+  choices?: Choices;
+  kind?: Kind1;
+  node: Node7;
+  op: Op26;
+  project: Project16;
+  version: Version15;
+}
+export interface Choices {
+  /**
+   * This interface was referenced by `Choices`'s JSON-Schema definition
+   * via the `patternProperty` "^[a-zA-Z0-9_.-]{1,64}$".
+   */
+  [k: string]: string;
+}
+export interface Construct {
+  attempt: Attempt;
+  base: Base10;
+  op: Op27;
+  project: Project17;
+  target: Target;
+  version: Version16;
+}
+export interface CancelBuild {
+  attempt: Attempt1;
+  op: Op28;
+  project: Project18;
+  version: Version17;
+}
+export interface Upload {
+  base: Base11;
+  checksum: Checksum;
+  chunk: Chunk;
+  final: Final;
+  format: Format;
+  offset: Offset;
+  op: Op29;
+  project: Project19;
+  version: Version18;
+}
 export interface Artifact1 {
   artifact: Artifact2;
-  project: Project14;
+  project: Project20;
   run: Run3;
-  version: Version13;
+  version: Version19;
 }
 export interface Event {
   data: Data;
-  kind: Kind;
+  kind: Kind2;
   producer: Producer;
-  project: Project15;
+  project: Project21;
   seq: Seq;
   time: Time;
-  version: Version14;
+  version: Version20;
 }
 export interface Data {
   [k: string]: unknown;
@@ -350,11 +555,11 @@ export interface Values {
 }
 export interface Source {
   artifact: Artifact3;
-  attempt: Attempt;
+  attempt: Attempt2;
   field_hash: FieldHash;
   input_hash: InputHash;
   mesh_hash: MeshHash;
-  project: Project16;
+  project: Project22;
   quantity: Quantity;
   revision: Revision3;
   run: Run4;

@@ -1,0 +1,121 @@
+"""Bounded project assets and disposable native evaluation. No kernel work in writer transactions."""
+from __future__ import annotations
+
+import base64
+import os
+import struct
+import subprocess
+import sys
+import tempfile
+import threading
+from pathlib import Path
+
+from . import domain
+from .contracts import Error, decode, digest, encode, require
+from .storage import load
+
+LIMIT = 2 << 20
+
+
+def assets(db, state):
+    blobs = {}
+    for n in domain.model_at(state).root.walk():
+        if n.kind == "geom.import":
+            name = n.get("file")
+            row = db.execute("SELECT data FROM assets WHERE name=?", (name,)).fetchone()
+            require(row and digest(row[0]) == name.split(".")[0], "asset-integrity")
+            blobs[name] = row[0]
+    return blobs
+
+
+class Evaluator:
+    def __init__(self):
+        self.guard = threading.Lock()
+        self.pending = None
+        self.active = None
+        self.cache = {}
+
+    def upload(self, db, cmd):
+        name = cmd.checksum+"."+cmd.format
+        try:
+            block = base64.b64decode(cmd.chunk, validate=True)
+        except ValueError as exc:
+            raise Error("invalid-chunk") from exc
+        with self.guard:
+            if not cmd.offset:
+                self.pending = (name, bytearray())
+            require(self.pending and self.pending[0] == name and len(self.pending[1]) == cmd.offset, "offset")
+            data = self.pending[1]
+            require(len(data)+len(block) <= LIMIT, "asset-limit")
+            data.extend(block)
+            if not cmd.final:
+                return dict(offset=len(data))
+            self.pending = None
+            require(digest(bytes(data)) == cmd.checksum, "asset-integrity")
+            db.execute("INSERT OR IGNORE INTO assets VALUES (?,?)", (name, data))
+            size, count = db.execute("SELECT sum(length(data)),count(*) FROM assets").fetchone()
+            require(size <= 8 << 20 and count <= 32, "asset-budget")
+            return dict(name=name, size=len(data))
+
+    def lookup(self, stamp, revision, binary=False):
+        with self.guard:
+            pair = self.cache.get(stamp)
+            require(pair and pair[0]["revision"] == revision, "build-previous-feature")
+            return pair[1] if binary else pair[0]
+
+    def run(self, service, cmd):
+        require(sys.platform == "linux", "unsupported-platform")
+        with service.tx(False) as db:
+            head, state = load(db)
+            require(state.get("capability") == "cad-v1", "unsupported-capability")
+            if cmd.op == "cancel-build":
+                with self.guard:
+                    require(self.active and self.active[0] == cmd.attempt, "inactive")
+                    self.active[1].kill()
+                    self.active = None
+                    return dict(cancelled=True)
+            require(head == cmd.base, "stale", head=head)
+            blobs = assets(db, state)
+        with tempfile.TemporaryDirectory() as tmp, tempfile.TemporaryFile() as output:
+            for name, data in blobs.items():
+                (Path(tmp)/name).write_bytes(data)
+            fd = output.fileno()
+            with self.guard:
+                require(self.active is None, "build-busy")
+                proc = subprocess.Popen([sys.executable, "-m", "studio.engineering.cad_worker", tmp, str(fd)],
+                                        stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                                        pass_fds=(fd,), env=dict(OPENBLAS_NUM_THREADS="1", OMP_NUM_THREADS="1",
+                                        PYTHONDONTWRITEBYTECODE="1", HOME=tmp))
+                self.active = (cmd.attempt, proc)
+            try:
+                proc.communicate(encode([state, cmd.model_dump()]).encode(), timeout=35)
+                with self.guard:
+                    require(self.active and self.active[1] is proc, "cancelled")
+                require(proc.returncode == 0, "native-build-interrupted")
+                output.seek(0)
+                raw = output.read(19 << 20)
+                require(len(raw) >= 4, "native-build-interrupted")
+                size = struct.unpack_from("<I", raw)[0]
+                require(size <= 2 << 20, "inventory-limit")
+                info, packet = decode(raw[4:4+size]), raw[4+size:]
+                if "error" in info:
+                    raise Error(info["error"], **info["details"])
+                require(info["project"] == service.project and info["revision"] == head
+                        and info["target"] == cmd.target and digest(packet) == info["packet"], "invalid-scene")
+                with service.tx(False) as db:
+                    require(load(db)[0] == head, "stale")
+                    with self.guard:
+                        require(self.active and self.active[1] is proc, "cancelled")
+                        self.cache[info["build"]] = info, packet
+                        if len(self.cache) > 3:
+                            del self.cache[next(iter(self.cache))]
+                        self.active = None
+                return info
+            except subprocess.TimeoutExpired as exc:
+                proc.kill()
+                proc.wait()
+                raise Error("build-timeout") from exc
+            finally:
+                with self.guard:
+                    if self.active and self.active[1] is proc:
+                        self.active = None
