@@ -46,6 +46,8 @@ export type Camera = {
   parallel: boolean
 }
 export type Style = {
+  palette?: import('./colors').Palette
+  centerK?: number
   mode: 'Surface' | 'Interfaces' | 'Mesh' | 'Wire' | 'Temperature'
   shells?: Record<string, import('./caps').Shell[]>
   masks?: Record<string, number[]>
@@ -75,6 +77,7 @@ export type Gesture = {
   restore?: Camera
 }
 export type Frame = {
+  scalar?: { minimum: number; maximum: number; palette?: Style['palette']; center?: number }
   camera: Camera
   axis: number[][]
   disk: number[][]
@@ -200,15 +203,3 @@ export async function readScene(raw: ArrayBuffer, expected: Layer) {
   }
   return { m, xyz, temp, tri, faces, lines, curves }
 }
-// Linear interpolation of the same palette stops in the legend and lookup table.
-export const palette = [
-  '#352a87',
-  '#2155a8',
-  '#1487b9',
-  '#16b2ad',
-  '#76cd83',
-  '#d6df55',
-  '#ffbc38',
-  '#f57024',
-  '#b92435',
-]

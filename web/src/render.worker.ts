@@ -1,7 +1,8 @@
 import { sectionFill, type Fill } from './caps'
 import { clippedCells, side, candidates, detailHits, boxHits, projectPoints, eligible } from './selection'
 import { loadAsync } from '@kitware/vtk-wasm'
-import { palette, readScene } from './scene'
+import { readScene } from './scene'
+import { transfer, rgba } from './colors'
 import type { Layer, Style, Gesture, Camera, Frame } from './scene'
 
 // The upstream JS proxy resolves C++ methods at runtime. Keep it behind this worker.
@@ -16,6 +17,7 @@ let canvas: OffscreenCanvas,
   draws = 0
 let plane: any
 const transparent = new Map<number, ReturnType<typeof layer>>()
+let scalar: Frame['scalar']
 let opaqueCount = 0
 let main: any,
   edges: any,
@@ -45,6 +47,11 @@ function layer(pickable: boolean, ...color: number[]) {
   actor.setVisibility(0)
   return { actor, mapper, prop }
 }
+function setTable(lut: any, stops: ReturnType<typeof transfer>['stops']) {
+  const table = session.typedArrayInterface.toVTKAoSArray(rgba(stops), 4, 'RGBA')
+  lut.setTable(table)
+  table.$delete()
+}
 async function init(target: OffscreenCanvas) {
   const start = performance.now()
   canvas = target
@@ -72,15 +79,8 @@ async function init(target: OffscreenCanvas) {
   edges = layer(false, 0.16, 0.215, 0.29)
   mark = layer(false, 0.04, 0.72, 0.94)
   mark.mapper.setRelativeCoincidentTopologyPolygonOffsetParameters(-3, -3)
-  const lut = vtk.vtkLookupTable(),
-    colors = new Uint8Array(1024 * 4)
-  const rgb = palette.map((p) => [1, 3, 5].map((i) => parseInt(p.slice(i, i + 2), 16)))
-  for (let i = 0; i < 1024; i++) {
-    const t = (i * (rgb.length - 1)) / 1023,
-      k = Math.min(rgb.length - 2, Math.floor(t))
-    colors.set([...rgb[k].map((v, j) => Math.round(v + (rgb[k + 1][j] - v) * (t - k))), 255], i * 4)
-  }
-  lut.setTable(session.typedArrayInterface.toVTKAoSArray(colors, 4, 'RGBA'))
+  const lut = vtk.vtkLookupTable()
+  setTable(lut, transfer('Viridis', undefined, 0, 1).stops)
   main.mapper.setLookupTable(lut)
   main.lut = lut
   // Capability probe before requesting any project arrays.
@@ -194,10 +194,12 @@ function load(data: Surface) {
   points.setData(array(data.xyz, 3))
   const skin = poly(data.tri, 3)
   if (skin.getNumberOfCells() !== data.m.triangles) throw Error('Triangle count mismatch')
+  scalar = undefined
   if (data.temp) {
     const t = array(data.temp, 1, 'T')
     skin.getPointData().setScalars(t)
     const range = t.getRange(0)
+    scalar = { minimum: range[0], maximum: range[1] }
     main.mapper.setScalarRange(...range)
     main.lut.setTableRange(range)
   }
@@ -327,6 +329,15 @@ function display(next: Style, selected: number[]) {
     for (const obj of owned.splice(start).reverse()) obj.$delete()
   }
   const field = next.mode === 'Temperature' && !!scene.temp
+  if (
+    field &&
+    scalar &&
+    (style?.mode !== next.mode || style?.palette !== next.palette || style?.centerK !== next.centerK)
+  ) {
+    const { minimum, maximum } = scalar
+    scalar = { minimum, maximum, palette: next.palette, center: next.centerK }
+    setTable(main.lut, transfer(next.palette, next.centerK, minimum, maximum).stops)
+  }
   main.actor.setVisibility(+(next.visible && !!opaqueCount))
   main.prop.setLighting(!field)
   main.prop.setAmbient(0.28)
@@ -673,6 +684,7 @@ async function update(data: any) {
     png,
     pixels: [canvas.width, canvas.height],
     cap: capState,
+    scalar,
     draws: ++draws,
     highlights: selection.length,
   }

@@ -23,7 +23,7 @@ import {
   RefreshCcw,
 } from 'lucide-react'
 import type { Camera, Frame, Layer, Manifest, Style, Gesture, Renderer } from './scene'
-import { palette } from './scene'
+import { maps, transfer, type Palette } from './colors'
 import { download, explain, type Client, type Evidence } from './api'
 
 type Events = {
@@ -142,6 +142,8 @@ class View implements Renderer {
       this.style.opacity === style.opacity &&
       this.style.toolFaces?.join() === style.toolFaces?.join() &&
       this.style.mode === style.mode &&
+      this.style.palette === style.palette &&
+      this.style.centerK === style.centerK &&
       this.style.edges === style.edges &&
       this.style.visible === style.visible &&
       this.selected.join() === faces.join()
@@ -413,7 +415,9 @@ export function Viewport(props: Props) {
     [loaded],
   )
   const mode = style.mode === 'Temperature' && record
-  const values = record?.values
+  const values = loaded ? frame?.scalar : undefined
+  const palette = values && transfer(values.palette, values.center, values.minimum, values.maximum)
+  const [centerText, enterCenter] = useState('')
   const editable = !!loaded && layer.revision === current
   const pickable = editable && style.visible && style.mode !== 'Wire'
   const ids = props.cad?.ids ?? (scene ? eligible(scene, filter) : [])
@@ -529,6 +533,47 @@ export function Viewport(props: Props) {
           <option>Wire</option>
           {record && <option>Temperature</option>}
         </select>
+        {mode && values && palette && (
+          <>
+            <select
+              aria-label="Color map"
+              value={palette.name}
+              onChange={(e) => {
+                const name = e.target.value as Palette
+                const centerK = name === 'Blue–red' ? (values.minimum + values.maximum) / 2 : undefined
+                enterCenter(centerK === undefined ? '' : String(centerK))
+                change({ palette: name, centerK })
+              }}
+            >
+              {Object.keys(maps).map((name) => (
+                <option key={name} disabled={name === 'Blue–red' && values.minimum === values.maximum}>
+                  {name}
+                </option>
+              ))}
+            </select>
+            {palette.name === 'Blue–red' && (
+              <label title="Reference in kelvin, strictly inside the field range">
+                Centre (K){' '}
+                <input
+                  aria-label="Diverging centre in kelvin"
+                  type="number"
+                  step="any"
+                  className="colorCenter"
+                  value={centerText || String(values.center)}
+                  aria-invalid={
+                    !!centerText && !(+centerText > values.minimum && +centerText < values.maximum)
+                  }
+                  onChange={(e) => {
+                    const t = e.target.value
+                    enterCenter(t)
+                    if (t && +t > values.minimum && +t < values.maximum) change({ centerK: +t })
+                  }}
+                  onBlur={() => enterCenter('')}
+                />
+              </label>
+            )}
+          </>
+        )}
         <button title="Fit (F)" onClick={() => send({ orient: 'Fit' })}>
           <Focus />
         </button>
@@ -889,12 +934,17 @@ export function Viewport(props: Props) {
               {props.cad?.empty && <strong>All surfaces hidden · use Show all</strong>}
               {hint && <strong className="cadHint">{hint}</strong>}
             </div>
-            {mode && values && (
+            {mode && values && palette && (
               <div className="legend">
-                <b>{unit}</b>
+                <b title={palette.name}>{unit}</b>
                 <div
                   className="scale"
-                  style={{ background: 'linear-gradient(to top,' + palette.join(',') + ')' }}
+                  style={{
+                    background:
+                      'linear-gradient(to top,' +
+                      palette.stops.map(({ color, t }) => color + ' ' + t * 100 + '%').join(',') +
+                      ')',
+                  }}
                 />
                 {Array.from({ length: 5 }, (_, i) => (
                   <span key={i}>

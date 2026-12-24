@@ -16,3 +16,7 @@ The supplied Alpha-Numerical Studio artwork is used in this project. Historical 
 ## Distribution
 
 Platform installers and embedded solver archives are outside the initial source release. Before distributing a binary, inventory the exact Qt/PySide, VTK, Gmsh, Python, PyInstaller, native compiler runtimes and solver components. Supply the required notices and corresponding source for those exact versions. The existing Elmer archive pins describe the inherited build inputs. Use the distribution terms of each external solver independently.
+
+### Scientific color scales
+
+The Viridis and Cividis samples in `web/src/colors.ts` were obtained from Matplotlib 3.11.2 at 17 equally spaced positions. Viridis is by Nathaniel J. Smith and Stefan van der Walt. Cividis is by Jamie R. Nuñez, Christopher R. Anderton and Ryan S. Renslow. The colormap data are dedicated to the public domain (CC0). The application interpolates the samples locally.
