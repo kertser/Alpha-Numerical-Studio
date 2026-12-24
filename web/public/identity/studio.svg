@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Alpha-Numerical Studio">
+  <defs>
+    <linearGradient id="z" x2="0" y2="1">
+      <stop stop-color="#ffdb47"/><stop offset=".3" stop-color="#ff9252"/>
+      <stop offset=".63" stop-color="#c43693"/><stop offset="1" stop-color="#381d97"/>
+    </linearGradient>
+  </defs>
+  <rect width="64" height="64" rx="13" fill="#fff"/>
+  <path fill="url(#z)" d="M2 31Q15 -9 34 28Q50 7 62 33Q49 52 35 36Q16 76 2 31"/>
+  <g fill="none" stroke="#fff" opacity=".52" stroke-width=".9">
+    <path d="M5 25Q17 51 34 31Q48 17 59 28M5 37Q18 9 34 31Q48 50 59 37M11 15Q22 45 30 44M38 24L49 43"/>
+  </g>
+  <path fill="none" stroke="#161930" stroke-width="6" stroke-linecap="round" d="M45 16C38 43 12 59 14 36C16 15 30 10 35 25S40 49 50 45"/>
+</svg>

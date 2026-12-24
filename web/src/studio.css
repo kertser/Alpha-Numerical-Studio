@@ -181,9 +181,9 @@ footer,
   gap: 9px;
   white-space: nowrap;
 }
-.brand svg {
-  width: 30px;
-  height: 30px;
+.brand img {
+  width: 35px;
+  height: 35px;
 }
 .brand b {
   color: #fff;
@@ -838,6 +838,7 @@ dialog > input,
   padding: 7px;
 }
 .pair {
+  overflow:auto;
   height: 100dvh;
   display: grid;
   place-items: center;
@@ -848,9 +849,8 @@ dialog > input,
   padding: 30px;
   max-width: 410px;
 }
-.pair .brand {
-  color: #14263d;
-  margin-bottom: 22px;
+.productLogo {
+  display:block; width: min(215px, 38vh); margin: -20px auto 12px;
 }
 .pair b {
   color: var(--teal);
@@ -913,7 +913,7 @@ dialog > input,
   .top {
     overflow: auto;
   }
-  .brand svg {
+  .brand img {
     width: 25px;
   }
   footer {

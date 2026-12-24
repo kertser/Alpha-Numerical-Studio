@@ -26,7 +26,7 @@ CSP = ("default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'se
        "style-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; "
        "frame-ancestors 'none'; form-action 'none'; object-src 'none'")
 MIME = {"json": "application/json", "html": "text/html; charset=utf-8", "js": "text/javascript", "mjs": "text/javascript",
-        "css": "text/css", "wasm": "application/wasm"}
+        "jpeg": "image/jpeg", "svg": "image/svg+xml", "css": "text/css", "wasm": "application/wasm"}
 
 
 class OwnerRead(Record):
@@ -180,6 +180,8 @@ class Host(ThreadingMixIn, local.Loopback):
 def files():
     dist = runtime.HERE / "dist"
     assets = {"/index.html": (dist / "index.html").read_bytes()}
+    for name in ("studio.svg", "alpha-numerical-studio.jpeg"):
+        assets["/identity/" + name] = (dist / "identity" / name).read_bytes()
     for path in (dist / "assets").glob("*"):
         if re.fullmatch(r"[A-Za-z0-9_.-]+\.(css|js)", path.name) and not path.is_symlink():
             assets["/assets/"+path.name] = path.read_bytes()

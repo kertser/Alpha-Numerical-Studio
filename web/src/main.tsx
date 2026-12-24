@@ -1,7 +1,7 @@
 import { createRoot } from 'react-dom/client'
 import { useState } from 'react'
 import { connect, explain, type Client, type Snapshot } from './api'
-import { Studio, Brand } from './Studio'
+import { Studio } from './Studio'
 import './studio.css'
 
 function App() {
@@ -29,7 +29,7 @@ function App() {
           }
         }}
       >
-        <Brand />
+        <img className="productLogo" src="/identity/alpha-numerical-studio.jpeg" alt="Alpha-Numerical Studio" />
         <h2>Connect to the local project</h2>
         <label>
           One-time launch code

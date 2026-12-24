@@ -42,9 +42,7 @@ import { type Layout, type Panel, initial, restore, validName, panels, labels, s
 export function Brand() {
   return (
     <div className="brand">
-      <svg viewBox="0 0 36 36" aria-hidden="true">
-        <path fill="#6ce5cd" d="M2 31 15 5h6L8 31zM20 12l3-6 12 25h-7l-3-7H14l3-6h5z" />
-      </svg>
+      <img width="35" height="35" src="/identity/studio.svg" alt="Alpha-Numerical Studio" />
       <span>
         Alpha-Numerical <b>Studio</b>
       </span>
