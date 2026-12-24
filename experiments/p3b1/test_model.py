@@ -214,3 +214,30 @@ def test_atomic_move_and_deletion_guards(tmp_path):
         e.refresh()
         assert [n["node"] for n in e.snap["nodes"] if n["parent"] == geom][:3] == [a, b, c]
         assert e.edit("delete", node=b) == c
+
+
+def test_delete_component_scaffold(tmp_path):
+    with Service.blank(tmp_path/"container") as service:
+        e = Editor(service)
+        geom = e.edit("component", dimension="3D")
+        e.insert("block")
+        e.edit("component", dimension="2D")
+        old = dict(e.ids)
+        for tag, code in (("comp1", "component-not-empty"), ("geom2", "protected-node"),
+                          ("fin", "protected-node"), ("mesh2", "protected-node")):
+            with pytest.raises(Error, match=code):
+                e.edit("delete", node=e.ids[tag])
+        assert e.edit("delete", node=old["comp2"]) == geom
+        assert "geom2" not in e.ids
+        e.call("undo", base=e.base, key=uid())
+        e.refresh()
+        assert old == e.ids
+        e.edit("delete", node=old["comp2"])
+        e.edit("component", dimension="2D")
+        assert old["comp2"] != e.ids["comp2"]
+        e.edit("delete", node=e.ids["comp2"])
+        e.edit("delete", node=e.ids["blk1"])
+        e.edit("delete", node=e.ids["comp1"])
+        assert "comp1" not in e.ids
+        e.edit("component", dimension="3D")
+        assert e.ids["comp1"] != old["comp1"]

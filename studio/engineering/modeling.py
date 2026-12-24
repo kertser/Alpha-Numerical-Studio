@@ -322,6 +322,25 @@ def apply(state, model, change, lookup):
         settings(model, node, change.fields, ids)
         return node
     n = domain.resolve(model, ids, change.node)
+    if op == "delete" and n.kind == "component":
+        # Only the scaffold installed by builder.add_component may disappear as a unit.
+        geom = n.child("geometry")
+        require([k.kind for k in n.children] == ["definitions", "geometry", "materials", "mesh"]
+                and [k.kind for k in geom.children] == ["geom.finalize"]
+                and all(not k.children for k in n.walk() if k is not n and k is not geom)
+                and not any(k.selection or ids[k.tag] in state["supports"] for k in n.walk()),
+                "component-not-empty")
+        removed = {k.tag for k in n.walk()}
+        require(not any(s["source"]["component"] == ids[n.tag] for s in state["selections"].values()),
+                "named-reference")
+        require(not any(dep.tag in removed for k in model.root.walk() if k.tag not in removed
+                        for dep in deps.uses(model, k)), "referenced-component")
+        model.root.remove(n)
+        remaining = model.components()
+        active = next((c for c in remaining if len(c.child("geometry").children) > 1),
+                      remaining[0] if remaining else None)
+        model.set_active(active)
+        return active.child("geometry") if active else model.root
     if op == "rename":
         require(change.label.strip(), "empty-label")
         n.label = change.label

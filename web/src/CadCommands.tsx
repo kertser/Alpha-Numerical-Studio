@@ -448,6 +448,11 @@ export function ModelTree({
               aria-pressed={focus === id}
               onClick={() => choose(id)}
               onKeyDown={(e) => {
+                if (n.kind === 'component' && e.key === 'Delete') {
+                  e.preventDefault()
+                  if (!e.repeat) command(id, 'delete')
+                  return
+                }
                 if (n.editable) {
                   const action = e.altKey
                     ? e.key === 'ArrowUp'

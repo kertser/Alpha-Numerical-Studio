@@ -45,6 +45,52 @@ export function DeleteFeature({
   const sets = Object.entries(snapshot.selections).filter(([, s]) =>
     s.entities.some((e) => e.owners.some((id) => subtree.has(id))),
   )
+  if (node.kind === 'component') {
+    const features = snapshot.nodes.filter((n) => subtree.has(n.node) && n.editable)
+    const named = Object.keys(snapshot.selections).filter(
+      (k) => snapshot.selections[k].source.component === node.node,
+    )
+    const blocked = !!(features.length || named.length || consumers.length)
+    return (
+      <ReviewDialog title={blocked ? 'Component is in use' : 'Delete empty component?'} cancel={cancel}>
+        <p>
+          <b>{node.label}</b> · {node.tag} · r{snapshot.revision}
+        </p>
+        {blocked ? (
+          <>
+            <p>
+              Review these references and remove or transfer the features first. Suppressed features are
+              still definitions.
+            </p>
+            <ul>
+              {[...features, ...consumers].map((n) => (
+                <li key={n.node}>
+                  {n.label} · {n.tag}
+                </li>
+              ))}
+              {named.map((name) => (
+                <li key={name}>Selection · {name}</li>
+              ))}
+            </ul>
+          </>
+        ) : (
+          <p>
+            Remove this component and its empty geometry, finalization and default containers. Undo restores
+            their identities.
+          </p>
+        )}
+        <div className="row">
+          <button onClick={cancel}>Cancel</button>
+          {!blocked && (
+            <button className="danger" onClick={remove}>
+              <Trash2 />
+              Delete component
+            </button>
+          )}
+        </div>
+      </ReviewDialog>
+    )
+  }
   return (
     <ReviewDialog title={consumers.length ? 'Feature is in use' : 'Delete feature?'} cancel={cancel}>
       <p>

@@ -459,11 +459,21 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
       const updated = await refresh(next, true)
       flag('')
       set(level)
+      if (scene && updated && !updated.nodes.some((n) => n.node === scene.component)) {
+        display(undefined)
+        compare([])
+        camera.current = undefined
+      }
       const changed =
         updated?.nodes.filter(
           (n) => n.kind === 'geometry' && byId(n.node)?.construction !== n.construction,
         ) || []
-      if (!change && changed.length === 1 && changed[0].component !== geom?.component) {
+      if (
+        !change &&
+        changed.length === 1 &&
+        changed[0].component !== geom?.component &&
+        updated?.nodes.some((n) => n.parent === changed[0].node && n.editable)
+      ) {
         next = changed[0].node
         go(next)
       }
@@ -1073,6 +1083,16 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
         )
       },
     })
+  if (subject.kind === 'component')
+    actions.push({
+      id: 'delete',
+      group: 'Sequence',
+      title: 'Delete component',
+      Icon: Trash2,
+      off: locked,
+      hint: 'Del',
+      run: () => askDelete(subject),
+    })
   if (subject.editable)
     for (const op of [
       'earlier',
@@ -1501,7 +1521,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
             </div>
           </details>
         )}
-        {!kind && node.editable && (
+        {!kind && (node.editable || node.kind === 'component') && (
           <div className="row wrap cadActions">
             {actions
               .filter((a) => a.group === 'Sequence')
