@@ -62,6 +62,7 @@ import { boundsOf, Inspection, restoreInspection, type InspectionState } from '.
 import { composition } from './composition'
 import { ActivityStrip, ReviewDialog, DeleteFeature, type Activity } from './Engineering'
 import type { CadActivity } from '../../experiments/p2/contracts'
+import { visibilityOf, solid, clearMask, changeMask, type Mask, type Appearance } from './visibility'
 import './cad.css'
 
 type Level = NamedSelection['level']
@@ -148,10 +149,11 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
   )
   const [lens, openLens] = useState('')
   const [contexts, compare] = useState<Build[]>([])
-  const [masks, mask] = useState<Record<string, number[]>>({})
-  const appearances = useRef<Record<string, Record<number, number>>>({})
+  const [savedMasks, mask] = useState<Record<string, Mask>>({})
+  const appearances = useRef<Record<string, Appearance>>({})
   const [muted, mute] = useState<string[]>([])
-  const [opacity, alpha] = useState<Record<number, number>>({})
+  const [appearance, alpha] = useState<Appearance>(solid)
+  const [currentMask, setMask] = useState<Mask>(clearMask)
   function saveInspection(s: InspectionState) {
     epoch.current++
     candidates([])
@@ -172,7 +174,6 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
     [style, setStyle] = useState<Style>(initialStyle),
     [level, setLevel] = useState<Level>('boundary')
   const [picked, pick] = useState<number[]>([]),
-    [hidden, setHidden] = useState<number[]>([]),
     [through, depth] = useState(false)
   const [hits, candidates] = useState<number[]>([]),
     [idsText, typeIds] = useState(''),
@@ -205,6 +206,12 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
     fields = drafts[key] || {}
   const live = scene?.revision === base
   const locked = busy || !!attempt
+  const { hidden, absent, opacity } = scene
+    ? visibilityOf(scene, currentMask, appearance)
+    : { hidden: [], absent: new Set<number>(), opacity: {} }
+  const masks = Object.fromEntries(
+    contexts.map((b) => [b.build, visibilityOf(b, savedMasks[b.build] || clearMask(), solid()).hidden]),
+  )
   const highlighted = live && treeObject && !picked.length ? facesForObject(treeObject) : []
   function facesForObject(id: string) {
     return scene
@@ -618,13 +625,13 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
         camera.current = undefined
       epoch.current++
       pick([])
-      hide([])
+      applyMask(clearMask())
       candidates([])
       setLevel(operand ? 'object' : b.dimension === 2 ? 'domain' : 'boundary')
       track(undefined)
       showTreeObject('')
       measure(false)
-      alpha({})
+      alpha(solid())
       openLens('')
       compare(companions)
       appearances.current = {}
@@ -669,8 +676,12 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
   function resolveHits(ids: number[], window = false) {
     if (!scene || !live) return []
     if (highlight !== 'face' || level === surface) return ids
-    const domains = scene.dimension === 2 ? ids : collectGroups(ids, scene.entities.domain, window)
-    return level === 'object' ? collectGroups(domains, items, window) : domains
+    const domains = (
+      scene.dimension === 2 ? ids : collectGroups(ids, scene.entities.domain, window)
+    ).filter((i) => !absent.has(i))
+    return level === 'object'
+      ? collectGroups(domains, items, window).filter((i) => !currentMask.object.includes(i))
+      : domains
   }
   function hit(ids: number[], intent: Intent, box: boolean, window: boolean) {
     const matched = resolveHits(ids, window)
@@ -1051,7 +1062,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
       Icon: Eye,
       off: !scene,
       run: () => {
-        hide([])
+        applyMask(clearMask())
         mask({})
         mute([])
         setStyle({ ...style, visible: true })
@@ -1139,16 +1150,18 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
         for (const id of obj.owners)
           visibility.set(
             id,
-            faces.every((x) => hidden.includes(x)),
+            currentMask.object.includes(obj.number) ||
+              obj.down.every((d) => absent.has(d)) ||
+              faces.every((x) => hidden.includes(x)),
           )
     }
   const states = new Map<string, string>()
   if (live && scene) states.set(scene.target, 'Built')
   if (failedNode) states.set(failedNode, 'Build failed')
-  function hide(faces: number[]) {
+  function applyMask(value: Mask) {
     epoch.current++
     candidates([])
-    setHidden(faces)
+    setMask(value)
     setStyle((prev) => (prev.visible ? prev : { ...prev, visible: true }))
   }
   const excluded = new Set(hidden)
@@ -1167,11 +1180,25 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
   function toggleVisibility(id: string) {
     if (!visibility.has(id))
       return issue('Build the feature or select an object in the current view first.')
-    const faces = facesFor([id])
-    hide(
-      visibility.get(id) ? hidden.filter((f) => !faces.includes(f)) : [...new Set([...hidden, ...faces])],
-    )
+    if (!scene) return
+    const objects = scene.entities.object.filter((o) => o.owners.includes(id)).map((o) => o.number)
+    applyMask(changeMask(scene, currentMask, 'object', objects, visibility.get(id) ? 'show' : 'hide'))
     set(level)
+  }
+  function maskSelection(action: 'hide' | 'isolate' | 'toggle') {
+    if (!scene || !live || !picked.length) return
+    const key = level === 'object' || level === 'domain' ? level : 'boundary'
+    const off =
+      key === 'domain'
+        ? picked.every((i) => absent.has(i))
+        : key === 'object'
+          ? picked.every((i) => currentMask.object.includes(i))
+          : visual.every((i) => excluded.has(i))
+    if (action === 'isolate') mute(contexts.map((b) => b.component))
+    applyMask(
+      changeMask(scene, currentMask, key, picked, action === 'toggle' ? (off ? 'show' : 'hide') : action),
+    )
+    if (action !== 'toggle') set(level)
   }
   function treeCommand(id: string, cmd: string) {
     const n = byId(id)
@@ -1240,13 +1267,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
         Icon: Eye,
         group: 'View',
         run: () => {
-          if (only) mute(contexts.map((b) => b.component))
-          hide(
-            only
-              ? scene!.entities[surface].map((x) => x.number).filter((id) => !visual.includes(id))
-              : [...new Set([...hidden, ...visual])],
-          )
-          set(level)
+          maskSelection(only ? 'isolate' : 'hide')
         },
       })
   }
@@ -1265,7 +1286,15 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
       Icon: Focus,
       run: () => {
         mute(contexts.map((b) => b.component))
-        hide(scene.entities[surface].filter((x) => !visibleFaces.includes(x.number)).map((x) => x.number))
+        applyMask(
+          changeMask(
+            scene,
+            currentMask,
+            'object',
+            scene.entities.object.filter((o) => o.owners.includes(subject.node)).map((o) => o.number),
+            'isolate',
+          ),
+        )
         set(level)
       },
     })
@@ -1334,7 +1363,9 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
     const a = actions.find((v) => v.id === id)
     if (a && !a.off) a.run()
   }
-  function fade(faces: number[], name: string) {
+  function fade(faces: number[], name: string, domain = false) {
+    const group = domain ? 'body' : 'face'
+    const opacity = appearance[group]
     if (!faces.length) return null
     const values = new Set(faces.map((id) => opacity[id] || 100))
     return (
@@ -1351,7 +1382,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
               else next[id] = value
             epoch.current++
             candidates([])
-            alpha(next)
+            alpha({ ...appearance, [group]: next })
             set(level)
           }}
         >
@@ -1408,35 +1439,33 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
               <h4>Realized domains</h4>
               {scene.entities.domain.map((d) => {
                 const faces = viewIds(scene, 'domain', [d.number]),
-                  off = faces.every((x) => excluded.has(x))
+                  off = absent.has(d.number) || faces.every((x) => excluded.has(x))
                 return (
                   <div key={d.number} className="bodyRow">
                     <button
                       aria-pressed={level === 'domain' && picked.includes(d.number)}
                       onClick={() => set('domain', [d.number])}
                     >
-                      Body {d.number} · {d.owners.map(label).join(', ')}
+                      Domain {d.number} · {d.owners.map(label).join(', ')}
                     </button>
                     <button
                       title={(off ? 'Show' : 'Hide') + ' body ' + d.number}
                       onClick={() => {
-                        hide(
-                          off
-                            ? hidden.filter((id) => !faces.includes(id))
-                            : [...new Set([...hidden, ...faces])],
+                        applyMask(
+                          changeMask(scene, currentMask, 'domain', [d.number], off ? 'show' : 'hide'),
                         )
                         set('domain')
                       }}
                     >
                       {off ? <EyeOff /> : <Eye />}
                     </button>
-                    {fade(faces, 'Body ' + d.number)}
+                    {fade([d.number], 'Body ' + d.number, true)}
                   </div>
                 )
               })}
               <small>
-                Shared faces change together. Select a body to inspect it, then use Reveal in tree to edit
-                its producer.
+                Object contributions may overlap. A domain stays visible while any contributor is shown.
+                Shared interfaces use the more opaque visible side.
               </small>
             </>
           )}
@@ -1926,7 +1955,17 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
               <button onClick={() => set(level)}>Clear</button>
             </div>
             <div className="row wrap">
-              {highlight === 'face' && fade(visual, 'selection')}
+              {highlight === 'face' && level === 'boundary'
+                ? fade(visual, 'selection')
+                : fade(
+                    level === 'object'
+                      ? Array.from(
+                          new Set(items.filter((o) => picked.includes(o.number)).flatMap((o) => o.down)),
+                        )
+                      : picked,
+                    'selection',
+                    true,
+                  )}
               <input
                 aria-label="Entity IDs"
                 placeholder="1, 3-5"
@@ -1953,8 +1992,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
               <button
                 disabled={highlight !== 'face' || !visual.length}
                 onClick={() => {
-                  hide([...new Set([...hidden, ...visual])])
-                  set(level)
+                  maskSelection('hide')
                 }}
               >
                 Hide
@@ -1962,17 +2000,21 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
               <button
                 disabled={highlight !== 'face' || !visual.length}
                 onClick={() => {
-                  mute(contexts.map((b) => b.component))
-                  hide(scene.entities[surface].map((x) => x.number).filter((n) => !visual.includes(n)))
-                  set(level)
+                  maskSelection('isolate')
                 }}
               >
                 Isolate
               </button>
               <button
-                disabled={!hidden.length && !muted.length && !contexts.some((b) => masks[b.build]?.length)}
+                disabled={
+                  !hidden.length &&
+                  !currentMask.object.length &&
+                  !currentMask.domain.length &&
+                  !muted.length &&
+                  !Object.keys(savedMasks).length
+                }
                 onClick={() => {
-                  hide([])
+                  applyMask(clearMask())
                   mask({})
                   mute([])
                 }}
@@ -2220,10 +2262,10 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
     compare(others)
     const off = hidden.length === scene.entities.boundary.length
     mute([...muted.filter((x) => x !== id), ...(off ? [scene.component] : [])])
-    mask({ ...masks, [scene.build]: off ? [] : hidden })
-    appearances.current[scene.build] = opacity
-    hide(masks[chosen.build] || [])
-    alpha(appearances.current[chosen.build] || {})
+    mask({ ...savedMasks, [scene.build]: off ? clearMask() : currentMask })
+    appearances.current[scene.build] = appearance
+    applyMask(savedMasks[chosen.build] || clearMask())
+    alpha(appearances.current[chosen.build] || solid())
     set('boundary')
     go(chosen.target)
     display(chosen)
@@ -2287,7 +2329,11 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
               muted.length === contexts.length && hidden.length === scene.entities[surface].length
             if (allHidden) mask({})
             mute(allHidden ? [] : contexts.map((b) => b.component))
-            hide(allHidden ? [] : scene.entities[surface].map((e) => e.number))
+            applyMask(
+              allHidden
+                ? clearMask()
+                : { ...clearMask(), domain: scene.entities.domain.map((e) => e.number) },
+            )
             set(level)
           } else setStyle({ mode: next.mode, visible: true, edges: next.edges, axes: next.axes })
         }}
@@ -2365,14 +2411,10 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
           space: () => {
             if (!live || role) return
             if (highlight === 'face' && visual.length) {
-              hide(
-                visual.every((id) => excluded.has(id))
-                  ? hidden.filter((id) => !visual.includes(id))
-                  : [...new Set([...hidden, ...visual])],
-              )
+              maskSelection('toggle')
             } else if (visibility.has(focus)) toggleVisibility(focus)
             else if (hidden.length) {
-              hide([])
+              applyMask(clearMask())
               mask({})
               mute([])
             }
@@ -2439,9 +2481,8 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
       <h3>Inspect geometry</h3>
       <p>
         History shows construction order. Composition links inputs to operations. An arrow marks a repeated
-        use of one definition. Bodies lists the current object's domains. Hiding and opacity affect shared
-        surface patches together. Use the feature menu to copy or move an independent definition to another
-        compatible geometry.
+        use of one definition. Bodies lists domains. Each visible domain retains its interfaces. Use the
+        feature menu to copy or move an independent definition to another compatible geometry.
       </p>
       <p>
         Section clips the display only. Drag the handle vertically or enter a signed distance along the
