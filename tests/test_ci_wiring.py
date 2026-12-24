@@ -20,7 +20,7 @@ def test_workflows_keep_untrusted_code_on_hosted_read_only_runners():
     assert set(fast["on"]) == {"pull_request", "push", "workflow_dispatch"}
     assert set(extended["on"]) == {"schedule", "workflow_dispatch", "push"}
     assert extended["on"]["push"]["branches"] == ["verification/**"]
-    assert set(fast["jobs"]["quality-gate"]["needs"]) == {"source", "documentation", "secrets"}
+    assert set(fast["jobs"]["quality-gate"]["needs"]) == {"source", "documentation", "secrets", "engineering"}
     assert fast["jobs"]["quality-gate"]["if"] == "always()"
     for config in (fast, extended):
         assert config["permissions"] == {"contents": "read"}
