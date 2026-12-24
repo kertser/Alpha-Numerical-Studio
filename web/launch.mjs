@@ -1,0 +1,104 @@
+import { chromium } from 'playwright'
+import { spawn } from 'node:child_process'
+import { createInterface } from 'node:readline'
+import { once } from 'node:events'
+import { constants } from 'node:fs'
+import { mkdir, lstat, copyFile } from 'node:fs/promises'
+import { join } from 'node:path'
+import { randomUUID } from 'node:crypto'
+
+// Managed Chromium removes downloads on context close. Persist an intentional
+// export inside this project's private directory without trusting a supplied path.
+export async function publishDownload(download, root) {
+  const name = download.suggestedFilename()
+  if (!/^[a-zA-Z0-9_-]{1,100}[.](esm|csv|json|png)$/.test(name)) throw Error('Unsupported filename')
+  const folder = join(root, 'exports')
+  await mkdir(folder, { recursive: true, mode: 0o700 })
+  const stat = await lstat(folder)
+  if (!stat.isDirectory() || stat.uid !== process.getuid() || stat.mode & 0o077)
+    throw Error('Private export folder required')
+  const destination = join(folder, randomUUID().slice(0, 8) + '-' + name)
+  await copyFile(await download.path(), destination, constants.COPYFILE_EXCL)
+  return destination
+}
+
+export async function start(args) {
+  const child = spawn('python3', ['-m', 'web.host', ...args], { stdio: ['pipe', 'pipe', 'inherit'] })
+  const lines = createInterface({ input: child.stdout })[Symbol.asyncIterator]()
+  const origin = (await lines.next()).value
+  if (!origin || !/^http:\/\/127\.0\.0\.1:\d+$/.test(origin))
+    throw Error('Local project could not be opened.')
+  let first = true
+  return {
+    origin,
+    child,
+    close: () => child.stdin.end(),
+    async pair(page) {
+      if (page.url() !== origin + '/') throw Error('Unexpected origin')
+      if (!first) child.stdin.write('\n')
+      first = false
+      const invite = (await lines.next()).value
+      await page.evaluate(
+        ([origin, key]) => {
+          if (location.origin !== origin) throw Error('Unexpected page')
+          const input = document.querySelector('input[name=pair]')
+          if (input) {
+            input.value = key
+            input.form.requestSubmit()
+          }
+        },
+        [origin, invite],
+      )
+    },
+  }
+}
+
+export async function localPage(browser, host, options = {}) {
+  const context = await browser.newContext({ viewport: null, serviceWorkers: 'block', ...options })
+  await context.route('**/*', (route) =>
+    new URL(route.request().url()).origin === host.origin ? route.continue() : route.abort(),
+  )
+  const page = await context.newPage()
+  page.on('domcontentloaded', async () => {
+    if (page.url() === host.origin + '/') {
+      try {
+        await page.waitForSelector('input[name=pair]', { timeout: 5000 })
+        await host.pair(page)
+      } catch {
+        if (!page.isClosed()) console.error('Could not pair. Reload to retry.')
+      }
+    }
+  })
+  return page
+}
+if (import.meta.main) {
+  const args = process.argv.slice(2)
+  const software = !args.includes('--browser-default')
+  const host = await start(args.filter((a) => a !== '--browser-default'))
+  let browser
+  try {
+    browser = await chromium.launch({
+      headless: false,
+      chromiumSandbox: true,
+      args: software ? ['--use-angle=swiftshader'] : [],
+    })
+    const page = await localPage(browser, host)
+    const pending = new Set()
+    page.on('download', (download) => {
+      const task = publishDownload(download, args[0])
+        .then((path) => console.log('Saved', path))
+        .catch((error) => console.error('Export failed', error.message))
+        .finally(() => pending.delete(task))
+      pending.add(task)
+    })
+    await page.goto(host.origin)
+    console.log(
+      'Studio is running locally. Close the workbench window to release the project. Jobs continue independently.',
+    )
+    await Promise.race([once(page, 'close'), once(browser, 'disconnected'), once(host.child, 'exit')])
+    await Promise.all(pending)
+  } finally {
+    host.close()
+    await browser?.close()
+  }
+}

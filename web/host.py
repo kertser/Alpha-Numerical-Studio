@@ -159,7 +159,10 @@ class Host(ThreadingMixIn, local.Loopback):
         require(not path.is_symlink(), "ownership-lost")
         seq, view = self.views.get(request.tab, (0, None))
         if request.layout is None and request.view is None:
-            layout = path.read_text() if path.exists() and path.stat().st_size <= 32768 else None
+            try:
+                layout = path.read_text() if path.is_file() and path.stat().st_size <= 32768 else None
+            except (OSError, UnicodeError):
+                layout = None
             return dict(layout=layout, view=view, sequence=seq)
         require(request.sequence > seq, "stale-view")
         if request.layout is not None:
