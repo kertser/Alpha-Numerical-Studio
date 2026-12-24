@@ -1,14 +1,15 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Alpha-Numerical Studio">
   <defs>
-    <linearGradient id="z" x2="0" y2="1">
-      <stop stop-color="#ffdb47"/><stop offset=".3" stop-color="#ff9252"/>
-      <stop offset=".63" stop-color="#c43693"/><stop offset="1" stop-color="#381d97"/>
+    <linearGradient id="field" x1=".2" y1="0" x2=".74" y2="1">
+      <stop stop-color="#ffe05d"/><stop offset=".38" stop-color="#ff8737"/>
+      <stop offset=".68" stop-color="#f03983"/><stop offset="1" stop-color="#7131cd"/>
+    </linearGradient>
+    <linearGradient id="rise" x1=".25" y1="1" x2=".82" y2="0">
+      <stop stop-color="#ad40ed"/><stop offset=".42" stop-color="#ff5898"/>
+      <stop offset="1" stop-color="#ffe979"/>
     </linearGradient>
   </defs>
-  <rect width="64" height="64" rx="13" fill="#fff"/>
-  <path fill="url(#z)" d="M2 31Q15 -9 34 28Q50 7 62 33Q49 52 35 36Q16 76 2 31"/>
-  <g fill="none" stroke="#fff" opacity=".52" stroke-width=".9">
-    <path d="M5 25Q17 51 34 31Q48 17 59 28M5 37Q18 9 34 31Q48 50 59 37M11 15Q22 45 30 44M38 24L49 43"/>
-  </g>
-  <path fill="none" stroke="#161930" stroke-width="6" stroke-linecap="round" d="M45 16C38 43 12 59 14 36C16 15 30 10 35 25S40 49 50 45"/>
+  <rect x=".5" y=".5" width="63" height="63" rx="15" fill="#101e35" stroke="#46546c"/>
+  <path fill="url(#field)" d="M23 51C3 51 6 13 26 13C47 13 36 49 56 41C53 53 40 53 36 41C32 31 34 20 26 20C16 20 14 44 24 44Z"/>
+  <path fill="url(#rise)" d="M23 51C16 51 11 46 10 39C16 44 22 47 29 40C37 32 40 13 54 13C49 21 44 32 38 40C33 47 29 51 23 51Z"/>
 </svg>
