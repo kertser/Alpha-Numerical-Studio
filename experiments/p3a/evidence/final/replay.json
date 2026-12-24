@@ -1,0 +1,44 @@
+{
+  "source": {
+    "artifact": "e9b535968aca6f1a9081bc0a0c39e7a40b6e4798607b35491f42eb256d552114",
+    "attempt": "0a81c03d9a4549d8832a95cbaa7e2d09",
+    "field_hash": "17d91712886fc12b61eb20b879d8e8b46c47f5542a6a4eaf7f8cefdb4cdd2728",
+    "input_hash": "3866506318caccc160f2d31de6c81f2a73ed4210ed72f4fb805729762f3e2246",
+    "mesh_hash": "96dec96851c9866ccd18ecb0eb2edb74a4e0d1a4b7efdff3637a992987f46292",
+    "project": "1f5369d5782a4f93bc8a03f9eeb9abfd",
+    "quantity": {
+      "association": "point",
+      "components": 1,
+      "configuration": "undeformed",
+      "dtype": "float64",
+      "field": "T",
+      "frame": 0,
+      "selection": "all domains",
+      "step": 0,
+      "study": "stationary",
+      "unit": "K"
+    },
+    "revision": 3,
+    "run": "da2b38cc10f44319908d4fcfa099fe4d",
+    "study": "fa19f49360a0429cb2a5f981e88cda2b"
+  },
+  "payload_bytes": 1845440,
+  "display_hash": "177cea1e93105841a52e9be9e7da24b719dc6958104d7552f0e56320e8463a2f",
+  "identical_native_points": 37268,
+  "verified_field_bytes": 298144,
+  "native_tri6": 10026,
+  "child_triangles": 40104,
+  "distinct_boundary_ids": 43,
+  "retained_midside_nodes": true,
+  "negative_controls": [
+    "artifact-mismatch",
+    "stale-topology"
+  ],
+  "p2_reference_run": "6596462d4aad4df28f779bc662cd6e1e",
+  "signed_difference_K": {
+    "maximum": -3.75734998669941e-11,
+    "minimum": -3.672084858408198e-11,
+    "nodal_mean": -3.717559593496844e-11,
+    "volume_mean": -3.6834535421803594e-11
+  }
+}

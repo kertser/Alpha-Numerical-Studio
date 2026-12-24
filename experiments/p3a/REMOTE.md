@@ -17,7 +17,7 @@ This builds the normal frontend and skips the browser install. The client launch
 
 ## Prepare the client once
 
-Install Node 22.18+ in the Node 22 line and OpenSSH client. Use a verified checkout of the same branch. Only the web directory and Windows launcher are needed client-side. In the checkout run the following in PowerShell or Bash.
+Install Node 22.18+ in the Node 22 line and OpenSSH client. Use a verified checkout of the same branch. Keep the web directory and the three Studio PowerShell scripts together on Windows. In the checkout run the following in PowerShell or Bash.
 
 ```text
 node --version
@@ -35,7 +35,22 @@ ssh -T -o StrictHostKeyChecking=yes -o BatchMode=yes studio-linux "command -v El
 
 Use a dedicated alias without startup commands or other forwards. The server must allow SSH local forwarding to its own 127.0.0.1. The launcher uses no fixed service port, proxy service or firewall change. Never enable a public bind or disable verification to resolve a connection error.
 
-## Connect on Windows
+## One-click Windows startup
+
+Update the client checkout and the server build together. Keep the client in a stable, trusted directory and use the normal PowerShell execution policy. In a PowerShell terminal in that checkout run once
+
+~~~powershell
+.\Install-StudioRemote.ps1
+~~~
+
+At the prompts supply your verified SSH alias, absolute Linux checkout directory and absolute Linux project directory. Choose the existing project to reopen its computations. The [installer](../../Install-StudioRemote.ps1) creates **Studio Remote** on your desktop. It saves those three strings in %LOCALAPPDATA%\Alpha-Numerical Studio\remote.json. Host, account, key selection and port may live in your user OpenSSH config. Keep credentials in the SSH agent. The shortcut contains only local launch information. It uses Windows PowerShell with no profile. Node and OpenSSH must be on the normal user PATH.
+
+1. Open **Studio Remote**. Follow progress in the terminal through SSH verification, owner startup, browser launch and pairing. The same authenticated frontend opens in a disposable Chromium app window. No independent server startup is needed.
+2. Check **Remote · SSH** in the footer. Use **Studies** to resume inspection of a running job. Use Ctrl+R for a client reload while connected.
+3. On connection failure, inspect the terminal and correct any SSH, dependency or owner-lock error. Press **R** then Enter to reconnect or Enter to quit. After clean shutdown, open the shortcut again. Never retry an uncertain computation until you have checked its recorded state.
+4. To change connection or checkout, rerun the installer. To remove the shortcut delete it and its remote.json. Retain project data and any client exports.
+
+## Connect on Windows without a shortcut
 
 From the client checkout in PowerShell run
 
@@ -72,7 +87,7 @@ The [launcher](../../web/remote.mjs) reserves a dynamic client loopback port, se
 
 A one-time invitation is sent through SSH stdout into the trusted launcher and supplied to the managed page after origin checks. Never redirect that control stream to a log. Never send a credential in a URL, command argument, screenshot or pasted transcript. The invitation expires after 60 seconds. The resulting P2 session uses CSRF and expires after an hour. Reload to re-pair. No remote debugging socket, Vite server or CSP exception is needed.
 
-For the GTX 1660 Ti use a new benchmark project, a consistent window and display scaling, and an idle local desktop. Keep the benchmark window visible. Run these sequentially on the Windows client.
+For a repeat on the Quadro RTX 5000 or a new GTX 1660 Ti measurement use a new benchmark project, a consistent window and display scaling, and an idle local desktop. Keep the benchmark window visible. Run these sequentially on the Windows client.
 
 ```powershell
 $Studio.Project = '/home/mike/Alpha-Numerical-Studio-p3a/local-data/gpu-review'
@@ -80,7 +95,7 @@ $Studio.Project = '/home/mike/Alpha-Numerical-Studio-p3a/local-data/gpu-review'
 .\Connect-Studio.ps1 @Studio -Benchmark -Software
 ```
 
-Linux uses the same Node invocation with `--benchmark`, then `--benchmark --software`. Each writes a unique studio-gpu-*.json under the client home directory. Each records the observed device and browser, startup, viewport dimensions, worker and action timings over 40 orbit steps, p50 and p95, or a graphics failure with exit code 2. Compare matching viewport sizes. The action timer includes automation and two animation frames. This benchmark changes no model and launches no solver. Confirm the actual browser adapter and GPU activity with local OS tools. A detected NVIDIA adapter alone cannot qualify hardware acceleration or scientific correctness.
+Linux uses the same Node invocation with `--benchmark`, then `--benchmark --software`. Each writes a unique studio-gpu-*.json under the client home directory. Each records the observed device and browser, startup, viewport dimensions, worker and action timings over 40 orbit steps, p50 and p95, or a graphics failure with exit code 2. The transfers array records Wasm HTTP status, encoding, declared compressed size, browser completion or network error without credentials. A failure here precedes VTK rendering. Keep the JSON from both runs. Compare matching viewport sizes. The action timer includes automation and two animation frames. This benchmark changes no model and launches no solver. Confirm the actual browser adapter and GPU activity with local OS tools. A detected NVIDIA adapter alone cannot qualify hardware acceleration or scientific correctness.
 
 For a destructive **test of the connection only** use the following command. It creates a unique disposable project under the specified existing directory, runs real Elmer, kills only its own client SSH process during solving, reconnects and checks the same single completed attempt and its temperature result. It requests software graphics to isolate connection testing. Allow several minutes.
 

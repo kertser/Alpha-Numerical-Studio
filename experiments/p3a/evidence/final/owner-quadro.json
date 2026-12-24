@@ -1,0 +1,12 @@
+{
+  "source": "Owner-reported physical Windows remote session before the final UX changes",
+  "server": "Linux T5500",
+  "adapter": "NVIDIA Quadro RTX 5000",
+  "backend": "WebGL2 via ANGLE / Direct3D 11",
+  "readyMs": 6304.6,
+  "workerMs": { "p50": 4.4, "p95": 11.2 },
+  "actionMs": { "p50": 62.1, "p95": 77.7 },
+  "pixelCheck": "pass",
+  "contextLosses": 0,
+  "separateWindowsSwiftShaderAttempt": "Wasm fetch failed. No timing or rendering result."
+}

@@ -1,0 +1,25 @@
+{
+  "profile": "select2",
+  "args": [
+    "--use-angle=swiftshader"
+  ],
+  "checks": [
+    "strict CSP on shell",
+    "replace/add/toggle preserve camera and select 7,43",
+    "CAD window and crossing against three native contacts",
+    "mesh window and crossing against three native contacts",
+    "T window and crossing against three native contacts",
+    "perspective window and crossing against three native contacts",
+    "all, invert, clear, float, display transitions",
+    "no model mutation",
+    "no page errors, CSP violations or external page requests"
+  ],
+  "metrics": {
+    "shellMs": 1508.2999999523163
+  },
+  "external": [],
+  "errors": [],
+  "rss": [],
+  "chromium": "161.0.8219.4",
+  "completed": true
+}

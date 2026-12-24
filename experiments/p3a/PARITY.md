@@ -1,6 +1,6 @@
 # P3A implementation register
 
-Updated for the [owner review amendment](AMENDMENT.md). The [standard](evidence/amendment/select1.json) and [scaled](evidence/amendment/select2.json) browser checks include window, crossing, multi-select and inversion. [Remote recovery](evidence/amendment/ssh-recovery.json) covers a real SSH disconnect during solving.
+See [final UX review and evidence](FINAL.md) for current qualification. Earlier [owner review amendment](AMENDMENT.md). The [standard](evidence/amendment/select1.json) and [scaled](evidence/amendment/select2.json) browser checks include window, crossing, multi-select and inversion. [Remote recovery](evidence/amendment/ssh-recovery.json) covers a real SSH disconnect during solving.
 
 Read with the [74 P1 families, baselines and acceptance gates](../p1/PARITY.md). This is an overlay for the web client. It makes no changes to the R0 register, P2 service capabilities or existing qualification levels. **All full-family migration gates remain open.** An operation can be verified on the tutorial within a partial family.
 
@@ -14,8 +14,8 @@ Evidence keys are [workflow](evidence/workflow.json), [editing](evidence/editing
 
 | Family | Verified operations | Implemented or partial | Remaining or blocked |
 |---|---|---|---|
-| D1 · partial | Workflow, editing, graphics and layout tests cover moving, split/tab placement, resize, float, named save, reset, clamp, visibility, corrupt restore, same canvas, focus on divider resize, drafts and reload | Drag drop zones, tab maximization, panel restore, in-window z-order and keyboard placement | Detached windows, independent duplicate views, specialist material/add and log docks, exhaustive focus and monitor matrix |
-| D2 · partial | Ctrl K search and keyboard activation, F1, arrow resize, Enter preview, Escape discard and blocked dimension commit | Context buttons, disabled reasons, Ctrl S, F6, narrow strip and command search | Remapping, all OS conflicts and keyboard-only traversal at every width |
+| D1 · partial | Workflow, editing, graphics and layout tests cover moving, split/tab placement, resize, float, title drag, original-slot redock, grouped layout undo/redo, named save, reset, clamp, visibility, corrupt restore, same canvas, focus on divider resize, drafts and reload | Drag drop zones, tab maximization, panel restore, in-window z-order and keyboard placement | Detached windows, independent duplicate views, specialist material/add and log docks, exhaustive focus and monitor matrix |
+| D2 · partial | Ctrl Alt Z/Y layout history, Ctrl K search and keyboard activation, F1, arrow resize, Enter preview, Escape discard and blocked dimension commit | Context buttons, disabled reasons, Ctrl S, F6, narrow strip and command search | Remapping, all OS conflicts and keyboard-only traversal at every width |
 | D3 · partial | All 47 initial nodes, expand, collapse, reveal, select, missing UUID after deletion, contact and owner navigation | Search ancestors, node identity, diagnostics and draft badges, back and forward | Multi-component ambiguity, uses/users, full result grouping and cross-session scroll restoration |
 | D4 · partial | Disabled potential duplicate, delete duplicate, new revision and compensating undo | Object actions from P2 descriptors and history inspector | Generic insertion, reorder, rename, enable, redo and subtree migration |
 | D5 · partial | Expression preservation across relocation and reload, dimension rejection, explicit preview and commit, literal Celsius, bracketed mV, stale refresh and re-preview | Conditional fields, per-node drafts, literal choices where supplied, structured diff and read-only values | Completion, multi-node editing, preference/font editors and durable draft recovery after launcher exit |
@@ -45,7 +45,7 @@ Evidence keys are [workflow](evidence/workflow.json), [editing](evidence/editing
 | L1, L4 | Partial | Verified explicit run choice, one stationary point scalar and boundary mesh. No full dataset or volume pipeline |
 | L2–L3, L5, L7–L8, L12 | Not yet migrated | Datasets, layered plots, slices, vector plots, scientific picking and animation. P3C filter contracts only |
 | L6 | Blocked | No isosurface pipeline. P1 curved-element discrepancy and desktop preprocessing qualification remain open |
-| L9–L11 | Partial | Verified native volume mean and comparison with distinct nodal statistic. Min/max actions, open-run table and range chart implemented. No persistent user table or general graph editor |
+| L9–L11 | Partial | Verified native volume mean and comparison with distinct nodal statistic. Verified configurable significant digits, engineering notation, native temperature scales, raw inspection and historical labels. Min/max actions, open-run table and range chart implemented. No persistent user table or general graph editor |
 | L13 | Partial | Verified viewport PNG, evidence JSON and model copy. CSV and native solved archive controls implemented. No full VTU/image export workflow |
 | O1–O8 | Not yet migrated | Specialist optics, flow tracing, dose and calibration |
 | F1, F3 | Not yet migrated | HTML export and document release workflow |
@@ -53,4 +53,4 @@ Evidence keys are [workflow](evidence/workflow.json), [editing](evidence/editing
 | A1 | Partial | Verified offline manual paths. Explicit context types and proposal review controls implemented. No provider or inference |
 | A2 | Not yet migrated | Orchestration, investigation grants and task handoff |
 | H1 | Not yet migrated | Existing headless interfaces retained, no new scripting UI |
-| H2–H3 | Partial | Local and headless SSH launch, solver availability, tunnel loss and client rendering verified on Linux. Windows end-to-end testing remains open. Distribution, managed updates, browser fleet, signed installer and desktop host still open |
+| H2–H3 | Partial | Local and headless SSH launch, solver availability, tunnel loss and client rendering verified on Linux. Owner verified a Windows Quadro RTX 5000 remote session. Windows software fallback and physical shortcut retest remain open. Distribution, managed updates, browser fleet, signed installer and desktop host still open |

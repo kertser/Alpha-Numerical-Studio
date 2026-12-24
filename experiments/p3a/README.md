@@ -1,8 +1,10 @@
 # Alpha-Numerical Studio · P3A owner review
 
+**Final owner UX review** · [Acceptance report, scientific display, layout shortcuts and screenshots](FINAL.md) · [One-click Windows setup](REMOTE.md#one-click-windows-startup). These results supersede earlier qualification notes below.
+
 **Owner review amendment** · [Updated engineering report, selection and branding](AMENDMENT.md) · [SSH connection and Windows GPU benchmark](REMOTE.md). These updates supersede the corresponding initial observations below.
 
-**Ready for local interactive review. Owner acceptance pending.** Branch `phase3/p3a-workbench` starts at `alpha-numerical-phase-3-p2` (`ee38583edea5c1ccf0de46f20d9732e0a088e62f`). The runnable scope is the P2 stationary busbar. Software WebGL2 works on the reference machine. Hardware rendering and interactive performance remain open. No release, product cutover or production update change.
+**Ready for local interactive review. Owner acceptance pending.** Branch `phase3/p3a-workbench` starts at `alpha-numerical-phase-3-p2` (`ee38583edea5c1ccf0de46f20d9732e0a088e62f`). The runnable scope is the P2 stationary busbar. Software WebGL2 works on the reference machine. The owner verified one Windows Quadro RTX 5000 configuration. Wider hardware and performance qualification remain open. No release, product cutover or production update change.
 
 [Engineering decisions](DECISIONS.md) · [Operation status against all P1 families](PARITY.md) · [Native workflow evidence](evidence/workflow.json) · [Display replay](evidence/replay.json) · [Accepted service](../p2/ACCEPTANCE.md)
 
@@ -16,6 +18,14 @@ On the review workstation the build, pinned runtime and completed tutorial are i
 cd /home/mike/Alpha-Numerical-Studio-p3a
 ./review-studio.sh local-data/p3a
 ```
+
+For a one-time Linux application-menu shortcut, run the following in this checkout after setup.
+
+~~~bash
+./install-studio-local.py local-data/p3a
+~~~
+
+Choose **Alpha-Numerical Studio** in the application menu. Keep the terminal open until you close the app window. The launcher manages the local server and displays **Local session**. Rerun the installer to change the project. Remove the user entry at $XDG_DATA_HOME/applications/alpha-numerical-studio.desktop (normally ~/.local/share/applications) to uninstall the shortcut. For server management from a client, use [the SSH launcher](REMOTE.md) to open and release the project on demand. No service installation or separate stop command is required.
 
 Choose **Studies → Open result** on the completed Elmer row. Run `dd46e838` is on revision 3. Open the mesh row to compare the independent inspection mesh. **Geometry** returns to the current CAD. The project also contains a cancelled solve. A cold start can take several seconds. The editing surface normally appears before the 3D view.
 

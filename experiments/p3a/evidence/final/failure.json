@@ -1,0 +1,22 @@
+{
+  "profile": "failure",
+  "args": [
+    "--use-angle=swiftshader"
+  ],
+  "checks": [
+    "strict CSP on shell",
+    "missing Wasm visibly refused",
+    "manual preview available with graphics status recorded",
+    "no page errors, CSP violations or external page requests"
+  ],
+  "metrics": {
+    "shellMs": 2783.9000000953674
+  },
+  "external": [],
+  "errors": [],
+  "rss": [],
+  "chromium": "161.0.8219.4",
+  "wasmAttempts": 2,
+  "display": "Graphics unavailable\nRuntimeError: Aborted(both async and sync fetching of the wasm failed). Build with -sASSERTIONS for more info.\nRebuild view",
+  "completed": true
+}
