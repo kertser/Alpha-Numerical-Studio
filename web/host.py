@@ -1,0 +1,221 @@
+"""Private local host for the Studio browser client. One P2 owner per process."""
+from __future__ import annotations
+
+import argparse
+import os
+import re
+import sys
+import tempfile
+import threading
+import time
+from pathlib import Path
+from socketserver import ThreadingMixIn
+from typing import Literal
+
+from pydantic import ValidationError
+
+from studio.engineering import local
+from studio.engineering.contracts import Error, Id, Record, Revision, decode, digest, encode, require
+from studio.engineering.ingest import LIMIT
+from studio.engineering.service import Service
+
+from . import runtime
+from .scene import Scene, render_data
+
+CSP = ("default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; "
+       "style-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; "
+       "frame-ancestors 'none'; form-action 'none'; object-src 'none'")
+MIME = {"html": "text/html; charset=utf-8", "js": "text/javascript", "mjs": "text/javascript",
+        "css": "text/css", "wasm": "application/wasm"}
+
+
+class OwnerRead(Record):
+    version: Literal[1]
+    project: Id
+
+
+class Export(OwnerRead):
+    op: Literal["export"]
+    base: Revision
+
+
+class Help(OwnerRead):
+    op: Literal["help"]
+    base: Revision
+    node: Id
+
+
+class Preferences(OwnerRead):
+    op: Literal["preferences"]
+    tab: Id
+    # Opaque presentation JSON, never interpreted as commands or filesystem names.
+    layout: str | None = None
+    view: str | None = None
+    sequence: int = 0
+
+
+def reference(service, request):
+    descriptor = service.execute(dict(request.model_dump(), op="describe"))
+    page, anchor = descriptor["help"]
+    require(re.fullmatch(r"[a-z0-9-]+/[a-z0-9-]+", page), "missing-help")
+    module, slug = page.split("/")
+    path = runtime.HERE.parent / "docs/modules" / module / "pages" / (slug + ".adoc")
+    require(path.is_file(), "missing-help")
+    text = path.read_text()
+    if anchor:
+        text = text.partition("[#" + anchor + "]")[2]
+        require(text, "missing-help")
+    return dict(page=page, anchor=anchor, text=text.split("\n[#", 1)[0].strip()[:12000])
+
+
+class StaticHandler(local.Handler):
+    def do_GET(self):
+        host = self.server
+        if (self.headers.get_all("Host") != [host.authority]
+                or self.headers.get_all("Origin", [host.origin]) != [host.origin]
+                or self.headers.get_all("Sec-Fetch-Site", ["none"]) not in (["none"], ["same-origin"])):
+            return self.send_error(403)
+        path = "/index.html" if self.path == "/" else self.path
+        data = host.assets.get(path)
+        if data is None:
+            return self.send_error(404)
+        self.send_response(200)
+        self.send_header("Content-Type", MIME[path.rsplit(".", 1)[-1]])
+        self.send_header("Content-Security-Policy", CSP)
+        self.send_header("Cross-Origin-Opener-Policy", "same-origin")
+        self.send_header("Cross-Origin-Resource-Policy", "same-origin")
+        self.send_header("Referrer-Policy", "no-referrer")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("Content-Length", str(len(data)))
+        self.end_headers()
+        self.wfile.write(data)
+
+
+class Host(ThreadingMixIn, local.Loopback):
+    def __init__(self, service, assets):
+        super().__init__(service)
+        self.RequestHandlerClass = StaticHandler
+        self.assets = assets
+        self.guard = threading.Lock()
+        self.slots = threading.BoundedSemaphore(12)
+        self.views = {}
+
+    def process_request(self, request, address):
+        if self.slots.acquire(False):
+            super().process_request(request, address)
+        else:
+            self.shutdown_request(request)
+
+    def process_request_thread(self, request, address):
+        try:
+            super().process_request_thread(request, address)
+        finally:
+            self.slots.release()
+
+    def invite(self, grant=None):
+        with self.guard:
+            now = time.monotonic()
+            for group in (self.invites, self.sessions):
+                for key, value in list(group.items()):
+                    if value[0] <= now:
+                        del group[key]
+            return super().invite(grant)
+
+    def authenticate(self, path, authorization, csrf):
+        with self.guard:
+            auth = super().authenticate(path, authorization, csrf)
+        if path == "/v1/command" and auth == self.service.execute:
+            return self.owner_command
+        return auth
+
+    def owner_command(self, data):
+        require(isinstance(data, dict), "malformed")
+        op = data.get("op")
+        if op not in ("scene", "export", "preferences", "help"):
+            return self.service.execute(data)
+        require(data.get("project") == self.service.project, "forbidden")
+        try:
+            if op == "scene":
+                return render_data(self.service, Scene.model_validate(data))
+            if op == "help":
+                return reference(self.service, Help.model_validate(data))
+            if op == "export":
+                request = Export.model_validate(data)
+                with tempfile.TemporaryDirectory() as tmp:
+                    dest = Path(tmp) / "model.esm"
+                    checksum = self.service.export_copy(dest, request.base)
+                    raw = dest.read_bytes()
+                    require(digest(raw) == checksum, "integrity")
+                    return raw
+            with self.guard, self.service.tx(False):
+                return self.preferences(Preferences.model_validate(data))
+        except ValidationError as exc:
+            raise Error("malformed") from exc
+
+    def preferences(self, request):
+        root = self.service.root
+        path = root / "workbench.json"
+        require(not path.is_symlink(), "ownership-lost")
+        seq, view = self.views.get(request.tab, (0, None))
+        if request.layout is None and request.view is None:
+            layout = path.read_text() if path.exists() and path.stat().st_size <= 32768 else None
+            return dict(layout=layout, view=view, sequence=seq)
+        require(request.sequence > seq, "stale-view")
+        if request.layout is not None:
+            require(len(request.layout.encode()) <= 32768, "layout-limit")
+            decode(request.layout)
+            with tempfile.NamedTemporaryFile(dir=root, delete=False) as tmp:
+                tmp.write(request.layout.encode())
+            os.replace(tmp.name, path)
+        if len(self.views) >= 64 and request.tab not in self.views:
+            del self.views[next(iter(self.views))]
+        self.views[request.tab] = (request.sequence, request.view or view)
+        return dict(sequence=request.sequence)
+
+
+def files():
+    dist = runtime.HERE / "dist"
+    assets = {"/index.html": (dist / "index.html").read_bytes()}
+    for path in (dist / "assets").glob("*"):
+        if re.fullmatch(r"[A-Za-z0-9_-]+\.(css|js)", path.name) and not path.is_symlink():
+            assets["/assets/"+path.name] = path.read_bytes()
+    try:
+        assets.update(runtime.assets())
+    except (OSError, ValueError) as exc:
+        print(f"Graphics unavailable. {exc}", file=sys.stderr)
+    return assets
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("workspace", type=Path)
+    parser.add_argument("--import-copy", type=Path)
+    args = parser.parse_args()
+    os.umask(0o077)
+    if args.import_copy:
+        with args.import_copy.open("rb") as f:
+            service = Service.import_copy(args.workspace, f.read(LIMIT + 1))
+    elif args.workspace.exists():
+        service = Service(args.workspace)
+    else:
+        service = Service.create(args.workspace)
+    with service, Host(service, files()) as host:
+        thread = threading.Thread(target=host.serve_forever, daemon=True)
+        thread.start()
+        try:
+            # Only a controlling terminal or the private launcher pipe receives invites.
+            print(host.origin, flush=True)
+            while True:
+                print(host.invite(), flush=True)
+                if not sys.stdin.readline():
+                    break
+        except KeyboardInterrupt:
+            pass
+        finally:
+            host.shutdown()
+            thread.join()
+
+
+if __name__ == "__main__":
+    main()

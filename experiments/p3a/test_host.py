@@ -1,0 +1,93 @@
+import http.client
+import json
+import struct
+import threading
+
+import numpy as np
+import pytest
+
+from studio.engineering.contracts import Error, digest
+from studio.engineering.service import Service
+from web.host import Host
+from web.scene import Scene, render_data
+
+
+@pytest.fixture
+def server(tmp_path):
+    with Service.create(tmp_path / "project") as service, Host(service, {"/index.html": b"shell"}) as host:
+        t = threading.Thread(target=host.serve_forever)
+        t.start()
+        yield host
+        host.shutdown()
+        t.join()
+
+
+def send(host, path="/v1/command", body=None, **headers):
+    client = http.client.HTTPConnection(host.authority)
+    client.request("GET" if body is None else "POST", path, json.dumps(body) if body is not None else None,
+                   {"Content-Type": "application/json", "Origin": host.origin, **headers})
+    res = client.getresponse()
+    data = res.read()
+    client.close()
+    return res.status, res.headers, data
+
+
+def connect(host, grant=None):
+    invite = {"Authorization": "Bearer "+host.invite(grant)}
+    status, _, data = send(host, "/v1/session", {}, **invite)
+    assert status == 200 and send(host, "/v1/session", {}, **invite)[0] == 403
+    auth = json.loads(data)
+    return {"Authorization": "Bearer "+auth["session"], "X-Studio-CSRF": auth["csrf"]}
+
+
+def test_gates(server):
+    s = server.service
+    status, headers, body = send(server, "/")
+    assert (status, body) == (200, b"shell")
+    policy = headers["Content-Security-Policy"]
+    assert "'unsafe-eval'" not in policy and "blob:" not in policy and "frame-ancestors 'none'" in policy
+    assert send(server, "/", Host="fake.site")[0] == send(server, "/", Origin="null")[0] == 403
+    assert send(server, "/../project.sqlite")[0] == 404
+    cmd = dict(op="scene", version=1, project=s.project, revision=1)
+    auth = connect(server)
+    for bad in [{}, dict(auth, Origin="null"), dict(auth, **{"X-Studio-CSRF": "bad"}),
+                dict(auth, **{"Sec-Fetch-Site": "cross-site"}), connect(server, s.grant(1))]:
+        assert send(server, body=cmd, **bad)[0] != 200
+    assert send(server, body=dict(cmd, project="0"*32), **auth)[0] == 403
+    assert send(server, body=dict(cmd, path="/foo"), **auth)[0] == 400
+    status, headers, data = send(server, body=cmd, **auth)
+    assert status == 200 and headers["Cache-Control"] == "no-store"
+    size, = struct.unpack("<I", data[:4])
+    manifest = json.loads(data[4:size+4])
+    raw = data[size+4:]
+    assert digest(raw) == manifest["hash"] and manifest["domains"] == 7
+    start = 24*manifest["points"] + 12*manifest["triangles"]
+    faces = np.frombuffer(raw, "<i4", manifest["triangles"], start)
+    geometry = s.execute(dict(version=1, project=s.project, base=1, op="geometry"))
+    assert geometry["terminals"] == manifest["terminals"]
+    for disk in manifest["terminals"]:
+        ref = disk["ref"]
+        assert ref["number"] in faces and manifest["owners"][str(ref["number"])] == ref["owner"]
+    with pytest.raises(Error, match="missing-revision"):
+        render_data(s, Scene(**dict(cmd, revision=10)))
+
+
+def test_owner_read_and_restore(server):
+    key = dict(version=1, project=server.service.project)
+    auth = connect(server)
+
+    def call(**data):
+        status, _, raw = send(server, body=dict(**key, **data), **auth)
+        assert status == 200
+        return raw
+
+    snap = json.loads(call(op="snapshot"))
+    node = next(n["node"] for n in snap["nodes"] if n["tag"] == "pot1")
+    assert b"ec-pot-field-V0" in call(op="help", base=1, node=node)
+    assert call(op="export", base=1).startswith(b"PK")
+    prefs = dict(op="preferences", tab="a"*32)
+    call(**prefs, layout='{"name":"Desk"}', sequence=3, view="draft")
+    assert send(server, body=dict(**key, **prefs, sequence=2, view="late"), **auth)[0] == 400
+    assert json.loads(call(**prefs))["view"] == "draft"
+    assert json.loads(call(op="preferences", tab="b"*32))["view"] is None
+    assert snap["model_hash"] == json.loads(call(op="snapshot"))["model_hash"]

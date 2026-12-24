@@ -1,0 +1,122 @@
+"""Read-only projection of the P2 tutorial and sealed attempts for the workbench."""
+from __future__ import annotations
+
+import io
+import re
+import struct
+import tempfile
+import zipfile
+from pathlib import Path
+from typing import Literal
+
+import numpy as np
+
+from studio.core import geometry
+from studio.core.results import Solution, Topology
+from studio.engineering import domain, evidence
+from studio.engineering.contracts import Hash, Id, Scope, digest, encode, require
+from studio.engineering.service import Service
+from studio.engineering.storage import load
+
+
+class Scene(Scope):
+    version: Literal[1]
+    op: Literal["scene"]
+    run: Id | None = None
+    artifact: Hash | None = None
+
+
+def solution(blob, source):
+    """Only called on an internally published, verified P2 solver archive."""
+    prefix = "work/std1/sol_0_0/"
+    with zipfile.ZipFile(io.BytesIO(blob)) as archive, tempfile.TemporaryDirectory() as tmp:
+        folder = Path(tmp)
+        (folder / "results").mkdir()
+        frames = [name for name in archive.namelist()
+                  if re.fullmatch(prefix + r"results/case_t[0-9]+\.vtu", name)]
+        require(len(frames) == 1 and source["quantity"] == evidence.FIELD, "field-mismatch")
+        for name in [prefix+"mesh.npz", prefix+"meta.json", *frames]:
+            require(archive.getinfo(name).file_size <= 64 << 20, "scene-limit")
+            (folder / name[len(prefix):]).write_bytes(archive.read(name))
+        require(digest((folder / "mesh.npz").read_bytes()) == source["mesh_hash"], "mesh-mismatch")
+        sol = Solution(tmp)
+        temperature = sol.evaluate("T", 0)
+        require(temperature.dtype == np.float64 and sol.describe("T")[1] == "K"
+                and temperature.shape == (len(sol.topo.nodes),) and np.isfinite(temperature).all()
+                and digest(temperature.astype("<f8").tobytes()) == source["field_hash"], "field-mismatch")
+        return sol.topo, temperature
+
+
+def surface(topo):
+    grid = topo.boundary_grid()
+    require(topo.order == 2 and set(grid.celltypes) == {22} and topo.scale == 1, "unsupported-mesh")
+    # Retain the three midside nodes and the source boundary on every child.
+    tri = grid.cell_connectivity.reshape(-1, 6)
+    cells = tri[:, [[0, 3, 5], [3, 1, 4], [5, 4, 2], [3, 4, 5]]].reshape(-1, 3)
+    return topo.nodes, cells, np.repeat(grid.cell_data["bnd"], 4)
+
+
+def cad(model, stamp):
+    geo = geometry.build_geometry(model, display=True)
+    require(domain.topology(geo) == stamp and set(geo.display["boundary"]) == set(geo.numbers["boundary"]),
+            "stale-topology")
+    xyz, cells, faces = [], [], []
+    offset = 0
+    for number, (points, triangles) in geo.display["boundary"].items():
+        xyz.append(points)
+        cells.append(triangles + offset)
+        faces.append(np.full(len(triangles), number))
+        offset += len(points)
+    return tuple(np.concatenate(blocks) for blocks in [xyz, cells, faces])
+
+
+def outline(xyz, tri, face):
+    # CAD patches have independent point IDs. Find free edges *within* each patch.
+    edges = np.concatenate([tri[:, [0, 1]], tri[:, [1, 2]], tri[:, [2, 0]]])
+    edges.sort(axis=1)
+    unique, count = np.unique(np.column_stack((edges, np.tile(face, 3))), axis=0, return_counts=True)
+    return np.unique(unique[count == 1, :2], axis=0)
+
+
+def render_data(service: Service, request: Scene) -> bytes:
+    require(request.project == service.project, "forbidden")
+    with service.tx(False) as db:
+        _, state = load(db, request.revision)
+    model = domain.model_at(state)
+    geo, _ = domain.geometry_at(domain.inputs(model)["wbb"]["si"])
+    info = domain.faces(model, state["ids"], request.project, request.revision)
+    owners = {str(i): state["ids"].get(geo.signature("boundary", i)[7]) for i in geo.numbers["boundary"]}
+    temp = source = None
+    if request.run:
+        address = dict(version=1, project=request.project, run=request.run)
+        job = service.execute(dict(address, op="run"))
+        require(job["revision"] == request.revision and job["intent"]["input_hash"] == digest(state)
+                and job["intent"]["topology"] == info["topology"], "stale-topology")
+        blob = service.artifact(dict(address, artifact=request.artifact))
+        if job["intent"]["op"] == "solve":
+            source = job["result"]["source"]
+            require(source["artifact"] == request.artifact and source["run"] == request.run
+                    and source["attempt"] == job["attempt"], "artifact-mismatch")
+            topo, temp = solution(blob, source)
+        else:
+            topo = Topology(io.BytesIO(blob))
+        xyz, tri, face = surface(topo)
+    else:
+        require(request.artifact is None, "malformed")
+        xyz, tri, face = cad(model, info["topology"])
+    require(len(xyz) <= 250000 and len(tri) <= 250000 and np.isfinite(xyz).all()
+            and 0 <= tri.min() <= tri.max() < len(xyz) and set(face) <= set(geo.numbers["boundary"])
+            and all(t["ref"]["number"] in face for t in info["terminals"]), "invalid-scene")
+    lines = outline(xyz, tri, face)
+    arrays = [xyz.astype("<f8")]
+    if temp is not None:
+        arrays.append(temp.astype("<f8"))
+    arrays.extend(a.astype("<i4") for a in [tri, face, lines])
+    payload = b"".join(a.tobytes() for a in arrays)
+    require(len(payload) <= 16 << 20, "scene-limit")
+    manifest = dict(**info, version=1, run=request.run, artifact=request.artifact, source=source,
+                    points=len(xyz), triangles=len(face), lines=len(lines), owners=owners,
+                    world="m", representation="tri6 × 4" if request.run else "CAD tessellation",
+                    hash=digest(payload))
+    header = encode(manifest).encode()
+    return struct.pack("<I", len(header)) + header + payload
