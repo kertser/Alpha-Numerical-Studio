@@ -1,3 +1,4 @@
+import { sectionFill, type Fill } from './caps'
 import { clippedCells, side, candidates, detailHits, boxHits, projectPoints, eligible } from './selection'
 import { loadAsync } from '@kitware/vtk-wasm'
 import { palette, readScene } from './scene'
@@ -183,6 +184,7 @@ function load(data: Surface) {
     contextPoints.push(points)
   }
   hiddenKey = ''
+  capKey = 'reload'
   activeFaces = data.faces
   opaqueCount = data.tri.length
   activeTri = data.tri
@@ -205,6 +207,74 @@ function load(data: Surface) {
   if (cutter) cutter.actor.setVisibility(0)
   style = undefined!
   mark.actor.setVisibility(0)
+}
+// Display-only meshes have no cell-to-boundary mapping or picker registration.
+const caps = new Map<string, ReturnType<typeof layer>>()
+let capKey = '',
+  capState: Frame['cap'],
+  capTriangles: Fill[] = []
+function displayCaps(next: Style) {
+  const p = next.plane
+  const enabled = p && !p.open && next.visible && next.mode !== 'Wire'
+  const key = enabled ? JSON.stringify([p.normal, p.offset, p.flip, next.shells, next.muted]) : ''
+  if (key === capKey) return
+  capKey = key
+  for (const a of caps.values()) a.actor.setVisibility(0)
+  capTriangles = []
+  capState = undefined
+  if (!enabled) return
+  const groups = new Map<string, { color: number[]; alpha: number; parts: Fill[] }>()
+  const areas: number[] = []
+  try {
+    for (const [i, b] of surfaces.entries()) {
+      if (next.muted?.includes(b.m.component!)) continue
+      const shells = next.shells?.[b.m.build!]
+      if (!shells) throw Error('Missing shell membership')
+      for (const part of sectionFill(b.xyz, b.tri, b.faces, shells, p)) {
+        const tone = part.domain % 3,
+          k = i + '-' + tone + '-' + part.alpha
+        const color = i
+          ? [0.38, 0.72, 0.78]
+          : [
+              [0.98, 0.78, 0.48],
+              [1, 0.69, 0.34],
+              [0.89, 0.52, 0.26],
+            ][tone]
+        if (!groups.has(k)) groups.set(k, { color, alpha: part.alpha, parts: [] })
+        groups.get(k)!.parts.push(part)
+        areas.push(part.area)
+        if (!i) capTriangles.push(part)
+      }
+    }
+  } catch {
+    capTriangles = []
+    capState = { areas: [], fallback: true }
+    return
+  }
+  for (const [key, { color, alpha, parts }] of groups) {
+    if (!caps.has(key)) caps.set(key, layer(false, ...color))
+    const a = caps.get(key)!,
+      start = owned.length
+    const coords = new Float64Array(parts.reduce((n, t) => n + t.xyz.length, 0))
+    let at = 0
+    for (const part of parts) {
+      coords.set(part.xyz, at)
+      at += part.xyz.length
+    }
+    const positions = keep(vtk.vtkPoints())
+    positions.setData(array(coords, 3))
+    a.mapper.setInputData(
+      poly(
+        Int32Array.from({ length: at / 3 }, (_, i) => i),
+        3,
+        positions,
+      ),
+    )
+    a.prop.setOpacity(alpha / 100)
+    a.actor.setVisibility(1)
+    for (const o of owned.splice(start).reverse()) o.$delete()
+  }
+  capState = { areas, fallback: false }
 }
 function display(next: Style, selected: number[]) {
   if (!scene) return
@@ -343,6 +413,7 @@ function display(next: Style, selected: number[]) {
       a.clipped = !!next.plane
     }
   }
+  displayCaps(next)
   style = next
 }
 function vector(a: number[], b: number[]) {
@@ -475,6 +546,7 @@ async function update(data: any) {
               ? clippedCells(scene.xyz, activeLines, activeCurves!, 2, style.plane)
               : null
           const uv = projectPoints(cut?.xyz || scene.xyz, state(), canvas.width / canvas.height)
+          const depths = new Map<number, number>()
           ids = detail
             ? detailHits(
                 uv,
@@ -486,7 +558,29 @@ async function update(data: any) {
                 canvas.width / data.pixelScale,
                 canvas.height / data.pixelScale,
               )
-            : candidates(uv, scene.xyz, activeTri, activeFaces, state(), point!, style.plane)
+            : candidates(uv, scene.xyz, activeTri, activeFaces, state(), point!, style.plane, depths)
+          if (!detail && !g.query.through && ids.length && capTriangles.length) {
+            // A click on the cut must not select a wall behind it. Through mode
+            // still enumerates original native candidates, never cap triangles.
+            for (const part of capTriangles) {
+              const projected = projectPoints(part.xyz, state(), canvas.width / canvas.height)
+              const indices = Int32Array.from({ length: part.xyz.length / 3 }, (_, i) => i)
+              candidates(
+                projected,
+                part.xyz,
+                indices,
+                new Int32Array(indices.length / 3),
+                state(),
+                point!,
+                undefined,
+                depths,
+              )
+              if ((depths.get(0) ?? Infinity) < depths.get(ids[0])!) {
+                ids = []
+                break
+              }
+            }
+          }
           if (!detail && !g.query.through) ids = ids.slice(0, 1)
           if (style.plane && style.highlight === 'point')
             ids = ids.filter(
@@ -565,6 +659,7 @@ async function update(data: any) {
     ms: performance.now() - start,
     png,
     pixels: [canvas.width, canvas.height],
+    cap: capState,
     draws: ++draws,
     highlights: selection.length,
   }

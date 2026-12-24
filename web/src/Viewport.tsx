@@ -661,6 +661,7 @@ export function Viewport(props: Props) {
           key={instance}
           ref={canvas}
           data-tool={cursorMode}
+          data-cap={JSON.stringify(frame?.cap)}
           data-section={style.plane?.offset}
           data-build={layer.build}
           style={{ cursor: cadCursor(cursorMode, modifier) }}
@@ -859,7 +860,16 @@ export function Viewport(props: Props) {
             <div className="caption">
               {style.plane && (
                 <strong>
-                  Section · display only · uncapped
+                  Section ·{' '}
+                  {style.plane.open
+                    ? 'open clip'
+                    : style.mode === 'Wire'
+                      ? 'wire · open'
+                      : frame?.cap?.fallback
+                        ? 'open · fill unavailable'
+                        : frame?.cap?.areas.length
+                          ? 'material fill · display only'
+                          : 'no cut material'}
                   <br />
                 </strong>
               )}

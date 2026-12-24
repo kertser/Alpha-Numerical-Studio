@@ -47,6 +47,7 @@ export type Camera = {
 }
 export type Style = {
   mode: 'Surface' | 'Mesh' | 'Wire' | 'Temperature'
+  shells?: Record<string, import('./caps').Shell[]>
   masks?: Record<string, number[]>
   muted?: string[]
   plane?: import('./selection').Plane
@@ -87,6 +88,7 @@ export type Frame = {
   png?: Blob
   pixels: number[]
   highlights: number
+  cap?: { areas: number[]; fallback: boolean }
   draws: number
 }
 export type Filter = {

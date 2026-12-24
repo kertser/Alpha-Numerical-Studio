@@ -25,6 +25,7 @@ function valid(s: Section) {
     Math.abs(Math.hypot(...s.normal) - 1) < 1e-8 &&
     Number.isFinite(s.offset) &&
     Math.abs(s.offset) < 1e18 &&
+    (s.open === undefined || typeof s.open === 'boolean') &&
     [s.flip, s.guide, s.enabled].every((x) => typeof x === 'boolean')
   )
 }
@@ -230,7 +231,7 @@ export function Inspection({
         {build.dimension === 3 && (
           <button
             aria-label="Section view"
-            title="Display clipping · no caps"
+            title="Display section · filled or open"
             aria-pressed={s.enabled}
             onClick={() => {
               if (!s.enabled) set({ enabled: true })
@@ -325,7 +326,18 @@ export function Inspection({
                   {s.enabled ? 'Disable section' : 'Enable section'}
                 </button>
               </div>
-              <small>Display only · uncapped · {s.flip ? '−' : '+'} side</small>
+              <label>
+                Cut surface
+                <select
+                  aria-label="Cut surface"
+                  value={s.open ? 'open' : 'filled'}
+                  onChange={(e) => set({ open: e.target.value === 'open' })}
+                >
+                  <option value="filled">Material fill</option>
+                  <option value="open">Open clip</option>
+                </select>
+              </label>
+              <small>Display only · tessellation · {s.flip ? '−' : '+'} side</small>
             </>
           ) : (
             <>

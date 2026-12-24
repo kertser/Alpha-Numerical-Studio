@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useMemo, useEffect, useRef, useState } from 'react'
 import {
   Box,
   Boxes,
@@ -206,11 +206,43 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
     fields = drafts[key] || {}
   const live = scene?.revision === base
   const locked = busy || !!attempt
-  const { hidden, absent, opacity } = scene
-    ? visibilityOf(scene, currentMask, appearance)
-    : { hidden: [], absent: new Set<number>(), opacity: {} }
-  const masks = Object.fromEntries(
-    contexts.map((b) => [b.build, visibilityOf(b, savedMasks[b.build] || clearMask(), solid()).hidden]),
+  const { hidden, absent, opacity } = useMemo(
+    () =>
+      scene
+        ? visibilityOf(scene, currentMask, appearance)
+        : { hidden: [], absent: new Set<number>(), opacity: {} },
+    [scene, currentMask, appearance],
+  )
+  const masks = useMemo(
+    () =>
+      Object.fromEntries(
+        contexts.map((b) => [b.build, visibilityOf(b, savedMasks[b.build] || clearMask(), solid()).hidden]),
+      ),
+    [contexts, savedMasks],
+  )
+  const shells = useMemo(
+    () =>
+      scene
+        ? Object.fromEntries(
+            [scene, ...contexts].map((b) => {
+              const passive = b !== scene
+              const missing = passive
+                ? visibilityOf(b, savedMasks[b.build] || clearMask(), solid()).absent
+                : absent
+              return [
+                b.build,
+                b.entities.domain
+                  .filter((d) => !missing.has(d.number))
+                  .map((d) => ({
+                    number: d.number,
+                    faces: d.down,
+                    alpha: passive ? 62 : appearance.body[d.number] || 100,
+                  })),
+              ]
+            }),
+          )
+        : undefined,
+    [scene, contexts, savedMasks, absent, appearance],
   )
   const highlighted = live && treeObject && !picked.length ? facesForObject(treeObject) : []
   function facesForObject(id: string) {
@@ -2315,6 +2347,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
           ...style,
           muted,
           masks,
+          shells: section?.enabled ? shells : undefined,
           plane: section?.enabled ? section : undefined,
           opacity: Object.keys(opacity).length ? opacity : undefined,
           highlight: highlighted.length ? 'face' : highlight,

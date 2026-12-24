@@ -127,9 +127,9 @@ export function candidates(
   c: Camera,
   [x, y]: number[],
   plane?: Plane,
+  hits = new Map<number, number>(),
 ) {
-  const dir = c.target.map((v, i) => v - c.position[i]),
-    hits = new Map<number, number>()
+  const dir = c.target.map((v, i) => v - c.position[i])
   function depth(i: number) {
     const z = dir.reduce((s, v, j) => s + v * (xyz[i * 3 + j] - c.position[j]), 0)
     return c.parallel ? z : 1 / z
@@ -237,7 +237,7 @@ export function collectGroups(
 
 // The mapper clips in world metres. Only explicit box and curve queries need
 // cut connectivity. Intersection vertices never receive engineering IDs.
-export type Plane = { normal: number[]; offset: number; flip: boolean; guide: boolean }
+export type Plane = { normal: number[]; offset: number; flip: boolean; guide: boolean; open?: boolean }
 export function side(xyz: Float64Array, i: number, p: Plane) {
   const [a, b, c] = p.normal
   return (a * xyz[3 * i] + b * xyz[3 * i + 1] + c * xyz[3 * i + 2] - p.offset) * (p.flip ? -1 : 1)
