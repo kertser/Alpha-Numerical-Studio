@@ -956,7 +956,10 @@ class GeometryBuilder:
             # the box has six faces of its own; a surface that bounds no region is one that closes nothing
             if len(outside - inside) != 6 or {e for e in out if e[0] == 2} - inside - outside:
                 return []
-            occ.remove(outer)
+            # Remove the temporary box down to its edges and vertices. Removing
+            # just its volume leaves free selectable curves after the face cleanup.
+            # OCC retains interfaces still referenced by the enclosed solids.
+            occ.remove(outer, recursive=True)
             return inner
 
         def shell(surfaces):

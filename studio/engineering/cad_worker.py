@@ -232,7 +232,18 @@ def main():
         resource.setrlimit(key, (cap, cap))
     state, cmd = decode(sys.stdin.buffer.read())
     try:
-        if any(n.kind == "geom.import" for n in domain.model_at(state).root.walk()):
+        imports = [n.get("file") for n in domain.model_at(state).root.walk() if n.kind == "geom.import"]
+        if any(name.endswith((".igs", ".iges")) for name in imports):
+            # In a fresh 4.15.2 process, IGES can fail to set the target unit until
+            # the OCC exchange drivers initialize. Register them with a private
+            # point export, discard it and clear the model before reading any asset.
+            with geometry.session("initialize exchange") as g:
+                g.model.occ.addPoint(0, 0, 0)
+                g.model.occ.synchronize()
+                g.write("initialize.step")
+                os.unlink("initialize.step")
+                g.clear()
+        if imports:
             restrict()
         info, packet_bytes = evaluate(state, cmd)
     except Error as exc:
