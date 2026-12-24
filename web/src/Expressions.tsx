@@ -1,0 +1,566 @@
+import { useEffect, useRef, useState } from 'react'
+import { ArrowDown, ArrowUp, Download, FileUp, Plus, Trash2, X } from 'lucide-react'
+import type {
+  CadEvaluate,
+  CadEvaluation,
+  CadQuantity,
+  Parameter,
+  CadParameter,
+} from '../../experiments/p2/contracts'
+import { download, explain, type Client } from './api'
+
+const reasons: Record<string, string> = {
+  dimension: 'Incompatible units. Check each term and the required dimension.',
+  'unsupported-expression': 'Use arithmetic, bracketed units, sin, cos or abs.',
+  incomplete: 'Enter an expression.',
+  'reserved-name': 'Choose a different name. This symbol is reserved.',
+  parameters: 'Resolve the parameter definition before applying.',
+  'duplicate-name': 'Parameter names must be unique.',
+  range: 'The value must be finite and within the supported range.',
+  'unavailable-input': 'Build or enable the required inputs before this operation.',
+  'missing-input': 'Choose all required inputs from the preceding steps.',
+  'rebind-required': 'Build the preceding step and confirm this reference again.',
+  'build-previous-feature': 'Build the preceding step and reselect its entities.',
+  'asset-budget': 'The review project has reached its asset quota (8 MiB or 32 files).',
+  'asset-integrity': 'CAD file verification failed. Select the original again.',
+  'missing-asset': 'Choose and upload a CAD file before applying.',
+  'asset-limit': 'This review accepts files up to 2 MiB.',
+  stale: 'The project changed. Refresh the model and review your edits.',
+  'no-domains': 'No closed domains. Check profiles, inputs and enabled features.',
+  overlap: 'A tool cannot also be a base object.',
+}
+export function feedback(e: unknown) {
+  const p = e as { error?: string; details?: Record<string, unknown> }
+  const code = typeof e === 'string' ? e : p?.error
+  const d = p?.details
+  if (code === 'geometry-failed') {
+    const reason = String(d?.reason || 'Check dimensions and input objects.')
+    const feature = String(d?.feature || '')
+    return (feature && !reason.startsWith(feature) ? feature + ' · ' : '') + reason
+  }
+  if (code === 'cancelled') return 'Build cancelled'
+  return code && Object.hasOwn(reasons, code)
+    ? [d?.field || d?.feature, reasons[code]].filter(Boolean).join(' · ')
+    : explain(e)
+}
+type Probe = Omit<CadEvaluate, 'version' | 'project' | 'op'>
+export function useQuantities(client: Client, query?: Probe) {
+  const key = query && JSON.stringify(query)
+  const [state, show] = useState<{ key: string; data?: CadEvaluation; error?: string }>()
+  useEffect(() => {
+    if (!key) return
+    let live = true
+    const timer = setTimeout(
+      () =>
+        client
+          .query<CadEvaluation>({ op: 'cad-evaluate', ...JSON.parse(key) })
+          .then((data) => {
+            if (live) show({ key, data })
+          })
+          .catch((e) => {
+            if (live) show({ key, error: feedback(e) })
+          }),
+      220,
+    )
+    return () => {
+      live = false
+      clearTimeout(timer)
+    }
+  }, [key, client])
+  return key && state?.key === key ? state : undefined
+}
+const pretty = (q: CadQuantity) => Number(q.value.toPrecision(10)) + ' ' + q.unit
+type SymbolRow = Parameter & { unit?: string; si?: number }
+type InputProps = {
+  id: string
+  label: string
+  value: string
+  change: (v: string) => void
+  symbols: SymbolRow[]
+  expected?: string
+  quantity?: CadQuantity
+  error?: string
+  define?: (name: string) => void
+}
+const functions = ['sin', 'cos', 'abs'].map((name) => ({ name: name + '()', descr: 'Function', unit: '' }))
+export function Expression({
+  id,
+  label,
+  value,
+  change,
+  symbols,
+  expected,
+  quantity,
+  error,
+  define,
+}: InputProps) {
+  const input = useRef<HTMLInputElement>(null)
+  const [open, toggle] = useState(false),
+    [above, flip] = useState(false),
+    [cursor, move] = useState(0),
+    [index, choose] = useState(0)
+  const token = value.slice(0, cursor).match(/[a-zA-Z][a-zA-Z0-9_]*$/)?.[0] || ''
+  const compatible = (s: SymbolRow) => !expected || s.unit === expected
+  const choices = [
+    ...symbols.filter((s) => s.name).sort((a, b) => Number(compatible(b)) - Number(compatible(a))),
+    ...functions,
+  ].filter((s) => s.name.toLowerCase().includes(token.toLowerCase()))
+  const canDefine =
+    !!define && /^[A-Za-z][A-Za-z0-9_]{0,31}$/.test(token) && !symbols.some((x) => x.name === token)
+  function replace(name: string) {
+    const result =
+      value.slice(0, cursor - token.length) +
+      name +
+      value.slice(cursor).replace(token ? /^[a-zA-Z0-9_]*/ : /^$/, '')
+    const pos = cursor - token.length + name.length - Number(name.endsWith('()'))
+    change(result)
+    toggle(false)
+    requestAnimationFrame(() => {
+      input.current?.focus()
+      input.current?.setSelectionRange(pos, pos)
+    })
+  }
+  const count = choices.length + Number(canDefine)
+  function select(i: number) {
+    if (choices[i]) replace(choices[i].name)
+    else if (canDefine) {
+      toggle(false)
+      define!(token)
+    }
+  }
+  function suggest(show = true) {
+    if (show && input.current) {
+      const el = input.current,
+        rect = el.getBoundingClientRect()
+      const container = el.closest('.paramGrid,.body')?.getBoundingClientRect()
+      flip((container?.bottom ?? innerHeight) - rect.bottom < 190 && rect.top - (container?.top ?? 0) > 190)
+    }
+    move(input.current?.selectionStart || 0)
+    choose(0)
+    toggle(show)
+  }
+  return (
+    <div className="formula">
+      <input
+        autoComplete="off"
+        spellCheck={false}
+        aria-label={label}
+        id={id}
+        ref={input}
+        value={value}
+        aria-invalid={!!error}
+        role="combobox"
+        aria-expanded={open && !!count}
+        aria-controls={id + '-list'}
+        aria-activedescendant={open ? id + '-option-' + index : undefined}
+        onBlur={() => toggle(false)}
+        onClick={() => suggest(false)}
+        onChange={(e) => {
+          change(e.target.value)
+          suggest(/[a-zA-Z_]$/.test(e.target.value.slice(0, e.target.selectionStart || 0)))
+        }}
+        onKeyDown={(e) => {
+          if (e.ctrlKey && e.code === 'Space') {
+            e.preventDefault()
+            suggest()
+            return
+          }
+          if (!open || !count) return
+          if (e.key === 'Escape') {
+            e.preventDefault()
+            e.stopPropagation()
+            toggle(false)
+          }
+          if (e.key === 'Enter') {
+            e.preventDefault()
+            e.stopPropagation()
+            select(index)
+          }
+          if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+            e.preventDefault()
+            e.stopPropagation()
+            const i = (index + (e.key === 'ArrowDown' ? 1 : -1) + count) % count
+            choose(i)
+            document.getElementById(id + '-option-' + i)?.scrollIntoView({ block: 'nearest' })
+          }
+          if (['ArrowLeft', 'ArrowRight', 'End', 'Home'].includes(e.key)) toggle(false)
+        }}
+      />
+      <button
+        type="button"
+        className="fx"
+        tabIndex={-1}
+        title="Insert symbol · Ctrl Space"
+        aria-label={'Insert symbol for ' + label}
+        onMouseDown={(e) => e.preventDefault()}
+        onClick={() => {
+          input.current?.focus()
+          suggest(!open)
+        }}
+      >
+        ƒx
+      </button>
+      {open && !!count && (
+        <div
+          className={'symbols' + (above ? ' above' : '')}
+          role="listbox"
+          id={id + '-list'}
+          onMouseDown={(e) => e.preventDefault()}
+        >
+          {Array.from({ length: count }, (_, i) => {
+            const item = choices[i]
+            return (
+              <div
+                key={i}
+                id={id + '-option-' + i}
+                role="option"
+                aria-selected={i === index}
+                onClick={() => select(i)}
+              >
+                <b>{item?.name || 'Define ' + token + '…'}</b>
+                <span>
+                  {item && 'si' in item && item.si !== undefined
+                    ? Number(item.si.toPrecision(7)) + ' '
+                    : ''}
+                  {item?.unit}
+                </span>
+                {item?.descr && <small>{item.descr}</small>}
+              </div>
+            )
+          })}
+        </div>
+      )}
+      {(error || quantity) && (
+        <small className={error ? 'invalid' : 'computed'}>
+          {error ? feedback(error) : pretty(quantity!)}
+        </small>
+      )}
+    </div>
+  )
+}
+
+const blank = (): Parameter => ({ name: '', expr: '', descr: '' })
+const columns = ['name', 'expr', 'descr'] as const
+export function Parameters({
+  client,
+  node,
+  base,
+  saved,
+  rows,
+  set,
+  busy,
+  close,
+  apply,
+  problem,
+}: {
+  client: Client
+  node: string
+  base: number
+  saved: CadParameter[]
+  rows: Parameter[]
+  set: (v: Parameter[]) => void
+  busy: boolean
+  close: () => void
+  apply: () => void
+  problem: string
+}) {
+  const dialog = useRef<HTMLDialogElement>(null)
+  const [text, write] = useState<string>(),
+    [message, warn] = useState('')
+  useEffect(() => {
+    const d = dialog.current!
+    d.showModal()
+    return () => d.close()
+  }, [])
+  const invalid = rows.findIndex(
+    (r) =>
+      !/^([A-Za-z][A-Za-z0-9_]{0,31})$/.test(r.name) ||
+      r.expr.length > 160 ||
+      !r.expr.trim() ||
+      (r.descr?.length || 0) > 256,
+  )
+  const duplicates = rows.some((r, i) => r.name && rows.some((x, j) => j !== i && x.name === r.name))
+  const local =
+    invalid >= 0
+      ? 'Row ' + (invalid + 1) + ' · Enter a name and expression. Start names with a letter.'
+      : duplicates
+        ? 'Each name must be unique.'
+        : ''
+  const result = useQuantities(client, local ? undefined : { base, node, rows })
+  const data = result?.data
+  const symbols = rows.map((r) => ({
+    ...r,
+    unit: data?.quantities[r.name]?.unit,
+    si: data?.quantities[r.name]?.value,
+  }))
+  function update(next: Parameter[]) {
+    if (next.length > 64) {
+      warn('The current limit is 64 parameters.')
+      return
+    }
+    warn('')
+    set(next)
+  }
+  function cell(i: number, col: (typeof columns)[number], v: string) {
+    update(rows.map((r, j) => (j === i ? { ...r, [col]: v } : r)))
+  }
+  function swap(i: number, j: number) {
+    const next = [...rows]
+    ;[next[i], next[j]] = [next[j], next[i]]
+    update(next)
+  }
+  function paste(raw: string, start: number, c: number) {
+    if (raw.length > 65536 || raw.split('\n').length > 65) return warn('Paste up to 64 rows.')
+    const next = structuredClone(rows)
+    for (const [j, line] of raw.replace(/\r/g, '').replace(/\n+$/, '').split('\n').entries()) {
+      const parts = line.split('\t')
+      if (parts.length + c > 3) {
+        warn('Paste up to three columns in name, expression, description order.')
+        return
+      }
+      const row = (next[start + j] ??= blank())
+      parts.forEach((s, k) => (row[columns[k + c]] = s.trim()))
+    }
+    update(next)
+  }
+  function expert() {
+    if (text!.length > 65536 || text!.split('\n').length > 65) return warn('Enter up to 64 rows.')
+    const next: Parameter[] = []
+    for (const line of text!.split('\n').filter((l) => l.trim())) {
+      const match = line.match(/^\s*(\w+)\s*=\s*(.+?)\s*$/)
+      if (!match) {
+        warn('Use name = expression on each line.')
+        return
+      }
+      const [, name, expr] = match
+      next.push({ name, expr, descr: rows.find((r) => r.name === name)?.descr || '' })
+    }
+    update(next)
+    write(undefined)
+  }
+  const status = message || local || result?.error || problem
+  return (
+    <dialog
+      ref={dialog}
+      className="parameterSheet"
+      aria-label="Global parameters"
+      onCancel={(e) => {
+        e.preventDefault()
+        if (!busy) close()
+      }}
+    >
+      <header>
+        <div>
+          <h2>Global parameters</h2>
+          <span>Revision {base} · Evaluate in SI · Ctrl Space for symbols</span>
+        </div>
+        <button aria-label="Close parameter editor" disabled={busy} onClick={close}>
+          <X />
+        </button>
+      </header>
+      <fieldset disabled={busy}>
+        <div className="row">
+          <button
+            onClick={() => {
+              update([...rows, blank()])
+              requestAnimationFrame(() => document.getElementById('p-name-' + rows.length)?.focus())
+            }}
+            disabled={rows.length >= 64 || text !== undefined}
+          >
+            <Plus />
+            Add row
+          </button>
+          <button
+            aria-pressed={text !== undefined}
+            onClick={() =>
+              write(text === undefined ? rows.map((r) => r.name + ' = ' + r.expr).join('\n') : undefined)
+            }
+          >
+            Text entry
+          </button>
+          <span className="spacer" />
+          <button
+            onClick={() => document.getElementById('import-params')?.click()}
+            disabled={text !== undefined}
+          >
+            <FileUp />
+            Import JSON
+          </button>
+          <input
+            hidden
+            type="file"
+            id="import-params"
+            accept=".json"
+            onChange={async (e) => {
+              const file = e.target.files?.[0]
+              e.target.value = ''
+              if (!file) return
+              try {
+                if (file.size > 65536) throw Error()
+                const data = JSON.parse(await file.text())
+                if (
+                  !Array.isArray(data) ||
+                  !data.every(
+                    (r) =>
+                      r &&
+                      typeof r.name === 'string' &&
+                      typeof r.expr === 'string' &&
+                      (r.descr === undefined || typeof r.descr === 'string') &&
+                      Object.keys(r).every((k) => ['name', 'expr', 'descr'].includes(k)),
+                  )
+                )
+                  throw Error()
+                update(data)
+              } catch {
+                warn('Expected a JSON array of parameter rows up to 64 KiB.')
+              }
+            }}
+          />
+          <button
+            disabled={text !== undefined}
+            onClick={() =>
+              download(
+                new Blob([JSON.stringify(rows, null, 2)], { type: 'application/json' }),
+                'parameters.json',
+              )
+            }
+          >
+            <Download />
+            Export draft
+          </button>
+        </div>
+        {text !== undefined ? (
+          <>
+            <textarea
+              rows={9}
+              aria-label="Parameters"
+              value={text}
+              onChange={(e) => write(e.target.value)}
+              placeholder="width = 20[mm]"
+            />
+            <button onClick={expert}>Use in table</button>
+          </>
+        ) : (
+          <div
+            className="paramGrid"
+            onKeyDown={(e) => {
+              if (
+                !(e.target instanceof HTMLInputElement) ||
+                !['ArrowDown', 'ArrowUp', 'Enter'].includes(e.key)
+              )
+                return
+              e.preventDefault()
+              const [, col, i] = e.target.id.split('-')
+              const next = Number(i) + (e.key === 'ArrowUp' || e.shiftKey ? -1 : 1)
+              if (next === rows.length && e.key === 'Enter') update([...rows, blank()])
+              requestAnimationFrame(() => document.getElementById('p-' + col + '-' + next)?.focus())
+            }}
+            onPaste={(e) => {
+              const plain = e.clipboardData.getData('text/plain')
+              if (!(e.target instanceof HTMLInputElement) || !/[\t\n]/.test(plain)) return
+              e.preventDefault()
+              const [, col, i] = e.target.id.split('-')
+              paste(
+                plain,
+                Number(i),
+                columns.findIndex((x) => x === col),
+              )
+            }}
+          >
+            <table>
+              <thead>
+                <tr>
+                  {['Name', 'Expression', 'Value', 'Unit', 'Description', ''].map((t) => (
+                    <th key={t}>{t}</th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map((r, i) => {
+                  const q = data?.quantities[r.name],
+                    err = data?.issues[r.name]
+                  return (
+                    <tr key={i}>
+                      <td>
+                        <input
+                          aria-label={'Name ' + (i + 1)}
+                          id={'p-name-' + i}
+                          value={r.name}
+                          maxLength={32}
+                          onChange={(e) => cell(i, 'name', e.target.value)}
+                        />
+                      </td>
+                      <td>
+                        <Expression
+                          id={'p-expr-' + i}
+                          label={'Expression ' + (i + 1)}
+                          value={r.expr}
+                          change={(v) => cell(i, 'expr', v)}
+                          symbols={symbols.filter((x) => x.name !== r.name)}
+                          error={typeof err === 'string' ? err : undefined}
+                        />
+                      </td>
+                      <td title={q ? String(q.value) : ''}>
+                        {q && typeof q.value === 'number' ? Number(q.value.toPrecision(9)) : '—'}
+                      </td>
+                      <td>{q?.unit}</td>
+                      <td>
+                        <input
+                          aria-label={'Description ' + (i + 1)}
+                          id={'p-descr-' + i}
+                          value={r.descr || ''}
+                          maxLength={256}
+                          onChange={(e) => cell(i, 'descr', e.target.value)}
+                        />
+                      </td>
+                      <td>
+                        {[-1, 1, 0].map((d) => (
+                          <button
+                            key={d}
+                            aria-label={(d < 0 ? 'Move up ' : d ? 'Move down ' : 'Remove row ') + (i + 1)}
+                            disabled={i + d < 0 || i + d >= rows.length}
+                            onClick={() => (d ? swap(i, i + d) : update(rows.filter((_, j) => j !== i)))}
+                          >
+                            {d < 0 ? <ArrowUp /> : d ? <ArrowDown /> : <Trash2 />}
+                          </button>
+                        ))}
+                      </td>
+                    </tr>
+                  )
+                })}
+              </tbody>
+            </table>
+            {!rows.length && <p>Add a row or paste definitions in Text entry.</p>}
+          </div>
+        )}
+        <div className="row sheetActions">
+          <span className={status ? 'invalid' : ''} role="status">
+            {status || 'Paste tab-separated columns · Enter moves down'}
+          </span>
+          <span className="spacer" />
+          <button
+            onClick={() => {
+              write(undefined)
+              update(saved.map(({ name, expr, descr }) => ({ name, expr, descr })))
+            }}
+          >
+            Reset
+          </button>
+          <button
+            className="primary"
+            disabled={
+              !data ||
+              !!local ||
+              text !== undefined ||
+              !!result?.error ||
+              !!Object.keys(data?.issues || {}).length
+            }
+            onClick={apply}
+          >
+            Apply parameters
+          </button>
+        </div>
+      </fieldset>
+    </dialog>
+  )
+}

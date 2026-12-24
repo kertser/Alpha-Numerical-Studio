@@ -2,19 +2,37 @@ import { useEffect, useRef, useState } from 'react'
 import {
   Box,
   Boxes,
-  Layers,
+  ChevronDown,
+  ChevronRight,
+  Pencil,
+  ArrowUp,
+  ArrowDown,
+  Copy,
+  Trash2,
+  Power,
+  Eye,
+  Focus,
+  History,
+  CircleHelp,
+  Download,
+  Network,
+  Check,
+  X,
+  PanelLeft,
   Plus,
   Undo2,
   Hammer,
   Search,
   RefreshCw,
   Square,
-  Folder,
+  FileInput,
   MousePointer2,
   SquareFunction,
 } from 'lucide-react'
 import type {
   Change,
+  Parameter,
+  CadNode,
   Fields,
   NamedSelection,
   Upload,
@@ -22,13 +40,23 @@ import type {
   CadBuild as Build,
   CadLibrary as Library,
 } from '../../experiments/p2/contracts'
-import { download, explain, type Client } from './api'
+import { download, type Client } from './api'
 import { Brand } from './Studio'
 import { Dock } from './Dock'
 import { initialStyle, Viewport } from './Viewport'
 import { editLayout, labels, restore, show, travel, type Layout, type Panel, type Journal } from './layout'
 import { combine, collectGroups, parseIds, type Intent } from './selection'
-import type { Camera, Style } from './scene'
+import type { Camera, Style, Gesture } from './scene'
+import { Parameters, Expression, useQuantities, feedback } from './Expressions'
+import {
+  ModelTree,
+  Palette,
+  CommandMenu,
+  ActionButton,
+  features,
+  type Action,
+  type Popup,
+} from './CadCommands'
 import './cad.css'
 
 type Level = NamedSelection['level']
@@ -39,7 +67,7 @@ const format = (n: number) => Number(n.toPrecision(8)).toString()
 const numbers = (xs: number[]) => xs.map(format).join('  ·  ')
 const now = () => new Date().toLocaleTimeString()
 
-async function upload(client: Client, base: number, file: File) {
+async function upload(client: Client, base: number, file: File, progress: (percent: number) => void) {
   const format = file.name.split('.').pop()?.toLowerCase() as Upload['format']
   if (!['step', 'stp', 'igs', 'iges', 'brep'].includes(format) || !file.size || file.size > 2 * 1024 * 1024)
     throw Error('Choose a nonempty STEP, IGES or BREP file up to 2 MiB.')
@@ -58,6 +86,7 @@ async function upload(client: Client, base: number, file: File) {
       chunk,
       final: offset + 32768 >= file.size,
     })
+    progress(Math.round((100 * Math.min(offset + 32768, file.size)) / file.size))
     if (response.name === checksum + '.' + format) return response.name
   }
   throw Error('Asset integrity check failed')
@@ -88,12 +117,21 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
   const [error, fail] = useState(''),
     [logs, log] = useState<string[]>([]),
     [busy, wait] = useState(false),
+    [transfer, progress] = useState<number>(),
     [attempt, working] = useState('')
   const [kind, insert] = useState(''),
     [search, filter] = useState(''),
     [lib, describe] = useState<Library>()
   const [drafts, draft] = useState<Record<string, Fields>>({}),
-    [paramText, write] = useState<string>(),
+    [rows, write] = useState<Parameter[]>(),
+    [sheet, showSheet] = useState(false),
+    [paramError, report] = useState(''),
+    [popup, menu] = useState<Popup>(),
+    [catalog, list] = useState<Library>(),
+    [role, arm] = useState(''),
+    [replacement, replace] = useState(''),
+    [auto, automatic] = useState(() => bookPreference().automatic === true),
+    [folded, collapse] = useState<string[]>(() => bookPreference().folded || []),
     [name, rename] = useState('')
   const [scene, display] = useState<Build>(),
     [style, setStyle] = useState<Style>(initialStyle),
@@ -106,6 +144,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
     [setName, title] = useState(''),
     [history, review] = useState<CadSnapshot>()
   const epoch = useRef(0),
+    viewCommand = useRef<((g: Gesture) => boolean) | null>(null),
     camera = useRef<Camera | undefined>(undefined),
     latest = useRef(initial.revision),
     create = useRef<HTMLInputElement>(null)
@@ -120,6 +159,12 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
       n.kind === 'geometry' &&
       n.component === (node.component || snap.nodes.find((x) => x.kind === 'component')?.node),
   )
+  function bookPreference(): { automatic?: boolean; folded?: string[] } {
+    const prefs = (journal.book as { cad?: { automatic?: boolean; folded?: string[] } }).cad
+    return prefs && Array.isArray(prefs.folded) && prefs.folded.every((id) => typeof id === 'string')
+      ? prefs
+      : {}
+  }
   const key = node.node + '/' + kind,
     fields = drafts[key] || {}
   const live = scene?.revision === base
@@ -136,9 +181,44 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
     log((a) => [now() + ' · ' + text, ...a.slice(0, 39)])
   }
   function issue(e: unknown) {
-    const text = explain(e)
+    const text = feedback(e)
     fail(text)
     note(text)
+  }
+  useEffect(() => {
+    if (!error) return
+    const h = setTimeout(() => fail(''), 6000)
+    return () => clearTimeout(h)
+  }, [error])
+  function parameterRows() {
+    return snap.parameters.map(({ name, expr, descr }) => ({ name, expr, descr: descr || '' }))
+  }
+  function openSheet(name?: string) {
+    const current = rows ?? parameterRows()
+    if (name && current.length >= 64) return issue('The current limit is 64 parameters.')
+    write(
+      name
+        ? [...current, { name, expr: '', descr: '' }]
+        : current.length
+          ? current
+          : [{ name: '', expr: '', descr: '' }],
+    )
+    report('')
+    showSheet(true)
+  }
+  function disarm() {
+    if (role) epoch.current++
+    arm('')
+    replace('')
+  }
+  function reveal(id: string, nodes = snap.nodes) {
+    const ancestors: string[] = []
+    let a = nodes.find((n) => n.node === id)
+    while (a?.parent) {
+      ancestors.push(a.parent)
+      a = nodes.find((n) => n.node === a?.parent)
+    }
+    collapse((old) => old.filter((x) => !ancestors.includes(x) && nodes.some((n) => n.node === x)))
   }
   function change(fn: (l: Layout) => void, gesture?: symbol | false) {
     update((prev) => {
@@ -152,6 +232,12 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
     if (layout.max !== p) change((l) => show(l, p), false)
   }
   function go(id: string) {
+    disarm()
+    reveal(id)
+    if (byId(id)?.kind === 'params') {
+      openSheet()
+      return
+    }
     if (id !== focus || kind) describe(undefined)
     select(id)
     insert('')
@@ -184,12 +270,16 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
     }
   }, [key, base, choiceKey, busy])
   useEffect(() => {
-    const id = setTimeout(() => client.save(undefined, JSON.stringify(book)).catch(issue), 400)
+    const id = setTimeout(
+      () =>
+        client.save(undefined, JSON.stringify({ ...book, cad: { folded, automatic: auto } })).catch(issue),
+      400,
+    )
     return () => clearTimeout(id)
-  }, [book])
+  }, [book, folded, auto])
   async function refresh(next?: string, committed = false) {
     const s = await client.query<CadSnapshot>({ op: 'snapshot' })
-    if (s.revision !== base && !committed && (Object.keys(drafts).length || paramText !== undefined)) {
+    if (s.revision !== base && !committed && (Object.keys(drafts).length || rows !== undefined)) {
       if (!window.confirm('Revision changed. Discard unapplied fields and reload the latest revision?'))
         return
       draft({})
@@ -199,13 +289,16 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
     setSnap(s)
     review(undefined)
     const current = s.nodes.find((n) => n.node === (next || node.node)) || s.nodes[0]
-    go(current.node)
+    if (current.kind !== 'params' && !sheet) go(current.node)
+    reveal(current.node, s.nodes)
     epoch.current++
+    return s
   }
   async function commit(change?: Change) {
     if (busy) return
     wait(true)
     fail('')
+    report('')
     try {
       const start = performance.now()
       let next: string | undefined
@@ -220,14 +313,40 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
         })
         next = result.focus
       } else await client.query({ op: 'undo', base, key: uid() })
-      if (change?.op === 'parameters') write(undefined)
+      if (change?.op === 'parameters') {
+        write(undefined)
+        showSheet(false)
+        next = node.node
+      }
       if (change?.op === 'insert' || change?.op === 'configure')
         draft((prev) => {
           const d = { ...prev }
           delete d[key]
           return d
         })
-      await refresh(next, true)
+      const updated = await refresh(next, true)
+      if (
+        auto &&
+        updated &&
+        !attempt &&
+        change &&
+        !['selection', 'rename', 'forget', 'component'].includes(change.op)
+      ) {
+        const feature = updated.nodes.find((n) => n.node === next)
+        const container = updated.nodes.find((n) => n.node === feature?.parent)
+        const target =
+          feature?.editable && feature.enabled && container?.kind === 'geom.workplane'
+            ? feature
+            : updated.nodes.find(
+                (n) => n.kind === 'geometry' && n.component === (feature?.component || geom?.component),
+              )
+        if (
+          target &&
+          (target.editable ||
+            updated.nodes.some((n) => n.parent === target.node && n.enabled && n.editable))
+        )
+          void build(target.node, updated.revision)
+      }
       note(
         (change?.op || 'Compensating revision') +
           ' · r' +
@@ -237,19 +356,27 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
           ' ms',
       )
     } catch (e) {
-      issue(e)
+      if ((e as { error?: string })?.error === 'no-change') {
+        if (change?.op === 'configure') draft((old) => ({ ...old, [key]: {} }))
+        if (sheet) {
+          showSheet(false)
+          write(undefined)
+        }
+      } else if (sheet) report(feedback(e))
+      else issue(e)
     } finally {
       wait(false)
     }
   }
-  async function build(target?: string) {
+  async function build(target?: string, revision = base, operand = false) {
     if (!target || attempt || busy) return
+    if (!operand) disarm()
     const start = performance.now(),
       id = uid()
     working(id)
     fail('')
     try {
-      const b = await client.query<Build>({ op: 'construct', base, target, attempt: id })
+      const b = await client.query<Build>({ op: 'construct', base: revision, target, attempt: id })
       if (latest.current !== b.revision) return
       if (scene?.local !== b.local || scene?.component !== b.component || scene.dimension !== b.dimension)
         camera.current = undefined
@@ -257,12 +384,12 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
       pick([])
       hide([])
       candidates([])
-      setLevel(b.dimension === 2 ? 'domain' : 'boundary')
+      setLevel(operand ? 'object' : b.dimension === 2 ? 'domain' : 'boundary')
       display(b)
-      activate('data')
+      if (!operand) activate('data')
       note(
         'r' +
-          base +
+          revision +
           ' · ' +
           (b.final ? 'Final union' : byId(target)?.label) +
           ' · ' +
@@ -270,13 +397,14 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
           ' ms',
       )
     } catch (e) {
-      issue(e)
+      if (latest.current === revision) issue(e)
     } finally {
       working('')
     }
   }
   function set(level: Level, ids: number[] = []) {
     epoch.current++
+    if (level !== 'object') disarm()
     setLevel(level)
     pick(ids)
     candidates([])
@@ -290,6 +418,20 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
   }
   function hit(ids: number[], intent: Intent, box: boolean, window: boolean) {
     const matched = resolveHits(ids, window)
+    if (role) {
+      if (busy) return
+      if (!readyOperands || level !== 'object') return issue('Build inputs before picking operands.')
+      if (!matched.length) return
+      if (!box && matched.length !== 1)
+        return issue('Multiple objects share this hit. Choose an entry in the tree.')
+      const refs = matched.map((n) => scene!.entities.object[n - 1].owners)
+      if (refs.some((x) => x.length !== 1)) return issue('Unresolved object. Choose an entry in the tree.')
+      assign(
+        role,
+        refs.map((a) => a[0]),
+      )
+      return
+    }
     candidates(box ? [] : matched)
     pick((prev) => combine(prev, box ? matched : matched.slice(0, 1), intent))
   }
@@ -297,24 +439,25 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
     if (live && hits.length) pick([hits[(hits.indexOf(picked.at(-1)!) + 1) % hits.length]])
   }
   function startInsert(k: string) {
+    fail('')
+    disarm()
     if (kind !== k) describe(undefined)
     insert(k)
     filter('')
   }
   function find() {
-    if (node.kind !== 'geometry' && node.kind !== 'geom.workplane' && geom)
-      go(parent?.kind === 'geom.workplane' ? parent.node : geom.node)
-    else {
-      startInsert('')
-      activate('inspect')
-    }
-    setTimeout(() => create.current?.focus(), 80)
+    menu({ title: 'Commands & features', x: innerWidth / 2 - 245, y: 80, search: true })
   }
   useEffect(() => {
     function keys(e: KeyboardEvent) {
+      if (sheet || popup || e.defaultPrevented) return
+      if (e.key === 'Escape' && role) {
+        disarm()
+        return
+      }
       if (e.key === 'F7' || e.key === 'F8') {
         e.preventDefault()
-        build(e.key === 'F7' && node.editable ? node.node : geom?.node)
+        invoke(e.key === 'F7' ? 'selected' : 'all')
       }
       if ((e.ctrlKey || e.metaKey) && e.key === 'k') {
         e.preventDefault()
@@ -326,13 +469,12 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
         !(e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement)
       ) {
         e.preventDefault()
-        if (base > 1) commit()
+        invoke('undo')
       }
     }
     window.addEventListener('keydown', keys)
     return () => window.removeEventListener('keydown', keys)
   })
-  const params = paramText ?? snap.parameters.map((p) => p.name + ' = ' + p.expr).join('\n')
   const actual = kind || node.kind
   const needSupport = lib?.fields.some((p) => p.key === 'points' || p.key === 'face' || p.key === 'edges')
   const previous = (kind ? node : parent)?.node
@@ -350,8 +492,68 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
     (scene.local ? previous === byId(scene.target)?.parent : previous === geom?.node)
       ? items.find((i) => i.number === picked[0])
       : undefined
+  const exprs = Object.fromEntries(
+    (lib?.fields || [])
+      .filter((p) => p.editor === 'expr')
+      .map((p) => [p.key, String(fields[p.key] ?? p.value)])
+      .filter(([, v]) => v !== ''),
+  )
+  const evaluation = useQuantities(
+    client,
+    Object.keys(exprs).length && !busy
+      ? { base, node: node.node, kind: kind || null, choices, expressions: exprs }
+      : undefined,
+  )
+  const problem = evaluation?.error
+  const evalErrors = evaluation?.data?.issues
+  const boolean = ['geom.difference', 'geom.union', 'geom.intersection'].includes(actual)
+  const readyOperands =
+    live && !!scene && scene.target === prev?.node && scene.component === geom?.component
+  function operands(k: string): string[] {
+    return (fields[k] ?? lib?.fields.find((p) => p.key === k)?.value ?? []) as string[]
+  }
+  function assign(k: string, refs: string[]) {
+    if (busy || lib?.revision !== base) return
+    const valid = lib?.fields.find((p) => p.key === k)?.choices || []
+    if (refs.some((id) => !valid.some((o) => o.id === id)))
+      return issue('This object is unavailable in the current sequence.')
+    if (
+      actual === 'geom.difference' &&
+      refs.some((id) => operands(k === 'input' ? 'tools' : 'input').includes(id))
+    )
+      return issue('Remove the object from the other group before reassigning it.')
+    if (replacement && (role !== k || refs.length !== 1))
+      return issue('Choose one replacement in the active group.')
+    if (replacement && refs[0] !== replacement && operands(k).includes(refs[0]))
+      return issue('This object is already in the group.')
+    const current = operands(k)
+    const next = replacement ? current.map((v) => (v === replacement ? refs[0] : v)) : [...current, ...refs]
+    edit(k, [...new Set(next)])
+    replace('')
+  }
+  function beginPick(k: string, old = '') {
+    set('object')
+    depth(false)
+    arm(k)
+    replace(old)
+    activate('view')
+    if (!readyOperands && prev) void build(prev.node, base, true)
+  }
+  const marks = new Map<string, string>()
+  if (boolean)
+    for (const id of operands('input')) marks.set(id, actual === 'geom.difference' ? 'Base' : 'Input')
+  if (actual === 'geom.difference') for (const id of operands('tools')) marks.set(id, 'Tool')
+  function facesFor(ids: string[]) {
+    if (!scene) return []
+    return viewIds(
+      scene,
+      'object',
+      scene.entities.object.filter((o) => o.owners.some((id) => ids.includes(id))).map((o) => o.number),
+    )
+  }
+  const preview = boolean && readyOperands && level === 'object' && (!!role || !!marks.size)
   function saveFeature() {
-    if (!lib) return
+    if (!lib || lib.revision !== base || problem || Object.keys(evalErrors || {}).length) return
     const values = Object.fromEntries(lib.fields.map((p) => [p.key, fields[p.key] ?? p.value]))
     const support = needSupport ? scene?.build : null
     commit(
@@ -381,58 +583,333 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
       </div>
     </div>
   )
+  const param = snap.nodes.find((n) => n.kind === 'params')!
+  const subject = byId(popup?.context || '') || node
+  const container =
+    popup?.context && !subject.component
+      ? undefined
+      : subject.kind === 'geom.workplane' || subject.kind === 'geometry'
+        ? subject
+        : snap.nodes.find((n) => n.node === subject.parent && n.kind === 'geom.workplane') ||
+          snap.nodes.find((n) => n.kind === 'geometry' && n.component === subject.component) ||
+          geom
+  const targetGeom =
+    snap.nodes.find((n) => n.kind === 'geometry' && n.component === subject.component) || geom
+  const needMenu =
+    !!popup &&
+    !!container &&
+    (popup.search || !!popup.context || popup.group === 'Geometry' || popup.group === 'Project')
+  useEffect(() => {
+    if (!needMenu || !container) return
+    let ok = true
+    client
+      .query<Library>({ op: 'library', node: container.node, base })
+      .then((r) => {
+        if (ok) list(r)
+      })
+      .catch((e) => {
+        if (ok) issue(e)
+      })
+    return () => {
+      ok = false
+    }
+  }, [needMenu, container?.node, base])
+  const creation =
+    catalog?.node === container?.node && catalog?.revision === base && container
+      ? features(catalog.kinds, (k) => {
+          go(container.node)
+          startInsert(k)
+        })
+      : []
+  function fold(n: CadNode, closed: boolean, branch = false) {
+    const ids = new Set([n.node])
+    if (branch)
+      for (const child of snap.nodes) if (child.parent && ids.has(child.parent)) ids.add(child.node)
+    collapse((old) => (closed ? [...new Set([...old, ...ids])] : old.filter((i) => !ids.has(i))))
+  }
+  function focusField(id: string) {
+    go(subject.node)
+    requestAnimationFrame(() => {
+      const el = document.getElementById(id)
+      if (el instanceof HTMLDetailsElement) {
+        el.open = true
+        el.querySelector('input')?.focus()
+      } else el?.focus()
+    })
+  }
+  function viewAction(gesture: Gesture) {
+    activate('view')
+    requestAnimationFrame(() => {
+      if (!viewCommand.current?.(gesture)) issue('Wait for the geometry view to finish loading.')
+    })
+  }
+  const actions: Action[] = [
+    {
+      id: 'refresh',
+      title: 'Refresh',
+      group: 'Project',
+      Icon: RefreshCw,
+      off: busy,
+      run: () => refresh().catch(issue),
+    },
+    {
+      id: 'image',
+      title: 'Export viewport PNG',
+      group: 'Project',
+      Icon: Download,
+      off: !scene,
+      run: () => viewAction({ snapshot: true }),
+    },
+    {
+      id: 'saved',
+      title: 'Save & reopen guide',
+      group: 'Project',
+      Icon: Check,
+      run: () => activate('help'),
+    },
+    {
+      id: 'history',
+      title: 'Saved revisions',
+      group: 'Project',
+      Icon: History,
+      run: () => activate('history'),
+    },
+    {
+      id: 'paramfile',
+      title: 'Import or export parameters',
+      group: 'Project',
+      Icon: FileInput,
+      run: () => openSheet(),
+    },
+    {
+      id: 'undo',
+      title: 'Undo',
+      group: 'Edit',
+      Icon: Undo2,
+      off: base === 1 || busy,
+      run: () => commit(),
+      hint: 'Ctrl Z',
+    },
+    {
+      id: 'edit',
+      title: 'Edit ' + subject.label,
+      group: 'Edit',
+      Icon: Pencil,
+      run: () => go(subject.node),
+    },
+    { id: 'rename', title: 'Rename', group: 'Edit', Icon: Pencil, run: () => focusField('renameFeature') },
+    {
+      id: 'uses',
+      title: 'Inspect dependencies',
+      group: 'Edit',
+      Icon: Network,
+      run: () => focusField('usesFeature'),
+    },
+    {
+      id: 'component',
+      title: 'Component',
+      group: 'Geometry',
+      Icon: Plus,
+      run: () => go(snap.nodes[0].node),
+    },
+    { id: 'params', title: 'Parameters', group: 'Geometry', Icon: SquareFunction, run: () => openSheet() },
+    {
+      id: 'geometry',
+      title: 'Geometry',
+      group: 'Geometry',
+      Icon: Boxes,
+      off: !targetGeom,
+      run: () => targetGeom && go(targetGeom.node),
+    },
+    {
+      id: 'selected',
+      title: 'Build selected · F7',
+      group: 'Geometry',
+      Icon: Hammer,
+      off: !subject.editable || !subject.enabled || !!attempt || busy,
+      run: () => build(subject.node),
+    },
+    {
+      id: 'all',
+      title: 'Build all · F8',
+      group: 'Geometry',
+      Icon: Box,
+      off: !targetGeom || !!attempt || busy,
+      run: () => build(targetGeom?.node),
+    },
+    {
+      id: 'cancel',
+      title: 'Cancel build',
+      group: 'Geometry',
+      Icon: Square,
+      off: !attempt,
+      run: () => client.query({ op: 'cancel-build', attempt }).catch(issue),
+    },
+    {
+      id: 'selection',
+      title: 'Selection · ' + picked.length,
+      group: 'View',
+      Icon: MousePointer2,
+      run: () => activate('jobs'),
+    },
+    { id: 'measure', title: 'Measurements', group: 'View', Icon: Focus, run: () => activate('data') },
+    {
+      id: 'fit',
+      title: 'Fit geometry',
+      group: 'View',
+      Icon: Focus,
+      off: !scene,
+      run: () => viewAction({ orient: 'Fit' }),
+    },
+    {
+      id: 'edges',
+      title: style.edges ? 'Hide edges' : 'Show edges',
+      group: 'View',
+      Icon: Eye,
+      off: !scene,
+      run: () => setStyle({ ...style, edges: !style.edges }),
+    },
+    {
+      id: 'show',
+      title: 'Show all objects',
+      group: 'View',
+      Icon: Eye,
+      off: !scene,
+      run: () => {
+        hide([])
+        setStyle({ ...style, visible: true })
+      },
+    },
+    {
+      id: 'reference',
+      title: 'CAD reference & shortcuts',
+      group: 'Help',
+      Icon: CircleHelp,
+      run: () => activate('help'),
+    },
+    { id: 'log', title: 'Diagnostics', group: 'Help', Icon: PanelLeft, run: () => activate('messages') },
+  ]
+  if (subject.editable)
+    for (const op of [
+      'earlier',
+      'later',
+      'duplicate',
+      subject.enabled ? 'disable' : 'enable',
+      'delete',
+    ] as const) {
+      actions.push({
+        id: op,
+        group: 'Sequence',
+        title: op[0].toUpperCase() + op.slice(1),
+        Icon: {
+          earlier: ArrowUp,
+          later: ArrowDown,
+          duplicate: Copy,
+          enable: Power,
+          disable: Power,
+          delete: Trash2,
+        }[op],
+        off: busy,
+        run: () => {
+          if (op !== 'delete' || confirm('Delete ' + subject.label + ' and its children?'))
+            void commit({ op, node: subject.node })
+        },
+      })
+    }
+  if (snap.nodes.some((n) => n.parent === subject.node))
+    for (const closed of [false, true]) {
+      actions.push({
+        id: closed ? 'collapse' : 'expand',
+        title: closed ? 'Collapse branch' : 'Expand branch',
+        Icon: closed ? ChevronRight : ChevronDown,
+        group: 'View',
+        run: () => fold(subject, closed, true),
+      })
+    }
+  const visibleFaces = live ? facesFor([subject.node]) : []
+  if (visibleFaces.length && scene) {
+    actions.push({
+      id: 'hide',
+      title: 'Hide object',
+      group: 'View',
+      Icon: Eye,
+      run: () => {
+        hide([...new Set([...hidden, ...visibleFaces])])
+        set(level)
+      },
+    })
+    actions.push({
+      id: 'isolate',
+      title: 'Isolate object',
+      group: 'View',
+      Icon: Focus,
+      run: () => {
+        hide(scene.entities[surface].filter((x) => !visibleFaces.includes(x.number)).map((x) => x.number))
+        set(level)
+      },
+    })
+  }
+  if (subject.kind === 'geom.import')
+    actions.push({
+      id: 'original',
+      title: 'Download original CAD',
+      group: 'Project',
+      Icon: Download,
+      run: async () => {
+        try {
+          const saved = await client.query<Library>({ op: 'library', base, node: subject.node })
+          const asset = saved.fields.find((f) => f.key === 'file')?.value
+          if (typeof asset !== 'string' || !asset) return issue('This feature has no committed asset.')
+          download(await client.originalCad(base, subject.node), asset)
+        } catch (e) {
+          issue(e)
+        }
+      },
+    })
+  const menuActions = [...actions, ...creation].filter((a) => {
+    if (subject.kind === 'params' && ['rename', 'uses'].includes(a.id)) return false
+    if (popup?.context && !subject.component && ['selected', 'all', 'show'].includes(a.id)) return false
+    if (a.id === 'cancel' && !attempt) return false
+    if (popup?.search) return true
+    if (popup?.context)
+      return (
+        ['Edit', 'Sequence'].includes(a.group) ||
+        [
+          'expand',
+          'collapse',
+          'original',
+          'hide',
+          'isolate',
+          'show',
+          'selected',
+          'all',
+          'cancel',
+          'params',
+        ].includes(a.id) ||
+        (subject.kind === 'root' && a.id === 'component') ||
+        a.id.startsWith('geom.')
+      )
+    return (
+      a.group === popup?.group ||
+      (popup?.group === 'Geometry' && a.id.startsWith('geom.')) ||
+      (popup?.group === 'Edit' && a.group === 'Sequence') ||
+      (popup?.group === 'Project' && a.id === 'geom.import')
+    )
+  })
+  function invoke(id: string) {
+    const a = actions.find((v) => v.id === id)
+    if (a && !a.off) a.run()
+  }
   const tree = (
-    <div className="cadTree">
-      {snap.nodes
-        .filter(
-          (n) =>
-            ![
-              'results',
-              'results.datasets',
-              'results.derived',
-              'results.tables',
-              'results.export',
-              'definitions',
-              'materials',
-              'mesh',
-            ].includes(n.kind),
-        )
-        .map((n) => {
-          let d = 0,
-            a = n
-          while (a.parent) {
-            a = byId(a.parent)!
-            d++
-          }
-          const Icon =
-            n.kind === 'geometry'
-              ? Boxes
-              : n.kind === 'params'
-                ? SquareFunction
-                : n.kind === 'geom.workplane'
-                  ? Layers
-                  : n.editable
-                    ? Box
-                    : Folder
-          return (
-            <button
-              key={n.node}
-              data-tag={n.tag}
-              aria-pressed={n === node}
-              style={{ paddingLeft: 10 + d * 15 }}
-              onClick={() => go(n.node)}
-            >
-              <Icon />
-              <span>
-                {n.label}
-                {n.kind === 'component' ? ' · ' + n.dimension : ''}
-                {!n.enabled ? ' (off)' : ''}
-              </span>
-              <small>{n.tag}</small>
-            </button>
-          )
-        })}
-    </div>
+    <ModelTree
+      nodes={snap.nodes}
+      focus={focus}
+      folded={folded}
+      fold={fold}
+      marks={marks}
+      choose={(id) => (role ? assign(role, [id]) : go(id))}
+      menu={(id, x, y) => menu({ context: id, title: label(id), x, y })}
+    />
   )
   const inspect = (
     <div className="cadForm">
@@ -450,7 +927,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
       {node.kind === 'root' && blank}
       <div className="pad">
         {!kind && (
-          <details>
+          <details id="renameFeature">
             <summary>Rename · {node.label}</summary>
             <div className="row">
               <input
@@ -470,85 +947,28 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
         )}
         {!kind && node.editable && (
           <div className="row wrap cadActions">
-            {(
-              ['earlier', 'later', 'duplicate', node.enabled ? 'disable' : 'enable', 'delete'] as const
-            ).map((op) => (
-              <button
-                key={op}
-                disabled={busy}
-                onClick={() => {
-                  if (op !== 'delete' || confirm('Delete ' + node.label + ' and its children?'))
-                    commit({ op, node: node.node })
-                }}
-              >
-                {op}
-              </button>
-            ))}
+            {actions
+              .filter((a) => a.group === 'Sequence')
+              .map((a) => (
+                <ActionButton key={a.id} action={a} />
+              ))}
           </div>
         )}
-        {node.kind === 'params' && (
-          <>
-            <label>
-              Parameters · one name = expression per line
-              <textarea
-                rows={9}
-                aria-label="Parameters"
-                value={params}
-                onChange={(e) => write(e.target.value)}
-                placeholder={'span = 100[mm]\nwall = span/20'}
-              />
-            </label>
-            <button
-              className="primary"
-              disabled={busy}
-              onClick={() => {
-                try {
-                  const rows = params
-                    .split('\n')
-                    .filter((s) => s.trim())
-                    .map((s) => {
-                      const [name, expr, ...other] = s.split('=')
-                      if (!expr || other.length) throw Error('Use name = expression')
-                      return { name: name.trim(), expr: expr.trim() }
-                    })
-                  commit({ op: 'parameters', rows })
-                } catch (e) {
-                  issue(e)
-                }
-              }}
-            >
-              Apply parameters
-            </button>
-            {snap.parameters.map((p) => (
-              <p key={p.name}>
-                {p.name} = {format(p.si)} {p.unit} <small>{p.symbols.join(', ')}</small>
-              </p>
-            ))}
-          </>
-        )}
+        {node.kind === 'params' && <button onClick={() => openSheet()}>Edit parameters</button>}
         {!kind && !!lib?.kinds.length && (
           <>
             <div className="row">
               <Search />
               <input
                 ref={create}
-                aria-label="Find feature"
                 type="search"
+                aria-label="Find feature"
+                placeholder="Filter features"
                 value={search}
                 onChange={(e) => filter(e.target.value)}
-                placeholder="Find feature · Ctrl K"
               />
             </div>
-            <div className="cadPalette">
-              {lib.kinds
-                .filter((k) => (k.title + ' ' + k.kind).toLowerCase().includes(search.toLowerCase()))
-                .map((k) => (
-                  <button key={k.kind} data-kind={k.kind} onClick={() => startInsert(k.kind)}>
-                    <Plus />
-                    {k.title}
-                  </button>
-                ))}
-            </div>
+            <Palette actions={features(lib.kinds, startInsert)} search={search} />
           </>
         )}
         {kind && <button onClick={() => startInsert('')}>← Back to {node.label}</button>}
@@ -581,6 +1001,22 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
             </button>
           </div>
         )}
+        {problem && <p className="invalid">{problem}</p>}
+        {boolean && (
+          <div className="operandNote">
+            {role
+              ? replacement
+                ? 'Select a replacement.'
+                : 'Select objects in the view or tree.'
+              : 'Choose a group to pick operands.'}{' '}
+            {preview
+              ? 'Input preview · before operation'
+              : !readyOperands
+                ? 'Picking builds the input step.'
+                : ''}
+            {role && <button onClick={disarm}>Done picking</button>}
+          </div>
+        )}
         {lib && lib.fields.length > 0 && (
           <form
             onSubmit={(e) => {
@@ -588,141 +1024,223 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
               saveFeature()
             }}
           >
-            {lib.fields.map((p, i) => {
-              const value = fields[p.key] ?? p.value
-              return (
-                <div key={p.key} className="cadField" title={p.help}>
-                  {lib.fields[i - 1]?.section !== p.section && <h4>{p.section}</h4>}
-                  <label htmlFor={'cad-' + p.key}>
-                    {p.label}{' '}
-                    <small>{p.unit === 'LEN' ? geom?.unit : p.unit === 'deg' ? 'angle' : p.unit}</small>
-                  </label>
-                  {p.editor === 'objects' ? (
-                    <div className="cadObjects">
-                      {p.choices.length === 0 && <small>No available inputs in this sequence</small>}
-                      {p.choices.map(({ id, label: l }) => (
-                        <label key={id}>
-                          <input
-                            type="checkbox"
-                            checked={(value as string[]).includes(id)}
-                            onChange={(e) =>
-                              edit(
-                                p.key,
-                                e.target.checked
-                                  ? [...(value as string[]), id]
-                                  : (value as string[]).filter((t) => t !== id),
-                              )
-                            }
-                          />
-                          {l}
-                        </label>
-                      ))}
-                    </div>
-                  ) : p.editor === 'choice' ? (
-                    <select
-                      id={'cad-' + p.key}
-                      value={String(value)}
-                      onChange={(e) => edit(p.key, e.target.value)}
-                    >
-                      {p.choices.map(({ id, label: l }) => (
-                        <option key={id} value={id}>
-                          {l}
-                        </option>
-                      ))}
-                    </select>
-                  ) : p.editor === 'bool' ? (
-                    <input
-                      id={'cad-' + p.key}
-                      type="checkbox"
-                      checked={!!value}
-                      onChange={(e) => edit(p.key, e.target.checked)}
-                    />
-                  ) : p.editor === 'file' ? (
-                    <>
+            <fieldset className="cadInputs" disabled={busy || lib.revision !== base}>
+              {lib.fields.map((p, i) => {
+                const value = fields[p.key] ?? p.value
+                return (
+                  <div
+                    key={p.key}
+                    className={
+                      'cadField ' + (boolean && p.editor === 'objects' ? 'operandBox ' + p.key : '')
+                    }
+                    title={p.help}
+                  >
+                    {lib.fields[i - 1]?.section !== p.section && <h4>{p.section}</h4>}
+                    <label htmlFor={'cad-' + p.key}>
+                      {boolean && p.editor === 'objects'
+                        ? p.key === 'tools'
+                          ? 'Subtract · tools'
+                          : actual === 'geom.difference'
+                            ? 'Cut from · base objects'
+                            : 'Input objects'
+                        : p.label}{' '}
+                      <small>{p.unit === 'LEN' ? geom?.unit : p.unit === 'deg' ? 'angle' : p.unit}</small>
+                    </label>
+                    {p.editor === 'objects' ? (
+                      <div className="cadObjects">
+                        {boolean && (
+                          <>
+                            <button
+                              type="button"
+                              aria-pressed={role === p.key}
+                              disabled={!prev || !!attempt}
+                              onClick={() => beginPick(p.key)}
+                            >
+                              <MousePointer2 />
+                              Pick{' '}
+                              {p.key === 'tools'
+                                ? 'tools'
+                                : actual === 'geom.difference'
+                                  ? 'base'
+                                  : 'inputs'}
+                            </button>
+                            {operands(p.key).map((id) => (
+                              <div key={id} className="assigned">
+                                <b>{label(id)}</b>
+                                <button
+                                  type="button"
+                                  disabled={!!attempt}
+                                  onClick={() => beginPick(p.key, id)}
+                                >
+                                  {replacement === id ? 'Picking…' : 'Replace'}
+                                </button>
+                                <button
+                                  type="button"
+                                  aria-label={'Remove ' + label(id)}
+                                  onClick={() => {
+                                    edit(
+                                      p.key,
+                                      operands(p.key).filter((v) => v !== id),
+                                    )
+                                    replace('')
+                                  }}
+                                >
+                                  <X />
+                                </button>
+                              </div>
+                            ))}
+                          </>
+                        )}
+                        {p.choices.length === 0 && <small>No available inputs in this sequence</small>}
+                        {p.choices.map(({ id, label: l }) => (
+                          <label key={id}>
+                            <input
+                              type="checkbox"
+                              checked={(value as string[]).includes(id)}
+                              onChange={(e) =>
+                                boolean && e.target.checked
+                                  ? assign(p.key, [id])
+                                  : edit(
+                                      p.key,
+                                      e.target.checked
+                                        ? [...(value as string[]), id]
+                                        : (value as string[]).filter((t) => t !== id),
+                                    )
+                              }
+                            />
+                            {l}
+                          </label>
+                        ))}
+                      </div>
+                    ) : p.editor === 'choice' ? (
+                      <select
+                        id={'cad-' + p.key}
+                        value={String(value)}
+                        onChange={(e) => edit(p.key, e.target.value)}
+                      >
+                        {p.choices.map(({ id, label: l }) => (
+                          <option key={id} value={id}>
+                            {l}
+                          </option>
+                        ))}
+                      </select>
+                    ) : p.editor === 'bool' ? (
                       <input
                         id={'cad-' + p.key}
-                        type="file"
-                        accept=".step,.stp,.iges,.igs,.brep"
-                        onChange={async (e) => {
-                          const f = e.target.files?.[0]
-                          if (!f) return
-                          wait(true)
-                          try {
-                            edit(p.key, await upload(client, base, f))
-                          } catch (e) {
-                            issue(e)
-                          } finally {
-                            wait(false)
-                          }
+                        type="checkbox"
+                        checked={!!value}
+                        onChange={(e) => edit(p.key, e.target.checked)}
+                      />
+                    ) : p.editor === 'file' ? (
+                      <>
+                        <input
+                          id={'cad-' + p.key}
+                          type="file"
+                          accept=".step,.stp,.iges,.igs,.brep"
+                          onChange={async (e) => {
+                            const f = e.target.files?.[0]
+                            if (!f) return
+                            e.target.value = ''
+                            wait(true)
+                            progress(0)
+                            try {
+                              edit(p.key, await upload(client, base, f, progress))
+                            } catch (e) {
+                              issue(e)
+                            } finally {
+                              progress(undefined)
+                              wait(false)
+                            }
+                          }}
+                        />
+                        <small>{value}</small>
+                        {!kind && node.kind === 'geom.import' && value === p.value && (
+                          <button
+                            type="button"
+                            disabled={busy}
+                            onClick={() =>
+                              client
+                                .originalCad(base, node.node)
+                                .then((bytes) => download(bytes, String(value)))
+                                .catch(issue)
+                            }
+                          >
+                            Download original
+                          </button>
+                        )}
+                      </>
+                    ) : p.editor === 'expr' ? (
+                      <Expression
+                        id={'cad-' + p.key}
+                        label={p.label}
+                        value={String(value)}
+                        change={(v) => edit(p.key, v)}
+                        expected={p.dimension}
+                        symbols={snap.parameters}
+                        quantity={evaluation?.data?.quantities[p.key]}
+                        error={evalErrors?.[p.key]}
+                        define={(name) => {
+                          edit(p.key, String(value))
+                          openSheet(name)
                         }}
                       />
-                      <small>{value}</small>
-                      {!kind && node.kind === 'geom.import' && value === p.value && (
-                        <button
-                          type="button"
-                          disabled={busy}
-                          onClick={() =>
-                            client
-                              .originalCad(base, node.node)
-                              .then((bytes) => download(bytes, String(value)))
-                              .catch(issue)
-                          }
-                        >
-                          Download original
-                        </button>
-                      )}
-                    </>
-                  ) : (
-                    <input
-                      id={'cad-' + p.key}
-                      type={p.editor === 'int' ? 'number' : 'text'}
-                      value={String(value)}
-                      onChange={(e) =>
-                        edit(p.key, p.editor === 'int' ? Number(e.target.value) : e.target.value)
-                      }
-                    />
-                  )}
-                  {(p.key === 'points' || p.key === 'face' || p.key === 'edges') && (
-                    <button
-                      type="button"
-                      disabled={
-                        !live ||
-                        !picked.length ||
-                        (p.key === 'points'
-                          ? level !== 'point'
-                          : p.key === 'edges'
-                            ? level !== 'edge'
-                            : level !== 'boundary' || picked.length !== 1)
-                      }
-                      onClick={() => edit(p.key, p.key !== 'face' ? picked.join(' ') : picked[0])}
-                    >
-                      Use selected IDs
-                    </button>
-                  )}
-                </div>
-              )
-            })}
-            <div className="row cadApply">
-              <button
-                className="primary"
-                disabled={
-                  busy ||
-                  (needSupport &&
-                    !live &&
-                    !lib.fields.some((p) => p.key === 'edges' && !(fields.edges ?? p.value)))
-                }
-              >
-                {kind ? 'Add feature' : 'Apply changes'}
-              </button>
-              <button type="button" onClick={() => draft((prev) => ({ ...prev, [key]: {} }))}>
-                Reset
-              </button>
-            </div>
+                    ) : (
+                      <input
+                        id={'cad-' + p.key}
+                        type={p.editor === 'int' ? 'number' : 'text'}
+                        value={String(value)}
+                        onChange={(e) =>
+                          edit(p.key, p.editor === 'int' ? Number(e.target.value) : e.target.value)
+                        }
+                      />
+                    )}
+                    {(p.key === 'points' || p.key === 'face' || p.key === 'edges') && (
+                      <button
+                        type="button"
+                        disabled={
+                          !live ||
+                          !picked.length ||
+                          (p.key === 'points'
+                            ? level !== 'point'
+                            : p.key === 'edges'
+                              ? level !== 'edge'
+                              : level !== 'boundary' || picked.length !== 1)
+                        }
+                        onClick={() => edit(p.key, p.key !== 'face' ? picked.join(' ') : picked[0])}
+                      >
+                        Use selected IDs
+                      </button>
+                    )}
+                  </div>
+                )
+              })}
+              <div className="row cadApply">
+                <button
+                  className="primary"
+                  disabled={
+                    busy ||
+                    lib.revision !== base ||
+                    !!problem ||
+                    !!Object.keys(evalErrors || {}).length ||
+                    (needSupport &&
+                      !live &&
+                      !lib.fields.some((p) => p.key === 'edges' && !(fields.edges ?? p.value)))
+                  }
+                >
+                  {kind ? 'Add feature' : 'Apply changes'}
+                </button>
+                <button type="button" onClick={() => draft((prev) => ({ ...prev, [key]: {} }))}>
+                  Reset
+                </button>
+              </div>
+            </fieldset>
           </form>
         )}
         {!kind && (
           <>
-            <h4>Dependencies</h4>
+            <h4 id="usesFeature" tabIndex={-1}>
+              Dependencies
+            </h4>
             {links(node.uses)}
             {!node.uses.length && <small>No explicit inputs</small>}
             <h4>Used by</h4>
@@ -1018,7 +1536,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
         packet: scene.packet,
       }}
       current={base}
-      selected={visual}
+      selected={preview ? facesFor(operands('input')) : visual}
       epoch={epoch}
       onScene={() => {}}
       onPick={() => {}}
@@ -1028,10 +1546,16 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
       setCamera={(v) => {
         camera.current = v
       }}
-      style={{ ...style, highlight, hidden }}
+      style={{ ...style, highlight, hidden, toolFaces: preview ? facesFor(operands('tools')) : undefined }}
       setStyle={setStyle}
       geometry={() => build(geom?.node)}
       cad={{
+        commands: viewCommand,
+        preview: preview
+          ? 'Input preview · ' + label(scene.target)
+          : !scene.final
+            ? 'Intermediate · ' + label(scene.target)
+            : undefined,
         through,
         ids: items.map((x) => x.number),
         selectedCount: picked.length,
@@ -1059,6 +1583,16 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
   )
   const help = (
     <div className="pad">
+      <h3>Saving & reopening</h3>
+      <p>
+        Each applied edit is saved to this private project. Unapplied drafts stay in this tab. Close the
+        window to release the writer and reopen the same project in the launcher. Use Refresh to read the
+        latest saved state.
+      </p>
+      <p>
+        Parameters supports JSON exchange. Select a committed Import to download its original. Use the
+        camera in the viewport to export a PNG. CAD project archive export is unavailable.
+      </p>
       <h3>Parametric CAD</h3>
       <p>
         Set parameters with bracketed units. Bare lengths use the geometry unit. Bare angles use the angular
@@ -1091,9 +1625,22 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
         <div className="file">
           {snap.nodes[0].label} <span>r{base}</span>
         </div>
+        <nav className="mainCommands">
+          {['Project', 'Edit', 'Geometry', 'View', 'Help'].map((group) => (
+            <button
+              key={group}
+              onClick={(e) => {
+                const r = e.currentTarget.getBoundingClientRect()
+                menu({ group, title: group, x: r.left, y: r.bottom + 6 })
+              }}
+            >
+              {group}
+            </button>
+          ))}
+        </nav>
         <button className="discover" onClick={find}>
           <Search />
-          Find feature <kbd>Ctrl K</kbd>
+          Commands <kbd>Ctrl K</kbd>
         </button>
         <select aria-label="Show panel" value="" onChange={(e) => activate(e.target.value as Panel)}>
           <option disabled value="">
@@ -1113,58 +1660,57 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
         </button>
       </div>
       <div className="menu">
-        <button onClick={() => refresh().catch(issue)} disabled={busy}>
-          <RefreshCw />
-          Refresh
-        </button>
-        <button disabled={base === 1 || busy} onClick={() => commit()}>
-          <Undo2 />
-          Undo
-        </button>
-        <i />
-        <button onClick={() => go(snap.nodes[0].node)}>
-          <Plus />
-          Component
-        </button>
-        <button onClick={() => go(snap.nodes.find((n) => n.kind === 'params')!.node)}>
-          <SquareFunction />
-          Parameters
-        </button>
-        <button disabled={!geom} onClick={() => geom && go(geom.node)}>
-          <Boxes />
-          Geometry
-        </button>
-        <button
-          disabled={!node.editable || !node.enabled || !!attempt || busy}
-          onClick={() => build(node.node)}
-        >
-          <Hammer />
-          Build selected · F7
-        </button>
-        {attempt ? (
-          <button
-            className="stop"
-            onClick={() => client.query({ op: 'cancel-build', attempt }).catch(issue)}
-          >
-            <Square />
-            Cancel build
-          </button>
-        ) : (
-          <button className="primary" disabled={!geom || busy} onClick={() => build(geom?.node)}>
-            <Box />
-            Build all · F8
-          </button>
+        {['refresh', 'undo', 'component', 'params', 'geometry', 'selected', attempt ? 'cancel' : 'all'].map(
+          (id) => (
+            <ActionButton key={id} action={actions.find((a) => a.id === id)!} />
+          ),
         )}
+        <select
+          aria-label="Build mode"
+          value={auto ? 'auto' : 'manual'}
+          onChange={(e) => automatic(e.target.value === 'auto')}
+        >
+          <option value="manual">Manual build</option>
+          <option value="auto">Build after apply</option>
+        </select>
         <span className="spacer" />
-        <button onClick={() => activate('jobs')}>
-          <MousePointer2 />
-          Selection · {picked.length}
-        </button>
+        <ActionButton action={actions.find((a) => a.id === 'selection')!} />
       </div>
+      {popup && <CommandMenu popup={popup} actions={menuActions} close={() => menu(undefined)} />}
+      {sheet && rows && (
+        <Parameters
+          client={client}
+          node={param.node}
+          base={base}
+          saved={snap.parameters}
+          rows={rows}
+          set={(v) => {
+            report('')
+            write(v)
+          }}
+          busy={busy}
+          problem={paramError}
+          close={() => {
+            showSheet(false)
+            write(undefined)
+          }}
+          apply={() => commit({ op: 'parameters', rows })}
+        />
+      )}
       {error && (
-        <div role="alert" className="banner">
-          {error}
-          <button onClick={() => fail('')}>Dismiss</button>
+        <div role="alert" className="cadToast">
+          <span>{error}</span>
+          <button
+            onClick={() => {
+              activate('messages')
+              fail('')
+            }}
+          >
+            Diagnostics
+          </button>
+          <button aria-label="Close message" onClick={() => fail('')}>
+            <X />
+          </button>
         </div>
       )}
       <Dock
@@ -1214,9 +1760,10 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
           ),
         }}
       />
-      <footer>
+      <footer aria-live="polite" className={attempt ? 'building' : scene && !live ? 'outdated' : ''}>
         <span className="connected">
-          {client.prefs.forwarded ? 'Remote · SSH' : 'Local'} · r{base} {busy ? 'saving…' : 'saved'}
+          {client.prefs.forwarded ? 'Remote · SSH' : 'Local'} · r{base}{' '}
+          {transfer !== undefined ? 'uploading CAD · ' + transfer + '%' : busy ? 'saving…' : 'saved'}
         </span>
         <span>
           {attempt
@@ -1228,7 +1775,13 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
                 : 'No build'}
         </span>
         <span className="spacer" />
-        CAD preview · No physics or verification
+        {role
+          ? 'Picking ' + role + ' · input preview'
+          : live && scene && !scene.final
+            ? 'Through ' + label(scene.target) + ' · intermediate'
+            : auto
+              ? 'Build after apply'
+              : 'Manual build · saved values only'}
       </footer>
     </div>
   )

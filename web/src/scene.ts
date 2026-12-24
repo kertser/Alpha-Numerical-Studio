@@ -48,6 +48,7 @@ export type Camera = {
 export type Style = {
   mode: 'Surface' | 'Mesh' | 'Wire' | 'Temperature'
   hidden?: number[]
+  toolFaces?: number[]
   highlight?: 'face' | 'curve' | 'point'
   visible: boolean
   edges: boolean

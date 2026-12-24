@@ -16,6 +16,7 @@ let canvas: OffscreenCanvas,
 let main: any,
   edges: any,
   mark: any,
+  cutter: any,
   points: any,
   owned: any[] = []
 let scene: Awaited<ReturnType<typeof readScene>> | undefined
@@ -26,6 +27,19 @@ let style: Style,
 function fail(reason: unknown) {
   lost = true
   self.postMessage({ error: String(reason) })
+}
+function layer(pickable: boolean, ...color: number[]) {
+  const actor = vtk.vtkActor(),
+    mapper = vtk.vtkPolyDataMapper(),
+    prop = actor.getProperty()
+  actor.setMapper(mapper)
+  actor.setPickable(+pickable)
+  prop.setColor(...color)
+  prop.setLighting(false)
+  mapper.setScalarVisibility(0)
+  renderer.addActor(actor)
+  actor.setVisibility(0)
+  return { actor, mapper, prop }
 }
 async function init(target: OffscreenCanvas) {
   const start = performance.now()
@@ -50,19 +64,6 @@ async function init(target: OffscreenCanvas) {
   camera = renderer.getActiveCamera()
   picker = vtk.vtkCellPicker()
   picker.setTolerance(0.00001)
-  function layer(pickable: boolean, ...color: number[]) {
-    const actor = vtk.vtkActor(),
-      mapper = vtk.vtkPolyDataMapper(),
-      prop = actor.getProperty()
-    actor.setMapper(mapper)
-    actor.setPickable(+pickable)
-    prop.setColor(...color)
-    prop.setLighting(false)
-    mapper.setScalarVisibility(0)
-    renderer.addActor(actor)
-    actor.setVisibility(0)
-    return { actor, mapper, prop }
-  }
   main = layer(true, 0.91, 0.56, 0.34)
   edges = layer(false, 0.16, 0.215, 0.29)
   mark = layer(false, 0.04, 0.72, 0.94)
@@ -140,6 +141,8 @@ function load(data: NonNullable<typeof scene>) {
   main.mapper.setInputData(skin)
   edges.mapper.setInputData(poly(data.lines, 2))
   selection = []
+  if (cutter) cutter.actor.setVisibility(0)
+  style = undefined!
   mark.actor.setVisibility(0)
 }
 function display(next: Style, selected: number[]) {
@@ -186,8 +189,32 @@ function display(next: Style, selected: number[]) {
     if (!cells.length) selection = []
   }
   if (scene.m.cad) {
-    mark.prop.setPointSize(10)
-    mark.prop.setLineWidth(4)
+    // The tool overlay shares the existing VTK points and never participates in picking.
+    if (next.toolFaces?.length && !cutter) {
+      cutter = layer(false, 0.97, 0.34, 0.12)
+      cutter.mapper.setRelativeCoincidentTopologyPolygonOffsetParameters(-4, -4)
+    }
+    if (cutter) {
+      if (visibilityChanged || style?.toolFaces?.join() !== next.toolFaces?.join()) {
+        const ids = new Set(next.toolFaces),
+          cells: number[] = []
+        if (ids.size)
+          activeFaces.forEach((id, i) => {
+            if (ids.has(id)) cells.push(...activeTri.subarray(i * 3, i * 3 + 3))
+          })
+        const first = owned.length
+        if (cells.length) cutter.mapper.setInputData(poly(Int32Array.from(cells), 3))
+        for (const o of owned.splice(first).reverse()) o.$delete()
+        cutter.count = cells.length
+      }
+      cutter.actor.setVisibility(+(next.visible && !!cutter.count && !!next.toolFaces?.length))
+    }
+    mark.prop.setPointSize(12)
+    mark.prop.setLineWidth(5)
+    if (next.highlight === 'point') mark.prop.setColor(0.99, 0.28, 0.1)
+    else if (next.highlight === 'curve') mark.prop.setColor(0.94, 0.24, 0.09)
+    else if (next.toolFaces) mark.prop.setColor(0.01, 0.64, 0.6)
+    else mark.prop.setColor(0.04, 0.72, 0.94)
   }
   mark.prop.setRepresentation(field ? 1 : 2)
   mark.actor.setVisibility(+(next.visible && selection.length > 0))

@@ -103,7 +103,9 @@ try {
   }
   const params = async (text) => {
     await tree('param')
+    await click('Text entry')
     await page.getByLabel('Parameters', { exact: true }).filter({ visible: true }).first().fill(text)
+    await click('Use in table')
     await edit('Apply parameters')
   }
   await page.goto(host.origin)

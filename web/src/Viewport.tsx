@@ -1,7 +1,7 @@
 import { useDisplay } from './Display'
 import { contextLabel } from './numbers'
 import { eligible, fraction, type Filter, type Intent } from './selection'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, useImperativeHandle } from 'react'
 import {
   Box,
   Camera as Capture,
@@ -125,6 +125,7 @@ class View implements Renderer {
       this.style &&
       this.style.highlight === style.highlight &&
       this.style.hidden === style.hidden &&
+      this.style.toolFaces?.join() === style.toolFaces?.join() &&
       this.style.mode === style.mode &&
       this.style.edges === style.edges &&
       this.style.visible === style.visible &&
@@ -170,6 +171,8 @@ class View implements Renderer {
 
 type Props = {
   cad?: {
+    commands: React.Ref<(g: Gesture) => boolean>
+    preview?: string
     through: boolean
     level: string
     selectedCount: number
@@ -330,6 +333,15 @@ export function Viewport(props: Props) {
     scene.run === layer.run &&
     scene.revision === layer.revision &&
     !failure
+  useImperativeHandle(
+    props.cad?.commands,
+    () => (g: Gesture) => {
+      if (!loaded) return false
+      send(g)
+      return true
+    },
+    [loaded],
+  )
   const mode = style.mode === 'Temperature' && record
   const values = record?.values
   const editable = !!loaded && layer.revision === current
@@ -652,7 +664,13 @@ export function Viewport(props: Props) {
         ) : (
           <>
             <div className="caption">
-              <b>{mode ? 'Temperature · T' : layer.run ? 'Quadratic mesh' : 'Geometry'} </b>
+              <b>
+                {mode
+                  ? 'Temperature · T'
+                  : layer.run
+                    ? 'Quadratic mesh'
+                    : props.cad?.preview || 'Geometry'}{' '}
+              </b>
               <span>
                 {contextLabel(layer.revision, current, mode ? 'result' : layer.run ? 'mesh' : 'geometry')}{' '}
                 {layer.run ? '· ' + layer.run.slice(0, 8) : ''} · {scene.representation}
@@ -721,6 +739,7 @@ export function Viewport(props: Props) {
         {layer.run && <button onClick={props.geometry}>Current CAD</button>}
         <span>
           {warning ||
+            props.cad?.preview ||
             (props.cad && count
               ? props.cad.level + ' · ' + count
               : selected.length === 1
