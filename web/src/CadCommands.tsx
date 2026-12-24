@@ -5,18 +5,18 @@ import {
   GripVertical,
   AlertTriangle,
   Check,
+  Clock3,
+  LoaderCircle,
+  CircleDashed,
   Box,
   Boxes,
   Square,
   Circle,
   Triangle,
-  Layers,
-  Minus,
   Folder,
   SquareFunction,
   FolderOpen,
   Scan,
-  Combine,
   Grid3X3,
   Move3d,
   RotateCw,
@@ -29,26 +29,26 @@ import {
   Torus,
   RectangleHorizontal,
   Radius,
-  Blend,
   Spline,
-  ArrowUpFromLine,
   FileInput,
   ChevronRight,
   ChevronDown,
   Search,
   type LucideIcon,
 } from 'lucide-react'
+import { cadIcons } from './CadIcons'
 import { composition } from './composition'
 import type { CadNode, CadKind } from '../../experiments/p2/contracts'
 
 const art: Record<string, LucideIcon> = {
+  ...cadIcons,
+  chamfer2d: cadIcons.chamfer3d,
   geometry: Boxes,
   params: SquareFunction,
   root: FolderOpen,
   component: Folder,
   block: Box,
   cylinder: Cylinder,
-  sphere: Orbit,
   torus: Torus,
   cone: Cone,
   ellipsoid: Orbit,
@@ -57,12 +57,6 @@ const art: Record<string, LucideIcon> = {
   ellipse: Circle,
   polygon: Triangle,
   paramcurve: Spline,
-  workplane: Layers,
-  extrude: ArrowUpFromLine,
-  revolve: RotateCw,
-  union: Combine,
-  difference: Minus,
-  intersection: Blend,
   copy: Copy,
   move: Move3d,
   rotate: RotateCw,
@@ -547,10 +541,16 @@ export function ModelTree({
                 {n.kind === 'component' ? ' · ' + n.dimension : ''}
                 {!n.enabled ? ' (off)' : ''}
               </span>
-              {states.get(id) === 'Build failed' ? (
-                <AlertTriangle className="failedIcon" />
+              {states.get(id) === 'Not built' ? (
+                <CircleDashed aria-label="Not built" />
+              ) : states.get(id) === 'Building' ? (
+                <LoaderCircle aria-label="Building" />
+              ) : states.get(id) === 'Outdated' ? (
+                <Clock3 aria-label="Outdated" />
+              ) : states.get(id) === 'Build failed' ? (
+                <AlertTriangle aria-label="Build failed" className="failedIcon" />
               ) : states.get(id) === 'Built' ? (
-                <Check className="builtIcon" />
+                <Check aria-label="Built" className="builtIcon" />
               ) : (
                 movable && <GripVertical className="gripIcon" />
               )}

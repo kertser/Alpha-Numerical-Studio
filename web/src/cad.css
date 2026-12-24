@@ -1,9 +1,11 @@
 .cad .menu {
-  overflow: auto;
+  flex-wrap: wrap;
+  overflow: visible;
   flex-shrink: 0;
 }
 .cad .top {
-  overflow: auto;
+  flex-wrap: wrap;
+  padding-block: var(--gap-sm);
 }
 .cadTree {
   overflow: auto;
@@ -14,7 +16,7 @@
   width: 100%;
   font-weight: 500;
   min-height: 30px;
-  gap: 8px;
+  gap: var(--gap);
 }
 .cadTree span {
   overflow: hidden;
@@ -71,7 +73,7 @@
 .cadPalette {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(118px, 1fr));
-  gap: 4px;
+  gap: var(--gap-sm);
   margin: 8px 0 14px;
 }
 .cadPalette button {
@@ -96,7 +98,7 @@
   width: 100%;
   display: block;
   border: 1px solid #acbdcf;
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
   padding: 8px;
   line-height: 1.6;
   margin: 10px 0;
@@ -130,14 +132,14 @@
   position: sticky;
   bottom: 0;
   padding: 10px 0;
-  background: white;
+  background: var(--paper);
   border-top: 1px solid var(--line);
 }
 .cadActions button svg {
   flex: none;
 }
 .cad .cadActions button:only-child {
-  font-size: 12px;
+  font-size: var(--small);
   gap: 6px;
 }
 .cad .commandMenu button,
@@ -155,7 +157,7 @@
 }
 .cadChips {
   display: flex;
-  gap: 4px;
+  gap: var(--gap-sm);
   flex-wrap: wrap;
   margin: 6px 0;
   max-height: 124px;
@@ -180,17 +182,15 @@
   white-space: normal;
   overflow-wrap: normal;
 }
-.cad .data td:nth-child(3) {
-  min-width: 165px;
-}
+
 .cadHint {
   display: inline-block;
   margin-top: 6px;
   padding: 4px 8px;
   background: #16364b;
   color: white;
-  border-radius: 4px;
-  font-size: 12px;
+  border-radius: var(--radius-sm);
+  font-size: var(--small);
   text-shadow: none;
 }
 
@@ -201,7 +201,7 @@
   gap: 1px;
 }
 .cad .top .mainCommands button {
-  font-size: 13px;
+  font-size: var(--body);
   padding: 5px 9px;
 }
 .cad .menu [data-command='all'] {
@@ -212,8 +212,8 @@
   color: white !important;
 }
 .cad .menu [data-command='cancel'] {
-  background: #fff1ec;
-  color: #9b331e;
+  background: var(--danger-bg);
+  color: var(--danger-ink);
 }
 .cad .menu select {
   background: #f1f6fa;
@@ -233,7 +233,7 @@
 .parameterSheet {
   color: var(--ink);
   border: 1px solid #bfccda;
-  background: white;
+  background: var(--paper);
   border-radius: 10px;
   box-shadow: 0 12px 48px #071c3940;
   overflow: hidden;
@@ -248,7 +248,7 @@
 .commandMenu header,
 .parameterSheet header {
   display: flex;
-  gap: 8px;
+  gap: var(--gap);
   align-items: center;
   padding: 10px 14px;
   border-bottom: 1px solid var(--line);
@@ -265,7 +265,7 @@
 }
 .commandMenu h4,
 .cadPalette h4 {
-  font-size: 11px;
+  font-size: var(--micro);
   letter-spacing: 0.055em;
   text-transform: uppercase;
   font-weight: 650;
@@ -297,7 +297,7 @@
 .cadPalette section > div {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(133px, 1fr));
-  gap: 4px;
+  gap: var(--gap-sm);
 }
 .cadPalette section h4 {
   margin: 15px 0 6px;
@@ -306,7 +306,7 @@
   border-color: #d9e3ed;
   gap: 9px;
   min-height: 37px;
-  font-size: 13px;
+  font-size: var(--body);
 }
 .cadPalette button:hover {
   background: #e9f8f5;
@@ -319,7 +319,7 @@
 .modelRow {
   display: flex;
   align-items: center;
-  border-radius: 5px;
+  border-radius: var(--radius);
 }
 .modelRow[data-active='true'] {
   background: var(--tint);
@@ -341,14 +341,14 @@
 }
 .modelRow.Tool,
 .operandBox.tools {
-  --tone: #a64212;
-  --wash: #fff1e7;
+  --tone: var(--tool-ink);
+  --wash: var(--tool-bg);
 }
 .modelRow.Base,
 .modelRow.Input,
 .operandBox.input {
-  --tone: #006660;
-  --wash: #e2f6f3;
+  --tone: var(--input-ink);
+  --wash: var(--input-bg);
 }
 .modelRow:is(.Tool, .Input, .Base) {
   background: var(--wash);
@@ -382,7 +382,7 @@
   display: flex;
   align-items: center;
   padding: 2px 4px;
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
   background: var(--wash);
   margin-bottom: 4px;
   color: var(--tone);
@@ -393,7 +393,7 @@
 }
 .assigned button {
   color: inherit;
-  font-size: 12px;
+  font-size: var(--small);
   padding: 2px 4px;
 }
 .cadObjects label {
@@ -403,7 +403,7 @@
 .operandNote {
   color: #375875;
   background: var(--light);
-  border-radius: 5px;
+  border-radius: var(--radius);
   padding: 9px;
 }
 .operandNote button {
@@ -425,13 +425,13 @@
   color: #256283;
   min-height: 26px;
   padding: 0 6px;
-  font-size: 13px;
+  font-size: var(--body);
   font-style: italic;
 }
 .formula > .computed,
 .invalid {
   display: block;
-  font-size: 12px;
+  font-size: var(--small);
   margin-top: 2px;
   white-space: normal;
 }
@@ -456,12 +456,12 @@
   padding: 4px;
   border: 1px solid #c2d2df;
   border-radius: 6px;
-  background: white;
+  background: var(--paper);
   box-shadow: 0 6px 22px #0c223529;
 }
 .symbols [role='option'] {
   padding: 6px 8px;
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
   display: grid;
   grid-template-columns: 1fr auto;
   cursor: pointer;
@@ -478,7 +478,7 @@
 }
 .symbols span,
 .symbols small {
-  font-size: 12px;
+  font-size: var(--small);
   color: #48617c;
 }
 .symbols small {
@@ -495,7 +495,7 @@
   padding: 18px 22px;
 }
 .parameterSheet header span {
-  font-size: 12px;
+  font-size: var(--small);
   color: var(--muted);
 }
 .parameterSheet fieldset {
@@ -666,7 +666,7 @@
 }
 .commandMenu.split [role='listbox'] > div + div button {
   gap: 6px;
-  font-size: 13px;
+  font-size: var(--body);
 }
 .commandMenu.split [role='listbox'] > div + div svg {
   color: var(--teal);
@@ -682,7 +682,7 @@
 }
 @container (max-width:350px) {
   .cad .tabs button {
-    font-size: 12px;
+    font-size: var(--small);
     padding-inline: 6px;
   }
 }
@@ -694,7 +694,7 @@
   scrollbar-gutter: auto;
 }
 .cadTitle {
-  background: white;
+  background: var(--paper);
   padding: 14px 15px 12px;
   border: 0;
   align-items: baseline;
@@ -714,7 +714,7 @@
   margin-bottom: 4px;
   border-top: 1px solid #e3e9ef;
   padding: 8px 0;
-  font-size: 12px;
+  font-size: var(--small);
   color: #426181;
 }
 .cadForm #renameFeature summary {
@@ -743,7 +743,7 @@
   color: #355373;
 }
 .cadForm .cadActions :is(button:hover, button:focus-visible) {
-  background: #e3edf6;
+  background: var(--hover);
   color: var(--blue);
 }
 .cadForm .cadActions [data-command='delete'] {
@@ -788,12 +788,12 @@
   overflow-wrap: anywhere;
   display: flex;
   justify-content: space-between;
-  gap: 4px;
+  gap: var(--gap-sm);
   padding-top: 6px;
   color: #354d66;
 }
 .cadField > label small:not(:empty) {
-  font-size: 11px;
+  font-size: var(--micro);
   color: #506b86;
   font-weight: 550;
 }
@@ -819,7 +819,7 @@
 .cadField input:not([type='checkbox']):focus,
 .cadField select:focus,
 .parameterSheet input:focus {
-  background: #fff;
+  background: var(--paper);
   border-color: var(--teal);
 }
 .cadField .formula .fx {
@@ -859,9 +859,9 @@
   padding-inline: 14px;
 }
 .cadForm h4 {
-  font-size: 12px;
+  font-size: var(--small);
   letter-spacing: 0.02em;
-  color: #365473;
+  color: var(--heading);
 }
 .cadForm .pad > button {
   overflow-wrap: anywhere;
@@ -881,11 +881,11 @@
 .treeSearch {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--gap);
   margin: 10px 10px 4px;
   padding: 0 9px;
   border: 1px solid var(--line);
-  border-radius: 5px;
+  border-radius: var(--radius);
   background: #f6f8fb;
   color: #6c829b;
 }
@@ -895,12 +895,12 @@
   padding: 6px 0;
   border: none;
   background: transparent;
-  font-size: 12px;
+  font-size: var(--small);
   outline: none;
 }
 .treeSearch:focus-within {
   border-color: var(--teal);
-  background: white;
+  background: var(--paper);
   box-shadow: 0 0 0 2px #00746817;
 }
 .treeSearch svg {
@@ -1033,7 +1033,7 @@
   color: white;
 }
 .cad .taskStrip {
-  font-size: 12px;
+  font-size: var(--small);
   min-width: 0;
   min-height: 22px;
   gap: 10px;
@@ -1080,12 +1080,12 @@
   padding: 6px 3px;
   border-bottom: 1px solid var(--line);
   margin: 0;
-  font-size: 12px;
+  font-size: var(--small);
 }
 @container (max-width: 300px) {
   .cadField:not(:has(input[type='checkbox'])) {
     grid-template-columns: minmax(0, 1fr);
-    gap: 4px;
+    gap: var(--gap-sm);
   }
   .cadField > label {
     padding: 0;
@@ -1111,7 +1111,7 @@
   }
   .cadForm .cadActions button {
     flex: 1 0 max-content;
-    font-size: 12px;
+    font-size: var(--small);
     gap: 5px;
   }
   .cadField .formula {
@@ -1183,13 +1183,13 @@
 }
 .cad .treeModes button {
   flex: 1;
-  font-size: 12px;
+  font-size: var(--small);
   min-height: 25px;
   padding: 2px 5px;
   border: 0;
 }
 .cad .treeModes button[aria-pressed='true'] {
-  background: white;
+  background: var(--paper);
   color: #006c66;
   box-shadow: 0 1px 3px #1a406426;
   font-weight: 650;
@@ -1213,7 +1213,7 @@
   overflow: auto;
   z-index: 2;
   max-width: calc(100% - 20px);
-  font-size: 12px;
+  font-size: var(--small);
 }
 .lensBar,
 .lensPanel {
@@ -1231,7 +1231,7 @@
 .cad .inspection button {
   min-height: 26px;
   padding: 4px 7px;
-  font-size: 12px;
+  font-size: var(--small);
   overflow-wrap: anywhere;
   white-space: normal;
 }
@@ -1251,7 +1251,7 @@
 .lensPanel label,
 .lensPanel .row {
   display: flex;
-  gap: 4px;
+  gap: var(--gap-sm);
   align-items: center;
   justify-content: space-between;
 }
@@ -1308,8 +1308,8 @@
 .alphaControl {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  font-size: 12px;
+  gap: var(--gap);
+  font-size: var(--small);
   color: #456079;
 }
 .bodyRow .alphaControl {
@@ -1329,7 +1329,7 @@
 .lensPanel select {
   min-width: 0;
   width: 137px;
-  font-size: 12px;
+  font-size: var(--small);
 }
 .cad .engineeringDialog select {
   max-width: 100%;
@@ -1340,7 +1340,7 @@
   flex: 2 1 115px;
   border: 0;
   padding-inline: 7px;
-  background: white;
+  background: var(--paper);
   font-weight: 600;
   color: #245064;
 }
@@ -1359,7 +1359,7 @@
   margin: 4px 0;
 }
 .chosenFeatures button {
-  background: white;
+  background: var(--paper);
 }
 .cad .bodyRow button {
   white-space: normal;
@@ -1367,4 +1367,68 @@
 }
 .cad .bodyRow .alphaControl {
   grid-column: 1/-1;
+}
+
+.cad .menu .createFeature {
+  background: var(--tint);
+  border-color: #acdad3;
+  color: var(--teal);
+  margin-right: var(--gap-sm);
+  font-weight: 600;
+}
+.cad .menu .createFeature svg {
+  color: currentColor;
+}
+.cad .menu .createFeature:hover:not(:disabled) {
+  background: #c5ebe1;
+}
+.cad .menu [data-command='undo'] {
+  margin-right: var(--gap-sm);
+  border-right-color: var(--line);
+}
+.pendingEdit {
+  padding-left: var(--gap);
+  border-left: 3px solid var(--warning-ink);
+  color: var(--warning-ink);
+}
+.cad .cadApply {
+  flex-wrap: wrap;
+}
+.cad .mainCommands {
+  flex-wrap: wrap;
+}
+.cad .file {
+  overflow-wrap: anywhere;
+}
+.cad .modelRow [draggable='true'] {
+  cursor: grab;
+}
+.cad .modelRow svg[aria-label] {
+  width: 14px;
+}
+.cad .modelRow svg[aria-label='Outdated'] {
+  color: var(--warning-ink);
+}
+.cad .modelRow svg[aria-label='Not built'] {
+  color: var(--muted);
+}
+.cad .inspection {
+  max-height: calc(100% - 20px);
+  overflow: auto;
+}
+.cad .lensPanel label {
+  flex-wrap: wrap;
+}
+.cad .stage .caption {
+  max-width: calc(100% - 190px);
+  overflow-wrap: anywhere;
+}
+@container (max-width: 480px) {
+  .cad .stage .caption {
+    top: 54px;
+    max-width: calc(100% - 32px);
+  }
+  .cad .viewfoot {
+    flex-wrap: wrap;
+  }
 }

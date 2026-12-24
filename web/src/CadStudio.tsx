@@ -23,6 +23,7 @@ import {
   PanelLeft,
   Plus,
   Undo2,
+  Redo2,
   Hammer,
   Search,
   RefreshCw,
@@ -209,6 +210,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
     )
   }
   const [task, track] = useState<Activity>()
+  const [building, markBuilding] = useState('')
   const [failedNode, flag] = useState('')
   const [foldGroups, collapseGroup] = useState<string[]>([])
   const [inspectFirst, requestEditor] = useState('')
@@ -347,6 +349,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
       try {
         const event = await client.query<CadActivity>({ op: 'build-activity', base, attempt })
         if (disposed || event.attempt !== attempt || event.revision !== base) return
+        if (event.stage === 'feature' && event.node) markBuilding(event.node)
         const stage = stages[event.stage] + (event.node ? ' · ' + label(event.node) : '')
         if (last !== stage) {
           last = stage
@@ -704,6 +707,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
     const start = performance.now(),
       id = uid()
     working(id)
+    markBuilding(target)
     const targetNode = model.nodes.find((n) => n.node === target)
     const operation = together
       ? 'Build together'
@@ -730,6 +734,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
         if (latest.current !== revision) return
         const attempt = uid()
         working(attempt)
+        markBuilding(peer.node)
         track({ operation: 'Build together', stage: peer.label + ' · r' + revision, started: start })
         const other = await client.query<Build>({
           op: 'construct',
@@ -1045,7 +1050,11 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
     !!container &&
     (chosen.length > 1 ||
       (!!popup &&
-        (popup.search || !!popup.context || popup.group === 'Geometry' || popup.group === 'Project')))
+        (popup.search ||
+          !!popup.context ||
+          popup.group === 'Geometry' ||
+          popup.group === 'Create' ||
+          popup.group === 'Project')))
   useEffect(() => {
     if (!needMenu || !container) return
     let ok = true
@@ -1162,7 +1171,30 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
       if (!viewCommand.current?.(gesture)) issue('Wait for the geometry view to finish loading.')
     })
   }
+  const destinationsMenu: Action[] = geometries.map((g) => ({
+    id: 'destination-' + g.node,
+    group: 'Choose destination',
+    title: label(g.component!) + ' / ' + g.label + ' · ' + g.tag,
+    Icon: Boxes,
+    run: () => go(g.node),
+  }))
   const actions: Action[] = [
+    {
+      id: 'undo-layout',
+      title: 'Undo layout',
+      group: 'View',
+      Icon: Undo2,
+      off: !journal.past.length,
+      run: () => update((j) => travel(j)),
+    },
+    {
+      id: 'redo-layout',
+      title: 'Redo layout',
+      group: 'View',
+      Icon: Redo2,
+      off: !journal.future.length,
+      run: () => update((j) => travel(j, true)),
+    },
     {
       id: 'refresh',
       title: 'Refresh',
@@ -1422,7 +1454,18 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
           )
     }
   const states = new Map<string, string>()
-  if (live && scene) states.set(scene.target, 'Built')
+  for (const g of geometries) {
+    const current = [scene, ...contexts].find((b) => b?.component === g.component && b?.final)
+    const phase = current ? (current.revision === base ? 'Built' : 'Outdated') : 'Not built'
+    states.set(g.node, phase)
+    if (g.component) states.set(g.component, phase)
+  }
+  if (scene && !scene.final) states.set(scene.target, live ? 'Built' : 'Outdated')
+  if (attempt && building) {
+    states.set(building, 'Building')
+    const component = byId(building)?.component
+    if (component) states.set(component, 'Building')
+  }
   if (failedNode) states.set(failedNode, 'Build failed')
   function showEverything() {
     for (const saved of Object.values(views.current)) {
@@ -1587,7 +1630,9 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
         }
       },
     })
-  const menuActions = [...actions, ...creation].filter((a) => {
+  const menuActions = [...actions, ...creation, ...(!container ? destinationsMenu : [])].filter((a) => {
+    if (popup?.group === 'Create') return a.id.startsWith('geom.') || a.group === 'Choose destination'
+    if (a.group === 'Choose destination') return !!popup?.search || popup?.group === 'Geometry'
     if (chosen.length > 1 && a.group === 'Sequence')
       return a.id === 'delete' && chosen.includes(subject.node)
     if (popup?.context && a.id === 'undo') return false
@@ -1808,7 +1853,8 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
           {kind ? lib?.kinds.find((k) => k.kind === kind)?.title || 'New feature' : node.label}
         </strong>
         <small>
-          {kind ? 'Add to ' + node.label : node.tag} {node.dimension} {geom?.unit}{' '}
+          {kind ? 'Add to ' + label(node.component!) + ' / ' + node.label : node.tag} {node.dimension}{' '}
+          {geom?.unit}{' '}
           {parent?.kind === 'geom.workplane' || (kind && node.kind === 'geom.workplane')
             ? '· local xw, yw'
             : ''}
@@ -2206,6 +2252,11 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
                   </div>
                 </section>
               ))}
+              {Object.keys(fields).some(
+                (key) =>
+                  JSON.stringify(fields[key]) !==
+                  JSON.stringify(lib.fields.find((f) => f.key === key)?.value),
+              ) && <small className="pendingEdit">Unapplied edits</small>}
               <div className="row cadApply">
                 <button
                   className="primary"
@@ -2621,6 +2672,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
     live && scene && level === 'boundary' && picked.length === 1
       ? scene.metrics.boundary?.[picked[0] - 1]?.normal
       : undefined
+  const populated = geom && snap.nodes.some((n) => n.parent === geom.node && n.editable && n.enabled)
   const view =
     !scene && attempt && task ? (
       <div className="cadStart building">
@@ -2633,14 +2685,34 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
     ) : !scene ? (
       <div className="cadStart">
         <Boxes />
-        <h2>{geom ? 'Construct geometry' : 'Start a model'}</h2>
-        {geom ? (
+        {!geometries.length ? (
           <>
-            <p>Add features in Properties, then build a step or the complete sequence.</p>
-            <button onClick={() => go(geom.node)}>Open {geom.label}</button>
+            <h2>Start a model</h2>
+            {blank}
+          </>
+        ) : !geom ? (
+          <>
+            <h2>Choose a geometry</h2>
+            {destinationsMenu.map((a) => (
+              <ActionButton key={a.id} action={a} />
+            ))}
+          </>
+        ) : populated ? (
+          <>
+            <h2>{failedNode ? 'Build failed' : 'Ready to build'}</h2>
+            <p>
+              {label(geom.component!)} / {geom.label} · saved definitions at r{base}
+            </p>
+            <button className="primary" disabled={locked} onClick={() => invoke('all')}>
+              Build geometry · F8
+            </button>
+            {failedNode && <button onClick={() => activate('messages')}>Open diagnostics</button>}
           </>
         ) : (
-          blank
+          <>
+            <h2>No enabled features</h2>
+            <button onClick={() => go(geom.node)}>Open {geom.label}</button>
+          </>
         )}
       </div>
     ) : (
@@ -2809,7 +2881,18 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
                 : intent === 'add'
                   ? 'Add'
                   : 'Select'
-            return action + ' ' + level + ' ' + id + ' · ' + items[id - 1].owners.map(label).join(', ')
+            return (
+              action +
+              ' ' +
+              level +
+              ' ' +
+              id +
+              ' · ' +
+              (level === 'point'
+                ? numbers(items[id - 1].bounds.slice(0, 3)) + ' ' + scene.unit + ' · '
+                : '') +
+              items[id - 1].owners.map(label).join(', ')
+            )
           },
           apply: (ids, intent) => set(level, combine(picked, ids, intent)),
           open: () => activate('jobs'),
@@ -2864,9 +2947,9 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
         Evaluations show radians. Apply saves a revision. Build evaluates saved values only.
       </p>
       <p>
-        Choose Geometry or Work Plane to add features. Select a feature and press F7 for a prefix or F8 for
-        final union. Sketch children build in local XY. For face planes and corners, first build the
-        preceding step and confirm the native IDs.
+        Create feature uses the indicated geometry or work plane. Select a feature and press F7 for a prefix
+        or F8 for final union. Sketch children build in local XY. For face planes and corners, first build
+        the preceding step and confirm the native IDs.
       </p>
       <p>
         Through clicks collect candidates. Press N to cycle. Drag a box from left to right for containment
@@ -2917,19 +3000,37 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
             </option>
           ))}
         </select>
-        <button onClick={() => update((j) => travel(j))} disabled={!journal.past.length}>
-          Undo layout
-        </button>
-        <button onClick={() => update((j) => travel(j, true))} disabled={!journal.future.length}>
-          Redo layout
-        </button>
       </div>
       <div className="menu">
-        {['refresh', 'undo', 'component', 'params', 'geometry', 'selected', attempt ? 'cancel' : 'all'].map(
-          (id) => (
-            <ActionButton key={id} action={actions.find((a) => a.id === id)!} />
-          ),
-        )}
+        <ActionButton action={actions.find((a) => a.id === 'undo')!} />
+        <button
+          className="createFeature"
+          disabled={locked || !geometries.length}
+          aria-haspopup="dialog"
+          title={
+            container
+              ? 'Add to ' + label(container.component!) + ' / ' + container.label
+              : 'Choose a component and geometry'
+          }
+          onClick={(e) => {
+            const r = e.currentTarget.getBoundingClientRect()
+            menu({
+              title: container
+                ? label(container.component!) + ' / ' + container.label
+                : 'Choose destination',
+              group: 'Create',
+              x: r.left,
+              y: r.bottom + 4,
+            })
+          }}
+        >
+          <Plus />
+          Create feature
+          <ChevronDown />
+        </button>
+        {['component', 'params', 'geometry', 'selected', attempt ? 'cancel' : 'all'].map((id) => (
+          <ActionButton key={id} action={actions.find((a) => a.id === id)!} />
+        ))}
         {spatialTargets.length > 1 && (
           <button
             title="Build two or three Cartesian 3D sequences. Switch the active component in Views."
