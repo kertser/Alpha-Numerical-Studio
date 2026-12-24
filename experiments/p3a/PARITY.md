@@ -14,7 +14,7 @@ Evidence keys are [workflow](evidence/workflow.json), [editing](evidence/editing
 
 | Family | Verified operations | Implemented or partial | Remaining or blocked |
 |---|---|---|---|
-| D1 · partial | Workflow, editing, graphics and layout tests cover moving, split/tab placement, resize, float, title drag, original-slot redock, grouped layout undo/redo, named save, reset, clamp, visibility, corrupt restore, same canvas, focus on divider resize, drafts and reload | Drag drop zones, tab maximization, panel restore, in-window z-order and keyboard placement | Detached windows, independent duplicate views, specialist material/add and log docks, exhaustive focus and monitor matrix |
+| D1 · partial | Workflow, editing, graphics and layout tests cover moving, split/tab placement, resize, float, title drag, original-slot redock, grouped layout undo/redo, named save, reset, clamp, visibility, corrupt restore, same canvas, focus on divider resize, drafts and reload | Drag drop zones, tab maximization, panel restore, in-window z-order and keyboard placement | Mandatory [detached system windows and named multi-monitor recovery](MULTI_WINDOW.md) due before or within P3C, independent duplicate views, specialist material/add and log docks, exhaustive focus and monitor matrix |
 | D2 · partial | Ctrl Alt Z/Y layout history, Ctrl K search and keyboard activation, F1, arrow resize, Enter preview, Escape discard and blocked dimension commit | Context buttons, disabled reasons, Ctrl S, F6, narrow strip and command search | Remapping, all OS conflicts and keyboard-only traversal at every width |
 | D3 · partial | All 47 initial nodes, expand, collapse, reveal, select, missing UUID after deletion, contact and owner navigation | Search ancestors, node identity, diagnostics and draft badges, back and forward | Multi-component ambiguity, uses/users, full result grouping and cross-session scroll restoration |
 | D4 · partial | Disabled potential duplicate, delete duplicate, new revision and compensating undo | Object actions from P2 descriptors and history inspector | Generic insertion, reorder, rename, enable, redo and subtree migration |
@@ -22,11 +22,22 @@ Evidence keys are [workflow](evidence/workflow.json), [editing](evidence/editing
 | D6 · partial | Create, committed revisions, model-only save, restart, exact sealed result reopen, imported exported copy in launcher smoke | Bounded P2 copy import into a new private project, original solved archive download | Full archive inventory, recent UI, general legacy imports, embedded assets and cross-machine handoff |
 | D7 · partial | Create a new P2 busbar project and inspect its hierarchy | Single supported template at launch | Blank model, wizard, arbitrary physics and dimensions |
 | D8 · partial | Local F1 on Electric Potential, version and criteria in solve evidence | Descriptor-selected local AsciiDoc text and diagnostics | Whole manual browser, field-specific navigation matrix and offline search |
-| V1 · partial | Keyboard orbit, pan, projections, Iso, float/resize pose retention, recovery after real context loss at two scales | Drag orbit, right/Shift pan, wheel and stepped zoom, fit, XY, YZ and ZX | Box zoom, 2D modes, custom pivots, linked views. Interactive timing and default hardware path blocked |
+| V1 · partial | Keyboard orbit, pan, projections, Iso, float/resize pose retention, recovery after real context loss at two scales | Drag orbit, right/Shift pan, wheel and stepped zoom, fit, XY, YZ and ZX | Box zoom, 2D modes, custom pivots, mandatory independent and linked views. Sustained timing and broader hardware qualification remain open |
 | V2 · partial | CAD, inspection mesh, T with kelvin legend, pick and highlight, unadorned PNG, loss fallback, DPR 1 and 2 | Outlines, axes, wireframe, whole-layer visibility and representation | Transparency, per-entity isolation, grids, material display, labels and calibrated image export |
 | S1 · partial | Projected contacts 7, 14, 43 on CAD before and after float and on result, with different DPR | Verified visible front cell, Shift add, Ctrl toggle, clear, through-depth containment and crossing in orthographic and perspective views | Occluded cycle, hover, multi-level and precise edge selection. Pick feedback timing blocked |
 | S2 · partial | Contact button, potential reassignment preview and commit, changed pick invalidates plan | Verified boundary and contact filters, checkboxes, all and invert. P2 one-of-three contact assignment and paired grounding | Arbitrary lists, typed ranges, paste and selection tools |
 | S3 · partial | Stale revision and incorrect source rejection, retained face numbers and midside support | Native boundary signatures plus project, component, build, topology and revision guard. Previous selections marked stale | General topology edits, named sets, ambiguity repair and sweep remapping |
+
+## Required multi-monitor extension
+
+| Operations | P3A status | Required qualification |
+|---|---|---|
+| D1–D2 · dock and float | Verified within one application window | Preserve keyboard access, drafts, return slots and independent layout history across all three panel states |
+| D1, H2–H3 · system windows | Not yet migrated | Authenticated detachment, previous-position return, named arrangements, monitor disconnect, resolution, placement and scale recovery |
+| V1–V2, S1–S3 · simultaneous views | Not yet migrated | Independent and explicitly linked views, cameras and selections across sources, correct provenance and GPU recovery |
+| L9–L11, F2, A1–A2 · detached research surfaces | Not yet migrated | Independent plots, tables, editable reports and optional collaboration without any AI dependency |
+
+The [dedicated increment and acceptance matrix](MULTI_WINDOW.md) define the dependencies and schedule. Current single-window verification does not qualify detached operation.
 
 ## Adjacent capabilities
 
@@ -53,4 +64,4 @@ Evidence keys are [workflow](evidence/workflow.json), [editing](evidence/editing
 | A1 | Partial | Verified offline manual paths. Explicit context types and proposal review controls implemented. No provider or inference |
 | A2 | Not yet migrated | Orchestration, investigation grants and task handoff |
 | H1 | Not yet migrated | Existing headless interfaces retained, no new scripting UI |
-| H2–H3 | Partial | Local and headless SSH launch, solver availability, tunnel loss and client rendering verified on Linux. Owner verified a Windows Quadro RTX 5000 remote session. Windows software fallback and physical shortcut retest remain open. Distribution, managed updates, browser fleet, signed installer and desktop host still open |
+| H2–H3 | Partial | Local and headless SSH launch, solver availability, tunnel loss and client rendering verified on Linux. Owner verified a Windows Quadro RTX 5000 remote session. Owner verified desktop launch with PowerShell 7.6 after correcting the target. Windows software rendering remains open. Distribution, managed updates, browser fleet, signed installer and desktop host still open |
