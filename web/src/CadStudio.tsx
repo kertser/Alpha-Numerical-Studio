@@ -11,6 +11,7 @@ import {
   Trash2,
   Power,
   Eye,
+  EyeOff,
   Focus,
   History,
   CircleHelp,
@@ -57,6 +58,7 @@ import {
   type Action,
   type Popup,
 } from './CadCommands'
+import { composition } from './composition'
 import { ActivityStrip, ReviewDialog, DeleteFeature, type Activity } from './Engineering'
 import type { CadActivity } from '../../experiments/p2/contracts'
 import './cad.css'
@@ -135,6 +137,11 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
     [auto, automatic] = useState(() => bookPreference().automatic === true),
     [folded, collapse] = useState<string[]>(() => bookPreference().folded || []),
     [name, rename] = useState('')
+  const [treeMode, switchTree] = useState(() =>
+    bookPreference().logical === true ? 'Composition' : 'History',
+  )
+  const logical = treeMode === 'Composition'
+  const graph = logical ? composition(snap.nodes) : undefined
   const [measuring, measure] = useState(false)
   const [relocate, transferFeature] = useState<CadNode>()
   const [destination, chooseDestination] = useState('')
@@ -172,8 +179,9 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
       n.kind === 'geometry' &&
       n.component === (node.component || snap.nodes.find((x) => x.kind === 'component')?.node),
   )
-  function bookPreference(): { automatic?: boolean; folded?: string[] } {
-    const prefs = (journal.book as { cad?: { automatic?: boolean; folded?: string[] } }).cad
+  function bookPreference(): { automatic?: boolean; folded?: string[]; logical?: boolean } {
+    const prefs = (journal.book as { cad?: { automatic?: boolean; folded?: string[]; logical?: boolean } })
+      .cad
     return prefs && Array.isArray(prefs.folded) && prefs.folded.every((id) => typeof id === 'string')
       ? prefs
       : {}
@@ -303,9 +311,11 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
   function reveal(id: string, nodes = snap.nodes) {
     const ancestors: string[] = []
     let a = nodes.find((n) => n.node === id)
+    const arrangement = logical ? composition(nodes).parent : undefined
     while (a?.parent) {
-      ancestors.push(a.parent)
-      a = nodes.find((n) => n.node === a?.parent)
+      const ancestor: string = arrangement?.get(a.node) || a.parent
+      ancestors.push(ancestor)
+      a = nodes.find((n) => n.node === ancestor)
     }
     collapse((old) => old.filter((x) => !ancestors.includes(x) && nodes.some((n) => n.node === x)))
   }
@@ -361,11 +371,13 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
   useEffect(() => {
     const id = setTimeout(
       () =>
-        client.save(undefined, JSON.stringify({ ...book, cad: { folded, automatic: auto } })).catch(issue),
+        client
+          .save(undefined, JSON.stringify({ ...book, cad: { folded, automatic: auto, logical } }))
+          .catch(issue),
       400,
     )
     return () => clearTimeout(id)
-  }, [book, folded, auto])
+  }, [book, folded, auto, logical])
   async function refresh(next?: string, committed = false, confirmed = false) {
     const s = await client.query<CadSnapshot>({ op: 'snapshot' })
     if (s.revision !== base && !committed && (Object.keys(drafts).length || rows !== undefined)) {
@@ -425,6 +437,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
           return d
         })
       searchTree('')
+      if (treeMode === 'Bodies') switchTree('History')
       const updated = await refresh(next, true)
       flag('')
       set(level)
@@ -796,8 +809,13 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
       : []
   function fold(n: CadNode, closed: boolean, branch = false) {
     const ids = new Set([n.node])
-    if (branch)
-      for (const child of snap.nodes) if (child.parent && ids.has(child.parent)) ids.add(child.node)
+    if (branch) {
+      for (const child of snap.nodes) {
+        let p = graph?.parent.get(child.node) || child.parent
+        while (p && p !== n.node) p = graph?.parent.get(p) || byId(p)?.parent || null
+        if (p) ids.add(child.node)
+      }
+    }
     collapse((old) => (closed ? [...new Set([...old, ...ids])] : old.filter((i) => !ids.has(i))))
   }
   function focusField(id: string, selected = subject) {
@@ -1000,12 +1018,12 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
           disable: Power,
           delete: Trash2,
         }[op],
-        off: locked,
+        off: locked || (logical && ['earlier', 'later'].includes(op)),
         hint: op === 'delete' ? 'Del' : op === 'earlier' ? 'Alt ↑' : op === 'later' ? 'Alt ↓' : undefined,
         run: () => (op === 'delete' ? askDelete(subject) : void commit({ op, node: subject.node })),
       })
     }
-  if (snap.nodes.some((n) => n.parent === subject.node))
+  if (snap.nodes.some((n) => (graph?.parent.get(n.node) || n.parent) === subject.node))
     for (const closed of [false, true]) {
       actions.push({
         id: closed ? 'collapse' : 'expand',
@@ -1075,6 +1093,8 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
     if (cmd === 'rename') return focusField('renameFeature', n)
     if (locked) return
     if (cmd === 'delete') askDelete(n)
+    if (logical && (cmd === 'earlier' || cmd === 'later'))
+      return issue('Switch to History to reorder the construction sequence.')
     if (cmd === 'earlier' || cmd === 'later') void commit({ op: cmd, node: id })
   }
   const visibleFaces = live ? facesFor([subject.node]) : []
@@ -1110,6 +1130,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
     run: () => {
       searchTree('')
       activate('tree')
+      if (treeMode === 'Bodies') switchTree('History')
       for (const id of linked) reveal(id)
       requestAnimationFrame(() =>
         document.querySelector<HTMLElement>('.modelRow[data-linked=true] [data-id]')?.focus(),
@@ -1217,31 +1238,113 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
     if (a && !a.off) a.run()
   }
   const tree = (
-    <ModelTree
-      query={treeQuery}
-      search={searchTree}
-      nodes={snap.nodes}
-      focus={focus}
-      folded={folded}
-      fold={fold}
-      marks={marks}
-      linked={linked}
-      visibility={visibility}
-      states={states}
-      locked={locked || !!role}
-      command={treeCommand}
-      moveNode={(node, anchor, side) => commit({ op: 'reorder', node, anchor, side })}
-      choose={(id) => {
-        if (role) {
-          assign(role, [id])
-          return
-        }
-        if (visibility.has(id) && !picked.length) showTreeObject(id)
-        else showTreeObject('')
-        go(id)
-      }}
-      menu={(id, x, y) => menu({ context: id, title: label(id), x, y })}
-    />
+    <div className="treeShell">
+      <div className="treeModes">
+        {['History', 'Composition', 'Bodies'].map((m) => (
+          <button
+            key={m}
+            aria-pressed={treeMode === m}
+            onClick={() => {
+              switchTree(m)
+              searchTree('')
+            }}
+          >
+            {m}
+          </button>
+        ))}
+      </div>
+      {treeMode === 'Bodies' ? (
+        <div className="cadTree">
+          {!scene || !live ? (
+            <p>Build current geometry to inspect its objects.</p>
+          ) : (
+            <>
+              <small>
+                {label(scene.component)} · r{scene.revision} · {scene.unit}
+              </small>
+              {scene.entities.object.map((o) => (
+                <div key={o.number} className="modelRow">
+                  <button
+                    aria-pressed={level === 'object' && picked.includes(o.number)}
+                    onClick={() => set('object', [o.number])}
+                  >
+                    <Box />
+                    Object {o.number} · {o.owners.map(label).join(', ')}
+                  </button>
+                </div>
+              ))}
+              <h4>Realized domains</h4>
+              {scene.entities.domain.map((d) => {
+                const faces = viewIds(scene, 'domain', [d.number]),
+                  off = faces.every((x) => excluded.has(x))
+                return (
+                  <div key={d.number} className="bodyRow">
+                    <button
+                      aria-pressed={level === 'domain' && picked.includes(d.number)}
+                      onClick={() => set('domain', [d.number])}
+                    >
+                      Body {d.number} · {d.owners.map(label).join(', ')}
+                    </button>
+                    <button
+                      title={(off ? 'Show' : 'Hide') + ' body ' + d.number}
+                      onClick={() => {
+                        hide(
+                          off
+                            ? hidden.filter((id) => !faces.includes(id))
+                            : [...new Set([...hidden, ...faces])],
+                        )
+                        set('domain')
+                      }}
+                    >
+                      {off ? <EyeOff /> : <Eye />}
+                    </button>
+                  </div>
+                )
+              })}
+              <small>
+                Shared faces change together. Select a body to inspect it, then use Reveal in tree to edit
+                its producer.
+              </small>
+            </>
+          )}
+        </div>
+      ) : (
+        <>
+          {logical && (
+            <small className="treeNote">
+              {treeQuery ? 'Search shows history paths' : 'Linked definitions · reorder in History'}
+            </small>
+          )}
+          <ModelTree
+            logical={logical}
+
+            query={treeQuery}
+            search={searchTree}
+            nodes={snap.nodes}
+            focus={focus}
+            folded={folded}
+            fold={fold}
+            marks={marks}
+            linked={linked}
+            visibility={visibility}
+            states={states}
+            locked={locked || !!role}
+            command={treeCommand}
+            moveNode={(node, anchor, side) => commit({ op: 'reorder', node, anchor, side })}
+            choose={(id) => {
+              if (role) {
+                assign(role, [id])
+                return
+              }
+              if (visibility.has(id) && !picked.length) showTreeObject(id)
+              else showTreeObject('')
+              go(id)
+            }}
+            menu={(id, x, y) => menu({ context: id, title: label(id), x, y })}
+          />
+        </>
+      )}
+    </div>
   )
   const inspect = (
     <div className="cadForm">

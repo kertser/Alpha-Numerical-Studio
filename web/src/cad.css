@@ -1157,3 +1157,39 @@
     animation: none;
   }
 }
+.treeShell > .treeShell {
+  height: auto;
+  flex: 1;
+}
+.treeModes {
+  display: flex;
+  margin: 8px 9px 0;
+  border-radius: 6px;
+  background: #edf2f7;
+  padding: 3px;
+  flex-wrap: wrap;
+}
+.cad .treeModes button {
+  flex: 1;
+  font-size: 12px;
+  min-height: 25px;
+  padding: 2px 5px;
+  border: 0;
+}
+.cad .treeModes button[aria-pressed='true'] {
+  background: white;
+  color: #006c66;
+  box-shadow: 0 1px 3px #1a406426;
+  font-weight: 650;
+}
+.treeNote {
+  margin: 5px 12px 0;
+}
+.bodyRow {
+  display: grid;
+  grid-template-columns: 1fr auto;
+}
+.cad .bodyRow button:first-child {
+  justify-content: start;
+  overflow-wrap: anywhere;
+}

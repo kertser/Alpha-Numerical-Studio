@@ -38,6 +38,7 @@ import {
   Search,
   type LucideIcon,
 } from 'lucide-react'
+import { composition } from './composition'
 import type { CadNode, CadKind } from '../../experiments/p2/contracts'
 
 const art: Record<string, LucideIcon> = {
@@ -287,6 +288,7 @@ export function CommandMenu({
 }
 
 export function ModelTree({
+  logical,
   query,
   search,
   nodes,
@@ -303,6 +305,7 @@ export function ModelTree({
   linked,
   visibility,
 }: {
+  logical: boolean
   query: string
   search: (value: string) => void
   nodes: CadNode[]
@@ -360,11 +363,17 @@ export function ModelTree({
   useEffect(() => {
     if (!filter) tree.current?.querySelector('[data-active=true]')?.scrollIntoView({ block: 'nearest' })
   }, [focus, filter])
-  const children = (id: string | null) => visible.filter((n) => n.parent === id)
+  const graph = logical && !filter ? composition(nodes) : null
+  const children = (id: string | null) => [
+    ...visible.filter((n) => (graph ? graph.parent.get(n.node) : n.parent) === id),
+    ...(id && graph ? graph.refs.get(id) || [] : []),
+  ]
   function branch(parent: string | null, level: number): React.ReactNode {
     return children(parent).map((n) => {
       const id = n.node,
-        has = children(id).length > 0,
+        reference = !!graph && graph.parent.get(id) !== parent,
+        relation = parent && graph?.roles.get(parent + id),
+        has = !reference && children(id).length > 0,
         expanded = !!filter || !folded.includes(id),
         Icon = symbol(n.kind),
         Toggle = expanded ? ChevronDown : ChevronRight
@@ -408,16 +417,20 @@ export function ModelTree({
             )}
             <button
               role="treeitem"
-              draggable={n.editable && !locked && !filter}
+              draggable={!logical && n.editable && !locked && !filter}
               title={
                 n.label +
                 ' · ' +
                 n.tag +
                 (states.get(id) ? ' · ' + states.get(id) : '') +
-                (n.editable ? ' · Drag to reorder · Alt ↑ ↓ · F2 rename · Del delete' : '')
+                (logical && n.editable
+                  ? ' · Linked definition · Reorder in History'
+                  : n.editable
+                    ? ' · Drag to reorder · Alt ↑ ↓ · F2 rename · Del delete'
+                    : '')
               }
               onDragStart={(e) => {
-                if (!n.editable || locked || filter) {
+                if (logical || !n.editable || locked || filter) {
                   e.preventDefault()
                   return
                 }
@@ -506,9 +519,12 @@ export function ModelTree({
               ) : states.get(id) === 'Built' ? (
                 <Check className="builtIcon" />
               ) : (
-                n.editable && <GripVertical className="gripIcon" />
+                !logical && n.editable && <GripVertical className="gripIcon" />
               )}
-              <small>{marks.get(id) || n.tag}</small>
+              <small>
+                {reference ? '↗ ' : ''}
+                {marks.get(id) || relation || n.tag}
+              </small>
             </button>
             {visibility.has(id) && (
               <button
