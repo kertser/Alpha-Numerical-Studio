@@ -218,6 +218,11 @@ class Sequence(Record):
     node: Id
 
 
+class DeleteFeatures(Record):
+    op: Literal["delete-features"]
+    nodes: Annotated[list[Id], Field(min_length=2, max_length=160)]
+
+
 class Transfer(Record):
     op: Literal["transfer"]
     node: Id
@@ -261,7 +266,7 @@ class ForgetSelection(Record):
     name: Label
 
 
-CadChange = Annotated[Union[Parameters, Component, Rename, Sequence, Reorder, Transfer, Insert, Configure,
+CadChange = Annotated[Union[Parameters, Component, Rename, Sequence, DeleteFeatures, Reorder, Transfer, Insert, Configure,
                             NamedSelection, ForgetSelection], Field(discriminator="op")]
 
 

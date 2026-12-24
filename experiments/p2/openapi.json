@@ -1692,6 +1692,32 @@
         "title": "Decide",
         "type": "object"
       },
+      "DeleteFeatures": {
+        "additionalProperties": false,
+        "properties": {
+          "nodes": {
+            "items": {
+              "pattern": "^[a-f0-9]{32}$",
+              "type": "string"
+            },
+            "maxItems": 160,
+            "minItems": 2,
+            "title": "Nodes",
+            "type": "array"
+          },
+          "op": {
+            "const": "delete-features",
+            "title": "Op",
+            "type": "string"
+          }
+        },
+        "required": [
+          "op",
+          "nodes"
+        ],
+        "title": "DeleteFeatures",
+        "type": "object"
+      },
       "Describe": {
         "additionalProperties": false,
         "properties": {
@@ -2311,6 +2337,7 @@
                 "component": "#/components/schemas/Component",
                 "configure": "#/components/schemas/Configure",
                 "delete": "#/components/schemas/Sequence",
+                "delete-features": "#/components/schemas/DeleteFeatures",
                 "disable": "#/components/schemas/Sequence",
                 "duplicate": "#/components/schemas/Sequence",
                 "earlier": "#/components/schemas/Sequence",
@@ -2338,6 +2365,9 @@
               },
               {
                 "$ref": "#/components/schemas/Sequence"
+              },
+              {
+                "$ref": "#/components/schemas/DeleteFeatures"
               },
               {
                 "$ref": "#/components/schemas/Reorder"
@@ -2413,6 +2443,7 @@
                 "component": "#/components/schemas/Component",
                 "configure": "#/components/schemas/Configure",
                 "delete": "#/components/schemas/Sequence",
+                "delete-features": "#/components/schemas/DeleteFeatures",
                 "disable": "#/components/schemas/Sequence",
                 "duplicate": "#/components/schemas/Sequence",
                 "earlier": "#/components/schemas/Sequence",
@@ -2440,6 +2471,9 @@
               },
               {
                 "$ref": "#/components/schemas/Sequence"
+              },
+              {
+                "$ref": "#/components/schemas/DeleteFeatures"
               },
               {
                 "$ref": "#/components/schemas/Reorder"

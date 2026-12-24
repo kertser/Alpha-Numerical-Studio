@@ -127,3 +127,46 @@ def test_shared_volume_ownership(tmp_path):
             actual = sum(d["measure"] for d in domains if d["number"] in group)
             assert actual == pytest.approx(expected, abs=1e-10)
         assert e.call("snapshot") == e.snap
+
+
+def test_atomic_feature_selection(tmp_path):
+    with Service.blank(tmp_path/"group") as service:
+        e = Editor(service)
+        g = e.edit("component", dimension="3D")
+        a = e.insert("block")
+        b = e.insert("cylinder")
+        union = e.insert("union", input=[a, b])
+        other = e.insert("block", x="2")
+        e.edit("reorder", node=other, anchor=union, side="before")
+        assert next(n for n in e.snap["nodes"] if n["node"] == union)["operands"]["input"] == [a, b]
+        before = e.snap
+        for selected, reason in [([a, b], "referenced-feature"), ([other, g], "protected-node")]:
+            with pytest.raises(Error, match=reason):
+                e.edit("delete-features", nodes=selected)
+            assert before == e.call("snapshot")
+        assert e.edit("delete-features", nodes=[a, union, b, a]) == g
+        assert e.base == before["revision"] + 1
+        assert other in e.ids.values() and not {a, union, b}.intersection(e.ids.values())
+        undo(e)
+        assert before["nodes"] == e.snap["nodes"]
+        wp = e.insert("workplane")
+        child = e.insert("rectangle", parent=wp)
+        with pytest.raises(Error, match="select-nested-features"):
+            e.edit("delete-features", nodes=[other, wp])
+        e.edit("delete-features", nodes=[other, wp, child])
+        assert not {other, wp, child}.intersection(e.ids.values())
+
+
+def test_group_import_history(tmp_path):
+    raw = fixture(tmp_path/"void.step", "void")
+    with Service.blank(tmp_path/"imports") as service:
+        e = Editor(service)
+        e.edit("component", dimension="3D")
+        imp = e.insert("import", file=upload(e, raw, "step"))
+        block = e.insert("block", x="2")
+        before = e.build()
+        e.edit("delete-features", nodes=[imp, block])
+        undo(e)
+        after = e.build()
+        assert before["topology"] == after["topology"]
+        assert after["imports"][0]["asset"] == digest(raw)+".step"

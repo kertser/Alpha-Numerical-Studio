@@ -1691,6 +1691,32 @@
       "title": "Decide",
       "type": "object"
     },
+    "DeleteFeatures": {
+      "additionalProperties": false,
+      "properties": {
+        "nodes": {
+          "items": {
+            "pattern": "^[a-f0-9]{32}$",
+            "type": "string"
+          },
+          "maxItems": 160,
+          "minItems": 2,
+          "title": "Nodes",
+          "type": "array"
+        },
+        "op": {
+          "const": "delete-features",
+          "title": "Op",
+          "type": "string"
+        }
+      },
+      "required": [
+        "op",
+        "nodes"
+      ],
+      "title": "DeleteFeatures",
+      "type": "object"
+    },
     "Describe": {
       "additionalProperties": false,
       "properties": {
@@ -2310,6 +2336,7 @@
               "component": "#/$defs/Component",
               "configure": "#/$defs/Configure",
               "delete": "#/$defs/Sequence",
+              "delete-features": "#/$defs/DeleteFeatures",
               "disable": "#/$defs/Sequence",
               "duplicate": "#/$defs/Sequence",
               "earlier": "#/$defs/Sequence",
@@ -2337,6 +2364,9 @@
             },
             {
               "$ref": "#/$defs/Sequence"
+            },
+            {
+              "$ref": "#/$defs/DeleteFeatures"
             },
             {
               "$ref": "#/$defs/Reorder"
@@ -2412,6 +2442,7 @@
               "component": "#/$defs/Component",
               "configure": "#/$defs/Configure",
               "delete": "#/$defs/Sequence",
+              "delete-features": "#/$defs/DeleteFeatures",
               "disable": "#/$defs/Sequence",
               "duplicate": "#/$defs/Sequence",
               "earlier": "#/$defs/Sequence",
@@ -2439,6 +2470,9 @@
             },
             {
               "$ref": "#/$defs/Sequence"
+            },
+            {
+              "$ref": "#/$defs/DeleteFeatures"
             },
             {
               "$ref": "#/$defs/Reorder"

@@ -294,6 +294,32 @@ def transfer(model, state, n, change):
     return target.add(n, -1)
 
 
+def delete_features(state, model, requested):
+    """Validate the complete selection before detaching any definitions."""
+    ids = state["ids"]
+    selected = set(requested)
+    require(len(selected) >= 2, "selection-limit")
+    nodes = [domain.resolve(model, ids, ref) for ref in sorted(selected)]
+    require(all(n.kind in FEATURES for n in nodes), "protected-node")
+    component = model.component_of(nodes[0])
+    require(all(model.component_of(n) is component for n in nodes), "incompatible-geometry")
+    # Work planes contain real definitions. A Boolean only references its inputs.
+    roots = [n for n in nodes if ids[n.parent.tag] not in selected]
+    require(all(ids[k.tag] in selected for n in roots for k in n.walk()), "select-nested-features")
+    survivors = [n for n in model.root.walk() if ids[n.tag] not in selected]
+    consumers = [n.label for n in survivors
+                 if any(ids[d.tag] in selected for d in deps.uses(model, n))]
+    require(not consumers, "referenced-feature", consumers=consumers)
+    for n in survivors:
+        if ids[n.tag] in state["supports"]:
+            earlier = n.parent.children[:n.parent.children.index(n)]
+            require(not any(ids[x.tag] in selected for f in earlier for x in f.walk()),
+                    "rebind-required", node=ids[n.tag])
+    for n in roots:
+        n.parent.remove(n)
+    return component.child("geometry")
+
+
 def apply(state, model, change, lookup):
     op, ids = change.op, state["ids"]
     if op == "component":
@@ -321,6 +347,8 @@ def apply(state, model, change, lookup):
         node = model.create(change.kind, parent, index=-1 if parent.kind == "geometry" else None)
         settings(model, node, change.fields, ids)
         return node
+    if op == "delete-features":
+        return delete_features(state, model, change.nodes)
     n = domain.resolve(model, ids, change.node)
     if op == "delete" and n.kind == "component":
         # Only the scaffold installed by builder.add_component may disappear as a unit.
