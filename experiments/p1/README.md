@@ -1,8 +1,8 @@
 # Alpha-Numerical Studio · P1 engineering report
 
-**For owner review at the W0–W1 gate** · 24 December 2026 · `phase3/p1-architecture` · [R0 source bf00a80](https://github.com/kertser/Alpha-Numerical-Studio/tree/bf00a80ca9c37d7c642ff60b96518cc51c53bcb2) · `alpha-numerical-phase-3-r0`
+**Accepted P1 architecture · W0–W1** · 24 December 2026 · `phase3/p1-architecture` · [R0 source bf00a80](https://github.com/kertser/Alpha-Numerical-Studio/tree/bf00a80ca9c37d7c642ff60b96518cc51c53bcb2) · `alpha-numerical-phase-3-r0`
 
-**Recommendation.** Accept the shared command boundary, investigation workflow and local browser as the next development target. Keep the production renderer, desktop host and cutover gates open. The experiment can display a real solved field and follow it into an editable draft. On this machine no web configuration met all graphics criteria. WebGPU availability, JSPI, shader execution, startup, memory release and strict CSP are material constraints.
+**Accepted direction.** Use the shared command boundary, investigation workflow and local browser as the next development target. The P1 demonstrator remains experimental. Keep the production renderer, desktop host and cutover gates open. The experiment can display a real solved field and follow it into an editable draft. On this machine no web configuration met all graphics criteria. WebGPU availability, JSPI, shader execution, startup, memory release and strict CSP are material constraints.
 
 [Parity and enhancement matrix](PARITY.md) · [Architecture decisions](DECISIONS.md) · [R0 dependencies and migration](MIGRATION.md) · [Measurements and host choices](CAPABILITY_MATRIX.md) · [Product exploration and walkthrough](PRODUCT.md) · [Draft example](evidence/note.json)
 
@@ -125,11 +125,17 @@ python3 -m pytest -q -p no:cacheprovider --tb=short --junitxml="$D/optical.xml" 
 
 ## Plan after review
 
+Apply the [independent review decisions](DECISIONS.md#independent-review-decisions) at every increment. The destination is one maintained Web/WASM frontend, optionally wrapped by a thin desktop host. The legacy Qt/PyVista GUI is transitional. Its availability cannot close a parity gap.
+
+**W2 first gate.** Take one coupled busbar case from bounded import or creation through a unit-aware edit, selection, geometry and mesh, supervised solve, evaluation, saved evidence and reopen. Compare against the R0 tutorial with unchanged tolerances. Demonstrate the complete manual path, refused inputs, cancellation and crash recovery before generalizing. Keep execution, convergence, numerical verification and physical validation distinct through W3 views, W4 tools and W4R reports.
+
+**Open graphics gates.** From W3 through installed-host qualification in W6, require measured renderer performance, hardware compatibility, strict CSP and scientific visualization fidelity per operation. Check the [renderer evidence](CAPABILITY_MATRIX.md), including curved isosurfaces, against independent references and R0. No experimental exception carries into production.
+
 Stage by complete human tasks. W2 establishes the common semantics. W3 starts with the busbar and expands through CAD, inspection and analysis before declaring a usable workstation. W4R can advance independently of provider work. Retain the accepted manual route for every unported operation. Test each newly exposed action without an assistant or network in the local installation. Browser and desktop share a client build. The [row-level exit rules](PARITY.md#exit-rules) apply to every increment.
 
 | Increment | Required outcome | Exit evidence |
 |---|---|---|
-| P2 / W2 | Descriptors, edits and undo, selection and topology provenance, project recovery, supervised jobs and versioned evidence references. Define separate per-user view state and persistent document state | Replay R0 consequences via Qt, Python, CLI and API. Resolve the D5 editor conflict. Test partial builds, ambiguous remaps, override order, concurrent edits, idempotency, interrupted work and lossless archive handoff |
+| P2 / W2 | Prove the first case above with explicit project ownership, persistent identities, validated archive ingestion and shared commands | Compare Qt, Python, CLI and API effects. Resolve D5 for edit, import and execution. Test competing writers, save, reopen, copy, identity and topology changes, unsafe archives and interrupted handoff. Inject crashes across database, artifact and job transitions and verify safe recovery |
 | P3 / W3 · workbench | Configurable dockable, resizable, floating and tabbed panels, accessible tree, inspector, shortcuts, contextual commands and layouts. Stable renderer per view | D1–D8, V1–V2. Preserve drafts, focus, picks, camera and running jobs across redocking, display changes and restart. Compare command reachability at R0 sizes and scaling |
 | P3 / W3 · modeling | Build a parametric busbar from its work planes. Also import, repair, transform and modify a multi-body part. Apply material, mesh, boundary conditions and coupled electrical/thermal study | G1–G7, S1–S3, B1–B3, M1/M3 and first P/R cases. Compare geometry, hidden picks, selection histories, units, solver inputs, numerical results, stop and reopen. Preserve the rest in R0 |
 | P3 / W3 · investigation | Inspect and compare results, move planes and levels with sliders, handles and exact values. Edit plots and tables, insert linked evidence into a saved draft, keep quick export | First L1–L13 and F1 cases. Qualify each exposed filter against actual desktop algorithms and reference cases. Require secure initialization and tested fallback. No claims for unverified operations |
@@ -141,4 +147,4 @@ Stage by complete human tasks. W2 establishes the common semantics. W3 starts wi
 
 **Rollback.** Close the disposable viewer. Nothing registers itself, migrates a user project or modifies the installed runtime. Keep using R0. Future slices must keep the accepted desktop and a reversible project path until compatibility and cutover are approved.
 
-**P1 acceptance gate.** The amended direction is ready for owner review. W2, product implementation, merge and release remain outside this work.
+**P1 accepted.** Independent architectural review and owner acceptance cover the direction and migration criteria. The demonstrator remains experimental. W2 requires separate authorization.
