@@ -14,7 +14,7 @@ export type Rect = { left: number; top: number; width: number; height: number }
 type Tabs = { tabs: Panel[]; active: Panel }
 type Split = { axis: 'width' | 'height'; ratio: number; first: Node; second: Node }
 type Node = Tabs | Split
-type Float = Rect & { panel: Panel }
+type Float = Rect & { panel: Panel; home?: true }
 export type Layout = { root: Node; floats: Float[]; hidden: Panel[]; max?: Panel }
 export type Book = { version: 1; current: string; layouts: Record<string, Layout> }
 
@@ -81,7 +81,10 @@ export function restore(raw: string | null): Book {
         return fallback
       for (const f of l.floats) {
         if (![f.width, f.height, f.top, f.left].every(Number.isFinite)) return fallback
-        used.push(f.panel)
+        if (l.floats.filter((x) => x.panel === f.panel).length !== 1) return fallback
+        if (f.home === true) {
+          if (!group(l.root, f.panel)) return fallback
+        } else used.push(f.panel)
       }
       if (used.length !== panels.length || panels.some((p) => !used.includes(p))) return fallback
     }
@@ -109,23 +112,21 @@ export function show(l: Layout, p: Panel) {
   l.hidden = l.hidden.filter((x) => x !== p)
   delete l.max
   const g = group(l.root, p)
-  if (g) g.active = p
+  if (g && !l.floats.some((f) => f.panel === p)) g.active = p
 }
 export function move(l: Layout, p: Panel, dest: Panel | null, edge = 'tab') {
   if (dest === p || (dest && !group(l.root, dest))) return
-  const next = remove(l.root, p)
-  if (!next) {
-    l.root = tabs(p)
+  if (!dest) {
+    if (l.floats.some((f) => f.panel === p)) return
+    const offset = l.floats.length * 25
+    l.floats.push({ panel: p, home: true, top: 32 + offset, left: 74 + offset, width: 460, height: 400 })
+    show(l, p)
     return
   }
-  l.root = next
+  if (l.floats.some((f) => f.panel === dest)) return
+  l.root = remove(l.root, p)!
   l.floats = l.floats.filter((f) => f.panel !== p)
   show(l, p)
-  if (!dest) {
-    const offset = l.floats.length * 25
-    l.floats.push({ panel: p, top: 32 + offset, left: 74 + offset, width: 460, height: 400 })
-    return
-  }
   function insert(n: Node): Node {
     if ('tabs' in n) {
       if (!n.tabs.includes(dest!)) return n
@@ -149,7 +150,7 @@ export function clamp(f: Rect, r: Rect) {
 export function arrange(l: Layout, r: Rect, compact?: Panel) {
   const slots: { rect: Rect; active: Panel; tabs: Panel[]; floating: boolean }[] = []
   const splits: { rect: Rect; path: string; length: number; axis: Split['axis']; ratio: number }[] = []
-  const visible = (p: Panel) => !l.hidden.includes(p)
+  const visible = (p: Panel) => !l.hidden.includes(p) && !l.floats.some((f) => f.panel === p)
   const has = (n: Node): boolean => ('tabs' in n ? n.tabs.some(visible) : has(n.first) || has(n.second))
   function place(n: Node, rect: Rect, path: string) {
     if ('tabs' in n) {
@@ -175,7 +176,7 @@ export function arrange(l: Layout, r: Rect, compact?: Panel) {
   } else {
     place(l.root, r, '')
     for (const f of l.floats)
-      if (visible(f.panel))
+      if (!l.hidden.includes(f.panel))
         slots.push({ rect: clamp(f, r), active: f.panel, tabs: [f.panel], floating: true })
   }
   return { slots, splits }
@@ -184,4 +185,28 @@ export function resize(l: Layout, path: string, ratio: number) {
   let n = l.root
   for (const k of path) if (!('tabs' in n)) n = k === 'a' ? n.first : n.second
   if (!('tabs' in n)) n.ratio = Math.min(0.9, Math.max(0.1, ratio))
+}
+
+// A floating panel keeps its tab in the split tree. Older arrangements lack
+// this slot, so they still offer explicit docking targets.
+export function redock(l: Layout, p: Panel) {
+  if (!group(l.root, p)) return
+  l.floats = l.floats.filter((f) => f.panel !== p)
+  show(l, p)
+}
+
+export type Journal = { book: Book; past: Book[]; future: Book[]; gesture?: symbol }
+export function editLayout(state: Journal, book: Book, gesture?: symbol | false): Journal {
+  if (JSON.stringify(state.book) === JSON.stringify(book)) return state
+  if (gesture === false) return { ...state, book }
+  const same = gesture && gesture === state.gesture
+  return { book, past: same ? state.past : [...state.past.slice(-29), state.book], future: [], gesture }
+}
+export function travel(state: Journal, redo = false): Journal {
+  const { past, future, book } = state
+  const next = (redo ? future : past).at(-1)
+  if (!next) return state
+  return redo
+    ? { book: next, past: [...past, book], future: future.slice(0, -1) }
+    : { book: next, past: past.slice(0, -1), future: [...future, book] }
 }

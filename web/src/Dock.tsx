@@ -1,19 +1,21 @@
 import { useState, useLayoutEffect, useRef, type ReactNode, type PointerEvent } from 'react'
-import { X, Maximize, Minimize, PanelsTopLeft, GripVertical } from 'lucide-react'
-import { labels, panels, move, group, resize, arrange, type Layout, type Panel } from './layout'
+import { X, Maximize, Minimize, PanelsTopLeft, GripVertical, PanelTopClose } from 'lucide-react'
+import { labels, panels, move, redock, group, resize, arrange, type Layout, type Panel } from './layout'
 
 type Props = {
   layout: Layout
-  change: (fn: (l: Layout) => void) => void
+  change: (fn: (l: Layout) => void, gesture?: symbol | false) => void
   content: Record<Panel, ReactNode>
   active: Panel
   activate: (p: Panel) => void
 }
-function drag(e: PointerEvent, move: (dx: number, dy: number) => void) {
+function drag(e: PointerEvent, move: (dx: number, dy: number, gesture: symbol) => void) {
+  if (e.button !== 0) return
   e.preventDefault()
+  const gesture = Symbol()
   const startX = e.clientX,
     startY = e.clientY
-  const onmove = (m: globalThis.PointerEvent) => move(m.clientX - startX, m.clientY - startY)
+  const onmove = (m: globalThis.PointerEvent) => move(m.clientX - startX, m.clientY - startY, gesture)
   function end() {
     window.removeEventListener('pointermove', onmove)
     window.removeEventListener('pointerup', end)
@@ -57,7 +59,7 @@ export function Dock({ layout: l, change, content, active, activate }: Props) {
             tabIndex={0}
             style={rect}
             onPointerDown={(e) =>
-              drag(e, (dx, dy) => change((d) => resize(d, path, ratio + (x ? dx : dy) / length)))
+              drag(e, (dx, dy, g) => change((d) => resize(d, path, ratio + (x ? dx : dy) / length), g))
             }
             onKeyDown={(e) => {
               if (e.key.startsWith('Arrow')) {
@@ -74,14 +76,16 @@ export function Dock({ layout: l, change, content, active, activate }: Props) {
         const slot = slots.find((s) => s.active === p)
         const floating = slot?.floating,
           rect = slot?.rect
-        const setRect = (fields: object) =>
-          change((d) =>
-            Object.assign(
-              d.floats.find((f) => f.panel === p)!,
-              fields,
-            ),
-          )
-        const targets = panels.filter((other) => other !== p && group(l.root, other))
+        const setRect = (fields: Partial<NonNullable<typeof rect>>, gesture?: symbol) =>
+          change((d) => {
+            const floatingPanel = d.floats.find((f) => f.panel === p)
+            if (floatingPanel) Object.assign(floatingPanel, fields)
+          }, gesture)
+        const targets = panels.filter(
+          (other) => other !== p && group(l.root, other) && !l.floats.some((f) => f.panel === other),
+        )
+        const home = floating && !!group(l.root, p)
+        const dockBack = () => change((d) => redock(d, p))
         return (
           <section
             key={p}
@@ -95,7 +99,7 @@ export function Dock({ layout: l, change, content, active, activate }: Props) {
                 change((d) => {
                   const i = d.floats.findIndex((f) => f.panel === p)
                   d.floats.push(...d.floats.splice(i, 1))
-                })
+                }, false)
             }}
             onDragOver={(e) => {
               if (moving && !compact && !floating) e.preventDefault()
@@ -108,24 +112,38 @@ export function Dock({ layout: l, change, content, active, activate }: Props) {
           >
             <div
               className="panelbar"
+              onPointerDown={(e) => {
+                if (!floating || (e.target as Element).closest('label, .window-action')) return
+                drag(e, (dx, dy, g) => setRect({ left: rect!.left + dx, top: rect!.top + dy }, g))
+              }}
+              onDoubleClick={(e) => {
+                if (home && !(e.target as Element).closest('label, .window-action')) dockBack()
+              }}
+              onKeyDown={(e) => {
+                if (!floating || !e.altKey || (e.target as Element).closest('select')) return
+                const dx = Number(e.key === 'ArrowRight') - Number(e.key === 'ArrowLeft')
+                const dy = Number(e.key === 'ArrowDown') - Number(e.key === 'ArrowUp')
+                if (dx || dy) {
+                  e.preventDefault()
+                  setRect({ left: rect!.left + dx * 16, top: rect!.top + dy * 16 })
+                }
+              }}
               onMouseDown={(e) => {
                 if (!(e.target as HTMLElement).closest('select, [draggable=true]')) e.preventDefault()
               }}
             >
-              {floating && (
-                <button
-                  title="Drag floating panel"
-                  onPointerDown={(e) =>
-                    drag(e, (dx, dy) => setRect({ left: rect!.left + dx, top: rect!.top + dy }))
-                  }
-                >
-                  <GripVertical />
-                </button>
-              )}
-              <div className="tabs">
+              {floating && <GripVertical aria-hidden="true" />}
+              <div
+                className="tabs"
+                title={
+                  floating
+                    ? 'Drag or Alt + arrows to move' + (home ? ' · Double-click to redock' : '')
+                    : undefined
+                }
+              >
                 {slot?.tabs.map((tab) => (
                   <button
-                    draggable={!compact}
+                    draggable={!compact && !floating}
                     onDragStart={(e) => {
                       e.dataTransfer.setData('text/plain', tab)
                       setMoving(tab)
@@ -133,8 +151,9 @@ export function Dock({ layout: l, change, content, active, activate }: Props) {
                     onDragEnd={() => setMoving(null)}
                     className={tab === p ? 'active' : ''}
                     key={tab}
-                    onClick={() => activate(tab)}
+                    onClick={() => !floating && activate(tab)}
                     onDoubleClick={() =>
+                      !floating &&
                       change((d) => {
                         d.max = d.max ? undefined : p
                       })
@@ -146,6 +165,15 @@ export function Dock({ layout: l, change, content, active, activate }: Props) {
               </div>
               {!compact && (
                 <>
+                  {home && (
+                    <button
+                      className="window-action"
+                      title={'Return ' + labels[p] + ' to previous dock'}
+                      onClick={dockBack}
+                    >
+                      <PanelTopClose />
+                    </button>
+                  )}
                   <label className="dock-select" title="Move or split">
                     <PanelsTopLeft />
                     <select
@@ -166,6 +194,7 @@ export function Dock({ layout: l, change, content, active, activate }: Props) {
                             if (input.checkVisibility()) input.focus({ preventScroll: true })
                           })
                         if (edge === 'float') relocate(p, null)
+                        else if (edge === 'home') dockBack()
                         else if (edge === 'position') setRect({ left: 12, top: 12 })
                         else if (edge === 'grow' || edge === 'shrink')
                           setRect({
@@ -180,6 +209,7 @@ export function Dock({ layout: l, change, content, active, activate }: Props) {
                       </option>
                       {floating ? (
                         <>
+                          {home && <option value="home">Return to previous dock</option>}
                           <option value="position">Return to corner</option>
                           <option value="grow">Enlarge</option>
                           <option value="shrink">Shrink</option>
@@ -199,6 +229,7 @@ export function Dock({ layout: l, change, content, active, activate }: Props) {
                     </select>
                   </label>
                   <button
+                    className="window-action"
                     title={l.max ? 'Restore panels' : 'Maximize ' + labels[p]}
                     onClick={() =>
                       change((d) => {
@@ -209,6 +240,7 @@ export function Dock({ layout: l, change, content, active, activate }: Props) {
                     {l.max ? <Minimize /> : <Maximize />}
                   </button>
                   <button
+                    className="window-action"
                     title={'Hide ' + labels[p]}
                     onClick={() =>
                       change((d) => {
@@ -227,7 +259,7 @@ export function Dock({ layout: l, change, content, active, activate }: Props) {
               <div
                 className="grip"
                 onPointerDown={(e) =>
-                  drag(e, (dx, dy) => setRect({ width: rect!.width + dx, height: rect!.height + dy }))
+                  drag(e, (dx, dy, g) => setRect({ width: rect!.width + dx, height: rect!.height + dy }, g))
                 }
               />
             )}

@@ -38,7 +38,20 @@ import { Viewport, initialStyle } from './Viewport'
 import { Tree, Inspector, History, type Draft, type Review } from './Model'
 import { Studies, Results, live } from './Study'
 import { Dock } from './Dock'
-import { type Layout, type Panel, initial, restore, validName, panels, labels, show } from './layout'
+import {
+  type Journal,
+  editLayout,
+  travel,
+  type Book,
+  type Layout,
+  type Panel,
+  initial,
+  restore,
+  validName,
+  panels,
+  labels,
+  show,
+} from './layout'
 
 export function Brand() {
   return (
@@ -72,7 +85,15 @@ export function Studio({ client, snap: initialSnap }: { client: Client; snap: Sn
     base = snap.revision,
     nodes = snap.nodes,
     find = (kind: string) => nodes.find((n) => n.kind === kind)!
-  const [book, setBook] = useState(() => restore(client.prefs.layout))
+  const [journal, update] = useState<Journal>(() => ({
+    book: restore(client.prefs.layout),
+    past: [],
+    future: [],
+  }))
+  const { book, past, future } = journal
+  const setBook = (next: Book) => update((prev) => editLayout(prev, next))
+  const undoLayout = () => update((prev) => travel(prev))
+  const redoLayout = () => update((prev) => travel(prev, true))
   const layout = book.layouts[book.current]
   const [panel, setPanel] = useState<Panel>(saved?.panel || 'view'),
     [modal, open] = useState<'' | 'commands' | 'workspace' | 'run'>(''),
@@ -138,17 +159,17 @@ export function Studio({ client, snap: initialSnap }: { client: Client; snap: Sn
     notify(explain(e))
     if (e instanceof TypeError) setOffline('Disconnected · check launcher')
   }
-  function change(fn: (l: Layout) => void) {
-    setBook((prev) => {
-      const d = structuredClone(prev)
+  function change(fn: (l: Layout) => void, gesture?: symbol | false) {
+    update((prev) => {
+      const d = structuredClone(prev.book)
       fn(d.layouts[d.current])
-      return d
+      return editLayout(prev, d, gesture)
     })
   }
   function activate(p: Panel) {
     setPanel(p)
     if (layout.max === p) return
-    change((l) => show(l, p))
+    change((l) => show(l, p), layout.hidden.includes(p) || layout.max ? undefined : false)
   }
   function invalidatePreview() {
     previewSeq.current++
@@ -542,6 +563,18 @@ export function Studio({ client, snap: initialSnap }: { client: Client; snap: Sn
     },
     { name: 'Reference for ' + node?.label, action: reference, kbd: 'F1' },
     { name: 'Workspace arrangements', action: () => popup('workspace') },
+    {
+      name: 'Undo layout',
+      action: undoLayout,
+      kbd: 'Ctrl Alt Z',
+      reason: past.length ? '' : 'No layout changes',
+    },
+    {
+      name: 'Redo layout',
+      action: redoLayout,
+      kbd: 'Ctrl Alt Y',
+      reason: future.length ? '' : 'No layout changes',
+    },
     { name: 'Reset current layout', action: reset },
     ...panels.map((p) => ({ name: 'Show ' + labels[p], action: () => activate(p) })),
     ...nodes.map((n) => ({ name: n.label + ' · ' + n.tag + ' · ' + n.kind, action: () => choose(n) })),
@@ -559,6 +592,11 @@ export function Studio({ client, snap: initialSnap }: { client: Client; snap: Sn
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
         e.preventDefault()
         save()
+      }
+      if (e.ctrlKey && e.altKey && ['KeyZ', 'KeyY'].includes(e.code)) {
+        e.preventDefault()
+        if (e.code === 'KeyZ') undoLayout()
+        else redoLayout()
       }
       if (e.key === 'F1') {
         e.preventDefault()
@@ -954,7 +992,15 @@ export function Studio({ client, snap: initialSnap }: { client: Client; snap: Sn
                 >
                   Save as
                 </button>
-                <button onClick={reset}>
+              </div>
+              <div className="row wrap">
+                <button disabled={!past.length} title="Ctrl + Alt + Z" onClick={undoLayout}>
+                  Undo layout
+                </button>
+                <button disabled={!future.length} title="Ctrl + Alt + Y" onClick={redoLayout}>
+                  Redo layout
+                </button>
+                <button title="Reset current layout to default" onClick={reset}>
                   <RotateCcw />
                   Reset
                 </button>
@@ -974,8 +1020,9 @@ export function Studio({ client, snap: initialSnap }: { client: Client; snap: Sn
                 ))}
               </div>
               <p>
-                Drag tabs onto a dock, or use its panel menu to split, float or redock. Arrow keys resize
-                focused dividers. Narrow screens use a single tab strip.
+                Drag tabs to dock or use the panel menu. Drag a floating title or use Alt + arrows to move.
+                Double-click the title to redock. Arrow keys resize focused dividers. Narrow screens use a
+                single tab strip.
               </p>
             </div>
           </>

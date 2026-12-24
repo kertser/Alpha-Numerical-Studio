@@ -35,3 +35,39 @@ test('corrupted and duplicate arrangements reset in isolation', () => {
     assert.deepEqual(restore(raw).layouts.Engineering, initial())
   }
 })
+
+import { redock, editLayout, travel } from './layout.ts'
+test('return to a custom split and tab position after saving and restoring', () => {
+  const layout = initial()
+  move(layout, 'data', 'tree', 'below')
+  move(layout, 'jobs', 'data')
+  const before = structuredClone(layout)
+  move(layout, 'jobs', null)
+  move(layout, 'tree', null)
+  const copy = restore(JSON.stringify({ version: 1, current: 'Desk', layouts: { Desk: layout } })).layouts
+    .Desk
+  assert.deepEqual(
+    arrange(copy, frame)
+      .slots.filter((s) => s.floating)
+      .map((s) => s.active),
+    ['jobs', 'tree'],
+  )
+  redock(copy, 'tree')
+  redock(copy, 'jobs')
+  assert.deepEqual(copy, before)
+})
+test('one undo per pointer gesture, reset recoverable, new edit drops redo', () => {
+  const book = restore(null)
+  let j = { book, past: [], future: [] }
+  const drag = Symbol()
+  for (const width of [0.3, 0.4, 0.55]) {
+    const next = structuredClone(book)
+    resize(next.layouts.Engineering, '', width)
+    j = editLayout(j, next, drag)
+  }
+  assert.equal(j.past.length, 1)
+  assert.equal(travel(j).book, book)
+  assert.equal(travel(travel(j), true).book, j.book)
+  assert.equal(travel(editLayout(j, book)).book, j.book)
+  assert.deepEqual(editLayout(travel(j), j.book).future, [])
+})

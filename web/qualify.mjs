@@ -139,6 +139,32 @@ async function shell() {
     'draft and canvas survive float',
   )
   ok((await canvas().getAttribute('data-camera')) === before, 'camera survives resize and float')
+  const bar = page.locator('.float .panelbar')
+  const pos = await bar.boundingBox()
+  await page.mouse.move(pos.x + pos.width / 2, pos.y + 15)
+  await page.mouse.down()
+  await page.mouse.move(pos.x + pos.width / 2 + 160, pos.y + 95, { steps: 10 })
+  await page.mouse.up()
+  ok((await bar.boundingBox()).x === pos.x + 160, 'title drag moves panel')
+  await page.keyboard.press('Control+Alt+z')
+  ok((await bar.boundingBox()).x === pos.x, 'one layout undo per drag')
+  await page.keyboard.press('Control+Alt+y')
+  await wait(450)
+  await shot('floating')
+  await bar.locator('.tabs button').dblclick()
+  await bar.waitFor({ state: 'hidden' })
+  await page.keyboard.press('Control+Alt+z')
+  await bar.waitFor()
+  await bar.getByTitle('Return 3D View to previous dock').press('Enter')
+  await bar.waitFor({ state: 'hidden' })
+  ok(
+    (await input().inputValue()) === '21[' &&
+      (await canvas().getAttribute('data-camera')) === before &&
+      (await original.evaluate(
+        (el) => el === document.querySelector('canvas') && window.workerLog.length === 1,
+      )),
+    'redock by title and keyboard retains camera, worker and draft',
+  )
   await page.getByLabel('Move 3D View', { exact: true }).selectOption('right/tree')
   await button('Panels').click()
   await page.getByPlaceholder('New layout name').fill('Review')
@@ -181,6 +207,10 @@ async function workflow() {
   ok(true, 'confirmed real solver cancellation')
   await page.locator('.menu').getByText('Solve').click()
   await page.locator('.live').filter({ hasText: 'solving' }).waitFor({ timeout: 120000 })
+  await page.getByLabel('Move Studies', { exact: true }).selectOption('float')
+  await page.locator('.float .live').waitFor()
+  await page.keyboard.press('Control+Alt+z')
+  await page.locator('.panel:not(.float) .live').waitFor()
   await shot('running')
   await input().fill('22[')
   await wait(600)
@@ -580,6 +610,7 @@ try {
   results.chromium = browser.version()
   await open()
   if (profile === 'workflow') await workflow()
+  else if (profile === 'layout') await shell()
   else if (['select1', 'select2'].includes(profile)) await selection()
   else if (profile === 'editing') await editing()
   else if (['failure', 'retry', 'default'].includes(profile)) {
