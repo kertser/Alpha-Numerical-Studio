@@ -86,6 +86,7 @@ def render_data(service: Service, request: Scene) -> bytes:
     geo, _ = domain.geometry_at(domain.inputs(model)["wbb"]["si"])
     info = domain.faces(model, state["ids"], request.project, request.revision)
     owners = {str(i): state["ids"].get(geo.signature("boundary", i)[7]) for i in geo.numbers["boundary"]}
+    signatures = {str(i): digest(geo.signature("boundary", i)) for i in geo.numbers["boundary"]}
     temp = source = None
     if request.run:
         address = dict(version=1, project=request.project, run=request.run)
@@ -115,7 +116,7 @@ def render_data(service: Service, request: Scene) -> bytes:
     payload = b"".join(a.tobytes() for a in arrays)
     require(len(payload) <= 16 << 20, "scene-limit")
     manifest = dict(**info, version=1, run=request.run, artifact=request.artifact, source=source,
-                    points=len(xyz), triangles=len(face), lines=len(lines), owners=owners,
+                    points=len(xyz), triangles=len(face), lines=len(lines), owners=owners, signatures=signatures,
                     world="m", representation="tri6 × 4" if request.run else "CAD tessellation",
                     hash=digest(payload))
     header = encode(manifest).encode()

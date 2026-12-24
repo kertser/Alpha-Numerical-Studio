@@ -45,29 +45,47 @@ export async function control(child, expected) {
     origin,
     child,
     close: () => child.stdin.end(),
-    async pair(page) {
+    async pair(page, adapter) {
       if (page.url() !== origin + '/') throw Error('Unexpected origin')
       if (!first) child.stdin.write('\n')
       first = false
       const invite = (await lines.next()).value
       if (!invite || !/^[A-Za-z0-9_-]{43}$/.test(invite)) throw Error('Pairing failed')
       await page.evaluate(
-        ([origin, key]) => {
+        ([origin, key, adapter]) => {
           if (location.origin !== origin) throw Error('Unexpected page')
           const input = document.querySelector('input[name=pair]')
           if (input) {
+            document.documentElement.dataset.adapter = adapter
             input.value = key
             input.form.requestSubmit()
           }
         },
-        [origin, invite],
+        [origin, invite, adapter],
       )
     },
   }
 }
 
 export async function localPage(browser, host, options = {}) {
-  const context = await browser.newContext({ viewport: null, serviceWorkers: 'block', ...options })
+  const { software = false, ...settings } = options
+  const context = await browser.newContext({ viewport: null, serviceWorkers: 'block', ...settings })
+  let adapter = 'Adapter details unavailable'
+  const cdp = await browser.newBrowserCDPSession()
+  try {
+    const { gpu } = await cdp.send('SystemInfo.getInfo')
+    const devices = gpu.devices
+      .map((d) =>
+        [d.driverVendor, d.driverVersion, d.vendorId.toString(16) + '/' + d.deviceId.toString(16)].join(
+          ' ',
+        ),
+      )
+      .join(', ')
+    adapter = (software ? 'Software requested' : 'Browser default') + ' · ' + devices
+  } catch {
+  } finally {
+    await cdp.detach()
+  }
   await context.route('**/*', (route) =>
     new URL(route.request().url()).origin === host.origin ? route.continue() : route.abort(),
   )
@@ -76,7 +94,7 @@ export async function localPage(browser, host, options = {}) {
     if (page.url() === host.origin + '/') {
       try {
         await page.waitForSelector('input[name=pair]', { timeout: 5000 })
-        await host.pair(page)
+        await host.pair(page, adapter)
       } catch {
         if (!page.isClosed()) console.error('Could not pair. Reload to retry.')
       }
@@ -100,7 +118,7 @@ export async function review(host, root, software, benchmark) {
       args: software ? ['--use-angle=swiftshader'] : [],
     })
     if (host.child.exitCode !== null || host.child.signalCode) throw Error('Connection closed')
-    const page = await localPage(browser, host)
+    const page = await localPage(browser, host, { software })
     const ended = once(host.child, 'exit').then(() => browser.close())
     const pending = new Set()
     page.on('download', (download) => {

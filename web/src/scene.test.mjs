@@ -39,6 +39,8 @@ function packet(meta = {}, index = 2) {
       triangles: 1,
       lines: 1,
       owners: { 43: 'owner' },
+      signatures: { 43: 'a'.repeat(64) },
+      terminals: [],
       version: 1,
       hash: createHash('sha256').update(bytes).digest('hex'),
       ...meta,

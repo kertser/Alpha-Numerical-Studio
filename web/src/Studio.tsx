@@ -33,6 +33,7 @@ import {
   explain,
 } from './api'
 import type { Camera, Manifest, Geometry, Layer, Style } from './scene'
+import { combine, sameBuild, type Intent, type BoundarySet } from './selection'
 import { Viewport, initialStyle } from './Viewport'
 import { Tree, Inspector, History, type Draft, type Review } from './Model'
 import { Studies, Results, live } from './Study'
@@ -54,7 +55,7 @@ type Saved = {
   node: string
   drafts: Draft[]
   expand: string[]
-  selection?: { ids: number[]; revision: number; topology: string }
+  selection?: BoundarySet
   camera?: Camera
   style: Style
   run?: string
@@ -130,7 +131,7 @@ export function Studio({ client, snap: initialSnap }: { client: Client; snap: Sn
   const layer = runLayer || { project, revision: base, run: null, artifact: null, source: null }
   const record = records.find((r) => r.source.run === layer.run)
   const selected =
-    selection && selection.revision === layer.revision && selection.topology === geo?.topology
+    selection && geo && selection.revision === layer.revision && sameBuild(selection, geo)
       ? selection.ids
       : []
   const actionError = (e: unknown) => {
@@ -153,8 +154,8 @@ export function Studio({ client, snap: initialSnap }: { client: Client; snap: Sn
     previewSeq.current++
     setReview(undefined)
   }
-  function goTo(id: string) {
-    viewSeq.current++
+  function goTo(id: string, fromView = false) {
+    if (!fromView) viewSeq.current++
     invalidatePreview()
     go((prev) =>
       prev.trail[prev.i] === id ? prev : { trail: [...prev.trail.slice(0, prev.i + 1), id], i: prev.i + 1 },
@@ -165,7 +166,14 @@ export function Studio({ client, snap: initialSnap }: { client: Client; snap: Sn
     invalidatePreview()
     if (!geo || geo.revision !== base) return
     if (layer.revision !== base) cad()
-    select({ ids, revision: base, topology: geo.topology })
+    select({
+      ids,
+      project,
+      component: geo.component,
+      build: geo.build,
+      revision: base,
+      topology: geo.topology,
+    })
   }
   function choose(n: TreeNode) {
     viewSeq.current++
@@ -190,15 +198,29 @@ export function Studio({ client, snap: initialSnap }: { client: Client; snap: Sn
     }
   }
   const manifest = useRef<Manifest | null>(null)
-  function picked(m: Manifest, id: number) {
-    if (m.revision !== base || geo?.build !== m.build || m.run !== layer.run) return
-    manifest.current = m
-    viewSeq.current++
-    pick(id ? [id] : [])
-    if (id) {
-      const owner = m.owners[id]
+  function picked(m: Manifest, ids: number[], intent: Intent, reveal = false) {
+    if (
+      !geo ||
+      geo.revision !== base ||
+      !sameBuild(geo, m) ||
+      m.run !== layer.run ||
+      !ids.every((i) => Object.hasOwn(m.signatures, i))
+    )
+      return
+    invalidatePreview()
+    const { component, build, topology } = m
+    select((prev) => ({
+      project,
+      revision: base,
+      component,
+      build,
+      topology,
+      ids: combine(prev && sameBuild(prev, m) ? prev.ids : [], ids, intent),
+    }))
+    if (reveal && ids.length === 1 && intent === 'replace') {
+      const owner = m.owners[ids[0]]
       if (owner) {
-        goTo(owner)
+        goTo(owner, true)
         activate('inspect')
       }
     }
@@ -698,7 +720,7 @@ export function Studio({ client, snap: initialSnap }: { client: Client; snap: Sn
                   study: () => activate('jobs'),
                 }}
               />
-              {selection && selection.revision !== base && (
+              {selection && (selection.revision !== base || (geo && !sameBuild(selection, geo))) && (
                 <p className="warning">
                   Selection belongs to r{selection.revision}. Pick again before use.
                 </p>
@@ -723,6 +745,12 @@ export function Studio({ client, snap: initialSnap }: { client: Client; snap: Sn
                 current: base,
                 selected,
                 onPick: picked,
+                describeOwner: (id: string) =>
+                  nodes.find((n) => n.node === id)?.label || 'Unresolved owner',
+                inspectOwner: (id: string) => {
+                  goTo(id)
+                  activate('inspect')
+                },
                 epoch: viewSeq,
                 onScene: (m: Manifest) => {
                   manifest.current = m

@@ -838,7 +838,7 @@ dialog > input,
   padding: 7px;
 }
 .pair {
-  overflow:auto;
+  overflow: auto;
   height: 100dvh;
   display: grid;
   place-items: center;
@@ -850,7 +850,9 @@ dialog > input,
   max-width: 410px;
 }
 .productLogo {
-  display:block; width: min(215px, 38vh); margin: -20px auto 12px;
+  display: block;
+  width: min(215px, 38vh);
+  margin: -20px auto 12px;
 }
 .pair b {
   color: var(--teal);
@@ -929,4 +931,76 @@ dialog > input,
   .studyrow .row {
     margin-left: 0;
   }
+}
+.boxing canvas,
+.boxing canvas:active {
+  cursor: crosshair;
+}
+.marquee {
+  position: absolute;
+  color: #174771;
+  background: #2791e826;
+  border: 1px solid #156db8;
+  pointer-events: none;
+  z-index: 3;
+  font-weight: 600;
+  font-size: 11px;
+}
+.marquee.crossing {
+  border: 2px dashed #007b6a;
+  background: #09aa7826;
+  color: #006456;
+}
+.selectionPanel {
+  position: absolute;
+  z-index: 4;
+  right: 8px;
+  top: 8px;
+  max-height: calc(100% - 16px);
+  width: min(242px, 97%);
+  padding: 10px;
+  background: #fff;
+  border: 1px solid #aabace;
+  border-radius: 5px;
+  box-shadow: 0px 4px 15px #24365024;
+  overflow: auto;
+}
+.selectionPanel select {
+  display: block;
+  width: 100%;
+  margin: 5px 0;
+}
+.selectionPanel button,
+.viewfoot button {
+  padding: 3px 6px;
+  font-size: 12px;
+}
+.selectionPanel > button {
+  float: right;
+}
+.selectionPanel small {
+  display: block;
+  margin: 5px 0;
+}
+.boundaryRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border-top: 1px solid #dbe2ea;
+}
+.boundaryRow label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 54px;
+  cursor: pointer;
+}
+.boundaryRow input {
+  width: auto;
+  accent-color: var(--teal);
+}
+.boundaryRow button {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }

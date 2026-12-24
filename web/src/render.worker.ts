@@ -1,3 +1,4 @@
+import { boxHits, projectPoints, eligible } from './selection'
 import { loadAsync } from '@kitware/vtk-wasm'
 import { palette, readScene } from './scene'
 import type { Style, Gesture, Camera, Frame } from './scene'
@@ -7,6 +8,10 @@ let session: any, runtime: any, vtk: any, win: any, renderer: any, camera: any, 
 let canvas: OffscreenCanvas,
   gl: WebGL2RenderingContext,
   driver = '',
+  vendor = '',
+  initMs = 0,
+  glVersion = '',
+  windowClass = '',
   draws = 0
 let main: any,
   edges: any,
@@ -23,6 +28,7 @@ function fail(reason: unknown) {
   self.postMessage({ error: String(reason) })
 }
 async function init(target: OffscreenCanvas) {
+  const start = performance.now()
   canvas = target
   canvas.addEventListener('webglcontextlost', () => fail('WebGL2 context lost'))
   runtime = await loadAsync({
@@ -86,6 +92,10 @@ async function init(target: OffscreenCanvas) {
     throw Error('WebGL2 background readback failed')
   const dbg = gl.getExtension('WEBGL_debug_renderer_info')
   driver = dbg ? gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) : 'undisclosed'
+  vendor = dbg ? gl.getParameter(dbg.UNMASKED_VENDOR_WEBGL) : gl.getParameter(gl.VENDOR)
+  glVersion = gl.getParameter(gl.VERSION)
+  windowClass = win.$state.className
+  initMs = performance.now() - start
   self.postMessage({ ready: true })
 }
 function keep(obj: any) {
@@ -243,25 +253,37 @@ async function update(data: any) {
   if (data.raw) load(await readScene(data.raw, data.layer))
   if (!scene) return
   if (data.style) display(data.style, data.selected)
-  let epoch: number | undefined, pick: number | undefined, png: Blob | undefined
+  let png: Blob | undefined
+  const picks = []
   for (const g of data.gestures as Gesture[]) {
     adjust(g)
-    if (g.pick && style.visible) {
-      epoch = g.epoch
-      const ok = picker.pick([g.pick[0] * canvas.width, (1 - g.pick[1]) * canvas.height, 0], renderer)
-      pick = ok ? scene.faces[Number(picker.getCellId())] || 0 : 0
+    if (g.query && style.visible) {
+      const { point, box, intent, filter } = g.query,
+        valid = new Set(eligible(scene.m, filter))
+      let ids: number[] = []
+      if (point) {
+        const ok = picker.pick([point[0] * canvas.width, (1 - point[1]) * canvas.height, 0], renderer)
+        if (ok) ids = [scene.faces[Number(picker.getCellId())]]
+      } else if (box) {
+        try {
+          const uv = projectPoints(scene.xyz, state(), canvas.width / canvas.height)
+          ids = boxHits(uv, scene.tri, scene.faces, box)
+        } catch (error) {
+          self.postMessage({ selectionError: String(error) })
+          return
+        }
+      }
+      picks.push({ ids: ids.filter((n) => valid.has(n)), intent, epoch: g.epoch })
     }
   }
-  // Picking is read-only. Submit the new highlight after the UI has verified
-  // its epoch and source, without a redundant redraw of the previous frame.
   if (
     !data.raw &&
     !data.style &&
     !data.size &&
     data.gestures.length &&
-    data.gestures.every((g: Gesture) => g.pick)
+    data.gestures.every((g: Gesture) => g.query)
   ) {
-    self.postMessage({ pick, epoch })
+    self.postMessage({ picks })
     return
   }
   renderer.resetCameraClippingRange()
@@ -282,15 +304,17 @@ async function update(data: any) {
     axis,
     disk,
     heap: runtime.module.HEAPU8.byteLength,
-    gl: gl.getParameter(gl.VERSION),
+    gl: glVersion,
+    vendor,
+    initMs,
     driver,
-    window: win.$state.className,
+    window: windowClass,
     ms: performance.now() - start,
     png,
     pixels: [canvas.width, canvas.height],
     draws: ++draws,
   }
-  self.postMessage({ frame, pick, epoch, manifest: data.raw ? scene.m : undefined })
+  self.postMessage({ frame, picks, manifest: data.raw ? scene.m : undefined })
 }
 let queue = Promise.resolve()
 self.onmessage = (e) => {

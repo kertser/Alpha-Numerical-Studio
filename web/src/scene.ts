@@ -25,6 +25,7 @@ export type Manifest = Geometry &
     lines: number
     hash: string
     world: string
+    signatures: Record<number, string>
     owners: Record<number, string | null>
     representation: string
   }
@@ -49,7 +50,7 @@ export type Gesture = {
   orient?: string
   project?: boolean
   epoch?: number
-  pick?: number[]
+  query?: import('./selection').Query
   snapshot?: boolean
   restore?: Camera
 }
@@ -60,6 +61,8 @@ export type Frame = {
   heap: number
   gl: string
   driver: string
+  vendor: string
+  initMs: number
   window: string
   ms: number
   png?: Blob
@@ -135,9 +138,21 @@ export async function readScene(raw: ArrayBuffer, expected: Layer) {
     (temp && !temp.every(Number.isFinite)) ||
     !tri.every((i) => i >= 0 && i < n) ||
     !lines.every((i) => i >= 0 && i < n) ||
-    !faces.every((i) => i > 0 && Object.hasOwn(m.owners, i))
+    !faces.every((i) => i > 0 && Object.hasOwn(m.owners, i) && /^[0-9a-f]{64}$/.test(m.signatures[i]))
   )
     throw Error('Invalid connectivity or values')
+  for (const { ref } of m.terminals) {
+    if (
+      ref.signature !== m.signatures[ref.number] ||
+      ref.owner !== m.owners[ref.number] ||
+      ref.topology !== m.topology ||
+      ref.build !== m.build ||
+      ref.revision !== m.revision ||
+      ref.project !== m.project ||
+      ref.component !== m.component
+    )
+      throw Error('Terminal identity mismatch')
+  }
   return { m, xyz, temp, tri, faces, lines }
 }
 // Linear interpolation of the same palette stops in the legend and lookup table.
