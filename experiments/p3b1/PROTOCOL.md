@@ -8,3 +8,7 @@ Baseline 5858c3cac4dad921d5a9383ddb452a4482f75090. Scope is native geometry in S
 * D. Keep P2 protocol 1 and all six widths unchanged. Re-run service, browser and native references. No claim of physical validation. Keep the deferred FULL durability latency gate.
 
 Record sample context and failures alongside successes. Check stale commands, replay, ownership, revoked or foreign access, resource bounds and restart. Report rendering, interaction, native evaluation, transfer, remote and sustained performance separately. Hardware and owner acceptance remain independent gates.
+
+## Compatibility addendum
+
+Use Gmsh 4.15.2 on Linux. Retain the native test_step_import.py cases, volumes and tolerances for the two-cavity sphere, a box with a void and IGES surfaces bounding separate, touching and nested regions. Compare every native number, signature, adjacency and feature owner across independent service and direct builds and reopen. Require material domain and thermal boundary assignments to survive native archive relocation and require CAD domain and boundary sets to resolve unchanged after reopening the private workspace. A surface import without the required repair must produce no volumetric claim. Windows process exit is a separate platform check.
