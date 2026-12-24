@@ -1,6 +1,6 @@
 # P3B1 engineering report · owner review
 
-See the [professional CAD amendment](AMENDMENT.md) for the updated UI, additional runs and outstanding owner checks. The measurements below describe the earlier draft.
+Start with the [final desktop and CAD refinement](REFINEMENT.md). See the [professional CAD amendment](AMENDMENT.md) for the updated UI, additional runs and outstanding owner checks. The measurements below describe the earlier draft.
 
 **The CAD migration is partial and awaits independent and owner review.** No release, merge or capability promotion. [Run examples A–D](README.md) · [Protocol established before comparisons](PROTOCOL.md) · [Parity and open gates](PARITY.md) · [Architecture and scoped P3B2 proposal](DECISIONS.md)
 
