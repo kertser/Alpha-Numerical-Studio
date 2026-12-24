@@ -13,6 +13,8 @@ fi
 if ! command -v node >/dev/null && [ -s "$HOME/.nvm/nvm.sh" ]; then source "$HOME/.nvm/nvm.sh"; fi
 if [ "$#" = 0 ] || [[ "$1" = --* ]]; then
   mkdir -p "${XDG_DATA_HOME:-$HOME/.local/share}/alpha-numerical-workbench"
-  set -- "${XDG_DATA_HOME:-$HOME/.local/share}/alpha-numerical-workbench/busbar" "$@"
+  project=busbar
+  if [[ " $* " == *" --cad "* ]]; then project=cad; fi
+  set -- "${XDG_DATA_HOME:-$HOME/.local/share}/alpha-numerical-workbench/$project" "$@"
 fi
 exec node web/launch.mjs "$@"

@@ -35,6 +35,7 @@ export type Preview = {
 }
 export type Row = { run: string; attempt: string; rev: number; op: 'mesh' | 'solve'; status: string }
 export type Snapshot = {
+  capability?: string
   project: string
   revision: number
   nodes: TreeNode[]
@@ -100,12 +101,17 @@ type Extra =
   | { op: 'preferences'; tab: string; sequence?: number; layout?: string; view?: string }
   | { op: 'help'; base: number; node: string }
   | { op: 'export'; base: number }
-  | { op: 'scene'; revision: number; run: string | null; artifact: string | null }
+  | { op: 'scene'; revision: number; run: string | null; artifact: string | null; build?: string }
 const id = () => crypto.randomUUID().replaceAll('-', '')
 export function explain(e: unknown) {
   const p = e as Problem
   return p?.error
-    ? [p.error, ...Object.entries(p.details || {}).map(([k, v]) => k + ' ' + String(v))].join(' · ')
+    ? [
+        p.error,
+        ...Object.entries(p.details || {}).map(
+          ([k, v]) => k + ' ' + (typeof v === 'object' ? JSON.stringify(v) : String(v)),
+        ),
+      ].join(' · ')
     : String(e)
 }
 async function post(path: string, data: object, bearer: string, csrf?: string) {
@@ -141,8 +147,8 @@ export async function connect(credential: string) {
     prefs,
     save: (view?: string, layout?: string) =>
       query({ op: 'preferences', tab, view, layout, sequence: ++sequence }),
-    scene: async ({ revision, run, artifact }: Layer) =>
-      (await send({ op: 'scene', revision, run, artifact })).arrayBuffer(),
+    scene: async ({ revision, run, artifact, build }: Layer) =>
+      (await send({ op: 'scene', revision, run, artifact, build })).arrayBuffer(),
     export: async (base: number) => (await send({ op: 'export', base })).blob(),
     original: async (run: string, artifact: string) =>
       (await post('artifact', { project, version: 1, run, artifact }, auth.session, auth.csrf)).blob(),

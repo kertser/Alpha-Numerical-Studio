@@ -1,8 +1,19 @@
 import { useState, useLayoutEffect, useRef, type ReactNode, type PointerEvent } from 'react'
 import { X, Maximize, Minimize, PanelsTopLeft, GripVertical, PanelTopClose } from 'lucide-react'
-import { labels, panels, move, redock, group, resize, arrange, type Layout, type Panel } from './layout'
+import {
+  labels as defaults,
+  panels,
+  move,
+  redock,
+  group,
+  resize,
+  arrange,
+  type Layout,
+  type Panel,
+} from './layout'
 
 type Props = {
+  labels?: Record<Panel, string>
   layout: Layout
   change: (fn: (l: Layout) => void, gesture?: symbol | false) => void
   content: Record<Panel, ReactNode>
@@ -27,7 +38,7 @@ function drag(e: PointerEvent, move: (dx: number, dy: number, gesture: symbol) =
   window.addEventListener('pointerup', end)
   window.addEventListener('pointercancel', end)
 }
-export function Dock({ layout: l, change, content, active, activate }: Props) {
+export function Dock({ labels = defaults, layout: l, change, content, active, activate }: Props) {
   const ref = useRef<HTMLDivElement>(null)
   const edit = useRef<HTMLElement | null>(null)
   const [size, setSize] = useState({ width: 1280, height: 780 })

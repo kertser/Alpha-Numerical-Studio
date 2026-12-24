@@ -1,3 +1,4 @@
+import { CadStudio, type CadSnapshot } from './CadStudio'
 import { createRoot } from 'react-dom/client'
 import { useState } from 'react'
 import { connect, explain, type Client, type Snapshot } from './api'
@@ -8,6 +9,8 @@ function App() {
   const [auth, set] = useState<{ client: Client; snap: Snapshot }>(),
     [error, fail] = useState(''),
     [busy, wait] = useState(false)
+  if (auth?.snap.capability === 'cad-v1')
+    return <CadStudio client={auth.client} initial={auth.snap as unknown as CadSnapshot} />
   if (auth) return <Studio {...auth} />
   return (
     <div className="pair">

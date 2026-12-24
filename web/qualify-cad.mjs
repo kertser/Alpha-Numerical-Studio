@@ -1,0 +1,204 @@
+import { chromium } from 'playwright'
+import { mkdirSync, existsSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+import assert from 'node:assert/strict'
+import { start, localPage } from './launch.mjs'
+import { tunnel } from './remote.mjs'
+const [root, out, profile = 'busbar', asset, server, checkout] = process.argv.slice(2)
+if (!root || !out || (existsSync(root) && !server))
+  throw Error('Provide new disposable project and output directory')
+mkdirSync(out, { recursive: true })
+const host = server ? await tunnel(server, checkout, root) : await start([root, '--cad'])
+let browser, page
+const log = {
+  profile,
+  edits: [],
+  builds: [],
+  tree: [],
+  selections: [],
+  transfer: [],
+  frames: [],
+  errors: [],
+}
+try {
+  browser = await chromium.launch({
+    headless: false,
+    chromiumSandbox: true,
+    args: ['--use-angle=swiftshader'],
+  })
+  log.browser = browser.version()
+  page = await localPage(browser, host, { software: true, viewport: { width: 1536, height: 990 } })
+  page.setDefaultTimeout(25000)
+  page.on('pageerror', (e) => log.errors.push(e.message))
+  page.on('console', (m) => {
+    if (m.type() === 'error') console.warn(m.text().slice(0, 250))
+  })
+  page.on('response', async (r) => {
+    if (r.headers()['content-type'] === 'application/octet-stream') {
+      await r.finished()
+      const t = r.request().timing()
+      log.transfer.push({
+        bytes: (await r.request().sizes()).responseBodySize,
+        ms: t.responseEnd - t.requestStart,
+      })
+    }
+  })
+  const button = (name) => page.getByRole('button', { name, exact: true }).first()
+  const click = async (name) => button(name).click()
+  const field = (k) => page.locator('#cad-' + k)
+  const shot = (name) => page.screenshot({ path: join(out, name + '.png') })
+  let revision = 1
+  async function edit(name) {
+    const t = performance.now()
+    await click(name)
+    await page
+      .locator('footer')
+      .getByText('r' + ++revision + ' saved', { exact: false })
+      .waitFor()
+    log.edits.push(performance.now() - t)
+  }
+  async function tree(tag) {
+    const t = performance.now()
+    await page.locator('[data-tag="' + tag + '"]').click()
+    if (tag === 'geom1' || tag.startsWith('wp')) await page.locator('.cadPalette').waitFor()
+    log.tree.push(performance.now() - t)
+  }
+  async function insert(parent, kind, fields = {}, sets = []) {
+    console.log('add', kind)
+    await tree(parent)
+    await page.locator('[data-kind="geom.' + kind + '"]').click()
+    for (const [k, v] of Object.entries(fields)) {
+      if (k === 'file') {
+        await field(k).setInputFiles(v)
+        await page
+          .locator('.cadField small')
+          .filter({ hasText: /[0-9a-f]{64}/ })
+          .waitFor()
+      } else if (['plane', 'ptype', 'base'].includes(k)) await field(k).selectOption(v)
+      else await field(k).fill(v)
+    }
+    for (const [i, tag] of sets)
+      await page
+        .locator('.cadObjects')
+        .nth(i)
+        .locator('label')
+        .filter({ hasText: '· ' + tag })
+        .click()
+    await edit('Add feature')
+  }
+  async function build(all = false) {
+    const t = performance.now()
+    await click(all ? 'Build all · F8' : 'Build selected · F7')
+    await page
+      .locator('footer')
+      .getByText('Viewing r' + revision, { exact: true })
+      .waitFor({ timeout: 50000 })
+    const native = performance.now() - t
+    await page
+      .locator('.caption')
+      .filter({ hasText: 'r' + revision + ' ' })
+      .waitFor({ timeout: 100000 })
+    log.builds.push({ nativeRoundTrip: native, display: performance.now() - t })
+  }
+  const params = async (text) => {
+    await tree('param')
+    await page.getByLabel('Parameters', { exact: true }).filter({ visible: true }).first().fill(text)
+    await edit('Apply parameters')
+  }
+  await page.goto(host.origin)
+  await edit('3D component')
+  if (profile === 'busbar') {
+    await params(
+      'L = 9[cm]\nrad_1 = 6[mm]\ntbb = 5[mm]\nwbb = 5[cm]\nmh = 3[mm]\nhtc = 5[W/(m^2*K)]\nVtot = 20[mV]',
+    )
+    await insert('geom1', 'workplane', { plane: 'xz' })
+    await insert('wp1', 'rectangle', { w: 'L+2*tbb', h: '0.1' })
+    await insert('wp1', 'rectangle', { w: 'L+tbb', h: '0.1-tbb', y: 'tbb' })
+    await insert('wp1', 'difference', {}, [
+      [0, 'r1'],
+      [1, 'r2'],
+    ])
+    await build()
+    await insert('wp1', 'fillet2d', { points: '3', r: 'tbb' })
+    await build()
+    await insert('wp1', 'fillet2d', { points: '6', r: '2*tbb' })
+    await build()
+    await shot('sketch')
+    await insert('geom1', 'extrude', { dist: 'wbb' }, [[0, 'wp1']])
+    await build()
+    await insert('geom1', 'workplane', { ptype: 'face', face: '8' })
+    await insert('wp2', 'circle', { r: 'rad_1' })
+    await insert('geom1', 'extrude', { dist: '-2*tbb' }, [[0, 'wp2']])
+    await build()
+    await insert('geom1', 'workplane', { ptype: 'face', face: '4' })
+    await insert('wp3', 'circle', { x: '-L/2+1.5[cm]', y: '-wbb/4', r: 'rad_1' })
+    await insert('wp3', 'copy', { dy: 'wbb/2' }, [[0, 'c2']])
+    await insert('geom1', 'extrude', { dist: '-2*tbb' }, [[0, 'wp3']])
+  } else if (profile === 'import') {
+    await tree('geom1')
+    await field('unit').selectOption('mm')
+    await edit('Apply changes')
+    await insert('geom1', 'import', { file: asset })
+    await insert('geom1', 'move', { dx: '2[mm]' }, [[0, 'imp1']])
+  } else {
+    await params('width = 2[m]')
+    await insert('geom1', 'block', { w: 'width' })
+    await insert('geom1', 'cylinder', { x: 'width/2', y: '0.5', r: '0.2', h: '3', z: '-1' })
+    await insert('geom1', 'difference', {}, [
+      [0, 'blk1'],
+      [1, 'cyl1'],
+    ])
+    await insert('geom1', 'move', { dx: '5' }, [[0, 'dif1']])
+  }
+  await build(true)
+  if (profile === 'busbar')
+    await page
+      .getByText(/43 boundaries ·/)
+      .first()
+      .waitFor()
+  await shot(profile)
+  await click('Selection')
+  const canvas = page.locator('canvas')
+  await page.getByLabel('Click depth').selectOption('through')
+  if (profile === 'busbar') {
+    await page.getByLabel('Entity IDs').fill('7,14,43')
+    await click('Select IDs')
+    await page.getByText('Provisional selection · 3 / 43').waitFor()
+    await shot('contacts')
+  }
+  for (let i = 0; i < 6; i++) {
+    const draws = await canvas.getAttribute('data-draws')
+    const t = performance.now()
+    await page.locator('.cadChips button').nth(i).click()
+    await page.waitForFunction((d) => document.querySelector('canvas').dataset.draws !== d, draws)
+    log.selections.push(performance.now() - t)
+    log.frames.push(Number(await canvas.getAttribute('data-render-ms')))
+  }
+  log.heapBytes = Number(await canvas.getAttribute('data-heap'))
+  await page.getByLabel('Entity level').selectOption('point')
+  await page.locator('.cadChips button').first().click()
+  await page.getByLabel('Entity level').selectOption('edge')
+  await page.locator('.cadChips button').first().click()
+  await page.getByLabel('Entity level').selectOption('domain')
+  await page.locator('.cadChips button').first().click()
+  await click('Isolate')
+  await click('Show all')
+  await page.locator('.cadChips button').first().click()
+  await page.getByLabel('Selection name').fill('Body')
+  await edit('Save set')
+  await build(true)
+  await click('Selection')
+  await page.getByText(/1 → 1 unchanged/).waitFor()
+  assert.equal(log.errors.length, 0)
+  log.revision = revision
+  writeFileSync(join(out, profile + '.json'), JSON.stringify(log, null, 2) + '\n')
+} catch (e) {
+  if (page) {
+    console.log((await page.locator('body').innerText()).slice(0, 1500))
+    await page.screenshot({ path: join(out, 'failed-' + profile + '.png') })
+  }
+  throw e
+} finally {
+  await browser?.close()
+  host.close()
+}

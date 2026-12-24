@@ -1,4 +1,4 @@
-import { boxHits, projectPoints, eligible } from './selection'
+import { candidates, detailHits, boxHits, projectPoints, eligible } from './selection'
 import { loadAsync } from '@kitware/vtk-wasm'
 import { palette, readScene } from './scene'
 import type { Style, Gesture, Camera, Frame } from './scene'
@@ -111,14 +111,21 @@ function poly(indices: Int32Array, n: number) {
   const offsets = Int32Array.from({ length: indices.length / n + 1 }, (_, i) => i * n)
   if (!cells.setData(array(offsets), array(indices))) throw Error('Invalid VTK cells')
   mesh.setPoints(points)
-  if (n === 2) mesh.setLines(cells)
+  if (n === 1) mesh.setVerts(cells)
+  else if (n === 2) mesh.setLines(cells)
   else mesh.setPolys(cells)
   return mesh
 }
+let hiddenKey = '',
+  activeFaces: Int32Array,
+  activeTri: Int32Array
 function load(data: NonNullable<typeof scene>) {
   for (const o of owned.reverse()) o.$delete()
   owned = []
   scene = data
+  hiddenKey = ''
+  activeFaces = data.faces
+  activeTri = data.tri
   points = keep(vtk.vtkPoints())
   points.setData(array(data.xyz, 3))
   const skin = poly(data.tri, 3)
@@ -137,6 +144,16 @@ function load(data: NonNullable<typeof scene>) {
 }
 function display(next: Style, selected: number[]) {
   if (!scene) return
+  const key = next.hidden?.join() ?? ''
+  if (scene.m.cad && key !== hiddenKey) {
+    hiddenKey = key
+    const excluded = new Set(next.hidden)
+    activeFaces = scene.faces.filter((id) => !excluded.has(id))
+    activeTri = scene.tri.filter((_, i) => !excluded.has(scene!.faces[Math.floor(i / 3)]))
+    const start = owned.length
+    main.mapper.setInputData(poly(activeTri, 3))
+    for (const obj of owned.splice(start).reverse()) obj.$delete()
+  }
   const field = next.mode === 'Temperature' && !!scene.temp
   main.actor.setVisibility(+next.visible)
   main.prop.setLighting(!field)
@@ -147,18 +164,29 @@ function display(next: Style, selected: number[]) {
   main.prop.setRepresentation(next.mode === 'Wire' ? 1 : 2)
   main.prop.setEdgeVisibility(+(next.mode === 'Mesh'))
   main.prop.setEdgeColor(0.15, 0.24, 0.34)
-  edges.actor.setVisibility(+(next.visible && next.edges))
-  if (selection.join() !== selected.join()) {
+  edges.actor.setVisibility(+(next.visible && next.edges && !hiddenKey))
+  if (style?.highlight !== next.highlight || selection.join() !== selected.join()) {
     selection = selected
     const cells: number[] = [],
       set = new Set(selected)
-    scene.faces.forEach((id, i) => {
-      if (set.has(id)) cells.push(...scene!.tri.subarray(i * 3, i * 3 + 3))
-    })
+    const arity = next.highlight === 'point' ? 1 : next.highlight === 'curve' ? 2 : 3
+    if (arity === 1) for (const id of set) cells.push(scene.m.points - scene.m.vertices! + id - 1)
+    else if (arity === 2)
+      scene.curves!.forEach((id, i) => {
+        if (set.has(id)) cells.push(...scene!.lines.subarray(i * 2, i * 2 + 2))
+      })
+    else
+      activeFaces.forEach((id, i) => {
+        if (set.has(id)) cells.push(...activeTri.subarray(i * 3, i * 3 + 3))
+      })
     const start = owned.length
-    if (cells.length) mark.mapper.setInputData(poly(Int32Array.from(cells), 3))
+    if (cells.length) mark.mapper.setInputData(poly(Int32Array.from(cells), arity))
     for (const o of owned.splice(start).reverse()) o.$delete()
     if (!cells.length) selection = []
+  }
+  if (scene.m.cad) {
+    mark.prop.setPointSize(10)
+    mark.prop.setLineWidth(4)
   }
   mark.prop.setRepresentation(field ? 1 : 2)
   mark.actor.setVisibility(+(next.visible && selection.length > 0))
@@ -261,19 +289,44 @@ async function update(data: any) {
       const { point, box, intent, filter } = g.query,
         valid = new Set(eligible(scene.m, filter))
       let ids: number[] = []
-      if (point) {
+      const detail = style.highlight === 'point' || style.highlight === 'curve'
+      if (scene.m.cad && (detail || (g.query.through && point))) {
+        try {
+          const uv = projectPoints(scene.xyz, state(), canvas.width / canvas.height)
+          ids = detail
+            ? detailHits(
+                uv,
+                scene.lines,
+                scene.curves!,
+                scene.m.vertices!,
+                style.highlight === 'point',
+                g.query,
+                canvas.width,
+                canvas.height,
+              )
+            : candidates(uv, scene.xyz, activeTri, activeFaces, state(), point!)
+        } catch (error) {
+          self.postMessage({ selectionError: String(error) })
+          return
+        }
+      } else if (point) {
         const ok = picker.pick([point[0] * canvas.width, (1 - point[1]) * canvas.height, 0], renderer)
-        if (ok) ids = [scene.faces[Number(picker.getCellId())]]
+        if (ok) ids = [activeFaces[Number(picker.getCellId())]]
       } else if (box) {
         try {
           const uv = projectPoints(scene.xyz, state(), canvas.width / canvas.height)
-          ids = boxHits(uv, scene.tri, scene.faces, box)
+          ids = boxHits(uv, activeTri, activeFaces, box)
         } catch (error) {
           self.postMessage({ selectionError: String(error) })
           return
         }
       }
-      picks.push({ ids: ids.filter((n) => valid.has(n)), intent, epoch: g.epoch })
+      picks.push({
+        ids: detail ? ids : ids.filter((n) => valid.has(n)),
+        box: !!box,
+        intent,
+        epoch: g.epoch,
+      })
     }
   }
   if (

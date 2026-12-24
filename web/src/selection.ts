@@ -1,7 +1,7 @@
 import type { Camera, Manifest } from './scene'
 export type Intent = 'replace' | 'add' | 'toggle'
 export type Filter = 'boundary' | 'contact'
-export type Query = { point?: number[]; box?: number[]; intent: Intent; filter: Filter }
+export type Query = { through?: boolean; point?: number[]; box?: number[]; intent: Intent; filter: Filter }
 export type BoundarySet = Pick<Manifest, 'project' | 'component' | 'build' | 'revision' | 'topology'> & {
   ids: number[]
 }
@@ -108,4 +108,96 @@ export function boxHits(uv: Float64Array, tri: Int32Array, faces: Int32Array, [x
       result.add(face)
   }
   return [...result].sort((a, b) => a - b)
+}
+
+// Through-depth click on the same display triangles as VTK. Perspective depth
+// uses reciprocal interpolation. A shared diagonal must yield only one face.
+export function candidates(
+  uv: Float64Array,
+  xyz: Float64Array,
+  tri: Int32Array,
+  faces: Int32Array,
+  c: Camera,
+  [x, y]: number[],
+) {
+  const dir = c.target.map((v, i) => v - c.position[i]),
+    hits = new Map<number, number>()
+  function depth(i: number) {
+    const z = dir.reduce((s, v, j) => s + v * (xyz[i * 3 + j] - c.position[j]), 0)
+    return c.parallel ? z : 1 / z
+  }
+  for (let n = 0; n < faces.length; n++) {
+    const a = tri[n * 3],
+      b = tri[n * 3 + 1],
+      d = tri[n * 3 + 2]
+    const dx = x - uv[2 * a],
+      dy = y - uv[2 * a + 1],
+      bx = uv[2 * b] - uv[2 * a],
+      by = uv[2 * b + 1] - uv[2 * a + 1],
+      cx = uv[2 * d] - uv[2 * a],
+      cy = uv[2 * d + 1] - uv[2 * a + 1],
+      det = bx * cy - by * cx
+    if (Math.abs(det) < 1e-16) continue
+    const u = (dx * cy - dy * cx) / det,
+      v = (dy * bx - dx * by) / det
+    if (u < -1e-10 || v < -1e-10 || u + v > 1 + 1e-10) continue
+    const z = (1 - u - v) * depth(a) + u * depth(b) + v * depth(d)
+    hits.set(faces[n], Math.min(c.parallel ? z : 1 / z, hits.get(faces[n]) ?? Infinity))
+  }
+  return [...hits.keys()].sort((a, b) => hits.get(a)! - hits.get(b)!)
+}
+
+export function parseIds(text: string, valid: number[]) {
+  const allowed = new Set(valid),
+    ids = new Set<number>()
+  for (const token of text.trim().split(/[,\s]+/)) {
+    if (!/^\d{1,6}(-\d{1,6})?$/.test(token)) throw Error('Use IDs or ranges such as 1, 3-5')
+    const [a, b = a] = token.split('-').map(Number)
+    if (b < a || b - a >= allowed.size) throw Error('Invalid range')
+    for (let i = a; i <= b; i++) {
+      if (!allowed.has(i)) throw Error('Unknown entity ' + i)
+      ids.add(i)
+    }
+  }
+  return [...ids]
+}
+
+// Distance to a projected native polyline or vertex in backing pixels.
+// Box queries test whole polylines for containment and segment intersection for crossing.
+export function detailHits(
+  uv: Float64Array,
+  lines: Int32Array,
+  curves: Int32Array,
+  vertices: number,
+  points: boolean,
+  q: Query,
+  width: number,
+  height: number,
+) {
+  const n = points ? vertices : curves.length,
+    hits = new Map<number, number>()
+  const first = uv.length / 2 - vertices
+  if (q.box) {
+    const indices = new Int32Array(3 * n)
+    for (let i = 0; i < n; i++) {
+      const a = points ? first + i : lines[2 * i],
+        b = points ? a : lines[2 * i + 1]
+      indices.set([a, b, b], 3 * i)
+    }
+    return boxHits(uv, indices, points ? Int32Array.from({ length: n }, (_, i) => i + 1) : curves, q.box)
+  }
+  const [x, y] = q.point!
+  for (let i = 0; i < n; i++) {
+    const a = points ? first + i : lines[2 * i],
+      b = points ? a : lines[2 * i + 1]
+    const dx = (uv[2 * b] - uv[2 * a]) * width,
+      dy = (uv[2 * b + 1] - uv[2 * a + 1]) * height
+    const px = (x - uv[2 * a]) * width,
+      py = (y - uv[2 * a + 1]) * height
+    const t = Math.min(1, Math.max(0, (px * dx + py * dy) / (dx * dx + dy * dy || 1)))
+    const dist = Math.hypot(px - t * dx, py - t * dy),
+      id = points ? i + 1 : curves[i]
+    if (dist < 9) hits.set(id, Math.min(dist, hits.get(id) ?? Infinity))
+  }
+  return [...hits.keys()].sort((a, b) => hits.get(a)! - hits.get(b)!)
 }

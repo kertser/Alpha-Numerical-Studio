@@ -24,7 +24,7 @@ import { palette } from './scene'
 import { download, explain, type Client, type Evidence } from './api'
 
 type Events = {
-  picked: (ids: number[], epoch: number, intent: Intent) => void
+  picked: (ids: number[], epoch: number, intent: Intent, box: boolean) => void
   selectionError: (s: string) => void
   onFrame: (f: Frame, m?: Manifest) => void
   error: (s: string) => void
@@ -63,7 +63,7 @@ class View implements Renderer {
       if (!this.raw) {
         if (data.frame) events.onFrame(data.frame, data.manifest)
         if (data.selectionError) events.selectionError(data.selectionError)
-        for (const p of data.picks || []) events.picked(p.ids, p.epoch, p.intent)
+        for (const p of data.picks || []) events.picked(p.ids, p.epoch, p.intent, p.box)
       }
       this.flush()
     }
@@ -116,6 +116,8 @@ class View implements Renderer {
   display(style: Style, faces: number[]) {
     if (
       this.style &&
+      this.style.highlight === style.highlight &&
+      this.style.hidden === style.hidden &&
       this.style.mode === style.mode &&
       this.style.edges === style.edges &&
       this.style.visible === style.visible &&
@@ -160,6 +162,16 @@ class View implements Renderer {
 }
 
 type Props = {
+  cad?: {
+    through: boolean
+    level: string
+    selectedCount: number
+    ids: number[]
+    open: () => void
+    pick: (hits: number[], intent: Intent, box: boolean) => void
+    cycle: () => void
+    local: boolean
+  }
   client: Client
   layer: Layer
   current: number
@@ -218,20 +230,26 @@ export function Viewport(props: Props) {
         ready: () => setReady(true),
         error,
         selectionError: warn,
-        picked: (ids, epoch, intent) => {
+        picked: (ids, epoch, intent, box) => {
           const a = manifest.current,
             p = latest.current
           if (
             a &&
+            (!p.layer.build || a.build === p.layer.build) &&
             a.run === p.layer.run &&
             a.revision === p.layer.revision &&
             p.epoch.current === epoch &&
             document.activeElement === canvas.current
           )
-            p.onPick(a, ids, intent, true)
+            p.cad ? p.cad.pick(ids, intent, box) : p.onPick(a, ids, intent, true)
         },
         onFrame: (f, m) => {
-          if (m && m.revision === latest.current.layer.revision && m.run === latest.current.layer.run) {
+          if (
+            m &&
+            (!latest.current.layer.build || m.build === latest.current.layer.build) &&
+            m.revision === latest.current.layer.revision &&
+            m.run === latest.current.layer.run
+          ) {
             manifest.current = m
             latest.current.onScene(m)
             setScene(m)
@@ -250,7 +268,7 @@ export function Viewport(props: Props) {
     }
     return () => view.current?.dispose()
   }, [instance])
-  const key = layer.run || 'cad' + layer.revision
+  const key = layer.build || layer.run || 'cad' + layer.revision
   useEffect(() => {
     if (!ready) return
     let live = true
@@ -264,7 +282,7 @@ export function Viewport(props: Props) {
           v = view.current!
         v.loaded = false
         v.pending = []
-        v.gesture(c ? { restore: c } : { orient: 'Iso', project: true })
+        v.gesture(c ? { restore: c } : { orient: latest.current.cad?.local ? 'XY' : 'Iso', project: true })
         v.display(latest.current.style, latest.current.selected)
         v.load(raw, layer)
       })
@@ -281,16 +299,22 @@ export function Viewport(props: Props) {
   function send(g: Gesture) {
     view.current?.gesture(g)
   }
-  const loaded = scene && scene.run === layer.run && scene.revision === layer.revision && !failure
+  const loaded =
+    scene &&
+    (!layer.build || scene.build === layer.build) &&
+    scene.run === layer.run &&
+    scene.revision === layer.revision &&
+    !failure
   const mode = style.mode === 'Temperature' && record
   const values = record?.values
   const editable = !!loaded && layer.revision === current
   const pickable = editable && style.visible && style.mode !== 'Wire'
-  const ids = scene ? eligible(scene, filter) : []
+  const ids = props.cad?.ids ?? (scene ? eligible(scene, filter) : [])
   function apply(hits: number[], intent: Intent = 'replace') {
     if (!editable || !scene) return
     props.epoch.current++
-    props.onPick(scene, hits, intent)
+    if (props.cad) props.cad.pick(hits, intent, true)
+    else props.onPick(scene, hits, intent)
   }
   function clear() {
     apply([])
@@ -302,6 +326,7 @@ export function Viewport(props: Props) {
     drag.current = null
     outline(undefined)
   }
+  const count = props.cad?.selectedCount ?? selected.length
   const timings = [...samples.current].sort((a, b) => a - b)
   const change = (s: Partial<Style>) => setStyle({ ...style, ...s })
   const scale = Math.max(...(frame?.axis.map((a) => Math.hypot(a[0], a[1])) || [1]))
@@ -324,8 +349,12 @@ export function Viewport(props: Props) {
         >
           <BoxSelect />
         </button>
-        <button title="Selection inspector" aria-pressed={list} onClick={() => showList(!list)}>
-          <ListChecks /> {selected.length}
+        <button
+          title="Selection inspector"
+          aria-pressed={list}
+          onClick={props.cad?.open ?? (() => showList(!list))}
+        >
+          <ListChecks /> {count}
         </button>
         <select
           aria-label="Representation"
@@ -478,6 +507,7 @@ export function Viewport(props: Props) {
             const k = e.key,
               x = k === 'ArrowLeft' ? -1 : k === 'ArrowRight' ? 1 : 0,
               y = k === 'ArrowUp' ? -1 : k === 'ArrowDown' ? 1 : 0
+            if (k.toLowerCase() === 'n' && editable) props.cad?.cycle()
             if (k === 'Escape') {
               if (drag.current) resetDrag()
               else clear()
@@ -544,7 +574,10 @@ export function Viewport(props: Props) {
             const b = e.currentTarget.getBoundingClientRect(),
               end = fraction(e.clientX, e.clientY, b)
             const query = d.moved ? { box: [...fraction(d.x, d.y, b), ...end] } : { point: end }
-            send({ epoch: d.epoch, query: { ...query, filter, intent: d.intent } })
+            send({
+              epoch: d.epoch,
+              query: { ...query, through: props.cad?.through, filter, intent: d.intent },
+            })
           }}
         />
         {!loaded ? (
@@ -642,19 +675,25 @@ export function Viewport(props: Props) {
         {layer.run && <button onClick={props.geometry}>Current CAD</button>}
         <span>
           {warning ||
-            (selected.length === 1
-              ? 'Boundary ' + selected[0]
-              : selected.length
-                ? selected.length + ' boundaries'
-                : !pickable
-                  ? 'Picking unavailable'
-                  : boxMode
-                    ? 'Window → · Crossing ← · Through all depths'
-                    : 'Drag to orbit · Right drag to pan · Wheel to zoom')}
+            (props.cad && count
+              ? props.cad.level + ' · ' + count
+              : selected.length === 1
+                ? 'Boundary ' + selected[0]
+                : selected.length
+                  ? selected.length + ' boundaries'
+                  : !pickable
+                    ? 'Picking unavailable'
+                    : boxMode
+                      ? 'Window → · Crossing ← · Through all depths'
+                      : 'Drag to orbit · Right drag to pan · Wheel to zoom')}
         </span>
-        <button title="Selection inspector and controls" onClick={() => showList(!list)}>
-          {boxMode ? 'Box · through' : filter === 'contact' ? 'Contact faces' : 'Boundaries'} ·{' '}
-          {selected.length}
+        <button
+          title="Selection inspector and controls"
+          onClick={props.cad?.open ?? (() => showList(!list))}
+        >
+          {props.cad?.level ??
+            (boxMode ? 'Box · through' : filter === 'contact' ? 'Contact faces' : 'Boundaries')}{' '}
+          · {count}
         </button>
       </div>
     </>

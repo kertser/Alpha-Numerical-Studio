@@ -1,0 +1,174 @@
+.cad .menu {
+  overflow: auto;
+  flex-shrink: 0;
+}
+.cad .top {
+  overflow: auto;
+}
+.cadTree {
+  overflow: auto;
+  padding: 10px 4px;
+}
+.cadTree button {
+  justify-content: flex-start;
+  width: 100%;
+  font-weight: 500;
+  min-height: 30px;
+  gap: 8px;
+}
+.cadTree span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.cadTree small {
+  margin-left: auto;
+  font: 11px monospace;
+  color: var(--muted);
+}
+.cadTree svg {
+  color: #577495;
+}
+.cadTree [aria-pressed='true'],
+.cadChips [aria-pressed='true'] {
+  background: var(--tint);
+  color: var(--teal);
+  font-weight: 650;
+}
+.cadTree [aria-pressed='true'] svg {
+  color: var(--teal);
+}
+.cadStart {
+  margin: auto;
+  text-align: center;
+  max-width: 350px;
+  color: var(--muted);
+}
+.cadStart > .pad h3 {
+  display: none;
+}
+.cadStart > .pad .row {
+  justify-content: center;
+}
+.cadStart > svg {
+  width: 55px;
+  height: 55px;
+  color: var(--teal);
+}
+.cadTitle {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  background: var(--light);
+  border-bottom: 1px solid var(--line);
+  padding: 12px;
+  gap: 5px;
+  overflow-wrap: anywhere;
+}
+.cad .row {
+  gap: 5px;
+  margin-bottom: 6px;
+}
+.cadPalette {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(118px, 1fr));
+  gap: 4px;
+  margin: 8px 0 14px;
+}
+.cadPalette button {
+  justify-content: flex-start;
+  white-space: normal;
+  text-align: left;
+}
+.cadPalette svg {
+  color: var(--teal);
+  width: 13px;
+}
+.cad .pad input:not([type='checkbox']),
+.cad .pad select {
+  min-width: 0;
+  max-width: 100%;
+}
+.cad .inspect input:not([type='checkbox']),
+.cad .inspect select {
+  width: 100%;
+}
+.cad .inspect textarea {
+  width: 100%;
+  display: block;
+  border: 1px solid #acbdcf;
+  border-radius: 4px;
+  padding: 8px;
+  line-height: 1.6;
+  margin: 10px 0;
+}
+.cadField {
+  display: grid;
+  grid-template-columns: minmax(80px, 1fr) minmax(90px, 1.2fr);
+  margin: 6px 0;
+  gap: 6px;
+  align-items: center;
+}
+.cadField h4,
+.cadField button,
+.cadField small,
+.cadObjects,
+.cadField input[type='file'] {
+  grid-column: 1/-1;
+}
+.cadObjects label,
+.cadMeasure small {
+  display: block;
+}
+.cadField input[type='checkbox'] {
+  justify-self: start;
+}
+.cadForm h4 {
+  margin: 9px 0 2px;
+  color: var(--muted);
+}
+.cadApply {
+  position: sticky;
+  bottom: 0;
+  padding: 10px 0;
+  background: white;
+  border-top: 1px solid var(--line);
+}
+.cadActions button {
+  text-transform: capitalize;
+}
+.cadSelect {
+  border: 0;
+  padding: 6px 0;
+  margin: 0;
+  min-width: 0;
+}
+.cadChips {
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+  margin: 6px 0;
+  max-height: 124px;
+  overflow: auto;
+}
+.cadMeasure {
+  margin: 5px 0;
+}
+.cadMeasure span {
+  margin-left: 8px;
+  color: var(--teal);
+}
+.cad footer {
+  gap: 16px;
+}
+.cad .top select {
+  background: #253c56;
+  color: white;
+  border-color: #49617a;
+}
+.cad .data td {
+  white-space: normal;
+  overflow-wrap: normal;
+}
+.cad .data td:nth-child(3) {
+  min-width: 165px;
+}
