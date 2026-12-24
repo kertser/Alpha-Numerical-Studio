@@ -408,6 +408,7 @@ export function Viewport(props: Props) {
     <>
       <div className="toolbar">
         <button
+          disabled={!pickable}
           aria-label="Single selection"
           title="Click to replace · Shift click adds · Ctrl click toggles"
           aria-pressed={!boxMode}
@@ -416,6 +417,7 @@ export function Viewport(props: Props) {
           <MousePointer2 />
         </button>
         <button
+          disabled={!pickable}
           aria-label="Rectangle selection"
           title="Rectangle (B) · Window → · Crossing ← · Through all depths"
           aria-pressed={boxMode}
@@ -657,7 +659,7 @@ export function Viewport(props: Props) {
               else invert()
               return
             }
-            if (k.toLowerCase() === 'b') {
+            if (k.toLowerCase() === 'b' && pickable) {
               boxTool(!boxMode)
               return
             }
@@ -867,10 +869,15 @@ export function Viewport(props: Props) {
       <div className="viewfoot">
         {layer.run && <button onClick={props.geometry}>Current CAD</button>}
         <span>
-          {warning ||
+          {(props.cad && layer.revision !== current
+            ? 'Historical view · rebuild to pick current entities'
+            : '') ||
+            warning ||
+            (props.cad && !pickable ? 'Picking unavailable' : '') ||
             props.cad?.measurement ||
             (props.cad?.operand ? props.cad.operand + ' · select in view or tree' : '') ||
             props.cad?.preview ||
+            (props.cad && boxMode ? 'Window → · Crossing ← · Through all depths' : '') ||
             (props.cad && count
               ? 'Shift adds · Ctrl toggles · Esc clears'
               : selected.length === 1

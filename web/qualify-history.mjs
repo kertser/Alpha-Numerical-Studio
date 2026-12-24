@@ -277,6 +277,8 @@ try {
   await drag(sphere, 'blk1')
   check(true, 'Filtered tree, atomic two-position drag, undo, keyboard and menu reorder')
   await insert('difference', {}, ['blk1', 'cyl1'])
+  await page.getByText('Historical view · rebuild to pick current entities').waitFor()
+  assert.ok(await button('Rectangle selection').isDisabled())
   await drag('dif1', 'cyl1', true)
   await saved(false)
   await block.press('Delete')
