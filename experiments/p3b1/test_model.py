@@ -129,3 +129,27 @@ def test_descriptors_and_component_scope(tmp_path):
             e.edit("selection", build=build["build"], name="Other", level="boundary", numbers=[1])
         contracts.CadBuild.model_validate(other)
         contracts.CadSnapshot.model_validate(e.snap)
+
+
+def test_subtree_identity_and_enabled_state(tmp_path):
+    with Service.blank(tmp_path/"project") as s:
+        e = Editor(s)
+        e.edit("component", dimension="3D")
+        plane = e.insert("workplane")
+        one = e.insert("rectangle", plane)
+        two = e.insert("circle", plane, x="0.5", y="0.5", r="0.1")
+        cut = e.insert("difference", plane, input=[one], tools=[two])
+        copy = e.edit("duplicate", node=plane)
+        children = [n for n in e.snap["nodes"] if n["parent"] == copy]
+        assert len(children) == 3
+        new_ids = [n["node"] for n in children]
+        assert set(new_ids).isdisjoint([one, two, cut])
+        assert set(new_ids[:2]) <= set(children[-1]["uses"])
+        e.edit("delete", node=plane)
+        e.edit("rename", node=copy, label="Profile")
+        e.edit("disable", node=copy)
+        with pytest.raises(Error, match="invalid-build-target"):
+            e.build(new_ids[-1])
+        e.edit("enable", node=copy)
+        assert e.build(new_ids[-1])["local"]
+        assert any(n["label"] == "Profile" and n["node"] == copy for n in e.snap["nodes"])
