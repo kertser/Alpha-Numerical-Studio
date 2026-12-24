@@ -1,0 +1,935 @@
+import { useState, useEffect, useRef, useCallback } from 'react'
+import {
+  Search,
+  PanelsTopLeft,
+  ChevronDown,
+  Save,
+  Undo2,
+  Play,
+  Square,
+  Hexagon,
+  BookOpen,
+  SlidersHorizontal,
+  Target,
+  RotateCcw,
+  Box,
+  RefreshCcw,
+  X,
+  Activity,
+  FolderOpen,
+} from 'lucide-react'
+import {
+  type Client,
+  type Snapshot,
+  type Descriptor,
+  type Preview,
+  type Preflight,
+  type Run,
+  type Row,
+  type Evidence,
+  type Changes,
+  type TreeNode,
+  download,
+  explain,
+} from './api'
+import type { Camera, Manifest, Geometry, Layer, Style } from './scene'
+import { Viewport, initialStyle } from './Viewport'
+import { Tree, Inspector, History, type Draft, type Review } from './Model'
+import { Studies, Results, live } from './Study'
+import { Dock } from './Dock'
+import { type Layout, type Panel, initial, restore, validName, panels, labels, show } from './layout'
+
+export function Brand() {
+  return (
+    <div className="brand">
+      <svg viewBox="0 0 36 36" aria-hidden="true">
+        <path fill="#6ce5cd" d="M2 31 15 5h6L8 31zM20 12l3-6 12 25h-7l-3-7H14l3-6h5z" />
+      </svg>
+      <span>
+        Alpha-Numerical <b>Studio</b>
+      </span>
+    </div>
+  )
+}
+
+type Saved = {
+  node: string
+  drafts: Draft[]
+  expand: string[]
+  selection?: { ids: number[]; revision: number; topology: string }
+  camera?: Camera
+  style: Style
+  run?: string
+  panel: Panel
+}
+type Choice = { name: string; action: () => void; reason?: string; kbd?: string }
+export function Studio({ client, snap: initialSnap }: { client: Client; snap: Snapshot }) {
+  const [saved] = useState<Saved | null>(() => (client.prefs.view ? JSON.parse(client.prefs.view) : null))
+  const [proposals, setProposals] = useState(initialSnap.proposals)
+  const [snap, setSnap] = useState(initialSnap),
+    [latest, setLatest] = useState(initialSnap.revision),
+    [remote, setRemote] = useState(initialSnap.runs)
+  const project = client.project,
+    base = snap.revision,
+    nodes = snap.nodes,
+    find = (kind: string) => nodes.find((n) => n.kind === kind)!
+  const [book, setBook] = useState(() => restore(client.prefs.layout))
+  const layout = book.layouts[book.current]
+  const [panel, setPanel] = useState<Panel>(saved?.panel || 'view'),
+    [modal, open] = useState<'' | 'commands' | 'workspace' | 'run'>(''),
+    [search, setSearch] = useState(''),
+    [name, setName] = useState('')
+  const [where, go] = useState({ trail: [saved?.node || find('params').node], i: 0 })
+  const current = where.trail[where.i],
+    node = nodes.find((n) => n.node === current)
+  const [expand, setExpand] = useState(
+    saved?.expand ||
+      nodes
+        .filter((n) => ['root', 'global', 'component', 'physics.ec', 'physics.ht'].includes(n.kind))
+        .map((n) => n.node),
+  )
+  const [desc, describe] = useState<Descriptor>(),
+    [geo, setGeo] = useState<Geometry>(),
+    [pre, setPre] = useState<Preflight>(),
+    [nonce, recheck] = useState(0)
+  const [drafts, setDrafts] = useState<Draft[]>(saved?.drafts || []),
+    [review, setReview] = useState<Review>(),
+    previewSeq = useRef(0)
+  const [selection, select] = useState(saved?.selection),
+    [camera, setCamera] = useState<Camera | undefined>(saved?.camera),
+    [style, setStyle] = useState<Style>(saved?.style || initialStyle)
+  const [runLayer, display] = useState<Layer>(),
+    [records, addRecords] = useState<Evidence[]>([]),
+    [detail, setDetail] = useState<Run>(),
+    [active, monitor] = useState<Run>()
+  const [busy, setBusy] = useState(''),
+    busyRef = useRef(false),
+    [offline, setOffline] = useState(''),
+    [messages, setMessages] = useState<string[]>([]),
+    [notice, setNotice] = useState('')
+  const dialog = useRef<HTMLDialogElement>(null),
+    viewSeq = useRef(0)
+  const notify = useCallback((s: string) => {
+    setMessages((a) => [s, ...a].slice(0, 60))
+    setNotice(s)
+  }, [])
+  const snapForJobs = { ...snap, runs: remote },
+    running = remote.find(live)
+  const conflict = latest > base
+  const lock = busy || offline || (conflict ? 'New revision available. Refresh to continue.' : '')
+  const reason =
+    lock ||
+    (running
+      ? 'A job is already reserved'
+      : snap.diagnostics.length
+        ? 'Resolve input diagnostics'
+        : !pre?.available
+          ? 'Waiting for available solver'
+          : drafts.length
+            ? 'Commit or discard drafts before running'
+            : '')
+  const layer = runLayer || { project, revision: base, run: null, artifact: null, source: null }
+  const record = records.find((r) => r.source.run === layer.run)
+  const selected =
+    selection && selection.revision === layer.revision && selection.topology === geo?.topology
+      ? selection.ids
+      : []
+  const actionError = (e: unknown) => {
+    notify(explain(e))
+    if (e instanceof TypeError) setOffline('Disconnected · check launcher')
+  }
+  function change(fn: (l: Layout) => void) {
+    setBook((prev) => {
+      const d = structuredClone(prev)
+      fn(d.layouts[d.current])
+      return d
+    })
+  }
+  function activate(p: Panel) {
+    setPanel(p)
+    if (layout.max === p) return
+    change((l) => show(l, p))
+  }
+  function goTo(id: string) {
+    viewSeq.current++
+    go((prev) =>
+      prev.trail[prev.i] === id ? prev : { trail: [...prev.trail.slice(0, prev.i + 1), id], i: prev.i + 1 },
+    )
+  }
+  function pick(ids: number[]) {
+    viewSeq.current++
+    if (!geo || geo.revision !== base) return
+    if (layer.revision !== base) cad()
+    select({ ids, revision: base, topology: geo.topology })
+  }
+  function choose(n: TreeNode) {
+    viewSeq.current++
+    goTo(n.node)
+    activate('inspect')
+    if (n.kind === 'results') activate('data')
+    if (n.kind === 'study' || n.kind === 'mesh') activate('jobs')
+    if ((n.kind === 'ec.pot' && n.enabled) || n.kind === 'ec.ground') {
+      const id = ++viewSeq.current
+      client
+        .query<Descriptor>({ op: 'describe', base, node: n.node })
+        .then((d) => {
+          if (viewSeq.current === id) pick(d.selection?.entities || [])
+        })
+        .catch(actionError)
+    } else if (n.kind.startsWith('geom.') && manifest.current?.revision === base) {
+      pick(
+        Object.entries(manifest.current.owners)
+          .filter(([, v]) => v === n.node)
+          .map(([k]) => Number(k)),
+      )
+    }
+  }
+  const manifest = useRef<Manifest | null>(null)
+  function picked(m: Manifest, id: number) {
+    if (m.revision !== base || geo?.build !== m.build || m.run !== layer.run) return
+    manifest.current = m
+    viewSeq.current++
+    pick(id ? [id] : [])
+    if (id) {
+      const owner = m.owners[id]
+      if (owner) {
+        goTo(owner)
+        activate('inspect')
+      }
+    }
+  }
+  function edit(field: string, value?: string, unit = '') {
+    viewSeq.current++
+    previewSeq.current++
+    setReview(undefined)
+    setDrafts((ds) => [
+      ...ds.filter((d) => d.node !== current || d.field !== field),
+      ...(value === undefined ? [] : [{ node: current, field, expression: value, unit, base }]),
+    ])
+  }
+  async function preview(changes: Changes) {
+    if (lock) return
+    const seq = ++previewSeq.current
+    setReview({ base, node: current, error: 'Checking candidate…' })
+    try {
+      const diff = await client.query<Preview>({ op: 'preview', changes, base })
+      if (seq === previewSeq.current) setReview({ base, node: current, diff })
+    } catch (e) {
+      if (seq === previewSeq.current) {
+        setReview({ base, node: current, error: explain(e) })
+        notify(explain(e))
+      }
+    }
+  }
+  const pollSeq = useRef(0)
+  async function sync(adopt = false) {
+    const seq = ++pollSeq.current
+    try {
+      const next = await client.query<Snapshot>({ op: 'snapshot' })
+      if (seq !== pollSeq.current && !adopt) return
+      setLatest(next.revision)
+      setProposals(next.proposals)
+      setRemote(next.runs)
+      setOffline('')
+      if (adopt) {
+        ++pollSeq.current
+        setSnap(next)
+        previewSeq.current++
+        setReview(undefined)
+        viewSeq.current++
+      }
+      const r = next.runs.find(live)
+      if (!r) monitor(undefined)
+      else {
+        const job = await client.query<Run>({ op: 'run', run: r.run })
+        if (seq === pollSeq.current) monitor(job)
+      }
+    } catch (e) {
+      if (seq === pollSeq.current) setOffline(explain(e) + ' · Connection lost. Reload to pair again.')
+    }
+  }
+  useEffect(() => {
+    let closed = false,
+      timer = 0
+    async function poll() {
+      await sync()
+      if (!closed) timer = window.setTimeout(poll, running ? 1100 : 3600)
+    }
+    poll()
+    return () => {
+      closed = true
+      clearTimeout(timer)
+    }
+  }, [running?.run])
+  async function work(title: string, task: () => Promise<void>) {
+    if (busyRef.current) return
+    busyRef.current = true
+    setBusy(title)
+    try {
+      await task()
+    } catch (e) {
+      actionError(e)
+      await sync()
+    } finally {
+      busyRef.current = false
+      setBusy('')
+    }
+  }
+  function commit() {
+    const diff = review?.diff
+    if (!diff || review?.base !== base || lock) return
+    work('Saving revision…', async () => {
+      await client.query({
+        op: 'commit',
+        key: crypto.randomUUID(),
+        base,
+        plan: diff.plan,
+        changes: diff.changes,
+      })
+      setDrafts((ds) =>
+        ds.filter(
+          (d) =>
+            !diff.changes.some(
+              (c) =>
+                c.op === 'set' &&
+                c.field === d.field &&
+                c.node === d.node &&
+                d.expression === c.expression &&
+                (c.display_unit || '') === d.unit,
+            ),
+        ),
+      )
+      await sync(true)
+    })
+  }
+  function decide(op: 'adopt' | 'reject', proposal: Snapshot['proposals'][number]) {
+    if (lock || base !== proposal.base) return
+    work('Recording decision…', async () => {
+      await client.query({
+        op,
+        proposal: proposal.id,
+        plan: proposal.diff.plan,
+        base,
+        key: crypto.randomUUID(),
+      })
+      await sync(true)
+    })
+  }
+  function undo() {
+    if (base > 1 && !lock)
+      work('Restoring revision…', async () => {
+        await client.query({ op: 'undo', base, key: crypto.randomUUID() })
+        await sync(true)
+      })
+  }
+  function save() {
+    if (!lock)
+      work('Saving model copy…', async () =>
+        download(await client.export(base), 'busbar-r' + base + '.esm'),
+      )
+  }
+  function launch(op: Row['op']) {
+    if (reason) return
+    activate('jobs')
+    work('Reserving ' + op + '…', async () => {
+      await client.query({ op, base, key: crypto.randomUUID(), study: find('study').node })
+      await sync()
+    })
+  }
+  function stop() {
+    if (!running || offline || active?.stop_requested) return
+    work('Requesting stop…', async () => {
+      await client.query({ op: 'stop', run: running.run, key: crypto.randomUUID() })
+      await sync()
+    })
+  }
+  function cad() {
+    viewSeq.current++
+    display(undefined)
+    setStyle((s) => ({ ...s, mode: 'Surface', visible: true }))
+  }
+  async function loadRun(row: Row, restore = false) {
+    const seq = ++viewSeq.current
+    if (!restore) {
+      activate('view')
+      if (row.op === 'solve') activate('data')
+    }
+    try {
+      const job = await client.query<Run>({ op: 'run', run: row.run })
+      if (seq !== viewSeq.current || !job.result) return
+      const r = job.result,
+        e = 'source' in r ? r : undefined
+      if (e) addRecords((prev) => [...prev.filter((x) => x.source.run !== row.run), e])
+      display({
+        project,
+        revision: row.rev,
+        run: row.run,
+        artifact: 'source' in r ? r.source.artifact : r.artifact,
+        source: e?.source || null,
+      })
+      if (!restore) setStyle((s) => ({ ...s, visible: true, mode: e ? 'Temperature' : 'Mesh' }))
+    } catch (e) {
+      actionError(e)
+    }
+  }
+  useEffect(() => {
+    const row = snap.runs.find((r) => r.run === saved?.run)
+    if (row) loadRun(row, true)
+  }, [])
+  function check(r: Row) {
+    open('run')
+    setDetail(undefined)
+    client.query<Run>({ op: 'run', run: r.run }).then(setDetail).catch(actionError)
+  }
+  const [help, setHelp] = useState('Select a node and press F1 for the local reference.'),
+    helpSeq = useRef(0)
+  function reference() {
+    const seq = ++helpSeq.current
+    activate('help')
+    setHelp('Loading…')
+    client
+      .query<{ text: string; page: string }>({ op: 'help', node: current, base })
+      .then((r) => {
+        if (seq === helpSeq.current) setHelp(r.page + '\n' + r.text)
+      })
+      .catch((e) => {
+        if (seq === helpSeq.current) setHelp(explain(e))
+      })
+  }
+  useEffect(() => {
+    let live = true
+    if (node)
+      client
+        .query<Descriptor>({ op: 'describe', node: current, base })
+        .then((d) => {
+          if (live) describe(d)
+        })
+        .catch((e) => {
+          if (live) actionError(e)
+        })
+    return () => {
+      live = false
+    }
+  }, [current, base, nonce])
+  useEffect(() => {
+    let live = true
+    setPre(undefined)
+    setGeo(undefined)
+    client
+      .query<Geometry>({ op: 'geometry', base })
+      .then((g) => {
+        if (live) setGeo(g)
+      })
+      .catch((e) => {
+        if (live) actionError(e)
+      })
+    client
+      .query<Preflight>({ op: 'preflight', base })
+      .then((v) => {
+        if (live) setPre(v)
+      })
+      .catch((e) => {
+        if (live) actionError(e)
+      })
+    return () => {
+      live = false
+    }
+  }, [base, nonce])
+  const data: Saved = {
+    node: current,
+    drafts,
+    expand,
+    selection,
+    camera,
+    style,
+    run: layer.run || undefined,
+    panel,
+  }
+  const lastBook = useRef(book),
+    savedText = JSON.stringify(data)
+  useEffect(() => {
+    const changed = lastBook.current !== book
+    const flush = () => {
+      client
+        .save(savedText, changed ? JSON.stringify(book) : undefined)
+        .then(() => {
+          if (changed) lastBook.current = book
+        })
+        .catch((e) => {
+          if (e.error !== 'stale-view') notify('State save failed · ' + explain(e))
+        })
+    }
+    const timer = setTimeout(flush, 100)
+    window.addEventListener('pagehide', flush)
+    return () => {
+      clearTimeout(timer)
+      window.removeEventListener('pagehide', flush)
+    }
+  }, [book, savedText])
+  function popup(mode: 'commands' | 'workspace') {
+    setSearch('')
+    open(mode)
+  }
+  useEffect(() => {
+    if (modal && !dialog.current?.open) dialog.current?.showModal()
+    if (!modal) dialog.current?.close()
+  }, [modal])
+  function reset() {
+    change((d) => {
+      delete d.max
+      Object.assign(d, initial())
+    })
+  }
+  const commands: Choice[] = [
+    { name: 'Build inspection mesh', action: () => launch('mesh'), reason },
+    { name: 'Solve with Elmer', action: () => launch('solve'), reason },
+    {
+      name: 'Stop active job',
+      action: stop,
+      reason: !running ? 'No live job' : active?.stop_requested ? 'Stop already requested' : offline,
+    },
+    { name: 'Save model copy (.esm)', action: save, reason: lock, kbd: 'Ctrl S' },
+    { name: 'Undo last revision', action: undo, reason: lock || (base === 1 ? 'Initial revision' : '') },
+    { name: 'Refresh from project', action: () => sync(true), reason: busy },
+    {
+      name: 'Current geometry',
+      action: () => {
+        cad()
+        activate('view')
+      },
+    },
+    { name: 'Reference for ' + node?.label, action: reference, kbd: 'F1' },
+    { name: 'Workspace arrangements', action: () => popup('workspace') },
+    { name: 'Reset current layout', action: reset },
+    ...panels.map((p) => ({ name: 'Show ' + labels[p], action: () => activate(p) })),
+    ...nodes.map((n) => ({ name: n.label + ' · ' + n.tag + ' · ' + n.kind, action: () => choose(n) })),
+  ]
+  const hits = commands.filter((c) =>
+    (c.name + ' ' + (c.kbd || '')).toLowerCase().includes(search.toLowerCase()),
+  )
+  useEffect(() => {
+    function key(e: KeyboardEvent) {
+      if (modal) return
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault()
+        popup('commands')
+      }
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
+        e.preventDefault()
+        save()
+      }
+      if (e.key === 'F1') {
+        e.preventDefault()
+        reference()
+      }
+      if (e.key === 'F6') {
+        e.preventDefault()
+        const list = Array.from(
+          document.querySelectorAll<HTMLElement>('section[data-panel]:not([hidden]) .active'),
+        )
+        const i = list.findIndex((el) => el.closest('section')?.contains(document.activeElement))
+        list[(i + 1) % list.length]?.focus()
+      }
+    }
+    window.addEventListener('keydown', key)
+    return () => window.removeEventListener('keydown', key)
+  })
+  function use(c: Choice) {
+    if (!c.reason) {
+      open('')
+      c.action()
+    }
+  }
+  const info =
+    offline || busy || (conflict ? 'Project advanced to r' + latest + ' · Refresh to review' : notice)
+  return (
+    <div className="studio">
+      <div className="top">
+        <Brand />
+        <div className="file">
+          <FolderOpen /> Busbar tutorial <span>r{base}</span>
+        </div>
+        <button className="discover" onClick={() => popup('commands')}>
+          <Search />
+          <span>Find command or node</span>
+          <kbd>Ctrl K</kbd>
+        </button>
+        <button onClick={() => popup('workspace')}>
+          <PanelsTopLeft />
+          <span>{book.current}</span>
+          <ChevronDown />
+        </button>
+        <button title="Offline help (F1)" onClick={reference}>
+          <BookOpen />
+        </button>
+      </div>
+      <div className="menu">
+        <button onClick={save} title="Save a model-only .esm copy (Ctrl S)" disabled={!!lock}>
+          <Save />
+          Save copy
+        </button>
+        <button title="Undo last committed revision" disabled={!!lock || base === 1} onClick={undo}>
+          <Undo2 />
+          Undo
+        </button>
+        <button title="Refresh project" disabled={!!busy} onClick={() => sync(true)}>
+          <RefreshCcw />
+        </button>
+        <i />
+        <button onClick={() => choose(find('params'))}>
+          <SlidersHorizontal />
+          Parameters
+        </button>
+        <button
+          onClick={() => {
+            cad()
+            choose(find('ec.pot'))
+          }}
+        >
+          <Target />
+          Contacts
+        </button>
+        <button
+          onClick={() => {
+            cad()
+            activate('view')
+          }}
+        >
+          <Box />
+          Geometry
+        </button>
+        <i />
+        <button title={reason} disabled={!!reason} onClick={() => launch('mesh')}>
+          <Hexagon />
+          Build mesh
+        </button>
+        {running ? (
+          <button className="stop" disabled={!!busy || !!offline || active?.stop_requested} onClick={stop}>
+            <Square />
+            {active?.stop_requested ? 'Stop requested' : 'Stop job'}
+          </button>
+        ) : (
+          <button className="primary" disabled={!!reason} title={reason} onClick={() => launch('solve')}>
+            <Play />
+            Solve
+          </button>
+        )}
+        <span className="spacer" />
+        <button onClick={() => popup('workspace')}>
+          <PanelsTopLeft />
+          Panels
+        </button>
+      </div>
+      {info && (
+        <div className="banner" role="status">
+          {info}
+          {conflict && (
+            <button disabled={!!busy} onClick={() => sync(true)}>
+              Refresh
+            </button>
+          )}
+          {notice && !busy && !offline && !conflict && (
+            <button title="Dismiss" onClick={() => setNotice('')}>
+              <X />
+            </button>
+          )}
+        </div>
+      )}
+      <Dock
+        active={panel}
+        activate={activate}
+        layout={layout}
+        change={change}
+        content={{
+          tree: (
+            <Tree
+              snap={snap}
+              current={current}
+              choose={choose}
+              drafts={drafts}
+              expand={expand}
+              setExpand={setExpand}
+              nav={(dir) => {
+                viewSeq.current++
+                go({ ...where, i: where.i + dir })
+              }}
+              prev={where.i > 0}
+              next={where.i + 1 < where.trail.length}
+            />
+          ),
+          inspect: (
+            <>
+              <Inspector
+                {...{
+                  snap,
+                  desc,
+                  node,
+                  drafts,
+                  edit,
+                  geometry: geo,
+                  pick,
+                  selected,
+                  review,
+                  preview,
+                  commit,
+                  disabled: !!lock,
+                  help: reference,
+                  study: () => activate('jobs'),
+                }}
+              />
+              {selection && selection.revision !== base && (
+                <p className="warning">
+                  Selection belongs to r{selection.revision}. Pick again before use.
+                </p>
+              )}
+              {selected.length > 0 && (
+                <div className="pad">
+                  <button onClick={() => pick([])}>Clear highlight</button>
+                  {selected.length === 1 &&
+                    geo?.terminals.some((t) => t.ref.number === selected[0]) &&
+                    node?.kind !== 'ec.pot' && (
+                      <button onClick={() => goTo(find('ec.pot').node)}>Inspect contact</button>
+                    )}
+                </div>
+              )}
+            </>
+          ),
+          view: (
+            <Viewport
+              {...{
+                client,
+                layer,
+                current: base,
+                selected,
+                onPick: picked,
+                epoch: viewSeq,
+                onScene: (m: Manifest) => {
+                  manifest.current = m
+                },
+                camera,
+                setCamera,
+                style,
+                setStyle,
+                record,
+                geometry: cad,
+              }}
+            />
+          ),
+          history: <History snap={snap} client={client} undo={undo} disabled={!!lock} />,
+          jobs: (
+            <Studies
+              {...{
+                snap: snapForJobs,
+                pre,
+                active,
+                launch,
+                stop,
+                open: loadRun,
+                reason,
+                busy: !!busy,
+                offline: !!offline,
+                retry: () => recheck(nonce + 1),
+                check,
+              }}
+            />
+          ),
+          data: (
+            <Results
+              {...{
+                records,
+                client,
+                current: base,
+                focus: record,
+                select: (r) => loadRun(remote.find((row) => row.run === r.source.run)!),
+                notify,
+              }}
+            />
+          ),
+          messages: (
+            <div className="pad">
+              <b>Project diagnostics · r{base}</b>
+              {snap.diagnostics.map((d, i) => (
+                <p key={i}>{explain(d)}</p>
+              ))}
+              {!snap.diagnostics.length && (
+                <p>Current inputs resolved. Numerical verification is reported per solve.</p>
+              )}
+              {drafts.map((d) => (
+                <button
+                  key={d.node + d.field}
+                  onClick={() => {
+                    goTo(d.node)
+                    activate('inspect')
+                  }}
+                >
+                  Draft · {d.field} · r{d.base}
+                </button>
+              ))}
+              <details>
+                <summary>
+                  Review proposals · {proposals.filter((p) => p.status === 'pending').length} pending
+                </summary>
+                <p>
+                  No provider connected. An adopted proposal creates a new model revision. It cannot launch
+                  a job.
+                </p>
+                {proposals.map((p) => (
+                  <article key={p.id}>
+                    <b>
+                      r{p.base} · {p.id.slice(0, 8)} · {p.status} {p.base !== base && '· historical'}
+                    </b>
+                    <pre>{JSON.stringify(p.diff.changes, null, 2)}</pre>
+                    <p>Invalidates {p.diff.effects.join(', ')}</p>
+                    <details>
+                      <summary>Complete preview</summary>
+                      <pre>{JSON.stringify(p.diff, null, 2)}</pre>
+                    </details>
+                    {p.status === 'pending' && p.base === base && (
+                      <>
+                        <button disabled={!!lock || !!drafts.length} onClick={() => decide('adopt', p)}>
+                          Adopt revision
+                        </button>
+                        <button disabled={!!lock} onClick={() => decide('reject', p)}>
+                          Reject
+                        </button>
+                      </>
+                    )}
+                  </article>
+                ))}
+              </details>
+              {messages.map((m, i) => (
+                <p key={i}>{m}</p>
+              ))}
+            </div>
+          ),
+          help: (
+            <div className="pad">
+              <b>Local reference</b>
+              <p>Ctrl K commands · F6 cycle panels · F1 reference · Enter preview · Esc discard field</p>
+              <pre>{help}</pre>
+            </div>
+          ),
+        }}
+      />
+      <footer>
+        <span className={offline ? 'bad' : 'connected'}>
+          <i />
+          {offline ? 'Disconnected' : 'Local session'}
+        </span>
+        <button onClick={() => activate('history')}>r{base} · saved</button>
+        <button onClick={() => activate('messages')}>
+          {drafts.length} drafts · {snap.diagnostics.length} diagnostics
+        </button>
+        <span className="spacer" />
+        {geo && (
+          <span>
+            {geo.domains} domains · {geo.boundaries} boundaries
+          </span>
+        )}
+        <button onClick={() => activate('jobs')}>
+          <Activity />
+          {running ? running.op + ' · ' + running.status : 'Studies · ' + remote.length}
+        </button>
+      </footer>
+      <dialog ref={dialog} onCancel={() => open('')} onClose={() => open('')}>
+        <div className="dialog-title">
+          <b>
+            {modal === 'workspace'
+              ? 'Workspace'
+              : modal === 'commands'
+                ? 'Commands and model'
+                : 'Attempt record'}
+          </b>
+          <button title="Close" onClick={() => open('')}>
+            <X />
+          </button>
+        </div>
+        {modal === 'commands' && (
+          <>
+            <input
+              placeholder="Find a command, node or shortcut"
+              autoFocus
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter')
+                  dialog.current?.querySelector<HTMLButtonElement>('.commands button:enabled')?.focus()
+              }}
+            />
+            <div className="commands">
+              {hits.map((c) => (
+                <button key={c.name} disabled={!!c.reason} onClick={() => use(c)}>
+                  {c.name}
+                  <small>{c.reason || c.kbd}</small>
+                </button>
+              ))}
+            </div>
+          </>
+        )}
+        {modal === 'workspace' && (
+          <>
+            <div className="pad">
+              <h4>Arrangement</h4>
+              <div className="row wrap">
+                {Object.keys(book.layouts).map((k) => (
+                  <button
+                    aria-pressed={k === book.current}
+                    key={k}
+                    onClick={() => setBook({ ...book, current: k })}
+                  >
+                    {k}
+                  </button>
+                ))}
+              </div>
+              <div className="row">
+                <input
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  placeholder="New layout name"
+                />
+                <button
+                  disabled={
+                    !validName(name) || !!book.layouts[name] || Object.keys(book.layouts).length >= 12
+                  }
+                  onClick={() => {
+                    setBook({
+                      ...book,
+                      current: name,
+                      layouts: { ...book.layouts, [name]: structuredClone(layout) },
+                    })
+                    setName('')
+                  }}
+                >
+                  Save as
+                </button>
+                <button onClick={reset}>
+                  <RotateCcw />
+                  Reset
+                </button>
+              </div>
+              <h4>Show panel</h4>
+              <div className="row wrap">
+                {panels.map((p) => (
+                  <button
+                    key={p}
+                    onClick={() => {
+                      activate(p)
+                      open('')
+                    }}
+                  >
+                    {labels[p]} {layout.hidden.includes(p) && '· hidden'}
+                  </button>
+                ))}
+              </div>
+              <p>
+                Drag tabs onto a dock, or use its panel menu to split, float or redock. Arrow keys resize
+                focused dividers. Narrow screens use a single tab strip.
+              </p>
+            </div>
+          </>
+        )}
+        {modal === 'run' && <pre>{detail ? JSON.stringify(detail, null, 2) : 'Reading attempt…'}</pre>}
+      </dialog>
+    </div>
+  )
+}

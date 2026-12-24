@@ -48,6 +48,7 @@ export type Gesture = {
   zoom?: number
   orient?: string
   project?: boolean
+  epoch?: number
   pick?: number[]
   snapshot?: boolean
   restore?: Camera
@@ -61,6 +62,7 @@ export type Frame = {
   driver: string
   window: string
   ms: number
+  epoch?: number
   pick?: number
   png?: Blob
   pixels: number[]

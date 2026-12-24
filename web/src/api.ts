@@ -104,6 +104,7 @@ export function explain(e: unknown) {
 async function post(path: string, data: object, bearer: string, csrf?: string) {
   const r = await fetch('/v1/' + path, {
     method: 'POST',
+    keepalive: 'op' in data && data.op === 'preferences',
     mode: 'same-origin',
     credentials: 'omit',
     cache: 'no-store',

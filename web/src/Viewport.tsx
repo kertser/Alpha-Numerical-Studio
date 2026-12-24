@@ -126,6 +126,8 @@ type Props = {
   layer: Layer
   current: number
   selected: number[]
+  epoch: { current: number }
+  onScene: (m: Manifest) => void
   onPick: (m: Manifest, id: number) => void
   camera?: Camera
   setCamera: (a: Camera) => void
@@ -159,8 +161,9 @@ export function Viewport(props: Props) {
         ready: () => setReady(true),
         error,
         onFrame: (f, m) => {
-          if (m) {
+          if (m && m.revision === latest.current.layer.revision && m.run === latest.current.layer.run) {
             manifest.current = m
+            latest.current.onScene(m)
             setScene(m)
           }
           const a = manifest.current,
@@ -168,7 +171,12 @@ export function Viewport(props: Props) {
           if (!a || a.run !== p.layer.run || a.revision !== p.layer.revision) return
           setFrame(f)
           p.setCamera(f.camera)
-          if (f.pick !== undefined) p.onPick(a, f.pick)
+          if (
+            f.pick !== undefined &&
+            p.epoch.current === f.epoch &&
+            document.activeElement === canvas.current
+          )
+            p.onPick(a, f.pick)
           if (f.png) download(f.png, 'studio-r' + a.revision + '-' + (a.run || 'cad') + '.png')
         },
       })
@@ -189,6 +197,8 @@ export function Viewport(props: Props) {
         if (!live) return
         const c = latest.current.camera,
           v = view.current!
+        v.loaded = false
+        v.pending = []
         v.gesture(c ? { restore: c } : { orient: 'Iso', project: true })
         v.display(latest.current.style, latest.current.selected)
         v.load(raw, layer)
@@ -270,6 +280,8 @@ export function Viewport(props: Props) {
         <canvas
           key={instance}
           ref={canvas}
+          data-heap={frame?.heap}
+          data-camera={JSON.stringify(frame?.camera)}
           data-draws={frame?.draws}
           data-pixels={frame?.pixels.join('x')}
           data-disk={JSON.stringify(frame?.disk)}
@@ -315,7 +327,10 @@ export function Viewport(props: Props) {
             drag.current = null
             if (loaded && d && !d.moved && !d.pan && layer.revision === current && style.mode !== 'Wire') {
               const b = e.currentTarget.getBoundingClientRect()
-              send({ pick: [(e.clientX - b.x) / b.width, (e.clientY - b.y) / b.height] })
+              send({
+                epoch: ++latest.current.epoch.current,
+                pick: [(e.clientX - b.x) / b.width, (e.clientY - b.y) / b.height],
+              })
             }
           }}
         />

@@ -1,6 +1,6 @@
 import { useState, useLayoutEffect, useRef, type ReactNode, type PointerEvent } from 'react'
-import { X, Maximize, Minimize, PanelsTopLeft, GripVertical, PanelTopOpen } from 'lucide-react'
-import { labels, panels, show, move, group, resize, arrange, type Layout, type Panel } from './layout'
+import { X, Maximize, Minimize, PanelsTopLeft, GripVertical } from 'lucide-react'
+import { labels, panels, move, group, resize, arrange, type Layout, type Panel } from './layout'
 
 type Props = {
   layout: Layout
@@ -25,6 +25,7 @@ function drag(e: PointerEvent, move: (dx: number, dy: number) => void) {
 }
 export function Dock({ layout: l, change, content, active, activate }: Props) {
   const ref = useRef<HTMLDivElement>(null)
+  const edit = useRef<HTMLElement | null>(null)
   const [size, setSize] = useState({ width: 1280, height: 780 })
   const [moving, setMoving] = useState<Panel | null>(null)
   useLayoutEffect(() => {
@@ -108,7 +109,7 @@ export function Dock({ layout: l, change, content, active, activate }: Props) {
             <div
               className="panelbar"
               onMouseDown={(e) => {
-                if ((e.target as HTMLElement).tagName !== 'SELECT') e.preventDefault()
+                if (!(e.target as HTMLElement).closest('select, [draggable=true]')) e.preventDefault()
               }}
             >
               {floating && (
@@ -149,9 +150,21 @@ export function Dock({ layout: l, change, content, active, activate }: Props) {
                     <PanelsTopLeft />
                     <select
                       aria-label={'Move ' + labels[p]}
+                      onPointerDown={() => {
+                        const active = document.activeElement
+                        edit.current = active instanceof HTMLInputElement ? active : null
+                      }}
+                      onBlur={() => {
+                        edit.current = null
+                      }}
                       value=""
                       onChange={(e) => {
                         const [edge, target] = e.target.value.split('/')
+                        const input = edit.current
+                        if (input)
+                          requestAnimationFrame(() => {
+                            if (input.checkVisibility()) input.focus({ preventScroll: true })
+                          })
                         if (edge === 'float') relocate(p, null)
                         else if (edge === 'position') setRect({ left: 12, top: 12 })
                         else if (edge === 'grow' || edge === 'shrink')

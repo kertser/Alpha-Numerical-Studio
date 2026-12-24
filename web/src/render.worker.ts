@@ -243,10 +243,11 @@ async function update(data: any) {
   if (data.raw) load(await readScene(data.raw, data.layer))
   if (!scene) return
   if (data.style) display(data.style, data.selected)
-  let pick: number | undefined, png: Blob | undefined
+  let epoch: number | undefined, pick: number | undefined, png: Blob | undefined
   for (const g of data.gestures as Gesture[]) {
     adjust(g)
     if (g.pick && style.visible) {
+      epoch = g.epoch
       const ok = picker.pick([g.pick[0] * canvas.width, (1 - g.pick[1]) * canvas.height, 0], renderer)
       pick = ok ? scene.faces[Number(picker.getCellId())] || 0 : 0
     }
@@ -274,6 +275,7 @@ async function update(data: any) {
     window: win.$state.className,
     ms: performance.now() - start,
     pick,
+    epoch,
     png,
     pixels: [canvas.width, canvas.height],
     draws: ++draws,
