@@ -3,7 +3,9 @@ import { strict as assert } from 'node:assert'
 import { projection, clearMask, solid, visibilityOf } from './src/visibility.ts'
 import { capture, reapply } from './src/viewState.ts'
 
-const [pair, triple, bore] = JSON.parse(readFileSync(0, 'utf8'))
+const [pair, triple, bore, original, resized, undone, reordered, reused] = JSON.parse(
+  readFileSync(0, 'utf8'),
+)
 const state = solid()
 function shown(b, object, inspect = false) {
   const mask = { ...clearMask(), object }
@@ -69,4 +71,37 @@ for (const b of [pair, triple, bore]) {
   assert.equal(JSON.stringify(b.entities), initial)
 }
 assert.equal(shown(pair, [1]).length, 2)
+// Track ownership through fresh native builds. Stable tags alone cannot authorize a mask.
+const owner = original.entities.object[0].owners[0]
+const hidden = original.entities.domain.find((e) => e.owners.includes(owner))
+const other = original.entities.object[1].owners[0]
+let prefs = capture(
+  original,
+  { ...clearMask(), domain: [hidden.number] },
+  { ...solid(), object: { 2: 40 } },
+)
+evidence.history = []
+for (const b of [resized, undone, reordered, reused]) {
+  const view = reapply(b, prefs)
+  const faded = b.entities.object.find((e) => e.owners.includes(other))
+  assert.deepEqual(view.appearance.object, { [faded.number]: 40 })
+  const target = b.entities.domain.find((e) => e.owners.includes(owner))
+  if (b === reused) {
+    assert.equal(target, undefined)
+    assert.deepEqual(view.mask.domain, [])
+    assert.match(view.unresolved[0], /hidden domain/)
+  } else {
+    assert.deepEqual(view.mask.domain, [target.number])
+    assert.deepEqual(view.unresolved, [])
+    if (b === reordered) assert.notEqual(faded.number, 2)
+  }
+  evidence.history.push({
+    revision: b.revision,
+    topology: b.topology,
+    hidden: view.mask.domain,
+    opacity: view.appearance.object,
+    released: view.unresolved,
+  })
+  prefs = capture(b, view.mask, view.appearance)
+}
 console.log(JSON.stringify(evidence, null, 2))
