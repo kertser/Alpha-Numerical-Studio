@@ -1,8 +1,8 @@
 # P3B1 finalization review
 
-**Recommendation — hold owner acceptance.** The local implementation addresses all four reported paths. Native and frontend checks support the changes. The running application, screenshot comparison, hosted checks and physical review remain open.
+**Owner accepted P3B1 on 25 December 2026.** The accepted application commit, physical review and final qualification evidence are recorded in [ACCEPTANCE.md](ACCEPTANCE.md).
 
-The checked-out branch and draft PR #20 started at `2c920ecf98fa5f4df0ed70cf80f0d5e29826d73e` on `phase3/p3b1-cad`. The code and test series ends at `359afe19eda198584f86d80c2ee5a46135261d54`. This ID refers to the locally packaged commits. The linked Git metadata was read-only during this run. The remote PR remains unchanged. The [decisions](DECISIONS.md#finalization-review), [capability delta](PARITY.md#finalization-delta) and [follow-up](ROADMAP.md#follow-up-to-the-finalization-candidate) apply to this candidate.
+The review started at `2c920ecf98fa5f4df0ed70cf80f0d5e29826d73e`. The original code and test series ended at `359afe19eda198584f86d80c2ee5a46135261d54`. The restricted session packaged the work locally. The subsequent recovery qualified and published `12b1c73da3d43f621a54695bc9a697a6f903b306` to [PR #20](https://github.com/kertser/Alpha-Numerical-Studio/pull/20). The [decisions](DECISIONS.md#finalization-review), [capability delta](PARITY.md#finalization-delta) and [follow-up](ROADMAP.md#follow-up-to-the-finalization-candidate) remain applicable.
 
 ## Owner walkthrough
 
@@ -16,7 +16,7 @@ The checked-out branch and draft PR #20 started at `2c920ecf98fa5f4df0ed70cf80f0
 
 ## Evidence and boundaries
 
-The reviewed [historical screenshot](evidence/semantics/ssh-hide.png) shows a circular trace on the block. The earlier edge predicate admitted any curve incident to a remaining face. Native fragmentation leaves both plane patches eligible after hiding the cylinder. The new policy considers exposed adjacency and native continuity. Source review also found build-time mask resets, tree ordering restricted to History and a single-definition deletion path. The attempted baseline launch stopped before interaction. These are native reproductions and source findings. No new before or after screenshot was captured.
+The reviewed [historical screenshot](evidence/semantics/ssh-hide.png) shows a circular trace on the block. The earlier edge predicate admitted any curve incident to a remaining face. Native fragmentation leaves both plane patches eligible after hiding the cylinder. The new policy considers exposed adjacency and native continuity. Source review also found build-time mask resets, tree ordering restricted to History and a single-definition deletion path. The restricted session stopped before baseline browser interaction. The later Linux browser replay reproduced the owner observations and captured the reviewed and candidate views at normal and emulated high DPI. The before-and-after captures are in the [hosted engineering artifact](https://github.com/kertser/Alpha-Numerical-Studio/actions/runs/51681520978/artifacts/17807373586).
 
 [Recorded native inventories and timings](evidence/finalization/projection.json) come from [fresh native builds](qualify_display.py) evaluated by the [frontend projection](../../web/qualify-display.mjs) on Linux with Gmsh 4.15.2 and Node 22.23.5. The benchmark uses the earlier edge rule on the same inventory. It reports median CPU microseconds per update over 50 batches of 200 after warm-up.
 
@@ -28,7 +28,9 @@ The reviewed [historical screenshot](evidence/semantics/ssh-hide.png) shows a ci
 
 The bore retains two circular rims. The cylinder alone has two rims. The inventory comparison checks every entity before and after projection. The added CPU work includes face, curve and point eligibility. These numbers exclude native construction, VTK, transfer, GPU work and frame latency. They cannot establish interactive performance on a workstation.
 
-A second native sequence holds a hidden domain and 40% object opacity through a parameter resize and undo. Reordering moves the opacity from object 2 to object 1. Replacing the hidden owner releases its domain mask with a specific warning and leaves the other opacity intact. This checks the data crossing the native and frontend boundary. Session wiring and visual behaviour still require browser replay.
+A second native sequence holds a hidden domain and 40% object opacity through a parameter resize and undo. Reordering moves the opacity from object 2 to object 1. Replacing the hidden owner releases its domain mask with a specific warning and leaves the other opacity intact. This checks the data crossing the native and frontend boundary. The later browser replay also exercised preference persistence through Build All, graphics recovery, component switching and reopening.
+
+### Historical results from the restricted session
 
 | Local check | Outcome |
 |---|---|
@@ -41,13 +43,11 @@ A second native sequence holds a hidden domain and 40% object opacity through a 
 | Structural render | Server-rendered tree with four definitions, three confirmation states and native domain table passed a markup smoke check. No browser layout or input events were exercised. |
 | Schema, capability ledger, workflow YAML parsing and script syntax | Passed locally |
 
-## Open acceptance checks
+## Completed qualification after recovery
 
-The host could not bind a loopback socket. Sandboxed Chromium also failed at socket setup. The [workflow](../../.github/workflows/source-checks.yml) stages a comparison of the reviewed checkout and this candidate for PR #20. The [browser script](../../web/qualify-viewport.mjs) includes a separate owner case. Its expected artifacts are under `local-data/replay` alongside the recorded candidate revision. The two viewport sizes are 1540 × 950 at 1× and 1240 × 950 at emulated 2×. The hosted workflow has not run on this candidate.
+The local authentication test passed once loopback was available. Native and service tests, scientific and solver regressions, frontend and production-build checks, and the six-width comparison passed. The sandboxed Linux browser replay exercised the reported CAD paths at 1540 × 950 at 1× and 1240 × 950 at emulated 2×. Hosted engineering and the aggregate gate passed. The owner separately completed physical workstation review and accepted the candidate. [Acceptance and evidence boundaries](ACCEPTANCE.md) · [Hosted Source checks](https://github.com/kertser/Alpha-Numerical-Studio/actions/runs/51681520978)
 
-* Verify the four owner observations on the reviewed application and repeat on the candidate. Review actual pixels, keyboard and drag operations, modal focus, automatic rebuild counts, failed and cancelled builds and project restart.
-* Inspect narrow and wide, docked and floating views. Include transparent overlap, imported cavities, disconnected sections, combined components, camera recovery, hover, rectangle and crossing selection and field legend correctness. Run the authenticated host check and the complete hosted suite. Archive before and after images with exact source revisions.
-* Measure camera and selection latency on software rendering and physical Windows GPU separately. The existing zero-sample VTK-Wasm configuration dates to the early WebGL2 path with a background readback check. The history reviewed gives no definitive reason for disabling multisampling. It remains unchanged pending an actual comparison. Prior Windows results apply to the previous candidate only.
+Quantified camera and selection latency on physical Windows hardware remains open. The zero-sample VTK-Wasm configuration dates to the early WebGL2 path with a background readback check. The history reviewed gives no definitive reason for disabling multisampling. A controlled performance and picking comparison remains future qualification work.
 
 ## Limits and deliberate deferrals
 
