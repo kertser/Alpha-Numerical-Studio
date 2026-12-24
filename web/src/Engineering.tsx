@@ -67,6 +67,12 @@ export function DeleteFeature({
           ))}
         </ul>
       )}
+      {node.kind === 'geom.import' && (
+        <p>
+          This removes the entire import feature, including all its bodies. The original file stays in
+          project storage. Use body visibility to hide just one.
+        </p>
+      )}
       {sets.length > 0 && (
         <p>
           Named references may become unresolved after rebuild. Review {sets.map(([k]) => k).join(', ')}.

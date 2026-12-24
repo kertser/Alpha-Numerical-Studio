@@ -11,6 +11,10 @@ import type {
 import { download, explain, type Client } from './api'
 
 const reasons: Record<string, string> = {
+  'incompatible-geometry': 'Choose another global geometry with the same units and dimension.',
+  'independent-feature': 'Transfer is limited to independent primitives and imports.',
+  'named-reference': 'This feature has named references. Copy it or review those assignments first.',
+  'referenced-feature': 'Edit the consuming operations first or copy the definition.',
   dimension: 'Incompatible units. Check each term and the required dimension.',
   'unsupported-expression': 'Use arithmetic, bracketed units, sin, cos or abs.',
   incomplete: 'Enter an expression.',
@@ -230,7 +234,12 @@ export function Expression({
           })}
         </div>
       )}
-      {(error || quantity) && (
+      {(error ||
+        (quantity &&
+          !(
+            /^[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?$/i.test(value.trim()) &&
+            Number(value) === quantity.value
+          ))) && (
         <small className={error ? 'invalid' : 'computed'}>
           {error ? feedback(error) : pretty(quantity!)}
         </small>

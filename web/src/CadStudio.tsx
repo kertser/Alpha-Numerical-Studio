@@ -136,6 +136,8 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
     [folded, collapse] = useState<string[]>(() => bookPreference().folded || []),
     [name, rename] = useState('')
   const [measuring, measure] = useState(false)
+  const [relocate, transferFeature] = useState<CadNode>()
+  const [destination, chooseDestination] = useState('')
   const [deleting, askDelete] = useState<CadNode>()
   const [task, track] = useState<Activity>()
   const [failedNode, flag] = useState('')
@@ -148,7 +150,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
     [style, setStyle] = useState<Style>(initialStyle),
     [level, setLevel] = useState<Level>('boundary')
   const [picked, pick] = useState<number[]>([]),
-    [hidden, hide] = useState<number[]>([]),
+    [hidden, setHidden] = useState<number[]>([]),
     [through, depth] = useState(false)
   const [hits, candidates] = useState<number[]>([]),
     [idsText, typeIds] = useState(''),
@@ -425,40 +427,60 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
       searchTree('')
       const updated = await refresh(next, true)
       flag('')
-      showTreeObject('')
+      set(level)
+      const changed =
+        updated?.nodes.filter(
+          (n) => n.kind === 'geometry' && byId(n.node)?.construction !== n.construction,
+        ) || []
+      if (!change && changed.length === 1 && changed[0].component !== geom?.component) {
+        next = changed[0].node
+        go(next)
+      }
       if (
         updated &&
         (!change ||
-          ['delete', 'reorder', 'duplicate', 'earlier', 'later', 'rename', 'disable', 'enable'].includes(
-            change.op,
-          ))
+          [
+            'delete',
+            'reorder',
+            'duplicate',
+            'earlier',
+            'later',
+            'rename',
+            'disable',
+            'enable',
+            'transfer',
+          ].includes(change.op))
       ) {
         const id = updated.nodes.find((n) => n.node === (next || node.node))?.node || updated.nodes[0].node
         requestAnimationFrame(() =>
           document.querySelector<HTMLButtonElement>('[data-id="' + id + '"]')?.focus(),
         )
       }
-      if (
-        auto &&
-        updated &&
-        !attempt &&
-        change &&
-        !['selection', 'rename', 'forget', 'component'].includes(change.op)
-      ) {
-        const feature = updated.nodes.find((n) => n.node === next)
+      if (auto && updated && !attempt && change?.op !== 'component') {
+        const feature = updated.nodes.find((n) => n.node === (next || focus))
         const container = updated.nodes.find((n) => n.node === feature?.parent)
         const target =
-          feature?.editable && feature.enabled && container?.kind === 'geom.workplane'
+          change && feature?.editable && feature.enabled && container?.kind === 'geom.workplane'
             ? feature
             : updated.nodes.find(
                 (n) => n.kind === 'geometry' && n.component === (feature?.component || geom?.component),
-              )
+              ) ||
+              changed[0] ||
+              updated.nodes.find((n) => n.kind === 'geometry' && n.component === scene?.component)
         if (
           target &&
           (target.editable ||
             updated.nodes.some((n) => n.parent === target.node && n.enabled && n.editable))
-        )
-          void build(target.node, updated.revision)
+        ) {
+          void build(target.node, updated.revision, false, updated)
+        } else if (
+          !target ||
+          target.component === scene?.component ||
+          !updated.nodes.some((n) => n.node === scene?.component)
+        ) {
+          display(undefined)
+          camera.current = undefined
+        }
       }
       note(
         (change?.op || 'Compensating revision') +
@@ -482,13 +504,13 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
       track((t) => (t?.operation === 'Model revision' ? undefined : t))
     }
   }
-  async function build(target?: string, revision = base, operand = false) {
+  async function build(target?: string, revision = base, operand = false, model = snap) {
     if (!target || attempt || busy) return
     if (!operand) disarm()
     const start = performance.now(),
       id = uid()
     working(id)
-    const targetNode = byId(target)
+    const targetNode = model.nodes.find((n) => n.node === target)
     const operation = operand
       ? 'Build inputs'
       : targetNode?.kind === 'geometry'
@@ -594,7 +616,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
   }
   useEffect(() => {
     function keys(e: KeyboardEvent) {
-      if (sheet || popup || deleting || discard || e.defaultPrevented) return
+      if (sheet || popup || deleting || relocate || discard || e.defaultPrevented) return
       const editing =
         e.target instanceof HTMLElement &&
         !!e.target.closest('input,textarea,select,[contenteditable=true]')
@@ -941,6 +963,23 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
     },
     { id: 'log', title: 'Diagnostics', group: 'Help', Icon: PanelLeft, run: () => activate('messages') },
   ]
+  const destinations = snap.nodes.filter((n) => n.kind === 'geometry' && n.component !== subject.component)
+  if (subject.transferable && destinations.length)
+    actions.push({
+      id: 'transfer',
+      group: 'Sequence',
+      title: 'Move or copy to geometry…',
+      Icon: Copy,
+      off: locked,
+      run: () => {
+        transferFeature(subject)
+        chooseDestination(
+          destinations.find(
+            (n) => n.dimension === subject.dimension && n.unit === byId(subject.parent!)?.unit,
+          )?.node || destinations[0].node,
+        )
+      },
+    })
   if (subject.editable)
     for (const op of [
       'earlier',
@@ -993,6 +1032,25 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
   const states = new Map<string, string>()
   if (live && scene) states.set(scene.target, 'Built')
   if (failedNode) states.set(failedNode, 'Build failed')
+  function hide(faces: number[]) {
+    epoch.current++
+    candidates([])
+    setHidden(faces)
+    setStyle((prev) => (prev.visible ? prev : { ...prev, visible: true }))
+  }
+  const excluded = new Set(hidden)
+  const invisibleCurves =
+    scene && hidden.length
+      ? scene.entities[scene.dimension === 3 ? 'edge' : 'boundary']
+          .filter((e) => e.up.length && e.up.every((f) => excluded.has(f)))
+          .map((e) => e.number)
+      : []
+  const invisiblePoints =
+    scene && hidden.length
+      ? scene.entities.point
+          .filter((e) => e.up.length && e.up.every((f) => invisibleCurves.includes(f)))
+          .map((e) => e.number)
+      : []
   function toggleVisibility(id: string) {
     if (!visibility.has(id))
       return issue('Build the feature or select an object in the current view first.')
@@ -1883,12 +1941,35 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
           ...style,
           highlight: highlighted.length ? 'face' : highlight,
           hidden,
+          invisibleCurves,
+          invisiblePoints,
           toolFaces: preview ? facesFor(operands('tools')) : undefined,
         }}
-        setStyle={setStyle}
+        setStyle={(next) => {
+          if (next.visible !== style.visible) {
+            hide(
+              hidden.length === scene.entities[surface].length
+                ? []
+                : scene.entities[surface].map((e) => e.number),
+            )
+            set(level)
+          } else setStyle({ mode: next.mode, visible: true, edges: next.edges, axes: next.axes })
+        }}
         geometry={() => build(geom?.node)}
         cad={{
           commands: viewCommand,
+          empty: hidden.length > 0 && hidden.length === scene.entities[surface].length,
+          space: () => {
+            if (!live || role) return
+            if (highlight === 'face' && visual.length) {
+              hide(
+                visual.every((id) => excluded.has(id))
+                  ? hidden.filter((id) => !visual.includes(id))
+                  : [...new Set([...hidden, ...visual])],
+              )
+            } else if (visibility.has(focus)) toggleVisibility(focus)
+            else if (hidden.length) hide([])
+          },
           levels: Object.keys(scene.entities),
           filter: (l) => set(l as Level),
           measuring,
@@ -2053,6 +2134,57 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
             >
               Discard and reload
             </button>
+          </div>
+        </ReviewDialog>
+      )}
+      {relocate && (
+        <ReviewDialog title="Move or copy definition" cancel={() => transferFeature(undefined)}>
+          <p>
+            <b>
+              {relocate.label} · {relocate.tag}
+            </b>{' '}
+            from {label(relocate.component!)} · {byId(relocate.parent!)?.unit}
+          </p>
+          <p>
+            Append before finalization. Both geometries must share dimension, units and global axes.
+            Expressions and any original asset stay in this project.
+          </p>
+          <select
+            aria-label="Destination geometry"
+            value={destination}
+            onChange={(e) => chooseDestination(e.target.value)}
+          >
+            {snap.nodes
+              .filter((n) => n.kind === 'geometry' && n.component !== relocate.component)
+              .map((n) => (
+                <option key={n.node} value={n.node}>
+                  {label(n.component!)} · {n.label} ({n.tag}) · {n.dimension} {n.unit}
+                </option>
+              ))}
+          </select>
+          <p>
+            Move retains the feature ID and requires independent inputs. Copy creates a new ID without
+            assignments.
+          </p>
+          <div className="row">
+            <button onClick={() => transferFeature(undefined)}>Cancel</button>
+            {(['copy', 'move'] as const).map((mode) => (
+              <button
+                key={mode}
+                className={mode === 'copy' ? 'primary' : ''}
+                disabled={
+                  locked ||
+                  byId(destination)?.dimension !== relocate.dimension ||
+                  byId(destination)?.unit !== byId(relocate.parent!)?.unit
+                }
+                onClick={() => {
+                  transferFeature(undefined)
+                  void commit({ op: 'transfer', node: relocate.node, destination, mode })
+                }}
+              >
+                {mode === 'copy' ? 'Copy definition' : 'Move definition'}
+              </button>
+            ))}
           </div>
         </ReviewDialog>
       )}

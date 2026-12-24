@@ -751,7 +751,7 @@
   width: 100%;
   justify-content: flex-start;
   background: transparent;
-  padding: 9px 0;
+  padding: 6px 0;
   color: #244162;
   font-weight: 650;
   text-align: left;
@@ -767,8 +767,8 @@
 }
 .cadField {
   grid-template-columns: minmax(76px, 39%) minmax(0, 1fr);
-  margin: 0 0 7px;
-  gap: 5px 10px;
+  margin: 0 0 5px;
+  gap: 4px 10px;
   align-items: start;
 }
 .cadField > label {
@@ -827,7 +827,7 @@
   overflow-wrap: anywhere;
 }
 .cadField .formula {
-  min-height: 50px;
+  min-height: 31px;
 }
 .cadField > small {
   overflow-wrap: anywhere;

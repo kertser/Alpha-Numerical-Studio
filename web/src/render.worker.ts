@@ -119,6 +119,8 @@ function poly(indices: Int32Array, n: number) {
 }
 let hiddenKey = '',
   activeFaces: Int32Array,
+  activeLines: Int32Array,
+  activeCurves: Int32Array | undefined,
   activeTri: Int32Array
 function load(data: NonNullable<typeof scene>) {
   for (const o of owned.reverse()) o.$delete()
@@ -127,6 +129,8 @@ function load(data: NonNullable<typeof scene>) {
   hiddenKey = ''
   activeFaces = data.faces
   activeTri = data.tri
+  activeLines = data.lines
+  activeCurves = data.curves
   points = keep(vtk.vtkPoints())
   points.setData(array(data.xyz, 3))
   const skin = poly(data.tri, 3)
@@ -139,7 +143,7 @@ function load(data: NonNullable<typeof scene>) {
     main.lut.setTableRange(range)
   }
   main.mapper.setInputData(skin)
-  edges.mapper.setInputData(poly(data.lines, 2))
+  if (data.lines.length) edges.mapper.setInputData(poly(data.lines, 2))
   selection = []
   if (cutter) cutter.actor.setVisibility(0)
   style = undefined!
@@ -155,11 +159,16 @@ function display(next: Style, selected: number[]) {
     activeFaces = scene.faces.filter((id) => !excluded.has(id))
     activeTri = scene.tri.filter((_, i) => !excluded.has(scene!.faces[Math.floor(i / 3)]))
     const start = owned.length
-    main.mapper.setInputData(poly(activeTri, 3))
+    // Empty vtkCellArrays must never be uploaded. Keep the last input dormant.
+    if (activeTri.length) main.mapper.setInputData(poly(activeTri, 3))
+    const absent = new Set(next.invisibleCurves)
+    activeCurves = scene.curves!.filter((id) => !absent.has(id))
+    activeLines = scene.lines.filter((_, i) => !absent.has(scene!.curves![i >> 1]))
+    if (activeLines.length) edges.mapper.setInputData(poly(activeLines, 2))
     for (const obj of owned.splice(start).reverse()) obj.$delete()
   }
   const field = next.mode === 'Temperature' && !!scene.temp
-  main.actor.setVisibility(+next.visible)
+  main.actor.setVisibility(+(next.visible && !!activeTri.length))
   main.prop.setLighting(!field)
   main.prop.setAmbient(0.28)
   main.prop.setDiffuse(0.73)
@@ -168,16 +177,19 @@ function display(next: Style, selected: number[]) {
   main.prop.setRepresentation(next.mode === 'Wire' ? 1 : 2)
   main.prop.setEdgeVisibility(+(next.mode === 'Mesh'))
   main.prop.setEdgeColor(0.15, 0.24, 0.34)
-  edges.actor.setVisibility(+(next.visible && next.edges && !hiddenKey))
+  edges.actor.setVisibility(+(next.visible && next.edges && activeLines.length > 0))
   if (visibilityChanged || style?.highlight !== next.highlight || selection.join() !== selected.join()) {
     selection = selected
     const cells: number[] = [],
       set = new Set(selected)
     const arity = next.highlight === 'point' ? 1 : next.highlight === 'curve' ? 2 : 3
-    if (arity === 1) for (const id of set) cells.push(scene.m.points - scene.m.vertices! + id - 1)
+    if (arity === 1)
+      for (const id of set) {
+        if (!next.invisiblePoints?.includes(id)) cells.push(scene.m.points - scene.m.vertices! + id - 1)
+      }
     else if (arity === 2)
-      scene.curves!.forEach((id, i) => {
-        if (set.has(id)) cells.push(...scene!.lines.subarray(i * 2, i * 2 + 2))
+      activeCurves!.forEach((id, i) => {
+        if (set.has(id)) cells.push(...activeLines.subarray(i * 2, i * 2 + 2))
       })
     else
       activeFaces.forEach((id, i) => {
@@ -340,8 +352,8 @@ async function update(data: any) {
           ids = detail
             ? detailHits(
                 uv,
-                scene.lines,
-                scene.curves!,
+                activeLines,
+                activeCurves!,
                 scene.m.vertices!,
                 style.highlight === 'point',
                 g.query,
@@ -366,7 +378,9 @@ async function update(data: any) {
         }
       }
       picks.push({
-        ids: detail ? ids : ids.filter((n) => valid.has(n)),
+        ids: detail
+          ? ids.filter((id) => style.highlight !== 'point' || !style.invisiblePoints?.includes(id))
+          : ids.filter((n) => valid.has(n)),
         box: !!box,
         window: !!box && box[0] <= box[2],
         intent,
@@ -385,8 +399,15 @@ async function update(data: any) {
     self.postMessage({ picks })
     return
   }
-  renderer.resetCameraClippingRange()
+  if (style.visible && (activeTri.length || activeLines.length)) renderer.resetCameraClippingRange()
   await win.render()
+  if (scene.m.cad && !activeTri.length && !activeLines.length) {
+    // A frame with no actors still needs an opaque background on an OffscreenCanvas.
+    const color = gl.getParameter(gl.COLOR_CLEAR_VALUE)
+    gl.clearColor(0.918, 0.937, 0.957, 1)
+    gl.clear(gl.COLOR_BUFFER_BIT)
+    gl.clearColor(...(Array.from(color) as [number, number, number, number]))
+  }
   if (gl.isContextLost()) throw Error('Context lost')
   if (data.gestures.some((g: Gesture) => g.snapshot)) png = await canvas.convertToBlob()
   const c = state(),

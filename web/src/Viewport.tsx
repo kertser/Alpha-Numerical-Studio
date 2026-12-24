@@ -178,6 +178,8 @@ class View implements Renderer {
 
 type Props = {
   cad?: {
+    empty: boolean
+    space: () => void
     commands: React.Ref<(g: Gesture) => boolean>
     prepare: (stage?: string) => void
     menu: (x: number, y: number) => void
@@ -513,8 +515,13 @@ export function Viewport(props: Props) {
         <button title="Show axes" aria-pressed={style.axes} onClick={() => change({ axes: !style.axes })}>
           <Axis3d />
         </button>
-        <button title="Show or hide object" onClick={() => change({ visible: !style.visible })}>
-          {style.visible ? <Eye /> : <EyeOff />}
+        <button
+          title={
+            props.cad ? (props.cad.empty ? 'Show all objects' : 'Hide all objects') : 'Show or hide object'
+          }
+          onClick={() => change({ visible: !style.visible })}
+        >
+          {style.visible && !props.cad?.empty ? <Eye /> : <EyeOff />}
         </button>
         <button
           title="Save viewport PNG without overlays"
@@ -635,6 +642,10 @@ export function Viewport(props: Props) {
             const k = e.key,
               x = k === 'ArrowLeft' ? -1 : k === 'ArrowRight' ? 1 : 0,
               y = k === 'ArrowUp' ? -1 : k === 'ArrowDown' ? 1 : 0
+            if (k === ' ' && props.cad && editable) {
+              e.preventDefault()
+              if (!e.repeat) props.cad.space()
+            }
             if (k.toLowerCase() === 'n' && editable) props.cad?.cycle()
             if (k === 'Escape') {
               if (drag.current) {
@@ -806,6 +817,7 @@ export function Viewport(props: Props) {
                 {contextLabel(layer.revision, current, mode ? 'result' : layer.run ? 'mesh' : 'geometry')}{' '}
                 {layer.run ? '· ' + layer.run.slice(0, 8) : ''} · {scene.representation}
               </span>
+              {props.cad?.empty && <strong>All surfaces hidden · use Show all</strong>}
               {hint && <strong className="cadHint">{hint}</strong>}
             </div>
             {mode && values && (
@@ -867,6 +879,7 @@ export function Viewport(props: Props) {
         )}
       </div>
       <div className="viewfoot">
+        {props.cad && layer.revision !== current && <button onClick={props.geometry}>Rebuild · F8</button>}
         {layer.run && <button onClick={props.geometry}>Current CAD</button>}
         <span>
           {(props.cad && layer.revision !== current
