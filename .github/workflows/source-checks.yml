@@ -71,6 +71,14 @@ jobs:
           }
           $null = Get-Command ./Start-StudioRemote.ps1 -ErrorAction Stop
           $env:LOCALAPPDATA = Join-Path $env:RUNNER_TEMP 'Studio settings'
+          $expected = Join-Path $PSHOME 'pwsh.exe'
+          if ($PSVersionTable.PSVersion.Major -lt 7 -or !(Test-Path $expected)) { throw 'PowerShell 7 required for this regression' }
+          try {
+            ./Install-StudioRemote.ps1 -ReuseSettings -Destination $env:RUNNER_TEMP
+            throw 'Repair accepted missing settings'
+          } catch {
+            if ($_.Exception.Message -notlike 'No saved Studio connection*') { throw }
+          }
           ./Install-StudioRemote.ps1 -Server test-alias -Checkout '/srv/Studio App' -Project '/private/demo' -Destination $env:RUNNER_TEMP
           $config = Get-Content (Join-Path $env:LOCALAPPDATA 'Alpha-Numerical Studio\remote.json') -Raw | ConvertFrom-Json
           if ($config.Server -ne 'test-alias' -or $config.Checkout -ne '/srv/Studio App' -or $config.Project -ne '/private/demo') { throw 'Wrong configuration' }
@@ -79,6 +87,16 @@ jobs:
           $link = $shell.CreateShortcut((Join-Path $env:RUNNER_TEMP 'Studio Remote.lnk'))
           $script = (Resolve-Path ./Start-StudioRemote.ps1).Path
           if ($link.Arguments -ne ('-NoProfile -File "' + $script + '"') -or $link.IconLocation -notlike '*studio.ico*') { throw 'Unsafe or invalid shortcut' }
+          if ($link.TargetPath -ne $expected) { throw 'Shortcut did not select the active PowerShell 7 installation' }
+          $settings = Join-Path $env:LOCALAPPDATA 'Alpha-Numerical Studio\remote.json'
+          Add-Content -LiteralPath $settings -Value '  '
+          $before = (Get-FileHash -LiteralPath $settings).Hash
+          $link.TargetPath = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
+          $link.Save()
+          ./Install-StudioRemote.ps1 -ReuseSettings -Destination $env:RUNNER_TEMP
+          $repaired = $shell.CreateShortcut((Join-Path $env:RUNNER_TEMP 'Studio Remote.lnk'))
+          if ($repaired.TargetPath -ne $expected -or $repaired.Arguments -ne ('-NoProfile -File "' + $script + '"')) { throw 'Wrong repair target or arguments' }
+          if ((Get-FileHash -LiteralPath $settings).Hash -ne $before) { throw 'Repair changed user settings' }
       - name: Select the Windows compiler
         if: runner.os == 'Windows'
         shell: pwsh

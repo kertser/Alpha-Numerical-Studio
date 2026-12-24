@@ -37,18 +37,29 @@ Use a dedicated alias without startup commands or other forwards. The server mus
 
 ## One-click Windows startup
 
-Update the client checkout and the server build together. Keep the client in a stable, trusted directory and use the normal PowerShell execution policy. In a PowerShell terminal in that checkout run once
+Update the client checkout and the server build together. Keep the client in a stable, trusted directory and use the normal PowerShell execution policy. For a new connection, open PowerShell 7 in the client checkout and run
 
 ~~~powershell
 .\Install-StudioRemote.ps1
 ~~~
 
-At the prompts supply your verified SSH alias, absolute Linux checkout directory and absolute Linux project directory. Choose the existing project to reopen its computations. The [installer](../../Install-StudioRemote.ps1) creates **Studio Remote** on your desktop. It saves those three strings in %LOCALAPPDATA%\Alpha-Numerical Studio\remote.json. Host, account, key selection and port may live in your user OpenSSH config. Keep credentials in the SSH agent. The shortcut contains only local launch information. It uses Windows PowerShell with no profile. Node and OpenSSH must be on the normal user PATH.
+At the prompts supply your verified SSH alias, absolute Linux checkout directory and absolute Linux project directory. Choose the existing project to reopen its computations. The [installer](../../Install-StudioRemote.ps1) creates **Studio Remote** on your desktop. It saves those three strings in %LOCALAPPDATA%\Alpha-Numerical Studio\remote.json. Host, account, key selection and port may live in your user OpenSSH config. Keep credentials in the SSH agent. The shortcut contains only local launch information. The installer prints the selected executable. It prefers the running PowerShell 7 installation, then the standard Program Files PowerShell 7 installation, then pwsh.exe on the trusted user PATH. When those are unavailable it warns and uses the system Windows PowerShell if installed. The shortcut uses only -NoProfile and -File with the local startup script. Normal execution policies apply. Node and OpenSSH must be on the normal user PATH.
 
 1. Open **Studio Remote**. Follow progress in the terminal through SSH verification, owner startup, browser launch and pairing. The same authenticated frontend opens in a disposable Chromium app window. No independent server startup is needed.
 2. Check **Remote · SSH** in the footer. Use **Studies** to resume inspection of a running job. Use Ctrl+R for a client reload while connected.
 3. On connection failure, inspect the terminal and correct any SSH, dependency or owner-lock error. Press **R** then Enter to reconnect or Enter to quit. After clean shutdown, open the shortcut again. Never retry an uncertain computation until you have checked its recorded state.
-4. To change connection or checkout, rerun the installer. To remove the shortcut delete it and its remote.json. Retain project data and any client exports.
+4. To change connection details rerun the installer without switches. To move the checkout or repair an existing link while keeping your settings, use the instructions below. To remove the shortcut delete it and its remote.json. Retain project data and any client exports.
+
+### Repair an existing shortcut
+
+If a working shortcut already targets the correct pwsh.exe, keep it. If the shortcut targets Windows PowerShell 5.1 and scripts are disabled there, open your approved **PowerShell 7** session (the owner used 7.6). In the updated client checkout run
+
+~~~powershell
+$PSVersionTable.PSVersion
+.\Install-StudioRemote.ps1 -ReuseSettings
+~~~
+
+Verify the printed executable and the shortcut's **Properties → Target**. The repair reuses the saved connection file without rewriting it. If settings are missing, configure a new connection. If no suitable executable is available, install an approved PowerShell 7 or use the direct Node launch below. If policy blocks the script in your chosen shell, check **Get-ExecutionPolicy -List** with your administrator. Leave the policy and SSH verification intact. A script-policy error occurs before connection to the engineering server.
 
 ## Connect on Windows without a shortcut
 
