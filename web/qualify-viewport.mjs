@@ -166,12 +166,18 @@ try {
     await page.keyboard.press('F8')
     await built()
     await settle()
+    const visibleDraw = Number(await canvas.getAttribute('data-draws'))
+    assert.ok(visibleDraw > 0, 'Initial geometry rendered')
     await cylinder.click()
+    await page.waitForFunction(
+      (draw) => Number(document.querySelector('canvas')?.dataset.draws) > draw,
+      visibleDraw,
+    )
     await settle()
+    if (!baseline) await page.locator('canvas[data-curves="12"]').waitFor()
     await shot('hidden')
     const first = last
     if (!baseline) {
-      await page.locator('canvas[data-curves="12"]').waitFor()
       await page.getByLabel('Representation').selectOption('Interfaces')
       await page.locator('canvas[data-curves="15"]').waitFor()
       await shot('interfaces')
