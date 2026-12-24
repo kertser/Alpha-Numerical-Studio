@@ -93,8 +93,18 @@ class StaticHandler(local.Handler):
 
 
 class Host(ThreadingMixIn, local.Loopback):
-    def __init__(self, service, assets):
+    def server_bind(self):
+        # P2 sets Host and Origin from the bound port, after this hook.
+        self.server_address = ("127.0.0.1", self.forward_port)
+        super().server_bind()
+
+    def __init__(self, service, assets, forward_port=0, client_port=0):
+        self.forward_port = forward_port
         super().__init__(service)
+        if client_port:
+            # Only the launcher specifies the exact forwarded browser origin.
+            self.authority = f"127.0.0.1:{client_port}"
+            self.origin = "http://" + self.authority
         self.RequestHandlerClass = StaticHandler
         self.assets = assets
         self.guard = threading.Lock()
@@ -196,7 +206,11 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("workspace", type=Path)
     parser.add_argument("--import-copy", type=Path)
+    parser.add_argument("--forward-port", type=int, default=0)
+    parser.add_argument('--client-port', type=int, default=0)
     args = parser.parse_args()
+    if any(port and not 1024 <= port <= 65535 for port in (args.forward_port, args.client_port)):
+        parser.error("Expected a non-privileged loopback port")
     os.umask(0o077)
     if args.import_copy:
         with args.import_copy.open("rb") as f:
@@ -205,7 +219,7 @@ def main():
         service = Service(args.workspace)
     else:
         service = Service.create(args.workspace)
-    with service, Host(service, files()) as host:
+    with service, Host(service, files(), args.forward_port, args.client_port) as host:
         thread = threading.Thread(target=host.serve_forever, daemon=True)
         thread.start()
         try:

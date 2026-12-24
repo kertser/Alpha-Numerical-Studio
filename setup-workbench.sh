@@ -19,5 +19,5 @@ fi
 .venv/bin/python -c 'from web.runtime import assets; assets()'
 cd web
 npm ci --ignore-scripts --no-audit --no-fund
-node_modules/.bin/playwright install chromium
+if [ "${1:-}" != --server-only ]; then node_modules/.bin/playwright install chromium; fi
 npm run build

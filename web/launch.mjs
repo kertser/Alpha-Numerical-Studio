@@ -15,7 +15,11 @@ export async function publishDownload(download, root) {
   const folder = join(root, 'exports')
   await mkdir(folder, { recursive: true, mode: 0o700 })
   const stat = await lstat(folder)
-  if (!stat.isDirectory() || stat.uid !== process.getuid() || stat.mode & 0o077)
+  if (
+    !stat.isDirectory() ||
+    stat.isSymbolicLink() ||
+    (process.platform !== 'win32' && (stat.uid !== process.getuid() || stat.mode & 0o077))
+  )
     throw Error('Private export folder required')
   const destination = join(folder, randomUUID().slice(0, 8) + '-' + name)
   await copyFile(await download.path(), destination, constants.COPYFILE_EXCL)
@@ -24,10 +28,18 @@ export async function publishDownload(download, root) {
 
 export async function start(args) {
   const child = spawn('python3', ['-m', 'web.host', ...args], { stdio: ['pipe', 'pipe', 'inherit'] })
+  return control(child)
+}
+
+export async function control(child, expected) {
+  child.stdin.on('error', () => child.kill())
   const lines = createInterface({ input: child.stdout })[Symbol.asyncIterator]()
   const origin = (await lines.next()).value
-  if (!origin || !/^http:\/\/127\.0\.0\.1:\d+$/.test(origin))
-    throw Error('Local project could not be opened.')
+  if ((expected && origin !== expected) || !origin || !/^http:\/\/127\.0\.0\.1:\d+$/.test(origin)) {
+    child.stdin.end()
+    child.kill()
+    throw Error('Project could not be opened. Check owner lock, SSH and port availability.')
+  }
   let first = true
   return {
     origin,
@@ -38,6 +50,7 @@ export async function start(args) {
       if (!first) child.stdin.write('\n')
       first = false
       const invite = (await lines.next()).value
+      if (!invite || !/^[A-Za-z0-9_-]{43}$/.test(invite)) throw Error('Pairing failed')
       await page.evaluate(
         ([origin, key]) => {
           if (location.origin !== origin) throw Error('Unexpected page')
@@ -75,6 +88,10 @@ if (import.meta.main) {
   const args = process.argv.slice(2)
   const software = !args.includes('--browser-default')
   const host = await start(args.filter((a) => a !== '--browser-default'))
+  await review(host, args[0], software)
+}
+
+export async function review(host, root, software, benchmark) {
   let browser
   try {
     browser = await chromium.launch({
@@ -82,20 +99,26 @@ if (import.meta.main) {
       chromiumSandbox: true,
       args: software ? ['--use-angle=swiftshader'] : [],
     })
+    if (host.child.exitCode !== null || host.child.signalCode) throw Error('Connection closed')
     const page = await localPage(browser, host)
+    const ended = once(host.child, 'exit').then(() => browser.close())
     const pending = new Set()
     page.on('download', (download) => {
-      const task = publishDownload(download, args[0])
+      const task = publishDownload(download, root)
         .then((path) => console.log('Saved', path))
         .catch((error) => console.error('Export failed', error.message))
         .finally(() => pending.delete(task))
       pending.add(task)
     })
     await page.goto(host.origin)
+    if (benchmark) {
+      await benchmark(page, browser, software)
+      return
+    }
     console.log(
-      'Studio is running locally. Close the workbench window to release the project. Jobs continue independently.',
+      'Studio is running. Close the workbench window to release the project. Jobs continue independently.',
     )
-    await Promise.race([once(page, 'close'), once(browser, 'disconnected'), once(host.child, 'exit')])
+    await Promise.race([once(page, 'close'), once(browser, 'disconnected'), ended])
     await Promise.all(pending)
   } finally {
     host.close()
