@@ -4,7 +4,7 @@
 
 **Owner review amendment** · [Updated engineering report, selection and branding](AMENDMENT.md) · [SSH connection and Windows GPU benchmark](REMOTE.md). These updates supersede the corresponding initial observations below.
 
-**Ready for local interactive review. Owner acceptance pending.** Branch `phase3/p3a-workbench` starts at `alpha-numerical-phase-3-p2` (`ee38583edea5c1ccf0de46f20d9732e0a088e62f`). The runnable scope is the P2 stationary busbar. Software WebGL2 works on the reference machine. The owner verified one Windows Quadro RTX 5000 configuration. Wider hardware and performance qualification remain open. No release, product cutover or production update change.
+**[P3A owner acceptance and qualification limits](ACCEPTANCE.md)** · [Mandatory multi-monitor plan](MULTI_WINDOW.md). Branch `phase3/p3a-workbench` starts at `alpha-numerical-phase-3-p2` (`ee38583edea5c1ccf0de46f20d9732e0a088e62f`). The runnable scope is the P2 stationary busbar. Software WebGL2 works on the reference machine. The owner verified one Windows Quadro RTX 5000 configuration. Wider hardware and performance qualification remain open. No release, product cutover or production update change.
 
 [Engineering decisions](DECISIONS.md) · [Operation status against all P1 families](PARITY.md) · [Native workflow evidence](evidence/workflow.json) · [Display replay](evidence/replay.json) · [Accepted service](../p2/ACCEPTANCE.md)
 
@@ -153,7 +153,11 @@ Worker time excludes final presentation. Browser action timing includes Playwrig
 
 The worker heap grew from 16 MiB for CAD to 19.25 MiB for temperature and stayed there at swaps 10 and 20. Chromium renderer RSS for temperature, swap 10 and swap 20 was 584, 598 and 628 MiB. The last sum across observed browser processes was about 1,341 MiB. Shared pages may be counted multiple times. These are /proc samples, excluding native service, solver and VRAM. One worker survived all 20 swaps. Stable Wasm heap size cannot rule out browser-side growth. A longer soak and disposal audit are needed.
 
-## Recommendations before expanding P3B
+## Staged work after P3A
+
+Reserve a [dedicated multi-window increment](MULTI_WINDOW.md) before or within P3C, subject to owner approval of its dependencies and implementation plan. P3B requires separate authorization.
+
+### Recommendations before expanding P3B
 
 1. Keep this busbar as a regression fixture. Measure compositor, worker, service and database spans separately on current hardware and a second machine with representative accelerated graphics and storage. Fix frame pacing and isolate the renderer RSS increase. Requalify static bindings and context recovery before enabling any additional graphics backend.
 2. Build native feature insertion, dependency and selection repair contracts first. Add explicit geometry build stages and editor instances to the workbench. Exercise ambiguous, hidden, coincident and lost entities across topology changes. Keep numerical equivalence a separate gate from visual fidelity.
