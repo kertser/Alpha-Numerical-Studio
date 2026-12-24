@@ -1,4 +1,4 @@
-import { chromium } from 'playwright'
+import { desktop, startup } from './desktop.mjs'
 import { spawn } from 'node:child_process'
 import { createInterface } from 'node:readline'
 import { once } from 'node:events'
@@ -55,13 +55,11 @@ export async function control(child, expected) {
       if (!invite || !/^[A-Za-z0-9_-]{43}$/.test(invite)) throw Error('Pairing failed')
       await page.evaluate(
         ([origin, key, adapter]) => {
-          if (location.origin !== origin) throw Error('Unexpected page')
-          const input = document.querySelector('input[name=pair]')
-          if (input) {
-            document.documentElement.dataset.adapter = adapter
-            input.value = key
-            input.form.requestSubmit()
-          }
+          if (location.href !== origin + '/' || document.documentElement.dataset.launch !== 'ready')
+            throw Error('Unexpected page')
+          delete document.documentElement.dataset.launch
+          document.documentElement.dataset.adapter = adapter
+          window.dispatchEvent(new CustomEvent('studio:launch', { detail: key }))
         },
         [origin, invite, adapter],
       )
@@ -96,7 +94,7 @@ export async function localPage(browser, host, options = {}) {
   page.on('domcontentloaded', async () => {
     if (page.url() === host.origin + '/') {
       try {
-        await page.waitForSelector('input[name=pair]', { timeout: 5000 })
+        await page.waitForSelector('html[data-launch=ready]', { state: 'attached', timeout: 15000 })
         await host.pair(page, adapter)
       } catch {
         if (!page.isClosed()) console.error('Could not pair. Reload to retry.')
@@ -109,25 +107,21 @@ if (import.meta.main) {
   const args = process.argv.slice(2)
   const software = !args.includes('--browser-default')
   console.log('Opening local Studio project…')
-  const host = await start(args.filter((a) => a !== '--browser-default'))
-  await review(host, args[0], software)
+  const flags = ['--browser-default', '--browser', '--desktop']
+  await review(() => start(args.filter((a) => !flags.includes(a))), args[0], software, undefined, {
+    browserMode: args.includes('--browser'),
+  })
 }
 
-export async function review(host, root, software, benchmark) {
-  let browser
+export async function review(open, root, software, benchmark, options = {}) {
+  let browser, host, surface
   try {
-    console.log('Project open. Starting sandboxed Chromium…')
-    // Fresh disposable profile, blank app window. Attach routing and private
-    // pairing before navigating to the assigned loopback origin.
-    const app = await chromium.launchPersistentContext('', {
-      headless: false,
-      chromiumSandbox: true,
-      viewport: null,
-      serviceWorkers: 'block',
-      ignoreDefaultArgs: ['about:blank'],
-      args: ['--app=about:blank', ...(software ? ['--use-angle=swiftshader'] : [])],
-    })
+    console.log('Preparing the Studio application window…')
+    const { app, page: initial } = await desktop({ software, ...options })
+    surface = initial
     browser = app.browser()
+    await startup(surface, options.remote)
+    host = await open()
     const page = await localPage(browser, host, { software, app })
     if (host.child.exitCode !== null || host.child.signalCode) throw Error('Connection closed')
     const ended = once(host.child, 'exit').then(() => {
@@ -175,8 +169,17 @@ export async function review(host, root, software, benchmark) {
     )
     await Promise.race([once(page, 'close'), once(browser, 'disconnected'), ended])
     await Promise.all(pending)
+  } catch (error) {
+    if (surface && !surface.isClosed()) {
+      if (!host) {
+        await startup(surface, options.remote, true)
+        await once(surface, 'close')
+      }
+      throw Error('Studio could not connect. Check authentication, installation and project ownership.')
+    }
+    if (!surface) throw error
   } finally {
-    host.close()
+    host?.close()
     await browser?.close()
   }
 }

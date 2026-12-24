@@ -62,6 +62,7 @@ export async function tunnel(target, checkout, project) {
   await new Promise((done) => listener.close(done))
   const remote = port < 49152 ? randomInt(49152, 65536) : randomInt(32768, 49152)
   const child = spawn('ssh', sshArgs(target, checkout, project, port, remote), {
+    windowsHide: true,
     stdio: ['pipe', 'pipe', 'inherit'],
   })
   return control(child, 'http://127.0.0.1:' + port)
@@ -124,13 +125,14 @@ async function benchmark(page, browser, software, transfers) {
 
 if (import.meta.main) {
   const [target, checkout, project, ...options] = process.argv.slice(2)
-  if (options.some((s) => !['--software', '--benchmark'].includes(s))) throw Error('Unknown option')
+  if (options.some((s) => !['--software', '--benchmark', '--browser'].includes(s)))
+    throw Error('Unknown option')
   console.log('Verifying SSH host, connecting and starting the project service…')
-  const host = await tunnel(target, checkout, project)
   await review(
-    host,
+    () => tunnel(target, checkout, project),
     join(homedir(), '.alpha-numerical-studio'),
     options.includes('--software'),
     options.includes('--benchmark') ? benchmark : undefined,
+    { remote: true, browserMode: options.includes('--browser') },
   )
 }

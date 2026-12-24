@@ -17,4 +17,11 @@ if [ "$#" = 0 ] || [[ "$1" = --* ]]; then
   if [[ " $* " == *" --cad "* ]]; then project=cad; fi
   set -- "${XDG_DATA_HOME:-$HOME/.local/share}/alpha-numerical-workbench/$project" "$@"
 fi
-exec node web/launch.mjs "$@"
+if [[ " $* " == *" --desktop "* ]]; then
+  node web/launch.mjs "$@" || {
+    zenity --error --title='Alpha-Numerical Studio' --text='Unable to open Studio. Check the local installation and project lock. Run review-studio.sh in a terminal for diagnostics.'
+    exit 1
+  }
+else
+  exec node web/launch.mjs "$@"
+fi
