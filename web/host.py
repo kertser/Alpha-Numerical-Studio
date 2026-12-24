@@ -25,7 +25,7 @@ from .scene import Scene, render_data
 CSP = ("default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; "
        "style-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; "
        "frame-ancestors 'none'; form-action 'none'; object-src 'none'")
-MIME = {"html": "text/html; charset=utf-8", "js": "text/javascript", "mjs": "text/javascript",
+MIME = {"json": "application/json", "html": "text/html; charset=utf-8", "js": "text/javascript", "mjs": "text/javascript",
         "css": "text/css", "wasm": "application/wasm"}
 
 
@@ -178,7 +178,7 @@ def files():
     dist = runtime.HERE / "dist"
     assets = {"/index.html": (dist / "index.html").read_bytes()}
     for path in (dist / "assets").glob("*"):
-        if re.fullmatch(r"[A-Za-z0-9_-]+\.(css|js)", path.name) and not path.is_symlink():
+        if re.fullmatch(r"[A-Za-z0-9_.-]+\.(css|js)", path.name) and not path.is_symlink():
             assets["/assets/"+path.name] = path.read_bytes()
     try:
         assets.update(runtime.assets())

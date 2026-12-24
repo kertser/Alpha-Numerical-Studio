@@ -1,0 +1,286 @@
+import { loadAsync } from '@kitware/vtk-wasm'
+import { palette, readScene } from './scene'
+import type { Style, Gesture, Camera, Frame } from './scene'
+
+// The upstream JS proxy resolves C++ methods at runtime. Keep it behind this worker.
+let session: any, runtime: any, vtk: any, win: any, renderer: any, camera: any, picker: any
+let canvas: OffscreenCanvas,
+  gl: WebGL2RenderingContext,
+  driver = '',
+  draws = 0
+let main: any,
+  edges: any,
+  mark: any,
+  points: any,
+  owned: any[] = []
+let scene: Awaited<ReturnType<typeof readScene>> | undefined
+let style: Style,
+  selection: number[] = [],
+  lost = false
+
+function fail(reason: unknown) {
+  lost = true
+  self.postMessage({ error: String(reason) })
+}
+async function init(target: OffscreenCanvas) {
+  canvas = target
+  canvas.addEventListener('webglcontextlost', () => fail('WebGL2 context lost'))
+  runtime = await loadAsync({
+    url: location.origin,
+    urlIsGzip: false,
+    wasmBaseName: 'vtk',
+    rendering: 'webgl',
+  })
+  session = runtime.createStandaloneSession()
+  vtk = session.vtk
+  win = vtk.vtkRenderWindow()
+  if (!win.$state.className.includes('OpenGL')) throw Error('Unqualified render window')
+  win.setCanvasSelector(session.registerCanvas('!studio', canvas))
+  win.setMultiSamples(0)
+  win.setSize(canvas.width, canvas.height)
+  renderer = vtk.vtkRenderer()
+  win.addRenderer(renderer)
+  renderer.setBackground(0.918, 0.937, 0.957)
+  camera = renderer.getActiveCamera()
+  picker = vtk.vtkCellPicker()
+  picker.setTolerance(0.00001)
+  function layer(pickable: boolean, ...color: number[]) {
+    const actor = vtk.vtkActor(),
+      mapper = vtk.vtkPolyDataMapper(),
+      prop = actor.getProperty()
+    actor.setMapper(mapper)
+    actor.setPickable(+pickable)
+    prop.setColor(...color)
+    prop.setLighting(false)
+    mapper.setScalarVisibility(0)
+    renderer.addActor(actor)
+    actor.setVisibility(0)
+    return { actor, mapper, prop }
+  }
+  main = layer(true, 0.91, 0.56, 0.34)
+  edges = layer(false, 0.16, 0.215, 0.29)
+  mark = layer(false, 0.04, 0.72, 0.94)
+  mark.mapper.setRelativeCoincidentTopologyPolygonOffsetParameters(-3, -3)
+  const lut = vtk.vtkLookupTable(),
+    colors = new Uint8Array(1024 * 4)
+  const rgb = palette.map((p) => [1, 3, 5].map((i) => parseInt(p.slice(i, i + 2), 16)))
+  for (let i = 0; i < 1024; i++) {
+    const t = (i * (rgb.length - 1)) / 1023,
+      k = Math.min(rgb.length - 2, Math.floor(t))
+    colors.set([...rgb[k].map((v, j) => Math.round(v + (rgb[k + 1][j] - v) * (t - k))), 255], i * 4)
+  }
+  lut.setTable(session.typedArrayInterface.toVTKAoSArray(colors, 4, 'RGBA'))
+  main.mapper.setLookupTable(lut)
+  main.lut = lut
+  // Capability probe before requesting any project arrays.
+  await win.render()
+  const context = canvas.getContext('webgl2')
+  if (!context || context.isContextLost()) throw Error('No working WebGL2 context')
+  gl = context
+  const pixel = new Uint8Array(4)
+  gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
+  if (
+    gl.getError() !== gl.NO_ERROR ||
+    pixel.slice(0, 3).some((x, i) => Math.abs(x - [234, 239, 244][i]) > 3)
+  )
+    throw Error('WebGL2 background readback failed')
+  const dbg = gl.getExtension('WEBGL_debug_renderer_info')
+  driver = dbg ? gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) : 'undisclosed'
+  self.postMessage({ ready: true })
+}
+function keep(obj: any) {
+  owned.push(obj)
+  return obj
+}
+function array(v: ArrayBufferView, n = 1, name = '') {
+  return keep(session.typedArrayInterface.toVTKAoSArray(v, n, name))
+}
+function poly(indices: Int32Array, n: number) {
+  const mesh = keep(vtk.vtkPolyData()),
+    cells = keep(vtk.vtkCellArray())
+  const offsets = Int32Array.from({ length: indices.length / n + 1 }, (_, i) => i * n)
+  if (!cells.setData(array(offsets), array(indices))) throw Error('Invalid VTK cells')
+  mesh.setPoints(points)
+  if (n === 2) mesh.setLines(cells)
+  else mesh.setPolys(cells)
+  return mesh
+}
+function load(data: NonNullable<typeof scene>) {
+  for (const o of owned.reverse()) o.$delete()
+  owned = []
+  scene = data
+  points = keep(vtk.vtkPoints())
+  points.setData(array(data.xyz, 3))
+  const skin = poly(data.tri, 3)
+  if (skin.getNumberOfCells() !== data.m.triangles) throw Error('Triangle count mismatch')
+  if (data.temp) {
+    const t = array(data.temp, 1, 'T')
+    skin.getPointData().setScalars(t)
+    const range = t.getRange(0)
+    main.mapper.setScalarRange(...range)
+    main.lut.setTableRange(range)
+  }
+  main.mapper.setInputData(skin)
+  edges.mapper.setInputData(poly(data.lines, 2))
+  selection = []
+  mark.actor.setVisibility(0)
+}
+function display(next: Style, selected: number[]) {
+  if (!scene) return
+  const field = next.mode === 'Temperature' && !!scene.temp
+  main.actor.setVisibility(+next.visible)
+  main.prop.setLighting(!field)
+  main.prop.setAmbient(0.28)
+  main.prop.setDiffuse(0.73)
+  main.prop.setColor(...(scene.m.run ? [0.64, 0.75, 0.84] : [0.96, 0.61, 0.37]))
+  main.mapper.setScalarVisibility(+field)
+  main.prop.setRepresentation(next.mode === 'Wire' ? 1 : 2)
+  main.prop.setEdgeVisibility(+(next.mode === 'Mesh'))
+  main.prop.setEdgeColor(0.15, 0.24, 0.34)
+  edges.actor.setVisibility(+(next.visible && next.edges))
+  if (selection.join() !== selected.join()) {
+    selection = selected
+    const cells: number[] = [],
+      set = new Set(selected)
+    scene.faces.forEach((id, i) => {
+      if (set.has(id)) cells.push(...scene!.tri.subarray(i * 3, i * 3 + 3))
+    })
+    const start = owned.length
+    if (cells.length) mark.mapper.setInputData(poly(Int32Array.from(cells), 3))
+    for (const o of owned.splice(start).reverse()) o.$delete()
+    if (!cells.length) selection = []
+  }
+  mark.prop.setRepresentation(field ? 1 : 2)
+  mark.actor.setVisibility(+(next.visible && selection.length > 0))
+  style = next
+}
+function vector(a: number[], b: number[]) {
+  return a.map((v, i) => v - b[i])
+}
+function project(pt: number[]) {
+  renderer.setWorldPoint(...pt, 1)
+  renderer.worldToDisplay()
+  return renderer.getDisplayPoint()
+}
+function adjust(g: Gesture) {
+  const c = camera
+  if (g.orient) {
+    if (g.orient !== 'Fit') {
+      const pos = ({ XY: [0, 0, 1], YZ: [1, 0, 0], ZX: [0, -1, 0] } as Record<string, number[]>)[
+        g.orient
+      ] || [0.95, -1.55, -0.93]
+      c.setFocalPoint(0, 0, 0)
+      c.setPosition(...pos)
+      c.setViewUp(...(g.orient === 'XY' ? [0, 1, 0] : [0, 0, 1]))
+    }
+    renderer.resetCamera()
+  }
+  if (g.restore) {
+    const a = g.restore
+    c.setPosition(...a.position)
+    c.setFocalPoint(...a.target)
+    c.setViewUp(...a.up)
+    c.setParallelScale(a.scale)
+    c.setViewAngle(a.angle)
+    c.setParallelProjection(+a.parallel)
+  }
+  if (g.project !== undefined) c.setParallelProjection(+g.project)
+  if (g.orbit) {
+    c.azimuth(g.orbit[0])
+    c.elevation(g.orbit[1])
+    c.orthogonalizeViewUp()
+  }
+  if (g.zoom) c.zoom(g.zoom)
+  if (g.pan) {
+    const p = project(c.getFocalPoint())
+    renderer.setDisplayPoint(p[0] - g.pan[0] * canvas.width, p[1] + g.pan[1] * canvas.height, p[2])
+    renderer.displayToWorld()
+    const w = renderer.getWorldPoint(),
+      delta = vector(
+        w.slice(0, 3).map((v: number) => v / w[3]),
+        c.getFocalPoint(),
+      )
+    c.setPosition(
+      ...vector(
+        c.getPosition(),
+        delta.map((v) => -v),
+      ),
+    )
+    c.setFocalPoint(
+      ...vector(
+        c.getFocalPoint(),
+        delta.map((v) => -v),
+      ),
+    )
+  }
+}
+function state(): Camera {
+  return {
+    position: camera.getPosition(),
+    target: camera.getFocalPoint(),
+    up: camera.getViewUp(),
+    scale: camera.getParallelScale(),
+    angle: camera.getViewAngle(),
+    parallel: !!camera.getParallelProjection(),
+  }
+}
+async function update(data: any) {
+  if (data.canvas) return init(data.canvas)
+  if (data.lose) {
+    gl.getExtension('WEBGL_lose_context')?.loseContext()
+    return
+  }
+  if (data.dispose) {
+    if (!lost) win?.finalize()
+    session?.dispose()
+    runtime?.dispose()
+    self.close()
+    return
+  }
+  if (lost) return
+  const start = performance.now()
+  if (data.size) win.setSize(...data.size)
+  if (data.raw) load(await readScene(data.raw, data.layer))
+  if (!scene) return
+  if (data.style) display(data.style, data.selected)
+  let pick: number | undefined, png: Blob | undefined
+  for (const g of data.gestures as Gesture[]) {
+    adjust(g)
+    if (g.pick && style.visible) {
+      const ok = picker.pick([g.pick[0] * canvas.width, (1 - g.pick[1]) * canvas.height, 0], renderer)
+      pick = ok ? scene.faces[Number(picker.getCellId())] || 0 : 0
+    }
+  }
+  renderer.resetCameraClippingRange()
+  await win.render()
+  if (gl.isContextLost()) throw Error('Context lost')
+  if (data.gestures.some((g: Gesture) => g.snapshot)) png = await canvas.convertToBlob()
+  const c = state(),
+    origin = project(c.target)
+  const axis = [0, 1, 2].map((i) =>
+    vector(project(c.target.map((v, j) => v + (i === j ? 0.001 : 0))), origin),
+  )
+  const disk = scene.m.terminals.map(({ bounds_m: b }) => {
+    const p = project(b.slice(0, 3).map((v, j) => (v + b[j + 3]) / 2))
+    return [p[0] / canvas.width, 1 - p[1] / canvas.height]
+  })
+  const frame: Frame = {
+    camera: c,
+    axis,
+    disk,
+    heap: runtime.module.HEAPU8.byteLength,
+    gl: gl.getParameter(gl.VERSION),
+    driver,
+    window: win.$state.className,
+    ms: performance.now() - start,
+    pick,
+    png,
+    pixels: [canvas.width, canvas.height],
+    draws: ++draws,
+  }
+  self.postMessage({ frame, manifest: data.raw ? scene.m : undefined })
+}
+let queue = Promise.resolve()
+self.onmessage = (e) => {
+  queue = queue.then(() => update(e.data)).catch(fail)
+}
