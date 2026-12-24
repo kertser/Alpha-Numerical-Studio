@@ -1,5 +1,7 @@
 # P3B1 engineering report · owner review
 
+See the [professional CAD amendment](AMENDMENT.md) for the updated UI, additional runs and outstanding owner checks. The measurements below describe the earlier draft.
+
 **The CAD migration is partial and awaits independent and owner review.** No release, merge or capability promotion. [Run examples A–D](README.md) · [Protocol established before comparisons](PROTOCOL.md) · [Parity and open gates](PARITY.md) · [Architecture and scoped P3B2 proposal](DECISIONS.md)
 
 Review on 24 December 2026 from P3A tag `alpha-numerical-phase-3-p3a`, commit `5858c3cac4dad921d5a9383ddb452a4482f75090`. The isolated branch is `phase3/p3b1-cad`. The active scientific and engineering sources were frozen for the final comparison at `3bd14391047bc81b7cdea56465d2350ceadf0347`. Subsequent review changes concern tests, evidence, documentation and presentation.

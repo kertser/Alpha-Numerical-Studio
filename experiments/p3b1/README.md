@@ -1,6 +1,6 @@
 # P3B1 · Native parametric CAD review
 
-[Engineering report](REPORT.md) · [Qualification protocol](PROTOCOL.md) · [Decisions and P3B2 proposal](DECISIONS.md) · [Parity](PARITY.md)
+[Workbench amendment and acceptance evidence](AMENDMENT.md) · [Engineering report](REPORT.md) · [Qualification protocol](PROTOCOL.md) · [Decisions and P3B2 proposal](DECISIONS.md) · [Parity](PARITY.md)
 
 This is a geometry preview on the P3A workbench. The owner decides acceptance. A new CAD project has no component, solver or physical interpretation. The existing coupled example stays available in its own project.
 
@@ -29,17 +29,29 @@ Use the same checkout revision on the client. Give the accepted SSH launcher the
 
 ## Use the editor
 
-* Choose **3D component** or **2D component**. Select the root to add another. Use Geometry to choose the working units before entering dimensions. Bare lengths use the geometry unit. Bracketed lengths such as `5[mm]` convert from explicit units. Use Parameters for one definition per line, then **Apply parameters**.
+* Choose **3D component** or **2D component**. Select the root to add another. Use Geometry to choose the working units before entering dimensions. Bare lengths use the geometry unit. Bracketed lengths such as `5[mm]` convert from explicit units. In **Parameters**, enter a name, expression and optional description per row. SI values and units update after a short pause. Press Enter to continue down a column or paste tab-separated name, expression and description columns. **Text entry** accepts one definition per line. Choose **Use in table** and **Apply parameters**.
 * Choose Geometry or a Work Plane in the tree. Filter the native feature menu with **Ctrl K**. Enter expressions and select input objects from earlier in the sequence. Use **Add feature** or **Apply changes**. Each successful action commits a revision. Unapplied fields and graphical picks are local drafts. Closing the window discards them.
-* **F7** builds through the selected feature. Select a sketch child to inspect local coordinates. **F8** builds and finalizes the component. Inspect Measurements for frame, bounds, SI measures, messages and import provenance. A previous scene remains historical after an edit or failure. Correct the offending definition or use **Undo** and build again. Stop cancels the active construction. The service discards late results.
+* **F7** builds through the selected feature. Select a sketch child to inspect local coordinates. **F8** builds and finalizes the component. Inspect Measurements for frame, bounds, SI measures, messages and import provenance. A previous scene remains historical after an edit or failure. Correct the offending definition or use **Undo** and build again. **Cancel build** stops the active construction. The service discards late results.
 * Select a feature to inspect dependencies, rename, duplicate, disable, enable, move earlier or later, or delete. Remove consumers before deleting their inputs. **Ctrl Z** outside text fields compensates the last committed edit. A second invocation compensates that undo. Layout undo has its own controls.
 * Use **Selection** to choose object, domain, boundary, edge or point as appropriate. A visible surface click uses the displayed tessellation. Choose **Through click** and press **N** with canvas focus to cycle candidates. Shift adds and Ctrl toggles. Use **B** or Alt-drag for through boxes, left to right for containment and right to left for crossing. Object and body clicks follow face membership. Edge and point clicks use projected distance. Use the list for exact native numbers, e.g. `1,3-5`. Ctrl A, Ctrl I and Escape in the view select all, invert and clear.
 * Hover for a candidate and owner. Use Hide, Isolate and Show all on surface-backed entities. To position a new primitive, select one point and choose a compatible feature in the same frame. **Place at vertex** copies coordinates into the draft. It creates no constraint. Inspect values before applying.
 * A pick remains provisional until you use it in a command. Save a named set on a final build, rebuild and inspect each old and new number. Clicking a resolved set restores picks. Replace or remove explicitly. For a face plane or corner operation use **Build previous step** first. After upstream edits, rebuild and reconfirm its supporting entities in order. A matching display number alone cannot authorize a selection.
 
+## Owner check · From blank project to a parametric through-hole
+
+Start a fresh project with `./review-studio.sh local-data/plate --cad`. The same steps work with a fresh remote project. In the workbench confirm the footer identifies the intended connection.
+
+1. Add a 3D component in metres. Open **Parameters**. Enter `period` with `1[s]`, `width` with `2[m]` and `bore` with `0.2[m]`. Add descriptions and try **Export draft**, remove a row and **Import JSON**. Apply the table. Reapplying unchanged values should close quietly.
+2. Right-click **Geometry 1** and choose **Block**. In Width enter `period` and wait for the dimension diagnostic. Clear the field. Press **Ctrl Space**, choose `width` with the arrows and Enter. Keep depth and height at 1 and press **Add feature**. To create a new symbol from a field, type an unused name, choose **Define**, complete and apply its table row, then return to the draft.
+3. Focus Geometry 1 and press **Shift F10**. Collapse the branch. Right arrow expands it again. With **Ctrl K** search for Cylinder. Set x to `width/2`, y to `0.5`, z to `-1`, radius to `bore` and height to `3`. Add it and press **F7**. Verify two separate input domains.
+4. Choose **Geometry → Difference**. Click **Pick base** and pick the block away from the cylinder. Click **Pick tools** and pick the projecting end of the cylinder. Compare the [input preview](evidence/ux/operands.png) with the tree labels. Try **Replace** on the block and click the cylinder. Resolve the overlap by keeping it in the tool group. Remove the block chip, press **Pick base**, click the block in the tree and choose **Done picking**. Add the feature and press **F8**. Check one domain, seven boundaries and about 1.8743363 m³.
+5. On **Selection**, choose Domain, pick domain 1, name the set `Part` and choose **Save set**. Switch **Manual build** to **Build after apply** and change `width` to `3[m]` in Parameters. Check the new 2.8743363 m³ native volume and the remapped domain. This preference applies to supported feature and parameter edits in the working component. For local sketch children it builds the child prefix. For an edit during a running attempt, wait for the attempt to finish or cancel it and build explicitly.
+6. Set the block width to `-1` and **Apply changes**. The definition saves but the kernel refuses construction. Inspect the historical geometry label and open **Diagnostics**. Use **Undo** and **F8** to recover. **Project → Export viewport PNG** saves a picture. Every applied edit already has its own saved revision. Closing drops unapplied drafts.
+7. Collapse Geometry 1, close the window and let the writer exit. Launch the same directory again, expand the branch and press **F8**. Check saved revisions, descriptions and topology in Measurements. Recall **Part** and verify its source revision. An ambiguous or lost reference requires explicit reselection.
+
 ## A · Reconstruct the busbar
 
-Start with the empty `cad-a` above and a 3D component in metres. Enter all seven parameters.
+Start with the empty `cad-a` above and a 3D component in metres. In Parameters choose **Text entry**, paste all seven definitions, choose **Use in table** and **Apply parameters**.
 
 ```text
 L = 9[cm]
@@ -117,6 +129,7 @@ export PATH="$PWD/.venv/bin:$PATH" PYTHONPATH="$PWD" ALPHA_NUMERICAL_OFFLINE=1
 export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=2 QT_QPA_PLATFORM=offscreen
 node web/qualify-cad.mjs "$PWD/local-data/ui-a" local-data/shots
 python -m experiments.p3b1.verify_browser local-data/ui-a
+node --experimental-strip-types web/qualify-cad-ux.mjs "$PWD/local-data/ui-plate" local-data/plate-check
 node web/qualify-cad.mjs "$PWD/local-data/ui-b" local-data/shots independent
 node web/qualify-cad.mjs "$PWD/local-data/ui-c" local-data/shots import "$PWD/local-data/two.step"
 python -m pytest -q experiments/p3b1 tests/test_selection_provenance.py tests/test_step_import.py
@@ -139,4 +152,10 @@ For an SSH replay of B, initialize an empty CAD directory on the host as describ
 
 ```bash
 node web/qualify-cad.mjs "$REMOTE_CAD" local-data/ssh-shots independent '' "$SSH_ALIAS" "$REMOTE_CHECKOUT"
+```
+
+For the amended workflow use another newly initialized empty CAD project on the SSH host. The driver exits and reconnects to the same project.
+
+```bash
+node --experimental-strip-types web/qualify-cad-ux.mjs "$REMOTE_PLATE" local-data/ssh-plate "$SSH_ALIAS" "$REMOTE_CHECKOUT"
 ```
