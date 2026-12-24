@@ -170,8 +170,17 @@ def test_real_solver_error(c, monkeypatch):
     monkeypatch.setattr(jobs, "dispatch", lambda root, receipt, fds: worker.perform(root, receipt["run"], fds))
     job = wait(c, submit(c)["run"])
     assert job["status"] == "failed", job
-    assert job["failure"]["returncode"] != 0 and job["failure"]["code"] == "StudyRunError"
-    assert "result" not in job
+    # A missing module exits 1 on the host build and 0 on the pinned
+    # distribution. Require the actual native outcome and absence of output.
+    folder = c.service.root / job["attempt"] / "std1" / "sol_0_0"
+    meta = worker.decode((folder / "meta.json").read_bytes())
+    assert '"MissingP2TestModule"' in (folder / "case.sif").read_text()
+    assert not study_runner.result_files(str(folder)) and meta["diagnostics"]
+    assert job["failure"]["convergence"] == meta["status"] == "failed"
+    assert type(meta["returncode"]) is int and job["failure"]["returncode"] == meta["returncode"]
+    assert job["failure"]["code"] == "StudyRunError" and "result" not in job
+    with pytest.raises(Error, match="unavailable"):
+        c.call("evidence", run=job["run"])
 
 
 def test_zero_exit_nonconverged(c, monkeypatch):
