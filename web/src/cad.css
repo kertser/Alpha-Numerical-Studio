@@ -133,8 +133,19 @@
   background: white;
   border-top: 1px solid var(--line);
 }
-.cadActions button {
-  text-transform: capitalize;
+.cadActions button svg {
+  flex: none;
+}
+.cad .cadActions button:only-child {
+  font-size: 12px;
+  gap: 6px;
+}
+.cad .commandMenu button,
+.cad .cadChips button,
+.cad .cadForm button {
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 .cadSelect {
   border: 0;
@@ -719,10 +730,10 @@
   gap: 2px;
   padding: 0 0 8px;
   margin: 0;
-  flex-wrap: nowrap;
+  flex-wrap: wrap;
 }
 .cadForm .cadActions button {
-  flex: 1;
+  flex: 1 0 31px;
   padding: 4px;
   min-height: 29px;
   font-size: 0;
@@ -1099,6 +1110,7 @@
     grid-template-columns: minmax(130px, 32%) minmax(0, 1fr);
   }
   .cadForm .cadActions button {
+    flex: 1 0 max-content;
     font-size: 12px;
     gap: 5px;
   }
