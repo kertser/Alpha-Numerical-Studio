@@ -157,7 +157,249 @@ try {
       [...png],
     )
   }
-  if (process.env.STUDIO_TEST_STEP) {
+  if (process.env.STUDIO_CASE === 'tree') {
+    const treeMode = page.getByLabel('Geometry tree')
+    assert.equal(await treeMode.inputValue(), 'Composition')
+    await insert('block')
+    await button('Component').click()
+    await edit('3D component')
+    const original = await tag('comp2').getAttribute('data-id')
+    await tag('comp2').press('Delete')
+    await shot('delete-component')
+    await page.keyboard.press('Escape')
+    await tag('comp2').click({ button: 'right' })
+    await menu('delete').click()
+    await page.getByRole('dialog').getByText('Delete component', { exact: true }).click()
+    await saved()
+    assert.equal(await tag('comp2').count(), 0)
+    await edit('Undo')
+    assert.equal(await tag('comp2').getAttribute('data-id'), original)
+    await tag('comp1').press('Delete')
+    await page.getByText('Component is in use').waitFor()
+    await page.keyboard.press('Escape')
+    check(true, 'Cancel, confirm, restore empty component and protect populated one')
+    await tag('blk1').click()
+    await treeMode.selectOption('History')
+    const placement = page.getByLabel('Move Properties', { exact: true })
+    report.widths = []
+    for (const mode of ['docked', 'float', 'grow']) {
+      if (mode !== 'docked') await placement.selectOption(mode)
+      await page.waitForTimeout(400)
+      report.widths.push(
+        await page
+          .locator('.cadActions')
+          .evaluate((e) => [
+            e.clientWidth,
+            ...[...e.querySelectorAll('button')].map((b) => [b.innerText, b.clientWidth, b.scrollWidth]),
+          ]),
+      )
+      await shot(mode)
+    }
+    console.log(report.widths)
+    await placement.selectOption('home')
+
+    for (const [, ...items] of report.widths)
+      for (const [, width, scroll] of items) assert.ok(scroll <= width + 1)
+    check(true, 'Toolbar buttons fit at all sampled panel widths')
+    await treeMode.selectOption('Composition')
+    await insert('cylinder', { x: '0.5', y: '0.5', r: '0.2', z: '-1', h: '3' })
+    await insert('block', { x: '1.6' })
+    await tag('blk1').click()
+    await tag('blk2').click({ modifiers: ['Shift'] })
+    const selected = () => page.locator('.modelRow[data-active=true]').count()
+    assert.equal(await selected(), 3)
+    await tag('blk2').click({ modifiers: ['Control'] })
+    assert.equal(await selected(), 2)
+    await tag('comp2').click({ modifiers: ['Control'] })
+    assert.equal(await selected(), 2)
+    await page.keyboard.press('Escape')
+    assert.equal(await page.locator('.chosenFeatures').count(), 0)
+    await tag('blk1').click()
+    await tag('blk1').press('Shift+ArrowDown')
+    assert.equal(await selected(), 2)
+    const op = async (kind) => page.locator('.chosenFeatures [data-command="geom.' + kind + '"]').click()
+    await shot('multiple')
+    await op('difference')
+    await button('Keep Block 1').waitFor()
+    assert.ok(await button('Add feature').isDisabled())
+    await shot('choose-base')
+    await button('Keep Block 1').click()
+    await edit('Add feature')
+    check(true, 'Range, toggle, keyboard selection and reviewed base and tool')
+    await tag('dif1').click()
+    await tag('blk2').click({ modifiers: ['Control'] })
+    await op('union')
+    await edit('Add feature')
+    await tag('uni1').press('ArrowLeft')
+    await tag('blk1').waitFor({ state: 'hidden' })
+    await tag('uni1').press('ArrowRight')
+    await tag('blk1').dblclick()
+    await page.locator('#cad-w').fill('1.1')
+    await edit('Apply changes')
+    await page.keyboard.press('F8')
+    await built()
+    await shot('nested')
+    check(last.entities.domain.length === 2, 'Nested Boolean definitions edited through the logical tree')
+    await showSection()
+    await toggleGuide()
+    await close()
+    await settle()
+    await shot('disconnected')
+    report.cap = JSON.parse(await canvas.getAttribute('data-cap'))
+    assert.equal(report.cap.areas.length, 2)
+    check(
+      Math.abs(report.cap.areas.reduce((a, b) => a + b, 0) - (2.1 - 0.04 * Math.PI)) < 0.003,
+      'Disconnected through-hole section preserves material',
+    )
+    await treeMode.selectOption('History')
+    const order = await page
+      .locator('[data-tag][draggable=true]')
+      .evaluateAll((nodes) => nodes.map((e) => e.dataset.tag))
+    assert.deepEqual(order, ['blk1', 'cyl1', 'blk2', 'dif1', 'uni1'])
+    await tag('blk1').press('Delete')
+    await page.getByText('Feature is in use').waitFor()
+    await page.keyboard.press('Escape')
+    check(true, 'Chronological sequence and dependency protection remain intact')
+  } else if (process.env.STUDIO_CASE === 'sections') {
+    await insert('block')
+    await page.keyboard.press('F8')
+    await built()
+    const cap = async (name, area, count = 1, tol = 1e-9) => {
+      await settle()
+      const result = JSON.parse((await canvas.getAttribute('data-cap')) || 'null')
+      console.log(name, result)
+      await shot(name)
+      report[name] = result
+      check(
+        result &&
+          !result.fallback &&
+          result.areas.length === count &&
+          Math.abs(result.areas.reduce((s, a) => s + a, 0) - area) < tol,
+        name + ' · checked projected area and domain count',
+      )
+    }
+    await showSection()
+    await toggleGuide()
+    await close()
+    await cap('block', 1)
+    await button('XY').click()
+    await settle()
+    await button('Section view').click()
+    await button('Invert clipping side').click()
+    await close()
+    await settle()
+    await page.mouse.click(...(await screen([0.5, 0.5, 0.5])))
+    await settle()
+    await count(0)
+    check(true, 'Material cap does not select a physical boundary')
+    await button('Section view').click()
+    await button('Invert clipping side').click()
+    await close()
+    await button('Iso').click()
+    await insert('cylinder', { r: '0.32', x: '0.5', y: '0.5', z: '-0.4', h: '1.8' })
+    await page.keyboard.press('F8')
+    await built()
+    report.domains = last.entities.domain
+    report.faces = last.entities.boundary.map((f) => [f.number, f.up])
+    report.objects = last.entities.object
+    await button('Iso').click()
+    check(
+      last.entities.domain.length === 4 &&
+        last.entities.boundary.length === 13 &&
+        last.entities.boundary.filter((f) => f.up.length === 2).length === 3,
+      'Four native domains with three shared interfaces',
+    )
+    await cap('overlap', 1, 2)
+    const eyeOf = (t) => tag(t).locator('..').locator('.treeEye')
+    await eyeOf('cyl1').click()
+    await cap('block-only', 1, 2)
+    await button('Section view').click()
+    await button('Disable section').click()
+    await close()
+    await settle()
+    await shot('hide')
+    await eyeOf('cyl1').click()
+    await eyeOf('blk1').click()
+    await settle()
+    await shot('cylinder-only')
+    await showSection()
+    await close()
+    await cap('disk', Math.PI * 0.32 ** 2, 1, 0.0065)
+    await eyeOf('blk1').click()
+    await button('Bodies').click()
+    await page.locator('.bodyRow button[title]').nth(2).click()
+    await cap('annulus', 1 - Math.PI * 0.32 ** 2, 1, 0.0065)
+    await page.locator('.bodyRow button[title]').nth(2).click()
+    await cap('restored', 1, 2)
+    assert.equal(report.builds.length, 2)
+    await page.locator('.bodyRow button[title]').first().click()
+    await cap('adjacent', Math.PI * 0.32 ** 2, 1, 0.0065)
+    await page.locator('.bodyRow button[title]').first().click()
+    await cap('restored-again', 1, 2)
+  } else if (process.env.STUDIO_CASE === 'pipe') {
+    await insert('cylinder', { r: '1', h: '2' })
+    await insert('cylinder', { r: '0.5', h: '4', z: '-1' })
+    await tag('cyl1').click()
+    await tag('cyl2').press('Control+Space')
+    await page.locator('.chosenFeatures [data-command="geom.difference"]').click()
+    await button('Keep Cylinder 1').click()
+    await edit('Add feature')
+    await page.keyboard.press('F8')
+    await built()
+    await showSection()
+    await toggleGuide()
+    await close()
+    await settle()
+    const fill = async () => JSON.parse(await canvas.getAttribute('data-cap'))
+    report.pipe = await fill()
+    check(
+      !report.pipe.fallback &&
+        report.pipe.areas.length === 1 &&
+        Math.abs(report.pipe.areas[0] - 0.75 * Math.PI) < 0.02 * 0.75 * Math.PI,
+      'Annular display agrees with analytical material area within 2%',
+    )
+    check(
+      Math.abs(last.entities.domain[0].measure - 1.5 * Math.PI) < 1e-10,
+      'Native hollow cylinder volume',
+    )
+    await shot('pipe')
+    await button('Section view').click()
+    await page.getByLabel('Cut surface').selectOption('open')
+    await settle()
+    assert.equal(await canvas.getAttribute('data-cap'), null)
+    await shot('open')
+    await page.getByLabel('Cut surface').selectOption('filled')
+    await button('Invert clipping side').click()
+    await close()
+    await button('XY').click()
+    await settle()
+    const inverted = await fill()
+    check(
+      Math.abs(inverted.areas[0] - report.pipe.areas[0]) < 1e-10,
+      'Inversion preserves material occupancy',
+    )
+    await shot('pipe-top')
+    const center = await pixel()
+    assert.deepEqual(center, [234, 239, 244, 255])
+    await button('Section view').click()
+    await button('Disable section').click()
+    await close()
+    await insert('block', { x: '-1', y: '-1', z: '0', w: '1', d: '2', h: '2' })
+    await tag('dif1').click()
+    await tag('blk1').click({ modifiers: ['Control'] })
+    await page.locator('.chosenFeatures [data-command="geom.intersection"]').click()
+    await edit('Add feature')
+    await tag('int1').press('ArrowLeft')
+    await tag('cyl1').waitFor({ state: 'hidden' })
+    await tag('int1').press('ArrowRight')
+    await page.keyboard.press('F8')
+    await built()
+    check(
+      Math.abs(last.entities.domain[0].measure - 0.75 * Math.PI) < 1e-10,
+      'Nested Intersection consumes pipe and block and leaves a half pipe',
+    )
+    await shot('intersection')
+  } else if (process.env.STUDIO_TEST_STEP) {
     await tag('geom1').click()
     await page.locator('#cad-unit').selectOption('mm')
     await edit('Apply changes')
@@ -183,6 +425,11 @@ try {
     await button('Section view').click()
     await button('Invert clipping side').click()
     await settle()
+    report.cap = JSON.parse(await canvas.getAttribute('data-cap'))
+    check(
+      report.cap.areas.length === 1 && Math.abs(report.cap.areas[0] - 96e-6) < 1e-12,
+      '10 mm STEP cube section excludes 2 mm cavity',
+    )
     await shot('cavity')
     await close()
     await page.mouse.click(...(await screen([0.005, 0.005, 0.004])))
@@ -274,7 +521,7 @@ try {
         Math.abs(hole.entities.domain[0].measure - (1 - Math.PI * 0.04)) < 1e-10,
       'Verified through-hole after compensation',
     )
-    await button('Composition').click()
+    assert.equal(await page.getByLabel('Geometry tree').inputValue(), 'Composition')
     await page.locator('.modelRow small').filter({ hasText: 'Tool' }).waitFor()
     assert.equal(await block.getAttribute('draggable'), 'false')
     await block.press('Delete')
@@ -348,7 +595,7 @@ try {
         hole.build === last.build,
       'Camera bookmark, opacity and section survive context recovery',
     )
-    await button('History').click()
+    await page.getByLabel('Geometry tree').selectOption('History')
     await button('Component').click()
     await edit('3D component')
     async function transfer(t, mode) {

@@ -245,6 +245,7 @@ try {
   assert.equal(await tag('cyl1').count(), 0)
   await block.waitFor()
   await search.press('Escape')
+  await page.getByLabel('Geometry tree').selectOption('History')
   const order = () =>
     page.locator('[data-tag][draggable=true]').evaluateAll((nodes) => nodes.map((b) => b.dataset.tag))
   const old = await order()
