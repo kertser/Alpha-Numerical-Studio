@@ -112,7 +112,7 @@ class Evaluator:
                         if len(self.cache) > 3:
                             del self.cache[next(iter(self.cache))]
                         self.active = None
-                return info
+                return decode(encode(info))
             except subprocess.TimeoutExpired as exc:
                 proc.kill()
                 proc.wait()

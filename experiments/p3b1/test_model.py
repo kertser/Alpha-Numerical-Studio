@@ -65,3 +65,40 @@ def test_model(tmp_path):
         assert b not in e.ids.values()
         e.call("undo", base=e.base, key=uid())
         assert len(e.call("snapshot")["nodes"]) == len(e.snap["nodes"])+1
+
+
+def test_recover_after_writer_exit(tmp_path):
+    import subprocess
+    import sys
+
+    root = tmp_path/"workspace"
+    with Service.blank(root) as writer:
+        e = Editor(writer)
+        cmd = dict(base=e.base, change=dict(op="component", dimension="3D"))
+        cmd.update(key=uid(), plan=e.call("model-preview", **cmd)["plan"])
+        project = writer.project
+    # Never close the writer. Simulate loss of the response just after commit.
+    request = dict(project=project, version=1, op="model-commit", **cmd)
+    code = """
+import os, sys, json
+from pathlib import Path
+from studio.engineering.service import Service
+s = Service(Path(sys.argv[1]))
+s.execute(json.loads(sys.argv[2]))
+os._exit(41)
+"""
+    import json
+    assert subprocess.run([sys.executable, "-c", code, str(root), json.dumps(request)]).returncode == 41
+    with Service(root) as writer:
+        e = Editor(writer)
+        assert e.base == 2
+        assert writer.execute(request)["focus"] == e.ids["geom1"]
+        with pytest.raises(Error, match="key-conflict"):
+            writer.execute(dict(request, plan="0"*64))
+        with pytest.raises(Error, match="stale"):
+            writer.execute(dict(request, key=uid()))
+        with pytest.raises(Error, match="forbidden"):
+            writer.execute(dict(request, project=uid()))
+        with pytest.raises(Error, match="malformed"):
+            writer.execute(dict(request, patch={"props": {}}))
+        assert e.snap == e.call("snapshot")

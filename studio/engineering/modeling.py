@@ -8,7 +8,7 @@ from studio.core import builder, deps, editing, geometry, units
 from studio.core.model import Node, node_type, space_dim
 
 from . import domain
-from .contracts import Error, digest, require
+from .contracts import Error, digest, encode, require
 from .storage import load, save
 
 # Positive admission independent of future additions to the native registry.
@@ -222,6 +222,7 @@ def apply(state, model, change, lookup):
             items = [e for e in scene["entities"][change.level] if e["number"] in change.numbers]
             require(len(items) == len(change.numbers) and (change.name in sets or len(sets) < 24), "selection-limit")
             sets[change.name] = dict(source=source(scene), level=change.level, entities=items)
+            require(len(encode(sets).encode()) <= 512 << 10, "selection-limit")
         return None
     if op == "insert":
         parent = domain.resolve(model, ids, change.parent)
