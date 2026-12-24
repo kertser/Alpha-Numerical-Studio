@@ -19,4 +19,4 @@ Platform installers and embedded solver archives are outside the initial source 
 
 ### Scientific color scales
 
-The Viridis and Cividis samples in `web/src/colors.ts` were obtained from Matplotlib 3.11.2 at 17 equally spaced positions. Viridis is by Nathaniel J. Smith and Stefan van der Walt. Cividis is by Jamie R. Nuñez, Christopher R. Anderton and Ryan S. Renslow. The colormap data are dedicated to the public domain (CC0). The application interpolates the samples locally.
+The Viridis and Cividis samples in `web/src/colors.ts` were obtained from Matplotlib 3.11.2 at 17 equally spaced positions. Viridis is by Nathaniel J. Smith and Stefan van der Walt. Cividis is by Jamie R. Nuñez, Christopher R. Anderton and Ryan S. Renslow. The application interpolates the samples locally. See the [Matplotlib license](web/MATPLOTLIB-LICENSE.txt) for the sampled tables.
