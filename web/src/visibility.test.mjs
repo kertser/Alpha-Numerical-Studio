@@ -79,3 +79,11 @@ test('only the exposed pair can suppress an imprint, including on curved walls',
   assert.ok(!bore.hidden.includes(9))
   assert.ok(!bore.invisibleCurves.includes(1))
 })
+
+test('hidden contributors cannot tint shared material or erase other visibility overrides', () => {
+  const mask = { ...clearMask(), domain: [4], boundary: [1] }
+  const off = changeMask(build, mask, 'object', [2], 'hide')
+  assert.deepEqual(visibilityOf(build, off, { ...solid(), object: { 2: 20 } }).opacity, {})
+  assert.deepEqual(changeMask(build, off, 'object', [2], 'show'), mask)
+  assert.equal(visibilityOf(build, off, { ...solid(), object: { 1: 40 } }).opacity[8], 40)
+})

@@ -13,7 +13,7 @@ export type Preferences = {
 }
 
 export function frameKey(b: CadBuild) {
-  return b.component + (b.local ? '/local/' + b.target : b.final ? '' : '/prefix')
+  return b.component + (b.local ? '/local/' + b.target : b.final ? '' : '/prefix/' + b.target)
 }
 
 // Only accept unique, zero-distance relative signature matches within stable
@@ -48,7 +48,11 @@ export function capture(b: CadBuild, mask: Mask, appearance: Appearance): Prefer
       const id = e.number
       const hide = mask.isolation === level ? !off.has(id) : off.has(id)
       const alpha =
-        level === 'domain' ? appearance.body[id] : level === 'boundary' ? appearance.face[id] : undefined
+        level === 'domain'
+          ? appearance.body[id]
+          : level === 'boundary'
+            ? appearance.face[id]
+            : appearance.object?.[id]
       if (!hide && !alpha) continue
       const key = identity(level, e)
       const ref = unique.get(key) ? key : ''
@@ -110,7 +114,8 @@ export function reapply(b: CadBuild, saved?: Preferences) {
       )
       if (!opacity && isolation === level) lost = true
     } else if (opacity) {
-      if (level !== 'object') appearance[level === 'domain' ? 'body' : 'face'][id] = opacity
+      if (level === 'object') (appearance.object ??= {})[id] = opacity
+      else appearance[level === 'domain' ? 'body' : 'face'][id] = opacity
     } else if (isolation === level) retained.add(id)
     else mask[level].push(id)
   }

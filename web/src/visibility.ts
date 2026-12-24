@@ -7,7 +7,11 @@ export type Mask = {
   boundary: number[]
 }
 export const clearMask = (): Mask => ({ object: [], domain: [], boundary: [] })
-export type Appearance = { body: Record<number, number>; face: Record<number, number> }
+export type Appearance = {
+  object?: Record<number, number>
+  body: Record<number, number>
+  face: Record<number, number>
+}
 export const solid = (): Appearance => ({ body: {}, face: {} })
 
 // Form Union can give one volume several contributing objects and one face
@@ -23,7 +27,13 @@ export function visibilityOf(build: CadBuild, mask: Mask, appearance: Appearance
     }
   const absent = new Set(mask.domain),
     off = new Set(mask.object)
-  for (const [id, objects] of owners) if (objects.every((o) => off.has(o))) absent.add(id)
+  const body = { ...appearance.body }
+  for (const [id, objects] of owners) {
+    const visible = objects.filter((o) => !off.has(o))
+    if (!visible.length) absent.add(id)
+    else if (!body[id] && appearance.object)
+      body[id] = Math.max(...visible.map((o) => appearance.object?.[o] ?? 100))
+  }
   const hidden: number[] = [],
     opacity: Record<number, number> = {}
   const removed = new Set(build.dimension === 3 ? mask.boundary : [])
@@ -34,11 +44,11 @@ export function visibilityOf(build: CadBuild, mask: Mask, appearance: Appearance
     else {
       const value =
         appearance.face[f.number] ??
-        (visible.length ? Math.max(...visible.map((d) => appearance.body[d] || 100)) : 100)
+        (visible.length ? Math.max(...visible.map((d) => body[d] || 100)) : 100)
       if (value < 100) opacity[f.number] = value
     }
   }
-  return { hidden, absent, opacity }
+  return { hidden, absent, opacity, body }
 }
 
 export function changeMask(
@@ -53,6 +63,10 @@ export function changeMask(
   if (action === 'isolate')
     return { ...clearMask(), isolation: level, [level]: all.filter((i) => !chosen.has(i)) }
   if (action === 'hide') return { ...mask, [level]: [...new Set([...mask[level], ...ids])] }
+  // Restore only this visibility layer if it was explicitly masked. Independent
+  // domain and face overrides must survive a contributor hide/show round trip.
+  if (level === 'object' && ids.every((i) => mask.object.includes(i)))
+    return { ...mask, object: mask.object.filter((i) => !chosen.has(i)) }
   if (level === 'boundary') return { ...mask, boundary: mask.boundary.filter((i) => !chosen.has(i)) }
   const volumes = new Set(
     level === 'domain'

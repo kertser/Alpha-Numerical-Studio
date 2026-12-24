@@ -101,6 +101,8 @@ def test_circular_metrics_and_disabled_prefix(tmp_path):
         assert suppressed in consumer["uses"]
         with pytest.raises(Error, match="rebind-required"):
             e.edit("delete", node=suppressed)
+        with pytest.raises(Error, match="rebind-required"):
+            e.edit("delete-features", nodes=[suppressed, part])
         assert e.call("snapshot") == e.snap
 
 

@@ -235,6 +235,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
   const epoch = useRef(0),
     viewCommand = useRef<((g: Gesture) => boolean) | null>(null),
     camera = useRef<Camera | undefined>(undefined),
+    poses = useRef(new Map<string, Camera>()),
     latest = useRef(initial.revision),
     create = useRef<HTMLInputElement>(null)
   const { book } = journal,
@@ -264,11 +265,18 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
   const live = scene?.revision === base
   const locked = busy || !!attempt
   const interfaces = style.mode === 'Interfaces' || style.mode === 'Wire' || style.mode === 'Mesh'
-  const { hidden, absent, opacity, invisibleCurves, invisiblePoints } = useMemo(
+  const { hidden, absent, opacity, body, invisibleCurves, invisiblePoints } = useMemo(
     () =>
       scene
         ? projection(scene, currentMask, appearance, interfaces)
-        : { hidden: [], absent: new Set<number>(), opacity: {}, invisibleCurves: [], invisiblePoints: [] },
+        : {
+            hidden: [],
+            absent: new Set<number>(),
+            opacity: {},
+            body: {} as Record<number, number>,
+            invisibleCurves: [],
+            invisiblePoints: [],
+          },
     [scene, currentMask, appearance, interfaces],
   )
   const masks = useMemo(
@@ -297,13 +305,13 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
                   .map((d) => ({
                     number: d.number,
                     faces: d.down,
-                    alpha: passive ? 62 : appearance.body[d.number] || 100,
+                    alpha: passive ? 62 : body[d.number] || 100,
                   })),
               ]
             }),
           )
         : undefined,
-    [scene, contexts, savedMasks, absent, appearance],
+    [scene, contexts, savedMasks, absent, body],
   )
   const highlighted =
     live &&
@@ -753,10 +761,6 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
         companions.push(other)
       }
       if (latest.current !== b.revision) return
-      if (scene?.local !== b.local || scene?.component !== b.component || scene.dimension !== b.dimension)
-        camera.current = undefined
-      epoch.current++
-      pick([])
       const problems: string[] = []
       const restoreView = (result: Build) => {
         const saved =
@@ -773,6 +777,10 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
         others[peer.build] = other.mask
         fades[peer.build] = other.appearance
       }
+      const destinationScope = cameraScope(b, !!companions.length)
+      if (!scene || scope !== destinationScope) camera.current = poses.current.get(destinationScope)
+      epoch.current++
+      pick([])
       warnView(problems)
       if (problems.length) note('Review unresolved display settings · ' + problems.join(', '))
       setMask(activeView.mask)
@@ -791,7 +799,6 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
           ? companions.map((peer) => peer.component)
           : old.filter((id) => id !== b.component && model.nodes.some((n) => n.node === id)),
       )
-      if (together && !contexts.length) camera.current = undefined
       display(b)
       for (const evaluated of [b, ...companions]) {
         for (const warning of evaluated.messages) note(label(evaluated.component) + ' · ' + warning)
@@ -823,6 +830,8 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
     epoch.current++
     showTreeObject('')
     if (level !== 'point') measure(false)
+    if (level === 'edge' || (level === 'boundary' && scene?.dimension === 2))
+      setStyle((s) => (s.edges ? s : { ...s, edges: true }))
     if (level !== 'object') disarm()
     setLevel(level)
     pick(ids)
@@ -1341,6 +1350,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
       run: () => {
         showEverything()
         views.current = {}
+        poses.current.clear()
         appearances.current = {}
         alpha(solid())
         setStyle(initialStyle)
@@ -1466,7 +1476,11 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
     const component = byId(building)?.component
     if (component) states.set(component, 'Building')
   }
-  if (failedNode) states.set(failedNode, 'Build failed')
+  if (failedNode) {
+    states.set(failedNode, 'Build failed')
+    const component = byId(failedNode)?.component
+    if (component) states.set(component, 'Build failed')
+  }
   function showEverything() {
     for (const saved of Object.values(views.current)) {
       if (Array.isArray(saved?.references)) {
@@ -1485,7 +1499,6 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
     setMask(value)
     setStyle((prev) => (prev.visible ? prev : { ...prev, visible: true }))
   }
-  const excluded = new Set(hidden)
   function toggleVisibility(id: string) {
     if (!visibility.has(id))
       return issue('Build the feature or select an object in the current view first.')
@@ -1502,8 +1515,11 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
         ? picked.every((i) => absent.has(i))
         : key === 'object'
           ? picked.every((i) => currentMask.object.includes(i))
-          : visual.every((i) => excluded.has(i))
-    if (action === 'isolate') mute(contexts.map((b) => b.component))
+          : visual.every((i) => currentMask.boundary.includes(i))
+    if (action === 'isolate') {
+      mute(contexts.map((b) => b.component))
+      if (level === 'boundary') setStyle((s) => ({ ...s, mode: 'Interfaces' }))
+    }
     applyMask(
       changeMask(scene, currentMask, key, picked, action === 'toggle' ? (off ? 'show' : 'hide') : action),
     )
@@ -1681,9 +1697,8 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
     const a = actions.find((v) => v.id === id)
     if (a && !a.off) a.run()
   }
-  function fade(faces: number[], name: string, domain = false) {
-    const group = domain ? 'body' : 'face'
-    const opacity = appearance[group]
+  function fade(faces: number[], name: string, group: keyof Appearance) {
+    const opacity = appearance[group] ?? {}
     if (!faces.length) return null
     const values = new Set(faces.map((id) => opacity[id] || 100))
     return (
@@ -1804,7 +1819,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
                     >
                       {off ? <EyeOff /> : <Eye />}
                     </button>
-                    {fade([d.number], 'Body ' + d.number, true)}
+                    {fade([d.number], 'Body ' + d.number, 'body')}
                   </div>
                 )
               })}
@@ -2354,17 +2369,12 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
               <button onClick={() => set(level)}>Clear</button>
             </div>
             <div className="row wrap">
-              {highlight === 'face' && level === 'boundary'
-                ? fade(visual, 'selection')
-                : fade(
-                    level === 'object'
-                      ? Array.from(
-                          new Set(items.filter((o) => picked.includes(o.number)).flatMap((o) => o.down)),
-                        )
-                      : picked,
-                    'selection',
-                    true,
-                  )}
+              {highlight === 'face' &&
+                fade(
+                  picked,
+                  'selection',
+                  level === 'object' ? 'object' : level === 'domain' ? 'body' : 'face',
+                )}
               <input
                 aria-label="Entity IDs"
                 placeholder="1, 3-5"
@@ -2592,6 +2602,25 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
                   </p>
                 )
               })}
+              <details>
+                <summary>Raw native readings</summary>
+                {picked.map((i) => (
+                  <pre key={i}>
+                    {JSON.stringify(
+                      {
+                        level,
+                        number: i,
+                        coordinateUnit: scene.unit,
+                        bounds: items[i - 1]?.bounds,
+                        measureSI: items[i - 1]?.measure,
+                        metrics: scene.metrics[level]?.[i - 1],
+                      },
+                      null,
+                      2,
+                    )}
+                  </pre>
+                ))}
+              </details>
               {level === 'boundary' &&
                 picked.length === 2 &&
                 (() => {
@@ -2637,7 +2666,10 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
   )
   const measured =
     measuring && live && picked.length === 2 ? picked.map((i) => scene!.entities.point[i - 1].bounds) : null
-  const scope = contexts.length ? 'combined' : scene?.component || ''
+  function cameraScope(b: Build, multiple: boolean) {
+    return multiple ? 'combined' : b.local ? frameKey(b) : b.component
+  }
+  const scope = scene ? cameraScope(scene, !!contexts.length) : ''
   const section = scene?.dimension === 3 ? inspection.sections[scope] : undefined
   const bounds = scene ? boundsOf([scene, ...contexts]) : []
   function layerOf(b: Build) {
@@ -2731,6 +2763,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
         camera={camera}
         setCamera={(v) => {
           camera.current = v
+          poses.current.set(scope, v)
         }}
         style={{
           ...style,

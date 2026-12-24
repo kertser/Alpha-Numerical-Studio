@@ -36,3 +36,10 @@ test('isolation includes future exclusions and fails open when the target disapp
   assert.deepEqual(lost.mask, clearMask())
   assert.match(lost.unresolved[0], /isolation object #1/)
 })
+test('object transparency tracks stable ownership even across a unit change', () => {
+  const saved = capture(old, clearMask(), { ...solid(), object: { 1: 40 }, body: { 1: 20 } })
+  const result = reapply({ ...build(['b', 'a'], 'new'), unit: 'cm' }, saved)
+  assert.deepEqual(result.appearance.object, { 2: 40 })
+  assert.deepEqual(result.appearance.body, {})
+  assert.equal(result.unresolved.length, 1)
+})
