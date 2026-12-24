@@ -218,6 +218,13 @@ class Sequence(Record):
     node: Id
 
 
+class Reorder(Record):
+    op: Literal["reorder"]
+    node: Id
+    anchor: Id
+    side: Literal["before", "after"]
+
+
 class Settings(Record):
     fields: dict[Key, Union[Expression, bool, int, Annotated[list[Id], Field(max_length=32)]]]
     support: Hash | None = None
@@ -247,7 +254,7 @@ class ForgetSelection(Record):
     name: Label
 
 
-CadChange = Annotated[Union[Parameters, Component, Rename, Sequence, Insert, Configure,
+CadChange = Annotated[Union[Parameters, Component, Rename, Sequence, Reorder, Insert, Configure,
                             NamedSelection, ForgetSelection], Field(discriminator="op")]
 
 
@@ -284,6 +291,18 @@ class Construct(Base):
     attempt: Id
 
 
+class BuildActivity(Base):
+    op: Literal["build-activity"]
+    attempt: Id
+
+
+class CadActivity(Record):
+    attempt: Id
+    revision: Revision
+    stage: Literal["starting", "feature", "import", "topology", "tessellation", "validation", "encoding"]
+    node: Id | None = None
+
+
 class CancelBuild(Request):
     op: Literal["cancel-build"]
     attempt: Id
@@ -300,7 +319,7 @@ class Upload(Base):
 
 COMMAND = TypeAdapter(Annotated[Union[History, Snapshot, Read, Describe, Preview, Commit, Undo,
                                       Decide, Submit, Stop, Query, Evaluate, Events, ModelPreview,
-                                      ModelCommit, Library, CadEvaluate, Construct, CancelBuild, Upload],
+                                      ModelCommit, Library, CadEvaluate, Construct, CancelBuild, BuildActivity, Upload],
                                 Field(discriminator="op")])
 
 

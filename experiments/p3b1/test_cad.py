@@ -214,6 +214,10 @@ def test_interrupted_build(tmp_path, monkeypatch, action):
         def interleave(proc, *args, **kwargs):
             with pytest.raises(Error, match="build-busy"):
                 e.build()
+            status = e.call("build-activity", attempt=attempt, base=e.base)
+            assert status["attempt"] == attempt and status["revision"] == e.base
+            with pytest.raises(Error, match="inactive"):
+                e.call("build-activity", attempt=uid(), base=e.base)
             if action == "cancel":
                 with pytest.raises(Error, match="inactive"):
                     e.call("cancel-build", attempt=uid())

@@ -12,7 +12,7 @@ import threading
 from pathlib import Path
 
 from . import domain
-from .contracts import CadBuild, ValidationError, Error, decode, digest, encode, require
+from .contracts import CadActivity, CadBuild, ValidationError, Error, decode, digest, encode, require
 from .storage import load
 
 LIMIT = 2 << 20
@@ -70,6 +70,18 @@ class Evaluator:
         with service.tx(False) as db:
             head, state = load(db)
             require(state.get("capability") == "cad-v1", "unsupported-capability")
+            if cmd.op == "build-activity":
+                with self.guard:
+                    require(self.active and self.active[0] == cmd.attempt, "inactive")
+                    require(self.active[3] == head == cmd.base, "stale")
+                    # Only a fixed-size stage and native ID can cross the parser boundary.
+                    record = os.pread(self.active[2], 33, 0)
+                    stages = {b"F": "feature", b"I": "import", b"N": "topology",
+                              b"T": "tessellation", b"V": "validation", b"E": "encoding"}
+                    stage = stages.get(record[:1], "starting")
+                    ref = record[1:].decode("ascii", "ignore")
+                    node = ref if ref in state["ids"].values() else None
+                    return CadActivity(attempt=cmd.attempt, revision=head, stage=stage, node=node).model_dump()
             if cmd.op == "cancel-build":
                 with self.guard:
                     require(self.active and self.active[0] == cmd.attempt, "inactive")
@@ -81,7 +93,7 @@ class Evaluator:
         # Stage stdin before publishing the process. A simultaneous cancellation
         # must never leave the writer sending a snapshot to a closed pipe.
         with (tempfile.TemporaryDirectory() as tmp, tempfile.TemporaryFile() as output,
-              tempfile.TemporaryFile() as request):
+              tempfile.TemporaryFile() as request, tempfile.TemporaryFile() as progress):
             request.write(encode([state, cmd.model_dump()]).encode())
             request.seek(0)
             for name, data in blobs.items():
@@ -89,11 +101,11 @@ class Evaluator:
             fd = output.fileno()
             with self.guard:
                 require(self.active is None, "build-busy")
-                proc = subprocess.Popen([sys.executable, "-m", "studio.engineering.cad_worker", tmp, str(fd)],
+                proc = subprocess.Popen([sys.executable, "-m", "studio.engineering.cad_worker", tmp, str(fd), str(progress.fileno())],
                                         stdin=request, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-                                        pass_fds=(fd,), env=dict(OPENBLAS_NUM_THREADS="1", OMP_NUM_THREADS="1",
+                                        pass_fds=(fd, progress.fileno()), env=dict(OPENBLAS_NUM_THREADS="1", OMP_NUM_THREADS="1",
                                         PYTHONDONTWRITEBYTECODE="1", HOME=tmp))
-                self.active = (cmd.attempt, proc)
+                self.active = (cmd.attempt, proc, progress.fileno(), head)
             try:
                 proc.communicate(timeout=35)
                 with self.guard:

@@ -64,8 +64,25 @@ def mapping(geo, ids, level, saved, current):
     return dict(status="unchanged" if same else "remapped", previous=saved["number"], number=num)
 
 
+def activity(stage, node=""):
+    if _progress is not None:
+        os.pwrite(_progress, stage + node.encode("ascii").ljust(32), 0)
+
+
+_progress = None
+
+
 class Builder(geometry.GeometryBuilder):
+    def _number(self, object_names):
+        activity(b"N")
+        return super()._number(object_names)
+
+    def _tessellate(self, res):
+        activity(b"T")
+        return super()._tessellate(res)
+
     def _build_feature(self, occ, f):
+        activity(b"F", self.ids[f.tag])
         self.failed = f
         if self.ids[f.tag] in self.state["supports"]:
             support = self.state["supports"][self.ids[f.tag]]
@@ -116,6 +133,7 @@ class Builder(geometry.GeometryBuilder):
         return gmsh.model.occ.copy(shapes) if self.retain and keep else shapes
 
     def _import(self, occ, f, path):
+        activity(b"I", self.ids[f.tag])
         start = len(self.messages)
         shapes = super()._import(occ, f, path)
         require(all(d == self.sdim for d, t in shapes), "unsupported-import-dimension", feature=f.label)
@@ -189,6 +207,7 @@ def evaluate(state, cmd):
             feature = gb.failed or target
             reason = str(exc)[:200] if not any(n.kind == "geom.import" for n in geom.walk()) else "Check CAD format, units, repair and solid closure"
             raise Error("geometry-failed", node=ids[feature.tag], feature=feature.label, reason=reason) from exc
+        activity(b"V")
         require(not final or geo.count("domain"), "no-domains")
         require(sum(map(len, geo.numbers.values())) <= 4096, "topology-limit")
         entities = {k: [entity(geo, ids, k, i) for i in nums] for k, nums in geo.numbers.items()}
@@ -214,6 +233,7 @@ def evaluate(state, cmd):
                     result.pop("number")
                     result["status"] = "ambiguous-selection"
             info["mappings"][name] = results
+        activity(b"E")
         raw = packet(geo, info)
         info["packet"] = digest(raw)
         return info, raw
@@ -227,6 +247,8 @@ class NodeProxy:
 
 
 def main():
+    global _progress
+    _progress = int(sys.argv[3])
     os.chdir(sys.argv[1])
     for key, cap in [(resource.RLIMIT_AS, 4 << 30), (resource.RLIMIT_CPU, 30),
                      (resource.RLIMIT_FSIZE, 19 << 20), (resource.RLIMIT_CORE, 0)]:

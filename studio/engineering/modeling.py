@@ -305,18 +305,43 @@ def apply(state, model, change, lookup):
         if op == "duplicate":
             require(not any(ids[k.tag] in state["supports"] for k in n.walk()), "rebind-required")
             return copy_feature(model, n)
+        # Structural edits cannot silently detach a support from its ordered native inputs.
+        def protected_prefixes():
+            return {ids[f.tag]: prefix(model, ids, f.parent, f.parent.children.index(f))
+                    for f in model.root.walk() if ids[f.tag] in state["supports"]}
+
+        before = protected_prefixes()
+        seq = n.parent.children
         if op == "delete":
-            p = n.parent
-            p.remove(n)
-            return p
-        if op in ("earlier", "later"):
-            seq = n.parent.children
+            removed = {k.tag for k in n.walk()}
+            consumers = [k.label for k in model.root.walk() if k.tag not in removed
+                         and any(dep.tag in removed for dep in deps.uses(model, k))]
+            require(not consumers, "referenced-feature", consumers=consumers)
+            parent, i = n.parent, seq.index(n)
+            parent.remove(n)
+            n = next((x for x in seq[i:]+seq[:i][::-1] if x.kind in FEATURES), parent)
+        elif op == "reorder":
+            anchor = domain.resolve(model, ids, change.anchor)
+            require(anchor is not n and anchor.parent is n.parent and anchor.kind in FEATURES, "order")
+            i, j = sorted((seq.index(n), seq.index(anchor)))
+            require(all(f.kind in FEATURES for f in seq[i:j+1]), "protected-node")
+            seq.remove(n)
+            seq.insert(seq.index(anchor) + int(change.side == "after"), n)
+        elif op in ("earlier", "later"):
             i = seq.index(n)
             j = i + (1 if op == "later" else -1)
             require(0 <= j < len(seq) and seq[j].kind in FEATURES, "order")
             seq[i], seq[j] = seq[j], seq[i]
         else:
             n.enabled = op == "enable"
+        for ref, stamp in protected_prefixes().items():
+            require(before.get(ref) == stamp, "rebind-required", node=ref)
+        if op in ("earlier", "later", "reorder"):
+            for i, f in enumerate(seq):
+                if f.kind in FEATURES:
+                    for dep in deps.uses(model, f):
+                        require(dep.parent is not f.parent or seq.index(dep) < i,
+                                "unavailable-input", feature=f.label, dependency=dep.label)
     return n
 
 

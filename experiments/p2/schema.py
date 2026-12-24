@@ -11,13 +11,13 @@ HERE = Path(__file__).resolve().parent
 
 def generate():
     all_defs = {}
-    for model in (c.COMMAND, c.Artifact, c.Event, c.Evidence, c.CadSnapshot, c.CadBuild, c.CadLibrary, c.CadEvaluation):
+    for model in (c.COMMAND, c.Artifact, c.Event, c.Evidence, c.CadSnapshot, c.CadBuild, c.CadLibrary, c.CadEvaluation, c.CadActivity):
         spec = model.json_schema() if model is c.COMMAND else model.model_json_schema()
         all_defs.update(spec.pop("$defs", {}))
         name = "Command" if model is c.COMMAND else model.__name__
         all_defs[name] = dict(spec, title=name)
     bundle = {"$schema": "https://json-schema.org/draft/2020-12/schema", "title": "Engineering",
-              "oneOf": [{"$ref": "#/$defs/"+t} for t in ("Command", "Artifact", "Event", "Evidence", "CadSnapshot", "CadBuild", "CadLibrary", "CadEvaluation")],
+              "oneOf": [{"$ref": "#/$defs/"+t} for t in ("Command", "Artifact", "Event", "Evidence", "CadSnapshot", "CadBuild", "CadLibrary", "CadEvaluation", "CadActivity")],
               "$defs": all_defs}
     yield HERE/"contracts.json", bundle
     schemas = json.loads(json.dumps(all_defs).replace("#/$defs/", "#/components/schemas/"))

@@ -182,3 +182,35 @@ def test_draft_quantities_are_scoped_read_only_and_match_native(tmp_path):
         e = Editor(writer)
         assert e.snap["parameters"][0]["descr"] == "Full width"
         assert e.build()["entities"]["domain"][0]["measure"] == pytest.approx(20e-9)
+
+
+def test_atomic_move_and_deletion_guards(tmp_path):
+    root = tmp_path / "sequence"
+    with Service.blank(root) as s:
+        e = Editor(s)
+        geom = e.edit("component", dimension="3D")
+        a, b, c = e.insert("block"), e.insert("sphere"), e.insert("cylinder")
+        cut = e.insert("difference", input=[a], tools=[c])
+        plane = e.insert("workplane")
+        circle = e.insert("circle", plane)
+        start = e.base
+        for node, anchor, side, error in [
+            (a, cut, "after", "unavailable-input"), (a, circle, "after", "order"),
+            (a, e.ids["fin"], "before", "order"), (geom, b, "after", "protected-node"),
+        ]:
+            with pytest.raises(Error, match=error):
+                e.edit("reorder", node=node, anchor=anchor, side=side)
+        with pytest.raises(Error, match="referenced-feature"):
+            e.edit("delete", node=c)
+        assert e.call("snapshot") == e.snap
+        assert e.edit("reorder", node=c, anchor=a, side="before") == c
+        assert e.base == start + 1
+        expected = e.snap
+    with Service(root) as s:
+        e = Editor(s)
+        assert e.snap == expected
+        assert [n["node"] for n in e.snap["nodes"] if n["parent"] == geom][:3] == [c, a, b]
+        e.call("undo", base=e.base, key=uid())
+        e.refresh()
+        assert [n["node"] for n in e.snap["nodes"] if n["parent"] == geom][:3] == [a, b, c]
+        assert e.edit("delete", node=b) == c

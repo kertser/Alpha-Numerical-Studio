@@ -33,6 +33,95 @@
       "title": "Artifact",
       "type": "object"
     },
+    "BuildActivity": {
+      "additionalProperties": false,
+      "properties": {
+        "attempt": {
+          "pattern": "^[a-f0-9]{32}$",
+          "title": "Attempt",
+          "type": "string"
+        },
+        "base": {
+          "maximum": 9007199254740991,
+          "minimum": 1,
+          "title": "Base",
+          "type": "integer"
+        },
+        "op": {
+          "const": "build-activity",
+          "title": "Op",
+          "type": "string"
+        },
+        "project": {
+          "pattern": "^[a-f0-9]{32}$",
+          "title": "Project",
+          "type": "string"
+        },
+        "version": {
+          "const": 1,
+          "title": "Version",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "version",
+        "project",
+        "base",
+        "op",
+        "attempt"
+      ],
+      "title": "BuildActivity",
+      "type": "object"
+    },
+    "CadActivity": {
+      "additionalProperties": false,
+      "properties": {
+        "attempt": {
+          "pattern": "^[a-f0-9]{32}$",
+          "title": "Attempt",
+          "type": "string"
+        },
+        "node": {
+          "anyOf": [
+            {
+              "pattern": "^[a-f0-9]{32}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Node"
+        },
+        "revision": {
+          "maximum": 9007199254740991,
+          "minimum": 1,
+          "title": "Revision",
+          "type": "integer"
+        },
+        "stage": {
+          "enum": [
+            "starting",
+            "feature",
+            "import",
+            "topology",
+            "tessellation",
+            "validation",
+            "encoding"
+          ],
+          "title": "Stage",
+          "type": "string"
+        }
+      },
+      "required": [
+        "attempt",
+        "revision",
+        "stage"
+      ],
+      "title": "CadActivity",
+      "type": "object"
+    },
     "CadBuild": {
       "additionalProperties": false,
       "properties": {
@@ -1138,6 +1227,7 @@
       "discriminator": {
         "mapping": {
           "adopt": "#/$defs/Decide",
+          "build-activity": "#/$defs/BuildActivity",
           "cad-evaluate": "#/$defs/CadEvaluate",
           "cancel-build": "#/$defs/CancelBuild",
           "commit": "#/$defs/Commit",
@@ -1223,6 +1313,9 @@
         },
         {
           "$ref": "#/$defs/CancelBuild"
+        },
+        {
+          "$ref": "#/$defs/BuildActivity"
         },
         {
           "$ref": "#/$defs/Upload"
@@ -2148,6 +2241,7 @@
               "later": "#/$defs/Sequence",
               "parameters": "#/$defs/Parameters",
               "rename": "#/$defs/Rename",
+              "reorder": "#/$defs/Reorder",
               "selection": "#/$defs/NamedSelection"
             },
             "propertyName": "op"
@@ -2164,6 +2258,9 @@
             },
             {
               "$ref": "#/$defs/Sequence"
+            },
+            {
+              "$ref": "#/$defs/Reorder"
             },
             {
               "$ref": "#/$defs/Insert"
@@ -2242,6 +2339,7 @@
               "later": "#/$defs/Sequence",
               "parameters": "#/$defs/Parameters",
               "rename": "#/$defs/Rename",
+              "reorder": "#/$defs/Reorder",
               "selection": "#/$defs/NamedSelection"
             },
             "propertyName": "op"
@@ -2258,6 +2356,9 @@
             },
             {
               "$ref": "#/$defs/Sequence"
+            },
+            {
+              "$ref": "#/$defs/Reorder"
             },
             {
               "$ref": "#/$defs/Insert"
@@ -2639,6 +2740,42 @@
         "label"
       ],
       "title": "Rename",
+      "type": "object"
+    },
+    "Reorder": {
+      "additionalProperties": false,
+      "properties": {
+        "anchor": {
+          "pattern": "^[a-f0-9]{32}$",
+          "title": "Anchor",
+          "type": "string"
+        },
+        "node": {
+          "pattern": "^[a-f0-9]{32}$",
+          "title": "Node",
+          "type": "string"
+        },
+        "op": {
+          "const": "reorder",
+          "title": "Op",
+          "type": "string"
+        },
+        "side": {
+          "enum": [
+            "before",
+            "after"
+          ],
+          "title": "Side",
+          "type": "string"
+        }
+      },
+      "required": [
+        "op",
+        "node",
+        "anchor",
+        "side"
+      ],
+      "title": "Reorder",
       "type": "object"
     },
     "ReportBlock": {
@@ -3202,6 +3339,9 @@
     },
     {
       "$ref": "#/$defs/CadEvaluation"
+    },
+    {
+      "$ref": "#/$defs/CadActivity"
     }
   ],
   "title": "Engineering"

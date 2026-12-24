@@ -112,7 +112,7 @@ class Service(Workspace):
 
     def _execute(self, request, principal):
         cmd = contracts.parse(request)
-        if isinstance(cmd, (contracts.Construct, contracts.CancelBuild)):
+        if isinstance(cmd, (contracts.Construct, contracts.CancelBuild, contracts.BuildActivity)):
             require(principal == "owner" and cmd.project == self.project, "forbidden")
             return self.cad.run(self, cmd)
         launch = None
