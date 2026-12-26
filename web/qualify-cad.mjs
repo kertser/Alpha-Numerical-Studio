@@ -58,7 +58,7 @@ try {
   const button = (name) => page.getByRole('button', { name, exact: true }).first()
   const click = async (name) => button(name).click()
   const field = (k) => page.locator('#cad-' + k)
-  const shot = (name) => page.screenshot({ path: join(out, name + '.png') })
+  const shot = (name) => page.screenshot({ path: join(out, name + '.png'), timeout: 120000 })
   let revision = 1
   async function edit(name) {
     const t = performance.now()
