@@ -45,7 +45,8 @@ def generate(root):
             if not path.startswith("main/"):
                 continue
             key = path.split("/")[1]
-            if key in cards:
+            # The D2 record explicitly says its original source is unknown.
+            if key == "D2" or key in cards:
                 continue
             row = data("data/"+path)
             if not row.get("REFERENCES") or not row.get("DATA"):

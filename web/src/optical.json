@@ -1483,24 +1483,6 @@
     }
   },
   {
-    "name": "D2 · Deuterium",
-    "category": "Optics · Molecules and compounds",
-    "aliases": [
-      "Deuterium",
-      "D2",
-      "H-2"
-    ],
-    "note": "Weber: n 0.230–0.579 µm",
-    "optical": "Handbook of Optical Materials, Marvin J. Weber. CRC Press 2003 [https://books.google.com/books?id=6VpQDoef05wC&hl=en link]*Original source of data is unknown: \"Handbook...\" cites a paper that doesn't include any information on optical constants of Deuterium.",
-    "conditions": "0 °C",
-    "metadata": "{\"temperature\": 273.15}",
-    "path": "main/D2/nk/Weber.yml",
-    "digest": "b5bf90758f8b6fde08dc4fe2e5cf14797275077d79531c8b8986a4f02c548730",
-    "properties": {
-      "1 · λ (µm), n": "0.230209 1.00015680\n0.234555 1.00015584\n0.237999 1.00015510\n0.244691 1.00015378\n0.246407 1.00015347\n0.257630 1.00015158\n0.267499 1.00015014\n0.275278 1.00014915\n0.275971 1.00014906\n0.289357 1.00014756\n0.292541 1.00014725\n0.334148 1.00014395\n0.380166 1.00014160\n0.410807 1.00014048\n0.491604 1.00013850\n0.546074 1.00013766\n0.576959 1.00013731\n0.579065 1.00013727"
-    }
-  },
-  {
     "name": "NH3 · Ammonia",
     "category": "Optics · Molecules and compounds",
     "aliases": [
