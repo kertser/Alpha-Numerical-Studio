@@ -314,3 +314,19 @@ def test_owner_display_units(author):
     assert switch("20", "mV", "V") == "0.02"
     with pytest.raises(Error, match="dimension"):
         switch("1", "K", "m")
+
+
+def test_published_functions_have_real_model_time_evaluation(author):
+    import math
+    from studio.engineering import definitions, modeling
+    symbols = author.science()["symbols"]
+    functions = [s["name"][:-2] for s in symbols if s["name"].endswith("()")]
+    assert set(functions) == set(modeling.UNARY)
+    for name in functions:
+        expression = f"{name}(0.5)"
+        expected = (abs if name == "abs" else getattr(math, name))(.5)
+        assert modeling.expression(expression, {}, {}, "arg") == pytest.approx(expected)
+        assert definitions.scalar(expression, ({}, {}))[0] == pytest.approx(expected)
+    for text in ["exp(1[m])", "sin(1[s])", "f(1)", "sqrt(-1)", "tanh(" * 32 + "1" + ")" * 32]:
+        with pytest.raises(Error):
+            definitions.scalar(text, ({}, {}))
