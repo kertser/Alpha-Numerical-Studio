@@ -1579,3 +1579,13 @@
   white-space: normal;
   overflow-wrap: anywhere;
 }
+.library {
+  overflow-wrap: anywhere;
+}
+.library input[type='file'] {
+  max-width: 100%;
+}
+.library pre {
+  max-height: 14em;
+  overflow: auto;
+}

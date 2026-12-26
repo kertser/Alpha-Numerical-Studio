@@ -66,7 +66,7 @@ def catalogue():
         yield dict(name=name, category=families.get(name, "Other"), note=note,
                    properties={k: f"{v} {materials.MATPROPS[k][2]}" for k, v in values.items()
                                if k in materials.MATPROPS},
-                   optical=optics.get("provenance"), wavelength=optics.get("range_nm"),
+                   optical=optics.get("provenance"), dispersion=optics.get("n"), wavelength=optics.get("range_nm"),
                    assignable=name in LIBRARY)
 
 

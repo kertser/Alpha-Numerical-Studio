@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 
+import { personal, type Reference } from './optical'
 import { Expression, type SymbolRow } from './Expressions'
 import { literal } from './completion'
 import { ActionButton, type Action } from './CadCommands'
@@ -52,6 +53,7 @@ export type Info = {
     note: string
     properties: Record<string, string>
     optical?: string
+    dispersion?: string
     wavelength?: number[]
     assignable: boolean
   }[]
@@ -141,30 +143,59 @@ export function areaOf(kind: string) {
 function Browser({ info, choose }: { info: Info; choose: (name: string) => void }) {
   const [q, search] = useState('')
   const [only, restrict] = useState(false)
-  const [item, inspect] = useState<Info['catalogue'][number]>()
+  type Card = Info['catalogue'][number] & Partial<Omit<Reference, 'assignable'>>
+  const [item, inspect] = useState<Card>()
+  const [records, load] = useState<Reference[]>([])
+  const [mine, preview] = useState<Reference[]>([])
+  const [failure, report] = useState('')
+  const cards: Card[] = [...info.catalogue, ...records, ...mine]
   const [favorites, star] = useState<string[]>(() => {
     try {
       const saved: unknown = JSON.parse(localStorage.getItem('studio.favoriteCards') || '[]')
-      return Array.isArray(saved)
-        ? info.catalogue.filter((m) => saved.includes(m.name)).map((m) => m.name)
-        : []
+      return Array.isArray(saved) ? saved.filter((s) => typeof s === 'string') : []
     } catch {
       return []
     }
   })
   const [starred, showFavorites] = useState(false)
-  const list = info.catalogue.filter(
+  const list = cards.filter(
     (m) =>
       (!starred || favorites.includes(m.name)) &&
       (!only || m.assignable) &&
-      [m.name, m.category, m.note, ...Object.keys(m.properties), m.optical ? 'optics' : '']
+      [
+        m.name,
+        m.category,
+        m.note,
+        ...(m.aliases || []),
+        ...Object.keys(m.properties),
+        m.optical ? 'optics' : '',
+        m.assignable ? 'heat' : '',
+        m.assignable && 'sigma' in m.properties ? 'currents' : '',
+      ]
         .join(' ')
         .toLowerCase()
         .includes(q.toLowerCase()),
   )
   return (
-    <details className="library">
-      <summary>Browse material library · {info.catalogue.length} cards</summary>
+    <details
+      className="library"
+      onToggle={async (e) => {
+        if (!e.currentTarget.open || records.length) return
+        try {
+          const data = await import('./optical.json')
+          load(
+            data.default.map((r) => ({
+              ...r,
+              properties: Object.fromEntries(Object.entries(r.properties).map(([k, v]) => [k, String(v)])),
+              assignable: false,
+            })),
+          )
+        } catch {
+          report('Optical shelf unavailable. Check the installed build.')
+        }
+      }}
+    >
+      <summary>Browse material library · {cards.length} cards</summary>
       <input
         type="search"
         placeholder="Grade, family or property"
@@ -180,6 +211,31 @@ function Browser({ info, choose }: { info: Info; choose: (name: string) => void 
         <input type="checkbox" checked={starred} onChange={(e) => showFavorites(e.target.checked)} />{' '}
         Favorites on this device
       </label>
+      <details>
+        <summary>Preview personal optical library</summary>
+        <p>Choose optical_materials.json. Read only on this device until this editor closes.</p>
+        <input
+          aria-label="Personal optical JSON"
+          type="file"
+          accept=".json"
+          onChange={async (e) => {
+            const file = e.target.files?.[0]
+            if (!file) return
+            inspect(undefined)
+            preview([])
+            try {
+              preview(await personal(file))
+              report('')
+            } catch {
+              report('Expected a Studio optical JSON library, 1–500 entries, up to 2 MB.')
+            }
+          }}
+        />
+      </details>
+      {failure && <p role="alert">{failure}</p>}
+      <small>
+        {list.length} matches · {info.required.join(', ')} required for this route
+      </small>
       <div className="cards">
         {[...new Set(list.map((m) => m.category))].sort().map((group) => (
           <details key={group} open={!!q}>
@@ -197,37 +253,69 @@ function Browser({ info, choose }: { info: Info; choose: (name: string) => void 
       {!list.length && <p>No matching cards</p>}
       {item && list.some((c) => c.name === item.name) && (
         <section>
-          <button
-            aria-pressed={favorites.includes(item.name)}
-            onClick={() => {
-              const next = favorites.includes(item.name)
-                ? favorites.filter((name) => name !== item.name)
-                : [...favorites, item.name]
-              star(next)
-              try {
-                localStorage.setItem('studio.favoriteCards', JSON.stringify(next))
-              } catch {
-                /* session only */
-              }
-            }}
-          >
-            {favorites.includes(item.name) ? 'Remove favorite' : 'Add favorite'}
-          </button>
+          {item.category !== 'User materials' && (
+            <button
+              aria-pressed={favorites.includes(item.name)}
+              onClick={() => {
+                const next = favorites.includes(item.name)
+                  ? favorites.filter((name) => name !== item.name)
+                  : [...favorites, item.name]
+                star(next)
+                try {
+                  localStorage.setItem('studio.favoriteCards', JSON.stringify(next))
+                } catch {
+                  /* session only */
+                }
+              }}
+            >
+              {favorites.includes(item.name) ? 'Remove favorite' : 'Add favorite'}
+            </button>
+          )}
           <b>{item.name}</b>
-          <p>Studio built-in · {item.note}</p>
+          <p>
+            {item.path
+              ? 'RefractiveIndex.INFO · CC0 · e6d15e3 · '
+              : item.aliases
+                ? ''
+                : 'Studio built-in · '}
+            {item.note}
+          </p>
+          {item.conditions && <p>{item.conditions}</p>}
+          {item.metadata && item.metadata !== '{}' && <pre>{item.metadata}</pre>}
+          {item.path && (
+            <details>
+              <summary>Record and SHA-256</summary>
+              <pre>
+                {item.path} · {item.digest}
+              </pre>
+            </details>
+          )}
           <p>
             Required by this route ·{' '}
             {info.required.map((k) => (k in item.properties ? k : k + ' (missing)')).join(', ')}
           </p>
-          {Object.entries(item.properties).map(([k, v]) => (
-            <div className="inputRow" key={k}>
-              {k}
-              <span>{v}</span>
-            </div>
-          ))}
+          {Object.entries(item.properties).map(([k, v]) =>
+            item.aliases ? (
+              <details key={k}>
+                <summary>{k}</summary>
+                <pre>{v}</pre>
+              </details>
+            ) : (
+              <div className="inputRow" key={k}>
+                {k}
+                <span>{v}</span>
+              </div>
+            ),
+          )}
+          {item.dispersion && (
+            <details>
+              <summary>Native refractive index</summary>
+              <pre>{item.dispersion}</pre>
+            </details>
+          )}
           {item.optical && (
             <p>
-              {item.optical} {item.wavelength?.join('–')} nm
+              {item.optical} {item.wavelength && item.wavelength.join('–') + ' nm'}
             </p>
           )}
           {item.assignable ? (
