@@ -38,7 +38,7 @@ for (const reopen of [false, true]) {
   let browser, page, build
   try {
     browser = await chromium.launch({
-      headless: false,
+      headless: process.env.STUDIO_HEADLESS === '1',
       chromiumSandbox: true,
       args: ['--use-angle=swiftshader'],
     })
