@@ -5,7 +5,7 @@ from pathlib import Path
 
 import numpy as np
 
-from .contracts import digest, require
+from .contracts import NativeField, digest, require
 
 XYZ = ["x", "y", "z"]
 POINT = {"temperature": ("T", "K", []), "potential": ("V", "V", []),
@@ -16,6 +16,9 @@ POINT = {"temperature": ("T", "K", []), "potential": ("V", "V", []),
 
 def validate(record, array, count):
     alias, unit, components = POINT[record["name"]]
+    if record.get("layout") == "Elmer plane stress components":
+        require(record["name"] == "stress" and record["dimension"] == 2, "field-mismatch")
+        components = components[:4]
     shape = (count, len(components)) if components else (count,)
     require(record["association"] == "point" and record["unit"] == unit
             and record["components"] == components and record["alias"] == alias
@@ -29,11 +32,22 @@ def field_record(sol, name, component, frame=0):
     path = Path(sol.frames[frame].file)
     grid = pv.read(path)
     alias, unit, components = POINT[name]
-    require(name in grid.point_data and sol.describe(alias)[1] == unit, "field-mismatch")
-    array = np.asarray(grid.point_data[name])
-    record = dict(version=1, name=name, alias=alias, association="point", unit=unit,
+    require(sol.describe(alias)[1] == unit, "field-mismatch")
+    layout = "native"
+    if name == "stress" and name not in grid.point_data:
+        # ResultOutputSolve publishes separate arrays. Do not fabricate absent shear components.
+        if sol.sdim == 2:
+            components = components[:4]
+            layout = "Elmer plane stress components"
+        names = ["stress_"+component for component in components]
+        require(all(key in grid.point_data for key in names), "field-mismatch")
+        array = np.column_stack([grid.point_data[key] for key in names])
+    else:
+        require(name in grid.point_data, "field-mismatch")
+        array = np.asarray(grid.point_data[name])
+    record = dict(version=1, dimension=sol.sdim, layout=layout, name=name, alias=alias, association="point", unit=unit,
                   components=components, dtype="float64", hash=digest(array.astype("<f8").tobytes()),
                   component=component, regions=sorted(sol.topo.bulk), coordinates="Cartesian", frame=frame,
                   study=sol.kind, native=digest(path.read_bytes()), mesh=digest((path.parent.parent/"mesh.npz").read_bytes()))
     validate(record, array, len(sol.topo.nodes))
-    return record
+    return NativeField.model_validate(record).model_dump(exclude_none=True)

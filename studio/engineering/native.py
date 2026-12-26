@@ -9,8 +9,8 @@ import numpy as np
 from studio.core import geometry, meshing, project
 from studio.core.results import Topology
 
-from . import domain, evidence, jobs, science
-from .contracts import digest, require
+from . import domain, evidence, fields, jobs, science
+from .contracts import MeshTopology, decode, digest, require
 from .storage import transaction
 
 
@@ -24,7 +24,6 @@ def inputs(model, state):
 def mesh_row(db, run, key):
     row = jobs.get(db, run)
     require(row["op"] == "mesh" and row["status"] == "completed" and jobs.valid(row), "invalid-mesh")
-    from .contracts import decode
     require(decode(row["intent"]).get("mesh_key") == key, "stale-mesh")
     return row
 
@@ -82,7 +81,6 @@ def build(root, model, state, intent):
         require(geo.scale == topo.scale and geo.unit == topo.unit, "mesh-units")
         mesh = meshing.MeshResult(topo.sdim, topo.unit, topo.scale, topo.nodes, topo.bulk, topo.bnd, topo.quality,
                                   topo.point_nodes, geometry=geo, order=topo.order)
-        from .contracts import decode
         mesh.stats = decode(row["result"])["stats"]
     geo = mesh.geometry
     groups = {level: [entity(geo, state["ids"], level, i) for i in geo.numbers[level]]
@@ -93,14 +91,17 @@ def build(root, model, state, intent):
     return mesh
 
 
-def record(mesh, folder):
+def record(mesh, folder, intent):
     result, blob = evidence.mesh_record(mesh, folder)
+    result["asset"] = MeshTopology(version=1, component=intent["component"], inventory=intent["topology"],
+                                   native=digest(blob), frame="Cartesian", regions=sorted(mesh.bulk),
+                                   unit=mesh.unit, family="tetrahedron", order=mesh.order,
+                                   nodes=len(mesh.nodes), elements=mesh.stats["elements"]).model_dump(exclude_none=True)
     result.update(stats=mesh.stats, worst=validate(mesh), quality="Gmsh minSICN", index_base=0)
     return result, blob
 
 
 def measure(folder, model, mesh, intent, work):
-    from .fields import field_record
     from studio.core import builder
     sol, values = evidence.temperature(folder, model, mesh, [n.kind[8:] for n in builder.physics_nodes(model)])
     meta = sol.meta
@@ -117,9 +118,9 @@ def measure(folder, model, mesh, intent, work):
     blob = archive.read_bytes()
     source["artifact"] = digest(blob)
     status, criteria = evidence.convergence(meta, (path/"solver.log").read_text(errors="replace"))
-    fields = [field_record(sol, name, intent["component"]) for name in
+    descriptors = [fields.field_record(sol, name, intent["component"]) for name in
               (["temperature", "potential"] if "ec" in meta["physics"] else ["temperature"])]
-    return dict(source=source, values=data, mesh=evidence.mesh_metadata(mesh), fields=fields,
+    return dict(source=source, values=data, mesh=evidence.mesh_metadata(mesh), fields=descriptors,
                 execution="completed", returncode=meta["returncode"], convergence=status,
                 criteria=criteria, diagnostics=meta["diagnostics"], environment=meta["computational_environment"],
                 elapsed=meta["elapsed"], verification="not evaluated", physical_validation="unknown",

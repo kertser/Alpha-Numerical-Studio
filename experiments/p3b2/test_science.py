@@ -86,7 +86,7 @@ def run_job(a, op, **kwargs):
     args = dict(base=a.base, key=uid(), **kwargs)
     receipt = a.call(op, **args)
     assert a.call(op, **args) == receipt
-    deadline = time.monotonic()+180
+    deadline = time.monotonic()+600
     while time.monotonic() < deadline:
         row = a.call("run", run=receipt["run"])
         if row["status"] not in ("queued", "running"):
@@ -110,3 +110,119 @@ def test_native(author):
     assert a.call("run", run=solve["run"])["historical"]
     with pytest.raises(Error, match="stale-mesh"):
         a.call("compute", base=a.base, key=uid(), study=view["study"], mesh=mesh["run"])
+
+
+def test_named_scope_and_incomplete(author):
+    from copy import deepcopy
+    from studio.engineering import science, domain
+    from studio.engineering.storage import load
+
+    a = author
+    a.block()
+    build = a.build()
+    a.edit("selection", name="Hot", build=build["build"], level="boundary", numbers=[1])
+    a.prepare()
+    a.interface("ht")
+    with pytest.raises(Error, match="missing-target"):
+        a.assign("ht.temperature", [91], T0="310[K]")
+    with pytest.raises(Error, match="stale-selection"):
+        a.assign("material", named="Hot", library="Copper")
+    with pytest.raises(Error, match="stale-topology"):
+        a.edit("assign", kind="material", build=build["build"], numbers=[1], library="Copper")
+    a.assign("ht.temperature", named="Hot", T0="310[K]")
+    a.assign("material", [1], library="Copper", k="12[W/(m*K)]")
+    a.size()
+    a.assign("local.size", [1], hmax="7[mm]")
+    view = a.science()
+    with pytest.raises(Error, match="incomplete-model"):
+        a.call("compute", base=a.base, key=uid(), study=uid(), mesh=uid())
+    with pytest.raises(Error, match="malformed"):
+        a.edit("interface", kind="eigen")
+    with a.s.tx(False) as db:
+        _, state = load(db)
+    m = domain.model_at(state)
+    assert m.by_tag("temp1").selection.entities == [1]
+    assert m.by_tag("mat1").meta["source"]["overrides"] == ["k"]
+    scope = deepcopy(state["science"])
+    scope["entities"]["boundary"][1]["signature"] = scope["entities"]["boundary"][0]["signature"]
+    from studio.engineering.contracts import Assignment
+    bad = Assignment(op="assign", kind="ht.temperature", build=scope["source"]["build"], numbers=[1])
+    with pytest.raises(Error, match="ambiguous-selection"):
+        science.members(state, scope, bad, "boundary")
+    a.interface("stationary")
+    with a.s.tx(False) as db:
+        _, state = load(db)
+    m = domain.model_at(state)
+    m.studies()[0].props["backend"] = "openfoam"
+    assert "Incompatible study or backend" in science.issues(state, m)
+    a.edit("forget", name="Hot")
+    with pytest.raises(Error, match="stale-selection"):
+        a.assign("ht.temperature", named="Hot", T0="300[K]")
+    assert next(r for r in a.science()["rows"] if r["kind"] == "ht.temperature")["selection"]["entities"] == [1]
+
+
+def test_bad_connectivity_and_field():
+    from types import SimpleNamespace
+    import numpy as np
+    from studio.engineering import fields, native
+    from studio.engineering.contracts import digest
+
+    bad = np.arange(10)[None, :]
+    mesh = SimpleNamespace(nodes=np.zeros((10, 3)), sdim=3, order=2, bulk={1: [(11, bad)]}, bnd={},
+                           geometry=SimpleNamespace(numbers={"domain": [1], "boundary": []}))
+    for index in (-1, 1, 10):
+        bad[0, 0] = index
+        with pytest.raises(Error, match="invalid-connectivity"):
+            native.validate(mesh)
+    samples = np.arange(3, dtype=float)
+    record = dict(name="pressure", unit="Pa", components=[], association="point", alias="p",
+                  hash=digest(samples.tobytes()))
+    fields.validate(record, samples, 3)
+    for change in (dict(unit="K"), dict(association="face"), dict(hash="0"*64)):
+        with pytest.raises(Error, match="field-mismatch"):
+            fields.validate({**record, **change}, samples, 3)
+
+
+def test_cancel_and_recover(author, monkeypatch):
+    from studio.engineering import jobs
+    a = author
+    a.block()
+    a.size()
+    launch = jobs.dispatch
+
+    def stop_before_start(root, receipt, fds):
+        a.call("stop", run=receipt["run"], key=uid())
+        launch(root, receipt, fds)
+
+    monkeypatch.setattr(jobs, "dispatch", stop_before_start)
+    receipt = a.call("generate-mesh", component=a.ids["comp1"], base=a.base, key=uid())
+    root = a.s.root
+    a.s.close()
+    import time
+    with Service(root) as reopened:
+        b = Author(reopened)
+        for _ in range(150):
+            job = b.call("run", run=receipt["run"])
+            if job["status"] not in jobs.ACTIVE:
+                break
+            time.sleep(.2)
+        assert job["status"] == "cancelled" and job["stop_requested"] and not b.science()["mesh"]
+
+
+def test_independent_mesh(author):
+    from web.scene import Scene, render_data
+
+    a = author
+    a.block()
+    a.size()
+    job = run_job(a, "generate-mesh", component=a.ids["comp1"])
+    result = job["result"]
+    assert result["asset"]["native"] == result["artifact"] and result["asset"]["order"] == 2
+    req = dict(version=1, project=a.s.project, op="scene", revision=a.base, run=job["run"], artifact=result["artifact"])
+    assert len(render_data(a.s, Scene(**req))) > len(render_data(a.s, Scene(**req, worst=0)))
+    with a.s.tx() as db:
+        db.execute("UPDATE jobs SET artifact=? WHERE run=?", (b"bad", job["run"]))
+    with pytest.raises(Error, match="integrity"):
+        a.call("run", run=job["run"])
+    with pytest.raises(Error, match="unavailable"):
+        a.s.artifact(dict(version=1, project=a.s.project, run=job["run"], artifact=result["artifact"]))

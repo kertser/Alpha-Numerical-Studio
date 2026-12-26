@@ -666,3 +666,57 @@ class CadLibrary(Record):
     revision: Revision
     fields: list[CadField]
     kinds: list[CadKind]
+
+
+class Axes(Record):
+    """Optional identities absent from the single stationary frame."""
+    time_s: float | None = None
+    frequency_Hz: float | None = None
+    mode: int | None = None
+    phase: str | None = None
+    species: str | None = None
+
+
+class NativeField(Record):
+    """Metadata only. A declaration does not confer permission to solve or render."""
+    version: Literal[1]
+    name: str
+    alias: str
+    unit: str
+    association: Literal["point", "cell", "face", "integration-point", "particle"]
+    components: list[str]
+    dtype: Literal["float64", "complex128"]
+    dimension: Literal[2, 3]
+    layout: str
+    hash: Hash
+    component: Id
+    regions: list[int]
+    coordinates: str
+    frame: int
+    axes: Axes | None = None
+    study: str
+    native: Hash
+    mesh: Hash
+    transfer_from: Hash | None = None
+
+
+class MeshTopology(Record):
+    """Native topology references. The NPZ carries grouped Gmsh connectivity."""
+    version: Literal[1]
+    component: Id
+    inventory: Hash
+    native: Hash
+    frame: str
+    regions: list[int]
+    unit: str
+    family: Literal["tetrahedron", "polyhedron"]
+    order: int
+    nodes: int
+    elements: int
+    # Future face-based adapters retain original orientation and region-local addressing.
+    faces: Hash | None = None
+    owner: Hash | None = None
+    neighbour: Hash | None = None
+    edges: Hash | None = None
+    previous_mesh: Hash | None = None
+    time_s: float | None = None

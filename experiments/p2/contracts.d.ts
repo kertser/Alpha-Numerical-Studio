@@ -6,7 +6,17 @@
  */
 
 export type Engineering =
-  Command | Artifact1 | Event | Evidence | CadSnapshot | CadBuild | CadLibrary | CadEvaluation | CadActivity;
+  | Command
+  | Artifact1
+  | Event
+  | Evidence
+  | CadSnapshot
+  | CadBuild
+  | CadLibrary
+  | CadEvaluation
+  | CadActivity
+  | NativeField
+  | MeshTopology;
 export type Command =
   | History
   | Snapshot
@@ -478,6 +488,46 @@ export type Attempt4 = string;
 export type Node18 = string | null;
 export type Revision10 = number;
 export type Stage = "starting" | "feature" | "import" | "topology" | "tessellation" | "validation" | "encoding";
+export type Alias = string;
+export type Association2 = "point" | "cell" | "face" | "integration-point" | "particle";
+export type FrequencyHz = number | null;
+export type Mode1 = number | null;
+export type Phase = string | null;
+export type Species = string | null;
+export type TimeS = number | null;
+export type Component6 = string;
+export type Components1 = string[];
+export type Coordinates = string;
+export type Dimension4 = 2 | 3;
+export type Dtype1 = "float64" | "complex128";
+export type Frame2 = number;
+export type Hash1 = string;
+export type Layout = string;
+export type Mesh2 = string;
+export type Name5 = string;
+export type Native = string;
+export type Regions = number[];
+export type Study4 = string;
+export type TransferFrom = string | null;
+export type Unit7 = string;
+export type Version27 = 1;
+export type Component7 = string;
+export type Edges = string | null;
+export type Elements = number;
+export type Faces = string | null;
+export type Family = "tetrahedron" | "polyhedron";
+export type Frame3 = string;
+export type Inventory = string;
+export type Native1 = string;
+export type Neighbour = string | null;
+export type Nodes2 = number;
+export type Order = number;
+export type Owner1 = string | null;
+export type PreviousMesh = string | null;
+export type Regions1 = number[];
+export type TimeS1 = number | null;
+export type Unit8 = string;
+export type Version28 = 1;
 
 export interface History {
   op: Op;
@@ -1145,4 +1195,60 @@ export interface CadActivity {
   node?: Node18;
   revision: Revision10;
   stage: Stage;
+}
+/**
+ * Metadata only. A declaration does not confer permission to solve or render.
+ */
+export interface NativeField {
+  alias: Alias;
+  association: Association2;
+  axes?: Axes | null;
+  component: Component6;
+  components: Components1;
+  coordinates: Coordinates;
+  dimension: Dimension4;
+  dtype: Dtype1;
+  frame: Frame2;
+  hash: Hash1;
+  layout: Layout;
+  mesh: Mesh2;
+  name: Name5;
+  native: Native;
+  regions: Regions;
+  study: Study4;
+  transfer_from?: TransferFrom;
+  unit: Unit7;
+  version: Version27;
+}
+/**
+ * Optional identities absent from the single stationary frame.
+ */
+export interface Axes {
+  frequency_Hz?: FrequencyHz;
+  mode?: Mode1;
+  phase?: Phase;
+  species?: Species;
+  time_s?: TimeS;
+}
+/**
+ * Native topology references. The NPZ carries grouped Gmsh connectivity.
+ */
+export interface MeshTopology {
+  component: Component7;
+  edges?: Edges;
+  elements: Elements;
+  faces?: Faces;
+  family: Family;
+  frame: Frame3;
+  inventory: Inventory;
+  native: Native1;
+  neighbour?: Neighbour;
+  nodes: Nodes2;
+  order: Order;
+  owner?: Owner1;
+  previous_mesh?: PreviousMesh;
+  regions: Regions1;
+  time_s?: TimeS1;
+  unit: Unit8;
+  version: Version28;
 }

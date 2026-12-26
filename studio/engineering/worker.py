@@ -158,7 +158,7 @@ def perform(root, run, fds):
             raise Error("monitor-lost")
         require(digest(model.to_dict()) == digest(state["model"]), "input-mismatch")
         if intent["op"] == "mesh":
-            result, blob = (native.record if prepared else evidence.mesh_record)(mesh, folder)
+            result, blob = native.record(mesh, folder, intent) if prepared else evidence.mesh_record(mesh, folder)
         else:
             progress["phase"] = phase = "solving"
             def observe(kind, payload):
@@ -180,6 +180,8 @@ def perform(root, run, fds):
                 solution = exc.folder
             progress["phase"] = phase = "evaluating"
             result, blob = (native.measure if prepared else evidence.measure)(solution, model, mesh, intent, folder)
+        if prepared:
+            require(intent["implementation"] == jobs.implementation(), "runtime-changed")
         if finish():
             publish(root, intent, result, blob)
     except Exception as exc:

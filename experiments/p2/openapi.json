@@ -135,6 +135,74 @@
         "title": "Assignment",
         "type": "object"
       },
+      "Axes": {
+        "additionalProperties": false,
+        "description": "Optional identities absent from the single stationary frame.",
+        "properties": {
+          "frequency_Hz": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Frequency Hz"
+          },
+          "mode": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Mode"
+          },
+          "phase": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Phase"
+          },
+          "species": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Species"
+          },
+          "time_s": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Time S"
+          }
+        },
+        "title": "Axes",
+        "type": "object"
+      },
       "BuildActivity": {
         "additionalProperties": false,
         "properties": {
@@ -2635,6 +2703,159 @@
         "title": "MeshAsset",
         "type": "object"
       },
+      "MeshTopology": {
+        "additionalProperties": false,
+        "description": "Native topology references. The NPZ carries grouped Gmsh connectivity.",
+        "properties": {
+          "component": {
+            "pattern": "^[a-f0-9]{32}$",
+            "title": "Component",
+            "type": "string"
+          },
+          "edges": {
+            "anyOf": [
+              {
+                "pattern": "^[a-f0-9]{64}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Edges"
+          },
+          "elements": {
+            "title": "Elements",
+            "type": "integer"
+          },
+          "faces": {
+            "anyOf": [
+              {
+                "pattern": "^[a-f0-9]{64}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Faces"
+          },
+          "family": {
+            "enum": [
+              "tetrahedron",
+              "polyhedron"
+            ],
+            "title": "Family",
+            "type": "string"
+          },
+          "frame": {
+            "title": "Frame",
+            "type": "string"
+          },
+          "inventory": {
+            "pattern": "^[a-f0-9]{64}$",
+            "title": "Inventory",
+            "type": "string"
+          },
+          "native": {
+            "pattern": "^[a-f0-9]{64}$",
+            "title": "Native",
+            "type": "string"
+          },
+          "neighbour": {
+            "anyOf": [
+              {
+                "pattern": "^[a-f0-9]{64}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Neighbour"
+          },
+          "nodes": {
+            "title": "Nodes",
+            "type": "integer"
+          },
+          "order": {
+            "title": "Order",
+            "type": "integer"
+          },
+          "owner": {
+            "anyOf": [
+              {
+                "pattern": "^[a-f0-9]{64}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Owner"
+          },
+          "previous_mesh": {
+            "anyOf": [
+              {
+                "pattern": "^[a-f0-9]{64}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Previous Mesh"
+          },
+          "regions": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Regions",
+            "type": "array"
+          },
+          "time_s": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Time S"
+          },
+          "unit": {
+            "title": "Unit",
+            "type": "string"
+          },
+          "version": {
+            "const": 1,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version",
+          "component",
+          "inventory",
+          "native",
+          "frame",
+          "regions",
+          "unit",
+          "family",
+          "order",
+          "nodes",
+          "elements"
+        ],
+        "title": "MeshTopology",
+        "type": "object"
+      },
       "ModelCommit": {
         "additionalProperties": false,
         "properties": {
@@ -2925,6 +3146,151 @@
           "numbers"
         ],
         "title": "NamedSelection",
+        "type": "object"
+      },
+      "NativeField": {
+        "additionalProperties": false,
+        "description": "Metadata only. A declaration does not confer permission to solve or render.",
+        "properties": {
+          "alias": {
+            "title": "Alias",
+            "type": "string"
+          },
+          "association": {
+            "enum": [
+              "point",
+              "cell",
+              "face",
+              "integration-point",
+              "particle"
+            ],
+            "title": "Association",
+            "type": "string"
+          },
+          "axes": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Axes"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "component": {
+            "pattern": "^[a-f0-9]{32}$",
+            "title": "Component",
+            "type": "string"
+          },
+          "components": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Components",
+            "type": "array"
+          },
+          "coordinates": {
+            "title": "Coordinates",
+            "type": "string"
+          },
+          "dimension": {
+            "enum": [
+              2,
+              3
+            ],
+            "title": "Dimension",
+            "type": "integer"
+          },
+          "dtype": {
+            "enum": [
+              "float64",
+              "complex128"
+            ],
+            "title": "Dtype",
+            "type": "string"
+          },
+          "frame": {
+            "title": "Frame",
+            "type": "integer"
+          },
+          "hash": {
+            "pattern": "^[a-f0-9]{64}$",
+            "title": "Hash",
+            "type": "string"
+          },
+          "layout": {
+            "title": "Layout",
+            "type": "string"
+          },
+          "mesh": {
+            "pattern": "^[a-f0-9]{64}$",
+            "title": "Mesh",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "native": {
+            "pattern": "^[a-f0-9]{64}$",
+            "title": "Native",
+            "type": "string"
+          },
+          "regions": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Regions",
+            "type": "array"
+          },
+          "study": {
+            "title": "Study",
+            "type": "string"
+          },
+          "transfer_from": {
+            "anyOf": [
+              {
+                "pattern": "^[a-f0-9]{64}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Transfer From"
+          },
+          "unit": {
+            "title": "Unit",
+            "type": "string"
+          },
+          "version": {
+            "const": 1,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version",
+          "name",
+          "alias",
+          "unit",
+          "association",
+          "components",
+          "dtype",
+          "dimension",
+          "layout",
+          "hash",
+          "component",
+          "regions",
+          "coordinates",
+          "frame",
+          "study",
+          "native",
+          "mesh"
+        ],
+        "title": "NativeField",
         "type": "object"
       },
       "Parameter": {
