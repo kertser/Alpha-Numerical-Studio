@@ -190,6 +190,7 @@ jobs:
           python -m pytest -q experiments/p3b2 --junitxml=science.xml
           mkdir -p -m 700 local-data/replay
           python -m experiments.p3b2.qualify local-data/heat heat
+          python -m experiments.p3b2.recheck local-data/heat > local-data/replay/heat-review.json
           cp local-data/heat/qualification.json local-data/replay/heat.json
           python -m experiments.p3b2.fixtures local-data/fields
           cp local-data/fields/*.json local-data/replay/
