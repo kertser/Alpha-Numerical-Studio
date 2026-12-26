@@ -34,6 +34,175 @@
         "title": "Artifact",
         "type": "object"
       },
+      "Assignment": {
+        "additionalProperties": false,
+        "properties": {
+          "build": {
+            "pattern": "^[a-f0-9]{64}$",
+            "title": "Build",
+            "type": "string"
+          },
+          "fields": {
+            "default": {},
+            "patternProperties": {
+              "^[a-zA-Z0-9_.-]{1,64}$": {
+                "maxLength": 160,
+                "type": "string"
+              }
+            },
+            "title": "Fields",
+            "type": "object"
+          },
+          "kind": {
+            "enum": [
+              "material",
+              "ht.temperature",
+              "ht.heatflux",
+              "ec.pot",
+              "ec.ground",
+              "ht.init",
+              "ec.init",
+              "mesh.size",
+              "local.size"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "library": {
+            "anyOf": [
+              {
+                "maxLength": 80,
+                "minLength": 1,
+                "pattern": "^[^\\x00-\\x1f/\\\\]+$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Library"
+          },
+          "named": {
+            "anyOf": [
+              {
+                "maxLength": 80,
+                "minLength": 1,
+                "pattern": "^[^\\x00-\\x1f/\\\\]+$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Named"
+          },
+          "node": {
+            "anyOf": [
+              {
+                "pattern": "^[a-f0-9]{32}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Node"
+          },
+          "numbers": {
+            "default": [],
+            "items": {
+              "exclusiveMinimum": 0,
+              "type": "integer"
+            },
+            "maxItems": 512,
+            "title": "Numbers",
+            "type": "array"
+          },
+          "op": {
+            "const": "assign",
+            "title": "Op",
+            "type": "string"
+          }
+        },
+        "required": [
+          "op",
+          "kind",
+          "build"
+        ],
+        "title": "Assignment",
+        "type": "object"
+      },
+      "Axes": {
+        "additionalProperties": false,
+        "description": "Optional identities absent from the single stationary frame.",
+        "properties": {
+          "frequency_Hz": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Frequency Hz"
+          },
+          "mode": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Mode"
+          },
+          "phase": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Phase"
+          },
+          "species": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Species"
+          },
+          "time_s": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Time S"
+          }
+        },
+        "title": "Axes",
+        "type": "object"
+      },
       "BuildActivity": {
         "additionalProperties": false,
         "properties": {
@@ -1323,12 +1492,15 @@
             "cad-evaluate": "#/components/schemas/CadEvaluate",
             "cancel-build": "#/components/schemas/CancelBuild",
             "commit": "#/components/schemas/Commit",
+            "compute": "#/components/schemas/Compute",
             "construct": "#/components/schemas/Construct",
             "describe": "#/components/schemas/Describe",
+            "display-value": "#/components/schemas/DisplayValue",
             "draft": "#/components/schemas/Preview",
             "evaluate": "#/components/schemas/Evaluate",
             "events": "#/components/schemas/Events",
             "evidence": "#/components/schemas/Query",
+            "generate-mesh": "#/components/schemas/MeshAsset",
             "geometry": "#/components/schemas/Read",
             "library": "#/components/schemas/Library",
             "mesh": "#/components/schemas/Submit",
@@ -1340,6 +1512,8 @@
             "reject": "#/components/schemas/Decide",
             "revision": "#/components/schemas/History",
             "run": "#/components/schemas/Query",
+            "sample": "#/components/schemas/SampleFunction",
+            "science": "#/components/schemas/Science",
             "snapshot": "#/components/schemas/Snapshot",
             "solve": "#/components/schemas/Submit",
             "stop": "#/components/schemas/Stop",
@@ -1411,6 +1585,21 @@
           },
           {
             "$ref": "#/components/schemas/Upload"
+          },
+          {
+            "$ref": "#/components/schemas/Science"
+          },
+          {
+            "$ref": "#/components/schemas/SampleFunction"
+          },
+          {
+            "$ref": "#/components/schemas/MeshAsset"
+          },
+          {
+            "$ref": "#/components/schemas/Compute"
+          },
+          {
+            "$ref": "#/components/schemas/DisplayValue"
           }
         ],
         "title": "Command"
@@ -1515,6 +1704,58 @@
           "dimension"
         ],
         "title": "Component",
+        "type": "object"
+      },
+      "Compute": {
+        "additionalProperties": false,
+        "properties": {
+          "base": {
+            "maximum": 9007199254740991,
+            "minimum": 1,
+            "title": "Base",
+            "type": "integer"
+          },
+          "key": {
+            "pattern": "^[a-zA-Z0-9_.-]{1,64}$",
+            "title": "Key",
+            "type": "string"
+          },
+          "mesh": {
+            "pattern": "^[a-f0-9]{32}$",
+            "title": "Mesh",
+            "type": "string"
+          },
+          "op": {
+            "const": "compute",
+            "title": "Op",
+            "type": "string"
+          },
+          "project": {
+            "pattern": "^[a-f0-9]{32}$",
+            "title": "Project",
+            "type": "string"
+          },
+          "study": {
+            "pattern": "^[a-f0-9]{32}$",
+            "title": "Study",
+            "type": "string"
+          },
+          "version": {
+            "const": 1,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version",
+          "project",
+          "base",
+          "key",
+          "op",
+          "study",
+          "mesh"
+        ],
+        "title": "Compute",
         "type": "object"
       },
       "Configure": {
@@ -1705,6 +1946,65 @@
         "title": "Decide",
         "type": "object"
       },
+      "Definition": {
+        "additionalProperties": false,
+        "properties": {
+          "expression": {
+            "default": "",
+            "maxLength": 160,
+            "title": "Expression",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "variables",
+              "func.analytic",
+              "func.interp"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "name": {
+            "pattern": "^[A-Za-z][A-Za-z0-9_]{0,31}$",
+            "title": "Name",
+            "type": "string"
+          },
+          "node": {
+            "anyOf": [
+              {
+                "pattern": "^[a-f0-9]{32}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Node"
+          },
+          "op": {
+            "const": "define",
+            "title": "Op",
+            "type": "string"
+          },
+          "table": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/Sample"
+            },
+            "maxItems": 64,
+            "title": "Table",
+            "type": "array"
+          }
+        },
+        "required": [
+          "op",
+          "kind",
+          "name"
+        ],
+        "title": "Definition",
+        "type": "object"
+      },
       "DeleteFeatures": {
         "additionalProperties": false,
         "properties": {
@@ -1769,6 +2069,58 @@
           "node"
         ],
         "title": "Describe",
+        "type": "object"
+      },
+      "DisplayValue": {
+        "additionalProperties": false,
+        "properties": {
+          "base": {
+            "maximum": 9007199254740991,
+            "minimum": 1,
+            "title": "Base",
+            "type": "integer"
+          },
+          "expression": {
+            "maxLength": 160,
+            "title": "Expression",
+            "type": "string"
+          },
+          "op": {
+            "const": "display-value",
+            "title": "Op",
+            "type": "string"
+          },
+          "project": {
+            "pattern": "^[a-f0-9]{32}$",
+            "title": "Project",
+            "type": "string"
+          },
+          "source_unit": {
+            "pattern": "^[a-zA-Z0-9_.-]{1,64}$",
+            "title": "Source Unit",
+            "type": "string"
+          },
+          "target_unit": {
+            "pattern": "^[a-zA-Z0-9_.-]{1,64}$",
+            "title": "Target Unit",
+            "type": "string"
+          },
+          "version": {
+            "const": 1,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version",
+          "project",
+          "base",
+          "op",
+          "expression",
+          "source_unit",
+          "target_unit"
+        ],
+        "title": "DisplayValue",
         "type": "object"
       },
       "Entity": {
@@ -2244,6 +2596,32 @@
         "title": "Insert",
         "type": "object"
       },
+      "Interface": {
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "enum": [
+              "ht",
+              "ec",
+              "mp.jh",
+              "stationary"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "op": {
+            "const": "interface",
+            "title": "Op",
+            "type": "string"
+          }
+        },
+        "required": [
+          "op",
+          "kind"
+        ],
+        "title": "Interface",
+        "type": "object"
+      },
       "Library": {
         "additionalProperties": false,
         "properties": {
@@ -2335,6 +2713,205 @@
         "title": "Lineage",
         "type": "object"
       },
+      "MeshAsset": {
+        "additionalProperties": false,
+        "properties": {
+          "base": {
+            "maximum": 9007199254740991,
+            "minimum": 1,
+            "title": "Base",
+            "type": "integer"
+          },
+          "component": {
+            "pattern": "^[a-f0-9]{32}$",
+            "title": "Component",
+            "type": "string"
+          },
+          "key": {
+            "pattern": "^[a-zA-Z0-9_.-]{1,64}$",
+            "title": "Key",
+            "type": "string"
+          },
+          "op": {
+            "const": "generate-mesh",
+            "title": "Op",
+            "type": "string"
+          },
+          "project": {
+            "pattern": "^[a-f0-9]{32}$",
+            "title": "Project",
+            "type": "string"
+          },
+          "version": {
+            "const": 1,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version",
+          "project",
+          "base",
+          "key",
+          "op",
+          "component"
+        ],
+        "title": "MeshAsset",
+        "type": "object"
+      },
+      "MeshTopology": {
+        "additionalProperties": false,
+        "description": "Native topology references. The NPZ carries grouped Gmsh connectivity.",
+        "properties": {
+          "component": {
+            "pattern": "^[a-f0-9]{32}$",
+            "title": "Component",
+            "type": "string"
+          },
+          "edges": {
+            "anyOf": [
+              {
+                "pattern": "^[a-f0-9]{64}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Edges"
+          },
+          "elements": {
+            "title": "Elements",
+            "type": "integer"
+          },
+          "faces": {
+            "anyOf": [
+              {
+                "pattern": "^[a-f0-9]{64}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Faces"
+          },
+          "family": {
+            "enum": [
+              "tetrahedron",
+              "polyhedron"
+            ],
+            "title": "Family",
+            "type": "string"
+          },
+          "frame": {
+            "title": "Frame",
+            "type": "string"
+          },
+          "inventory": {
+            "pattern": "^[a-f0-9]{64}$",
+            "title": "Inventory",
+            "type": "string"
+          },
+          "native": {
+            "pattern": "^[a-f0-9]{64}$",
+            "title": "Native",
+            "type": "string"
+          },
+          "neighbour": {
+            "anyOf": [
+              {
+                "pattern": "^[a-f0-9]{64}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Neighbour"
+          },
+          "nodes": {
+            "title": "Nodes",
+            "type": "integer"
+          },
+          "order": {
+            "title": "Order",
+            "type": "integer"
+          },
+          "owner": {
+            "anyOf": [
+              {
+                "pattern": "^[a-f0-9]{64}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Owner"
+          },
+          "previous_mesh": {
+            "anyOf": [
+              {
+                "pattern": "^[a-f0-9]{64}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Previous Mesh"
+          },
+          "regions": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Regions",
+            "type": "array"
+          },
+          "time_s": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Time S"
+          },
+          "unit": {
+            "title": "Unit",
+            "type": "string"
+          },
+          "version": {
+            "const": 1,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version",
+          "component",
+          "inventory",
+          "native",
+          "frame",
+          "regions",
+          "unit",
+          "family",
+          "order",
+          "nodes",
+          "elements"
+        ],
+        "title": "MeshTopology",
+        "type": "object"
+      },
       "ModelCommit": {
         "additionalProperties": false,
         "properties": {
@@ -2347,8 +2924,10 @@
           "change": {
             "discriminator": {
               "mapping": {
+                "assign": "#/components/schemas/Assignment",
                 "component": "#/components/schemas/Component",
                 "configure": "#/components/schemas/Configure",
+                "define": "#/components/schemas/Definition",
                 "delete": "#/components/schemas/Sequence",
                 "delete-features": "#/components/schemas/DeleteFeatures",
                 "disable": "#/components/schemas/Sequence",
@@ -2357,12 +2936,16 @@
                 "enable": "#/components/schemas/Sequence",
                 "forget": "#/components/schemas/ForgetSelection",
                 "insert": "#/components/schemas/Insert",
+                "interface": "#/components/schemas/Interface",
                 "later": "#/components/schemas/Sequence",
                 "parameters": "#/components/schemas/Parameters",
+                "prepare": "#/components/schemas/Prepare",
+                "remove-input": "#/components/schemas/RemoveInput",
                 "rename": "#/components/schemas/Rename",
                 "reorder": "#/components/schemas/Reorder",
                 "selection": "#/components/schemas/NamedSelection",
-                "transfer": "#/components/schemas/Transfer"
+                "transfer": "#/components/schemas/Transfer",
+                "wizard": "#/components/schemas/Wizard"
               },
               "propertyName": "op"
             },
@@ -2399,6 +2982,24 @@
               },
               {
                 "$ref": "#/components/schemas/ForgetSelection"
+              },
+              {
+                "$ref": "#/components/schemas/Prepare"
+              },
+              {
+                "$ref": "#/components/schemas/Interface"
+              },
+              {
+                "$ref": "#/components/schemas/Assignment"
+              },
+              {
+                "$ref": "#/components/schemas/RemoveInput"
+              },
+              {
+                "$ref": "#/components/schemas/Definition"
+              },
+              {
+                "$ref": "#/components/schemas/Wizard"
               }
             ],
             "title": "Change"
@@ -2453,8 +3054,10 @@
           "change": {
             "discriminator": {
               "mapping": {
+                "assign": "#/components/schemas/Assignment",
                 "component": "#/components/schemas/Component",
                 "configure": "#/components/schemas/Configure",
+                "define": "#/components/schemas/Definition",
                 "delete": "#/components/schemas/Sequence",
                 "delete-features": "#/components/schemas/DeleteFeatures",
                 "disable": "#/components/schemas/Sequence",
@@ -2463,12 +3066,16 @@
                 "enable": "#/components/schemas/Sequence",
                 "forget": "#/components/schemas/ForgetSelection",
                 "insert": "#/components/schemas/Insert",
+                "interface": "#/components/schemas/Interface",
                 "later": "#/components/schemas/Sequence",
                 "parameters": "#/components/schemas/Parameters",
+                "prepare": "#/components/schemas/Prepare",
+                "remove-input": "#/components/schemas/RemoveInput",
                 "rename": "#/components/schemas/Rename",
                 "reorder": "#/components/schemas/Reorder",
                 "selection": "#/components/schemas/NamedSelection",
-                "transfer": "#/components/schemas/Transfer"
+                "transfer": "#/components/schemas/Transfer",
+                "wizard": "#/components/schemas/Wizard"
               },
               "propertyName": "op"
             },
@@ -2505,6 +3112,24 @@
               },
               {
                 "$ref": "#/components/schemas/ForgetSelection"
+              },
+              {
+                "$ref": "#/components/schemas/Prepare"
+              },
+              {
+                "$ref": "#/components/schemas/Interface"
+              },
+              {
+                "$ref": "#/components/schemas/Assignment"
+              },
+              {
+                "$ref": "#/components/schemas/RemoveInput"
+              },
+              {
+                "$ref": "#/components/schemas/Definition"
+              },
+              {
+                "$ref": "#/components/schemas/Wizard"
               }
             ],
             "title": "Change"
@@ -2587,6 +3212,151 @@
         "title": "NamedSelection",
         "type": "object"
       },
+      "NativeField": {
+        "additionalProperties": false,
+        "description": "Metadata only. A declaration does not confer permission to solve or render.",
+        "properties": {
+          "alias": {
+            "title": "Alias",
+            "type": "string"
+          },
+          "association": {
+            "enum": [
+              "point",
+              "cell",
+              "face",
+              "integration-point",
+              "particle"
+            ],
+            "title": "Association",
+            "type": "string"
+          },
+          "axes": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Axes"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "component": {
+            "pattern": "^[a-f0-9]{32}$",
+            "title": "Component",
+            "type": "string"
+          },
+          "components": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Components",
+            "type": "array"
+          },
+          "coordinates": {
+            "title": "Coordinates",
+            "type": "string"
+          },
+          "dimension": {
+            "enum": [
+              2,
+              3
+            ],
+            "title": "Dimension",
+            "type": "integer"
+          },
+          "dtype": {
+            "enum": [
+              "float64",
+              "complex128"
+            ],
+            "title": "Dtype",
+            "type": "string"
+          },
+          "frame": {
+            "title": "Frame",
+            "type": "integer"
+          },
+          "hash": {
+            "pattern": "^[a-f0-9]{64}$",
+            "title": "Hash",
+            "type": "string"
+          },
+          "layout": {
+            "title": "Layout",
+            "type": "string"
+          },
+          "mesh": {
+            "pattern": "^[a-f0-9]{64}$",
+            "title": "Mesh",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "native": {
+            "pattern": "^[a-f0-9]{64}$",
+            "title": "Native",
+            "type": "string"
+          },
+          "regions": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Regions",
+            "type": "array"
+          },
+          "study": {
+            "title": "Study",
+            "type": "string"
+          },
+          "transfer_from": {
+            "anyOf": [
+              {
+                "pattern": "^[a-f0-9]{64}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Transfer From"
+          },
+          "unit": {
+            "title": "Unit",
+            "type": "string"
+          },
+          "version": {
+            "const": 1,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version",
+          "name",
+          "alias",
+          "unit",
+          "association",
+          "components",
+          "dtype",
+          "dimension",
+          "layout",
+          "hash",
+          "component",
+          "regions",
+          "coordinates",
+          "frame",
+          "study",
+          "native",
+          "mesh"
+        ],
+        "title": "NativeField",
+        "type": "object"
+      },
       "Parameter": {
         "additionalProperties": false,
         "properties": {
@@ -2637,6 +3407,27 @@
           "rows"
         ],
         "title": "Parameters",
+        "type": "object"
+      },
+      "Prepare": {
+        "additionalProperties": false,
+        "properties": {
+          "build": {
+            "pattern": "^[a-f0-9]{64}$",
+            "title": "Build",
+            "type": "string"
+          },
+          "op": {
+            "const": "prepare",
+            "title": "Op",
+            "type": "string"
+          }
+        },
+        "required": [
+          "op",
+          "build"
+        ],
+        "title": "Prepare",
         "type": "object"
       },
       "Preview": {
@@ -2847,6 +3638,27 @@
         "title": "Read",
         "type": "object"
       },
+      "RemoveInput": {
+        "additionalProperties": false,
+        "properties": {
+          "node": {
+            "pattern": "^[a-f0-9]{32}$",
+            "title": "Node",
+            "type": "string"
+          },
+          "op": {
+            "const": "remove-input",
+            "title": "Op",
+            "type": "string"
+          }
+        },
+        "required": [
+          "op",
+          "node"
+        ],
+        "title": "RemoveInput",
+        "type": "object"
+      },
       "Rename": {
         "additionalProperties": false,
         "properties": {
@@ -2987,6 +3799,120 @@
           "units"
         ],
         "title": "ReportBlock",
+        "type": "object"
+      },
+      "Sample": {
+        "additionalProperties": false,
+        "properties": {
+          "x": {
+            "maxLength": 160,
+            "title": "X",
+            "type": "string"
+          },
+          "y": {
+            "maxLength": 160,
+            "title": "Y",
+            "type": "string"
+          }
+        },
+        "required": [
+          "x",
+          "y"
+        ],
+        "title": "Sample",
+        "type": "object"
+      },
+      "SampleFunction": {
+        "additionalProperties": false,
+        "properties": {
+          "base": {
+            "maximum": 9007199254740991,
+            "minimum": 1,
+            "title": "Base",
+            "type": "integer"
+          },
+          "count": {
+            "maximum": 128,
+            "minimum": 2,
+            "title": "Count",
+            "type": "integer"
+          },
+          "end": {
+            "maxLength": 160,
+            "title": "End",
+            "type": "string"
+          },
+          "node": {
+            "pattern": "^[a-f0-9]{32}$",
+            "title": "Node",
+            "type": "string"
+          },
+          "op": {
+            "const": "sample",
+            "title": "Op",
+            "type": "string"
+          },
+          "project": {
+            "pattern": "^[a-f0-9]{32}$",
+            "title": "Project",
+            "type": "string"
+          },
+          "start": {
+            "maxLength": 160,
+            "title": "Start",
+            "type": "string"
+          },
+          "version": {
+            "const": 1,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version",
+          "project",
+          "base",
+          "op",
+          "node",
+          "start",
+          "end",
+          "count"
+        ],
+        "title": "SampleFunction",
+        "type": "object"
+      },
+      "Science": {
+        "additionalProperties": false,
+        "properties": {
+          "base": {
+            "maximum": 9007199254740991,
+            "minimum": 1,
+            "title": "Base",
+            "type": "integer"
+          },
+          "op": {
+            "const": "science",
+            "title": "Op",
+            "type": "string"
+          },
+          "project": {
+            "pattern": "^[a-f0-9]{32}$",
+            "title": "Project",
+            "type": "string"
+          },
+          "version": {
+            "const": 1,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version",
+          "project",
+          "base",
+          "op"
+        ],
+        "title": "Science",
         "type": "object"
       },
       "Sequence": {
@@ -3481,6 +4407,41 @@
           "minimum"
         ],
         "title": "Values",
+        "type": "object"
+      },
+      "Wizard": {
+        "additionalProperties": false,
+        "properties": {
+          "build": {
+            "pattern": "^[a-f0-9]{64}$",
+            "title": "Build",
+            "type": "string"
+          },
+          "op": {
+            "const": "wizard",
+            "title": "Op",
+            "type": "string"
+          },
+          "physics": {
+            "enum": [
+              "heat",
+              "joule"
+            ],
+            "title": "Physics",
+            "type": "string"
+          },
+          "stationary": {
+            "title": "Stationary",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "op",
+          "build",
+          "physics",
+          "stationary"
+        ],
+        "title": "Wizard",
         "type": "object"
       }
     },

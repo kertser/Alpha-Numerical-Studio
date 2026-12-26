@@ -266,8 +266,86 @@ class ForgetSelection(Record):
     name: Label
 
 
+class Prepare(Record):
+    op: Literal["prepare"]
+    build: Hash
+
+
+class Wizard(Record):
+    op: Literal["wizard"]
+    build: Hash
+    physics: Literal["heat", "joule"]
+    stationary: bool
+
+
+class DisplayValue(Base):
+    op: Literal["display-value"]
+    expression: Expression
+    source_unit: Key
+    target_unit: Key
+
+
+class Interface(Record):
+    op: Literal["interface"]
+    kind: Literal["ht", "ec", "mp.jh", "stationary"]
+
+
+class Assignment(Record):
+    op: Literal["assign"]
+    kind: Literal["material", "ht.temperature", "ht.heatflux", "ec.pot", "ec.ground",
+                  "ht.init", "ec.init", "mesh.size", "local.size"]
+    node: Id | None = None
+    build: Hash
+    numbers: Annotated[list[Annotated[int, Field(gt=0)]], Field(max_length=512)] = []
+    named: Label | None = None
+    library: Label | None = None
+    fields: dict[Key, Expression] = {}
+
+
+class RemoveInput(Record):
+    op: Literal["remove-input"]
+    node: Id
+
+
+class Sample(Record):
+    x: Expression
+    y: Expression
+
+
+class Definition(Record):
+    op: Literal["define"]
+    kind: Literal["variables", "func.analytic", "func.interp"]
+    name: Annotated[str, Field(pattern=r"^[A-Za-z][A-Za-z0-9_]{0,31}$")]
+    expression: Expression = ""
+    table: Annotated[list[Sample], Field(max_length=64)] = []
+    node: Id | None = None
+
+
+class Science(Base):
+    op: Literal["science"]
+
+
+class SampleFunction(Base):
+    op: Literal["sample"]
+    node: Id
+    start: Expression
+    end: Expression
+    count: Annotated[int, Field(ge=2, le=128)]
+
+
+class MeshAsset(Write):
+    op: Literal["generate-mesh"]
+    component: Id
+
+
+class Compute(Write):
+    op: Literal["compute"]
+    study: Id
+    mesh: Id
+
+
 CadChange = Annotated[Union[Parameters, Component, Rename, Sequence, DeleteFeatures, Reorder, Transfer, Insert, Configure,
-                            NamedSelection, ForgetSelection], Field(discriminator="op")]
+                            NamedSelection, ForgetSelection, Prepare, Interface, Assignment, RemoveInput, Definition, Wizard], Field(discriminator="op")]
 
 
 class ModelPreview(Base):
@@ -331,7 +409,8 @@ class Upload(Base):
 
 COMMAND = TypeAdapter(Annotated[Union[History, Snapshot, Read, Describe, Preview, Commit, Undo,
                                       Decide, Submit, Stop, Query, Evaluate, Events, ModelPreview,
-                                      ModelCommit, Library, CadEvaluate, Construct, CancelBuild, BuildActivity, Upload],
+                                      ModelCommit, Library, CadEvaluate, Construct, CancelBuild, BuildActivity, Upload,
+                                      Science, SampleFunction, MeshAsset, Compute, DisplayValue],
                                 Field(discriminator="op")])
 
 
@@ -601,3 +680,57 @@ class CadLibrary(Record):
     revision: Revision
     fields: list[CadField]
     kinds: list[CadKind]
+
+
+class Axes(Record):
+    """Optional identities absent from the single stationary frame."""
+    time_s: float | None = None
+    frequency_Hz: float | None = None
+    mode: int | None = None
+    phase: str | None = None
+    species: str | None = None
+
+
+class NativeField(Record):
+    """Metadata only. A declaration does not confer permission to solve or render."""
+    version: Literal[1]
+    name: str
+    alias: str
+    unit: str
+    association: Literal["point", "cell", "face", "integration-point", "particle"]
+    components: list[str]
+    dtype: Literal["float64", "complex128"]
+    dimension: Literal[2, 3]
+    layout: str
+    hash: Hash
+    component: Id
+    regions: list[int]
+    coordinates: str
+    frame: int
+    axes: Axes | None = None
+    study: str
+    native: Hash
+    mesh: Hash
+    transfer_from: Hash | None = None
+
+
+class MeshTopology(Record):
+    """Native topology references. The NPZ carries grouped Gmsh connectivity."""
+    version: Literal[1]
+    component: Id
+    inventory: Hash
+    native: Hash
+    frame: str
+    regions: list[int]
+    unit: str
+    family: Literal["tetrahedron", "polyhedron"]
+    order: int
+    nodes: int
+    elements: int
+    # Future face-based adapters retain original orientation and region-local addressing.
+    faces: Hash | None = None
+    owner: Hash | None = None
+    neighbour: Hash | None = None
+    edges: Hash | None = None
+    previous_mesh: Hash | None = None
+    time_s: float | None = None

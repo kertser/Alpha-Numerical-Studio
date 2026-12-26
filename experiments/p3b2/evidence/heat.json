@@ -1,0 +1,307 @@
+{
+  "case": "heat",
+  "rows": [
+    {
+      "values": {
+        "maximum": 310.0000000000001,
+        "minimum": 289.99999999999994,
+        "nodal_mean": 300.0019493177408,
+        "volume_mean": 300.0000000000019
+      },
+      "source": {
+        "artifact": "70e8bc158e8738d7e4ee380a7e3cb9fb0d7db05a0fe18753fbc842a8e81b0cf2",
+        "attempt": "5ba8293ecbcd4485a458f8533bd41501",
+        "field_hash": "c4fe5e7f35b7e210fa069166ee95702b21017785075c2b6ead5d0ecec7dc6470",
+        "input_hash": "931396844014b1f689b212a6923754693fc4eb7f84358596182619dab64dbfa4",
+        "mesh_hash": "8e697a9b52107b1e8285fcbc6ef65989fbc87dc349753ae2cb312096b345b444",
+        "project": "cf42736765d34607a1fcaf9cb80fbdfc",
+        "quantity": {
+          "association": "point",
+          "components": 1,
+          "configuration": "undeformed",
+          "dtype": "float64",
+          "field": "T",
+          "frame": 0,
+          "selection": "all domains",
+          "step": 0,
+          "study": "stationary",
+          "unit": "K"
+        },
+        "revision": 11,
+        "run": "dfe7d3953de14544a9a866addf77f974",
+        "study": "e6a677c746d142f8f3b50b5317fb3d54"
+      },
+      "stats": {
+        "avg_quality": 0.7211118437921774,
+        "boundary_elements": 188,
+        "elements": 228,
+        "min_quality": 0.4277942741928619,
+        "nodes": 513,
+        "order": 2,
+        "time": 0.09474611282348633,
+        "types": {
+          "Tetrahedron 10": 228
+        }
+      },
+      "mesh_s": 3.460840228945017,
+      "solve_s": 6.137039891909808,
+      "convergence": "converged",
+      "observed": {
+        "heat equation": {
+          "iteration": 1,
+          "relative_change": 2.0
+        },
+        "heat flux solver": {
+          "iteration": 1,
+          "relative_change": 2.0
+        }
+      },
+      "runtime": {
+        "packages": {
+          "gmsh": "4.15.2",
+          "numpy": "2.5.5",
+          "pyvista": "0.49.3",
+          "vtk": "9.7.2"
+        },
+        "python": "3.12.3",
+        "source": "b047f6c62f99cd55d07bc0057fa5beec46e02dd0063facd871eec7ce78451418"
+      },
+      "profile": {
+        "binary": "b514da0b1fe298b464726921cab4400f7b614f55717f7ecb56821a777b651791",
+        "distribution": null,
+        "openmp_threads": 2,
+        "processes": 1,
+        "profile": "auto",
+        "solver": "elmer"
+      },
+      "max_error_K": 4.376943252282217e-12,
+      "outward_W": [
+        -0.39999999999997315,
+        0.4000000000003311
+      ],
+      "net_W": 3.5793590313915047e-13,
+      "h_mm": 10
+    },
+    {
+      "values": {
+        "maximum": 310.00000000000006,
+        "minimum": 289.9999999999999,
+        "nodal_mean": 299.99506077358734,
+        "volume_mean": 299.9999999999972
+      },
+      "source": {
+        "artifact": "1323155f8821f6bd1dea64d2bf08503fbd9712f0c3d57a5d6c26b14be8f3d04b",
+        "attempt": "6ecc83c1de4d4e489a01205cdf7a5f32",
+        "field_hash": "66f7628f76a560c3f9311eb140d7f9544bdbffa6a20d263d91287aba993ad3dc",
+        "input_hash": "d933d17e3e3ed5ac0e9b8a4f22a9be0124c2ad77b8aa3bf79e1bcbe37986e423",
+        "mesh_hash": "d433b8b0e7253d7d2626eced36c0ee42d575c7524e3ffcc33e5f3282bda5265e",
+        "project": "cf42736765d34607a1fcaf9cb80fbdfc",
+        "quantity": {
+          "association": "point",
+          "components": 1,
+          "configuration": "undeformed",
+          "dtype": "float64",
+          "field": "T",
+          "frame": 0,
+          "selection": "all domains",
+          "step": 0,
+          "study": "stationary",
+          "unit": "K"
+        },
+        "revision": 12,
+        "run": "7c17bf1accf840feaecd02c67ceed075",
+        "study": "e6a677c746d142f8f3b50b5317fb3d54"
+      },
+      "stats": {
+        "avg_quality": 0.8264458835635689,
+        "boundary_elements": 632,
+        "elements": 1014,
+        "min_quality": 0.32660002536335603,
+        "nodes": 2035,
+        "order": 2,
+        "time": 0.15452241897583008,
+        "types": {
+          "Tetrahedron 10": 1014
+        }
+      },
+      "mesh_s": 2.7211381800007075,
+      "solve_s": 10.223381766816601,
+      "convergence": "converged",
+      "observed": {
+        "heat equation": {
+          "iteration": 1,
+          "relative_change": 2.0
+        },
+        "heat flux solver": {
+          "iteration": 1,
+          "relative_change": 2.0
+        }
+      },
+      "runtime": {
+        "packages": {
+          "gmsh": "4.15.2",
+          "numpy": "2.5.5",
+          "pyvista": "0.49.3",
+          "vtk": "9.7.2"
+        },
+        "python": "3.12.3",
+        "source": "b047f6c62f99cd55d07bc0057fa5beec46e02dd0063facd871eec7ce78451418"
+      },
+      "profile": {
+        "binary": "b514da0b1fe298b464726921cab4400f7b614f55717f7ecb56821a777b651791",
+        "distribution": null,
+        "openmp_threads": 2,
+        "processes": 1,
+        "profile": "auto",
+        "solver": "elmer"
+      },
+      "max_error_K": 7.958078640513122e-12,
+      "outward_W": [
+        -0.39999999999938424,
+        0.4000000000005235
+      ],
+      "net_W": 1.1392553567191044e-12,
+      "h_mm": 5
+    },
+    {
+      "values": {
+        "maximum": 310.0000000000001,
+        "minimum": 289.99999999999994,
+        "nodal_mean": 300.05782745481514,
+        "volume_mean": 300.0000000000043
+      },
+      "source": {
+        "artifact": "e2e20dae7ce7758ad8d6b1a0a7b64e220e9f8f385b010552d1053a5a7a917172",
+        "attempt": "eecea835268e49f59c1ed39cf6b92e8d",
+        "field_hash": "23c58648fb173ea1b3a2fb9598167a52fd321d3feb2302befcc17e9ddd7612b4",
+        "input_hash": "b7b3e444e3d5a367c431fd12fb8f00d2d55418d0baba6026fe8324c696a29de4",
+        "mesh_hash": "8e1a458b362835a353578a1a46b481c713b27425df411aa98a0394e937aedf76",
+        "project": "cf42736765d34607a1fcaf9cb80fbdfc",
+        "quantity": {
+          "association": "point",
+          "components": 1,
+          "configuration": "undeformed",
+          "dtype": "float64",
+          "field": "T",
+          "frame": 0,
+          "selection": "all domains",
+          "step": 0,
+          "study": "stationary",
+          "unit": "K"
+        },
+        "revision": 13,
+        "run": "6eea978048b14654bee45f259125389d",
+        "study": "e6a677c746d142f8f3b50b5317fb3d54"
+      },
+      "stats": {
+        "avg_quality": 0.8093586747773402,
+        "boundary_elements": 2614,
+        "elements": 6676,
+        "min_quality": 0.3001349296284668,
+        "nodes": 11576,
+        "order": 2,
+        "time": 1.1392741203308105,
+        "types": {
+          "Tetrahedron 10": 6676
+        }
+      },
+      "mesh_s": 4.035816785879433,
+      "solve_s": 21.524664441123605,
+      "convergence": "converged",
+      "observed": {
+        "heat equation": {
+          "iteration": 1,
+          "relative_change": 2.0
+        },
+        "heat flux solver": {
+          "iteration": 1,
+          "relative_change": 2.0
+        }
+      },
+      "runtime": {
+        "packages": {
+          "gmsh": "4.15.2",
+          "numpy": "2.5.5",
+          "pyvista": "0.49.3",
+          "vtk": "9.7.2"
+        },
+        "python": "3.12.3",
+        "source": "b047f6c62f99cd55d07bc0057fa5beec46e02dd0063facd871eec7ce78451418"
+      },
+      "profile": {
+        "binary": "b514da0b1fe298b464726921cab4400f7b614f55717f7ecb56821a777b651791",
+        "distribution": null,
+        "openmp_threads": 2,
+        "processes": 1,
+        "profile": "auto",
+        "solver": "elmer"
+      },
+      "max_error_K": 1.716671249596402e-11,
+      "outward_W": [
+        -0.39999999999889563,
+        0.40000000000097957
+      ],
+      "net_W": 2.08394412837265e-12,
+      "h_mm": 2.5
+    }
+  ],
+  "command_ms": {
+    "snapshot": {
+      "count": 13,
+      "median": 11.084774974733591,
+      "p95": 24.430554267019033
+    },
+    "model-preview": {
+      "count": 12,
+      "median": 15.164608601480722,
+      "p95": 38.861644349526614
+    },
+    "model-commit": {
+      "count": 12,
+      "median": 213.05720251984894,
+      "p95": 546.5507016633637
+    },
+    "model-commit-replay": {
+      "count": 12,
+      "median": 5.171719007194042,
+      "p95": 9.356914379168302
+    },
+    "construct": {
+      "count": 1,
+      "median": 1630.1980370189995,
+      "p95": 1630.1980370189995
+    },
+    "science": {
+      "count": 3,
+      "median": 22.47996791265905,
+      "p95": 26.826489297673106
+    },
+    "generate-mesh": {
+      "count": 3,
+      "median": 460.90911608189344,
+      "p95": 559.2000140808523
+    },
+    "generate-mesh-replay": {
+      "count": 3,
+      "median": 5.364309065043926,
+      "p95": 10.781305516138673
+    },
+    "run": {
+      "count": 177,
+      "median": 14.069728087633848,
+      "p95": 368.7656627502292
+    },
+    "compute": {
+      "count": 3,
+      "median": 388.5005619376898,
+      "p95": 733.7377502815798
+    },
+    "compute-replay": {
+      "count": 3,
+      "median": 11.227124836295843,
+      "p95": 14.771987381391227
+    }
+  },
+  "reopen_s": 0.13539748988114297,
+  "physical_validation": "unknown"
+}

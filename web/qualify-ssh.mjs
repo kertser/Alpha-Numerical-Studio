@@ -7,7 +7,7 @@ import { localPage } from './launch.mjs'
 const [server, checkout, root] = process.argv.slice(2)
 const project = root + '/ssh-check-' + Date.now()
 const browser = await chromium.launch({
-  headless: false,
+  headless: process.env.STUDIO_HEADLESS === '1',
   chromiumSandbox: true,
   args: ['--use-angle=swiftshader'],
 })

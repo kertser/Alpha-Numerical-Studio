@@ -185,6 +185,15 @@ jobs:
         run: python -m pytest -q experiments/p3b1 tests/test_selection_provenance.py tests/test_step_import.py
       - name: Exercise supervised execution, recovery and scientific checks offline
         run: python -m pytest -q experiments/p2/test_jobs.py tests/qualification/test_busbar.py --junitxml=jobs.xml
+      - name: Verify CAD science admission, archived mesh reuse and analytical controls
+        run: |
+          python -m pytest -q experiments/p3b2 --junitxml=science.xml
+          mkdir -p -m 700 local-data/replay
+          python -m experiments.p3b2.qualify local-data/heat heat
+          python -m experiments.p3b2.recheck local-data/heat > local-data/replay/heat-review.json
+          cp local-data/heat/qualification.json local-data/replay/heat.json
+          python -m experiments.p3b2.fixtures local-data/fields
+          cp local-data/fields/*.json local-data/replay/
       - name: Verify native projection on overlaps and a true bore
         run: python -m experiments.p3b1.qualify_display
       - name: Prepare the pinned VTK-Wasm browser runtime
@@ -229,6 +238,10 @@ jobs:
             STUDIO_CASE="$name" xvfb-run -a node --experimental-strip-types web/qualify-viewport.mjs \
               "$PWD/local-data/$name-$scale" "local-data/replay/$name-$scale" "$scale"
           done
+      - name: Exercise empty-project heat conduction in the shared browser
+        env:
+          STUDIO_SYSTEM_CHROME: '1'
+        run: xvfb-run -a node web/qualify-cad.mjs "$PWD/local-data/browser-heat" local-data/replay/browser-heat heat
       - name: Retain engineering test results
         if: always()
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
@@ -240,6 +253,7 @@ jobs:
             local-data/replay/
             commands.xml
             jobs.xml
+            science.xml
 
   documentation:
     name: Documentation build

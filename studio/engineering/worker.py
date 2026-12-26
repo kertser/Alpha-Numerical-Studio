@@ -138,20 +138,27 @@ def perform(root, run, fds):
         return True
 
     try:
-        require(digest(state) == intent["input_hash"] and intent["protocol"] == evidence.PROTOCOL, "input-mismatch")
+        require(digest(state) == intent["input_hash"], "input-mismatch")
         require(intent["implementation"] == jobs.implementation(), "runtime-changed")
         model = domain.model_at(state)
-        require(domain.inputs(model) == intent["inputs"], "input-mismatch")
-        inst, profile = jobs.binding()
-        require(intent["profile"] == profile, "profile-changed")
-        mesh = meshing.build_mesh(model, inst=inst)
-        require(domain.topology(mesh.geometry) == intent["topology"], "stale-topology")
-        domain.remap(model, mesh.geometry)
+        prepared = state.get("science")
+        if not prepared or intent["op"] == "solve":
+            inst, profile = jobs.binding()
+            require(intent["profile"] == profile, "profile-changed")
+        if prepared:
+            from . import native
+            mesh = native.build(root, model, state, intent)
+        else:
+            require(intent["protocol"] == evidence.PROTOCOL and domain.inputs(model) == intent["inputs"],
+                    "input-mismatch")
+            mesh = meshing.build_mesh(model, inst=inst)
+            require(domain.topology(mesh.geometry) == intent["topology"], "stale-topology")
+            domain.remap(model, mesh.geometry)
         if lost.is_set():
             raise Error("monitor-lost")
         require(digest(model.to_dict()) == digest(state["model"]), "input-mismatch")
         if intent["op"] == "mesh":
-            result, blob = evidence.mesh_record(mesh, folder)
+            result, blob = native.record(mesh, folder, intent) if prepared else evidence.mesh_record(mesh, folder)
         else:
             progress["phase"] = phase = "solving"
             def observe(kind, payload):
@@ -172,7 +179,9 @@ def perform(root, run, fds):
             except StudyNotConverged as exc:
                 solution = exc.folder
             progress["phase"] = phase = "evaluating"
-            result, blob = evidence.measure(solution, model, mesh, intent, folder)
+            result, blob = (native.measure if prepared else evidence.measure)(solution, model, mesh, intent, folder)
+        if prepared:
+            require(intent["implementation"] == jobs.implementation(), "runtime-changed")
         if finish():
             publish(root, intent, result, blob)
     except Exception as exc:

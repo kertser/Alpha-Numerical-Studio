@@ -569,7 +569,7 @@ try {
       .filter({ hasText: 'boundary ' + inner.number })
       .waitFor()
     await shot('internal')
-    await button('Measurements').click()
+    await page.getByLabel('Show panel').selectOption('data')
     await page.getByText(/Area 4 mm²/).waitFor()
     check(true, 'Normal to planar face and native area converted to square millimetres')
     check(true, 'Pick original native inner STEP face through open section')

@@ -20,3 +20,11 @@ Platform installers and embedded solver archives are outside the initial source 
 ### Scientific color scales
 
 The Viridis and Cividis samples in `web/src/colors.ts` were obtained from Matplotlib 3.11.2 at 17 equally spaced positions. Viridis is by Nathaniel J. Smith and Stefan van der Walt. Cividis is by Jamie R. Nuñez, Christopher R. Anderton and Ryan S. Renslow. The application interpolates the samples locally. See the [Matplotlib license](web/MATPLOTLIB-LICENSE.txt) for the sampled tables.
+
+### Optical reference records
+
+The workbench includes selected optical constants from M. N. Polyanskiy,
+[Refractiveindex.info database of optical constants](https://doi.org/10.1038/s41597-023-02898-2),
+Scientific Data 11, 94 (2024). The [database](https://github.com/polyanskiy/refractiveindex.info-database/tree/e6d15e364f70de1cad8a96a20f75689f2fba8b21)
+is dedicated to the public domain under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/).
+Each reference card identifies the original publication. See tools/import_optical.py for selection and transformations.

@@ -51,7 +51,12 @@ class Service(Workspace):
         with self.tx() as db:
             head, state = load(db)
             require(base == head, "stale", head=head)
-            return Service(path, state, dict(project=self.project, revision=head, hash=digest(state)),
+            origin = dict(project=self.project, revision=head, hash=digest(state))
+            if state.get("science"):
+                # This fork has a new project identity and no local builds or jobs.
+                # Keep the parent references as evidence until a fresh review.
+                state["science"]["prefix"] = None
+            return Service(path, state, origin,
                            cad.assets(db, state) if state.get("capability") else None)
 
     def original_cad(self, project, base, node):
@@ -132,11 +137,15 @@ class Service(Workspace):
                     require(cmd.base == head, "stale", head=head, base=cmd.base)
                 if state.get("capability"):
                     require(state["capability"] == "cad-v1" and principal == "owner", "forbidden")
-                    if cmd.op in ("undo", "events"):
+                    if isinstance(cmd, (contracts.MeshAsset, contracts.Compute)) and state.get("science"):
+                        reply, launch = jobs.reserve(self.root, db, cmd, state, stack)
+                    elif cmd.op in ("undo", "events") or cmd.op in ("run", "stop", "evaluate", "evidence") and db.execute(
+                            "SELECT 1 FROM jobs WHERE run=?", (cmd.run,)).fetchone():
                         reply = self._apply(db, cmd, head, state, principal)
                     else:
                         reply = modeling.execute(self, db, cmd, head, state)
-                elif isinstance(cmd, (contracts.ModelPreview, contracts.ModelCommit, contracts.Library, contracts.CadEvaluate, contracts.Upload)):
+                elif isinstance(cmd, (contracts.ModelPreview, contracts.ModelCommit, contracts.Library, contracts.CadEvaluate, contracts.Upload,
+                                        contracts.MeshAsset, contracts.Compute, contracts.Science, contracts.SampleFunction, contracts.DisplayValue)):
                     raise Error("unsupported-capability")
                 elif isinstance(cmd, contracts.Submit):
                     reply, launch = jobs.reserve(self.root, db, cmd, state, stack)

@@ -1,0 +1,633 @@
+{
+  "protocol": "pre-solve only",
+  "implementation": {
+    "source": "bf3f7ce6aa998ab8fe66917f520699e8882533b4a503164ce2f537acbc7faa3e",
+    "python": "3.12.3",
+    "packages": {
+      "gmsh": "4.15.2",
+      "numpy": "2.5.5",
+      "vtk": "9.7.2",
+      "pyvista": "0.49.3"
+    }
+  },
+  "rows": [
+    {
+      "width_mm": 50,
+      "revision": 24,
+      "run": "28724bd380ed4dc5866710736dfce887",
+      "mesh": {
+        "component": "82bf89ede7b91f9e069dadde647f67d7",
+        "elements": 20889,
+        "family": "tetrahedron",
+        "frame": "Cartesian",
+        "inventory": "20504fecaf2738f40f05004fddfa4065e0f65dfb2b267cbb85eb176401852c8d",
+        "native": "96dec96851c9866ccd18ecb0eb2edb74a4e0d1a4b7efdff3637a992987f46292",
+        "nodes": 37268,
+        "order": 2,
+        "regions": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7
+        ],
+        "unit": "m",
+        "version": 1
+      },
+      "deck": "f303fa99184259143844fd5e7a9893fba8dfdaf78c5c690295dde13b410f95e8",
+      "minimum_quality": 0.24268298264657606,
+      "assignments": [
+        {
+          "kind": "material",
+          "numbers": [
+            1
+          ],
+          "source": {
+            "digest": "b33191c6cc018edd02fae17776ff6edc5fb45ef4796aafbd7774b7b22d809cc6",
+            "library": "Copper",
+            "overrides": []
+          }
+        },
+        {
+          "kind": "material",
+          "numbers": [
+            2,
+            3,
+            4,
+            5,
+            6,
+            7
+          ],
+          "source": {
+            "digest": "0069b37c201a36d9e1ad9596b98d03a7a71e4997e817e295388ee55cd6aeeeb2",
+            "library": "Titanium beta-21S",
+            "overrides": []
+          }
+        },
+        {
+          "kind": "ec.pot",
+          "numbers": [
+            43
+          ],
+          "source": null
+        },
+        {
+          "kind": "ec.ground",
+          "numbers": [
+            7,
+            14
+          ],
+          "source": null
+        },
+        {
+          "kind": "ht.heatflux",
+          "numbers": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            10,
+            11,
+            13,
+            17,
+            18,
+            20,
+            22,
+            24,
+            26,
+            28,
+            29,
+            30,
+            31,
+            32,
+            37,
+            39,
+            40,
+            41,
+            42
+          ],
+          "source": null
+        }
+      ]
+    },
+    {
+      "width_mm": 60,
+      "revision": 35,
+      "run": "7cff8f43ba114639a027af33d0791475",
+      "mesh": {
+        "component": "82bf89ede7b91f9e069dadde647f67d7",
+        "elements": 24846,
+        "family": "tetrahedron",
+        "frame": "Cartesian",
+        "inventory": "2191630f8f9ac580d63fdbe54690f38d6af659c20740cf2b40a2bd0efd1469bb",
+        "native": "197875ea529a88ffe42d3a265e4a54f3eb9ffdf0eed3085e6c835419c3fd56a2",
+        "nodes": 44305,
+        "order": 2,
+        "regions": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7
+        ],
+        "unit": "m",
+        "version": 1
+      },
+      "deck": "f303fa99184259143844fd5e7a9893fba8dfdaf78c5c690295dde13b410f95e8",
+      "minimum_quality": 0.14277750090974453,
+      "assignments": [
+        {
+          "kind": "material",
+          "numbers": [
+            1
+          ],
+          "source": {
+            "digest": "b33191c6cc018edd02fae17776ff6edc5fb45ef4796aafbd7774b7b22d809cc6",
+            "library": "Copper",
+            "overrides": []
+          }
+        },
+        {
+          "kind": "material",
+          "numbers": [
+            2,
+            3,
+            4,
+            5,
+            6,
+            7
+          ],
+          "source": {
+            "digest": "0069b37c201a36d9e1ad9596b98d03a7a71e4997e817e295388ee55cd6aeeeb2",
+            "library": "Titanium beta-21S",
+            "overrides": []
+          }
+        },
+        {
+          "kind": "ec.pot",
+          "numbers": [
+            43
+          ],
+          "source": null
+        },
+        {
+          "kind": "ec.ground",
+          "numbers": [
+            7,
+            14
+          ],
+          "source": null
+        },
+        {
+          "kind": "ht.heatflux",
+          "numbers": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            10,
+            11,
+            13,
+            17,
+            18,
+            20,
+            22,
+            24,
+            26,
+            28,
+            29,
+            30,
+            31,
+            32,
+            37,
+            39,
+            40,
+            41,
+            42
+          ],
+          "source": null
+        }
+      ]
+    },
+    {
+      "width_mm": 70,
+      "revision": 46,
+      "run": "5d0f31909f294f6c805cb9f0c82c5813",
+      "mesh": {
+        "component": "82bf89ede7b91f9e069dadde647f67d7",
+        "elements": 29789,
+        "family": "tetrahedron",
+        "frame": "Cartesian",
+        "inventory": "52d9e3ff8d1310b1316ae7640afd7c44d0ffa2d287d4cf1078e239c3e5fcb148",
+        "native": "605930d5d51a71fd49134da46fc0a1b409ba2ac2c549646bdd79d285586540d9",
+        "nodes": 52884,
+        "order": 2,
+        "regions": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7
+        ],
+        "unit": "m",
+        "version": 1
+      },
+      "deck": "f303fa99184259143844fd5e7a9893fba8dfdaf78c5c690295dde13b410f95e8",
+      "minimum_quality": 0.2735485966820307,
+      "assignments": [
+        {
+          "kind": "material",
+          "numbers": [
+            1
+          ],
+          "source": {
+            "digest": "b33191c6cc018edd02fae17776ff6edc5fb45ef4796aafbd7774b7b22d809cc6",
+            "library": "Copper",
+            "overrides": []
+          }
+        },
+        {
+          "kind": "material",
+          "numbers": [
+            2,
+            3,
+            4,
+            5,
+            6,
+            7
+          ],
+          "source": {
+            "digest": "0069b37c201a36d9e1ad9596b98d03a7a71e4997e817e295388ee55cd6aeeeb2",
+            "library": "Titanium beta-21S",
+            "overrides": []
+          }
+        },
+        {
+          "kind": "ec.pot",
+          "numbers": [
+            43
+          ],
+          "source": null
+        },
+        {
+          "kind": "ec.ground",
+          "numbers": [
+            7,
+            14
+          ],
+          "source": null
+        },
+        {
+          "kind": "ht.heatflux",
+          "numbers": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            10,
+            11,
+            13,
+            17,
+            18,
+            20,
+            22,
+            24,
+            26,
+            28,
+            29,
+            30,
+            31,
+            32,
+            37,
+            39,
+            40,
+            41,
+            42
+          ],
+          "source": null
+        }
+      ]
+    },
+    {
+      "width_mm": 80,
+      "revision": 57,
+      "run": "e5992c397b7b45708ab2115d3e93002f",
+      "mesh": {
+        "component": "82bf89ede7b91f9e069dadde647f67d7",
+        "elements": 34279,
+        "family": "tetrahedron",
+        "frame": "Cartesian",
+        "inventory": "b739279415bc729b73a3f6ebd38ad2ec952ede99f78b222bdf51bd559740ad29",
+        "native": "92d45001d919f64e5e7248a3307b9a336e5ccbbc51396772795c67ef67bdea8e",
+        "nodes": 60795,
+        "order": 2,
+        "regions": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7
+        ],
+        "unit": "m",
+        "version": 1
+      },
+      "deck": "f303fa99184259143844fd5e7a9893fba8dfdaf78c5c690295dde13b410f95e8",
+      "minimum_quality": 0.16871247060459013,
+      "assignments": [
+        {
+          "kind": "material",
+          "numbers": [
+            1
+          ],
+          "source": {
+            "digest": "b33191c6cc018edd02fae17776ff6edc5fb45ef4796aafbd7774b7b22d809cc6",
+            "library": "Copper",
+            "overrides": []
+          }
+        },
+        {
+          "kind": "material",
+          "numbers": [
+            2,
+            3,
+            4,
+            5,
+            6,
+            7
+          ],
+          "source": {
+            "digest": "0069b37c201a36d9e1ad9596b98d03a7a71e4997e817e295388ee55cd6aeeeb2",
+            "library": "Titanium beta-21S",
+            "overrides": []
+          }
+        },
+        {
+          "kind": "ec.pot",
+          "numbers": [
+            43
+          ],
+          "source": null
+        },
+        {
+          "kind": "ec.ground",
+          "numbers": [
+            7,
+            14
+          ],
+          "source": null
+        },
+        {
+          "kind": "ht.heatflux",
+          "numbers": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            10,
+            11,
+            13,
+            17,
+            18,
+            20,
+            22,
+            24,
+            26,
+            28,
+            29,
+            30,
+            31,
+            32,
+            37,
+            39,
+            40,
+            41,
+            42
+          ],
+          "source": null
+        }
+      ]
+    },
+    {
+      "width_mm": 90,
+      "revision": 68,
+      "run": "26844a00afaf4033969839fd571f0e3c",
+      "mesh": {
+        "component": "82bf89ede7b91f9e069dadde647f67d7",
+        "elements": 38718,
+        "family": "tetrahedron",
+        "frame": "Cartesian",
+        "inventory": "4409f8251cbfbffbf6a98ab40e9ca2a245b18693c5595706ba8960928b044386",
+        "native": "4f7a7e52efbe7e11a57fb1e3c8bfc6e58740f946fc89a894f0ad5de16633e2dc",
+        "nodes": 68520,
+        "order": 2,
+        "regions": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7
+        ],
+        "unit": "m",
+        "version": 1
+      },
+      "deck": "f303fa99184259143844fd5e7a9893fba8dfdaf78c5c690295dde13b410f95e8",
+      "minimum_quality": 0.2707580987374497,
+      "assignments": [
+        {
+          "kind": "material",
+          "numbers": [
+            1
+          ],
+          "source": {
+            "digest": "b33191c6cc018edd02fae17776ff6edc5fb45ef4796aafbd7774b7b22d809cc6",
+            "library": "Copper",
+            "overrides": []
+          }
+        },
+        {
+          "kind": "material",
+          "numbers": [
+            2,
+            3,
+            4,
+            5,
+            6,
+            7
+          ],
+          "source": {
+            "digest": "0069b37c201a36d9e1ad9596b98d03a7a71e4997e817e295388ee55cd6aeeeb2",
+            "library": "Titanium beta-21S",
+            "overrides": []
+          }
+        },
+        {
+          "kind": "ec.pot",
+          "numbers": [
+            43
+          ],
+          "source": null
+        },
+        {
+          "kind": "ec.ground",
+          "numbers": [
+            7,
+            14
+          ],
+          "source": null
+        },
+        {
+          "kind": "ht.heatflux",
+          "numbers": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            10,
+            11,
+            13,
+            17,
+            18,
+            20,
+            22,
+            24,
+            26,
+            28,
+            29,
+            30,
+            31,
+            32,
+            37,
+            39,
+            40,
+            41,
+            42
+          ],
+          "source": null
+        }
+      ]
+    },
+    {
+      "width_mm": 100,
+      "revision": 79,
+      "run": "8b5a0e23ce1841d988b06f6739d25db3",
+      "mesh": {
+        "component": "82bf89ede7b91f9e069dadde647f67d7",
+        "elements": 43767,
+        "family": "tetrahedron",
+        "frame": "Cartesian",
+        "inventory": "14e69f19026f17f90feb13bfa12c724e5666c5f7ac7dfe28d4a9fe7cd66b7ce9",
+        "native": "697f12dce2d84d54b76f45f1cbe3ab8080d65f6d66cf15cdfce9e62be24b3bb7",
+        "nodes": 77372,
+        "order": 2,
+        "regions": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7
+        ],
+        "unit": "m",
+        "version": 1
+      },
+      "deck": "f303fa99184259143844fd5e7a9893fba8dfdaf78c5c690295dde13b410f95e8",
+      "minimum_quality": 0.24256561673486426,
+      "assignments": [
+        {
+          "kind": "material",
+          "numbers": [
+            1
+          ],
+          "source": {
+            "digest": "b33191c6cc018edd02fae17776ff6edc5fb45ef4796aafbd7774b7b22d809cc6",
+            "library": "Copper",
+            "overrides": []
+          }
+        },
+        {
+          "kind": "material",
+          "numbers": [
+            2,
+            3,
+            4,
+            5,
+            6,
+            7
+          ],
+          "source": {
+            "digest": "0069b37c201a36d9e1ad9596b98d03a7a71e4997e817e295388ee55cd6aeeeb2",
+            "library": "Titanium beta-21S",
+            "overrides": []
+          }
+        },
+        {
+          "kind": "ec.pot",
+          "numbers": [
+            43
+          ],
+          "source": null
+        },
+        {
+          "kind": "ec.ground",
+          "numbers": [
+            7,
+            14
+          ],
+          "source": null
+        },
+        {
+          "kind": "ht.heatflux",
+          "numbers": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            10,
+            11,
+            13,
+            17,
+            18,
+            20,
+            22,
+            24,
+            26,
+            28,
+            29,
+            30,
+            31,
+            32,
+            37,
+            39,
+            40,
+            41,
+            42
+          ],
+          "source": null
+        }
+      ]
+    }
+  ]
+}

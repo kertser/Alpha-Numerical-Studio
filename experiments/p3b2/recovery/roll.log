@@ -1,0 +1,46 @@
+{
+  "pin": "72d4d96515abd1956bb02e8814701489fec2441c",
+  "protocol": "p3b2-owner-v1",
+  "schema": 1,
+  "python": "3.12.3",
+  "checkout": "~/.alpha-numerical-studio/development/candidates/72d4d96515abd1956bb02e8814701489fec2441c",
+  "candidate_root": "~/.alpha-numerical-studio/development/candidates",
+  "elmer": "auto",
+  "installed": [
+    "72d4d96515abd1956bb02e8814701489fec2441c"
+  ],
+  "client": "41a2756571f1f9d0d2bcbd6b7c92bed139bb2c47",
+  "client_protocol": "p3b2-owner-v1",
+  "node": "v22.23.5"
+}
+{"pin": "72d4d96515abd1956bb02e8814701489fec2441c", "protocol": "p3b2-owner-v1", "schema": 1, "python": "3.12.3", "checkout": "~/.alpha-numerical-studio/development/candidates/72d4d96515abd1956bb02e8814701489fec2441c", "candidate_root": "~/.alpha-numerical-studio/development/candidates", "elmer": "auto", "installed": ["72d4d96515abd1956bb02e8814701489fec2441c"], "client": "41a2756571f1f9d0d2bcbd6b7c92bed139bb2c47", "client_protocol": "p3b2-owner-v1", "node": "v22.23.5"}
+{
+  "name": "qTunnel",
+  "project": "090b61f67a03482fa3a196abba863d8e",
+  "revision": 11,
+  "model": "cad-v1",
+  "path": "~/.alpha-numerical-studio/development/projects/qTunnel"
+}
+{
+  "pin": "41a2756571f1f9d0d2bcbd6b7c92bed139bb2c47",
+  "protocol": "p3b2-owner-v1",
+  "schema": 1,
+  "python": "3.12.3",
+  "checkout": "~/p3b2-qualification",
+  "candidate_root": "~/.alpha-numerical-studio/development/candidates",
+  "elmer": "auto",
+  "installed": [
+    "72d4d96515abd1956bb02e8814701489fec2441c"
+  ],
+  "client": "41a2756571f1f9d0d2bcbd6b7c92bed139bb2c47",
+  "client_protocol": "p3b2-owner-v1",
+  "node": "v22.23.5"
+}
+{"pin": "41a2756571f1f9d0d2bcbd6b7c92bed139bb2c47", "protocol": "p3b2-owner-v1", "schema": 1, "python": "3.12.3", "checkout": "~/p3b2-qualification", "candidate_root": "~/.alpha-numerical-studio/development/candidates", "elmer": "auto", "installed": ["72d4d96515abd1956bb02e8814701489fec2441c"], "client": "41a2756571f1f9d0d2bcbd6b7c92bed139bb2c47", "client_protocol": "p3b2-owner-v1", "node": "v22.23.5"}
+{
+  "name": "qTunnel",
+  "project": "090b61f67a03482fa3a196abba863d8e",
+  "revision": 11,
+  "model": "cad-v1",
+  "path": "~/.alpha-numerical-studio/development/projects/qTunnel"
+}

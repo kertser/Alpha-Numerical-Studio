@@ -1,0 +1,197 @@
+import assert from 'node:assert/strict'
+import { publishDownload } from './launch.mjs'
+import { stat } from 'node:fs/promises'
+
+// Continue the existing blank-project CAD replay through the same visible controls as the owner.
+export async function qualifyScience({ page, profile, edit, shot, click, log, out }) {
+  const panel = page.locator('.scientificInputs')
+  const action = (name) => panel.getByRole('button', { name, exact: true })
+  async function command(group, id, tag) {
+    if (tag) await page.locator('[data-tag="' + tag + '"]').click({ button: 'right' })
+    else await page.locator('.mainCommands').getByText(group, { exact: true }).click()
+    const option = page.locator('.commandMenu [data-command="' + id + '"]')
+    await option.waitFor()
+    return option
+  }
+  async function input(kind, targets, fields = {}, library) {
+    const heat = profile === 'heat'
+    const group = kind === 'material' ? 'Materials' : kind.endsWith('size') ? 'Mesh' : 'Physics'
+    const context = kind.startsWith('ht.') ? 'ht' : group === 'Mesh' ? 'mesh1' : undefined
+    await (await command(group, 'input-' + kind, context)).click()
+    if (library) {
+      await panel.getByText(/Browse material library/).click()
+      await panel.getByLabel('Search materials').fill(library)
+      await action(library).click()
+      if (library === 'Copper') await shot('copper')
+      await action('Use ' + library).click()
+    }
+    if (targets && heat) {
+      const canvas = page.locator('canvas')
+      if (kind === 'ht.temperature') {
+        await click('Camera views')
+        await click(targets === '1' ? '−X' : '+X')
+        await click('Close view controls')
+        await page.waitForFunction(
+          (sign) => {
+            const c = JSON.parse(document.querySelector('canvas').dataset.camera)
+            return sign * (c.position[0] - c.target[0]) > 0 && Math.abs(c.position[1] - c.target[1]) < 1e-7
+          },
+          targets === '1' ? -1 : 1,
+        )
+      }
+      await canvas.click()
+      await page.waitForFunction(
+        (value) => document.querySelector('input[aria-label="Native targets"]')?.value === value,
+        targets,
+      )
+    } else if (targets) await panel.getByLabel('Native targets').fill(targets)
+    for (const [k, v] of Object.entries(fields))
+      await panel.getByLabel('Value ' + k, { exact: true }).fill(v)
+    if (fields.T0 === '310') {
+      const unit = panel.getByLabel('Unit T0')
+      for (const [display, expected] of [
+        ['degC', 36.85],
+        ['K', 310],
+      ]) {
+        await unit.selectOption(display)
+        await page.waitForFunction(
+          ([display, expected]) =>
+            document.querySelector('[aria-label="Unit T0"]').value === display &&
+            Math.abs(Number(document.querySelector('#input-T0').value) - expected) < 1e-10,
+          [display, expected],
+        )
+      }
+    }
+    await edit('Apply input')
+    console.log('input', kind, targets)
+  }
+  await (await command('Physics', 'physics')).click()
+  await edit('Use final geometry')
+  for (const kind of profile === 'heat' ? ['ht'] : ['ec', 'ht', 'mp.jh']) {
+    await panel.getByText(/domains? · .* exterior faces/).waitFor()
+    await (await command('Physics', 'physics')).click()
+    const button = panel.locator('[data-command="add-' + kind + '"]')
+    await edit(await button.getAttribute('aria-label'))
+  }
+  if (profile === 'heat') {
+    await input('material', '1', { k: '10[W/(m*K)]', rho: '1000[kg/m^3]', Cp: '800[J/(kg*K)]' })
+    await input('ht.temperature', '1', { T0: '310' })
+    await input('ht.temperature', '6', { T0: '290[K]' })
+    await input('mesh.size', null, { hmax: '5[mm]', hmin: '2.5[mm]' })
+  } else {
+    await input('material', '1', {}, 'Copper')
+    await input('material', '2-7', {}, 'Titanium beta-21S')
+    await input('ec.pot', '43', { V0: 'Vtot' })
+    await input('ec.ground', '7,14')
+    await input('ht.heatflux', '1-6,10,11,13,17,18,20,22,24,26,28-32,37,39-42', {
+      h: 'htc',
+      Text: '293.15[K]',
+    })
+    await input('mesh.size', null, { hmax: 'mh', hmin: 'mh-mh/3' })
+  }
+  await shot('assignments')
+  await page.locator('[data-tag=mesh1]').click()
+  await action('Generate mesh').click()
+  await action('Inspect mesh').waitFor({ timeout: 120000 })
+  await action('Inspect mesh').click()
+  await page.locator('.caption').filter({ hasText: 'Quadratic mesh' }).waitFor({ timeout: 90000 })
+  await shot('mesh')
+  const saved = page.waitForEvent('download')
+  await action('Download native artifact').click()
+  const file = await saved
+  assert.match(file.suggestedFilename(), /^[0-9a-f]{32}-[0-9a-f]{64}[.]npz$/)
+  log.meshBytes = (await stat(await publishDownload(file, out))).size
+  assert.ok(log.meshBytes > 0)
+  await (await command('Study', 'preflight')).click()
+  await edit('Create stationary study')
+  if (profile === 'heat') {
+    const solve = await command('Study', 'solve', 'std1')
+    await shot('study-menu')
+    await solve.click()
+  } else await action('Solve').click()
+  await action('View temperature').waitFor({ timeout: 600000 })
+  await action('View temperature').click()
+  await page.locator('.legend').waitFor({ timeout: 90000 })
+  log.result = await panel.innerText()
+  assert.match(log.result, /converged/)
+  assert.match(log.result, profile === 'heat' ? /volume mean\s*300 K/ : /volume mean\s*322\.750/)
+  const canvas = page.locator('canvas')
+  log.heapBytes = Number(await canvas.getAttribute('data-heap'))
+  for (let i = 0; i < 4; i++) {
+    const before = await canvas.getAttribute('data-draws')
+    const t = performance.now()
+    await canvas.press('ArrowRight')
+    await page.waitForFunction((n) => document.querySelector('canvas').dataset.draws !== n, before)
+    log.frames.push(performance.now() - t)
+  }
+  await shot('temperature')
+}
+
+// Repeat the 60 mm point from a completed, disposable 50 mm browser replay.
+export async function qualifyHistory({ page, tree, params, build, edit, shot, click, log }) {
+  const panel = page.locator('.scientificInputs')
+  const action = (name) => panel.getByRole('button', { name, exact: true })
+  await params(
+    'L = 9[cm]\nrad_1 = 6[mm]\ntbb = 5[mm]\nwbb = 60[mm]\nmh = 3[mm]\nhtc = 5[W/(m^2*K)]\nVtot = 20[mV]',
+  )
+  for (const [before, feature] of [
+    ['dif1', 'fil1'],
+    ['fil1', 'fil2'],
+    ['ext1', 'wp2'],
+    ['ext2', 'wp3'],
+  ]) {
+    console.log('Review', feature)
+    await tree(before)
+    await build()
+    await tree(feature)
+    await edit('Apply changes')
+  }
+  await build(true)
+  await page.locator('.mainCommands').getByText('Physics', { exact: true }).click()
+  await page.locator('.commandMenu [data-command="physics"]').click()
+  await edit('Use final geometry')
+  await panel.getByText(/domains? · .* exterior faces/).waitFor()
+  await shot('review')
+  for (const [tag, ids] of [
+    ['mat1', '1'],
+    ['mat2', '2-7'],
+    ['pot1', '43'],
+    ['gnd1', '7,14'],
+    ['hf1', '1-6,10,11,13,17,18,20,22,24,26,28-32,37,39-42'],
+  ]) {
+    console.log('Reassign', tag)
+    await tree(tag)
+    await panel.getByText(/Review previous IDs/).waitFor()
+    await panel.getByLabel('Native targets').fill(ids)
+    await edit('Apply input')
+  }
+  await page.locator('[data-tag=mesh1]').click()
+  await action('Generate mesh').click()
+  await action('Inspect mesh').waitFor({ timeout: 120000 })
+  await page.locator('.menu [data-command=solve]').click()
+  const select = panel.getByLabel('Attempt', { exact: true })
+  await panel
+    .getByText(/volume mean/)
+    .filter({ hasText: /318\.514/ })
+    .first()
+    .waitFor({ timeout: 600000 })
+  const next = await select.inputValue()
+  await select.selectOption({ index: 2 })
+  await panel.getByText(/Historical · completed/).waitFor()
+  await panel
+    .getByText(/volume mean/)
+    .filter({ hasText: /322\.750/ })
+    .first()
+    .waitFor()
+  await action('Pin for comparison').click()
+  await select.selectOption(next)
+  await panel
+    .getByText(/Δ volume mean/)
+    .filter({ hasText: /4\.235/ })
+    .waitFor()
+  await action('View temperature').click()
+  await page.locator('.legend').waitFor({ timeout: 90000 })
+  log.result = await panel.innerText()
+  assert.match(log.result, /converged/)
+  await shot('comparison')
+}

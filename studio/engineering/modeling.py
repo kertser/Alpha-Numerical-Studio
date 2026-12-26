@@ -1,4 +1,4 @@
-"""Geometry-only capability. Registry projections and transactions on private native models."""
+"""CAD authoring and opt-in scientific preparation. Registry projections and transactions on private native models."""
 from __future__ import annotations
 
 import math
@@ -89,9 +89,23 @@ def library(model, ids, cmd):
                       kinds=[dict(kind=k, title=node_type(k).title) for k in kinds]).model_dump()
 
 
+# Real, unary, constant-time functions accepted for model-time evaluation.
+UNARY = ("sin", "cos", "tan", "asin", "acos", "atan", "sinh", "cosh", "tanh",
+         "exp", "log", "log10", "sqrt", "abs", "floor", "ceil")
+_CALL = re.compile(r"\b(?:" + "|".join(UNARY) + r")\s*\(")
+
+
+def expression_symbols():
+    return ([dict(name=k+"()", descr=f"Function · {k}(x)") for k in UNARY] +
+            [dict(name=k, descr="Physical or mathematical constant", si=v,
+                  unit=units.fmt_dim(units.expr_dims(k)[0]))
+             for k, v in units.CONSTANTS.items() if not isinstance(v, complex)])
+
+
 def bounded(text):
     # Same bounded arithmetic as P2, plus selected unary functions for sampled curves.
-    domain.bounded(re.sub(r"\b(?:sin|cos|abs)\s*\(", "(", text))
+    require(isinstance(text, str) and len(text) <= 160, "expression-limit")
+    domain.bounded(_CALL.sub("(", text))
 
 
 def expression(text, values, dims, field, expected=None):
@@ -322,7 +336,11 @@ def delete_features(state, model, requested):
 
 def apply(state, model, change, lookup):
     op, ids = change.op, state["ids"]
+    if op in ("wizard", "prepare", "interface", "assign", "define", "remove-input"):
+        from . import science
+        return science.apply(state, model, change, lookup)
     if op == "component":
+        require(not state.get("science"), "single-3d-component-required")
         return builder.add_component(model, change.dimension).child("geometry")
     if op == "parameters":
         n = model.by_tag("param")
@@ -351,6 +369,7 @@ def apply(state, model, change, lookup):
         return delete_features(state, model, change.nodes)
     n = domain.resolve(model, ids, change.node)
     if op == "delete" and n.kind == "component":
+        require(not state.get("science"), "protected-node")
         # Only the scaffold installed by builder.add_component may disappear as a unit.
         geom = n.child("geometry")
         require([k.kind for k in n.children] == ["definitions", "geometry", "materials", "mesh"]
@@ -460,6 +479,16 @@ def execute(service, db, cmd, head, state):
         reply = dict(**scope, model_hash=digest(state), **snapshot(state, model))
         CadSnapshot.model_validate(reply)
         return reply
+    if cmd.op == "display-value":
+        from .science import display_value
+        return display_value(cmd)
+    if cmd.op == "science":
+        from . import science
+        return science.inspect(state, model, db)
+    if cmd.op == "sample":
+        from . import definitions
+        require(state.get("science"), "prepare-required")
+        return definitions.sample(model, state["ids"], cmd)
     if cmd.op == "cad-evaluate":
         try:
             return evaluate_draft(model, state["ids"], cmd)
@@ -477,6 +506,9 @@ def execute(service, db, cmd, head, state):
     try:
         node = apply(state, model, change, lookup)
         validate(model, db)
+        if state.get("science"):
+            from . import science
+            science.evaluate(model)
         ids = state["ids"] = {n.tag: state["ids"].get(n.tag, digest([plan, n.tag])[:32]) for n in model.root.walk()}
         state["supports"] = {k: v for k, v in state["supports"].items() if k in ids.values()}
         if change.op in ("insert", "configure"):
@@ -486,7 +518,8 @@ def execute(service, db, cmd, head, state):
         raise Error("invalid-expression", reason=str(exc)[:160]) from exc
     require(before != digest(state), "no-change")
     plan = digest([plan, digest(state)])
-    reply = dict(plan=plan, focus=ids[node.tag] if node else None, effects=["Rebuild geometry to refresh references"])
+    reply = dict(plan=plan, focus=ids[node.tag] if node else None, effects=["Review study inputs and mesh compatibility"] if state.get("science")
+                 else ["Rebuild geometry to refresh references"])
     if cmd.op == "model-preview":
         return dict(**scope, **reply)
     require(plan == cmd.plan, "plan-conflict")

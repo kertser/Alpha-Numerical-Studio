@@ -1,0 +1,231 @@
+{
+  "reader": {
+    "source": "bf3f7ce6aa998ab8fe66917f520699e8882533b4a503164ce2f537acbc7faa3e",
+    "python": "3.12.3",
+    "packages": {
+      "gmsh": "4.15.2",
+      "numpy": "2.5.5",
+      "vtk": "9.7.2",
+      "pyvista": "0.49.3"
+    }
+  },
+  "case": "heat",
+  "checks": [
+    {
+      "revision": 11,
+      "historical": true,
+      "run": "3eb08a00cf5c4c93a624b5c72b89cffb",
+      "mesh": "8e697a9b52107b1e8285fcbc6ef65989fbc87dc349753ae2cb312096b345b444",
+      "fields": [
+        {
+          "alias": "T",
+          "association": "point",
+          "component": "4bdbb2916714fbea914fa80e33c01d71",
+          "components": [],
+          "coordinates": "Cartesian",
+          "dimension": 3,
+          "dtype": "float64",
+          "frame": 0,
+          "hash": "368bfb1e20cd2628f2bbbf91d03901d160e1695fc927e6ef6771ab0dbd614603",
+          "layout": "native",
+          "mesh": "8e697a9b52107b1e8285fcbc6ef65989fbc87dc349753ae2cb312096b345b444",
+          "name": "temperature",
+          "native": "745368941956dccf369278101f5ce4f4c5a8a521ff59a6843d4379d1e2dc67f5",
+          "regions": [
+            1
+          ],
+          "study": "study.stationary",
+          "unit": "K",
+          "version": 1
+        }
+      ],
+      "convergence": {
+        "observed": {
+          "heat equation": {
+            "iteration": 1,
+            "relative_change": 2.0
+          },
+          "heat flux solver": {
+            "iteration": 1,
+            "relative_change": 2.0
+          }
+        },
+        "solvers": [
+          {
+            "cross_depends": false,
+            "equation": "heat equation",
+            "is_nonlinear": false,
+            "nl_maxit": 1,
+            "nl_tol": 1e-07,
+            "post": false,
+            "ss_tol": 1e-06
+          },
+          {
+            "cross_depends": false,
+            "equation": "heat flux solver",
+            "is_nonlinear": false,
+            "nl_maxit": 1,
+            "nl_tol": 1e-07,
+            "post": true,
+            "ss_tol": 1e-06
+          },
+          {
+            "cross_depends": false,
+            "equation": "result output",
+            "is_nonlinear": false,
+            "nl_maxit": 1,
+            "nl_tol": 1e-07,
+            "post": true,
+            "ss_tol": 1e-06
+          }
+        ],
+        "ss_maxit": 1
+      },
+      "returncode": 0
+    },
+    {
+      "revision": 12,
+      "historical": true,
+      "run": "cf7472d0be814308ba8c0d63376bf083",
+      "mesh": "d433b8b0e7253d7d2626eced36c0ee42d575c7524e3ffcc33e5f3282bda5265e",
+      "fields": [
+        {
+          "alias": "T",
+          "association": "point",
+          "component": "4bdbb2916714fbea914fa80e33c01d71",
+          "components": [],
+          "coordinates": "Cartesian",
+          "dimension": 3,
+          "dtype": "float64",
+          "frame": 0,
+          "hash": "68335de659e732c98ef056aa42ae7547b31944403dcdc9ed36f04e3eb0a78829",
+          "layout": "native",
+          "mesh": "d433b8b0e7253d7d2626eced36c0ee42d575c7524e3ffcc33e5f3282bda5265e",
+          "name": "temperature",
+          "native": "5f5f0b991b857147e3ac06886856fa58f58994d24997d61a12143a1c812a68df",
+          "regions": [
+            1
+          ],
+          "study": "study.stationary",
+          "unit": "K",
+          "version": 1
+        }
+      ],
+      "convergence": {
+        "observed": {
+          "heat equation": {
+            "iteration": 1,
+            "relative_change": 2.0
+          },
+          "heat flux solver": {
+            "iteration": 1,
+            "relative_change": 2.0
+          }
+        },
+        "solvers": [
+          {
+            "cross_depends": false,
+            "equation": "heat equation",
+            "is_nonlinear": false,
+            "nl_maxit": 1,
+            "nl_tol": 1e-07,
+            "post": false,
+            "ss_tol": 1e-06
+          },
+          {
+            "cross_depends": false,
+            "equation": "heat flux solver",
+            "is_nonlinear": false,
+            "nl_maxit": 1,
+            "nl_tol": 1e-07,
+            "post": true,
+            "ss_tol": 1e-06
+          },
+          {
+            "cross_depends": false,
+            "equation": "result output",
+            "is_nonlinear": false,
+            "nl_maxit": 1,
+            "nl_tol": 1e-07,
+            "post": true,
+            "ss_tol": 1e-06
+          }
+        ],
+        "ss_maxit": 1
+      },
+      "returncode": 0
+    },
+    {
+      "revision": 13,
+      "historical": false,
+      "run": "b4498fb288cd4ddcbfdec0dd96d6df25",
+      "mesh": "8e1a458b362835a353578a1a46b481c713b27425df411aa98a0394e937aedf76",
+      "fields": [
+        {
+          "alias": "T",
+          "association": "point",
+          "component": "4bdbb2916714fbea914fa80e33c01d71",
+          "components": [],
+          "coordinates": "Cartesian",
+          "dimension": 3,
+          "dtype": "float64",
+          "frame": 0,
+          "hash": "2d6ef7a1e5f2ecde32b62ddcd3a86795872172dd0197b82f45f72e07c8d53f21",
+          "layout": "native",
+          "mesh": "8e1a458b362835a353578a1a46b481c713b27425df411aa98a0394e937aedf76",
+          "name": "temperature",
+          "native": "fa4453992c7991881517b2c5b3d1f3f8e8b8feb921dfbfad6677a03e6c3f1df6",
+          "regions": [
+            1
+          ],
+          "study": "study.stationary",
+          "unit": "K",
+          "version": 1
+        }
+      ],
+      "convergence": {
+        "observed": {
+          "heat equation": {
+            "iteration": 1,
+            "relative_change": 2.0
+          },
+          "heat flux solver": {
+            "iteration": 1,
+            "relative_change": 2.0
+          }
+        },
+        "solvers": [
+          {
+            "cross_depends": false,
+            "equation": "heat equation",
+            "is_nonlinear": false,
+            "nl_maxit": 1,
+            "nl_tol": 1e-07,
+            "post": false,
+            "ss_tol": 1e-06
+          },
+          {
+            "cross_depends": false,
+            "equation": "heat flux solver",
+            "is_nonlinear": false,
+            "nl_maxit": 1,
+            "nl_tol": 1e-07,
+            "post": true,
+            "ss_tol": 1e-06
+          },
+          {
+            "cross_depends": false,
+            "equation": "result output",
+            "is_nonlinear": false,
+            "nl_maxit": 1,
+            "nl_tol": 1e-07,
+            "post": true,
+            "ss_tol": 1e-06
+          }
+        ],
+        "ss_maxit": 1
+      },
+      "returncode": 0
+    }
+  ]
+}

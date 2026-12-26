@@ -3,15 +3,16 @@ import { spawn } from 'node:child_process'
 import { createInterface } from 'node:readline'
 import { once } from 'node:events'
 import { constants } from 'node:fs'
-import { mkdir, lstat, copyFile } from 'node:fs/promises'
+import { mkdir, lstat, copyFile, readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { randomUUID } from 'node:crypto'
+import { createHash, randomUUID } from 'node:crypto'
 
 // Managed Chromium removes downloads on context close. Persist an intentional
 // export inside this project's private directory without trusting a supplied path.
 export async function publishDownload(download, root) {
   const name = download.suggestedFilename()
-  if (!/^[a-zA-Z0-9_-]{1,100}[.](esm|csv|json|png|step|stp|iges|igs|brep)$/.test(name))
+  const mesh = /^[0-9a-f]{32}-([0-9a-f]{64})[.]npz$/.exec(name)
+  if (!mesh && !/^[a-zA-Z0-9_-]{1,100}[.](esm|csv|json|png|step|stp|iges|igs|brep)$/.test(name))
     throw Error('Unsupported filename')
   const folder = join(root, 'exports')
   await mkdir(folder, { recursive: true, mode: 0o700 })
@@ -23,7 +24,18 @@ export async function publishDownload(download, root) {
   )
     throw Error('Private export folder required')
   const destination = join(folder, randomUUID().slice(0, 8) + '-' + name)
-  await copyFile(await download.path(), destination, constants.COPYFILE_EXCL)
+  if (mesh) {
+    // Persist only the bytes whose digest matches the sealed job artifact.
+    const file = await download.path()
+    const info = await lstat(file)
+    if (!info.isFile() || info.size < 1 || info.size > 64 * 1024 ** 2) throw Error('Invalid mesh size')
+    const bytes = await readFile(file)
+    if (createHash('sha256').update(bytes).digest('hex') !== mesh[1])
+      throw Error('Mesh integrity check failed')
+    await writeFile(destination, bytes, { flag: 'wx', mode: 0o600 })
+  } else {
+    await copyFile(await download.path(), destination, constants.COPYFILE_EXCL)
+  }
   return destination
 }
 
@@ -130,6 +142,12 @@ export async function review(open, root, software, benchmark, options = {}) {
         process.exitCode = 1
         return browser.close()
       }
+    })
+    // A top-level Chromium app with navigation history can reject window.close().
+    // Only the paired main frame may close its own window. No paths or host actions.
+    await page.exposeBinding('studioCloseProject', async ({ frame }) => {
+      if (frame !== page.mainFrame() || frame.url() !== host.origin + '/') throw Error('Unexpected origin')
+      await page.close()
     })
     const pending = new Set()
     page.on('download', (download) => {

@@ -1,0 +1,76 @@
+heat 10
+heat 5
+heat 2.5
+coupled 50
+coupled 60
+coupled 70
+coupled 80
+coupled 90
+coupled 100
+Add 3D component r2
+Add feature r3
+Create model settings r4
+Apply input r5
+Apply input r6
+Apply input r7
+Apply input r8
+Apply input r9
+Stale mesh retained in attempts
+[
+  'Mesh\n' +
+    'r9\n' +
+    '1 domain · 6 exterior faces · r9\n' +
+    'Free tetrahedra · quadratic\n' +
+    'Local size\n' +
+    'Size 1\n' +
+    'All domains\n' +
+    'Size 2\n' +
+    '1\n' +
+    'Gmsh · quadratic tetrahedra\n' +
+    '\n' +
+    'No matching mesh · check geometry and size\n' +
+    '\n' +
+    'Generate mesh\n' +
+    'View mesh\n' +
+    'Attempts · original revisions\n' +
+    'mesh · r9 · cancelled · 0631b9d9\n' +
+    'mesh · r8 · completed · 19206e1a\n' +
+    '\n' +
+    'cancelled\n' +
+    '\n' +
+    'Backend qualification'
+]
+node:internal/modules/run_main:123
+    triggerUncaughtException(
+    ^
+
+locator.waitFor: Timeout 180000ms exceeded.
+Call log:
+  - waiting for locator('.scientificInputs').getByText(/cancelled/).first() to be visible
+    348 × locator resolved to hidden <option value="0631b9d95b0f4a9ebac288c8bcdf0aa6">…</option>
+
+    at ~/p3b2-qualification/web/qualify-owner.mjs:138:6 {
+  log: [
+    "  - waiting for locator('.scientificInputs').getByText(/cancelled/).first() to be visible",
+    '    348 × locator resolved to hidden <option value="0631b9d95b0f4a9ebac288c8bcdf0aa6">…</option>'
+  ],
+  name: 'TimeoutError'
+}
+
+Node.js v22.23.5
+
+Separate rendered diagnostic run
+Add 3D component r2
+Add feature r3
+Create model settings r4
+Apply input r5
+Apply input r6
+Apply input r7
+Apply input r8
+Apply input r9
+Stale mesh retained in attempts
+[
+  [ 'OPTION', 'mesh · r9 · cancelled · 8aa978b1', 0 ],
+  [ 'P', 'cancelled  ', 429 ]
+]
+Cancelled real mesh

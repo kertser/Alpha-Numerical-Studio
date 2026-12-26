@@ -1,0 +1,174 @@
+{
+  "protocol": "pre-solve only",
+  "implementation": {
+    "source": "972bb887e0304bda9e82da4ea223bc4c095fb3ccd36e3f46f9bac0a62a9870f3",
+    "python": "3.12.3",
+    "packages": {
+      "gmsh": "4.15.2",
+      "numpy": "2.5.5",
+      "vtk": "9.7.2",
+      "pyvista": "0.49.3"
+    }
+  },
+  "rows": [
+    {
+      "h_mm": 10,
+      "revision": 11,
+      "run": "2d6ae3e75d204964a20b231a0f1f5dff",
+      "mesh": {
+        "component": "7b85a66db0474ef39977dba4a81ef8a4",
+        "elements": 228,
+        "family": "tetrahedron",
+        "frame": "Cartesian",
+        "inventory": "ab63d225250aef42d2c7e66aa6df37e9e1eb8b835e4c2374832635330c7b42dc",
+        "native": "8e697a9b52107b1e8285fcbc6ef65989fbc87dc349753ae2cb312096b345b444",
+        "nodes": 513,
+        "order": 2,
+        "regions": [
+          1
+        ],
+        "unit": "m",
+        "version": 1
+      },
+      "deck": "bc65adfc1e900f9a6454b294890de31db4a20aa922411ab31a17c4dba5c7c2b1",
+      "minimum_quality": 0.4277942741928619,
+      "assignments": [
+        {
+          "kind": "material",
+          "numbers": [
+            1
+          ],
+          "source": {
+            "digest": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+            "library": null,
+            "overrides": [
+              "Cp",
+              "k",
+              "rho"
+            ]
+          }
+        },
+        {
+          "kind": "ht.temperature",
+          "numbers": [
+            1
+          ],
+          "source": null
+        },
+        {
+          "kind": "ht.temperature",
+          "numbers": [
+            6
+          ],
+          "source": null
+        }
+      ]
+    },
+    {
+      "h_mm": 5,
+      "revision": 12,
+      "run": "b8efb98e8a374f27af3bedb1e9e8ef98",
+      "mesh": {
+        "component": "7b85a66db0474ef39977dba4a81ef8a4",
+        "elements": 1014,
+        "family": "tetrahedron",
+        "frame": "Cartesian",
+        "inventory": "ab63d225250aef42d2c7e66aa6df37e9e1eb8b835e4c2374832635330c7b42dc",
+        "native": "d433b8b0e7253d7d2626eced36c0ee42d575c7524e3ffcc33e5f3282bda5265e",
+        "nodes": 2035,
+        "order": 2,
+        "regions": [
+          1
+        ],
+        "unit": "m",
+        "version": 1
+      },
+      "deck": "bc65adfc1e900f9a6454b294890de31db4a20aa922411ab31a17c4dba5c7c2b1",
+      "minimum_quality": 0.32660002536335603,
+      "assignments": [
+        {
+          "kind": "material",
+          "numbers": [
+            1
+          ],
+          "source": {
+            "digest": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+            "library": null,
+            "overrides": [
+              "Cp",
+              "k",
+              "rho"
+            ]
+          }
+        },
+        {
+          "kind": "ht.temperature",
+          "numbers": [
+            1
+          ],
+          "source": null
+        },
+        {
+          "kind": "ht.temperature",
+          "numbers": [
+            6
+          ],
+          "source": null
+        }
+      ]
+    },
+    {
+      "h_mm": 2.5,
+      "revision": 13,
+      "run": "4caaf2280670444db276c2bffdbb207f",
+      "mesh": {
+        "component": "7b85a66db0474ef39977dba4a81ef8a4",
+        "elements": 6676,
+        "family": "tetrahedron",
+        "frame": "Cartesian",
+        "inventory": "ab63d225250aef42d2c7e66aa6df37e9e1eb8b835e4c2374832635330c7b42dc",
+        "native": "8e1a458b362835a353578a1a46b481c713b27425df411aa98a0394e937aedf76",
+        "nodes": 11576,
+        "order": 2,
+        "regions": [
+          1
+        ],
+        "unit": "m",
+        "version": 1
+      },
+      "deck": "bc65adfc1e900f9a6454b294890de31db4a20aa922411ab31a17c4dba5c7c2b1",
+      "minimum_quality": 0.3001349296284668,
+      "assignments": [
+        {
+          "kind": "material",
+          "numbers": [
+            1
+          ],
+          "source": {
+            "digest": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+            "library": null,
+            "overrides": [
+              "Cp",
+              "k",
+              "rho"
+            ]
+          }
+        },
+        {
+          "kind": "ht.temperature",
+          "numbers": [
+            1
+          ],
+          "source": null
+        },
+        {
+          "kind": "ht.temperature",
+          "numbers": [
+            6
+          ],
+          "source": null
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,8 @@
+...........................                                              [100%]
+=============================== warnings summary ===============================
+experiments/p3b2/test_science.py::test_published_functions_have_real_model_time_evaluation
+  <checkout>/studio/core/units.py:221: RuntimeWarning: invalid value encountered in sqrt
+    return fn(*args)
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+27 passed, 1 deselected, 1 warning in 86.73s (0:01:26)

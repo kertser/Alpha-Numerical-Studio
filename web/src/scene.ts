@@ -11,6 +11,7 @@ export type Geometry = {
   terminals: { ref: Entity; bounds_m: number[] }[]
 }
 export type Layer = {
+  worst?: number
   build?: string
   packet?: string
   topology?: string

@@ -1,0 +1,6 @@
+mpirun (Open MPI) 4.1.6
+
+Report bugs to http://www.open-mpi.org/community/help/
+MPI_Init OK size=1
+MPI_Init OK size=2
+MPI_Init OK size=2

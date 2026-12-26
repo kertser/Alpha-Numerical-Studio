@@ -80,13 +80,13 @@ def convergence(meta, log):
     return status, dict(criteria, observed=observed)
 
 
-def measure(folder, model, mesh, intent, work):
+def temperature(folder, model, mesh, physics):
     import pyvista as pv
 
     sol = Solution(str(folder))
     meta = sol.meta
     require(meta["returncode"] == 0 and meta["status"] in ("converged", "not converged")
-            and meta["convergence"] and meta["physics"] == ["ec", "ht"]
+            and meta["convergence"] and meta["physics"] == physics
             and meta["params"] == model.parameters() and sol.kind == "study.stationary"
             and meta["comp"] == model.component.tag and meta["step_index"] == 0
             and len(sol.frames) == 1 and sol.describe("T")[1] == "K", "evidence-mismatch")
@@ -98,6 +98,12 @@ def measure(folder, model, mesh, intent, work):
             and np.array_equal(grid.point_data.get("temperature"), values)
             and np.array_equal(sol.topo.nodes, mesh.nodes)
             and np.array_equal(key(grid.points / mesh.scale), key(mesh.nodes)), "field-mismatch")
+    return sol, values
+
+
+def measure(folder, model, mesh, intent, work):
+    sol, values = temperature(folder, model, mesh, ["ec", "ht"])
+    meta = sol.meta
     facts = inputs(model)
     width = facts["wbb"]["si"]
     contacts = geometry_at(width)[1]

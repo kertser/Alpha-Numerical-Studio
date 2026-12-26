@@ -1,0 +1,81 @@
+{
+  "pin": "0d75e271fb673fe4c68c79e3ae096573af98f12a",
+  "protocol": "p3b2-owner-v1",
+  "schema": 1,
+  "python": "3.12.3",
+  "checkout": "~/p3b2-qualification",
+  "candidate_root": "~/.alpha-numerical-studio/development/candidates",
+  "elmer": "auto",
+  "installed": [],
+  "client": "0d75e271fb673fe4c68c79e3ae096573af98f12a",
+  "client_protocol": "p3b2-owner-v1",
+  "node": "v22.23.5"
+}
+{
+  "pin": "0d75e271fb673fe4c68c79e3ae096573af98f12a",
+  "protocol": "p3b2-owner-v1",
+  "schema": 1,
+  "python": "3.12.3",
+  "checkout": "~/p3b2-qualification",
+  "candidate_root": "~/.alpha-numerical-studio/development/candidates",
+  "elmer": "auto",
+  "installed": [],
+  "client": "0d75e271fb673fe4c68c79e3ae096573af98f12a",
+  "client_protocol": "p3b2-owner-v1",
+  "node": "v22.23.5"
+}
+{"pin": "0d75e271fb673fe4c68c79e3ae096573af98f12a", "protocol": "p3b2-owner-v1", "schema": 1, "python": "3.12.3", "checkout": "~/p3b2-qualification", "candidate_root": "~/.alpha-numerical-studio/development/candidates", "elmer": "auto", "installed": [], "client": "0d75e271fb673fe4c68c79e3ae096573af98f12a", "client_protocol": "p3b2-owner-v1", "node": "v22.23.5"}
+{
+  "name": "qPlate",
+  "project": "ebeec5bc21244f4ba111986805fc8b7b",
+  "revision": 1,
+  "model": "cad-v1",
+  "path": "~/.alpha-numerical-studio/development/projects/qPlate"
+}
+{
+  "name": "qOther",
+  "project": "1b4619567e07498f9f3cbc72029c19bc",
+  "revision": 1,
+  "model": "cad-v1",
+  "path": "~/.alpha-numerical-studio/development/projects/qOther"
+}
+{"pin": "0d75e271fb673fe4c68c79e3ae096573af98f12a", "protocol": "p3b2-owner-v1", "schema": 1, "python": "3.12.3", "checkout": "~/p3b2-qualification", "candidate_root": "~/.alpha-numerical-studio/development/candidates", "elmer": "auto", "installed": [], "client": "0d75e271fb673fe4c68c79e3ae096573af98f12a", "client_protocol": "p3b2-owner-v1", "node": "v22.23.5"}
+{
+  "name": "qTunnel",
+  "project": "090b61f67a03482fa3a196abba863d8e",
+  "revision": 1,
+  "model": "cad-v1",
+  "path": "~/.alpha-numerical-studio/development/projects/qTunnel"
+}
+[
+  {
+    "name": "qOther",
+    "project": "1b4619567e07498f9f3cbc72029c19bc",
+    "revision": 1,
+    "model": "cad-v1"
+  },
+  {
+    "name": "qPlate",
+    "project": "ebeec5bc21244f4ba111986805fc8b7b",
+    "revision": 1,
+    "model": "cad-v1"
+  },
+  {
+    "name": "qTunnel",
+    "project": "090b61f67a03482fa3a196abba863d8e",
+    "revision": 1,
+    "model": "cad-v1"
+  }
+]
+{"pin": "0d75e271fb673fe4c68c79e3ae096573af98f12a", "protocol": "p3b2-owner-v1", "schema": 1, "python": "3.12.3", "checkout": "~/p3b2-qualification", "candidate_root": "~/.alpha-numerical-studio/development/candidates", "elmer": "auto", "installed": [], "client": "0d75e271fb673fe4c68c79e3ae096573af98f12a", "client_protocol": "p3b2-owner-v1", "node": "v22.23.5"}
+{
+  "name": "qTunnel",
+  "project": "090b61f67a03482fa3a196abba863d8e",
+  "revision": 1,
+  "model": "cad-v1",
+  "path": "~/.alpha-numerical-studio/development/projects/qTunnel"
+}
+{
+  "checkout": "~/.alpha-numerical-studio/development/candidates/72d4d96515abd1956bb02e8814701489fec2441c",
+  "pin": "72d4d96515abd1956bb02e8814701489fec2441c"
+}

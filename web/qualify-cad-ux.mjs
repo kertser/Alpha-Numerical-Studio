@@ -38,7 +38,7 @@ for (const reopen of [false, true]) {
   let browser, page, build
   try {
     browser = await chromium.launch({
-      headless: false,
+      headless: process.env.STUDIO_HEADLESS === '1',
       chromiumSandbox: true,
       args: ['--use-angle=swiftshader'],
     })
@@ -105,7 +105,7 @@ for (const reopen of [false, true]) {
         'Reopen preserves project, component, topology, signatures and membership',
       )
       assert.deepEqual(build.mappings, previous.mappings)
-      await click('Selection')
+      await page.getByLabel('Show panel').selectOption('jobs')
       await click('Part · r6')
       await page.getByText(/Provisional selection · 1/).waitFor()
       check(true, 'Saved assignment resolves after closing and reopening')
@@ -113,10 +113,13 @@ for (const reopen of [false, true]) {
     } else {
       await edit('3D component')
       await tag('param').click()
+      await click('Add parameter')
+      assert.equal(await page.locator(':focus').getAttribute('id'), 'p-name-0')
       for (const [i, row] of [
         ['period', '1[s]', 'Cycle time'],
         ['width', '2[m]', 'Plate width'],
         ['bore', '0.2[m]', 'Through-hole radius'],
+        ['depth', '1[m]', 'Block depth'],
       ].entries()) {
         const [name, expr, descr] = row
         await page.locator('#p-name-' + i).fill(name)
@@ -125,12 +128,19 @@ for (const reopen of [false, true]) {
         assert.equal(await expression.inputValue(), expr)
         const d = page.locator('#p-descr-' + i)
         await d.fill(descr)
-        if (i < 2) {
+        if (i < 3) {
           await d.press('Enter')
-          assert.equal(await page.locator(':focus').getAttribute('id'), 'p-descr-' + (i + 1))
+          assert.equal(await page.locator(':focus').getAttribute('id'), 'p-name-' + (i + 1))
         }
       }
       await page.locator('.paramGrid td[title="0.2"]').waitFor()
+      await page.locator('#p-name-3').fill('width')
+      await page.getByText('Each name must be unique.', { exact: false }).first().waitFor()
+      assert.equal(await page.getByRole('button', { name: 'Apply parameters' }).isDisabled(), true)
+      await page.locator('#p-name-3').fill('depth')
+      await page.getByLabel('Filter parameters').fill('through-hole')
+      assert.equal(await page.locator('.paramGrid tbody tr:visible').count(), 1)
+      await page.getByLabel('Filter parameters').fill('')
       await shot('parameters')
       const exporting = page.waitForEvent('download')
       await click('Export draft')
@@ -162,7 +172,8 @@ for (const reopen of [false, true]) {
         await page.getByRole('button', { name: 'Add feature' }).isDisabled(),
         'Incompatible time quantity blocks length entry',
       )
-      await field('w').fill('')
+      await field('w').fill('1')
+      await field('w').press('End')
       await field('w').press('Control+Space')
       const first = page.locator('.symbols [role=option]').first()
       await first.waitFor()
@@ -170,6 +181,27 @@ for (const reopen of [false, true]) {
       await shot('expression')
       await field('w').press('Enter')
       assert.equal(await field('w').inputValue(), 'width')
+      const depth = field('d')
+      await depth.fill('1')
+      await depth.press('End')
+      await depth.press('Control+Space')
+      await page.locator('.symbols [role=option]').filter({ hasText: 'Block depth' }).click()
+      assert.equal(await depth.inputValue(), 'depth')
+      await depth.fill('2*(dep)')
+      await depth.press('End')
+      await depth.press('ArrowLeft')
+      await depth.press('Control+Space')
+      await depth.press('Enter')
+      assert.equal(await depth.inputValue(), '2*(depth)')
+      await depth.fill('depth*sq')
+      await depth.press('Control+Space')
+      await depth.press('Enter')
+      assert.equal(await depth.inputValue(), 'depth*sqrt()')
+      await depth.press('1')
+      assert.equal(await depth.inputValue(), 'depth*sqrt(1)')
+      await depth.fill('depth')
+      await depth.press('Tab')
+      check(true, 'Default replacement, token completion, parentheses and caret')
       await edit('Add feature')
       await tag('geom1').press('Shift+F10')
       await cmd('collapse').click()
@@ -222,7 +254,7 @@ for (const reopen of [false, true]) {
       await page.keyboard.press('F8')
       await built()
       verify(build, 2)
-      await click('Selection')
+      await page.getByLabel('Show panel').selectOption('jobs')
       await page.getByLabel('Entity level').selectOption('domain')
       await page.locator('.cadChips button').first().click()
       await page.getByLabel('Selection name').fill('Part')

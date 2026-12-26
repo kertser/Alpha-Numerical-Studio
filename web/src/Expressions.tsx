@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { completion, simple } from './completion'
 import { flushSync } from 'react-dom'
 import { ArrowDown, ArrowUp, Download, FileUp, Plus, Trash2, X } from 'lucide-react'
 import type {
@@ -16,7 +17,7 @@ const reasons: Record<string, string> = {
   'named-reference': 'This feature has named references. Copy it or review those assignments first.',
   'referenced-feature': 'Edit the consuming operations first or copy the definition.',
   dimension: 'Incompatible units. Check each term and the required dimension.',
-  'unsupported-expression': 'Use arithmetic, bracketed units, sin, cos or abs.',
+  'unsupported-expression': 'Use arithmetic, bracketed units or functions listed under ƒx.',
   incomplete: 'Enter an expression.',
   'reserved-name': 'Choose a different name. This symbol is reserved.',
   parameters: 'Resolve the parameter definition before applying.',
@@ -75,7 +76,7 @@ export function useQuantities(client: Client, query?: Probe) {
   return key && state?.key === key ? state : undefined
 }
 const pretty = (q: CadQuantity) => Number(q.value.toPrecision(10)) + ' ' + q.unit
-type SymbolRow = Parameter & { unit?: string; si?: number }
+export type SymbolRow = { name: string; descr?: string } & { unit?: string; si?: number }
 type InputProps = {
   id: string
   label: string
@@ -87,7 +88,7 @@ type InputProps = {
   error?: string
   define?: (name: string) => void
 }
-const functions = ['sin', 'cos', 'abs'].map((name) => ({ name: name + '()', descr: 'Function', unit: '' }))
+
 export function Expression({
   id,
   label,
@@ -105,20 +106,22 @@ export function Expression({
     [above, flip] = useState(false),
     [cursor, move] = useState(0),
     [index, choose] = useState(0)
-  const token = value.slice(0, cursor).match(/[a-zA-Z][a-zA-Z0-9_]*$/)?.[0] || ''
+  const [whole, replaceAll] = useState(false)
+  const [end, mark] = useState(0)
+  const token =
+    whole || end !== cursor ? '' : value.slice(0, cursor).match(/\b[a-zA-Z][a-zA-Z0-9_]*$/)?.[0] || ''
   const compatible = (s: SymbolRow) => !expected || s.unit === expected
-  const choices = [
-    ...symbols.filter((s) => s.name).sort((a, b) => Number(compatible(b)) - Number(compatible(a))),
-    ...functions,
-  ].filter((s) => s.name.toLowerCase().includes(token.toLowerCase()))
+  const query = token.toLowerCase()
+  const score = (s: SymbolRow) => Number(s.name.toLowerCase().startsWith(query)) * 2 + Number(compatible(s))
+  const choices = !open
+    ? []
+    : symbols
+        .filter((s) => s.name && (s.name + ' ' + (s.descr || '')).toLowerCase().includes(query))
+        .sort((a, b) => score(b) - score(a))
   const canDefine =
     !!define && /^[A-Za-z][A-Za-z0-9_]{0,31}$/.test(token) && !symbols.some((x) => x.name === token)
   function replace(name: string) {
-    const result =
-      value.slice(0, cursor - token.length) +
-      name +
-      value.slice(cursor).replace(token ? /^[a-zA-Z0-9_]*/ : /^$/, '')
-    const pos = cursor - token.length + name.length - Number(name.endsWith('()'))
+    const { value: result, caret: pos } = completion(value, cursor, end, name, whole)
     flushSync(() => {
       change(result)
       toggle(false)
@@ -133,13 +136,15 @@ export function Expression({
       define!(token)
     }
   }
-  function suggest(show = true) {
+  function suggest(show = true, full = false) {
     if (show && input.current) {
       const el = input.current,
         rect = el.getBoundingClientRect()
       const container = el.closest('.paramGrid,.body')?.getBoundingClientRect()
       flip((container?.bottom ?? innerHeight) - rect.bottom < 190 && rect.top - (container?.top ?? 0) > 190)
     }
+    replaceAll(full)
+    mark(input.current?.selectionEnd || 0)
     move(input.current?.selectionStart || 0)
     choose(0)
     toggle(show)
@@ -165,7 +170,11 @@ export function Expression({
         onClick={() => suggest(false)}
         onChange={(e) => {
           change(e.target.value)
-          suggest(/[a-zA-Z_]$/.test(e.target.value.slice(0, e.target.selectionStart || 0)))
+          const prefix = e.target.value.slice(0, e.target.selectionStart || 0)
+          const word = prefix.match(/\b[a-zA-Z][a-zA-Z0-9_]*$/)?.[0]
+          // An already complete symbol needs no automatic popup over the next control.
+          // Ctrl+Space still offers explicit replacement and longer alternatives.
+          suggest(/[a-zA-Z_]$/.test(prefix) && !symbols.some((s) => s.name === word))
         }}
         onKeyDown={(e) => {
           if (e.ctrlKey && e.code === 'Space') {
@@ -206,12 +215,14 @@ export function Expression({
         type="button"
         className="fx"
         tabIndex={-1}
-        title="Insert symbol · Ctrl Space"
+        title={
+          simple.test(value) ? 'Replace value · Ctrl Space edits at cursor' : 'Insert at cursor · Ctrl Space'
+        }
         aria-label={'Insert symbol for ' + label}
         onMouseDown={(e) => e.preventDefault()}
         onClick={() => {
           input.current?.focus()
-          suggest(!open)
+          suggest(!open, simple.test(value))
         }}
       >
         ƒx
@@ -235,9 +246,7 @@ export function Expression({
               >
                 <b>{item?.name || 'Define ' + token + '…'}</b>
                 <span>
-                  {item && 'si' in item && item.si !== undefined
-                    ? Number(item.si.toPrecision(7)) + ' '
-                    : ''}
+                  {item && 'si' in item && item.si !== undefined ? Number(item.si.toPrecision(7)) + ' ' : ''}
                   {item?.unit}
                 </span>
                 {item?.descr && <small>{item.descr}</small>}
@@ -249,8 +258,7 @@ export function Expression({
       {(error ||
         (quantity &&
           !(
-            /^[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?$/i.test(value.trim()) &&
-            Number(value) === quantity.value
+            /^[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?$/i.test(value.trim()) && Number(value) === quantity.value
           ))) && (
         <small className={error ? 'invalid' : 'computed'}>
           {error ? feedback(error) : pretty(quantity!)}
@@ -273,6 +281,7 @@ export function Parameters({
   close,
   apply,
   problem,
+  vocabulary,
 }: {
   client: Client
   node: string
@@ -282,7 +291,8 @@ export function Parameters({
   set: (v: Parameter[]) => void
   busy: boolean
   close: () => void
-  apply: () => void
+  apply: (entered: Parameter[]) => void
+  vocabulary: SymbolRow[]
   problem: string
 }) {
   const dialog = useRef<HTMLDialogElement>(null)
@@ -293,12 +303,17 @@ export function Parameters({
     d.showModal()
     return () => d.close()
   }, [])
+  const [query, search] = useState('')
+  const [selected, check] = useState<number[]>([])
+  const clean = (rs: Parameter[]) => rs.filter((r) => r.name || r.expr || r.descr)
+  const entered = clean(rows)
   const invalid = rows.findIndex(
     (r) =>
-      !/^([A-Za-z][A-Za-z0-9_]{0,31})$/.test(r.name) ||
-      r.expr.length > 160 ||
-      !r.expr.trim() ||
-      (r.descr?.length || 0) > 256,
+      !!(r.name || r.expr || r.descr) &&
+      (!/^([A-Za-z][A-Za-z0-9_]{0,31})$/.test(r.name) ||
+        r.expr.length > 160 ||
+        !r.expr.trim() ||
+        (r.descr?.length || 0) > 256),
   )
   const duplicates = rows.some((r, i) => r.name && rows.some((x, j) => j !== i && x.name === r.name))
   const local =
@@ -307,7 +322,7 @@ export function Parameters({
       : duplicates
         ? 'Each name must be unique.'
         : ''
-  const result = useQuantities(client, local ? undefined : { base, node, rows })
+  const result = useQuantities(client, local ? undefined : { base, node, rows: entered })
   const data = result?.data
   const symbols = rows.map((r) => ({
     ...r,
@@ -315,6 +330,7 @@ export function Parameters({
     si: data?.quantities[r.name]?.value,
   }))
   function update(next: Parameter[]) {
+    if (next.length !== rows.length) check([])
     if (next.length > 64) {
       warn('The current limit is 64 parameters.')
       return
@@ -324,13 +340,18 @@ export function Parameters({
   }
   // Focus as part of the initiating key event. A deferred focus can steal the next keystroke.
   function focusCell(col: string, index: number, append = false) {
-    if (append && index === rows.length) flushSync(() => update([...rows, blank()]))
+    if (append)
+      flushSync(() => {
+        search('')
+        if (index === rows.length) update([...rows, blank()])
+      })
     dialog.current?.querySelector<HTMLInputElement>('#p-' + col + '-' + index)?.focus()
   }
   function cell(i: number, col: (typeof columns)[number], v: string) {
     update(rows.map((r, j) => (j === i ? { ...r, [col]: v } : r)))
   }
   function swap(i: number, j: number) {
+    check(selected.map((n) => (n === i ? j : n === j ? i : n)))
     const next = [...rows]
     ;[next[i], next[j]] = [next[j], next[i]]
     update(next)
@@ -364,6 +385,13 @@ export function Parameters({
     update(next)
     write(undefined)
   }
+  function dismiss() {
+    const differences =
+      JSON.stringify(entered.map((r) => [r.name, r.expr, r.descr || ''])) !==
+      JSON.stringify(saved.map((r) => [r.name, r.expr, r.descr || '']))
+    if ((text !== undefined || differences) && !window.confirm('Discard unapplied parameter edits?')) return
+    close()
+  }
   const status = message || local || result?.error || problem
   return (
     <dialog
@@ -372,7 +400,7 @@ export function Parameters({
       aria-label="Global parameters"
       onCancel={(e) => {
         e.preventDefault()
-        if (!busy) close()
+        if (!busy) dismiss()
       }}
     >
       <header>
@@ -380,19 +408,51 @@ export function Parameters({
           <h2>Global parameters</h2>
           <span>Revision {base} · Evaluate in SI · Ctrl Space for symbols</span>
         </div>
-        <button aria-label="Close parameter editor" disabled={busy} onClick={close}>
+        <button aria-label="Close parameter editor" disabled={busy} onClick={dismiss}>
           <X />
         </button>
       </header>
       <fieldset disabled={busy}>
         <div className="row">
           <button
-            onClick={() => focusCell('name', rows.length, true)}
+            className="primary"
+            onClick={() => {
+              const i = rows.findIndex((r) => !r.name && !r.expr && !r.descr)
+              focusCell('name', i < 0 ? rows.length : i, true)
+            }}
             disabled={rows.length >= 64 || text !== undefined}
           >
             <Plus />
-            Add row
+            Add parameter
           </button>
+          <input
+            type="search"
+            aria-label="Filter parameters"
+            placeholder="Name, expression or description"
+            value={query}
+            onChange={(e) => search(e.target.value)}
+          />
+          {selected.length > 0 && text === undefined && (
+            <>
+              <button
+                disabled={rows.length + selected.length > 64}
+                onClick={() => {
+                  search('')
+                  update([
+                    ...rows,
+                    ...rows
+                      .filter((_, i) => selected.includes(i))
+                      .map((r) => ({ ...r, name: r.name + '_copy' })),
+                  ])
+                }}
+              >
+                Duplicate ({selected.length})
+              </button>
+              <button onClick={() => update(rows.filter((_, i) => !selected.includes(i)))}>
+                Remove selected
+              </button>
+            </>
+          )}
           <button
             aria-pressed={text !== undefined}
             onClick={() =>
@@ -469,17 +529,23 @@ export function Parameters({
             onKeyDown={(e) => {
               if (
                 !(e.target instanceof HTMLInputElement) ||
+                !e.target.id.startsWith('p-') ||
                 !['ArrowDown', 'ArrowUp', 'Enter'].includes(e.key)
               )
                 return
               e.preventDefault()
               const [, col, i] = e.target.id.split('-')
               const next = Number(i) + (e.key === 'ArrowUp' || e.shiftKey ? -1 : 1)
-              focusCell(col, next, e.key === 'Enter')
+              focusCell(e.key === 'Enter' ? 'name' : col, next, e.key === 'Enter')
             }}
             onPaste={(e) => {
               const plain = e.clipboardData.getData('text/plain')
-              if (!(e.target instanceof HTMLInputElement) || !/[\t\n]/.test(plain)) return
+              if (
+                !(e.target instanceof HTMLInputElement) ||
+                !e.target.id.startsWith('p-') ||
+                !/[\t\n]/.test(plain)
+              )
+                return
               e.preventDefault()
               const [, col, i] = e.target.id.split('-')
               paste(
@@ -502,15 +568,32 @@ export function Parameters({
                   const q = data?.quantities[r.name],
                     err = data?.issues[r.name]
                   return (
-                    <tr key={i}>
+                    <tr
+                      key={i}
+                      hidden={
+                        !!query &&
+                        ![r.name, r.expr, r.descr].join(' ').toLowerCase().includes(query.toLowerCase())
+                      }
+                    >
                       <td>
-                        <input
-                          aria-label={'Name ' + (i + 1)}
-                          id={'p-name-' + i}
-                          value={r.name}
-                          maxLength={32}
-                          onChange={(e) => cell(i, 'name', e.target.value)}
-                        />
+                        <div className="row paramName">
+                          <input
+                            type="checkbox"
+                            aria-label={'Select row ' + (i + 1)}
+                            checked={selected.includes(i)}
+                            onChange={(e) =>
+                              check(e.target.checked ? [...selected, i] : selected.filter((v) => v !== i))
+                            }
+                          />
+                          <input
+                            aria-label={'Name ' + (i + 1)}
+                            id={'p-name-' + i}
+                            value={r.name}
+                            aria-invalid={!!r.name && rows.some((x, j) => j !== i && x.name === r.name)}
+                            maxLength={32}
+                            onChange={(e) => cell(i, 'name', e.target.value)}
+                          />
+                        </div>
                       </td>
                       <td>
                         <Expression
@@ -518,14 +601,21 @@ export function Parameters({
                           label={'Expression ' + (i + 1)}
                           value={r.expr}
                           change={(v) => cell(i, 'expr', v)}
-                          symbols={symbols.filter((x) => x.name !== r.name)}
+                          symbols={[...symbols.filter((x) => x.name !== r.name), ...vocabulary]}
                           error={typeof err === 'string' ? err : undefined}
                         />
                       </td>
                       <td title={q ? String(q.value) : ''}>
                         {q && typeof q.value === 'number' ? Number(q.value.toPrecision(9)) : '—'}
                       </td>
-                      <td>{q?.unit}</td>
+                      <td>
+                        {q?.unit}
+                        {saved
+                          .find((x) => x.name === r.name && x.expr === r.expr)
+                          ?.symbols.map((k) => (
+                            <small key={k}> · {k}</small>
+                          ))}
+                      </td>
                       <td>
                         <input
                           aria-label={'Description ' + (i + 1)}
@@ -557,7 +647,7 @@ export function Parameters({
         )}
         <div className="row sheetActions">
           <span className={status ? 'invalid' : ''} role="status">
-            {status || 'Paste tab-separated columns · Enter moves down'}
+            {status || 'Paste tab-separated columns · Enter goes to the next Name'}
           </span>
           <span className="spacer" />
           <button
@@ -577,7 +667,7 @@ export function Parameters({
               !!result?.error ||
               !!Object.keys(data?.issues || {}).length
             }
-            onClick={apply}
+            onClick={() => apply(entered)}
           >
             Apply parameters
           </button>
