@@ -20,7 +20,14 @@ type Spec = {
   kind: Assignment['kind']
   title: string
   level?: 'domain' | 'boundary'
-  fields: { key: string; label: string; unit: string; initial: string; units: string[]; dimension: string }[]
+  fields: {
+    key: string
+    label: string
+    unit: string
+    initial: string
+    units: string[]
+    dimension: string
+  }[]
 }
 type Input = {
   node: string
@@ -102,6 +109,7 @@ type Props = {
   locked: boolean
   commit: (c: Change) => Promise<void>
   info: Info
+  dimensions: (string | undefined | null)[]
   context: Context
   parameters: SymbolRow[]
   actions: Action[]
@@ -134,8 +142,20 @@ function Browser({ info, choose }: { info: Info; choose: (name: string) => void 
   const [q, search] = useState('')
   const [only, restrict] = useState(false)
   const [item, inspect] = useState<Info['catalogue'][number]>()
+  const [favorites, star] = useState<string[]>(() => {
+    try {
+      const saved: unknown = JSON.parse(localStorage.getItem('studio.favoriteCards') || '[]')
+      return Array.isArray(saved)
+        ? info.catalogue.filter((m) => saved.includes(m.name)).map((m) => m.name)
+        : []
+    } catch {
+      return []
+    }
+  })
+  const [starred, showFavorites] = useState(false)
   const list = info.catalogue.filter(
     (m) =>
+      (!starred || favorites.includes(m.name)) &&
       (!only || m.assignable) &&
       [m.name, m.category, m.note, ...Object.keys(m.properties), m.optical ? 'optics' : '']
         .join(' ')
@@ -153,8 +173,12 @@ function Browser({ info, choose }: { info: Info; choose: (name: string) => void 
         onChange={(e) => search(e.target.value)}
       />
       <label>
-        <input type="checkbox" checked={only} onChange={(e) => restrict(e.target.checked)} /> Reviewed solids
-        only
+        <input type="checkbox" checked={only} onChange={(e) => restrict(e.target.checked)} /> Reviewed
+        solids only
+      </label>
+      <label>
+        <input type="checkbox" checked={starred} onChange={(e) => showFavorites(e.target.checked)} />{' '}
+        Favorites on this device
       </label>
       <div className="cards">
         {[...new Set(list.map((m) => m.category))].sort().map((group) => (
@@ -171,10 +195,30 @@ function Browser({ info, choose }: { info: Info; choose: (name: string) => void 
         ))}
       </div>
       {!list.length && <p>No matching cards</p>}
-      {item && (
+      {item && list.some((c) => c.name === item.name) && (
         <section>
+          <button
+            aria-pressed={favorites.includes(item.name)}
+            onClick={() => {
+              const next = favorites.includes(item.name)
+                ? favorites.filter((name) => name !== item.name)
+                : [...favorites, item.name]
+              star(next)
+              try {
+                localStorage.setItem('studio.favoriteCards', JSON.stringify(next))
+              } catch {
+                /* session only */
+              }
+            }}
+          >
+            {favorites.includes(item.name) ? 'Remove favorite' : 'Add favorite'}
+          </button>
           <b>{item.name}</b>
           <p>Studio built-in · {item.note}</p>
+          <p>
+            Required by this route ·{' '}
+            {info.required.map((k) => (k in item.properties ? k : k + ' (missing)')).join(', ')}
+          </p>
           {Object.entries(item.properties).map(([k, v]) => (
             <div className="inputRow" key={k}>
               {k}
@@ -206,6 +250,7 @@ export function Science({
   commit,
   show,
   info,
+  dimensions,
   context,
   parameters,
   actions,
@@ -261,7 +306,8 @@ export function Science({
       si: Number(r.evaluated?.si),
     }))
   function applyLibrary(value: string) {
-    if (Object.values(inputs).some(Boolean) && !window.confirm('Replace current material overrides?')) return
+    if (Object.values(inputs).some(Boolean) && !window.confirm('Replace current material overrides?'))
+      return
     dirty(true)
     source(value)
     type({})
@@ -435,7 +481,8 @@ export function Science({
             <pre>{client.project}</pre>
             <p>Committed revision {base}. Apply saves a revision. Drafts stay in this session.</p>
             <p>
-              {running ? 'Active attempt ' + running.run : 'No active attempt'} · {info.runs.length} attempts
+              {running ? 'Active attempt ' + running.run : 'No active attempt'} · {info.runs.length}{' '}
+              attempts
             </p>
             <ActionButton action={actions.find((a) => a.id === 'history')!} />
           </>
@@ -459,14 +506,21 @@ export function Science({
               </select>
             </label>
             <label>
-              <input type="checkbox" checked={study} onChange={(e) => stationary(e.target.checked)} /> Include
-              stationary study
+              <input type="checkbox" checked={study} onChange={(e) => stationary(e.target.checked)} />{' '}
+              Include stationary study
             </label>
             <p>
-              Review · {preset === 'joule' ? 'Currents, heat and Joule heating coupling' : 'Heat conduction'}
+              Review ·{' '}
+              {preset === 'joule' ? 'Currents, heat and Joule heating coupling' : 'Heat conduction'}
               {study ? ' · Stationary Elmer' : ''}. Materials, constraints and mesh remain to be assigned.
             </p>
-            {live ? (
+            {!dimensions.length ? (
+              <button disabled={locked} onClick={() => commit({ op: 'component', dimension: '3D' })}>
+                Add 3D component
+              </button>
+            ) : dimensions.length !== 1 || dimensions[0] !== '3D' ? (
+              <p className="warning">This route requires exactly one 3D component.</p>
+            ) : live ? (
               <button
                 className="primary"
                 disabled={locked}
@@ -608,7 +662,10 @@ export function Science({
                               if (!reviewed || named) return
                               try {
                                 const ids = numbers
-                                  ? parseIds(numbers, spec.level === 'domain' ? info.domains : info.exterior)
+                                  ? parseIds(
+                                      numbers,
+                                      spec.level === 'domain' ? info.domains : info.exterior,
+                                    )
                                   : []
                                 if (ids.join() !== picked.join() || spec.level !== level)
                                   pick(spec.level!, ids)
@@ -661,8 +718,8 @@ export function Science({
                                   Pick {spec.level}
                                 </button>
                                 <small>
-                                  {level === spec.level ? picked.length : 0} highlighted · Ctrl toggles, Shift
-                                  adds
+                                  {level === spec.level ? picked.length : 0} highlighted · Ctrl toggles,
+                                  Shift adds
                                 </small>
                               </>
                             ) : (
@@ -672,7 +729,9 @@ export function Science({
                             )}
                           </div>
                         )}
-                        <small>Applied · {row?.selection?.entities.join(', ') || 'none'} · draft above</small>
+                        <small>
+                          Applied · {row?.selection?.entities.join(', ') || 'none'} · draft above
+                        </small>
                         {reviewed &&
                           level === spec.level &&
                           picked.length > 0 &&
@@ -681,8 +740,9 @@ export function Science({
                               (
                                 r.effective ||
                                 (r.assignment &&
-                                (r.kind === 'material' || r.kind === 'local.size' ? 'domain' : 'boundary') ===
-                                  level
+                                (r.kind === 'material' || r.kind === 'local.size'
+                                  ? 'domain'
+                                  : 'boundary') === level
                                   ? r.selection?.entities
                                   : [])
                               )?.some((i) => picked.includes(i)),
@@ -850,7 +910,10 @@ export function Science({
                     Apply input
                   </button>
                   {row?.removable && (
-                    <button disabled={locked} onClick={() => commit({ op: 'remove-input', node: row.node })}>
+                    <button
+                      disabled={locked}
+                      onClick={() => commit({ op: 'remove-input', node: row.node })}
+                    >
                       Remove
                     </button>
                   )}
@@ -941,7 +1004,9 @@ export function Science({
                         : 'Solver unavailable'}
                     </small>
                     <h4>Preflight</h4>
-                    {!info.study && <ActionButton action={actions.find((a) => a.id === 'add-stationary')!} />}
+                    {!info.study && (
+                      <ActionButton action={actions.find((a) => a.id === 'add-stationary')!} />
+                    )}
                     {info.diagnostics
                       .filter((v) => v !== 'Create a stationary study')
                       .map((v, i) => {

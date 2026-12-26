@@ -44,7 +44,23 @@ export async function qualifyScience({ page, profile, edit, shot, click, log, ou
         targets,
       )
     } else if (targets) await panel.getByLabel('Native targets').fill(targets)
-    for (const [k, v] of Object.entries(fields)) await panel.getByLabel('Value ' + k, { exact: true }).fill(v)
+    for (const [k, v] of Object.entries(fields))
+      await panel.getByLabel('Value ' + k, { exact: true }).fill(v)
+    if (fields.T0 === '310') {
+      const unit = panel.getByLabel('Unit T0')
+      for (const [display, expected] of [
+        ['degC', 36.85],
+        ['K', 310],
+      ]) {
+        await unit.selectOption(display)
+        await page.waitForFunction(
+          ([display, expected]) =>
+            document.querySelector('[aria-label="Unit T0"]').value === display &&
+            Math.abs(Number(document.querySelector('#input-T0').value) - expected) < 1e-10,
+          [display, expected],
+        )
+      }
+    }
     await edit('Apply input')
     console.log('input', kind, targets)
   }

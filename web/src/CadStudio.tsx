@@ -136,7 +136,8 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
   const [journal, update] = useState<Journal>(() => ({
     book: (() => {
       const b = restore(client.prefs.layout)
-      if (!client.prefs.layout) b.layouts[b.current].hidden = ['jobs', 'data', 'messages', 'history', 'help']
+      if (!client.prefs.layout)
+        b.layouts[b.current].hidden = ['jobs', 'data', 'messages', 'history', 'help']
       return b
     })(),
     past: [],
@@ -179,6 +180,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
   const [projectionInfo, publish] = useState<{ base: number; info: Info }>()
   const [run, selectRun] = useState('')
   const [prior, compareJob] = useState<Job>()
+  const [draftVersion, resetDraft] = useState(0)
   const [dirty, setDirty] = useState(false)
   const [inputError, inputProblem] = useState('')
   const [sending, send] = useState(false)
@@ -187,6 +189,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
   function resolveDraft() {
     if (dirty && !window.confirm('Discard the unapplied scientific draft? Cancel to continue editing.'))
       return false
+    if (dirty) resetDraft((v) => v + 1)
     inputProblem('')
     setDirty(false)
     return true
@@ -245,7 +248,9 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
   const [deleting, reviewDeletion] = useState<CadNode[]>()
   function askDelete(n: CadNode) {
     reviewDeletion(
-      chosen.length > 1 && chosen.includes(n.node) ? snap.nodes.filter((x) => chosen.includes(x.node)) : [n],
+      chosen.length > 1 && chosen.includes(n.node)
+        ? snap.nodes.filter((x) => chosen.includes(x.node))
+        : [n],
     )
   }
   const [task, track] = useState<Activity>()
@@ -311,7 +316,9 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
         const info = await client.query<Info>({ op: 'science', base })
         if (!current) return
         publish({ base, info })
-        const active = info.runs.find((r) => ['running', 'queued', 'stopping', 'unknown'].includes(r.status))
+        const active = info.runs.find((r) =>
+          ['running', 'queued', 'stopping', 'unknown'].includes(r.status),
+        )
         if (active) {
           selectRun(active.run)
           timer = window.setTimeout(read, 1500)
@@ -335,7 +342,8 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
   const live = scene?.revision === base
   // Display the construction identity separately from revision-bound picking authority.
   const sameGeometry =
-    scene?.final && geometries.some((g) => g.component === scene.component && g.construction === scene.prefix)
+    scene?.final &&
+    geometries.some((g) => g.component === scene.component && g.construction === scene.prefix)
   // A scientific revision references the reviewed build. CAD edits still require a live revision.
   const reviewed = !!(
     scene &&
@@ -640,7 +648,9 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
       })
       const fits = new TextEncoder().encode(payload).length <= 32768
       if (!fits)
-        note('Display overrides exceed the project preference budget. They will last for this session only.')
+        note(
+          'Display overrides exceed the project preference budget. They will last for this session only.',
+        )
       client.save(undefined, fits ? payload : JSON.stringify(common)).catch(issue)
     }, 400)
     return () => clearTimeout(id)
@@ -671,6 +681,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
       }
       draft({})
       write(undefined)
+      resetDraft((v) => v + 1)
     }
     latest.current = s.revision
     setSnap(s)
@@ -784,7 +795,8 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
               updated.nodes.find((n) => n.kind === 'geometry' && n.component === scene?.component)
         if (
           target &&
-          (target.editable || updated.nodes.some((n) => n.parent === target.node && n.enabled && n.editable))
+          (target.editable ||
+            updated.nodes.some((n) => n.parent === target.node && n.enabled && n.editable))
         ) {
           const compatible = spatial(updated)
           void build(
@@ -978,9 +990,9 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
   function resolveHits(ids: number[], window = false) {
     if (!scene || (!live && !assigning)) return []
     if (highlight !== 'face' || level === surface) return ids
-    const domains = (scene.dimension === 2 ? ids : collectGroups(ids, scene.entities.domain, window)).filter(
-      (i) => !absent.has(i),
-    )
+    const domains = (
+      scene.dimension === 2 ? ids : collectGroups(ids, scene.entities.domain, window)
+    ).filter((i) => !absent.has(i))
     return level === 'object'
       ? collectGroups(domains, items, window).filter((i) => !currentMask.object.includes(i))
       : domains
@@ -1029,7 +1041,8 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
     function keys(e: KeyboardEvent) {
       if (sheet || popup || deleting || relocate || discard || e.defaultPrevented) return
       const editing =
-        e.target instanceof HTMLElement && !!e.target.closest('input,textarea,select,[contenteditable=true]')
+        e.target instanceof HTMLElement &&
+        !!e.target.closest('input,textarea,select,[contenteditable=true]')
       if (e.key === 'Escape' && !editing && !role && attempt) {
         void cancelBuild()
         return
@@ -1098,7 +1111,8 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
   const problem = evaluation?.error
   const evalErrors = evaluation?.data?.issues
   const boolean = ['geom.difference', 'geom.union', 'geom.intersection'].includes(actual)
-  const readyOperands = live && !!scene && scene.target === prev?.node && scene.component === geom?.component
+  const readyOperands =
+    live && !!scene && scene.target === prev?.node && scene.component === geom?.component
   function operands(k: string): string[] {
     return (fields[k] ?? lib?.fields.find((p) => p.key === k)?.value ?? []) as string[]
   }
@@ -1336,6 +1350,11 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
         n.kind ===
         (
           {
+            Physics: context.input?.startsWith('ht.')
+              ? 'physics.ht'
+              : context.input?.startsWith('ec.')
+                ? 'physics.ec'
+                : 'component',
             Mesh: 'mesh',
             Materials: 'materials',
             Study: 'study',
@@ -1380,14 +1399,16 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
       pending.current = false
     }
   }
-  const gate = locked || !!running || !info?.ready
-  const why = !info?.ready
-    ? 'Build and review final 3D geometry'
-    : running
-      ? 'Attempt ' + running.status
-      : locked
-        ? 'Busy'
-        : undefined
+  const gate = locked || dirty || !!running || !info?.ready
+  const why = dirty
+    ? 'Apply the input or resolve the draft first'
+    : !info?.ready
+      ? 'Build and review final 3D geometry'
+      : running
+        ? 'Attempt ' + running.status
+        : locked
+          ? 'Busy'
+          : undefined
   const area = areaOf(subject.kind)
   const family = subject.kind.match(/^(?:physics\.)?(ec|ht)(?:\.|$)/)?.[1]
   const inputs: Action[] = (info?.assignments || []).map((s) => ({
@@ -1430,7 +1451,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
       Icon: SquareFunction,
       off: locked || snap.nodes.some((n) => n.kind.startsWith('physics.') || n.kind === 'study'),
       hint: 'Create interfaces after building a 3D component',
-      run: () => (geometries.length ? route({ area: 'Model Wizard' }) : go(snap.nodes[0].node)),
+      run: () => route({ area: 'Model Wizard' }),
     },
     ...inputs,
     ...(info?.interfaces || []).map((i): Action => ({
@@ -1466,7 +1487,13 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
       hint: why,
       run: () => route({ area: 'Definitions', input: 'define' }),
     },
-    { id: 'mesh', title: 'Mesh settings', group: 'Mesh', Icon: Grid3X3, run: () => route({ area: 'Mesh' }) },
+    {
+      id: 'mesh',
+      title: 'Mesh settings',
+      group: 'Mesh',
+      Icon: Grid3X3,
+      run: () => route({ area: 'Mesh' }),
+    },
     {
       id: 'generate',
       title: 'Generate mesh',
@@ -1628,7 +1655,13 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
       Icon: Plus,
       run: () => go(snap.nodes[0].node),
     },
-    { id: 'params', title: 'Parameters', group: 'Definitions', Icon: SquareFunction, run: () => openSheet() },
+    {
+      id: 'params',
+      title: 'Parameters',
+      group: 'Definitions',
+      Icon: SquareFunction,
+      run: () => openSheet(),
+    },
     {
       id: 'geometry',
       title: 'Geometry',
@@ -1803,7 +1836,9 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
         run: () => fold(subject, closed, true),
       })
     }
-  const linked = new Set(live ? items.filter((x) => picked.includes(x.number)).flatMap((x) => x.owners) : [])
+  const linked = new Set(
+    live ? items.filter((x) => picked.includes(x.number)).flatMap((x) => x.owners) : [],
+  )
   const visibility = new Map<string, boolean>()
   if (scene && live)
     for (const obj of scene.entities.object) {
@@ -1854,7 +1889,8 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
     setStyle((prev) => (prev.visible ? prev : { ...prev, visible: true }))
   }
   function toggleVisibility(id: string) {
-    if (!visibility.has(id)) return issue('Build the feature or select an object in the current view first.')
+    if (!visibility.has(id))
+      return issue('Build the feature or select an object in the current view first.')
     if (!scene) return
     const objects = scene.entities.object.filter((o) => o.owners.includes(id)).map((o) => o.number)
     applyMask(changeMask(scene, currentMask, 'object', objects, visibility.get(id) ? 'show' : 'hide'))
@@ -2012,7 +2048,8 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
     }
     if (popup?.group === 'Create') return a.id.startsWith('geom.') || a.group === 'Choose destination'
     if (a.group === 'Choose destination') return !!popup?.search || popup?.group === 'Geometry'
-    if (chosen.length > 1 && a.group === 'Sequence') return a.id === 'delete' && chosen.includes(subject.node)
+    if (chosen.length > 1 && a.group === 'Sequence')
+      return a.id === 'delete' && chosen.includes(subject.node)
     if (popup?.context && a.id === 'undo') return false
     if (subject.kind === 'params' && ['rename', 'uses'].includes(a.id)) return false
     if (popup?.context && !subject.component && ['selected', 'all', 'show'].includes(a.id)) return false
@@ -2175,7 +2212,9 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
                     <button
                       title={(off ? 'Show' : 'Hide') + ' body ' + d.number}
                       onClick={() => {
-                        applyMask(changeMask(scene, currentMask, 'domain', [d.number], off ? 'show' : 'hide'))
+                        applyMask(
+                          changeMask(scene, currentMask, 'domain', [d.number], off ? 'show' : 'hide'),
+                        )
                         set('domain')
                       }}
                     >
@@ -2186,8 +2225,8 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
                 )
               })}
               <small>
-                Object contributions may overlap. Hiding a contributor preserves shared domains. A domain eye
-                overrides contributions. Shared interfaces use the more opaque visible side.
+                Object contributions may overlap. Hiding a contributor preserves shared domains. A domain
+                eye overrides contributions. Shared interfaces use the more opaque visible side.
               </small>
             </>
           )}
@@ -2228,7 +2267,9 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
   const inspect = (
     <div className="cadForm">
       <div className="cadTitle">
-        <strong>{kind ? lib?.kinds.find((k) => k.kind === kind)?.title || 'New feature' : node.label}</strong>
+        <strong>
+          {kind ? lib?.kinds.find((k) => k.kind === kind)?.title || 'New feature' : node.label}
+        </strong>
         <small>
           {kind ? 'Add to ' + label(node.component!) + ' / ' + node.label : node.tag} {node.dimension}{' '}
           {geom?.unit}{' '}
@@ -2350,8 +2391,8 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
         )}
         {unavailable.length > 0 && (
           <p className="invalid">
-            Unavailable at this step · {unavailable.map(label).join(', ')}. Choose realized inputs or inspect
-            the earlier build with F7.
+            Unavailable at this step · {unavailable.map(label).join(', ')}. Choose realized inputs or
+            inspect the earlier build with F7.
           </p>
         )}
         {pendingBase && (
@@ -2438,7 +2479,9 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
                                     ? 'Cut from · base objects'
                                     : 'Input objects'
                                 : p.label}{' '}
-                              <small>{p.unit === 'LEN' ? geom?.unit : p.unit === 'deg' ? '°' : p.unit}</small>
+                              <small>
+                                {p.unit === 'LEN' ? geom?.unit : p.unit === 'deg' ? '°' : p.unit}
+                              </small>
                             </label>
                             {p.editor === 'objects' ? (
                               <div className="cadObjects">
@@ -2685,7 +2728,11 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
           </strong>
           <fieldset disabled={!live} className="cadSelect">
             <div className="row wrap">
-              <select aria-label="Entity level" value={level} onChange={(e) => set(e.target.value as Level)}>
+              <select
+                aria-label="Entity level"
+                value={level}
+                onChange={(e) => set(e.target.value as Level)}
+              >
                 {Object.keys(scene.entities).map((l) => (
                   <option key={l}>{l}</option>
                 ))}
@@ -2814,7 +2861,11 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
                       {quantity(
                         x.measure,
                         scene,
-                        level === 'domain' ? scene.dimension : level === 'boundary' ? scene.dimension - 1 : 1,
+                        level === 'domain'
+                          ? scene.dimension
+                          : level === 'boundary'
+                            ? scene.dimension - 1
+                            : 1,
                         format,
                       )}
                     </span>
@@ -2887,7 +2938,9 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
       {!!unresolved.length && (
         <details className="warning" open>
           <summary>Review {unresolved.length} display settings</summary>
-          <p>Unmatched settings were released. Select the intended entities again in Bodies or Selection.</p>
+          <p>
+            Unmatched settings were released. Select the intended entities again in Bodies or Selection.
+          </p>
           <ul>
             {unresolved.map((x, i) => (
               <li key={i}>{x}</li>
@@ -2980,7 +3033,8 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
                     <p>
                       Acute plane angle ·{' '}
                       {format(
-                        (Math.acos(Math.min(1, Math.abs(a.reduce((sum, x, j) => sum + x * b[j], 0)))) * 180) /
+                        (Math.acos(Math.min(1, Math.abs(a.reduce((sum, x, j) => sum + x * b[j], 0)))) *
+                          180) /
                           Math.PI,
                       )}
                       °
@@ -3322,18 +3376,18 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
       <p>
         Build sequence shows construction order. Feature tree links inputs to operations. An arrow marks a
         repeated use of one definition. Bodies lists domains. Each visible domain retains its interfaces.
-        Ctrl-click toggles inputs. Shift selects a range. Use Ctrl+Space or Shift+↑/↓ with tree focus. Select
-        the Boolean in Properties and choose the base for Difference. F7 inspects a consumed operand before
-        its operation. Delete an empty component with Del. Use the feature menu to copy or move an independent
-        definition to another compatible geometry.
+        Ctrl-click toggles inputs. Shift selects a range. Use Ctrl+Space or Shift+↑/↓ with tree focus.
+        Select the Boolean in Properties and choose the base for Difference. F7 inspects a consumed operand
+        before its operation. Delete an empty component with Del. Use the feature menu to copy or move an
+        independent definition to another compatible geometry.
       </p>
       <p>
         Section fills closed contours from the display tessellation. Use Open clip to see behind the cut.
         Surface shows exposed material. Interfaces exposes partition seams and interior faces for inspection
         with transparency or through selection. Facets shows display triangles. Caps are never eligible for
-        assignments. Drag the handle vertically or enter a signed distance along the normal. Cut edges and the
-        plane are never assignable. Views saves the camera and section. Click a colored axis to face that
-        direction, Shift for its opposite.
+        assignments. Drag the handle vertically or enter a signed distance along the normal. Cut edges and
+        the plane are never assignable. Views saves the camera and section. Click a colored axis to face
+        that direction, Shift for its opposite.
       </p>
       <p>
         Build together compares two or three populated Cartesian 3D components in metres. Choose the active
@@ -3346,8 +3400,8 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
         latest saved state.
       </p>
       <p>
-        Parameters supports JSON exchange. Select a committed Import to download its original. Use the camera
-        in the viewport to export a PNG. CAD project archive export is unavailable.
+        Parameters supports JSON exchange. Select a committed Import to download its original. Use the
+        camera in the viewport to export a PNG. CAD project archive export is unavailable.
       </p>
       <h3>Parametric CAD</h3>
       <p>
@@ -3356,20 +3410,21 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
       </p>
       <p>
         Create feature uses the indicated geometry or work plane. Select a feature and press F7 for a prefix
-        or F8 for final union. Sketch children build in local XY. For face planes and corners, first build the
-        preceding step and confirm the native IDs.
+        or F8 for final union. Sketch children build in local XY. For face planes and corners, first build
+        the preceding step and confirm the native IDs.
       </p>
       <p>
-        Through clicks collect candidates. Press N to cycle. Drag a box from left to right for containment or
-        from right to left for crossing. Box selection passes through all depths.
+        Through clicks collect candidates. Press N to cycle. Drag a box from left to right for containment
+        or from right to left for crossing. Box selection passes through all depths.
       </p>
       <p>
         Save named sets on the final build. Every edit requires rebuilding to inspect the mapping. Lost or
         ambiguous assignments need a new explicit selection.
       </p>
       <p>
-        Ctrl Z creates a compensating revision. Repeat to undo that compensation. Reopen this private project
-        with the launcher to recover saved definitions and original assets. Drafts are local to this tab.
+        Ctrl Z creates a compensating revision. Repeat to undo that compensation. Reopen this private
+        project with the launcher to recover saved definitions and original assets. Drafts are local to this
+        tab.
       </p>
     </div>
   )
@@ -3438,7 +3493,9 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
           onClick={(e) => {
             const r = e.currentTarget.getBoundingClientRect()
             menu({
-              title: container ? label(container.component!) + ' / ' + container.label : 'Choose destination',
+              title: container
+                ? label(container.component!) + ' / ' + container.label
+                : 'Choose destination',
               group: 'Create',
               x: r.left,
               y: r.bottom + 4,
@@ -3623,8 +3680,9 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
           inspect: scientific ? (
             info ? (
               <Science
-                key={base + JSON.stringify(scientific)}
+                key={base + '/' + draftVersion + JSON.stringify(scientific)}
                 info={info}
+                dimensions={geometries.map((g) => g.dimension)}
                 context={scientific}
                 client={client}
                 base={base}
