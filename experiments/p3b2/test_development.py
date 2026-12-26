@@ -51,6 +51,14 @@ def test_projects_and_locked_writer(repository):
     assert fork["project"] != created["project"]
     assert len(request("projects", "")) == 2
     path = host.folder("projects")/"Example"
+    alias = path.parent/"Alias"
+    alias.symlink_to(path, target_is_directory=True)
+    for command, source, target in (("copy", "Alias", "Third"), ("copy", "Example", "Alias"),
+                                     ("open", "Alias", ""), ("new", "Alias", ""), ("new", "Example", "")):
+        with pytest.raises(Error):
+            request(command, source, copy=target)
+    assert not (path.parent/"Third").exists()
+    assert request("open", "Example") == created
     with Service(path), ExitStack() as stack, pytest.raises(SolverError):
         host.clear(path, stack)
     with ExitStack() as stack:
@@ -80,3 +88,19 @@ def test_profile_validation_and_rollback(monkeypatch, tmp_path):
     dev.perform(args)
     assert json.loads(file.read_text())["pin"] == active["pin"]
     assert calls.count("activate") == 4
+
+
+def test_rejected_ssh_identity_is_not_saved(monkeypatch, tmp_path):
+    import subprocess
+
+    def failed(command, **kwargs):
+        assert command[0] == "ssh" and "StrictHostKeyChecking=yes" in command and "BatchMode=yes" in command
+        assert "-a" in command and "ClearAllForwardings=yes" in command
+        return subprocess.CompletedProcess(command, 255, stderr="Host key verification failed")
+
+    monkeypatch.setattr(dev, "PROFILES", tmp_path)
+    monkeypatch.setattr(subprocess, "run", failed)
+    args = argparse.Namespace(profile="lab", pin="a"*40, action="profile", server="lab", checkout="/work")
+    with pytest.raises(RuntimeError, match="Host key verification failed"):
+        dev.perform(args)
+    assert not (tmp_path/"lab.json").exists()

@@ -115,11 +115,14 @@ def execute(request):
     require(NAME.fullmatch(name), "invalid-project-name")
     path = folder("projects")/name
     if op in ("new", "example"):
+        require(not path.is_symlink() and not path.exists(), "project-exists")
         with (Service.blank if op == "new" else Service.create)(path):
             pass
     elif op == "copy":
+        require(path in inventory(), "unknown-project")
         require(NAME.fullmatch(request["copy"]), "invalid-copy-name")
         target = path.parent/request["copy"]
+        require(not target.is_symlink() and not target.exists(), "project-exists")
         with Service(path) as source, source.fork(target, summary(path)["revision"]):
             pass
         path = target
