@@ -2024,6 +2024,937 @@
         "seconds": 1.875,
         "passed": true
       }
+    ],
+    "tests/test_property_repository.py::test_schott_and_duplicate_repairs_respect_bounds": [
+      {
+        "group": "additional",
+        "seconds": 0.004,
+        "passed": true
+      }
+    ],
+    "tests/test_property_repository.py::test_abg_constant_integrates_to_a_passive_absolute_partition": [
+      {
+        "group": "additional",
+        "seconds": 0.002,
+        "passed": true
+      }
+    ],
+    "tests/test_property_repository.py::test_source_mapping_requires_physical_basis_and_supports_documented_cone": [
+      {
+        "group": "additional",
+        "seconds": 0.002,
+        "passed": true
+      }
+    ],
+    "tests/test_property_repository.py::test_batch_rebuild_idempotent_and_cancelled_changes_are_atomic": [
+      {
+        "group": "additional",
+        "seconds": 8.635,
+        "passed": true
+      }
+    ],
+    "tests/test_property_repository.py::test_truncated_surface_emission_preserves_power_and_nonuniform_solid_angle[Lambertian]": [
+      {
+        "group": "additional",
+        "seconds": 1.846,
+        "passed": true
+      }
+    ],
+    "tests/test_property_repository.py::test_truncated_surface_emission_preserves_power_and_nonuniform_solid_angle[isotropic]": [
+      {
+        "group": "additional",
+        "seconds": 0.475,
+        "passed": true
+      }
+    ],
+    "tests/test_gui_property_repository.py::test_unified_manager_renders_copies_and_assigns_generated_material": [
+      {
+        "group": "additional",
+        "seconds": 13.997,
+        "passed": true
+      }
+    ],
+    "tests/test_gui_property_repository.py::test_source_table_and_narrow_distribution": [
+      {
+        "group": "additional",
+        "seconds": 2.016,
+        "passed": true
+      }
+    ],
+    "tests/test_gui_property_repository.py::test_settings_select_engineering_units_without_reinterpreting_expressions": [
+      {
+        "group": "additional",
+        "seconds": 4.225,
+        "passed": true
+      }
+    ],
+    "tests/test_gui_property_repository.py::test_protected_source_editor_opens_and_saves_without_nested_event_loop": [
+      {
+        "group": "additional",
+        "seconds": 4.536,
+        "passed": true
+      }
+    ],
+    "tests/test_gui_property_repository.py::test_optical_medium_from_internal_transmission_editor": [
+      {
+        "group": "additional",
+        "seconds": 2.797,
+        "passed": true
+      }
+    ],
+    "tests/test_quantity_units.py::test_engineering_display_units_preserve_si_values_and_parameter_text": [
+      {
+        "group": "additional",
+        "seconds": 0.003,
+        "passed": true
+      }
+    ],
+    "tests/test_units_dims.py::test_a_unit_binds_to_its_operand": [
+      {
+        "group": "additional",
+        "seconds": 0.001,
+        "passed": true
+      }
+    ],
+    "tests/test_units_dims.py::test_deduced_units": [
+      {
+        "group": "additional",
+        "seconds": 0.003,
+        "passed": true
+      }
+    ],
+    "tests/test_units_dims.py::test_dimensionally_invalid_expressions_are_reported[1[m]+1[s]-None-inconsistent units in a sum]": [
+      {
+        "group": "additional",
+        "seconds": 0.001,
+        "passed": true
+      }
+    ],
+    "tests/test_units_dims.py::test_dimensionally_invalid_expressions_are_reported[2930[K]-kg/m^3-[K] deduced, [kg/m^3] expected]": [
+      {
+        "group": "additional",
+        "seconds": 0.001,
+        "passed": true
+      }
+    ],
+    "tests/test_units_dims.py::test_dimensionally_invalid_expressions_are_reported[sin(2[m])-1-sin() of a quantity with a unit]": [
+      {
+        "group": "additional",
+        "seconds": 0.001,
+        "passed": true
+      }
+    ],
+    "tests/test_units_dims.py::test_dimensionally_invalid_expressions_are_reported[2^(1[s])-None-an exponent with a unit]": [
+      {
+        "group": "additional",
+        "seconds": 0.001,
+        "passed": true
+      }
+    ],
+    "tests/test_units_dims.py::test_dimensionally_invalid_expressions_are_reported[(T > 300[m])-None-inconsistent units in a comparison]": [
+      {
+        "group": "additional",
+        "seconds": 0.001,
+        "passed": true
+      }
+    ],
+    "tests/test_units_dims.py::test_deduced_units_do_not_depend_on_row_order": [
+      {
+        "group": "additional",
+        "seconds": 0.004,
+        "passed": true
+      }
+    ],
+    "tests/test_units_dims.py::test_the_model_report_names_the_setting": [
+      {
+        "group": "additional",
+        "seconds": 0.004,
+        "passed": true
+      }
+    ],
+    "tests/test_units_dims.py::test_identical_results_in_other_units": [
+      {
+        "group": "additional",
+        "seconds": 1.539,
+        "passed": true
+      }
+    ],
+    "tests/test_study_graph.py::test_uses_and_used_by": [
+      {
+        "group": "additional",
+        "seconds": 0.01,
+        "passed": true
+      }
+    ],
+    "tests/test_study_graph.py::test_a_study_starts_from_another_studys_solution": [
+      {
+        "group": "additional",
+        "seconds": 4.4,
+        "passed": true
+      }
+    ],
+    "tests/test_study_graph.py::test_controls": [
+      {
+        "group": "additional",
+        "seconds": 0.047,
+        "passed": true
+      }
+    ],
+    "tests/test_study_run_errors.py::test_a_failed_run_is_not_a_not_converged_run": [
+      {
+        "group": "additional",
+        "seconds": 0.001,
+        "passed": true
+      }
+    ],
+    "tests/test_study_run_errors.py::test_openfoam_blockmesh_failure_is_a_run_error_with_its_folder": [
+      {
+        "group": "additional",
+        "seconds": 0.484,
+        "passed": true
+      }
+    ],
+    "tests/test_study_run_errors.py::test_nastran_failed_run_is_a_run_error_with_its_folder": [
+      {
+        "group": "additional",
+        "seconds": 0.13,
+        "passed": true
+      }
+    ],
+    "tests/test_study_run_errors.py::test_headless_maps_run_errors_to_exit_1[exc0-failed]": [
+      {
+        "group": "additional",
+        "seconds": 0.032,
+        "passed": true
+      }
+    ],
+    "tests/test_study_run_errors.py::test_headless_maps_run_errors_to_exit_1[exc1-not converged]": [
+      {
+        "group": "additional",
+        "seconds": 0.014,
+        "passed": true
+      }
+    ],
+    "tests/test_study_run_errors.py::test_headless_maps_run_errors_to_exit_1[exc2-failed]": [
+      {
+        "group": "additional",
+        "seconds": 0.016,
+        "passed": true
+      }
+    ],
+    "tests/test_study_run_errors.py::test_headless_other_exceptions_stay_internal_errors": [
+      {
+        "group": "additional",
+        "seconds": 0.027,
+        "passed": true
+      }
+    ],
+    "tests/test_study_run_errors.py::test_error_report_names_what_was_known": [
+      {
+        "group": "additional",
+        "seconds": 0.013,
+        "passed": true
+      }
+    ],
+    "tests/test_study_run_errors.py::test_derived_table_has_no_nan_in_json": [
+      {
+        "group": "additional",
+        "seconds": 0.003,
+        "passed": true
+      }
+    ],
+    "tests/test_study_run_errors.py::test_export_folders_are_made_before_the_solve": [
+      {
+        "group": "additional",
+        "seconds": 0.018,
+        "passed": true
+      }
+    ],
+    "tests/test_study_run_errors.py::test_two_exports_of_one_kind_are_both_reported": [
+      {
+        "group": "additional",
+        "seconds": 1.523,
+        "passed": true
+      }
+    ],
+    "tests/test_study_run_errors.py::test_converged_summary_goes_to_stdout_and_nothing_to_stderr": [
+      {
+        "group": "additional",
+        "seconds": 1.387,
+        "passed": true
+      }
+    ],
+    "tests/test_model_integrity.py::test_a_linear_solver_out_of_iterations_fails_the_study": [
+      {
+        "group": "additional",
+        "seconds": 3.07,
+        "passed": true
+      }
+    ],
+    "tests/test_model_integrity.py::test_newton_iterations_at_their_maximum_stop_or_are_kept_marked": [
+      {
+        "group": "additional",
+        "seconds": 3.759,
+        "passed": true
+      }
+    ],
+    "tests/test_model_integrity.py::test_convergence_verdict_from_the_iteration_log": [
+      {
+        "group": "additional",
+        "seconds": 0.001,
+        "passed": true
+      }
+    ],
+    "tests/test_model_integrity.py::test_unit_flags_do_not_depend_on_row_order": [
+      {
+        "group": "additional",
+        "seconds": 0.079,
+        "passed": true
+      }
+    ],
+    "tests/test_model_integrity.py::test_geometry_size_does_not_depend_on_parameter_order": [
+      {
+        "group": "additional",
+        "seconds": 0.006,
+        "passed": true
+      }
+    ],
+    "tests/test_model_integrity.py::test_circular_parameters_are_named": [
+      {
+        "group": "additional",
+        "seconds": 0.001,
+        "passed": true
+      }
+    ],
+    "tests/test_model_integrity.py::test_model_file_keeps_moving_mesh_files_and_detects_damage": [
+      {
+        "group": "additional",
+        "seconds": 0.014,
+        "passed": true
+      }
+    ],
+    "tests/test_model_integrity.py::test_saved_without_solutions_is_not_damage": [
+      {
+        "group": "additional",
+        "seconds": 0.007,
+        "passed": true
+      }
+    ],
+    "tests/test_model_integrity.py::test_unsafe_archive_paths_are_refused[work/../escaped.txt]": [
+      {
+        "group": "additional",
+        "seconds": 0.003,
+        "passed": true
+      }
+    ],
+    "tests/test_model_integrity.py::test_unsafe_archive_paths_are_refused[work/../../escaped.txt]": [
+      {
+        "group": "additional",
+        "seconds": 0.002,
+        "passed": true
+      }
+    ],
+    "tests/test_model_integrity.py::test_unsafe_archive_paths_are_refused[work/C:/escaped.txt]": [
+      {
+        "group": "additional",
+        "seconds": 0.003,
+        "passed": true
+      }
+    ],
+    "tests/test_model_integrity.py::test_imported_geometry_files_travel_with_the_model": [
+      {
+        "group": "additional",
+        "seconds": 0.005,
+        "passed": true
+      }
+    ],
+    "tests/test_model_integrity.py::test_a_second_interface_with_a_fixed_variable_is_refused": [
+      {
+        "group": "additional",
+        "seconds": 0.006,
+        "passed": true
+      }
+    ],
+    "tests/test_model_integrity.py::test_two_species_have_their_own_variables_and_keywords": [
+      {
+        "group": "additional",
+        "seconds": 0.016,
+        "passed": true
+      }
+    ],
+    "tests/test_model_integrity.py::test_interfaces_that_set_one_keyword_differently_are_refused": [
+      {
+        "group": "additional",
+        "seconds": 0.007,
+        "passed": true
+      }
+    ],
+    "tests/test_model_integrity.py::test_two_species_solve_and_keep_their_inputs": [
+      {
+        "group": "additional",
+        "seconds": 1.197,
+        "passed": true
+      }
+    ],
+    "tests/test_recovery.py::test_a_live_session_is_not_an_orphan": [
+      {
+        "group": "additional",
+        "seconds": 0.447,
+        "passed": true
+      }
+    ],
+    "tests/test_recovery.py::test_a_crashed_session_is_recovered": [
+      {
+        "group": "additional",
+        "seconds": 9.119,
+        "passed": true
+      }
+    ],
+    "tests/test_recovery.py::test_a_normal_close_leaves_nothing": [
+      {
+        "group": "additional",
+        "seconds": 7.253,
+        "passed": true
+      }
+    ],
+    "tests/test_recent_projects.py::test_old_settings_and_compact_menu": [
+      {
+        "group": "additional",
+        "seconds": 3.324,
+        "passed": true
+      }
+    ],
+    "tests/test_recent_projects.py::test_temporary_environment_preserves_regular_history[False]": [
+      {
+        "group": "additional",
+        "seconds": 2.598,
+        "passed": true
+      }
+    ],
+    "tests/test_recent_projects.py::test_temporary_environment_preserves_regular_history[True]": [
+      {
+        "group": "additional",
+        "seconds": 2.079,
+        "passed": true
+      }
+    ],
+    "tests/test_recent_projects.py::test_open_save_restart_and_clear": [
+      {
+        "group": "additional",
+        "seconds": 6.682,
+        "passed": true
+      }
+    ],
+    "tests/test_recent_projects.py::test_disconnected_project_can_be_opened_after_reconnect": [
+      {
+        "group": "additional",
+        "seconds": 4.876,
+        "passed": true
+      }
+    ],
+    "tests/test_recent_projects.py::test_history_is_bounded_and_inaccessible_projects_do_not_prompt": [
+      {
+        "group": "additional",
+        "seconds": 10.086,
+        "passed": true
+      }
+    ],
+    "tests/test_desktop_scaling.py::test_desktop_at_display_scaling[1-None]": [
+      {
+        "group": "additional",
+        "seconds": 12.524,
+        "passed": true
+      }
+    ],
+    "tests/test_desktop_scaling.py::test_desktop_at_display_scaling[1.25-None]": [
+      {
+        "group": "additional",
+        "seconds": 11.297,
+        "passed": true
+      }
+    ],
+    "tests/test_desktop_scaling.py::test_desktop_at_display_scaling[1.5-None]": [
+      {
+        "group": "additional",
+        "seconds": 12.828,
+        "passed": true
+      }
+    ],
+    "tests/test_desktop_scaling.py::test_desktop_at_display_scaling[2-None]": [
+      {
+        "group": "additional",
+        "seconds": 14.245,
+        "passed": true
+      }
+    ],
+    "tests/test_desktop_scaling.py::test_desktop_at_display_scaling[1-11]": [
+      {
+        "group": "additional",
+        "seconds": 14.916,
+        "passed": true
+      }
+    ],
+    "tests/test_solver_profile_sessions.py::test_cross_process_activation_unavailable_and_rollback": [
+      {
+        "group": "additional",
+        "seconds": 1.949,
+        "passed": true
+      }
+    ],
+    "tests/test_solver_profile_sessions.py::test_explicit_elmer_path_observes_active_mpi_and_not_elmer_profile_override": [
+      {
+        "group": "additional",
+        "seconds": 1.109,
+        "passed": true
+      }
+    ],
+    "tests/test_solver_profile_sessions.py::test_desktop_queued_job_resolves_then_keeps_its_binding[elmer]": [
+      {
+        "group": "additional",
+        "seconds": 2.689,
+        "passed": true
+      }
+    ],
+    "tests/test_solver_profile_sessions.py::test_desktop_queued_job_resolves_then_keeps_its_binding[openfoam]": [
+      {
+        "group": "additional",
+        "seconds": 5.044,
+        "passed": true
+      }
+    ],
+    "tests/test_solver_profile_sessions.py::test_profile_publication_retries_windows_sharing_violation": [
+      {
+        "group": "additional",
+        "seconds": 0.225,
+        "passed": true
+      }
+    ],
+    "tests/test_unconverged_display.py::test_validity_label[stationary]": [
+      {
+        "group": "additional",
+        "seconds": 3.49,
+        "passed": true
+      }
+    ],
+    "tests/test_unconverged_display.py::test_plot_title_is_marked[stationary]": [
+      {
+        "group": "additional",
+        "seconds": 0.059,
+        "passed": true
+      }
+    ],
+    "tests/test_unconverged_display.py::test_evaluation_table_carries_the_status[stationary]": [
+      {
+        "group": "additional",
+        "seconds": 0.015,
+        "passed": true
+      }
+    ],
+    "tests/test_unconverged_display.py::test_tree_node_and_exports_in_the_window[stationary]": [
+      {
+        "group": "additional",
+        "seconds": 2.386,
+        "passed": true
+      }
+    ],
+    "tests/test_unconverged_display.py::test_the_graphics_title_is_marked[stationary]": [
+      {
+        "group": "additional",
+        "seconds": 0.829,
+        "passed": true
+      }
+    ],
+    "tests/test_unconverged_display.py::test_a_stale_solution_is_marked_wherever_it_is_shown[stationary]": [
+      {
+        "group": "additional",
+        "seconds": 0.303,
+        "passed": true
+      }
+    ],
+    "tests/test_unconverged_display.py::test_a_changed_original_is_not_reported_as_a_damaged_file[stationary]": [
+      {
+        "group": "additional",
+        "seconds": 0.09,
+        "passed": true
+      }
+    ],
+    "tests/test_unconverged_display.py::test_validity_label[transient]": [
+      {
+        "group": "additional",
+        "seconds": 2.681,
+        "passed": true
+      }
+    ],
+    "tests/test_unconverged_display.py::test_plot_title_is_marked[transient]": [
+      {
+        "group": "additional",
+        "seconds": 0.054,
+        "passed": true
+      }
+    ],
+    "tests/test_unconverged_display.py::test_evaluation_table_carries_the_status[transient]": [
+      {
+        "group": "additional",
+        "seconds": 0.036,
+        "passed": true
+      }
+    ],
+    "tests/test_unconverged_display.py::test_tree_node_and_exports_in_the_window[transient]": [
+      {
+        "group": "additional",
+        "seconds": 1.622,
+        "passed": true
+      }
+    ],
+    "tests/test_unconverged_display.py::test_the_graphics_title_is_marked[transient]": [
+      {
+        "group": "additional",
+        "seconds": 0.859,
+        "passed": true
+      }
+    ],
+    "tests/test_unconverged_display.py::test_a_stale_solution_is_marked_wherever_it_is_shown[transient]": [
+      {
+        "group": "additional",
+        "seconds": 0.28,
+        "passed": true
+      }
+    ],
+    "tests/test_unconverged_display.py::test_a_changed_original_is_not_reported_as_a_damaged_file[transient]": [
+      {
+        "group": "additional",
+        "seconds": 0.481,
+        "passed": true
+      }
+    ],
+    "tests/test_updates.py::test_real_upgrade_and_rollback_preserve_user_data[linux-appimage]": [
+      {
+        "group": "additional",
+        "seconds": 1.491,
+        "passed": true
+      }
+    ],
+    "tests/test_updates.py::test_real_upgrade_and_rollback_preserve_user_data[python-runtime]": [
+      {
+        "group": "additional",
+        "seconds": 40.03,
+        "passed": true
+      }
+    ],
+    "tests/test_updates.py::test_release_identity_channel_expiry_and_compatibility": [
+      {
+        "group": "additional",
+        "seconds": 0.953,
+        "passed": true
+      }
+    ],
+    "tests/test_updates.py::test_root_rotation_and_interrupted_cache_pointer": [
+      {
+        "group": "additional",
+        "seconds": 0.512,
+        "passed": true
+      }
+    ],
+    "tests/test_updates.py::test_cancellation_corruption_and_owned_recovery": [
+      {
+        "group": "additional",
+        "seconds": 0.254,
+        "passed": true
+      }
+    ],
+    "tests/test_updates.py::test_cross_process_activity_and_transactional_activation": [
+      {
+        "group": "additional",
+        "seconds": 0.279,
+        "passed": true
+      }
+    ],
+    "tests/test_updates.py::test_failed_candidate_health_never_changes_pointer": [
+      {
+        "group": "additional",
+        "seconds": 0.149,
+        "passed": true
+      }
+    ],
+    "tests/test_updates.py::test_library_lifecycle_requires_distributable_data_and_safe_paths": [
+      {
+        "group": "additional",
+        "seconds": 0.454,
+        "passed": true
+      }
+    ],
+    "tests/test_updates.py::test_managed_elmer_update_keeps_profiles_and_installs_side_by_side": [
+      {
+        "group": "additional",
+        "seconds": 1.864,
+        "passed": true
+      }
+    ],
+    "tests/test_updates.py::test_two_processes_stage_the_same_release": [
+      {
+        "group": "additional",
+        "seconds": 1.953,
+        "passed": true
+      }
+    ],
+    "tests/test_updates.py::test_original_launch_bypasses_bad_pointer_for_one_session": [
+      {
+        "group": "additional",
+        "seconds": 1.334,
+        "passed": true
+      }
+    ],
+    "tests/test_updates.py::test_phase2_python_slot_rollback": [
+      {
+        "group": "additional",
+        "seconds": 26.869,
+        "passed": true
+      }
+    ],
+    "tests/test_runner_results.py::test_runner_and_project": [
+      {
+        "group": "additional",
+        "seconds": 3.382,
+        "passed": true
+      }
+    ],
+    "tests/test_result_qualification.py::test_judge_nonlinear_maxit_1_is_not_converged": [
+      {
+        "group": "additional",
+        "seconds": 0.001,
+        "passed": true
+      }
+    ],
+    "tests/test_result_qualification.py::test_judge_nonlinear_maxit_2_is_not_converged": [
+      {
+        "group": "additional",
+        "seconds": 0.001,
+        "passed": true
+      }
+    ],
+    "tests/test_result_qualification.py::test_judge_nonlinear_maxit_80_is_converged": [
+      {
+        "group": "additional",
+        "seconds": 0.001,
+        "passed": true
+      }
+    ],
+    "tests/test_result_qualification.py::test_judge_linear_one_pass_is_converged": [
+      {
+        "group": "additional",
+        "seconds": 0.001,
+        "passed": true
+      }
+    ],
+    "tests/test_result_qualification.py::test_judge_navier_stokes_no_is_nonlinear_not_converged": [
+      {
+        "group": "additional",
+        "seconds": 0.001,
+        "passed": true
+      }
+    ],
+    "tests/test_result_qualification.py::test_judge_navier_stokes_is_nonlinear_false_not_converged": [
+      {
+        "group": "additional",
+        "seconds": 0.001,
+        "passed": true
+      }
+    ],
+    "tests/test_result_qualification.py::test_judge_coupling_two_way_not_converged": [
+      {
+        "group": "additional",
+        "seconds": 0.001,
+        "passed": true
+      }
+    ],
+    "tests/test_result_qualification.py::test_judge_coupling_one_way_converged": [
+      {
+        "group": "additional",
+        "seconds": 0.001,
+        "passed": true
+      }
+    ],
+    "tests/test_result_qualification.py::test_judge_coupling_segregated_converged": [
+      {
+        "group": "additional",
+        "seconds": 0.001,
+        "passed": true
+      }
+    ],
+    "tests/test_result_qualification.py::test_judge_coupling_segregated_not_converged": [
+      {
+        "group": "additional",
+        "seconds": 0.001,
+        "passed": true
+      }
+    ],
+    "tests/test_result_qualification.py::test_judge_cross_depends_self_nonlinear_independent": [
+      {
+        "group": "additional",
+        "seconds": 0.001,
+        "passed": true
+      }
+    ],
+    "tests/test_result_qualification.py::test_judge_cross_depends_two_way": [
+      {
+        "group": "additional",
+        "seconds": 0.001,
+        "passed": true
+      }
+    ],
+    "tests/test_result_qualification.py::test_judge_cross_depends_one_way": [
+      {
+        "group": "additional",
+        "seconds": 0.001,
+        "passed": true
+      }
+    ],
+    "tests/test_result_qualification.py::test_nonlinear_maxit_1_real_run_not_converged": [
+      {
+        "group": "additional",
+        "seconds": 1.583,
+        "passed": true
+      }
+    ],
+    "tests/test_result_qualification.py::test_nonlinear_maxit_2_real_run_not_converged": [
+      {
+        "group": "additional",
+        "seconds": 1.506,
+        "passed": true
+      }
+    ],
+    "tests/test_result_qualification.py::test_nonlinear_maxit_80_real_run_converged": [
+      {
+        "group": "additional",
+        "seconds": 1.913,
+        "passed": true
+      }
+    ],
+    "tests/test_result_qualification.py::test_linear_one_pass_real_run_converged": [
+      {
+        "group": "additional",
+        "seconds": 1.891,
+        "passed": true
+      }
+    ],
+    "tests/test_result_qualification.py::test_nonlinear_changed_variant_real_run_not_converged": [
+      {
+        "group": "additional",
+        "seconds": 1.719,
+        "passed": true
+      }
+    ],
+    "tests/test_result_qualification.py::test_cross_depends_topology[two-way-400*(1+0.01*u)-1+0.001*T-True]": [
+      {
+        "group": "additional",
+        "seconds": 0.008,
+        "passed": true
+      }
+    ],
+    "tests/test_result_qualification.py::test_cross_depends_topology[one-way-400-1+0.001*T-False]": [
+      {
+        "group": "additional",
+        "seconds": 0.013,
+        "passed": true
+      }
+    ],
+    "tests/test_result_qualification.py::test_cross_depends_topology[independent-400*(1+0.001*T)-1+u^2-False]": [
+      {
+        "group": "additional",
+        "seconds": 0.008,
+        "passed": true
+      }
+    ],
+    "tests/test_capability_ledger.py::test_every_cited_test_exists_and_qualified_means_a_solved_test": [
+      {
+        "group": "additional",
+        "seconds": 1.336,
+        "passed": true
+      }
+    ],
+    "tests/test_capability_ledger.py::test_capabilities_page_is_what_the_generator_writes": [
+      {
+        "group": "additional",
+        "seconds": 1.479,
+        "passed": true
+      }
+    ],
+    "tests/test_capability_ledger.py::test_a_citation_naming_a_real_asserting_test_is_accepted": [
+      {
+        "group": "additional",
+        "seconds": 0.002,
+        "passed": true
+      }
+    ],
+    "tests/test_capability_ledger.py::test_a_missing_function_or_file_is_rejected": [
+      {
+        "group": "additional",
+        "seconds": 0.012,
+        "passed": true
+      }
+    ],
+    "tests/test_capability_ledger.py::test_a_citation_must_name_file_and_function": [
+      {
+        "group": "additional",
+        "seconds": 0.038,
+        "passed": true
+      }
+    ],
+    "tests/test_capability_ledger.py::test_xfail_is_rejected_on_a_function_a_class_and_the_module": [
+      {
+        "group": "additional",
+        "seconds": 0.097,
+        "passed": true
+      }
+    ],
+    "tests/test_capability_ledger.py::test_an_unconditional_skip_is_rejected_a_conditional_one_is_not": [
+      {
+        "group": "additional",
+        "seconds": 0.005,
+        "passed": true
+      }
+    ],
+    "tests/test_capability_ledger.py::test_a_test_that_asserts_nothing_is_rejected": [
+      {
+        "group": "additional",
+        "seconds": 0.002,
+        "passed": true
+      }
+    ],
+    "tests/test_capability_ledger.py::test_raises_approx_and_assert_helpers_count_as_assertions": [
+      {
+        "group": "additional",
+        "seconds": 0.003,
+        "passed": true
+      }
+    ],
+    "tests/test_capability_ledger.py::test_input_file_generation_alone_does_not_make_a_backend_qualified": [
+      {
+        "group": "additional",
+        "seconds": 0.003,
+        "passed": true
+      }
+    ],
+    "tests/test_capability_ledger.py::test_the_qualification_ladder_is_held_to_the_same_rules": [
+      {
+        "group": "additional",
+        "seconds": 0.005,
+        "passed": true
+      }
+    ],
+    "tests/test_capability_ledger.py::test_summary_counts_are_computed_from_the_backends": [
+      {
+        "group": "additional",
+        "seconds": 0.001,
+        "passed": true
+      }
+    ],
+    "tests/test_capability_ledger.py::test_yaml_is_a_declared_requirement": [
+      {
+        "group": "additional",
+        "seconds": 0.507,
+        "passed": true
+      }
     ]
   }
 }

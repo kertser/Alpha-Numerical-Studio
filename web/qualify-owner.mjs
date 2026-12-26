@@ -132,10 +132,15 @@ try {
   assert.equal(await page.getByText('Back to CAD', { exact: true }).count(), 0)
   await page.locator('.menu [data-command=generate]').click()
   await page.locator('.menu [data-command=stop]').click()
+  // The attempt option can update before the visible job status. Check both.
   await panel
-    .getByText(/cancelled/)
-    .first()
+    .locator('p')
+    .filter({ hasText: /^cancelled\b/ })
     .waitFor({ timeout: 180000 })
+  await panel
+    .locator('option:checked')
+    .filter({ hasText: /cancelled/ })
+    .waitFor({ state: 'attached', timeout: 30000 })
   await shot('cancelled')
   record('Cancelled real mesh')
 } catch (e) {
