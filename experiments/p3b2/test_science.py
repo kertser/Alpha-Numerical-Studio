@@ -262,3 +262,25 @@ def test_fork_requires_local_review(author, tmp_path):
         assert sum("Reassign" in issue for issue in b.science()["diagnostics"]) == 3
         assert not b.science()["runs"]
     assert not a.science()["diagnostics"]
+
+
+def test_owner_quantities_and_catalogue(author):
+    a = author
+    a.block()
+    a.interface("ht")
+    a.interface("ec")
+    for kind, key, expr, expected in [
+            ("ht.temperature", "T0", "310", 310), ("ht.temperature", "T0", "25[degC]", 298.15),
+            ("ht.temperature", "T0", "-10[degC]", 263.15), ("ec.pot", "V0", "20[mV]", .02),
+            ("local.size", "hmax", "0.005[m]", .005)]:
+        node = a.assign(kind, [1], **{key: expr})
+        row = next(r for r in a.science()["rows"] if r["node"] == node)
+        assert row["evaluated"][key]["si"] == pytest.approx(expected)
+    for wrong in ("1+2", "1[m]", "length", "sin(1)", "1[K]+1[m]"):
+        with pytest.raises(Error):
+            a.assign("ht.temperature", [1], T0=wrong)
+    info = a.science()
+    assert len([m for m in info["catalogue"] if m["assignable"]]) == 12
+    assert info["materials"]["Copper"]["k"] == "400"
+    assert {p["kind"] for p in info["physics"] if p["admitted"]} == {"ht", "ec"}
+    assert "sqrt()" in {s["name"] for s in info["symbols"]}

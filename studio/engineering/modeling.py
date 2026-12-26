@@ -89,9 +89,23 @@ def library(model, ids, cmd):
                       kinds=[dict(kind=k, title=node_type(k).title) for k in kinds]).model_dump()
 
 
+# Real, unary, constant-time functions accepted for model-time evaluation.
+UNARY = ("sin", "cos", "tan", "asin", "acos", "atan", "sinh", "cosh", "tanh",
+         "exp", "log", "log10", "sqrt", "abs", "floor", "ceil")
+_CALL = re.compile(r"\b(?:" + "|".join(UNARY) + r")\s*\(")
+
+
+def expression_symbols():
+    return ([dict(name=k+"()", descr=f"Function · {k}(x)") for k in UNARY] +
+            [dict(name=k, descr="Physical or mathematical constant", si=v,
+                  unit=units.fmt_dim(units.expr_dims(k)[0]))
+             for k, v in units.CONSTANTS.items() if not isinstance(v, complex)])
+
+
 def bounded(text):
     # Same bounded arithmetic as P2, plus selected unary functions for sampled curves.
-    domain.bounded(re.sub(r"\b(?:sin|cos|abs)\s*\(", "(", text))
+    require(isinstance(text, str) and len(text) <= 160, "expression-limit")
+    domain.bounded(_CALL.sub("(", text))
 
 
 def expression(text, values, dims, field, expected=None):

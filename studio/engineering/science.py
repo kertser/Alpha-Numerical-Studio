@@ -2,6 +2,9 @@
 from __future__ import annotations
 
 from importlib.resources import files
+import re
+
+from studio.core import optical_library, physics
 
 from studio.core import builder, materials, units
 from studio.core.model import node_type
@@ -23,6 +26,41 @@ LIBRARY = {name: materials.LIBRARY[name][1] for name in SOLIDS}
 VERSION = "stationary-solid/1"
 
 
+DISPLAY = {"m": ["m", "mm", "cm", "um"], "K": ["K", "degC", "degF"], "V": ["V", "mV", "kV"]}
+_LITERAL = re.compile(r"([+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?)(?:\s*\[(degC|degF|°C|°F)\])?")
+
+
+def declared(text, unit):
+    """Only plain literals inherit the declared field unit. Preserve symbolic input."""
+    match = _LITERAL.fullmatch(text.strip())
+    if not match or not unit:
+        return text
+    number, affine = match.groups()
+    if affine:
+        require(unit == "K", "dimension")
+        # The native affine preprocessor otherwise applies minus after conversion.
+        return format(units.to_si(float(number), affine), ".17g")+"[K]" if number.startswith("-") else text
+    return number+"["+unit+"]"
+
+
+def catalogue():
+    categories = {
+        "Metals and alloys": (*SOLIDS[:9], "Iron (soft magnetic)"),
+        "Polymers": ("Acrylic plastic", "Nylon", "Polyethylene (HDPE)", "PMMA", "Polycarbonate"),
+        "Liquids": ("Water, liquid", "Engine oil", "Glycerol"),
+        "Glasses and ceramics": ("Fused silica", "N-BK7", "Silica glass", "Sapphire (ordinary ray)"),
+        "Semiconductors": ("Silicon",), "Gases": ("Air",), "Composites": ("FR4 (Circuit Board)", "Concrete"),
+    }
+    families = {name: group for group, names in categories.items() for name in names}
+    for name, (_, values, _, note) in materials.LIBRARY.items():
+        optics = optical_library.OPTICAL_LIBRARY.get(name, {})
+        yield dict(name=name, category=families.get(name, "Other"), note=note,
+                   properties={k: f"{v} {materials.MATPROPS[k][2]}" for k, v in values.items()
+                               if k in materials.MATPROPS},
+                   optical=optics.get("provenance"), wavelength=optics.get("range_nm"),
+                   assignable=name in LIBRARY)
+
+
 def descriptor(kind):
     level = "boundary" if kind in BOUNDARY else "domain" if kind in ("material", "local.size") else None
     nt = node_type("mesh.size" if kind == "local.size" else kind)
@@ -40,7 +78,8 @@ def descriptor(kind):
                 default = dict(hmax="3[mm]", hmin="2[mm]", hcurve="0.2")[k]
             elif "[" not in default and unit:
                 default += f"[{unit}]"
-        fields.append(dict(key=k, label=label, unit=unit, initial=default))
+        fields.append(dict(key=k, label=label, unit=unit, initial=default, units=DISPLAY.get(unit, []),
+                           dimension=units.fmt_dim(units.unit_dims(unit))))
     title = {"ht.heatflux": "Convective heat flux", "mesh.size": "Free tetrahedra · quadratic",
              "local.size": "Local size", "ec.init": "Initial potential", "ht.init": "Initial temperature"}
     return dict(kind=kind, title=title.get(kind, nt.title), level=level, fields=fields)
@@ -142,6 +181,7 @@ def assign(state, model, scope, change, node):
     require(kind == "material" or change.library is None, "unsupported-library")
     require(set(fields) <= set(PROPS[kind]) and (kind == "material" or set(fields) == set(PROPS[kind])),
             "unsupported-field")
+    fields = {p["key"]: declared(fields[p["key"]], p["unit"]) for p in spec["fields"] if p["key"] in fields}
     comp = model.component
     if kind == "material":
         name = change.library
@@ -317,7 +357,11 @@ def inspect(state, model, db):
     from . import jobs
     ids = state["ids"]
     runs = [dict(row) for row in db.execute("SELECT run,rev,op,status FROM jobs ORDER BY rowid DESC")]
-    view = dict(version=VERSION, ready=False, runs=runs, diagnostics=[], mesh=None, mesh_issue=None,
+    view = dict(symbols=modeling.expression_symbols(), catalogue=list(catalogue()),
+                physics=[dict(kind=k, category=p.category, title=p.name, dimensions=p.dims,
+                              description=p.description, admitted=k in ("ec", "ht"))
+                         for k, p in physics.PHYSICS.items()],
+                version=VERSION, ready=False, runs=runs, diagnostics=[], mesh=None, mesh_issue=None,
                 capabilities=decode(files("studio.engineering").joinpath("ledger.json").read_bytes()))
     try:
         scope = current(state, model)
@@ -371,5 +415,6 @@ def inspect(state, model, db):
                 domains=[e["number"] for e in scope["entities"]["domain"]],
                 exterior=exterior,
                 interfaces=create, assignments=specs, rows=rows, diagnostics=issues(state, model),
+                required=list(MATERIAL if "ec" in interfaces else MATERIAL[:3]),
                 materials=LIBRARY, study=ids[model.studies()[0].tag] if model.studies() else None)
     return view
