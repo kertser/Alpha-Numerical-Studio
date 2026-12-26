@@ -347,6 +347,7 @@ export function Parameters({
     update(rows.map((r, j) => (j === i ? { ...r, [col]: v } : r)))
   }
   function swap(i: number, j: number) {
+    check(selected.map((n) => (n === i ? j : n === j ? i : n)))
     const next = [...rows]
     ;[next[i], next[j]] = [next[j], next[i]]
     update(next)
@@ -380,6 +381,13 @@ export function Parameters({
     update(next)
     write(undefined)
   }
+  function dismiss() {
+    const differences =
+      JSON.stringify(entered.map((r) => [r.name, r.expr, r.descr || ''])) !==
+      JSON.stringify(saved.map((r) => [r.name, r.expr, r.descr || '']))
+    if ((text !== undefined || differences) && !window.confirm('Discard unapplied parameter edits?')) return
+    close()
+  }
   const status = message || local || result?.error || problem
   return (
     <dialog
@@ -388,7 +396,7 @@ export function Parameters({
       aria-label="Global parameters"
       onCancel={(e) => {
         e.preventDefault()
-        if (!busy) close()
+        if (!busy) dismiss()
       }}
     >
       <header>
@@ -396,14 +404,18 @@ export function Parameters({
           <h2>Global parameters</h2>
           <span>Revision {base} · Evaluate in SI · Ctrl Space for symbols</span>
         </div>
-        <button aria-label="Close parameter editor" disabled={busy} onClick={close}>
+        <button aria-label="Close parameter editor" disabled={busy} onClick={dismiss}>
           <X />
         </button>
       </header>
       <fieldset disabled={busy}>
         <div className="row">
           <button
-            onClick={() => focusCell('name', rows.length, true)}
+            className="primary"
+            onClick={() => {
+              const i = rows.findIndex((r) => !r.name && !r.expr && !r.descr)
+              focusCell('name', i < 0 ? rows.length : i, true)
+            }}
             disabled={rows.length >= 64 || text !== undefined}
           >
             <Plus />
@@ -513,6 +525,7 @@ export function Parameters({
             onKeyDown={(e) => {
               if (
                 !(e.target instanceof HTMLInputElement) ||
+                !e.target.id.startsWith('p-') ||
                 !['ArrowDown', 'ArrowUp', 'Enter'].includes(e.key)
               )
                 return
@@ -523,7 +536,12 @@ export function Parameters({
             }}
             onPaste={(e) => {
               const plain = e.clipboardData.getData('text/plain')
-              if (!(e.target instanceof HTMLInputElement) || !/[\t\n]/.test(plain)) return
+              if (
+                !(e.target instanceof HTMLInputElement) ||
+                !e.target.id.startsWith('p-') ||
+                !/[\t\n]/.test(plain)
+              )
+                return
               e.preventDefault()
               const [, col, i] = e.target.id.split('-')
               paste(
@@ -567,6 +585,7 @@ export function Parameters({
                             aria-label={'Name ' + (i + 1)}
                             id={'p-name-' + i}
                             value={r.name}
+                            aria-invalid={!!r.name && rows.some((x, j) => j !== i && x.name === r.name)}
                             maxLength={32}
                             onChange={(e) => cell(i, 'name', e.target.value)}
                           />

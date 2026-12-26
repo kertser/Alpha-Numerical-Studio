@@ -112,6 +112,7 @@ type Props = {
   compare: (job: Job) => void
   run: string
   select: (run: string) => void
+  problem: string
   dirty: (value: boolean) => void
   show: (layer?: Layer) => void
   level: string
@@ -216,6 +217,7 @@ export function Science({
   run,
   select,
   dirty,
+  problem,
   level,
   picked,
   format,
@@ -245,7 +247,9 @@ export function Science({
     areaOf(kind) === area &&
     (!context.family || kind.startsWith(context.family + '.') || kind === 'physics.' + context.family)
   const visibleActions = actions.filter(
-    (a) => a.group === area && (!context.family || !a.id.startsWith('input-') || relevant(a.id.slice(6))),
+    (a) =>
+      a.group === area &&
+      (!context.family || a.id === 'add-mp.jh' || (a.id.startsWith('input-') && relevant(a.id.slice(6)))),
   )
   const symbols = [...parameters, ...info.symbols]
   const local = (info.rows || [])
@@ -320,6 +324,7 @@ export function Science({
       fail('Only exterior faces can receive this condition.')
       return
     }
+    fail('')
     if (numbers !== picked.join(', ')) {
       write(picked.join(', '))
       dirty(true)
@@ -498,6 +503,11 @@ export function Science({
             ))}
           </details>
         )}
+        {problem && (
+          <p className="warning" role="alert">
+            {problem}
+          </p>
+        )}
         {error && (
           <p className="warning" role="alert">
             {error}
@@ -594,6 +604,18 @@ export function Science({
                             value={named ? info.named[named]?.numbers.join(', ') : numbers}
                             placeholder="1, 3-5"
                             onChange={(e) => write(e.target.value)}
+                            onBlur={() => {
+                              if (!reviewed || named) return
+                              try {
+                                const ids = numbers
+                                  ? parseIds(numbers, spec.level === 'domain' ? info.domains : info.exterior)
+                                  : []
+                                if (ids.join() !== picked.join() || spec.level !== level)
+                                  pick(spec.level!, ids)
+                              } catch (e) {
+                                issue(e)
+                              }
+                            }}
                           />
                         </label>
                         {!named && (
@@ -610,14 +632,31 @@ export function Science({
                             </button>
                             {reviewed ? (
                               <>
-                                <button onClick={() => pick(spec.level!, [])}>Clear</button>
                                 <button
-                                  onClick={() =>
-                                    pick(
-                                      spec.level!,
-                                      picked.filter(() => level === spec.level),
-                                    )
-                                  }
+                                  onClick={() => {
+                                    write('')
+                                    dirty(true)
+                                    pick(spec.level!, [])
+                                  }}
+                                >
+                                  Clear
+                                </button>
+                                <button
+                                  onClick={() => {
+                                    try {
+                                      pick(
+                                        spec.level!,
+                                        numbers
+                                          ? parseIds(
+                                              numbers,
+                                              spec.level === 'domain' ? info.domains : info.exterior,
+                                            )
+                                          : [],
+                                      )
+                                    } catch (e) {
+                                      issue(e)
+                                    }
+                                  }}
                                 >
                                   Pick {spec.level}
                                 </button>
@@ -902,35 +941,38 @@ export function Science({
                         : 'Solver unavailable'}
                     </small>
                     <h4>Preflight</h4>
-                    {info.diagnostics.map((v, i) => {
-                      const target = info.rows.find((r) => r.review && v.includes(r.label))
-                      const action = actions.find(
-                        (a) =>
-                          a.id ===
-                          (v.startsWith('Domain')
-                            ? 'library'
-                            : v.includes('stationary')
-                              ? 'add-stationary'
-                              : 'physics'),
-                      )
-                      return (
-                        <p className="warning" key={i}>
-                          {v}{' '}
-                          {target ? (
-                            <button onClick={() => navigate(target.node)}>Review {target.label}</button>
-                          ) : (
-                            action && <ActionButton action={action} />
-                          )}
-                        </p>
-                      )
-                    })}
+                    {!info.study && <ActionButton action={actions.find((a) => a.id === 'add-stationary')!} />}
+                    {info.diagnostics
+                      .filter((v) => v !== 'Create a stationary study')
+                      .map((v, i) => {
+                        const target = info.rows.find((r) => r.review && v.includes(r.label))
+                        const action = actions.find(
+                          (a) =>
+                            a.id ===
+                            (v.startsWith('Domain')
+                              ? 'library'
+                              : v.includes('stationary')
+                                ? 'add-stationary'
+                                : 'physics'),
+                        )
+                        return (
+                          <p className="warning" key={i}>
+                            {v}{' '}
+                            {target ? (
+                              <button onClick={() => navigate(target.node)}>Review {target.label}</button>
+                            ) : (
+                              action && <ActionButton action={action} />
+                            )}
+                          </p>
+                        )
+                      })}
                     {!info.mesh && <ActionButton action={actions.find((a) => a.id === 'mesh')!} />}
                     {!info.diagnostics.length && info.mesh && info.solver && <p>Ready for submission</p>}
                   </>
                 )}
                 <div className="row">
                   {visibleActions
-                    .filter((a) => ['generate', 'solve', 'add-stationary'].includes(a.id))
+                    .filter((a) => ['generate', 'solve', 'view-mesh'].includes(a.id))
                     .map((a) => (
                       <ActionButton key={a.id} action={a} />
                     ))}

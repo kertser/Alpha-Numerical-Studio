@@ -180,12 +180,14 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
   const [run, selectRun] = useState('')
   const [prior, compareJob] = useState<Job>()
   const [dirty, setDirty] = useState(false)
+  const [inputError, inputProblem] = useState('')
   const [sending, send] = useState(false)
   const [tick, reload] = useState(0)
   const pending = useRef(false)
   function resolveDraft() {
     if (dirty && !window.confirm('Discard the unapplied scientific draft? Cancel to continue editing.'))
       return false
+    inputProblem('')
     setDirty(false)
     return true
   }
@@ -555,6 +557,10 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
     if (layout.max !== p) change((l) => show(l, p), false)
   }
   function go(id: string, fresh?: CadNode) {
+    if (byId(id)?.kind === 'params') {
+      openSheet()
+      return false
+    }
     if (!fresh && dirty && scientific?.node === id) return true
     if (!fresh && !resolveDraft()) return false
     const target = fresh || byId(id)
@@ -570,10 +576,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
 
     disarm()
     reveal(id)
-    if (byId(id)?.kind === 'params') {
-      openSheet()
-      return
-    }
+
     if (id !== focus || kind) describe(undefined)
     select(id)
     insert('')
@@ -671,6 +674,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
     }
     latest.current = s.revision
     setSnap(s)
+    inputProblem('')
     setDirty(false)
     review(undefined)
     const current = s.nodes.find((n) => n.node === (next || node.node)) || s.nodes[0]
@@ -818,7 +822,10 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
           write(undefined)
         }
       } else if (sheet) report(feedback(e))
-      else issue(e)
+      else if (scientific) {
+        inputProblem(feedback(e))
+        note(feedback(e))
+      } else issue(e)
     } finally {
       wait(false)
       track((t) => (t?.operation === 'Model revision' ? undefined : t))
@@ -1324,6 +1331,25 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
   }))
   function route(context: Context) {
     if (!resolveDraft()) return false
+    const anchor = snap.nodes.find(
+      (n) =>
+        n.kind ===
+        (
+          {
+            Mesh: 'mesh',
+            Materials: 'materials',
+            Study: 'study',
+            Results: 'results',
+            Definitions: 'global',
+            Project: 'root',
+          } as Record<string, string>
+        )[context.area],
+    )
+    if (anchor) {
+      select(anchor.node)
+      reveal(anchor.node)
+    }
+    chooseNodes([])
     disarm()
     insert('')
     if (context.area !== 'Results' && context.area !== 'Study') showAsset(undefined)
@@ -1332,7 +1358,8 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
     return true
   }
   async function submit(op: 'compute' | 'generate-mesh' | 'stop') {
-    if (!info || pending.current || !route({ area: op === 'generate-mesh' ? 'Mesh' : 'Study' })) return
+    if (!info || pending.current) return
+    if (op !== 'stop' && !route({ area: op === 'generate-mesh' ? 'Mesh' : 'Study' })) return
     pending.current = true
     send(true)
     try {
@@ -1377,6 +1404,19 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
   }))
   const actions: Action[] = [
     {
+      id: 'close-project',
+      title: 'Close project',
+      group: 'Project',
+      Icon: X,
+      off: locked,
+      hint: running ? 'Jobs continue independently' : 'Return to the launcher',
+      run: () => {
+        if (running && !window.confirm('Close this project and leave the active attempt running?')) return
+        window.close()
+        window.setTimeout(() => issue('Close this workbench window to release the project.'), 500)
+      },
+    },
+    {
       id: 'properties',
       title: 'Project properties',
       group: 'Project',
@@ -1400,7 +1440,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
       Icon: symbol(i.kind === 'stationary' ? 'study' : 'physics.' + i.kind),
       off: locked,
       run: () => {
-        if (resolveDraft()) void commit({ op: 'interface', kind: i.kind })
+        void commit({ op: 'interface', kind: i.kind })
       },
     })),
     {
@@ -2162,7 +2202,6 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
           <ModelTree
             logical={logical}
             chosen={chosen}
-
             query={treeQuery}
             search={searchTree}
             nodes={snap.nodes}
@@ -3610,6 +3649,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
                 run={run}
                 select={selectRun}
                 dirty={setDirty}
+                problem={inputError}
               />
             ) : (
               <p className="pad">Loading settings…</p>
