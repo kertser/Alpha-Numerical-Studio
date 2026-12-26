@@ -1114,7 +1114,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
   )
   const evaluation = useQuantities(
     client,
-    Object.keys(exprs).length && !busy
+    Object.keys(exprs).length && !busy && !scientific && lib?.revision === base
       ? { base, node: node.node, kind: kind || null, choices, expressions: exprs }
       : undefined,
   )

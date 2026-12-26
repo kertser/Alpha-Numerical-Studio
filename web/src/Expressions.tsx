@@ -170,7 +170,11 @@ export function Expression({
         onClick={() => suggest(false)}
         onChange={(e) => {
           change(e.target.value)
-          suggest(/[a-zA-Z_]$/.test(e.target.value.slice(0, e.target.selectionStart || 0)))
+          const prefix = e.target.value.slice(0, e.target.selectionStart || 0)
+          const word = prefix.match(/\b[a-zA-Z][a-zA-Z0-9_]*$/)?.[0]
+          // An already complete symbol needs no automatic popup over the next control.
+          // Ctrl+Space still offers explicit replacement and longer alternatives.
+          suggest(/[a-zA-Z_]$/.test(prefix) && !symbols.some((s) => s.name === word))
         }}
         onKeyDown={(e) => {
           if (e.ctrlKey && e.code === 'Space') {
