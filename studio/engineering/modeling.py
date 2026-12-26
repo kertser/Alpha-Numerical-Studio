@@ -355,6 +355,7 @@ def apply(state, model, change, lookup):
         return delete_features(state, model, change.nodes)
     n = domain.resolve(model, ids, change.node)
     if op == "delete" and n.kind == "component":
+        require(not state.get("science"), "protected-node")
         # Only the scaffold installed by builder.add_component may disappear as a unit.
         geom = n.child("geometry")
         require([k.kind for k in n.children] == ["definitions", "geometry", "materials", "mesh"]

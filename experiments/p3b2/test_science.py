@@ -226,3 +226,39 @@ def test_independent_mesh(author):
         a.call("run", run=job["run"])
     with pytest.raises(Error, match="unavailable"):
         a.s.artifact(dict(version=1, project=a.s.project, run=job["run"], artifact=result["artifact"]))
+
+
+def test_disconnected_solids(author):
+    a = author
+    a.edit("component", dimension="3D")
+    a.insert("block")
+    a.insert("block", x="2[m]")
+    a.prepare()
+    a.interface("ht")
+    a.interface("ec")
+    a.interface("mp.jh")
+    a.interface("stationary")
+    with pytest.raises(Error, match="unsupported-library"):
+        a.assign("material", [1, 2], library="Air")
+    a.assign("material", [1, 2], library="Copper")
+    faces = {i: [f["number"] for f in a.shape["entities"]["boundary"] if f["up"] == [i]] for i in (1, 2)}
+    a.assign("ht.temperature", faces[1][:1], T0="310[K]")
+    a.assign("ec.ground", faces[1][:1])
+    a.assign("ec.pot", faces[1][1:2], V0="0.01[V]")
+    issues = a.science()["diagnostics"]
+    assert len(issues) == 2 and all("[2]" in p for p in issues)
+    a.assign("ht.temperature", faces[2][:1], T0="290[K]")
+    a.assign("ec.ground", faces[2][:1])
+    assert not a.science()["diagnostics"]
+
+
+def test_fork_requires_local_review(author, tmp_path):
+    a = author
+    a.heat()
+    with a.s.fork(tmp_path/"copy", a.base) as fork:
+        b = Author(fork)
+        assert not b.science()["ready"]
+        b.prepare()
+        assert sum("Reassign" in issue for issue in b.science()["diagnostics"]) == 3
+        assert not b.science()["runs"]
+    assert not a.science()["diagnostics"]

@@ -51,7 +51,12 @@ class Service(Workspace):
         with self.tx() as db:
             head, state = load(db)
             require(base == head, "stale", head=head)
-            return Service(path, state, dict(project=self.project, revision=head, hash=digest(state)),
+            origin = dict(project=self.project, revision=head, hash=digest(state))
+            if state.get("science"):
+                # This fork has a new project identity and no local builds or jobs.
+                # Keep the parent references as evidence until a fresh review.
+                state["science"]["prefix"] = None
+            return Service(path, state, origin,
                            cad.assets(db, state) if state.get("capability") else None)
 
     def original_cad(self, project, base, node):

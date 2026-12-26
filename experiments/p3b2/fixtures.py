@@ -10,7 +10,7 @@ from studio.core import builder, particles
 from studio.core.results import Solution
 from studio.core.study_runner import StudyRunner
 from studio.engineering import fields, jobs
-from studio.engineering.contracts import digest
+from studio.engineering.contracts import NativeField, digest
 
 TESTS = Path(__file__).parents[2]/"tests"
 
@@ -71,14 +71,25 @@ def tracks(folder):
                           particles.TrackingSettings(max_time=2, max_step=.3, outlets=(2,), walls=(3,)))
     out = folder/"particles.csv"
     run.export_csv(out)
+    mesh = folder/"origin.vtu"
+    field.grid.save(mesh)
+    topology = digest(mesh.read_bytes())
+    source = digest(out.read_bytes())
     records = []
+    assert len(run.trajectories) == 2
     for p, expected in zip(run.trajectories, [.9, .8]):
         assert abs(p.residence_time-expected) < 1e-8 and p.status == "outlet" and p.boundary == 2
         assert p.position.shape == p.velocity.shape == (len(p.time), 3) and (np.diff(p.time)>0).all()
-        records.append(dict(particle=int(p.particle_id), samples=len(p.time), residence_s=p.residence_time,
+        assert np.isfinite(p.position).all() and np.isfinite(p.velocity).all()
+        descriptor = NativeField(
+            version=1, name="position", alias="position", unit="m", association="particle",
+            components=fields.XYZ, dtype="float64", dimension=field.dimension, layout="trajectory samples",
+            hash=digest(p.position.astype("<f8").tobytes()), component=digest([topology,"channel"])[:32],
+            regions=[], coordinates="Cartesian", frame=0, study="particle tracking", native=source, mesh=topology)
+        records.append(dict(field=descriptor.model_dump(exclude_none=True), particle=int(p.particle_id), samples=len(p.time), residence_s=p.residence_time,
                             time=digest(p.time.tobytes()), positions=digest(p.position.tobytes())))
     return dict(association="particle", source="studio.core.particles.trace", unit="m", time_unit="s",
-                components=fields.XYZ, artifact=digest(out.read_bytes()), records=records)
+                components=fields.XYZ, artifact=source, records=records)
 
 
 if __name__ == "__main__":

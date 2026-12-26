@@ -15,10 +15,11 @@ PROPS = {"material": MATERIAL, "ht.temperature": ("T0",), "ht.heatflux": ("h", "
          "mesh.size": ("hmax", "hmin", "hcurve"), "local.size": ("hmax",)}
 INITIAL = ("ht.init", "ec.init")
 BOUNDARY = ("ht.temperature", "ht.heatflux", "ec.pot", "ec.ground")
-LIBRARY = {name: entry[1] for name, entry in materials.LIBRARY.items()
-           if {"k", "rho", "Cp"} <= entry[1].keys() and all(
-               str(entry[1][k]).replace(".", "", 1).replace("e-", "").replace("e", "").isdigit()
-               for k in MATERIAL if k in entry[1])}
+# Reviewed constant solid snapshots. A material with three numeric properties can
+# also be a fluid or have zero conductivity. Do not infer eligibility from syntax.
+SOLIDS = ("Copper", "Aluminum", "Structural steel", "Stainless steel 304", "Titanium beta-21S",
+          "Titanium Ti-6Al-4V", "Brass", "Silver", "Gold", "Silicon", "Silica glass", "Concrete")
+LIBRARY = {name: materials.LIBRARY[name][1] for name in SOLIDS}
 VERSION = "stationary-solid/1"
 
 
@@ -76,7 +77,7 @@ def prepare(state, model, scene):
     # Changed sets must be bound deliberately, even if the displayed ordinals remain.
     previous = state.get("science")
     topology = digest(groups)
-    if previous and previous["inventory"] != topology:
+    if previous and (previous["inventory"] != topology or previous["source"]["project"] != scene["project"]):
         for n in model.component.walk():
             if n.meta.get("assignment"):
                 n.meta["review"] = n.selection.to_dict()
@@ -242,6 +243,24 @@ def mesh_key(state, model):
     return digest([scope["inventory"], scope["prefix"], scope["kernel"], mesh.to_dict()])
 
 
+def connected_domains(scope):
+    """Only shared CAD faces establish contact in the conforming solid formulation."""
+    graph = {item["number"]: set() for item in scope["entities"]["domain"]}
+    for face in scope["entities"]["boundary"]:
+        for region in face["up"]:
+            graph[region].update(face["up"])
+    remaining = set(graph)
+    while remaining:
+        pending = {min(remaining)}
+        group = set()
+        while pending:
+            region = pending.pop()
+            group.add(region)
+            pending.update(graph[region] - group)
+        remaining.difference_update(group)
+        yield group
+
+
 def issues(state, model):
     scope = current(state, model)
     comp = model.component
@@ -258,6 +277,7 @@ def issues(state, model):
         problems.append("Incompatible study or backend")
     assigned, seen = {}, {}
     kinds = set()
+    constrained = {"ht": set(), "ec": set()}
     for n in comp.walk():
         if n.meta.get("review"):
             problems.append(f"Reassign {n.label} after geometry change")
@@ -275,14 +295,19 @@ def issues(state, model):
             seen[key] = n.label
             if n.kind == "material":
                 assigned[number] = n
+            elif n.kind in BOUNDARY:
+                constrained[key[0]].update(items[number-1]["up"])
     for item in scope["entities"]["domain"]:
         i = item["number"]
         required = MATERIAL if e else MATERIAL[:3]
         missing = [k for k in required if i not in assigned or not assigned[i].get("values").get(k)]
         if missing:
             problems.append(f"Domain {i} needs {', '.join(missing)}")
-    if h and not kinds.intersection(("ht.temperature", "ht.heatflux")):
-        problems.append("Set temperature or convective cooling")
+    for group in connected_domains(scope):
+        if h and group.isdisjoint(constrained["ht"]):
+            problems.append(f"Set temperature or convective cooling on connected domains {sorted(group)}")
+        if e and group.isdisjoint(constrained["ec"]):
+            problems.append(f"Set an electrical reference on connected domains {sorted(group)}")
     if e and not {"ec.ground", "ec.pot"} <= kinds:
         problems.append("Set potential and ground")
     return problems

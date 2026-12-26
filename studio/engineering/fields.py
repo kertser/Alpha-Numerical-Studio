@@ -31,6 +31,12 @@ def field_record(sol, name, component, frame=0):
 
     path = Path(sol.frames[frame].file)
     grid = pv.read(path)
+    # Same coordinate-key convention as evidence.temperature. Array length alone
+    # cannot establish point association after native reordering.
+    span = np.ptp(sol.topo.nodes)
+    require(span > 0 and np.isfinite(grid.points).all() and
+            np.array_equal(np.round(grid.points / sol.scale / span * 1e9),
+                           np.round(sol.topo.nodes / span * 1e9)), "field-mismatch")
     alias, unit, components = POINT[name]
     require(sol.describe(alias)[1] == unit, "field-mismatch")
     layout = "native"
