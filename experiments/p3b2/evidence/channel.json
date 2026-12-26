@@ -1,0 +1,96 @@
+{
+  "profile": {
+    "solver": "elmer",
+    "profile": "auto",
+    "binary": "b514da0b1fe298b464726921cab4400f7b614f55717f7ecb56821a777b651791",
+    "distribution": null,
+    "processes": 1,
+    "openmp_threads": 2
+  },
+  "inputs": "5e9bbd620ff8a09d30b8f99f3ef700673b16f9caffacbf7b121fc68c7d241265",
+  "environment": {
+    "schema": 1,
+    "application_version": "0.1.0-dev",
+    "solver": "elmer",
+    "version": "26.2-unknown (Rev: unknown, Compiled: 2026-12-21)",
+    "executable": "ElmerSolver",
+    "ownership": "host-managed",
+    "host": {
+      "platform": "Linux",
+      "architecture": "x86_64",
+      "glibc": "2.39"
+    },
+    "processes": 1,
+    "openmp_threads": "2",
+    "mpi": null,
+    "archive_sha256": null,
+    "distribution_version": null
+  },
+  "status": "converged",
+  "fields": [
+    {
+      "version": 1,
+      "name": "velocity",
+      "alias": "spf.u_vec",
+      "unit": "m/s",
+      "association": "point",
+      "components": [
+        "x",
+        "y",
+        "z"
+      ],
+      "dtype": "float64",
+      "dimension": 2,
+      "layout": "native",
+      "hash": "93a5a3c072e90fff845fd7a6e94d17f8cf46666a73deb41be37035af755000d5",
+      "component": "5d7d4af5428d2892c54a000c785e9897",
+      "regions": [
+        1
+      ],
+      "coordinates": "Cartesian",
+      "frame": 0,
+      "study": "study.stationary",
+      "native": "cf29250e18def287e48a8403f4758b23abcf795bcb904a2f3871b74786e1c8dc",
+      "mesh": "552f72c15e59a1425b7c89e23cf37c305da4b52f4562ad2d27c9f1a7dcb44646"
+    },
+    {
+      "version": 1,
+      "name": "pressure",
+      "alias": "p",
+      "unit": "Pa",
+      "association": "point",
+      "components": [],
+      "dtype": "float64",
+      "dimension": 2,
+      "layout": "native",
+      "hash": "67152bda86e5f221ac28df0209d0c765e35124fdd62b2f393f769f10cbeb3420",
+      "component": "5d7d4af5428d2892c54a000c785e9897",
+      "regions": [
+        1
+      ],
+      "coordinates": "Cartesian",
+      "frame": 0,
+      "study": "study.stationary",
+      "native": "cf29250e18def287e48a8403f4758b23abcf795bcb904a2f3871b74786e1c8dc",
+      "mesh": "552f72c15e59a1425b7c89e23cf37c305da4b52f4562ad2d27c9f1a7dcb44646"
+    }
+  ],
+  "boundaries": {
+    "spf.inlet": [
+      1
+    ],
+    "spf.outlet": [
+      4
+    ]
+  },
+  "peak_m_s": 0.0014949718116658197,
+  "reference_peak": 0.0015,
+  "flow_kg_per_m_s": [
+    0.009960937500000001,
+    0.009960937500000044
+  ],
+  "reference_flow": 0.01,
+  "imbalance": -4.336808689942018e-17,
+  "pressure": "Elmer mechanical pressure, outlet reference",
+  "nodal_mean_drop_Pa": 0.023747601809032643
+}

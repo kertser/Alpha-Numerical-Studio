@@ -1,0 +1,53 @@
+{
+  "profile": "heat",
+  "forwarded": false,
+  "edits": [
+    2382.8937520000018,
+    1305.940381999997,
+    1107.4993130000003,
+    1103.387526999999,
+    1087.7641409999997,
+    995.3897780000043,
+    404.6735820000031,
+    412.5902159999969,
+    389.9992439999987,
+    882.583123000004
+  ],
+  "builds": [
+    {
+      "nativeRoundTrip": 2546.6448789999995,
+      "display": 18903.211356999996
+    }
+  ],
+  "tree": [
+    182.59230599999864,
+    141.3017579999978
+  ],
+  "selections": [],
+  "transfer": [
+    {
+      "bytes": 14082,
+      "ms": 22.871000000000002
+    },
+    {
+      "bytes": 92251,
+      "ms": 511.84999999999997
+    },
+    {
+      "bytes": 109219,
+      "ms": 159.427
+    }
+  ],
+  "frames": [
+    122.92880600001081,
+    105.59316400000534,
+    120.88855499999772,
+    2214.16015299999
+  ],
+  "errors": [],
+  "browser": "161.0.8219.4",
+  "scale": 1,
+  "result": "Scientific model\nCAD\nModel\nStudy\nRefresh\nGmsh · quadratic tetrahedra\n\nCompatible mesh 663340e6\n\nGenerate mesh\nStationary · Elmer\nauto · serial · 2 threads\nSolve\nAttempts · original revisions\nsolve · r11 · completed · c6ab437a\nmesh · r10 · completed · 663340e6\n\ncompleted\n\n2035 nodes · 1014 elements\n\nconverged\n\nVerification not evaluated · physical validation unknown\n\nmaximum\n310 K\nminimum\n290 K\nnodal mean\n299.99506 K\nvolume mean\n300 K\nPin for comparisonView temperature\nNative solver input\nDownload native artifact\nFull precision and provenance\nBackend qualification",
+  "heapBytes": 16777216,
+  "revision": 11
+}

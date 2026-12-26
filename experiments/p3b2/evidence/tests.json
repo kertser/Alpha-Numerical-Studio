@@ -1,0 +1,1075 @@
+{
+  "regression": {
+    "totals": {
+      "tests": "115",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0",
+      "time": "540.289"
+    },
+    "cases": {
+      "experiments.p2.test_commands::test_manual_transaction_and_descriptors": {
+        "seconds": 4.81,
+        "outcome": "pass"
+      },
+      "experiments.p2.test_commands::test_edit_rejected_draft_retained[-incomplete]": {
+        "seconds": 0.296,
+        "outcome": "pass"
+      },
+      "experiments.p2.test_commands::test_edit_rejected_draft_retained[2[m]-dimension]": {
+        "seconds": 1.451,
+        "outcome": "pass"
+      },
+      "experiments.p2.test_commands::test_edit_rejected_draft_retained[bad+1-unknown-symbol]": {
+        "seconds": 2.398,
+        "outcome": "pass"
+      },
+      "experiments.p2.test_commands::test_edit_rejected_draft_retained[2[K]+3[m]-dimension]": {
+        "seconds": 2.463,
+        "outcome": "pass"
+      },
+      "experiments.p2.test_commands::test_edit_rejected_draft_retained[1e309[K]-nonfinite]": {
+        "seconds": 2.33,
+        "outcome": "pass"
+      },
+      "experiments.p2.test_commands::test_edit_rejected_draft_retained[1/-invalid-expression]": {
+        "seconds": 0.304,
+        "outcome": "pass"
+      },
+      "experiments.p2.test_commands::test_edit_rejected_draft_retained[1/0-invalid-expression]": {
+        "seconds": 0.213,
+        "outcome": "pass"
+      },
+      "experiments.p2.test_commands::test_edit_rejected_draft_retained[2**9999999999-unsupported-expression]": {
+        "seconds": 0.803,
+        "outcome": "pass"
+      },
+      "experiments.p2.test_commands::test_edit_rejected_draft_retained[1[bad]-invalid-expression]": {
+        "seconds": 2.519,
+        "outcome": "pass"
+      },
+      "experiments.p2.test_commands::test_edit_rejected_draft_retained[2[V/V]-dimension]": {
+        "seconds": 2.619,
+        "outcome": "pass"
+      },
+      "experiments.p2.test_commands::test_cycle_unsupported_and_malformed": {
+        "seconds": 2.29,
+        "outcome": "pass"
+      },
+      "experiments.p2.test_commands::test_topology_and_side_effects": {
+        "seconds": 6.68,
+        "outcome": "pass"
+      },
+      "experiments.p2.test_commands::test_tie_lost_and_tag_recycling": {
+        "seconds": 0.807,
+        "outcome": "pass"
+      },
+      "experiments.p2.test_commands::test_two_writers_dedup_replay": {
+        "seconds": 31.966,
+        "outcome": "pass"
+      },
+      "experiments.p2.test_commands::test_agent_scope_and_takeover": {
+        "seconds": 5.811,
+        "outcome": "pass"
+      },
+      "experiments.p2.test_commands::test_ownership_relocation_and_fork": {
+        "seconds": 1.323,
+        "outcome": "pass"
+      },
+      "experiments.p2.test_commands::test_legacy_import_execution[310[K]-None]": {
+        "seconds": 14.015,
+        "outcome": "pass"
+      },
+      "experiments.p2.test_commands::test_legacy_import_execution[2[m]-dimension]": {
+        "seconds": 12.279,
+        "outcome": "pass"
+      },
+      "experiments.p2.test_commands::test_legacy_import_execution[missing-unknown-symbol]": {
+        "seconds": 10.624,
+        "outcome": "pass"
+      },
+      "experiments.p2.test_commands::test_bad_archives_never_replace_project": {
+        "seconds": 14.426,
+        "outcome": "pass"
+      },
+      "experiments.p2.test_commands::test_atomic_save_and_inspection": {
+        "seconds": 2.841,
+        "outcome": "pass"
+      },
+      "experiments.p2.test_commands::test_no_bypass_by_overwriting_bad_typed_edit": {
+        "seconds": 2.315,
+        "outcome": "pass"
+      },
+      "experiments.p2.test_contracts::test_closed_command_boundary": {
+        "seconds": 0.001,
+        "outcome": "pass"
+      },
+      "experiments.p2.test_contracts::test_reference_evidence_requires_exact_protocol[unit-m]": {
+        "seconds": 0.002,
+        "outcome": "pass"
+      },
+      "experiments.p2.test_contracts::test_reference_evidence_requires_exact_protocol[association-cell]": {
+        "seconds": 0.001,
+        "outcome": "pass"
+      },
+      "experiments.p2.test_contracts::test_reference_evidence_requires_exact_protocol[frame-1]": {
+        "seconds": 0.001,
+        "outcome": "pass"
+      },
+      "experiments.p2.test_local::test_host_origin_session_and_scope": {
+        "seconds": 2.095,
+        "outcome": "pass"
+      },
+      "experiments.p2.test_local::test_cli_python_and_http_agree": {
+        "seconds": 5.737,
+        "outcome": "pass"
+      },
+      "experiments.p2.test_local::test_expired_grant_and_stale_proposal": {
+        "seconds": 5.343,
+        "outcome": "pass"
+      },
+      "experiments.p3a.test_host::test_gates": {
+        "seconds": 5.118,
+        "outcome": "pass"
+      },
+      "experiments.p3a.test_host::test_owner_read_and_restore": {
+        "seconds": 2.396,
+        "outcome": "pass"
+      },
+      "experiments.p3a.test_host::test_forwarded_origin_and_port_isolation": {
+        "seconds": 2.608,
+        "outcome": "pass"
+      },
+      "experiments.p3a.test_host::test_wasm_write_survives_slow_reader": {
+        "seconds": 7.738,
+        "outcome": "pass"
+      },
+      "experiments.p3a.test_host::test_abandoned_browser_request_does_not_terminate_host": {
+        "seconds": 0.887,
+        "outcome": "pass"
+      },
+      "experiments.p3a.test_shortcut::test_menu_entry[True]": {
+        "seconds": 0.082,
+        "outcome": "pass"
+      },
+      "experiments.p3a.test_shortcut::test_menu_entry[False]": {
+        "seconds": 0.071,
+        "outcome": "pass"
+      },
+      "experiments.p3b1.test_cad::test_reference": {
+        "seconds": 16.343,
+        "outcome": "pass"
+      },
+      "experiments.p3b1.test_cad::test_independent": {
+        "seconds": 13.146,
+        "outcome": "pass"
+      },
+      "experiments.p3b1.test_cad::test_assets": {
+        "seconds": 10.561,
+        "outcome": "pass"
+      },
+      "experiments.p3b1.test_cad::test_plane_selection": {
+        "seconds": 4.407,
+        "outcome": "pass"
+      },
+      "experiments.p3b1.test_cad::test_edge_guard[fillet3d]": {
+        "seconds": 7.002,
+        "outcome": "pass"
+      },
+      "experiments.p3b1.test_cad::test_edge_guard[chamfer3d]": {
+        "seconds": 7.391,
+        "outcome": "pass"
+      },
+      "experiments.p3b1.test_cad::test_interrupted_build[cancel]": {
+        "seconds": 6.125,
+        "outcome": "pass"
+      },
+      "experiments.p3b1.test_cad::test_interrupted_build[commit]": {
+        "seconds": 4.207,
+        "outcome": "pass"
+      },
+      "experiments.p3b1.test_cad::test_corrupt_asset_is_not_parsed": {
+        "seconds": 6.192,
+        "outcome": "pass"
+      },
+      "experiments.p3b1.test_imports::test_import_identity[cavities-step-volumes0-3-1e-06]": {
+        "seconds": 14.209,
+        "outcome": "pass"
+      },
+      "experiments.p3b1.test_imports::test_import_identity[void-step-volumes1-12-1e-09]": {
+        "seconds": 12.753,
+        "outcome": "pass"
+      },
+      "experiments.p3b1.test_imports::test_import_identity[apart-iges-volumes2-12-1e-06]": {
+        "seconds": 14.471,
+        "outcome": "pass"
+      },
+      "experiments.p3b1.test_imports::test_import_identity[touching-iges-volumes3-11-1e-06]": {
+        "seconds": 15.405,
+        "outcome": "pass"
+      },
+      "experiments.p3b1.test_imports::test_import_identity[void-iges-volumes4-12-1e-06]": {
+        "seconds": 14.596,
+        "outcome": "pass"
+      },
+      "experiments.p3b1.test_model::test_model": {
+        "seconds": 5.797,
+        "outcome": "pass"
+      },
+      "experiments.p3b1.test_model::test_recover_after_writer_exit": {
+        "seconds": 5.934,
+        "outcome": "pass"
+      },
+      "experiments.p3b1.test_model::test_descriptors_and_component_scope": {
+        "seconds": 10.531,
+        "outcome": "pass"
+      },
+      "experiments.p3b1.test_model::test_subtree_identity_and_enabled_state": {
+        "seconds": 11.736,
+        "outcome": "pass"
+      },
+      "experiments.p3b1.test_model::test_draft_quantities_are_scoped_read_only_and_match_native": {
+        "seconds": 7.3,
+        "outcome": "pass"
+      },
+      "experiments.p3b1.test_model::test_atomic_move_and_deletion_guards": {
+        "seconds": 4.723,
+        "outcome": "pass"
+      },
+      "experiments.p3b1.test_model::test_delete_component_scaffold": {
+        "seconds": 4.54,
+        "outcome": "pass"
+      },
+      "experiments.p3b1.test_owner::test_only_current_owner_can_read_cad": {
+        "seconds": 4.815,
+        "outcome": "pass"
+      },
+      "experiments.p3b1.test_owner::test_chunk_offsets_checksums_and_quota": {
+        "seconds": 12.328,
+        "outcome": "pass"
+      },
+      "experiments.p3b1.test_palette::test_solids": {
+        "seconds": 8.491,
+        "outcome": "pass"
+      },
+      "experiments.p3b1.test_palette::test_partitions[intersection-fields0-expected0]": {
+        "seconds": 3.975,
+        "outcome": "pass"
+      },
+      "experiments.p3b1.test_palette::test_partitions[union-fields1-expected1]": {
+        "seconds": 6.98,
+        "outcome": "pass"
+      },
+      "experiments.p3b1.test_palette::test_partitions[union-fields2-expected2]": {
+        "seconds": 5.486,
+        "outcome": "pass"
+      },
+      "experiments.p3b1.test_palette::test_transforms": {
+        "seconds": 8.156,
+        "outcome": "pass"
+      },
+      "experiments.p3b1.test_palette::test_revolution": {
+        "seconds": 3.426,
+        "outcome": "pass"
+      },
+      "experiments.p3b1.test_palette::test_profile_conversion": {
+        "seconds": 10.017,
+        "outcome": "pass"
+      },
+      "experiments.p3b1.test_palette::test_extensions[stp]": {
+        "seconds": 5.756,
+        "outcome": "pass"
+      },
+      "experiments.p3b1.test_palette::test_extensions[igs]": {
+        "seconds": 6.465,
+        "outcome": "pass"
+      },
+      "experiments.p3b1.test_palette::test_extensions[brep]": {
+        "seconds": 3.159,
+        "outcome": "pass"
+      },
+      "experiments.p3b1.test_viewport::test_transfer": {
+        "seconds": 5.967,
+        "outcome": "pass"
+      },
+      "experiments.p3b1.test_viewport::test_import_history": {
+        "seconds": 8.583,
+        "outcome": "pass"
+      },
+      "experiments.p3b1.test_viewport::test_circular_metrics_and_disabled_prefix": {
+        "seconds": 2.36,
+        "outcome": "pass"
+      },
+      "experiments.p3b1.test_viewport::test_shared_volume_ownership": {
+        "seconds": 5.111,
+        "outcome": "pass"
+      },
+      "experiments.p3b1.test_viewport::test_atomic_feature_selection": {
+        "seconds": 4.173,
+        "outcome": "pass"
+      },
+      "experiments.p3b1.test_viewport::test_group_import_history": {
+        "seconds": 6.494,
+        "outcome": "pass"
+      },
+      "experiments.p3b1.test_viewport::test_partition_hints_preserve_native_edges": {
+        "seconds": 9.214,
+        "outcome": "pass"
+      },
+      "tests.test_selection_provenance::test_numbers_follow_their_entities_through_a_renumbering": {
+        "seconds": 0.072,
+        "outcome": "pass"
+      },
+      "tests.test_selection_provenance::test_a_removed_entity_is_reported_not_replaced": {
+        "seconds": 0.058,
+        "outcome": "pass"
+      },
+      "tests.test_selection_provenance::test_object_selections_follow_the_object": {
+        "seconds": 0.072,
+        "outcome": "pass"
+      },
+      "tests.test_selection_provenance::test_signatures_are_saved_and_old_files_get_them": {
+        "seconds": 0.013,
+        "outcome": "pass"
+      },
+      "tests.test_selection_provenance::test_the_physics_still_applies_where_it_did": {
+        "seconds": 2.526,
+        "outcome": "pass"
+      },
+      "tests.test_step_import::test_solid_with_cavities_keeps_its_domain": {
+        "seconds": 0.521,
+        "outcome": "pass"
+      },
+      "tests.test_step_import::test_cavities_without_repair": {
+        "seconds": 0.011,
+        "outcome": "pass"
+      },
+      "tests.test_step_import::test_length_unit_of_the_file[mm-True]": {
+        "seconds": 0.064,
+        "outcome": "pass"
+      },
+      "tests.test_step_import::test_length_unit_of_the_file[mm-False]": {
+        "seconds": 0.02,
+        "outcome": "pass"
+      },
+      "tests.test_step_import::test_length_unit_of_the_file[m-True]": {
+        "seconds": 0.033,
+        "outcome": "pass"
+      },
+      "tests.test_step_import::test_length_unit_of_the_file[m-False]": {
+        "seconds": 0.018,
+        "outcome": "pass"
+      },
+      "tests.test_step_import::test_solid_with_a_void_keeps_its_repair[True]": {
+        "seconds": 0.174,
+        "outcome": "pass"
+      },
+      "tests.test_step_import::test_solid_with_a_void_keeps_its_repair[False]": {
+        "seconds": 0.083,
+        "outcome": "pass"
+      },
+      "tests.test_step_import::test_formats[mm-step]": {
+        "seconds": 0.05,
+        "outcome": "pass"
+      },
+      "tests.test_step_import::test_formats[mm-brep]": {
+        "seconds": 0.07,
+        "outcome": "pass"
+      },
+      "tests.test_step_import::test_formats[mm-iges]": {
+        "seconds": 0.07,
+        "outcome": "pass"
+      },
+      "tests.test_step_import::test_formats[m-step]": {
+        "seconds": 0.068,
+        "outcome": "pass"
+      },
+      "tests.test_step_import::test_formats[m-brep]": {
+        "seconds": 0.072,
+        "outcome": "pass"
+      },
+      "tests.test_step_import::test_formats[m-iges]": {
+        "seconds": 0.102,
+        "outcome": "pass"
+      },
+      "tests.test_step_import::test_iges_without_repair_is_a_surface_model": {
+        "seconds": 0.064,
+        "outcome": "pass"
+      },
+      "tests.test_step_import::test_bodies_become_domains[True]": {
+        "seconds": 0.475,
+        "outcome": "pass"
+      },
+      "tests.test_step_import::test_bodies_become_domains[False]": {
+        "seconds": 0.158,
+        "outcome": "pass"
+      },
+      "tests.test_step_import::test_iges_surfaces_become_solids[apart-volumes0-12]": {
+        "seconds": 0.449,
+        "outcome": "pass"
+      },
+      "tests.test_step_import::test_iges_surfaces_become_solids[touching-volumes1-11]": {
+        "seconds": 0.399,
+        "outcome": "pass"
+      },
+      "tests.test_step_import::test_iges_surfaces_become_solids[void-volumes2-12]": {
+        "seconds": 0.297,
+        "outcome": "pass"
+      },
+      "tests.test_step_import::test_iges_surfaces_become_solids[cylinder-volumes3-3]": {
+        "seconds": 0.266,
+        "outcome": "pass"
+      },
+      "tests.test_step_import::test_iges_surfaces_that_enclose_nothing_are_reported": {
+        "seconds": 0.45,
+        "outcome": "pass"
+      },
+      "tests.test_step_import::test_import_owns_only_its_own_entities[True]": {
+        "seconds": 0.222,
+        "outcome": "pass"
+      },
+      "tests.test_step_import::test_import_owns_only_its_own_entities[False]": {
+        "seconds": 0.121,
+        "outcome": "pass"
+      },
+      "tests.test_step_import::test_repair_that_changes_the_volume_is_refused": {
+        "seconds": 0.129,
+        "outcome": "pass"
+      },
+      "tests.test_step_import::test_surface_file_failures_are_reported": {
+        "seconds": 0.288,
+        "outcome": "pass"
+      },
+      "tests.test_step_import::test_the_meshability_check_keeps_what_was_hidden": {
+        "seconds": 0.207,
+        "outcome": "pass"
+      },
+      "tests.test_step_import::test_missing_and_empty_files": {
+        "seconds": 0.01,
+        "outcome": "pass"
+      },
+      "tests.test_step_import::test_imported_solid_meshes_and_solves": {
+        "seconds": 26.187,
+        "outcome": "pass"
+      },
+      "tests.test_gui_m2::test_components_have_their_own_geometry_and_the_active_one_follows_the_selection": {
+        "seconds": 10.118,
+        "outcome": "pass"
+      },
+      "tests.test_gui_m2::test_typed_quantity_blocks_dimension_mismatch_and_legacy_tree_warns": {
+        "seconds": 4.392,
+        "outcome": "pass"
+      },
+      "tests.test_gui_m2::test_a_lost_entity_is_marked": {
+        "seconds": 4.512,
+        "outcome": "pass"
+      },
+      "tests.test_gui_m2::test_pairs_used_by_and_initial_values": {
+        "seconds": 4.197,
+        "outcome": "pass"
+      }
+    }
+  },
+  "jobs": {
+    "totals": {
+      "tests": "23",
+      "failures": "1",
+      "errors": "0",
+      "skipped": "0",
+      "time": "526.116"
+    },
+    "cases": {
+      "experiments.p2.test_jobs::test_real_late_solution_and_fault_control": {
+        "seconds": 141.334,
+        "outcome": "pass"
+      },
+      "experiments.p2.test_jobs::test_cancel_process_and_protect_update": {
+        "seconds": 15.236,
+        "outcome": "pass"
+      },
+      "experiments.p2.test_jobs::test_mesh_and_cancel_before_launch": {
+        "seconds": 8.453,
+        "outcome": "pass"
+      },
+      "experiments.p2.test_jobs::test_real_solver_error": {
+        "seconds": 17.366,
+        "outcome": "pass"
+      },
+      "experiments.p2.test_jobs::test_zero_exit_nonconverged": {
+        "seconds": 86.503,
+        "outcome": "pass"
+      },
+      "experiments.p2.test_jobs::test_hard_crash_recovery[queued]": {
+        "seconds": 7.789,
+        "outcome": "pass"
+      },
+      "experiments.p2.test_jobs::test_hard_crash_recovery[running]": {
+        "seconds": 6.452,
+        "outcome": "pass"
+      },
+      "experiments.p2.test_jobs::test_hard_crash_recovery[stopping]": {
+        "seconds": 7.52,
+        "outcome": "pass"
+      },
+      "experiments.p2.test_jobs::test_hard_crash_recovery[before-publish]": {
+        "seconds": 11.98,
+        "outcome": "pass"
+      },
+      "experiments.p2.test_jobs::test_hard_crash_recovery[during-publish]": {
+        "seconds": 9.931,
+        "outcome": "pass"
+      },
+      "experiments.p2.test_jobs::test_hard_crash_recovery[after-commit]": {
+        "seconds": 11.697,
+        "outcome": "pass"
+      },
+      "experiments.p2.test_jobs::test_missing_attempt_lock_is_not_clearance": {
+        "seconds": 5.016,
+        "outcome": "pass"
+      },
+      "experiments.p2.test_jobs::test_binding_changed_and_launch_failed": {
+        "seconds": 6.583,
+        "outcome": "pass"
+      },
+      "experiments.p2.test_jobs::test_worker_death_does_not_release_living_solver": {
+        "seconds": 33.497,
+        "outcome": "pass"
+      },
+      "experiments.p2.test_jobs::test_stop_survives_stale_heartbeat_and_reopen[False]": {
+        "seconds": 5.31,
+        "outcome": "pass"
+      },
+      "experiments.p2.test_jobs::test_stop_survives_stale_heartbeat_and_reopen[True]": {
+        "seconds": 5.395,
+        "outcome": "pass"
+      },
+      "experiments.p2.test_jobs::test_contended_monitor[False]": {
+        "seconds": 41.384,
+        "outcome": "pass"
+      },
+      "experiments.p2.test_jobs::test_contended_monitor[True]": {
+        "seconds": 37.424,
+        "outcome": "pass"
+      },
+      "experiments.p2.test_jobs::test_monitor_exit_stops_own_solver_without_success[RuntimeError]": {
+        "seconds": 26.081,
+        "outcome": "failure",
+        "message": "AssertionError: assert ('unknown' == 'interrupted'\n  \n  - interrupted\n  + unknown)"
+      },
+      "experiments.p2.test_jobs::test_monitor_exit_stops_own_solver_without_success[SystemExit]": {
+        "seconds": 23.465,
+        "outcome": "pass"
+      },
+      "experiments.p2.test_jobs::test_replaced_attempt_cannot_be_updated": {
+        "seconds": 1.719,
+        "outcome": "pass"
+      },
+      "experiments.p2.test_jobs::test_legacy_stop_backfill_and_read_during_write": {
+        "seconds": 2.762,
+        "outcome": "pass"
+      },
+      "experiments.p2.test_jobs::test_reaper_start_failure_does_not_release_spawned_attempt": {
+        "seconds": 9.833,
+        "outcome": "pass"
+      }
+    }
+  },
+  "jobs2": {
+    "totals": {
+      "tests": "23",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0",
+      "time": "498.528"
+    },
+    "cases": {
+      "experiments.p2.test_jobs::test_real_late_solution_and_fault_control": {
+        "seconds": 127.198,
+        "outcome": "pass"
+      },
+      "experiments.p2.test_jobs::test_cancel_process_and_protect_update": {
+        "seconds": 17.473,
+        "outcome": "pass"
+      },
+      "experiments.p2.test_jobs::test_mesh_and_cancel_before_launch": {
+        "seconds": 9.525,
+        "outcome": "pass"
+      },
+      "experiments.p2.test_jobs::test_real_solver_error": {
+        "seconds": 23.456,
+        "outcome": "pass"
+      },
+      "experiments.p2.test_jobs::test_zero_exit_nonconverged": {
+        "seconds": 117.145,
+        "outcome": "pass"
+      },
+      "experiments.p2.test_jobs::test_hard_crash_recovery[queued]": {
+        "seconds": 6.423,
+        "outcome": "pass"
+      },
+      "experiments.p2.test_jobs::test_hard_crash_recovery[running]": {
+        "seconds": 4.855,
+        "outcome": "pass"
+      },
+      "experiments.p2.test_jobs::test_hard_crash_recovery[stopping]": {
+        "seconds": 5.255,
+        "outcome": "pass"
+      },
+      "experiments.p2.test_jobs::test_hard_crash_recovery[before-publish]": {
+        "seconds": 10.42,
+        "outcome": "pass"
+      },
+      "experiments.p2.test_jobs::test_hard_crash_recovery[during-publish]": {
+        "seconds": 8.189,
+        "outcome": "pass"
+      },
+      "experiments.p2.test_jobs::test_hard_crash_recovery[after-commit]": {
+        "seconds": 9.169,
+        "outcome": "pass"
+      },
+      "experiments.p2.test_jobs::test_missing_attempt_lock_is_not_clearance": {
+        "seconds": 0.603,
+        "outcome": "pass"
+      },
+      "experiments.p2.test_jobs::test_binding_changed_and_launch_failed": {
+        "seconds": 1.175,
+        "outcome": "pass"
+      },
+      "experiments.p2.test_jobs::test_worker_death_does_not_release_living_solver": {
+        "seconds": 16.335,
+        "outcome": "pass"
+      },
+      "experiments.p2.test_jobs::test_stop_survives_stale_heartbeat_and_reopen[False]": {
+        "seconds": 0.482,
+        "outcome": "pass"
+      },
+      "experiments.p2.test_jobs::test_stop_survives_stale_heartbeat_and_reopen[True]": {
+        "seconds": 4.952,
+        "outcome": "pass"
+      },
+      "experiments.p2.test_jobs::test_contended_monitor[False]": {
+        "seconds": 27.742,
+        "outcome": "pass"
+      },
+      "experiments.p2.test_jobs::test_contended_monitor[True]": {
+        "seconds": 34.939,
+        "outcome": "pass"
+      },
+      "experiments.p2.test_jobs::test_monitor_exit_stops_own_solver_without_success[RuntimeError]": {
+        "seconds": 31.288,
+        "outcome": "pass"
+      },
+      "experiments.p2.test_jobs::test_monitor_exit_stops_own_solver_without_success[SystemExit]": {
+        "seconds": 26.111,
+        "outcome": "pass"
+      },
+      "experiments.p2.test_jobs::test_replaced_attempt_cannot_be_updated": {
+        "seconds": 4.163,
+        "outcome": "pass"
+      },
+      "experiments.p2.test_jobs::test_legacy_stop_backfill_and_read_during_write": {
+        "seconds": 1.095,
+        "outcome": "pass"
+      },
+      "experiments.p2.test_jobs::test_reaper_start_failure_does_not_release_spawned_attempt": {
+        "seconds": 9.356,
+        "outcome": "pass"
+      }
+    }
+  },
+  "candidate": {
+    "totals": {
+      "tests": "15",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0",
+      "time": "125.810"
+    },
+    "cases": {
+      "experiments.p3b2.test_science::test_author": {
+        "seconds": 8.065,
+        "outcome": "pass"
+      },
+      "experiments.p3b2.test_science::test_definitions": {
+        "seconds": 10.268,
+        "outcome": "pass"
+      },
+      "experiments.p3b2.test_science::test_native": {
+        "seconds": 13.833,
+        "outcome": "pass"
+      },
+      "experiments.p3b2.test_science::test_named_scope_and_incomplete": {
+        "seconds": 10.507,
+        "outcome": "pass"
+      },
+      "experiments.p3b2.test_science::test_bad_connectivity_and_field": {
+        "seconds": 0.001,
+        "outcome": "pass"
+      },
+      "experiments.p3b2.test_science::test_cancel_and_recover": {
+        "seconds": 8.95,
+        "outcome": "pass"
+      },
+      "experiments.p3b2.test_science::test_independent_mesh": {
+        "seconds": 8.149,
+        "outcome": "pass"
+      },
+      "experiments.p3b2.test_science::test_disconnected_solids": {
+        "seconds": 6.72,
+        "outcome": "pass"
+      },
+      "experiments.p3b2.test_science::test_fork_requires_local_review": {
+        "seconds": 9.552,
+        "outcome": "pass"
+      },
+      "experiments.p2.test_contracts::test_closed_command_boundary": {
+        "seconds": 0.005,
+        "outcome": "pass"
+      },
+      "experiments.p2.test_contracts::test_reference_evidence_requires_exact_protocol[unit-m]": {
+        "seconds": 0.012,
+        "outcome": "pass"
+      },
+      "experiments.p2.test_contracts::test_reference_evidence_requires_exact_protocol[association-cell]": {
+        "seconds": 0.005,
+        "outcome": "pass"
+      },
+      "experiments.p2.test_contracts::test_reference_evidence_requires_exact_protocol[frame-1]": {
+        "seconds": 0.001,
+        "outcome": "pass"
+      },
+      "experiments.p2.test_jobs::test_monitor_exit_stops_own_solver_without_success[RuntimeError]": {
+        "seconds": 22.479,
+        "outcome": "pass"
+      },
+      "experiments.p2.test_jobs::test_monitor_exit_stops_own_solver_without_success[SystemExit]": {
+        "seconds": 25.324,
+        "outcome": "pass"
+      }
+    }
+  },
+  "native": {
+    "totals": {
+      "tests": "66",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "1",
+      "time": "1637.849"
+    },
+    "cases": {
+      "tests.qualification.test_assembly::test_assembly_changed_variant": {
+        "seconds": 0.954,
+        "outcome": "pass"
+      },
+      "tests.qualification.test_assembly::test_assembly_3d_changed_variant": {
+        "seconds": 1.221,
+        "outcome": "pass"
+      },
+      "tests.qualification.test_asset_integrity_changed::test_asset_integrity_changed_geometry": {
+        "seconds": 0.007,
+        "outcome": "pass"
+      },
+      "tests.qualification.test_busbar::test_busbar_correct_baseline": {
+        "seconds": 0.908,
+        "outcome": "pass"
+      },
+      "tests.qualification.test_busbar::test_busbar_short_circuit": {
+        "seconds": 1.05,
+        "outcome": "pass"
+      },
+      "tests.qualification.test_busbar::test_busbar_omitted_thermal_coupling": {
+        "seconds": 0.941,
+        "outcome": "pass"
+      },
+      "tests.qualification.test_busbar::test_busbar_reversed_polarity_gives_the_same_heating": {
+        "seconds": 1.96,
+        "outcome": "pass"
+      },
+      "tests.qualification.test_busbar::test_busbar_changed_variant": {
+        "seconds": 1.034,
+        "outcome": "pass"
+      },
+      "tests.qualification.test_click_evaluate_changed::test_changed_click_ht_2d": {
+        "seconds": 8.676,
+        "outcome": "pass"
+      },
+      "tests.qualification.test_click_evaluate_changed::test_changed_click_es_2d_uniform_gap": {
+        "seconds": 7.286,
+        "outcome": "pass"
+      },
+      "tests.qualification.test_click_evaluate_changed::test_changed_click_spf_2d_poiseuille": {
+        "seconds": 8.675,
+        "outcome": "pass"
+      },
+      "tests.qualification.test_click_evaluate_changed::test_changed_click_ht_3d_block": {
+        "seconds": 4.568,
+        "outcome": "pass"
+      },
+      "tests.qualification.test_laminar_channel::test_laminar_channel_changed_variant": {
+        "seconds": 6.264,
+        "outcome": "pass"
+      },
+      "tests.qualification.test_laminar_channel::test_laminar_channel_wrong_slip": {
+        "seconds": 4.698,
+        "outcome": "pass"
+      },
+      "tests.qualification.test_laminar_channel::test_laminar_channel_pressure_drop_scales_with_viscosity": {
+        "seconds": 8.145,
+        "outcome": "pass"
+      },
+      "tests.qualification.test_recovery_changed::test_a_crashed_session_of_another_model_is_recovered[structural_3d]": {
+        "seconds": 9.633,
+        "outcome": "pass"
+      },
+      "tests.qualification.test_recovery_changed::test_a_crashed_session_of_another_model_is_recovered[time_dependent]": {
+        "seconds": 10.049,
+        "outcome": "pass"
+      },
+      "tests.qualification.test_recovery_changed::test_a_crashed_session_of_another_model_is_recovered[assembly_multiphysics]": {
+        "seconds": 10.181,
+        "outcome": "pass"
+      },
+      "tests.qualification.test_recovery_changed::test_a_crashed_session_of_another_model_is_recovered[parametrised_geometry]": {
+        "seconds": 9.531,
+        "outcome": "pass"
+      },
+      "tests.qualification.test_structural_rod::test_rod_beam_changed_variant": {
+        "seconds": 1.102,
+        "outcome": "pass"
+      },
+      "tests.qualification.test_structural_rod::test_rod_beam_eigen_changed_variant": {
+        "seconds": 0.927,
+        "outcome": "pass"
+      },
+      "tests.qualification.test_structural_rod::test_rod_beam_transient_changed_variant": {
+        "seconds": 31.513,
+        "outcome": "pass"
+      },
+      "tests.qualification.test_structural_rod::test_eigen_sif_asks_for_a_wide_krylov_space": {
+        "seconds": 0.005,
+        "outcome": "pass"
+      },
+      "tests.qualification.test_transient_decay::test_transient_decay_wrong_time_origin": {
+        "seconds": 1.503,
+        "outcome": "pass"
+      },
+      "tests.qualification.test_transient_decay::test_transient_decay_missing_frame": {
+        "seconds": 1.95,
+        "outcome": "pass"
+      },
+      "tests.qualification.test_transient_decay::test_transient_decay_changed_variant": {
+        "seconds": 2.529,
+        "outcome": "pass"
+      },
+      "tests.qualification.test_transient_decay::test_transient_decay_parametric_sweep": {
+        "seconds": 3.641,
+        "outcome": "pass"
+      },
+      "tests.qualification.test_two_species::test_two_species_changed_variant": {
+        "seconds": 1.132,
+        "outcome": "pass"
+      },
+      "tests.qualification.test_two_species::test_two_species_changed_order": {
+        "seconds": 1.469,
+        "outcome": "pass"
+      },
+      "tests.test_tutorial_busbar::test_busbar_tutorial": {
+        "seconds": 1378.897,
+        "outcome": "pass"
+      },
+      "tests.test_pipeline::test_heat_block_linear": {
+        "seconds": 1.216,
+        "outcome": "pass"
+      },
+      "tests.test_pipeline::test_heat_source_slab": {
+        "seconds": 1.373,
+        "outcome": "pass"
+      },
+      "tests.test_pipeline::test_cantilever_tip": {
+        "seconds": 1.671,
+        "outcome": "pass"
+      },
+      "tests.test_pipeline::test_eigen_beam": {
+        "seconds": 1.636,
+        "outcome": "pass"
+      },
+      "tests.test_pipeline::test_capacitor_2d": {
+        "seconds": 1.078,
+        "outcome": "pass"
+      },
+      "tests.test_pipeline::test_poiseuille_2d": {
+        "seconds": 5.213,
+        "outcome": "pass"
+      },
+      "tests.test_pipeline::test_diffusion_1d_like": {
+        "seconds": 1.06,
+        "outcome": "pass"
+      },
+      "tests.test_pipeline::test_acoustic_duct": {
+        "seconds": 1.12,
+        "outcome": "pass"
+      },
+      "tests.test_pipeline::test_transient_heat": {
+        "seconds": 1.963,
+        "outcome": "pass"
+      },
+      "tests.test_particles::test_uniform_exit_and_scalar": {
+        "seconds": 0.518,
+        "outcome": "pass"
+      },
+      "tests.test_particles::test_spatial_scalar": {
+        "seconds": 0.222,
+        "outcome": "pass"
+      },
+      "tests.test_particles::test_rotation_accuracy_and_step_sensitivity": {
+        "seconds": 1.772,
+        "outcome": "pass"
+      },
+      "tests.test_particles::test_transient_physical_time_and_zero_velocity": {
+        "seconds": 0.138,
+        "outcome": "pass"
+      },
+      "tests.test_particles::test_internal_obstacle_cannot_be_skipped": {
+        "seconds": 0.578,
+        "outcome": "pass"
+      },
+      "tests.test_particles::test_statuses_weights_cancellation_and_stagnation": {
+        "seconds": 0.583,
+        "outcome": "pass"
+      },
+      "tests.test_particles::test_release_modes_schedule_and_reproducibility": {
+        "seconds": 0.287,
+        "outcome": "pass"
+      },
+      "tests.test_particles::test_flux_weighted_inlet_statistics": {
+        "seconds": 2.962,
+        "outcome": "pass"
+      },
+      "tests.test_particles::test_3d_uniform_and_motion_sampling": {
+        "seconds": 0.127,
+        "outcome": "pass"
+      },
+      "tests.test_particles::test_3d_flux_release_and_quadratic_tetrahedron": {
+        "seconds": 0.938,
+        "outcome": "pass"
+      },
+      "tests.test_particles::test_partial_cancellation_and_time_resolution": {
+        "seconds": 0.348,
+        "outcome": "pass"
+      },
+      "tests.test_particles::test_short_tracking_intervals_and_large_absolute_time": {
+        "seconds": 0.263,
+        "outcome": "pass"
+      },
+      "tests.test_particles::test_quadratic_poiseuille_interpolation_and_rtd": {
+        "seconds": 0.239,
+        "outcome": "pass"
+      },
+      "tests.test_particles::test_performance_uniform_batch[1000]": {
+        "seconds": 0.36,
+        "outcome": "pass"
+      },
+      "tests.test_particles::test_performance_uniform_batch[10000]": {
+        "seconds": 3.073,
+        "outcome": "pass"
+      },
+      "tests.test_particles::test_fast_location_and_boundary_clearance_are_exact": {
+        "seconds": 0.147,
+        "outcome": "pass"
+      },
+      "tests.test_particles::test_hydraulic_residence_time_matches_flux_weighted_rtd": {
+        "seconds": 15.125,
+        "outcome": "pass"
+      },
+      "tests.test_particles::test_rtd_with_transit_times_one_ulp_apart": {
+        "seconds": 0.104,
+        "outcome": "pass"
+      },
+      "tests.test_particles::test_column_export_matches_csv": {
+        "seconds": 0.088,
+        "outcome": "pass"
+      },
+      "tests.test_particles::test_parquet_export_round_trip": {
+        "seconds": 0.002,
+        "outcome": "skipped",
+        "message": "could not import 'pyarrow.parquet': No module named 'pyarrow'"
+      },
+      "tests.test_particles::test_parquet_without_pyarrow_is_a_clear_error": {
+        "seconds": 0.086,
+        "outcome": "pass"
+      },
+      "tests.test_solid_dynamics::test_frequency_response_matches_the_exact_phasor": {
+        "seconds": 2.631,
+        "outcome": "pass"
+      },
+      "tests.test_solid_dynamics::test_damping_is_what_bounds_the_resonance": {
+        "seconds": 1.82,
+        "outcome": "pass"
+      },
+      "tests.test_solid_dynamics::test_eigenfrequency_agrees_and_ignores_damping": {
+        "seconds": 1.703,
+        "outcome": "pass"
+      },
+      "tests.test_solid_dynamics::test_forced_transient_settles_on_the_harmonic_response": {
+        "seconds": 64.202,
+        "outcome": "pass"
+      },
+      "tests.test_solid_dynamics::test_rollers_are_cartesian_where_elmer_mishandles_them": {
+        "seconds": 0.021,
+        "outcome": "pass"
+      },
+      "tests.test_solid_dynamics::test_damping_node_persists_and_is_refused_where_meaningless": {
+        "seconds": 0.19,
+        "outcome": "pass"
+      }
+    }
+  },
+  "parquet": {
+    "totals": {
+      "tests": "1",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0",
+      "time": "5.960"
+    },
+    "cases": {
+      "tests.test_particles::test_parquet_export_round_trip": {
+        "seconds": 2.09,
+        "outcome": "pass"
+      }
+    }
+  },
+  "client": [
+    "parity keeps a blind cavity open and preserves disconnected material",
+    "concentric 96-gons give annular area, never a solid disk",
+    "legend and 1024-entry lookup share endpoints and explicit diverging pivot",
+    "roles, profiles and shared inputs are links over unchanged history",
+    "desktop placement accepts negative origins, rejects corrupt bounds and missing monitors",
+    "split, tab, float, hide, clamp, restore",
+    "corrupted and duplicate arrangements reset in isolation",
+    "return to a custom split and tab position after saving and restoring",
+    "one undo per pointer gesture, reset recoverable, new edit drops redo",
+    "coordinate tuples and engineering units never round exported source measures",
+    "significant digits, exponent modes, raw access and malformed settings",
+    "apply host scale before formatting, never apply a missing scale",
+    "SSH binds only loopback with verified host identity and no injected command",
+    "preserves Float64 and checks byte counts, hash and connectivity",
+    "rejects mismatched scientific identities and quantities",
+    "only retained native identities remain clickable across section and inversion",
+    "clip curves and crossing faces without capping or minting entity numbers",
+    "selection algebra and stale topology",
+    "window contains entire boundary, crossing requires actual triangle intersection",
+    "top-left CSS coordinates agree at both scales and in perspective",
+    "bounded typed ID sets reject unsupported tokens and missing IDs",
+    "through candidates are ordered front to back and grouped by native face",
+    "a projected edge or vertex returns its own ID, including crossing box selection",
+    "crossing a projected segment requires touching the line",
+    "a window must contain all faces and all bodies in a compound",
+    "remap masks and opacity independently; reject number reuse or ambiguous domains",
+    "isolation includes future exclusions and fails open when the target disappears",
+    "object transparency tracks stable ownership even across a unit change",
+    "object contribution and domain overrides preserve the last visible neighbor",
+    "only the exposed pair can suppress an imprint, including on curved walls",
+    "hidden contributors cannot tint shared material or erase other visibility overrides"
+  ]
+}
