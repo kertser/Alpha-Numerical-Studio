@@ -9,6 +9,7 @@ from studio.engineering.service import Service
 from studio.engineering.storage import load
 from web.scene import solution
 
+from .qualify import normalized
 from .test_science import Author
 
 
@@ -44,6 +45,32 @@ def recheck(root):
             checked.append(dict(revision=receipt["revision"], historical=receipt["historical"],
                                 run=source["run"], mesh=source["mesh_hash"], fields=result["fields"],
                                 convergence=result["criteria"], returncode=result["returncode"]))
+            if report["case"] == "coupled":
+                # Independent protocol application to the preserved case. Never
+                # mutate the receipt or set a verification flag on the native run.
+                assert digest(normalized(result["deck"])) == recorded["reference_deck"]
+                assert result["deck"] == (path/"case.sif").read_text()
+                facts = domain.inputs(model)
+                width = recorded["width_mm"]
+                assert width == evidence.WIDTHS[len(checked)-1] and facts["wbb"]["si"] == width*.001
+                _, (left, right, top) = domain.geometry_at(width*.001)
+                currents = model.component.child("physics.ec")
+                assert currents.child("ec.pot").selection.entities == [top]
+                assert currents.child("ec.ground").selection.entities == sorted([left, right])
+                conditions = {k: facts[k]["si"] for k in ("V0", "h", "T0", "Text")}
+                conditions["terminal"] = "upper"
+                assert conditions == evidence.PROTOCOL["reference"]
+                control = dict(result, protocol=evidence.PROTOCOL, conditions=conditions,
+                               values=dict(result["values"], width_mm=width))
+                finding = evidence.check(evidence.PROTOCOL, control)
+                assert finding["verification"] == ("pass" if width == 50 else "inconclusive")
+                assert all(finding["checks"].values())
+                checked[-1].update(conditions=conditions, width_mm=width, control=finding["verification"],
+                                   checks=finding["checks"])
+    if report["case"] == "coupled":
+        assert [item["width_mm"] for item in checked] == list(evidence.WIDTHS)
+        means = [r["values"]["volume_mean"] for r in report["rows"]]
+        assert all(a > b for a, b in zip(means, means[1:]))
     return dict(reader=jobs.implementation(), case=report["case"], checks=checked)
 
 
