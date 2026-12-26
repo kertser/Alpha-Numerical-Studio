@@ -5,7 +5,7 @@ export async function qualifyScience({ page, profile, edit, shot, click, log }) 
   const panel = page.locator('.scientificInputs')
   const action = (name) => panel.getByRole('button', { name, exact: true })
   const back = async () => {
-    await panel.getByText(/domains · .* exterior faces/).waitFor()
+    await panel.getByText(/domains? · .* exterior faces/).waitFor()
     if (await action('Back').count()) await action('Back').click()
   }
   async function input(kind, targets, fields = {}, library) {
@@ -13,7 +13,8 @@ export async function qualifyScience({ page, profile, edit, shot, click, log }) 
     await panel.locator('[data-input="' + kind + '"]').click()
     if (library) await panel.getByLabel('Material source').selectOption(library)
     if (targets) await panel.getByLabel('Native targets').fill(targets)
-    for (const [k, v] of Object.entries(fields)) await panel.getByLabel('Value ' + k, { exact: true }).fill(v)
+    for (const [k, v] of Object.entries(fields))
+      await panel.getByLabel('Value ' + k, { exact: true }).fill(v)
     await edit('Apply input')
     console.log('input', kind, targets)
   }
@@ -67,4 +68,72 @@ export async function qualifyScience({ page, profile, edit, shot, click, log }) 
     log.frames.push(performance.now() - t)
   }
   await shot('temperature')
+}
+
+// Repeat the 60 mm point from a completed, disposable 50 mm browser replay.
+export async function qualifyHistory({ page, tree, params, build, edit, shot, click, log }) {
+  const panel = page.locator('.scientificInputs')
+  const action = (name) => panel.getByRole('button', { name, exact: true })
+  await params(
+    'L = 9[cm]\nrad_1 = 6[mm]\ntbb = 5[mm]\nwbb = 60[mm]\nmh = 3[mm]\nhtc = 5[W/(m^2*K)]\nVtot = 20[mV]',
+  )
+  for (const [before, feature] of [
+    ['dif1', 'fil1'],
+    ['fil1', 'fil2'],
+    ['ext1', 'wp2'],
+    ['ext2', 'wp3'],
+  ]) {
+    console.log('Review', feature)
+    await tree(before)
+    await build()
+    await tree(feature)
+    await edit('Apply changes')
+  }
+  await build(true)
+  await click('Science')
+  await edit('Use final geometry')
+  await panel.getByText(/domains? · .* exterior faces/).waitFor()
+  await shot('review')
+  for (const [tag, ids] of [
+    ['mat1', '1'],
+    ['mat2', '2-7'],
+    ['pot1', '43'],
+    ['gnd1', '7,14'],
+    ['hf1', '1-6,10,11,13,17,18,20,22,24,26,28-32,37,39-42'],
+  ]) {
+    console.log('Reassign', tag)
+    await tree(tag)
+    await panel.getByText(/Review previous IDs/).waitFor()
+    await panel.getByLabel('Native targets').fill(ids)
+    await edit('Apply input')
+  }
+  await action('Study').click()
+  await action('Generate mesh').click()
+  await action('Inspect mesh').waitFor({ timeout: 120000 })
+  await action('Solve').click()
+  const select = panel.getByLabel('Attempt', { exact: true })
+  await panel
+    .getByText(/volume mean/)
+    .filter({ hasText: /318\.514/ })
+    .first()
+    .waitFor({ timeout: 600000 })
+  const next = await select.inputValue()
+  await select.selectOption({ index: 2 })
+  await panel.getByText(/Historical · completed/).waitFor()
+  await panel
+    .getByText(/volume mean/)
+    .filter({ hasText: /322\.750/ })
+    .first()
+    .waitFor()
+  await action('Pin for comparison').click()
+  await select.selectOption(next)
+  await panel
+    .getByText(/Δ volume mean/)
+    .filter({ hasText: /4\.235/ })
+    .waitFor()
+  await action('View temperature').click()
+  await page.locator('.legend').waitFor({ timeout: 90000 })
+  log.result = await panel.innerText()
+  assert.match(log.result, /converged/)
+  await shot('comparison')
 }

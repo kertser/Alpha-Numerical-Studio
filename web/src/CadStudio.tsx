@@ -279,6 +279,10 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
   const key = node.node + '/' + kind,
     fields = drafts[key] || {}
   const live = scene?.revision === base
+  // Display the construction identity separately from revision-bound picking authority.
+  const sameGeometry =
+    scene?.final &&
+    geometries.some((g) => g.component === scene.component && g.construction === scene.prefix)
   const locked = busy || !!attempt
   const interfaces = style.mode === 'Interfaces' || style.mode === 'Wire' || style.mode === 'Mesh'
   const { hidden, absent, opacity, body, invisibleCurves, invisiblePoints } = useMemo(
@@ -688,7 +692,8 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
           document.querySelector<HTMLButtonElement>('[data-id="' + id + '"]')?.focus(),
         )
       }
-      const input = change && ['assign', 'interface', 'define', 'remove-input', 'prepare'].includes(change.op)
+      const input =
+        change && ['assign', 'interface', 'define', 'remove-input', 'prepare'].includes(change.op)
       if (input) openScience(true)
       if (auto && !input && updated && !attempt && change?.op !== 'component') {
         const feature = updated.nodes.find((n) => n.node === (next || focus))
@@ -1531,7 +1536,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
   const states = new Map<string, string>()
   for (const g of geometries) {
     const current = [scene, ...contexts].find((b) => b?.component === g.component && b?.final)
-    const phase = current ? (current.revision === base ? 'Built' : 'Outdated') : 'Not built'
+    const phase = current ? (current.prefix === g.construction ? 'Built' : 'Outdated') : 'Not built'
     states.set(g.node, phase)
     if (g.component) states.set(g.component, phase)
   }
@@ -3008,7 +3013,9 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
       client={client}
       close={() => showAsset(undefined)}
     />
-  ) : view
+  ) : (
+    view
+  )
   const help = (
     <div className="pad">
       <h3>Feature history</h3>
@@ -3369,7 +3376,10 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
           ),
         }}
       />
-      <footer aria-live="polite" className={attempt ? 'building' : scene && !live ? 'outdated' : ''}>
+      <footer
+        aria-live="polite"
+        className={attempt ? 'building' : scene && !live && !sameGeometry && !asset ? 'outdated' : ''}
+      >
         <span className="connected">
           {client.prefs.forwarded ? 'Remote · SSH' : 'Local'} · r{base}{' '}
           {transfer !== undefined ? 'uploading CAD · ' + transfer + '%' : busy ? 'saving…' : 'saved'}
@@ -3378,11 +3388,18 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
         <span className={task ? 'taskSummary' : ''}>
           {attempt
             ? 'Building native geometry…'
-            : live
-              ? 'Viewing r' + base
-              : scene
-                ? 'Last valid build r' + scene.revision + ' · rebuild required'
-                : 'No build'}
+            : asset
+              ? (asset.source ? 'Result' : 'Mesh') +
+                ' · r' +
+                asset.revision +
+                (asset.revision === base ? '' : ' · historical')
+              : live
+                ? 'Viewing r' + base
+                : sameGeometry
+                  ? 'Geometry unchanged · rebuild to refresh picks'
+                  : scene
+                    ? 'Last valid build r' + scene.revision + ' · rebuild required'
+                    : 'No build'}
         </span>
         <span className="spacer" />
         {role

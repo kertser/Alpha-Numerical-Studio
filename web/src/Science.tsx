@@ -130,7 +130,8 @@ export function Science({
     define(undefined)
     type(row?.fields ?? Object.fromEntries(spec.fields.map((p) => [p.key, p.initial])))
     source(row?.source?.library || '')
-    name('')
+    const bound = row?.assignment?.named
+    name(bound && info?.named[bound]?.numbers.join(',') === row?.selection?.entities.join(',') ? bound : '')
     write(row?.selection?.entities.join(', ') || '')
     open('Model')
     fail('')
@@ -278,7 +279,7 @@ export function Science({
       <div className="pad">
         <div className="row">
           {['Model', 'Study'].map((k) => (
-            <button key={k} aria-pressed={tab === k} onClick={() => open(k)}>
+            <button key={k} disabled={!info} aria-pressed={tab === k} onClick={() => open(k)}>
               {k}
             </button>
           ))}
@@ -321,7 +322,8 @@ export function Science({
         {info?.ready && tab === 'Model' && (
           <>
             <small>
-              {info.domains.length} domains · {info.exterior.length} exterior faces · r{base}
+              {info.domains.length} {info.domains.length === 1 ? 'domain' : 'domains'} ·{' '}
+              {info.exterior.length} exterior faces · r{base}
             </small>
             {live && !form && !def && (
               <button disabled={locked} onClick={() => commit({ op: 'prepare', build: scene.build })}>
@@ -501,7 +503,10 @@ export function Science({
                     Back
                   </button>
                   {row?.removable && (
-                    <button disabled={locked} onClick={() => commit({ op: 'remove-input', node: row.node })}>
+                    <button
+                      disabled={locked}
+                      onClick={() => commit({ op: 'remove-input', node: row.node })}
+                    >
                       Remove
                     </button>
                   )}
@@ -632,7 +637,10 @@ export function Science({
                 ))}
                 <div className="row">
                   {!info.study && (
-                    <button disabled={locked} onClick={() => commit({ op: 'interface', kind: 'stationary' })}>
+                    <button
+                      disabled={locked}
+                      onClick={() => commit({ op: 'interface', kind: 'stationary' })}
+                    >
                       Create stationary study
                     </button>
                   )}
