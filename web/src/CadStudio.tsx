@@ -1,5 +1,6 @@
 import { useMemo, useEffect, useRef, useState } from 'react'
 import {
+  Thermometer,
   Box,
   Boxes,
   ChevronDown,
@@ -44,6 +45,8 @@ import type {
   CadLibrary as Library,
 } from '../../experiments/p2/contracts'
 import { download, type Client } from './api'
+import { Science, AssetView } from './Science'
+import type { Layer } from './scene'
 import { Brand } from './Studio'
 import { Dock } from './Dock'
 import { initialStyle, Viewport } from './Viewport'
@@ -162,6 +165,8 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
         (choices.length === 1 ? choices[0].node : initial.nodes[0].node)
       )
     })
+  const [scientific, openScience] = useState(false)
+  const [asset, showAsset] = useState<Layer>()
   const [active, setActive] = useState<Panel>('inspect')
   const [error, fail] = useState(''),
     [logs, log] = useState<string[]>([]),
@@ -479,6 +484,15 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
     if (layout.max !== p) change((l) => show(l, p), false)
   }
   function go(id: string) {
+    const target = byId(id)
+    if (target) {
+      const scienceNode =
+        /^(physics|ec|ht|mp|multiphysics|materials?|mesh|study|variables|definitions|func)(\.|$)/.test(
+          target.kind,
+        )
+      openScience(scienceNode)
+      if (!scienceNode) showAsset(undefined)
+    }
     chooseNodes([])
     chooseBase([])
     rangeStart.current = ''
@@ -674,7 +688,9 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
           document.querySelector<HTMLButtonElement>('[data-id="' + id + '"]')?.focus(),
         )
       }
-      if (auto && updated && !attempt && change?.op !== 'component') {
+      const input = change && ['assign', 'interface', 'define', 'remove-input', 'prepare'].includes(change.op)
+      if (input) openScience(true)
+      if (auto && !input && updated && !attempt && change?.op !== 'component') {
         const feature = updated.nodes.find((n) => n.node === (next || focus))
         const container = updated.nodes.find((n) => n.node === feature?.parent)
         const target =
@@ -1227,6 +1243,17 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
   }))
   const actions: Action[] = [
     {
+      id: 'science',
+      title: 'Science',
+      group: 'Model',
+      Icon: Thermometer,
+      off: !geometries.length || locked,
+      run: () => {
+        openScience(true)
+        activate('inspect')
+      },
+    },
+    {
       id: 'undo-layout',
       title: 'Undo layout',
       group: 'View',
@@ -1708,7 +1735,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
     if (popup?.search) return true
     if (popup?.context)
       return (
-        ['Edit', 'Sequence'].includes(a.group) ||
+        ['Edit', 'Sequence', 'Model'].includes(a.group) ||
         [
           'expand',
           'collapse',
@@ -2972,6 +2999,16 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
         }}
       />
     )
+  const displayLayer = asset ? (
+    <AssetView
+      key={asset.run + '/' + asset.worst}
+      layer={asset}
+      owner={go}
+      base={base}
+      client={client}
+      close={() => showAsset(undefined)}
+    />
+  ) : view
   const help = (
     <div className="pad">
       <h3>Feature history</h3>
@@ -3102,6 +3139,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
         {['component', 'params', 'geometry', 'selected', attempt ? 'cancel' : 'all'].map((id) => (
           <ActionButton key={id} action={actions.find((a) => a.id === id)!} />
         ))}
+        <ActionButton action={actions.find((a) => a.id === 'science')!} />
         {spatialTargets.length > 1 && (
           <button
             title="Build two or three Cartesian 3D sequences. Switch the active component in Views."
@@ -3266,8 +3304,33 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
         activate={activate}
         content={{
           tree,
-          inspect,
-          view,
+          inspect: scientific ? (
+            <Science
+              key={base}
+              client={client}
+              base={base}
+              scene={scene}
+              locked={locked}
+              commit={commit}
+              close={() => {
+                openScience(false)
+                showAsset(undefined)
+                if (geom) go(geom.node)
+              }}
+              show={showAsset}
+              level={level}
+              picked={picked}
+              focus={focus}
+              format={format}
+              build={() => {
+                showAsset(undefined)
+                void build(geom?.node)
+              }}
+            />
+          ) : (
+            inspect
+          ),
+          view: displayLayer,
           jobs: selection,
           data: measurements,
           messages: (

@@ -233,7 +233,7 @@ type Props = {
   setCamera: (a: Camera) => void
   style: Style
   setStyle: (s: Style) => void
-  record?: Evidence
+  record?: Evidence | boolean
   geometry: () => void
 }
 export const initialStyle: Style = { visible: true, edges: true, mode: 'Surface', axes: true }
@@ -638,7 +638,7 @@ export function Viewport(props: Props) {
               }}
             >
               <option value="boundary">Boundaries</option>
-              <option value="contact">Contact faces</option>
+              {!!scene?.terminals.length && <option value="contact">Contact faces</option>}
               <option disabled>Domains · unavailable</option>
               <option disabled>Edges · unavailable</option>
               <option disabled>Points · unavailable</option>
@@ -926,7 +926,9 @@ export function Viewport(props: Props) {
                 {mode
                   ? 'Temperature · T'
                   : layer.run
-                    ? 'Quadratic mesh'
+                    ? layer.worst !== undefined
+                      ? 'Cell inspection'
+                      : 'Quadratic mesh'
                     : props.cad?.preview || 'Geometry'}{' '}
               </b>
               <span>

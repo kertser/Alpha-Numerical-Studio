@@ -3,6 +3,10 @@ import {
   Eye,
   EyeOff,
   GripVertical,
+  Thermometer,
+  Zap,
+  Play,
+  Layers,
   AlertTriangle,
   Check,
   Clock3,
@@ -44,6 +48,18 @@ const art: Record<string, LucideIcon> = {
   ...cadIcons,
   chamfer2d: cadIcons.chamfer3d,
   geometry: Boxes,
+  'physics.ht': Thermometer,
+  'physics.ec': Zap,
+  'mp.jh': Zap,
+  materials: Layers,
+  material: Layers,
+  mesh: Grid3X3,
+  'mesh.size': Grid3X3,
+  study: Play,
+  'study.stationary': Play,
+  variables: SquareFunction,
+  'func.analytic': SquareFunction,
+  'func.interp': SquareFunction,
   params: SquareFunction,
   root: FolderOpen,
   component: Folder,
@@ -329,7 +345,9 @@ export function ModelTree({
   )
   for (const n of [...nodes].reverse()) if (n.parent && match.has(n.node)) match.add(n.parent)
   const eligible = nodes.filter(
-    (n) => !['results', 'definitions', 'materials', 'mesh'].includes(n.kind.split('.')[0]),
+    (n) =>
+      n.kind.split('.')[0] !== 'results' &&
+      (!['definitions', 'materials', 'mesh'].includes(n.kind) || nodes.some((c) => c.parent === n.node)),
   )
   const visible = eligible.filter((n) => match.has(n.node))
   function destination(n: CadNode, e: React.DragEvent) {

@@ -6,7 +6,7 @@ import type {
   Source,
   ReportBlock,
   Chart,
-  Table,
+  Table1 as Table,
 } from '../../experiments/p2/contracts'
 import type { Layer, Camera, Style } from './scene'
 export type { Changes, Evidence, Source }
@@ -102,7 +102,14 @@ type Extra =
   | { op: 'help'; base: number; node: string }
   | { op: 'export'; base: number }
   | { op: 'original-cad'; base: number; node: string }
-  | { op: 'scene'; revision: number; run: string | null; artifact: string | null; build?: string }
+  | {
+      op: 'scene'
+      revision: number
+      run: string | null
+      artifact: string | null
+      build?: string
+      worst?: number
+    }
 const id = () => crypto.randomUUID().replaceAll('-', '')
 export function explain(e: unknown) {
   const p = e as Problem
@@ -148,8 +155,8 @@ export async function connect(credential: string) {
     prefs,
     save: (view?: string, layout?: string) =>
       query({ op: 'preferences', tab, view, layout, sequence: ++sequence }),
-    scene: async ({ revision, run, artifact, build }: Layer) =>
-      (await send({ op: 'scene', revision, run, artifact, build })).arrayBuffer(),
+    scene: async ({ revision, run, artifact, build, worst }: Layer) =>
+      (await send({ op: 'scene', revision, run, artifact, build, worst })).arrayBuffer(),
     originalCad: async (base: number, node: string) =>
       (await send({ op: 'original-cad', base, node })).blob(),
     export: async (base: number) => (await send({ op: 'export', base })).blob(),

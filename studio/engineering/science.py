@@ -322,23 +322,29 @@ def inspect(state, model, db):
         create.append(dict(kind="stationary", title="Stationary study"))
     specs = [descriptor(k) for k in PROPS if k.split(".")[0] in (*interfaces, "mesh", "local", "material")]
     facts = evaluate(model)
+    exterior = [e["number"] for e in scope["entities"]["boundary"] if len(e["up"]) == 1]
     rows = []
     for n in model.root.walk():
         if n.kind not in (*definitions.KINDS, *PROPS, "mp.jh", "physics.ht", "physics.ec",
                           "ht.insulation", "ec.ins", "ht.solid", "ec.cc", "study.stationary"):
             continue
         assignment = n.meta.get("assignment")
-        rows.append(dict(node=ids[n.tag], kind=kind_of(n), label=n.label, default=bool(n.meta.get("default")),
+        effective = None
+        if n.kind in ("ht.insulation", "ec.ins"):
+            explicit = {i for bc in n.parent.children if bc.kind in BOUNDARY and bc.meta.get("assignment")
+                        for i in bc.selection.entities}
+            effective = [i for i in exterior if i not in explicit]
+        rows.append(dict(node=ids[n.tag], effective=effective, kind=kind_of(n), label=n.label, default=bool(n.meta.get("default")),
                          selection=n.selection.to_dict() if n.selection else None,
                          assignment=assignment, review=n.meta.get("review"), source=n.meta.get("source"),
                          fields=expressions(n), values=n.get("values") if n.kind == "material" else None,
                          evaluated=facts.get(n.tag), removable=n.kind in (*BOUNDARY, "material", *definitions.KINDS,
                                                                         "mp.jh") or kind_of(n) == "local.size"))
-    view.update(ready=True, component=ids[comp.tag], build=scope["source"]["build"],
+    view.update(ready=True, topology=scope["source"]["topology"], component=ids[comp.tag], build=scope["source"]["build"],
                 named={name: group for name, group in scope["named"].items()
                        if digest(state["selections"].get(name)) == group["origin"]},
                 domains=[e["number"] for e in scope["entities"]["domain"]],
-                exterior=[e["number"] for e in scope["entities"]["boundary"] if len(e["up"]) == 1],
+                exterior=exterior,
                 interfaces=create, assignments=specs, rows=rows, diagnostics=issues(state, model),
                 materials=LIBRARY, study=ids[model.studies()[0].tag] if model.studies() else None)
     return view

@@ -25,6 +25,7 @@ class Scene(Scope):
     build: Hash | None = None
     run: Id | None = None
     artifact: Hash | None = None
+    worst: int | None = None
 
 
 def solution(blob, source):
@@ -50,11 +51,11 @@ def solution(blob, source):
 
 def surface(topo):
     grid = topo.boundary_grid()
-    require(topo.order == 2 and set(grid.celltypes) == {22} and topo.scale == 1, "unsupported-mesh")
+    require(topo.order == 2 and set(grid.celltypes) == {22} and topo.scale > 0, "unsupported-mesh")
     # Retain the three midside nodes and the source boundary on every child.
     tri = grid.cell_connectivity.reshape(-1, 6)
     cells = tri[:, [[0, 3, 5], [3, 1, 4], [5, 4, 2], [3, 4, 5]]].reshape(-1, 3)
-    return topo.nodes, cells, np.repeat(grid.cell_data["bnd"], 4)
+    return topo.nodes * topo.scale, cells, np.repeat(grid.cell_data["bnd"], 4)
 
 
 def cad(model, stamp):
@@ -86,12 +87,22 @@ def render_data(service: Service, request: Scene) -> bytes:
         if request.build:
             require(not request.run and not request.artifact, "malformed")
             return service.cad.lookup(request.build, request.revision, binary=True)
-        require(not state.get("capability"), "unsupported-capability")
-    model = domain.model_at(state)
-    geo, _ = domain.geometry_at(domain.inputs(model)["wbb"]["si"])
-    info = domain.faces(model, state["ids"], request.project, request.revision)
-    owners = {str(i): state["ids"].get(geo.signature("boundary", i)[7]) for i in geo.numbers["boundary"]}
-    signatures = {str(i): digest(geo.signature("boundary", i)) for i in geo.numbers["boundary"]}
+    scope = state.get("science")
+    if scope:
+        require(request.run and request.artifact, "missing-run")
+        edges = scope["entities"]["boundary"]
+        info = dict(project=request.project, revision=request.revision, topology=scope["inventory"],
+                    component=scope["source"]["component"], build=scope["source"]["build"],
+                    domains=len(scope["entities"]["domain"]), boundaries=len(edges), terminals=[])
+        owners = {str(i["number"]): i["owners"][0] if len(i["owners"]) == 1 else None for i in edges}
+        signatures = {str(i["number"]): digest(i["signature"]) for i in edges}
+    else:
+        require(not state.get("capability") and request.worst is None, "unsupported-capability")
+        model = domain.model_at(state)
+        geo, _ = domain.geometry_at(domain.inputs(model)["wbb"]["si"])
+        info = domain.faces(model, state["ids"], request.project, request.revision)
+        owners = {str(i): state["ids"].get(geo.signature("boundary", i)[7]) for i in geo.numbers["boundary"]}
+        signatures = {str(i): digest(geo.signature("boundary", i)) for i in geo.numbers["boundary"]}
     temp = source = None
     if request.run:
         address = dict(version=1, project=request.project, run=request.run)
@@ -106,12 +117,22 @@ def render_data(service: Service, request: Scene) -> bytes:
             topo, temp = solution(blob, source)
         else:
             topo = Topology(io.BytesIO(blob))
-        xyz, tri, face = surface(topo)
+        if request.worst is None:
+            xyz, tri, face = surface(topo)
+        else:
+            require(scope and not source and 0 <= request.worst < len(job["result"]["worst"]), "invalid-cell")
+            cell = job["result"]["worst"][request.worst]
+            # Local corner hull for inspection only. No CAD picking or BC assignment.
+            xyz = topo.nodes[cell["nodes"][:4]] * topo.scale
+            tri = np.array([[0, 2, 1], [0, 1, 3], [0, 3, 2], [1, 2, 3]])
+            face = np.arange(1, 5)
+            owners = {str(i): None for i in range(1, 5)}
+            signatures = {str(i): digest([cell, i]) for i in range(1, 5)}
     else:
         require(request.artifact is None, "malformed")
         xyz, tri, face = cad(model, info["topology"])
     require(len(xyz) <= 250000 and len(tri) <= 250000 and np.isfinite(xyz).all()
-            and 0 <= tri.min() <= tri.max() < len(xyz) and set(face) <= set(geo.numbers["boundary"])
+            and 0 <= tri.min() <= tri.max() < len(xyz) and set(map(str, face)) <= signatures.keys()
             and all(t["ref"]["number"] in face for t in info["terminals"]), "invalid-scene")
     lines = outline(xyz, tri, face)
     arrays = [xyz.astype("<f8")]
@@ -122,7 +143,9 @@ def render_data(service: Service, request: Scene) -> bytes:
     require(len(payload) <= 16 << 20, "scene-limit")
     manifest = dict(**info, version=1, run=request.run, artifact=request.artifact, source=source,
                     points=len(xyz), triangles=len(face), lines=len(lines), owners=owners, signatures=signatures,
-                    world="m", representation="tri6 × 4" if request.run else "CAD tessellation",
+                    world="m", representation=("Cell corner hull" if request.worst is not None else
+                                                  "tri6 × 4" if request.run else "CAD tessellation"),
                     hash=digest(payload))
     header = encode(manifest).encode()
+    require(len(header) <= 32768, "scene-limit")
     return struct.pack("<I", len(header)) + header + payload

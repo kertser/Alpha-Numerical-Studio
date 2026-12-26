@@ -1432,3 +1432,65 @@
     flex-wrap: wrap;
   }
 }
+
+.scientificInputs .cadTitle,
+.scientificInputs .inputRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--gap);
+}
+.scientificInputs .inputRow {
+  width: 100%;
+  text-align: left;
+  padding: 6px 4px;
+  border-bottom: 1px solid #dce4eb;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.scientificInputs .inputRow small {
+  text-align: right;
+}
+.scientificInputs .row {
+  flex-wrap: wrap;
+}
+.scientificInputs .row,
+.scientificInputs details,
+.scientificInputs p {
+  margin-block: 8px;
+}
+.scientificInputs pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: 11px;
+}
+.scientificInputs figure {
+  margin: 8px 0;
+  color: var(--teal);
+}
+.scientificInputs figure svg {
+  width: 100%;
+  height: auto;
+  border-left: 1px solid;
+  border-bottom: 1px solid;
+}
+.scientificInputs .cadField {
+  grid-template-columns: minmax(75px, 1fr) minmax(94px, 1.1fr);
+}
+.scientificInputs .cadField span {
+  overflow-wrap: anywhere;
+}
+.cad .scientificInputs .cadPalette {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(132px, 1fr));
+  gap: 5px;
+}
+.scientificInputs .inputRow > span {
+  min-width: 40%;
+}
+.scientificInputs .inputRow > small {
+  overflow-wrap: anywhere;
+}
+.scientificInputs .pad > button {
+  margin: 4px 4px 4px 0;
+}
