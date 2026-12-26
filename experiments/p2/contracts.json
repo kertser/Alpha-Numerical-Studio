@@ -33,6 +33,107 @@
       "title": "Artifact",
       "type": "object"
     },
+    "Assignment": {
+      "additionalProperties": false,
+      "properties": {
+        "build": {
+          "pattern": "^[a-f0-9]{64}$",
+          "title": "Build",
+          "type": "string"
+        },
+        "fields": {
+          "default": {},
+          "patternProperties": {
+            "^[a-zA-Z0-9_.-]{1,64}$": {
+              "maxLength": 160,
+              "type": "string"
+            }
+          },
+          "title": "Fields",
+          "type": "object"
+        },
+        "kind": {
+          "enum": [
+            "material",
+            "ht.temperature",
+            "ht.heatflux",
+            "ec.pot",
+            "ec.ground",
+            "ht.init",
+            "ec.init",
+            "mesh.size",
+            "local.size"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "library": {
+          "anyOf": [
+            {
+              "maxLength": 80,
+              "minLength": 1,
+              "pattern": "^[^\\x00-\\x1f/\\\\]+$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Library"
+        },
+        "named": {
+          "anyOf": [
+            {
+              "maxLength": 80,
+              "minLength": 1,
+              "pattern": "^[^\\x00-\\x1f/\\\\]+$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Named"
+        },
+        "node": {
+          "anyOf": [
+            {
+              "pattern": "^[a-f0-9]{32}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Node"
+        },
+        "numbers": {
+          "default": [],
+          "items": {
+            "exclusiveMinimum": 0,
+            "type": "integer"
+          },
+          "maxItems": 512,
+          "title": "Numbers",
+          "type": "array"
+        },
+        "op": {
+          "const": "assign",
+          "title": "Op",
+          "type": "string"
+        }
+      },
+      "required": [
+        "op",
+        "kind",
+        "build"
+      ],
+      "title": "Assignment",
+      "type": "object"
+    },
     "BuildActivity": {
       "additionalProperties": false,
       "properties": {
@@ -1322,12 +1423,14 @@
           "cad-evaluate": "#/$defs/CadEvaluate",
           "cancel-build": "#/$defs/CancelBuild",
           "commit": "#/$defs/Commit",
+          "compute": "#/$defs/Compute",
           "construct": "#/$defs/Construct",
           "describe": "#/$defs/Describe",
           "draft": "#/$defs/Preview",
           "evaluate": "#/$defs/Evaluate",
           "events": "#/$defs/Events",
           "evidence": "#/$defs/Query",
+          "generate-mesh": "#/$defs/MeshAsset",
           "geometry": "#/$defs/Read",
           "library": "#/$defs/Library",
           "mesh": "#/$defs/Submit",
@@ -1339,6 +1442,8 @@
           "reject": "#/$defs/Decide",
           "revision": "#/$defs/History",
           "run": "#/$defs/Query",
+          "sample": "#/$defs/SampleFunction",
+          "science": "#/$defs/Science",
           "snapshot": "#/$defs/Snapshot",
           "solve": "#/$defs/Submit",
           "stop": "#/$defs/Stop",
@@ -1410,6 +1515,18 @@
         },
         {
           "$ref": "#/$defs/Upload"
+        },
+        {
+          "$ref": "#/$defs/Science"
+        },
+        {
+          "$ref": "#/$defs/SampleFunction"
+        },
+        {
+          "$ref": "#/$defs/MeshAsset"
+        },
+        {
+          "$ref": "#/$defs/Compute"
         }
       ],
       "title": "Command"
@@ -1514,6 +1631,58 @@
         "dimension"
       ],
       "title": "Component",
+      "type": "object"
+    },
+    "Compute": {
+      "additionalProperties": false,
+      "properties": {
+        "base": {
+          "maximum": 9007199254740991,
+          "minimum": 1,
+          "title": "Base",
+          "type": "integer"
+        },
+        "key": {
+          "pattern": "^[a-zA-Z0-9_.-]{1,64}$",
+          "title": "Key",
+          "type": "string"
+        },
+        "mesh": {
+          "pattern": "^[a-f0-9]{32}$",
+          "title": "Mesh",
+          "type": "string"
+        },
+        "op": {
+          "const": "compute",
+          "title": "Op",
+          "type": "string"
+        },
+        "project": {
+          "pattern": "^[a-f0-9]{32}$",
+          "title": "Project",
+          "type": "string"
+        },
+        "study": {
+          "pattern": "^[a-f0-9]{32}$",
+          "title": "Study",
+          "type": "string"
+        },
+        "version": {
+          "const": 1,
+          "title": "Version",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "version",
+        "project",
+        "base",
+        "key",
+        "op",
+        "study",
+        "mesh"
+      ],
+      "title": "Compute",
       "type": "object"
     },
     "Configure": {
@@ -1702,6 +1871,65 @@
         "plan"
       ],
       "title": "Decide",
+      "type": "object"
+    },
+    "Definition": {
+      "additionalProperties": false,
+      "properties": {
+        "expression": {
+          "default": "",
+          "maxLength": 160,
+          "title": "Expression",
+          "type": "string"
+        },
+        "kind": {
+          "enum": [
+            "variables",
+            "func.analytic",
+            "func.interp"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "name": {
+          "pattern": "^[A-Za-z][A-Za-z0-9_]{0,31}$",
+          "title": "Name",
+          "type": "string"
+        },
+        "node": {
+          "anyOf": [
+            {
+              "pattern": "^[a-f0-9]{32}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Node"
+        },
+        "op": {
+          "const": "define",
+          "title": "Op",
+          "type": "string"
+        },
+        "table": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/Sample"
+          },
+          "maxItems": 64,
+          "title": "Table",
+          "type": "array"
+        }
+      },
+      "required": [
+        "op",
+        "kind",
+        "name"
+      ],
+      "title": "Definition",
       "type": "object"
     },
     "DeleteFeatures": {
@@ -2243,6 +2471,32 @@
       "title": "Insert",
       "type": "object"
     },
+    "Interface": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "enum": [
+            "ht",
+            "ec",
+            "mp.jh",
+            "stationary"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "op": {
+          "const": "interface",
+          "title": "Op",
+          "type": "string"
+        }
+      },
+      "required": [
+        "op",
+        "kind"
+      ],
+      "title": "Interface",
+      "type": "object"
+    },
     "Library": {
       "additionalProperties": false,
       "properties": {
@@ -2334,6 +2588,52 @@
       "title": "Lineage",
       "type": "object"
     },
+    "MeshAsset": {
+      "additionalProperties": false,
+      "properties": {
+        "base": {
+          "maximum": 9007199254740991,
+          "minimum": 1,
+          "title": "Base",
+          "type": "integer"
+        },
+        "component": {
+          "pattern": "^[a-f0-9]{32}$",
+          "title": "Component",
+          "type": "string"
+        },
+        "key": {
+          "pattern": "^[a-zA-Z0-9_.-]{1,64}$",
+          "title": "Key",
+          "type": "string"
+        },
+        "op": {
+          "const": "generate-mesh",
+          "title": "Op",
+          "type": "string"
+        },
+        "project": {
+          "pattern": "^[a-f0-9]{32}$",
+          "title": "Project",
+          "type": "string"
+        },
+        "version": {
+          "const": 1,
+          "title": "Version",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "version",
+        "project",
+        "base",
+        "key",
+        "op",
+        "component"
+      ],
+      "title": "MeshAsset",
+      "type": "object"
+    },
     "ModelCommit": {
       "additionalProperties": false,
       "properties": {
@@ -2346,8 +2646,10 @@
         "change": {
           "discriminator": {
             "mapping": {
+              "assign": "#/$defs/Assignment",
               "component": "#/$defs/Component",
               "configure": "#/$defs/Configure",
+              "define": "#/$defs/Definition",
               "delete": "#/$defs/Sequence",
               "delete-features": "#/$defs/DeleteFeatures",
               "disable": "#/$defs/Sequence",
@@ -2356,8 +2658,11 @@
               "enable": "#/$defs/Sequence",
               "forget": "#/$defs/ForgetSelection",
               "insert": "#/$defs/Insert",
+              "interface": "#/$defs/Interface",
               "later": "#/$defs/Sequence",
               "parameters": "#/$defs/Parameters",
+              "prepare": "#/$defs/Prepare",
+              "remove-input": "#/$defs/RemoveInput",
               "rename": "#/$defs/Rename",
               "reorder": "#/$defs/Reorder",
               "selection": "#/$defs/NamedSelection",
@@ -2398,6 +2703,21 @@
             },
             {
               "$ref": "#/$defs/ForgetSelection"
+            },
+            {
+              "$ref": "#/$defs/Prepare"
+            },
+            {
+              "$ref": "#/$defs/Interface"
+            },
+            {
+              "$ref": "#/$defs/Assignment"
+            },
+            {
+              "$ref": "#/$defs/RemoveInput"
+            },
+            {
+              "$ref": "#/$defs/Definition"
             }
           ],
           "title": "Change"
@@ -2452,8 +2772,10 @@
         "change": {
           "discriminator": {
             "mapping": {
+              "assign": "#/$defs/Assignment",
               "component": "#/$defs/Component",
               "configure": "#/$defs/Configure",
+              "define": "#/$defs/Definition",
               "delete": "#/$defs/Sequence",
               "delete-features": "#/$defs/DeleteFeatures",
               "disable": "#/$defs/Sequence",
@@ -2462,8 +2784,11 @@
               "enable": "#/$defs/Sequence",
               "forget": "#/$defs/ForgetSelection",
               "insert": "#/$defs/Insert",
+              "interface": "#/$defs/Interface",
               "later": "#/$defs/Sequence",
               "parameters": "#/$defs/Parameters",
+              "prepare": "#/$defs/Prepare",
+              "remove-input": "#/$defs/RemoveInput",
               "rename": "#/$defs/Rename",
               "reorder": "#/$defs/Reorder",
               "selection": "#/$defs/NamedSelection",
@@ -2504,6 +2829,21 @@
             },
             {
               "$ref": "#/$defs/ForgetSelection"
+            },
+            {
+              "$ref": "#/$defs/Prepare"
+            },
+            {
+              "$ref": "#/$defs/Interface"
+            },
+            {
+              "$ref": "#/$defs/Assignment"
+            },
+            {
+              "$ref": "#/$defs/RemoveInput"
+            },
+            {
+              "$ref": "#/$defs/Definition"
             }
           ],
           "title": "Change"
@@ -2636,6 +2976,27 @@
         "rows"
       ],
       "title": "Parameters",
+      "type": "object"
+    },
+    "Prepare": {
+      "additionalProperties": false,
+      "properties": {
+        "build": {
+          "pattern": "^[a-f0-9]{64}$",
+          "title": "Build",
+          "type": "string"
+        },
+        "op": {
+          "const": "prepare",
+          "title": "Op",
+          "type": "string"
+        }
+      },
+      "required": [
+        "op",
+        "build"
+      ],
+      "title": "Prepare",
       "type": "object"
     },
     "Preview": {
@@ -2846,6 +3207,27 @@
       "title": "Read",
       "type": "object"
     },
+    "RemoveInput": {
+      "additionalProperties": false,
+      "properties": {
+        "node": {
+          "pattern": "^[a-f0-9]{32}$",
+          "title": "Node",
+          "type": "string"
+        },
+        "op": {
+          "const": "remove-input",
+          "title": "Op",
+          "type": "string"
+        }
+      },
+      "required": [
+        "op",
+        "node"
+      ],
+      "title": "RemoveInput",
+      "type": "object"
+    },
     "Rename": {
       "additionalProperties": false,
       "properties": {
@@ -2986,6 +3368,120 @@
         "units"
       ],
       "title": "ReportBlock",
+      "type": "object"
+    },
+    "Sample": {
+      "additionalProperties": false,
+      "properties": {
+        "x": {
+          "maxLength": 160,
+          "title": "X",
+          "type": "string"
+        },
+        "y": {
+          "maxLength": 160,
+          "title": "Y",
+          "type": "string"
+        }
+      },
+      "required": [
+        "x",
+        "y"
+      ],
+      "title": "Sample",
+      "type": "object"
+    },
+    "SampleFunction": {
+      "additionalProperties": false,
+      "properties": {
+        "base": {
+          "maximum": 9007199254740991,
+          "minimum": 1,
+          "title": "Base",
+          "type": "integer"
+        },
+        "count": {
+          "maximum": 128,
+          "minimum": 2,
+          "title": "Count",
+          "type": "integer"
+        },
+        "end": {
+          "maxLength": 160,
+          "title": "End",
+          "type": "string"
+        },
+        "node": {
+          "pattern": "^[a-f0-9]{32}$",
+          "title": "Node",
+          "type": "string"
+        },
+        "op": {
+          "const": "sample",
+          "title": "Op",
+          "type": "string"
+        },
+        "project": {
+          "pattern": "^[a-f0-9]{32}$",
+          "title": "Project",
+          "type": "string"
+        },
+        "start": {
+          "maxLength": 160,
+          "title": "Start",
+          "type": "string"
+        },
+        "version": {
+          "const": 1,
+          "title": "Version",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "version",
+        "project",
+        "base",
+        "op",
+        "node",
+        "start",
+        "end",
+        "count"
+      ],
+      "title": "SampleFunction",
+      "type": "object"
+    },
+    "Science": {
+      "additionalProperties": false,
+      "properties": {
+        "base": {
+          "maximum": 9007199254740991,
+          "minimum": 1,
+          "title": "Base",
+          "type": "integer"
+        },
+        "op": {
+          "const": "science",
+          "title": "Op",
+          "type": "string"
+        },
+        "project": {
+          "pattern": "^[a-f0-9]{32}$",
+          "title": "Project",
+          "type": "string"
+        },
+        "version": {
+          "const": 1,
+          "title": "Version",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "version",
+        "project",
+        "base",
+        "op"
+      ],
+      "title": "Science",
       "type": "object"
     },
     "Sequence": {

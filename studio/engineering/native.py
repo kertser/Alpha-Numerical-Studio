@@ -1,0 +1,126 @@
+"""Scientific job inputs, native asset checks and evidence for prepared CAD."""
+from __future__ import annotations
+
+import io
+from pathlib import Path
+
+import numpy as np
+
+from studio.core import geometry, meshing, project
+from studio.core.results import Topology
+
+from . import domain, evidence, jobs, science
+from .contracts import digest, require
+from .storage import transaction
+
+
+def inputs(model, state):
+    scope = science.current(state, model)
+    return dict(mesh_key=science.mesh_key(state, model), topology=scope["inventory"],
+                component=scope["source"]["component"], inputs=science.evaluate(model),
+                protocol=dict(version=science.VERSION, verification="independent controls only"))
+
+
+def mesh_row(db, run, key):
+    row = jobs.get(db, run)
+    require(row["op"] == "mesh" and row["status"] == "completed" and jobs.valid(row), "invalid-mesh")
+    from .contracts import decode
+    require(decode(row["intent"]).get("mesh_key") == key, "stale-mesh")
+    return row
+
+
+def reservation(db, cmd, model, state):
+    common = inputs(model, state)
+    if cmd.op == "generate-mesh":
+        require(cmd.component == common["component"], "wrong-component")
+        return dict(**common, op="mesh", study=None, profile=None, policy="native Gmsh")
+    issues = science.issues(state, model)
+    require(not issues, "incomplete-model", diagnostics=issues)
+    require(cmd.study == state["ids"][model.studies()[0].tag], "missing-study")
+    row = mesh_row(db, cmd.mesh, common["mesh_key"])
+    return dict(**common, op="solve", study=cmd.study, profile=jobs.binding()[1],
+                policy="reuse pinned NPZ", mesh_run=cmd.mesh, mesh_artifact=digest(row["artifact"]))
+
+
+def validate(mesh):
+    require(mesh.sdim == 3 and mesh.order == 2 and np.isfinite(mesh.nodes).all()
+            and mesh.nodes.shape == (len(mesh.nodes), 3) and 0 < len(mesh.nodes) <= 250000, "invalid-mesh")
+    for groups, element, width, level in ((mesh.bulk, 11, 10, "domain"), (mesh.bnd, 9, 6, "boundary")):
+        require(set(groups) == set(mesh.geometry.numbers[level]), "missing-group")
+        for blocks in groups.values():
+            require(len(blocks) == 1, "element-family")
+            for typ, conn in blocks:
+                require(typ == element and conn.ndim == 2 and conn.shape[1] == width and len(conn)
+                        and np.issubdtype(conn.dtype, np.integer) and 0 <= conn.min() and conn.max() < len(mesh.nodes)
+                        and (np.diff(np.sort(conn, axis=1), axis=1) > 0).all(), "invalid-connectivity")
+    worst = []
+    for region, blocks in mesh.bulk.items():
+        quality = mesh.quality.get(region)
+        cells = blocks[0][1]
+        require(quality is not None and quality.shape == (len(cells),) and np.isfinite(quality).all()
+                and quality.min() > 0, "invalid-quality")
+        for i in np.argsort(quality)[:5]:
+            worst.append(dict(region=region, cell=int(i), quality=float(quality[i]), nodes=cells[i].tolist()))
+    return sorted(worst, key=lambda v: v["quality"])[:5]
+
+
+def build(root, model, state, intent):
+    import gmsh
+    from .cad_worker import entity
+    scope = state["science"]
+    require(scope["kernel"] == gmsh.__version__, "kernel-changed")
+    require(all(intent[k] == v for k, v in inputs(model, state).items()), "input-mismatch")
+    if intent["op"] == "mesh":
+        mesh = meshing.build_mesh(model)
+    else:
+        require(not science.issues(state, model), "incomplete-model")
+        with transaction(root, False) as db:
+            row = mesh_row(db, intent["mesh_run"], intent["mesh_key"])
+            require(digest(row["artifact"]) == intent["mesh_artifact"], "artifact-mismatch")
+            topo = Topology(io.BytesIO(row["artifact"]))
+        geo = geometry.build_geometry(model, display=False)
+        require(geo.scale == topo.scale and geo.unit == topo.unit, "mesh-units")
+        mesh = meshing.MeshResult(topo.sdim, topo.unit, topo.scale, topo.nodes, topo.bulk, topo.bnd, topo.quality,
+                                  topo.point_nodes, geometry=geo, order=topo.order)
+        from .contracts import decode
+        mesh.stats = decode(row["result"])["stats"]
+    geo = mesh.geometry
+    groups = {level: [entity(geo, state["ids"], level, i) for i in geo.numbers[level]]
+              for level in ("domain", "boundary")}
+    require(digest(groups) == intent["topology"], "stale-topology")
+    validate(mesh)
+    require(digest(model.to_dict()) == digest(state["model"]), "input-mismatch")
+    return mesh
+
+
+def record(mesh, folder):
+    result, blob = evidence.mesh_record(mesh, folder)
+    result.update(stats=mesh.stats, worst=validate(mesh), quality="Gmsh minSICN", index_base=0)
+    return result, blob
+
+
+def measure(folder, model, mesh, intent, work):
+    from .fields import field_record
+    from studio.core import builder
+    sol, values = evidence.temperature(folder, model, mesh, [n.kind[8:] for n in builder.physics_nodes(model)])
+    meta = sol.meta
+    path = Path(folder)
+    data = dict(minimum=float(values.min()), maximum=float(values.max()), nodal_mean=float(values.mean()),
+                volume_mean=float(sol.integrate("T", 0, "domain", None, average=True)))
+    require(np.isfinite(list(data.values())).all(), "invalid-values")
+    source = {k: intent[k] for k in ("project", "revision", "study", "run", "attempt", "input_hash")}
+    source.update(mesh_hash=digest((path/"mesh.npz").read_bytes()), quantity=evidence.FIELD,
+                  field_hash=digest(values.astype("<f8").tobytes()))
+    require(source["mesh_hash"] == intent["mesh_artifact"], "mesh-mismatch")
+    archive = work/"result.esm"
+    project.save(model, str(archive), str(work))
+    blob = archive.read_bytes()
+    source["artifact"] = digest(blob)
+    status, criteria = evidence.convergence(meta, (path/"solver.log").read_text(errors="replace"))
+    fields = [field_record(sol, name, intent["component"]) for name in
+              (["temperature", "potential"] if "ec" in meta["physics"] else ["temperature"])]
+    return dict(source=source, values=data, mesh=evidence.mesh_metadata(mesh), fields=fields,
+                execution="completed", returncode=meta["returncode"], convergence=status,
+                criteria=criteria, diagnostics=meta["diagnostics"], environment=meta["computational_environment"],
+                elapsed=meta["elapsed"], verification="not evaluated", physical_validation="unknown",
+                deck=(path/"case.sif").read_text()), blob

@@ -1,4 +1,4 @@
-"""Geometry-only capability. Registry projections and transactions on private native models."""
+"""CAD authoring and opt-in scientific preparation. Registry projections and transactions on private native models."""
 from __future__ import annotations
 
 import math
@@ -322,7 +322,11 @@ def delete_features(state, model, requested):
 
 def apply(state, model, change, lookup):
     op, ids = change.op, state["ids"]
+    if op in ("prepare", "interface", "assign", "define", "remove-input"):
+        from . import science
+        return science.apply(state, model, change, lookup)
     if op == "component":
+        require(not state.get("science"), "single-3d-component-required")
         return builder.add_component(model, change.dimension).child("geometry")
     if op == "parameters":
         n = model.by_tag("param")
@@ -460,6 +464,13 @@ def execute(service, db, cmd, head, state):
         reply = dict(**scope, model_hash=digest(state), **snapshot(state, model))
         CadSnapshot.model_validate(reply)
         return reply
+    if cmd.op == "science":
+        from . import science
+        return science.inspect(state, model, db)
+    if cmd.op == "sample":
+        from . import definitions
+        require(state.get("science"), "prepare-required")
+        return definitions.sample(model, state["ids"], cmd)
     if cmd.op == "cad-evaluate":
         try:
             return evaluate_draft(model, state["ids"], cmd)
@@ -477,6 +488,9 @@ def execute(service, db, cmd, head, state):
     try:
         node = apply(state, model, change, lookup)
         validate(model, db)
+        if state.get("science"):
+            from . import science
+            science.evaluate(model)
         ids = state["ids"] = {n.tag: state["ids"].get(n.tag, digest([plan, n.tag])[:32]) for n in model.root.walk()}
         state["supports"] = {k: v for k, v in state["supports"].items() if k in ids.values()}
         if change.op in ("insert", "configure"):
@@ -486,7 +500,8 @@ def execute(service, db, cmd, head, state):
         raise Error("invalid-expression", reason=str(exc)[:160]) from exc
     require(before != digest(state), "no-change")
     plan = digest([plan, digest(state)])
-    reply = dict(plan=plan, focus=ids[node.tag] if node else None, effects=["Rebuild geometry to refresh references"])
+    reply = dict(plan=plan, focus=ids[node.tag] if node else None, effects=["Review study inputs and mesh compatibility"] if state.get("science")
+                 else ["Rebuild geometry to refresh references"])
     if cmd.op == "model-preview":
         return dict(**scope, **reply)
     require(plan == cmd.plan, "plan-conflict")
