@@ -1,4 +1,6 @@
-# P3B2 remediation · independent review outstanding
+# P3B2 remediation · historical recovery record
+
+For the current candidate and disposition see the [qualification report](recovery/README.md) and [updated issue register](recovery/register.md). The following records the state before recovery and publication.
 
 **Hold at P3B2.** The local code under test is
 `1763eeed96cf59d7fcf4d54a636d2ccd63ea63ee`. Subsequent documentation and evidence commits

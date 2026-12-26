@@ -1,0 +1,128 @@
+{
+  "profile": "coupled",
+  "forwarded": false,
+  "edits": [
+    1963.9527959999996,
+    1184.9841930000002,
+    1059.9932549999994,
+    1491.361128999999,
+    1012.1808500000025,
+    400.8220829999991,
+    1710.318941000005,
+    439.01107099999354,
+    955.7425299999959,
+    1045.989063000001,
+    986.6015199999965,
+    392.8364569999976,
+    1082.0178000000014,
+    1017.927846999999,
+    1060.5572280000051,
+    1071.2255949999962,
+    907.9438329999975,
+    1016.5933850000001,
+    430.0552749999915,
+    592.1594939999923,
+    1038.8973969999934,
+    1235.2292650000018,
+    5698.884103999997,
+    1342.796931000019,
+    3185.534201000002,
+    1739.4131810000108,
+    1538.286854999984
+  ],
+  "builds": [
+    {
+      "nativeRoundTrip": 2184.4710510000004,
+      "display": 21535.455015
+    },
+    {
+      "nativeRoundTrip": 5714.391471999996,
+      "display": 5724.053221000002
+    },
+    {
+      "nativeRoundTrip": 2099.2706350000008,
+      "display": 2147.4589819999965
+    },
+    {
+      "nativeRoundTrip": 2621.272266000007,
+      "display": 2634.7525430000023
+    },
+    {
+      "nativeRoundTrip": 17170.880005,
+      "display": 17185.517834
+    },
+    {
+      "nativeRoundTrip": 3744.188744999992,
+      "display": 24724.889054
+    }
+  ],
+  "tree": [
+    133.81060699999944,
+    160.5652570000002,
+    156.9280289999988,
+    232.29739599999994,
+    82.5964559999993,
+    623.683812999996,
+    4055.3151670000007,
+    117.06147000000055,
+    168.59222299999965,
+    100.97967000000062,
+    239.3097310000012,
+    5068.222762999998,
+    101.31163500000548,
+    265.44216099999903,
+    330.82076800000505
+  ],
+  "selections": [],
+  "transfer": [
+    {
+      "bytes": 4015,
+      "ms": 52.408
+    },
+    {
+      "bytes": 5104,
+      "ms": 46.646
+    },
+    {
+      "bytes": 7125,
+      "ms": 34.12
+    },
+    {
+      "bytes": 91578,
+      "ms": 46.024
+    },
+    {
+      "bytes": 122962,
+      "ms": 13.262
+    },
+    {
+      "bytes": 251098,
+      "ms": 84.167
+    },
+    {
+      "bytes": 1552197,
+      "ms": 858.025
+    },
+    {
+      "bytes": 1422520,
+      "ms": 145.017
+    },
+    {
+      "bytes": 1851029,
+      "ms": 546.836
+    }
+  ],
+  "frames": [
+    101.48736400000053,
+    591.9559359999839,
+    68.11803499999223,
+    2534.7250980000244
+  ],
+  "errors": [],
+  "browser": "161.0.8219.4",
+  "scale": 1,
+  "meshBytes": 1422520,
+  "result": "Study\nr28\nStationary · Elmer\n\nCompatible mesh bf78d459\n\nauto · serial · 2 threads\nPreflight\n\nReady for submission\n\nSolve\nAttempts · original revisions\nsolve · r28 · completed · 160431a6\nmesh · r27 · completed · bf78d459\n\ncompleted\n\n37268 nodes · 20889 elements\n\nconverged\n\nVerification not evaluated · physical validation unknown\n\nmaximum\n330.44978 K\nminimum\n322.43071 K\nnodal mean\n322.88452 K\nvolume mean\n322.75018 K\nPin for comparisonView temperature\nNative solver input\nDownload native artifact\nFull precision and provenance\nBackend qualification",
+  "heapBytes": 16777216,
+  "revision": 28
+}

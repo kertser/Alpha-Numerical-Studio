@@ -1,0 +1,29 @@
+add workplane
+add rectangle
+add rectangle
+add difference
+add fillet2d
+add fillet2d
+add extrude
+add workplane
+add circle
+add extrude
+add workplane
+add circle
+add copy
+add extrude
+input material 1
+input material 2-7
+input ec.pot 43
+input ec.ground 7,14
+input ht.heatflux 1-6,10,11,13,17,18,20,22,24,26,28-32,37,39-42
+input mesh.size null
+Review fil1
+Review fil2
+Review wp2
+Review wp3
+Reassign mat1
+Reassign mat2
+Reassign pot1
+Reassign gnd1
+Reassign hf1

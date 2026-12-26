@@ -1,0 +1,25 @@
+{
+  "receipt_s": 0.1335715230088681,
+  "reconnect_s": 0.44640378979966044,
+  "stop_s": 8.962787391850725,
+  "poll_interval_s": 0.1,
+  "timeline": [
+    {
+      "status": "queued",
+      "after_s": 0.5857778009958565
+    },
+    {
+      "status": "running",
+      "after_s": 1.6400063978508115
+    },
+    {
+      "status": "stopping",
+      "after_s": 2.167009204858914
+    },
+    {
+      "status": "cancelled",
+      "after_s": 10.565786652965471
+    }
+  ],
+  "published": false
+}

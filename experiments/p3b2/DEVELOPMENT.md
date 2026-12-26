@@ -1,5 +1,7 @@
 # Review connections and development candidates
 
+[Start with the pinned review instructions for Linux and Windows](recovery/START.md).
+
 This opt-in tool is separate from installed Studio and production updates. Use a trusted clean
 checkout that contains these tools on both computers. The rejected revision alone lacks the
 helper. Select the branch in Git once and record the exact 40-character commit you have

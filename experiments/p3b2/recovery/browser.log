@@ -1,0 +1,7 @@
+add block
+400 /v1/command build-activity
+Failed to load resource: the server responded with a status of 400 (Bad Request)
+input material 1
+input ht.temperature 1
+input ht.temperature 6
+input mesh.size null

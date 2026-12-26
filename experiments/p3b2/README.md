@@ -1,6 +1,6 @@
 # P3B2 owner walkthrough
 
-[Decisions](DECISIONS.md) · [Controls](PROTOCOL.md) · [Capability register](PARITY.md) · [Rejected build evidence](REPORT.md) · [Current status](OWNER_REVIEW.md) · [Development manager](DEVELOPMENT.md)
+[Decisions](DECISIONS.md) · [Controls](PROTOCOL.md) · [Capability register](PARITY.md) · [Rejected build evidence](REPORT.md) · [Updated results](recovery/README.md) · [Owner issues](recovery/register.md) · [Windows and Linux launch](recovery/START.md) · [Development manager](DEVELOPMENT.md)
 
 This candidate uses the P3B1 workbench and its command service. Keep the workspaces
 private. Use a different new directory for each exercise. A directory containing
@@ -19,11 +19,11 @@ in the 22 line and Python 3.12. Skip setup on the prepared review checkout.
 command -v ElmerSolver || .venv/bin/python -I -m studio.core.solvers install elmer
 ```
 
-On the review host the checkout is ~/Alpha-Numerical-Studio-p3b2.
+Use the clean [pinned checkout](recovery/START.md) for this review.
 After setup no model provider or internet connection is needed.
 
 ```bash
-cd ~/Alpha-Numerical-Studio-p3b2
+cd "$HOME/studio-review-41a2756571f1f9d0d2bcbd6b7c92bed139bb2c47"
 umask 077
 mkdir -p "$HOME/studio-review"
 ./review-studio.sh "$HOME/studio-review/heat" --cad
@@ -172,10 +172,10 @@ python -m experiments.p3b2.parity "$out/gui-b"
 ```
 
 For the 2× remote replay first create an unused blank project on the server as
-above, then run on the client with the appropriate server path.
+above. Set REMOTE_PROJECT and REMOTE_CHECKOUT to absolute server paths and SSH_ALIAS to your configured alias. Then run on the client.
 
 ```bash
-STUDIO_HEADLESS=1 STUDIO_SCALE=2 node web/qualify-cad.mjs /home/mike/.alpha-numerical-studio/development/projects/remote-heat "$out/remote" heat none studio-linux /home/mike/Alpha-Numerical-Studio-p3b2
+STUDIO_HEADLESS=1 STUDIO_SCALE=2 node web/qualify-cad.mjs "$REMOTE_PROJECT" "$out/remote" heat none "$SSH_ALIAS" "$REMOTE_CHECKOUT"
 ```
 
 C and D use the existing channel and rod fixture builders. Inspect the JSON,
