@@ -22,6 +22,7 @@ export async function qualifyScience({ page, profile, edit, shot, click, log, ou
       await panel.getByText(/Browse material library/).click()
       await panel.getByLabel('Search materials').fill(library)
       await action(library).click()
+      if (library === 'Copper') await shot('copper')
       await action('Use ' + library).click()
     }
     if (targets && heat) {
@@ -103,7 +104,11 @@ export async function qualifyScience({ page, profile, edit, shot, click, log, ou
   assert.ok(log.meshBytes > 0)
   await (await command('Study', 'preflight')).click()
   await edit('Create stationary study')
-  await action('Solve').click()
+  if (profile === 'heat') {
+    const solve = await command('Study', 'solve', 'std1')
+    await shot('study-menu')
+    await solve.click()
+  } else await action('Solve').click()
   await action('View temperature').waitFor({ timeout: 600000 })
   await action('View temperature').click()
   await page.locator('.legend').waitFor({ timeout: 90000 })

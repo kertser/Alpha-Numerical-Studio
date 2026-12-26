@@ -43,6 +43,9 @@ try {
     if (m.type() === 'error') console.warn(m.text().slice(0, 250))
   })
   page.on('response', async (r) => {
+    if (r.status() >= 400) {
+      console.warn(r.status(), new URL(r.url()).pathname, r.request().postDataJSON()?.op)
+    }
     if (r.headers()['content-type'] === 'application/octet-stream') {
       await r.finished()
       const t = r.request().timing()
