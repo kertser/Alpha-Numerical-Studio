@@ -161,14 +161,14 @@ action to changed draw counter. They are not frame rates.
 | [Heat SSH 2×](evidence/ssh.json) | 92,251 / 380 | 109,219 / 71 | 1,008 | 337 | 2,185 |
 | [Coupled 50 mm local 1×](evidence/coupled.json) | 1,552,197 / 727 | 1,851,029 / 478 | 923 | 507 | 1,891 |
 
-Four arrow samples per temperature scene show long tails. Both heat replays
+Four arrow samples per initial temperature scene show long tails. Both heat replays
 reported a 16 MiB heap counter. This is neither total browser memory nor VRAM.
 [SSH computational mesh](evidence/ssh-mesh.png) · [SSH result](evidence/ssh-temperature.png)
 
 ## Local and hosted inventory
 
 [Per-test names, durations and outcomes](evidence/tests.json) cover 213
-distinct Python tests across runs, plus 31 frontend tests. Overlapping reruns
+distinct Python tests across runs, plus 32 frontend tests. Overlapping reruns
 are counted once in that total. Local invocations used the environment in the
 [walkthrough](README.md).
 
@@ -219,11 +219,17 @@ six-width reconstruction and authenticated SSH exercise are local checks.
   also found a property reply taking focus from Study. Tabs now wait for
   the first property response. A parallel screenshot capture timed out under
   CPU load. The independent browser runs use sequential capture.
-* The successful history replay logged a transient HTTP 400 during a CAD
-  rebuild. The console log did not identify the request. The rebuild, all
-  11 saved edits, historical read, new mesh and new solve were independently
-  observed. No page exception was recorded. Keep the console event under
-  review.
+* The successful coupled and history replays each logged one HTTP 400
+  during CAD construction. The original console logs did not identify those
+  requests. A separate instrumented CAD replay reproduced an inactive
+  build-activity request after construction. All saved edits, the historical
+  read, new mesh and new solve were observed. No page exception was recorded.
+* The launcher initially rejected NPZ downloads. A focused transport test
+  reproduced this. The managed save path now recognizes only a run ID plus
+  SHA-256 basename for a mesh and checks the bytes and size before exclusive
+  creation in the existing private export directory. The [download replay](evidence/mesh-download.json)
+  compares the saved file with the sealed job artifact. The prior graphics
+  captures predate the download fix.
 
 ## Open review gates
 

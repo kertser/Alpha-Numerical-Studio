@@ -1050,6 +1050,7 @@
     "return to a custom split and tab position after saving and restoring",
     "one undo per pointer gesture, reset recoverable, new edit drops redo",
     "coordinate tuples and engineering units never round exported source measures",
+    "persist only run-addressed mesh exports with matching bytes in the private export directory",
     "significant digits, exponent modes, raw access and malformed settings",
     "apply host scale before formatting, never apply a missing scale",
     "SSH binds only loopback with verified host identity and no injected command",

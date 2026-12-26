@@ -196,7 +196,7 @@ try {
     if (science) {
       const { qualifyScience } = await import('./qualify-science.mjs')
       log.scale = scale
-      await qualifyScience({ page, profile, edit, shot, click, log })
+      await qualifyScience({ page, profile, edit, shot, click, log, out })
     } else {
       await click('Selection')
       const canvas = page.locator('canvas')

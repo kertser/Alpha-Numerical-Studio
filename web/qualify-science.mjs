@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict'
+import { publishDownload } from './launch.mjs'
+import { stat } from 'node:fs/promises'
 
 // Continue the existing blank-project CAD replay through the same visible controls as the owner.
-export async function qualifyScience({ page, profile, edit, shot, click, log }) {
+export async function qualifyScience({ page, profile, edit, shot, click, log, out }) {
   const panel = page.locator('.scientificInputs')
   const action = (name) => panel.getByRole('button', { name, exact: true })
   const back = async () => {
@@ -49,6 +51,12 @@ export async function qualifyScience({ page, profile, edit, shot, click, log }) 
   await action('Inspect mesh').click()
   await page.locator('.caption').filter({ hasText: 'Quadratic mesh' }).waitFor({ timeout: 90000 })
   await shot('mesh')
+  const saved = page.waitForEvent('download')
+  await action('Download native artifact').click()
+  const file = await saved
+  assert.match(file.suggestedFilename(), /^[0-9a-f]{32}-[0-9a-f]{64}[.]npz$/)
+  log.meshBytes = (await stat(await publishDownload(file, out))).size
+  assert.ok(log.meshBytes > 0)
   await edit('Create stationary study')
   await action('Study').click()
   await action('Solve').click()

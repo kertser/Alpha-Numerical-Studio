@@ -737,7 +737,9 @@ export function Science({
                       onClick={() =>
                         client
                           .original(run, result.source?.artifact || result.artifact!)
-                          .then((blob) => download(blob, run + (result.source ? '.esm' : '.npz')))
+                          .then((blob) =>
+                            download(blob, run + (result.source ? '.esm' : '-' + result.artifact + '.npz')),
+                          )
                           .catch(issue)
                       }
                     >
