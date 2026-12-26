@@ -271,6 +271,20 @@ class Prepare(Record):
     build: Hash
 
 
+class Wizard(Record):
+    op: Literal["wizard"]
+    build: Hash
+    physics: Literal["heat", "joule"]
+    stationary: bool
+
+
+class DisplayValue(Base):
+    op: Literal["display-value"]
+    expression: Expression
+    source_unit: Key
+    target_unit: Key
+
+
 class Interface(Record):
     op: Literal["interface"]
     kind: Literal["ht", "ec", "mp.jh", "stationary"]
@@ -331,7 +345,7 @@ class Compute(Write):
 
 
 CadChange = Annotated[Union[Parameters, Component, Rename, Sequence, DeleteFeatures, Reorder, Transfer, Insert, Configure,
-                            NamedSelection, ForgetSelection, Prepare, Interface, Assignment, RemoveInput, Definition], Field(discriminator="op")]
+                            NamedSelection, ForgetSelection, Prepare, Interface, Assignment, RemoveInput, Definition, Wizard], Field(discriminator="op")]
 
 
 class ModelPreview(Base):
@@ -396,7 +410,7 @@ class Upload(Base):
 COMMAND = TypeAdapter(Annotated[Union[History, Snapshot, Read, Describe, Preview, Commit, Undo,
                                       Decide, Submit, Stop, Query, Evaluate, Events, ModelPreview,
                                       ModelCommit, Library, CadEvaluate, Construct, CancelBuild, BuildActivity, Upload,
-                                      Science, SampleFunction, MeshAsset, Compute],
+                                      Science, SampleFunction, MeshAsset, Compute, DisplayValue],
                                 Field(discriminator="op")])
 
 

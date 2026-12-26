@@ -336,7 +336,7 @@ def delete_features(state, model, requested):
 
 def apply(state, model, change, lookup):
     op, ids = change.op, state["ids"]
-    if op in ("prepare", "interface", "assign", "define", "remove-input"):
+    if op in ("wizard", "prepare", "interface", "assign", "define", "remove-input"):
         from . import science
         return science.apply(state, model, change, lookup)
     if op == "component":
@@ -479,6 +479,9 @@ def execute(service, db, cmd, head, state):
         reply = dict(**scope, model_hash=digest(state), **snapshot(state, model))
         CadSnapshot.model_validate(reply)
         return reply
+    if cmd.op == "display-value":
+        from .science import display_value
+        return display_value(cmd)
     if cmd.op == "science":
         from . import science
         return science.inspect(state, model, db)

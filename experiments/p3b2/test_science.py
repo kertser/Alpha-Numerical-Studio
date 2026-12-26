@@ -284,3 +284,33 @@ def test_owner_quantities_and_catalogue(author):
     assert info["materials"]["Copper"]["k"] == "400"
     assert {p["kind"] for p in info["physics"] if p["admitted"]} == {"ht", "ec"}
     assert "sqrt()" in {s["name"] for s in info["symbols"]}
+
+
+@pytest.mark.parametrize("physics", ["heat", "joule"])
+def test_wizard_is_atomic(author, physics):
+    a = author
+    a.edit("component", dimension="3D")
+    a.insert("block")
+    shape = a.build()
+    before = a.base
+    a.edit("wizard", physics=physics, stationary=True, build=shape["build"])
+    assert a.base == before+1
+    view = a.science()
+    assert view["study"] and view["ready"]
+    assert ("mp.jh" in {row["kind"] for row in view["rows"]}) == (physics == "joule")
+    a.call("undo", base=a.base, key=uid())
+    a.refresh()
+    assert not a.science()["ready"]
+
+
+def test_owner_display_units(author):
+    def switch(expr, source, target):
+        return author.call("display-value", base=author.base, expression=expr,
+                           source_unit=source, target_unit=target)["expression"]
+    assert float(switch("310", "K", "degC")) == pytest.approx(36.85)
+    assert switch("depth", "m", "mm") == "depth"
+    assert switch("0.005[m]", "m", "mm") == "0.005[m]"
+    assert switch("0.005", "m", "mm") == "5"
+    assert switch("20", "mV", "V") == "0.02"
+    with pytest.raises(Error, match="dimension"):
+        switch("1", "K", "m")

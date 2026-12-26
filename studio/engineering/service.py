@@ -145,7 +145,7 @@ class Service(Workspace):
                     else:
                         reply = modeling.execute(self, db, cmd, head, state)
                 elif isinstance(cmd, (contracts.ModelPreview, contracts.ModelCommit, contracts.Library, contracts.CadEvaluate, contracts.Upload,
-                                        contracts.MeshAsset, contracts.Compute, contracts.Science, contracts.SampleFunction)):
+                                        contracts.MeshAsset, contracts.Compute, contracts.Science, contracts.SampleFunction, contracts.DisplayValue)):
                     raise Error("unsupported-capability")
                 elif isinstance(cmd, contracts.Submit):
                     reply, launch = jobs.reserve(self.root, db, cmd, state, stack)

@@ -4,7 +4,7 @@ from __future__ import annotations
 from importlib.resources import files
 import re
 
-from studio.core import optical_library, physics
+from studio.core import optical_library, physics, quantity_units
 
 from studio.core import builder, materials, units
 from studio.core.model import node_type
@@ -41,6 +41,15 @@ def declared(text, unit):
         # The native affine preprocessor otherwise applies minus after conversion.
         return format(units.to_si(float(number), affine), ".17g")+"[K]" if number.startswith("-") else text
     return number+"["+unit+"]"
+
+
+def display_value(cmd):
+    require(any(cmd.source_unit in options and cmd.target_unit in options for options in DISPLAY.values()),
+            "dimension")
+    try:
+        return dict(expression=quantity_units.convert_literal(cmd.expression, cmd.source_unit, cmd.target_unit))
+    except (ArithmeticError, ValueError) as exc:
+        raise Error("range") from exc
 
 
 def catalogue():
@@ -224,6 +233,17 @@ def assign(state, model, scope, change, node):
 
 
 def apply(state, model, change, lookup):
+    if change.op == "wizard":
+        require(not model.studies() and not list(builder.physics_nodes(model)), "existing-study-or-physics")
+        prepare(state, model, lookup(change.build))
+        if change.physics == "joule":
+            add_interface(model, "ec")
+        add_interface(model, "ht")
+        if change.physics == "joule":
+            add_interface(model, "mp.jh")
+        if change.stationary:
+            add_interface(model, "stationary")
+        return model.component.child("materials")
     if change.op == "prepare":
         return prepare(state, model, lookup(change.build))
     scope = current(state, model)

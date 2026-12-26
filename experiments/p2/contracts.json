@@ -1494,6 +1494,7 @@
           "compute": "#/$defs/Compute",
           "construct": "#/$defs/Construct",
           "describe": "#/$defs/Describe",
+          "display-value": "#/$defs/DisplayValue",
           "draft": "#/$defs/Preview",
           "evaluate": "#/$defs/Evaluate",
           "events": "#/$defs/Events",
@@ -1595,6 +1596,9 @@
         },
         {
           "$ref": "#/$defs/Compute"
+        },
+        {
+          "$ref": "#/$defs/DisplayValue"
         }
       ],
       "title": "Command"
@@ -2064,6 +2068,58 @@
         "node"
       ],
       "title": "Describe",
+      "type": "object"
+    },
+    "DisplayValue": {
+      "additionalProperties": false,
+      "properties": {
+        "base": {
+          "maximum": 9007199254740991,
+          "minimum": 1,
+          "title": "Base",
+          "type": "integer"
+        },
+        "expression": {
+          "maxLength": 160,
+          "title": "Expression",
+          "type": "string"
+        },
+        "op": {
+          "const": "display-value",
+          "title": "Op",
+          "type": "string"
+        },
+        "project": {
+          "pattern": "^[a-f0-9]{32}$",
+          "title": "Project",
+          "type": "string"
+        },
+        "source_unit": {
+          "pattern": "^[a-zA-Z0-9_.-]{1,64}$",
+          "title": "Source Unit",
+          "type": "string"
+        },
+        "target_unit": {
+          "pattern": "^[a-zA-Z0-9_.-]{1,64}$",
+          "title": "Target Unit",
+          "type": "string"
+        },
+        "version": {
+          "const": 1,
+          "title": "Version",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "version",
+        "project",
+        "base",
+        "op",
+        "expression",
+        "source_unit",
+        "target_unit"
+      ],
+      "title": "DisplayValue",
       "type": "object"
     },
     "Entity": {
@@ -2887,7 +2943,8 @@
               "rename": "#/$defs/Rename",
               "reorder": "#/$defs/Reorder",
               "selection": "#/$defs/NamedSelection",
-              "transfer": "#/$defs/Transfer"
+              "transfer": "#/$defs/Transfer",
+              "wizard": "#/$defs/Wizard"
             },
             "propertyName": "op"
           },
@@ -2939,6 +2996,9 @@
             },
             {
               "$ref": "#/$defs/Definition"
+            },
+            {
+              "$ref": "#/$defs/Wizard"
             }
           ],
           "title": "Change"
@@ -3013,7 +3073,8 @@
               "rename": "#/$defs/Rename",
               "reorder": "#/$defs/Reorder",
               "selection": "#/$defs/NamedSelection",
-              "transfer": "#/$defs/Transfer"
+              "transfer": "#/$defs/Transfer",
+              "wizard": "#/$defs/Wizard"
             },
             "propertyName": "op"
           },
@@ -3065,6 +3126,9 @@
             },
             {
               "$ref": "#/$defs/Definition"
+            },
+            {
+              "$ref": "#/$defs/Wizard"
             }
           ],
           "title": "Change"
@@ -4342,6 +4406,41 @@
         "minimum"
       ],
       "title": "Values",
+      "type": "object"
+    },
+    "Wizard": {
+      "additionalProperties": false,
+      "properties": {
+        "build": {
+          "pattern": "^[a-f0-9]{64}$",
+          "title": "Build",
+          "type": "string"
+        },
+        "op": {
+          "const": "wizard",
+          "title": "Op",
+          "type": "string"
+        },
+        "physics": {
+          "enum": [
+            "heat",
+            "joule"
+          ],
+          "title": "Physics",
+          "type": "string"
+        },
+        "stationary": {
+          "title": "Stationary",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "op",
+        "build",
+        "physics",
+        "stationary"
+      ],
+      "title": "Wizard",
       "type": "object"
     }
   },
