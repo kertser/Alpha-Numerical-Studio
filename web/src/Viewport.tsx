@@ -223,6 +223,7 @@ type Props = {
   client: Client
   layer: Layer
   current: number
+  reviewedPick?: boolean
   selected: number[]
   epoch: { current: number }
   onScene: (m: Manifest) => void
@@ -315,7 +316,7 @@ export function Viewport(props: Props) {
             a.run === p.layer.run &&
             a.revision === p.layer.revision &&
             p.epoch.current === epoch &&
-            p.current === a.revision
+            (p.current === a.revision || p.reviewedPick)
           ) {
             if (token !== undefined) {
               if (p.cad && token === hover.current) setHint(p.cad.hint(ids, intent))
@@ -418,7 +419,7 @@ export function Viewport(props: Props) {
   const values = loaded ? frame?.scalar : undefined
   const palette = values && transfer(values.palette, values.center, values.minimum, values.maximum)
   const [centerText, enterCenter] = useState<string>()
-  const editable = !!loaded && layer.revision === current
+  const editable = !!loaded && (layer.revision === current || !!props.reviewedPick)
   const pickable =
     editable && style.visible && style.mode !== 'Wire' && (style.highlight !== 'curve' || style.edges)
   const ids = props.cad?.ids ?? (scene ? eligible(scene, filter) : [])
@@ -899,12 +900,7 @@ export function Viewport(props: Props) {
           <>
             {props.cad?.overlay}
             {props.cad && frame && style.plane?.guide && (
-              <Guide
-                plane={style.plane}
-                frame={frame}
-                bounds={props.cad.bounds}
-                change={props.cad.offset}
-              />
+              <Guide plane={style.plane} frame={frame} bounds={props.cad.bounds} change={props.cad.offset} />
             )}
             <div className="caption">
               {style.plane && (
@@ -1017,10 +1013,12 @@ export function Viewport(props: Props) {
         )}
       </div>
       <div className="viewfoot">
-        {props.cad && layer.revision !== current && <button onClick={props.geometry}>Rebuild · F8</button>}
+        {props.cad && !props.reviewedPick && layer.revision !== current && (
+          <button onClick={props.geometry}>Rebuild · F8</button>
+        )}
         {layer.run && <button onClick={props.geometry}>Current CAD</button>}
         <span>
-          {(props.cad && layer.revision !== current
+          {(props.cad && !props.reviewedPick && layer.revision !== current
             ? 'Historical view · rebuild to pick current entities'
             : '') ||
             warning ||
@@ -1041,10 +1039,7 @@ export function Viewport(props: Props) {
                       ? 'Window → · Crossing ← · Through all depths'
                       : 'Drag to orbit · Right drag to pan · Wheel to zoom')}
         </span>
-        <button
-          title="Selection inspector and controls"
-          onClick={props.cad?.open ?? (() => showList(!list))}
-        >
+        <button title="Selection inspector and controls" onClick={props.cad?.open ?? (() => showList(!list))}>
           {props.cad?.level ??
             (boxMode ? 'Box · through' : filter === 'contact' ? 'Contact faces' : 'Boundaries')}{' '}
           · {count}

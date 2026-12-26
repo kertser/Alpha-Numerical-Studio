@@ -6,30 +6,59 @@ import { stat } from 'node:fs/promises'
 export async function qualifyScience({ page, profile, edit, shot, click, log, out }) {
   const panel = page.locator('.scientificInputs')
   const action = (name) => panel.getByRole('button', { name, exact: true })
-  const back = async () => {
-    await panel.getByText(/domains? · .* exterior faces/).waitFor()
-    if (await action('Back').count()) await action('Back').click()
+  async function command(group, id, tag) {
+    if (tag) await page.locator('[data-tag="' + tag + '"]').click({ button: 'right' })
+    else await page.locator('.mainCommands').getByText(group, { exact: true }).click()
+    const option = page.locator('.commandMenu [data-command="' + id + '"]')
+    await option.waitFor()
+    return option
   }
   async function input(kind, targets, fields = {}, library) {
-    await back()
-    await panel.locator('[data-input="' + kind + '"]').click()
-    if (library) await panel.getByLabel('Material source').selectOption(library)
-    if (targets) await panel.getByLabel('Native targets').fill(targets)
-    for (const [k, v] of Object.entries(fields))
-      await panel.getByLabel('Value ' + k, { exact: true }).fill(v)
+    const heat = profile === 'heat'
+    const group = kind === 'material' ? 'Materials' : kind.endsWith('size') ? 'Mesh' : 'Physics'
+    const context = kind.startsWith('ht.') ? 'ht' : group === 'Mesh' ? 'mesh1' : undefined
+    await (await command(group, 'input-' + kind, context)).click()
+    if (library) {
+      await panel.getByText(/Browse material library/).click()
+      await panel.getByLabel('Search materials').fill(library)
+      await action(library).click()
+      await action('Use ' + library).click()
+    }
+    if (targets && heat) {
+      const canvas = page.locator('canvas')
+      if (kind === 'ht.temperature') {
+        await click('Camera views')
+        await click(targets === '1' ? '−X' : '+X')
+        await click('Close view controls')
+        await page.waitForFunction(
+          (sign) => {
+            const c = JSON.parse(document.querySelector('canvas').dataset.camera)
+            return sign * (c.position[0] - c.target[0]) > 0 && Math.abs(c.position[1] - c.target[1]) < 1e-7
+          },
+          targets === '1' ? -1 : 1,
+        )
+      }
+      await canvas.click()
+      await page.waitForFunction(
+        (value) => document.querySelector('input[aria-label="Native targets"]')?.value === value,
+        targets,
+      )
+    } else if (targets) await panel.getByLabel('Native targets').fill(targets)
+    for (const [k, v] of Object.entries(fields)) await panel.getByLabel('Value ' + k, { exact: true }).fill(v)
     await edit('Apply input')
     console.log('input', kind, targets)
   }
-  await click('Science')
+  await (await command('Physics', 'physics')).click()
   await edit('Use final geometry')
   for (const kind of profile === 'heat' ? ['ht'] : ['ec', 'ht', 'mp.jh']) {
-    await back()
-    const button = panel.locator('[data-interface="' + kind + '"]')
-    await edit((await button.innerText()).trim())
+    await panel.getByText(/domains? · .* exterior faces/).waitFor()
+    await (await command('Physics', 'physics')).click()
+    const button = panel.locator('[data-command="add-' + kind + '"]')
+    await edit(await button.getAttribute('aria-label'))
   }
   if (profile === 'heat') {
     await input('material', '1', { k: '10[W/(m*K)]', rho: '1000[kg/m^3]', Cp: '800[J/(kg*K)]' })
-    await input('ht.temperature', '1', { T0: '310[K]' })
+    await input('ht.temperature', '1', { T0: '310' })
     await input('ht.temperature', '6', { T0: '290[K]' })
     await input('mesh.size', null, { hmax: '5[mm]', hmin: '2.5[mm]' })
   } else {
@@ -43,9 +72,8 @@ export async function qualifyScience({ page, profile, edit, shot, click, log, ou
     })
     await input('mesh.size', null, { hmax: 'mh', hmin: 'mh-mh/3' })
   }
-  await back()
   await shot('assignments')
-  await action('Study').click()
+  await page.locator('[data-tag=mesh1]').click()
   await action('Generate mesh').click()
   await action('Inspect mesh').waitFor({ timeout: 120000 })
   await action('Inspect mesh').click()
@@ -57,8 +85,8 @@ export async function qualifyScience({ page, profile, edit, shot, click, log, ou
   assert.match(file.suggestedFilename(), /^[0-9a-f]{32}-[0-9a-f]{64}[.]npz$/)
   log.meshBytes = (await stat(await publishDownload(file, out))).size
   assert.ok(log.meshBytes > 0)
+  await (await command('Study', 'preflight')).click()
   await edit('Create stationary study')
-  await action('Study').click()
   await action('Solve').click()
   await action('View temperature').waitFor({ timeout: 600000 })
   await action('View temperature').click()
@@ -98,7 +126,8 @@ export async function qualifyHistory({ page, tree, params, build, edit, shot, cl
     await edit('Apply changes')
   }
   await build(true)
-  await click('Science')
+  await page.locator('.mainCommands').getByText('Physics', { exact: true }).click()
+  await page.locator('.commandMenu [data-command="physics"]').click()
   await edit('Use final geometry')
   await panel.getByText(/domains? · .* exterior faces/).waitFor()
   await shot('review')
@@ -115,10 +144,10 @@ export async function qualifyHistory({ page, tree, params, build, edit, shot, cl
     await panel.getByLabel('Native targets').fill(ids)
     await edit('Apply input')
   }
-  await action('Study').click()
+  await page.locator('[data-tag=mesh1]').click()
   await action('Generate mesh').click()
   await action('Inspect mesh').waitFor({ timeout: 120000 })
-  await action('Solve').click()
+  await page.locator('.menu [data-command=solve]').click()
   const select = panel.getByLabel('Attempt', { exact: true })
   await panel
     .getByText(/volume mean/)

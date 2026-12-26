@@ -1,5 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
-import { ArrowLeft, Boxes, Grid3X3, Play, Square, SquareFunction, Thermometer, Zap } from 'lucide-react'
+
+import { Expression, type SymbolRow } from './Expressions'
+import { literal } from './completion'
+import { ActionButton, type Action } from './CadCommands'
 import type {
   Assignment,
   CadBuild,
@@ -16,8 +19,8 @@ import { initialStyle, Viewport } from './Viewport'
 type Spec = {
   kind: Assignment['kind']
   title: string
-  level?: string
-  fields: { key: string; label: string; unit: string; initial: string }[]
+  level?: 'domain' | 'boundary'
+  fields: { key: string; label: string; unit: string; initial: string; units: string[]; dimension: string }[]
 }
 type Input = {
   node: string
@@ -33,7 +36,26 @@ type Input = {
   fields: Record<string, string>
   evaluated?: Record<string, unknown>
 }
-type Info = {
+export type Info = {
+  symbols: SymbolRow[]
+  required: string[]
+  catalogue: {
+    name: string
+    category: string
+    note: string
+    properties: Record<string, string>
+    optical?: string
+    wavelength?: number[]
+    assignable: boolean
+  }[]
+  physics: {
+    kind: string
+    category: string
+    title: string
+    dimensions: string[]
+    description: string
+    admitted: boolean
+  }[]
   ready: boolean
   topology: string
   runs: Row[]
@@ -53,7 +75,7 @@ type Info = {
   rows: Input[]
   capabilities: unknown
 }
-type Job = {
+export type Job = {
   run: string
   revision: number
   status: string
@@ -79,15 +101,100 @@ type Props = {
   scene?: CadBuild
   locked: boolean
   commit: (c: Change) => Promise<void>
-  close: () => void
+  info: Info
+  context: Context
+  parameters: SymbolRow[]
+  actions: Action[]
+  navigate: (id: string) => void
+  pick: (level: 'domain' | 'boundary', ids: number[]) => void
+  reviewed: boolean
+  prior?: Job
+  compare: (job: Job) => void
+  run: string
+  select: (run: string) => void
+  dirty: (value: boolean) => void
   show: (layer?: Layer) => void
   level: string
   picked: number[]
-  focus: string
   format: (n: number) => string
   build: () => void
 }
-const uid = () => crypto.randomUUID().replaceAll('-', '')
+export type Context = { area: string; input?: string; family?: string; node?: string }
+export function areaOf(kind: string) {
+  if (/^(materials?)(\.|$)/.test(kind)) return 'Materials'
+  if (/^(physics|ec|ht|mp|multiphysics)(\.|$)/.test(kind)) return 'Physics'
+  if (/^(mesh|local)(\.|$)/.test(kind)) return 'Mesh'
+  if (/^(studies|study|solver)(\.|$)/.test(kind)) return 'Study'
+  if (/^(results?|dataset|plot)(\.|$)/.test(kind)) return 'Results'
+  if (/^(variables|definitions|global|globaldefs|func)(\.|$)/.test(kind)) return 'Definitions'
+  return ''
+}
+function Browser({ info, choose }: { info: Info; choose: (name: string) => void }) {
+  const [q, search] = useState('')
+  const [only, restrict] = useState(false)
+  const [item, inspect] = useState<Info['catalogue'][number]>()
+  const list = info.catalogue.filter(
+    (m) =>
+      (!only || m.assignable) &&
+      [m.name, m.category, m.note, ...Object.keys(m.properties), m.optical ? 'optics' : '']
+        .join(' ')
+        .toLowerCase()
+        .includes(q.toLowerCase()),
+  )
+  return (
+    <details className="library">
+      <summary>Browse material library · {info.catalogue.length} cards</summary>
+      <input
+        type="search"
+        placeholder="Grade, family or property"
+        aria-label="Search materials"
+        value={q}
+        onChange={(e) => search(e.target.value)}
+      />
+      <label>
+        <input type="checkbox" checked={only} onChange={(e) => restrict(e.target.checked)} /> Reviewed solids
+        only
+      </label>
+      <div className="cards">
+        {[...new Set(list.map((m) => m.category))].sort().map((group) => (
+          <details key={group} open={!!q}>
+            <summary>{group}</summary>
+            {list
+              .filter((m) => m.category === group)
+              .map((m) => (
+                <button key={m.name} onClick={() => inspect(m)} aria-pressed={item === m}>
+                  {m.name}
+                </button>
+              ))}
+          </details>
+        ))}
+      </div>
+      {!list.length && <p>No matching cards</p>}
+      {item && (
+        <section>
+          <b>{item.name}</b>
+          <p>Studio built-in · {item.note}</p>
+          {Object.entries(item.properties).map(([k, v]) => (
+            <div className="inputRow" key={k}>
+              {k}
+              <span>{v}</span>
+            </div>
+          ))}
+          {item.optical && (
+            <p>
+              {item.optical} {item.wavelength?.join('–')} nm
+            </p>
+          )}
+          {item.assignable ? (
+            <button onClick={() => choose(item.name)}>Use {item.name}</button>
+          ) : (
+            <p>Reference only · outside stationary solid admission</p>
+          )}
+        </section>
+      )}
+    </details>
+  )
+}
 const active = (state: string) => ['running', 'queued', 'stopping', 'unknown'].includes(state)
 
 export function Science({
@@ -97,18 +204,31 @@ export function Science({
   locked,
   commit,
   show,
-  close,
+  info,
+  context,
+  parameters,
+  actions,
+  navigate,
+  pick,
+  reviewed,
+  prior,
+  compare,
+  run,
+  select,
+  dirty,
   level,
   picked,
-  focus,
   format,
   build,
 }: Props) {
-  const [info, update] = useState<Info>()
+  const [converting, convert] = useState(false)
+  const [preset, setup] = useState<'heat' | 'joule'>('heat')
+  const [study, stationary] = useState(true)
+  const [display, units] = useState<Record<string, string>>({})
   const [error, fail] = useState('')
-  const [busy, pending] = useState(false)
+
   const [job, setJob] = useState<Job>()
-  const [run, select] = useState('')
+
   const [form, edit] = useState<{ spec: Spec; node?: string }>()
   const [inputs, type] = useState<Record<string, string>>({})
   const [lib, source] = useState('')
@@ -118,10 +238,31 @@ export function Science({
   const [table, rows] = useState('')
   const [plot, draw] = useState<Plot>()
   const [range, bounds] = useState(['0', '1'])
-  const [prior, compare] = useState<Job>()
-  const [refresh, reload] = useState(0)
-  const [tab, open] = useState('Model')
+  const area = context.area
+  const saved = info.rows?.find((r) => r.node === context.node)
   const live = scene?.final && scene.revision === base
+  const relevant = (kind: string) =>
+    areaOf(kind) === area &&
+    (!context.family || kind.startsWith(context.family + '.') || kind === 'physics.' + context.family)
+  const visibleActions = actions.filter(
+    (a) => a.group === area && (!context.family || !a.id.startsWith('input-') || relevant(a.id.slice(6))),
+  )
+  const symbols = [...parameters, ...info.symbols]
+  const local = (info.rows || [])
+    .filter((r) => r.kind === 'variables')
+    .map((r) => ({
+      name: r.label,
+      descr: 'Component variable',
+      unit: String(r.evaluated?.unit),
+      si: Number(r.evaluated?.si),
+    }))
+  function applyLibrary(value: string) {
+    if (Object.values(inputs).some(Boolean) && !window.confirm('Replace current material overrides?')) return
+    dirty(true)
+    source(value)
+    type({})
+    units({})
+  }
   function issue(e: unknown) {
     fail(explain(e))
   }
@@ -132,8 +273,9 @@ export function Science({
     source(row?.source?.library || '')
     const bound = row?.assignment?.named
     name(bound && info?.named[bound]?.numbers.join(',') === row?.selection?.entities.join(',') ? bound : '')
-    write(row?.selection?.entities.join(', ') || '')
-    open('Model')
+    const ids = row?.selection?.entities ?? (reviewed && spec.level === level ? picked : [])
+    write(ids.join(', '))
+    if (spec.level && reviewed) pick(spec.level, ids)
     fail('')
   }
   function definition(row?: Input) {
@@ -147,31 +289,43 @@ export function Science({
     })
     rows((row?.evaluated?.table as Definition['table'])?.map((p) => [p.x, p.y].join(', ')).join('\n') || '')
     draw(undefined)
-    open('Model')
+
     fail('')
   }
   useEffect(() => {
-    let live = true
-    client
-      .query<Info>({ op: 'science', base })
-      .then((v) => {
-        if (!live) return
-        update(v)
-        if (!run && v.runs[0]) select(v.runs[0].run)
-        if (!v.ready) return
-        const row = v.rows.find((r) => r.node === focus)
-        if (row && !refresh) {
-          const spec = v.assignments.find((s) => s.kind === row.kind)
-          if (spec) start(spec, row)
-          if (row.kind.startsWith('func.') || row.kind === 'variables') definition(row)
-        }
-      })
-      .catch(issue)
-    return () => {
-      live = false
+    if (!info.ready || area === 'Model Wizard') return
+    const spec = info.assignments.find((s) => s.kind === (context.input || saved?.kind))
+    if (spec) start(spec, saved)
+    else if (context.input === 'define' || saved?.kind.startsWith('func.') || saved?.kind === 'variables')
+      definition(saved)
+  }, [])
+  const lastPick = useRef(picked)
+  const previousBuild = useRef(scene?.build)
+  useEffect(() => {
+    if (!reviewed || !form?.spec.level || previousBuild.current === scene?.build) return
+    previousBuild.current = scene?.build
+    lastPick.current = picked
+    const allowed = form.spec.level === 'domain' ? info.domains : info.exterior
+    try {
+      pick(form.spec.level, named ? info.named[named].numbers : numbers ? parseIds(numbers, allowed) : [])
+    } catch (e) {
+      issue(e)
     }
-  }, [base, focus, refresh])
-  const running = info?.runs.find((r) => active(r.status))
+  }, [reviewed, scene?.build])
+  useEffect(() => {
+    if (lastPick.current === picked) return
+    lastPick.current = picked
+    if (!reviewed || form?.spec.level !== level || named) return
+    if (level === 'boundary' && picked.some((i) => !info.exterior.includes(i))) {
+      fail('Only exterior faces can receive this condition.')
+      return
+    }
+    if (numbers !== picked.join(', ')) {
+      write(picked.join(', '))
+      dirty(true)
+    }
+  }, [picked])
+  const running = info.runs.find((r) => active(r.status))
   useEffect(() => {
     if (!run) return
     let live = true,
@@ -182,7 +336,6 @@ export function Science({
         if (!live) return
         setJob(j)
         if (active(j.status)) timer = window.setTimeout(poll, 850)
-        else if (running?.run === run || !info?.runs.some((r) => r.run === run)) reload((v) => v + 1)
       } catch (e) {
         if (live) issue(e)
       }
@@ -192,29 +345,7 @@ export function Science({
       live = false
       clearTimeout(timer)
     }
-  }, [run, refresh])
-  async function submit(op: 'compute' | 'generate-mesh' | 'stop') {
-    if (!info || busy) return
-    pending(true)
-    fail('')
-    try {
-      const key = uid()
-      const result = await client.query<{ run: string }>(
-        op === 'stop'
-          ? { op, run, key }
-          : op === 'compute'
-            ? { op, base, key, study: info.study!, mesh: info.mesh! }
-            : { op, base, key, component: info.component },
-      )
-      select(result.run)
-      reload((v) => v + 1)
-      open('Study')
-    } catch (e) {
-      issue(e)
-    } finally {
-      pending(false)
-    }
-  }
+  }, [run, running?.run])
   function save() {
     if (!info) return
     fail('')
@@ -225,7 +356,14 @@ export function Science({
           spec.level && !named
             ? parseIds(numbers, spec.level === 'domain' ? info.domains : info.exterior)
             : []
-        const fields = Object.fromEntries(Object.entries(inputs).filter(([, v]) => v.trim()))
+        const fields = Object.fromEntries(
+          Object.entries(inputs)
+            .filter(([, v]) => v.trim())
+            .map(([k, v]) => [
+              k,
+              display[k] && literal.test(v.trim()) ? v.trim() + '[' + display[k] + ']' : v,
+            ]),
+        )
         void commit({
           op: 'assign',
           kind: spec.kind,
@@ -256,6 +394,12 @@ export function Science({
   }
   const spec = form?.spec
   const row = info?.rows?.find((r) => r.node === (form?.node || def?.node))
+  const incompatiblePick =
+    reviewed &&
+    !named &&
+    spec?.level === 'boundary' &&
+    level === 'boundary' &&
+    picked.some((i) => !info.exterior.includes(i))
   const result = job?.run === run ? job.result : undefined
   const layer = (worst?: number) => {
     if (!result || !job) return
@@ -271,33 +415,95 @@ export function Science({
   return (
     <div className="cadForm scientificInputs">
       <div className="cadTitle">
-        <strong>Scientific model</strong>
-        <button title="Geometry properties" onClick={close}>
-          <ArrowLeft /> CAD
-        </button>
+        <strong>{saved?.label || area}</strong>
+        <small>r{base}</small>
       </div>
-      <div className="pad">
-        <div className="row">
-          {['Model', 'Study'].map((k) => (
-            <button key={k} disabled={!info} aria-pressed={tab === k} onClick={() => open(k)}>
-              {k}
-            </button>
-          ))}
-          <button
-            onClick={() => {
-              reload((n) => n + 1)
-              fail('')
-            }}
-          >
-            Refresh
-          </button>
-        </div>
+      <div
+        className="pad"
+        onChangeCapture={(e) => {
+          if ((form || def) && !(e.target as HTMLElement).closest('.library')) dirty(true)
+        }}
+      >
+        {area === 'Project' && (
+          <>
+            <p>{client.prefs.forwarded ? 'Remote via SSH' : 'Local'} · cad-v1</p>
+            <pre>{client.project}</pre>
+            <p>Committed revision {base}. Apply saves a revision. Drafts stay in this session.</p>
+            <p>
+              {running ? 'Active attempt ' + running.run : 'No active attempt'} · {info.runs.length} attempts
+            </p>
+            <ActionButton action={actions.find((a) => a.id === 'history')!} />
+          </>
+        )}
+        {area === 'Model Wizard' && (
+          <>
+            <h3>Stationary solid model</h3>
+            <p>
+              Start with one Cartesian 3D component. Build its geometry and review the domain and face
+              inventory before creating physical interfaces.
+            </p>
+            <label className="cadField">
+              Physics
+              <select
+                aria-label="Physics route"
+                value={preset}
+                onChange={(e) => setup(e.target.value as 'heat' | 'joule')}
+              >
+                <option value="heat">Heat Transfer in Solids</option>
+                <option value="joule">Electric Currents + Heat Transfer</option>
+              </select>
+            </label>
+            <label>
+              <input type="checkbox" checked={study} onChange={(e) => stationary(e.target.checked)} /> Include
+              stationary study
+            </label>
+            <p>
+              Review · {preset === 'joule' ? 'Currents, heat and Joule heating coupling' : 'Heat conduction'}
+              {study ? ' · Stationary Elmer' : ''}. Materials, constraints and mesh remain to be assigned.
+            </p>
+            {live ? (
+              <button
+                className="primary"
+                disabled={locked}
+                onClick={() =>
+                  commit({ op: 'wizard', physics: preset, stationary: study, build: scene.build })
+                }
+              >
+                Create model settings
+              </button>
+            ) : (
+              <button disabled={locked} onClick={build}>
+                Build final geometry
+              </button>
+            )}
+          </>
+        )}
+        {area === 'Physics' && (
+          <details open={!info.ready}>
+            <summary>Physics catalogue · native registry</summary>
+            {info.physics.map((p) => (
+              <details key={p.kind}>
+                <summary>
+                  {p.category} · {p.title}
+                </summary>
+                <p>
+                  {p.admitted
+                    ? 'Stationary solid route · ' +
+                      (p.kind === 'ec' ? 'requires coupled Joule heating' : 'conduction or Joule heating')
+                    : 'Native only · no unified authoring admission'}{' '}
+                  · {p.dimensions.join(', ')}
+                </p>
+                <p>{p.description}</p>
+              </details>
+            ))}
+          </details>
+        )}
         {error && (
           <p className="warning" role="alert">
             {error}
           </p>
         )}
-        {!info?.ready && info && (
+        {!info.ready && area !== 'Project' && area !== 'Model Wizard' && area !== 'Results' && (
           <>
             <p>{info.diagnostics.join(' · ')}</p>
             <p>
@@ -319,13 +525,13 @@ export function Science({
             )}
           </>
         )}
-        {info?.ready && tab === 'Model' && (
+        {info.ready && !['Study', 'Results', 'Model Wizard', 'Project'].includes(area) && (
           <>
             <small>
               {info.domains.length} {info.domains.length === 1 ? 'domain' : 'domains'} ·{' '}
               {info.exterior.length} exterior faces · r{base}
             </small>
-            {live && !form && !def && (
+            {live && !form && !def && scene.build !== info.build && (
               <button disabled={locked} onClick={() => commit({ op: 'prepare', build: scene.build })}>
                 Review latest geometry and sets
               </button>
@@ -333,6 +539,7 @@ export function Science({
             {form || def ? (
               <>
                 <h3>{spec?.title || 'Definition'}</h3>
+                {spec?.kind.endsWith('.init') && <p>All domains · stationary initial guess</p>}
                 {spec && (
                   <>
                     {spec.kind === 'material' && (
@@ -342,10 +549,7 @@ export function Science({
                           <select
                             aria-label="Material source"
                             value={lib}
-                            onChange={(e) => {
-                              source(e.target.value)
-                              type({})
-                            }}
+                            onChange={(e) => applyLibrary(e.target.value)}
                           >
                             <option value="">Custom solid</option>
                             {Object.keys(info.materials).map((k) => (
@@ -353,7 +557,10 @@ export function Science({
                             ))}
                           </select>
                         </label>
-                        {lib && <small>Library values appear in grey. Enter a quantity to override.</small>}
+                        <Browser info={info} choose={applyLibrary} />
+                        <small>
+                          Required · {info.required.join(', ')}. Enter a value to override a snapshot.
+                        </small>
                       </>
                     )}
                     {spec.level && (
@@ -363,7 +570,13 @@ export function Science({
                           <select
                             aria-label="Assignment source"
                             value={named}
-                            onChange={(e) => name(e.target.value)}
+                            onChange={(e) => {
+                              const key = e.target.value
+                              name(key)
+                              const ids = info.named[key]?.numbers || []
+                              write(ids.join(', '))
+                              if (reviewed) pick(spec.level!, ids)
+                            }}
                           >
                             <option value="">Explicit IDs</option>
                             {Object.entries(info.named)
@@ -386,38 +599,128 @@ export function Science({
                         {!named && (
                           <div className="row">
                             <button
-                              onClick={() =>
-                                write((spec.level === 'domain' ? info.domains : info.exterior).join(', '))
-                              }
+                              onClick={() => {
+                                const ids = spec.level === 'domain' ? info.domains : info.exterior
+                                write(ids.join(', '))
+                                dirty(true)
+                                if (reviewed) pick(spec.level!, ids)
+                              }}
                             >
                               All {spec.level === 'domain' ? 'domains' : 'exterior'}
                             </button>
-                            {level === spec.level &&
-                              picked.length > 0 &&
-                              live &&
-                              scene.topology === info.topology && (
-                                <button onClick={() => write(picked.join(', '))}>Use picked IDs</button>
-                              )}
+                            {reviewed ? (
+                              <>
+                                <button onClick={() => pick(spec.level!, [])}>Clear</button>
+                                <button
+                                  onClick={() =>
+                                    pick(
+                                      spec.level!,
+                                      picked.filter(() => level === spec.level),
+                                    )
+                                  }
+                                >
+                                  Pick {spec.level}
+                                </button>
+                                <small>
+                                  {level === spec.level ? picked.length : 0} highlighted · Ctrl toggles, Shift
+                                  adds
+                                </small>
+                              </>
+                            ) : (
+                              <button disabled={locked} onClick={build}>
+                                Build for picking
+                              </button>
+                            )}
                           </div>
                         )}
+                        <small>Applied · {row?.selection?.entities.join(', ') || 'none'} · draft above</small>
+                        {reviewed &&
+                          level === spec.level &&
+                          picked.length > 0 &&
+                          info.rows
+                            .filter((r) =>
+                              (
+                                r.effective ||
+                                (r.assignment &&
+                                (r.kind === 'material' || r.kind === 'local.size' ? 'domain' : 'boundary') ===
+                                  level
+                                  ? r.selection?.entities
+                                  : [])
+                              )?.some((i) => picked.includes(i)),
+                            )
+                            .map((r) => (
+                              <p key={r.node}>
+                                {r.effective ? 'Default' : 'Explicit'} · {r.label} ·{' '}
+                                {(r.effective || r.selection?.entities || [])
+                                  .filter((i) => picked.includes(i))
+                                  .join(', ')}
+                              </p>
+                            ))}
                         {row?.review && (
                           <p className="warning">Review previous IDs {row.review.entities.join(', ')}</p>
                         )}
                       </>
                     )}
-                    {spec.fields.map((p) => (
-                      <label key={p.key} className="cadField">
-                        <span>
-                          {p.label} <small>{p.unit}</small>
-                        </span>
-                        <input
-                          aria-label={'Value ' + p.key}
-                          value={inputs[p.key] || ''}
-                          placeholder={info.materials[lib]?.[p.key] || p.initial}
-                          onChange={(e) => type({ ...inputs, [p.key]: e.target.value })}
-                        />
-                      </label>
-                    ))}
+                    <fieldset className="scienceFields" disabled={converting}>
+                      {spec.fields.map((p) => (
+                        <div key={p.key} className="cadField">
+                          <label htmlFor={'input-' + p.key}>
+                            {p.label} {!p.units.length && <small>{p.unit}</small>}
+                          </label>
+                          <Expression
+                            id={'input-' + p.key}
+                            label={'Value ' + p.key}
+                            value={inputs[p.key] || ''}
+                            symbols={spec.kind.endsWith('size') ? symbols : [...symbols, ...local]}
+                            expected={p.dimension}
+                            change={(v) => {
+                              dirty(true)
+                              type({ ...inputs, [p.key]: v })
+                            }}
+                          />
+                          {!!p.units.length && (
+                            <select
+                              aria-label={'Unit ' + p.key}
+                              value={display[p.key] || p.unit}
+                              onChange={async (e) => {
+                                const target_unit = e.target.value
+                                convert(true)
+                                try {
+                                  const result = await client.query<{ expression: string }>({
+                                    op: 'display-value',
+                                    base,
+                                    source_unit: display[p.key] || p.unit,
+                                    target_unit,
+                                    expression: inputs[p.key] || '',
+                                  })
+                                  type((old) => ({ ...old, [p.key]: result.expression }))
+                                  units((old) => ({ ...old, [p.key]: target_unit }))
+                                } catch (e) {
+                                  issue(e)
+                                } finally {
+                                  convert(false)
+                                }
+                              }}
+                            >
+                              {p.units.map((u) => (
+                                <option key={u}>{u}</option>
+                              ))}
+                            </select>
+                          )}
+                          {spec.kind === 'material' && (
+                            <small>
+                              {info.materials[lib]?.[p.key]
+                                ? 'Snapshot · ' + info.materials[lib][p.key] + ' ' + p.unit
+                                : info.required.includes(p.key)
+                                  ? inputs[p.key]
+                                    ? 'Required'
+                                    : 'Missing · required'
+                                  : 'Optional'}
+                            </small>
+                          )}
+                        </div>
+                      ))}
+                    </fieldset>
                   </>
                 )}
                 {def && (
@@ -448,9 +751,19 @@ export function Science({
                     ) : (
                       <label className="cadField">
                         Expression
-                        <input
-                          value={def.expression}
-                          onChange={(e) => define({ ...def, expression: e.target.value })}
+                        <Expression
+                          id="definition"
+                          label="Expression"
+                          value={def.expression || ''}
+                          symbols={
+                            def.kind === 'func.analytic'
+                              ? [{ name: 'x', descr: 'Argument' }, ...symbols]
+                              : symbols
+                          }
+                          change={(expression) => {
+                            dirty(true)
+                            define({ ...def, expression })
+                          }}
                         />
                       </label>
                     )}
@@ -490,23 +803,15 @@ export function Science({
                   </>
                 )}
                 <div className="row">
-                  <button disabled={locked} className="primary" onClick={save}>
+                  <button
+                    disabled={locked || converting || incompatiblePick}
+                    className="primary"
+                    onClick={save}
+                  >
                     Apply input
                   </button>
-                  <button
-                    onClick={() => {
-                      edit(undefined)
-                      define(undefined)
-                      fail('')
-                    }}
-                  >
-                    Back
-                  </button>
                   {row?.removable && (
-                    <button
-                      disabled={locked}
-                      onClick={() => commit({ op: 'remove-input', node: row.node })}
-                    >
+                    <button disabled={locked} onClick={() => commit({ op: 'remove-input', node: row.node })}>
                       Remove
                     </button>
                   )}
@@ -521,139 +826,114 @@ export function Science({
             ) : (
               <>
                 <div className="cadPalette">
-                  {info.interfaces.map((i) => (
-                    <button
-                      disabled={locked}
-                      key={i.kind}
-                      data-interface={i.kind}
-                      onClick={() => commit({ op: 'interface', kind: i.kind })}
-                    >
-                      {i.kind === 'ec' ? <Zap /> : i.kind === 'stationary' ? <Play /> : <Thermometer />}
-                      {i.title}
-                    </button>
-                  ))}
-                  {info.assignments.map((s) => (
-                    <button key={s.kind} data-input={s.kind} onClick={() => start(s)}>
-                      {s.kind === 'material' ? (
-                        <Boxes />
-                      ) : s.kind.startsWith('ec') ? (
-                        <Zap />
-                      ) : s.kind.endsWith('size') ? (
-                        <Grid3X3 />
-                      ) : (
-                        <Thermometer />
-                      )}
-                      {s.title}
-                    </button>
-                  ))}
-                  <button onClick={() => definition()}>
-                    <SquareFunction />
-                    Definition
-                  </button>
+                  {visibleActions
+                    .filter((a) => a.id.startsWith('input-') || a.id.startsWith('add-'))
+                    .map((a) => (
+                      <ActionButton action={a} key={a.id} />
+                    ))}
                 </div>
-                <h4>Assignments and defaults</h4>
-                {info.rows.map((r) => {
-                  const s = info.assignments.find((s) => s.kind === r.kind)
-                  const d = r.kind.startsWith('func.') || r.kind === 'variables'
-                  const text = (
-                    <>
-                      <span>
-                        {r.label}
-                        {r.source?.overrides.length && r.source.library ? (
-                          <small> · overrides {r.source.overrides.join(', ')}</small>
-                        ) : null}
-                      </span>
-                      <small>
-                        {r.review
-                          ? 'Reassign'
-                          : r.effective
-                            ? r.effective.length
-                              ? 'Default · ' + r.effective.length + ' exterior'
-                              : 'Overridden'
-                            : r.default
-                              ? 'Default'
-                              : r.selection?.all
-                                ? 'All domains'
-                                : r.selection?.entities.join(', ')}
-                      </small>
-                    </>
-                  )
-                  return s || d ? (
-                    <button
-                      key={r.node}
-                      className="inputRow"
-                      onClick={() => (s ? start(s, r) : definition(r))}
-                    >
-                      {text}
-                    </button>
-                  ) : (
-                    <div key={r.node} className="inputRow">
-                      {text}
-                      {r.removable && (
-                        <button
-                          disabled={locked}
-                          onClick={() => commit({ op: 'remove-input', node: r.node })}
-                        >
-                          Remove
-                        </button>
-                      )}
-                    </div>
-                  )
-                })}
+
+                {info.rows
+                  .filter((r) => relevant(r.kind))
+                  .map((r) => {
+                    const s = info.assignments.find((s) => s.kind === r.kind)
+                    const d = r.kind.startsWith('func.') || r.kind === 'variables'
+                    const text = (
+                      <>
+                        <span>
+                          {r.label}
+                          {r.source?.overrides.length && r.source.library ? (
+                            <small> · overrides {r.source.overrides.join(', ')}</small>
+                          ) : null}
+                        </span>
+                        <small>
+                          {r.review
+                            ? 'Reassign'
+                            : r.effective
+                              ? r.effective.length
+                                ? 'Default · ' + r.effective.length + ' exterior'
+                                : 'Overridden'
+                              : r.default
+                                ? 'Default'
+                                : r.selection?.all
+                                  ? 'All domains'
+                                  : r.selection?.entities.join(', ')}
+                        </small>
+                      </>
+                    )
+                    return s || d ? (
+                      <button key={r.node} className="inputRow" onClick={() => navigate(r.node)}>
+                        {text}
+                      </button>
+                    ) : (
+                      <div key={r.node} className="inputRow">
+                        {text}
+                        {r.removable && (
+                          <button
+                            disabled={locked}
+                            onClick={() => commit({ op: 'remove-input', node: r.node })}
+                          >
+                            Remove
+                          </button>
+                        )}
+                      </div>
+                    )
+                  })}
               </>
             )}
           </>
         )}
-        {info && tab === 'Study' && (
+        {(['Study', 'Results'].includes(area) || (area === 'Mesh' && !form)) && (
           <>
-            {info.ready && (
+            {info.ready && area !== 'Results' && (
               <>
-                <h3>Gmsh · quadratic tetrahedra</h3>
+                <h3>{area === 'Mesh' ? 'Gmsh · quadratic tetrahedra' : 'Stationary · Elmer'}</h3>
                 <p>
                   {info.mesh_issue ||
                     (info.mesh
                       ? 'Compatible mesh ' + info.mesh.slice(0, 8)
-                      : 'Generate a computational mesh')}
+                      : 'No matching mesh · check geometry and size')}
                 </p>
-                <button
-                  disabled={busy || !!running || !!info.mesh_issue || locked}
-                  onClick={() => submit('generate-mesh')}
-                >
-                  <Grid3X3 />
-                  Generate mesh
-                </button>
-                <h3>Stationary · Elmer</h3>
-                {info.solver ? (
-                  <small title={info.solver.binary}>
-                    {info.solver.profile} · serial · {info.solver.openmp_threads} threads
-                  </small>
-                ) : (
-                  <p>Solver unavailable</p>
+                {area === 'Study' && (
+                  <>
+                    <small>
+                      {info.solver
+                        ? info.solver.profile + ' · serial · ' + info.solver.openmp_threads + ' threads'
+                        : 'Solver unavailable'}
+                    </small>
+                    <h4>Preflight</h4>
+                    {info.diagnostics.map((v, i) => {
+                      const target = info.rows.find((r) => r.review && v.includes(r.label))
+                      const action = actions.find(
+                        (a) =>
+                          a.id ===
+                          (v.startsWith('Domain')
+                            ? 'library'
+                            : v.includes('stationary')
+                              ? 'add-stationary'
+                              : 'physics'),
+                      )
+                      return (
+                        <p className="warning" key={i}>
+                          {v}{' '}
+                          {target ? (
+                            <button onClick={() => navigate(target.node)}>Review {target.label}</button>
+                          ) : (
+                            action && <ActionButton action={action} />
+                          )}
+                        </p>
+                      )
+                    })}
+                    {!info.mesh && <ActionButton action={actions.find((a) => a.id === 'mesh')!} />}
+                    {!info.diagnostics.length && info.mesh && info.solver && <p>Ready for submission</p>}
+                  </>
                 )}
-                {info.diagnostics.map((v, i) => (
-                  <p className="warning" key={i}>
-                    {v}
-                  </p>
-                ))}
                 <div className="row">
-                  {!info.study && (
-                    <button
-                      disabled={locked}
-                      onClick={() => commit({ op: 'interface', kind: 'stationary' })}
-                    >
-                      Create stationary study
-                    </button>
-                  )}
-                  <button
-                    className="primary"
-                    disabled={
-                      busy || !!running || locked || !info.mesh || !info.solver || !!info.diagnostics.length
-                    }
-                    onClick={() => submit('compute')}
-                  >
-                    <Play />
-                    Solve
-                  </button>
+                  {visibleActions
+                    .filter((a) => ['generate', 'solve', 'add-stationary'].includes(a.id))
+                    .map((a) => (
+                      <ActionButton key={a.id} action={a} />
+                    ))}
                 </div>
               </>
             )}
@@ -681,12 +961,7 @@ export function Science({
                   {job.status} {active(job.status) && job.progress?.phase}{' '}
                   {active(job.status) && job.progress?.iteration}
                 </p>
-                {active(job.status) && (
-                  <button disabled={busy || job.status === 'stopping'} onClick={() => submit('stop')}>
-                    <Square />
-                    Request stop
-                  </button>
-                )}
+                {active(job.status) && <ActionButton action={actions.find((a) => a.id === 'stop')!} />}
                 {job.failure != null && <pre>{JSON.stringify(job.failure, null, 2)}</pre>}
                 {result && (
                   <>

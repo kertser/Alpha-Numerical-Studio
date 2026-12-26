@@ -1,5 +1,18 @@
 import { useEffect, useRef, useState } from 'react'
 import {
+  Flame,
+  ThermometerSnowflake,
+  Shield,
+  Gauge,
+  Plug,
+  Earth,
+  SlidersHorizontal,
+  ScanLine,
+  Cable,
+  Cuboid,
+  ChartLine,
+  Settings,
+  Network,
   Eye,
   EyeOff,
   GripVertical,
@@ -46,17 +59,35 @@ import type { CadNode, CadKind } from '../../experiments/p2/contracts'
 
 const art: Record<string, LucideIcon> = {
   ...cadIcons,
+  'ht.temperature': ThermometerSnowflake,
+  'ht.heatflux': Flame,
+  'ht.insulation': Shield,
+  'ht.init': Clock3,
+  'ht.solid': Cuboid,
+  'ec.init': Gauge,
+  'ec.pot': Plug,
+  'ec.ground': Earth,
+  'ec.ins': Shield,
+  'ec.cc': Cable,
+  'local.size': ScanLine,
+  'mesh.ftet': Network,
+  'study.stationary': Clock3,
+  solver: Settings,
+  results: ChartLine,
   chamfer2d: cadIcons.chamfer3d,
   geometry: Boxes,
   'physics.ht': Thermometer,
   'physics.ec': Zap,
-  'mp.jh': Zap,
+  'mp.jh': Cable,
+  global: SquareFunction,
+  definitions: SquareFunction,
+  multiphysics: Network,
   materials: Layers,
   material: Layers,
   mesh: Grid3X3,
-  'mesh.size': Grid3X3,
+  'mesh.size': SlidersHorizontal,
   study: Play,
-  'study.stationary': Play,
+
   variables: SquareFunction,
   'func.analytic': SquareFunction,
   'func.interp': SquareFunction,
@@ -344,19 +375,15 @@ export function ModelTree({
       .map((n) => n.node),
   )
   for (const n of [...nodes].reverse()) if (n.parent && match.has(n.node)) match.add(n.parent)
-  const eligible = nodes.filter(
-    (n) =>
-      n.kind.split('.')[0] !== 'results' &&
-      (!['definitions', 'materials', 'mesh'].includes(n.kind) || nodes.some((c) => c.parent === n.node)),
-  )
+  // Empty Materials, Definitions and Mesh are creation contexts. Keep the native Results root.
+  const eligible = nodes.filter((n) => !n.kind.startsWith('results.'))
   const visible = eligible.filter((n) => match.has(n.node))
   function destination(n: CadNode, e: React.DragEvent) {
     const b = e.currentTarget.getBoundingClientRect()
     const side = e.clientY < b.top + b.height / 2 ? ('before' as const) : ('after' as const)
     let error = ''
     if (graph && graph.parent.get(n.node) !== n.parent) error = 'Use Build sequence for nested inputs'
-    else if (!drag || drag.parent !== n.parent || !n.editable)
-      error = 'Choose a feature in the same sequence'
+    else if (!drag || drag.parent !== n.parent || !n.editable) error = 'Choose a feature in the same sequence'
     else if (drag === n) error = 'Choose another position'
     else {
       const original = nodes.filter((f) => f.parent === n.parent)

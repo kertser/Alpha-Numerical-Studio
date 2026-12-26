@@ -198,7 +198,7 @@ try {
       log.scale = scale
       await qualifyScience({ page, profile, edit, shot, click, log, out })
     } else {
-      await click('Selection')
+      await page.getByLabel('Show panel').selectOption('jobs')
       const canvas = page.locator('canvas')
       await page.getByLabel('Click depth').selectOption('through')
       if (profile === 'independent') {
@@ -261,7 +261,7 @@ try {
       await page.getByLabel('Selection name').fill('Body')
       await edit('Save set')
       await build(true)
-      await click('Selection')
+      await page.getByLabel('Show panel').selectOption('jobs')
       await page.getByText(/1 → 1 unchanged/).waitFor()
       if (profile === 'independent') {
         await page.getByLabel('Entity level').selectOption('point')

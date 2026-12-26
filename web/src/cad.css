@@ -1494,3 +1494,88 @@
 .scientificInputs .pad > button {
   margin: 4px 4px 4px 0;
 }
+
+.cad .top .mainCommands button {
+  padding: 5px 6px;
+}
+.cad .mainCommands {
+  min-width: 0;
+}
+.cad .menu [data-command='solve'] {
+  background: var(--teal);
+  color: white;
+}
+.cad .menu [data-command='solve'] svg {
+  color: inherit;
+}
+.parameterSheet fieldset > .row {
+  flex-wrap: wrap;
+}
+.paramGrid .paramName {
+  flex-wrap: nowrap;
+  gap: 3px;
+}
+.paramGrid .paramName input[type='checkbox'] {
+  width: auto;
+  flex: none;
+}
+.paramGrid .paramName input:not([type='checkbox']) {
+  flex: 1;
+}
+.scientificInputs summary {
+  cursor: pointer;
+  font-weight: 550;
+}
+.scientificInputs .library {
+  padding: 8px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+.library input[type='search'],
+.library button {
+  width: 100%;
+  margin-block: 4px;
+}
+.library .cards {
+  max-height: 230px;
+  overflow: auto;
+}
+.library .cards button {
+  justify-content: flex-start;
+  white-space: normal;
+  text-align: left;
+}
+.scientificInputs .scienceFields {
+  padding: 0;
+  margin: 0;
+  border: 0;
+  min-width: 0;
+}
+.scientificInputs .scienceFields .cadField {
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 4px;
+}
+.scienceFields .cadField > label,
+.scienceFields .cadField > small {
+  grid-column: 1/-1;
+}
+.scienceFields .formula {
+  min-width: 0;
+}
+.scienceFields .cadField select {
+  width: auto;
+  max-width: 80px;
+}
+.scienceFields .cadField .formula:last-child,
+.scienceFields .cadField .formula:has(+ small) {
+  grid-column: 1/-1;
+}
+.scientificInputs .cadPalette button,
+.scientificInputs .row button {
+  white-space: normal;
+  height: auto;
+}
+.cad [role='option'] kbd {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
