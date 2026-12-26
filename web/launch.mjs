@@ -143,6 +143,12 @@ export async function review(open, root, software, benchmark, options = {}) {
         return browser.close()
       }
     })
+    // A top-level Chromium app with navigation history can reject window.close().
+    // Only the paired main frame may close its own window. No paths or host actions.
+    await page.exposeBinding('studioCloseProject', async ({ frame }) => {
+      if (frame !== page.mainFrame() || frame.url() !== host.origin + '/') throw Error('Unexpected origin')
+      await page.close()
+    })
     const pending = new Set()
     page.on('download', (download) => {
       const task = publishDownload(download, root)

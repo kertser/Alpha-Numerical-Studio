@@ -1589,3 +1589,18 @@
   max-height: 14em;
   overflow: auto;
 }
+.cad .dimensionChoices {
+  flex-wrap: wrap;
+}
+.cad .dimensionChoices button {
+  flex-shrink: 0;
+}
+.cad .commandMenu button {
+  flex-wrap: wrap;
+  overflow-wrap: break-word;
+}
+.commandMenu kbd {
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}

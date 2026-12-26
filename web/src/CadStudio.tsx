@@ -181,6 +181,15 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
   const [run, selectRun] = useState('')
   const [prior, compareJob] = useState<Job>()
   const [draftVersion, resetDraft] = useState(0)
+  const [closing, askClose] = useState(false)
+  function closeProject() {
+    const managed = (window as Window & { studioCloseProject?: () => Promise<void> }).studioCloseProject
+    if (managed) void managed().catch(issue)
+    else {
+      window.close()
+      window.setTimeout(() => issue('Close this workbench window to release the project.'), 500)
+    }
+  }
   const [dirty, setDirty] = useState(false)
   const [inputError, inputProblem] = useState('')
   const [sending, send] = useState(false)
@@ -333,12 +342,13 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
       clearTimeout(timer)
     }
   }, [base, tick, client])
+  const unapplied = dirty || !!rows || Object.values(drafts).some((d) => Object.keys(d).length)
   useEffect(() => {
-    if (!dirty && !rows && !Object.values(drafts).some((d) => Object.keys(d).length)) return
+    if (!unapplied) return
     const warn = (e: BeforeUnloadEvent) => e.preventDefault()
     window.addEventListener('beforeunload', warn)
     return () => window.removeEventListener('beforeunload', warn)
-  }, [dirty, rows, drafts])
+  }, [unapplied])
   const live = scene?.revision === base
   // Display the construction identity separately from revision-bound picking authority.
   const sameGeometry =
@@ -1189,7 +1199,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
         Choose a Cartesian component. For heat transfer or Joule heating, start in 3D, build one solid
         component and open Project → Model Wizard.
       </p>
-      <div className="row">
+      <div className="row dimensionChoices">
         {(['2D', '3D'] as const).map((d) => (
           <button key={d} className="primary" onClick={() => commit({ op: 'component', dimension: d })}>
             <Plus />
@@ -1432,9 +1442,8 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
       off: locked,
       hint: running ? 'Jobs continue independently' : 'Return to the launcher',
       run: () => {
-        if (running && !window.confirm('Close this project and leave the active attempt running?')) return
-        window.close()
-        window.setTimeout(() => issue('Close this workbench window to release the project.'), 500)
+        if (running || unapplied) askClose(true)
+        else closeProject()
       },
     },
     {
@@ -2278,7 +2287,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
             : ''}
         </small>
       </div>
-      {node.kind === 'root' && blank}
+      {node.kind === 'root' && !!snap.nodes.find((n) => n.kind === 'component') && blank}
       <div className="pad">
         {!kind && (
           <details id="renameFeature">
@@ -3541,6 +3550,18 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
         <span className="spacer" />
         <ActionButton action={actions.find((a) => a.id === 'selection')!} />
       </div>
+      {closing && (
+        <ReviewDialog title="Close project?" cancel={() => askClose(false)}>
+          {unapplied && <p>Unapplied drafts will be discarded. Saved revisions remain available.</p>}
+          {running && <p>The active attempt continues. Reopen this project to check its status.</p>}
+          <div className="row">
+            <button onClick={() => askClose(false)}>Keep editing</button>
+            <button className="danger" onClick={closeProject}>
+              Close and return to launcher
+            </button>
+          </div>
+        </ReviewDialog>
+      )}
       {discard && (
         <ReviewDialog title="Revision changed" cancel={() => askDiscard(false)}>
           <p>Discard unapplied fields and reload the latest saved revision?</p>

@@ -746,8 +746,11 @@ export function Science({
                             value={named ? info.named[named]?.numbers.join(', ') : numbers}
                             placeholder="1, 3-5"
                             onChange={(e) => write(e.target.value)}
-                            onBlur={() => {
-                              if (!reviewed || named) return
+                            onBlur={(e) => {
+                              // Apply parses the draft itself. Updating highlights during pointer-down
+                              // can move the button before pointer-up and swallow the first click.
+                              if (!reviewed || named || e.relatedTarget?.closest('[data-apply-input]'))
+                                return
                               try {
                                 const ids = numbers
                                   ? parseIds(
@@ -826,7 +829,7 @@ export function Science({
                           info.rows
                             .filter((r) =>
                               (
-                                r.effective ||
+                                (level === 'boundary' && r.effective) ||
                                 (r.assignment &&
                                 (r.kind === 'material' || r.kind === 'local.size'
                                   ? 'domain'
@@ -993,6 +996,7 @@ export function Science({
                   <button
                     disabled={locked || converting || incompatiblePick}
                     className="primary"
+                    data-apply-input=""
                     onClick={save}
                   >
                     Apply input
