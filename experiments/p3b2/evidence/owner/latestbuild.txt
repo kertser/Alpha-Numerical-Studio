@@ -1,0 +1,33 @@
+npm notice run build
+npm notice run tsc --noEmit && vite build
+vite v8.4.6 building client environment for production...
+transforming...
+✓ 2267 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/index.html                          0.48 kB │ gzip:   0.31 kB
+dist/assets/render.worker-B4NaIjP7.js   47.42 kB
+dist/assets/index-4rJ8LKKg.css          38.43 kB │ gzip:  10.00 kB
+dist/assets/index-DEjpU1s0.js          453.99 kB │ gzip: 147.52 kB
+
+[MODULE_LEVEL_DIRECTIVE] The semantics of the module level directive "use client" in "node_modules/lucide-react/dist/esm/context.mjs" may not be preserved when bundling.
+   ╭─[ node_modules/lucide-react/dist/esm/context.mjs:2:1 ]
+   │
+ 2 │ "use client";
+   │ ──────┬──────
+   │       ╰──────── module level directive may not be preserved
+   │
+   │ Help: For more information, see https://rolldown.rs/in-depth/directives#other-directives
+───╯
+
+[MODULE_LEVEL_DIRECTIVE] The semantics of the module level directive "use client" in "node_modules/lucide-react/dist/esm/Icon.mjs" may not be preserved when bundling.
+   ╭─[ node_modules/lucide-react/dist/esm/Icon.mjs:2:1 ]
+   │
+ 2 │ "use client";
+   │ ──────┬──────
+   │       ╰──────── module level directive may not be preserved
+   │
+   │ Help: For more information, see https://rolldown.rs/in-depth/directives#other-directives
+───╯
+
+✓ built in 920ms

@@ -1,6 +1,6 @@
 # P3B2 owner walkthrough
 
-[Decisions](DECISIONS.md) · [Controls](PROTOCOL.md) · [Capability register](PARITY.md) · [Evidence](REPORT.md)
+[Decisions](DECISIONS.md) · [Controls](PROTOCOL.md) · [Capability register](PARITY.md) · [Rejected build evidence](REPORT.md) · [Current status](OWNER_REVIEW.md) · [Development manager](DEVELOPMENT.md)
 
 This candidate uses the P3B1 workbench and its command service. Keep the workspaces
 private. Use a different new directory for each exercise. A directory containing
@@ -34,33 +34,21 @@ mkdir -p "$HOME/studio-review"
 Append `--software` for software graphics. The original tutorial workspace
 still uses the launcher without `--cad` and retains its own sweep and checks.
 
-## Authenticated remote workbench
+## Development selector and SSH
 
-Use the same branch on client and Linux server. Substitute a trusted SSH alias
-and the actual absolute server paths. Verify the host key independently first.
-The following server setup creates a new blank CAD workspace once. Reuse an
-existing prepared checkout by skipping its setup line.
+Follow [Development connections](DEVELOPMENT.md) for new, open, independent copy,
+candidate activation and rollback. Use the same verified SSH alias and keep the
+existing [remote prerequisites](../p3a/REMOTE.md). The manager owns only projects it
+creates under the managed root. Close the workbench before switching projects.
 
-```bash
-cd ~/Alpha-Numerical-Studio-p3b2
-./setup-workbench.sh --server-only
-command -v ElmerSolver || .venv/bin/python -I -m studio.core.solvers install elmer
-umask 077
-mkdir -p "$HOME/studio-review"
-.venv/bin/python -c 'from pathlib import Path; from studio.engineering.service import Service; Service.blank(Path.home()/"studio-review"/"remote-heat").close()'
-```
+## Optional Model Wizard
 
-On the graphical client run the following from the matching checkout.
-
-```bash
-npm --prefix web ci --ignore-scripts --no-audit --no-fund
-node web/node_modules/playwright/cli.js install chromium
-ssh -T -o StrictHostKeyChecking=yes -o BatchMode=yes studio-linux "command -v ElmerSolver"
-node web/remote.mjs studio-linux /home/mike/Alpha-Numerical-Studio-p3b2 /home/mike/studio-review/remote-heat
-```
-
-Use the same last command to reconnect. See [P3A](../p3a/REMOTE.md) for the
-Windows shortcut. Do not expose the service port or forward agent credentials.
+Start in a blank project. Under **Project → Model Wizard**, add a 3D component if
+needed. Construct the solid first. Run F8 and review the final inventory. Reopen the
+wizard, choose heat or coupled currents and heat, review the stationary option and
+choose **Create model settings**. This replaces the separate preparation and
+interface steps below. Skip study creation if already included. Apply commits a
+revision. Ctrl+Z restores the preceding model state through another revision.
 
 ## A · Heat conduction
 
@@ -69,27 +57,28 @@ Windows shortcut. Do not expose the service port or forward agent credentials.
    Select Geometry 1 → Block. Enter width `length`, depth `20[mm]`, height
    `10[mm]`, retain the default origin and choose **Add feature**.
 2. **Build all** (F8). Check the block in metres with one domain and six
-   exterior faces. Select **Science → Use final geometry** and add **Heat
-   Transfer in Solids**. The solid interface covers all domains. Return with
-   **Back** after each edit. Open **Material**, set native targets to `1`,
+   exterior faces. Select **Physics → Physics catalogue → Use final geometry** and add **Heat
+   Transfer in Solids**. The solid interface covers all domains.
+   Open **Materials → Material**, pick the domain in the viewport,
    use custom properties and **Apply input**. Use k = `10[W/(m*K)]`,
    rho = `1000[kg/m^3]` and Cp = `800[J/(kg*K)]`. Leave sigma empty.
 3. Confirm the x = 0 and x = 0.10 m faces with native selection and measurements.
-   Add two Temperature inputs on those faces. In the recorded construction
+   Right-click **Heat Transfer in Solids** and choose **Temperature** for each face.
+   Pick the face, check the target and choose **Apply input**. In the recorded construction
    these were 1 at `310[K]` and 6 at `290[K]`. Check the remaining insulation
    default. Inspect **Study** after any step for missing inputs.
-4. In **Model** select **Free tetrahedra · quadratic**. Set maximum `5[mm]`,
-   minimum `2.5[mm]`, retain curvature 0.2. **Study → Generate mesh**.
+4. In **Mesh** select **Free tetrahedra · quadratic**. Set maximum `5[mm]`,
+   minimum `2.5[mm]`, retain curvature 0.2. **Mesh → Generate mesh** and **Mesh → View mesh**.
    Inspect the mesh, expand **Lowest minSICN** and select a cell to view its
    four-corner hull. Choose **Inspect mesh** to return. The download is the
    native quadratic NPZ.
-5. **Create stationary study**, open **Study** and **Solve**. Read execution
+5. Select **Study → Create stationary study**, then **Study → Preflight** and **Solve** (F9). Read execution
    status and convergence separately. Open **View temperature** and check
    extrema of 290 and 310 K and a 300 K volume mean. Expand **Native solver
    input** and **Full precision and provenance**. Download the solved ESM.
    Repeat with maximum/minimum 10/5 and 2.5/1.25 mm, regenerating each time.
    The independent verifier below computes heat flow and energy balance.
-6. After the reference run, try **Model → Definition**. Save an analytic
+6. After the reference run, try **Definitions → Variable or function**. Save an analytic
    function `ramp` with `290[K]+20[K]*x` and plot 0 to 1. For linear
    interpolation enter `0[s], 290[K]` and `1[s], 310[K]` on separate lines.
    Plot from `0[s]` to `1[s]`, then try `2[s]` and check the refusal.
@@ -133,9 +122,9 @@ Inspect the owners and geometry each time. Do not copy IDs to a different model.
 | wp3 | copy1 | Copy c2 by dy = wbb/2 |
 | geom1 | ext3 | Extrude wp3 by -2*tbb, then F8 |
 
-Check seven domains and 43 boundaries including internal contacts. **Science →
+Check seven domains and 43 boundaries including internal contacts. **Physics → Physics catalogue →
 Use final geometry**. Add Electric Currents, Heat Transfer in Solids and Joule
-heating. Use the **Model** tab to add each assignment.
+heating. Use **Materials**, the interface context menus and **Mesh** to add the inputs.
 
 | Input | Native targets | Values |
 |---|---|---|
@@ -154,7 +143,7 @@ Change wbb to `60[mm]`. Rebind the supports in order. Build dif1 with F7,
 select fil1, check corner 3, then **Apply changes**. Repeat for fil1 → fil2,
 ext1 → wp2 and ext2 → wp3. F8 and **Use final geometry**. Review the previous
 memberships, explicitly reassign both materials and the three boundary inputs
-and regenerate the mesh. Solve again. In **Study** select the first solve under
+and regenerate the mesh. Solve again. In **Results** select the first solve under
 **Attempts**, choose **Pin for comparison** and select the latest solve. The
 volume mean change should be about −4.235383 K. Each temperature view retains
 its own revision. The full six-width protocol is run from the service below.
@@ -168,6 +157,7 @@ export PATH="$PWD/.venv/bin:$PATH" PYTHONPATH="$PWD" ALPHA_NUMERICAL_OFFLINE=1
 export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=2 QT_QPA_PLATFORM=offscreen
 out=$(mktemp -d)
 python -m pytest -q experiments/p3b2
+python -m experiments.p3b2.check_inputs "$out/inputs"
 python -m experiments.p3b2.qualify "$out/heat" heat
 python -m experiments.p3b2.qualify "$out/widths" coupled
 python -m experiments.p3b2.recheck "$out/heat" > "$out/heat-review.json"
@@ -185,7 +175,7 @@ For the 2× remote replay first create an unused blank project on the server as
 above, then run on the client with the appropriate server path.
 
 ```bash
-STUDIO_HEADLESS=1 STUDIO_SCALE=2 node web/qualify-cad.mjs /home/mike/studio-review/remote-heat "$out/remote" heat none studio-linux /home/mike/Alpha-Numerical-Studio-p3b2
+STUDIO_HEADLESS=1 STUDIO_SCALE=2 node web/qualify-cad.mjs /home/mike/.alpha-numerical-studio/development/projects/remote-heat "$out/remote" heat none studio-linux /home/mike/Alpha-Numerical-Studio-p3b2
 ```
 
 C and D use the existing channel and rod fixture builders. Inspect the JSON,

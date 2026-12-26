@@ -1,0 +1,70 @@
+{
+  "pin": "4aad40d2c5dc37f21a19dfaa3fbfd64ae33a6054",
+  "protocol": "p3b2-owner-v1",
+  "schema": 1,
+  "python": "3.12.3",
+  "checkout": "<checkout>",
+  "candidate_root": "<private-home>/.alpha-numerical-studio/development/candidates",
+  "elmer": "auto",
+  "installed": [],
+  "client": "4aad40d2c5dc37f21a19dfaa3fbfd64ae33a6054",
+  "client_protocol": "p3b2-owner-v1",
+  "node": "v22.23.5"
+}
+{"pin": "4aad40d2c5dc37f21a19dfaa3fbfd64ae33a6054", "protocol": "p3b2-owner-v1", "schema": 1, "python": "3.12.3", "checkout": "<checkout>", "candidate_root": "<private-home>/.alpha-numerical-studio/development/candidates", "elmer": "auto", "installed": [], "client": "4aad40d2c5dc37f21a19dfaa3fbfd64ae33a6054", "client_protocol": "p3b2-owner-v1", "node": "v22.23.5"}
+{
+  "name": "heat",
+  "project": "560c2cc219394bc49aba75519465f340",
+  "revision": 1,
+  "model": "cad-v1",
+  "path": "<private-home>/.alpha-numerical-studio/development/projects/heat"
+}
+From <checkout>
+ * branch            4dbc540c26da1d8a82dd3a632ad03256317702f8 -> FETCH_HEAD
+HEAD is now at 4dbc540 Audit native pre-solve connectivity and Busbar decks independently of solver availability
+{
+  "pin": "4dbc540c26da1d8a82dd3a632ad03256317702f8",
+  "protocol": "p3b2-owner-v1",
+  "schema": 1,
+  "python": "3.12.3",
+  "checkout": "<private-home>/.alpha-numerical-studio/development/candidates/4dbc540c26da1d8a82dd3a632ad03256317702f8",
+  "candidate_root": "<private-home>/.alpha-numerical-studio/development/candidates",
+  "elmer": "auto",
+  "installed": [
+    "4dbc540c26da1d8a82dd3a632ad03256317702f8"
+  ],
+  "client": "4aad40d2c5dc37f21a19dfaa3fbfd64ae33a6054",
+  "client_protocol": "p3b2-owner-v1",
+  "node": "v22.23.5"
+}
+{"pin": "4dbc540c26da1d8a82dd3a632ad03256317702f8", "protocol": "p3b2-owner-v1", "schema": 1, "python": "3.12.3", "checkout": "<private-home>/.alpha-numerical-studio/development/candidates/4dbc540c26da1d8a82dd3a632ad03256317702f8", "candidate_root": "<private-home>/.alpha-numerical-studio/development/candidates", "elmer": "auto", "installed": ["4dbc540c26da1d8a82dd3a632ad03256317702f8"], "client": "4aad40d2c5dc37f21a19dfaa3fbfd64ae33a6054", "client_protocol": "p3b2-owner-v1", "node": "v22.23.5"}
+{
+  "name": "heat",
+  "project": "560c2cc219394bc49aba75519465f340",
+  "revision": 1,
+  "model": "cad-v1",
+  "path": "<private-home>/.alpha-numerical-studio/development/projects/heat"
+}
+{
+  "pin": "4aad40d2c5dc37f21a19dfaa3fbfd64ae33a6054",
+  "protocol": "p3b2-owner-v1",
+  "schema": 1,
+  "python": "3.12.3",
+  "checkout": "<checkout>",
+  "candidate_root": "<private-home>/.alpha-numerical-studio/development/candidates",
+  "elmer": "auto",
+  "installed": [
+    "4dbc540c26da1d8a82dd3a632ad03256317702f8"
+  ],
+  "client": "4aad40d2c5dc37f21a19dfaa3fbfd64ae33a6054",
+  "client_protocol": "p3b2-owner-v1",
+  "node": "v22.23.5"
+}
+{"pin": "4aad40d2c5dc37f21a19dfaa3fbfd64ae33a6054", "protocol": "p3b2-owner-v1", "schema": 1, "python": "3.12.3", "checkout": "<checkout>", "candidate_root": "<private-home>/.alpha-numerical-studio/development/candidates", "elmer": "auto", "installed": ["4dbc540c26da1d8a82dd3a632ad03256317702f8"], "client": "4aad40d2c5dc37f21a19dfaa3fbfd64ae33a6054", "client_protocol": "p3b2-owner-v1", "node": "v22.23.5"}
+{
+  "name": "heat",
+  "project": "560c2cc219394bc49aba75519465f340",
+  "revision": 1,
+  "model": "cad-v1",
+  "path": "<private-home>/.alpha-numerical-studio/development/projects/heat"
+}
