@@ -61,8 +61,13 @@ def discover(profile):
 
 def revisions(profile):
     output = transport(profile, ["/usr/bin/git", "--no-pager", "--no-optional-locks", "log",
-                                 "--no-show-signature", "--all", "-32", "--format=%H"])
-    return [pin(line) for line in output.splitlines()]
+                                 "--no-show-signature", "--all", "-32", "--format=%H%x09%s"])
+    history = {}
+    for line in output.split("\n"):
+        if line:
+            commit, _, subject = line.partition("\t")
+            history[pin(commit)] = "".join(c for c in subject if c.isprintable())[:200]
+    return history
 
 
 def invoke(profile, action, **params):
@@ -180,6 +185,32 @@ def perform(args):
     return result
 
 
+def install_shortcut():
+    if sys.platform != "linux":
+        raise ValueError("Use Install-StudioDevelopment.ps1 on Windows")
+    import tkinter
+    if not tkinter.TkVersion:
+        raise RuntimeError("Install Python Tk first")
+    root = Path(os.environ.get("XDG_DATA_HOME") or Path.home()/".local/share")/"applications"
+    root.mkdir(parents=True, exist_ok=True)
+    target = root/"alpha-numerical-studio-development.desktop"
+    script = Path(__file__).resolve()
+    if any(c in str(script)+sys.executable for c in '\n\r"\\$`%'):
+        raise ValueError("Choose a simple checkout path for this desktop launcher.")
+    with target.open("x", encoding="utf-8") as desktop:
+        desktop.write(f"""[Desktop Entry]
+Type=Application
+Name=Studio Development
+Comment=Manage Alpha-Numerical Studio projects and connections
+Exec="{sys.executable}" "{script}"
+Icon={ROOT}/web/public/identity/studio.svg
+Terminal=false
+Categories=Science;Engineering;
+""")
+    target.chmod(0o700)
+    print(f"Installed {target}")
+
+
 def manager():
     if __package__:
         from .dev_manager import Manager
@@ -191,7 +222,12 @@ def manager():
 ACTIONS = ("profile", "check", "projects", "open", "new", "example", "copy", "stage", "activate", "rollback")
 if __name__ == "__main__":
     os.umask(0o077)
-    if len(sys.argv) == 1:
+    if sys.argv[1:] == ["--install-shortcut"]:
+        try:
+            install_shortcut()
+        except Exception as exc:
+            sys.exit(str(exc))
+    elif len(sys.argv) == 1:
         manager()
     else:
         parser = argparse.ArgumentParser(description=__doc__)

@@ -72,7 +72,7 @@ class Manager:
         win.title("Alpha-Numerical Studio  ·  Development")
         style(win)
         win.minsize(860, 570)
-        win.geometry("980x650")
+        win.geometry("990x700")
         win.protocol("WM_DELETE_WINDOW", self.close)
         top = tk.Frame(win, bg=INK, padx=24, pady=13)
         top.pack(fill="x")
@@ -80,11 +80,10 @@ class Manager:
                  font=("TkDefaultFont", 12, "bold")).pack(side="left")
         tk.Label(top, text="DEVELOPMENT", bg=INK, fg="#b6d4ee").pack(side="right")
         self.body = ttk.Frame(win, padding=(24, 18, 24, 12))
-        self.body.pack(fill="both", expand=True)
         self.status = label(win, "", "Muted.TLabel", padding=(24, 10), wraplength=830)
-        self.status.pack(side="bottom", anchor="w")
+        self.status.pack(side="bottom", fill="x")
         self.progress = ttk.Progressbar(win, mode="indeterminate")
-        self.progress.pack(side="bottom", fill="x")
+        self.body.pack(fill="both", expand=True)
         self.busy = False
         self.info = self.profile = self.current = None
         self.key = ""
@@ -107,7 +106,7 @@ class Manager:
         self.readonly = []
         self.header = bar(self.body, pady=(0, 16))
         label(self.header, heading, "Title.TLabel").pack(side="left")
-        self.status.configure(text="")
+        self.status.configure(text="", foreground=MUTED)
 
     def button(self, parent, text, action, enabled=lambda: True, primary=False, right=False):
         widget = ttk.Button(parent, text=text, command=action, style="Primary.TButton" if primary else "TButton")
@@ -146,6 +145,7 @@ class Manager:
         self.busy = True
         self.states()
         self.status.configure(text=message, foreground=MUTED)
+        self.progress.pack(side="bottom", fill="x", before=self.body)
         self.progress.start(12)
         job = self.pool.submit(task)
 
@@ -154,8 +154,9 @@ class Manager:
                 self.win.after(100, poll)
                 return
             self.progress.stop()
+            self.progress.pack_forget()
             self.busy = False
-            self.status.configure(text="")
+            self.status.configure(text="", foreground=MUTED)
             self.states()
             try:
                 done(job.result())
@@ -166,7 +167,7 @@ class Manager:
 
     def connections(self):
         self.reset("Connection Manager")
-        self.button(self.header, "Refresh", self.connections, right=True)
+        self.button(self.header, "Refresh", self.reload_connections, right=True)
         row = bar(self.body)
         self.profiles = ttk.Combobox(row, width=28, state="readonly")
         self.profiles.pack(side="left", padx=(0, 12))
@@ -187,15 +188,20 @@ class Manager:
         self.diagnostics = label(self.body, "", background=PAPER, padding=14, wraplength=815, justify="left")
         self.diagnostics.pack(fill="x", pady=16)
         label(self.body, "Development updates", "Strong.TLabel").pack(anchor="w")
-        self.versions = table(self.body, {"Revision": 480, "Source": 185, "State": 150}, 4)
-        self.versions.bind("<<TreeviewSelect>>", lambda _: self.states())
+        self.versions = table(self.body, {"Revision": 125, "Commit": 390, "Source": 135, "State": 105}, 3)
+        self.versions.bind("<<TreeviewSelect>>", lambda _: self.revision_selected())
         row = bar(self.body)
-        self.button(row, "Stage", lambda: self.update("stage"), lambda: self.can_update("Available"))
+        self.button(row, "Stage", lambda: self.update("stage"), lambda: self.can_update("Available") and self.info.get("can_stage", False))
         self.button(row, "Activate", lambda: self.update("activate"), lambda: self.can_update("Staged"))
         self.button(row, "Roll back", lambda: self.update("rollback"),
                     lambda: self.info and self.profile.get("previous"))
         label(row, "Only stage revisions you have reviewed.", "Muted.TLabel").pack(side="right")
         self.select()
+
+    def reload_connections(self):
+        self.connections()
+        if self.profile:
+            self.check()
 
     def select(self):
         self.key = self.profiles.get()
@@ -252,6 +258,8 @@ class Manager:
                 profile["pin"] = revision
 
                 def save(result):
+                    if editing and all(profile[k] == previous[k] for k in profile) and "previous" in previous:
+                        profile["previous"] = previous["previous"]
                     self.dev.save(target, profile, create)
                     if editing and create:
                         self.dev.profile_path(self.key).unlink()
@@ -259,7 +267,13 @@ class Manager:
                     self.connections()
                     self.checked(result)
 
-                self.work("Verifying checkout, assets, protocol and dependencies…", lambda: self.inspect(profile), save)
+                def verify():
+                    # An in-place target change must also pass the activation checks.
+                    if editing and any(profile[k] != previous[k] for k in profile):
+                        return self.dev.check(profile, "activate"), self.dev.revisions(profile)
+                    return self.inspect(profile)
+
+                self.work("Verifying checkout, assets, protocol and dependencies…", verify, save)
 
             self.work("Reading the checkout revision…", lambda: self.dev.discover(profile), approve)
 
@@ -283,7 +297,7 @@ class Manager:
         profile = self.profile
         self.info = None
         self.versions.delete(*self.versions.get_children())
-        self.diagnostics.configure(text="Checking the approved revision and dependencies…")
+        self.diagnostics.configure(text="Connect or check again after resolving any reported problem.")
 
         def done(result):
             self.checked(result)
@@ -295,15 +309,24 @@ class Manager:
         self.info, history = result
         d = self.info
         self.diagnostics.configure(text=(
-            f"Compatible    ·    {d['protocol']}    ·    Schema {d['schema']}    ·    Client {d['client'][:12]}\n"
+            f"Compatible    ·    {d['protocol']}    ·    Schema {d['schema']}    ·    Client {d['client']}\n"
             f"Client    Node {d['node']}    ·    Playwright    ·    {d['browser']}\n"
-            f"Server   Python {d['python']}    ·    Node {d['node_server']}    ·    Elmer {d['elmer']}"))
+            f"Server   Python {d['python']}    ·    Node {d['node_server']}    ·    Elmer {d['elmer']}    ·    {d.get('setup', 'Check setup tools manually')}"))
         for i, rev in enumerate(dict.fromkeys([d["pin"], *d["installed"], d["client"], *history])):
             source = "Client checkout" if rev == d["client"] else "Server Git" if rev in history else "Candidate"
             state = "Active" if rev == d["pin"] else "Staged" if rev in d["installed"] else "Available"
-            self.versions.insert("", "end", iid=rev, values=(rev, source, state), tags=("alternate",) if i%2 else ())
+            subject = history.get(rev, "Review the selected checkout")
+            if len(subject) > 48:
+                subject = subject[:47]+"…"
+            self.versions.insert("", "end", iid=rev, values=(rev[:12], subject, source, state),
+                                 tags=("alternate",) if i % 2 else ())
         self.states()
         self.status.configure(text="Connection verified. Connect to browse managed projects.", foreground=MUTED)
+
+    def revision_selected(self):
+        if not self.busy and self.versions.selection():
+            self.status.configure(text="Selected revision    "+self.versions.selection()[0], foreground=MUTED)
+        self.states()
 
     def can_update(self, state):
         return self.info and self.versions.selection() and self.versions.set(self.versions.selection()[0], "State") == state
@@ -353,7 +376,7 @@ class Manager:
         ttk.Entry(row, textvariable=self.search).pack(side="left", expand=True, fill="x")
         self.search.trace_add("write", lambda *_: self.render())
         self.tree = table(self.body, {"Project": 280, "Model": 140, "Revision": 85, "Last attempt": 130,
-                                      "Project ID": 130}, 7)
+                                      "Project ID": 130}, 4)
         self.tree.bind("<<TreeviewSelect>>", lambda _: self.select_project())
         for event in ("<Double-1>", "<Return>"):
             self.tree.bind(event, lambda _: self.controls["Open"][0].invoke())
@@ -483,7 +506,7 @@ class Manager:
             else:
                 self.change("trash", row, confirm=row["project"])
             return
-        if intent == "new":
+        if intent == "new" and messagebox.askyesno("New project", "Open another blank project?"):
             self.open("new")
         elif intent in ("open", "projects") or row["draft"] and row["revision"] == 1:
             self.scope.set("Projects")
@@ -518,12 +541,17 @@ class Manager:
         if not path:
             return
 
+        title = simpledialog.askstring("Import tutorial model", "New project title", initialvalue=Path(path).stem,
+                                       parent=self.win)
+        if not title:
+            return
+
         def read():
             with Path(path).open("rb") as file:
                 data = file.read(262145)
             if len(data) > 262144:
                 raise ValueError("Model-only interchange is limited to 256 KiB.")
-            return self.request("import", archive=base64.b64encode(data).decode("ascii"), title=Path(path).stem)
+            return self.request("import", archive=base64.b64encode(data).decode("ascii"), title=title)
 
         self.work("Validating tutorial archive…", read, lambda result: self.refresh(result, "Imported as an independent project."))
 

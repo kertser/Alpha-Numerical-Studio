@@ -5,6 +5,7 @@ import json
 import os
 from pathlib import Path
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -74,7 +75,6 @@ def inventory():
             and (p/"project.sqlite").is_file() and not (p/"project.sqlite").is_symlink()]
 
 
-
 TRASH_LIMIT = 100
 CATALOG = "studio-project.json"
 
@@ -97,6 +97,11 @@ def set_label(path, row, **changes):
         file.flush()
         os.fsync(file.fileno())
     os.replace(file.name, path/CATALOG)
+    directory = os.open(path, os.O_DIRECTORY)
+    try:
+        os.fsync(directory)
+    finally:
+        os.close(directory)
 
 
 def summary(path):
@@ -223,6 +228,7 @@ def execute(request):
         with ExitStack() as stack:
             if op == "activate":
                 stack.enter_context(update_activity.idle_for_activation(update_activity.default_update_root()))
+                stack.enter_context(FileLock(folder("projects")/".manager.lock", wait=5))
                 for path in inventory():
                     clear(path, stack)
             try:
@@ -230,12 +236,19 @@ def execute(request):
             except Exception as exc:
                 solver = "Unavailable · "+str(exc)
             try:
-                node = find_node()[1]
-            except RuntimeError as exc:
-                node = str(exc)
-            return dict(node_server=node, features=["project-manager-1"], pin=request["pin"], protocol=PROTOCOL, schema=1, python=sys.version.split()[0],
-                        checkout=str(ROOT), candidate_root=str(folder("candidates")), elmer=solver, installed=[p.name for p in folder("candidates").iterdir()
-                        if SHA.fullmatch(p.name) and not p.is_symlink() and (p/"web/dist/index.html").is_file()])
+                binary, node = find_node()
+                search = str(Path(binary).parent)+os.pathsep+os.environ.get("PATH", "")
+                needs = [name for name in ("npm", "python3.12", "curl") if not shutil.which(name, path=search)]
+            except (RuntimeError, ValueError) as exc:
+                node, needs = str(exc), ["Node"]
+            candidates = folder("candidates")
+            installed = [p.name for p in candidates.iterdir() if SHA.fullmatch(p.name)
+                         and not p.is_symlink() and (p/"web/dist/index.html").is_file()]
+            return dict(node_server=node, features=["project-manager-1"], pin=request["pin"],
+                        protocol=PROTOCOL, schema=1, python=sys.version.split()[0],
+                        checkout=str(ROOT), candidate_root=str(candidates), elmer=solver,
+                        installed=installed, can_stage=not needs,
+                        setup="Staging needs "+", ".join(needs) if needs else "Setup tools found")
     with FileLock(folder("projects")/".manager.lock", wait=5):
         return manage(request)
 

@@ -167,7 +167,7 @@ export async function review(open, root, software, benchmark, options = {}) {
     // Only the paired main frame may close its own window. No paths or host actions.
     await page.exposeBinding('studioCloseProject', async ({ frame }, action) => {
       if (frame !== page.mainFrame() || frame.url() !== host.origin + '/') throw Error('Unexpected origin')
-      if (title && action !== undefined) {
+      if (title && action != null) {
         if (!['new', 'open', 'save', 'saveAs', 'rename', 'projects'].includes(action))
           throw Error('Unknown project action')
         // A hint only. The native manager confirms all mutations after the host exits.

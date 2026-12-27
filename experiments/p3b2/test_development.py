@@ -190,3 +190,26 @@ def test_runtime_selection(monkeypatch, tmp_path):
         path.chmod(0o700)
     monkeypatch.setattr(node_runtime, "candidates", lambda: [old, current])
     assert node_runtime.find_node() == (str(current), "v26.10.0")
+
+
+def test_unapproved_revision_stops_before_checkout_interpreter(repository):
+    profile = dict(server="", checkout=str(host.ROOT), pin=repository["pin"])
+    assert dev.discover(profile) == profile["pin"]
+    assert dev.revisions(profile)[profile["pin"]] == "fixture"
+    with pytest.raises(RuntimeError, match="Checkout changed"):
+        dev.invoke(dict(profile, pin="a"*40), "projects")
+    (host.ROOT/"tracked").write_text("owner edits")
+    with pytest.raises(RuntimeError, match="Dirty checkout"):
+        dev.invoke(profile, "check")
+
+
+def test_shortcut_is_additive(monkeypatch, tmp_path):
+    pytest.importorskip("tkinter")
+    monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path))
+    dev.install_shortcut()
+    link, = (tmp_path/"applications").glob("*.desktop")
+    original = link.read_text()
+    assert "tools/development.py" in original and "Terminal=false" in original
+    with pytest.raises(FileExistsError):
+        dev.install_shortcut()
+    assert link.read_text() == original
