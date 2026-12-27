@@ -30,6 +30,8 @@ try {
       }
       await panel.getByLabel('Attempt').selectOption({ index: 0 })
       await panel.getByText('Native fields', { exact: true }).waitFor()
+      await panel.getByText('Probe node', { exact: true }).first().click()
+      await panel.getByText(/Node 0 · x_m/).waitFor()
       if (kind === 'spf') await panel.getByText('Particle 1 · outlet').waitFor()
       await panel.getByText('View ' + label, { exact: true }).click()
       const legend = page.locator('.legend')

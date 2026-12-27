@@ -366,6 +366,18 @@ class MeshAsset(Write):
     component: Id
 
 
+class NativeSamples(Request):
+    op: Literal["native-samples"]
+    run: Id
+    revision: Revision
+    artifact: Hash
+    mesh: Hash
+    field: Key
+    checksum: Hash
+    start: Annotated[int, Field(ge=0, lt=250000)]
+    count: Annotated[int, Field(gt=0, le=1024)]
+
+
 class PersonalCard(Record):
     name: Annotated[str, Field(min_length=1, max_length=80, pattern=r"^[^/\\\x00-\x1f]+$")]
     grade: Annotated[str, Field(max_length=120, pattern=r"^[^\x00-\x1f]*$")]
@@ -470,7 +482,7 @@ class Upload(Base):
 COMMAND = TypeAdapter(Annotated[Union[History, Snapshot, Read, Describe, Preview, Commit, Undo,
                                       Decide, Submit, Stop, Query, Evaluate, Events, ModelPreview,
                                       ModelCommit, Library, CadEvaluate, Construct, CancelBuild, BuildActivity, Upload,
-                                      Science, SampleFunction, MeshAsset, Compute, DisplayValue, PersonalLibrary, SaveMaterials],
+                                      Science, SampleFunction, MeshAsset, Compute, DisplayValue, PersonalLibrary, SaveMaterials, NativeSamples],
                                 Field(discriminator="op")])
 
 

@@ -43,6 +43,13 @@ def test_stationary(tmp_path, kind):
         packet = render_data(service, Scene(version=1, op="scene", project=service.project, revision=row["revision"],
                                             run=row["run"], artifact=result["source"]["artifact"]))
         assert result["source"]["field_hash"].encode() in packet
+        for field in result["fields"]:
+            query = dict(run=row["run"], revision=row["revision"], artifact=result["source"]["artifact"],
+                         mesh=field["mesh"], field=field["name"], checksum=field["hash"], start=0, count=1)
+            read = a.call("native-samples", **query)
+            assert read["shape"] == [1, 3 + (len(field["components"]) or 1)]
+            with pytest.raises(Error, match="field-mismatch"):
+                a.call("native-samples", **dict(query, checksum="0"*64))
         stats = result["statistics"]
         if kind == "solid":
             assert stats["displacement"]["x"]["maximum"] == pytest.approx(.04*1e6/1e11, rel=1e-5)
@@ -51,5 +58,6 @@ def test_stationary(tmp_path, kind):
             assert a.science()["particle"]["x"] == .01
             assert stats["velocity"]["x"]["maximum"] == pytest.approx(.002096, rel=.08)
             path = result["trajectory"]
+            assert path["summary"]["termination_status"] == "outlet"
             assert path["summary"]["final_x"] == pytest.approx(.04, abs=1e-7)
             assert path["summary"]["residence_time"] == pytest.approx(.03/.002096, rel=.08)

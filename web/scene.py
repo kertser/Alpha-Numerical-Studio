@@ -2,17 +2,13 @@
 from __future__ import annotations
 
 import io
-import re
 import struct
-import tempfile
-import zipfile
-from pathlib import Path
 from typing import Literal
 
 import numpy as np
 
 from studio.core import geometry
-from studio.core.results import Solution, Topology
+from studio.core.results import Topology
 from studio.engineering import domain, evidence
 from studio.engineering.contracts import Hash, Id, Scope, digest, encode, require
 from studio.engineering.service import Service
@@ -44,22 +40,13 @@ class Scene(Scope):
 
 def solution(blob, source):
     """Only called on an internally published, verified P2 solver archive."""
-    prefix = "work/std1/sol_0_0/"
-    with zipfile.ZipFile(io.BytesIO(blob)) as archive, tempfile.TemporaryDirectory() as tmp:
-        folder = Path(tmp)
-        (folder / "results").mkdir()
-        frames = [name for name in archive.namelist()
-                  if re.fullmatch(prefix + r"results/case_t[0-9]+\.vtu", name)]
+    from studio.engineering.fields import solution_archive
+    with solution_archive(blob, source) as sol:
         quantity = source["quantity"]
         field = quantity["field"]
         admitted = {"T": "K", "pressure": "Pa", "displacement_norm": "m"}
-        require(len(frames) == 1 and field in admitted and
+        require(field in admitted and
                 quantity == dict(evidence.FIELD, field=field, unit=admitted[field]), "field-mismatch")
-        for name in [prefix+"mesh.npz", prefix+"meta.json", *frames]:
-            require(archive.getinfo(name).file_size <= 64 << 20, "scene-limit")
-            (folder / name[len(prefix):]).write_bytes(archive.read(name))
-        require(digest((folder / "mesh.npz").read_bytes()) == source["mesh_hash"], "mesh-mismatch")
-        sol = Solution(tmp)
         if field == "T":
             values = sol.evaluate("T", 0)
             require(sol.describe("T")[1] == "K", "field-mismatch")

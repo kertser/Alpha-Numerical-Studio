@@ -1358,7 +1358,14 @@ export function Science({
                             {result.physical_validation}
                           </p>
                         )}
-                        <DatasetView key={run} data={result} run={run} />
+                        <DatasetView
+                          key={run}
+                          data={result}
+                          run={run}
+                          client={client}
+                          artifact={result.source!.artifact}
+                          revision={job.revision}
+                        />
                       </>
                     )}
                     {result.values && (

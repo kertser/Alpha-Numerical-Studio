@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import type { Change, ParticleRelease } from '../../experiments/p2/contracts'
-import { download } from './api'
+import { download, explain, type Client } from './api'
 
 export function ParticleSetup({
   release,
@@ -61,7 +61,14 @@ export function ParticleSetup({
 }
 type Range = { minimum: number; maximum: number; min_node: number; max_node: number }
 export type Dataset = {
-  fields?: { name: string; unit: string; association: string; components: string[] }[]
+  fields?: {
+    hash: string
+    mesh: string
+    name: string
+    unit: string
+    association: string
+    components: string[]
+  }[]
   statistics?: Record<string, Record<string, Range>>
   trajectory?: {
     summary: { termination_status: string; residence_time: number }
@@ -69,7 +76,69 @@ export type Dataset = {
     position_m: number[][]
   }
 }
-export function DatasetView({ data, run }: { data: Dataset; run: string }) {
+type Field = NonNullable<Dataset['fields']>[number]
+type Address = { client: Client; run: string; artifact: string; revision: number }
+function Probe({ field, client, run, artifact, revision }: Address & { field: Field }) {
+  const [output, set] = useState('')
+  const [loading, read] = useState(false)
+  return (
+    <form
+      className="scienceFields"
+      onSubmit={async (e) => {
+        e.preventDefault()
+        const start = Number(new FormData(e.currentTarget).get('node'))
+        read(true)
+        try {
+          const row = await client.query<{ binary: string; hash: string; columns: string[] }>({
+            op: 'native-samples',
+            run,
+            revision,
+            artifact,
+            mesh: field.mesh,
+            field: field.name,
+            checksum: field.hash,
+            start,
+            count: 1,
+          })
+          const bytes = Uint8Array.from(atob(row.binary), (s) => s.charCodeAt(0))
+          const checksum = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', bytes)), (v) =>
+            v.toString(16).padStart(2, '0'),
+          ).join('')
+          if (checksum !== row.hash || bytes.length !== 8 * row.columns.length)
+            throw Error('Sample integrity check failed')
+          const values = new DataView(bytes.buffer)
+          set(
+            'Node ' +
+              start +
+              ' · ' +
+              row.columns
+                .map((c, i) => c + ' ' + values.getFloat64(i * 8, true).toPrecision(7))
+                .join(' · '),
+          )
+        } catch (e) {
+          set(explain(e))
+        } finally {
+          read(false)
+        }
+      }}
+    >
+      <div className="row">
+        <input
+          style={{ width: '7em' }}
+          name="node"
+          type="number"
+          min="0"
+          defaultValue="0"
+          required
+          aria-label={'Native node · ' + field.name}
+        />
+        <button disabled={loading}>Probe node</button>
+      </div>
+      {output && <output>{output}</output>}
+    </form>
+  )
+}
+export function DatasetView({ data, run, client, artifact, revision }: Address & { data: Dataset }) {
   const track = data.trajectory
   const [index, select] = useState(0)
   const n = Math.min(index, (track?.time_s.length || 1) - 1)
@@ -94,6 +163,7 @@ export function DatasetView({ data, run }: { data: Dataset; run: string }) {
               </b>
             </div>
           ))}
+          <Probe {...{ client, run, artifact, revision, field }} />
         </details>
       ))}
       {track && (

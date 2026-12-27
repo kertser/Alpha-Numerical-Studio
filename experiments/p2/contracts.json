@@ -1555,6 +1555,7 @@
           "mesh": "#/$defs/Submit",
           "model-commit": "#/$defs/ModelCommit",
           "model-preview": "#/$defs/ModelPreview",
+          "native-samples": "#/$defs/NativeSamples",
           "personal-materials": "#/$defs/PersonalLibrary",
           "preflight": "#/$defs/Read",
           "preview": "#/$defs/Preview",
@@ -1657,6 +1658,9 @@
         },
         {
           "$ref": "#/$defs/SaveMaterials"
+        },
+        {
+          "$ref": "#/$defs/NativeSamples"
         }
       ],
       "title": "Command"
@@ -3604,6 +3608,84 @@
         "mesh"
       ],
       "title": "NativeField",
+      "type": "object"
+    },
+    "NativeSamples": {
+      "additionalProperties": false,
+      "properties": {
+        "artifact": {
+          "pattern": "^[a-f0-9]{64}$",
+          "title": "Artifact",
+          "type": "string"
+        },
+        "checksum": {
+          "pattern": "^[a-f0-9]{64}$",
+          "title": "Checksum",
+          "type": "string"
+        },
+        "count": {
+          "exclusiveMinimum": 0,
+          "maximum": 1024,
+          "title": "Count",
+          "type": "integer"
+        },
+        "field": {
+          "pattern": "^[a-zA-Z0-9_.-]{1,64}$",
+          "title": "Field",
+          "type": "string"
+        },
+        "mesh": {
+          "pattern": "^[a-f0-9]{64}$",
+          "title": "Mesh",
+          "type": "string"
+        },
+        "op": {
+          "const": "native-samples",
+          "title": "Op",
+          "type": "string"
+        },
+        "project": {
+          "pattern": "^[a-f0-9]{32}$",
+          "title": "Project",
+          "type": "string"
+        },
+        "revision": {
+          "maximum": 9007199254740991,
+          "minimum": 1,
+          "title": "Revision",
+          "type": "integer"
+        },
+        "run": {
+          "pattern": "^[a-f0-9]{32}$",
+          "title": "Run",
+          "type": "string"
+        },
+        "start": {
+          "exclusiveMaximum": 250000,
+          "minimum": 0,
+          "title": "Start",
+          "type": "integer"
+        },
+        "version": {
+          "const": 1,
+          "title": "Version",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "version",
+        "project",
+        "op",
+        "run",
+        "revision",
+        "artifact",
+        "mesh",
+        "field",
+        "checksum",
+        "start",
+        "count"
+      ],
+      "title": "NativeSamples",
       "type": "object"
     },
     "Parameter": {
