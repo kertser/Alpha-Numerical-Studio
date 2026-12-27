@@ -113,9 +113,9 @@ def main():
                 raise ValueError(f"Invalid {group} value for {r['name']}")
         sources[group].update(records=len(rows), coverage=Counter(k for r in rows for k in r["properties"]))
     out = ROOT/"web/src/engineering.json"
-    out.write_text(json.dumps(records, ensure_ascii=False, indent=2)+"\n", encoding="utf-8")
+    out.write_bytes((json.dumps(records, ensure_ascii=False, indent=2)+"\n").encode("utf-8"))
     manifest = dict(sources=sources, sha256=sha256(out.read_bytes()).hexdigest())
-    (ROOT/"experiments/p3b2/workflow/engineering.json").write_text(json.dumps(manifest, indent=2)+"\n")
+    (ROOT/"experiments/p3b2/workflow/engineering.json").write_bytes((json.dumps(manifest, indent=2)+"\n").encode("utf-8"))
 
 
 if __name__ == "__main__":
