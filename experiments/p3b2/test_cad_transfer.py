@@ -43,7 +43,13 @@ def block(host, auth, transfer, data, offset=0, **overrides):
                "X-Studio-Block": json.dumps({**params, **overrides})}
     conn = http.client.HTTPConnection(host.authority, timeout=10)
     try:
-        conn.request("POST", "/v1/cad-chunk", data, headers)
+        try:
+            conn.request("POST", "/v1/cad-chunk", data, headers)
+        except BrokenPipeError:
+            # A header-level size rejection can close the write side before
+            # sendall returns. Still require the actual HTTP status and JSON.
+            if len(data) <= CHUNK:
+                raise
         response = conn.getresponse()
         return response.status, json.loads(response.read())
     finally:

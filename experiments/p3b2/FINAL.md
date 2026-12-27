@@ -24,3 +24,9 @@ Baseline 4bc815fc488209982427d32c4a51a0d49fae2c38, draft PR [#21](https://github
 - [Project management](final/projects.png) · [Physics browser](final/physics.png) · [Busbar](final/busbar.png).
 - No solver translator change, numerical tolerance change, six-width sweep or production trust enrollment. The copy exercises CAD preparation and blocks unreviewed solves. Numerical equivalence of a subsequently reassigned copy has not been asserted.
 - The Linux GUI checks used disposable workspaces. Network bootstrap, remote provisioning, actual Windows desktop/SSH, installer repair and a live channel update remain owner or packaging checks. Existing trusted updates require a separately installed Phase 2 deployment. Full CI status belongs to the PR checks.
+
+### Follow-up verification
+
+The live Linux SSH smoke used an isolated loopback account environment and a pinned temporary host key. Node 26.15.1 opened the same disposable remote project twice through fresh SSH tunnels. A separate Tk replay confirmed Favorites, batch Trash and Empty Trash with one writer-protected project.
+
+The first CI attempt hit a broken pipe during an intentionally oversized CAD request. The client now reads the server response even when the rejected body was still being sent, retaining the HTTP 413 and JSON checks. The focused transfer test passed. The next attempt found a stale export button name in the browser replay. The corrected empty-project heat workflow passed locally including a 62,294-byte native NPZ download, the solve and result checks. This run used existing numerical criteria.

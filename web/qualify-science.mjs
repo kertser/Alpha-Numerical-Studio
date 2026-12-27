@@ -157,7 +157,7 @@ export async function qualifyScience({ page, profile, edit, shot, click, log, ou
   }
   await shot('mesh')
   const saved = page.waitForEvent('download')
-  await action('Download native artifact').click()
+  await action('Export mesh · NPZ').click()
   const file = await saved
   assert.match(file.suggestedFilename(), /^[0-9a-f]{32}-[0-9a-f]{64}[.]npz$/)
   log.meshBytes = (await stat(await publishDownload(file, out))).size
