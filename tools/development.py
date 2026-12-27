@@ -82,7 +82,7 @@ test -z "$changes" || { echo "Dirty checkout. Preserve local changes and use a c
 test -x .venv/bin/python || { echo "Missing server environment. Run setup-workbench.sh first." >&2; exit 1; }
 exec .venv/bin/python -m tools.dev_host"""
     response = transport(profile, ["/bin/sh", "-c", script, "studio", request["pin"]], request,
-                         timeout=1800 if action == "stage" else 90)
+                         timeout=1800 if action in ("stage", "solvers") else 90)
     return json.loads(response)
 
 
@@ -108,6 +108,129 @@ def save(file, profile, create=False):
         os.replace(out.name, file)
 
 
+CHANNEL = "refs/heads/phase3/p3b2-scientific-modeling"
+SOURCE = "https://github.com/kertser/Alpha-Numerical-Studio.git"
+
+
+def git_client(root, *args):
+    return subprocess.check_output(["git", "-C", str(root), *args], text=True, timeout=600,
+        env=dict(os.environ, GIT_TERMINAL_PROMPT="0"), creationflags=HIDDEN, stderr=subprocess.PIPE).strip()
+
+
+def latest():
+    return pin(git_client(ROOT, "ls-remote", SOURCE, CHANNEL).split()[0])
+
+
+def client_root(profile):
+    if not profile.get("client_dir"):
+        return ROOT
+    root = Path(profile["client_dir"])
+    if (root.parent != PROFILES.parent/"clients" or root.is_symlink()
+            or git_client(root, "rev-parse", "HEAD") != pin(profile["client_pin"])
+            or git_client(root, "status", "--porcelain")):
+        raise RuntimeError("Managed client changed. Repair the installation.")
+    return root
+
+
+def probe(root):
+    executable, version = find_node()
+    script = """const {chromium} = require('playwright')
+        require('fs').accessSync(chromium.executablePath())
+        ;(async () => {
+          const browser=await chromium.launch({executablePath:chromium.executablePath()})
+          await browser.close()
+        })().catch(()=>process.exit(2))"""
+    for args in (["--check", "remote.mjs"], ["-e", script]):
+        deps = subprocess.run([executable, *args], cwd=root/"web", capture_output=True,
+                              creationflags=HIDDEN, timeout=30)
+        if deps.returncode:
+            raise RuntimeError(f"Node {version} failed the launcher or Playwright Chromium check. "
+                               "Choose Repair client and check browser dependencies.")
+    return executable, version
+
+
+def stage_client(revision):
+    import shutil
+    clients = PROFILES.parent/"clients"
+    clients.mkdir(parents=True, exist_ok=True)
+    root = Path(tempfile.mkdtemp(dir=clients))
+    git_client(root, "init")
+    source = str(ROOT) if revision == client_version() else SOURCE
+    git_client(root, "fetch", "--no-tags", source, pin(revision))
+    git_client(root, "checkout", "--detach", revision)
+    candidate = dict(client_dir=str(root), client_pin=revision)
+    client_root(candidate)
+    node, _ = find_node()
+    env = dict(os.environ, PATH=str(Path(node).parent)+os.pathsep+os.environ.get("PATH", ""))
+    npm = shutil.which("npm.cmd" if os.name == "nt" else "npm", path=env["PATH"])
+    if not npm:
+        raise RuntimeError("Install Node with its npm package manager.")
+    for command in ([npm, "ci", "--ignore-scripts", "--no-audit", "--no-fund"],
+                    [node, "node_modules/playwright/cli.js", "install", "chromium"]):
+        subprocess.run(command, cwd=root/"web", check=True, timeout=900, env=env,
+                       creationflags=HIDDEN, capture_output=True)
+    probe(client_root(candidate))
+    return candidate
+
+
+def locate(profile):
+    # Only inspect conventional locations. Arbitrary paths require Advanced.
+    revision = client_version()
+    script = """set -e
+for root in "$HOME/.alpha-numerical-studio/development/candidates/$1" "$HOME"/Alpha-Numerical-Studio*; do
+    if [ -f "$root/tools/dev_host.py" ] && [ -x "$root/.venv/bin/python" ] && [ -f "$root/web/dist/index.html" ]; then
+        printf '%s\\n' "$root"
+    fi
+done"""
+    return transport(dict(profile, checkout="/"), ["/bin/sh", "-c", script, "studio", revision]).splitlines()
+
+
+def prepare(profile, revision):
+    # Bootstrap only a fresh per-user directory, never an existing installation.
+    script = """set -eu
+umask 077
+parent="$HOME/.alpha-numerical-studio/development/candidates"
+mkdir -p "$parent"
+cd "$parent"
+test "$(pwd -P)" = "$parent"
+mkdir "$1"
+cd "$1"
+git init -q
+GIT_TERMINAL_PROMPT=0 git fetch -q --no-tags "$2" "$1"
+git checkout -q --detach "$1"
+test "$(git rev-parse HEAD)" = "$1"
+test -z "$(git status --porcelain)"
+bash setup-workbench.sh --server-only >&2
+pwd -P"""
+    return transport(dict(profile, checkout="/"), ["/bin/sh", "-c", script, "studio", pin(revision), SOURCE],
+                     timeout=1800).strip()
+
+
+def host_key(alias):
+    import base64
+    import hashlib
+    host = valid(r"[a-zA-Z0-9][a-zA-Z0-9_.-]*", alias.split("@")[-1], "Enter a DNS name or IPv4 address")
+    answer = subprocess.check_output(["ssh-keyscan", "-T", "6", "-t", "ed25519", host],
+                                     creationflags=HIDDEN, timeout=15, stderr=subprocess.PIPE, text=True)
+    _, kind, data = answer.splitlines()[0].split()
+    if kind != "ssh-ed25519":
+        raise RuntimeError("Expected an Ed25519 host key")
+    fingerprint = base64.b64encode(hashlib.sha256(base64.b64decode(data, validate=True)).digest()).decode()
+    return host, fingerprint.rstrip("="), f"{host} {kind} {data}\n"
+
+
+def trust_new_host(host, line):
+    file = Path.home()/".ssh"/"known_hosts"
+    file.parent.mkdir(mode=0o700, exist_ok=True)
+    if file.exists():
+        result = subprocess.run(["ssh-keygen", "-F", host, "-f", str(file)], capture_output=True,
+                                creationflags=HIDDEN)
+        if result.returncode != 1:
+            raise ValueError("Existing host record. Have your administrator verify it before connecting.")
+    with file.open("a", encoding="utf8") as out:
+        out.write("\n"+line)
+
+
 def client_version():
     return pin(subprocess.check_output(["git", "-C", str(ROOT), "rev-parse", "HEAD"], text=True,
                                        creationflags=HIDDEN, stderr=subprocess.DEVNULL).strip())
@@ -118,19 +241,14 @@ def check(profile, action="check"):
     if ((data["protocol"], data["schema"], data["pin"]) != (PROTOCOL, 1, profile["pin"])
             or "project-manager-1" not in data.get("features", [])):
         raise RuntimeError("Incompatible server. Use a prepared Project Manager checkout with schema 1.")
-    executable, node = find_node()
-    script = """const {chromium} = require('playwright')
-        if(!require('fs').existsSync(chromium.executablePath())) process.exit(2)"""
-    deps = subprocess.run([executable, "-e", script], cwd=ROOT/"web", capture_output=True,
-                          creationflags=HIDDEN, timeout=15)
-    if deps.returncode:
-        raise RuntimeError("Install client dependencies with npm --prefix web ci --ignore-scripts, "
-                           "then node web/node_modules/playwright/cli.js install chromium")
-    return dict(**data, client=client_version(), client_protocol=PROTOCOL, node=node,
+    executable, node = probe(client_root(profile))
+    node += " · reference" if node.startswith("v22.") else " · compatible, outside reference"
+    return dict(**data, client=profile.get("client_pin") or client_version(), client_protocol=PROTOCOL, node=node,
                 executable=executable, browser="Chromium installed")
 
 
 def launch(profile, row, managed=False):
+    root = client_root(profile)
     executable, _ = find_node()
     env = dict(os.environ, PATH=str(Path(executable).parent)+os.pathsep+os.environ.get("PATH", ""))
     env.pop("STUDIO_MANAGER_TITLE", None)
@@ -138,12 +256,16 @@ def launch(profile, row, managed=False):
         env["STUDIO_MANAGER_TITLE"] = row["title"]
     command = ([executable, "web/remote.mjs", profile["server"], profile["checkout"]] if profile["server"]
                else ["bash", str(Path(profile["checkout"])/"review-studio.sh")])
-    run = subprocess.run([*command, row["path"]], cwd=ROOT, env=env, creationflags=HIDDEN,
+    run = subprocess.run([*command, row["path"]], cwd=root, env=env, creationflags=HIDDEN,
                          encoding="utf-8", errors="replace", capture_output=managed, check=True)
     if managed:
         for line in (run.stdout or "").splitlines():
             if re.fullmatch(r"studio-manager (new|open|save|saveAs|rename|projects)", line):
                 return line.split()[1]
+
+
+def preferences(profile):
+    return {k:profile[k] for k in ("recent", "favorites") if k in profile}
 
 
 def perform(args):
@@ -160,7 +282,7 @@ def perform(args):
     if action == "stage":
         return invoke(profile, action, candidate=pin(args.pin))
     if action in ("activate", "rollback"):
-        current = {k:profile[k] for k in ("checkout", "server", "pin")}
+        current = {k:profile[k] for k in ("checkout", "server", "pin", "client_pin", "client_dir") if k in profile}
         if action == "rollback":
             if not profile.get("previous"):
                 raise ValueError("No previous candidate recorded")
@@ -169,10 +291,10 @@ def perform(args):
             info = check(current)
             if pin(args.pin) not in info["installed"]:
                 raise ValueError("Stage this commit first")
-            candidate = dict(server=current["server"], checkout=info["candidate_root"]+"/"+args.pin, pin=args.pin)
+            candidate = dict(current, server=current["server"], checkout=info["candidate_root"]+"/"+args.pin, pin=args.pin)
         check(current, "activate")
         result = check(candidate, "activate")
-        save(file, dict(**candidate, previous=current))
+        save(file, dict(candidate, previous=current, **preferences(profile)))
         return result
     if action == "projects":
         return invoke(profile, action)
@@ -200,7 +322,7 @@ def install_shortcut():
     with target.open("x", encoding="utf-8") as desktop:
         desktop.write(f"""[Desktop Entry]
 Type=Application
-Name=Studio Development
+Name=Alpha-Numerical Studio Manager
 Comment=Manage Alpha-Numerical Studio projects and connections
 Exec="{sys.executable}" "{script}"
 Icon={ROOT}/web/public/identity/studio.svg

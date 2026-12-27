@@ -2,7 +2,7 @@
 param([string]$Destination = [Environment]::GetFolderPath('DesktopDirectory'))
 $ErrorActionPreference = 'Stop'
 $Manager = Join-Path $PSScriptRoot 'tools\development.py'
-$Link = Join-Path $Destination 'Studio Development.lnk'
+$Link = Join-Path $Destination 'Alpha-Numerical Studio Manager.lnk'
 if (Test-Path -LiteralPath $Link) {
     throw "Shortcut already exists at $Link. Choose another destination."
 }

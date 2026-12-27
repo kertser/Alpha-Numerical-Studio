@@ -293,6 +293,25 @@ def execute(request):
     op = request["action"]
     if op == "stage":
         return stage(request["candidate"], request["remote"])
+    if op == "solvers":
+        from studio.core.solver_manager import SolverManager
+        manager = SolverManager()
+        action = request.get("operation")
+        if action == "Install":
+            manager.install(online=True)
+        elif action:
+            with update_activity.idle_for_activation(update_activity.default_update_root()):
+                if action == "Activate":
+                    selected = request["selection"]
+                    manager.activate("elmer", None if selected == "auto" else selected)
+                elif action == "Roll back":
+                    manager.rollback("elmer")
+                else:
+                    raise ValueError("Unknown solver action")
+        state = manager.configuration()
+        return dict(active=state["active"].get("elmer") or "auto",
+                    profiles=[k for k,v in state["profiles"].items() if v["solver"] == "elmer"],
+                    inventory=[f"{i.solver} · {i.ownership} · {i.version or 'system'}" for i in manager.inventory()])
     if op in ("check", "activate"):
         require((ROOT/"web/dist/index.html").is_file(), "build-web-first")
         runtime.assets()

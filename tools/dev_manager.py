@@ -69,16 +69,16 @@ class Manager:
         self.dev = dev
         self.pool = ThreadPoolExecutor(max_workers=1)
         self.win = win = tk.Tk()
-        win.title("Alpha-Numerical Studio  ·  Development")
+        win.title("Alpha-Numerical Studio Manager")
         style(win)
         win.minsize(860, 570)
         win.geometry("990x700")
         win.protocol("WM_DELETE_WINDOW", self.close)
         top = tk.Frame(win, bg=INK, padx=24, pady=13)
         top.pack(fill="x")
-        tk.Label(top, text="Alpha-Numerical Studio", bg=INK, fg=PAPER,
+        tk.Label(top, text="Alpha-Numerical Studio Manager", bg=INK, fg=PAPER,
                  font=("TkDefaultFont", 12, "bold")).pack(side="left")
-        tk.Label(top, text="DEVELOPMENT", bg=INK, fg="#b6d4ee").pack(side="right")
+        tk.Label(top, text="Channel  ·  Development", bg=INK, fg="#b6d4ee").pack(side="right")
         self.body = ttk.Frame(win, padding=(24, 18, 24, 12))
         self.status = label(win, "", "Muted.TLabel", padding=(24, 10), wraplength=830)
         self.status.pack(side="bottom", fill="x")
@@ -141,7 +141,7 @@ class Manager:
         elif "trash-full" in message:
             message = "Trash holds 100 projects. Restore an item before moving another here."
         self.status.configure(text="Action stopped. "+message[:200], foreground="#9b342c")
-        messagebox.showerror("Studio development", message[:900], parent=self.win)
+        messagebox.showerror("Studio Manager", message[:900], parent=self.win)
 
     def work(self, message, task, done):
         if self.busy:
@@ -169,8 +169,83 @@ class Manager:
 
         self.win.after(100, poll)
 
+    def solvers(self):
+        def show(data):
+            win = tk.Toplevel(self.win)
+            win.title("Solver Manager")
+            frame = ttk.Frame(win, padding=18)
+            frame.pack()
+            label(frame, "Server installations", "Title.TLabel").pack(anchor="w")
+            for item in data["inventory"]:
+                label(frame, item).pack(anchor="w")
+            label(frame, "Elmer · "+data["active"], "Strong.TLabel").pack(anchor="w", pady=10)
+            profile = ttk.Combobox(frame, values=["auto", *data["profiles"]], state="readonly")
+            profile.set(data["active"])
+            profile.pack(fill="x")
+
+            def apply(action):
+                name = profile.get()
+                if not messagebox.askyesno("Solver Manager", action+" on this server?\n"
+                        "Install downloads the approved Elmer distribution into your personal store.",
+                        default="no", parent=win):
+                    return
+                win.destroy()
+                self.work(action+"…", lambda: self.dev.invoke(self.profile, "solvers", operation=action,
+                                                               selection=name), show)
+            row = bar(frame, pady=10)
+            for action in ["Install", "Activate", "Roll back"]:
+                ttk.Button(row, text=action, command=lambda a=action: apply(a)).pack(side="left")
+        self.work("Reading Solver Manager…", lambda: self.dev.invoke(self.profile, "solvers"), show)
+
+    def updates(self):
+        def display(revision):
+            if not self.versions.exists(revision):
+                self.versions.insert("", 0, iid=revision, values=(revision[:12], "P3B2 review branch",
+                                                                 "Development", "Available"))
+            self.versions.selection_set(revision)
+            self.versions.see(revision)
+            self.revision_selected()
+        self.work("Checking development channel…", self.dev.latest, display)
+
+    def install(self, choice):
+        repair = choice == "Repair client"
+        revision = (self.profile.get("client_pin") or self.dev.client_version()) if repair else self.versions.selection()[0]
+        if not messagebox.askyesno(choice, "Stage this development version in a separate installation?\n"
+                "Verify this revision against your trusted review before allowing setup.\n\n"+revision,
+                default="no"):
+            return
+        profile = self.profile.copy()
+        key = self.key
+        def stage():
+            candidate = dict(profile)
+            if choice != "Update server":
+                candidate.update(self.dev.stage_client(revision))
+            if choice in ("Update server", "Update both") and revision != profile["pin"]:
+                if revision not in self.info["installed"]:
+                    self.dev.invoke(profile, "stage", candidate=revision)
+                candidate.update(checkout=self.info["candidate_root"]+"/"+revision, pin=revision)
+            self.dev.check(candidate)
+            return candidate
+
+        def ready(candidate):
+            if not messagebox.askyesno("Activate verified version", "Checks passed. Activate this version? "
+                    "Cancel keeps the current installation active.", default="no"):
+                return
+
+            def activate():
+                self.dev.invoke(profile, "activate")
+                self.dev.check(candidate, "activate")
+                if self.dev.read_profile(key) != profile:
+                    raise ValueError("Profile changed. Refresh first.")
+                candidate["previous"] = {k:v for k,v in profile.items() if k != "previous"}
+                self.dev.save(self.dev.profile_path(key), candidate)
+            self.work("Checking for active jobs and switching versions…", activate,
+                      lambda _: (self.connections(), self.check()))
+        self.work("Preparing dependencies and verifying installation…", stage, ready)
+
     def connections(self):
-        self.reset("Connection Manager")
+        self.reset("Connections & settings")
+        self.button(self.header, "Solver Manager", self.solvers, lambda: self.info, right=True)
         self.button(self.header, "Refresh", self.reload_connections, right=True)
         row = bar(self.body)
         self.profiles = ttk.Combobox(row, width=28, state="readonly")
@@ -180,7 +255,7 @@ class Manager:
         self.profiles["values"] = keys
         self.profiles.set(self.key if self.key in keys else keys[0] if keys else "")
         self.profiles.bind("<<ComboboxSelected>>", lambda _: self.select())
-        self.button(row, "Add profile", lambda: self.edit(False))
+        self.button(row, "Add connection", lambda: self.edit(False))
         self.button(row, "Edit", lambda: self.edit(True), lambda: self.profile)
         self.button(row, "Remove", self.remove, lambda: self.key)
         self.button(row, "Connect", lambda: self.check(True), lambda: self.profile, True, True)
@@ -199,7 +274,11 @@ class Manager:
         self.button(row, "Activate", lambda: self.update("activate"), lambda: self.can_update("Staged"))
         self.button(row, "Roll back", lambda: self.update("rollback"),
                     lambda: self.info and self.profile.get("previous"))
-        label(row, "Only stage revisions you have reviewed.", "Muted.TLabel").pack(side="right")
+        self.button(row, "Check for updates", self.updates, lambda: self.info, right=True)
+        row = bar(self.body, pady=(6, 0))
+        for choice in ["Update client", "Update server", "Update both"]:
+            self.button(row, choice, lambda c=choice: self.install(c), lambda: self.info and self.versions.selection())
+        self.button(row, "Repair client", lambda: self.install("Repair client"), lambda: self.profile, right=True)
         self.select()
 
     def reload_connections(self):
@@ -217,8 +296,8 @@ class Manager:
         if self.key:
             try:
                 profile = self.dev.read_profile(self.key)
-                self.address.configure(text=(profile["server"] or "Local Linux")+"    /    "+profile["checkout"])
-                self.pin.configure(text="Approved revision    "+self.dev.pin(profile["pin"]))
+                self.address.configure(text=(profile["server"] or "Local Linux"))
+                self.pin.configure(text="Development version    "+self.dev.pin(profile["pin"])[:12])
                 self.diagnostics.configure(text="Check compatibility and installed revisions or connect to browse projects.")
                 self.profile = profile
             except Exception as exc:
@@ -228,17 +307,17 @@ class Manager:
     def edit(self, editing):
         previous = self.profile if editing else {}
         dialog = tk.Toplevel(self.win)
-        dialog.title("Edit profile" if editing else "Add profile")
+        dialog.title("Edit profile" if editing else "Add connection")
         dialog.transient(self.win)
         dialog.grab_set()
         frame = ttk.Frame(dialog, padding=20)
         frame.pack(fill="both", expand=True)
-        label(frame, "Development connection", "Title.TLabel").pack(anchor="w")
+        label(frame, "Connect to a workstation", "Title.TLabel").pack(anchor="w")
         key = entry(frame, "Profile name", self.key if editing else "")
-        alias = entry(frame, "OpenSSH alias"+("  ·  leave empty for local Linux" if sys.platform == "linux" else ""),
+        alias = entry(frame, "Server or user@host"+("  ·  leave empty for local Linux" if sys.platform == "linux" else ""),
                       previous.get("server", ""))
-        path = entry(frame, "Absolute Linux checkout", previous.get("checkout", str(self.dev.ROOT) if sys.platform == "linux" else ""))
-        label(frame, "Use a verified host and an unlocked key. No passwords.", "Muted.TLabel").pack(anchor="w", pady=14)
+        path = entry(frame, "Advanced · installed server folder (optional)", previous.get("checkout", ""))
+        label(frame, "New host? Verify its identity first. Ask the administrator to authorize your public key.\nUnlock the matching key in your SSH agent. Existing OpenSSH aliases use stored host keys.", "Muted.TLabel").pack(anchor="w", pady=14)
 
         def discover():
             try:
@@ -251,6 +330,8 @@ class Manager:
                 messagebox.showerror("Profile", str(exc), parent=dialog)
                 return
             profile = dict(server=alias.get().strip(), checkout=path.get().strip())
+            if not profile["server"] and not profile["checkout"] and sys.platform == "linux":
+                profile["checkout"] = str(self.dev.ROOT)
             dialog.destroy()
 
             def approve(revision):
@@ -260,6 +341,8 @@ class Manager:
                         default="no", parent=self.win):
                     return
                 profile["pin"] = revision
+                if previous.get("server") == profile["server"]:
+                    profile.update(self.dev.preferences(previous))
 
                 def save(result):
                     if editing and all(profile[k] == previous[k] for k in profile) and "previous" in previous:
@@ -279,10 +362,47 @@ class Manager:
 
                 self.work("Verifying checkout, assets, protocol and dependencies…", verify, save)
 
-            self.work("Reading the checkout revision…", lambda: self.dev.discover(profile), approve)
+            def located(paths):
+                if paths:
+                    def choose(value):
+                        profile["checkout"] = value
+                        self.work("Checking installation…", lambda: self.dev.discover(profile), approve)
+                    if len(paths) == 1:
+                        choose(paths[0])
+                    else:
+                        picker = tk.Toplevel(self.win)
+                        picker.title("Choose an installed server")
+                        picker.grab_set()
+                        for value in paths:
+                            ttk.Button(picker, text=value, command=lambda v=value: (picker.destroy(), choose(v))).pack(fill="x")
+                else:
+                    revision = self.dev.client_version()
+                    if messagebox.askyesno("Prepare Linux server", "No installation found. Download the reviewed "
+                            "client revision and prepare a private server? Requires Git, Python 3.12, Node, npm, "
+                            "curl and package network access. No administrator rights requested.\n\n"+revision,
+                            default="no"):
+                        self.work("Preparing server…", lambda: self.dev.prepare(profile, revision), lambda p: located([p]))
+
+            if profile["checkout"]:
+                self.work("Reading installation…", lambda: self.dev.discover(profile), approve)
+            else:
+                self.work("Looking for installed servers…", lambda: self.dev.locate(profile), located)
+
+        def verify_host():
+            try:
+                host, fingerprint, line = self.dev.host_key(alias.get().strip())
+                if messagebox.askyesno("Verify server identity", f"{host} · Ed25519\nSHA256:{fingerprint}\n\n"
+                        "Compare with the fingerprint provided independently by your administrator. "
+                        "Only if identical, add this key to OpenSSH known hosts?", default="no", parent=dialog):
+                    self.dev.trust_new_host(host, line)
+            except Exception as exc:
+                messagebox.showerror("Host verification", str(exc), parent=dialog)
+
+
 
         buttons = bar(frame)
-        ttk.Button(buttons, text="Discover revision", style="Primary.TButton", command=discover).pack(side="right")
+        ttk.Button(buttons, text="Verify new host", command=verify_host).pack(side="left")
+        ttk.Button(buttons, text="Find server", style="Primary.TButton", command=discover).pack(side="right")
         ttk.Button(buttons, text="Cancel", command=dialog.destroy).pack(side="right", padx=6)
         dialog.bind("<Escape>", lambda _: dialog.destroy())
         dialog.bind("<Return>", lambda _: discover())
@@ -313,7 +433,7 @@ class Manager:
         self.info, history = result
         d = self.info
         self.diagnostics.configure(text=(
-            f"Compatible    ·    {d['protocol']}    ·    Schema {d['schema']}    ·    Client {d['client']}\n"
+            f"Compatible    ·    Client {d['client'][:12]}    ·    Interrupted deletions requiring inspection {d.get('pending', 0)}\n"
             f"Client    Node {d['node']}    ·    Playwright    ·    {d['browser']}\n"
             f"Server   Python {d['python']}    ·    Node {d['node_server']}    ·    Elmer {d['elmer']}    ·    {d.get('setup', 'Check setup tools manually')}"))
         for i, rev in enumerate(dict.fromkeys([d["pin"], *d["installed"], d["client"], *history])):

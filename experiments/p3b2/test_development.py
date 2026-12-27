@@ -181,8 +181,8 @@ def test_discovery_runs_only_git_before_approval(monkeypatch):
 
 def test_runtime_selection(monkeypatch, tmp_path):
     from tools import node_runtime
-    assert all(map(node_runtime.supported, ("v22.18.0", "v22.23.5", "v26.10.0")))
-    for version in ("v22.17.9", "v23.0.0", "v26.9.0", "v26.11.0", "v27.0.0", "v26.10.0-beta"):
+    assert all(map(node_runtime.supported, ("v22.18.0", "v22.23.5", "v26.10.0", "v26.9.0", "v26.11.0", "v26.15.1")))
+    for version in ("v22.17.9", "v23.0.0", "v25.9.0", "v26", "v27.0.0", "v26.10.0-beta"):
         assert not node_runtime.supported(version)
     old, current = tmp_path/"old", tmp_path/"current"
     for path, version in [(old, "v20.0.0"), (current, "v26.10.0")]:
