@@ -260,6 +260,16 @@ def apply(state, model, change, lookup):
     scope = current(state, model)
     ref = getattr(change, "node", None)
     node = domain.resolve(model, state["ids"], ref) if ref else None
+    if change.op == "configure-solver":
+        require(model.studies() and state["ids"][model.studies()[0].tag] == change.study, "missing-study")
+        study = model.studies()[0]
+        ph = model.component.child("physics."+change.interface)
+        require(ph is not None, "missing-interface")
+        configs = builder.ensure_solver_configs(model, study)
+        cfg = next(n for n in configs.children if n.get("physics") == ph.tag)
+        cfg.props.update(lin=change.linear, iter=change.method, tol=str(change.tolerance),
+                         maxit=change.iterations, nl_tol=str(change.nonlinear), nl_maxit=change.limit)
+        return cfg
     if change.op == "interface":
         return add_interface(model, change.kind)
     if change.op == "define":
@@ -345,7 +355,7 @@ def issues(state, model):
     if not model.studies():
         problems.append("Create a stationary study")
     elif len(model.studies()) != 1 or model.studies()[0].get("backend") != "elmer" or [
-            n.kind for n in model.studies()[0].children] != ["study.stationary"]:
+            n.kind for n in model.studies()[0].children] not in (["study.stationary"], ["study.stationary", "study.solvers"]):
         problems.append("Incompatible study or backend")
     assigned, seen = {}, {}
     kinds = set()
@@ -443,6 +453,15 @@ def inspect(state, model, db):
                          fields=expressions(n), values=n.get("values") if n.kind == "material" else None,
                          evaluated=facts.get(n.tag), removable=n.kind in (*BOUNDARY, "material", *definitions.KINDS,
                                                                         "mp.jh") or kind_of(n) == "local.size"))
+    configs = model.studies()[0].child("study.solvers") if model.studies() else None
+    view["settings"] = []
+    for ph in builder.physics_nodes(model):
+        cfg = next((c for c in configs.children if c.get("physics") == ph.tag), None) if configs else None
+        settings = cfg.props if cfg else {}
+        view["settings"].append(dict(node=ids[cfg.tag] if cfg else None, interface=ph.kind[8:], title=ph.label,
+                                     linear=settings.get("lin","auto"), method=settings.get("iter","BiCGStabl"),
+                                     tolerance=float(settings.get("tol",1e-10)), iterations=int(settings.get("maxit",1000)),
+                                     nonlinear=float(settings.get("nl_tol",1e-7)), limit=int(settings.get("nl_maxit",0))))
     bounds = [item["bounds"] for item in scope["entities"]["domain"]]
     extent = max(max(b[i+3] for b in bounds) - min(b[i] for b in bounds) for i in range(3))
     view.update(ready=True, extent=extent, topology=scope["source"]["topology"], component=ids[comp.tag], build=scope["source"]["build"],

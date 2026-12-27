@@ -1,3 +1,4 @@
+import { Monitor, SolverPanel, type Settings, type Progress } from './SolverPanel'
 import { useEffect, useRef, useState } from 'react'
 
 import { personal, type Reference } from './optical'
@@ -83,6 +84,7 @@ export type Info = {
   study?: string
   assignments: Spec[]
   interfaces: { kind: Interface['kind']; title: string }[]
+  settings?: Settings[]
   algorithm: NonNullable<Assignment['algorithm']>
   extent: number
   targets: Record<Target, number[]>
@@ -98,10 +100,11 @@ export type Job = {
   run: string
   revision: number
   status: string
-  progress?: { phase: string; iteration?: number }
+  progress?: Progress
   failure?: unknown
   intent: { op: string }
   result?: {
+    monitor?: Progress
     source?: Source
     artifact?: string
     mesh: { nodes: number; elements: number; order: number }
@@ -1212,7 +1215,7 @@ export function Science({
                 <p>
                   {info.mesh_issue ||
                     (info.mesh
-                      ? 'Compatible mesh ' + info.mesh.slice(0, 8)
+                      ? 'Compatible mesh available'
                       : 'No matching mesh · check geometry and size')}
                 </p>
                 {area === 'Study' && (
@@ -1222,6 +1225,37 @@ export function Science({
                         ? info.solver.profile + ' · serial · ' + info.solver.openmp_threads + ' threads'
                         : 'Solver unavailable'}
                     </small>
+                    {info.study && (
+                      <details
+                        open={
+                          context.input === 'solver' ||
+                          info.settings?.some((s) => !!s.node && s.node === context.node)
+                        }
+                      >
+                        <summary>Solver configuration</summary>
+                        <small>
+                          Quadratic solids · Elmer · {info.settings?.map((s) => s.title).join(' + ')}
+                        </small>
+                        {info.settings?.map((s) => (
+                          <details
+                            key={s.interface}
+                            open={info.settings?.length === 1 || (!!s.node && s.node === context.node)}
+                          >
+                            <summary>
+                              {s.title} · {s.linear}
+                            </summary>
+                            <SolverPanel
+                              settings={s}
+                              study={info.study!}
+                              apply={commit}
+                              cancel={cancel}
+                              dirty={dirty}
+                              locked={locked || !!running}
+                            />
+                          </details>
+                        ))}
+                      </details>
+                    )}
                     <h4>Preflight</h4>
                     {!info.study && (
                       <ActionButton action={actions.find((a) => a.id === 'add-stationary')!} />
@@ -1274,7 +1308,7 @@ export function Science({
                 >
                   {info.runs.map((r) => (
                     <option value={r.run} key={r.run}>
-                      {r.op} · r{r.rev} · {r.status} · {r.run.slice(0, 8)}
+                      {r.op} · r{r.rev} · {r.status}
                     </option>
                   ))}
                 </select>
@@ -1288,7 +1322,18 @@ export function Science({
                   {active(job.status) && job.progress?.iteration}
                 </p>
                 {active(job.status) && <ActionButton action={actions.find((a) => a.id === 'stop')!} />}
-                {job.failure != null && <pre>{JSON.stringify(job.failure, null, 2)}</pre>}
+                {job.intent.op === 'solve' && (
+                  <Monitor job={job} live={active(job.status)} expanded={context.input === 'monitor'} />
+                )}
+                {job.failure != null && (
+                  <div role="alert">
+                    {Object.entries(job.failure).map(([k, v]) => (
+                      <p key={k}>
+                        {k} · {String(v)}
+                      </p>
+                    ))}
+                  </div>
+                )}
                 {result && (
                   <>
                     <p>

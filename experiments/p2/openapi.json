@@ -1856,6 +1856,83 @@
         "title": "Configure",
         "type": "object"
       },
+      "ConfigureSolver": {
+        "additionalProperties": false,
+        "properties": {
+          "interface": {
+            "enum": [
+              "ht",
+              "ec"
+            ],
+            "title": "Interface",
+            "type": "string"
+          },
+          "iterations": {
+            "default": 1000,
+            "maximum": 10000,
+            "minimum": 1,
+            "title": "Iterations",
+            "type": "integer"
+          },
+          "limit": {
+            "default": 0,
+            "maximum": 1000,
+            "minimum": 0,
+            "title": "Limit",
+            "type": "integer"
+          },
+          "linear": {
+            "default": "auto",
+            "enum": [
+              "auto",
+              "direct",
+              "iterative"
+            ],
+            "title": "Linear",
+            "type": "string"
+          },
+          "method": {
+            "default": "BiCGStabl",
+            "enum": [
+              "BiCGStabl",
+              "GMRES"
+            ],
+            "title": "Method",
+            "type": "string"
+          },
+          "nonlinear": {
+            "default": 1e-07,
+            "maximum": 1e-07,
+            "minimum": 1e-14,
+            "title": "Nonlinear",
+            "type": "number"
+          },
+          "op": {
+            "const": "configure-solver",
+            "title": "Op",
+            "type": "string"
+          },
+          "study": {
+            "pattern": "^[a-f0-9]{32}$",
+            "title": "Study",
+            "type": "string"
+          },
+          "tolerance": {
+            "default": 1e-10,
+            "maximum": 1e-10,
+            "minimum": 1e-14,
+            "title": "Tolerance",
+            "type": "number"
+          }
+        },
+        "required": [
+          "op",
+          "study",
+          "interface"
+        ],
+        "title": "ConfigureSolver",
+        "type": "object"
+      },
       "Construct": {
         "additionalProperties": false,
         "properties": {
@@ -2962,6 +3039,7 @@
                 "assign": "#/components/schemas/Assignment",
                 "component": "#/components/schemas/Component",
                 "configure": "#/components/schemas/Configure",
+                "configure-solver": "#/components/schemas/ConfigureSolver",
                 "define": "#/components/schemas/Definition",
                 "delete": "#/components/schemas/Sequence",
                 "delete-features": "#/components/schemas/DeleteFeatures",
@@ -3035,6 +3113,9 @@
               },
               {
                 "$ref": "#/components/schemas/Wizard"
+              },
+              {
+                "$ref": "#/components/schemas/ConfigureSolver"
               }
             ],
             "title": "Change"
@@ -3092,6 +3173,7 @@
                 "assign": "#/components/schemas/Assignment",
                 "component": "#/components/schemas/Component",
                 "configure": "#/components/schemas/Configure",
+                "configure-solver": "#/components/schemas/ConfigureSolver",
                 "define": "#/components/schemas/Definition",
                 "delete": "#/components/schemas/Sequence",
                 "delete-features": "#/components/schemas/DeleteFeatures",
@@ -3165,6 +3247,9 @@
               },
               {
                 "$ref": "#/components/schemas/Wizard"
+              },
+              {
+                "$ref": "#/components/schemas/ConfigureSolver"
               }
             ],
             "title": "Change"

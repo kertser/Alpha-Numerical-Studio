@@ -290,6 +290,18 @@ class Interface(Record):
     kind: Literal["ht", "ec", "mp.jh", "stationary"]
 
 
+class ConfigureSolver(Record):
+    op: Literal["configure-solver"]
+    study: Id
+    interface: Literal["ht", "ec"]
+    linear: Literal["auto", "direct", "iterative"] = "auto"
+    method: Literal["BiCGStabl", "GMRES"] = "BiCGStabl"
+    tolerance: float = Field(default=1e-10, ge=1e-14, le=1e-10)
+    iterations: int = Field(default=1000, ge=1, le=10000)
+    nonlinear: float = Field(default=1e-7, ge=1e-14, le=1e-7)
+    limit: int = Field(default=0, ge=0, le=1000)
+
+
 class Assignment(Record):
     op: Literal["assign"]
     kind: Literal["material", "ht.temperature", "ht.heatflux", "ec.pot", "ec.ground",
@@ -347,7 +359,7 @@ class Compute(Write):
 
 
 CadChange = Annotated[Union[Parameters, Component, Rename, Sequence, DeleteFeatures, Reorder, Transfer, Insert, Configure,
-                            NamedSelection, ForgetSelection, Prepare, Interface, Assignment, RemoveInput, Definition, Wizard], Field(discriminator="op")]
+                            NamedSelection, ForgetSelection, Prepare, Interface, Assignment, RemoveInput, Definition, Wizard, ConfigureSolver], Field(discriminator="op")]
 
 
 class ModelPreview(Base):

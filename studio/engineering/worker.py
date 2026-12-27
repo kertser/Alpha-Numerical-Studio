@@ -1,6 +1,7 @@
 """One isolated native attempt. No shell, client-specified files or dynamic backend."""
 from __future__ import annotations
 
+import math
 import os
 import sqlite3
 import sys
@@ -162,7 +163,21 @@ def perform(root, run, fds):
         else:
             progress["phase"] = phase = "solving"
             def observe(kind, payload):
+                # Copy on append. The supervisor snapshots progress on its existing heartbeat.
+                if not prepared:
+                    if kind == "conv":
+                        progress.update(iteration=int(payload[-1]), equation=str(payload[1])[:80])
+                    return
+                if kind in ("log", "warning", "error_line"):
+                    line = str(payload).strip()[:240]
+                    if line:
+                        key = "log" if kind == "log" else "warnings"
+                        progress[key] = progress.get(key, [])[-39:] + [line]
                 if kind == "conv":
+                    _, equation, category, value, iteration = payload
+                    if math.isfinite(value):
+                        progress["changes"] = progress.get("changes", [])[-159:] + [
+                            [str(equation)[:80], category, int(iteration), float(value)]]
                     progress["iteration"] = int(payload[-1])
                     progress["equation"] = str(payload[1])[:80]
 
@@ -183,6 +198,9 @@ def perform(root, run, fds):
         if prepared:
             require(intent["implementation"] == jobs.implementation(), "runtime-changed")
         if finish():
+            if prepared:
+                result["monitor"] = dict(phase=phase, seconds=max(0., time.time()-progress["started"]),
+                                         **{k:progress[k] for k in ("log", "warnings", "changes") if k in progress})
             publish(root, intent, result, blob)
     except Exception as exc:
         # Even an exception while consuming solver output must not release

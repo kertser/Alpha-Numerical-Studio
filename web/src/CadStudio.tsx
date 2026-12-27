@@ -1555,6 +1555,25 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
       },
     },
     {
+      id: 'solver-settings',
+      title: 'Configure solver',
+      group: 'Study',
+      Icon: Network,
+      off: !info?.study || !!running,
+      run: () => route({ area: 'Study', input: 'solver' }),
+    },
+    {
+      id: 'monitor',
+      title: 'Solver monitor',
+      group: 'Study',
+      Icon: ChartLine,
+      off: !info?.runs.some((r) => r.op === 'solve'),
+      run: () => {
+        if (route({ area: 'Study', input: 'monitor' }))
+          selectRun(info?.runs.find((r) => r.op === 'solve')?.run || '')
+      },
+    },
+    {
       id: 'solve',
       title: 'Solve',
       group: 'Study',
