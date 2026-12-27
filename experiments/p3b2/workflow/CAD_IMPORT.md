@@ -1,6 +1,6 @@
 # CAD source transfer and import
 
-Tested from implementation commit `79cc18c` on Linux x86-64. In Geometry, choose Import, select a local STEP, IGES or BREP file, then Add feature and Build all. A chosen file is uploaded to the current project host. Check **Local** or **Remote · SSH** in the footer before selecting it. **Cancel upload** releases the pending source. After interruption, reconnect if needed and choose the file again from the beginning. Published sources remain in the project even if the draft is discarded. Download original retrieves a committed feature’s exact source.
+Tested from isolated implementation `79cc18c` (integrated as `21ee22a`) on Linux x86-64. In Geometry, choose Import, select a local STEP, IGES or BREP file, then Add feature and Build all. A chosen file is uploaded to the current project host. Check **Local** or **Remote · SSH** in the footer before selecting it. **Cancel upload** releases the pending source. After interruption, reconnect if needed and choose the file again from the beginning. Published sources remain in the project even if the draft is discarded. Download original retrieves a committed feature’s exact source.
 
 ## Boundaries
 

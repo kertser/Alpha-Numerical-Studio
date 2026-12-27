@@ -1,5 +1,7 @@
 # P3B2 owner walkthrough
 
+**Start with [the engineering workflow checklist](workflow/README.md)** for the current candidate, rendered examples and remaining limits. Earlier walkthroughs below describe the baseline.
+
 [Decisions](DECISIONS.md) · [Controls](PROTOCOL.md) · [Capability register](PARITY.md) · [Rejected build evidence](REPORT.md) · [Updated results](recovery/README.md) · [Owner issues](recovery/register.md) · [Windows and Linux launch](recovery/START.md) · [Development manager](DEVELOPMENT.md)
 
 This candidate uses the P3B1 workbench and its command service. Keep the workspaces

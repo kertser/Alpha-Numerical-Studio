@@ -76,3 +76,30 @@ For the SSH check, configure your own verified alias as described in the
 [setup guide](../DEVELOPMENT.md), then add a new profile, compare the
 discovered hash independently, run **Check**, **Connect** and **Refresh**,
 return to **Connections** and remove only that disposable profile.
+
+## Integrated checks · bd0848e
+
+The Linux replay through the **visible project title** passed all 11 steps of
+`manager_smoke` in a clean checkout with Node 26.10.0. In a preceding run, editing
+the checkout during the replay triggered the dirty-worktree refusal at Restore.
+The existing activity checks stayed enabled.
+
+A second strict loopback OpenSSH session used a disposable server home. The
+Node 26.10.0 client discovered and checked the exact approved revision with
+Node 22.23.5 on the server. The manager created two separate projects and listed
+both. Sandboxed Chromium opened Plate at r1 over SSH, added a 3D component,
+switched to Repeat at r1 and reconnected to Plate at r2. No compute was submitted
+in this reconnect test.
+
+The client process received a termination signal during each staging trial.
+The first, for the earlier `1ed1cc8`, left a partial install which was not
+activated. The separate fresh server setup at `bd0848e` finished building.
+Before activation, independent checks confirmed the expected Git identity,
+a clean checkout, no broken Python dependencies, the pinned VTK SHA-256 and
+byte-identical web/dist trees. The SSH manager then activated that installation,
+listed both projects, rolled back and confirmed the original directory and
+project inventory. This exercised two directories with the **same** reviewed
+commit. The earlier cached local test exercised two distinct commits. A fresh
+two-version SSH update with an uninterrupted client acknowledgment and physical
+Windows-to-Linux testing remain open. The temporary SSH listener and its private
+test keys were removed.

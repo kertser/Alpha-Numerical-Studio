@@ -19,6 +19,15 @@ unchanged. No general mechanical solve, new solver or automatic material validat
 is claimed. See the [coverage manifest](engineering.json), [notices](../../../NOTICE.md)
 and [importer](../../../tools/import_engineering.py).
 
+The three new sources contribute **3,777 scalar property values** across 1,215 records.
+These comprise 3,261 crystal, 492 fluid and 24 stone values. Each source record
+has a unique name within its dataset. Cross-source equivalence is not assumed.
+The 256 optical compositions include 259 spectral sections. See the
+[optical inventory](../recovery/library.md) for the breakdown. Of the native
+records, 12 are reviewed solid presets and the remaining 15 are references.
+Together with the new records, the 256 optical references give 1,480 reference
+records, six measured but unverified and 12 reviewed. Custom drafts are excluded.
+
 ## Use
 
 Select Materials → Material, select the domains and open **Browse material library**.
@@ -107,16 +116,16 @@ node web/qualify-materials.mjs "$PWD/.cache/material-case" "$PWD/.cache/material
 The focused server tests exercise native values, source revision changes, restoring
 snapshots, invalid units and ranges, custom acknowledgment and missing conductivity.
 The [browser replay](../../../web/qualify-materials.mjs) starts with a blank project
-and builds a real solid. It exercises a viewport pick, Aluminum, the Ag spectrum,
+and builds a real solid. It exercises a viewport Assign material action, a saved Aluminum assignment, the Ag spectrum,
 a Titanium override, export/import, an acknowledged custom update, deletion guards
 and snapshot independence. This replay uses headless Chromium with software rendering.
 It does not run a solve or qualify hardware acceleration.
 
-At the material implementation checkpoint (`e957965`, isolated from other workflow
+At the material implementation checkpoint (`e957965`, integrated as `744832e` before the final workflow
 changes), all four Python and five Node tests passed. The data rebuild reproduced the
 checked-in bytes. TypeScript and Vite completed with existing optical chunk size and
 Lucide directive warnings. The [recorded replay](material-checks.json) reached
-revision 6, checked the compact 980 × 720 dialog and captured the 1360 × 920 view.
+revision 7 after integration, checked the compact 980 × 720 dialog and captured the 1360 × 920 view.
 Timings include browser, service startup and rendering under shared host load.
 They are not isolated interaction latency measurements. Run from the repository
 root because a native build subprocess starts with a deliberately narrow environment.

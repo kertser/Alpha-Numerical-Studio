@@ -1,0 +1,57 @@
+{
+  "values": {
+    "maximum": 330.44978353717124,
+    "minimum": 322.43071130116846,
+    "nodal_mean": 322.88451865921934,
+    "volume_mean": 322.7501770885625
+  },
+  "conditions": {
+    "V0": 0.02,
+    "h": 5.0,
+    "T0": 293.15,
+    "Text": 293.15,
+    "terminal": "upper"
+  },
+  "checks": {
+    "domains": true,
+    "peak": true,
+    "span": true
+  },
+  "source": {
+    "artifact": "e08316c7e8a373cf21003eedcfa5a470813be9ba213e51992e485d1a89012468",
+    "attempt": "160f1fe29afb4595ab77c302618db8f1",
+    "field_hash": "10fbfeff976e66214694ada8c972e6896f571b4b6c594274cccbd12be7218884",
+    "input_hash": "94a322e894105769cbc64f6f2c58162fefac22d5e6cd835a8d8acf88fe3650fd",
+    "mesh_hash": "96dec96851c9866ccd18ecb0eb2edb74a4e0d1a4b7efdff3637a992987f46292",
+    "project": "97da068c54964118af986cd6383f0f8a",
+    "quantity": {
+      "association": "point",
+      "components": 1,
+      "configuration": "undeformed",
+      "dtype": "float64",
+      "field": "T",
+      "frame": 0,
+      "selection": "all domains",
+      "step": 0,
+      "study": "stationary",
+      "unit": "K"
+    },
+    "revision": 28,
+    "run": "e1ed378d8fdf4350ac708ec5b57ef232",
+    "study": "198c04c1621d7d2a235431350de4917f"
+  },
+  "implementation": {
+    "packages": {
+      "gmsh": "4.15.2",
+      "numpy": "2.5.5",
+      "pyvista": "0.49.3",
+      "vtk": "9.7.2"
+    },
+    "python": "3.12.3",
+    "source": "27775cab89fb68224243bcb12ac5a5ac677bfc75e648cc394e4e2520e3d6f520"
+  },
+  "deck": "f303fa99184259143844fd5e7a9893fba8dfdaf78c5c690295dde13b410f95e8",
+  "delta_K": -5.17843545821961e-11,
+  "convergence": "converged",
+  "physical_validation": "unknown"
+}
