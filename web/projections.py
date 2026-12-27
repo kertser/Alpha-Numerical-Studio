@@ -1,0 +1,111 @@
+"""Bounded, read-only display operations on verified quadratic tetrahedra."""
+import numpy as np
+from studio.engineering.contracts import require
+
+# VTK_QUADRATIC_TETRA ordering. Eight linear subcells retain every midside sample.
+SUB = np.array([[0,4,6,7],[1,4,5,8],[2,5,6,9],[3,7,8,9],
+                [4,9,5,6],[4,9,6,7],[4,9,7,8],[4,9,8,5]])
+
+
+def cut(topo, values, normal, fraction):
+    grid = topo.bulk_grid()
+    require(set(grid.celltypes) == {24} and topo.order == 2, "unsupported-mesh")
+    xyz = topo.nodes * topo.scale
+    normal = np.array(normal, dtype=float)
+    length = np.linalg.norm(normal)
+    require(np.isfinite(length) and length > 1e-12 and 0 < fraction < 1, "invalid-plane")
+    normal /= length
+    d = xyz @ normal
+    offset = d.min() + fraction * np.ptp(d)
+    d -= offset
+    data = np.column_stack((xyz, values))
+    cells = grid.cell_connectivity.reshape(-1, 10)
+    # Split each element independently. No welding across interfaces or holes.
+    hit = (d[cells].min(1) <= 0) & (d[cells].max(1) > 0)
+    cells = cells[hit]
+    domains = np.asarray(grid.cell_data["dom"])[hit]
+    pieces, ids, count = [], [], 0
+    for sub in SUB:
+        tet = cells[:, sub]
+        positive = d[tet] > 0
+        ordered = np.take_along_axis(tet, positive.argsort(axis=1), axis=1)
+        for n in (1, 2, 3):
+            rows = positive.sum(1) == n
+            if not rows.any():
+                continue
+            a, b, c, e = ordered[rows].T
+            def cross(i, j):
+                t = d[i] / (d[i] - d[j])
+                return data[i] + (data[j] - data[i]) * t[:, None]
+            if n == 2:
+                p, q, r, s = cross(a,c), cross(a,e), cross(b,e), cross(b,c)
+                facets = [(p,q,r), (p,r,s)]
+            else:
+                if n == 1:
+                    a, e = e, a
+                facets = [(cross(a,b), cross(a,c), cross(a,e))]
+            for corners in facets:
+                count += len(a)
+                require(count <= 80000, "scene-limit")
+                pieces.append(np.stack(corners, axis=1))
+                ids.append(domains[rows])
+    require(pieces, "empty-section")
+    facets = np.concatenate(pieces)
+    u, v, w = facets[:, :, :3].transpose(1, 0, 2)
+    area = np.linalg.norm(np.cross(v-u, w-u), axis=1) * .5
+    good = area > 0
+    require(good.any(), "empty-section")
+    facets, area = facets[good], area[good]
+    temp = facets[:, :, 3]
+    stats = dict(area=float(area.sum()), mean=float(np.average(temp.mean(1), weights=area)),
+                 offset=float(offset), normal=normal.tolist(), minimum=float(temp.min()), maximum=float(temp.max()))
+    return (facets[:, :, :3].reshape(-1, 3), np.arange(len(facets)*3).reshape(-1,3),
+            np.concatenate(ids)[good], temp.ravel(), stats)
+
+
+def isolines(xyz, temp, tri, count):
+    """Line segments stay within the individual rendered triangles."""
+    vertices, samples = [], []
+    index = tri[np.arange(len(tri))[:,None], temp[tri].argsort(axis=1)]
+    for level in np.linspace(temp.min(), temp.max(), count+2)[1:-1]:
+        mask = (temp[index[:,0]] < level) & (level <= temp[index[:,2]])
+        a, b, c = index[mask].T
+        def cross(i,j):
+            return xyz[i]+(xyz[j]-xyz[i])*((level-temp[i])/(temp[j]-temp[i]))[:,None]
+        low = temp[b] < level
+        vertices.append(np.stack((cross(a,c),cross(np.where(low,b,a), np.where(low,c,b))),axis=1).reshape(-1,3))
+        samples.append(np.full(2*len(a),level))
+        require(len(xyz)+sum(map(len,samples)) <= 250000, "scene-limit")
+    return np.concatenate(vertices), np.concatenate(samples)
+
+
+def metrics(topo, tri, face, mode):
+    """Constant per-cell color on native boundary facets. No vertex averaging."""
+    grid = topo.bulk_grid()
+    require(set(grid.celltypes) == {24} and set(topo.bulk) == set(topo.quality), "unsupported-mesh")
+    cell = grid.cell_connectivity.reshape(-1,10)[:, :4]
+    p = topo.nodes * topo.scale
+    sizes = np.maximum.reduce([np.linalg.norm(p[cell[:,i]]-p[cell[:,j]],axis=1)
+                               for i in range(4) for j in range(i)])
+    q = np.asarray(grid.cell_data["quality"])
+    hist, _ = np.histogram(q, bins=10, range=(0,1))
+    stats = dict(histogram=hist.tolist(), smallest=float(sizes.min()), largest=float(sizes.max()),
+                 minimumQuality=float(q.min()), elements=len(q), nodes=len(p))
+    if not mode:
+        return None, stats
+    if mode == "boundary":
+        return face.astype(float), stats
+    boundary = topo.boundary_grid().cell_connectivity.reshape(-1,6)[:, :3]
+    # Index only requested facets. At internal interfaces choose the incident
+    # tetrahedron with lowest minSICN. Keep each face's color discontinuous.
+    wanted = {tuple(k): i for i,k in enumerate(np.sort(boundary,axis=1).tolist())}
+    require(len(wanted) == len(boundary), "duplicate-boundary")
+    owners = np.full(len(wanted), -1)
+    for omit in range(4):
+        for i,key in enumerate(np.sort(np.delete(cell,omit,axis=1),axis=1).tolist()):
+            j = wanted.get(tuple(key))
+            if j is not None and (owners[j] == -1 or q[i] < q[owners[j]]):
+                owners[j] = i
+    require((owners >= 0).all(), "missing-owner")
+    values = {"quality":q, "size":sizes, "domain":np.asarray(grid.cell_data["dom"])}[mode]
+    return np.repeat(values[owners],4), stats

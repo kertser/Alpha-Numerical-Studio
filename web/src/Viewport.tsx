@@ -1,3 +1,4 @@
+import { metricNames } from './scene'
 import { Guide } from './Inspection'
 import { cadCursor } from './cursors'
 import { useDisplay } from './Display'
@@ -357,6 +358,7 @@ export function Viewport(props: Props) {
     return () => view.current?.dispose()
   }, [instance])
   const key =
+    JSON.stringify([layer.cut, layer.metric]) +
     (layer.build || layer.run || 'cad' + layer.revision) +
     '/' +
     (props.cad?.context.map((l) => l.build).join() || '')
@@ -364,6 +366,7 @@ export function Viewport(props: Props) {
     if (!ready) return
     let live = true
     latest.current.cad?.prepare('Transferring verified scene')
+    setFailure('')
     setScene(undefined)
     manifest.current = undefined
     const fetchScene = async (l: Layer): Promise<ArrayBuffer | true> =>
@@ -419,7 +422,7 @@ export function Viewport(props: Props) {
   const values = loaded ? frame?.scalar : undefined
   const palette = values && transfer(values.palette, values.center, values.minimum, values.maximum)
   const [centerText, enterCenter] = useState<string>()
-  const editable = !!loaded && (layer.revision === current || !!props.reviewedPick)
+  const editable = !layer.cut && !!loaded && (layer.revision === current || !!props.reviewedPick)
   const pickable =
     editable && style.visible && style.mode !== 'Wire' && (style.highlight !== 'curve' || style.edges)
   const ids = props.cad?.ids ?? (scene ? eligible(scene, filter) : [])
@@ -533,7 +536,9 @@ export function Viewport(props: Props) {
           {props.cad && <option>Interfaces</option>}
           <option value="Mesh">{props.cad ? 'Facets' : 'Mesh'}</option>
           <option value="Wire">{props.cad ? 'Facet wire' : 'Wire'}</option>
-          {record && <option>Temperature</option>}
+          {record && (
+            <option value="Temperature">{layer.metric ? metricNames[layer.metric] : 'Temperature'}</option>
+          )}
         </select>
         {mode && values && palette && (
           <>
@@ -900,7 +905,12 @@ export function Viewport(props: Props) {
           <>
             {props.cad?.overlay}
             {props.cad && frame && style.plane?.guide && (
-              <Guide plane={style.plane} frame={frame} bounds={props.cad.bounds} change={props.cad.offset} />
+              <Guide
+                plane={style.plane}
+                frame={frame}
+                bounds={props.cad.bounds}
+                change={props.cad.offset}
+              />
             )}
             <div className="caption">
               {style.plane && (
@@ -920,7 +930,11 @@ export function Viewport(props: Props) {
               )}
               <b>
                 {mode
-                  ? 'Temperature · T'
+                  ? layer.metric
+                    ? metricNames[layer.metric]
+                    : layer.cut
+                      ? 'Cut plane · T'
+                      : 'Temperature · T'
                   : layer.run
                     ? layer.worst !== undefined
                       ? 'Cell inspection'
@@ -928,15 +942,15 @@ export function Viewport(props: Props) {
                     : props.cad?.preview || 'Geometry'}{' '}
               </b>
               <span>
-                {contextLabel(layer.revision, current, mode ? 'result' : layer.run ? 'mesh' : 'geometry')}{' '}
-                {layer.run ? '· ' + layer.run.slice(0, 8) : ''} · {scene.representation}
+                {contextLabel(layer.revision, current, mode ? 'result' : layer.run ? 'mesh' : 'geometry')} ·{' '}
+                {scene.representation}
               </span>
               {props.cad?.empty && <strong>All surfaces hidden · use Show all</strong>}
               {hint && <strong className="cadHint">{hint}</strong>}
             </div>
             {mode && values && palette && (
               <div className="legend">
-                <b title={palette.name}>{unit}</b>
+                <b title={palette.name}>{layer.metric ? metricNames[layer.metric] : unit}</b>
                 <div
                   className="scale"
                   style={{
@@ -948,7 +962,11 @@ export function Viewport(props: Props) {
                 />
                 {Array.from({ length: 5 }, (_, i) => (
                   <span key={i}>
-                    {temperature(values.maximum - ((values.maximum - values.minimum) * i) / 4)}
+                    {layer.metric
+                      ? Number(
+                          (values.maximum - ((values.maximum - values.minimum) * i) / 4).toPrecision(4),
+                        )
+                      : temperature(values.maximum - ((values.maximum - values.minimum) * i) / 4)}
                   </span>
                 ))}
               </div>
@@ -1039,7 +1057,10 @@ export function Viewport(props: Props) {
                       ? 'Window → · Crossing ← · Through all depths'
                       : 'Drag to orbit · Right drag to pan · Wheel to zoom')}
         </span>
-        <button title="Selection inspector and controls" onClick={props.cad?.open ?? (() => showList(!list))}>
+        <button
+          title="Selection inspector and controls"
+          onClick={props.cad?.open ?? (() => showList(!list))}
+        >
           {props.cad?.level ??
             (boxMode ? 'Box · through' : filter === 'contact' ? 'Contact faces' : 'Boundaries')}{' '}
           · {count}

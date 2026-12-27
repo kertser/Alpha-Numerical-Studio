@@ -109,6 +109,8 @@ type Extra =
       artifact: string | null
       build?: string
       worst?: number
+      cut?: Layer['cut']
+      metric?: Layer['metric']
     }
 const id = () => crypto.randomUUID().replaceAll('-', '')
 export function explain(e: unknown) {
@@ -155,8 +157,8 @@ export async function connect(credential: string) {
     prefs,
     save: (view?: string, layout?: string) =>
       query({ op: 'preferences', tab, view, layout, sequence: ++sequence }),
-    scene: async ({ revision, run, artifact, build, worst }: Layer) =>
-      (await send({ op: 'scene', revision, run, artifact, build, worst })).arrayBuffer(),
+    scene: async ({ revision, run, artifact, build, worst, cut, metric }: Layer) =>
+      (await send({ op: 'scene', revision, run, artifact, build, worst, cut, metric })).arrayBuffer(),
     originalCad: async (base: number, node: string) =>
       (await send({ op: 'original-cad', base, node })).blob(),
     export: async (base: number) => (await send({ op: 'export', base })).blob(),

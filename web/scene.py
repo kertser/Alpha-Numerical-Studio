@@ -19,6 +19,18 @@ from studio.engineering.service import Service
 from studio.engineering.storage import load
 
 
+from .projections import cut, isolines, metrics
+from pydantic import Field
+from studio.engineering.contracts import Record
+
+
+class Cut(Record):
+    normal: list[float] = Field(min_length=3, max_length=3)
+    position: float = Field(gt=0, lt=1)
+    contours: int = Field(default=0, ge=0, le=12)
+    outline: bool = False
+
+
 class Scene(Scope):
     version: Literal[1]
     op: Literal["scene"]
@@ -26,6 +38,8 @@ class Scene(Scope):
     run: Id | None = None
     artifact: Hash | None = None
     worst: int | None = None
+    cut: Cut | None = None
+    metric: Literal["quality", "size", "domain", "boundary"] | None = None
 
 
 def solution(blob, source):
@@ -82,6 +96,9 @@ def outline(xyz, tri, face):
 
 def render_data(service: Service, request: Scene) -> bytes:
     require(request.project == service.project, "forbidden")
+    projected = request.cut or request.metric
+    require(not projected or (request.run and not request.build and request.worst is None
+                               and not (request.metric and request.cut)), "invalid-projection")
     with service.tx(False) as db:
         _, state = load(db, request.revision)
         if request.build:
@@ -103,7 +120,8 @@ def render_data(service: Service, request: Scene) -> bytes:
         info = domain.faces(model, state["ids"], request.project, request.revision)
         owners = {str(i): state["ids"].get(geo.signature("boundary", i)[7]) for i in geo.numbers["boundary"]}
         signatures = {str(i): digest(geo.signature("boundary", i)) for i in geo.numbers["boundary"]}
-    temp = source = None
+    require(not projected or scope, "unsupported-projection")
+    temp = source = lines = None
     if request.run:
         address = dict(version=1, project=request.project, run=request.run)
         job = service.execute(dict(address, op="run"))
@@ -119,6 +137,35 @@ def render_data(service: Service, request: Scene) -> bytes:
             topo = Topology(io.BytesIO(blob))
         if request.worst is None:
             xyz, tri, face = surface(topo)
+            if request.cut:
+                require(source, "missing-solution")
+                c = request.cut
+                skeleton = outline(xyz, tri, face) if c.outline else None
+                xyz, tri, face, temp, info["section"] = cut(topo, temp, c.normal, c.position)
+                info["cut"] = c.model_dump()
+                owners = {str(int(i)): None for i in np.unique(face)}
+                signatures = {k: digest([source["mesh_hash"], k, info["cut"]]) for k in owners}
+                lines = np.empty((0,2), dtype=int)
+                if c.contours:
+                    extra, samples = isolines(xyz, temp, tri, c.contours)
+                    lines = np.arange(len(xyz), len(xyz)+len(extra)).reshape(-1,2)
+                    xyz, temp = np.vstack((xyz, extra)), np.concatenate((temp, samples))
+                if skeleton is not None:
+                    ids, inverse = np.unique(skeleton.ravel(), return_inverse=True)
+                    lines = np.vstack((lines, inverse.reshape(-1,2)+len(xyz)))
+                    xyz = np.vstack((xyz,topo.nodes[ids]*topo.scale))
+                    # Unused points on the wire actor never enter the scalar surface.
+                    temp = np.concatenate((temp,np.full(len(ids),temp.min())))
+
+            elif request.metric or (scope and not source):
+                require(not source, "mesh-only")
+                field, info["metrics"] = metrics(topo, tri, face, request.metric)
+                if field is not None:
+                    info["metric"] = request.metric
+                    xyz = xyz[tri.ravel()]
+                    tri = np.arange(len(xyz)).reshape(-1,3)
+                    temp = np.repeat(field,3)
+                    lines = np.empty((0,2), dtype=int)
         else:
             require(scope and not source and 0 <= request.worst < len(job["result"]["worst"]), "invalid-cell")
             cell = job["result"]["worst"][request.worst]
@@ -134,7 +181,8 @@ def render_data(service: Service, request: Scene) -> bytes:
     require(len(xyz) <= 250000 and len(tri) <= 250000 and np.isfinite(xyz).all()
             and 0 <= tri.min() <= tri.max() < len(xyz) and set(map(str, face)) <= signatures.keys()
             and all(t["ref"]["number"] in face for t in info["terminals"]), "invalid-scene")
-    lines = outline(xyz, tri, face)
+    if lines is None:
+        lines = outline(xyz, tri, face)
     arrays = [xyz.astype("<f8")]
     if temp is not None:
         arrays.append(temp.astype("<f8"))
@@ -143,7 +191,8 @@ def render_data(service: Service, request: Scene) -> bytes:
     require(len(payload) <= 16 << 20, "scene-limit")
     manifest = dict(**info, version=1, run=request.run, artifact=request.artifact, source=source,
                     points=len(xyz), triangles=len(face), lines=len(lines), owners=owners, signatures=signatures,
-                    world="m", representation=("Cell corner hull" if request.worst is not None else
+                    world="m", representation=("Linearized tet10 cut" if request.cut else
+                                                  "Cell data" if request.metric else "Cell corner hull" if request.worst is not None else
                                                   "tri6 × 4" if request.run else "CAD tessellation"),
                     hash=digest(payload))
     header = encode(manifest).encode()

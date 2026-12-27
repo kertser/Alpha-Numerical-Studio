@@ -1398,6 +1398,8 @@ function Graph({ plot, format }: { plot: Plot; format: Props['format'] }) {
   )
 }
 
+import { PlotControls } from './PlotControls'
+import type { Manifest } from './scene'
 export function AssetView({
   client,
   base,
@@ -1419,23 +1421,43 @@ export function AssetView({
     edges: !layer.source,
   })
   const [ids, choose] = useState<number[]>([])
+  const [display, project] = useState(layer)
+  const [manifest, report] = useState<Manifest>()
   return (
-    <Viewport
-      client={client}
-      current={base}
-      layer={layer}
-      epoch={epoch}
-      camera={camera}
-      selected={ids}
-      onScene={() => {}}
-      onPick={(_, hits, intent) => choose(combine(ids, hits, intent))}
-      inspectOwner={owner}
-      describeOwner={(id) => id.slice(0, 8)}
-      setCamera={(c) => (camera.current = c)}
-      style={style}
-      setStyle={setStyle}
-      record={!!layer.source}
-      geometry={close}
-    />
+    <>
+      <PlotControls
+        client={client}
+        layer={display}
+        manifest={manifest}
+        update={(options) => {
+          project({ ...layer, ...options })
+          report(undefined)
+          choose([])
+          epoch.current++
+          setStyle({
+            ...initialStyle,
+            mode: layer.source || options.metric ? 'Temperature' : 'Mesh',
+            edges: !!(options.cut?.contours || options.cut?.outline) || (!layer.source && !options.metric),
+          })
+        }}
+      />
+      <Viewport
+        client={client}
+        current={base}
+        layer={display}
+        epoch={epoch}
+        camera={camera}
+        selected={ids}
+        onScene={report}
+        onPick={(_, hits, intent) => choose(combine(ids, hits, intent))}
+        inspectOwner={owner}
+        describeOwner={(id) => id.slice(0, 8)}
+        setCamera={(c) => (camera.current = c)}
+        style={style}
+        setStyle={setStyle}
+        record={!!layer.source || !!display.metric}
+        geometry={close}
+      />
+    </>
   )
 }
