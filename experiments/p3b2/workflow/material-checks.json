@@ -1,0 +1,34 @@
+[
+  {
+    "check": "Add 3D component r2",
+    "after_ms": 2945
+  },
+  {
+    "check": "Add feature r3",
+    "after_ms": 4332
+  },
+  {
+    "check": "Create model settings r4",
+    "after_ms": 16105
+  },
+  {
+    "check": "Aluminum populated native fields",
+    "after_ms": 16690
+  },
+  {
+    "check": "Keyboard reached the last row and returned to the first",
+    "after_ms": 27304
+  },
+  {
+    "check": "Virtualized catalogue, favorite, hide and restore",
+    "after_ms": 27304
+  },
+  {
+    "check": "Apply input r5",
+    "after_ms": 29672
+  },
+  {
+    "check": "Assigned r6 through the library, blocked deletion, preserved immutable custom values",
+    "after_ms": 36563
+  }
+]
