@@ -43,7 +43,8 @@ def folder(name):
 def git(root, *args):
     return subprocess.check_output(["git", "-C", str(root), *args], text=True,
                                    env={**os.environ, "GIT_TERMINAL_PROMPT": "0",
-                                        "GIT_SSH_COMMAND": "ssh -a -x -o BatchMode=yes -o StrictHostKeyChecking=yes"}).strip()
+                                        "GIT_SSH_COMMAND": ("ssh -a -x -o BatchMode=yes -o StrictHostKeyChecking=yes "
+                                                            "-o ClearAllForwardings=yes -o ControlPath=none")}).strip()
 
 
 def identity(root, expected):

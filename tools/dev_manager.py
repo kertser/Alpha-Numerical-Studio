@@ -362,8 +362,8 @@ class Manager:
         self.button(row, "New blank", lambda: self.open("new"), primary=True)
         self.button(row, "Busbar example", lambda: self.open("example"))
         self.button(row, "Import .esm", self.import_file)
-        self.button(row, "Reconnect", lambda: self.open("open", self.last),
-                    lambda: self.last and not self.last["trash"], right=True)
+        self.button(row, "Reconnect", lambda: self.open("open", self.current or self.last),
+                    lambda: (self.current or self.last) and not (self.current or self.last)["trash"], right=True)
         self.button(row, "Open", self.open, lambda: self.current and not self.current["trash"], True, True)
         row = bar(self.body, pady=(8, 0))
         self.scope = ttk.Combobox(row, width=15, state="readonly", values=("Projects", "Drafts", "Trash"))
@@ -447,9 +447,12 @@ class Manager:
             params.update(project=row["name"], expected=row["project"], base=row["revision"])
         return self.dev.invoke(self.profile, action, **params)
 
-    def change(self, action, row=None, **params):
+    def change(self, action, row=None, continuation=None, **params):
         def done(result):
-            self.refresh(result, f"{result['title']}    ·    r{result['revision']}    ·    {result['project']}")
+            if continuation:
+                self.resume(result, continuation)
+            else:
+                self.refresh(result, f"{result['title']}    ·    r{result['revision']}    ·    {result['project']}")
         self.work("Updating project…", lambda: self.request(action, row, **params), done)
 
     def open(self, action="open", row=None):
@@ -502,10 +505,13 @@ class Manager:
                 self.open("open", row)
                 return
             if decision:
-                self.label_project("save", row)
+                self.label_project("save", row, intent)
             else:
-                self.change("trash", row, confirm=row["project"])
+                self.change("trash", row, continuation=intent, confirm=row["project"])
             return
+        self.resume(row, intent)
+
+    def resume(self, row, intent):
         if intent == "new" and messagebox.askyesno("New project", "Open another blank project?"):
             self.open("new")
         elif intent in ("open", "projects") or row["draft"] and row["revision"] == 1:
@@ -515,7 +521,7 @@ class Manager:
         else:
             self.refresh(row, "Select Reconnect to inspect running jobs." if row["active"] else "")
 
-    def label_project(self, action, row=None):
+    def label_project(self, action, row=None, continuation=None):
         row = row or self.current
         if row["active"]:
             self.refresh(row, "Inspect the active job before changing this project.")
@@ -526,9 +532,12 @@ class Manager:
         value = simpledialog.askstring(text, hint, initialvalue=row["title"]+(" copy" if action == "copy" else ""),
                                        parent=self.win)
         if value is None:
-            self.refresh(row)
+            if continuation:
+                self.open("open", row)
+            else:
+                self.refresh(row)
             return
-        self.change(action, row, title=value)
+        self.change(action, row, continuation=continuation, title=value)
 
     def trash(self):
         row = self.current
