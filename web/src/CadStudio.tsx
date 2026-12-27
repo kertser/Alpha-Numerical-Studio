@@ -570,7 +570,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
     const target = fresh || byId(id)
     if (target) {
       const area = areaOf(target.kind)
-      const family = target.kind.match(/^(?:physics\.)?(ec|ht)(?:\.|$)/)?.[1]
+      const family = target.kind.match(/^(?:physics\.)?(ec|ht|spf|solid)(?:\.|$)/)?.[1]
       openScience(area ? { area, node: id, family } : undefined)
       if (!area || ['Materials', 'Physics', 'Mesh'].includes(area)) showAsset(undefined)
     }
@@ -777,9 +777,16 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
       }
       const input =
         change &&
-        ['assign', 'interface', 'define', 'remove-input', 'prepare', 'wizard', 'configure-solver'].includes(
-          change.op,
-        )
+        [
+          'assign',
+          'interface',
+          'define',
+          'remove-input',
+          'prepare',
+          'wizard',
+          'configure-solver',
+          'configure-trace',
+        ].includes(change.op)
       if (change?.op === 'prepare') {
         if (resume) {
           set(level, picked)
@@ -1206,9 +1213,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
   const blank = (
     <div className="pad">
       <h3>New model</h3>
-      <p>
-        Start with Physics to create a 3D model, or choose a Cartesian component and draw its geometry.
-      </p>
+      <p>Start with Physics to create a 3D model, or choose a Cartesian component and draw its geometry.</p>
       <div className="row dimensionChoices">
         {(['2D', '3D'] as const).map((d) => (
           <button key={d} className="primary" onClick={() => commit({ op: 'component', dimension: d })}>
@@ -1431,7 +1436,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
           : undefined
   const area = areaOf(subject.kind)
   const inputRow = info?.rows?.find((r) => r.node === subject.node)
-  const family = subject.kind.match(/^(?:physics\.)?(ec|ht)(?:\.|$)/)?.[1]
+  const family = subject.kind.match(/^(?:physics\.)?(ec|ht|spf|solid)(?:\.|$)/)?.[1]
   const inputs: Action[] = (info?.assignments || []).map((s) => ({
     id: 'input-' + s.kind,
     group: areaOf(s.kind),

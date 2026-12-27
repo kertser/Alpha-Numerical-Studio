@@ -1,7 +1,13 @@
 """Source metadata for actual native arrays. No projection between meshes."""
 from __future__ import annotations
 
+import base64
+from contextlib import contextmanager
+import io
 from pathlib import Path
+import re
+import tempfile
+import zipfile
 
 import numpy as np
 
@@ -26,7 +32,7 @@ def validate(record, array, count):
             and digest(array.astype("<f8").tobytes()) == record["hash"], "field-mismatch")
 
 
-def field_record(sol, name, component, frame=0):
+def field_record(sol, name, component, frame=0, *, with_array=False):
     import pyvista as pv
 
     path = Path(sol.frames[frame].file)
@@ -56,4 +62,64 @@ def field_record(sol, name, component, frame=0):
                   component=component, regions=sorted(sol.topo.bulk), coordinates="Cartesian", frame=frame,
                   study=sol.kind, native=digest(path.read_bytes()), mesh=digest((path.parent.parent/"mesh.npz").read_bytes()))
     validate(record, array, len(sol.topo.nodes))
-    return NativeField.model_validate(record).model_dump(exclude_none=True)
+    validated = NativeField.model_validate(record).model_dump(exclude_none=True)
+    return (validated, array) if with_array else validated
+
+
+def summary(array, record):
+    """Component extrema on complete native nodes. No display interpolation or cell averaging."""
+    columns = record["components"] or [record["name"]]
+    return {name: dict(minimum=float(values.min()), maximum=float(values.max()),
+                       min_node=int(values.argmin()), max_node=int(values.argmax()))
+            for name, values in zip(columns, array.reshape(len(array), -1).T, strict=True)}
+
+
+def trace(sol, model, release):
+    from studio.core import particles
+    field = particles.MeshField.from_solution(sol)
+    seed = particles.make_release(field, count=1, point=tuple(release[k] for k in "xyz"))
+    outlets = tuple(i for bc in model.component.child("physics.spf").children
+                    if bc.kind == "spf.outlet" for i in bc.selection.entities)
+    settings = particles.TrackingSettings(max_time=release["duration"], max_step=release["step"],
+                                          max_steps=4096, outlets=outlets)
+    track, = particles.trace(field, seed, settings).trajectories
+    return dict(version=1, association="particle", frame="Cartesian", release=release,
+                method="passive RK3(2)", summary=track.summary(), time_s=track.time.tolist(),
+                position_m=track.position.tolist())
+
+@contextmanager
+def solution_archive(blob, source):
+    """Read only the single stationary frame from an already sealed job."""
+    from studio.core.results import Solution
+    prefix = "work/std1/sol_0_0/"
+    with zipfile.ZipFile(io.BytesIO(blob)) as archive, tempfile.TemporaryDirectory() as tmp:
+        folder = Path(tmp)
+        (folder / "results").mkdir()
+        frames = [name for name in archive.namelist()
+                  if re.fullmatch(prefix + r"results/case_t[0-9]+\.vtu", name)]
+        require(len(frames) == 1, "field-mismatch")
+        for name in [prefix+"mesh.npz", prefix+"meta.json", *frames]:
+            require(archive.getinfo(name).file_size <= 64 << 20, "scene-limit")
+            (folder / name[len(prefix):]).write_bytes(archive.read(name))
+        require(digest((folder / "mesh.npz").read_bytes()) == source["mesh_hash"], "mesh-mismatch")
+        yield Solution(tmp)
+
+
+def samples(cmd, result, blob):
+    """Return exact node rows from native arrays. Never interpolate across cells."""
+    record = next((r for r in result.get("fields", ()) if r["name"] == cmd.field), None)
+    source = result["source"]
+    require(record and record["hash"] == cmd.checksum and record["mesh"] == cmd.mesh == source["mesh_hash"]
+            and source["run"] == cmd.run and source["project"] == cmd.project, "field-mismatch")
+    with solution_archive(blob, source) as sol:
+        actual, array = field_record(sol, cmd.field, record["component"], with_array=True)
+        require(actual == record, "field-mismatch")
+        end = cmd.start + cmd.count
+        require(end <= len(array), "sample-range")
+        xyz = sol.topo.nodes[cmd.start:end] * sol.scale
+        rows = np.column_stack((xyz, array[cmd.start:end]))
+        raw = rows.astype("<f8", copy=False).tobytes()
+        return dict(version=1, source=cmd.model_dump(), descriptor=record, total=len(array),
+                    columns=["x_m", "y_m", "z_m", *(record["components"] or [cmd.field])],
+                    dtype="<f8", shape=list(rows.shape), hash=digest(raw),
+                    binary=base64.b64encode(raw).decode("ascii"))

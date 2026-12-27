@@ -9,23 +9,25 @@ from studio.core import optical_library, physics, quantity_units
 from studio.core import builder, materials, units
 from studio.core.model import node_type
 
-from . import definitions, domain, modeling
+from . import definitions, domain, modeling, formulations
 from .contracts import Error, decode, digest, encode, require
 
 MATERIAL = ("k", "rho", "Cp", "sigma")
 # These additional native properties may be captured in the project snapshot.
 # They do not extend the active solver route or its required inputs.
-SUPPLEMENTARY = ("E", "nu", "alpha", "eps", "epsr", "mur")
-PROPS = {"material": MATERIAL + SUPPLEMENTARY, "ht.temperature": ("T0",), "ht.heatflux": ("h", "Text"),
+SUPPLEMENTARY = ("E", "nu", "alpha", "eps", "epsr", "mur", "mu")
+PROPS = {"spf.inlet": ("U0",), "spf.outlet": ("p0",), "solid.fixed": (), "solid.bload": ("Fx", "Fy", "Fz"),
+         "material": MATERIAL + SUPPLEMENTARY, "ht.temperature": ("T0",), "ht.heatflux": ("h", "Text"),
          "ec.pot": ("V0",), "ec.ground": (), "ht.init": ("T0",), "ec.init": ("V0",),
          "mesh.size": ("hmax", "hmin", "hcurve", "hgrad"), "local.size": ("hmax",)}
 INITIAL = ("ht.init", "ec.init")
-BOUNDARY = ("ht.temperature", "ht.heatflux", "ec.pot", "ec.ground")
+BOUNDARY = ("spf.inlet", "spf.outlet", "solid.fixed", "solid.bload", "ht.temperature", "ht.heatflux", "ec.pot", "ec.ground")
 # Reviewed constant solid snapshots. A material with three numeric properties can
 # also be a fluid or have zero conductivity. Do not infer eligibility from syntax.
 SOLIDS = ("Copper", "Aluminum", "Structural steel", "Stainless steel 304", "Titanium beta-21S",
           "Titanium Ti-6Al-4V", "Brass", "Silver", "Gold", "Silicon", "Silica glass", "Concrete")
 LIBRARY = {name: materials.LIBRARY[name][1] for name in SOLIDS}
+FLUIDS = {name: materials.LIBRARY[name][1] for name in ("Water, liquid", "Air", "Glycerol", "Engine oil")}
 VERSION = "stationary-solid/1"
 
 
@@ -56,7 +58,17 @@ def display_value(cmd):
         raise Error("range") from exc
 
 
-def catalogue():
+def catalogue(presets=None):
+    presets = LIBRARY if presets is None else presets
+    for grade in decode(files("studio.engineering").joinpath("grades.json").read_bytes()):
+        source = "FreeCAD Standard · "+grade["author"]+" · "+grade["license"]+" · "+grade["blob"]
+        if grade["source"]:
+            source += " · Copper Development Association · "+grade["source"]
+        yield dict(name=grade["name"], category=grade["category"], grade=grade["grade"],
+                   aliases=grade["aliases"], conditions=grade["conditions"], citation=source,
+                   note="Unverified SI constants. Check grade, temper and service conditions.",
+                   properties={k: f"{v} {materials.MATPROPS[k][2]}" for k, v in grade["properties"].items()},
+                   assignable=False)
     categories = {
         "Metals and alloys": (*SOLIDS[:9], "Iron (soft magnetic)"),
         "Polymers": ("Acrylic plastic", "Nylon", "Polyethylene (HDPE)", "PMMA", "Polycarbonate"),
@@ -71,7 +83,7 @@ def catalogue():
                    properties={k: f"{v} {materials.MATPROPS[k][2]}" for k, v in values.items()
                                if k in materials.MATPROPS},
                    optical=optics.get("provenance"), dispersion=optics.get("n"), wavelength=optics.get("range_nm"),
-                   assignable=name in LIBRARY)
+                   assignable=name in presets)
 
 
 def descriptor(kind):
@@ -156,6 +168,9 @@ def add_interface(model, kind):
                 and not model.component.child("multiphysics"), "incompatible-coupling")
         return builder.add_coupling(model, kind)
     require(not model.component.child("physics."+kind), "duplicate-interface")
+    existing = list(builder.physics_nodes(model))
+    require(not existing or (kind not in formulations.ROUTES and not formulations.route(model)),
+            "unsupported-combination")
     return builder.add_physics(model, kind)
 
 
@@ -220,13 +235,16 @@ def assign(state, model, scope, change, node):
     fields = {p["key"]: declared(fields[p["key"]], p["unit"]) for p in spec["fields"] if p["key"] in fields}
     comp = model.component
     if kind == "material":
+        flow = formulations.route(model) == "spf"
+        require(flow or "mu" not in fields, "unsupported-field", field="mu")
+        presets = FLUIDS if flow else LIBRARY
         name = change.library
         same = node is not None and name and node.meta.get("source", {}).get("library") == name
-        require(name is None or same or name in LIBRARY, "unsupported-library")
+        require(name is None or same or name in presets, "unsupported-library")
         node = node or model.create("material", comp.child("materials"))
-        source = material_snapshot(node) if same else LIBRARY.get(name, {})
+        source = material_snapshot(node) if same else presets.get(name, {})
         node.meta["material_snapshot"] = dict(source)
-        node.label = name or ("Custom · "+change.custom.name if change.custom else "Custom solid")
+        node.label = name or ("Custom · "+change.custom.name if change.custom else "Custom fluid" if formulations.route(model) == "spf" else "Custom solid")
         node.props.update(values={**source, **fields}, libname=name or "")
         node.meta["source"] = dict(library=name, digest=digest(source), overrides=sorted(fields))
         if change.custom is not None:
@@ -282,6 +300,9 @@ def apply(state, model, change, lookup):
     if change.op == "prepare":
         return prepare(state, model, lookup(change.build))
     if change.op == "interface":
+        if change.kind == "spf" and model.components() and len(model.components()) == 1:
+            require(not any(n.kind == "material" and n.get("libname") for n in model.component.walk()),
+                    "review-solid-materials-before-flow")
         if not model.components() and change.kind in INTERFACES:
             builder.add_component(model, "3D")
         require(len(model.components()) == 1 and model.component.get("sdim") == "3D",
@@ -290,6 +311,15 @@ def apply(state, model, change, lookup):
     scope = current(state, model)
     ref = getattr(change, "node", None)
     node = domain.resolve(model, state["ids"], ref) if ref else None
+    if change.op == "configure-trace":
+        require(formulations.route(model) == "spf" and model.studies(), "flow-study-required")
+        study = model.studies()[0]
+        if change.release:
+            require(change.release.duration/change.release.step <= 2000, "step-limit")
+            study.meta["particle"] = change.release.model_dump()
+        else:
+            study.meta.pop("particle", None)
+        return study
     if change.op == "configure-solver":
         require(model.studies() and state["ids"][model.studies()[0].tag] == change.study, "missing-study")
         study = model.studies()[0]
@@ -339,7 +369,7 @@ def evaluate(model):
                 require(-1 < val < .5, "range", field=k)
             elif k == "eps":
                 require(0 <= val <= 1, "range", field=k)
-            elif k not in ("V0", "alpha"):
+            elif k not in ("V0", "alpha", "Fx", "Fy", "Fz", "p0"):
                 require(val > 0, "nonpositive", field=k)
             values[k] = dict(si=val, unit=p["unit"], dependencies=sorted(units.free_symbols(expr)))
         if kind == "mesh.size":
@@ -398,7 +428,10 @@ def issues(state, model):
     comp = model.component
     problems = []
     h, e = comp.child("physics.ht"), comp.child("physics.ec")
-    if not h:
+    route = formulations.route(model)
+    if route and len(scope["entities"]["domain"]) != 1:
+        problems.append("This formulation requires one domain")
+    if not h and not route:
         problems.append("Add heat transfer in solids")
     if e and not comp.child("multiphysics"):
         problems.append("Add Joule heating to couple currents to heat")
@@ -409,7 +442,7 @@ def issues(state, model):
         problems.append("Incompatible study or backend")
     assigned, seen = {}, {}
     kinds = set()
-    constrained = {"ht": set(), "ec": set()}
+    constrained = {k: set() for k in INTERFACES}
     for n in comp.walk():
         if n.meta.get("review"):
             problems.append(f"Reassign {n.label} after geometry change")
@@ -433,7 +466,7 @@ def issues(state, model):
                 constrained[key[0]].update(items[number-1]["up"])
     for item in scope["entities"]["domain"]:
         i = item["number"]
-        required = MATERIAL if e else MATERIAL[:3]
+        required = formulations.ROUTES[route].material if route else MATERIAL if e else MATERIAL[:3]
         missing = [k for k in required if i not in assigned or not assigned[i].get("values").get(k)]
         if missing:
             problems.append(f"Domain {i} needs {', '.join(missing)}")
@@ -442,13 +475,17 @@ def issues(state, model):
             problems.append(f"Set temperature or convective cooling on connected domains {sorted(group)}")
         if e and group.isdisjoint(constrained["ec"]):
             problems.append(f"Set an electrical reference on connected domains {sorted(group)}")
+    if route:
+        for k in formulations.ROUTES[route].boundaries:
+            if k not in kinds:
+                problems.append("Set " + descriptor(k)["title"])
     if e and not {"ec.ground", "ec.pot"} <= kinds:
         problems.append("Set potential and ground")
     return problems
 
 
 # The roadmap augments native discovery. Non-admitted rows never supply an action.
-INTERFACES = ("ec", "ht")
+INTERFACES = ("ec", "ht", *formulations.ROUTES)
 ROADMAP = (
     ("Particle Tracking", "Particle trajectories", "Legacy / migration required", "Lagrangian trajectories through flow fields."),
     ("Fluid Flow", "Turbulence", "Planned", "RANS closures, wall treatment and near-wall resolution."),
@@ -465,16 +502,16 @@ ROADMAP = (
 )
 
 
-def physics_catalogue():
+def physics_catalogue(available=INTERFACES):
     categories = {"AC/DC": "Electrical and Electromagnetic Fields", "Optics": "Optics and Radiation",
                   "Mathematics": "Mathematical Models and PDEs"}
     for kind, entry in physics.PHYSICS.items():
         yield dict(kind=kind, category=categories.get(entry.category, entry.category), title=entry.name,
-                   dimensions=entry.dims, description=entry.description, admitted=kind in INTERFACES,
-                   status="Available" if kind in INTERFACES else "Legacy / migration required")
+                   dimensions=entry.dims, description=formulations.ROUTES[kind].restriction if kind in formulations.ROUTES else entry.description, admitted=kind in available,
+                   status="Experimental" if kind in formulations.ROUTES and kind in available else "Available" if kind in available else "Incompatible" if kind in INTERFACES else "Legacy / migration required")
     yield dict(kind="mp.jh", category="Multiphysics Couplings", title="Joule heating", dimensions=["3D"],
                description="Heat generated by electric currents. Add both interfaces first.",
-               admitted=True, status="Available")
+               admitted="ht" in available, status="Available" if "ht" in available else "Incompatible")
     for category, title, status, description in ROADMAP:
         yield dict(kind="", category=category, title=title, description=description, dimensions=[],
                    admitted=False, status=status)
@@ -484,13 +521,17 @@ def inspect(state, model, db):
     from . import jobs
     ids = state["ids"]
     runs = [dict(row) for row in db.execute("SELECT run,rev,op,status FROM jobs ORDER BY rowid DESC")]
-    view = dict(symbols=modeling.expression_symbols(), catalogue=list(catalogue()),
-                physics=list(physics_catalogue()),
+    view = dict(symbols=modeling.expression_symbols(),
                 version=VERSION, ready=False, runs=runs, diagnostics=[], mesh=None, mesh_issue=None,
                 capabilities=decode(files("studio.engineering").joinpath("ledger.json").read_bytes()))
     comp = model.component if model.components() else None
     interfaces = [n.kind[8:] for n in builder.physics_nodes(model)] if comp else []
-    create = [dict(kind=k, title=node_type("physics."+k).title) for k in INTERFACES if k not in interfaces]
+    route = formulations.route(model) if comp else None
+    available = (route,) if route else ("ht", "ec") if interfaces else INTERFACES
+    presets = FLUIDS if route == "spf" else LIBRARY
+    view.update(catalogue=list(catalogue(presets)), physics=list(physics_catalogue(available)), formulations=formulations.registry(), route=route,
+                particle=model.studies()[0].meta.get("particle") if model.studies() else None)
+    create = [dict(kind=k, title=node_type("physics."+k).title) for k in available if k not in interfaces]
     if len(interfaces) == 2 and not comp.child("multiphysics"):
         create.append(dict(kind="mp.jh", title="Joule heating"))
     if comp and not model.studies():
@@ -521,11 +562,14 @@ def inspect(state, model, db):
     except Error:
         view["solver"] = None
     specs = [descriptor(k) for k in PROPS if k.split(".")[0] in (*interfaces, "mesh", "local", "material")]
+    if route != "spf":
+        material = next(s for s in specs if s["kind"] == "material")
+        material["fields"] = [p for p in material["fields"] if p["key"] != "mu"]
     facts = evaluate(model)
     exterior = [e["number"] for e in scope["entities"]["boundary"] if len(e["up"]) == 1]
     rows = []
     for n in model.root.walk():
-        if n.kind not in (*definitions.KINDS, *PROPS, "mp.jh", "physics.ht", "physics.ec",
+        if n.kind not in (*definitions.KINDS, *PROPS, "mp.jh", "physics.ht", "physics.ec", "physics.spf", "physics.solid",
                           "ht.insulation", "ec.ins", "ht.solid", "ec.cc", "study.stationary"):
             continue
         assignment = n.meta.get("assignment")
@@ -559,6 +603,6 @@ def inspect(state, model, db):
                 targets={k: [e["number"] for e in rows_] for k, rows_ in scope["entities"].items()},
                 algorithm=comp.child("mesh").get("algo3", "1"), exterior=exterior,
                 interfaces=create, assignments=specs, rows=rows, diagnostics=issues(state, model),
-                required=list(MATERIAL if "ec" in interfaces else MATERIAL[:3]),
-                materials=LIBRARY, study=ids[model.studies()[0].tag] if model.studies() else None)
+                required=list(formulations.ROUTES[route].material if route else MATERIAL if "ec" in interfaces else MATERIAL[:3]),
+                materials=presets, study=ids[model.studies()[0].tag] if model.studies() else None)
     return view

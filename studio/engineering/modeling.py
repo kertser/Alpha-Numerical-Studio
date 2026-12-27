@@ -336,7 +336,7 @@ def delete_features(state, model, requested):
 
 def apply(state, model, change, lookup):
     op, ids = change.op, state["ids"]
-    if op in ("wizard", "prepare", "interface", "assign", "define", "remove-input", "configure-solver"):
+    if op in ("wizard", "prepare", "interface", "assign", "define", "remove-input", "configure-solver", "configure-trace"):
         from . import science
         return science.apply(state, model, change, lookup)
     if op == "component":

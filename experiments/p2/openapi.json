@@ -91,7 +91,11 @@
               "ht.init",
               "ec.init",
               "mesh.size",
-              "local.size"
+              "local.size",
+              "spf.inlet",
+              "spf.outlet",
+              "solid.fixed",
+              "solid.bload"
             ],
             "title": "Kind",
             "type": "string"
@@ -1552,6 +1556,8 @@
             "mesh": "#/components/schemas/Submit",
             "model-commit": "#/components/schemas/ModelCommit",
             "model-preview": "#/components/schemas/ModelPreview",
+            "native-samples": "#/components/schemas/NativeSamples",
+            "personal-materials": "#/components/schemas/PersonalLibrary",
             "preflight": "#/components/schemas/Read",
             "preview": "#/components/schemas/Preview",
             "propose": "#/components/schemas/Commit",
@@ -1559,6 +1565,7 @@
             "revision": "#/components/schemas/History",
             "run": "#/components/schemas/Query",
             "sample": "#/components/schemas/SampleFunction",
+            "save-materials": "#/components/schemas/SaveMaterials",
             "science": "#/components/schemas/Science",
             "snapshot": "#/components/schemas/Snapshot",
             "solve": "#/components/schemas/Submit",
@@ -1646,6 +1653,15 @@
           },
           {
             "$ref": "#/components/schemas/DisplayValue"
+          },
+          {
+            "$ref": "#/components/schemas/PersonalLibrary"
+          },
+          {
+            "$ref": "#/components/schemas/SaveMaterials"
+          },
+          {
+            "$ref": "#/components/schemas/NativeSamples"
           }
         ],
         "title": "Command"
@@ -1873,7 +1889,9 @@
           "interface": {
             "enum": [
               "ht",
-              "ec"
+              "ec",
+              "spf",
+              "solid"
             ],
             "title": "Interface",
             "type": "string"
@@ -1942,6 +1960,32 @@
           "interface"
         ],
         "title": "ConfigureSolver",
+        "type": "object"
+      },
+      "ConfigureTrace": {
+        "additionalProperties": false,
+        "properties": {
+          "op": {
+            "const": "configure-trace",
+            "title": "Op",
+            "type": "string"
+          },
+          "release": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ParticleRelease"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "op",
+          "release"
+        ],
+        "title": "ConfigureTrace",
         "type": "object"
       },
       "Construct": {
@@ -2747,7 +2791,9 @@
               "ht",
               "ec",
               "mp.jh",
-              "stationary"
+              "stationary",
+              "spf",
+              "solid"
             ],
             "title": "Kind",
             "type": "string"
@@ -3117,6 +3163,7 @@
                 "component": "#/components/schemas/Component",
                 "configure": "#/components/schemas/Configure",
                 "configure-solver": "#/components/schemas/ConfigureSolver",
+                "configure-trace": "#/components/schemas/ConfigureTrace",
                 "define": "#/components/schemas/Definition",
                 "delete": "#/components/schemas/Sequence",
                 "delete-features": "#/components/schemas/DeleteFeatures",
@@ -3193,6 +3240,9 @@
               },
               {
                 "$ref": "#/components/schemas/ConfigureSolver"
+              },
+              {
+                "$ref": "#/components/schemas/ConfigureTrace"
               }
             ],
             "title": "Change"
@@ -3252,6 +3302,7 @@
                 "component": "#/components/schemas/Component",
                 "configure": "#/components/schemas/Configure",
                 "configure-solver": "#/components/schemas/ConfigureSolver",
+                "configure-trace": "#/components/schemas/ConfigureTrace",
                 "define": "#/components/schemas/Definition",
                 "delete": "#/components/schemas/Sequence",
                 "delete-features": "#/components/schemas/DeleteFeatures",
@@ -3328,6 +3379,9 @@
               },
               {
                 "$ref": "#/components/schemas/ConfigureSolver"
+              },
+              {
+                "$ref": "#/components/schemas/ConfigureTrace"
               }
             ],
             "title": "Change"
@@ -3424,7 +3478,9 @@
               "cell",
               "face",
               "integration-point",
-              "particle"
+              "particle",
+              "quadrature",
+              "global"
             ],
             "title": "Association",
             "type": "string"
@@ -3555,6 +3611,84 @@
         "title": "NativeField",
         "type": "object"
       },
+      "NativeSamples": {
+        "additionalProperties": false,
+        "properties": {
+          "artifact": {
+            "pattern": "^[a-f0-9]{64}$",
+            "title": "Artifact",
+            "type": "string"
+          },
+          "checksum": {
+            "pattern": "^[a-f0-9]{64}$",
+            "title": "Checksum",
+            "type": "string"
+          },
+          "count": {
+            "exclusiveMinimum": 0,
+            "maximum": 1024,
+            "title": "Count",
+            "type": "integer"
+          },
+          "field": {
+            "pattern": "^[a-zA-Z0-9_.-]{1,64}$",
+            "title": "Field",
+            "type": "string"
+          },
+          "mesh": {
+            "pattern": "^[a-f0-9]{64}$",
+            "title": "Mesh",
+            "type": "string"
+          },
+          "op": {
+            "const": "native-samples",
+            "title": "Op",
+            "type": "string"
+          },
+          "project": {
+            "pattern": "^[a-f0-9]{32}$",
+            "title": "Project",
+            "type": "string"
+          },
+          "revision": {
+            "maximum": 9007199254740991,
+            "minimum": 1,
+            "title": "Revision",
+            "type": "integer"
+          },
+          "run": {
+            "pattern": "^[a-f0-9]{32}$",
+            "title": "Run",
+            "type": "string"
+          },
+          "start": {
+            "exclusiveMaximum": 250000,
+            "minimum": 0,
+            "title": "Start",
+            "type": "integer"
+          },
+          "version": {
+            "const": 1,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version",
+          "project",
+          "op",
+          "run",
+          "revision",
+          "artifact",
+          "mesh",
+          "field",
+          "checksum",
+          "start",
+          "count"
+        ],
+        "title": "NativeSamples",
+        "type": "object"
+      },
       "Parameter": {
         "additionalProperties": false,
         "properties": {
@@ -3605,6 +3739,170 @@
           "rows"
         ],
         "title": "Parameters",
+        "type": "object"
+      },
+      "ParticleRelease": {
+        "additionalProperties": false,
+        "properties": {
+          "duration": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "integer"
+              }
+            ],
+            "gt": 0,
+            "le": 1000000.0,
+            "title": "Duration"
+          },
+          "step": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "integer"
+              }
+            ],
+            "ge": 1e-09,
+            "le": 1000000.0,
+            "title": "Step"
+          },
+          "x": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "integer"
+              }
+            ],
+            "title": "X"
+          },
+          "y": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "integer"
+              }
+            ],
+            "title": "Y"
+          },
+          "z": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "integer"
+              }
+            ],
+            "title": "Z"
+          }
+        },
+        "required": [
+          "x",
+          "y",
+          "z",
+          "duration",
+          "step"
+        ],
+        "title": "ParticleRelease",
+        "type": "object"
+      },
+      "PersonalCard": {
+        "additionalProperties": false,
+        "properties": {
+          "citation": {
+            "maxLength": 480,
+            "minLength": 1,
+            "pattern": "^[^\\x00-\\x1f]+$",
+            "title": "Citation",
+            "type": "string"
+          },
+          "conditions": {
+            "maxLength": 200,
+            "pattern": "^[^\\x00-\\x1f]*$",
+            "title": "Conditions",
+            "type": "string"
+          },
+          "grade": {
+            "maxLength": 120,
+            "pattern": "^[^\\x00-\\x1f]*$",
+            "title": "Grade",
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 80,
+            "minLength": 1,
+            "pattern": "^[^/\\\\\\x00-\\x1f]+$",
+            "title": "Name",
+            "type": "string"
+          },
+          "properties": {
+            "patternProperties": {
+              "^[a-zA-Z0-9_.-]{1,64}$": {
+                "maxLength": 60,
+                "type": "string"
+              }
+            },
+            "title": "Properties",
+            "type": "object"
+          }
+        },
+        "required": [
+          "name",
+          "grade",
+          "conditions",
+          "citation",
+          "properties"
+        ],
+        "title": "PersonalCard",
+        "type": "object"
+      },
+      "PersonalLibrary": {
+        "additionalProperties": false,
+        "properties": {
+          "op": {
+            "const": "personal-materials",
+            "title": "Op",
+            "type": "string"
+          },
+          "project": {
+            "pattern": "^[a-f0-9]{32}$",
+            "title": "Project",
+            "type": "string"
+          },
+          "revision": {
+            "anyOf": [
+              {
+                "maximum": 9007199254740991,
+                "minimum": 1,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Revision"
+          },
+          "version": {
+            "const": 1,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version",
+          "project",
+          "op"
+        ],
+        "title": "PersonalLibrary",
         "type": "object"
       },
       "Prepare": {
@@ -4077,6 +4375,48 @@
           "count"
         ],
         "title": "SampleFunction",
+        "type": "object"
+      },
+      "SaveMaterials": {
+        "additionalProperties": false,
+        "properties": {
+          "cards": {
+            "items": {
+              "$ref": "#/components/schemas/PersonalCard"
+            },
+            "maxItems": 500,
+            "title": "Cards",
+            "type": "array"
+          },
+          "op": {
+            "const": "save-materials",
+            "title": "Op",
+            "type": "string"
+          },
+          "previous": {
+            "minimum": 0,
+            "title": "Previous",
+            "type": "integer"
+          },
+          "project": {
+            "pattern": "^[a-f0-9]{32}$",
+            "title": "Project",
+            "type": "string"
+          },
+          "version": {
+            "const": 1,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version",
+          "project",
+          "op",
+          "previous",
+          "cards"
+        ],
+        "title": "SaveMaterials",
         "type": "object"
       },
       "Science": {

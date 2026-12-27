@@ -287,13 +287,13 @@ class DisplayValue(Base):
 
 class Interface(Record):
     op: Literal["interface"]
-    kind: Literal["ht", "ec", "mp.jh", "stationary"]
+    kind: Literal["ht", "ec", "mp.jh", "stationary", "spf", "solid"]
 
 
 class ConfigureSolver(Record):
     op: Literal["configure-solver"]
     study: Id
-    interface: Literal["ht", "ec"]
+    interface: Literal["ht", "ec", "spf", "solid"]
     linear: Literal["auto", "direct", "iterative"] = "auto"
     method: Literal["BiCGStabl", "GMRES"] = "BiCGStabl"
     tolerance: float = Field(default=1e-10, ge=1e-14, le=1e-10)
@@ -314,7 +314,8 @@ class MaterialOrigin(Record):
 class Assignment(Record):
     op: Literal["assign"]
     kind: Literal["material", "ht.temperature", "ht.heatflux", "ec.pot", "ec.ground",
-                  "ht.init", "ec.init", "mesh.size", "local.size"]
+                  "ht.init", "ec.init", "mesh.size", "local.size",
+                  "spf.inlet", "spf.outlet", "solid.fixed", "solid.bload"]
     node: Id | None = None
     build: Hash
     numbers: Annotated[list[Annotated[int, Field(gt=0)]], Field(max_length=512)] = []
@@ -365,6 +366,50 @@ class MeshAsset(Write):
     component: Id
 
 
+class NativeSamples(Request):
+    op: Literal["native-samples"]
+    run: Id
+    revision: Revision
+    artifact: Hash
+    mesh: Hash
+    field: Key
+    checksum: Hash
+    start: Annotated[int, Field(ge=0, lt=250000)]
+    count: Annotated[int, Field(gt=0, le=1024)]
+
+
+class PersonalCard(Record):
+    name: Annotated[str, Field(min_length=1, max_length=80, pattern=r"^[^/\\\x00-\x1f]+$")]
+    grade: Annotated[str, Field(max_length=120, pattern=r"^[^\x00-\x1f]*$")]
+    conditions: Annotated[str, Field(max_length=200, pattern=r"^[^\x00-\x1f]*$")]
+    citation: Annotated[str, Field(min_length=1, max_length=480, pattern=r"^[^\x00-\x1f]+$")]
+    properties: dict[Key, Annotated[str, Field(max_length=60)]]
+
+
+class PersonalLibrary(Request):
+    op: Literal["personal-materials"]
+    revision: Revision | None = None
+
+
+class SaveMaterials(Request):
+    op: Literal["save-materials"]
+    previous: Annotated[int, Field(ge=0)]
+    cards: Annotated[list[PersonalCard], Field(max_length=500)]
+
+
+class ParticleRelease(Record):
+    x: float | int
+    y: float | int
+    z: float | int
+    duration: float | int = Field(gt=0, le=1e6)
+    step: float | int = Field(ge=1e-9, le=1e6)
+
+
+class ConfigureTrace(Record):
+    op: Literal["configure-trace"]
+    release: ParticleRelease | None
+
+
 class Compute(Write):
     op: Literal["compute"]
     study: Id
@@ -372,7 +417,7 @@ class Compute(Write):
 
 
 CadChange = Annotated[Union[Parameters, Component, Rename, Sequence, DeleteFeatures, Reorder, Transfer, Insert, Configure,
-                            NamedSelection, ForgetSelection, Prepare, Interface, Assignment, RemoveInput, Definition, Wizard, ConfigureSolver], Field(discriminator="op")]
+                            NamedSelection, ForgetSelection, Prepare, Interface, Assignment, RemoveInput, Definition, Wizard, ConfigureSolver, ConfigureTrace], Field(discriminator="op")]
 
 
 class ModelPreview(Base):
@@ -437,7 +482,7 @@ class Upload(Base):
 COMMAND = TypeAdapter(Annotated[Union[History, Snapshot, Read, Describe, Preview, Commit, Undo,
                                       Decide, Submit, Stop, Query, Evaluate, Events, ModelPreview,
                                       ModelCommit, Library, CadEvaluate, Construct, CancelBuild, BuildActivity, Upload,
-                                      Science, SampleFunction, MeshAsset, Compute, DisplayValue],
+                                      Science, SampleFunction, MeshAsset, Compute, DisplayValue, PersonalLibrary, SaveMaterials, NativeSamples],
                                 Field(discriminator="op")])
 
 
@@ -724,7 +769,7 @@ class NativeField(Record):
     name: str
     alias: str
     unit: str
-    association: Literal["point", "cell", "face", "integration-point", "particle"]
+    association: Literal["point", "cell", "face", "integration-point", "particle", "quadrature", "global"]
     components: list[str]
     dtype: Literal["float64", "complex128"]
     dimension: Literal[2, 3]

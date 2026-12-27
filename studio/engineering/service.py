@@ -170,6 +170,18 @@ class Service(Workspace):
         if isinstance(cmd, (contracts.Construct, contracts.CancelBuild, contracts.BuildActivity)):
             require(principal == "owner" and cmd.project == self.project, "forbidden")
             return self.cad.run(self, cmd)
+        if isinstance(cmd, contracts.NativeSamples):
+            from .fields import samples
+            require(principal == "owner" and cmd.project == self.project, "forbidden")
+            with self.tx(False) as db:
+                row = jobs.get(db, cmd.run)
+                require(row["status"] == "completed" and row["op"] == "solve" and jobs.valid(row), "unavailable")
+                require(row["rev"] == cmd.revision and digest(row["artifact"]) == cmd.artifact, "artifact-mismatch")
+            return samples(cmd, decode(row["result"]), row["artifact"])
+        if isinstance(cmd, (contracts.PersonalLibrary, contracts.SaveMaterials)):
+            from .personal import library
+            require(principal == "owner" and cmd.project == self.project, "forbidden")
+            return library(cmd)
         launch = None
         with ExitStack() as stack:
             with self.tx() as db:
@@ -259,6 +271,7 @@ class Service(Workspace):
         if op in ("run", "evidence", "evaluate"):
             result = jobs.read(db, cmd.run, head, op)
             if op == "evaluate":
+                require(result.get("values") and result["source"]["quantity"] == evidence.FIELD, "unsupported-quantity")
                 require(cmd.artifact == result["source"]["artifact"], "artifact-mismatch")
                 return dict(source=result["source"], method=cmd.method, value=result["values"][cmd.method],
                             unit="K", convergence=result["convergence"], verification=result["verification"])

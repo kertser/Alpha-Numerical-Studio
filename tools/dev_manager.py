@@ -278,7 +278,7 @@ class Manager:
     def updates(self):
         def display(revision):
             if not self.versions.exists(revision):
-                self.versions.insert("", 0, iid=revision, values=(revision[:12], "P3B2 review branch",
+                self.versions.insert("", 0, iid=revision, values=(revision[:12], "Main review channel",
                                                                  "Development", "Available"))
             self.versions.selection_set(revision)
             self.versions.see(revision)

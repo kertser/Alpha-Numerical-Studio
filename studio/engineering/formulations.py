@@ -1,0 +1,37 @@
+"""Bounded stationary admissions. The registry is shared by editing and execution."""
+from dataclasses import asdict, dataclass
+
+
+@dataclass(frozen=True)
+class Route:
+    formulation: str
+    material: tuple[str, ...]
+    boundaries: tuple[str, ...]
+    fields: tuple[str, ...]
+    evidence: str
+    restriction: str
+    version: int = 1
+    dimension: int = 3
+    study: str = "stationary"
+    backend: str = "Elmer"
+    mesher: str = "Gmsh"
+    element: str = "tetra10"
+    initial: str = "stationary defaults"
+
+
+ROUTES = {
+    "spf": Route("Incompressible laminar Navier–Stokes", ("rho", "mu"),
+                 ("spf.inlet", "spf.outlet"), ("velocity", "pressure"),
+                 "experiments/p3c/test_routes.py", "One domain, normal inlet, pressure outlet, no-slip elsewhere"),
+    "solid": Route("Isotropic small-strain elasticity", ("E", "nu", "rho"),
+                   ("solid.fixed", "solid.bload"), ("displacement", "stress"),
+                   "experiments/p3c/test_routes.py", "One domain, clamped face and Cartesian traction"),
+}
+
+
+def route(model):
+    return next((k for k in ROUTES if model.component.child("physics."+k)), None)
+
+
+def registry():
+    return {key: asdict(value) for key, value in ROUTES.items()}

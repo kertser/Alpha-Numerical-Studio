@@ -2,17 +2,13 @@
 from __future__ import annotations
 
 import io
-import re
 import struct
-import tempfile
-import zipfile
-from pathlib import Path
 from typing import Literal
 
 import numpy as np
 
 from studio.core import geometry
-from studio.core.results import Solution, Topology
+from studio.core.results import Topology
 from studio.engineering import domain, evidence
 from studio.engineering.contracts import Hash, Id, Scope, digest, encode, require
 from studio.engineering.service import Service
@@ -44,23 +40,26 @@ class Scene(Scope):
 
 def solution(blob, source):
     """Only called on an internally published, verified P2 solver archive."""
-    prefix = "work/std1/sol_0_0/"
-    with zipfile.ZipFile(io.BytesIO(blob)) as archive, tempfile.TemporaryDirectory() as tmp:
-        folder = Path(tmp)
-        (folder / "results").mkdir()
-        frames = [name for name in archive.namelist()
-                  if re.fullmatch(prefix + r"results/case_t[0-9]+\.vtu", name)]
-        require(len(frames) == 1 and source["quantity"] == evidence.FIELD, "field-mismatch")
-        for name in [prefix+"mesh.npz", prefix+"meta.json", *frames]:
-            require(archive.getinfo(name).file_size <= 64 << 20, "scene-limit")
-            (folder / name[len(prefix):]).write_bytes(archive.read(name))
-        require(digest((folder / "mesh.npz").read_bytes()) == source["mesh_hash"], "mesh-mismatch")
-        sol = Solution(tmp)
-        temperature = sol.evaluate("T", 0)
-        require(temperature.dtype == np.float64 and sol.describe("T")[1] == "K"
-                and temperature.shape == (len(sol.topo.nodes),) and np.isfinite(temperature).all()
-                and digest(temperature.astype("<f8").tobytes()) == source["field_hash"], "field-mismatch")
-        return sol.topo, temperature
+    from studio.engineering.fields import solution_archive
+    with solution_archive(blob, source) as sol:
+        quantity = source["quantity"]
+        field = quantity["field"]
+        admitted = {"T": "K", "pressure": "Pa", "displacement_norm": "m"}
+        require(field in admitted and
+                quantity == dict(evidence.FIELD, field=field, unit=admitted[field]), "field-mismatch")
+        if field == "T":
+            values = sol.evaluate("T", 0)
+            require(sol.describe("T")[1] == "K", "field-mismatch")
+        else:
+            import pyvista as pv
+            grid = pv.read(sol.frames[0].file)
+            values = np.asarray(grid.point_data["pressure" if field == "pressure" else "displacement"])
+            if field == "displacement_norm":
+                values = np.linalg.norm(values, axis=1)
+        require(values.dtype == np.float64 and values.shape == (len(sol.topo.nodes),)
+                and np.isfinite(values).all() and digest(values.astype("<f8").tobytes()) == source["field_hash"],
+                "field-mismatch")
+        return sol.topo, values
 
 
 def surface(topo):
