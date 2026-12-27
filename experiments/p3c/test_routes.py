@@ -33,6 +33,10 @@ def test_stationary(tmp_path, kind):
         assert not info["diagnostics"], info["diagnostics"]
         mesh = run_job(a, "generate-mesh", component=info["component"])
         row = run_job(a, "compute", study=info["study"], mesh=mesh["run"])
+    verify_reopened(folder, kind, mesh, row)
+
+
+def verify_reopened(folder, kind, mesh, row):
     with Service(folder) as service:
         a = Author(service)
         result = a.call("run", run=row["run"])["result"]

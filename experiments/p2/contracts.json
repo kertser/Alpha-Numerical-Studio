@@ -3246,6 +3246,19 @@
           ],
           "title": "Change"
         },
+        "final_build": {
+          "anyOf": [
+            {
+              "pattern": "^[a-f0-9]{64}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Final Build"
+        },
         "key": {
           "pattern": "^[a-zA-Z0-9_.-]{1,64}$",
           "title": "Key",
@@ -3384,6 +3397,19 @@
             }
           ],
           "title": "Change"
+        },
+        "final_build": {
+          "anyOf": [
+            {
+              "pattern": "^[a-f0-9]{64}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Final Build"
         },
         "op": {
           "const": "model-preview",
@@ -4426,6 +4452,19 @@
           "minimum": 1,
           "title": "Base",
           "type": "integer"
+        },
+        "final_build": {
+          "anyOf": [
+            {
+              "pattern": "^[a-f0-9]{64}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Final Build"
         },
         "op": {
           "const": "science",

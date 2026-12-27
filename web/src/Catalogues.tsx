@@ -210,7 +210,19 @@ export function PhysicsCatalogue({ info, actions }: { info: Info; actions: Actio
   const rows = info.physics.filter(
     (p) =>
       (all || p.admitted) &&
-      [p.title, p.description, p.category, p.status].join(' ').toLowerCase().includes(term.toLowerCase()),
+      [
+        p.title,
+        p.description,
+        p.category,
+        p.status,
+        p.formulation,
+        p.backend,
+        ...p.dimensions,
+        ...(p.studies || []),
+      ]
+        .join(' ')
+        .toLowerCase()
+        .includes(term.toLowerCase()),
   )
   return (
     <section className="physicsBrowser">
@@ -264,10 +276,19 @@ export function PhysicsCatalogue({ info, actions }: { info: Info; actions: Actio
                     {action ? <ActionButton action={action} /> : <b>{p.title}</b>}
                     <small>
                       {p.status}
-                      {p.admitted ? ' · stationary 3D' : ''}
+                      {p.backend
+                        ? ' · ' + [p.dimensions.join(', '), p.studies?.join(', '), p.backend].join(' · ')
+                        : ''}
+                      {!p.backend && p.dimensions.length > 0 && ' · Legacy ' + p.dimensions.join(', ')}
                     </small>
                     <p>
                       {p.kind === 'ec' ? 'Requires Joule coupling with Heat Transfer. ' : ''}
+                      {p.formulation && (
+                        <b>
+                          {p.formulation}
+                          <br />
+                        </b>
+                      )}
                       {p.description}
                     </p>
                   </article>

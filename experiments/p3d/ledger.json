@@ -2374,10 +2374,16 @@
      ]
     ]
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "Materials > Assign material > Browse material library",
+   "scientific": "experiments/p3c/test_routes.py::test_stationary[solid]",
+   "interaction": "web/qualify-authoring.mjs",
+   "implementation": [
+    "studio/engineering/science.py",
+    "web/src/Science.tsx",
+    "web/src/CadStudio.tsx"
+   ],
+   "limitation": "Stationary single-domain 3D bar only. Separate GUI and solver controls. See experiments/p3d/STATE.md."
   },
   "node:root": {
    "main": {
@@ -12694,10 +12700,16 @@
      ]
     ]
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "Geometry > Build all",
+   "scientific": "experiments/p3c/test_routes.py::test_stationary[solid]",
+   "interaction": "web/qualify-authoring.mjs",
+   "implementation": [
+    "studio/engineering/science.py",
+    "web/src/Science.tsx",
+    "web/src/CadStudio.tsx"
+   ],
+   "limitation": "Stationary single-domain 3D bar only. Separate GUI and solver controls. See experiments/p3d/STATE.md."
   },
   "node:mesh": {
    "main": {
@@ -14188,10 +14200,16 @@
      ]
     ]
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "Solid Mechanics > Linear Elastic Material",
+   "scientific": "experiments/p3c/test_routes.py::test_stationary[solid]",
+   "interaction": "web/qualify-authoring.mjs",
+   "implementation": [
+    "studio/engineering/science.py",
+    "web/src/Science.tsx",
+    "web/src/CadStudio.tsx"
+   ],
+   "limitation": "Stationary single-domain 3D bar only. Separate GUI and solver controls. See experiments/p3d/STATE.md."
   },
   "node:solid.init": {
    "main": {
@@ -14248,10 +14266,16 @@
      ]
     ]
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "Solid Mechanics > Initial Values",
+   "scientific": "experiments/p3c/test_routes.py::test_stationary[solid]",
+   "interaction": "web/qualify-authoring.mjs",
+   "implementation": [
+    "studio/engineering/science.py",
+    "web/src/Science.tsx",
+    "web/src/CadStudio.tsx"
+   ],
+   "limitation": "Stationary single-domain 3D bar only. Separate GUI and solver controls. See experiments/p3d/STATE.md."
   },
   "node:solid.free": {
    "main": {
@@ -14269,10 +14293,16 @@
     "selection": "boundary",
     "properties": []
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "Solid Mechanics > Free > Select effective faces",
+   "scientific": "experiments/p3c/test_routes.py::test_stationary[solid]",
+   "interaction": "web/qualify-authoring.mjs",
+   "implementation": [
+    "studio/engineering/science.py",
+    "web/src/Science.tsx",
+    "web/src/CadStudio.tsx"
+   ],
+   "limitation": "Stationary single-domain 3D bar only. Separate GUI and solver controls. See experiments/p3d/STATE.md."
   },
   "node:solid.fixed": {
    "main": {
@@ -14290,10 +14320,16 @@
     "selection": "boundary",
     "properties": []
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "Physics > Fixed Constraint",
+   "scientific": "experiments/p3c/test_routes.py::test_stationary[solid]",
+   "interaction": "web/qualify-authoring.mjs",
+   "implementation": [
+    "studio/engineering/science.py",
+    "web/src/Science.tsx",
+    "web/src/CadStudio.tsx"
+   ],
+   "limitation": "Stationary single-domain 3D bar only. Separate GUI and solver controls. See experiments/p3d/STATE.md."
   },
   "node:solid.disp": {
    "main": {
@@ -14548,10 +14584,16 @@
      ]
     ]
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "Physics > Boundary Load",
+   "scientific": "experiments/p3c/test_routes.py::test_stationary[solid]",
+   "interaction": "web/qualify-authoring.mjs",
+   "implementation": [
+    "studio/engineering/science.py",
+    "web/src/Science.tsx",
+    "web/src/CadStudio.tsx"
+   ],
+   "limitation": "Stationary single-domain 3D bar only. Separate GUI and solver controls. See experiments/p3d/STATE.md."
   },
   "node:solid.spring": {
    "main": {
@@ -15028,10 +15070,16 @@
      ]
     }
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "Physics > Solid Mechanics",
+   "scientific": "experiments/p3c/test_routes.py::test_stationary[solid]",
+   "interaction": "web/qualify-authoring.mjs",
+   "implementation": [
+    "studio/engineering/science.py",
+    "web/src/Science.tsx",
+    "web/src/CadStudio.tsx"
+   ],
+   "limitation": "Stationary single-domain 3D bar only. Separate GUI and solver controls. See experiments/p3d/STATE.md."
   },
   "node:plate.lemm": {
    "main": {

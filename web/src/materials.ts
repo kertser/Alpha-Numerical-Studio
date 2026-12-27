@@ -164,13 +164,12 @@ export function missing(card: Card, required: string[]) {
   return required.filter((k) => !card.properties[k] || (k !== 'nu' && Number(card.properties[k]) <= 0))
 }
 
-export function asChoice(card: Card, fields: Property[], acknowledged: boolean): Choice {
+export function asChoice(card: Card, fields: Property[]): Choice {
   const { name, grade, conditions, citation, kind } = card
   if (kind === 'reference') throw Error('Reference only')
   const properties = editable(card.properties, fields)
   if (kind === 'preset') return { library: name, properties }
-  if (!acknowledged) throw Error('Acknowledge unverified values before use.')
-  return { library: '', properties, custom: { name, grade, conditions, citation, acknowledged } }
+  return { library: '', properties, custom: { name, grade, conditions, citation, acknowledged: false } }
 }
 
 export function overrides(values: Values, baseline: Values): Values {

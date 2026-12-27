@@ -69,10 +69,15 @@ export type Info = {
     category: string
     title: string
     dimensions: string[]
+    studies?: string[]
+    formulation?: string
+    backend?: string
     description: string
     status: string
     admitted: boolean
   }[]
+  defaults: Record<string, { label: string; description: string; material: boolean; boundary: boolean }>
+  pending_build?: string
   ready: boolean
   topology: string
   runs: Row[]
@@ -164,6 +169,17 @@ export function areaOf(kind: string) {
   if (/^(variables|definitions|global|globaldefs|func)(\.|$)/.test(kind)) return 'Definitions'
   return ''
 }
+function explainGeometry(code: string) {
+  const messages: Record<string, string> = {
+    'prepare-required': 'Build all geometry to select domains and faces.',
+    'stale-geometry': 'Geometry changed. Build all to check existing assignments.',
+    'single-3d-component-required': 'Choose a model with one 3D component for this study.',
+    'unsupported-assembly': 'This study requires a union. Assembly pairs are unavailable.',
+    'import-meshing-unavailable': 'Imported geometry supports inspection only in this study.',
+    'unsupported-construction': 'This study cannot mesh retained Boolean inputs or selected-edge rounding.',
+  }
+  return messages[code] || code
+}
 const active = (state: string) => ['running', 'queued', 'stopping', 'unknown'].includes(state)
 
 export function Science({
@@ -225,6 +241,7 @@ export function Science({
   const [plot, draw] = useState<Plot>()
   const [range, bounds] = useState(['0', '1'])
   const area = context.area
+  const condition = context.node && info.defaults[context.node]
   const saved = info.rows?.find((r) => r.node === context.node)
   const live = scene?.final && scene.revision === base
   const relevant = (kind: string) =>
@@ -320,7 +337,14 @@ export function Science({
     origin(row?.source?.custom)
     const bound = row?.assignment?.named
     name(bound && info?.named[bound]?.numbers.join(',') === row?.selection?.entities.join(',') ? bound : '')
-    const ids = row?.selection?.entities ?? (reviewed && spec.level === level ? picked : [])
+    const selected = reviewed && spec.level === level ? picked : []
+    const unassigned =
+      spec.kind === 'material' && !row && !selected.length
+        ? info.domains.filter(
+            (id) => !info.rows.some((r) => r.kind === 'material' && r.selection?.entities.includes(id)),
+          )
+        : []
+    const ids = row?.selection?.entities ?? (unassigned.length === 1 ? unassigned : selected)
     write(ids.join(', '))
     if (spec.level && reviewed) pick(spec.level, ids)
     fail('')
@@ -494,7 +518,7 @@ export function Science({
       }}
     >
       <div className="cadTitle">
-        <strong>{saved?.label || area}</strong>
+        <strong>{(condition && condition.label) || saved?.label || area}</strong>
         <small>r{base}</small>
       </div>
       <div
@@ -569,6 +593,39 @@ export function Science({
             )}
           </>
         )}
+        {condition && (
+          <section aria-label="Default condition">
+            <strong>Interface default · read only</strong>
+            <p>{condition.description}</p>
+            {info.ready &&
+              (condition.boundary ? (
+                <p>Effective exterior faces · {saved?.effective?.join(', ') || 'All overridden'}</p>
+              ) : (
+                <p>Domains · {info.domains.join(', ')}</p>
+              ))}
+            {reviewed && !!saved?.effective?.length && (
+              <button disabled={locked} onClick={() => pick('boundary', saved.effective!)}>
+                Select effective faces
+              </button>
+            )}
+            {condition.material && info.ready && (
+              <>
+                {info.rows
+                  .filter((r) => r.kind === 'material')
+                  .map((r) => (
+                    <button key={r.node} className="inputRow" onClick={() => navigate(r.node)}>
+                      {r.label} · {r.review ? 'Reassign' : 'Domain ' + r.selection?.entities.join(', ')}
+                    </button>
+                  ))}
+                {actions
+                  .filter((a) => a.id === 'input-material')
+                  .map((a) => (
+                    <ActionButton key={a.id} action={a} />
+                  ))}
+              </>
+            )}
+          </section>
+        )}
         {area === 'Physics' && !form && !context.family && (
           <PhysicsCatalogue info={info} actions={visibleActions} />
         )}
@@ -584,20 +641,8 @@ export function Science({
         )}
         {!info.ready && area !== 'Project' && area !== 'Model Wizard' && area !== 'Results' && (
           <>
-            <p>{info.diagnostics.join(' · ')}</p>
-            <p>
-              Build one 3D component. Review the native domains and exterior boundaries. Changed topology
-              requires new assignments.
-            </p>
-            {live ? (
-              <button
-                className="primary"
-                disabled={locked}
-                onClick={() => commit({ op: 'prepare', build: scene.build })}
-              >
-                Use final geometry
-              </button>
-            ) : (
+            <p>{info.diagnostics.map(explainGeometry).join(' · ')}</p>
+            {!live && (
               <button disabled={locked} onClick={build}>
                 Build final geometry
               </button>
@@ -1193,7 +1238,7 @@ export function Science({
                         </small>
                       </>
                     )
-                    return s || d ? (
+                    return s || d || info.defaults[r.node] ? (
                       <button key={r.node} className="inputRow" onClick={() => navigate(r.node)}>
                         {text}
                       </button>

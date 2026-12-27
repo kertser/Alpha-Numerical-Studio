@@ -306,13 +306,14 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
   const key = node.node + '/' + kind,
     fields = drafts[key] || {}
   const info = projectionInfo?.base === base ? projectionInfo.info : undefined
+  const final_build = scene?.final && scene.revision === base ? scene.build : undefined
   const running = info?.runs.find((r) => ['running', 'queued', 'stopping', 'unknown'].includes(r.status))
   useEffect(() => {
     let current = true
     let timer = 0
     async function read() {
       try {
-        const info = await client.query<Info>({ op: 'science', base })
+        const info = await client.query<Info>({ op: 'science', base, final_build })
         if (!current) return
         publish({ base, info })
         const active = info.runs.find((r) =>
@@ -331,7 +332,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
       current = false
       clearTimeout(timer)
     }
-  }, [base, tick, client])
+  }, [base, tick, client, final_build])
   const unapplied = dirty || !!rows || Object.values(drafts).some((d) => Object.keys(d).length)
   useEffect(() => {
     if (!unapplied) return
@@ -690,7 +691,18 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
     epoch.current++
     return s
   }
-  async function commit(change?: Change, resume?: Context) {
+  async function saveChange(change: Change, final_build?: string) {
+    const request = { base, change, final_build }
+    const preview = await client.query<{ plan: string }>({ op: 'model-preview', ...request })
+    track((t) => t && { ...t, stage: 'Saving validated revision' })
+    return client.query<{ focus: string; revision: number }>({
+      op: 'model-commit',
+      ...request,
+      key: uid(),
+      plan: preview.plan,
+    })
+  }
+  async function commit(change?: Change) {
     if (dirty && !['define', 'assign', 'configure-solver'].includes(change?.op || '') && !resolveDraft())
       return
     if (locked) {
@@ -709,15 +721,17 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
       const start = performance.now()
       let next: string | undefined
       if (change) {
-        const preview = await client.query<{ plan: string }>({ op: 'model-preview', base, change })
-        track((t) => t && { ...t, stage: 'Saving validated revision' })
-        const result = await client.query<{ focus: string }>({
-          op: 'model-commit',
-          base,
-          change,
-          key: uid(),
-          plan: preview.plan,
-        })
+        const pending = [
+          'assign',
+          'interface',
+          'define',
+          'remove-input',
+          'configure-solver',
+          'configure-trace',
+        ].includes(change.op)
+          ? info?.pending_build
+          : undefined
+        const result = await saveChange(change, pending)
         next = result.focus
       } else await client.query({ op: 'undo', base, key: uid() })
       if (change?.op === 'parameters') {
@@ -787,13 +801,6 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
           'configure-solver',
           'configure-trace',
         ].includes(change.op)
-      if (change?.op === 'prepare') {
-        if (resume) {
-          set(level, picked)
-          openScience(resume)
-          activate('inspect')
-        } else openScience({ area: scientific?.area || 'Physics' })
-      }
       if (change?.op === 'clear-mesh') {
         showAsset(undefined)
         selectRun('')
@@ -1408,12 +1415,17 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
     send(true)
     try {
       const key = uid()
+      let revision = base
+      if (op !== 'stop' && info.pending_build) {
+        revision = (await saveChange({ op: 'prepare', build: info.pending_build })).revision
+        await refresh(undefined, true)
+      }
       const response = await client.query<{ run: string }>(
         op === 'compute'
-          ? { op, base, key, mesh: info.mesh!, study: info.study! }
+          ? { op, base: revision, key, mesh: info.mesh!, study: info.study! }
           : op === 'stop'
             ? { op, run: running!.run, key }
-            : { op, base, key, component: info.component },
+            : { op, base: revision, key, component: info.component },
       )
       selectRun(response.run)
       reload((t) => t + 1)
@@ -1428,7 +1440,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
   const why = dirty
     ? 'Apply the input or resolve the draft first'
     : !info?.ready
-      ? 'Build and review final 3D geometry'
+      ? 'Build final 3D geometry'
       : running
         ? 'Attempt ' + running.status
         : locked
@@ -1528,30 +1540,6 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
         activate('tree')
       },
     })),
-    ...(!reviewed &&
-    live &&
-    scene?.final &&
-    scene.dimension === 3 &&
-    !info?.ready &&
-    picked.length &&
-    level !== 'object'
-      ? [
-          {
-            id: 'use-final',
-            title: level === 'domain' ? 'Use final geometry & assign material' : 'Review final geometry',
-            group: 'Model',
-            Icon: Layers,
-            off: locked,
-            run: () =>
-              commit(
-                { op: 'prepare', build: scene.build },
-                level === 'domain'
-                  ? { area: 'Materials', input: 'material', openLibrary: true }
-                  : { area: 'Physics' },
-              ),
-          },
-        ]
-      : []),
     {
       id: 'remove-science',
       title: inputRow?.kind === 'local.size' ? 'Delete local size' : 'Remove ' + subject.label,
@@ -2308,7 +2296,6 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
       if (popup?.context && !subject.component && ['selected', 'all', 'show'].includes(a.id)) return false
       if (a.id === 'cancel' && !attempt) return false
       if (popup?.viewport && picked.length && !role && !measuring) {
-        if (a.id === 'use-final') return true
         if (assigning && info) {
           if (a.id === 'input-local.size') return level in info.targets
           if (level === 'domain') {
@@ -2323,7 +2310,6 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
             return true
         }
       }
-      if (a.id === 'use-final') return false
       if (popup?.viewport)
         return [
           'reveal',

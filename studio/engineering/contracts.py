@@ -351,6 +351,7 @@ class Definition(Record):
 
 class Science(Base):
     op: Literal["science"]
+    final_build: Hash | None = None
 
 
 class SampleFunction(Base):
@@ -422,11 +423,13 @@ CadChange = Annotated[Union[Parameters, Component, Rename, Sequence, DeleteFeatu
 
 class ModelPreview(Base):
     op: Literal["model-preview"]
+    final_build: Hash | None = None
     change: CadChange
 
 
 class ModelCommit(Write):
     op: Literal["model-commit"]
+    final_build: Hash | None = None
     change: CadChange
     plan: Hash
 

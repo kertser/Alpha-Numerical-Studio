@@ -496,6 +496,13 @@ def execute(service, db, cmd, head, state):
         return display_value(cmd)
     if cmd.op == "science":
         from . import science
+        if cmd.final_build:
+            # This projection owns a decoded copy. Persist only with a validated edit.
+            prior = science.inspect(state, model, db)
+            if prior["ready"] or prior["diagnostics"] not in (["prepare-required"], ["stale-geometry"]):
+                return prior
+            science.prepare(state, model, service.cad.lookup(cmd.final_build, head))
+            return dict(science.inspect(state, model, db), pending_build=cmd.final_build)
         return science.inspect(state, model, db)
     if cmd.op == "sample":
         from . import definitions
@@ -516,6 +523,11 @@ def execute(service, db, cmd, head, state):
     plan = digest([scope, before, change.model_dump()])
     lookup = lambda stamp: service.cad.lookup(stamp, head)
     try:
+        if cmd.final_build:
+            from . import science
+            require(change.op in ("assign", "interface", "define", "remove-input",
+                                  "configure-solver", "configure-trace"), "unsupported-change")
+            science.prepare(state, model, lookup(cmd.final_build))
         node = apply(state, model, change, lookup)
         validate(model, db)
         if state.get("science"):

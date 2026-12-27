@@ -70,6 +70,12 @@ const art: Record<string, LucideIcon> = {
   ...cadIcons,
   'physics.spf': Waves,
   'physics.solid': Cuboid,
+  'solid.lemm': Layers,
+  'solid.free': Shield,
+  'solid.init': Clock3,
+  'spf.fp': Waves,
+  'spf.wall': Shield,
+  'spf.init': Clock3,
   'spf.inlet': ArrowRightToLine,
   'spf.outlet': ArrowLeftFromLine,
   'solid.fixed': Anchor,
@@ -562,6 +568,12 @@ export function ModelTree({
     const section = (kind: string) =>
       (
         ({
+          'solid.lemm': 'Constitutive law · domains',
+          'spf.fp': 'Fluid properties · domains',
+          'solid.init': 'Initial conditions',
+          'spf.init': 'Initial conditions',
+          'solid.free': 'Boundary conditions',
+          'spf.wall': 'Boundary conditions',
           'ht.solid': 'Conduction · domains',
           'ec.cc': 'Constitutive law · domains',
           'ec.init': 'Initial conditions',

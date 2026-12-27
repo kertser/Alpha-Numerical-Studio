@@ -305,7 +305,6 @@ function Library({
   const [scope, restrict] = useState('All records')
   const [sort, order] = useState('Relevance')
   const [selected, inspect] = useState(current)
-  const [ack, acknowledge] = useState('')
   const [stars, star] = useList('studio.materialStars')
   const [recent, record] = useList('studio.recentMaterials')
   const [hidden, hide] = useList('studio.hiddenMaterials')
@@ -380,7 +379,6 @@ function Library({
     })
   }, [cards, query, folder, scope, sort, required, hidden, stars, recent])
   const item = list.find((c) => c.id === selected) || list[0]
-  const approved = item && (item.kind === 'preset' || ack === item.id)
   const personal = item?.category === 'User materials'
   const custom = item?.kind === 'custom'
   const used =
@@ -404,7 +402,6 @@ function Library({
       .catch(() => report('Offline references unavailable. Check the installed build.'))
   }, [])
   function reset(next: string) {
-    acknowledge('')
     open(next)
     filter('')
     restrict('All records')
@@ -414,7 +411,6 @@ function Library({
   }
   function pick(card: Card) {
     inspect(card.id)
-    acknowledge('')
     report('')
   }
   async function setDrafts(next: Draft[], name?: string) {
@@ -473,15 +469,13 @@ function Library({
         throw Error('Choose a unique name. Limit 500 personal materials.')
       if (persist) exportDrafts([...rest, next])
       setDrafts([...rest, next], next.name)
-
-      acknowledge('')
     } catch (e) {
       report((e as Error).message)
     }
   }
   function use(apply: boolean) {
     try {
-      if (!choose(asChoice(item, fields, approved), apply)) return
+      if (!choose(asChoice(item, fields), apply)) return
       record([item.id, ...recent.filter((k) => k !== item.id)].slice(0, 20))
       close()
     } catch (e) {
@@ -571,7 +565,6 @@ function Library({
             onChange={(e) => {
               filter(e.target.value)
               inspect('')
-              acknowledge('')
             }}
           />
         </label>
@@ -580,7 +573,6 @@ function Library({
           value={scope}
           disabled={!browse}
           onChange={(e) => {
-            acknowledge('')
             restrict(e.target.value)
           }}
         >
@@ -651,7 +643,9 @@ function Library({
           </button>
         </nav>
         <div className="mlStack" inert={!browse}>
-          <div className="mlCount">{list.length.toLocaleString('en-US')} matches</div>
+          <div className="mlCount">
+            {list.length.toLocaleString('en-US')} {list.length === 1 ? 'match' : 'matches'}
+          </div>
           <Results list={list} item={item} select={pick} stars={stars} />
         </div>
         <div className="mlBody" key={editing ? 'edit' : item?.id}>
@@ -763,14 +757,9 @@ function Library({
         </div>
       )}
       {!editing && item && (custom || item.kind === 'sample') && (
-        <label className="mlAck">
-          <input
-            type="checkbox"
-            checked={ack === item.id}
-            onChange={(e) => acknowledge(e.target.checked ? item.id : '')}
-          />
-          I accept these unverified constants for this model. Studio will save a custom snapshot.
-        </label>
+        <small className="mlAck">
+          Unverified values · Check source and conditions. Apply saves a project snapshot.
+        </small>
       )}
       <div className="mlFooter">
         <span>
@@ -782,7 +771,11 @@ function Library({
               ? 'Personal drafts last until reload. Export to keep.'
               : item?.kind === 'reference'
                 ? 'Reference only · outside this route'
-                : 'Use loads Properties. Apply saves the assignment.'}
+                : !domains
+                  ? 'Use in Properties, select domains, then apply.'
+                  : item && !match(item, required)
+                    ? 'Use in Properties to supply ' + missing(item, required).join(', ')
+                    : 'Use loads Properties. Apply saves the assignment.'}
           </small>
         </span>
         <div className="mlSpacer" />
@@ -813,16 +806,12 @@ function Library({
           item &&
           item.kind !== 'reference' && (
             <>
-              <button
-                disabled={disabled || !approved}
-                aria-label={'Use ' + item.name}
-                onClick={() => use(false)}
-              >
+              <button disabled={disabled} aria-label={'Use ' + item.name} onClick={() => use(false)}>
                 Use in Properties
               </button>
               <button
                 className="primary"
-                disabled={disabled || !domains || !approved || !match(item, required)}
+                disabled={disabled || !domains || !match(item, required)}
                 onClick={() => use(true)}
               >
                 <Check />

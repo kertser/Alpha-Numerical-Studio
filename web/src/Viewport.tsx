@@ -965,8 +965,14 @@ export function Viewport(props: Props) {
                     : props.cad?.preview || 'Geometry'}{' '}
               </b>
               <span>
-                {contextLabel(layer.revision, current, mode ? 'result' : layer.run ? 'mesh' : 'geometry')} ·{' '}
-                {scene.representation}
+                {props.cad && props.reviewedPick && !layer.run && layer.revision !== current
+                  ? 'Current geometry · built at r' + layer.revision
+                  : contextLabel(
+                      layer.revision,
+                      current,
+                      mode ? 'result' : layer.run ? 'mesh' : 'geometry',
+                    )}{' '}
+                · {scene.representation}
               </span>
               {props.cad?.empty && <strong>All surfaces hidden · use Show all</strong>}
               {hint && <strong className="cadHint">{hint}</strong>}

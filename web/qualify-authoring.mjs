@@ -40,16 +40,13 @@ try {
   await saved()
   await button('Build all · F8').click()
   await page.locator('.caption').filter({ hasText: 'r3 ' }).waitFor({ timeout: 90000 })
-  await menu('Physics', 'physics')
-  await button('Use final geometry').click()
-  await saved()
   await menu('Materials', 'input-material')
-  await panel.getByLabel('Native targets').fill('1')
+  if ((await panel.getByLabel('Native targets').inputValue()) !== '1') throw Error('Expected sole domain')
   await panel.getByText(/Browse material library/).click()
   const library = page.getByRole('dialog', { name: 'Material Library' })
   await library.getByLabel('Search materials').fill('1.0503')
   await library.getByText('1C45', { exact: true }).first().click()
-  await library.getByRole('checkbox').last().check()
+  if (process.env.P3D_SCREEN) await page.screenshot({ path: process.env.P3D_SCREEN })
   await library.locator('.mlFooter .primary').click()
   await saved()
   for (const [kind, id, values] of [
@@ -64,6 +61,17 @@ try {
     await button('Apply input').click()
     await saved()
   }
+  for (const [tag, text] of [
+    ['lemm1', 'Young’s modulus'],
+    ['init1', 'Zero initial displacement'],
+    ['free1', 'Effective exterior faces · 2, 3, 4, 5'],
+  ]) {
+    await page.locator('[data-tag="' + tag + '"]').click()
+    await panel.getByLabel('Default condition').getByText(text, { exact: false }).waitFor()
+  }
+  await button('Select effective faces').click()
+  await page.getByText('Selection · 4', { exact: true }).first().waitFor()
+  if (process.env.P3D_DEFAULT) await page.screenshot({ path: process.env.P3D_DEFAULT })
   await menu('Study', 'add-stationary')
   await saved()
   await page.locator('[data-tag=std1]').first().click()

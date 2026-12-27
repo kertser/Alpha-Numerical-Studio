@@ -43,15 +43,15 @@ def extract(package):
     return rows
 
 
-def inventory(main, extended):
+def inventory(main, extended, baseline):
     ledger = dict(pins=PINS, historical={}, rows={})
-    for branch, root in zip(PINS, (main, extended, ".")):
+    for branch, root in zip(PINS, (main, extended, baseline)):
         def git(*args):
             return subprocess.check_output(["git", *args], cwd=root, text=True).strip()
         package = "studio" if branch == "baseline" else "elmerstudio"
+        if git("rev-parse", "HEAD") != PINS[branch] or git("status", "--porcelain"):
+            raise ValueError(f"Expected clean {branch} at {PINS[branch]}")
         if branch != "baseline":
-            if git("rev-parse", "HEAD") != PINS[branch] or git("status", "--porcelain"):
-                raise ValueError(f"Expected clean {branch} at {PINS[branch]}")
             ledger["historical"][branch] = yaml.safe_load((Path(root)/"docs/capabilities.yml").read_text())
         entries = json.loads(subprocess.check_output(
             [sys.executable, str(Path(__file__).resolve()), "--extract", package], cwd=root))
@@ -64,6 +64,22 @@ def inventory(main, extended):
         ledger["rows"]["register:"+key] = {"r0": row}
     for row in ledger["rows"].values():
         row.update(state="Migration pending", ui=None, scientific=None, interaction=None)
+    for key, ui in {
+        "node:geom.finalize": "Geometry > Build all",
+        "node:material": "Materials > Assign material > Browse material library",
+        "node:physics.solid": "Physics > Solid Mechanics",
+        "node:solid.lemm": "Solid Mechanics > Linear Elastic Material",
+        "node:solid.init": "Solid Mechanics > Initial Values",
+        "node:solid.free": "Solid Mechanics > Free > Select effective faces",
+        "node:solid.fixed": "Physics > Fixed Constraint",
+        "node:solid.bload": "Physics > Boundary Load",
+    }.items():
+        ledger["rows"][key].update(
+            state="Partially qualified", ui=ui,
+            implementation=["studio/engineering/science.py", "web/src/Science.tsx", "web/src/CadStudio.tsx"],
+            interaction="web/qualify-authoring.mjs",
+            scientific="experiments/p3c/test_routes.py::test_stationary[solid]",
+            limitation="Stationary single-domain 3D bar only. Separate GUI and solver controls. See experiments/p3d/STATE.md.")
     return ledger
 
 

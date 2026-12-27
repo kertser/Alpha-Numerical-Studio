@@ -79,7 +79,6 @@ export async function qualifyScience({ page, profile, edit, shot, click, log, ou
     console.log('input', kind, targets)
   }
   await (await command('Physics', 'physics')).click()
-  await edit('Use final geometry')
   if (workflow) {
     await (await command('Definitions', 'input-define')).click()
     await panel.getByLabel('Definition type').selectOption('func.analytic')
@@ -260,7 +259,6 @@ export async function qualifyHistory({ page, tree, params, build, edit, shot, cl
   await build(true)
   await page.locator('.mainCommands').getByText('Physics', { exact: true }).click()
   await page.locator('.commandMenu [data-command="physics"]').click()
-  await edit('Use final geometry')
   await panel.getByText(/domains? · .* exterior faces/).waitFor()
   await shot('review')
   for (const [tag, ids] of [

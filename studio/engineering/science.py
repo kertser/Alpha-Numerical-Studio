@@ -130,6 +130,35 @@ def current(state, model):
     return scope
 
 
+def unchanged_entities(previous, groups, scene):
+    """Keep only entire, identically numbered and owned connected components."""
+    if (previous["source"]["project"] != scene["project"] or previous["kernel"] != scene["kernel"]
+            or previous["source"]["component"] != scene["component"]):
+        return set()
+    levels = ("domain", "boundary", "edge", "point")
+    adjacent = {}
+    changed = set()
+    for index, level in enumerate(levels):
+        for item in groups[level]:
+            number = item["number"]
+            key = (level, number)
+            adjacent[key] = []
+            if index:
+                adjacent[key].extend((levels[index-1], i) for i in item["up"])
+            if index + 1 < len(levels):
+                adjacent[key].extend((levels[index+1], i) for i in item["down"])
+            old = previous["entities"][level]
+            if number > len(old) or old[number-1] != item:
+                changed.add(key)
+    queue = list(changed)
+    while queue:
+        for neighbor in adjacent[queue.pop()]:
+            if neighbor not in changed:
+                queue.append(neighbor)
+                changed.add(neighbor)
+    return adjacent.keys() - changed
+
+
 def prepare(state, model, scene):
     geom = supported(model)
     ids = state["ids"]
@@ -142,8 +171,13 @@ def prepare(state, model, scene):
     previous = state.get("science")
     topology = digest(groups)
     if previous and (previous["inventory"] != topology or previous["source"]["project"] != scene["project"]):
+        unchanged = unchanged_entities(previous, groups, scene)
         for n in model.component.walk():
             if n.meta.get("assignment"):
+                if (not n.meta["assignment"].get("named") and n.selection.entities and
+                        all((n.selection.level, i) in unchanged for i in n.selection.entities)):
+                    n.meta["assignment"]["source"] = modeling.source(scene)
+                    continue
                 n.meta["review"] = n.selection.to_dict()
                 n.selection.entities = []
                 n.selection.sig = {}
@@ -228,7 +262,7 @@ def assign(state, model, scope, change, node):
     require(not node or kind_of(node) == kind, "unsupported-kind")
     require(kind == "material" or change.library is None, "unsupported-library")
     if change.custom is not None:
-        require(kind == "material" and change.library is None and change.custom.acknowledged
+        require(kind == "material" and change.library is None
                 and change.custom.name.strip() and change.custom.citation.strip(), "invalid-material-origin")
     require(set(fields) <= set(PROPS[kind]) and (kind == "material" or set(fields) == set(PROPS[kind])),
             "unsupported-field")
@@ -485,6 +519,25 @@ def issues(state, model):
 
 
 # The roadmap augments native discovery. Non-admitted rows never supply an action.
+# Default conditions are owned by their interface. Only explicit assignments override them.
+NATURAL = {
+    "solid.free": "Zero applied traction outside fixed and loaded faces.",
+    "spf.wall": "Stationary no-slip wall outside inlet and outlet faces.",
+    "ht.insulation": "Zero normal heat flux outside prescribed temperature and cooling faces.",
+    "ec.ins": "Zero normal current outside potential and ground faces.",
+}
+CONSTITUTIVE = {
+    "solid.lemm": "Isotropic small-strain elasticity uses Young’s modulus and Poisson’s ratio from each domain material.",
+    "spf.fp": "Incompressible laminar flow uses density and dynamic viscosity from the domain material.",
+    "ht.solid": "Solid conduction uses the thermal conductivity of each domain material.",
+    "ec.cc": "Current conservation uses the electrical conductivity of each domain material.",
+}
+DEFAULTS = {
+    **NATURAL, **CONSTITUTIVE,
+    "solid.init": "Zero initial displacement in all three directions. The stationary study solves equilibrium without a displacement history.",
+    "spf.init": "Zero initial velocity and pressure for stationary flow. Inlet and outlet conditions set the driven solution.",
+}
+
 INTERFACES = ("ec", "ht", *formulations.ROUTES)
 ROADMAP = (
     ("Particle Tracking", "Particle trajectories", "Legacy / migration required", "Lagrangian trajectories through flow fields."),
@@ -507,10 +560,14 @@ def physics_catalogue(available=INTERFACES):
                   "Mathematics": "Mathematical Models and PDEs"}
     for kind, entry in physics.PHYSICS.items():
         yield dict(kind=kind, category=categories.get(entry.category, entry.category), title=entry.name,
-                   dimensions=entry.dims, description=formulations.ROUTES[kind].restriction if kind in formulations.ROUTES else entry.description, admitted=kind in available,
+                   dimensions=["3D"] if kind in INTERFACES else entry.dims,
+                   studies=["stationary"] if kind in INTERFACES else entry.studies,
+                   backend="Elmer" if kind in INTERFACES else None,
+                   formulation=formulations.ROUTES[kind].formulation if kind in formulations.ROUTES else None,
+                   description=formulations.ROUTES[kind].restriction if kind in formulations.ROUTES else entry.description, admitted=kind in available,
                    status="Experimental" if kind in formulations.ROUTES and kind in available else "Available" if kind in available else "Incompatible" if kind in INTERFACES else "Legacy / migration required")
     yield dict(kind="mp.jh", category="Multiphysics Couplings", title="Joule heating", dimensions=["3D"],
-               description="Heat generated by electric currents. Add both interfaces first.",
+               backend="Elmer", studies=["stationary"], description="Heat generated by electric currents. Add both interfaces first.",
                admitted="ht" in available, status="Available" if "ht" in available else "Incompatible")
     for category, title, status, description in ROADMAP:
         yield dict(kind="", category=category, title=title, description=description, dimensions=[],
@@ -541,7 +598,11 @@ def inspect(state, model, db):
             option["title"] += " · new 3D component"
     elif len(model.components()) != 1 or comp.get("sdim") != "3D":
         create = []
-    view.update(interfaces=create, rows=[], assignments=[])
+    view.update(interfaces=create, rows=[], assignments=[], defaults={
+        ids[n.tag]: dict(label=n.label, description=DEFAULTS[n.kind],
+                         material=n.kind in CONSTITUTIVE, boundary=n.kind in NATURAL)
+        for n in model.root.walk() if n.kind in DEFAULTS and n.meta.get("default")
+    })
     try:
         scope = current(state, model)
     except Error as exc:
@@ -570,11 +631,11 @@ def inspect(state, model, db):
     rows = []
     for n in model.root.walk():
         if n.kind not in (*definitions.KINDS, *PROPS, "mp.jh", "physics.ht", "physics.ec", "physics.spf", "physics.solid",
-                          "ht.insulation", "ec.ins", "ht.solid", "ec.cc", "study.stationary"):
+                          *DEFAULTS, "study.stationary"):
             continue
         assignment = n.meta.get("assignment")
         effective = None
-        if n.kind in ("ht.insulation", "ec.ins"):
+        if n.kind in NATURAL:
             explicit = {i for bc in n.parent.children if bc.kind in BOUNDARY and bc.meta.get("assignment")
                         for i in bc.selection.entities}
             effective = [i for i in exterior if i not in explicit]

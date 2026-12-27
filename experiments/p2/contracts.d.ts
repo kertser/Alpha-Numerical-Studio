@@ -278,6 +278,7 @@ export type Step = number;
 export type X1 = number;
 export type Y1 = number;
 export type Z = number;
+export type FinalBuild = string | null;
 export type Op35 = "model-preview";
 export type Project14 = string;
 export type Version13 = 1;
@@ -302,6 +303,7 @@ export type Change1 =
   | Wizard
   | ConfigureSolver
   | ConfigureTrace;
+export type FinalBuild1 = string | null;
 export type Key5 = string;
 export type Op36 = "model-commit";
 export type Plan2 = string;
@@ -345,6 +347,7 @@ export type Op42 = "upload";
 export type Project21 = string;
 export type Version20 = 1;
 export type Base14 = number;
+export type FinalBuild2 = string | null;
 export type Op43 = "science";
 export type Project22 = string;
 export type Version21 = 1;
@@ -730,6 +733,7 @@ export interface Events {
 export interface ModelPreview {
   base: Base7;
   change: Change;
+  final_build?: FinalBuild;
   op: Op35;
   project: Project14;
   version: Version13;
@@ -898,6 +902,7 @@ export interface ParticleRelease {
 export interface ModelCommit {
   base: Base8;
   change: Change1;
+  final_build?: FinalBuild1;
   key: Key5;
   op: Op36;
   plan: Plan2;
@@ -979,6 +984,7 @@ export interface Upload {
 }
 export interface Science {
   base: Base14;
+  final_build?: FinalBuild2;
   op: Op43;
   project: Project22;
   version: Version21;
