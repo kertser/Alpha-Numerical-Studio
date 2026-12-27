@@ -291,3 +291,21 @@ def test_purge_protects_uncertain_attempts(repository, state):
         host.manage(dict(action="purge", project=row["name"], expected=row["project"],
                          base=row["revision"], confirm=row["project"]))
     assert path in host.inventory()
+
+
+def test_empty_path_bootstrap(repository, monkeypatch, tmp_path):
+    monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.setattr(dev, "SOURCE", str(host.ROOT))
+    setup = host.ROOT/"setup-workbench.sh"
+    setup.write_text("set -e\nmkdir -p tools .venv/bin web/dist\ntouch tools/dev_host.py web/dist/index.html\nln -s /usr/bin/python3 .venv/bin/python\n")
+    host.git(host.ROOT, "add", setup.name)
+    host.git(host.ROOT, "-c", "user.name=Test", "-c", "user.email=test@example.org", "commit", "-m", "setup")
+    profile = dict(server="", checkout="")
+    assert dev.locate(profile) == []
+    revision = host.git(host.ROOT, "rev-parse", "HEAD")
+    folder = dev.prepare(profile, revision)
+    assert dev.locate(profile) == [folder]
+    assert dev.discover(dict(profile, checkout=folder)) == revision
+    for path in ("", "/", "//", "/../tmp", "/x;exit", "relative"):
+        with pytest.raises(ValueError):
+            dev.discover(dict(profile, checkout=path))

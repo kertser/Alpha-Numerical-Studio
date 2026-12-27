@@ -15,6 +15,10 @@ else:
     from node_runtime import HIDDEN, find_node
 
 ROOT = Path(__file__).resolve().parents[1]
+if (ROOT/"manager.revision").is_file() and sys.platform == "win32":
+    # Process-local only. Use Windows OpenSSH and its existing agent and trust store.
+    os.environ["PATH"] = os.pathsep.join([str(ROOT/"git/cmd"), str(ROOT/"runtime"), os.environ["PATH"]])
+    os.environ["STUDIO_NODE"] = str(ROOT/"runtime/node.exe")
 PROFILES = Path.home()/".alpha-numerical-studio"/"review-profiles"
 PROTOCOL = "p3b2-owner-v1"
 
@@ -33,9 +37,13 @@ def pin(value):
     return valid("[a-f0-9]{40}", value, "Choose a full lowercase commit SHA")
 
 
-def transport(profile, command, request=None, timeout=90):
-    target, checkout = profile["server"], profile["checkout"]
-    valid(r"/[a-zA-Z0-9_./+ -]+", checkout, "Enter an absolute Linux checkout path")
+def transport(profile, command, request=None, timeout=90, *, bootstrap=False):
+    target = profile["server"]
+    checkout = "/" if bootstrap else profile["checkout"]
+    if not bootstrap:
+        valid(r"/[a-zA-Z0-9_./+ -]+", checkout, "Enter an absolute Linux checkout path")
+        if not checkout.strip("/ ") or set(checkout.split("/")) & {".", ".."}:
+            raise ValueError("Enter an absolute Linux checkout path")
     if target:
         valid(r"(?:[a-zA-Z0-9_][a-zA-Z0-9_.-]*@)?[a-zA-Z0-9][a-zA-Z0-9_.-]*", target, "Invalid SSH alias")
         command = ["ssh", "-T", "-a", "-x", "-o", "BatchMode=yes", "-o", "StrictHostKeyChecking=yes",
@@ -155,7 +163,7 @@ def stage_client(revision):
     clients.mkdir(parents=True, exist_ok=True)
     root = Path(tempfile.mkdtemp(dir=clients))
     git_client(root, "init")
-    source = str(ROOT) if revision == client_version() else SOURCE
+    source = str(ROOT) if (ROOT/".git").exists() and revision == client_version() else SOURCE
     git_client(root, "fetch", "--no-tags", source, pin(revision))
     git_client(root, "checkout", "--detach", revision)
     candidate = dict(client_dir=str(root), client_pin=revision)
@@ -181,7 +189,7 @@ for root in "$HOME"/.alpha-numerical-studio/development/candidates/* "$HOME"/Alp
         printf '%s\\n' "$root"
     fi
 done"""
-    return transport(dict(profile, checkout="/"), ["/bin/sh", "-c", script, "studio"]).splitlines()
+    return transport(profile, ["/bin/sh", "-c", script, "studio"], bootstrap=True).splitlines()
 
 
 def prepare(profile, revision):
@@ -201,8 +209,8 @@ test "$(git rev-parse HEAD)" = "$1"
 test -z "$(git status --porcelain)"
 bash setup-workbench.sh ${3:+"$3"} >&2
 pwd -P"""
-    return transport(dict(profile, checkout="/"), ["/bin/sh", "-c", script, "studio", pin(revision), SOURCE, "--server-only" if profile["server"] else ""],
-                     timeout=1800).strip()
+    return transport(profile, ["/bin/sh", "-c", script, "studio", pin(revision), SOURCE, "--server-only" if profile["server"] else ""],
+                     timeout=1800, bootstrap=True).strip()
 
 
 def host_key(alias):
@@ -231,6 +239,8 @@ def trust_new_host(host, line):
 
 
 def client_version():
+    if not (ROOT/".git").exists() and (ROOT/"manager.revision").is_file():
+        return pin((ROOT/"manager.revision").read_text().strip())
     return pin(subprocess.check_output(["git", "-C", str(ROOT), "rev-parse", "HEAD"], text=True,
                                        creationflags=HIDDEN, stderr=subprocess.DEVNULL).strip())
 

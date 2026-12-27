@@ -12,7 +12,48 @@ INK, MUTED, BLUE = "#153049", "#526679", "#135ca2"
 PAPER, PANEL, LINE = "#ffffff", "#f3f6f9", "#d2dee8"
 
 
+def text_editing(win):
+    actions = {"a": "SelectAll", "c": "Copy", "v": "Paste", "x": "Cut"}
+
+    def shortcut(event):
+        # Windows reports Latin virtual keys even under Cyrillic and Hebrew layouts.
+        if event.state & 8:  # AltGr
+            return
+        key = (chr(event.keycode).lower() if sys.platform == "win32"
+               and 65 <= event.keycode <= 90 else event.keysym.lower())
+        if key in actions:
+            event.widget.event_generate("<<" + actions[key] + ">>")
+            return "break"
+
+    def context(event):
+        field = event.widget
+        field.focus_set()
+        menu = tk.Menu(field, tearoff=False)
+        for key, action in actions.items():
+            menu.add_command(label="Select all" if key == "a" else action,
+                             accelerator="Ctrl+" + key.upper(),
+                             command=lambda a=action: field.event_generate("<<" + a + ">>"))
+        menu.bind("<Unmap>", lambda _: field.after_idle(menu.destroy))
+        menu.tk_popup(event.x_root, event.y_root)
+        return "break"
+
+    # A private tag precedes Tk's native class bindings. Preserve navigation,
+    # selection replacement, readonly state and IME handling in the class.
+    def mapped(event):
+        field = event.widget
+        if field.winfo_class() in ("Entry", "TEntry", "TCombobox", "Text"):
+            tags = field.bindtags()
+            if "ManagerEdit" not in tags:
+                field.bindtags((tags[0], "ManagerEdit", *tags[1:]))
+
+    win.bind_all("<Map>", mapped, add="+")
+    win.bind_class("ManagerEdit", "<Control-KeyPress>", shortcut)
+    for sequence in ("<Button-3>", "<Shift-F10>", "<Menu>"):
+        win.bind_class("ManagerEdit", sequence, context)
+
+
 def style(win):
+    text_editing(win)
     theme = ttk.Style(win)
     theme.theme_use("clam")
     theme.configure(".", background=PANEL, foreground=INK, font="TkDefaultFont")
@@ -26,7 +67,7 @@ def style(win):
     theme.configure("TCombobox", padding=6, arrowsize=14)
     theme.map("TCombobox", fieldbackground=[("readonly", PAPER)], foreground=[("readonly", INK)])
     theme.configure("TEntry", padding=7)
-    theme.configure("Treeview", rowheight=32, background=PAPER, fieldbackground=PAPER, bordercolor=LINE)
+    theme.configure("Treeview", rowheight=max(32, round(win.winfo_fpixels("24p"))), background=PAPER, fieldbackground=PAPER, bordercolor=LINE)
     theme.configure("Treeview.Heading", padding=7, relief="flat", background="#e6edf3")
     theme.map("Treeview", background=[("selected", "#d9eafe")], foreground=[("selected", INK)])
 
@@ -289,7 +330,7 @@ class Manager:
 
     def connections(self):
         self.reset("Connections & settings")
-        if sys.platform == "win32":
+        if sys.platform == "win32" and not (self.dev.ROOT/"manager.revision").exists():
             self.button(self.header, "Create shortcut", self.shortcut, right=True)
         self.button(self.header, "Trusted updates", self.production, right=True)
         self.button(self.header, "Solver Manager", self.solvers, lambda: self.info, right=True)
@@ -481,6 +522,7 @@ class Manager:
         ttk.Button(buttons, text="Verify new host", command=verify_host).pack(side="left")
         ttk.Button(buttons, text="Find server", style="Primary.TButton", command=discover).pack(side="right")
         ttk.Button(buttons, text="Cancel", command=dialog.destroy).pack(side="right", padx=6)
+        key.focus_set()
         dialog.bind("<Escape>", lambda _: dialog.destroy())
         dialog.bind("<Return>", lambda _: discover())
         key.focus_set()
@@ -798,32 +840,45 @@ class Manager:
                                                 default="no"):
             return
 
+        completed = []
+        def progress():
+            if self.busy and len(completed) < len(rows):
+                self.status.configure(text=f"{verb} · {len(completed)} of {len(rows)}")
+                self.win.after(120, progress)
+
         def apply():
             report = []
             focus = None
             for row in rows:
                 try:
                     focus = self.request(action, row, confirm=row["project"])
-                    status = {"purge":"Deleted", "trash":"In Trash", "restore":"Restored"}[action]
                 except Exception as exc:
-                    status = "Skipped or incomplete · "+str(exc)[-180:]
-                report.append(row["title"]+" — "+status)
+                    report.append(row["title"] + " — " + str(exc)[-360:])
+                completed.append(True)
             return report, focus
 
         def done(result):
-            report, focus = result
-            if len(rows) == 1 and focus and action != "purge":
-                self.refresh(focus, report[0])
-                return
-            dialog = tk.Toplevel(self.win)
-            dialog.title(verb)
-            output = tk.Text(dialog, wrap="word", height=14)
-            output.pack(fill="both", expand=True)
-            output.insert("end", "\n".join(report))
-            output.configure(state="disabled")
-            self.refresh()
+            failures, focus = result
+            summary = f"{verb} · {len(rows)-len(failures)} of {len(rows)} completed"
+            if failures:
+                summary += f" · {len(failures)} incomplete"
+            if hasattr(self, "batch_details") and self.batch_details.winfo_exists():
+                self.batch_details.destroy()
+            if failures:
+                panel = self.batch_details = bar(self.body)
+                details = tk.Text(panel, wrap="word", height=5)
+                details.insert("end", "\n".join(failures))
+                details.configure(state="disabled")
+                def toggle():
+                    if details.winfo_manager():
+                        details.pack_forget()
+                    else:
+                        details.pack(fill="x")
+                ttk.Button(panel, text=summary + " · Show/hide details", command=toggle).pack(anchor="w")
+            self.refresh(focus if len(rows) == 1 and action != "purge" else None, summary)
 
         self.work(verb+"…", apply, done)
+        progress()
 
     def trash(self):
         self.batch("trash")
