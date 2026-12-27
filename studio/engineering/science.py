@@ -15,7 +15,7 @@ from .contracts import Error, decode, digest, encode, require
 MATERIAL = ("k", "rho", "Cp", "sigma")
 PROPS = {"material": MATERIAL, "ht.temperature": ("T0",), "ht.heatflux": ("h", "Text"),
          "ec.pot": ("V0",), "ec.ground": (), "ht.init": ("T0",), "ec.init": ("V0",),
-         "mesh.size": ("hmax", "hmin", "hcurve"), "local.size": ("hmax",)}
+         "mesh.size": ("hmax", "hmin", "hcurve", "hgrad"), "local.size": ("hmax",)}
 INITIAL = ("ht.init", "ec.init")
 BOUNDARY = ("ht.temperature", "ht.heatflux", "ec.pot", "ec.ground")
 # Reviewed constant solid snapshots. A material with three numeric properties can
@@ -84,7 +84,7 @@ def descriptor(kind):
             if unit == "LEN":
                 unit = "m"
             if kind.endswith("size"):
-                default = dict(hmax="3[mm]", hmin="2[mm]", hcurve="0.2")[k]
+                default = dict(hmax="3[mm]", hmin="2[mm]", hcurve="0.2", hgrad="1.5")[k]
             elif "[" not in default and unit:
                 default += f"[{unit}]"
         fields.append(dict(key=k, label=label, unit=unit, initial=default, units=DISPLAY.get(unit, []),
@@ -119,7 +119,7 @@ def prepare(state, model, scene):
     ids = state["ids"]
     require(scene["final"] and scene["component"] == ids[model.component.tag]
             and scene["prefix"] == modeling.prefix(model, ids, geom, len(geom.children)), "final-build-required")
-    groups = {level: scene["entities"][level] for level in ("domain", "boundary")}
+    groups = {level: scene["entities"][level] for level in ("domain", "boundary", "edge", "point")}
     require(len(encode(groups)) <= 512 << 10, "inventory-limit")
     # Same UUID owners and complete geometric/adjacency record are necessary for reuse.
     # Changed sets must be bound deliberately, even if the displayed ordinals remain.
@@ -166,18 +166,19 @@ def members(state, scope, change, level):
     if not level:
         require(not numbers, "selection-locked")
         return []
+    require(level in scope["entities"], "prepare-required")
     items = scope["entities"][level]
     require(numbers and len(set(numbers)) == len(numbers) and max(numbers) <= len(items), "missing-target")
     selected = [items[i-1] for i in sorted(numbers)]
     signatures = [digest(item["signature"][:7]) for item in items]
     for item in selected:
         require(item["owners"] and signatures.count(digest(item["signature"][:7])) == 1, "ambiguous-selection")
-        require(level != "boundary" or len(item["up"]) == 1, "exterior-required")
+        require(change.kind == "local.size" or level != "boundary" or len(item["up"]) == 1, "exterior-required")
     return selected
 
 
 def kind_of(node):
-    if node.kind == "mesh.size" and node.get("scope") == "domain":
+    if node.kind == "mesh.size" and node.get("scope") in ("domain", "boundary", "edge", "point"):
         return "local.size"
     return node.kind
 
@@ -185,6 +186,12 @@ def kind_of(node):
 def assign(state, model, scope, change, node):
     kind, fields = change.kind, change.fields
     spec = descriptor(kind)
+    require(kind == "local.size" or change.target_level is None, "unsupported-level")
+    require(kind == "mesh.size" or change.algorithm is None, "unsupported-algorithm")
+    if kind == "local.size":
+        spec["level"] = change.target_level or (node.get("scope") if node else "domain")
+    if kind == "mesh.size" and "hgrad" not in fields:
+        fields = dict(fields, hgrad=node.get("hgrad", "1.5") if node else "1.5")
     selected = members(state, scope, change, spec["level"])
     require(not node or kind_of(node) == kind, "unsupported-kind")
     require(kind == "material" or change.library is None, "unsupported-library")
@@ -205,8 +212,10 @@ def assign(state, model, scope, change, node):
         if kind == "mesh.size":
             node = node or next((n for n in mesh.children if kind_of(n) == kind), None)
             mesh.props.update(sequence="user", order="2")
+            if change.algorithm is not None:
+                mesh.props["algo3"] = change.algorithm
         node = node or model.create("mesh.size", mesh, index=0 if kind == "mesh.size" else None)
-        node.props.update(mode="custom", scope="domain" if selected else "entire", **fields)
+        node.props.update(mode="custom", scope=spec["level"] if selected else "entire", **fields)
         if not mesh.child("mesh.ftet"):
             model.create("mesh.ftet", mesh)
     else:
@@ -221,6 +230,8 @@ def assign(state, model, scope, change, node):
             node.props["type"] = "convective"
     if selected:
         sel = node.selection
+        if kind == "local.size":
+            sel.level = spec["level"]
         require(sel.level == spec["level"] and not node.type.selection_locked, "selection-locked")
         sel.all = False
         sel.entities = [item["number"] for item in selected]
@@ -289,6 +300,7 @@ def evaluate(model):
             require(k == "V0" or val > 0, "nonpositive", field=k)
             values[k] = dict(si=val, unit=p["unit"], dependencies=sorted(units.free_symbols(expr)))
         if kind == "mesh.size":
+            require(1.01 <= values["hgrad"]["si"] <= 10, "growth-range")
             require(values["hmin"]["si"] <= values["hmax"]["si"], "size-range")
         facts[n.tag] = values
     return facts
@@ -347,6 +359,8 @@ def issues(state, model):
         items = scope["entities"][sel.level]
         require(n.meta["assignment"]["membership"] == digest([items[i-1] for i in sel.entities]),
                 "stale-selection")
+        if kind_of(n) == "local.size":
+            continue  # Combined by the native Gmsh minimum field.
         kinds.add(n.kind)
         for number in sel.entities:
             key = (n.kind.split(".")[0], number)
@@ -429,11 +443,14 @@ def inspect(state, model, db):
                          fields=expressions(n), values=n.get("values") if n.kind == "material" else None,
                          evaluated=facts.get(n.tag), removable=n.kind in (*BOUNDARY, "material", *definitions.KINDS,
                                                                         "mp.jh") or kind_of(n) == "local.size"))
-    view.update(ready=True, topology=scope["source"]["topology"], component=ids[comp.tag], build=scope["source"]["build"],
+    bounds = [item["bounds"] for item in scope["entities"]["domain"]]
+    extent = max(max(b[i+3] for b in bounds) - min(b[i] for b in bounds) for i in range(3))
+    view.update(ready=True, extent=extent, topology=scope["source"]["topology"], component=ids[comp.tag], build=scope["source"]["build"],
                 named={name: group for name, group in scope["named"].items()
                        if digest(state["selections"].get(name)) == group["origin"]},
                 domains=[e["number"] for e in scope["entities"]["domain"]],
-                exterior=exterior,
+                targets={k: [e["number"] for e in rows_] for k, rows_ in scope["entities"].items()},
+                algorithm=comp.child("mesh").get("algo3", "1"), exterior=exterior,
                 interfaces=create, assignments=specs, rows=rows, diagnostics=issues(state, model),
                 required=list(MATERIAL if "ec" in interfaces else MATERIAL[:3]),
                 materials=LIBRARY, study=ids[model.studies()[0].tag] if model.studies() else None)

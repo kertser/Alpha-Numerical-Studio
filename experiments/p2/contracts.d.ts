@@ -208,6 +208,7 @@ export type Build2 = string;
 export type Op27 = "prepare";
 export type Kind1 = "ht" | "ec" | "mp.jh" | "stationary";
 export type Op28 = "interface";
+export type Algorithm = ("1" | "4" | "10") | null;
 export type Build3 = string;
 export type Kind2 =
   | "material"
@@ -227,6 +228,7 @@ export type Node9 = string | null;
  */
 export type Numbers1 = number[];
 export type Op29 = "assign";
+export type TargetLevel = ("domain" | "boundary" | "edge" | "point") | null;
 export type Node10 = string;
 export type Op30 = "remove-input";
 export type Expression1 = string;
@@ -756,6 +758,7 @@ export interface Interface {
   op: Op28;
 }
 export interface Assignment {
+  algorithm?: Algorithm;
   build: Build3;
   fields?: Fields2;
   kind: Kind2;
@@ -764,6 +767,7 @@ export interface Assignment {
   node?: Node9;
   numbers?: Numbers1;
   op: Op29;
+  target_level?: TargetLevel;
 }
 export interface Fields2 {
   /**

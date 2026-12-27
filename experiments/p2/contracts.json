@@ -36,6 +36,23 @@
     "Assignment": {
       "additionalProperties": false,
       "properties": {
+        "algorithm": {
+          "anyOf": [
+            {
+              "enum": [
+                "1",
+                "4",
+                "10"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Algorithm"
+        },
         "build": {
           "pattern": "^[a-f0-9]{64}$",
           "title": "Build",
@@ -124,6 +141,24 @@
           "const": "assign",
           "title": "Op",
           "type": "string"
+        },
+        "target_level": {
+          "anyOf": [
+            {
+              "enum": [
+                "domain",
+                "boundary",
+                "edge",
+                "point"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Target Level"
         }
       },
       "required": [

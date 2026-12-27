@@ -1435,6 +1435,14 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
   }))
   const actions: Action[] = [
     {
+      id: 'remove-science',
+      title: 'Remove ' + subject.label,
+      group: 'Edit',
+      Icon: Trash2,
+      off: locked,
+      run: () => treeCommand(subject.node, 'delete'),
+    },
+    {
       id: 'close-project',
       title: 'Close project',
       group: 'Project',
@@ -1938,6 +1946,11 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
     if (cmd === 'rename') return focusField('renameFeature', n)
     if (locked) return
     if (cmd === 'delete') {
+      if (info?.rows?.some((r) => r.node === id && r.removable)) {
+        if (window.confirm('Remove ' + n.label + ' from the model?'))
+          void commit({ op: 'remove-input', node: id })
+        return
+      }
       askDelete(n)
     }
     if (
@@ -2048,6 +2061,8 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
     if (a.id === 'stop' && !running) return false
     if (popup?.context && subject.kind === 'params') return a.id === 'params' || a.id === 'paramfile'
     if (popup?.context && area) {
+      if (a.id === 'remove-science')
+        return !!info?.rows?.some((r) => r.node === subject.node && r.removable)
       if (['expand', 'collapse', 'edit'].includes(a.id)) return true
       if (area === 'Definitions' && a.id === 'params') return true
       if (a.group !== area) return false
@@ -2055,6 +2070,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
       if (family) return a.id.startsWith('input-' + family + '.') || a.id === 'add-mp.jh'
       return true
     }
+    if (a.id === 'remove-science') return false
     if (popup?.group === 'Create') return a.id.startsWith('geom.') || a.group === 'Choose destination'
     if (a.group === 'Choose destination') return !!popup?.search || popup?.group === 'Geometry'
     if (chosen.length > 1 && a.group === 'Sequence')
@@ -3727,6 +3743,15 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
                 compare={compareJob}
                 run={run}
                 select={selectRun}
+                cancel={() => {
+                  inputProblem('')
+                  setDirty(false)
+                  openScience({ area: scientific.area, family: scientific.family })
+                  resetDraft((n) => n + 1)
+                  requestAnimationFrame(() =>
+                    document.querySelector<HTMLElement>('[role=tree] [aria-selected=true]')?.focus(),
+                  )
+                }}
                 dirty={setDirty}
                 problem={inputError}
               />

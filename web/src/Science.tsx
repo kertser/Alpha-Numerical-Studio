@@ -17,10 +17,17 @@ import { type Camera, type Layer, type Style } from './scene'
 import { combine, parseIds } from './selection'
 import { initialStyle, Viewport } from './Viewport'
 
+type Target = NonNullable<Assignment['target_level']>
+const targetLabels: Record<Target, string> = {
+  domain: 'Domains',
+  boundary: 'Faces',
+  edge: 'Edges',
+  point: 'Vertices',
+}
 type Spec = {
   kind: Assignment['kind']
   title: string
-  level?: 'domain' | 'boundary'
+  level?: Target
   fields: {
     key: string
     label: string
@@ -37,7 +44,7 @@ type Input = {
   default: boolean
   effective?: number[]
   removable: boolean
-  selection?: { entities: number[]; all: boolean }
+  selection?: { level: Target; entities: number[]; all: boolean }
   source?: { library: string; digest: string; overrides: string[] }
   assignment?: { named?: string }
   review?: { entities: number[] }
@@ -76,6 +83,9 @@ export type Info = {
   study?: string
   assignments: Spec[]
   interfaces: { kind: Interface['kind']; title: string }[]
+  algorithm: NonNullable<Assignment['algorithm']>
+  extent: number
+  targets: Record<Target, number[]>
   domains: number[]
   exterior: number[]
   named: Record<string, { level: string; numbers: number[] }>
@@ -116,13 +126,14 @@ type Props = {
   parameters: SymbolRow[]
   actions: Action[]
   navigate: (id: string) => void
-  pick: (level: 'domain' | 'boundary', ids: number[]) => void
+  pick: (level: Target, ids: number[]) => void
   reviewed: boolean
   prior?: Job
   compare: (job: Job) => void
   run: string
   select: (run: string) => void
   problem: string
+  cancel: () => void
   dirty: (value: boolean) => void
   show: (layer?: Layer) => void
   level: string
@@ -350,6 +361,7 @@ export function Science({
   run,
   select,
   dirty,
+  cancel,
   problem,
   level,
   picked,
@@ -365,6 +377,13 @@ export function Science({
   const [job, setJob] = useState<Job>()
 
   const [form, edit] = useState<{ spec: Spec; node?: string }>()
+  const [algorithm, setAlgorithm] = useState(info.algorithm)
+  const allowedIds = (spec: Spec) =>
+    spec.kind === 'local.size'
+      ? info.targets[spec.level!] || []
+      : spec.level === 'domain'
+        ? info.domains
+        : info.exterior
   const [inputs, type] = useState<Record<string, string>>({})
   const [lib, source] = useState('')
   const [named, name] = useState('')
@@ -405,6 +424,13 @@ export function Science({
     fail(explain(e))
   }
   function start(spec: Spec, row?: Input) {
+    if (spec.kind === 'local.size')
+      spec = {
+        ...spec,
+        level:
+          row?.selection?.level ||
+          (reviewed && picked.length && level in info.targets ? (level as Target) : 'domain'),
+      }
     edit({ spec, node: row?.node })
     define(undefined)
     type(row?.fields ?? Object.fromEntries(spec.fields.map((p) => [p.key, p.initial])))
@@ -443,7 +469,7 @@ export function Science({
     if (!reviewed || !form?.spec.level || previousBuild.current === scene?.build) return
     previousBuild.current = scene?.build
     lastPick.current = picked
-    const allowed = form.spec.level === 'domain' ? info.domains : info.exterior
+    const allowed = allowedIds(form.spec)
     try {
       pick(form.spec.level, named ? info.named[named].numbers : numbers ? parseIds(numbers, allowed) : [])
     } catch (e) {
@@ -454,7 +480,11 @@ export function Science({
     if (lastPick.current === picked) return
     lastPick.current = picked
     if (!reviewed || form?.spec.level !== level || named) return
-    if (level === 'boundary' && picked.some((i) => !info.exterior.includes(i))) {
+    if (
+      form.spec.kind !== 'local.size' &&
+      level === 'boundary' &&
+      picked.some((i) => !info.exterior.includes(i))
+    ) {
       fail('Only exterior faces can receive this condition.')
       return
     }
@@ -491,10 +521,7 @@ export function Science({
     try {
       if (form) {
         const { spec, node } = form
-        const ids =
-          spec.level && !named
-            ? parseIds(numbers, spec.level === 'domain' ? info.domains : info.exterior)
-            : []
+        const ids = spec.level && !named ? parseIds(numbers, allowedIds(spec)) : []
         const fields = Object.fromEntries(
           Object.entries(inputs)
             .filter(([, v]) => v.trim())
@@ -506,6 +533,11 @@ export function Science({
         void commit({
           op: 'assign',
           kind: spec.kind,
+          ...(spec.kind === 'local.size' ? { target_level: spec.level } : {}),
+          ...((spec.kind === 'mesh.size' && algorithm !== '1') ||
+          (spec.kind === 'mesh.size' && info.algorithm !== '1')
+            ? { algorithm }
+            : {}),
           build: info.build,
           node,
           fields,
@@ -536,6 +568,7 @@ export function Science({
   const incompatiblePick =
     reviewed &&
     !named &&
+    spec?.kind !== 'local.size' &&
     spec?.level === 'boundary' &&
     level === 'boundary' &&
     picked.some((i) => !info.exterior.includes(i))
@@ -552,7 +585,21 @@ export function Science({
     })
   }
   return (
-    <div className="cadForm scientificInputs">
+    <div
+      className="cadForm scientificInputs"
+      onKeyDown={(e) => {
+        if (
+          e.key === 'Escape' &&
+          !e.defaultPrevented &&
+          (def || form) &&
+          !(e.target as HTMLElement).closest('dialog')
+        ) {
+          e.preventDefault()
+          e.stopPropagation()
+          cancel()
+        }
+      }}
+    >
       <div className="cadTitle">
         <strong>{saved?.label || area}</strong>
         <small>r{base}</small>
@@ -690,7 +737,12 @@ export function Science({
             )}
             {form || def ? (
               <>
-                <h3>{spec?.title || 'Definition'}</h3>
+                <div className="row">
+                  <h3>{spec?.title || 'Definition'}</h3>
+                  <button style={{ marginLeft: 'auto' }} aria-label="Close editor" onClick={cancel}>
+                    ×
+                  </button>
+                </div>
                 {spec?.kind.endsWith('.init') && <p>All domains · stationary initial guess</p>}
                 {spec && (
                   <>
@@ -712,6 +764,87 @@ export function Science({
                         <Browser info={info} choose={applyLibrary} />
                         <small>
                           Required · {info.required.join(', ')}. Enter a value to override a snapshot.
+                        </small>
+                      </>
+                    )}
+                    {spec.kind === 'local.size' && (
+                      <>
+                        <label className="cadField">
+                          Refine on
+                          <select
+                            aria-label="Refinement level"
+                            value={spec.level}
+                            onChange={(e) => {
+                              const level = e.target.value as Target
+                              edit({ ...form!, spec: { ...spec, level } })
+                              name('')
+                              write('')
+                              fail('')
+                              pick(level, [])
+                            }}
+                          >
+                            {(Object.keys(targetLabels) as Target[])
+                              .filter((l) => info.targets[l]?.length)
+                              .map((l) => (
+                                <option key={l} value={l}>
+                                  {targetLabels[l]}
+                                </option>
+                              ))}
+                          </select>
+                        </label>
+                        <small>
+                          Smallest requested size wins. Global minimum and maximum still apply. Rebuild to
+                          see changes.
+                        </small>
+                      </>
+                    )}
+                    {spec.kind === 'mesh.size' && (
+                      <>
+                        <label className="cadField">
+                          Gmsh · quadratic tetrahedra
+                          <select
+                            aria-label="3D algorithm"
+                            value={algorithm}
+                            onChange={(e) => setAlgorithm(e.target.value as typeof algorithm)}
+                          >
+                            <option value="1">Delaunay</option>
+                            <option value="4">Frontal (Netgen)</option>
+                            <option value="10">HXT</option>
+                          </select>
+                        </label>
+                        <div className="row">
+                          {['Coarse', 'Normal', 'Fine', 'Halve sizes'].map((label, i) => (
+                            <button
+                              key={label}
+                              disabled={!info.extent}
+                              onClick={() => {
+                                const h = info.extent * [0.15, 0.1, 0.08][i]
+                                const half = (k: string) =>
+                                  '(' +
+                                  inputs[k] +
+                                  (literal.test(inputs[k]) ? '[' + (display[k] || 'm') + ']' : '') +
+                                  ')/2'
+                                units({})
+                                dirty(true)
+                                type(
+                                  i === 3
+                                    ? { ...inputs, hmax: half('hmax'), hmin: half('hmin') }
+                                    : {
+                                        hmax: h.toPrecision(8) + '[m]',
+                                        hmin: (info.extent * [0.03, 0.018, 0.01][i]).toPrecision(8) + '[m]',
+                                        hgrad: ['1.6', '1.5', '1.45'][i],
+                                        hcurve: ['.7', '.6', '.5'][i],
+                                      },
+                                )
+                              }}
+                            >
+                              {label}
+                            </button>
+                          ))}
+                        </div>
+                        <small>
+                          Presets scale with the longest side. Growth (1.01–10) controls transition from
+                          local sizes. Rebuild after applying.
                         </small>
                       </>
                     )}
@@ -739,7 +872,11 @@ export function Science({
                           </select>
                         </label>
                         <label className="cadField">
-                          {spec.level === 'domain' ? 'Domains' : 'Exterior faces'}
+                          {spec.kind === 'local.size'
+                            ? targetLabels[spec.level]
+                            : spec.level === 'domain'
+                              ? 'Domains'
+                              : 'Exterior faces'}
                           <input
                             aria-label="Native targets"
                             disabled={!!named}
@@ -752,12 +889,7 @@ export function Science({
                               if (!reviewed || named || e.relatedTarget?.closest('[data-apply-input]'))
                                 return
                               try {
-                                const ids = numbers
-                                  ? parseIds(
-                                      numbers,
-                                      spec.level === 'domain' ? info.domains : info.exterior,
-                                    )
-                                  : []
+                                const ids = numbers ? parseIds(numbers, allowedIds(spec)) : []
                                 if (ids.join() !== picked.join() || spec.level !== level)
                                   pick(spec.level!, ids)
                               } catch (e) {
@@ -770,13 +902,18 @@ export function Science({
                           <div className="row">
                             <button
                               onClick={() => {
-                                const ids = spec.level === 'domain' ? info.domains : info.exterior
+                                const ids = allowedIds(spec)
                                 write(ids.join(', '))
                                 dirty(true)
                                 if (reviewed) pick(spec.level!, ids)
                               }}
                             >
-                              All {spec.level === 'domain' ? 'domains' : 'exterior'}
+                              All{' '}
+                              {spec.kind === 'local.size'
+                                ? targetLabels[spec.level].toLowerCase()
+                                : spec.level === 'domain'
+                                  ? 'domains'
+                                  : 'exterior'}
                             </button>
                             {reviewed ? (
                               <>
@@ -792,15 +929,7 @@ export function Science({
                                 <button
                                   onClick={() => {
                                     try {
-                                      pick(
-                                        spec.level!,
-                                        numbers
-                                          ? parseIds(
-                                              numbers,
-                                              spec.level === 'domain' ? info.domains : info.exterior,
-                                            )
-                                          : [],
-                                      )
+                                      pick(spec.level!, numbers ? parseIds(numbers, allowedIds(spec)) : [])
                                     } catch (e) {
                                       issue(e)
                                     }
@@ -830,12 +959,7 @@ export function Science({
                             .filter((r) =>
                               (
                                 (level === 'boundary' && r.effective) ||
-                                (r.assignment &&
-                                (r.kind === 'material' || r.kind === 'local.size'
-                                  ? 'domain'
-                                  : 'boundary') === level
-                                  ? r.selection?.entities
-                                  : [])
+                                (r.assignment && r.selection?.level === level ? r.selection?.entities : [])
                               )?.some((i) => picked.includes(i)),
                             )
                             .map((r) => (
@@ -1000,6 +1124,9 @@ export function Science({
                     onClick={save}
                   >
                     Apply input
+                  </button>
+                  <button disabled={locked} onClick={cancel}>
+                    Cancel
                   </button>
                   {row?.removable && (
                     <button

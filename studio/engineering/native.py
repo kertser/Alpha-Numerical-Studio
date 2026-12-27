@@ -84,7 +84,7 @@ def build(root, model, state, intent):
         mesh.stats = decode(row["result"])["stats"]
     geo = mesh.geometry
     groups = {level: [entity(geo, state["ids"], level, i) for i in geo.numbers[level]]
-              for level in ("domain", "boundary")}
+              for level in scope["entities"]}
     require(digest(groups) == intent["topology"], "stale-topology")
     validate(mesh)
     require(digest(model.to_dict()) == digest(state["model"]), "input-mismatch")
