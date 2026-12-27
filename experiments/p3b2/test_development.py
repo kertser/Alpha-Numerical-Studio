@@ -278,3 +278,16 @@ def test_editable_tutorial_copy(tmp_path):
             assert len([r for r in info["rows"] if r["review"]]) == 5
             assert any("Reassign" in issue for issue in info["diagnostics"])
         assert before == source.inspect(source.root)
+
+
+@pytest.mark.parametrize("state", ["queued", "running", "stopping", "unknown", "quarantined", "interrupted"])
+def test_purge_protects_uncertain_attempts(repository, state):
+    row = host.manage(dict(action="new"))
+    path = host.folder("projects")/row["name"]
+    host.set_label(path, row, trash=True)
+    with host.transaction(path) as db:
+        db.execute("INSERT INTO jobs(run,status) VALUES('protected',?)", (state,))
+    with pytest.raises(Error, match="active-job|inspect-recovery"):
+        host.manage(dict(action="purge", project=row["name"], expected=row["project"],
+                         base=row["revision"], confirm=row["project"]))
+    assert path in host.inventory()

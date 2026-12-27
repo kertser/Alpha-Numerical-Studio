@@ -4,7 +4,8 @@ $ErrorActionPreference = 'Stop'
 $Manager = Join-Path $PSScriptRoot 'tools\development.py'
 $Link = Join-Path $Destination 'Alpha-Numerical Studio Manager.lnk'
 if (Test-Path -LiteralPath $Link) {
-    throw "Shortcut already exists at $Link. Choose another destination."
+    $Link = Join-Path $Destination ('Alpha-Numerical Studio Manager ' + (Get-Date -Format 'yyyyMMdd-HHmmss') + '.lnk')
+    if (Test-Path -LiteralPath $Link) { throw "Shortcut already exists at $Link." }
 }
 # Resolve the interpreter actually selected by the Python launcher, including a per-user install.
 $Probe = 'import pathlib,sys,tkinter; assert sys.version_info >= (3,10); print(pathlib.Path(sys.executable).with_name(''pythonw.exe''))'

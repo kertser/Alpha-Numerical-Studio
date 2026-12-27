@@ -127,7 +127,7 @@ class Manager:
         elif isinstance(exc, FileNotFoundError):
             message = f"Could not find {exc.filename}. Check the executable search path and selected checkout."
         elif "ModuleNotFoundError" in message:
-            message = "The server Python environment is incomplete. Run setup-workbench.sh and check again."
+            message = "The server Python environment is incomplete. Choose Repair server and check again."
         elif "active-job" in message:
             message = "This project has a running or unresolved job. Reconnect and inspect its status first."
         elif "project-title-exists" in message:
@@ -137,13 +137,13 @@ class Manager:
         elif "Permission denied" in message:
             message = "SSH authentication failed. Check the alias, account and unlocked key or agent."
         elif "build-web-first" in message or "vtk.tar.gz" in message:
-            message = "Server web assets missing. Run setup-workbench.sh in the checkout and check again."
+            message = "Server web assets missing. Choose Repair server to prepare a fresh copy."
         elif "trash-full" in message:
             message = "Trash holds 100 projects. Restore an item before moving another here."
         self.status.configure(text="Action stopped. "+message[:200], foreground="#9b342c")
         messagebox.showerror("Studio Manager", message[:900], parent=self.win)
 
-    def work(self, message, task, done):
+    def work(self, message, task, done, cancellable=False):
         if self.busy:
             return
         self.busy = True
@@ -151,6 +151,15 @@ class Manager:
         self.status.configure(text=message, foreground=MUTED)
         self.progress.pack(side="bottom", fill="x", before=self.body)
         self.progress.start(12)
+        cancelled = False
+        def cancel():
+            nonlocal cancelled
+            cancelled = True
+            self.status.configure(text="Finishing staging safely. The current installation will stay active.")
+            stop.configure(state="disabled")
+        if cancellable:
+            stop = ttk.Button(self.header, text="Cancel", command=cancel)
+            stop.pack(side="right")
         job = self.pool.submit(task)
 
         def poll():
@@ -163,11 +172,24 @@ class Manager:
             self.status.configure(text="", foreground=MUTED)
             self.states()
             try:
+                if cancellable:
+                    stop.destroy()
+                if cancelled:
+                    self.status.configure(text="Cancelled before activation. Staging files retained.")
+                    return
                 done(job.result())
             except Exception as exc:
                 self.error(exc)
 
         self.win.after(100, poll)
+
+    def shortcut(self):
+        def install():
+            subprocess.run(["powershell.exe", "-NoProfile", "-NonInteractive", "-File",
+                            str(self.dev.ROOT/"Install-StudioDevelopment.ps1")], check=True,
+                           creationflags=self.dev.HIDDEN)
+        self.work("Creating desktop shortcut…", install,
+                  lambda _: self.status.configure(text="Studio Manager shortcut installed."))
 
     def production(self):
         # Use the installed Phase 2 dialog in isolation from this checkout.
@@ -186,6 +208,8 @@ class Manager:
         def show(data):
             win = tk.Toplevel(self.win)
             win.title("Solver Manager")
+            win.transient(self.win)
+            win.grab_set()
             frame = ttk.Frame(win, padding=18)
             frame.pack()
             label(frame, "Server installations", "Title.TLabel").pack(anchor="w")
@@ -221,8 +245,12 @@ class Manager:
         self.work("Checking development channel…", self.dev.latest, display)
 
     def install(self, choice):
-        repair = choice == "Repair client"
-        revision = (self.profile.get("client_pin") or self.dev.client_version()) if repair else self.profile["pin"] if choice == "Repair server" else self.versions.selection()[0]
+        if choice == "Repair client":
+            revision = self.profile.get("client_pin") or self.dev.client_version()
+        elif choice == "Repair server":
+            revision = self.profile["pin"]
+        else:
+            revision = self.versions.selection()[0]
         if not messagebox.askyesno(choice, "Stage this development version in a separate installation?\n"
                 "Verify this revision against your trusted review before allowing setup.\n\n"+revision,
                 default="no"):
@@ -257,10 +285,12 @@ class Manager:
                 self.dev.save(self.dev.profile_path(key), candidate)
             self.work("Checking for active jobs and switching versions…", activate,
                       lambda _: (self.connections(), self.check()))
-        self.work("Preparing dependencies and verifying installation…", stage, ready)
+        self.work("Preparing dependencies and verifying installation…", stage, ready, cancellable=True)
 
     def connections(self):
         self.reset("Connections & settings")
+        if sys.platform == "win32":
+            self.button(self.header, "Create shortcut", self.shortcut, right=True)
         self.button(self.header, "Trusted updates", self.production, right=True)
         self.button(self.header, "Solver Manager", self.solvers, lambda: self.info, right=True)
         self.button(self.header, "Refresh", self.reload_connections, right=True)
@@ -412,7 +442,7 @@ class Manager:
                     def choose(value):
                         profile["checkout"] = value
                         self.work("Checking installation…", lambda: self.dev.discover(profile), approve)
-                    if len(paths) == 1:
+                    if len(paths) == 1 and not profile["server"]:
                         choose(paths[0])
                     else:
                         picker = tk.Toplevel(self.win)
@@ -420,6 +450,8 @@ class Manager:
                         picker.grab_set()
                         for value in paths:
                             ttk.Button(picker, text=value, command=lambda v=value: (picker.destroy(), choose(v))).pack(fill="x")
+                        ttk.Button(picker, text="Prepare separate installation…",
+                                   command=lambda: (picker.destroy(), located([]))).pack(fill="x")
                 else:
                     revision = self.dev.client_version()
                     if messagebox.askyesno("Prepare Linux server", "No installation found. Download the reviewed "
@@ -526,7 +558,7 @@ class Manager:
         self.rows = []
         self.last = None
         label(self.body, f"{self.key}    ·    {self.profile['server'] or 'Local Linux'}    ·    "
-              f"Revision {self.profile['pin'][:12]}", "Muted.TLabel").pack(anchor="w")
+              "Development channel", "Muted.TLabel").pack(anchor="w")
         row = bar(self.body, pady=(16, 6))
         self.button(row, "New blank", lambda: self.open("new"), primary=True)
         self.button(row, "Busbar example", lambda: self.open("example"))
@@ -627,7 +659,7 @@ class Manager:
         self.current = next((row for row in self.rows if row["project"] in selection), None) if len(selection) == 1 else None
         if self.current and not self.busy:
             row = self.current
-            self.status.configure(text=f"{row['title']}    ·    r{row['revision']}    ·    {row['project']}",
+            self.status.configure(text=f"{row['title']}    ·    r{row['revision']}",
                                   foreground=MUTED)
         self.states()
 
@@ -641,7 +673,7 @@ class Manager:
             if continuation:
                 self.resume(result, continuation)
             else:
-                self.refresh(result, f"{result['title']}    ·    r{result['revision']}    ·    {result['project']}")
+                self.refresh(result, f"{result['title']}    ·    r{result['revision']}")
         self.work("Updating project…", lambda: self.request(action, row, **params), done)
 
     def open(self, action="open", row=None):
@@ -747,7 +779,11 @@ class Manager:
         if key == "recent" or project not in values:
             updated.insert(0, project)
         self.profile[key] = updated[:100] if key == "recent" else updated
-        self.dev.save(self.dev.profile_path(self.key), self.profile)
+        file = self.dev.profile_path(self.key)
+        current = self.dev.read_profile(self.key)
+        if any(current.get(k) != self.profile.get(k) for k in ("server", "checkout", "pin", "client_dir")):
+            raise ValueError("Connection changed. Refresh before opening.")
+        self.dev.save(file, dict(current, **{key:self.profile[key]}))
 
     def favorite(self):
         self.remember("favorites", self.current)

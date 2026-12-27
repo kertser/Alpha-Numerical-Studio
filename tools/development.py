@@ -79,7 +79,7 @@ test "$(/usr/bin/git rev-parse --verify HEAD)" = "$1" || {
     echo "Checkout changed. Discover and approve its revision again." >&2; exit 1; }
 changes=$(/usr/bin/git -c core.fsmonitor=false status --porcelain --untracked-files=normal)
 test -z "$changes" || { echo "Dirty checkout. Preserve local changes and use a clean checkout." >&2; exit 1; }
-test -x .venv/bin/python || { echo "Missing server environment. Run setup-workbench.sh first." >&2; exit 1; }
+test -x .venv/bin/python || { echo "Missing server environment. Choose Repair server." >&2; exit 1; }
 exec .venv/bin/python -m tools.dev_host"""
     response = transport(profile, ["/bin/sh", "-c", script, "studio", request["pin"]], request,
                          timeout=1800 if action in ("stage", "solvers") else 90)
@@ -137,7 +137,7 @@ def probe(root):
     script = """const {chromium} = require('playwright')
         require('fs').accessSync(chromium.executablePath())
         ;(async () => {
-          const browser=await chromium.launch({executablePath:chromium.executablePath()})
+          const browser=await chromium.launch({chromiumSandbox:true,executablePath:chromium.executablePath()})
           await browser.close()
         })().catch(()=>process.exit(2))"""
     for args in (["--check", "remote.mjs"], ["-e", script]):
@@ -175,14 +175,13 @@ def stage_client(revision):
 
 def locate(profile):
     # Only inspect conventional locations. Arbitrary paths require Advanced.
-    revision = client_version()
     script = """set -e
 for root in "$HOME"/.alpha-numerical-studio/development/candidates/* "$HOME"/Alpha-Numerical-Studio*; do
     if [ -f "$root/tools/dev_host.py" ] && [ -x "$root/.venv/bin/python" ] && [ -f "$root/web/dist/index.html" ]; then
         printf '%s\\n' "$root"
     fi
 done"""
-    return transport(dict(profile, checkout="/"), ["/bin/sh", "-c", script, "studio", revision]).splitlines()
+    return transport(dict(profile, checkout="/"), ["/bin/sh", "-c", script, "studio"]).splitlines()
 
 
 def prepare(profile, revision):

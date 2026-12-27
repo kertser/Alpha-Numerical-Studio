@@ -25,7 +25,7 @@ ROOT = Path(__file__).resolve().parents[1]
 HOME = Path.home()/".alpha-numerical-studio"/"development"
 NAME = re.compile("[A-Za-z0-9][A-Za-z0-9_-]{0,47}")
 SHA = re.compile("[0-9a-f]{40}")
-UPSTREAM = "git@github.com:kertser/Alpha-Numerical-Studio.git"
+UPSTREAM = "https://github.com/kertser/Alpha-Numerical-Studio.git"
 
 
 def private(path):
@@ -169,6 +169,10 @@ def measure(path, strict=False):
         nonlocal size
         for item in parent.iterdir():
             info = item.lstat()
+            if strict:
+                require(info.st_uid == os.getuid() and (stat.S_ISDIR(info.st_mode) or info.st_nlink == 1),
+                        "unsafe-project-entry")
+                require(parent == path or item.name != "project.sqlite", "nested-project")
             if stat.S_ISDIR(info.st_mode):
                 visit(item)
             elif stat.S_ISREG(info.st_mode):
@@ -188,21 +192,30 @@ def purge(request):
     root = folder("projects")
     path = root/name
     require(path in inventory(), "unmanaged-project")
+    identity_before = location(path)
+    require((path/"writer.lock").is_file(), "missing-writer-lock")
     measure(path, True)
     with ExitStack() as stack:
         row = selection(clear(path, stack), request)
         require(row["trash"] is True, "trash-only")
         with transaction(path, write=False) as db:
             require(db.execute("PRAGMA quick_check").fetchone()[0] == "ok", "storage-damaged")
-            for job in db.execute("SELECT attempt,status,intent FROM jobs"):
+            allowed = {"writer.lock", CATALOG, "workbench.json", "project.sqlite",
+                       "project.sqlite-shm", "project.sqlite-wal"}
+            for job in db.execute("SELECT * FROM jobs"):
                 attempt = job["attempt"]
                 require(job["status"] in ("completed", "cancelled", "failed", "launch-failed")
                         and re.fullmatch("[a-f0-9]{32}", attempt), "inspect-recovery")
+                require(job["status"] != "completed" or jobs.valid(job), "inspect-evidence")
+                allowed.add(attempt)
                 live = path/attempt/"live"
                 stamp = json.loads(job["intent"])["lease"]
                 require(location(live) == stamp, "lease-lost")
                 stack.enter_context(FileLock(live, wait=0))
                 require(location(live) == stamp, "lease-lost")
+            require(all(entry.name in allowed and
+                        (entry.is_dir() == bool(re.fullmatch("[a-f0-9]{32}", entry.name)))
+                        for entry in path.iterdir()), "inspect-unrecognized-files")
         # The atomic rename commits the deletion. Interrupted cleanup stays
         # isolated under its original ID for explicit administrator inspection.
         import uuid
@@ -210,7 +223,9 @@ def purge(request):
         require(re.fullmatch("[a-f0-9]{32}", row["project"]), "invalid-id")
         directory = os.open(root, os.O_DIRECTORY)
         try:
-            path.rename(tomb)
+            require(location(path) == identity_before and not path.is_symlink(), "project-changed")
+            os.rename(name, tomb.name, src_dir_fd=directory, dst_dir_fd=directory)
+            require(location(tomb) == identity_before and not tomb.is_symlink(), "project-changed")
             os.fsync(directory)
             shutil.rmtree(tomb.name, dir_fd=directory)
             os.fsync(directory)
