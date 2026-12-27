@@ -44,12 +44,12 @@ import type {
   CadNode,
   Fields,
   NamedSelection,
-  Upload,
   CadSnapshot,
   CadBuild as Build,
   CadLibrary as Library,
 } from '../../experiments/p2/contracts'
 import { download, type Client } from './api'
+import { uploadCad } from './cadUpload'
 import { Science, AssetView, areaOf, type Context, type Info, type Job } from './Science'
 import type { Layer } from './scene'
 import { Brand } from './Studio'
@@ -95,31 +95,6 @@ const names = { ...labels, jobs: 'Selection', data: 'Measurements', view: 'Geome
 const uid = () => crypto.randomUUID().replaceAll('-', '')
 
 const now = () => new Date().toLocaleTimeString()
-
-async function upload(client: Client, base: number, file: File, progress: (percent: number) => void) {
-  const format = file.name.split('.').pop()?.toLowerCase() as Upload['format']
-  if (!['step', 'stp', 'igs', 'iges', 'brep'].includes(format) || !file.size || file.size > 2 * 1024 * 1024)
-    throw Error('Choose a nonempty STEP, IGES or BREP file up to 2 MiB.')
-  const bytes = await file.arrayBuffer()
-  const checksum = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', bytes)), (v) =>
-    v.toString(16).padStart(2, '0'),
-  ).join('')
-  for (let offset = 0; offset < file.size; offset += 32768) {
-    const chunk = btoa(String.fromCharCode(...new Uint8Array(bytes.slice(offset, offset + 32768))))
-    const response = await client.query<{ name?: string }>({
-      op: 'upload',
-      base,
-      format,
-      offset,
-      checksum,
-      chunk,
-      final: offset + 32768 >= file.size,
-    })
-    progress(Math.round((100 * Math.min(offset + 32768, file.size)) / file.size))
-    if (response.name === checksum + '.' + format) return response.name
-  }
-  throw Error('Asset integrity check failed')
-}
 
 function viewIds(build: Build, level: Level, ids: number[]) {
   if (level !== 'object' && level !== 'domain') return ids
@@ -195,6 +170,8 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
   const [sending, send] = useState(false)
   const [tick, reload] = useState(0)
   const pending = useRef(false)
+  const uploadController = useRef<AbortController | null>(null)
+  useEffect(() => () => uploadController.current?.abort(), [])
   function resolveDraft() {
     if (dirty && !window.confirm('Discard the unapplied scientific draft? Cancel to continue editing.'))
       return false
@@ -2625,31 +2602,42 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
                                     const f = e.target.files?.[0]
                                     if (!f) return
                                     e.target.value = ''
+                                    fail('')
+                                    const controller = new AbortController()
+                                    uploadController.current = controller
                                     wait(true)
                                     progress(0)
                                     track({
                                       operation: 'CAD import',
-                                      stage: 'Verifying and uploading source',
+                                      stage: 'Reading source checksum',
                                       started: performance.now(),
                                       progress: 0,
                                     })
                                     try {
                                       edit(
                                         p.key,
-                                        await upload(client, base, f, (v) => {
+                                        await uploadCad(client, base, f, controller.signal, (v, stage) => {
                                           progress(v)
-                                          track((t) => t && { ...t, progress: v })
+                                          track((t) => t && { ...t, progress: v, stage })
                                         }),
                                       )
                                     } catch (e) {
-                                      issue(e)
+                                      if (controller.signal.aborted) issue('CAD upload cancelled. No feature was changed.')
+                                      else if (e instanceof TypeError || (e instanceof DOMException && e.name === 'TimeoutError'))
+                                        issue('CAD transfer interrupted. Reconnect and select the source again.')
+                                      else issue(e)
                                     } finally {
+                                      uploadController.current = null
                                       progress(undefined)
                                       track(undefined)
                                       wait(false)
                                     }
                                   }}
                                 />
+                                <small>
+                                  STEP, IGES or BREP · {client.prefs.cadFile >> 20} MiB per file ·{' '}
+                                  {client.prefs.cadBudget >> 20} MiB or {client.prefs.cadFiles} files per project
+                                </small>
                                 {value && <Identifier label="Source asset" text={String(value)} />}
                                 {!kind && node.kind === 'geom.import' && value === p.value && (
                                   <button
@@ -3827,6 +3815,9 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
           {client.prefs.forwarded ? 'Remote · SSH' : 'Local'} · r{base}{' '}
           {transfer !== undefined ? 'uploading CAD · ' + transfer + '%' : busy ? 'saving…' : 'saved'}
         </span>
+        {transfer !== undefined && transfer < 100 && (
+          <button type="button" onClick={() => uploadController.current?.abort()}>Cancel upload</button>
+        )}
         {task && <ActivityStrip task={task} detail={() => activate('messages')} />}
         {running && (
           <button onClick={() => route({ area: running.op === 'mesh' ? 'Mesh' : 'Study' })}>

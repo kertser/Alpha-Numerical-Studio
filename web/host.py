@@ -19,7 +19,7 @@ from pydantic import ValidationError
 
 from studio.core.quantity_units import CHOICES
 from studio.core.units import unit_info
-from studio.engineering import local
+from studio.engineering import cad_transfer, local
 from studio.engineering.contracts import Error, Id, Record, Revision, decode, digest, encode, require
 from studio.engineering.ingest import LIMIT
 from studio.engineering.service import Service
@@ -107,6 +107,31 @@ class StaticHandler(local.Handler):
         except (BrokenPipeError, ConnectionResetError):
             self.close_connection = True
 
+    def handle_request(self):
+        if self.path != "/v1/cad-chunk":
+            return super().handle_request()
+        session, length = self.request_info("application/octet-stream", cad_transfer.CHUNK)
+        fields = self.headers.get_all("X-Studio-Block", [])
+        require(len(fields) == 1 and len(fields[0]) <= 256, "malformed")
+        try:
+            block = cad_transfer.Block.model_validate(decode(fields[0]))
+        except ValidationError as exc:
+            raise Error("malformed") from exc
+        # Bound the whole binary read, even for a peer sending a trickle of data.
+        deadline = time.monotonic() + 30
+        data = bytearray()
+        try:
+            while len(data) < length:
+                remaining = deadline - time.monotonic()
+                require(remaining > 0, "invalid-chunk")
+                self.connection.settimeout(remaining)
+                part = self.rfile.read1(length - len(data))
+                require(part, "invalid-chunk")
+                data.extend(part)
+        finally:
+            self.connection.settimeout(3)
+        return self.server.transfers.append(session, block, bytes(data))
+
     def do_GET(self):
         host = self.server
         if (self.headers.get_all("Host") != [host.authority]
@@ -167,6 +192,15 @@ class Host(ThreadingMixIn, local.Loopback):
         self.guard = threading.Lock()
         self.slots = threading.BoundedSemaphore(12)
         self.views = {}
+        self.transfers = cad_transfer.Transfers(service)
+
+    def service_actions(self):
+        self.transfers.expire()
+
+    def server_close(self):
+        super().server_close()
+        if hasattr(self, "transfers"):
+            self.transfers.expire(close=True)
 
     def process_request(self, request, address):
         if self.slots.acquire(False):
@@ -192,17 +226,24 @@ class Host(ThreadingMixIn, local.Loopback):
     def authenticate(self, path, authorization, csrf):
         with self.guard:
             auth = super().authenticate(path, authorization, csrf)
+        if path == "/v1/cad-chunk":
+            require(auth == self.service.execute, "forbidden")
+            return digest(authorization)
         if path == "/v1/command" and auth == self.service.execute:
-            return self.owner_command
+            return lambda data: self.owner_command(data, digest(authorization))
         return auth
 
-    def owner_command(self, data):
+    def owner_command(self, data, session):
         require(isinstance(data, dict), "malformed")
         op = data.get("op")
-        if op not in ("scene", "export", "preferences", "help", "original-cad"):
+        if op not in ("scene", "export", "preferences", "help", "original-cad", "begin-cad", "publish-cad", "abort-cad"):
             return self.service.execute(data)
         require(data.get("project") == self.service.project, "forbidden")
         try:
+            if op == "begin-cad":
+                return self.transfers.begin(session, cad_transfer.Begin.model_validate(data))
+            if op in ("publish-cad", "abort-cad"):
+                return self.transfers.end(session, cad_transfer.End.model_validate(data))
             if op == "scene":
                 return render_data(self.service, Scene.model_validate(data))
             if op == "help":
@@ -234,6 +275,8 @@ class Host(ThreadingMixIn, local.Loopback):
             except (OSError, UnicodeError):
                 layout = None
             return dict(layout=layout, view=view, sequence=seq, forwarded=self.forwarded,
+                        cadFile=self.service.cad.policy.file, cadBudget=self.service.cad.policy.project,
+                        cadFiles=cad_transfer.COUNT,
                         temperatures=[(label, *unit_info(code)) for label, code in CHOICES["K"]])
         require(request.sequence > seq, "stale-view")
         if request.layout is not None:

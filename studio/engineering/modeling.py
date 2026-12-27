@@ -84,7 +84,7 @@ def library(model, ids, cmd):
         fields.append(dict(key=k, label=p.label, editor=p.kind, section=p.section, unit=p.unit,
                            dimension=units.fmt_dim(units.unit_dims(p.unit)) if p.kind == "expr" else "",
                            choices=[dict(id=key, label=label) for key, label in options], value=value,
-                           help=p.tip if k != "file" else "STEP, IGES or BREP · 2 MiB"))
+                           help=p.tip if k != "file" else "STEP, IGES or BREP"))
     return CadLibrary(node=cmd.node, revision=cmd.base, fields=fields,
                       kinds=[dict(kind=k, title=node_type(k).title) for k in kinds]).model_dump()
 

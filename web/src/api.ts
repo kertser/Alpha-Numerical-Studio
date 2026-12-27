@@ -91,6 +91,9 @@ export type Preflight = {
 type Request<T = Command> = T extends Command ? Omit<T, 'version' | 'project'> : never
 type Auth = { project: string; csrf: string; session: string }
 type Preferences = {
+  cadFile: number
+  cadBudget: number
+  cadFiles: number
   temperatures: UnitScale[]
   forwarded: boolean
   layout: string | null
@@ -102,6 +105,8 @@ type Extra =
   | { op: 'help'; base: number; node: string }
   | { op: 'export'; base: number }
   | { op: 'original-cad'; base: number; node: string }
+  | { op: 'begin-cad'; base: number; format: string; checksum: string; size: number }
+  | { op: 'publish-cad' | 'abort-cad'; transfer: string }
   | {
       op: 'scene'
       revision: number
@@ -124,9 +129,10 @@ export function explain(e: unknown) {
       ].join(' · ')
     : String(e)
 }
-async function post(path: string, data: object, bearer: string, csrf?: string) {
+async function post(path: string, data: object, bearer: string, csrf?: string, signal?: AbortSignal) {
   const r = await fetch('/v1/' + path, {
     method: 'POST',
+    signal,
     keepalive: 'op' in data && data.op === 'preferences',
     mode: 'same-origin',
     credentials: 'omit',
@@ -146,9 +152,10 @@ export async function connect(credential: string) {
   const auth: Auth = await (await post('session', {}, credential.trim())).json()
   const project = auth.project
   const tab = (sessionStorage.studioTab ||= id())
-  const send = (cmd: Request | Extra) =>
-    post('command', { ...cmd, project, version: 1 }, auth.session, auth.csrf)
-  const query = async <T>(cmd: Request | Extra): Promise<T> => (await send(cmd)).json()
+  const send = (cmd: Request | Extra, signal?: AbortSignal) =>
+    post('command', { ...cmd, project, version: 1 }, auth.session, auth.csrf, signal)
+  const query = async <T>(cmd: Request | Extra, signal?: AbortSignal): Promise<T> =>
+    (await send(cmd, signal)).json()
   const prefs = await query<Preferences>({ op: 'preferences', tab })
   let sequence = prefs.sequence
   return {
@@ -159,6 +166,31 @@ export async function connect(credential: string) {
       query({ op: 'preferences', tab, view, layout, sequence: ++sequence }),
     scene: async ({ revision, run, artifact, build, worst, cut, metric }: Layer) =>
       (await send({ op: 'scene', revision, run, artifact, build, worst, cut, metric })).arrayBuffer(),
+    sendCadChunk: async (
+      transfer: string,
+      offset: number,
+      checksum: string,
+      bytes: Blob,
+      signal: AbortSignal,
+    ) => {
+      const r = await fetch('/v1/cad-chunk', {
+        method: 'POST',
+        mode: 'same-origin',
+        credentials: 'omit',
+        cache: 'no-store',
+        redirect: 'error',
+        headers: {
+          'Content-Type': 'application/octet-stream',
+          Authorization: 'Bearer ' + auth.session,
+          'X-Studio-CSRF': auth.csrf,
+          'X-Studio-Block': JSON.stringify({ transfer, offset, checksum }),
+        },
+        body: bytes,
+        signal,
+      })
+      if (!r.ok) throw await r.json()
+      return (await r.json()).offset as number
+    },
     originalCad: async (base: number, node: string) =>
       (await send({ op: 'original-cad', base, node })).blob(),
     export: async (base: number) => (await send({ op: 'export', base })).blob(),
