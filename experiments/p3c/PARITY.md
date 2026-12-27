@@ -1,0 +1,33 @@
+# P3C · first stacked review
+
+Base `c5d51c781cec` on draft #21. Development only. [P1 register](../p1/PARITY.md), [P3B2 coverage](../p3b2/PARITY.md), [native evidence](../../docs/modules/ROOT/pages/capabilities.adoc) and [dataset design](../p3b2/P3C.md) remain applicable. No legacy evidence is promoted.
+
+## Try the candidate
+
+Run the unsigned Manager review installer for this branch on x64 Windows with Windows tar and OpenSSH. Use the Start menu, Add connection, Find server, verify the host and approve the review revision. A previously authorized SSH key, network and repository access are required. Prepare the matching client and server, then check Solver Manager. Updates stage separate review checkouts. Use Apps to remove the Manager. Projects, recovery and staged checkouts stay in place. On Linux extract the review tarball and run install-manager.sh with existing Python/Tk, Node and Git. Existing desktop entries are preserved.
+
+1. New blank → Physics → Laminar Flow or Solid Mechanics. Select Geometry 1 and add a 40 × 10 × 10 mm block. Build all. Review final geometry in Physics before selecting domains or faces. Use the two opposing X faces, confirmed in the viewer.
+2. Assign constant material properties on the one domain. For flow enter density 1000 kg/m³ and dynamic viscosity 0.01 Pa·s. Apply normal inflow 0.001 m/s at X = 0 and pressure 0 Pa at X = 40 mm. Other walls are no-slip. For elasticity use E = 100 GPa, ν = 0, density 7800 kg/m³. Clamp the left face and apply a +X traction of 1 MPa on the right.
+3. Add a stationary study. For flow open Passive particle, enter XYZ (0.01, 0.005, 0.005) m, duration 40 s and maximum step 0.25 s. Save release. Use Gmsh global size 1.35 mm for flow or 2 mm for elasticity, minimum half the maximum. Build mesh, then Solve.
+4. Select the attempt in Study or Results. Inspect component extrema, probe a zero-based node and open the scalar surface or section. Drag the tracked-time slider or export CSV. Reopen the saved project to view the same run. [Flow](spf.png) and [elasticity](solid.png) show the rendered projects.
+
+## Evidence and limits
+
+| Register | Admission in this increment | Remaining dependency |
+|---|---|---|
+| P2, P4, P9 | Existing bounded stationary heat and coupled Joule workflows | Separate current-only balance, flux recovery, transient sample identity and thermal expansion checks |
+| P6, M1, M3 | Experimental steady incompressible flow. ρ(u·∇)u = −∇p + μΔu, ∇·u = 0 | Inlet development, pressure reference and mesh sensitivity require further controls. OpenFOAM and OpenCourant need native patch, owner/neighbour, oriented flux and cell output adapters before RANS/URANS, CHT or VOF |
+| P3 | Experimental static small strain. ∇·σ = 0, σ = λ tr(ε)I + 2Gε, ε = sym ∇u | Plate and plane assumptions, strains, mode and frequency identity, nonlinear load steps and contact remain legacy or pending |
+| O6 | Experimental passive marker dx/dt = u(x), native RK3(2), one interior seed, stationary flow only | Multiple seeds, weighted residence distributions, transient steps and dose require coverage and time alignment. An invalid seed can fail postprocessing. Recheck its coordinates after edits |
+| O1–5, O7–8 | Legacy transport and dose. Reference spectra searchable | Native optical source, medium, detector and optical mesh commands, photon statistics, spectral provenance and exposure mapping |
+| P4–5, P7–8, P10 | Legacy electrostatics, magnetics, circuits, electrode kinetics, acoustics, species and coefficient PDE | Separate gauges, complex conventions, kinetics and flux boundaries, variable units and transfer conservation |
+| M2, M4, R1–6 | Existing serial Elmer supervisor, active binding, convergence and cancellation. Gmsh tet10 with tri6 boundary and local sizes | Imported STEP remains restricted to isolated CAD. A restricted mesh worker must hand off verified native topology without reopening the source in the solver. Swept, moving and polyhedral meshes, restart, MPI and Netgen remain separate gates |
+| B2–4, L1–9 | Native point arrays, component extrema, binary samples in blocks of 1–1024 nodes, VTK pressure and displacement magnitude, existing temperature plots | No general tensor renderer, glyphs, streamlines, high-order integral extensions or detached system windows. Section values use linear subcells. No display mesh is used for native extrema |
+
+The [test](test_routes.py) uses the same preview, commit, generation and compute commands as manual editing. Linux Gmsh 4.15.2 and host Elmer 26.2 (revision reported unknown), serial with two OpenMP threads. The axial bar gives 4.0000e−7 m and 1.0000e6 Pa against σL/E and applied traction. The square duct gives maximum axial velocity 0.00205372 m/s and outlet time 15.2682 s. The developed square-duct approximation 2.096 times mean velocity gives 0.002096 m/s and 14.313 s. Both meet the 8% screening bound. The coarser 2 mm flow mesh missed the time bound at 15.898 s. This comparison includes inlet and end effects and does not establish mesh independence. The local pytest parent stopped during the refined solve. The supervisor finished and the stored result, scientific bounds and scene were checked separately. Browser scripts exercise [blank authoring](../../web/qualify-authoring.mjs) and [reopened datasets](../../web/qualify-routes.mjs).
+
+## Materials and next gates
+
+The 1,607 source records include 109 additional [attributed FreeCAD grade cards](../../NOTICE.md), unverified and subject to explicit acknowledgment. The additions include 73 steel, 18 cast iron, 15 copper family and 3 aluminium cards. Density and E occur on 109, α on 108, ν on 96, k and Cp on 16, σ on 14. Complete property sets by presence cover 96 elasticity, 16 thermal and 14 electrothermal cards. No fluid grades were inferred. Four existing fluid presets are enabled for flow. Personal SI cards are versioned in a separate owner store on the server. The UI exposes the latest version. Earlier collections are readable by revision using personal-materials. Project snapshots stay independent. Request size limits apply to whole-library updates. No new nonlinear, tensor or state-dependent material law is admitted.
+
+Next work follows roadmap sections 3–5 and 9. Prioritize verified STEP handoff, finite-volume patch and dataset contracts, existing turbulence closures and hydraulic benchmarks, then optical exposure and structural extensions. New formulations including open-channel multiphase, fracture, plasticity, advanced turbulence and alternative backends still need their own equation, adapter and verification gates. No production release, deployment, trust enrollment or acceptance.

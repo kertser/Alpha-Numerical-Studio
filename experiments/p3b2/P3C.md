@@ -1,6 +1,6 @@
 # P3C specification • scientific datasets and graphics
 
-Status is proposed. Begin only after explicit P3B2 acceptance. Inputs are the [parity register](PARITY.md), the [P2 service contract](../p2/DECISIONS.md), the [window plan](../p3a/MULTI_WINDOW.md) and the multiphysics expansion roadmap, sections 2–5 and 9.
+The owner authorized stacked P3C development before P3B2 acceptance. See the [increment ledger](../p3c/PARITY.md). Inputs are the [parity register](PARITY.md), the [P2 service contract](../p2/DECISIONS.md), the [window plan](../p3a/MULTI_WINDOW.md) and the multiphysics expansion roadmap, sections 2–5 and 9.
 
 ## Scope and ownership
 
