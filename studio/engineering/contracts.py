@@ -302,6 +302,15 @@ class ConfigureSolver(Record):
     limit: int = Field(default=0, ge=0, le=1000)
 
 
+class MaterialOrigin(Record):
+    """Descriptive user-supplied attribution. Never used to look up or trust values."""
+    name: Label
+    grade: Annotated[str, Field(max_length=120, pattern=r"^[^\x00-\x1f]*$")]
+    citation: Annotated[str, Field(min_length=1, max_length=480, pattern=r"^[^\x00-\x1f]+$")]
+    conditions: Annotated[str, Field(max_length=200, pattern=r"^[^\x00-\x1f]*$")]
+    acknowledged: bool
+
+
 class Assignment(Record):
     op: Literal["assign"]
     kind: Literal["material", "ht.temperature", "ht.heatflux", "ec.pot", "ec.ground",
@@ -313,6 +322,7 @@ class Assignment(Record):
     target_level: Literal["domain", "boundary", "edge", "point"] | None = None
     algorithm: Literal["1", "4", "10"] | None = None
     library: Label | None = None
+    custom: MaterialOrigin | None = None
     fields: dict[Key, Expression] = {}
 
 

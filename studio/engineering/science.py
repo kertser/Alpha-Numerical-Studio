@@ -13,7 +13,10 @@ from . import definitions, domain, modeling
 from .contracts import Error, decode, digest, encode, require
 
 MATERIAL = ("k", "rho", "Cp", "sigma")
-PROPS = {"material": MATERIAL, "ht.temperature": ("T0",), "ht.heatflux": ("h", "Text"),
+# These additional native properties may be captured in the project snapshot.
+# They do not extend the active solver route or its required inputs.
+SUPPLEMENTARY = ("E", "nu", "alpha", "eps", "epsr", "mur")
+PROPS = {"material": MATERIAL + SUPPLEMENTARY, "ht.temperature": ("T0",), "ht.heatflux": ("h", "Text"),
          "ec.pot": ("V0",), "ec.ground": (), "ht.init": ("T0",), "ec.init": ("V0",),
          "mesh.size": ("hmax", "hmin", "hcurve", "hgrad"), "local.size": ("hmax",)}
 INITIAL = ("ht.init", "ec.init")
@@ -183,6 +186,19 @@ def kind_of(node):
     return node.kind
 
 
+def material_snapshot(node):
+    """Keep old assignments tied to the selected revision even after catalogue updates."""
+    if "material_snapshot" in node.meta:
+        return node.meta["material_snapshot"]
+    prior = node.meta.get("source") or {}
+    library = LIBRARY.get(prior.get("library"), {})
+    if prior.get("digest") == digest(library):
+        return library
+    # Older projects saved the resolved values and the override keys. An
+    # overwritten baseline from a superseded catalogue cannot be recovered.
+    return {k: v for k, v in node.get("values").items() if k not in prior.get("overrides", [])}
+
+
 def assign(state, model, scope, change, node):
     kind, fields = change.kind, change.fields
     spec = descriptor(kind)
@@ -195,18 +211,25 @@ def assign(state, model, scope, change, node):
     selected = members(state, scope, change, spec["level"])
     require(not node or kind_of(node) == kind, "unsupported-kind")
     require(kind == "material" or change.library is None, "unsupported-library")
+    if change.custom is not None:
+        require(kind == "material" and change.library is None and change.custom.acknowledged
+                and change.custom.name.strip() and change.custom.citation.strip(), "invalid-material-origin")
     require(set(fields) <= set(PROPS[kind]) and (kind == "material" or set(fields) == set(PROPS[kind])),
             "unsupported-field")
     fields = {p["key"]: declared(fields[p["key"]], p["unit"]) for p in spec["fields"] if p["key"] in fields}
     comp = model.component
     if kind == "material":
         name = change.library
-        require(name is None or name in LIBRARY, "unsupported-library")
+        same = node is not None and name and node.meta.get("source", {}).get("library") == name
+        require(name is None or same or name in LIBRARY, "unsupported-library")
         node = node or model.create("material", comp.child("materials"))
-        source = LIBRARY[name] if name else {}
-        node.label = name or "Custom solid"
+        source = material_snapshot(node) if same else LIBRARY.get(name, {})
+        node.meta["material_snapshot"] = dict(source)
+        node.label = name or ("Custom · "+change.custom.name if change.custom else "Custom solid")
         node.props.update(values={**source, **fields}, libname=name or "")
         node.meta["source"] = dict(library=name, digest=digest(source), overrides=sorted(fields))
+        if change.custom is not None:
+            node.meta["source"].update(custom=change.custom.model_dump(), digest=digest(fields))
     elif kind.endswith("size"):
         mesh = comp.child("mesh")
         if kind == "mesh.size":
@@ -307,7 +330,12 @@ def evaluate(model):
             # The native mesh size evaluator has global parameter scope only.
             context = modeling.parameters(model) if kind.endswith("size") else env
             val, _ = definitions.scalar(expr, context, p["unit"], k)
-            require(k == "V0" or val > 0, "nonpositive", field=k)
+            if k == "nu":
+                require(-1 < val < .5, "range", field=k)
+            elif k == "eps":
+                require(0 <= val <= 1, "range", field=k)
+            elif k not in ("V0", "alpha"):
+                require(val > 0, "nonpositive", field=k)
             values[k] = dict(si=val, unit=p["unit"], dependencies=sorted(units.free_symbols(expr)))
         if kind == "mesh.size":
             require(1.01 <= values["hgrad"]["si"] <= 10, "growth-range")
@@ -450,6 +478,7 @@ def inspect(state, model, db):
         rows.append(dict(node=ids[n.tag], effective=effective, kind=kind_of(n), label=n.label, default=bool(n.meta.get("default")),
                          selection=n.selection.to_dict() if n.selection else None,
                          assignment=assignment, review=n.meta.get("review"), source=n.meta.get("source"),
+                         snapshot=material_snapshot(n) if n.kind == "material" else None,
                          fields=expressions(n), values=n.get("values") if n.kind == "material" else None,
                          evaluated=facts.get(n.tag), removable=n.kind in (*BOUNDARY, "material", *definitions.KINDS,
                                                                         "mp.jh") or kind_of(n) == "local.size"))
