@@ -116,7 +116,7 @@ def save(file, profile, create=False):
         os.replace(out.name, file)
 
 
-CHANNEL = "refs/heads/phase3/p3c-scientific-integration"
+CHANNEL = "refs/heads/main"
 SOURCE = "https://github.com/kertser/Alpha-Numerical-Studio.git"
 
 
