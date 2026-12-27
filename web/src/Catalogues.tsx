@@ -204,39 +204,10 @@ export function SymbolCatalogue({
   )
 }
 
-const pending = [
-  ['Particle tracking', 'Particle trajectories', 'Legacy control'],
-  ['Multiphase flow', 'Interface tracking', 'Planned'],
-  ['Geomechanics', 'Porous media mechanics', 'Planned'],
-  ['Fluid Flow', 'Turbulence and open channels', 'Planned'],
-  ['Structural Mechanics', 'Nonlinear fracture', 'Planned'],
-  ['Optics', 'Optical transport', 'Planned'],
-]
 export function PhysicsCatalogue({ info, actions }: { info: Info; actions: Action[] }) {
   const [term, search] = useState(''),
-    [all, show] = useState(false)
-  const rows = [
-    ...info.physics.map((p) => ({
-      ...p,
-      status: p.admitted ? 'Qualified route' : 'Legacy · pending migration',
-    })),
-    {
-      kind: 'mp.jh',
-      category: 'Multiphysics',
-      title: 'Joule heating',
-      description: 'Electric currents coupled to heat transfer in solids. Add both interfaces first.',
-      admitted: true,
-      status: 'Qualified route',
-    },
-    ...pending.map(([category, title, status]) => ({
-      kind: '',
-      category,
-      title,
-      status,
-      admitted: false,
-      description: 'Unavailable in this workspace.',
-    })),
-  ].filter(
+    [all, show] = useState(true)
+  const rows = info.physics.filter(
     (p) =>
       (all || p.admitted) &&
       [p.title, p.description, p.category, p.status].join(' ').toLowerCase().includes(term.toLowerCase()),
@@ -267,25 +238,25 @@ export function PhysicsCatalogue({ info, actions }: { info: Info; actions: Actio
           (
             {
               'Heat Transfer': Thermometer,
-              'AC/DC': Zap,
-              Multiphysics: Workflow,
+              'Electrical and Electromagnetic Fields': Zap,
+              'Multiphysics Couplings': Workflow,
               'Fluid Flow': Waves,
               'Structural Mechanics': Boxes,
-              Mathematics: Calculator,
-              Optics: Sun,
-              'Particle tracking': Atom,
+              'Mathematical Models and PDEs': Calculator,
+              'Optics and Radiation': Sun,
+              'Particle Tracking': Atom, 'Acoustics': Waves,'Chemical Species Transport': Atom,
             } as Record<string, typeof Zap>
           )[g] || Compass
         return (
-          <details key={g} open={!all || !!term}>
+          <details key={g} open={!all || !!term || rows.some(p=>p.category===g && p.admitted)}>
             <summary>
               <Icon />
-              {g === 'AC/DC' ? 'Electrical and magnetic fields' : g}
+              {g}
             </summary>
             {rows
               .filter((p) => p.category === g)
               .map((p) => {
-                const action = actions.find((a) => a.id === 'add-' + p.kind)
+                const action = p.admitted && actions.find((a) => a.id === 'add-' + p.kind)
                 return (
                   <article key={p.title}>
                     {action ? <ActionButton action={action} /> : <b>{p.title}</b>}

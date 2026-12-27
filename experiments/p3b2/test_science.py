@@ -282,7 +282,8 @@ def test_owner_quantities_and_catalogue(author):
     info = a.science()
     assert len([m for m in info["catalogue"] if m["assignable"]]) == 12
     assert info["materials"]["Copper"]["k"] == "400"
-    assert {p["kind"] for p in info["physics"] if p["admitted"]} == {"ht", "ec"}
+    assert {p["kind"] for p in info["physics"] if p["admitted"]} == {"ht", "ec", "mp.jh"}
+    assert all(not p["admitted"] for p in info["physics"] if p["status"] != "Available")
     assert "sqrt()" in {s["name"] for s in info["symbols"]}
 
 
