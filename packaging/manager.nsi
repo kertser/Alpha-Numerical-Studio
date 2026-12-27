@@ -1,7 +1,8 @@
 ; Review-only sibling to windows.nsi. Separate install, links and uninstall key.
 Unicode true
 RequestExecutionLevel user
-SetCompressor zlib
+SetCompress off
+SetDatablockOptimize off
 Name "Alpha-Numerical Studio Manager (Review)"
 OutFile "${OUTPUT}"
 Icon "${PAYLOAD}/web/public/identity/studio.ico"
@@ -21,7 +22,14 @@ Section
   IfFileExists "$SMPROGRAMS\${LINK}" conflict
   IfFileExists "$DESKTOP\${LINK}" conflict
   SetOutPath "$INSTDIR"
-  File /r "${PAYLOAD}/*"
+  InitPluginsDir
+  File /oname=$PLUGINSDIR\runtime.zip "${PAYLOAD}/../runtime.zip"
+  nsExec::ExecToLog '"$WINDIR\Sysnative\tar.exe" -xf "$PLUGINSDIR\runtime.zip" -C "$INSTDIR"'
+  Pop $0
+  StrCmp $0 0 extracted
+  MessageBox MB_OK "Could not extract private runtimes. This x64 installer requires Windows 10 1803 or later with Windows tar."
+  Abort
+  extracted:
   WriteUninstaller "$INSTDIR\Uninstall.exe"
   CreateShortcut "$SMPROGRAMS\${LINK}" "$INSTDIR\python\pythonw.exe" '-I -B "$INSTDIR\tools\start_manager.py"' "$INSTDIR\web\public\identity\studio.ico"
   CreateShortcut "$DESKTOP\${LINK}" "$INSTDIR\python\pythonw.exe" '-I -B "$INSTDIR\tools\start_manager.py"' "$INSTDIR\web\public\identity\studio.ico"

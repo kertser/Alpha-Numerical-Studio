@@ -45,6 +45,7 @@ def build(out):
                 raise ValueError("Unexpected digest for " + name)
             shutil.unpack_archive(source, root/"git" if name == "git.zip" else root)
         (root/"node-v22.23.0-win-x64").rename(root/"runtime")
+        shutil.make_archive(str(stage/"runtime"), "zip", root)
         remove = stage/"remove.nsh"
         with remove.open("w") as f:
             for path in sorted(root.rglob("*"), reverse=True):
