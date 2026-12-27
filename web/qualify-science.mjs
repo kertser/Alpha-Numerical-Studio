@@ -142,9 +142,9 @@ export async function qualifyScience({ page, profile, edit, shot, click, log, ou
   }
   await shot('assignments')
   await page.locator('[data-tag=mesh1]').click()
-  await action('Generate mesh').click()
-  await action('Inspect mesh').waitFor({ timeout: 120000 })
-  await action('Inspect mesh').click()
+  await action('Build mesh').click()
+  await action('Inspect mesh quality').waitFor({ timeout: 120000 })
+  await action('Inspect mesh quality').click()
   await page.locator('.caption').filter({ hasText: 'Quadratic mesh' }).waitFor({ timeout: 90000 })
   if (workflow) {
     const select = page.getByLabel('Mesh display', { exact: true })
@@ -232,7 +232,7 @@ export async function qualifyScience({ page, profile, edit, shot, click, log, ou
     log.cutBytes = (await stat(await publishDownload(await table, out))).size
     await action('Pin for comparison').click()
     await panel.getByLabel('Attempt').selectOption({ index: 1 })
-    await action('Inspect mesh').waitFor()
+    await action('Inspect mesh quality').waitFor()
     await panel.getByLabel('Attempt').selectOption({ index: 0 })
     await panel.getByText(/Δ volume mean/).waitFor()
   }
@@ -277,8 +277,8 @@ export async function qualifyHistory({ page, tree, params, build, edit, shot, cl
     await edit('Apply input')
   }
   await page.locator('[data-tag=mesh1]').click()
-  await action('Generate mesh').click()
-  await action('Inspect mesh').waitFor({ timeout: 120000 })
+  await action('Build mesh').click()
+  await action('Inspect mesh quality').waitFor({ timeout: 120000 })
   await page.locator('.menu [data-command=solve]').click()
   const select = panel.getByLabel('Attempt', { exact: true })
   await panel

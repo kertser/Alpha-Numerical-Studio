@@ -46,6 +46,7 @@ type Props = {
   current: string
   savedSource?: string | null
   snapshot?: Record<string, string>
+  addCustom?: boolean
   autoOpen?: boolean
   disabled: boolean
   choose: (choice: Choice, apply: boolean) => boolean
@@ -265,6 +266,7 @@ function Details({ card, fields, required }: { card: Card; fields: Property[]; r
 }
 
 function Library({
+  addCustom,
   info,
   fields,
   current,
@@ -414,6 +416,9 @@ function Library({
         : { name: '', grade: '', conditions: '', citation: '', properties: {} },
     )
   }
+  useEffect(() => {
+    if (addCustom) add()
+  }, [])
   function save() {
     try {
       const next = parseDraft(editing, fields)
@@ -421,6 +426,7 @@ function Library({
       if (rest.length >= 500 || rest.some((d) => d.name.toLowerCase() === next.name.toLowerCase()))
         throw Error('Choose a unique name. Limit 500 personal materials.')
       setDrafts([...rest, next], next.name)
+      report('Session draft saved. Export My materials before closing Studio to keep this library.')
       acknowledge('')
     } catch (e) {
       report((e as Error).message)

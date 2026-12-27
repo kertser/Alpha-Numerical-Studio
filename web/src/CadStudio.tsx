@@ -1,3 +1,4 @@
+import { MainMenus, projectCommands, identityAction } from './CadCommands'
 import { useMemo, useEffect, useRef, useState } from 'react'
 import {
   Thermometer,
@@ -157,7 +158,11 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
   const [prior, compareJob] = useState<Job>()
   const [draftVersion, resetDraft] = useState(0)
   const [closing, askClose] = useState(false)
-  const managedProject = document.documentElement.dataset.manager === 'true'
+  const [removal, removeInput] = useState<{ node: string; label: string; revision: number }>()
+  useEffect(() => {
+    menu(undefined)
+    removeInput(undefined)
+  }, [snap.revision])
   const [pendingAction, requestAction] = useState<string>()
   function returnToManager(action?: string) {
     requestAction(action)
@@ -782,7 +787,13 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
           activate('inspect')
         } else openScience({ area: scientific?.area || 'Physics' })
       }
-      if (change?.op === 'remove-input') openScience({ area: scientific?.area || 'Physics' })
+      if (change?.op === 'clear-mesh') {
+        showAsset(undefined)
+        selectRun('')
+        openScience({ area: 'Mesh' })
+      }
+      if (change?.op === 'remove-input')
+        openScience({ area: areaOf(byId(change.node)?.kind || '') || scientific?.area || 'Physics' })
       if (auto && !input && updated && !attempt && change?.op !== 'component') {
         const feature = updated.nodes.find((n) => n.node === (next || focus))
         const container = updated.nodes.find((n) => n.node === feature?.parent)
@@ -1420,11 +1431,12 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
           ? 'Busy'
           : undefined
   const area = areaOf(subject.kind)
+  const inputRow = info?.rows?.find((r) => r.node === subject.node)
   const family = subject.kind.match(/^(?:physics\.)?(ec|ht)(?:\.|$)/)?.[1]
   const inputs: Action[] = (info?.assignments || []).map((s) => ({
     id: 'input-' + s.kind,
     group: areaOf(s.kind),
-    title: s.title,
+    title: s.kind === 'material' ? 'Assign material' : s.kind === 'mesh.size' ? 'Global size' : s.title,
     Icon: symbol(s.kind),
     off: locked,
     run: () => {
@@ -1449,23 +1461,47 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
     },
   }))
   const actions: Action[] = [
-    ...(managedProject
-      ? Object.entries({
-          new: 'New project',
-          open: 'Open project',
-          save: 'Save project',
-          saveAs: 'Save as…',
-          rename: 'Rename project',
-          projects: 'Manage projects',
-        }).map(([key, title]) => ({
-          id: 'project-' + key,
-          title,
-          group: 'Project',
-          Icon: FolderOpen,
-          off: locked,
-          hint: 'Return to Project Manager',
-          run: () => returnToManager(key),
-        }))
+    ...projectCommands(locked, returnToManager),
+    ...(inputRow?.kind === 'local.size'
+      ? [
+          {
+            id: 'toggle-size',
+            title: subject.enabled ? 'Disable' : 'Enable',
+            group: 'Edit',
+            Icon: Power,
+            off: locked,
+            run: () => commit({ op: subject.enabled ? 'disable' : 'enable', node: subject.node }),
+          },
+        ]
+      : []),
+    ...(['material-add', 'material-library'] as const).map((id) => ({
+      id,
+      title: id === 'material-add' ? 'Add material' : 'Material library & import',
+      group: 'Materials',
+      Icon: symbol('material'),
+      off: locked,
+      run: () =>
+        route({ area: 'Materials', input: 'material', openLibrary: true, custom: id === 'material-add' }),
+    })),
+    ...(inputRow && ['material', 'local.size'].includes(inputRow.kind)
+      ? [
+          {
+            id: 'copy-input',
+            title: 'Duplicate',
+            group: 'Edit',
+            Icon: Copy,
+            off: locked,
+            run: () => route({ area, node: subject.node, duplicate: true }),
+          },
+          {
+            id: 'retarget-input',
+            title: 'Reassign',
+            group: 'Edit',
+            Icon: Pencil,
+            off: locked,
+            run: () => route({ area, node: subject.node, retarget: true }),
+          },
+        ]
       : []),
     ...Object.entries(names)
       .filter(([key]) => !['jobs', 'data'].includes(key))
@@ -1515,7 +1551,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
       : []),
     {
       id: 'remove-science',
-      title: 'Remove ' + subject.label,
+      title: inputRow?.kind === 'local.size' ? 'Delete local size' : 'Remove ' + subject.label,
       group: 'Edit',
       Icon: Trash2,
       off: locked,
@@ -1566,7 +1602,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
     },
     {
       id: 'library',
-      title: 'Material assignments',
+      title: 'Check assignments',
       group: 'Materials',
       Icon: Layers,
       run: () => route({ area: 'Materials' }),
@@ -1589,7 +1625,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
     },
     {
       id: 'generate',
-      title: 'Generate mesh',
+      title: 'Build mesh',
       group: 'Mesh',
       Icon: Grid3X3,
       off: gate || !!info?.mesh_issue,
@@ -1597,8 +1633,54 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
       run: () => submit('generate-mesh'),
     },
     {
+      id: 'clear-mesh',
+      title: 'Clear mesh',
+      group: 'Mesh',
+      Icon: Trash2,
+      off: gate || !info?.mesh,
+      hint: 'Require a new mesh build. Historical artifacts remain in Results.',
+      run: () => {
+        const mesh = snap.nodes.find((n) => n.kind === 'mesh')
+        if (mesh) void commit({ op: 'clear-mesh', node: mesh.node })
+      },
+    },
+    {
+      id: 'export-mesh',
+      title: 'Export mesh · NPZ',
+      group: 'Mesh',
+      Icon: Copy,
+      off: !info?.mesh,
+      run: async () => {
+        if (!info?.mesh) return
+        try {
+          const j = await client.query<Job>({ op: 'run', run: info.mesh })
+          if (j.result?.artifact) download(await client.original(j.run, j.result.artifact), j.run + '.npz')
+        } catch (e) {
+          issue(e)
+        }
+      },
+    },
+    {
+      id: 'hide-mesh',
+      title: 'Hide mesh',
+      group: 'Mesh',
+      Icon: Eye,
+      off: !asset || !!asset.source,
+      run: () => showAsset(undefined),
+    },
+    {
+      id: 'mesh-statistics',
+      title: 'Mesh statistics & quality',
+      group: 'Mesh',
+      Icon: symbol('mesh'),
+      off: !info?.mesh,
+      run: () => {
+        if (info?.mesh && route({ area: 'Mesh' })) selectRun(info.mesh)
+      },
+    },
+    {
       id: 'view-mesh',
-      title: 'View mesh',
+      title: 'Show mesh',
       group: 'Mesh',
       Icon: Eye,
       off: !info?.mesh,
@@ -1999,7 +2081,8 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
     if (component) states.set(component, 'Build failed')
   }
   if (info?.ready) {
-    for (const r of info.rows) states.set(r.node, r.review ? 'Outdated' : 'Configured')
+    for (const r of info.rows)
+      states.set(r.node, r.kind === 'local.size' ? 'Local size' : r.review ? 'Outdated' : 'Configured')
     for (const n of snap.nodes) {
       const op = n.kind === 'mesh' ? 'mesh' : n.kind === 'study' || n.kind === 'results' ? 'solve' : ''
       if (!op) continue
@@ -2080,8 +2163,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
     if (locked) return
     if (cmd === 'delete') {
       if (info?.rows?.some((r) => r.node === id && r.removable)) {
-        if (window.confirm('Remove ' + n.label + ' from the model?'))
-          void commit({ op: 'remove-input', node: id })
+        removeInput({ node: id, label: n.label, revision: base })
         return
       }
       askDelete(n)
@@ -2192,10 +2274,18 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
     })
   const menuActions = [...actions, ...creation, ...(!container ? destinationsMenu : [])]
     .filter((a) => {
+      if (popup?.group === 'Identity') return identityAction(a)
+      if (popup?.context && subject.kind === 'materials')
+        return ['material-add', 'material-library', 'input-material', 'library'].includes(a.id)
+      if (popup?.context && inputRow && ['material', 'local.size'].includes(inputRow.kind))
+        return ['edit', 'retarget-input', 'copy-input', 'toggle-size', 'remove-science', 'undo'].includes(
+          a.id,
+        )
       if (a.id === 'stop' && !running) return false
       if (popup?.context && subject.kind === 'root' && a.id.startsWith('project-')) return true
       if (popup?.context && subject.kind === 'params') return a.id === 'params' || a.id === 'paramfile'
       if (popup?.context && area) {
+        if (area === 'Mesh' && a.id === 'undo') return true
         if (a.id === 'remove-science')
           return !!info?.rows?.some((r) => r.node === subject.node && r.removable)
         if (['expand', 'collapse', 'edit'].includes(a.id)) return true
@@ -2275,6 +2365,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
       )
     })
     .map((a) => {
+      if (popup?.context && inputRow && a.id === 'edit') return { ...a, title: 'Edit properties' }
       if (!popup?.viewport) return a
       if (a.id === 'input-material') return { ...a, title: 'Assign material…' }
       if (a.id.startsWith('input-ht.')) return { ...a, group: 'Heat transfer · boundary' }
@@ -3620,46 +3711,12 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
     <div className="studio cad">
       <div className="top">
         <Brand />
-        <button
-          className="file"
-          title="Project actions"
-          aria-haspopup="menu"
-          onClick={(e) => {
-            const r = e.currentTarget.getBoundingClientRect()
-            menu({ group: 'Project', title: 'Project', x: r.left, y: r.bottom + 6 })
-          }}
-        >
-          {document.documentElement.dataset.projectTitle || snap.nodes[0].label}{' '}
-          <span>
-            r{base} saved
-            {dirty || rows || Object.values(drafts).some((d) => Object.keys(d).length) ? ' · draft' : ''}
-          </span>
-        </button>
-        <nav className="mainCommands">
-          {[
-            'Project',
-            'Edit',
-            'Definitions',
-            'Geometry',
-            'Materials',
-            'Physics',
-            'Mesh',
-            'Study',
-            'Results',
-            'View',
-            'Help',
-          ].map((group) => (
-            <button
-              key={group}
-              onClick={(e) => {
-                const r = e.currentTarget.getBoundingClientRect()
-                menu({ group, title: group, x: r.left, y: r.bottom + 6 })
-              }}
-            >
-              {group}
-            </button>
-          ))}
-        </nav>
+        <MainMenus
+          popup={popup}
+          menu={menu}
+          title={document.documentElement.dataset.projectTitle || snap.nodes[0].label}
+          status={'r' + base + ' saved' + (unapplied ? ' · draft' : '')}
+        />
         <button className="discover" onClick={find}>
           <Search />
           Commands <kbd>Ctrl K</kbd>
@@ -3829,7 +3886,35 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
           }}
         />
       )}
-      {popup && <CommandMenu popup={popup} actions={menuActions} close={() => menu(undefined)} />}
+      {removal && (
+        <dialog
+          ref={(d) => {
+            if (d && !d.open) d.showModal()
+          }}
+          onCancel={() => removeInput(undefined)}
+        >
+          <h3>Remove {removal.label}?</h3>
+          <p>Previous revisions and results remain available.</p>
+          <button onClick={() => removeInput(undefined)}>Cancel</button>
+          <button
+            disabled={locked || removal.revision !== base}
+            onClick={() => {
+              removeInput(undefined)
+              void commit({ op: 'remove-input', node: removal.node })
+            }}
+          >
+            Confirm removal
+          </button>
+        </dialog>
+      )}
+      {popup && (
+        <CommandMenu
+          key={popup.group || popup.context}
+          popup={popup}
+          actions={menuActions}
+          close={() => menu(undefined)}
+        />
+      )}
       {sheet && rows && (
         <Parameters
           client={client}

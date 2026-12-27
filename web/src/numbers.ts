@@ -36,3 +36,10 @@ export function contextLabel(revision: number, current: number, kind: string) {
     ? 'Current model r' + current
     : 'Historical ' + kind + ' r' + revision + ' · current model r' + current
 }
+
+// Split only a complete numeric literal. The original string remains the model input.
+export function displayLiteral(value: string, unit: string, choices: string[]) {
+  const match = value.trim().match(/^([+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?)\s*(?:\[([^\]]+)\])?$/i)
+  if (!match || (match[2] && !choices.includes(match[2]))) return
+  return { expression: match[1], source_unit: match[2] || unit }
+}

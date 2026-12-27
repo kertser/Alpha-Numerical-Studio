@@ -1604,3 +1604,23 @@
   white-space: normal;
   overflow-wrap: anywhere;
 }
+.studio:has(.commandShade:not(.dim)) .top [data-main] {
+  position: relative;
+  z-index: 501;
+}
+.studio .top [data-main][aria-expanded='true'] {
+  background: #21696e;
+  color: white;
+}
+.studio .mainCommands {
+  flex-wrap: wrap;
+}
+.studio .top .mainCommands button {
+  padding: 5px 7px;
+  font-size: var(--body);
+}
+.studio .top:has(.mainCommands) {
+  flex-wrap: wrap;
+  flex-shrink: 0;
+  padding-block: 6px;
+}

@@ -112,7 +112,7 @@ try {
   await shot('local-size')
   await commit('Apply input')
   await (await command('mesh1', 'generate')).click()
-  await panel.getByRole('button', { name: 'Inspect mesh', exact: true }).waitFor({ timeout: 180000 })
+  await panel.getByRole('button', { name: 'Inspect mesh quality', exact: true }).waitFor({ timeout: 180000 })
   await (await command('mesh1', 'view-mesh')).click()
   await page.locator('.caption').filter({ hasText: 'Quadratic mesh' }).waitFor({ timeout: 120000 })
   await panel.getByText(/Lowest minSICN/).click()

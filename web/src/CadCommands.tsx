@@ -184,6 +184,7 @@ export function Palette({ actions, search }: { actions: Action[]; search: string
   )
 }
 export type Popup = {
+  summary?: string
   viewport?: boolean
   title: string
   x: number
@@ -192,6 +193,105 @@ export type Popup = {
   context?: string
   group?: string
 }
+export const projectCommands = (off: boolean, select: (command: string) => void): Action[] =>
+  document.documentElement.dataset.manager === 'true'
+    ? Object.entries({
+        new: 'New project',
+        open: 'Open project',
+        save: 'Save project',
+        saveAs: 'Save as…',
+        rename: 'Rename project',
+        projects: 'Manage projects',
+      }).map(([key, title]) => ({
+        id: 'project-' + key,
+        title,
+        group: 'Project',
+        Icon: Boxes,
+        off,
+        run: () => select(key),
+      }))
+    : []
+
+export function MainMenus({
+  popup,
+  menu,
+  title,
+  status,
+}: {
+  popup?: Popup
+  menu: (popup?: Popup) => void
+  title: string
+  status: string
+}) {
+  const trigger = (group: string) => ({
+    'data-main': group,
+    'aria-expanded': popup?.group === group,
+    'aria-haspopup': 'dialog' as const,
+    onClick: (e: React.MouseEvent<HTMLButtonElement>) => {
+      if (popup?.group === group) return
+      const button = e.currentTarget
+      button.focus()
+      const r = button.getBoundingClientRect()
+      menu({
+        group,
+        title: group === 'Identity' ? title : group,
+        x: r.left,
+        y: r.bottom + 5,
+        summary:
+          group === 'Identity'
+            ? status + ' · ' + (document.documentElement.dataset.connection || 'Current workspace')
+            : undefined,
+      })
+    },
+    onPointerEnter: (e: React.PointerEvent<HTMLButtonElement>) => {
+      if (
+        e.pointerType === 'mouse' &&
+        popup?.group &&
+        popup.group !== group &&
+        !e.buttons &&
+        group !== 'Identity'
+      )
+        e.currentTarget.click()
+    },
+    onKeyDown: (e: React.KeyboardEvent<HTMLButtonElement>) => {
+      if (e.key === 'ArrowDown') {
+        e.preventDefault()
+        e.currentTarget.click()
+      }
+    },
+  })
+  return (
+    <>
+      <button className="file" title="Project actions" {...trigger('Identity')}>
+        {title} <span>{status}</span>
+      </button>
+      <nav className="mainCommands" aria-label="Main menu">
+        {[
+          'Project',
+          'Edit',
+          'Definitions',
+          'Geometry',
+          'Materials',
+          'Physics',
+          'Mesh',
+          'Study',
+          'Results',
+          'View',
+          'Help',
+        ].map((g) => (
+          <button key={g} {...trigger(g)}>
+            {g}
+          </button>
+        ))}
+      </nav>
+    </>
+  )
+}
+
+export function identityAction(a: Action) {
+  return ['properties', 'project-rename', 'project-projects'].includes(a.id)
+}
+
 export function CommandMenu({
   popup,
   actions,
@@ -211,7 +311,7 @@ export function CommandMenu({
   const list = groups.flatMap((g) => visible.filter((a) => a.group === g))
   useEffect(() => {
     const last = document.activeElement as HTMLElement
-    ref.current?.querySelector('input')?.focus()
+    ref.current?.querySelector<HTMLElement>('input,button:not(:disabled)')?.focus()
     return () => {
       if (last?.isConnected && document.activeElement === document.body) last.focus()
     }
@@ -251,6 +351,15 @@ export function CommandMenu({
           top: Math.max(6, Math.min(popup.y, innerHeight - (split ? 598 : 460))),
         }}
         onKeyDown={(e) => {
+          if (popup.group && !text && ['ArrowLeft', 'ArrowRight'].includes(e.key)) {
+            e.preventDefault()
+            const buttons = Array.from(
+              document.querySelectorAll<HTMLButtonElement>('.mainCommands [data-main]'),
+            )
+            const i = buttons.findIndex((b) => b.dataset.main === popup.group)
+            buttons[(i + (e.key === 'ArrowRight' ? 1 : -1) + buttons.length) % buttons.length]?.click()
+            return
+          }
           if (e.key === 'Tab') {
             close()
             return
@@ -259,7 +368,7 @@ export function CommandMenu({
             e.stopPropagation()
             close()
           }
-          if (e.key === 'Enter') {
+          if (e.key === 'Enter' || (popup.summary && e.key === ' ')) {
             e.preventDefault()
             invoke(list[selected])
           }
@@ -273,19 +382,23 @@ export function CommandMenu({
       >
         <header>
           <Search />
-          <input
-            role="combobox"
-            aria-label={popup.title}
-            aria-expanded
-            aria-controls="commandList"
-            aria-activedescendant={'action-' + selected}
-            placeholder={'Search · ' + popup.title}
-            value={text}
-            onChange={(e) => {
-              filter(e.target.value)
-              move(0)
-            }}
-          />
+          {popup.summary ? (
+            <small>{popup.summary}</small>
+          ) : (
+            <input
+              role="combobox"
+              aria-label={popup.title}
+              aria-expanded
+              aria-controls="commandList"
+              aria-activedescendant={'action-' + selected}
+              placeholder={'Search · ' + popup.title}
+              value={text}
+              onChange={(e) => {
+                filter(e.target.value)
+                move(0)
+              }}
+            />
+          )}
         </header>
         <div id="commandList" role="listbox">
           {columns.map((groups, i) => (
@@ -615,7 +728,11 @@ export function ModelTree({
             >
               <Icon />
               <span>
-                {n.label}
+                {n.kind === 'mesh.size'
+                  ? states.get(id) === 'Local size'
+                    ? 'Local size'
+                    : 'Global size'
+                  : n.label}
                 {n.kind === 'component' ? ' · ' + n.dimension : ''}
                 {!n.enabled ? ' (off)' : ''}
               </span>

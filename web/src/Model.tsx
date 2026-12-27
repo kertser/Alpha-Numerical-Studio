@@ -65,6 +65,7 @@ export function NodeIcon({ kind }: { kind: string }) {
   return <Icon className={'node-icon ' + k} />
 }
 type TreeProps = {
+  context: (node: TreeNode, x: number, y: number) => void
   snap: Snapshot
   current: string
   choose: (n: TreeNode) => void
@@ -75,7 +76,18 @@ type TreeProps = {
   prev: boolean
   next: boolean
 }
-export function Tree({ snap, current, choose, drafts, expand, setExpand, nav, prev, next }: TreeProps) {
+export function Tree({
+  context,
+  snap,
+  current,
+  choose,
+  drafts,
+  expand,
+  setExpand,
+  nav,
+  prev,
+  next,
+}: TreeProps) {
   const [filter, setFilter] = useState(''),
     ref = useRef<HTMLDivElement>(null)
   const nodes = snap.nodes,
@@ -116,6 +128,10 @@ export function Tree({ snap, current, choose, drafts, expand, setExpand, nav, pr
         <div
           className={'node' + (!n.enabled ? ' disabled' : '')}
           role="treeitem"
+          onContextMenu={(e) => {
+            e.preventDefault()
+            context(n, e.clientX, e.clientY)
+          }}
           aria-level={level}
           aria-expanded={branch ? opened : undefined}
           aria-selected={own}
@@ -130,6 +146,12 @@ export function Tree({ snap, current, choose, drafts, expand, setExpand, nav, pr
             if (branch) toggle(n.node)
           }}
           onKeyDown={(e) => {
+            if (e.key === 'ContextMenu' || (e.key === 'F10' && e.shiftKey)) {
+              e.preventDefault()
+              const r = e.currentTarget.getBoundingClientRect()
+              context(n, r.left + 24, r.bottom)
+              return
+            }
             const all = Array.from(ref.current!.querySelectorAll<HTMLElement>('[role=treeitem]'))
             const idx = all.indexOf(e.currentTarget)
             let target
@@ -492,8 +514,8 @@ export function Inspector({
           </div>
         )}
         {fields.some((f) => !f.writable) && (
-          <details open>
-            <summary>Read only · outside edit scope</summary>
+          <details>
+            <summary>Advanced details · read-only properties</summary>
             {fields
               .filter((f) => !f.writable)
               .map((f) => (

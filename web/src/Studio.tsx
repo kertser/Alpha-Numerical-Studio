@@ -1,3 +1,11 @@
+import {
+  MainMenus,
+  projectCommands,
+  identityAction,
+  CommandMenu,
+  type Action,
+  type Popup,
+} from './CadCommands'
 import { DisplayControls, DisplayContext } from './Display'
 import { settings, presentation } from './numbers'
 import { useMemo, useState, useEffect, useRef, useCallback } from 'react'
@@ -625,13 +633,89 @@ export function Studio({ client, snap: initialSnap }: { client: Client; snap: Sn
   }
   const info =
     offline || busy || (conflict ? 'Project advanced to r' + latest + ' · Refresh to review' : notice)
+  const [menu, openMenu] = useState<Popup>()
+  useEffect(() => openMenu(undefined), [base])
+  function manager(action?: string) {
+    const close = (window as Window & { studioCloseProject?: (action?: string) => Promise<void> })
+      .studioCloseProject
+    if (close) void close(action).catch(actionError)
+    else window.close()
+  }
+  function section(kind: string) {
+    if (kind === 'params' || kind.startsWith('global')) return 'Definitions'
+    if (kind.startsWith('geom')) return 'Geometry'
+    if (kind.startsWith('material')) return 'Materials'
+    if (kind.startsWith('mesh')) return 'Mesh'
+    if (/^(study|solver)/.test(kind)) return 'Study'
+    if (/^(results?|dataset|plot)/.test(kind)) return 'Results'
+    if (/^(physics|ec|ht|mp|multiphysics)/.test(kind)) return 'Physics'
+    return 'Project'
+  }
+  const groups = ['Mesh', 'Study', 'Study', 'Project', 'Edit', 'Edit', 'Geometry', 'Help']
+  const registry: Action[] = [
+    ...projectCommands(!!busy, manager),
+    {
+      id: 'properties',
+      title: 'Project properties',
+      group: 'Project',
+      Icon: FolderOpen,
+      run: () => choose(nodes[0]),
+    },
+    {
+      id: 'close-project',
+      title: 'Close project',
+      group: 'Project',
+      Icon: FolderOpen,
+      off: !!busy,
+      run: () => manager(),
+    },
+    {
+      id: 'history',
+      title: 'Saved revisions',
+      group: 'Project',
+      Icon: FolderOpen,
+      run: () => activate('history'),
+    },
+    {
+      id: 'data',
+      title: 'Measurements and evidence',
+      group: 'Results',
+      Icon: Hexagon,
+      run: () => activate('data'),
+    },
+    ...commands.slice(0, -nodes.length).map((c, i) => ({
+      id: 'command-' + i,
+      title: c.name,
+      group: groups[i] || 'View',
+      Icon: SlidersHorizontal,
+      off: !!c.reason,
+      hint: c.reason,
+      run: c.action,
+    })),
+    ...nodes
+      .filter((n) => section(n.kind) !== 'Project')
+      .map((n) => ({
+        id: n.node,
+        title: n.label,
+        group: section(n.kind),
+        Icon: Hexagon,
+        run: () => choose(n),
+      })),
+  ]
+  const menuActions = registry.filter((a) =>
+    menu?.group === 'Identity' ? identityAction(a) : a.group === menu?.group,
+  )
   const workbench = (
     <div className="studio">
       <div className="top">
         <Brand />
-        <div className="file">
-          <FolderOpen /> Busbar tutorial <span>r{base}</span>
-        </div>
+        <MainMenus
+          popup={menu}
+          menu={openMenu}
+          title={document.documentElement.dataset.projectTitle || 'Busbar tutorial'}
+          status={'r' + base + ' saved' + (drafts.length ? ' · draft' : '')}
+        />
+
         <button className="discover" onClick={() => popup('commands')}>
           <Search />
           <span>Find command or node</span>
@@ -646,6 +730,14 @@ export function Studio({ client, snap: initialSnap }: { client: Client; snap: Sn
           <BookOpen />
         </button>
       </div>
+      {menu && (
+        <CommandMenu
+          key={menu.group}
+          popup={menu}
+          actions={menuActions}
+          close={() => openMenu(undefined)}
+        />
+      )}
       <div className="menu">
         <button onClick={save} title="Save a model-only .esm copy (Ctrl S)" disabled={!!lock}>
           <Save />
@@ -726,6 +818,10 @@ export function Studio({ client, snap: initialSnap }: { client: Client; snap: Sn
         content={{
           tree: (
             <Tree
+              context={(n, x, y) => {
+                choose(n)
+                openMenu({ title: n.label, group: section(n.kind), x, y, context: n.node })
+              }}
               snap={snap}
               current={current}
               choose={choose}
@@ -871,10 +967,10 @@ export function Studio({ client, snap: initialSnap }: { client: Client; snap: Sn
                     <b>
                       r{p.base} · {p.id.slice(0, 8)} · {p.status} {p.base !== base && '· historical'}
                     </b>
-                    <pre>{JSON.stringify(p.diff.changes, null, 2)}</pre>
+                    <p>Proposed changes · {p.diff.changes.length}</p>
                     <p>Invalidates {p.diff.effects.join(', ')}</p>
                     <details>
-                      <summary>Complete preview</summary>
+                      <summary>Advanced details · complete preview</summary>
                       <pre>{JSON.stringify(p.diff, null, 2)}</pre>
                     </details>
                     {p.status === 'pending' && p.base === base && (
@@ -1031,7 +1127,15 @@ export function Studio({ client, snap: initialSnap }: { client: Client; snap: Sn
             </div>
           </>
         )}
-        {modal === 'run' && <pre>{detail ? JSON.stringify(detail, null, 2) : 'Reading attempt…'}</pre>}
+        {modal === 'run' && (
+          <>
+            <p>{detail ? detail.status + ' · revision ' + detail.revision : 'Reading attempt…'}</p>
+            <details>
+              <summary>Advanced details · run record</summary>
+              <pre>{JSON.stringify(detail, null, 2)}</pre>
+            </details>
+          </>
+        )}
       </dialog>
     </div>
   )

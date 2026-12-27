@@ -244,11 +244,13 @@ export function PhysicsCatalogue({ info, actions }: { info: Info; actions: Actio
               'Structural Mechanics': Boxes,
               'Mathematical Models and PDEs': Calculator,
               'Optics and Radiation': Sun,
-              'Particle Tracking': Atom, 'Acoustics': Waves,'Chemical Species Transport': Atom,
+              'Particle Tracking': Atom,
+              Acoustics: Waves,
+              'Chemical Species Transport': Atom,
             } as Record<string, typeof Zap>
           )[g] || Compass
         return (
-          <details key={g} open={!all || !!term || rows.some(p=>p.category===g && p.admitted)}>
+          <details key={g} open={!all || !!term || rows.some((p) => p.category === g && p.admitted)}>
             <summary>
               <Icon />
               {g}

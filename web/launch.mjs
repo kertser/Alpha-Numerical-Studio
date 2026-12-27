@@ -145,23 +145,27 @@ export async function review(open, root, software, benchmark, options = {}) {
     })
     const title = process.env.STUDIO_MANAGER_TITLE
     if (title) {
-      await page.addInitScript((title) => {
-        if (window.self !== window.top) return
-        const apply = () => {
-          document.documentElement.dataset.manager = 'true'
-          document.documentElement.dataset.projectTitle = title
-        }
-        if (document.documentElement) apply()
-        else {
-          const observer = new MutationObserver(() => {
-            if (document.documentElement) {
-              apply()
-              observer.disconnect()
-            }
-          })
-          observer.observe(document, { childList: true })
-        }
-      }, title)
+      await page.addInitScript(
+        ({ title, connection }) => {
+          if (window.self !== window.top) return
+          const apply = () => {
+            document.documentElement.dataset.manager = 'true'
+            document.documentElement.dataset.projectTitle = title
+            document.documentElement.dataset.connection = connection
+          }
+          if (document.documentElement) apply()
+          else {
+            const observer = new MutationObserver(() => {
+              if (document.documentElement) {
+                apply()
+                observer.disconnect()
+              }
+            })
+            observer.observe(document, { childList: true })
+          }
+        },
+        { title, connection: process.env.STUDIO_CONNECTION || 'Local workstation' },
+      )
     }
     // A top-level Chromium app with navigation history can reject window.close().
     // Only the paired main frame may close its own window. No paths or host actions.

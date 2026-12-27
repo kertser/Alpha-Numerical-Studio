@@ -1,3 +1,4 @@
+import { displayLiteral } from './numbers'
 import { PhysicsCatalogue } from './Catalogues'
 import { Monitor, SolverPanel, type Settings, type Progress } from './SolverPanel'
 import { useEffect, useRef, useState } from 'react'
@@ -66,6 +67,7 @@ export type Info = {
     title: string
     dimensions: string[]
     description: string
+    status: string
     admitted: boolean
   }[]
   ready: boolean
@@ -140,6 +142,9 @@ type Props = {
   build: () => void
 }
 export type Context = {
+  duplicate?: boolean
+  retarget?: boolean
+  custom?: boolean
   openLibrary?: boolean
   material?: string
   area: string
@@ -188,6 +193,8 @@ export function Science({
   const [converting, convert] = useState(false)
   const [preset, setup] = useState<'heat' | 'joule'>('heat')
   const [study, stationary] = useState(true)
+  const written = useRef<Record<string, string>>({})
+  const [rendered, renderValues] = useState<Record<string, string>>({})
   const [display, units] = useState<Record<string, string>>({})
   const [error, fail] = useState('')
 
@@ -272,6 +279,8 @@ export function Science({
       origin(choice.custom)
       type(fields)
       units({})
+      renderValues({})
+      written.current = {}
     }
     return true
   }
@@ -286,7 +295,10 @@ export function Science({
           row?.selection?.level ||
           (reviewed && picked.length && level in info.targets ? (level as Target) : 'domain'),
       }
-    edit({ spec, node: row?.node })
+    edit({ spec, node: context.duplicate ? undefined : row?.node })
+    renderValues({})
+    written.current = {}
+    units({})
     define(undefined)
     const preset =
       spec.kind === 'material' &&
@@ -331,12 +343,14 @@ export function Science({
   useEffect(() => {
     if (!info.ready || area === 'Model Wizard') return
     const spec = info.assignments.find((s) => s.kind === (context.input || saved?.kind))
-    if (spec) start(spec, saved)
-    else if (context.input === 'define' || saved?.kind.startsWith('func.') || saved?.kind === 'variables')
+    if (spec) {
+      start(spec, saved)
+      if (context.duplicate) dirty(true)
+    } else if (context.input === 'define' || saved?.kind.startsWith('func.') || saved?.kind === 'variables')
       definition(saved)
   }, [])
   // An inspector for a saved feature is not a live assignment tool until explicitly armed.
-  const [retarget, armSelection] = useState(false)
+  const [retarget, armSelection] = useState(!!context.retarget)
   const lastPick = useRef(picked)
   const previousBuild = useRef(scene?.build)
   useEffect(() => {
@@ -401,7 +415,7 @@ export function Science({
             .filter(([, v]) => v.trim())
             .map(([k, v]) => [
               k,
-              display[k] && literal.test(v.trim()) ? v.trim() + '[' + display[k] + ']' : v,
+              written.current[k] && literal.test(v.trim()) ? v.trim() + '[' + written.current[k] + ']' : v,
             ]),
         )
         void commit({
@@ -634,6 +648,7 @@ export function Science({
                           disabled={locked || converting}
                           domains={named ? info.named[named]?.numbers.join(', ') : numbers}
                           autoOpen={context.openLibrary}
+                          addCustom={context.custom}
                           choose={applyLibrary}
                         />
                         {custom && (
@@ -713,19 +728,25 @@ export function Science({
                                 const half = (k: string) =>
                                   '(' +
                                   inputs[k] +
-                                  (literal.test(inputs[k]) ? '[' + (display[k] || 'm') + ']' : '') +
+                                  (literal.test(inputs[k]) ? '[' + (written.current[k] || 'm') + ']' : '') +
                                   ')/2'
+                                const halved =
+                                  i === 3
+                                    ? { ...inputs, hmax: half('hmax'), hmin: half('hmin') }
+                                    : undefined
+                                renderValues({})
+                                written.current = {}
                                 units({})
                                 dirty(true)
                                 type(
-                                  i === 3
-                                    ? { ...inputs, hmax: half('hmax'), hmin: half('hmin') }
-                                    : {
-                                        hmax: h.toPrecision(8) + '[m]',
-                                        hmin: (info.extent * [0.03, 0.018, 0.01][i]).toPrecision(8) + '[m]',
-                                        hgrad: ['1.6', '1.5', '1.45'][i],
-                                        hcurve: ['.7', '.6', '.5'][i],
-                                      },
+                                  halved ?? {
+                                    hmax: Number(h.toPrecision(15)) + '[m]',
+                                    hmin:
+                                      Number((info.extent * [0.03, 0.018, 0.01][i]).toPrecision(15)) +
+                                      '[m]',
+                                    hgrad: ['1.6', '1.5', '1.45'][i],
+                                    hcurve: ['.7', '.6', '.5'][i],
+                                  },
                                 )
                               }}
                             >
@@ -892,13 +913,15 @@ export function Science({
                           <Expression
                             id={'input-' + p.key}
                             label={'Value ' + p.key}
-                            value={inputs[p.key] || ''}
+                            value={rendered[p.key] ?? inputs[p.key] ?? ''}
                             symbols={
                               spec.kind.endsWith('size') ? symbols : [...symbols, ...functions, ...local]
                             }
                             expected={p.dimension}
                             change={(v) => {
                               dirty(true)
+                              written.current[p.key] = display[p.key] || ''
+                              renderValues(({ [p.key]: _, ...rest }) => rest)
                               type({ ...inputs, [p.key]: v })
                             }}
                           />
@@ -910,14 +933,33 @@ export function Science({
                                 const target_unit = e.target.value
                                 convert(true)
                                 try {
-                                  const result = await client.query<{ expression: string }>({
-                                    op: 'display-value',
-                                    base,
-                                    source_unit: display[p.key] || p.unit,
-                                    target_unit,
-                                    expression: inputs[p.key] || '',
-                                  })
-                                  type((old) => ({ ...old, [p.key]: result.expression }))
+                                  const original = inputs[p.key] || ''
+                                  const quantity = displayLiteral(
+                                    original,
+                                    written.current[p.key] || p.unit,
+                                    p.units,
+                                  )
+                                  if (!quantity && original.trim()) {
+                                    fail(
+                                      'The expression defines its own units. Edit the expression to change it.',
+                                    )
+                                    return
+                                  }
+                                  const result = quantity
+                                    ? await client.query<{ expression: string }>({
+                                        op: 'display-value',
+                                        base,
+                                        ...quantity,
+                                        target_unit,
+                                      })
+                                    : { expression: '' }
+                                  fail('')
+                                  renderValues((old) => ({
+                                    ...old,
+                                    [p.key]: String(
+                                      result.expression === '' ? '' : Number(result.expression),
+                                    ),
+                                  }))
                                   units((old) => ({ ...old, [p.key]: target_unit }))
                                 } catch (e) {
                                   issue(e)
@@ -1345,7 +1387,7 @@ export function Science({
                       </>
                     )}
                     <button className="primary" onClick={() => layer()}>
-                      {result.source ? 'View temperature' : 'Inspect mesh'}
+                      {result.source ? 'View temperature' : 'Inspect mesh quality'}
                     </button>
                     {result.worst && (
                       <details>
@@ -1373,10 +1415,10 @@ export function Science({
                           .catch(issue)
                       }
                     >
-                      Download native artifact
+                      {result.source ? 'Download native model' : 'Export mesh · NPZ'}
                     </button>
                     <details>
-                      <summary>Full precision and provenance</summary>
+                      <summary>Advanced details · scientific provenance</summary>
                       <pre>{JSON.stringify(job, null, 2)}</pre>
                     </details>
                   </>
@@ -1384,7 +1426,7 @@ export function Science({
               </>
             )}
             <details>
-              <summary>Backend qualification</summary>
+              <summary>Advanced details · backend evidence</summary>
               <pre>{JSON.stringify(info.capabilities, null, 2)}</pre>
             </details>
           </>
