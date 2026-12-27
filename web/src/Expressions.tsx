@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { SymbolCatalogue } from './Catalogues'
 import { completion, simple } from './completion'
 import { flushSync } from 'react-dom'
 import { ArrowDown, ArrowUp, Download, FileUp, Plus, Trash2, X } from 'lucide-react'
@@ -105,6 +106,7 @@ export function Expression({
   define,
 }: InputProps) {
   const input = useRef<HTMLInputElement>(null)
+  const [browse, display] = useState(false)
   const original = useRef(value)
   const [open, toggle] = useState(false),
     [above, flip] = useState(false),
@@ -220,17 +222,35 @@ export function Expression({
         className="fx"
         tabIndex={-1}
         title={
-          simple.test(value) ? 'Replace value · Ctrl Space edits at cursor' : 'Insert at cursor · Ctrl Space'
+          simple.test(value)
+            ? 'Replace value · Ctrl Space edits at cursor'
+            : 'Insert at cursor · Ctrl Space'
         }
         aria-label={'Insert symbol for ' + label}
         onMouseDown={(e) => e.preventDefault()}
         onClick={() => {
           input.current?.focus()
-          suggest(!open, simple.test(value))
+          suggest(false, simple.test(value))
+          display(true)
         }}
       >
         ƒx
       </button>
+      {browse && (
+        <SymbolCatalogue
+          symbols={symbols}
+          expected={expected}
+          cancel={() => {
+            display(false)
+            input.current?.focus()
+          }}
+          choose={(name) => {
+            display(false)
+            replace(name)
+            input.current?.focus()
+          }}
+        />
+      )}
       {open && !!count && (
         <div
           className={'symbols' + (above ? ' above' : '')}
@@ -250,7 +270,9 @@ export function Expression({
               >
                 <b>{item?.name || 'Define ' + token + '…'}</b>
                 <span>
-                  {item && 'si' in item && item.si !== undefined ? Number(item.si.toPrecision(7)) + ' ' : ''}
+                  {item && 'si' in item && item.si !== undefined
+                    ? Number(item.si.toPrecision(7)) + ' '
+                    : ''}
                   {item?.unit}
                 </span>
                 {item?.descr && <small>{item.descr}</small>}
@@ -262,7 +284,8 @@ export function Expression({
       {(error ||
         (quantity &&
           !(
-            /^[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?$/i.test(value.trim()) && Number(value) === quantity.value
+            /^[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?$/i.test(value.trim()) &&
+            Number(value) === quantity.value
           ))) && (
         <small className={error ? 'invalid' : 'computed'}>
           {error ? feedback(error) : pretty(quantity!)}

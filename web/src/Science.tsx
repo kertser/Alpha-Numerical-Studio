@@ -1,3 +1,4 @@
+import { PhysicsCatalogue } from './Catalogues'
 import { Monitor, SolverPanel, type Settings, type Progress } from './SolverPanel'
 import { useEffect, useRef, useState } from 'react'
 
@@ -225,6 +226,17 @@ export function Science({
       (!context.family || a.id === 'add-mp.jh' || (a.id.startsWith('input-') && relevant(a.id.slice(6)))),
   )
   const symbols = [...parameters, ...info.symbols]
+  const functions = (info.rows || [])
+    .filter((r) => r.kind.startsWith('func.'))
+    .map((r) => ({
+      name: r.label + '()',
+      unit: String(r.evaluated?.unit),
+      descr:
+        'Project function · ' +
+        String(r.evaluated?.parameter || 'x') +
+        ' in ' +
+        String(r.evaluated?.argument),
+    }))
   const local = (info.rows || [])
     .filter((r) => r.kind === 'variables')
     .map((r) => ({
@@ -305,6 +317,9 @@ export function Science({
       kind: (row?.kind as Definition['kind']) || 'variables',
       name: String(row?.evaluated?.name || ''),
       node: row?.node,
+      argument: String(row?.evaluated?.parameter || 'x'),
+      argument_unit: String(row?.evaluated?.argument_unit || ''),
+      output_unit: String(row?.evaluated?.output_unit || ''),
       expression: String(row?.evaluated?.expression || ''),
     })
     rows((row?.evaluated?.table as Definition['table'])?.map((p) => [p.x, p.y].join(', ')).join('\n') || '')
@@ -464,16 +479,20 @@ export function Science({
       <div
         className="pad"
         onChangeCapture={(e) => {
-          if ((form || def) && !(e.target as HTMLElement).closest('.materialPicker')) dirty(true)
+          if ((form || def) && !(e.target as HTMLElement).closest('.materialPicker,.symbolExplorer'))
+            dirty(true)
         }}
       >
         {area === 'Project' && (
           <>
-            <p>{client.prefs.forwarded ? 'Remote via SSH' : 'Local'} · cad-v1</p>
-            <pre>{client.project}</pre>
+            <p>{client.prefs.forwarded ? 'Remote via SSH' : 'Local'} · Engineering project</p>
+            <details>
+              <summary>Project identity</summary>
+              <code>{client.project}</code>
+            </details>
             <p>Committed revision {base}. Apply saves a revision. Drafts stay in this session.</p>
             <p>
-              {running ? 'Active attempt ' + running.run : 'No active attempt'} · {info.runs.length}{' '}
+              {running ? 'Active attempt · ' + running.status : 'No active attempt'} · {info.runs.length}{' '}
               attempts
             </p>
             <ActionButton action={actions.find((a) => a.id === 'history')!} />
@@ -529,25 +548,8 @@ export function Science({
             )}
           </>
         )}
-        {area === 'Physics' && (
-          <details open={!info.ready}>
-            <summary>Physics catalogue · native registry</summary>
-            {info.physics.map((p) => (
-              <details key={p.kind}>
-                <summary>
-                  {p.category} · {p.title}
-                </summary>
-                <p>
-                  {p.admitted
-                    ? 'Stationary solid route · ' +
-                      (p.kind === 'ec' ? 'requires coupled Joule heating' : 'conduction or Joule heating')
-                    : 'Native only · no unified authoring admission'}{' '}
-                  · {p.dimensions.join(', ')}
-                </p>
-                <p>{p.description}</p>
-              </details>
-            ))}
-          </details>
+        {area === 'Physics' && !form && !context.family && (
+          <PhysicsCatalogue info={info} actions={visibleActions} />
         )}
         {problem && (
           <p className="warning" role="alert">
@@ -870,7 +872,9 @@ export function Science({
                             id={'input-' + p.key}
                             label={'Value ' + p.key}
                             value={inputs[p.key] || ''}
-                            symbols={spec.kind.endsWith('size') ? symbols : [...symbols, ...local]}
+                            symbols={
+                              spec.kind.endsWith('size') ? symbols : [...symbols, ...functions, ...local]
+                            }
                             expected={p.dimension}
                             change={(v) => {
                               dirty(true)
@@ -952,14 +956,45 @@ export function Science({
                         onChange={(e) => define({ ...def, kind: e.target.value as Definition['kind'] })}
                       >
                         <option value="variables">Component variable</option>
-                        <option value="func.analytic">Analytic · dimensionless x</option>
-                        <option value="func.interp">Linear interpolation</option>
+                        <option value="func.analytic">Analytical function</option>
+                        <option value="func.interp">Piecewise linear · interpolation</option>
                       </select>
                     )}
                     <label className="cadField">
                       Name
                       <input value={def.name} onChange={(e) => define({ ...def, name: e.target.value })} />
                     </label>
+                    {def.kind !== 'variables' && (
+                      <>
+                        <label className="cadField">
+                          Argument
+                          <input
+                            value={def.argument}
+                            onChange={(e) => define({ ...def, argument: e.target.value })}
+                          />
+                        </label>
+                        <label className="cadField">
+                          Argument unit
+                          <input
+                            placeholder="1"
+                            value={def.argument_unit}
+                            onChange={(e) => define({ ...def, argument_unit: e.target.value })}
+                          />
+                        </label>
+                        <label className="cadField">
+                          Output unit
+                          <input
+                            placeholder="Infer"
+                            value={def.output_unit}
+                            onChange={(e) => define({ ...def, output_unit: e.target.value })}
+                          />
+                        </label>
+                        <p>
+                          Units declare dimensions. Use explicit units on data points and arguments. Values
+                          are evaluated in SI before solving.
+                        </p>
+                      </>
+                    )}
                     {def.kind === 'func.interp' ? (
                       <textarea
                         aria-label="Data pairs"
@@ -977,8 +1012,11 @@ export function Science({
                           value={def.expression || ''}
                           symbols={
                             def.kind === 'func.analytic'
-                              ? [{ name: 'x', descr: 'Argument' }, ...symbols]
-                              : symbols
+                              ? [
+                                  { name: def.argument || 'x', descr: 'Argument', unit: def.argument_unit },
+                                  ...symbols,
+                                ]
+                              : [...symbols, ...functions]
                           }
                           change={(expression) => {
                             dirty(true)
@@ -1045,7 +1083,7 @@ export function Science({
                 </div>
                 {row && (
                   <details>
-                    <summary>Saved values and source</summary>
+                    <summary>Advanced · saved input record</summary>
                     <pre>{JSON.stringify(row, null, 2)}</pre>
                   </details>
                 )}
@@ -1054,7 +1092,7 @@ export function Science({
               <>
                 <div className="cadPalette">
                   {visibleActions
-                    .filter((a) => a.id.startsWith('input-') || a.id.startsWith('add-'))
+                    .filter((a) => a.id.startsWith('input-') || (context.family && a.id.startsWith('add-')))
                     .map((a) => (
                       <ActionButton action={a} key={a.id} />
                     ))}
@@ -1202,7 +1240,7 @@ export function Science({
             )}
             {!!info.runs.length && (
               <>
-                <h4>Attempts · original revisions</h4>
+                <h4>Datasets · attempts by revision</h4>
                 <select
                   aria-label="Attempt"
                   value={run}
@@ -1249,6 +1287,7 @@ export function Science({
                           Verification {result.verification} · physical validation{' '}
                           {result.physical_validation}
                         </p>
+                        <h4>Derived values · temperature</h4>
                         {Object.entries(result.values).map(([k, v]) => (
                           <div key={k} className="inputRow" title={String(v)}>
                             {k.replace('_', ' ')} <b>{format(v)} K</b>
@@ -1261,6 +1300,27 @@ export function Science({
                           </p>
                         )}
                         <button onClick={() => compare(job)}>Pin for comparison</button>
+                        <button
+                          onClick={() =>
+                            download(
+                              new Blob(
+                                [
+                                  [
+                                    'revision,quantity,kelvin',
+                                    ...Object.entries(result.values!).map(([key, v]) =>
+                                      [job.revision, key, v].join(','),
+                                    ),
+                                  ].join('\n'),
+                                ],
+                                { type: 'text/csv' },
+                              ),
+                              run + '-temperature.csv',
+                            )
+                          }
+                        >
+                          Export table CSV
+                        </button>
+                        <h4>3D field and 2D solution cuts</h4>
                       </>
                     )}
                     <button className="primary" onClick={() => layer()}>

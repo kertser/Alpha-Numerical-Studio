@@ -1419,7 +1419,12 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
     run: () => {
       const existing = (!s.level || s.kind.endsWith('.init')) && info?.rows.find((r) => r.kind === s.kind)
       if (existing) go(existing.node)
-      else route({ area: areaOf(s.kind), input: s.kind })
+      else
+        route({
+          area: areaOf(s.kind),
+          input: s.kind,
+          openLibrary: s.kind === 'material' && !!popup?.viewport,
+        })
     },
   }))
   const actions: Action[] = [
@@ -1471,7 +1476,9 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
             run: () =>
               commit(
                 { op: 'prepare', build: scene.build },
-                level === 'domain' ? { area: 'Materials', input: 'material' } : { area: 'Physics' },
+                level === 'domain'
+                  ? { area: 'Materials', input: 'material', openLibrary: true }
+                  : { area: 'Physics' },
               ),
           },
         ]
@@ -1945,6 +1952,28 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
     const component = byId(failedNode)?.component
     if (component) states.set(component, 'Build failed')
   }
+  if (info?.ready) {
+    for (const r of info.rows) states.set(r.node, r.review ? 'Outdated' : 'Configured')
+    for (const n of snap.nodes) {
+      const op = n.kind === 'mesh' ? 'mesh' : n.kind === 'study' || n.kind === 'results' ? 'solve' : ''
+      if (!op) continue
+      const current = info.runs.find((r) => r.op === op && r.rev === base)
+      states.set(
+        n.node,
+        running?.op === op
+          ? 'Running'
+          : current?.status === 'failed'
+            ? 'Build failed'
+            : op === 'mesh' && info.mesh
+              ? 'Built'
+              : current?.status === 'completed'
+                ? 'Solved'
+                : info.diagnostics.length
+                  ? 'Incomplete'
+                  : 'Configured',
+      )
+    }
+  }
   function showEverything() {
     for (const saved of Object.values(views.current)) {
       if (Array.isArray(saved?.references)) {
@@ -2118,6 +2147,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
   const menuActions = [...actions, ...creation, ...(!container ? destinationsMenu : [])]
     .filter((a) => {
       if (a.id === 'stop' && !running) return false
+      if (popup?.context && subject.kind === 'root' && a.id.startsWith('project-')) return true
       if (popup?.context && subject.kind === 'params') return a.id === 'params' || a.id === 'paramfile'
       if (popup?.context && area) {
         if (a.id === 'remove-science')

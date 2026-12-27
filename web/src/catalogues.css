@@ -1,0 +1,124 @@
+dialog.symbolExplorer {
+  width: min(680px, 94vw);
+  border-radius: 10px;
+  background: var(--paper);
+  color: var(--text);
+  border: 1px solid var(--stroke);
+  padding: 0;
+  box-shadow: 0 12px 48px #14263d33;
+}
+.symbolExplorer::backdrop {
+  background: #14263d55;
+}
+.symbolExplorer header,
+.symbolExplorer footer,
+.symbolTools {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 16px;
+  flex-wrap: wrap;
+}
+.symbolExplorer header {
+  background: var(--header);
+  color: white;
+  font-size: 15px;
+}
+.symbolTools input[type='search'] {
+  flex: 1;
+  min-width: 130px;
+}
+.symbolExplorer section {
+  display: grid;
+  grid-template-columns: 34% 1fr;
+  border-block: 1px solid var(--stroke);
+  height: min(390px, 50vh);
+}
+.symbolExplorer article,
+.symbolExplorer nav {
+  overflow: auto;
+  padding: 6px;
+}
+.symbolExplorer nav {
+  background: var(--canvas);
+}
+.symbolExplorer section button {
+  display: flex;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  height: auto;
+  min-height: 32px;
+  width: 100%;
+  border: none;
+  align-items: center;
+  justify-content: start;
+  text-align: left;
+  padding: 7px;
+  background: transparent;
+}
+.symbolExplorer section button:hover,
+.symbolExplorer section button[aria-pressed='true'] {
+  background: var(--hover);
+  color: var(--hover-text);
+  box-shadow: inset 3px 0 var(--teal);
+}
+.symbolExplorer section strong {
+  flex: 0 0 28%;
+  font-size: 16px;
+  font-family: Georgia, serif;
+}
+.symbolExplorer h4,
+.physicsBrowser summary {
+  margin: 0;
+  padding: 7px;
+  color: var(--teal);
+  background: var(--tint);
+}
+.symbolExplorer section small,
+.physicsBrowser small {
+  display: block;
+  color: var(--muted);
+  margin-top: 4px;
+}
+.physicsBrowser article {
+  padding: 6px 4px;
+}
+.physicsBrowser input {
+  min-width: 90px;
+  flex: 1;
+}
+.physicsBrowser summary svg {
+  margin-right: 5px;
+  vertical-align: middle;
+}
+.physicsBrowser p {
+  margin: 4px 0;
+  line-height: 1.4;
+}
+.cad .treeSection {
+  font-size: var(--small);
+  color: var(--muted);
+  font-weight: 600;
+  margin: 6px 0 2px;
+}
+.cad .top .file {
+  height: auto;
+  background: none;
+  color: inherit;
+  border: none;
+  text-align: left;
+  display: block;
+  min-width: 70px;
+  max-width: 230px;
+  white-space: normal;
+}
+.cad .top .file:hover {
+  background: #ffffff20;
+}
+.cad .modelRow span.scientificState {
+  flex: none;
+  font-size: 12px;
+  color: var(--teal);
+  width: 14px;
+}

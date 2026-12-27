@@ -21,7 +21,6 @@ import {
   Play,
   Layers,
   AlertTriangle,
-  Check,
   Clock3,
   LoaderCircle,
   CircleDashed,
@@ -383,7 +382,8 @@ export function ModelTree({
     const side = e.clientY < b.top + b.height / 2 ? ('before' as const) : ('after' as const)
     let error = ''
     if (graph && graph.parent.get(n.node) !== n.parent) error = 'Use Build sequence for nested inputs'
-    else if (!drag || drag.parent !== n.parent || !n.editable) error = 'Choose a feature in the same sequence'
+    else if (!drag || drag.parent !== n.parent || !n.editable)
+      error = 'Choose a feature in the same sequence'
     else if (drag === n) error = 'Choose another position'
     else {
       const original = nodes.filter((f) => f.parent === n.parent)
@@ -419,7 +419,30 @@ export function ModelTree({
     choose(id, e.ctrlKey || e.metaKey, e.shiftKey, visible)
   }
   function branch(parent: string | null, level: number): React.ReactNode {
-    return children(parent).map((n) => {
+    const section = (kind: string) =>
+      (
+        ({
+          'ht.solid': 'Conduction · domains',
+          'ec.cc': 'Constitutive law · domains',
+          'ec.init': 'Initial conditions',
+          'ht.init': 'Initial conditions',
+          'ec.ins': 'Boundary conditions',
+          'ec.ground': 'Boundary conditions',
+          'ec.pot': 'Boundary conditions',
+          'ht.insulation': 'Boundary conditions',
+          'ht.temperature': 'Boundary conditions',
+          'ht.heatflux': 'Boundary conditions',
+        }) as Record<string, string>
+      )[kind]
+    const list = children(parent)
+    if (!filter && list.some((n) => section(n.kind))) {
+      const order = [...new Set(list.map((n) => section(n.kind)))]
+      list.sort((a, b) => order.indexOf(section(a.kind)) - order.indexOf(section(b.kind)))
+    }
+    return list.map((n, index) => {
+      const heading =
+        !filter && section(n.kind) && section(n.kind) !== section(list[index - 1]?.kind) && section(n.kind)
+      const state = states.get(n.node)
       const id = n.node,
         reference = !!graph && graph.parent.get(id) !== parent,
         movable =
@@ -432,6 +455,11 @@ export function ModelTree({
         Toggle = expanded ? ChevronDown : ChevronRight
       return (
         <div key={id} role="none">
+          {heading && (
+            <div className="treeSection" style={{ paddingLeft: level * 14 + 8 }}>
+              {heading}
+            </div>
+          )}
           <div
             className={'modelRow ' + (marks.get(id) || '')}
             style={{ paddingLeft: level * 14, '--indent': level * 10 + 'px' } as React.CSSProperties}
@@ -506,7 +534,12 @@ export function ModelTree({
                   selectRow(id, e)
                   return
                 }
-                if (n.kind === 'component' && e.key === 'Delete') {
+                if (
+                  (n.kind === 'component' ||
+                    (n.kind === 'mesh.size' && states.has(id)) ||
+                    n.kind === 'local.size') &&
+                  e.key === 'Delete'
+                ) {
                   e.preventDefault()
                   if (!e.repeat) command(id, 'delete')
                   return
@@ -595,13 +628,23 @@ export function ModelTree({
               ) : states.get(id) === 'Build failed' ? (
                 <AlertTriangle aria-label="Build failed" className="failedIcon" />
               ) : states.get(id) === 'Built' ? (
-                <Check aria-label="Built" className="builtIcon" />
+                <Grid3X3 aria-label="Built" className="builtIcon" />
+              ) : state ? (
+                <span className="scientificState" aria-label={state} title={state + ' · model state only'}>
+                  {state === 'Configured'
+                    ? '◆'
+                    : state === 'Running'
+                      ? '◷'
+                      : state === 'Solved'
+                        ? '▥'
+                        : '◇'}
+                </span>
               ) : (
                 movable && <GripVertical className="gripIcon" />
               )}
               <small data-operand={relation || marks.get(id) || undefined}>
                 {reference ? '↗ ' : ''}
-                {marks.get(id) || relation || n.tag}
+                {marks.get(id) || relation || (state && !n.editable ? '' : n.tag)}
               </small>
             </button>
             {visibility.has(id) && (
