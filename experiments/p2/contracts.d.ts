@@ -172,7 +172,7 @@ export type Label = string;
 export type Node4 = string;
 export type Op18 = "rename";
 export type Node5 = string;
-export type Op19 = "duplicate" | "delete" | "enable" | "disable" | "earlier" | "later";
+export type Op19 = "duplicate" | "delete" | "enable" | "disable" | "earlier" | "later" | "clear-mesh";
 /**
  * @minItems 2
  * @maxItems 160

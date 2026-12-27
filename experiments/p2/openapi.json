@@ -3113,6 +3113,7 @@
             "discriminator": {
               "mapping": {
                 "assign": "#/components/schemas/Assignment",
+                "clear-mesh": "#/components/schemas/Sequence",
                 "component": "#/components/schemas/Component",
                 "configure": "#/components/schemas/Configure",
                 "configure-solver": "#/components/schemas/ConfigureSolver",
@@ -3247,6 +3248,7 @@
             "discriminator": {
               "mapping": {
                 "assign": "#/components/schemas/Assignment",
+                "clear-mesh": "#/components/schemas/Sequence",
                 "component": "#/components/schemas/Component",
                 "configure": "#/components/schemas/Configure",
                 "configure-solver": "#/components/schemas/ConfigureSolver",
@@ -4126,7 +4128,8 @@
               "enable",
               "disable",
               "earlier",
-              "later"
+              "later",
+              "clear-mesh"
             ],
             "title": "Op",
             "type": "string"

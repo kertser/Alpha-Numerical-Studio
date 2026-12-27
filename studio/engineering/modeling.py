@@ -368,6 +368,18 @@ def apply(state, model, change, lookup):
     if op == "delete-features":
         return delete_features(state, model, change.nodes)
     n = domain.resolve(model, ids, change.node)
+    if op == "clear-mesh" or (n.kind == "mesh.size" and op in ("enable", "disable")):
+        from . import science
+        science.current(state, model)
+        if op == "clear-mesh":
+            require(n.kind == "mesh", "protected-node")
+            # A deterministic generation marker participates in the existing
+            # compatibility digest. Historical attempts remain addressable.
+            n.meta["generation"] = n.meta.get("generation", 0) + 1
+        else:
+            require(science.kind_of(n) == "local.size", "protected-node")
+            n.enabled = op == "enable"
+        return n
     if op == "delete" and n.kind == "component":
         require(not state.get("science"), "protected-node")
         # Only the scaffold installed by builder.add_component may disappear as a unit.

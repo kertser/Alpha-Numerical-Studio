@@ -214,7 +214,7 @@ class Rename(Record):
 
 
 class Sequence(Record):
-    op: Literal["duplicate", "delete", "enable", "disable", "earlier", "later"]
+    op: Literal["duplicate", "delete", "enable", "disable", "earlier", "later", "clear-mesh"]
     node: Id
 
 

@@ -219,6 +219,11 @@ def test_independent_mesh(author):
     result = job["result"]
     assert result["asset"]["native"] == result["artifact"] and result["asset"]["order"] == 2
     req = dict(version=1, project=a.s.project, op="scene", revision=a.base, run=job["run"], artifact=result["artifact"])
+    a.edit("clear-mesh", node=a.ids["mesh1"])
+    assert not a.science()["mesh"]
+    a.call("undo", base=a.base, key=uid())
+    a.refresh()
+    assert a.science()["mesh"] == job["run"]
     assert len(render_data(a.s, Scene(**req))) > len(render_data(a.s, Scene(**req, worst=0)))
     with a.s.tx() as db:
         db.execute("UPDATE jobs SET artifact=? WHERE run=?", (b"bad", job["run"]))

@@ -3112,6 +3112,7 @@
           "discriminator": {
             "mapping": {
               "assign": "#/$defs/Assignment",
+              "clear-mesh": "#/$defs/Sequence",
               "component": "#/$defs/Component",
               "configure": "#/$defs/Configure",
               "configure-solver": "#/$defs/ConfigureSolver",
@@ -3246,6 +3247,7 @@
           "discriminator": {
             "mapping": {
               "assign": "#/$defs/Assignment",
+              "clear-mesh": "#/$defs/Sequence",
               "component": "#/$defs/Component",
               "configure": "#/$defs/Configure",
               "configure-solver": "#/$defs/ConfigureSolver",
@@ -4125,7 +4127,8 @@
             "enable",
             "disable",
             "earlier",
-            "later"
+            "later",
+            "clear-mesh"
           ],
           "title": "Op",
           "type": "string"
