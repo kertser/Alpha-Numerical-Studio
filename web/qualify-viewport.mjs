@@ -275,7 +275,7 @@ try {
       await independent.waitFor()
     }
   } else if (process.env.STUDIO_CASE === 'tree') {
-    assert.equal(await page.locator('.treeShell').getAttribute('data-mode'), 'Composition')
+    assert.equal(await page.locator('.treeShell[data-mode]').getAttribute('data-mode'), 'Composition')
     await insert('block')
     await button('Component').click()
     await edit('3D component')
@@ -649,7 +649,7 @@ try {
         Math.abs(hole.entities.domain[0].measure - (1 - Math.PI * 0.04)) < 1e-10,
       'Verified through-hole after compensation',
     )
-    assert.equal(await page.locator('.treeShell').getAttribute('data-mode'), 'Composition')
+    assert.equal(await page.locator('.treeShell[data-mode]').getAttribute('data-mode'), 'Composition')
     await page.locator('.modelRow small').filter({ hasText: 'Tool' }).waitFor()
     assert.equal(await block.getAttribute('draggable'), 'false')
     await block.press('Delete')

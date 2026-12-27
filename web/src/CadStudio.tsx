@@ -350,6 +350,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
     (scene.build === info.build || live)
   )
   const assigning = reviewed && !asset
+  const inspectable = live || assigning
   const locked = busy || !!attempt || sending
   const interfaces = style.mode === 'Interfaces' || style.mode === 'Wire' || style.mode === 'Mesh'
   const { hidden, absent, opacity, body, invisibleCurves, invisiblePoints } = useMemo(
@@ -1039,7 +1040,16 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
   }
   useEffect(() => {
     function keys(e: KeyboardEvent) {
-      if (sheet || popup || deleting || relocate || discard || e.defaultPrevented) return
+      if (
+        document.querySelector('dialog[open]') ||
+        sheet ||
+        popup ||
+        deleting ||
+        relocate ||
+        discard ||
+        e.defaultPrevented
+      )
+        return
       const editing =
         e.target instanceof HTMLElement &&
         !!e.target.closest('input,textarea,select,[contenteditable=true]')
@@ -1815,6 +1825,22 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
       Icon: MousePointer2,
       run: () => activate('jobs'),
     },
+    ...(scene?.final && live && picked.length && !role
+      ? [
+          {
+            id: 'name-pick',
+            title: 'Create named selection…',
+            group: 'Definitions',
+            Icon: MousePointer2,
+            run: () => {
+              activate('jobs')
+              requestAnimationFrame(() =>
+                document.querySelector<HTMLInputElement>('input[aria-label="Selection name"]')?.focus(),
+              )
+            },
+          },
+        ]
+      : []),
     { id: 'measure', title: 'Measurements', group: 'View', Icon: Focus, run: () => activate('data') },
     {
       id: 'fit',
@@ -1939,7 +1965,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
       })
     }
   const linked = new Set(
-    live ? items.filter((x) => picked.includes(x.number)).flatMap((x) => x.owners) : [],
+    inspectable ? items.filter((x) => picked.includes(x.number)).flatMap((x) => x.owners) : [],
   )
   const visibility = new Map<string, boolean>()
   if (scene && live)
@@ -2021,7 +2047,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
     set(level)
   }
   function maskSelection(action: 'hide' | 'isolate' | 'toggle') {
-    if (!scene || !live || !picked.length) return
+    if (!scene || !inspectable || !picked.length) return
     const key = level === 'object' || level === 'domain' ? level : 'boundary'
     const off =
       key === 'domain'
@@ -2069,7 +2095,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
   }
   const visibleFaces = live ? facesFor([subject.node]) : []
   const zoomItems =
-    live && scene
+    inspectable && scene
       ? level === 'object'
         ? scene.entities.domain.filter((x) =>
             items.some((o) => picked.includes(o.number) && o.down.includes(x.number)),
@@ -2107,7 +2133,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
       )
     },
   })
-  if (live && highlight === 'face' && visual.length && !role) {
+  if (inspectable && highlight === 'face' && visual.length && !role) {
     for (const only of [false, true])
       actions.push({
         id: only ? 'only-pick' : 'hide-pick',
@@ -2208,6 +2234,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
       if (popup?.viewport)
         return [
           'reveal',
+          'name-pick',
           'zoom-picked',
           'only-pick',
           'hide-pick',
@@ -2878,9 +2905,10 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
       ) : (
         <>
           <strong>
-            {live ? 'Provisional selection' : 'Historical selection'} · {picked.length} / {items.length}
+            {live ? 'Provisional selection' : assigning ? 'Reviewed selection' : 'Historical selection'} ·{' '}
+            {picked.length} / {items.length}
           </strong>
-          <fieldset disabled={!live} className="cadSelect">
+          <fieldset disabled={!inspectable} className="cadSelect">
             <div className="row wrap">
               <select
                 aria-label="Entity level"
@@ -3037,9 +3065,10 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
                 value={setName}
                 onChange={(e) => title(e.target.value)}
                 placeholder="Selection name"
+                disabled={!live}
               />
               <button
-                disabled={!scene.final || !setName || !picked.length || locked}
+                disabled={!live || !scene.final || !setName || !picked.length || locked}
                 onClick={() =>
                   commit({
                     op: 'selection',
@@ -3053,6 +3082,9 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
                 {Object.hasOwn(snap.selections, setName) ? 'Replace set' : 'Save set'}
               </button>
             </div>
+            {!live && assigning && (
+              <small>Build at the current revision to save a new named selection.</small>
+            )}
           </fieldset>
           {Object.entries(snap.selections).map(([name, s]) => {
             const map = scene.mappings[name],
@@ -3117,7 +3149,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
             <summary>Number format · {precision.digits} significant digits</summary>
             <DisplayControls value={precision} scales={[]} onChange={setPrecision} />
           </details>
-          {live && picked.length > 0 && level !== 'object' && (
+          {inspectable && picked.length > 0 && level !== 'object' && (
             <div className="metricReadings">
               <b>
                 Native geometry · {label(scene.component)} · {level}
@@ -3222,7 +3254,9 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
     </div>
   )
   const measured =
-    measuring && live && picked.length === 2 ? picked.map((i) => scene!.entities.point[i - 1].bounds) : null
+    measuring && inspectable && picked.length === 2
+      ? picked.map((i) => scene!.entities.point[i - 1].bounds)
+      : null
   function cameraScope(b: Build, multiple: boolean) {
     return multiple ? 'combined' : b.local ? frameKey(b) : b.component
   }
@@ -3258,7 +3292,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
     display(chosen)
   }
   const normal =
-    live && scene && level === 'boundary' && picked.length === 1
+    inspectable && scene && level === 'boundary' && picked.length === 1
       ? scene.metrics.boundary?.[picked[0] - 1]?.normal
       : undefined
   const populated = geom && snap.nodes.some((n) => n.parent === geom.node && n.editable && n.enabled)
@@ -3423,7 +3457,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
             hidden.length > 0 &&
             hidden.length === scene.entities[surface].length,
           space: () => {
-            if (!live || role) return
+            if (!inspectable || role) return
             if (highlight === 'face' && visual.length) {
               maskSelection('toggle')
             } else if (visibility.has(focus)) toggleVisibility(focus)

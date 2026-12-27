@@ -147,3 +147,20 @@ dialog.symbolExplorer {
     padding: 5px 4px;
   }
 }
+.cad .solverMonitor section {
+  margin-block: 8px;
+  padding: 6px 8px;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  background: var(--tint);
+}
+.cad .solverMonitor svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 140px;
+}
+.cad .solverMonitor section small {
+  display: block;
+  font-variant-numeric: tabular-nums;
+}

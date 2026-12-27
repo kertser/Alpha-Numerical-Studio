@@ -323,8 +323,9 @@ export function Science({
       expression: String(row?.evaluated?.expression || ''),
     })
     rows((row?.evaluated?.table as Definition['table'])?.map((p) => [p.x, p.y].join(', ')).join('\n') || '')
+    const unit = String(row?.evaluated?.argument_unit || '')
+    if (unit) bounds(['0[' + unit + ']', '1[' + unit + ']'])
     draw(undefined)
-
     fail('')
   }
   useEffect(() => {
@@ -1269,7 +1270,7 @@ export function Science({
                 >
                   {info.runs.map((r) => (
                     <option value={r.run} key={r.run}>
-                      {r.op} · r{r.rev} · {r.status}
+                      {r.op} · r{r.rev} · {job?.run === r.run ? job.status : r.status}
                     </option>
                   ))}
                 </select>

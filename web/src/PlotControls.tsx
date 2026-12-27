@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, useRef } from 'react'
 import { type Cut, type Layer, type Manifest, type Metric, metricNames, readScene } from './scene'
 import { type Client, download } from './api'
 import { useDisplay } from './Display'
@@ -24,11 +24,15 @@ export function PlotControls({
   const [draft, change] = useState(initial)
   const [message, notify] = useState('')
   const { temperature, unit } = useDisplay()
+  const picker = useRef<HTMLInputElement>(null)
   const m = manifest?.metrics
   const s = manifest?.section
   const key = ['cut-v1', layer.project, layer.run, layer.artifact].join('/')
   function apply(c: Cut) {
     if (
+      !c ||
+      typeof c.position !== 'number' ||
+      Object.keys(c).some((k) => !['normal', 'position', 'contours', 'outline'].includes(k)) ||
       !Array.isArray(c.normal) ||
       c.normal.length !== 3 ||
       !c.normal.every(Number.isFinite) ||
@@ -98,6 +102,42 @@ export function PlotControls({
             >
               Restore cut
             </button>
+            <button onClick={() => picker.current?.click()}>Open cut…</button>
+            <input
+              hidden
+              ref={picker}
+              type="file"
+              accept=".json"
+              aria-label="Open saved cut"
+              onChange={async (e) => {
+                const file = e.target.files?.[0]
+                e.target.value = ''
+                if (!file) return
+                try {
+                  if (file.size > 4096) throw Error()
+                  const saved = JSON.parse(await file.text())
+                  if (saved.dataset !== key) throw Error()
+                  apply(saved.plane)
+                } catch {
+                  notify('Choose an exported plane for this exact dataset (up to 4 KiB).')
+                }
+              }}
+            />
+            {layer.cut && (
+              <button
+                disabled={!s}
+                onClick={() =>
+                  download(
+                    new Blob([JSON.stringify({ dataset: key, plane: layer.cut })], {
+                      type: 'application/json',
+                    }),
+                    'solution-cut-r' + layer.revision + '.json',
+                  )
+                }
+              >
+                Export cut
+              </button>
+            )}
           </div>
           {layer.cut && (
             <>
@@ -163,7 +203,7 @@ export function PlotControls({
                   onClick={() => {
                     try {
                       localStorage.setItem(key, JSON.stringify(layer.cut))
-                      notify('Cut saved on this device.')
+                      notify('Cut saved in this browser origin. Export for another session.')
                     } catch {
                       notify('Local storage unavailable.')
                     }
