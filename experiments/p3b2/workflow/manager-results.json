@@ -1,0 +1,67 @@
+{
+  "platform": "Linux x86-64, Xvfb, Python 3.12.3, Tk 8.6",
+  "local_checkpoint": "1e692e28926b28ea63d0b932f9dbdb26f9661f34",
+  "focused_tests": {
+    "pytest experiments/p3b2/test_development.py": "13 passed in 34.69s",
+    "node --test web/src/desktop.test.mjs web/src/remote.test.mjs": {
+      "v22.23.5": "2 passed",
+      "v26.10.0": "2 passed"
+    },
+    "npm run build (web)": {
+      "node": "v26.10.0",
+      "result": "passed with chunk size and use client warnings"
+    },
+    "xvfb-run -a .venv/bin/python -m experiments.p3b2.workflow.manager_smoke": [
+      "Passed Add profile",
+      "Passed Connect",
+      "Passed New blank",
+      "Passed New blank",
+      "Passed Rename",
+      "Passed Save as…",
+      "Passed Reconnect",
+      "Passed Move to Trash",
+      "Passed Restore",
+      "Passed Connections",
+      "Passed Remove"
+    ]
+  },
+  "ssh_tk": {
+    "checkpoint": "cf64fadcbd9e5340ce1d01935b8973e40a1892b7",
+    "transport": "strict batch OpenSSH, disposable loopback server",
+    "client_node": "v26.10.0",
+    "server_node": "v22.23.5",
+    "existing_projects_listed": 5,
+    "operations": [
+      "add",
+      "discover",
+      "approve",
+      "check",
+      "connect",
+      "list",
+      "remove profile"
+    ]
+  },
+  "cached_local_update": {
+    "before_and_after": "cf64fadcbd9e5340ce1d01935b8973e40a1892b7",
+    "candidate": "4e7ead2bc4c58b9b8b5c8e53064b57f1250584ff",
+    "setup_run": false,
+    "refused_with": [
+      "held Service writer lock",
+      "open Chromium project"
+    ],
+    "activated": true,
+    "rolled_back": true,
+    "project_identity_unchanged": true,
+    "revision_before_and_after": 1
+  },
+  "screenshots_sha256": {
+    "connection.png": "ac08294f20d8e1f8fcaedb957595998b560a25e6303850014555c3f557155892",
+    "projects.png": "14948827a7c51edcfa841b10e9e5e58c04fc49794d1fffa02523e2be7aa334f4"
+  },
+  "pending": [
+    "Windows physical shortcut and UI",
+    "fresh stage dependency installation",
+    "off-host WAN",
+    "hardware DPI"
+  ]
+}
