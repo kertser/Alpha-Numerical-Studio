@@ -1,5 +1,13 @@
 # Capability and parity register
 
+## Final integration overlay
+
+The [owner gate](FINAL.md) and [P3C readiness notes](P3C.md) supersede older UI descriptions below. Native scientific qualifications are unchanged. The live catalogue projects the native registry and P3B2 admission rules. Available combinations are stationary 3D solid conduction and shared-domain electrothermal Joule heating. Standalone currents remain incompatible. Legacy interfaces require migration, experimental status requires a working limited adapter, and planned entries have no executable action.
+
+Managed deletion is restricted to confirmed Trash entries. Clearing the active mesh advances its compatibility generation without destroying historical artifacts. Legacy Busbar can be copied into general authoring with the four construction supports checked on isolated builds and five selections held for review. No imported result becomes evidence for the new project.
+
+## Earlier P3B2 register
+
 Review candidate only. See [current scope and exercises](workflow/README.md) and the [numerical record](workflow/qualification.md). This is an overlay on the [P1 matrix](../p1/CAPABILITY_MATRIX.md),
 [P2 decisions](../p2/DECISIONS.md), [P3A window plan](../p3a/MULTI_WINDOW.md)
 and [P3B1 CAD register](../p3b1/PARITY.md). The generated

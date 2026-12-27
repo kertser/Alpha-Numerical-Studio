@@ -1,4 +1,6 @@
-# Studio Development
+# Earlier review checkout instructions
+
+**Historical developer reference.** For current startup, prerequisites, profiles, approval and recovery use the [Studio Manager guide](MANAGER.md). The previous exact Node pin and workflow below are superseded.
 
 Use a clean, independently reviewed checkout of this candidate on each computer.
 The [manager replay](workflow/MANAGERS.md) covers the current controls. The
