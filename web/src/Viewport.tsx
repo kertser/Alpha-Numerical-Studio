@@ -240,8 +240,13 @@ type Props = {
 }
 export const initialStyle: Style = { visible: true, edges: true, mode: 'Surface', axes: true }
 export function Viewport(props: Props) {
-  const { temperature, unit } = useDisplay()
+  const displayUnits = useDisplay()
   const { client, layer, current, selected, style, setStyle, record } = props
+  const field = layer.source?.quantity
+  const thermal = !field || field.field === 'T'
+  const title = thermal ? 'Temperature' : field.field === 'pressure' ? 'Pressure' : 'Displacement magnitude'
+  const unit = thermal ? displayUnits.unit : field.unit
+  const temperature = thermal ? displayUnits.temperature : (x: number) => String(Number(x.toPrecision(6)))
   const [instance, restart] = useState(0),
     [ready, setReady] = useState(false),
     [failure, setFailure] = useState(''),
@@ -542,7 +547,7 @@ export function Viewport(props: Props) {
           <option value="Mesh">{props.cad ? 'Facets' : 'Mesh'}</option>
           <option value="Wire">{props.cad ? 'Facet wire' : 'Wire'}</option>
           {record && (
-            <option value="Temperature">{layer.metric ? metricNames[layer.metric] : 'Temperature'}</option>
+            <option value="Temperature">{layer.metric ? metricNames[layer.metric] : title}</option>
           )}
         </select>
         {mode && values && palette && (
@@ -564,10 +569,10 @@ export function Viewport(props: Props) {
               ))}
             </select>
             {palette.name === 'Blue–red' && (
-              <label title="Reference in kelvin, strictly inside the field range">
-                Centre (K){' '}
+              <label title="Reference in native units, strictly inside the field range">
+                Centre ({thermal ? 'K' : unit}){' '}
                 <input
-                  aria-label="Diverging centre in kelvin"
+                  aria-label={'Diverging centre in ' + (thermal ? 'kelvin' : unit)}
                   type="number"
                   step="any"
                   className="colorCenter"
@@ -950,7 +955,9 @@ export function Viewport(props: Props) {
                     ? metricNames[layer.metric]
                     : layer.cut
                       ? 'Cut plane · T'
-                      : 'Temperature · T'
+                      : thermal
+                        ? 'Temperature · T'
+                        : title
                   : layer.run
                     ? layer.worst !== undefined
                       ? 'Cell inspection'

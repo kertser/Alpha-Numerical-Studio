@@ -16,7 +16,7 @@ import {
   Trash2,
   X,
 } from 'lucide-react'
-import { download } from './api'
+import { download, type Client, explain } from './api'
 import { personal as personalOptics } from './optical'
 import {
   asChoice,
@@ -40,6 +40,7 @@ import type { Info } from './Science'
 import './material-library.css'
 
 type Props = {
+  client: Client
   info: Info
   fields: Property[]
   domains: string
@@ -52,9 +53,6 @@ type Props = {
   choose: (choice: Choice, apply: boolean) => boolean
 }
 
-// Reversible personal drafts belong to this page session. Only explicit
-// export persists a personal library. Assignments live on the server.
-let session: Draft[] = []
 const sessionLists = new Map<string, string[]>()
 function preferences(key: string) {
   try {
@@ -176,7 +174,7 @@ function Details({ card, fields, required }: { card: Card; fields: Property[]; r
         {card.kind === 'reference'
           ? 'Reference only'
           : absent.length
-            ? 'Incomplete solid'
+            ? 'Incomplete material'
             : 'Required properties available'}
         {!!absent.length && ' · Missing ' + absent.join(', ')}
       </div>
@@ -190,7 +188,7 @@ function Details({ card, fields, required }: { card: Card; fields: Property[]; r
             </tr>
           </thead>
           <tbody>
-            {[...fields, ...extra]
+            {[...fields, ...extra.filter((e) => !fields.some((f) => e.key === f.key))]
               .filter((p) => required.includes(p.key) || card.properties[p.key])
               .map((p) => (
                 <tr
@@ -266,6 +264,7 @@ function Details({ card, fields, required }: { card: Card; fields: Property[]; r
 }
 
 function Library({
+  client,
   addCustom,
   info,
   fields,
@@ -281,7 +280,23 @@ function Library({
   const search = useRef<HTMLInputElement>(null)
   const [extras, load] = useState<Card[]>([])
   const [optics, preview] = useState<Card[]>([])
-  const [drafts, update] = useState(session)
+  const [drafts, update] = useState<Draft[]>([])
+  const [revision, setRevision] = useState<number>()
+  const [writing, setWriting] = useState(false)
+  useEffect(() => {
+    let current = true
+    client
+      .query<{ cards: Draft[]; revision: number }>({ op: 'personal-materials' })
+      .then((data) => {
+        if (!current) return
+        update(data.cards.map((c) => parseDraft(c, [...fields, ...extra])))
+        setRevision(data.revision)
+      })
+      .catch((e) => report('Cannot read the personal library. ' + explain(e)))
+    return () => {
+      current = false
+    }
+  }, [client])
   const [editing, edit] = useState<Draft>()
   const [original, remember] = useState('')
   const [failure, report] = useState('')
@@ -296,7 +311,14 @@ function Library({
   const [hidden, hide] = useList('studio.hiddenMaterials')
   const browse = !editing
   const { required } = info
-  const route = required.includes('sigma') ? 'Heat + currents' : 'Heat transfer'
+  const route =
+    info.route === 'spf'
+      ? 'Laminar flow'
+      : info.route === 'solid'
+        ? 'Elasticity'
+        : required.includes('sigma')
+          ? 'Heat + currents'
+          : 'Heat transfer'
   const cards = useMemo(() => {
     const native = nativeCards(info.catalogue, fields)
     const saved = native.find((c) => c.name === savedSource && c.kind === 'preset')
@@ -305,7 +327,10 @@ function Library({
       saved.note = 'Showing the project snapshot. The current catalogue has changed.'
     }
     const all = [...native, ...drafts.map(customCard), ...extras, ...optics]
-    return all.map((c) => ({ c, text: searchText(c, [...fields, ...extra]) }))
+    return all.map((c) => ({
+      c,
+      text: searchText(c, [...fields, ...extra.filter((e) => !fields.some((f) => e.key === f.key))]),
+    }))
   }, [info.catalogue, fields, drafts, extras, optics, savedSource, snapshot])
   const groups = useMemo(() => {
     const counts: Record<string, number> = {}
@@ -392,8 +417,23 @@ function Library({
     acknowledge('')
     report('')
   }
-  function setDrafts(next: Draft[], name?: string) {
-    session = next
+  async function setDrafts(next: Draft[], name?: string) {
+    if (revision === undefined || writing) return
+    setWriting(true)
+    try {
+      const saved = await client.query<{ revision: number }>({
+        op: 'save-materials',
+        previous: revision,
+        cards: next,
+      })
+      setRevision(saved.revision)
+      report('Personal library saved on this server · v' + saved.revision)
+    } catch (e) {
+      report('Library was not saved. ' + explain(e) + ' · Reopen the library to refresh.')
+      return
+    } finally {
+      setWriting(false)
+    }
     update(next)
     edit(undefined)
     reset('My materials')
@@ -411,7 +451,7 @@ function Library({
             citation: modify
               ? from.citation
               : ('Adapted from ' + from.name + ' · ' + from.citation).slice(0, 480),
-            properties: editable(from.properties, fields),
+            properties: editable(from.properties, [...fields, ...extra.filter((p) => p.key === 'mu')]),
           }
         : { name: '', grade: '', conditions: '', citation: '', properties: {} },
     )
@@ -427,13 +467,13 @@ function Library({
   }
   function save(persist = false) {
     try {
-      const next = parseDraft(editing, fields)
+      const next = parseDraft(editing, [...fields, ...extra.filter((p) => p.key === 'mu')])
       const rest = drafts.filter((d) => d.name !== original)
       if (rest.length >= 500 || rest.some((d) => d.name.toLowerCase() === next.name.toLowerCase()))
         throw Error('Choose a unique name. Limit 500 personal materials.')
       if (persist) exportDrafts([...rest, next])
       setDrafts([...rest, next], next.name)
-      report('Session draft saved. Export My materials before closing Studio to keep this library.')
+
       acknowledge('')
     } catch (e) {
       report((e as Error).message)
@@ -460,7 +500,7 @@ function Library({
         preview(entries.map(opticalCard))
         reset('User materials')
       } else {
-        const entries = await importDrafts(f, fields, drafts)
+        const entries = await importDrafts(f, [...fields, ...extra.filter((p) => p.key === 'mu')], drafts)
         setDrafts([...drafts, ...entries], entries[0].name)
       }
     } catch (e) {
@@ -484,6 +524,7 @@ function Library({
       <div className="mlHeader">
         <BookOpen />
         <strong>Material Library</strong>
+        <small>Personal · server v{revision ?? '…'}</small>
         <small>{cards.length.toLocaleString('en-US')} records</small>
         <div className="mlSpacer" />
         <button disabled={!browse} onClick={() => add()}>
@@ -498,7 +539,10 @@ function Library({
           accept=".json"
           onChange={(e) => read(e.currentTarget, false)}
         />
-        <button disabled={!browse} onClick={() => file.current?.click()}>
+        <button
+          disabled={!browse || writing || revision === undefined}
+          onClick={() => file.current?.click()}
+        >
           <FileUp />
           Import
         </button>
@@ -670,7 +714,11 @@ function Library({
                     <button
                       disabled={used}
                       onClick={() => {
-                        if (window.confirm('Delete ' + item.name + ' from this session?'))
+                        if (
+                          window.confirm(
+                            'Delete ' + item.name + ' from your personal library on this server?',
+                          )
+                        )
                           setDrafts(drafts.filter((d) => d.name !== item.name))
                       }}
                     >
@@ -721,7 +769,7 @@ function Library({
             checked={ack === item.id}
             onChange={(e) => acknowledge(e.target.checked ? item.id : '')}
           />
-          I accept these unverified constants for my solid. Studio will save a custom snapshot.
+          I accept these unverified constants for this model. Studio will save a custom snapshot.
         </label>
       )}
       <div className="mlFooter">
@@ -733,7 +781,7 @@ function Library({
             {editing || folder === 'My materials'
               ? 'Personal drafts last until reload. Export to keep.'
               : item?.kind === 'reference'
-                ? 'Reference only · outside the stationary solid route'
+                ? 'Reference only · outside this route'
                 : 'Use loads Properties. Apply saves the assignment.'}
           </small>
         </span>
@@ -750,8 +798,14 @@ function Library({
         </button>
         {editing ? (
           <>
-            <button onClick={() => save()}>Save draft</button>
-            <button className="primary" onClick={() => save(true)}>
+            <button disabled={writing || revision === undefined} onClick={() => save()}>
+              Save draft
+            </button>
+            <button
+              className="primary"
+              disabled={writing || revision === undefined}
+              onClick={() => save(true)}
+            >
               Save and export library
             </button>
           </>

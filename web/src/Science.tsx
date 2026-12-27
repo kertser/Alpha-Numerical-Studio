@@ -14,10 +14,11 @@ import type {
   Change,
   Definition,
   Interface,
-  Source,
+  ParticleRelease,
 } from '../../experiments/p2/contracts'
 import { type Client, download, explain, type Row } from './api'
-import { type Camera, type Layer, type Style } from './scene'
+import { ParticleSetup, DatasetView, type Dataset } from './Dataset'
+import { type FieldSource, type Camera, type Layer, type Style } from './scene'
 import { combine, parseIds } from './selection'
 import { initialStyle, Viewport } from './Viewport'
 
@@ -58,6 +59,8 @@ type Input = {
   evaluated?: Record<string, unknown>
 }
 export type Info = {
+  route?: string
+  particle?: ParticleRelease | null
   symbols: SymbolRow[]
   required: string[]
   catalogue: NativeCard[]
@@ -100,9 +103,9 @@ export type Job = {
   progress?: Progress
   failure?: unknown
   intent: { op: string }
-  result?: {
+  result?: Dataset & {
     monitor?: Progress
-    source?: Source
+    source?: FieldSource
     artifact?: string
     mesh: { nodes: number; elements: number; order: number }
     values?: Record<string, number>
@@ -154,7 +157,7 @@ export type Context = {
 }
 export function areaOf(kind: string) {
   if (/^(materials?)(\.|$)/.test(kind)) return 'Materials'
-  if (/^(physics|ec|ht|mp|multiphysics)(\.|$)/.test(kind)) return 'Physics'
+  if (/^(physics|ec|ht|spf|solid|mp|multiphysics)(\.|$)/.test(kind)) return 'Physics'
   if (/^(mesh|local)(\.|$)/.test(kind)) return 'Mesh'
   if (/^(studies|study|solver)(\.|$)/.test(kind)) return 'Study'
   if (/^(results?|dataset|plot)(\.|$)/.test(kind)) return 'Results'
@@ -520,8 +523,8 @@ export function Science({
           <>
             <h3>Stationary solid model</h3>
             <p>
-              Choose Physics now, or use this guided setup after building one 3D component. Review
-              domains and faces before making assignments.
+              Choose Physics now, or use this guided setup after building one 3D component. Review domains
+              and faces before making assignments.
             </p>
             <label className="cadField">
               Physics
@@ -583,8 +586,8 @@ export function Science({
           <>
             <p>{info.diagnostics.join(' · ')}</p>
             <p>
-              Build one 3D solid component. Review the native domains and exterior boundaries. Changed
-              topology requires new assignments.
+              Build one 3D component. Review the native domains and exterior boundaries. Changed topology
+              requires new assignments.
             </p>
             {live ? (
               <button
@@ -632,7 +635,7 @@ export function Science({
                             value={lib}
                             onChange={(e) => applyLibrary({ library: e.target.value, properties: {} })}
                           >
-                            <option value="">Custom solid</option>
+                            <option value="">Custom material</option>
                             {lib && !info.materials[lib] && <option value={lib}>{lib} · archived</option>}
                             {Object.keys(info.materials).map((k) => (
                               <option key={k}>{k}</option>
@@ -640,6 +643,7 @@ export function Science({
                           </select>
                         </label>
                         <MaterialLibrary
+                          client={client}
                           info={info}
                           fields={spec.fields}
                           snapshot={row?.snapshot}
@@ -1229,6 +1233,9 @@ export function Science({
                         ? info.solver.profile + ' · serial · ' + info.solver.openmp_threads + ' threads'
                         : 'Solver unavailable'}
                     </small>
+                    {info.study && info.route === 'spf' && (
+                      <ParticleSetup key={base} release={info.particle} commit={commit} locked={locked} />
+                    )}
                     {info.study && (
                       <details
                         open={
@@ -1343,6 +1350,17 @@ export function Science({
                     <p>
                       {result.mesh.nodes} nodes · {result.mesh.elements} elements
                     </p>
+                    {result.statistics && (
+                      <>
+                        {!result.values && (
+                          <p>
+                            {result.convergence} · verification {result.verification} · physical validation{' '}
+                            {result.physical_validation}
+                          </p>
+                        )}
+                        <DatasetView key={run} data={result} run={run} />
+                      </>
+                    )}
                     {result.values && (
                       <>
                         <b>{result.convergence}</b>
@@ -1387,7 +1405,13 @@ export function Science({
                       </>
                     )}
                     <button className="primary" onClick={() => layer()}>
-                      {result.source ? 'View temperature' : 'Inspect mesh quality'}
+                      {result.source
+                        ? result.source.quantity.field === 'T'
+                          ? 'View temperature'
+                          : result.source.quantity.field === 'pressure'
+                            ? 'View pressure'
+                            : 'View displacement magnitude'
+                        : 'Inspect mesh quality'}
                     </button>
                     {result.worst && (
                       <details>

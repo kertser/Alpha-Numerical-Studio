@@ -18,6 +18,9 @@ export const metricNames = {
   domain: 'Domain',
   boundary: 'Boundary',
 }
+type NativeQuantity = Omit<Source['quantity'], 'field' | 'unit'> &
+  ({ field: 'pressure'; unit: 'Pa' } | { field: 'displacement_norm'; unit: 'm' })
+export type FieldSource = Source | (Omit<Source, 'quantity'> & { quantity: NativeQuantity })
 export type Layer = {
   cut?: Cut
   metric?: Metric
@@ -30,7 +33,7 @@ export type Layer = {
   revision: number
   run: string | null
   artifact: string | null
-  source: Source | null
+  source: FieldSource | null
 }
 export type Manifest = Geometry &
   Layer & {
@@ -188,8 +191,9 @@ export async function readScene(raw: ArrayBuffer, expected: Layer) {
       s.study !== expected.source?.study ||
       s.mesh_hash !== expected.source?.mesh_hash ||
       s.field_hash !== expected.source?.field_hash ||
-      s.quantity.field !== 'T' ||
-      s.quantity.unit !== 'K' ||
+      s.quantity.field !== expected.source?.quantity.field ||
+      s.quantity.unit !== expected.source.quantity.unit ||
+      !['T:K', 'pressure:Pa', 'displacement_norm:m'].includes(s.quantity.field + ':' + s.quantity.unit) ||
       s.quantity.frame !== 0 ||
       s.quantity.components !== 1 ||
       s.quantity.study !== 'stationary' ||

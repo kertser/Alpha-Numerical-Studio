@@ -7,6 +7,10 @@ export type Origin = Omit<MaterialOrigin, 'acknowledged'>
 export type Draft = Origin & { properties: Values }
 export type Choice = { library: string; properties: Values; custom?: MaterialOrigin }
 export type NativeCard = {
+  citation?: string
+  grade?: string
+  aliases?: string[]
+  conditions?: string
   name: string
   category: string
   note: string
@@ -19,7 +23,8 @@ export type NativeCard = {
 export type Card = Draft & {
   id: string
   category: string
-  status: 'Reviewed preset' | 'Reference' | 'Custom · unverified' | 'Measured · unverified'
+  status:
+    'Reviewed preset' | 'Reference' | 'Custom · unverified' | 'Measured · unverified' | 'Grade · unverified'
   kind: 'preset' | 'reference' | 'sample' | 'custom'
   note: string
   aliases?: string[]
@@ -47,12 +52,23 @@ export function nativeCards(rows: NativeCard[], fields: Property[]): Card[] {
       const value = r.properties[key]
       if (value?.endsWith(' ' + unit)) properties[key] = value.slice(0, -1 - unit.length)
     }
+    if (r.citation)
+      return {
+        ...r,
+        properties,
+        id: 'grade:' + r.name,
+        citation: r.citation,
+        grade: r.grade || r.name,
+        conditions: r.conditions || 'Unspecified',
+        kind: 'sample',
+        status: 'Grade · unverified',
+      }
     return {
       ...r,
       properties,
       id: 'studio:' + r.name,
       grade: r.name,
-      citation: 'Studio · stationary-solid/1 · handbook values',
+      citation: 'Studio · handbook values',
       conditions: r.name === 'Vacuum' ? 'Unspecified' : '20 °C · approximate constants',
       kind: r.assignable ? 'preset' : 'reference',
       status: r.assignable ? 'Reviewed preset' : 'Reference',
@@ -136,7 +152,7 @@ export function customCard(draft: Draft): Card {
     category: 'My materials',
     status: 'Custom · unverified',
     kind: 'custom',
-    note: 'User-supplied SI constants. Stored in this session until exported or assigned.',
+    note: 'Personal SI constants. Project assignments keep their own snapshot.',
   }
 }
 
@@ -145,7 +161,7 @@ export function editable(properties: Values, fields: Property[]): Values {
 }
 
 export function missing(card: Card, required: string[]) {
-  return required.filter((k) => !card.properties[k] || Number(card.properties[k]) <= 0)
+  return required.filter((k) => !card.properties[k] || (k !== 'nu' && Number(card.properties[k]) <= 0))
 }
 
 export function asChoice(card: Card, fields: Property[], acknowledged: boolean): Choice {

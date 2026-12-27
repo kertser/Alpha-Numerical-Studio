@@ -50,17 +50,29 @@ def solution(blob, source):
         (folder / "results").mkdir()
         frames = [name for name in archive.namelist()
                   if re.fullmatch(prefix + r"results/case_t[0-9]+\.vtu", name)]
-        require(len(frames) == 1 and source["quantity"] == evidence.FIELD, "field-mismatch")
+        quantity = source["quantity"]
+        field = quantity["field"]
+        admitted = {"T": "K", "pressure": "Pa", "displacement_norm": "m"}
+        require(len(frames) == 1 and field in admitted and
+                quantity == dict(evidence.FIELD, field=field, unit=admitted[field]), "field-mismatch")
         for name in [prefix+"mesh.npz", prefix+"meta.json", *frames]:
             require(archive.getinfo(name).file_size <= 64 << 20, "scene-limit")
             (folder / name[len(prefix):]).write_bytes(archive.read(name))
         require(digest((folder / "mesh.npz").read_bytes()) == source["mesh_hash"], "mesh-mismatch")
         sol = Solution(tmp)
-        temperature = sol.evaluate("T", 0)
-        require(temperature.dtype == np.float64 and sol.describe("T")[1] == "K"
-                and temperature.shape == (len(sol.topo.nodes),) and np.isfinite(temperature).all()
-                and digest(temperature.astype("<f8").tobytes()) == source["field_hash"], "field-mismatch")
-        return sol.topo, temperature
+        if field == "T":
+            values = sol.evaluate("T", 0)
+            require(sol.describe("T")[1] == "K", "field-mismatch")
+        else:
+            import pyvista as pv
+            grid = pv.read(sol.frames[0].file)
+            values = np.asarray(grid.point_data["pressure" if field == "pressure" else "displacement"])
+            if field == "displacement_norm":
+                values = np.linalg.norm(values, axis=1)
+        require(values.dtype == np.float64 and values.shape == (len(sol.topo.nodes),)
+                and np.isfinite(values).all() and digest(values.astype("<f8").tobytes()) == source["field_hash"],
+                "field-mismatch")
+        return sol.topo, values
 
 
 def surface(topo):
