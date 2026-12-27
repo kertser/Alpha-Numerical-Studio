@@ -419,12 +419,19 @@ function Library({
   useEffect(() => {
     if (addCustom) add()
   }, [])
-  function save() {
+  function exportDrafts(entries: Draft[]) {
+    download(
+      new Blob([JSON.stringify({ schema, entries }, null, 2)], { type: 'application/json' }),
+      'studio-materials.json',
+    )
+  }
+  function save(persist = false) {
     try {
       const next = parseDraft(editing, fields)
       const rest = drafts.filter((d) => d.name !== original)
       if (rest.length >= 500 || rest.some((d) => d.name.toLowerCase() === next.name.toLowerCase()))
         throw Error('Choose a unique name. Limit 500 personal materials.')
+      if (persist) exportDrafts([...rest, next])
       setDrafts([...rest, next], next.name)
       report('Session draft saved. Export My materials before closing Studio to keep this library.')
       acknowledge('')
@@ -498,14 +505,7 @@ function Library({
         <button
           disabled={!browse || !drafts.length}
           title="Export my materials as SI JSON"
-          onClick={() =>
-            download(
-              new Blob([JSON.stringify({ schema, entries: drafts }, null, 2)], {
-                type: 'application/json',
-              }),
-              'studio-materials.json',
-            )
-          }
+          onClick={() => exportDrafts(drafts)}
         >
           <Download />
           Export ({drafts.length})
@@ -749,9 +749,12 @@ function Library({
           Cancel
         </button>
         {editing ? (
-          <button className="primary" onClick={save}>
-            Save draft
-          </button>
+          <>
+            <button onClick={() => save()}>Save draft</button>
+            <button className="primary" onClick={() => save(true)}>
+              Save and export library
+            </button>
+          </>
         ) : (
           item &&
           item.kind !== 'reference' && (

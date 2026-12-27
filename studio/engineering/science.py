@@ -47,7 +47,8 @@ def declared(text, unit):
 
 
 def display_value(cmd):
-    require(any(cmd.source_unit in options and cmd.target_unit in options for options in DISPLAY.values()),
+    families = [*DISPLAY.values(), *([u for _, u in units] for units in quantity_units.CHOICES.values())]
+    require(any(cmd.source_unit in options and cmd.target_unit in options for options in families),
             "dimension")
     try:
         return dict(expression=quantity_units.convert_literal(cmd.expression, cmd.source_unit, cmd.target_unit))

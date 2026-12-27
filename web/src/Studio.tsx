@@ -840,6 +840,7 @@ export function Studio({ client, snap: initialSnap }: { client: Client; snap: Sn
           inspect: (
             <>
               <Inspector
+                client={client}
                 {...{
                   snap,
                   desc,

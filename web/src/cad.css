@@ -1624,3 +1624,9 @@
   flex-shrink: 0;
   padding-block: 6px;
 }
+@media (min-width: 1280px) {
+  .studio .top:has(.mainCommands) .discover {
+    width: auto;
+    min-width: 150px;
+  }
+}

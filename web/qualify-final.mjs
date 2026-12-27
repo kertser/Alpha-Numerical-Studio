@@ -61,6 +61,16 @@ try {
     await shared.locator('[data-main="Physics"]').click()
     await shared.locator('.commandMenu [role="option"]').first().waitFor()
     await shared.screenshot({ path: join(out, 'busbar.png') })
+    await shared.keyboard.press('Escape')
+    await shared.locator('.node[title*="init2 ·"]').click()
+    const temperature = shared.getByLabel('T0 literal unit')
+    await temperature.selectOption('degC')
+    await shared.waitForFunction(
+      () => document.querySelector('[aria-label="T0 literal unit"]')?.value === 'degC',
+    )
+    assert.ok(
+      Number.isFinite(Number(await shared.getByRole('textbox', { name: 'T0', exact: true }).inputValue())),
+    )
     await shared.close()
     record('Shared menus, keyboard focus, title and native context suppression')
   } finally {
@@ -141,7 +151,7 @@ try {
   await (await command('mesh1', 'input-local.size')).click()
   await field('hmax').fill('5[mm]')
   await panel.getByRole('button', { name: 'Cancel', exact: true }).click()
-  assert.equal(await local.count(), 1)
+  assert.equal(await page.locator('.modelRow').filter({ hasText: 'Local size' }).count(), 1)
   await local.click({ button: 'right' })
   await page.locator('.commandMenu [data-command="toggle-size"]').first().click()
   await page
