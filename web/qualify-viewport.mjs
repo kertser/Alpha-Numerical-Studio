@@ -188,6 +188,8 @@ try {
       await page.getByLabel('Representation').selectOption('Surface')
       await page.locator('canvas[data-curves="12"]').waitFor()
       check(report.builds.length === 1, 'Interface inspection restores seams without a native build')
+      await page.locator('.mainCommands').getByText('View', { exact: true }).click()
+      await menu('measure').click()
       const exportFile = page.waitForEvent('download')
       await button('Export CSV').click()
       const csv = readFileSync(await (await exportFile).path(), 'utf8')
