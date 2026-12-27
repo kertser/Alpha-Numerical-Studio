@@ -370,7 +370,7 @@ class Manager:
                     lambda: (self.current or self.last) and not (self.current or self.last)["trash"], right=True)
         self.button(row, "Open", self.open, lambda: self.current and not self.current["trash"], True, True)
         row = bar(self.body, pady=(8, 0))
-        self.scope = ttk.Combobox(row, width=15, state="readonly", values=("Projects", "Drafts", "Trash"))
+        self.scope = ttk.Combobox(row, width=15, state="readonly", values=("Projects", "Recent", "Favorites", "Drafts", "Trash"))
         self.scope.set("Projects")
         self.scope.pack(side="left")
         self.readonly.append(self.scope)
@@ -380,7 +380,8 @@ class Manager:
         ttk.Entry(row, textvariable=self.search).pack(side="left", expand=True, fill="x")
         self.search.trace_add("write", lambda *_: self.render())
         self.tree = table(self.body, {"Project": 280, "Model": 140, "Revision": 85, "Last attempt": 130,
-                                      "Project ID": 130}, 4)
+                                      "Storage": 105}, 4)
+        self.tree.configure(selectmode="extended")
         self.tree.bind("<<TreeviewSelect>>", lambda _: self.select_project())
         for event in ("<Double-1>", "<Return>"):
             self.tree.bind(event, lambda _: self.controls["Open"][0].invoke())
@@ -391,9 +392,15 @@ class Manager:
         self.button(row, "Save as…", lambda: self.label_project("copy"), writable)
         self.button(row, "Export .esm", self.export_file,
                     lambda: writable() and self.current["model"] == "Busbar tutorial")
-        self.button(row, "Move to Trash", self.trash, writable, right=True)
-        self.button(row, "Restore", lambda: self.change("restore", self.current),
-                    lambda: self.current and self.current["trash"] and not self.current["active"], right=True)
+        self.button(row, "Move to Trash", self.trash, lambda: self.selected() and self.scope.get() != "Trash", right=True)
+        self.button(row, "Restore", lambda: self.batch("restore"),
+                    lambda: self.selected() and self.scope.get() == "Trash", right=True)
+        row = bar(self.body, pady=(6, 0))
+        self.button(row, "Toggle favorite", self.favorite, lambda: self.current and not self.current["trash"])
+        self.button(row, "Empty Trash", lambda: self.batch("purge", True),
+                    lambda: self.scope.get() == "Trash" and any(r["trash"] for r in self.rows), right=True)
+        self.button(row, "Delete permanently", lambda: self.batch("purge"),
+                    lambda: self.scope.get() == "Trash" and self.selected(), right=True)
         self.help = label(self.body, "", "Muted.TLabel", wraplength=800)
         self.help.pack(anchor="w", pady=(12, 0))
         self.refresh()
@@ -420,14 +427,19 @@ class Manager:
         self.tree.delete(*self.tree.get_children())
         self.current = None
         query = self.search.get().strip().casefold()
-        for row in self.rows:
-            if self.scope.get() != self.category(row):
+        scope = self.scope.get().lower()
+        order = self.profile.get(scope, [])
+        for row in sorted(self.rows, key=lambda r: order.index(r["project"]) if r["project"] in order else len(order)):
+            if scope in ("recent", "favorites"):
+                if row["trash"] or row["project"] not in order:
+                    continue
+            elif self.scope.get() != self.category(row):
                 continue
             model = "3D workspace" if row["model"] == "cad-v1" else row["model"]
             if query not in " ".join([row["title"], model, row["project"], row["status"]]).casefold():
                 continue
             self.tree.insert("", "end", iid=row["project"], values=(row["title"], model,
-                             f"r{row['revision']}", row["status"] or "—", row["project"][:12]),
+                             f"r{row['revision']}", row["status"] or "—", f"{row.get('bytes', 0)/1048576:.2f} MiB"),
                              tags=("alternate",) if len(self.tree.get_children())%2 else ())
         if focus and self.tree.exists(focus["project"]):
             self.tree.selection_set(focus["project"])
@@ -443,7 +455,7 @@ class Manager:
 
     def select_project(self):
         selection = self.tree.selection()
-        self.current = next((row for row in self.rows if row["project"] in selection), None)
+        self.current = next((row for row in self.rows if row["project"] in selection), None) if len(selection) == 1 else None
         if self.current and not self.busy:
             row = self.current
             self.status.configure(text=f"{row['title']}    ·    r{row['revision']}    ·    {row['project']}",
@@ -470,6 +482,7 @@ class Manager:
                 return
 
         def start(result):
+            self.remember("recent", result)
             self.last = result
             self.win.iconify()
 
@@ -547,11 +560,56 @@ class Manager:
             return
         self.change(action, row, continuation=continuation, title=value)
 
+    def selected(self):
+        ids = set(self.tree.selection())
+        return [r for r in self.rows if r["project"] in ids]
+
+    def remember(self, key, row):
+        values = list(self.profile.get(key, []))
+        project = row["project"]
+        updated = [v for v in values if v != project]
+        if key == "recent" or project not in values:
+            updated.insert(0, project)
+        self.profile[key] = updated[:100] if key == "recent" else updated
+        self.dev.save(self.dev.profile_path(self.key), self.profile)
+
+    def favorite(self):
+        self.remember("favorites", self.current)
+        self.render()
+
+    def batch(self, action, empty=False):
+        rows = [r for r in self.rows if r["trash"]] if empty else self.selected()
+        verb = {"purge":"Permanently delete", "trash":"Move to Trash", "restore":"Restore"}[action]
+        detail = "All revisions and results will be lost. This cannot be undone." if action == "purge" else ""
+        names = ", ".join(r["title"] for r in rows)
+        if not rows or not messagebox.askyesno(verb, f"{verb} {len(rows)} projects?\n{names[:400]}\n{detail}",
+                                                default="no"):
+            return
+
+        def apply():
+            report = []
+            for row in rows:
+                try:
+                    self.request(action, row, confirm=row["project"])
+                    status = {"purge":"Deleted", "trash":"In Trash", "restore":"Restored"}[action]
+                except Exception as exc:
+                    status = "Skipped or incomplete · "+str(exc)[-180:]
+                report.append(row["title"]+" — "+status)
+            return report
+
+        def done(report):
+            dialog = tk.Toplevel(self.win)
+            dialog.title(verb)
+            output = tk.Text(dialog, wrap="word", height=14)
+            output.pack(fill="both", expand=True)
+            output.insert("end", "\n".join(report))
+            output.configure(state="disabled")
+            self.refresh()
+
+        self.work(verb+"…", apply, done)
+
     def trash(self):
-        row = self.current
-        if messagebox.askyesno("Move to Trash", f"Remove {row['title']} (r{row['revision']}) from the project list? "
-                               "Restore it from Trash at any time.", default="no"):
-            self.change("trash", row, confirm=row["project"])
+        self.batch("trash")
 
     def import_file(self):
         path = filedialog.askopenfilename(title="Import Busbar tutorial model only", filetypes=[("Studio model", "*.esm")])

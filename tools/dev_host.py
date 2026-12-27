@@ -156,10 +156,78 @@ def selection(row, request):
     return row
 
 
+def measure(path, strict=False):
+    """Reject redirects, nested mounts (including bind mounts) and special files."""
+    import stat
+    size = 0
+    if strict:
+        require(path.resolve() == path and shutil.rmtree.avoids_symlink_attacks, "unsafe-root")
+        for line in Path("/proc/self/mountinfo").read_text().splitlines():
+            mount = Path(re.sub(r"\\([0-7]{3})", lambda m: chr(int(m[1], 8)), line.split()[4]))
+            require(not mount.is_relative_to(path), "mounted-project")
+    def visit(parent):
+        nonlocal size
+        for item in parent.iterdir():
+            info = item.lstat()
+            if stat.S_ISDIR(info.st_mode):
+                visit(item)
+            elif stat.S_ISREG(info.st_mode):
+                size += info.st_size
+            elif strict:
+                raise ValueError("Unsafe project entry")
+    visit(path)
+    return size
+
+
+def purge(request):
+    # Called under the manager lock. Never expand an old Empty Trash confirmation
+    # to include new arrivals. Hold every process lease until unlink completes.
+    name = request["project"]
+    require(NAME.fullmatch(name) and request.get("expected") and "base" in request
+            and request.get("confirm") == request["expected"], "confirmation-required")
+    root = folder("projects")
+    path = root/name
+    require(path in inventory(), "unmanaged-project")
+    measure(path, True)
+    with ExitStack() as stack:
+        row = selection(clear(path, stack), request)
+        require(row["trash"] is True, "trash-only")
+        with transaction(path, write=False) as db:
+            require(db.execute("PRAGMA quick_check").fetchone()[0] == "ok", "storage-damaged")
+            for job in db.execute("SELECT attempt,status,intent FROM jobs"):
+                attempt = job["attempt"]
+                require(job["status"] in ("completed", "cancelled", "failed", "launch-failed")
+                        and re.fullmatch("[a-f0-9]{32}", attempt), "inspect-recovery")
+                live = path/attempt/"live"
+                stamp = json.loads(job["intent"])["lease"]
+                require(location(live) == stamp, "lease-lost")
+                stack.enter_context(FileLock(live, wait=0))
+                require(location(live) == stamp, "lease-lost")
+        # The atomic rename commits the deletion. Interrupted cleanup stays
+        # isolated under its original ID for explicit administrator inspection.
+        import uuid
+        tomb = root/(".purging-"+row["project"]+"-"+uuid.uuid4().hex)
+        require(re.fullmatch("[a-f0-9]{32}", row["project"]), "invalid-id")
+        directory = os.open(root, os.O_DIRECTORY)
+        try:
+            path.rename(tomb)
+            os.fsync(directory)
+            shutil.rmtree(tomb.name, dir_fd=directory)
+            os.fsync(directory)
+        finally:
+            os.close(directory)
+    return row
+
+
 def manage(request):
     op = request["action"]
+    if op == "purge":
+        return purge(request)
     if op == "projects":
-        return projects()
+        rows = projects()
+        for row in rows:
+            row["bytes"] = measure(folder("projects")/row["name"])
+        return rows
     name = request.get("project", "")
     if name or op not in ("new", "example", "import"):
         require(NAME.fullmatch(name), "invalid-project-name")
@@ -250,7 +318,7 @@ def execute(request):
             return dict(node_server=node, features=["project-manager-1"], pin=request["pin"],
                         protocol=PROTOCOL, schema=1, python=sys.version.split()[0],
                         checkout=str(ROOT), candidate_root=str(candidates), elmer=solver,
-                        installed=installed, can_stage=not needs,
+                        pending=len(list(folder("projects").glob(".purging-*"))), installed=installed, can_stage=not needs,
                         setup="Staging needs "+", ".join(needs) if needs else "Setup tools found")
     with FileLock(folder("projects")/".manager.lock", wait=5):
         return manage(request)

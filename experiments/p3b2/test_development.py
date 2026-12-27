@@ -233,3 +233,33 @@ def test_edited_draft_resolution(monkeypatch, decision, action):
     for variant in (dict(row, active=True), dict(row, revision=1)):
         app.closed(variant, None)
         assert calls[-1] == ("resume", variant)
+
+
+def test_protected_purge(repository, monkeypatch, tmp_path):
+    def discarded():
+        row = host.execute(dict(repository, action="new"))
+        req = dict(repository, project=row["name"], expected=row["project"],
+                   base=row["revision"], confirm=row["project"])
+        host.execute(dict(req, action="trash"))
+        return host.folder("projects")/row["name"], dict(req, action="purge")
+
+    path, req = discarded()
+    other, second = discarded()
+    with Service(path), pytest.raises(SolverError):
+        host.execute(req)
+    (path/"escape").symlink_to(other)
+    with pytest.raises(ValueError):
+        host.execute(req)
+    (path/"escape").unlink()
+    with pytest.raises(Error):
+        host.execute(dict(req, base=42))
+    host.execute(req)
+    assert not path.exists() and other.exists()
+    def interrupt(*args, **kwargs):
+        raise OSError("interrupted")
+    interrupt.avoids_symlink_attacks = True
+    monkeypatch.setattr(host.shutil, "rmtree", interrupt)
+    with pytest.raises(OSError, match="interrupted"):
+        host.execute(second)
+    assert not other.exists() and not host.inventory()
+    assert list(other.parent.glob(".purging-*/project.sqlite"))
