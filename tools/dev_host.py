@@ -1,4 +1,5 @@
 """Owner-invoked Linux development helper. Never exposed as a browser command."""
+import base64
 from contextlib import ExitStack
 import json
 import os
@@ -6,12 +7,16 @@ from pathlib import Path
 import re
 import subprocess
 import sys
+import tempfile
 
 from studio.core import update_activity
 from studio.core.solver_storage import FileLock
 from studio.engineering import jobs
 from studio.engineering.contracts import require
 from studio.engineering.service import Service
+from studio.engineering.ingest import LIMIT
+from studio.engineering.storage import location, transaction
+from tools.node_runtime import find_node
 from web import runtime
 
 PROTOCOL = "p3b2-owner-v1"
@@ -69,23 +74,141 @@ def inventory():
             and (p/"project.sqlite").is_file() and not (p/"project.sqlite").is_symlink()]
 
 
+
+TRASH_LIMIT = 100
+CATALOG = "studio-project.json"
+
+
+def catalog(path, project):
+    file = path/CATALOG
+    require(not file.is_symlink(), "unsafe-project-label")
+    if not file.exists():
+        return dict(title=path.name, draft=False, trash=False)
+    require(file.is_file() and file.stat().st_size < 2048, "invalid-project-label")
+    fields = json.loads(file.read_text(encoding="utf-8"))
+    require(fields["project"] == project, "stale-project-label")
+    return fields
+
+
+def set_label(path, row, **changes):
+    fields = dict(catalog(path, row["project"]), project=row["project"], **changes)
+    with tempfile.NamedTemporaryFile("w", dir=path, delete=False, encoding="utf-8") as file:
+        json.dump(fields, file)
+        file.flush()
+        os.fsync(file.fileno())
+    os.replace(file.name, path/CATALOG)
+
+
 def summary(path):
     view = Service.inspect(path)
+    fields = catalog(path, view["project"])
+    with transaction(path, write=False) as db:
+        require(db.execute("SELECT location FROM project").fetchone()[0] == location(path), "unverified-copy")
+        last = db.execute("SELECT status FROM jobs ORDER BY rowid DESC LIMIT 1").fetchone()
+        active = any(r[0] in jobs.ACTIVE for r in db.execute("SELECT status FROM jobs"))
     return dict(name=path.name, project=view["project"], revision=view["revision"],
-                model=view["snapshot"].get("capability", "Busbar tutorial"))
+                model=view["snapshot"].get("capability", "Busbar tutorial"),
+                title=fields["title"], draft=fields["draft"], trash=fields["trash"],
+                active=active, status=last[0] if last else "")
 
 
 def clear(path, stack):
-    # Check the schema with the candidate reader before considering activation.
-    summary(path)
+    # Re-read under the writer lock, including durable unknown/stopping attempts.
     stack.enter_context(FileLock(path/"writer.lock", wait=0))
-    from studio.engineering.storage import connect, location
-    db = connect(path)
-    try:
-        require(db.execute("SELECT location FROM project").fetchone()[0] == location(path), "unverified-copy")
-        require(not any(row[0] in jobs.ACTIVE for row in db.execute("SELECT status FROM jobs")), "active-job")
-    finally:
-        db.close()
+    row = summary(path)
+    require(not row["active"], "active-job")
+    return row
+
+
+def projects():
+    return sorted((summary(p) for p in inventory()), key=lambda v: v["title"].casefold())
+
+
+def title(value, excluding=None):
+    require(isinstance(value, str) and 1 <= len(value.strip()) <= 80 and value.isprintable(),
+            "invalid-project-title")
+    value = value.strip()
+    require(not any(r["title"].casefold() == value.casefold() for r in projects()
+                    if r["project"] != excluding), "project-title-exists")
+    return value
+
+
+def fresh(prefix):
+    rows = projects()
+    used = {r["title"].casefold() for r in rows}
+    for i in range(1, 100000):
+        name = f"{prefix}-{i}"
+        path = folder("projects")/name
+        if name.casefold() not in used and not path.is_symlink() and not path.exists():
+            return path
+    raise ValueError("No free project name")
+
+
+def selection(row, request):
+    require(request.get("expected", row["project"]) == row["project"], "project-changed")
+    require(request.get("base", row["revision"]) == row["revision"], "stale")
+    return row
+
+
+def manage(request):
+    op = request["action"]
+    if op == "projects":
+        return projects()
+    name = request.get("project", "")
+    if name or op not in ("new", "example", "import"):
+        require(NAME.fullmatch(name), "invalid-project-name")
+    path = folder("projects")/name
+    if op in ("new", "example", "import"):
+        if not name:
+            path = fresh({"new": "Untitled", "example": "Busbar", "import": "Imported"}[op])
+        require(not path.is_symlink() and not path.exists(), "project-exists")
+        label = title(request.get("title", path.name))
+        if op == "import":
+            stream = base64.b64decode(request["archive"], validate=True)
+            service = Service.import_copy(path, stream)
+        else:
+            service = (Service.blank if op == "new" else Service.create)(path)
+        with service:
+            set_label(path, dict(project=service.project), title=label, draft=not name and op == "new")
+    else:
+        require(path in inventory(), "unknown-project")
+        row = selection(summary(path), request)
+        require(row["trash"] == (op == "restore"), "project-in-trash")
+        if op in ("rename", "save", "trash", "restore"):
+            require("expected" in request and "base" in request, "select-project-again")
+            with ExitStack() as stack:
+                row = selection(clear(path, stack), request)
+                if op == "trash":
+                    require(request.get("confirm") == row["project"], "confirmation-required")
+                    require(sum(p["trash"] for p in projects()) < TRASH_LIMIT, "trash-full")
+                    set_label(path, row, trash=True)
+                elif op == "restore":
+                    set_label(path, row, trash=False, draft=False)
+                else:
+                    label = title(request.get("title", row["title"]), row["project"])
+                    set_label(path, row, title=label, draft=False)
+        elif op in ("copy", "export"):
+            require(not row["active"], "active-job")
+            with Service(path) as source:
+                selection(summary(path), request)
+                if op == "export":
+                    require(row["model"] == "Busbar tutorial", "tutorial-only")
+                    with tempfile.TemporaryDirectory(dir=folder("projects")) as temp:
+                        destination = Path(temp)/"model.esm"
+                        source.export_copy(destination, row["revision"])
+                        require(destination.stat().st_size <= LIMIT, "archive-limit")
+                        return dict(archive=base64.b64encode(destination.read_bytes()).decode("ascii"))
+                copy = request.get("copy")
+                require(not copy or NAME.fullmatch(copy), "invalid-copy-name")
+                target = path.parent/copy if copy else fresh("Copy")
+                require(not target.is_symlink() and not target.exists(), "project-exists")
+                label = title(request.get("title", target.name))
+                with source.fork(target, row["revision"]) as child:
+                    set_label(target, dict(project=child.project), title=label)
+                path = target
+        else:
+            require(op == "open", "unknown-project")
+    return dict(**summary(path), path=str(path))
 
 
 def execute(request):
@@ -106,34 +229,22 @@ def execute(request):
                 solver = jobs.binding()[1]["profile"]
             except Exception as exc:
                 solver = "Unavailable · "+str(exc)
-            return dict(pin=request["pin"], protocol=PROTOCOL, schema=1, python=sys.version.split()[0],
+            try:
+                node = find_node()[1]
+            except RuntimeError as exc:
+                node = str(exc)
+            return dict(node_server=node, features=["project-manager-1"], pin=request["pin"], protocol=PROTOCOL, schema=1, python=sys.version.split()[0],
                         checkout=str(ROOT), candidate_root=str(folder("candidates")), elmer=solver, installed=[p.name for p in folder("candidates").iterdir()
                         if SHA.fullmatch(p.name) and not p.is_symlink() and (p/"web/dist/index.html").is_file()])
-    if op == "projects":
-        return sorted((summary(p) for p in inventory()), key=lambda v:v["name"])
-    name = request["project"]
-    require(NAME.fullmatch(name), "invalid-project-name")
-    path = folder("projects")/name
-    if op in ("new", "example"):
-        require(not path.is_symlink() and not path.exists(), "project-exists")
-        with (Service.blank if op == "new" else Service.create)(path):
-            pass
-    elif op == "copy":
-        require(path in inventory(), "unknown-project")
-        require(NAME.fullmatch(request["copy"]), "invalid-copy-name")
-        target = path.parent/request["copy"]
-        require(not target.is_symlink() and not target.exists(), "project-exists")
-        with Service(path) as source, source.fork(target, summary(path)["revision"]):
-            pass
-        path = target
-    else:
-        require(op == "open" and path in inventory(), "unknown-project")
-    return dict(**summary(path), path=str(path))
+    with FileLock(folder("projects")/".manager.lock", wait=5):
+        return manage(request)
 
 
 if __name__ == "__main__":
     os.umask(0o077)
     try:
-        print(json.dumps(execute(json.loads(sys.stdin.buffer.read(4096)))))
+        payload = sys.stdin.buffer.read(360001)
+        require(len(payload) <= 360000, "request-too-large")
+        print(json.dumps(execute(json.loads(payload))))
     except Exception as exc:
         sys.exit(f"Studio development check failed · {exc}")

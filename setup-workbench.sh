@@ -4,7 +4,8 @@ set -euo pipefail
 cd "$(dirname "$0")"
 umask 077
 unset PYTHONPATH
-node -e 'const [major,minor]=process.versions.node.split(".").map(Number);if(major!==22||minor<18)throw Error("Use Node 22.18+ in the Node 22 line")'
+node_bin=$(python3.12 tools/node_runtime.py)
+export PATH="$node_bin:$PATH"
 python3.12 -m venv .venv
 .venv/bin/python -m pip install --only-binary=:all: -r web/review-linux.txt
 .venv/bin/python -m pip check

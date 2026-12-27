@@ -104,3 +104,89 @@ def test_rejected_ssh_identity_is_not_saved(monkeypatch, tmp_path):
     with pytest.raises(RuntimeError, match="Host key verification failed"):
         dev.perform(args)
     assert not (tmp_path/"lab.json").exists()
+
+
+def test_automatic_blanks_labels_fork_and_reversible_trash(repository, monkeypatch):
+    def op(action, row=None, **fields):
+        if row:
+            fields.update(project=row["name"], expected=row["project"], base=row["revision"])
+        return host.execute(dict(repository, action=action, **fields))
+
+    first = op("new")
+    second = op("new")
+    assert first["name"] != second["name"] and first["draft"] and second["draft"]
+    saved = op("save", first, title="Heat spreader – Cu")
+    renamed = op("rename", saved, title="Thermal block")
+    assert saved["project"] == renamed["project"] == first["project"]
+    assert saved["path"] == first["path"] and not saved["draft"]
+    with pytest.raises(Error, match="project-title-exists"):
+        op("save", second, title="THERMAL BLOCK")
+    child = op("copy", renamed, title="Independent study")
+    assert child["project"] != renamed["project"]
+    with Service(child["path"]) as service:
+        assert service.lineage["project"] == renamed["project"]
+    with pytest.raises(Error, match="confirmation-required"):
+        op("trash", child)
+    with pytest.raises(Error, match="stale"):
+        op("trash", dict(child, revision=12), confirm=child["project"])
+    with pytest.raises(Error, match="project-changed"):
+        op("trash", dict(child, project=first["project"]), confirm=first["project"])
+    with Service(child["path"]), pytest.raises(SolverError):
+        op("trash", child, confirm=child["project"])
+    with Service(child["path"]) as service:
+        with service.tx() as db:
+            db.execute("INSERT INTO jobs(run,status) VALUES('uncertain','unknown')")
+    with pytest.raises(Error, match="active-job"):
+        op("trash", child, confirm=child["project"])
+    monkeypatch.setattr(host, "TRASH_LIMIT", 1)
+    trashed = op("trash", saved, confirm=saved["project"])
+    with pytest.raises(Error, match="trash-full"):
+        op("trash", second, confirm=second["project"])
+    with pytest.raises(Error, match="project-in-trash"):
+        op("open", saved)
+    assert op("restore", trashed) == renamed
+
+
+def test_interchange_uses_bounded_service(repository):
+    tutorial = host.execute(dict(repository, action="example"))
+    archive = host.execute(dict(repository, action="export", project=tutorial["name"]))
+    imported = host.execute(dict(repository, action="import", **archive))
+    assert imported["project"] != tutorial["project"]
+    original = Service.inspect(tutorial["path"])["snapshot"]
+    restored = Service.inspect(imported["path"])["snapshot"]
+    # Interchange deliberately regenerates opaque node identities.
+    assert original["model"] == restored["model"] and original["ids"] != restored["ids"]
+    with pytest.raises(Error, match="archive-limit"):
+        host.execute(dict(repository, action="import", archive="A"*360000))
+    blank = host.execute(dict(repository, action="new"))
+    with pytest.raises(Error, match="tutorial-only"):
+        host.execute(dict(repository, action="export", project=blank["name"]))
+
+
+def test_discovery_runs_only_git_before_approval(monkeypatch):
+    import subprocess
+    profile = dict(server="lab", checkout="/srv/Studio review")
+
+    def reply(command, **kwargs):
+        assert command[0] == "ssh" and "StrictHostKeyChecking=yes" in command
+        assert "BatchMode=yes" in command and "ClearAllForwardings=yes" in command
+        assert "exec /usr/bin/git" in command[-1] and "python" not in command[-1]
+        return subprocess.CompletedProcess(command, 0, stdout="b"*40+"\n")
+
+    monkeypatch.setattr(subprocess, "run", reply)
+    assert dev.discover(profile) == "b"*40
+    with pytest.raises(ValueError):
+        dev.discover(dict(profile, checkout="/srv/Studio;exit"))
+
+
+def test_runtime_selection(monkeypatch, tmp_path):
+    from tools import node_runtime
+    assert all(map(node_runtime.supported, ("v22.18.0", "v22.23.5", "v26.10.0")))
+    for version in ("v22.17.9", "v23.0.0", "v26.9.0", "v26.11.0", "v27.0.0", "v26.10.0-beta"):
+        assert not node_runtime.supported(version)
+    old, current = tmp_path/"old", tmp_path/"current"
+    for path, version in [(old, "v20.0.0"), (current, "v26.10.0")]:
+        path.write_text(f"#!/bin/sh\necho {version}\n")
+        path.chmod(0o700)
+    monkeypatch.setattr(node_runtime, "candidates", lambda: [old, current])
+    assert node_runtime.find_node() == (str(current), "v26.10.0")

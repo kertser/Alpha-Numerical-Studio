@@ -143,10 +143,36 @@ export async function review(open, root, software, benchmark, options = {}) {
         return browser.close()
       }
     })
+    const title = process.env.STUDIO_MANAGER_TITLE
+    if (title) {
+      await page.addInitScript((title) => {
+        if (window.self !== window.top) return
+        const apply = () => {
+          document.documentElement.dataset.manager = 'true'
+          document.documentElement.dataset.projectTitle = title
+        }
+        if (document.documentElement) apply()
+        else {
+          const observer = new MutationObserver(() => {
+            if (document.documentElement) {
+              apply()
+              observer.disconnect()
+            }
+          })
+          observer.observe(document, { childList: true })
+        }
+      }, title)
+    }
     // A top-level Chromium app with navigation history can reject window.close().
     // Only the paired main frame may close its own window. No paths or host actions.
-    await page.exposeBinding('studioCloseProject', async ({ frame }) => {
+    await page.exposeBinding('studioCloseProject', async ({ frame }, action) => {
       if (frame !== page.mainFrame() || frame.url() !== host.origin + '/') throw Error('Unexpected origin')
+      if (title && action !== undefined) {
+        if (!['new', 'open', 'save', 'saveAs', 'rename', 'projects'].includes(action))
+          throw Error('Unknown project action')
+        // A hint only. The native manager confirms all mutations after the host exits.
+        console.log('studio-manager ' + action)
+      }
       await page.close()
     })
     const pending = new Set()
@@ -199,5 +225,7 @@ export async function review(open, root, software, benchmark, options = {}) {
   } finally {
     host?.close()
     await browser?.close()
+    if (host && host.child.exitCode === null && !host.child.signalCode)
+      await Promise.race([once(host.child, 'exit'), new Promise((done) => setTimeout(done, 5000).unref())])
   }
 }

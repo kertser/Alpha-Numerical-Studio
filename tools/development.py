@@ -9,6 +9,11 @@ import subprocess
 import sys
 import tempfile
 
+if __package__:
+    from .node_runtime import HIDDEN, find_node
+else:
+    from node_runtime import HIDDEN, find_node
+
 ROOT = Path(__file__).resolve().parents[1]
 PROFILES = Path.home()/".alpha-numerical-studio"/"review-profiles"
 PROTOCOL = "p3b2-owner-v1"
@@ -28,22 +33,63 @@ def pin(value):
     return valid("[a-f0-9]{40}", value, "Choose a full lowercase commit SHA")
 
 
-def invoke(profile, action, **params):
+def transport(profile, command, request=None, timeout=90):
     target, checkout = profile["server"], profile["checkout"]
-    valid(r"/[a-zA-Z0-9_./+ -]+", checkout, "Expected absolute Linux checkout")
-    request = dict(action=action, remote=bool(target), protocol=PROTOCOL, pin=pin(profile["pin"]), **params)
-    command = [".venv/bin/python", "-m", "tools.dev_host"]
+    valid(r"/[a-zA-Z0-9_./+ -]+", checkout, "Enter an absolute Linux checkout path")
     if target:
         valid(r"(?:[a-zA-Z0-9_][a-zA-Z0-9_.-]*@)?[a-zA-Z0-9][a-zA-Z0-9_.-]*", target, "Invalid SSH alias")
         command = ["ssh", "-T", "-a", "-x", "-o", "BatchMode=yes", "-o", "StrictHostKeyChecking=yes",
                    "-o", "ClearAllForwardings=yes", "-o", "ConnectTimeout=15", "-o", "ControlPath=none",
-                   target, "cd "+shlex.quote(checkout)+" && exec "+shlex.join(command)]
+                   "-o", "ControlMaster=no", target, "cd "+shlex.quote(checkout)+" && exec "+shlex.join(command)]
+    elif sys.platform != "linux":
+        raise ValueError("Select an SSH alias for a Linux server")
     response = subprocess.run(command, cwd=ROOT if target else checkout, text=True, capture_output=True,
+                              encoding="utf-8", errors="replace", creationflags=HIDDEN,
                               env={k:v for k,v in os.environ.items() if k not in ("PYTHONPATH", "PYTHONHOME")},
-                              input=json.dumps(request), timeout=1800 if action == "stage" else 90)
+                              input=json.dumps(request) if request else "", timeout=timeout)
     if response.returncode:
-        raise RuntimeError(response.stderr[-1800:] or "Server check failed")
-    return json.loads(response.stdout)
+        raise RuntimeError(response.stderr.strip()[-1600:] or "Server check failed")
+    return response.stdout
+
+
+def discover(profile):
+    # No checkout Python, setup script, repository hook or shell interpolation before approval.
+    output = transport(profile, ["/usr/bin/git", "--no-pager", "--no-optional-locks", "rev-parse",
+                                 "--verify", "HEAD^{commit}"])
+    return pin(output.strip())
+
+
+def revisions(profile):
+    output = transport(profile, ["/usr/bin/git", "--no-pager", "--no-optional-locks", "log",
+                                 "--no-show-signature", "--all", "-32", "--format=%H"])
+    return [pin(line) for line in output.splitlines()]
+
+
+def invoke(profile, action, **params):
+    request = dict(action=action, remote=bool(profile["server"]), protocol=PROTOCOL,
+                   pin=pin(profile["pin"]), **params)
+    # Check *before* launching the candidate interpreter. The host repeats both guards.
+    script = """set -e
+test "$(/usr/bin/git rev-parse --verify HEAD)" = "$1" || {
+    echo "Checkout changed. Discover and approve its revision again." >&2; exit 1; }
+changes=$(/usr/bin/git -c core.fsmonitor=false status --porcelain --untracked-files=normal)
+test -z "$changes" || { echo "Dirty checkout. Preserve local changes and use a clean checkout." >&2; exit 1; }
+test -x .venv/bin/python || { echo "Missing server environment. Run setup-workbench.sh first." >&2; exit 1; }
+exec .venv/bin/python -m tools.dev_host"""
+    response = transport(profile, ["/bin/sh", "-c", script, "studio", request["pin"]], request,
+                         timeout=1800 if action == "stage" else 90)
+    return json.loads(response)
+
+
+def profile_path(key):
+    file = PROFILES/(name(key)+".json")
+    if PROFILES.is_symlink() or file.is_symlink():
+        raise ValueError("Redirected profile path")
+    return file
+
+
+def read_profile(key):
+    return json.loads(profile_path(key).read_text(encoding="utf-8"))
 
 
 def save(file, profile, create=False):
@@ -57,27 +103,53 @@ def save(file, profile, create=False):
         os.replace(out.name, file)
 
 
+def client_version():
+    return pin(subprocess.check_output(["git", "-C", str(ROOT), "rev-parse", "HEAD"], text=True,
+                                       creationflags=HIDDEN, stderr=subprocess.DEVNULL).strip())
+
+
 def check(profile, action="check"):
     data = invoke(profile, action)
-    if (data["protocol"], data["schema"], data["pin"]) != (PROTOCOL, 1, profile["pin"]):
-        raise RuntimeError("Incompatible server protocol, schema or commit")
-    node = subprocess.check_output(["node", "--version"], text=True).strip()
-    if not re.fullmatch(r"v22\.(?:1[89]|[2-9]\d)\.\d+", node):
-        raise RuntimeError("Use Node 22.18+ in the Node 22 line")
-    subprocess.run(["node", "-e", "require.resolve('playwright')"], cwd=ROOT/"web", check=True)
-    client = subprocess.check_output(["git", "-C", str(ROOT), "rev-parse", "HEAD"], text=True).strip()
-    return dict(**data, client=client, client_protocol=PROTOCOL, node=node)
+    if ((data["protocol"], data["schema"], data["pin"]) != (PROTOCOL, 1, profile["pin"])
+            or "project-manager-1" not in data.get("features", [])):
+        raise RuntimeError("Incompatible server. Use a prepared Project Manager checkout with schema 1.")
+    executable, node = find_node()
+    script = """const {chromium} = require('playwright')
+        if(!require('fs').existsSync(chromium.executablePath())) process.exit(2)"""
+    deps = subprocess.run([executable, "-e", script], cwd=ROOT/"web", capture_output=True,
+                          creationflags=HIDDEN, timeout=15)
+    if deps.returncode:
+        raise RuntimeError("Install client dependencies with npm --prefix web ci --ignore-scripts, "
+                           "then node web/node_modules/playwright/cli.js install chromium")
+    return dict(**data, client=client_version(), client_protocol=PROTOCOL, node=node,
+                executable=executable, browser="Chromium installed")
+
+
+def launch(profile, row, managed=False):
+    executable, _ = find_node()
+    env = dict(os.environ, PATH=str(Path(executable).parent)+os.pathsep+os.environ.get("PATH", ""))
+    env.pop("STUDIO_MANAGER_TITLE", None)
+    if managed:
+        env["STUDIO_MANAGER_TITLE"] = row["title"]
+    command = ([executable, "web/remote.mjs", profile["server"], profile["checkout"]] if profile["server"]
+               else ["bash", str(Path(profile["checkout"])/"review-studio.sh")])
+    run = subprocess.run([*command, row["path"]], cwd=ROOT, env=env, creationflags=HIDDEN,
+                         encoding="utf-8", errors="replace", capture_output=managed, check=True)
+    if managed:
+        for line in (run.stdout or "").splitlines():
+            if re.fullmatch(r"studio-manager (new|open|save|saveAs|rename|projects)", line):
+                return line.split()[1]
 
 
 def perform(args):
-    file = PROFILES/(name(args.profile)+".json")
+    file = profile_path(args.profile)
     action = args.action
     if action == "profile":
         profile = dict(server=args.server, checkout=args.checkout, pin=pin(args.pin))
         result = check(profile)
         save(file, profile, True)
         return result
-    profile = json.loads(file.read_text())
+    profile = read_profile(args.profile)
     if action == "check":
         return check(profile)
     if action == "stage":
@@ -102,65 +174,18 @@ def perform(args):
     if action in ("new", "example", "open"):
         info = check(profile)
         print(json.dumps(info), flush=True)
-    result = invoke(profile, action, project=name(args.project), copy=args.copy)
+    result = invoke(profile, action, project=name(args.project) if args.project else "", copy=args.copy)
     if action in ("new", "example", "open") and not args.no_open:
-        command = (["node", "web/remote.mjs", profile["server"], profile["checkout"]] if profile["server"]
-                   else ["bash", str(Path(profile["checkout"])/"review-studio.sh")])
-        subprocess.run([*command, result["path"]], cwd=ROOT, check=True)
+        launch(profile, result)
     return result
 
 
 def manager():
-    import tkinter as tk
-    from tkinter import ttk
-    win = tk.Tk()
-    win.title("Studio · Development connections")
-    frame = ttk.Frame(win, padding=14)
-    frame.pack(fill="both", expand=True)
-    fields = {}
-    for i, key in enumerate(("Profile", "Server", "Checkout", "Pin", "Project", "Copy")):
-        ttk.Label(frame, text=dict(Server="SSH alias (empty for local)", Pin="Full candidate SHA",
-                                  Copy="Independent copy name").get(key, key)).grid(row=i, column=0, sticky="w")
-        fields[key] = ttk.Combobox(frame, width=55)
-        fields[key].grid(row=i, column=1, columnspan=3, sticky="ew", pady=3)
-    fields["Checkout"].set(str(ROOT))
-    output = tk.Text(frame, width=78, height=14, wrap="word")
-    output.grid(row=10, column=0, columnspan=4, sticky="nsew", pady=10)
-    buttons = []
-    def refresh():
-        fields["Profile"]["values"] = sorted(p.stem for p in PROFILES.glob("*.json"))
-    def start(action):
-        output.delete("1.0", "end")
-        output.insert("end", action+"…\n")
-        args = [sys.executable, str(Path(__file__).resolve()), action, fields["Profile"].get()]
-        for key, entry in fields.items():
-            if key != "Profile" and entry.get():
-                args.extend(["--"+key.lower(), entry.get()])
-        stream = tempfile.TemporaryFile("w+b")
-        proc = subprocess.Popen(args, stdout=stream, stderr=subprocess.STDOUT)
-        for b in buttons:
-            b.configure(state="disabled")
-        def poll():
-            if proc.poll() is None:
-                win.after(350, poll)
-                return
-            stream.seek(0)
-            log = stream.read().decode(errors="replace")
-            stream.close()
-            output.insert("end", log[-5000:])
-            for b in buttons:
-                b.configure(state="normal")
-            refresh()
-            if not proc.returncode and action == "projects":
-                fields["Project"]["values"] = [p["name"] for p in json.loads(log)]
-        poll()
-    refresh()
-    for i, action in enumerate(ACTIONS):
-        label = dict(profile="Add profile", projects="List projects", new="New blank", open="Open / reconnect")
-        button = ttk.Button(frame, text=label.get(action, action.title()), command=lambda a=action:start(a))
-        button.grid(row=7+i//4, column=i%4, sticky="ew", pady=2)
-        buttons.append(button)
-    win.mainloop()
+    if __package__:
+        from .dev_manager import Manager
+    else:
+        from dev_manager import Manager
+    Manager(sys.modules[__name__]).run()
 
 
 ACTIONS = ("profile", "check", "projects", "open", "new", "example", "copy", "stage", "activate", "rollback")
