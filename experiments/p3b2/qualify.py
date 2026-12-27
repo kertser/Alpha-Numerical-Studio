@@ -115,7 +115,7 @@ def reference(a, width):
     return digest(normalized(deck))
 
 
-def coupled(a):
+def coupled_points(a):
     pinned = json.loads((Path(__file__).parents[1]/"p2/evidence/hardening-sweep.json").read_text())["series"]
     a.shape = busbar(a)
     compare(a, a.shape)
@@ -149,6 +149,11 @@ def coupled(a):
             assert original["historical"] and original["result"]["values"] == rows[0]["values"]
         (a.s.root/f"{width}.json").write_text(json.dumps(row, indent=2)+"\n")
         rows.append(row)
+        yield row
+
+
+def coupled(a):
+    rows = list(coupled_points(a))
     first = rows[0]["values"]
     assert len(rows) == 6 and first["maximum"] > 300 and first["maximum"]-first["minimum"] < 10
     assert all(r["stats"]["elements"] and len(r["observed"]) >= 2 for r in rows)
