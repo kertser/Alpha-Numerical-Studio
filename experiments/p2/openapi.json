@@ -59,6 +59,17 @@
             "title": "Build",
             "type": "string"
           },
+          "custom": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MaterialOrigin"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
           "fields": {
             "default": {},
             "patternProperties": {
@@ -2061,6 +2072,19 @@
       "Definition": {
         "additionalProperties": false,
         "properties": {
+          "argument": {
+            "default": "x",
+            "pattern": "^[A-Za-z][A-Za-z0-9_]{0,31}$",
+            "title": "Argument",
+            "type": "string"
+          },
+          "argument_unit": {
+            "default": "",
+            "maxLength": 32,
+            "pattern": "^[A-Za-z0-9\u00b5\u00b0*/() ^-]*$",
+            "title": "Argument Unit",
+            "type": "string"
+          },
           "expression": {
             "default": "",
             "maxLength": 160,
@@ -2097,6 +2121,13 @@
           "op": {
             "const": "define",
             "title": "Op",
+            "type": "string"
+          },
+          "output_unit": {
+            "default": "",
+            "maxLength": 32,
+            "pattern": "^[A-Za-z0-9\u00b5\u00b0*/() ^-]*$",
+            "title": "Output Unit",
             "type": "string"
           },
           "table": {
@@ -2823,6 +2854,51 @@
           "hash"
         ],
         "title": "Lineage",
+        "type": "object"
+      },
+      "MaterialOrigin": {
+        "additionalProperties": false,
+        "description": "Descriptive user-supplied attribution. Never used to look up or trust values.",
+        "properties": {
+          "acknowledged": {
+            "title": "Acknowledged",
+            "type": "boolean"
+          },
+          "citation": {
+            "maxLength": 480,
+            "minLength": 1,
+            "pattern": "^[^\\x00-\\x1f]+$",
+            "title": "Citation",
+            "type": "string"
+          },
+          "conditions": {
+            "maxLength": 200,
+            "pattern": "^[^\\x00-\\x1f]*$",
+            "title": "Conditions",
+            "type": "string"
+          },
+          "grade": {
+            "maxLength": 120,
+            "pattern": "^[^\\x00-\\x1f]*$",
+            "title": "Grade",
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 80,
+            "minLength": 1,
+            "pattern": "^[^\\x00-\\x1f/\\\\]+$",
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "grade",
+          "citation",
+          "conditions",
+          "acknowledged"
+        ],
+        "title": "MaterialOrigin",
         "type": "object"
       },
       "MeshAsset": {

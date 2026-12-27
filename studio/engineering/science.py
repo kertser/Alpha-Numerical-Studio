@@ -344,6 +344,23 @@ def evaluate(model):
     return facts
 
 
+def bind_constants(model, facts):
+    """Resolve approved constant calls on the private worker model, after identity verification."""
+    names = {f["name"] for f in facts.values() if f.get("kind") in ("func.analytic", "func.interp")}
+    if not names:
+        return
+    for n in model.component.walk():
+        if n.kind == "variables":
+            row = n.get("table")[0]
+            if names.intersection(re.findall(r"\b(\w+)\s*\(", row["expr"])):
+                row["expr"] = format(facts[n.tag]["si"], ".17g")
+        elif n.meta.get("configured") and not kind_of(n).endswith("size"):
+            for key, expr in expressions(n).items():
+                if names.intersection(re.findall(r"\b(\w+)\s*\(", expr)):
+                    dest = n.props["values"] if n.kind == "material" else n.props
+                    dest[key] = format(facts[n.tag][key]["si"], ".17g")
+
+
 def mesh_key(state, model):
     scope = current(state, model)
     mesh = model.component.child("mesh")

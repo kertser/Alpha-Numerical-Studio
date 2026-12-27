@@ -211,6 +211,11 @@ export type Kind1 = "ht" | "ec" | "mp.jh" | "stationary";
 export type Op28 = "interface";
 export type Algorithm = ("1" | "4" | "10") | null;
 export type Build3 = string;
+export type Acknowledged = boolean;
+export type Citation = string;
+export type Conditions = string;
+export type Grade = string;
+export type Name3 = string;
 export type Kind2 =
   | "material"
   | "ht.temperature"
@@ -232,11 +237,14 @@ export type Op29 = "assign";
 export type TargetLevel = ("domain" | "boundary" | "edge" | "point") | null;
 export type Node10 = string;
 export type Op30 = "remove-input";
+export type Argument = string;
+export type ArgumentUnit = string;
 export type Expression1 = string;
 export type Kind3 = "variables" | "func.analytic" | "func.interp";
-export type Name3 = string;
+export type Name4 = string;
 export type Node11 = string | null;
 export type Op31 = "define";
+export type OutputUnit = string;
 export type X = string;
 export type Y = string;
 /**
@@ -450,7 +458,7 @@ export type Uses = string[];
 export type Nodes1 = CadNode[];
 export type Descr1 = string;
 export type Expr1 = string;
-export type Name4 = string;
+export type Name5 = string;
 export type Si = number;
 export type Symbols = string[];
 export type Unit2 = string;
@@ -531,7 +539,7 @@ export type Frame2 = number;
 export type Hash1 = string;
 export type Layout = string;
 export type Mesh2 = string;
-export type Name5 = string;
+export type Name6 = string;
 export type Native = string;
 export type Regions = number[];
 export type Study5 = string;
@@ -771,6 +779,7 @@ export interface Interface {
 export interface Assignment {
   algorithm?: Algorithm;
   build: Build3;
+  custom?: MaterialOrigin | null;
   fields?: Fields2;
   kind: Kind2;
   library?: Library;
@@ -779,6 +788,16 @@ export interface Assignment {
   numbers?: Numbers1;
   op: Op29;
   target_level?: TargetLevel;
+}
+/**
+ * Descriptive user-supplied attribution. Never used to look up or trust values.
+ */
+export interface MaterialOrigin {
+  acknowledged: Acknowledged;
+  citation: Citation;
+  conditions: Conditions;
+  grade: Grade;
+  name: Name3;
 }
 export interface Fields2 {
   /**
@@ -792,11 +811,14 @@ export interface RemoveInput {
   op: Op30;
 }
 export interface Definition {
+  argument?: Argument;
+  argument_unit?: ArgumentUnit;
   expression?: Expression1;
   kind: Kind3;
-  name: Name3;
+  name: Name4;
   node?: Node11;
   op: Op31;
+  output_unit?: OutputUnit;
   table?: Table;
 }
 export interface Sample {
@@ -966,7 +988,7 @@ export interface Evidence {
   block: ReportBlock;
   checks: Checks;
   claim: Claim;
-  conditions: Conditions;
+  conditions: Conditions1;
   convergence: Convergence;
   criteria: Criteria;
   diagnostics: Diagnostics;
@@ -1049,7 +1071,7 @@ export interface Claim {
   scope: Scope;
   supported: Supported;
 }
-export interface Conditions {
+export interface Conditions1 {
   [k: string]: unknown;
 }
 export interface Criteria {
@@ -1126,7 +1148,7 @@ export interface CadSource {
 export interface CadParameter {
   descr?: Descr1;
   expr: Expr1;
-  name: Name4;
+  name: Name5;
   si: Si;
   symbols: Symbols;
   unit: Unit2;
@@ -1267,7 +1289,7 @@ export interface NativeField {
   hash: Hash1;
   layout: Layout;
   mesh: Mesh2;
-  name: Name5;
+  name: Name6;
   native: Native;
   regions: Regions;
   study: Study5;

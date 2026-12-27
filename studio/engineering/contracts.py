@@ -341,6 +341,9 @@ class Definition(Record):
     kind: Literal["variables", "func.analytic", "func.interp"]
     name: Annotated[str, Field(pattern=r"^[A-Za-z][A-Za-z0-9_]{0,31}$")]
     expression: Expression = ""
+    argument: Annotated[str, Field(pattern=r"^[A-Za-z][A-Za-z0-9_]{0,31}$")] = "x"
+    argument_unit: Annotated[str, Field(max_length=32, pattern=r"^[A-Za-z0-9µ°*/() ^-]*$")] = ""
+    output_unit: Annotated[str, Field(max_length=32, pattern=r"^[A-Za-z0-9µ°*/() ^-]*$")] = ""
     table: Annotated[list[Sample], Field(max_length=64)] = []
     node: Id | None = None
 
