@@ -1,0 +1,14 @@
+{
+  "reopened": {
+    "revision": 4,
+    "bytes": 5345649,
+    "sha256": "117581823dbebe4ece16107528958d6fa798107e5ce363bff1e39d3bfa3cd066",
+    "topology": "a5313e1243c77968fd434616f71fad174e9c48f124da92eb5d717fac925527ee"
+  },
+  "independent_copy": {
+    "revision": 1,
+    "bytes": 5345649,
+    "sha256": "117581823dbebe4ece16107528958d6fa798107e5ce363bff1e39d3bfa3cd066",
+    "topology": "a5313e1243c77968fd434616f71fad174e9c48f124da92eb5d717fac925527ee"
+  }
+}
