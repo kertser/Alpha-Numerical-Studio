@@ -261,7 +261,7 @@ def manage(request):
                 else:
                     label = title(request.get("title", row["title"]), row["project"])
                     set_label(path, row, title=label, draft=False)
-        elif op in ("copy", "export"):
+        elif op in ("copy", "export", "convert"):
             require(not row["active"], "active-job")
             with Service(path) as source:
                 locked = selection(summary(path), request)
@@ -279,7 +279,10 @@ def manage(request):
                 target = path.parent/copy if copy else fresh("Copy")
                 require(not target.is_symlink() and not target.exists(), "project-exists")
                 label = title(request.get("title", target.name))
-                with source.fork(target, row["revision"]) as child:
+                if op == "convert":
+                    require(request.get("confirm") == row["project"] and "base" in request, "confirmation-required")
+                create = source.editable_copy if op == "convert" else source.fork
+                with create(target, row["revision"]) as child:
                     set_label(target, dict(project=child.project), title=label)
                 path = target
         else:

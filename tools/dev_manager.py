@@ -516,6 +516,8 @@ class Manager:
         self.button(row, "Restore", lambda: self.batch("restore"),
                     lambda: self.selected() and self.scope.get() == "Trash", right=True)
         row = bar(self.body, pady=(6, 0))
+        self.button(row, "Editable copy…", self.convert_tutorial,
+                    lambda: writable() and self.current["model"] == "Busbar tutorial")
         self.button(row, "Toggle favorite", self.favorite, lambda: self.current and not self.current["trash"])
         self.button(row, "Empty Trash", lambda: self.batch("purge", True),
                     lambda: self.scope.get() == "Trash" and any(r["trash"] for r in self.rows), right=True)
@@ -679,6 +681,13 @@ class Manager:
                 self.refresh(row)
             return
         self.change(action, row, continuation=continuation, title=value)
+
+    def convert_tutorial(self):
+        row = self.current
+        if messagebox.askyesno("Independent scientific project", "Copy the native geometry, parameters and physics "
+                "into the general workbench? Rebuild with F8 and review all material and boundary assignments "
+                "before solving. Accepted results and history remain in the original.", default="no"):
+            self.change("convert", row, confirm=row["project"])
 
     def selected(self):
         ids = set(self.tree.selection())

@@ -47,6 +47,56 @@ class Service(Workspace):
             event(db, "exported", "owner", revision=head, checksum=checksum)
             return checksum
 
+    def editable_copy(self, path, base):
+        """Explicit owner-only Busbar conversion. No history, results or inferred assignments."""
+        import tempfile
+        from pathlib import Path
+        from types import SimpleNamespace
+        from . import science
+
+        with self.tx(False) as db:
+            head, state = load(db)
+            require(base == head and not state.get("capability"), "tutorial-only")
+            require(not any(row[0] in jobs.ACTIVE for row in db.execute("SELECT status FROM jobs")), "busy")
+            origin = dict(project=self.project, revision=head, hash=digest(state))
+            model = domain.model_at(state)
+            modeling.validate(model, db)
+        science.supported(model)
+        for node in model.component.walk():
+            if node.kind == "material":
+                library = node.get("libname")
+                values = node.get("values")
+                require(library in science.LIBRARY, "unrecognized-material")
+                node.meta["material_snapshot"] = dict(values)
+                node.meta["source"] = dict(library=library, digest=digest(values), overrides=[])
+            if node.kind in (*science.BOUNDARY, "material"):
+                # Legacy all-domain overrides and exterior complements are not
+                # equivalent to explicit disjoint, reviewed native memberships.
+                node.meta["review"] = node.selection.to_dict()
+                node.selection.all = False
+                node.selection.entities = []
+                node.selection.sig = {}
+            if node.kind in science.PROPS and node.kind not in science.INITIAL:
+                node.meta["configured"] = True
+        science.evaluate(model)
+        state.update(capability="cad-v1", selections={}, supports={}, model=model.to_dict())
+        # Face workplanes and sketch corners need the same validated prefix
+        # evidence as manual creation. Fail closed before creating the copy.
+        with tempfile.TemporaryDirectory() as scratch, Service(Path(scratch) / "review", state, origin) as review:
+            ids = state["ids"]
+            for node in model.component.walk():
+                if node.kind not in modeling.CORNERS and not (
+                        node.kind == "geom.workplane" and node.get("ptype") == "face"):
+                    continue
+                index = node.parent.children.index(node)
+                require(index > 0, "missing-input")
+                previous = node.parent.children[index-1]
+                scene = review.execute(dict(version=1, project=review.project, op="construct",
+                                            base=1, attempt=uid(), target=ids[previous.tag]))
+                modeling.bind(state, model, node, SimpleNamespace(support=scene["build"]),
+                              lambda stamp: review.cad.lookup(stamp, 1))
+        return Service(path, state, origin)
+
     def fork(self, path, base):
         with self.tx() as db:
             head, state = load(db)

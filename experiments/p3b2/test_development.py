@@ -263,3 +263,18 @@ def test_protected_purge(repository, monkeypatch, tmp_path):
         host.execute(second)
     assert not other.exists() and not host.inventory()
     assert list(other.parent.glob(".purging-*/project.sqlite"))
+
+
+def test_editable_tutorial_copy(tmp_path):
+    from experiments.p3b2.test_science import Author
+    with Service.create(tmp_path/"accepted") as source:
+        before = source.inspect(source.root)
+        with source.editable_copy(tmp_path/"copy", 1) as child:
+            assert child.lineage["project"] == source.project != child.project
+            a = Author(child)
+            a.prepare()
+            info = a.science()
+            assert info["ready"] and not info["runs"]
+            assert len([r for r in info["rows"] if r["review"]]) == 5
+            assert any("Reassign" in issue for issue in info["diagnostics"])
+        assert before == source.inspect(source.root)
