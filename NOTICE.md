@@ -47,3 +47,16 @@ Each reference card identifies the original publication. See tools/import_optica
 
 The [generator](tools/import_engineering.py) records source pins and transformations.
 The [inventory](experiments/p3b2/workflow/engineering.json) reports property coverage by source.
+
+## FreeCAD Standard material data
+
+The separate data file `studio/engineering/grades.json` is an adaptation of
+[FreeCAD Standard materials](https://github.com/FreeCAD/FreeCAD/tree/main/src/Mod/Material/Resources/Materials/Standard)
+from Git tree `a753246dfd070aa72a21c32cccf16f83d85fb105`, distributed under
+[LGPL-2.0-or-later](studio/engineering/LGPL-2.txt). Each row identifies its author,
+source file and Git blob. Credit to M. Münch, Joe Da Silva and FreeCAD contributors.
+Copper series values credit the [Copper Development Association](https://copper.org/publications/pub_list/pdf/144-8-mechanical.pdf).
+The AlZn4,5Mg1F35 card lists no author. The December 2026 adaptation selects
+constant properties, converts to SI, records grade identifiers and groups cards.
+It carries no warranty. The editable data and [conversion script](experiments/p3c/grades.py)
+are supplied separately from the application code. No inherited properties were filled.

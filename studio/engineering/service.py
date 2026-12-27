@@ -170,6 +170,10 @@ class Service(Workspace):
         if isinstance(cmd, (contracts.Construct, contracts.CancelBuild, contracts.BuildActivity)):
             require(principal == "owner" and cmd.project == self.project, "forbidden")
             return self.cad.run(self, cmd)
+        if isinstance(cmd, (contracts.PersonalLibrary, contracts.SaveMaterials)):
+            from .personal import library
+            require(principal == "owner" and cmd.project == self.project, "forbidden")
+            return library(cmd)
         launch = None
         with ExitStack() as stack:
             with self.tx() as db:
@@ -259,6 +263,7 @@ class Service(Workspace):
         if op in ("run", "evidence", "evaluate"):
             result = jobs.read(db, cmd.run, head, op)
             if op == "evaluate":
+                require(result.get("values") and result["source"]["quantity"] == evidence.FIELD, "unsupported-quantity")
                 require(cmd.artifact == result["source"]["artifact"], "artifact-mismatch")
                 return dict(source=result["source"], method=cmd.method, value=result["values"][cmd.method],
                             unit="K", convergence=result["convergence"], verification=result["verification"])

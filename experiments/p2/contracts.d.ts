@@ -43,7 +43,9 @@ export type Command =
   | SampleFunction
   | MeshAsset
   | Compute
-  | DisplayValue;
+  | DisplayValue
+  | PersonalLibrary
+  | SaveMaterials;
 export type Op = "revision";
 export type Project = string;
 export type Revision = number;
@@ -157,7 +159,8 @@ export type Change =
   | RemoveInput
   | Definition
   | Wizard
-  | ConfigureSolver;
+  | ConfigureSolver
+  | ConfigureTrace;
 export type Op16 = "parameters";
 export type Descr = string;
 export type Expr = string;
@@ -207,7 +210,7 @@ export type Name2 = string;
 export type Op26 = "forget";
 export type Build2 = string;
 export type Op27 = "prepare";
-export type Kind1 = "ht" | "ec" | "mp.jh" | "stationary";
+export type Kind1 = "ht" | "ec" | "mp.jh" | "stationary" | "spf" | "solid";
 export type Op28 = "interface";
 export type Algorithm = ("1" | "4" | "10") | null;
 export type Build3 = string;
@@ -225,7 +228,11 @@ export type Kind2 =
   | "ht.init"
   | "ec.init"
   | "mesh.size"
-  | "local.size";
+  | "local.size"
+  | "spf.inlet"
+  | "spf.outlet"
+  | "solid.fixed"
+  | "solid.bload";
 export type Library = string | null;
 export type Named = string | null;
 export type Node9 = string | null;
@@ -255,7 +262,7 @@ export type Build4 = string;
 export type Op32 = "wizard";
 export type Physics = "heat" | "joule";
 export type Stationary = boolean;
-export type Interface1 = "ht" | "ec";
+export type Interface1 = "ht" | "ec" | "spf" | "solid";
 export type Iterations = number;
 export type Limit = number;
 export type Linear = "auto" | "direct" | "iterative";
@@ -264,7 +271,13 @@ export type Nonlinear = number;
 export type Op33 = "configure-solver";
 export type Study1 = string;
 export type Tolerance = number;
-export type Op34 = "model-preview";
+export type Op34 = "configure-trace";
+export type Duration = number;
+export type Step = number;
+export type X1 = number;
+export type Y1 = number;
+export type Z = number;
+export type Op35 = "model-preview";
 export type Project14 = string;
 export type Version13 = 1;
 export type Base8 = number;
@@ -286,38 +299,39 @@ export type Change1 =
   | RemoveInput
   | Definition
   | Wizard
-  | ConfigureSolver;
+  | ConfigureSolver
+  | ConfigureTrace;
 export type Key5 = string;
-export type Op35 = "model-commit";
+export type Op36 = "model-commit";
 export type Plan2 = string;
 export type Project15 = string;
 export type Version14 = 1;
 export type Base9 = number;
 export type Kind4 = string | null;
 export type Node12 = string;
-export type Op36 = "library";
+export type Op37 = "library";
 export type Project16 = string;
 export type Version15 = 1;
 export type Base10 = number;
 export type Kind5 = string | null;
 export type Node13 = string;
-export type Op37 = "cad-evaluate";
+export type Op38 = "cad-evaluate";
 export type Project17 = string;
 export type Rows1 = Parameter[] | null;
 export type Version16 = 1;
 export type Attempt = string;
 export type Base11 = number;
-export type Op38 = "construct";
+export type Op39 = "construct";
 export type Project18 = string;
 export type Target = string;
 export type Version17 = 1;
 export type Attempt1 = string;
-export type Op39 = "cancel-build";
+export type Op40 = "cancel-build";
 export type Project19 = string;
 export type Version18 = 1;
 export type Attempt2 = string;
 export type Base12 = number;
-export type Op40 = "build-activity";
+export type Op41 = "build-activity";
 export type Project20 = string;
 export type Version19 = 1;
 export type Base13 = number;
@@ -326,56 +340,72 @@ export type Chunk = string;
 export type Final = boolean;
 export type Format = "step" | "stp" | "iges" | "igs" | "brep";
 export type Offset = number;
-export type Op41 = "upload";
+export type Op42 = "upload";
 export type Project21 = string;
 export type Version20 = 1;
 export type Base14 = number;
-export type Op42 = "science";
+export type Op43 = "science";
 export type Project22 = string;
 export type Version21 = 1;
 export type Base15 = number;
 export type Count = number;
 export type End = string;
 export type Node14 = string;
-export type Op43 = "sample";
+export type Op44 = "sample";
 export type Project23 = string;
 export type Start = string;
 export type Version22 = 1;
 export type Base16 = number;
 export type Component2 = string;
 export type Key6 = string;
-export type Op44 = "generate-mesh";
+export type Op45 = "generate-mesh";
 export type Project24 = string;
 export type Version23 = 1;
 export type Base17 = number;
 export type Key7 = string;
 export type Mesh = string;
-export type Op45 = "compute";
+export type Op46 = "compute";
 export type Project25 = string;
 export type Study2 = string;
 export type Version24 = 1;
 export type Base18 = number;
 export type Expression2 = string;
-export type Op46 = "display-value";
+export type Op47 = "display-value";
 export type Project26 = string;
 export type SourceUnit = string;
 export type TargetUnit = string;
 export type Version25 = 1;
-export type Artifact2 = string;
+export type Op48 = "personal-materials";
 export type Project27 = string;
-export type Run3 = string;
+export type Revision2 = number | null;
 export type Version26 = 1;
+export type Citation1 = string;
+export type Conditions1 = string;
+export type Grade1 = string;
+export type Name5 = string;
+/**
+ * @maxItems 500
+ */
+export type Cards = PersonalCard[];
+export type Op49 = "save-materials";
+export type Previous = number;
+export type Project28 = string;
+export type Version27 = 1;
+export type Artifact2 = string;
+export type Project29 = string;
+export type Run3 = string;
+export type Version28 = 1;
 export type Kind6 = string;
 export type Producer = "owner" | "worker" | "agent";
-export type Project28 = string;
+export type Project30 = string;
 export type Seq = number;
 export type Time = number;
-export type Version27 = 1;
+export type Version29 = 1;
 export type Caption = string;
 export type Interpolation = "none";
 export type Scale = "linear";
 export type Series = ("volume_mean" | "nodal_mean" | "maximum" | "minimum")[];
-export type X1 = "width_mm";
+export type X2 = "width_mm";
 export type Maximum = number;
 export type Minimum = number;
 export type NodalMean = number;
@@ -385,13 +415,13 @@ export type Data1 = Values[];
 export type Id = string;
 export type Linked = true;
 export type Origin = "simulation";
-export type Revision2 = number;
+export type Revision3 = number;
 export type Artifact3 = string;
 export type Attempt3 = string;
 export type FieldHash = string;
 export type InputHash = string;
 export type MeshHash = string;
-export type Project29 = string;
+export type Project31 = string;
 export type Association1 = "point";
 export type Components = 1;
 export type Configuration = "undeformed";
@@ -399,10 +429,10 @@ export type Dtype = "float64";
 export type Field2 = "T";
 export type Frame1 = 0;
 export type Selection = "all domains";
-export type Step = 0;
+export type Step1 = 0;
 export type Study3 = "stationary";
 export type Unit = "K";
-export type Revision3 = number;
+export type Revision4 = number;
 export type Run4 = string;
 export type Study4 = string;
 export type Status = "draft";
@@ -423,8 +453,8 @@ export type Verification = "pass" | "fail" | "inconclusive";
 export type Capability = "cad-v1";
 export type Historical = boolean | null;
 export type Hash = string;
-export type Project30 = string;
-export type Revision4 = number;
+export type Project32 = string;
+export type Revision5 = number;
 export type ModelHash = string;
 export type Component3 = string | null;
 export type Construction = string | null;
@@ -447,8 +477,8 @@ export type Level2 = "object" | "domain" | "boundary" | "edge" | "point";
 export type Prefix = string;
 export type Build5 = string;
 export type Component4 = string;
-export type Project31 = string;
-export type Revision5 = number;
+export type Project33 = string;
+export type Revision6 = number;
 export type Target1 = string;
 export type Topology1 = string;
 export type Tag = string;
@@ -458,13 +488,13 @@ export type Uses = string[];
 export type Nodes1 = CadNode[];
 export type Descr1 = string;
 export type Expr1 = string;
-export type Name5 = string;
+export type Name6 = string;
 export type Si = number;
 export type Symbols = string[];
 export type Unit2 = string;
 export type Parameters1 = CadParameter[];
-export type Project32 = string;
-export type Revision6 = number;
+export type Project34 = string;
+export type Revision7 = number;
 export type Entities1 = CadEntity[];
 export type Level3 = "object" | "domain" | "boundary" | "edge" | "point";
 export type Build6 = string;
@@ -483,7 +513,7 @@ export type Imports = CadImport[];
 export type Kernel = string;
 export type Local = boolean;
 export type Number2 = number | null;
-export type Previous = number;
+export type Previous1 = number;
 export type Status1 = "lost-selection" | "ambiguous-selection" | "unchanged" | "remapped";
 export type Messages1 = string[];
 export type Centroid = number[];
@@ -493,8 +523,8 @@ export type Level4 = "object" | "domain" | "boundary" | "edge" | "point";
 export type Numbers2 = number[];
 export type Packet = string;
 export type Prefix1 = string;
-export type Project33 = string;
-export type Revision7 = number;
+export type Project35 = string;
+export type Revision8 = number;
 export type Scale1 = number;
 export type Target2 = string;
 export type Topology2 = string;
@@ -515,16 +545,16 @@ export type Kind8 = string;
 export type Title = string;
 export type Kinds = CadKind[];
 export type Node17 = string;
-export type Revision8 = number;
+export type Revision9 = number;
 export type Unit6 = string;
 export type Value1 = number;
-export type Revision9 = number;
+export type Revision10 = number;
 export type Attempt4 = string;
 export type Node18 = string | null;
-export type Revision10 = number;
+export type Revision11 = number;
 export type Stage = "starting" | "feature" | "import" | "topology" | "tessellation" | "validation" | "encoding";
 export type Alias = string;
-export type Association2 = "point" | "cell" | "face" | "integration-point" | "particle";
+export type Association2 = "point" | "cell" | "face" | "integration-point" | "particle" | "quadrature" | "global";
 export type FrequencyHz = number | null;
 export type Mode1 = number | null;
 export type Phase = string | null;
@@ -539,13 +569,13 @@ export type Frame2 = number;
 export type Hash1 = string;
 export type Layout = string;
 export type Mesh2 = string;
-export type Name6 = string;
+export type Name7 = string;
 export type Native = string;
 export type Regions = number[];
 export type Study5 = string;
 export type TransferFrom = string | null;
 export type Unit7 = string;
-export type Version28 = 1;
+export type Version30 = 1;
 export type Component7 = string;
 export type Edges = string | null;
 export type Elements = number;
@@ -562,7 +592,7 @@ export type PreviousMesh = string | null;
 export type Regions1 = number[];
 export type TimeS1 = number | null;
 export type Unit8 = string;
-export type Version29 = 1;
+export type Version31 = 1;
 
 export interface History {
   op: Op;
@@ -688,7 +718,7 @@ export interface Events {
 export interface ModelPreview {
   base: Base7;
   change: Change;
-  op: Op34;
+  op: Op35;
   project: Project14;
   version: Version13;
 }
@@ -842,11 +872,22 @@ export interface ConfigureSolver {
   study: Study1;
   tolerance?: Tolerance;
 }
+export interface ConfigureTrace {
+  op: Op34;
+  release: ParticleRelease | null;
+}
+export interface ParticleRelease {
+  duration: Duration;
+  step: Step;
+  x: X1;
+  y: Y1;
+  z: Z;
+}
 export interface ModelCommit {
   base: Base8;
   change: Change1;
   key: Key5;
-  op: Op35;
+  op: Op36;
   plan: Plan2;
   project: Project15;
   version: Version14;
@@ -856,7 +897,7 @@ export interface Library1 {
   choices?: Choices;
   kind?: Kind4;
   node: Node12;
-  op: Op36;
+  op: Op37;
   project: Project16;
   version: Version15;
 }
@@ -873,7 +914,7 @@ export interface CadEvaluate {
   expressions?: Expressions;
   kind?: Kind5;
   node: Node13;
-  op: Op37;
+  op: Op38;
   project: Project17;
   rows?: Rows1;
   version: Version16;
@@ -895,21 +936,21 @@ export interface Expressions {
 export interface Construct {
   attempt: Attempt;
   base: Base11;
-  op: Op38;
+  op: Op39;
   project: Project18;
   target: Target;
   version: Version17;
 }
 export interface CancelBuild {
   attempt: Attempt1;
-  op: Op39;
+  op: Op40;
   project: Project19;
   version: Version18;
 }
 export interface BuildActivity {
   attempt: Attempt2;
   base: Base12;
-  op: Op40;
+  op: Op41;
   project: Project20;
   version: Version19;
 }
@@ -920,13 +961,13 @@ export interface Upload {
   final: Final;
   format: Format;
   offset: Offset;
-  op: Op41;
+  op: Op42;
   project: Project21;
   version: Version20;
 }
 export interface Science {
   base: Base14;
-  op: Op42;
+  op: Op43;
   project: Project22;
   version: Version21;
 }
@@ -935,7 +976,7 @@ export interface SampleFunction {
   count: Count;
   end: End;
   node: Node14;
-  op: Op43;
+  op: Op44;
   project: Project23;
   start: Start;
   version: Version22;
@@ -944,7 +985,7 @@ export interface MeshAsset {
   base: Base16;
   component: Component2;
   key: Key6;
-  op: Op44;
+  op: Op45;
   project: Project24;
   version: Version23;
 }
@@ -952,7 +993,7 @@ export interface Compute {
   base: Base17;
   key: Key7;
   mesh: Mesh;
-  op: Op45;
+  op: Op46;
   project: Project25;
   study: Study2;
   version: Version24;
@@ -960,26 +1001,53 @@ export interface Compute {
 export interface DisplayValue {
   base: Base18;
   expression: Expression2;
-  op: Op46;
+  op: Op47;
   project: Project26;
   source_unit: SourceUnit;
   target_unit: TargetUnit;
   version: Version25;
 }
+export interface PersonalLibrary {
+  op: Op48;
+  project: Project27;
+  revision?: Revision2;
+  version: Version26;
+}
+export interface SaveMaterials {
+  cards: Cards;
+  op: Op49;
+  previous: Previous;
+  project: Project28;
+  version: Version27;
+}
+export interface PersonalCard {
+  citation: Citation1;
+  conditions: Conditions1;
+  grade: Grade1;
+  name: Name5;
+  properties: Properties;
+}
+export interface Properties {
+  /**
+   * This interface was referenced by `Properties`'s JSON-Schema definition
+   * via the `patternProperty` "^[a-zA-Z0-9_.-]{1,64}$".
+   */
+  [k: string]: string;
+}
 export interface Artifact1 {
   artifact: Artifact2;
-  project: Project27;
+  project: Project29;
   run: Run3;
-  version: Version26;
+  version: Version28;
 }
 export interface Event {
   data: Data;
   kind: Kind6;
   producer: Producer;
-  project: Project28;
+  project: Project30;
   seq: Seq;
   time: Time;
-  version: Version27;
+  version: Version29;
 }
 export interface Data {
   [k: string]: unknown;
@@ -988,7 +1056,7 @@ export interface Evidence {
   block: ReportBlock;
   checks: Checks;
   claim: Claim;
-  conditions: Conditions1;
+  conditions: Conditions2;
   convergence: Convergence;
   criteria: Criteria;
   diagnostics: Diagnostics;
@@ -1012,7 +1080,7 @@ export interface ReportBlock {
   id: Id;
   linked: Linked;
   origin: Origin;
-  revision: Revision2;
+  revision: Revision3;
   source: Source;
   status: Status;
   table: Table1;
@@ -1022,7 +1090,7 @@ export interface Chart {
   interpolation: Interpolation;
   scale: Scale;
   series: Series;
-  x: X1;
+  x: X2;
 }
 export interface Values {
   maximum: Maximum;
@@ -1037,9 +1105,9 @@ export interface Source {
   field_hash: FieldHash;
   input_hash: InputHash;
   mesh_hash: MeshHash;
-  project: Project29;
+  project: Project31;
   quantity: Quantity;
-  revision: Revision3;
+  revision: Revision4;
   run: Run4;
   study: Study4;
 }
@@ -1051,7 +1119,7 @@ export interface Quantity {
   field: Field2;
   frame: Frame1;
   selection: Selection;
-  step: Step;
+  step: Step1;
   study: Study3;
   unit: Unit;
 }
@@ -1071,7 +1139,7 @@ export interface Claim {
   scope: Scope;
   supported: Supported;
 }
-export interface Conditions1 {
+export interface Conditions2 {
   [k: string]: unknown;
 }
 export interface Criteria {
@@ -1093,14 +1161,14 @@ export interface CadSnapshot {
   model_hash: ModelHash;
   nodes: Nodes1;
   parameters: Parameters1;
-  project: Project32;
-  revision: Revision6;
+  project: Project34;
+  revision: Revision7;
   selections: Selections;
 }
 export interface Lineage {
   hash: Hash;
-  project: Project30;
-  revision: Revision4;
+  project: Project32;
+  revision: Revision5;
 }
 export interface CadNode {
   component: Component3;
@@ -1140,15 +1208,15 @@ export interface CadEntity {
 export interface CadSource {
   build: Build5;
   component: Component4;
-  project: Project31;
-  revision: Revision5;
+  project: Project33;
+  revision: Revision6;
   target: Target1;
   topology: Topology1;
 }
 export interface CadParameter {
   descr?: Descr1;
   expr: Expr1;
-  name: Name5;
+  name: Name6;
   si: Si;
   symbols: Symbols;
   unit: Unit2;
@@ -1177,8 +1245,8 @@ export interface CadBuild {
   named: Named1;
   packet: Packet;
   prefix: Prefix1;
-  project: Project33;
-  revision: Revision7;
+  project: Project35;
+  revision: Revision8;
   scale: Scale1;
   smooth?: Smooth;
   target: Target2;
@@ -1206,7 +1274,7 @@ export interface Mappings {
 }
 export interface CadMapping {
   number?: Number2;
-  previous: Previous;
+  previous: Previous1;
   status: Status1;
 }
 export interface Metrics {
@@ -1231,7 +1299,7 @@ export interface CadLibrary {
   fields: Fields3;
   kinds: Kinds;
   node: Node17;
-  revision: Revision8;
+  revision: Revision9;
 }
 export interface CadField {
   choices: Choices2;
@@ -1255,7 +1323,7 @@ export interface CadKind {
 export interface CadEvaluation {
   issues: Issues;
   quantities: Quantities;
-  revision: Revision9;
+  revision: Revision10;
 }
 export interface Issues {
   [k: string]: string;
@@ -1270,7 +1338,7 @@ export interface CadQuantity {
 export interface CadActivity {
   attempt: Attempt4;
   node?: Node18;
-  revision: Revision10;
+  revision: Revision11;
   stage: Stage;
 }
 /**
@@ -1289,13 +1357,13 @@ export interface NativeField {
   hash: Hash1;
   layout: Layout;
   mesh: Mesh2;
-  name: Name6;
+  name: Name7;
   native: Native;
   regions: Regions;
   study: Study5;
   transfer_from?: TransferFrom;
   unit: Unit7;
-  version: Version28;
+  version: Version30;
 }
 /**
  * Optional identities absent from the single stationary frame.
@@ -1327,5 +1395,5 @@ export interface MeshTopology {
   regions: Regions1;
   time_s?: TimeS1;
   unit: Unit8;
-  version: Version29;
+  version: Version31;
 }

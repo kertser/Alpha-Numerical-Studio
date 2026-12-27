@@ -9,7 +9,7 @@ import numpy as np
 from studio.core import geometry, meshing, project
 from studio.core.results import Topology
 
-from . import domain, evidence, fields, jobs, science
+from . import domain, evidence, fields, jobs, science, formulations
 from .contracts import MeshTopology, decode, digest, require
 from .storage import transaction
 
@@ -103,14 +103,42 @@ def record(mesh, folder, intent):
 
 def measure(folder, model, mesh, intent, work):
     from studio.core import builder
-    sol, values = evidence.temperature(folder, model, mesh, [n.kind[8:] for n in builder.physics_nodes(model)])
-    meta = sol.meta
+    route = formulations.route(model)
     path = Path(folder)
-    data = dict(minimum=float(values.min()), maximum=float(values.max()), nodal_mean=float(values.mean()),
-                volume_mean=float(sol.integrate("T", 0, "domain", None, average=True)))
-    require(np.isfinite(list(data.values())).all(), "invalid-values")
+    physics = [n.kind[8:] for n in builder.physics_nodes(model)]
+    extra = {}
+    if route:
+        from studio.core.results import Solution
+        sol = Solution(str(path))
+        meta = sol.meta
+        require(meta["returncode"] == 0 and meta["status"] == "converged" and meta["convergence"]
+                and meta["physics"] == [route] and meta["params"] == model.parameters()
+                and sol.kind == "study.stationary" and meta["comp"] == model.component.tag
+                and meta["step_index"] == 0 and len(sol.frames) == 1
+                and np.array_equal(sol.topo.nodes, mesh.nodes), "evidence-mismatch")
+        names = formulations.ROUTES[route].fields
+    else:
+        sol, values = evidence.temperature(folder, model, mesh, physics)
+        meta = sol.meta
+        names = ["temperature", "potential"] if "ec" in physics else ["temperature"]
+        data = dict(minimum=float(values.min()), maximum=float(values.max()), nodal_mean=float(values.mean()),
+                    volume_mean=float(sol.integrate("T", 0, "domain", None, average=True)))
+        require(np.isfinite(list(data.values())).all(), "invalid-values")
+    arrays = {name: fields.field_record(sol, name, intent["component"], with_array=True) for name in names}
+    descriptors = [record for record, _ in arrays.values()]
+    extra["statistics"] = {k: fields.summary(v, r) for k, (r, v) in arrays.items()}
+    quantity = evidence.FIELD
+    if route:
+        primary = "pressure" if route == "spf" else "displacement"
+        record, array = arrays[primary]
+        values = array if primary == "pressure" else np.linalg.norm(array, axis=1)
+        quantity = dict(evidence.FIELD, field=primary if primary == "pressure" else "displacement_norm",
+                        unit=record["unit"])
+        data = None
+        if route == "spf" and (release := model.studies()[0].meta.get("particle")):
+            extra["trajectory"] = fields.trace(sol, model, release)
     source = {k: intent[k] for k in ("project", "revision", "study", "run", "attempt", "input_hash")}
-    source.update(mesh_hash=digest((path/"mesh.npz").read_bytes()), quantity=evidence.FIELD,
+    source.update(mesh_hash=digest((path/"mesh.npz").read_bytes()), quantity=quantity,
                   field_hash=digest(values.astype("<f8").tobytes()))
     require(source["mesh_hash"] == intent["mesh_artifact"], "mesh-mismatch")
     archive = work/"result.esm"
@@ -118,9 +146,7 @@ def measure(folder, model, mesh, intent, work):
     blob = archive.read_bytes()
     source["artifact"] = digest(blob)
     status, criteria = evidence.convergence(meta, (path/"solver.log").read_text(errors="replace"))
-    descriptors = [fields.field_record(sol, name, intent["component"]) for name in
-              (["temperature", "potential"] if "ec" in meta["physics"] else ["temperature"])]
-    return dict(source=source, values=data, mesh=evidence.mesh_metadata(mesh), fields=descriptors,
+    return dict(**extra, source=source, values=data, mesh=evidence.mesh_metadata(mesh), fields=descriptors,
                 execution="completed", returncode=meta["returncode"], convergence=status,
                 criteria=criteria, diagnostics=meta["diagnostics"], environment=meta["computational_environment"],
                 elapsed=meta["elapsed"], verification="not evaluated", physical_validation="unknown",

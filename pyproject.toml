@@ -52,4 +52,4 @@ studio = ["brand.webp"]
 # the STEP file of the capacitance example and tutorial
 "studio.core" = ["cad/*.step", "optical_kernel.cpp", "solver_distributions.json"]
 
-"studio.engineering" = ["ledger.json"]
+"studio.engineering" = ["ledger.json", "grades.json", "LGPL-2.txt"]

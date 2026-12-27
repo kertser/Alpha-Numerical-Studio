@@ -26,7 +26,7 @@ def validate(record, array, count):
             and digest(array.astype("<f8").tobytes()) == record["hash"], "field-mismatch")
 
 
-def field_record(sol, name, component, frame=0):
+def field_record(sol, name, component, frame=0, *, with_array=False):
     import pyvista as pv
 
     path = Path(sol.frames[frame].file)
@@ -56,4 +56,27 @@ def field_record(sol, name, component, frame=0):
                   component=component, regions=sorted(sol.topo.bulk), coordinates="Cartesian", frame=frame,
                   study=sol.kind, native=digest(path.read_bytes()), mesh=digest((path.parent.parent/"mesh.npz").read_bytes()))
     validate(record, array, len(sol.topo.nodes))
-    return NativeField.model_validate(record).model_dump(exclude_none=True)
+    validated = NativeField.model_validate(record).model_dump(exclude_none=True)
+    return (validated, array) if with_array else validated
+
+
+def summary(array, record):
+    """Component extrema on complete native nodes. No display interpolation or cell averaging."""
+    columns = record["components"] or [record["name"]]
+    return {name: dict(minimum=float(values.min()), maximum=float(values.max()),
+                       min_node=int(values.argmin()), max_node=int(values.argmax()))
+            for name, values in zip(columns, array.reshape(len(array), -1).T, strict=True)}
+
+
+def trace(sol, model, release):
+    from studio.core import particles
+    field = particles.MeshField.from_solution(sol)
+    seed = particles.make_release(field, count=1, point=tuple(release[k] for k in "xyz"))
+    outlets = tuple(i for bc in model.component.child("physics.spf").children
+                    if bc.kind == "spf.outlet" for i in bc.selection.entities)
+    settings = particles.TrackingSettings(max_time=release["duration"], max_step=release["step"],
+                                          max_steps=4096, outlets=outlets)
+    track, = particles.trace(field, seed, settings).trajectories
+    return dict(version=1, association="particle", frame="Cartesian", release=release,
+                method="passive RK3(2)", summary=track.summary(), time_s=track.time.tolist(),
+                position_m=track.position.tolist())
