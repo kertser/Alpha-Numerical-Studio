@@ -1,0 +1,220 @@
+TAP version 13
+# Subtest: parity keeps a blind cavity open and preserves disconnected material
+ok 1 - parity keeps a blind cavity open and preserves disconnected material
+  ---
+  duration_ms: 8.552083
+  type: 'test'
+  ...
+# Subtest: concentric 96-gons give annular area, never a solid disk
+ok 2 - concentric 96-gons give annular area, never a solid disk
+  ---
+  duration_ms: 46.925225
+  type: 'test'
+  ...
+# Subtest: legend and 1024-entry lookup share endpoints and explicit diverging pivot
+ok 3 - legend and 1024-entry lookup share endpoints and explicit diverging pivot
+  ---
+  duration_ms: 71.63902
+  type: 'test'
+  ...
+# Subtest: whole value and caret commands do not join literals to symbols
+ok 4 - whole value and caret commands do not join literals to symbols
+  ---
+  duration_ms: 71.57454
+  type: 'test'
+  ...
+# Subtest: roles, profiles and shared inputs are links over unchanged history
+ok 5 - roles, profiles and shared inputs are links over unchanged history
+  ---
+  duration_ms: 42.235434
+  type: 'test'
+  ...
+# Subtest: desktop placement accepts negative origins, rejects corrupt bounds and missing monitors
+ok 6 - desktop placement accepts negative origins, rejects corrupt bounds and missing monitors
+  ---
+  duration_ms: 34.439555
+  type: 'test'
+  ...
+# Subtest: split, tab, float, hide, clamp, restore
+ok 7 - split, tab, float, hide, clamp, restore
+  ---
+  duration_ms: 5.838258
+  type: 'test'
+  ...
+# Subtest: corrupted and duplicate arrangements reset in isolation
+ok 8 - corrupted and duplicate arrangements reset in isolation
+  ---
+  duration_ms: 1.283209
+  type: 'test'
+  ...
+# Subtest: return to a custom split and tab position after saving and restoring
+ok 9 - return to a custom split and tab position after saving and restoring
+  ---
+  duration_ms: 6.488694
+  type: 'test'
+  ...
+# Subtest: one undo per pointer gesture, reset recoverable, new edit drops redo
+ok 10 - one undo per pointer gesture, reset recoverable, new edit drops redo
+  ---
+  duration_ms: 2.136548
+  type: 'test'
+  ...
+# Subtest: coordinate tuples and engineering units never round exported source measures
+ok 11 - coordinate tuples and engineering units never round exported source measures
+  ---
+  duration_ms: 16.357567
+  type: 'test'
+  ...
+# Subtest: persist only run-addressed mesh exports with matching bytes in the private export directory
+ok 12 - persist only run-addressed mesh exports with matching bytes in the private export directory
+  ---
+  duration_ms: 278.733377
+  type: 'test'
+  ...
+# Subtest: significant digits, exponent modes, raw access and malformed settings
+ok 13 - significant digits, exponent modes, raw access and malformed settings
+  ---
+  duration_ms: 113.108599
+  type: 'test'
+  ...
+# Subtest: apply host scale before formatting, never apply a missing scale
+ok 14 - apply host scale before formatting, never apply a missing scale
+  ---
+  duration_ms: 6.707898
+  type: 'test'
+  ...
+# Subtest: optical reference records have distinct identities and cannot confer stationary admission
+ok 15 - optical reference records have distinct identities and cannot confer stationary admission
+  ---
+  duration_ms: 1261.780546
+  type: 'test'
+  ...
+# Subtest: personal optical files are bounded inert previews, even when named after admitted materials
+ok 16 - personal optical files are bounded inert previews, even when named after admitted materials
+  ---
+  duration_ms: 66.103118
+  type: 'test'
+  ...
+# Subtest: SSH binds only loopback with verified host identity and no injected command
+ok 17 - SSH binds only loopback with verified host identity and no injected command
+  ---
+  duration_ms: 2.756767
+  type: 'test'
+  ...
+# Subtest: preserves Float64 and checks byte counts, hash and connectivity
+ok 18 - preserves Float64 and checks byte counts, hash and connectivity
+  ---
+  duration_ms: 140.264584
+  type: 'test'
+  ...
+# Subtest: rejects mismatched scientific identities and quantities
+ok 19 - rejects mismatched scientific identities and quantities
+  ---
+  duration_ms: 27.049515
+  type: 'test'
+  ...
+# Subtest: only retained native identities remain clickable across section and inversion
+ok 20 - only retained native identities remain clickable across section and inversion
+  ---
+  duration_ms: 36.193354
+  type: 'test'
+  ...
+# Subtest: clip curves and crossing faces without capping or minting entity numbers
+ok 21 - clip curves and crossing faces without capping or minting entity numbers
+  ---
+  duration_ms: 20.10937
+  type: 'test'
+  ...
+# Subtest: selection algebra and stale topology
+ok 22 - selection algebra and stale topology
+  ---
+  duration_ms: 20.820214
+  type: 'test'
+  ...
+# Subtest: window contains entire boundary, crossing requires actual triangle intersection
+ok 23 - window contains entire boundary, crossing requires actual triangle intersection
+  ---
+  duration_ms: 6.817414
+  type: 'test'
+  ...
+# Subtest: top-left CSS coordinates agree at both scales and in perspective
+ok 24 - top-left CSS coordinates agree at both scales and in perspective
+  ---
+  duration_ms: 6.954041
+  type: 'test'
+  ...
+# Subtest: bounded typed ID sets reject unsupported tokens and missing IDs
+ok 25 - bounded typed ID sets reject unsupported tokens and missing IDs
+  ---
+  duration_ms: 12.495254
+  type: 'test'
+  ...
+# Subtest: through candidates are ordered front to back and grouped by native face
+ok 26 - through candidates are ordered front to back and grouped by native face
+  ---
+  duration_ms: 5.467516
+  type: 'test'
+  ...
+# Subtest: a projected edge or vertex returns its own ID, including crossing box selection
+ok 27 - a projected edge or vertex returns its own ID, including crossing box selection
+  ---
+  duration_ms: 8.954505
+  type: 'test'
+  ...
+# Subtest: crossing a projected segment requires touching the line
+ok 28 - crossing a projected segment requires touching the line
+  ---
+  duration_ms: 3.859885
+  type: 'test'
+  ...
+# Subtest: a window must contain all faces and all bodies in a compound
+ok 29 - a window must contain all faces and all bodies in a compound
+  ---
+  duration_ms: 1.157958
+  type: 'test'
+  ...
+# Subtest: remap masks and opacity independently; reject number reuse or ambiguous domains
+ok 30 - remap masks and opacity independently; reject number reuse or ambiguous domains
+  ---
+  duration_ms: 24.971653
+  type: 'test'
+  ...
+# Subtest: isolation includes future exclusions and fails open when the target disappears
+ok 31 - isolation includes future exclusions and fails open when the target disappears
+  ---
+  duration_ms: 1.341866
+  type: 'test'
+  ...
+# Subtest: object transparency tracks stable ownership even across a unit change
+ok 32 - object transparency tracks stable ownership even across a unit change
+  ---
+  duration_ms: 6.661136
+  type: 'test'
+  ...
+# Subtest: object contribution and domain overrides preserve the last visible neighbor
+ok 33 - object contribution and domain overrides preserve the last visible neighbor
+  ---
+  duration_ms: 49.845809
+  type: 'test'
+  ...
+# Subtest: only the exposed pair can suppress an imprint, including on curved walls
+ok 34 - only the exposed pair can suppress an imprint, including on curved walls
+  ---
+  duration_ms: 15.670279
+  type: 'test'
+  ...
+# Subtest: hidden contributors cannot tint shared material or erase other visibility overrides
+ok 35 - hidden contributors cannot tint shared material or erase other visibility overrides
+  ---
+  duration_ms: 0.713723
+  type: 'test'
+  ...
+1..35
+# tests 35
+# suites 0
+# pass 35
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 12418.664552

@@ -1,0 +1,28 @@
+Traceback (most recent call last):
+  File "<frozen runpy>", line 198, in _run_module_as_main
+  File "<frozen runpy>", line 88, in _run_code
+  File "<checkout>/web/host.py", line 302, in <module>
+    main()
+  File "<checkout>/web/host.py", line 284, in main
+    with service, Host(service, files(), args.forward_port, args.client_port) as host:
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<checkout>/web/host.py", line 158, in __init__
+    super().__init__(service)
+  File "<checkout>/studio/engineering/local.py", line 15, in __init__
+    super().__init__(("127.0.0.1", 0), Handler)
+  File "/usr/lib/python3.12/socketserver.py", line 453, in __init__
+    self.socket = socket.socket(self.address_family,
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.12/socket.py", line 233, in __init__
+    _socket.socket.__init__(self, family, type, proto, fileno)
+PermissionError: [Errno 1] Operation not permitted
+file://<checkout>/web/launch.mjs:55
+    throw Error('Project could not be opened. Check owner lock, SSH and port availability.')
+          ^
+
+Error: Project could not be opened. Check owner lock, SSH and port availability.
+    at control (file://<checkout>/web/launch.mjs:55:11)
+    at process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    at async file://<checkout>/web/qualify-cad.mjs:14:62
+
+Node.js v22.23.5

@@ -8,3 +8,8 @@
 # Preserve inherited CAD exchange fixtures byte for byte.
 *.step -text -whitespace
 *.webp binary
+
+# The catalogue and workflow evidence are verified over exact UTF-8 bytes.
+web/src/engineering.json text eol=lf
+experiments/p3b2/workflow/*.json text eol=lf
+experiments/p3b2/workflow/SHA256SUMS text eol=lf

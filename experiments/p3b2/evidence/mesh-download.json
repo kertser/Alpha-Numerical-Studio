@@ -1,0 +1,64 @@
+{
+  "profile": "heat",
+  "forwarded": false,
+  "edits": [
+    1005.5638259999996,
+    599.1741069999998,
+    868.381652,
+    459.5690910000012,
+    962.1203449999994,
+    407.4815389999967,
+    456.5332269999999,
+    449.21180599999934,
+    444.5100870000024,
+    941.7262579999951
+  ],
+  "builds": [
+    {
+      "nativeRoundTrip": 1461.6175519999997,
+      "display": 8470.714069000001
+    }
+  ],
+  "tree": [
+    94.72008599999936,
+    68.77292599999964
+  ],
+  "selections": [],
+  "transfer": [
+    {
+      "bytes": 14082,
+      "ms": 17.745
+    },
+    {
+      "bytes": 92251,
+      "ms": 334.295
+    },
+    {
+      "bytes": 62294,
+      "ms": 17.153000000000002
+    },
+    {
+      "bytes": 109219,
+      "ms": 70.436
+    }
+  ],
+  "frames": [
+    67.85544500000105,
+    60.349184999999125,
+    1187.8473569999987,
+    42.952626999998756
+  ],
+  "errors": [],
+  "browser": "161.0.8219.4",
+  "scale": 1,
+  "meshBytes": 62294,
+  "result": "Scientific model\nCAD\nModel\nStudy\nRefresh\nGmsh \u00b7 quadratic tetrahedra\n\nCompatible mesh c9213b0f\n\nGenerate mesh\nStationary \u00b7 Elmer\nauto \u00b7 serial \u00b7 2 threads\nSolve\nAttempts \u00b7 original revisions\nsolve \u00b7 r11 \u00b7 completed \u00b7 37047e05\nmesh \u00b7 r10 \u00b7 completed \u00b7 c9213b0f\n\ncompleted\n\n2035 nodes \u00b7 1014 elements\n\nconverged\n\nVerification not evaluated \u00b7 physical validation unknown\n\nmaximum\n310 K\nminimum\n290 K\nnodal mean\n299.99506 K\nvolume mean\n300 K\nPin for comparisonView temperature\nNative solver input\nDownload native artifact\nFull precision and provenance\nBackend qualification",
+  "heapBytes": 16777216,
+  "revision": 11,
+  "export": {
+    "run": "c9213b0fa0ae4fe69ea17d3204568f9e",
+    "sha256": "d433b8b0e7253d7d2626eced36c0ee42d575c7524e3ffcc33e5f3282bda5265e",
+    "mode": "0o600",
+    "equal_to_sealed_artifact": true
+  }
+}

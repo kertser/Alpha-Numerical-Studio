@@ -1,0 +1,58 @@
+{
+  "profile": "heat",
+  "forwarded": true,
+  "edits": [
+    1227.9422080000004,
+    400.79258800000025,
+    319.99857299999894,
+    922.7448009999971,
+    943.3363830000017,
+    327.6462399999982,
+    1123.2106880000028,
+    464.9113120000038,
+    1008.669882999995,
+    337.94958100000076
+  ],
+  "builds": [
+    {
+      "nativeRoundTrip": 1455.2352640000008,
+      "display": 8982.465052
+    }
+  ],
+  "tree": [
+    139.3763829999998,
+    66.22968799999944
+  ],
+  "selections": [],
+  "transfer": [
+    {
+      "bytes": 14082,
+      "ms": 12.622
+    },
+    {
+      "bytes": 92251,
+      "ms": 350.015
+    },
+    {
+      "bytes": 62294,
+      "ms": 28.632
+    },
+    {
+      "bytes": 109219,
+      "ms": 73.884
+    }
+  ],
+  "frames": [
+    834.5659019999948,
+    189.15840499999467,
+    1395.0914789999952,
+    40.827585000006366
+  ],
+  "errors": [],
+  "browser": "161.0.8219.4",
+  "scale": 2,
+  "meshBytes": 62294,
+  "result": "Study\nr11\nStationary · Elmer\n\nCompatible mesh cc29cbfd\n\nauto · serial · 2 threads\nPreflight\n\nReady for submission\n\nSolve\nAttempts · original revisions\nsolve · r11 · completed · 01663123\nmesh · r10 · completed · cc29cbfd\n\ncompleted\n\n2035 nodes · 1014 elements\n\nconverged\n\nVerification not evaluated · physical validation unknown\n\nmaximum\n310 K\nminimum\n290 K\nnodal mean\n299.99506 K\nvolume mean\n300 K\nPin for comparisonView temperature\nNative solver input\nDownload native artifact\nFull precision and provenance\nBackend qualification",
+  "heapBytes": 16777216,
+  "revision": 11
+}

@@ -1,0 +1,48 @@
+{
+  "sources": {
+    "crystals": {
+      "doi": "10.5061/dryad.h505v",
+      "via": "10.6084/m9.figshare.7108787.v2",
+      "license": "CC0-1.0 (Dryad scalar data)",
+      "sha256": "8c3b342f75da7e7baa1b769b59554485fd647f4cb1da9318d0d1ba3b3b838183",
+      "records": 1087,
+      "coverage": {
+        "bulk": 1087,
+        "shear": 1087,
+        "nu": 1087
+      }
+    },
+    "fluids": {
+      "version": "CoolProp 7.2.0 HEOS",
+      "revision": "98b3523d5daa98454618d381d2ae53f7471d216b",
+      "license": "MIT",
+      "K": 293.15,
+      "Pa": 101325,
+      "records": 122,
+      "coverage": {
+        "rho": 122,
+        "Cp": 122,
+        "c": 122,
+        "k": 61,
+        "mu": 65
+      }
+    },
+    "stones": {
+      "doi": "10.5281/zenodo.3834309",
+      "rows": [
+        174,
+        179
+      ],
+      "license": "CC-BY-4.0",
+      "sha256": "0a7ff1f3df8041863014de01f587f63ae3a3827d094ea85fe52e74461ddcbdf4",
+      "records": 6,
+      "coverage": {
+        "rho": 6,
+        "k": 6,
+        "Cp": 6,
+        "porosity": 6
+      }
+    }
+  },
+  "sha256": "33250249f57aee5e8b12dabd34ea9e8e805247610ed575ccc91b8c415e71295d"
+}

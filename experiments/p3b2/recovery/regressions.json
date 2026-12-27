@@ -1,0 +1,2960 @@
+{
+  "prior_failures": [
+    "experiments/p2/test_jobs.py::test_cancel_process_and_protect_update",
+    "experiments/p2/test_jobs.py::test_contended_monitor[True]",
+    "experiments/p2/test_jobs.py::test_monitor_exit_stops_own_solver_without_success[RuntimeError]",
+    "experiments/p2/test_jobs.py::test_monitor_exit_stops_own_solver_without_success[SystemExit]",
+    "experiments/p2/test_jobs.py::test_real_late_solution_and_fault_control",
+    "experiments/p2/test_jobs.py::test_zero_exit_nonconverged",
+    "experiments/p2/test_local.py::test_cli_python_and_http_agree",
+    "experiments/p2/test_local.py::test_host_origin_session_and_scope",
+    "experiments/p3a/test_host.py::test_abandoned_browser_request_does_not_terminate_host",
+    "experiments/p3a/test_host.py::test_forwarded_origin_and_port_isolation",
+    "experiments/p3a/test_host.py::test_gates",
+    "experiments/p3a/test_host.py::test_owner_read_and_restore",
+    "experiments/p3a/test_host.py::test_wasm_write_survives_slow_reader",
+    "experiments/p3b1/test_owner.py::test_only_current_owner_can_read_cad",
+    "experiments/p3b2/test_science.py::test_native",
+    "tests/qualification/test_assembly.py::test_assembly_3d_changed_variant",
+    "tests/qualification/test_assembly.py::test_assembly_changed_variant",
+    "tests/qualification/test_busbar.py::test_busbar_changed_variant",
+    "tests/qualification/test_busbar.py::test_busbar_correct_baseline",
+    "tests/qualification/test_busbar.py::test_busbar_omitted_thermal_coupling",
+    "tests/qualification/test_busbar.py::test_busbar_reversed_polarity_gives_the_same_heating",
+    "tests/qualification/test_busbar.py::test_busbar_short_circuit",
+    "tests/qualification/test_click_evaluate_changed.py::test_changed_click_es_2d_uniform_gap",
+    "tests/qualification/test_click_evaluate_changed.py::test_changed_click_ht_2d",
+    "tests/qualification/test_click_evaluate_changed.py::test_changed_click_ht_3d_block",
+    "tests/qualification/test_click_evaluate_changed.py::test_changed_click_spf_2d_poiseuille",
+    "tests/qualification/test_laminar_channel.py::test_laminar_channel_changed_variant",
+    "tests/qualification/test_laminar_channel.py::test_laminar_channel_pressure_drop_scales_with_viscosity",
+    "tests/qualification/test_laminar_channel.py::test_laminar_channel_wrong_slip",
+    "tests/qualification/test_structural_rod.py::test_rod_beam_changed_variant",
+    "tests/qualification/test_structural_rod.py::test_rod_beam_eigen_changed_variant",
+    "tests/qualification/test_structural_rod.py::test_rod_beam_transient_changed_variant",
+    "tests/qualification/test_transient_decay.py::test_transient_decay_changed_variant",
+    "tests/qualification/test_transient_decay.py::test_transient_decay_missing_frame",
+    "tests/qualification/test_transient_decay.py::test_transient_decay_parametric_sweep",
+    "tests/qualification/test_transient_decay.py::test_transient_decay_wrong_time_origin",
+    "tests/qualification/test_two_species.py::test_two_species_changed_order",
+    "tests/qualification/test_two_species.py::test_two_species_changed_variant",
+    "tests/test_selection_provenance.py::test_the_physics_still_applies_where_it_did",
+    "tests/test_solid_dynamics.py::test_damping_is_what_bounds_the_resonance",
+    "tests/test_solid_dynamics.py::test_eigenfrequency_agrees_and_ignores_damping",
+    "tests/test_solid_dynamics.py::test_forced_transient_settles_on_the_harmonic_response",
+    "tests/test_solid_dynamics.py::test_frequency_response_matches_the_exact_phasor",
+    "tests/test_step_import.py::test_imported_solid_meshes_and_solves"
+  ],
+  "tests": {
+    "experiments/p3b2/test_development.py::test_stage_isolated_and_dirty_refusal": [
+      {
+        "group": "services",
+        "seconds": 0.368,
+        "passed": true
+      }
+    ],
+    "experiments/p3b2/test_development.py::test_projects_and_locked_writer": [
+      {
+        "group": "services",
+        "seconds": 8.532,
+        "passed": true
+      }
+    ],
+    "experiments/p3b2/test_development.py::test_profile_validation_and_rollback": [
+      {
+        "group": "services",
+        "seconds": 0.012,
+        "passed": true
+      }
+    ],
+    "experiments/p3b2/test_development.py::test_rejected_ssh_identity_is_not_saved": [
+      {
+        "group": "services",
+        "seconds": 0.006,
+        "passed": true
+      }
+    ],
+    "experiments/p3b2/test_monitor_lease.py::test_lost_monitor_with_inherited_lease[SystemExit-False]": [
+      {
+        "group": "services",
+        "seconds": 11.189,
+        "passed": true
+      }
+    ],
+    "experiments/p3b2/test_monitor_lease.py::test_lost_monitor_with_inherited_lease[SystemExit-True]": [
+      {
+        "group": "services",
+        "seconds": 10.53,
+        "passed": true
+      }
+    ],
+    "experiments/p3b2/test_monitor_lease.py::test_lost_monitor_with_inherited_lease[RuntimeError-False]": [
+      {
+        "group": "services",
+        "seconds": 8.331,
+        "passed": true
+      }
+    ],
+    "experiments/p3b2/test_monitor_lease.py::test_lost_monitor_with_inherited_lease[RuntimeError-True]": [
+      {
+        "group": "services",
+        "seconds": 7.162,
+        "passed": true
+      }
+    ],
+    "experiments/p3b2/test_science.py::test_author": [
+      {
+        "group": "services",
+        "seconds": 21.023,
+        "passed": true
+      }
+    ],
+    "experiments/p3b2/test_science.py::test_definitions": [
+      {
+        "group": "services",
+        "seconds": 4.189,
+        "passed": true
+      }
+    ],
+    "experiments/p3b2/test_science.py::test_native": [
+      {
+        "group": "services",
+        "seconds": 11.479,
+        "passed": true
+      }
+    ],
+    "experiments/p3b2/test_science.py::test_named_scope_and_incomplete": [
+      {
+        "group": "services",
+        "seconds": 8.587,
+        "passed": true
+      }
+    ],
+    "experiments/p3b2/test_science.py::test_bad_connectivity_and_field": [
+      {
+        "group": "services",
+        "seconds": 0.002,
+        "passed": true
+      }
+    ],
+    "experiments/p3b2/test_science.py::test_cancel_and_recover": [
+      {
+        "group": "services",
+        "seconds": 10.126,
+        "passed": true
+      }
+    ],
+    "experiments/p3b2/test_science.py::test_independent_mesh": [
+      {
+        "group": "services",
+        "seconds": 6.034,
+        "passed": true
+      }
+    ],
+    "experiments/p3b2/test_science.py::test_disconnected_solids": [
+      {
+        "group": "services",
+        "seconds": 4.231,
+        "passed": true
+      }
+    ],
+    "experiments/p3b2/test_science.py::test_fork_requires_local_review": [
+      {
+        "group": "services",
+        "seconds": 10.18,
+        "passed": true
+      }
+    ],
+    "experiments/p3b2/test_science.py::test_owner_quantities_and_catalogue": [
+      {
+        "group": "services",
+        "seconds": 4.521,
+        "passed": true
+      }
+    ],
+    "experiments/p3b2/test_science.py::test_wizard_is_atomic[heat]": [
+      {
+        "group": "services",
+        "seconds": 4.815,
+        "passed": true
+      }
+    ],
+    "experiments/p3b2/test_science.py::test_wizard_is_atomic[joule]": [
+      {
+        "group": "services",
+        "seconds": 1.856,
+        "passed": true
+      }
+    ],
+    "experiments/p3b2/test_science.py::test_owner_display_units": [
+      {
+        "group": "services",
+        "seconds": 0.379,
+        "passed": true
+      }
+    ],
+    "experiments/p3b2/test_science.py::test_published_functions_have_real_model_time_evaluation": [
+      {
+        "group": "services",
+        "seconds": 2.25,
+        "passed": true
+      }
+    ],
+    "experiments/p3b1/test_cad.py::test_reference": [
+      {
+        "group": "services",
+        "seconds": 18.583,
+        "passed": true
+      }
+    ],
+    "experiments/p3b1/test_cad.py::test_independent": [
+      {
+        "group": "services",
+        "seconds": 20.325,
+        "passed": true
+      }
+    ],
+    "experiments/p3b1/test_cad.py::test_assets": [
+      {
+        "group": "services",
+        "seconds": 19.51,
+        "passed": true
+      }
+    ],
+    "experiments/p3b1/test_cad.py::test_plane_selection": [
+      {
+        "group": "services",
+        "seconds": 8.856,
+        "passed": true
+      }
+    ],
+    "experiments/p3b1/test_cad.py::test_edge_guard[fillet3d]": [
+      {
+        "group": "services",
+        "seconds": 12.954,
+        "passed": true
+      }
+    ],
+    "experiments/p3b1/test_cad.py::test_edge_guard[chamfer3d]": [
+      {
+        "group": "services",
+        "seconds": 13.232,
+        "passed": true
+      }
+    ],
+    "experiments/p3b1/test_cad.py::test_interrupted_build[cancel]": [
+      {
+        "group": "services",
+        "seconds": 7.01,
+        "passed": true
+      }
+    ],
+    "experiments/p3b1/test_cad.py::test_interrupted_build[commit]": [
+      {
+        "group": "services",
+        "seconds": 7.833,
+        "passed": true
+      }
+    ],
+    "experiments/p3b1/test_cad.py::test_corrupt_asset_is_not_parsed": [
+      {
+        "group": "services",
+        "seconds": 5.447,
+        "passed": true
+      }
+    ],
+    "experiments/p3b1/test_imports.py::test_import_identity[cavities-step-volumes0-3-1e-06]": [
+      {
+        "group": "services",
+        "seconds": 18.988,
+        "passed": true
+      }
+    ],
+    "experiments/p3b1/test_imports.py::test_import_identity[void-step-volumes1-12-1e-09]": [
+      {
+        "group": "services",
+        "seconds": 12.977,
+        "passed": true
+      }
+    ],
+    "experiments/p3b1/test_imports.py::test_import_identity[apart-iges-volumes2-12-1e-06]": [
+      {
+        "group": "services",
+        "seconds": 16.929,
+        "passed": true
+      }
+    ],
+    "experiments/p3b1/test_imports.py::test_import_identity[touching-iges-volumes3-11-1e-06]": [
+      {
+        "group": "services",
+        "seconds": 11.675,
+        "passed": true
+      }
+    ],
+    "experiments/p3b1/test_imports.py::test_import_identity[void-iges-volumes4-12-1e-06]": [
+      {
+        "group": "services",
+        "seconds": 13.139,
+        "passed": true
+      }
+    ],
+    "experiments/p3b1/test_model.py::test_model": [
+      {
+        "group": "services",
+        "seconds": 0.976,
+        "passed": true
+      }
+    ],
+    "experiments/p3b1/test_model.py::test_recover_after_writer_exit": [
+      {
+        "group": "services",
+        "seconds": 4.081,
+        "passed": true
+      }
+    ],
+    "experiments/p3b1/test_model.py::test_descriptors_and_component_scope": [
+      {
+        "group": "services",
+        "seconds": 8.088,
+        "passed": true
+      }
+    ],
+    "experiments/p3b1/test_model.py::test_subtree_identity_and_enabled_state": [
+      {
+        "group": "services",
+        "seconds": 9.784,
+        "passed": true
+      }
+    ],
+    "experiments/p3b1/test_model.py::test_draft_quantities_are_scoped_read_only_and_match_native": [
+      {
+        "group": "services",
+        "seconds": 4.041,
+        "passed": true
+      }
+    ],
+    "experiments/p3b1/test_model.py::test_atomic_move_and_deletion_guards": [
+      {
+        "group": "services",
+        "seconds": 6.689,
+        "passed": true
+      }
+    ],
+    "experiments/p3b1/test_model.py::test_delete_component_scaffold": [
+      {
+        "group": "services",
+        "seconds": 2.284,
+        "passed": true
+      }
+    ],
+    "experiments/p3b1/test_owner.py::test_only_current_owner_can_read_cad": [
+      {
+        "group": "services",
+        "seconds": 7.152,
+        "passed": true
+      }
+    ],
+    "experiments/p3b1/test_owner.py::test_chunk_offsets_checksums_and_quota": [
+      {
+        "group": "services",
+        "seconds": 8.374,
+        "passed": true
+      }
+    ],
+    "experiments/p3b1/test_palette.py::test_solids": [
+      {
+        "group": "services",
+        "seconds": 9.218,
+        "passed": true
+      }
+    ],
+    "experiments/p3b1/test_palette.py::test_partitions[intersection-fields0-expected0]": [
+      {
+        "group": "services",
+        "seconds": 4.956,
+        "passed": true
+      }
+    ],
+    "experiments/p3b1/test_palette.py::test_partitions[union-fields1-expected1]": [
+      {
+        "group": "services",
+        "seconds": 6.89,
+        "passed": true
+      }
+    ],
+    "experiments/p3b1/test_palette.py::test_partitions[union-fields2-expected2]": [
+      {
+        "group": "services",
+        "seconds": 3.388,
+        "passed": true
+      }
+    ],
+    "experiments/p3b1/test_palette.py::test_transforms": [
+      {
+        "group": "services",
+        "seconds": 9.279,
+        "passed": true
+      }
+    ],
+    "experiments/p3b1/test_palette.py::test_revolution": [
+      {
+        "group": "services",
+        "seconds": 6.836,
+        "passed": true
+      }
+    ],
+    "experiments/p3b1/test_palette.py::test_profile_conversion": [
+      {
+        "group": "services",
+        "seconds": 8.153,
+        "passed": true
+      }
+    ],
+    "experiments/p3b1/test_palette.py::test_extensions[stp]": [
+      {
+        "group": "services",
+        "seconds": 3.803,
+        "passed": true
+      }
+    ],
+    "experiments/p3b1/test_palette.py::test_extensions[igs]": [
+      {
+        "group": "services",
+        "seconds": 6.654,
+        "passed": true
+      }
+    ],
+    "experiments/p3b1/test_palette.py::test_extensions[brep]": [
+      {
+        "group": "services",
+        "seconds": 8.684,
+        "passed": true
+      }
+    ],
+    "experiments/p3b1/test_viewport.py::test_transfer": [
+      {
+        "group": "services",
+        "seconds": 8.853,
+        "passed": true
+      }
+    ],
+    "experiments/p3b1/test_viewport.py::test_import_history": [
+      {
+        "group": "services",
+        "seconds": 11.672,
+        "passed": true
+      }
+    ],
+    "experiments/p3b1/test_viewport.py::test_circular_metrics_and_disabled_prefix": [
+      {
+        "group": "services",
+        "seconds": 8.532,
+        "passed": true
+      }
+    ],
+    "experiments/p3b1/test_viewport.py::test_shared_volume_ownership": [
+      {
+        "group": "services",
+        "seconds": 3.932,
+        "passed": true
+      }
+    ],
+    "experiments/p3b1/test_viewport.py::test_atomic_feature_selection": [
+      {
+        "group": "services",
+        "seconds": 6.415,
+        "passed": true
+      }
+    ],
+    "experiments/p3b1/test_viewport.py::test_group_import_history": [
+      {
+        "group": "services",
+        "seconds": 8.116,
+        "passed": true
+      }
+    ],
+    "experiments/p3b1/test_viewport.py::test_partition_hints_preserve_native_edges": [
+      {
+        "group": "services",
+        "seconds": 14.538,
+        "passed": true
+      }
+    ],
+    "experiments/p3a/test_host.py::test_gates": [
+      {
+        "group": "services",
+        "seconds": 5.808,
+        "passed": true
+      }
+    ],
+    "experiments/p3a/test_host.py::test_owner_read_and_restore": [
+      {
+        "group": "services",
+        "seconds": 4.255,
+        "passed": true
+      }
+    ],
+    "experiments/p3a/test_host.py::test_forwarded_origin_and_port_isolation": [
+      {
+        "group": "services",
+        "seconds": 3.73,
+        "passed": true
+      }
+    ],
+    "experiments/p3a/test_host.py::test_wasm_write_survives_slow_reader": [
+      {
+        "group": "services",
+        "seconds": 7.096,
+        "passed": true
+      }
+    ],
+    "experiments/p3a/test_host.py::test_abandoned_browser_request_does_not_terminate_host": [
+      {
+        "group": "services",
+        "seconds": 2.274,
+        "passed": true
+      }
+    ],
+    "experiments/p3a/test_shortcut.py::test_menu_entry[True]": [
+      {
+        "group": "services",
+        "seconds": 0.338,
+        "passed": true
+      }
+    ],
+    "experiments/p3a/test_shortcut.py::test_menu_entry[False]": [
+      {
+        "group": "services",
+        "seconds": 0.259,
+        "passed": true
+      }
+    ],
+    "experiments/p2/test_commands.py::test_manual_transaction_and_descriptors": [
+      {
+        "group": "services",
+        "seconds": 5.47,
+        "passed": true
+      }
+    ],
+    "experiments/p2/test_commands.py::test_edit_rejected_draft_retained[-incomplete]": [
+      {
+        "group": "services",
+        "seconds": 1.313,
+        "passed": true
+      }
+    ],
+    "experiments/p2/test_commands.py::test_edit_rejected_draft_retained[2[m]-dimension]": [
+      {
+        "group": "services",
+        "seconds": 0.254,
+        "passed": true
+      }
+    ],
+    "experiments/p2/test_commands.py::test_edit_rejected_draft_retained[bad+1-unknown-symbol]": [
+      {
+        "group": "services",
+        "seconds": 1.558,
+        "passed": true
+      }
+    ],
+    "experiments/p2/test_commands.py::test_edit_rejected_draft_retained[2[K]+3[m]-dimension]": [
+      {
+        "group": "services",
+        "seconds": 2.659,
+        "passed": true
+      }
+    ],
+    "experiments/p2/test_commands.py::test_edit_rejected_draft_retained[1e309[K]-nonfinite]": [
+      {
+        "group": "services",
+        "seconds": 2.762,
+        "passed": true
+      }
+    ],
+    "experiments/p2/test_commands.py::test_edit_rejected_draft_retained[1/-invalid-expression]": [
+      {
+        "group": "services",
+        "seconds": 2.514,
+        "passed": true
+      }
+    ],
+    "experiments/p2/test_commands.py::test_edit_rejected_draft_retained[1/0-invalid-expression]": [
+      {
+        "group": "services",
+        "seconds": 0.339,
+        "passed": true
+      }
+    ],
+    "experiments/p2/test_commands.py::test_edit_rejected_draft_retained[2**9999999999-unsupported-expression]": [
+      {
+        "group": "services",
+        "seconds": 0.182,
+        "passed": true
+      }
+    ],
+    "experiments/p2/test_commands.py::test_edit_rejected_draft_retained[1[bad]-invalid-expression]": [
+      {
+        "group": "services",
+        "seconds": 1.204,
+        "passed": true
+      }
+    ],
+    "experiments/p2/test_commands.py::test_edit_rejected_draft_retained[2[V/V]-dimension]": [
+      {
+        "group": "services",
+        "seconds": 2.426,
+        "passed": true
+      }
+    ],
+    "experiments/p2/test_commands.py::test_cycle_unsupported_and_malformed": [
+      {
+        "group": "services",
+        "seconds": 2.378,
+        "passed": true
+      }
+    ],
+    "experiments/p2/test_commands.py::test_topology_and_side_effects": [
+      {
+        "group": "services",
+        "seconds": 8.989,
+        "passed": true
+      }
+    ],
+    "experiments/p2/test_commands.py::test_tie_lost_and_tag_recycling": [
+      {
+        "group": "services",
+        "seconds": 2.153,
+        "passed": true
+      }
+    ],
+    "experiments/p2/test_commands.py::test_two_writers_dedup_replay": [
+      {
+        "group": "services",
+        "seconds": 34.026,
+        "passed": true
+      }
+    ],
+    "experiments/p2/test_commands.py::test_agent_scope_and_takeover": [
+      {
+        "group": "services",
+        "seconds": 4.264,
+        "passed": true
+      }
+    ],
+    "experiments/p2/test_commands.py::test_ownership_relocation_and_fork": [
+      {
+        "group": "services",
+        "seconds": 6.606,
+        "passed": true
+      }
+    ],
+    "experiments/p2/test_commands.py::test_legacy_import_execution[310[K]-None]": [
+      {
+        "group": "services",
+        "seconds": 12.772,
+        "passed": true
+      }
+    ],
+    "experiments/p2/test_commands.py::test_legacy_import_execution[2[m]-dimension]": [
+      {
+        "group": "services",
+        "seconds": 14.509,
+        "passed": true
+      }
+    ],
+    "experiments/p2/test_commands.py::test_legacy_import_execution[missing-unknown-symbol]": [
+      {
+        "group": "services",
+        "seconds": 17.885,
+        "passed": true
+      }
+    ],
+    "experiments/p2/test_commands.py::test_bad_archives_never_replace_project": [
+      {
+        "group": "services",
+        "seconds": 24.251,
+        "passed": true
+      }
+    ],
+    "experiments/p2/test_commands.py::test_atomic_save_and_inspection": [
+      {
+        "group": "services",
+        "seconds": 1.86,
+        "passed": true
+      }
+    ],
+    "experiments/p2/test_commands.py::test_no_bypass_by_overwriting_bad_typed_edit": [
+      {
+        "group": "services",
+        "seconds": 0.181,
+        "passed": true
+      }
+    ],
+    "experiments/p2/test_contracts.py::test_closed_command_boundary": [
+      {
+        "group": "services",
+        "seconds": 0.001,
+        "passed": true
+      }
+    ],
+    "experiments/p2/test_contracts.py::test_reference_evidence_requires_exact_protocol[unit-m]": [
+      {
+        "group": "services",
+        "seconds": 0.005,
+        "passed": true
+      }
+    ],
+    "experiments/p2/test_contracts.py::test_reference_evidence_requires_exact_protocol[association-cell]": [
+      {
+        "group": "services",
+        "seconds": 0.002,
+        "passed": true
+      }
+    ],
+    "experiments/p2/test_contracts.py::test_reference_evidence_requires_exact_protocol[frame-1]": [
+      {
+        "group": "services",
+        "seconds": 0.004,
+        "passed": true
+      }
+    ],
+    "experiments/p2/test_local.py::test_host_origin_session_and_scope": [
+      {
+        "group": "services",
+        "seconds": 2.329,
+        "passed": true
+      }
+    ],
+    "experiments/p2/test_local.py::test_cli_python_and_http_agree": [
+      {
+        "group": "services",
+        "seconds": 8.663,
+        "passed": true
+      }
+    ],
+    "experiments/p2/test_local.py::test_expired_grant_and_stale_proposal": [
+      {
+        "group": "services",
+        "seconds": 0.266,
+        "passed": true
+      }
+    ],
+    "tests/test_gui_m2.py::test_components_have_their_own_geometry_and_the_active_one_follows_the_selection": [
+      {
+        "group": "services",
+        "seconds": 11.006,
+        "passed": true
+      }
+    ],
+    "tests/test_gui_m2.py::test_typed_quantity_blocks_dimension_mismatch_and_legacy_tree_warns": [
+      {
+        "group": "services",
+        "seconds": 4.954,
+        "passed": true
+      }
+    ],
+    "tests/test_gui_m2.py::test_a_lost_entity_is_marked": [
+      {
+        "group": "services",
+        "seconds": 3.959,
+        "passed": true
+      }
+    ],
+    "tests/test_gui_m2.py::test_pairs_used_by_and_initial_values": [
+      {
+        "group": "services",
+        "seconds": 3.92,
+        "passed": true
+      }
+    ],
+    "tests/test_step_import.py::test_solid_with_cavities_keeps_its_domain": [
+      {
+        "group": "services",
+        "seconds": 0.307,
+        "passed": true
+      }
+    ],
+    "tests/test_step_import.py::test_cavities_without_repair": [
+      {
+        "group": "services",
+        "seconds": 0.014,
+        "passed": true
+      }
+    ],
+    "tests/test_step_import.py::test_length_unit_of_the_file[mm-True]": [
+      {
+        "group": "services",
+        "seconds": 0.061,
+        "passed": true
+      }
+    ],
+    "tests/test_step_import.py::test_length_unit_of_the_file[mm-False]": [
+      {
+        "group": "services",
+        "seconds": 0.056,
+        "passed": true
+      }
+    ],
+    "tests/test_step_import.py::test_length_unit_of_the_file[m-True]": [
+      {
+        "group": "services",
+        "seconds": 0.057,
+        "passed": true
+      }
+    ],
+    "tests/test_step_import.py::test_length_unit_of_the_file[m-False]": [
+      {
+        "group": "services",
+        "seconds": 0.024,
+        "passed": true
+      }
+    ],
+    "tests/test_step_import.py::test_solid_with_a_void_keeps_its_repair[True]": [
+      {
+        "group": "services",
+        "seconds": 0.149,
+        "passed": true
+      }
+    ],
+    "tests/test_step_import.py::test_solid_with_a_void_keeps_its_repair[False]": [
+      {
+        "group": "services",
+        "seconds": 0.063,
+        "passed": true
+      }
+    ],
+    "tests/test_step_import.py::test_formats[mm-step]": [
+      {
+        "group": "services",
+        "seconds": 0.089,
+        "passed": true
+      }
+    ],
+    "tests/test_step_import.py::test_formats[mm-brep]": [
+      {
+        "group": "services",
+        "seconds": 0.059,
+        "passed": true
+      }
+    ],
+    "tests/test_step_import.py::test_formats[mm-iges]": [
+      {
+        "group": "services",
+        "seconds": 0.093,
+        "passed": true
+      }
+    ],
+    "tests/test_step_import.py::test_formats[m-step]": [
+      {
+        "group": "services",
+        "seconds": 0.061,
+        "passed": true
+      }
+    ],
+    "tests/test_step_import.py::test_formats[m-brep]": [
+      {
+        "group": "services",
+        "seconds": 0.062,
+        "passed": true
+      }
+    ],
+    "tests/test_step_import.py::test_formats[m-iges]": [
+      {
+        "group": "services",
+        "seconds": 0.153,
+        "passed": true
+      }
+    ],
+    "tests/test_step_import.py::test_iges_without_repair_is_a_surface_model": [
+      {
+        "group": "services",
+        "seconds": 0.054,
+        "passed": true
+      }
+    ],
+    "tests/test_step_import.py::test_bodies_become_domains[True]": [
+      {
+        "group": "services",
+        "seconds": 0.37,
+        "passed": true
+      }
+    ],
+    "tests/test_step_import.py::test_bodies_become_domains[False]": [
+      {
+        "group": "services",
+        "seconds": 0.19,
+        "passed": true
+      }
+    ],
+    "tests/test_step_import.py::test_iges_surfaces_become_solids[apart-volumes0-12]": [
+      {
+        "group": "services",
+        "seconds": 0.351,
+        "passed": true
+      }
+    ],
+    "tests/test_step_import.py::test_iges_surfaces_become_solids[touching-volumes1-11]": [
+      {
+        "group": "services",
+        "seconds": 0.309,
+        "passed": true
+      }
+    ],
+    "tests/test_step_import.py::test_iges_surfaces_become_solids[void-volumes2-12]": [
+      {
+        "group": "services",
+        "seconds": 0.482,
+        "passed": true
+      }
+    ],
+    "tests/test_step_import.py::test_iges_surfaces_become_solids[cylinder-volumes3-3]": [
+      {
+        "group": "services",
+        "seconds": 0.391,
+        "passed": true
+      }
+    ],
+    "tests/test_step_import.py::test_iges_surfaces_that_enclose_nothing_are_reported": [
+      {
+        "group": "services",
+        "seconds": 0.509,
+        "passed": true
+      }
+    ],
+    "tests/test_step_import.py::test_import_owns_only_its_own_entities[True]": [
+      {
+        "group": "services",
+        "seconds": 0.16,
+        "passed": true
+      }
+    ],
+    "tests/test_step_import.py::test_import_owns_only_its_own_entities[False]": [
+      {
+        "group": "services",
+        "seconds": 0.059,
+        "passed": true
+      }
+    ],
+    "tests/test_step_import.py::test_repair_that_changes_the_volume_is_refused": [
+      {
+        "group": "services",
+        "seconds": 0.116,
+        "passed": true
+      }
+    ],
+    "tests/test_step_import.py::test_surface_file_failures_are_reported": [
+      {
+        "group": "services",
+        "seconds": 0.203,
+        "passed": true
+      }
+    ],
+    "tests/test_step_import.py::test_the_meshability_check_keeps_what_was_hidden": [
+      {
+        "group": "services",
+        "seconds": 0.093,
+        "passed": true
+      }
+    ],
+    "tests/test_step_import.py::test_missing_and_empty_files": [
+      {
+        "group": "services",
+        "seconds": 0.003,
+        "passed": true
+      }
+    ],
+    "tests/test_step_import.py::test_imported_solid_meshes_and_solves": [
+      {
+        "group": "services",
+        "seconds": 28.375,
+        "passed": true
+      }
+    ],
+    "tests/test_selection_provenance.py::test_numbers_follow_their_entities_through_a_renumbering": [
+      {
+        "group": "services",
+        "seconds": 0.06,
+        "passed": true
+      }
+    ],
+    "tests/test_selection_provenance.py::test_a_removed_entity_is_reported_not_replaced": [
+      {
+        "group": "services",
+        "seconds": 0.113,
+        "passed": true
+      }
+    ],
+    "tests/test_selection_provenance.py::test_object_selections_follow_the_object": [
+      {
+        "group": "services",
+        "seconds": 0.084,
+        "passed": true
+      }
+    ],
+    "tests/test_selection_provenance.py::test_signatures_are_saved_and_old_files_get_them": [
+      {
+        "group": "services",
+        "seconds": 0.02,
+        "passed": true
+      }
+    ],
+    "tests/test_selection_provenance.py::test_the_physics_still_applies_where_it_did": [
+      {
+        "group": "services",
+        "seconds": 1.323,
+        "passed": true
+      }
+    ],
+    "experiments/p2/test_jobs.py::test_real_late_solution_and_fault_control": [
+      {
+        "group": "jobs",
+        "seconds": 144.633,
+        "passed": true
+      }
+    ],
+    "experiments/p2/test_jobs.py::test_cancel_process_and_protect_update": [
+      {
+        "group": "jobs",
+        "seconds": 37.393,
+        "passed": true
+      }
+    ],
+    "experiments/p2/test_jobs.py::test_mesh_and_cancel_before_launch": [
+      {
+        "group": "jobs",
+        "seconds": 17.82,
+        "passed": true
+      }
+    ],
+    "experiments/p2/test_jobs.py::test_real_solver_error": [
+      {
+        "group": "jobs",
+        "seconds": 27.649,
+        "passed": true
+      }
+    ],
+    "experiments/p2/test_jobs.py::test_zero_exit_nonconverged": [
+      {
+        "group": "jobs",
+        "seconds": 147.749,
+        "passed": true
+      }
+    ],
+    "experiments/p2/test_jobs.py::test_hard_crash_recovery[queued]": [
+      {
+        "group": "jobs",
+        "seconds": 6.286,
+        "passed": true
+      }
+    ],
+    "experiments/p2/test_jobs.py::test_hard_crash_recovery[running]": [
+      {
+        "group": "jobs",
+        "seconds": 8.074,
+        "passed": true
+      }
+    ],
+    "experiments/p2/test_jobs.py::test_hard_crash_recovery[stopping]": [
+      {
+        "group": "jobs",
+        "seconds": 3.842,
+        "passed": true
+      }
+    ],
+    "experiments/p2/test_jobs.py::test_hard_crash_recovery[before-publish]": [
+      {
+        "group": "jobs",
+        "seconds": 13.862,
+        "passed": true
+      }
+    ],
+    "experiments/p2/test_jobs.py::test_hard_crash_recovery[during-publish]": [
+      {
+        "group": "jobs",
+        "seconds": 10.595,
+        "passed": true
+      }
+    ],
+    "experiments/p2/test_jobs.py::test_hard_crash_recovery[after-commit]": [
+      {
+        "group": "jobs",
+        "seconds": 9.788,
+        "passed": true
+      }
+    ],
+    "experiments/p2/test_jobs.py::test_missing_attempt_lock_is_not_clearance": [
+      {
+        "group": "jobs",
+        "seconds": 2.649,
+        "passed": true
+      }
+    ],
+    "experiments/p2/test_jobs.py::test_binding_changed_and_launch_failed": [
+      {
+        "group": "jobs",
+        "seconds": 0.946,
+        "passed": true
+      }
+    ],
+    "experiments/p2/test_jobs.py::test_worker_death_does_not_release_living_solver": [
+      {
+        "group": "jobs",
+        "seconds": 20.032,
+        "passed": true
+      }
+    ],
+    "experiments/p2/test_jobs.py::test_stop_survives_stale_heartbeat_and_reopen[False]": [
+      {
+        "group": "jobs",
+        "seconds": 0.674,
+        "passed": true
+      }
+    ],
+    "experiments/p2/test_jobs.py::test_stop_survives_stale_heartbeat_and_reopen[True]": [
+      {
+        "group": "jobs",
+        "seconds": 6.812,
+        "passed": true
+      }
+    ],
+    "experiments/p2/test_jobs.py::test_contended_monitor[False]": [
+      {
+        "group": "jobs",
+        "seconds": 31.677,
+        "passed": true
+      }
+    ],
+    "experiments/p2/test_jobs.py::test_contended_monitor[True]": [
+      {
+        "group": "jobs",
+        "seconds": 32.034,
+        "passed": true
+      }
+    ],
+    "experiments/p2/test_jobs.py::test_monitor_exit_stops_own_solver_without_success[RuntimeError]": [
+      {
+        "group": "jobs",
+        "seconds": 18.243,
+        "passed": true
+      }
+    ],
+    "experiments/p2/test_jobs.py::test_monitor_exit_stops_own_solver_without_success[SystemExit]": [
+      {
+        "group": "jobs",
+        "seconds": 21.636,
+        "passed": true
+      }
+    ],
+    "experiments/p2/test_jobs.py::test_replaced_attempt_cannot_be_updated": [
+      {
+        "group": "jobs",
+        "seconds": 0.405,
+        "passed": true
+      }
+    ],
+    "experiments/p2/test_jobs.py::test_legacy_stop_backfill_and_read_during_write": [
+      {
+        "group": "jobs",
+        "seconds": 3.891,
+        "passed": true
+      }
+    ],
+    "experiments/p2/test_jobs.py::test_reaper_start_failure_does_not_release_spawned_attempt": [
+      {
+        "group": "jobs",
+        "seconds": 10.666,
+        "passed": true
+      }
+    ],
+    "tests/qualification/test_assembly.py::test_assembly_changed_variant": [
+      {
+        "group": "control",
+        "seconds": 1.378,
+        "passed": true
+      }
+    ],
+    "tests/qualification/test_assembly.py::test_assembly_3d_changed_variant": [
+      {
+        "group": "control",
+        "seconds": 1.566,
+        "passed": true
+      }
+    ],
+    "tests/qualification/test_asset_integrity_changed.py::test_asset_integrity_changed_geometry": [
+      {
+        "group": "control",
+        "seconds": 0.007,
+        "passed": true
+      }
+    ],
+    "tests/qualification/test_busbar.py::test_busbar_correct_baseline": [
+      {
+        "group": "control",
+        "seconds": 1.146,
+        "passed": true
+      }
+    ],
+    "tests/qualification/test_busbar.py::test_busbar_short_circuit": [
+      {
+        "group": "control",
+        "seconds": 1.287,
+        "passed": true
+      }
+    ],
+    "tests/qualification/test_busbar.py::test_busbar_omitted_thermal_coupling": [
+      {
+        "group": "control",
+        "seconds": 1.126,
+        "passed": true
+      }
+    ],
+    "tests/qualification/test_busbar.py::test_busbar_reversed_polarity_gives_the_same_heating": [
+      {
+        "group": "control",
+        "seconds": 3.097,
+        "passed": true
+      }
+    ],
+    "tests/qualification/test_busbar.py::test_busbar_changed_variant": [
+      {
+        "group": "control",
+        "seconds": 1.447,
+        "passed": true
+      }
+    ],
+    "tests/qualification/test_click_evaluate_changed.py::test_changed_click_ht_2d": [
+      {
+        "group": "control",
+        "seconds": 12.018,
+        "passed": true
+      }
+    ],
+    "tests/qualification/test_click_evaluate_changed.py::test_changed_click_es_2d_uniform_gap": [
+      {
+        "group": "control",
+        "seconds": 7.338,
+        "passed": true
+      }
+    ],
+    "tests/qualification/test_click_evaluate_changed.py::test_changed_click_spf_2d_poiseuille": [
+      {
+        "group": "control",
+        "seconds": 17.529,
+        "passed": true
+      }
+    ],
+    "tests/qualification/test_click_evaluate_changed.py::test_changed_click_ht_3d_block": [
+      {
+        "group": "control",
+        "seconds": 8.254,
+        "passed": true
+      }
+    ],
+    "tests/qualification/test_laminar_channel.py::test_laminar_channel_changed_variant": [
+      {
+        "group": "control",
+        "seconds": 13.852,
+        "passed": true
+      }
+    ],
+    "tests/qualification/test_laminar_channel.py::test_laminar_channel_wrong_slip": [
+      {
+        "group": "control",
+        "seconds": 7.475,
+        "passed": true
+      }
+    ],
+    "tests/qualification/test_laminar_channel.py::test_laminar_channel_pressure_drop_scales_with_viscosity": [
+      {
+        "group": "control",
+        "seconds": 20.344,
+        "passed": true
+      }
+    ],
+    "tests/qualification/test_recovery_changed.py::test_a_crashed_session_of_another_model_is_recovered[structural_3d]": [
+      {
+        "group": "control",
+        "seconds": 18.856,
+        "passed": true
+      }
+    ],
+    "tests/qualification/test_recovery_changed.py::test_a_crashed_session_of_another_model_is_recovered[time_dependent]": [
+      {
+        "group": "control",
+        "seconds": 21.454,
+        "passed": true
+      }
+    ],
+    "tests/qualification/test_recovery_changed.py::test_a_crashed_session_of_another_model_is_recovered[assembly_multiphysics]": [
+      {
+        "group": "control",
+        "seconds": 24.231,
+        "passed": true
+      }
+    ],
+    "tests/qualification/test_recovery_changed.py::test_a_crashed_session_of_another_model_is_recovered[parametrised_geometry]": [
+      {
+        "group": "control",
+        "seconds": 38.992,
+        "passed": true
+      }
+    ],
+    "tests/qualification/test_structural_rod.py::test_rod_beam_changed_variant": [
+      {
+        "group": "control",
+        "seconds": 1.527,
+        "passed": true
+      }
+    ],
+    "tests/qualification/test_structural_rod.py::test_rod_beam_eigen_changed_variant": [
+      {
+        "group": "control",
+        "seconds": 1.051,
+        "passed": true
+      }
+    ],
+    "tests/qualification/test_structural_rod.py::test_rod_beam_transient_changed_variant": [
+      {
+        "group": "control",
+        "seconds": 35.968,
+        "passed": true
+      }
+    ],
+    "tests/qualification/test_structural_rod.py::test_eigen_sif_asks_for_a_wide_krylov_space": [
+      {
+        "group": "control",
+        "seconds": 0.005,
+        "passed": true
+      }
+    ],
+    "tests/qualification/test_transient_decay.py::test_transient_decay_wrong_time_origin": [
+      {
+        "group": "control",
+        "seconds": 1.797,
+        "passed": true
+      }
+    ],
+    "tests/qualification/test_transient_decay.py::test_transient_decay_missing_frame": [
+      {
+        "group": "control",
+        "seconds": 1.188,
+        "passed": true
+      }
+    ],
+    "tests/qualification/test_transient_decay.py::test_transient_decay_changed_variant": [
+      {
+        "group": "control",
+        "seconds": 1.524,
+        "passed": true
+      }
+    ],
+    "tests/qualification/test_transient_decay.py::test_transient_decay_parametric_sweep": [
+      {
+        "group": "control",
+        "seconds": 2.812,
+        "passed": true
+      }
+    ],
+    "tests/qualification/test_two_species.py::test_two_species_changed_variant": [
+      {
+        "group": "control",
+        "seconds": 1.004,
+        "passed": true
+      }
+    ],
+    "tests/qualification/test_two_species.py::test_two_species_changed_order": [
+      {
+        "group": "control",
+        "seconds": 1.149,
+        "passed": true
+      }
+    ],
+    "tests/test_solid_dynamics.py::test_frequency_response_matches_the_exact_phasor": [
+      {
+        "group": "control",
+        "seconds": 1.157,
+        "passed": true
+      }
+    ],
+    "tests/test_solid_dynamics.py::test_damping_is_what_bounds_the_resonance": [
+      {
+        "group": "control",
+        "seconds": 1.046,
+        "passed": true
+      }
+    ],
+    "tests/test_solid_dynamics.py::test_eigenfrequency_agrees_and_ignores_damping": [
+      {
+        "group": "control",
+        "seconds": 0.909,
+        "passed": true
+      }
+    ],
+    "tests/test_solid_dynamics.py::test_forced_transient_settles_on_the_harmonic_response": [
+      {
+        "group": "control",
+        "seconds": 37.419,
+        "passed": true
+      }
+    ],
+    "tests/test_solid_dynamics.py::test_rollers_are_cartesian_where_elmer_mishandles_them": [
+      {
+        "group": "control",
+        "seconds": 0.021,
+        "passed": true
+      }
+    ],
+    "tests/test_solid_dynamics.py::test_damping_node_persists_and_is_refused_where_meaningless": [
+      {
+        "group": "control",
+        "seconds": 0.018,
+        "passed": true
+      }
+    ],
+    "tests/test_particle_integration.py::test_solution_adapter_si_expression_and_time": [
+      {
+        "group": "control",
+        "seconds": 2.292,
+        "passed": true
+      }
+    ],
+    "tests/test_particle_integration.py::test_model_configuration_and_persistence": [
+      {
+        "group": "control",
+        "seconds": 0.556,
+        "passed": true
+      }
+    ],
+    "tests/test_particle_integration.py::test_velocity_domain_restriction_excludes_solids": [
+      {
+        "group": "control",
+        "seconds": 0.616,
+        "passed": true
+      }
+    ],
+    "tests/test_particle_integration.py::test_flow_past_cylinder[False]": [
+      {
+        "group": "control",
+        "seconds": 5.162,
+        "passed": true
+      }
+    ],
+    "tests/test_particle_integration.py::test_flow_past_cylinder[True]": [
+      {
+        "group": "control",
+        "seconds": 4.192,
+        "passed": true
+      }
+    ],
+    "tests/test_particles.py::test_uniform_exit_and_scalar": [
+      {
+        "group": "control",
+        "seconds": 0.494,
+        "passed": true
+      }
+    ],
+    "tests/test_particles.py::test_spatial_scalar": [
+      {
+        "group": "control",
+        "seconds": 0.31,
+        "passed": true
+      }
+    ],
+    "tests/test_particles.py::test_rotation_accuracy_and_step_sensitivity": [
+      {
+        "group": "control",
+        "seconds": 1.659,
+        "passed": true
+      }
+    ],
+    "tests/test_particles.py::test_transient_physical_time_and_zero_velocity": [
+      {
+        "group": "control",
+        "seconds": 0.264,
+        "passed": true
+      }
+    ],
+    "tests/test_particles.py::test_internal_obstacle_cannot_be_skipped": [
+      {
+        "group": "control",
+        "seconds": 0.838,
+        "passed": true
+      }
+    ],
+    "tests/test_particles.py::test_statuses_weights_cancellation_and_stagnation": [
+      {
+        "group": "control",
+        "seconds": 1.231,
+        "passed": true
+      }
+    ],
+    "tests/test_particles.py::test_release_modes_schedule_and_reproducibility": [
+      {
+        "group": "control",
+        "seconds": 0.69,
+        "passed": true
+      }
+    ],
+    "tests/test_particles.py::test_flux_weighted_inlet_statistics": [
+      {
+        "group": "control",
+        "seconds": 5.858,
+        "passed": true
+      }
+    ],
+    "tests/test_particles.py::test_3d_uniform_and_motion_sampling": [
+      {
+        "group": "control",
+        "seconds": 0.214,
+        "passed": true
+      }
+    ],
+    "tests/test_particles.py::test_3d_flux_release_and_quadratic_tetrahedron": [
+      {
+        "group": "control",
+        "seconds": 1.859,
+        "passed": true
+      }
+    ],
+    "tests/test_particles.py::test_partial_cancellation_and_time_resolution": [
+      {
+        "group": "control",
+        "seconds": 0.504,
+        "passed": true
+      }
+    ],
+    "tests/test_particles.py::test_short_tracking_intervals_and_large_absolute_time": [
+      {
+        "group": "control",
+        "seconds": 0.219,
+        "passed": true
+      }
+    ],
+    "tests/test_particles.py::test_quadratic_poiseuille_interpolation_and_rtd": [
+      {
+        "group": "control",
+        "seconds": 0.426,
+        "passed": true
+      }
+    ],
+    "tests/test_particles.py::test_performance_uniform_batch[1000]": [
+      {
+        "group": "control",
+        "seconds": 0.616,
+        "passed": true
+      }
+    ],
+    "tests/test_particles.py::test_performance_uniform_batch[10000]": [
+      {
+        "group": "control",
+        "seconds": 4.303,
+        "passed": true
+      }
+    ],
+    "tests/test_particles.py::test_fast_location_and_boundary_clearance_are_exact": [
+      {
+        "group": "control",
+        "seconds": 0.154,
+        "passed": true
+      }
+    ],
+    "tests/test_particles.py::test_hydraulic_residence_time_matches_flux_weighted_rtd": [
+      {
+        "group": "control",
+        "seconds": 21.324,
+        "passed": true
+      }
+    ],
+    "tests/test_particles.py::test_rtd_with_transit_times_one_ulp_apart": [
+      {
+        "group": "control",
+        "seconds": 0.264,
+        "passed": true
+      }
+    ],
+    "tests/test_particles.py::test_column_export_matches_csv": [
+      {
+        "group": "control",
+        "seconds": 0.188,
+        "passed": true
+      }
+    ],
+    "tests/test_particles.py::test_parquet_export_round_trip": [
+      {
+        "group": "control",
+        "seconds": 0.023,
+        "passed": false,
+        "skip": "could not import 'pyarrow.parquet': No module named 'pyarrow'"
+      },
+      {
+        "group": "optional",
+        "seconds": 0.914,
+        "passed": true
+      }
+    ],
+    "tests/test_particles.py::test_parquet_without_pyarrow_is_a_clear_error": [
+      {
+        "group": "control",
+        "seconds": 0.215,
+        "passed": true
+      }
+    ],
+    "tests/test_optical_catalog.py::test_catalog_dry_run_import_update_and_portability": [
+      {
+        "group": "control",
+        "seconds": 11.071,
+        "passed": true
+      }
+    ],
+    "tests/test_optical_catalog.py::test_cancelled_import_rolls_back": [
+      {
+        "group": "control",
+        "seconds": 8.867,
+        "passed": true
+      }
+    ],
+    "tests/test_optical_catalog.py::test_desktop_catalog_filter_and_explicit_activation": [
+      {
+        "group": "control",
+        "seconds": 8.832,
+        "passed": true
+      }
+    ],
+    "tests/test_optical_demo.py::test_real_3d_cad_elmer_optics_exposure_and_project": [
+      {
+        "group": "control",
+        "seconds": 26.065,
+        "passed": true
+      }
+    ],
+    "tests/test_optical_dose.py::test_lagrangian_multiband_stationary_narrow_and_partial": [
+      {
+        "group": "control",
+        "seconds": 0.155,
+        "passed": true
+      }
+    ],
+    "tests/test_optical_dose.py::test_weighted_distribution_and_explicit_excluded_bins": [
+      {
+        "group": "control",
+        "seconds": 0.008,
+        "passed": true
+      }
+    ],
+    "tests/test_optical_dose.py::test_outlet_reports_use_the_saved_weights_and_own_denominators": [
+      {
+        "group": "control",
+        "seconds": 0.105,
+        "passed": true
+      }
+    ],
+    "tests/test_optical_dose.py::test_static_surface_and_correlated_mean_batch_uncertainty": [
+      {
+        "group": "control",
+        "seconds": 0.152,
+        "passed": true
+      }
+    ],
+    "tests/test_optical_dose.py::test_real_optical_sweep_retroactive_gui_independent_archive": [
+      {
+        "group": "control",
+        "seconds": 2.303,
+        "passed": true
+      }
+    ],
+    "tests/test_optical_exposure.py::test_independent_3d_mesh_exposure_no_narrow_region_skipping": [
+      {
+        "group": "control",
+        "seconds": 1.474,
+        "passed": true
+      }
+    ],
+    "tests/test_optical_exposure.py::test_segment_exposure_outside_and_spectral_action_weights": [
+      {
+        "group": "control",
+        "seconds": 0.102,
+        "passed": true
+      }
+    ],
+    "tests/test_optical_integrity.py::test_preview_cancel_and_failed_run_preserve_production": [
+      {
+        "group": "control",
+        "seconds": 10.05,
+        "passed": true
+      }
+    ],
+    "tests/test_optical_integrity.py::test_particle_dataset_resolves_exact_case_and_reopens": [
+      {
+        "group": "control",
+        "seconds": 15.974,
+        "passed": true
+      }
+    ],
+    "tests/test_optical_integrity.py::test_nonfinite_coating_and_tally_are_rejected": [
+      {
+        "group": "control",
+        "seconds": 0.547,
+        "passed": true
+      }
+    ],
+    "tests/test_optical_integrity.py::test_legacy_conversion_preserves_disabled_source": [
+      {
+        "group": "control",
+        "seconds": 2.402,
+        "passed": true
+      }
+    ],
+    "tests/test_optical_integrity.py::test_small_ambient_gap_keeps_second_intersection": [
+      {
+        "group": "control",
+        "seconds": 0.253,
+        "passed": true
+      }
+    ],
+    "tests/test_optical_integrity.py::test_native_line_and_real_independent_mesh_exposure": [
+      {
+        "group": "control",
+        "seconds": 3.4,
+        "passed": true
+      }
+    ],
+    "tests/test_optical_integrity.py::test_native_reflector_power_partition[0]": [
+      {
+        "group": "control",
+        "seconds": 0.183,
+        "passed": true
+      }
+    ],
+    "tests/test_optical_integrity.py::test_native_reflector_power_partition[0.35]": [
+      {
+        "group": "control",
+        "seconds": 0.136,
+        "passed": true
+      }
+    ],
+    "tests/test_optical_integrity.py::test_native_reflector_power_partition[1]": [
+      {
+        "group": "control",
+        "seconds": 0.079,
+        "passed": true
+      }
+    ],
+    "tests/test_optical_integrity.py::test_optical_edits_preserve_fem_status_signature": [
+      {
+        "group": "control",
+        "seconds": 0.003,
+        "passed": true
+      }
+    ],
+    "tests/test_optical_integrity.py::test_geometry_refresh_preserves_optical_and_exposure_identity": [
+      {
+        "group": "control",
+        "seconds": 5.218,
+        "passed": true
+      }
+    ],
+    "tests/test_optical_jobs.py::test_bounded_jobs_progress_persistence_and_no_duplicate_execution": [
+      {
+        "group": "control",
+        "seconds": 1.015,
+        "passed": true
+      }
+    ],
+    "tests/test_optical_jobs.py::test_job_resource_limit_and_symlink_boundary": [
+      {
+        "group": "control",
+        "seconds": 0.041,
+        "passed": true
+      }
+    ],
+    "tests/test_optical_jobs.py::test_optional_mcp_real_stdio_roundtrip": [
+      {
+        "group": "control",
+        "seconds": 0.005,
+        "passed": false,
+        "skip": "could not import 'mcp': No module named 'mcp'"
+      },
+      {
+        "group": "optional",
+        "seconds": 11.206,
+        "passed": true
+      }
+    ],
+    "tests/test_optical_medium_measurements.py::test_three_measurement_representations_give_the_same_absorption": [
+      {
+        "group": "control",
+        "seconds": 0.002,
+        "passed": true
+      }
+    ],
+    "tests/test_optical_medium_measurements.py::test_family_interpolation_preserves_shared_knots_and_parameter_bounds": [
+      {
+        "group": "control",
+        "seconds": 0.028,
+        "passed": true
+      }
+    ],
+    "tests/test_optical_preparation.py::test_source_recovers_invalid_cache_and_coordinates_builders": [
+      {
+        "group": "control",
+        "seconds": 5.151,
+        "passed": true
+      }
+    ],
+    "tests/test_optical_preparation.py::test_source_missing_compiler_frozen_missing_library_and_cancel": [
+      {
+        "group": "control",
+        "seconds": 0.013,
+        "passed": true
+      }
+    ],
+    "tests/test_optical_tracepro.py::test_transfer_matrix_against_closed_forms": [
+      {
+        "group": "control",
+        "seconds": 0.021,
+        "passed": true
+      }
+    ],
+    "tests/test_optical_tracepro.py::test_ar_coating_traced_in_ambient": [
+      {
+        "group": "control",
+        "seconds": 0.575,
+        "passed": true
+      }
+    ],
+    "tests/test_optical_tracepro.py::test_coating_validation": [
+      {
+        "group": "control",
+        "seconds": 0.072,
+        "passed": true
+      }
+    ],
+    "tests/test_optical_tracepro.py::test_abg_total_integrated_scatter_and_sampling": [
+      {
+        "group": "control",
+        "seconds": 0.389,
+        "passed": true
+      }
+    ],
+    "tests/test_optical_tracepro.py::test_abg_lambertian_equals_diffuse_finish": [
+      {
+        "group": "control",
+        "seconds": 0.774,
+        "passed": true
+      }
+    ],
+    "tests/test_optical_tracepro.py::test_abg_exceeding_unity_is_refused": [
+      {
+        "group": "control",
+        "seconds": 0.014,
+        "passed": true
+      }
+    ],
+    "tests/test_optical_tracepro.py::test_ambient_two_slabs_and_path_sort": [
+      {
+        "group": "control",
+        "seconds": 0.924,
+        "passed": true
+      }
+    ],
+    "tests/test_optical_tracepro.py::test_paths_roundtrip": [
+      {
+        "group": "control",
+        "seconds": 0.307,
+        "passed": true
+      }
+    ],
+    "tests/test_optical_tracepro.py::test_void_exterior_refuses_outside_source": [
+      {
+        "group": "control",
+        "seconds": 0.061,
+        "passed": true
+      }
+    ],
+    "tests/test_optical_tracepro.py::test_point_source_in_ambient_captures_its_solid_angle": [
+      {
+        "group": "control",
+        "seconds": 0.901,
+        "passed": true
+      }
+    ],
+    "tests/test_optical_tracepro.py::test_surface_source_into_ambient": [
+      {
+        "group": "control",
+        "seconds": 0.157,
+        "passed": true
+      }
+    ],
+    "tests/test_optical_tracepro.py::test_ray_file_source": [
+      {
+        "group": "control",
+        "seconds": 0.615,
+        "passed": true
+      }
+    ],
+    "tests/test_optical_tracepro.py::test_bounded_search": [
+      {
+        "group": "control",
+        "seconds": 0.029,
+        "passed": true
+      }
+    ],
+    "tests/test_optical_workbench_m2.py::test_absolute_filter_power_and_matched_media_requirement": [
+      {
+        "group": "control",
+        "seconds": 0.255,
+        "passed": true
+      }
+    ],
+    "tests/test_optical_workbench_m2.py::test_surface_refuses_unverified_scatter_polarization_and_closure": [
+      {
+        "group": "control",
+        "seconds": 0.001,
+        "passed": true
+      }
+    ],
+    "tests/test_optical_workbench_m2.py::test_duplicate_surface_warning_uses_local_rows": [
+      {
+        "group": "control",
+        "seconds": 2.832,
+        "passed": true
+      }
+    ],
+    "tests/test_optical_workbench_m2.py::test_density_quadrature_preserves_narrow_peak_and_total": [
+      {
+        "group": "control",
+        "seconds": 0.015,
+        "passed": true
+      }
+    ],
+    "tests/test_optical_workbench_m2.py::test_source_import_preserves_physical_mapping_and_blocks_weighted_or_joint": [
+      {
+        "group": "control",
+        "seconds": 0.003,
+        "passed": true
+      }
+    ],
+    "tests/test_optical_workbench_m2.py::test_study_edges_compile_normalized_spectral_source": [
+      {
+        "group": "control",
+        "seconds": 2.239,
+        "passed": true
+      }
+    ],
+    "tests/test_optical_workbench_m2.py::test_water_interpolation_matches_target_and_stays_inside_overlap": [
+      {
+        "group": "control",
+        "seconds": 0.003,
+        "passed": true
+      }
+    ],
+    "tests/test_optical_workbench_m2.py::test_concentric_geometry_matches_radial_attenuation": [
+      {
+        "group": "control",
+        "seconds": 6.058,
+        "passed": true
+      }
+    ],
+    "tests/test_optical_workbench_m2.py::test_profile_portability_and_stable_identity": [
+      {
+        "group": "control",
+        "seconds": 0.004,
+        "passed": true
+      }
+    ],
+    "tests/test_optical_workbench_m2.py::test_line_weights_allow_unit_conversion_roundoff": [
+      {
+        "group": "control",
+        "seconds": 0.001,
+        "passed": true
+      }
+    ],
+    "tests/test_optical_workbench_m4.py::test_automatic_bands_keep_endpoints_and_last_shorter_band": [
+      {
+        "group": "control",
+        "seconds": 0.002,
+        "passed": true
+      }
+    ],
+    "tests/test_optical_workbench_m4.py::test_density_endpoint_interpolation_and_line_edge_convention": [
+      {
+        "group": "control",
+        "seconds": 0.002,
+        "passed": true
+      }
+    ],
+    "tests/test_optical_workbench_m4.py::test_two_source_power_conventions_and_dark_bands": [
+      {
+        "group": "control",
+        "seconds": 4.308,
+        "passed": true
+      }
+    ],
+    "tests/test_optical_workbench_m4.py::test_invalid_material_range_reports_named_medium_and_wavelength": [
+      {
+        "group": "control",
+        "seconds": 1.043,
+        "passed": true
+      }
+    ],
+    "tests/test_optical_workbench_m4.py::test_exact_lines_keep_physical_wavelength": [
+      {
+        "group": "control",
+        "seconds": 1.009,
+        "passed": true
+      }
+    ],
+    "tests/test_optical_workbench_m4.py::test_numpy_volume_elements_match_original_scores_and_vti": [
+      {
+        "group": "control",
+        "seconds": 0.714,
+        "passed": true
+      }
+    ],
+    "tests/test_optical_workbench_m4.py::test_optical_display_limits_ignore_undefined_and_nonpositive_log_values": [
+      {
+        "group": "control",
+        "seconds": 0.001,
+        "passed": true
+      }
+    ],
+    "tests/test_optical_workbench_m4.py::test_spectral_surface_source_can_emit_through_unmeshed_ambient_gap": [
+      {
+        "group": "control",
+        "seconds": 1.875,
+        "passed": true
+      }
+    ],
+    "tests/test_property_repository.py::test_schott_and_duplicate_repairs_respect_bounds": [
+      {
+        "group": "additional",
+        "seconds": 0.004,
+        "passed": true
+      }
+    ],
+    "tests/test_property_repository.py::test_abg_constant_integrates_to_a_passive_absolute_partition": [
+      {
+        "group": "additional",
+        "seconds": 0.002,
+        "passed": true
+      }
+    ],
+    "tests/test_property_repository.py::test_source_mapping_requires_physical_basis_and_supports_documented_cone": [
+      {
+        "group": "additional",
+        "seconds": 0.002,
+        "passed": true
+      }
+    ],
+    "tests/test_property_repository.py::test_batch_rebuild_idempotent_and_cancelled_changes_are_atomic": [
+      {
+        "group": "additional",
+        "seconds": 8.635,
+        "passed": true
+      }
+    ],
+    "tests/test_property_repository.py::test_truncated_surface_emission_preserves_power_and_nonuniform_solid_angle[Lambertian]": [
+      {
+        "group": "additional",
+        "seconds": 1.846,
+        "passed": true
+      }
+    ],
+    "tests/test_property_repository.py::test_truncated_surface_emission_preserves_power_and_nonuniform_solid_angle[isotropic]": [
+      {
+        "group": "additional",
+        "seconds": 0.475,
+        "passed": true
+      }
+    ],
+    "tests/test_gui_property_repository.py::test_unified_manager_renders_copies_and_assigns_generated_material": [
+      {
+        "group": "additional",
+        "seconds": 13.997,
+        "passed": true
+      }
+    ],
+    "tests/test_gui_property_repository.py::test_source_table_and_narrow_distribution": [
+      {
+        "group": "additional",
+        "seconds": 2.016,
+        "passed": true
+      }
+    ],
+    "tests/test_gui_property_repository.py::test_settings_select_engineering_units_without_reinterpreting_expressions": [
+      {
+        "group": "additional",
+        "seconds": 4.225,
+        "passed": true
+      }
+    ],
+    "tests/test_gui_property_repository.py::test_protected_source_editor_opens_and_saves_without_nested_event_loop": [
+      {
+        "group": "additional",
+        "seconds": 4.536,
+        "passed": true
+      }
+    ],
+    "tests/test_gui_property_repository.py::test_optical_medium_from_internal_transmission_editor": [
+      {
+        "group": "additional",
+        "seconds": 2.797,
+        "passed": true
+      }
+    ],
+    "tests/test_quantity_units.py::test_engineering_display_units_preserve_si_values_and_parameter_text": [
+      {
+        "group": "additional",
+        "seconds": 0.003,
+        "passed": true
+      }
+    ],
+    "tests/test_units_dims.py::test_a_unit_binds_to_its_operand": [
+      {
+        "group": "additional",
+        "seconds": 0.001,
+        "passed": true
+      }
+    ],
+    "tests/test_units_dims.py::test_deduced_units": [
+      {
+        "group": "additional",
+        "seconds": 0.003,
+        "passed": true
+      }
+    ],
+    "tests/test_units_dims.py::test_dimensionally_invalid_expressions_are_reported[1[m]+1[s]-None-inconsistent units in a sum]": [
+      {
+        "group": "additional",
+        "seconds": 0.001,
+        "passed": true
+      }
+    ],
+    "tests/test_units_dims.py::test_dimensionally_invalid_expressions_are_reported[2930[K]-kg/m^3-[K] deduced, [kg/m^3] expected]": [
+      {
+        "group": "additional",
+        "seconds": 0.001,
+        "passed": true
+      }
+    ],
+    "tests/test_units_dims.py::test_dimensionally_invalid_expressions_are_reported[sin(2[m])-1-sin() of a quantity with a unit]": [
+      {
+        "group": "additional",
+        "seconds": 0.001,
+        "passed": true
+      }
+    ],
+    "tests/test_units_dims.py::test_dimensionally_invalid_expressions_are_reported[2^(1[s])-None-an exponent with a unit]": [
+      {
+        "group": "additional",
+        "seconds": 0.001,
+        "passed": true
+      }
+    ],
+    "tests/test_units_dims.py::test_dimensionally_invalid_expressions_are_reported[(T > 300[m])-None-inconsistent units in a comparison]": [
+      {
+        "group": "additional",
+        "seconds": 0.001,
+        "passed": true
+      }
+    ],
+    "tests/test_units_dims.py::test_deduced_units_do_not_depend_on_row_order": [
+      {
+        "group": "additional",
+        "seconds": 0.004,
+        "passed": true
+      }
+    ],
+    "tests/test_units_dims.py::test_the_model_report_names_the_setting": [
+      {
+        "group": "additional",
+        "seconds": 0.004,
+        "passed": true
+      }
+    ],
+    "tests/test_units_dims.py::test_identical_results_in_other_units": [
+      {
+        "group": "additional",
+        "seconds": 1.539,
+        "passed": true
+      }
+    ],
+    "tests/test_study_graph.py::test_uses_and_used_by": [
+      {
+        "group": "additional",
+        "seconds": 0.01,
+        "passed": true
+      }
+    ],
+    "tests/test_study_graph.py::test_a_study_starts_from_another_studys_solution": [
+      {
+        "group": "additional",
+        "seconds": 4.4,
+        "passed": true
+      }
+    ],
+    "tests/test_study_graph.py::test_controls": [
+      {
+        "group": "additional",
+        "seconds": 0.047,
+        "passed": true
+      }
+    ],
+    "tests/test_study_run_errors.py::test_a_failed_run_is_not_a_not_converged_run": [
+      {
+        "group": "additional",
+        "seconds": 0.001,
+        "passed": true
+      }
+    ],
+    "tests/test_study_run_errors.py::test_openfoam_blockmesh_failure_is_a_run_error_with_its_folder": [
+      {
+        "group": "additional",
+        "seconds": 0.484,
+        "passed": true
+      }
+    ],
+    "tests/test_study_run_errors.py::test_nastran_failed_run_is_a_run_error_with_its_folder": [
+      {
+        "group": "additional",
+        "seconds": 0.13,
+        "passed": true
+      }
+    ],
+    "tests/test_study_run_errors.py::test_headless_maps_run_errors_to_exit_1[exc0-failed]": [
+      {
+        "group": "additional",
+        "seconds": 0.032,
+        "passed": true
+      }
+    ],
+    "tests/test_study_run_errors.py::test_headless_maps_run_errors_to_exit_1[exc1-not converged]": [
+      {
+        "group": "additional",
+        "seconds": 0.014,
+        "passed": true
+      }
+    ],
+    "tests/test_study_run_errors.py::test_headless_maps_run_errors_to_exit_1[exc2-failed]": [
+      {
+        "group": "additional",
+        "seconds": 0.016,
+        "passed": true
+      }
+    ],
+    "tests/test_study_run_errors.py::test_headless_other_exceptions_stay_internal_errors": [
+      {
+        "group": "additional",
+        "seconds": 0.027,
+        "passed": true
+      }
+    ],
+    "tests/test_study_run_errors.py::test_error_report_names_what_was_known": [
+      {
+        "group": "additional",
+        "seconds": 0.013,
+        "passed": true
+      }
+    ],
+    "tests/test_study_run_errors.py::test_derived_table_has_no_nan_in_json": [
+      {
+        "group": "additional",
+        "seconds": 0.003,
+        "passed": true
+      }
+    ],
+    "tests/test_study_run_errors.py::test_export_folders_are_made_before_the_solve": [
+      {
+        "group": "additional",
+        "seconds": 0.018,
+        "passed": true
+      }
+    ],
+    "tests/test_study_run_errors.py::test_two_exports_of_one_kind_are_both_reported": [
+      {
+        "group": "additional",
+        "seconds": 1.523,
+        "passed": true
+      }
+    ],
+    "tests/test_study_run_errors.py::test_converged_summary_goes_to_stdout_and_nothing_to_stderr": [
+      {
+        "group": "additional",
+        "seconds": 1.387,
+        "passed": true
+      }
+    ],
+    "tests/test_model_integrity.py::test_a_linear_solver_out_of_iterations_fails_the_study": [
+      {
+        "group": "additional",
+        "seconds": 3.07,
+        "passed": true
+      }
+    ],
+    "tests/test_model_integrity.py::test_newton_iterations_at_their_maximum_stop_or_are_kept_marked": [
+      {
+        "group": "additional",
+        "seconds": 3.759,
+        "passed": true
+      }
+    ],
+    "tests/test_model_integrity.py::test_convergence_verdict_from_the_iteration_log": [
+      {
+        "group": "additional",
+        "seconds": 0.001,
+        "passed": true
+      }
+    ],
+    "tests/test_model_integrity.py::test_unit_flags_do_not_depend_on_row_order": [
+      {
+        "group": "additional",
+        "seconds": 0.079,
+        "passed": true
+      }
+    ],
+    "tests/test_model_integrity.py::test_geometry_size_does_not_depend_on_parameter_order": [
+      {
+        "group": "additional",
+        "seconds": 0.006,
+        "passed": true
+      }
+    ],
+    "tests/test_model_integrity.py::test_circular_parameters_are_named": [
+      {
+        "group": "additional",
+        "seconds": 0.001,
+        "passed": true
+      }
+    ],
+    "tests/test_model_integrity.py::test_model_file_keeps_moving_mesh_files_and_detects_damage": [
+      {
+        "group": "additional",
+        "seconds": 0.014,
+        "passed": true
+      }
+    ],
+    "tests/test_model_integrity.py::test_saved_without_solutions_is_not_damage": [
+      {
+        "group": "additional",
+        "seconds": 0.007,
+        "passed": true
+      }
+    ],
+    "tests/test_model_integrity.py::test_unsafe_archive_paths_are_refused[work/../escaped.txt]": [
+      {
+        "group": "additional",
+        "seconds": 0.003,
+        "passed": true
+      }
+    ],
+    "tests/test_model_integrity.py::test_unsafe_archive_paths_are_refused[work/../../escaped.txt]": [
+      {
+        "group": "additional",
+        "seconds": 0.002,
+        "passed": true
+      }
+    ],
+    "tests/test_model_integrity.py::test_unsafe_archive_paths_are_refused[work/C:/escaped.txt]": [
+      {
+        "group": "additional",
+        "seconds": 0.003,
+        "passed": true
+      }
+    ],
+    "tests/test_model_integrity.py::test_imported_geometry_files_travel_with_the_model": [
+      {
+        "group": "additional",
+        "seconds": 0.005,
+        "passed": true
+      }
+    ],
+    "tests/test_model_integrity.py::test_a_second_interface_with_a_fixed_variable_is_refused": [
+      {
+        "group": "additional",
+        "seconds": 0.006,
+        "passed": true
+      }
+    ],
+    "tests/test_model_integrity.py::test_two_species_have_their_own_variables_and_keywords": [
+      {
+        "group": "additional",
+        "seconds": 0.016,
+        "passed": true
+      }
+    ],
+    "tests/test_model_integrity.py::test_interfaces_that_set_one_keyword_differently_are_refused": [
+      {
+        "group": "additional",
+        "seconds": 0.007,
+        "passed": true
+      }
+    ],
+    "tests/test_model_integrity.py::test_two_species_solve_and_keep_their_inputs": [
+      {
+        "group": "additional",
+        "seconds": 1.197,
+        "passed": true
+      }
+    ],
+    "tests/test_recovery.py::test_a_live_session_is_not_an_orphan": [
+      {
+        "group": "additional",
+        "seconds": 0.447,
+        "passed": true
+      }
+    ],
+    "tests/test_recovery.py::test_a_crashed_session_is_recovered": [
+      {
+        "group": "additional",
+        "seconds": 9.119,
+        "passed": true
+      }
+    ],
+    "tests/test_recovery.py::test_a_normal_close_leaves_nothing": [
+      {
+        "group": "additional",
+        "seconds": 7.253,
+        "passed": true
+      }
+    ],
+    "tests/test_recent_projects.py::test_old_settings_and_compact_menu": [
+      {
+        "group": "additional",
+        "seconds": 3.324,
+        "passed": true
+      }
+    ],
+    "tests/test_recent_projects.py::test_temporary_environment_preserves_regular_history[False]": [
+      {
+        "group": "additional",
+        "seconds": 2.598,
+        "passed": true
+      }
+    ],
+    "tests/test_recent_projects.py::test_temporary_environment_preserves_regular_history[True]": [
+      {
+        "group": "additional",
+        "seconds": 2.079,
+        "passed": true
+      }
+    ],
+    "tests/test_recent_projects.py::test_open_save_restart_and_clear": [
+      {
+        "group": "additional",
+        "seconds": 6.682,
+        "passed": true
+      }
+    ],
+    "tests/test_recent_projects.py::test_disconnected_project_can_be_opened_after_reconnect": [
+      {
+        "group": "additional",
+        "seconds": 4.876,
+        "passed": true
+      }
+    ],
+    "tests/test_recent_projects.py::test_history_is_bounded_and_inaccessible_projects_do_not_prompt": [
+      {
+        "group": "additional",
+        "seconds": 10.086,
+        "passed": true
+      }
+    ],
+    "tests/test_desktop_scaling.py::test_desktop_at_display_scaling[1-None]": [
+      {
+        "group": "additional",
+        "seconds": 12.524,
+        "passed": true
+      }
+    ],
+    "tests/test_desktop_scaling.py::test_desktop_at_display_scaling[1.25-None]": [
+      {
+        "group": "additional",
+        "seconds": 11.297,
+        "passed": true
+      }
+    ],
+    "tests/test_desktop_scaling.py::test_desktop_at_display_scaling[1.5-None]": [
+      {
+        "group": "additional",
+        "seconds": 12.828,
+        "passed": true
+      }
+    ],
+    "tests/test_desktop_scaling.py::test_desktop_at_display_scaling[2-None]": [
+      {
+        "group": "additional",
+        "seconds": 14.245,
+        "passed": true
+      }
+    ],
+    "tests/test_desktop_scaling.py::test_desktop_at_display_scaling[1-11]": [
+      {
+        "group": "additional",
+        "seconds": 14.916,
+        "passed": true
+      }
+    ],
+    "tests/test_solver_profile_sessions.py::test_cross_process_activation_unavailable_and_rollback": [
+      {
+        "group": "additional",
+        "seconds": 1.949,
+        "passed": true
+      }
+    ],
+    "tests/test_solver_profile_sessions.py::test_explicit_elmer_path_observes_active_mpi_and_not_elmer_profile_override": [
+      {
+        "group": "additional",
+        "seconds": 1.109,
+        "passed": true
+      }
+    ],
+    "tests/test_solver_profile_sessions.py::test_desktop_queued_job_resolves_then_keeps_its_binding[elmer]": [
+      {
+        "group": "additional",
+        "seconds": 2.689,
+        "passed": true
+      }
+    ],
+    "tests/test_solver_profile_sessions.py::test_desktop_queued_job_resolves_then_keeps_its_binding[openfoam]": [
+      {
+        "group": "additional",
+        "seconds": 5.044,
+        "passed": true
+      }
+    ],
+    "tests/test_solver_profile_sessions.py::test_profile_publication_retries_windows_sharing_violation": [
+      {
+        "group": "additional",
+        "seconds": 0.225,
+        "passed": true
+      }
+    ],
+    "tests/test_unconverged_display.py::test_validity_label[stationary]": [
+      {
+        "group": "additional",
+        "seconds": 3.49,
+        "passed": true
+      }
+    ],
+    "tests/test_unconverged_display.py::test_plot_title_is_marked[stationary]": [
+      {
+        "group": "additional",
+        "seconds": 0.059,
+        "passed": true
+      }
+    ],
+    "tests/test_unconverged_display.py::test_evaluation_table_carries_the_status[stationary]": [
+      {
+        "group": "additional",
+        "seconds": 0.015,
+        "passed": true
+      }
+    ],
+    "tests/test_unconverged_display.py::test_tree_node_and_exports_in_the_window[stationary]": [
+      {
+        "group": "additional",
+        "seconds": 2.386,
+        "passed": true
+      }
+    ],
+    "tests/test_unconverged_display.py::test_the_graphics_title_is_marked[stationary]": [
+      {
+        "group": "additional",
+        "seconds": 0.829,
+        "passed": true
+      }
+    ],
+    "tests/test_unconverged_display.py::test_a_stale_solution_is_marked_wherever_it_is_shown[stationary]": [
+      {
+        "group": "additional",
+        "seconds": 0.303,
+        "passed": true
+      }
+    ],
+    "tests/test_unconverged_display.py::test_a_changed_original_is_not_reported_as_a_damaged_file[stationary]": [
+      {
+        "group": "additional",
+        "seconds": 0.09,
+        "passed": true
+      }
+    ],
+    "tests/test_unconverged_display.py::test_validity_label[transient]": [
+      {
+        "group": "additional",
+        "seconds": 2.681,
+        "passed": true
+      }
+    ],
+    "tests/test_unconverged_display.py::test_plot_title_is_marked[transient]": [
+      {
+        "group": "additional",
+        "seconds": 0.054,
+        "passed": true
+      }
+    ],
+    "tests/test_unconverged_display.py::test_evaluation_table_carries_the_status[transient]": [
+      {
+        "group": "additional",
+        "seconds": 0.036,
+        "passed": true
+      }
+    ],
+    "tests/test_unconverged_display.py::test_tree_node_and_exports_in_the_window[transient]": [
+      {
+        "group": "additional",
+        "seconds": 1.622,
+        "passed": true
+      }
+    ],
+    "tests/test_unconverged_display.py::test_the_graphics_title_is_marked[transient]": [
+      {
+        "group": "additional",
+        "seconds": 0.859,
+        "passed": true
+      }
+    ],
+    "tests/test_unconverged_display.py::test_a_stale_solution_is_marked_wherever_it_is_shown[transient]": [
+      {
+        "group": "additional",
+        "seconds": 0.28,
+        "passed": true
+      }
+    ],
+    "tests/test_unconverged_display.py::test_a_changed_original_is_not_reported_as_a_damaged_file[transient]": [
+      {
+        "group": "additional",
+        "seconds": 0.481,
+        "passed": true
+      }
+    ],
+    "tests/test_updates.py::test_real_upgrade_and_rollback_preserve_user_data[linux-appimage]": [
+      {
+        "group": "additional",
+        "seconds": 1.491,
+        "passed": true
+      }
+    ],
+    "tests/test_updates.py::test_real_upgrade_and_rollback_preserve_user_data[python-runtime]": [
+      {
+        "group": "additional",
+        "seconds": 40.03,
+        "passed": true
+      }
+    ],
+    "tests/test_updates.py::test_release_identity_channel_expiry_and_compatibility": [
+      {
+        "group": "additional",
+        "seconds": 0.953,
+        "passed": true
+      }
+    ],
+    "tests/test_updates.py::test_root_rotation_and_interrupted_cache_pointer": [
+      {
+        "group": "additional",
+        "seconds": 0.512,
+        "passed": true
+      }
+    ],
+    "tests/test_updates.py::test_cancellation_corruption_and_owned_recovery": [
+      {
+        "group": "additional",
+        "seconds": 0.254,
+        "passed": true
+      }
+    ],
+    "tests/test_updates.py::test_cross_process_activity_and_transactional_activation": [
+      {
+        "group": "additional",
+        "seconds": 0.279,
+        "passed": true
+      }
+    ],
+    "tests/test_updates.py::test_failed_candidate_health_never_changes_pointer": [
+      {
+        "group": "additional",
+        "seconds": 0.149,
+        "passed": true
+      }
+    ],
+    "tests/test_updates.py::test_library_lifecycle_requires_distributable_data_and_safe_paths": [
+      {
+        "group": "additional",
+        "seconds": 0.454,
+        "passed": true
+      }
+    ],
+    "tests/test_updates.py::test_managed_elmer_update_keeps_profiles_and_installs_side_by_side": [
+      {
+        "group": "additional",
+        "seconds": 1.864,
+        "passed": true
+      }
+    ],
+    "tests/test_updates.py::test_two_processes_stage_the_same_release": [
+      {
+        "group": "additional",
+        "seconds": 1.953,
+        "passed": true
+      }
+    ],
+    "tests/test_updates.py::test_original_launch_bypasses_bad_pointer_for_one_session": [
+      {
+        "group": "additional",
+        "seconds": 1.334,
+        "passed": true
+      }
+    ],
+    "tests/test_updates.py::test_phase2_python_slot_rollback": [
+      {
+        "group": "additional",
+        "seconds": 26.869,
+        "passed": true
+      }
+    ],
+    "tests/test_runner_results.py::test_runner_and_project": [
+      {
+        "group": "additional",
+        "seconds": 3.382,
+        "passed": true
+      }
+    ],
+    "tests/test_result_qualification.py::test_judge_nonlinear_maxit_1_is_not_converged": [
+      {
+        "group": "additional",
+        "seconds": 0.001,
+        "passed": true
+      }
+    ],
+    "tests/test_result_qualification.py::test_judge_nonlinear_maxit_2_is_not_converged": [
+      {
+        "group": "additional",
+        "seconds": 0.001,
+        "passed": true
+      }
+    ],
+    "tests/test_result_qualification.py::test_judge_nonlinear_maxit_80_is_converged": [
+      {
+        "group": "additional",
+        "seconds": 0.001,
+        "passed": true
+      }
+    ],
+    "tests/test_result_qualification.py::test_judge_linear_one_pass_is_converged": [
+      {
+        "group": "additional",
+        "seconds": 0.001,
+        "passed": true
+      }
+    ],
+    "tests/test_result_qualification.py::test_judge_navier_stokes_no_is_nonlinear_not_converged": [
+      {
+        "group": "additional",
+        "seconds": 0.001,
+        "passed": true
+      }
+    ],
+    "tests/test_result_qualification.py::test_judge_navier_stokes_is_nonlinear_false_not_converged": [
+      {
+        "group": "additional",
+        "seconds": 0.001,
+        "passed": true
+      }
+    ],
+    "tests/test_result_qualification.py::test_judge_coupling_two_way_not_converged": [
+      {
+        "group": "additional",
+        "seconds": 0.001,
+        "passed": true
+      }
+    ],
+    "tests/test_result_qualification.py::test_judge_coupling_one_way_converged": [
+      {
+        "group": "additional",
+        "seconds": 0.001,
+        "passed": true
+      }
+    ],
+    "tests/test_result_qualification.py::test_judge_coupling_segregated_converged": [
+      {
+        "group": "additional",
+        "seconds": 0.001,
+        "passed": true
+      }
+    ],
+    "tests/test_result_qualification.py::test_judge_coupling_segregated_not_converged": [
+      {
+        "group": "additional",
+        "seconds": 0.001,
+        "passed": true
+      }
+    ],
+    "tests/test_result_qualification.py::test_judge_cross_depends_self_nonlinear_independent": [
+      {
+        "group": "additional",
+        "seconds": 0.001,
+        "passed": true
+      }
+    ],
+    "tests/test_result_qualification.py::test_judge_cross_depends_two_way": [
+      {
+        "group": "additional",
+        "seconds": 0.001,
+        "passed": true
+      }
+    ],
+    "tests/test_result_qualification.py::test_judge_cross_depends_one_way": [
+      {
+        "group": "additional",
+        "seconds": 0.001,
+        "passed": true
+      }
+    ],
+    "tests/test_result_qualification.py::test_nonlinear_maxit_1_real_run_not_converged": [
+      {
+        "group": "additional",
+        "seconds": 1.583,
+        "passed": true
+      }
+    ],
+    "tests/test_result_qualification.py::test_nonlinear_maxit_2_real_run_not_converged": [
+      {
+        "group": "additional",
+        "seconds": 1.506,
+        "passed": true
+      }
+    ],
+    "tests/test_result_qualification.py::test_nonlinear_maxit_80_real_run_converged": [
+      {
+        "group": "additional",
+        "seconds": 1.913,
+        "passed": true
+      }
+    ],
+    "tests/test_result_qualification.py::test_linear_one_pass_real_run_converged": [
+      {
+        "group": "additional",
+        "seconds": 1.891,
+        "passed": true
+      }
+    ],
+    "tests/test_result_qualification.py::test_nonlinear_changed_variant_real_run_not_converged": [
+      {
+        "group": "additional",
+        "seconds": 1.719,
+        "passed": true
+      }
+    ],
+    "tests/test_result_qualification.py::test_cross_depends_topology[two-way-400*(1+0.01*u)-1+0.001*T-True]": [
+      {
+        "group": "additional",
+        "seconds": 0.008,
+        "passed": true
+      }
+    ],
+    "tests/test_result_qualification.py::test_cross_depends_topology[one-way-400-1+0.001*T-False]": [
+      {
+        "group": "additional",
+        "seconds": 0.013,
+        "passed": true
+      }
+    ],
+    "tests/test_result_qualification.py::test_cross_depends_topology[independent-400*(1+0.001*T)-1+u^2-False]": [
+      {
+        "group": "additional",
+        "seconds": 0.008,
+        "passed": true
+      }
+    ],
+    "tests/test_capability_ledger.py::test_every_cited_test_exists_and_qualified_means_a_solved_test": [
+      {
+        "group": "additional",
+        "seconds": 1.336,
+        "passed": true
+      }
+    ],
+    "tests/test_capability_ledger.py::test_capabilities_page_is_what_the_generator_writes": [
+      {
+        "group": "additional",
+        "seconds": 1.479,
+        "passed": true
+      }
+    ],
+    "tests/test_capability_ledger.py::test_a_citation_naming_a_real_asserting_test_is_accepted": [
+      {
+        "group": "additional",
+        "seconds": 0.002,
+        "passed": true
+      }
+    ],
+    "tests/test_capability_ledger.py::test_a_missing_function_or_file_is_rejected": [
+      {
+        "group": "additional",
+        "seconds": 0.012,
+        "passed": true
+      }
+    ],
+    "tests/test_capability_ledger.py::test_a_citation_must_name_file_and_function": [
+      {
+        "group": "additional",
+        "seconds": 0.038,
+        "passed": true
+      }
+    ],
+    "tests/test_capability_ledger.py::test_xfail_is_rejected_on_a_function_a_class_and_the_module": [
+      {
+        "group": "additional",
+        "seconds": 0.097,
+        "passed": true
+      }
+    ],
+    "tests/test_capability_ledger.py::test_an_unconditional_skip_is_rejected_a_conditional_one_is_not": [
+      {
+        "group": "additional",
+        "seconds": 0.005,
+        "passed": true
+      }
+    ],
+    "tests/test_capability_ledger.py::test_a_test_that_asserts_nothing_is_rejected": [
+      {
+        "group": "additional",
+        "seconds": 0.002,
+        "passed": true
+      }
+    ],
+    "tests/test_capability_ledger.py::test_raises_approx_and_assert_helpers_count_as_assertions": [
+      {
+        "group": "additional",
+        "seconds": 0.003,
+        "passed": true
+      }
+    ],
+    "tests/test_capability_ledger.py::test_input_file_generation_alone_does_not_make_a_backend_qualified": [
+      {
+        "group": "additional",
+        "seconds": 0.003,
+        "passed": true
+      }
+    ],
+    "tests/test_capability_ledger.py::test_the_qualification_ladder_is_held_to_the_same_rules": [
+      {
+        "group": "additional",
+        "seconds": 0.005,
+        "passed": true
+      }
+    ],
+    "tests/test_capability_ledger.py::test_summary_counts_are_computed_from_the_backends": [
+      {
+        "group": "additional",
+        "seconds": 0.001,
+        "passed": true
+      }
+    ],
+    "tests/test_capability_ledger.py::test_yaml_is_a_declared_requirement": [
+      {
+        "group": "additional",
+        "seconds": 0.507,
+        "passed": true
+      }
+    ]
+  }
+}

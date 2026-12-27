@@ -5,6 +5,21 @@ import { connect, type Client, type Snapshot } from './api'
 import { Studio } from './Studio'
 import './studio.css'
 
+// Cancel browser chrome independently of pointer gestures. Preserve native editing and text copy.
+document.addEventListener(
+  'contextmenu',
+  (e) => {
+    const target = e.target
+    if (
+      target instanceof Element &&
+      !target.closest('input, textarea, [contenteditable=true]') &&
+      !(window.getSelection()?.toString() && target.closest('pre, p, code'))
+    )
+      e.preventDefault()
+  },
+  true,
+)
+
 function App() {
   const [auth, set] = useState<{ client: Client; snap: Snapshot }>(),
     [stage, report] = useState('Waiting for the trusted Studio launcher…'),

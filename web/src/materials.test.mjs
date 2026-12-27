@@ -1,0 +1,89 @@
+import assert from 'node:assert/strict'
+import { createHash } from 'node:crypto'
+import { readFileSync } from 'node:fs'
+import test from 'node:test'
+import {
+  asChoice,
+  customCard,
+  engineeringCards,
+  importDrafts,
+  missing,
+  nativeCards,
+  overrides,
+  parseDraft,
+  schema,
+} from './materials.ts'
+
+const inputs = ['k', 'rho', 'Cp', 'sigma', 'nu', 'E', 'alpha', 'eps', 'mur', 'epsr'].map((key, i) => ({
+  key,
+  label: key,
+  unit: ['W/(m*K)', 'kg/m^3', 'J/(kg*K)', 'S/m', '1', 'Pa', '1/K', '1', '1', '1'][i],
+}))
+const read = (path) => readFileSync(new URL(path, import.meta.url))
+const data = read('./engineering.json')
+const cards = engineeringCards(JSON.parse(data))
+const manifest = JSON.parse(read('../../experiments/p3b2/workflow/engineering.json'))
+test('pinned engineering sources, distinct IDs, bounded finite data and reference admission', () => {
+  assert.equal(createHash('sha256').update(data).digest('hex'), manifest.sha256)
+  assert.equal(new Set(cards.map((c) => c.id)).size, 1215)
+  assert.equal(cards.filter((c) => c.kind === 'sample').length, 6)
+  for (const c of cards) {
+    assert.ok(c.citation && c.grade && c.conditions)
+    for (const x of Object.values(c.properties)) assert.ok(Number.isFinite(+x) && +x > 0)
+    if (c.kind === 'reference') assert.throws(() => asChoice(c, inputs, true))
+    else assert.throws(() => asChoice(c, inputs, false))
+  }
+  const limestone = cards.find((c) => c.grade === '18_11')
+  assert.deepEqual(missing(limestone, ['rho', 'k', 'Cp', 'sigma']), ['sigma'])
+  const choice = asChoice(limestone, inputs, true)
+  assert.equal(choice.library, '')
+  assert.deepEqual(choice.properties, { k: '2.8803', rho: '2684.5', Cp: '826' })
+  const water = cards.find((c) => c.id === 'fluid:7732-18-5')
+  assert.ok(Math.abs(Number(water.properties.rho) - 998.2) < 0.1)
+  assert.equal(
+    new Set(cards.filter((c) => c.id.startsWith('crystal:')).map((c) => c.name.split(' · ')[0])).size,
+    1087,
+  )
+})
+test('resolved preset fields produce only edited overrides', () => {
+  const base = { k: '238', rho: '2700', E: '70e9', nu: '0.33', alpha: '23e-6' }
+  const properties = Object.fromEntries(
+    inputs.filter((p) => base[p.key]).map((p) => [p.key, base[p.key] + ' ' + p.unit]),
+  )
+  const [c] = nativeCards([{ name: 'Aluminum', properties, assignable: true }], inputs)
+  const choice = asChoice(c, inputs, false)
+  assert.deepEqual(choice.properties, base)
+  assert.deepEqual(overrides(choice.properties, base), {})
+  assert.deepEqual(overrides({ ...choice.properties, rho: '', E: '66e9' }, base), { E: '66e9' })
+})
+test('personal material exchange is bounded, atomic and cannot grant preset trust', async () => {
+  const draft = {
+    name: 'Copper',
+    grade: '',
+    citation: 'Specimen',
+    conditions: '',
+    properties: { rho: '8800' },
+  }
+  const file = (entries) => new File([JSON.stringify({ schema, entries })], 'draft.json')
+  const [d] = await importDrafts(file([draft]), inputs, [])
+  const card = customCard(d)
+  assert.equal(card.kind, 'custom')
+  assert.throws(() => asChoice(card, inputs, false))
+  assert.equal(asChoice(card, inputs, true).library, '')
+  await assert.rejects(importDrafts(file([draft, draft]), inputs, []))
+  await assert.rejects(importDrafts(file([draft]), inputs, [draft]))
+  await assert.rejects(importDrafts(file([draft]), inputs, Array(500).fill(draft)))
+  await assert.rejects(importDrafts(file([{ ...draft, acknowledged: true }]), inputs, []))
+  for (const properties of [
+    { nu: '1' },
+    { rho: 'length' },
+    { k: '1[m]' },
+    { Cp: 'Infinity' },
+    { E: '1e309' },
+    { mu: '1' },
+    { eps: '-1' },
+    {},
+  ]) {
+    assert.throws(() => parseDraft({ ...draft, properties }, inputs))
+  }
+})

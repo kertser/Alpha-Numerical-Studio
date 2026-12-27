@@ -1,3 +1,4 @@
+import { displayLiteral } from './numbers'
 import { useDisplay } from './Display'
 import { useState, useEffect, useRef, type ReactNode } from 'react'
 import {
@@ -65,6 +66,7 @@ export function NodeIcon({ kind }: { kind: string }) {
   return <Icon className={'node-icon ' + k} />
 }
 type TreeProps = {
+  context: (node: TreeNode, x: number, y: number) => void
   snap: Snapshot
   current: string
   choose: (n: TreeNode) => void
@@ -75,7 +77,18 @@ type TreeProps = {
   prev: boolean
   next: boolean
 }
-export function Tree({ snap, current, choose, drafts, expand, setExpand, nav, prev, next }: TreeProps) {
+export function Tree({
+  context,
+  snap,
+  current,
+  choose,
+  drafts,
+  expand,
+  setExpand,
+  nav,
+  prev,
+  next,
+}: TreeProps) {
   const [filter, setFilter] = useState(''),
     ref = useRef<HTMLDivElement>(null)
   const nodes = snap.nodes,
@@ -116,6 +129,10 @@ export function Tree({ snap, current, choose, drafts, expand, setExpand, nav, pr
         <div
           className={'node' + (!n.enabled ? ' disabled' : '')}
           role="treeitem"
+          onContextMenu={(e) => {
+            e.preventDefault()
+            context(n, e.clientX, e.clientY)
+          }}
           aria-level={level}
           aria-expanded={branch ? opened : undefined}
           aria-selected={own}
@@ -130,6 +147,12 @@ export function Tree({ snap, current, choose, drafts, expand, setExpand, nav, pr
             if (branch) toggle(n.node)
           }}
           onKeyDown={(e) => {
+            if (e.key === 'ContextMenu' || (e.key === 'F10' && e.shiftKey)) {
+              e.preventDefault()
+              const r = e.currentTarget.getBoundingClientRect()
+              context(n, r.left + 24, r.bottom)
+              return
+            }
             const all = Array.from(ref.current!.querySelectorAll<HTMLElement>('[role=treeitem]'))
             const idx = all.indexOf(e.currentTarget)
             let target
@@ -235,7 +258,99 @@ export function Tree({ snap, current, choose, drafts, expand, setExpand, nav, pr
 
 export type Draft = { node: string; field: string; expression: string; unit: string; base: number }
 export type Review = { base: number; node: string; diff?: Preview; error?: string }
+function PhysicalInput({
+  client,
+  base,
+  field,
+  expression,
+  unit,
+  choices,
+  edit,
+  preview,
+}: {
+  client: Client
+  base: number
+  field: string
+  expression: string
+  unit: string
+  choices: [string, string][]
+  edit: (value?: string, unit?: string) => void
+  preview: () => void
+}) {
+  const [view, setView] = useState<{ unit: string; value: string }>()
+  const [waiting, wait] = useState(false)
+  const [error, fail] = useState('')
+  useEffect(() => setView(undefined), [expression, unit])
+  const display = view?.unit ?? unit
+  const quantity = displayLiteral(
+    expression,
+    unit || choices[0]?.[1],
+    choices.map(([, u]) => u),
+  )
+  async function change(target: string) {
+    if (!quantity && expression.trim()) return
+    wait(true)
+    try {
+      const result = quantity
+        ? await client.query<{ expression: string }>({
+            op: 'display-value',
+            base,
+            ...quantity,
+            target_unit: target || choices[0][1],
+          })
+        : { expression: '' }
+      setView({ value: result.expression, unit: target })
+      fail('')
+    } catch {
+      fail('Cannot convert this value. Check the units.')
+    } finally {
+      wait(false)
+    }
+  }
+  return (
+    <>
+      <input
+        id={'field-' + field}
+        aria-label={field}
+        autoComplete="off"
+        spellCheck={false}
+        readOnly={waiting}
+        value={view?.value ?? expression}
+        onChange={(e) => {
+          setView(undefined)
+          edit(e.target.value, display)
+        }}
+        onKeyDown={(e) => {
+          if (e.key === 'Escape') {
+            setView(undefined)
+            edit()
+          }
+          if (e.key === 'Enter') preview()
+        }}
+      />
+      {!!choices.length && (
+        <select
+          aria-label={field + ' literal unit'}
+          value={display}
+          disabled={waiting || (!quantity && !!expression.trim())}
+          title={quantity ? 'Display unit' : 'Symbolic expressions retain their own units'}
+          onChange={(e) => change(e.target.value)}
+        >
+          <option value="">SI</option>
+          {choices.map(([label, u]) => (
+            <option key={u} value={u}>
+              {label}
+            </option>
+          ))}
+        </select>
+      )}
+      {error && <small role="alert">{error}</small>}
+    </>
+  )
+}
+
 type InspectorProps = {
+  client: Client
   snap: Snapshot
   desc?: Descriptor
   node?: TreeNode
@@ -252,6 +367,7 @@ type InspectorProps = {
   study: () => void
 }
 export function Inspector({
+  client,
   snap,
   desc,
   node,
@@ -381,32 +497,19 @@ export function Inspector({
                       {f.label.replace(/:$/, '')} <code>{key}</code>
                     </label>
                     <div className="entry">
-                      <input
-                        id={'field-' + key}
-                        aria-label={key}
-                        autoComplete="off"
-                        spellCheck={false}
-                        value={d?.expression ?? String(f.value)}
-                        onChange={(e) => edit(key, e.target.value, d?.unit)}
-                        onKeyDown={(e) => {
-                          if (e.key === 'Escape') edit(key)
-                          if (e.key === 'Enter' && d && !stale && !disabled) previewDrafts()
+                      <PhysicalInput
+                        key={node.node + snap.revision + key}
+                        client={client}
+                        base={snap.revision}
+                        field={key}
+                        expression={d?.expression ?? String(f.value)}
+                        unit={d?.unit || ''}
+                        choices={units}
+                        edit={(value, unit) => edit(key, value, unit)}
+                        preview={() => {
+                          if (d && !stale && !disabled) previewDrafts()
                         }}
                       />
-                      {units.length > 0 && (
-                        <select
-                          aria-label={key + ' literal unit'}
-                          value={d?.unit || ''}
-                          onChange={(e) => edit(key, d?.expression ?? String(f.value), e.target.value)}
-                        >
-                          <option value="">SI</option>
-                          {units.map(([label, unit]) => (
-                            <option key={unit} value={unit}>
-                              {label}
-                            </option>
-                          ))}
-                        </select>
-                      )}
                       {d && (
                         <button title={'Discard ' + key} onClick={() => edit(key)}>
                           <Undo2 />
@@ -492,8 +595,8 @@ export function Inspector({
           </div>
         )}
         {fields.some((f) => !f.writable) && (
-          <details open>
-            <summary>Read only · outside edit scope</summary>
+          <details>
+            <summary>Advanced details · read-only properties</summary>
             {fields
               .filter((f) => !f.writable)
               .map((f) => (

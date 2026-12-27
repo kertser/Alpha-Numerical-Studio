@@ -1,0 +1,108 @@
+{
+  "profile": "heat",
+  "forwarded": false,
+  "edits": [
+    1976.365092,
+    662.2820390000006,
+    885.6597579999998,
+    926.9584619999987,
+    855.0631699999976,
+    917.4031880000002,
+    314.523333000001,
+    1425.878611,
+    1026.9761330000038,
+    1029.9687789999953,
+    428.2904699999999,
+    618.5892170000006,
+    952.8692470000024,
+    1406.2386999999944
+  ],
+  "builds": [
+    {
+      "nativeRoundTrip": 1454.9396429999997,
+      "display": 7357.609284000002
+    }
+  ],
+  "tree": [
+    65.27974300000005,
+    53.07702900000004
+  ],
+  "selections": [],
+  "transfer": [
+    {
+      "bytes": 14082,
+      "ms": 8.110999999999999
+    },
+    {
+      "bytes": 109300,
+      "ms": 322.71500000000003
+    },
+    {
+      "bytes": 341078,
+      "ms": 81.43199999999999
+    },
+    {
+      "bytes": 341081,
+      "ms": 59.935
+    },
+    {
+      "bytes": 74323,
+      "ms": 13.356
+    },
+    {
+      "bytes": 128931,
+      "ms": 150.87699999999998
+    },
+    {
+      "bytes": 32780,
+      "ms": 67.684
+    },
+    {
+      "bytes": 32557,
+      "ms": 56.749
+    },
+    {
+      "bytes": 167717,
+      "ms": 114.136
+    },
+    {
+      "bytes": 179239,
+      "ms": 102.85000000000001
+    },
+    {
+      "bytes": 188710,
+      "ms": 108.54299999999999
+    },
+    {
+      "bytes": 128931,
+      "ms": 70.819
+    },
+    {
+      "bytes": 188710,
+      "ms": 72.107
+    },
+    {
+      "bytes": 188710,
+      "ms": 55.467
+    }
+  ],
+  "frames": [
+    53.12246199999936,
+    87.9403539999912,
+    594.0968850000063,
+    1199.513036000004
+  ],
+  "errors": [],
+  "browser": "161.0.8219.4",
+  "scale": 1,
+  "function": "warm(1) = 305 K",
+  "local": "Face 6 · cancelled, created and edited",
+  "metrics": "Mesh display\nUniform\nminSICN\nLongest edge (m)\nDomain\nBoundary\n2,391 nodes · 1,179 Tet10　Longest corner edge 0.0025702 – 0.01044 m\nminSICN 0.30646　0\n1\nSurface facets · shared faces use the lower-quality cell",
+  "meshBytes": 74323,
+  "result": "Study\nr15\nStationary · Elmer\n\nCompatible mesh available\n\nauto · serial · 2 threads\nSolver configuration\nPreflight\n\nReady for submission\n\nSolve\nDatasets · attempts by revision\nsolve · r15 · completed\nmesh · r13 · completed\n\ncompleted\n\nSolver monitor · completed · 4.7 s\ncompleted\nheat equation · NS\n1e1\n1e0\nObservation order →\nIteration 1 · RELC 2.000e+0\nheat equation · SS\n1e1\n1e0\nObservation order →\nIteration 1 · RELC 2.000e+0\nheat flux solver · NS\n1e1\n1e0\nObservation order →\nIteration 3 · RELC 2.000e+0\nheat flux solver · SS\n1e1\n1e0\nObservation order →\nIteration 1 · RELC 2.000e+0\n\nElmer ComputeChange · relative change, positive values on log axes. NS nonlinear, SS steady state. Last 160 observations.\n\nNative output · last 40 lines\n\n2391 nodes · 1179 elements\n\nconverged\n\nVerification not evaluated · physical validation unknown\n\nDerived values · temperature\nmaximum\n310 K\nminimum\n290 K\nnodal mean\n298.64203 K\nvolume mean\n300 K\nPin for comparisonExport table CSV\n3D field and 2D solution cuts\nView temperature\nNative solver input\nDownload native artifact\nFull precision and provenance\nBackend qualification",
+  "heapBytes": 16777216,
+  "mid": "n · x = 0.05 m　Area 0.0002 m²　Area mean 300 K　· Linear subcells through quadratic nodes",
+  "quarter": "n · x = 0.025 m　Area 0.0002 m²　Area mean 305 K　· Linear subcells through quadratic nodes",
+  "cutBytes": 317296,
+  "revision": 15
+}

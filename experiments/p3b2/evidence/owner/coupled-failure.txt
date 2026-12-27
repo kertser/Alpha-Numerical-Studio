@@ -1,0 +1,12 @@
+1763eeed96cf59d7fcf4d54a636d2ccd63ea63ee
+AssertionError: ('failed', {'code': 'StudyRunError', 'convergence': 'failed', 'phase': 'solving', 'returncode': 1})
+ELMER SOLVER (v 26.2) STARTED AT: 2026/12/26 21:41:30
+[host:pid] opal_ifinit: socket() failed with errno=1
+[host:pid] opal_ifinit: socket() failed with errno=1
+[host:pid] pmix_ifinit: socket() failed with errno=1
+[host:pid] ptl_tool: problems getting address for index 0 (kernel index -1)
+--------------------------------------------------------------------------
+The PMIx server's listener thread failed to start. We cannot
+continue.
+--------------------------------------------------------------------------
+[host:pid] [[INVALID],INVALID] ORTE_ERROR_LOG: Unable to start a daemon on the local node in file ../../../../../../orte/mca/ess/singleton/ess_singleton_module.c at line 716

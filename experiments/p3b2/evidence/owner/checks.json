@@ -1,0 +1,100 @@
+{
+  "regress": {
+    "result": "4 failed, 112 passed in 350.04s (0:05:50)",
+    "problems": [
+      "FAILED experiments/p3b2/test_science.py::test_native",
+      "FAILED experiments/p3b1/test_owner.py::test_only_current_owner_can_read_cad",
+      "FAILED tests/test_selection_provenance.py::test_the_physics_still_applies_where_it_did",
+      "FAILED tests/test_step_import.py::test_imported_solid_meshes_and_solves"
+    ]
+  },
+  "security": {
+    "result": "10 failed, 19 passed, 2 errors in 189.51s (0:03:09)",
+    "problems": [
+      "FAILED experiments/p3a/test_host.py::test_forwarded_origin_and_port_isolation",
+      "FAILED experiments/p3a/test_host.py::test_wasm_write_survives_slow_reader",
+      "FAILED experiments/p3a/test_host.py::test_abandoned_browser_request_does_not_terminate_host",
+      "FAILED experiments/p2/test_local.py::test_host_origin_session_and_scope",
+      "FAILED experiments/p2/test_local.py::test_cli_python_and_http_agree",
+      "FAILED experiments/p2/test_jobs.py::test_real_late_solution_and_fault_control",
+      "FAILED experiments/p2/test_jobs.py::test_cancel_process_and_protect_update",
+      "FAILED experiments/p2/test_jobs.py::test_zero_exit_nonconverged",
+      "FAILED experiments/p2/test_jobs.py::test_contended_monitor[True]",
+      "FAILED experiments/p2/test_jobs.py::test_monitor_exit_stops_own_solver_without_success[RuntimeError]",
+      "ERROR experiments/p3a/test_host.py::test_gates",
+      "ERROR experiments/p3a/test_host.py::test_owner_read_and_restore"
+    ]
+  },
+  "multi": {
+    "result": "28 failed, 48 passed, 1 skipped, 4 warnings in 136.27s (0:02:16)",
+    "problems": [
+      "FAILED experiments/p3b2/test_science.py::test_native",
+      "FAILED tests/qualification/test_assembly.py::test_assembly_changed_variant",
+      "FAILED tests/qualification/test_assembly.py::test_assembly_3d_changed_variant",
+      "FAILED tests/qualification/test_busbar.py::test_busbar_correct_baseline",
+      "FAILED tests/qualification/test_busbar.py::test_busbar_short_circuit",
+      "FAILED tests/qualification/test_busbar.py::test_busbar_omitted_thermal_coupling",
+      "FAILED tests/qualification/test_busbar.py::test_busbar_reversed_polarity_gives_the_same_heating",
+      "FAILED tests/qualification/test_busbar.py::test_busbar_changed_variant",
+      "FAILED tests/qualification/test_click_evaluate_changed.py::test_changed_click_ht_2d",
+      "FAILED tests/qualification/test_click_evaluate_changed.py::test_changed_click_es_2d_uniform_gap",
+      "FAILED tests/qualification/test_click_evaluate_changed.py::test_changed_click_spf_2d_poiseuille",
+      "FAILED tests/qualification/test_click_evaluate_changed.py::test_changed_click_ht_3d_block",
+      "FAILED tests/qualification/test_laminar_channel.py::test_laminar_channel_changed_variant",
+      "FAILED tests/qualification/test_laminar_channel.py::test_laminar_channel_wrong_slip",
+      "FAILED tests/qualification/test_laminar_channel.py::test_laminar_channel_pressure_drop_scales_with_viscosity",
+      "FAILED tests/qualification/test_structural_rod.py::test_rod_beam_changed_variant",
+      "FAILED tests/qualification/test_structural_rod.py::test_rod_beam_eigen_changed_variant",
+      "FAILED tests/qualification/test_structural_rod.py::test_rod_beam_transient_changed_variant",
+      "FAILED tests/qualification/test_transient_decay.py::test_transient_decay_wrong_time_origin",
+      "FAILED tests/qualification/test_transient_decay.py::test_transient_decay_missing_frame",
+      "FAILED tests/qualification/test_transient_decay.py::test_transient_decay_changed_variant",
+      "FAILED tests/qualification/test_transient_decay.py::test_transient_decay_parametric_sweep",
+      "FAILED tests/qualification/test_two_species.py::test_two_species_changed_variant",
+      "FAILED tests/qualification/test_two_species.py::test_two_species_changed_order",
+      "FAILED tests/test_solid_dynamics.py::test_frequency_response_matches_the_exact_phasor",
+      "FAILED tests/test_solid_dynamics.py::test_damping_is_what_bounds_the_resonance",
+      "FAILED tests/test_solid_dynamics.py::test_eigenfrequency_agrees_and_ignores_damping",
+      "FAILED tests/test_solid_dynamics.py::test_forced_transient_settles_on_the_harmonic_response"
+    ]
+  },
+  "fault1": {
+    "result": "1 failed, 4 passed, 18 deselected in 50.38s",
+    "problems": [
+      "FAILED experiments/p2/test_jobs.py::test_monitor_exit_stops_own_solver_without_success[SystemExit]"
+    ]
+  },
+  "fault2": {
+    "result": "2 failed, 3 passed, 18 deselected in 34.37s",
+    "problems": [
+      "FAILED experiments/p2/test_jobs.py::test_monitor_exit_stops_own_solver_without_success[RuntimeError]",
+      "FAILED experiments/p2/test_jobs.py::test_monitor_exit_stops_own_solver_without_success[SystemExit]"
+    ]
+  },
+  "fault3": {
+    "result": "1 failed, 4 passed, 18 deselected in 31.69s",
+    "problems": [
+      "FAILED experiments/p2/test_jobs.py::test_monitor_exit_stops_own_solver_without_success[RuntimeError]"
+    ]
+  },
+  "lease1": {
+    "result": "7 passed in 35.56s",
+    "problems": []
+  },
+  "lease2": {
+    "result": "7 passed in 34.01s",
+    "problems": []
+  },
+  "lease3": {
+    "result": "7 passed in 29.20s",
+    "problems": []
+  },
+  "dev-check": {
+    "result": "4 passed in 1.49s",
+    "problems": []
+  },
+  "owner-targeted": {
+    "result": "27 passed, 1 deselected, 1 warning in 86.73s (0:01:26)",
+    "problems": []
+  }
+}

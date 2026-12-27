@@ -1,0 +1,1534 @@
+import { displayLiteral } from './numbers'
+import { PhysicsCatalogue } from './Catalogues'
+import { Monitor, SolverPanel, type Settings, type Progress } from './SolverPanel'
+import { useEffect, useRef, useState } from 'react'
+
+import { MaterialLibrary } from './MaterialLibrary'
+import { editable, overrides, type Choice, type NativeCard } from './materials'
+import { Expression, type SymbolRow } from './Expressions'
+import { literal } from './completion'
+import { ActionButton, type Action } from './CadCommands'
+import type {
+  Assignment,
+  CadBuild,
+  Change,
+  Definition,
+  Interface,
+  Source,
+} from '../../experiments/p2/contracts'
+import { type Client, download, explain, type Row } from './api'
+import { type Camera, type Layer, type Style } from './scene'
+import { combine, parseIds } from './selection'
+import { initialStyle, Viewport } from './Viewport'
+
+type Target = NonNullable<Assignment['target_level']>
+const targetLabels: Record<Target, string> = {
+  domain: 'Domains',
+  boundary: 'Faces',
+  edge: 'Edges',
+  point: 'Vertices',
+}
+type Spec = {
+  kind: Assignment['kind']
+  title: string
+  level?: Target
+  fields: {
+    key: string
+    label: string
+    unit: string
+    initial: string
+    units: string[]
+    dimension: string
+  }[]
+}
+type Input = {
+  node: string
+  label: string
+  kind: string
+  default: boolean
+  effective?: number[]
+  removable: boolean
+  selection?: { level: Target; entities: number[]; all: boolean }
+  source?: { library: string | null; digest: string; overrides: string[]; custom?: Choice['custom'] }
+  snapshot?: Record<string, string>
+  values?: Record<string, string>
+  assignment?: { named?: string }
+  review?: { entities: number[] }
+  fields: Record<string, string>
+  evaluated?: Record<string, unknown>
+}
+export type Info = {
+  symbols: SymbolRow[]
+  required: string[]
+  catalogue: NativeCard[]
+  physics: {
+    kind: string
+    category: string
+    title: string
+    dimensions: string[]
+    description: string
+    status: string
+    admitted: boolean
+  }[]
+  ready: boolean
+  topology: string
+  runs: Row[]
+  diagnostics: string[]
+  mesh?: string
+  mesh_issue?: string
+  solver?: { profile: string; binary: string; openmp_threads: number }
+  component: string
+  study?: string
+  assignments: Spec[]
+  interfaces: { kind: Interface['kind']; title: string }[]
+  settings?: Settings[]
+  algorithm: NonNullable<Assignment['algorithm']>
+  extent: number
+  targets: Record<Target, number[]>
+  domains: number[]
+  exterior: number[]
+  named: Record<string, { level: string; numbers: number[] }>
+  materials: Record<string, Record<string, string>>
+  build: string
+  rows: Input[]
+  capabilities: unknown
+}
+export type Job = {
+  run: string
+  revision: number
+  status: string
+  progress?: Progress
+  failure?: unknown
+  intent: { op: string }
+  result?: {
+    monitor?: Progress
+    source?: Source
+    artifact?: string
+    mesh: { nodes: number; elements: number; order: number }
+    values?: Record<string, number>
+    deck?: string
+    convergence?: string
+    verification: string
+    physical_validation: string
+    worst?: { cell: number; region: number; quality: number }[]
+  }
+}
+type Plot = { x: number[]; y: number[]; x_unit: string; y_unit: string }
+type Props = {
+  client: Client
+  base: number
+  scene?: CadBuild
+  locked: boolean
+  commit: (c: Change) => Promise<void>
+  info: Info
+  dimensions: (string | undefined | null)[]
+  context: Context
+  parameters: SymbolRow[]
+  actions: Action[]
+  navigate: (id: string) => void
+  pick: (level: Target, ids: number[]) => void
+  reviewed: boolean
+  prior?: Job
+  compare: (job: Job) => void
+  run: string
+  select: (run: string) => void
+  problem: string
+  cancel: () => void
+  dirty: (value: boolean) => void
+  show: (layer?: Layer) => void
+  level: string
+  picked: number[]
+  format: (n: number) => string
+  build: () => void
+}
+export type Context = {
+  duplicate?: boolean
+  retarget?: boolean
+  custom?: boolean
+  openLibrary?: boolean
+  material?: string
+  area: string
+  input?: string
+  family?: string
+  node?: string
+}
+export function areaOf(kind: string) {
+  if (/^(materials?)(\.|$)/.test(kind)) return 'Materials'
+  if (/^(physics|ec|ht|mp|multiphysics)(\.|$)/.test(kind)) return 'Physics'
+  if (/^(mesh|local)(\.|$)/.test(kind)) return 'Mesh'
+  if (/^(studies|study|solver)(\.|$)/.test(kind)) return 'Study'
+  if (/^(results?|dataset|plot)(\.|$)/.test(kind)) return 'Results'
+  if (/^(variables|definitions|global|globaldefs|func)(\.|$)/.test(kind)) return 'Definitions'
+  return ''
+}
+const active = (state: string) => ['running', 'queued', 'stopping', 'unknown'].includes(state)
+
+export function Science({
+  client,
+  base,
+  scene,
+  locked,
+  commit,
+  show,
+  info,
+  dimensions,
+  context,
+  parameters,
+  actions,
+  navigate,
+  pick,
+  reviewed,
+  prior,
+  compare,
+  run,
+  select,
+  dirty,
+  cancel,
+  problem,
+  level,
+  picked,
+  format,
+  build,
+}: Props) {
+  const [converting, convert] = useState(false)
+  const [preset, setup] = useState<'heat' | 'joule'>('heat')
+  const [study, stationary] = useState(true)
+  const written = useRef<Record<string, string>>({})
+  const [rendered, renderValues] = useState<Record<string, string>>({})
+  const [display, units] = useState<Record<string, string>>({})
+  const [error, fail] = useState('')
+
+  const [job, setJob] = useState<Job>()
+
+  const [form, edit] = useState<{ spec: Spec; node?: string }>()
+  const [algorithm, setAlgorithm] = useState(info.algorithm)
+  const allowedIds = (spec: Spec) =>
+    spec.kind === 'local.size'
+      ? info.targets[spec.level!] || []
+      : spec.level === 'domain'
+        ? info.domains
+        : info.exterior
+  const [inputs, type] = useState<Record<string, string>>({})
+  const [lib, source] = useState('')
+  const [custom, origin] = useState<Choice['custom']>()
+  const baseline = (key: string) =>
+    key && key === saved?.source?.library
+      ? (saved.snapshot ?? info.materials[key])
+      : info.materials[key] || {}
+  const [named, name] = useState('')
+  const [numbers, write] = useState('')
+  const [def, define] = useState<Definition>()
+  const [table, rows] = useState('')
+  const [plot, draw] = useState<Plot>()
+  const [range, bounds] = useState(['0', '1'])
+  const area = context.area
+  const saved = info.rows?.find((r) => r.node === context.node)
+  const live = scene?.final && scene.revision === base
+  const relevant = (kind: string) =>
+    areaOf(kind) === area &&
+    (!context.family || kind.startsWith(context.family + '.') || kind === 'physics.' + context.family)
+  const visibleActions = actions.filter(
+    (a) =>
+      a.group === area &&
+      (!context.family || a.id === 'add-mp.jh' || (a.id.startsWith('input-') && relevant(a.id.slice(6)))),
+  )
+  const symbols = [...parameters, ...info.symbols]
+  const functions = (info.rows || [])
+    .filter((r) => r.kind.startsWith('func.'))
+    .map((r) => ({
+      name: r.label + '()',
+      unit: String(r.evaluated?.unit),
+      descr:
+        'Project function · ' +
+        String(r.evaluated?.parameter || 'x') +
+        ' in ' +
+        String(r.evaluated?.argument),
+    }))
+  const local = (info.rows || [])
+    .filter((r) => r.kind === 'variables')
+    .map((r) => ({
+      name: r.label,
+      descr: 'Component variable',
+      unit: String(r.evaluated?.unit),
+      si: Number(r.evaluated?.si),
+    }))
+  function applyLibrary(choice: Choice, apply = false) {
+    if (
+      Object.keys(overrides(inputs, baseline(lib))).length &&
+      !window.confirm('Replace current material overrides?')
+    )
+      return false
+    if (!form) return false
+    const fields = choice.library ? editable(baseline(choice.library), form.spec.fields) : choice.properties
+    if (apply) {
+      const ids = named ? [] : parseIds(numbers, info.domains)
+      void commit({
+        op: 'assign',
+        kind: 'material',
+        build: info.build,
+        node: form.node,
+        fields: overrides(fields, baseline(choice.library)),
+        custom: choice.custom,
+        library: choice.library || null,
+        named: named || null,
+        numbers: ids,
+      })
+    } else {
+      dirty(true)
+      source(choice.library)
+      origin(choice.custom)
+      type(fields)
+      units({})
+      renderValues({})
+      written.current = {}
+    }
+    return true
+  }
+  function issue(e: unknown) {
+    fail(explain(e))
+  }
+  function start(spec: Spec, row?: Input) {
+    if (spec.kind === 'local.size')
+      spec = {
+        ...spec,
+        level:
+          row?.selection?.level ||
+          (reviewed && picked.length && level in info.targets ? (level as Target) : 'domain'),
+      }
+    edit({ spec, node: context.duplicate ? undefined : row?.node })
+    renderValues({})
+    written.current = {}
+    units({})
+    define(undefined)
+    const preset =
+      spec.kind === 'material' &&
+      !row &&
+      context.material &&
+      Object.hasOwn(info.materials, context.material)
+        ? context.material
+        : ''
+    const library = row?.source?.library || preset
+    type(
+      spec.kind === 'material'
+        ? editable(row?.values ?? info.materials[library] ?? {}, spec.fields)
+        : (row?.fields ?? Object.fromEntries(spec.fields.map((p) => [p.key, p.initial]))),
+    )
+    source(library)
+    origin(row?.source?.custom)
+    const bound = row?.assignment?.named
+    name(bound && info?.named[bound]?.numbers.join(',') === row?.selection?.entities.join(',') ? bound : '')
+    const ids = row?.selection?.entities ?? (reviewed && spec.level === level ? picked : [])
+    write(ids.join(', '))
+    if (spec.level && reviewed) pick(spec.level, ids)
+    fail('')
+  }
+  function definition(row?: Input) {
+    edit(undefined)
+    define({
+      op: 'define',
+      kind: (row?.kind as Definition['kind']) || 'variables',
+      name: String(row?.evaluated?.name || ''),
+      node: row?.node,
+      argument: String(row?.evaluated?.parameter || 'x'),
+      argument_unit: String(row?.evaluated?.argument_unit || ''),
+      output_unit: String(row?.evaluated?.output_unit || ''),
+      expression: String(row?.evaluated?.expression || ''),
+    })
+    rows((row?.evaluated?.table as Definition['table'])?.map((p) => [p.x, p.y].join(', ')).join('\n') || '')
+    const unit = String(row?.evaluated?.argument_unit || '')
+    if (unit) bounds(['0[' + unit + ']', '1[' + unit + ']'])
+    draw(undefined)
+    fail('')
+  }
+  useEffect(() => {
+    if (!info.ready || area === 'Model Wizard') return
+    const spec = info.assignments.find((s) => s.kind === (context.input || saved?.kind))
+    if (spec) {
+      start(spec, saved)
+      if (context.duplicate) dirty(true)
+    } else if (context.input === 'define' || saved?.kind.startsWith('func.') || saved?.kind === 'variables')
+      definition(saved)
+  }, [])
+  // An inspector for a saved feature is not a live assignment tool until explicitly armed.
+  const [retarget, armSelection] = useState(!!context.retarget)
+  const lastPick = useRef(picked)
+  const previousBuild = useRef(scene?.build)
+  useEffect(() => {
+    if (!reviewed || !form?.spec.level || previousBuild.current === scene?.build) return
+    previousBuild.current = scene?.build
+    lastPick.current = picked
+    const allowed = allowedIds(form.spec)
+    try {
+      pick(form.spec.level, named ? info.named[named].numbers : numbers ? parseIds(numbers, allowed) : [])
+    } catch (e) {
+      issue(e)
+    }
+  }, [reviewed, scene?.build])
+  useEffect(() => {
+    if (lastPick.current === picked) return
+    lastPick.current = picked
+    if (!reviewed || form?.spec.level !== level || named || (form.node && !retarget)) return
+    if (
+      form.spec.kind !== 'local.size' &&
+      level === 'boundary' &&
+      picked.some((i) => !info.exterior.includes(i))
+    ) {
+      fail('Only exterior faces can receive this condition.')
+      return
+    }
+    fail('')
+    if (numbers !== picked.join(', ')) {
+      write(picked.join(', '))
+      dirty(true)
+    }
+  }, [picked])
+  const running = info.runs.find((r) => active(r.status))
+  useEffect(() => {
+    if (!run) return
+    let live = true,
+      timer = 0
+    const poll = async () => {
+      try {
+        const j = await client.query<Job>({ op: 'run', run })
+        if (!live) return
+        setJob(j)
+        if (active(j.status)) timer = window.setTimeout(poll, 850)
+      } catch (e) {
+        if (live) issue(e)
+      }
+    }
+    void poll()
+    return () => {
+      live = false
+      clearTimeout(timer)
+    }
+  }, [run, running?.run])
+  function save() {
+    if (!info) return
+    fail('')
+    try {
+      if (form) {
+        const { spec, node } = form
+        const ids = spec.level && !named ? parseIds(numbers, allowedIds(spec)) : []
+        const fields = Object.fromEntries(
+          Object.entries(inputs)
+            .filter(([, v]) => v.trim())
+            .map(([k, v]) => [
+              k,
+              written.current[k] && literal.test(v.trim()) ? v.trim() + '[' + written.current[k] + ']' : v,
+            ]),
+        )
+        void commit({
+          op: 'assign',
+          kind: spec.kind,
+          ...(spec.kind === 'local.size' ? { target_level: spec.level } : {}),
+          ...((spec.kind === 'mesh.size' && algorithm !== '1') ||
+          (spec.kind === 'mesh.size' && info.algorithm !== '1')
+            ? { algorithm }
+            : {}),
+          build: info.build,
+          node,
+          fields: spec.kind === 'material' ? overrides(fields, baseline(lib)) : fields,
+          custom,
+          library: lib || null,
+          named: named || null,
+          numbers: ids,
+        })
+      } else if (def) {
+        const tableRows =
+          def.kind === 'func.interp'
+            ? table
+                .trim()
+                .split('\n')
+                .map((line) => {
+                  const pair = line.split(',').map((s) => s.trim())
+                  if (pair.length !== 2) throw Error('Enter one x, y pair per line')
+                  return { x: pair[0], y: pair[1] }
+                })
+            : []
+        void commit({ ...def, expression: tableRows.length ? '' : def.expression, table: tableRows })
+      }
+    } catch (e) {
+      issue(e)
+    }
+  }
+  const spec = form?.spec
+  const row = info?.rows?.find((r) => r.node === (form?.node || def?.node))
+  const incompatiblePick =
+    reviewed &&
+    !named &&
+    (!form?.node || retarget) &&
+    spec?.kind !== 'local.size' &&
+    spec?.level === 'boundary' &&
+    level === 'boundary' &&
+    picked.some((i) => !info.exterior.includes(i))
+  const result = job?.run === run ? job.result : undefined
+  const layer = (worst?: number) => {
+    if (!result || !job) return
+    show({
+      project: client.project,
+      revision: job.revision,
+      run,
+      artifact: result.source?.artifact || result.artifact!,
+      source: result.source || null,
+      worst,
+    })
+  }
+  return (
+    <div
+      className="cadForm scientificInputs"
+      onKeyDown={(e) => {
+        if (
+          e.key === 'Escape' &&
+          !e.defaultPrevented &&
+          (def || form) &&
+          !(e.target as HTMLElement).closest('dialog')
+        ) {
+          e.preventDefault()
+          e.stopPropagation()
+          cancel()
+        }
+      }}
+    >
+      <div className="cadTitle">
+        <strong>{saved?.label || area}</strong>
+        <small>r{base}</small>
+      </div>
+      <div
+        className="pad"
+        onChangeCapture={(e) => {
+          if ((form || def) && !(e.target as HTMLElement).closest('.materialPicker,.symbolExplorer'))
+            dirty(true)
+        }}
+      >
+        {area === 'Project' && (
+          <>
+            <p>{client.prefs.forwarded ? 'Remote via SSH' : 'Local'} · Engineering project</p>
+            <details>
+              <summary>Project identity</summary>
+              <code>{client.project}</code>
+            </details>
+            <p>Committed revision {base}. Apply saves a revision. Drafts stay in this session.</p>
+            <p>
+              {running ? 'Active attempt · ' + running.status : 'No active attempt'} · {info.runs.length}{' '}
+              attempts
+            </p>
+            <ActionButton action={actions.find((a) => a.id === 'history')!} />
+          </>
+        )}
+        {area === 'Model Wizard' && (
+          <>
+            <h3>Stationary solid model</h3>
+            <p>
+              Choose Physics now, or use this guided setup after building one 3D component. Review
+              domains and faces before making assignments.
+            </p>
+            <label className="cadField">
+              Physics
+              <select
+                aria-label="Physics route"
+                value={preset}
+                onChange={(e) => setup(e.target.value as 'heat' | 'joule')}
+              >
+                <option value="heat">Heat Transfer in Solids</option>
+                <option value="joule">Electric Currents + Heat Transfer</option>
+              </select>
+            </label>
+            <label>
+              <input type="checkbox" checked={study} onChange={(e) => stationary(e.target.checked)} />{' '}
+              Include stationary study
+            </label>
+            <p>
+              Review ·{' '}
+              {preset === 'joule' ? 'Currents, heat and Joule heating coupling' : 'Heat conduction'}
+              {study ? ' · Stationary Elmer' : ''}. Materials, constraints and mesh remain to be assigned.
+            </p>
+            {!dimensions.length ? (
+              <button disabled={locked} onClick={() => commit({ op: 'component', dimension: '3D' })}>
+                Add 3D component
+              </button>
+            ) : dimensions.length !== 1 || dimensions[0] !== '3D' ? (
+              <p className="warning">This route requires exactly one 3D component.</p>
+            ) : live ? (
+              <button
+                className="primary"
+                disabled={locked}
+                onClick={() =>
+                  commit({ op: 'wizard', physics: preset, stationary: study, build: scene.build })
+                }
+              >
+                Create model settings
+              </button>
+            ) : (
+              <button disabled={locked} onClick={build}>
+                Build final geometry
+              </button>
+            )}
+          </>
+        )}
+        {area === 'Physics' && !form && !context.family && (
+          <PhysicsCatalogue info={info} actions={visibleActions} />
+        )}
+        {problem && (
+          <p className="warning" role="alert">
+            {problem}
+          </p>
+        )}
+        {error && (
+          <p className="warning" role="alert">
+            {error}
+          </p>
+        )}
+        {!info.ready && area !== 'Project' && area !== 'Model Wizard' && area !== 'Results' && (
+          <>
+            <p>{info.diagnostics.join(' · ')}</p>
+            <p>
+              Build one 3D solid component. Review the native domains and exterior boundaries. Changed
+              topology requires new assignments.
+            </p>
+            {live ? (
+              <button
+                className="primary"
+                disabled={locked}
+                onClick={() => commit({ op: 'prepare', build: scene.build })}
+              >
+                Use final geometry
+              </button>
+            ) : (
+              <button disabled={locked} onClick={build}>
+                Build final geometry
+              </button>
+            )}
+          </>
+        )}
+        {info.ready && !['Study', 'Results', 'Model Wizard', 'Project'].includes(area) && (
+          <>
+            <small>
+              {info.domains.length} {info.domains.length === 1 ? 'domain' : 'domains'} ·{' '}
+              {info.exterior.length} exterior faces · r{base}
+            </small>
+            {live && !form && !def && scene.build !== info.build && (
+              <button disabled={locked} onClick={() => commit({ op: 'prepare', build: scene.build })}>
+                Review latest geometry and sets
+              </button>
+            )}
+            {form || def ? (
+              <>
+                <div className="row">
+                  <h3>{spec?.title || 'Definition'}</h3>
+                  <button style={{ marginLeft: 'auto' }} aria-label="Close editor" onClick={cancel}>
+                    ×
+                  </button>
+                </div>
+                {spec?.kind.endsWith('.init') && <p>All domains · stationary initial guess</p>}
+                {spec && (
+                  <>
+                    {spec.kind === 'material' && (
+                      <>
+                        <label className="cadField">
+                          Source
+                          <select
+                            aria-label="Material source"
+                            value={lib}
+                            onChange={(e) => applyLibrary({ library: e.target.value, properties: {} })}
+                          >
+                            <option value="">Custom solid</option>
+                            {lib && !info.materials[lib] && <option value={lib}>{lib} · archived</option>}
+                            {Object.keys(info.materials).map((k) => (
+                              <option key={k}>{k}</option>
+                            ))}
+                          </select>
+                        </label>
+                        <MaterialLibrary
+                          info={info}
+                          fields={spec.fields}
+                          snapshot={row?.snapshot}
+                          savedSource={row?.source?.library}
+                          current={lib ? 'studio:' + lib : custom ? 'custom:' + custom.name : ''}
+                          disabled={locked || converting}
+                          domains={named ? info.named[named]?.numbers.join(', ') : numbers}
+                          autoOpen={context.openLibrary}
+                          addCustom={context.custom}
+                          choose={applyLibrary}
+                        />
+                        {custom && (
+                          <p>
+                            <b>{custom.name} · Unverified</b>
+                            <br />
+                            Based on {custom.citation} · {custom.grade} · {custom.conditions}
+                          </p>
+                        )}
+                        {lib && (
+                          <p className="materialSummary">
+                            {row?.source?.library === lib
+                              ? 'Project snapshot · ' + row.source.digest.slice(0, 12)
+                              : 'Studio · stationary-solid/1 · 20 °C'}
+                            <br />
+                            {info.catalogue.find((c) => c.name === lib)?.note}
+                          </p>
+                        )}
+                        <small>
+                          Required · {info.required.join(', ')}. Edit a value to override it. Other fields
+                          are saved for reference.
+                        </small>
+                      </>
+                    )}
+                    {spec.kind === 'local.size' && (
+                      <>
+                        <label className="cadField">
+                          Refine on
+                          <select
+                            aria-label="Refinement level"
+                            value={spec.level}
+                            onChange={(e) => {
+                              const level = e.target.value as Target
+                              edit({ ...form!, spec: { ...spec, level } })
+                              name('')
+                              write('')
+                              fail('')
+                              pick(level, [])
+                            }}
+                          >
+                            {(Object.keys(targetLabels) as Target[])
+                              .filter((l) => info.targets[l]?.length)
+                              .map((l) => (
+                                <option key={l} value={l}>
+                                  {targetLabels[l]}
+                                </option>
+                              ))}
+                          </select>
+                        </label>
+                        <small>
+                          Smallest requested size wins. Global minimum and maximum still apply. Rebuild to
+                          see changes.
+                        </small>
+                      </>
+                    )}
+                    {spec.kind === 'mesh.size' && (
+                      <>
+                        <label className="cadField">
+                          Gmsh · quadratic tetrahedra
+                          <select
+                            aria-label="3D algorithm"
+                            value={algorithm}
+                            onChange={(e) => setAlgorithm(e.target.value as typeof algorithm)}
+                          >
+                            <option value="1">Delaunay</option>
+                            <option value="4">Frontal (Netgen)</option>
+                            <option value="10">HXT</option>
+                          </select>
+                        </label>
+                        <div className="row">
+                          {['Coarse', 'Normal', 'Fine', 'Halve sizes'].map((label, i) => (
+                            <button
+                              key={label}
+                              disabled={!info.extent}
+                              onClick={() => {
+                                const h = info.extent * [0.15, 0.1, 0.08][i]
+                                const half = (k: string) =>
+                                  '(' +
+                                  inputs[k] +
+                                  (literal.test(inputs[k]) ? '[' + (written.current[k] || 'm') + ']' : '') +
+                                  ')/2'
+                                const halved =
+                                  i === 3
+                                    ? { ...inputs, hmax: half('hmax'), hmin: half('hmin') }
+                                    : undefined
+                                renderValues({})
+                                written.current = {}
+                                units({})
+                                dirty(true)
+                                type(
+                                  halved ?? {
+                                    hmax: Number(h.toPrecision(15)) + '[m]',
+                                    hmin:
+                                      Number((info.extent * [0.03, 0.018, 0.01][i]).toPrecision(15)) +
+                                      '[m]',
+                                    hgrad: ['1.6', '1.5', '1.45'][i],
+                                    hcurve: ['.7', '.6', '.5'][i],
+                                  },
+                                )
+                              }}
+                            >
+                              {label}
+                            </button>
+                          ))}
+                        </div>
+                        <small>
+                          Presets scale with the longest side. Growth (1.01–10) controls transition from
+                          local sizes. Rebuild after applying.
+                        </small>
+                      </>
+                    )}
+                    {spec.level && (
+                      <>
+                        <label className="cadField">
+                          Selection
+                          <select
+                            aria-label="Assignment source"
+                            value={named}
+                            onChange={(e) => {
+                              const key = e.target.value
+                              name(key)
+                              const ids = info.named[key]?.numbers || []
+                              write(ids.join(', '))
+                              if (reviewed) pick(spec.level!, ids)
+                            }}
+                          >
+                            <option value="">Explicit IDs</option>
+                            {Object.entries(info.named)
+                              .filter(([, g]) => g.level === spec.level)
+                              .map(([n]) => (
+                                <option key={n}>{n}</option>
+                              ))}
+                          </select>
+                        </label>
+                        <label className="cadField">
+                          {spec.kind === 'local.size'
+                            ? targetLabels[spec.level]
+                            : spec.level === 'domain'
+                              ? 'Domains'
+                              : 'Exterior faces'}
+                          <input
+                            aria-label="Native targets"
+                            disabled={!!named}
+                            value={named ? info.named[named]?.numbers.join(', ') : numbers}
+                            placeholder="1, 3-5"
+                            onChange={(e) => write(e.target.value)}
+                            onBlur={(e) => {
+                              // Apply parses the draft itself. Updating highlights during pointer-down
+                              // can move the button before pointer-up and swallow the first click.
+                              if (!reviewed || named || e.relatedTarget?.closest('[data-apply-input]'))
+                                return
+                              try {
+                                const ids = numbers ? parseIds(numbers, allowedIds(spec)) : []
+                                if (ids.join() !== picked.join() || spec.level !== level)
+                                  pick(spec.level!, ids)
+                              } catch (e) {
+                                issue(e)
+                              }
+                            }}
+                          />
+                        </label>
+                        {!named && (
+                          <div className="row">
+                            <button
+                              onClick={() => {
+                                const ids = allowedIds(spec)
+                                write(ids.join(', '))
+                                dirty(true)
+                                if (reviewed) pick(spec.level!, ids)
+                              }}
+                            >
+                              All{' '}
+                              {spec.kind === 'local.size'
+                                ? targetLabels[spec.level].toLowerCase()
+                                : spec.level === 'domain'
+                                  ? 'domains'
+                                  : 'exterior'}
+                            </button>
+                            {reviewed ? (
+                              <>
+                                <button
+                                  onClick={() => {
+                                    armSelection(true)
+                                    write('')
+                                    dirty(true)
+                                    pick(spec.level!, [])
+                                  }}
+                                >
+                                  Clear
+                                </button>
+                                <button
+                                  onClick={() => {
+                                    try {
+                                      armSelection(true)
+                                      pick(spec.level!, numbers ? parseIds(numbers, allowedIds(spec)) : [])
+                                    } catch (e) {
+                                      issue(e)
+                                    }
+                                  }}
+                                >
+                                  {row && retarget ? 'Picking · ' : 'Pick '}
+                                  {spec.level}
+                                </button>
+                                {row &&
+                                  level === spec.level &&
+                                  !!picked.length &&
+                                  numbers !== picked.join(', ') &&
+                                  !retarget && (
+                                    <button
+                                      onClick={() => {
+                                        write(picked.join(', '))
+                                        dirty(true)
+                                      }}
+                                    >
+                                      Use selection
+                                    </button>
+                                  )}
+                                <small>
+                                  {level === spec.level ? picked.length : 0} highlighted · Ctrl toggles,
+                                  Shift adds
+                                </small>
+                              </>
+                            ) : (
+                              <button disabled={locked} onClick={build}>
+                                Build for picking
+                              </button>
+                            )}
+                          </div>
+                        )}
+                        <small>
+                          Applied · {row?.selection?.entities.join(', ') || 'none'} · draft above
+                        </small>
+                        {reviewed &&
+                          level === spec.level &&
+                          picked.length > 0 &&
+                          info.rows
+                            .filter((r) =>
+                              (
+                                (level === 'boundary' && r.effective) ||
+                                (r.assignment && r.selection?.level === level ? r.selection?.entities : [])
+                              )?.some((i) => picked.includes(i)),
+                            )
+                            .map((r) => (
+                              <p key={r.node}>
+                                {r.effective ? 'Default' : 'Explicit'} · {r.label} ·{' '}
+                                {(r.effective || r.selection?.entities || [])
+                                  .filter((i) => picked.includes(i))
+                                  .join(', ')}
+                              </p>
+                            ))}
+                        {row?.review && (
+                          <p className="warning">Review previous IDs {row.review.entities.join(', ')}</p>
+                        )}
+                      </>
+                    )}
+                    <fieldset className="scienceFields" disabled={converting}>
+                      {spec.fields.map((p) => (
+                        <div key={p.key} className="cadField">
+                          <label htmlFor={'input-' + p.key}>
+                            {p.label} {!p.units.length && <small>{p.unit}</small>}
+                          </label>
+                          <Expression
+                            id={'input-' + p.key}
+                            label={'Value ' + p.key}
+                            value={rendered[p.key] ?? inputs[p.key] ?? ''}
+                            symbols={
+                              spec.kind.endsWith('size') ? symbols : [...symbols, ...functions, ...local]
+                            }
+                            expected={p.dimension}
+                            change={(v) => {
+                              dirty(true)
+                              written.current[p.key] = display[p.key] || ''
+                              renderValues(({ [p.key]: _, ...rest }) => rest)
+                              type({ ...inputs, [p.key]: v })
+                            }}
+                          />
+                          {!!p.units.length && (
+                            <select
+                              aria-label={'Unit ' + p.key}
+                              value={display[p.key] || p.unit}
+                              onChange={async (e) => {
+                                const target_unit = e.target.value
+                                convert(true)
+                                try {
+                                  const original = inputs[p.key] || ''
+                                  const quantity = displayLiteral(
+                                    original,
+                                    written.current[p.key] || p.unit,
+                                    p.units,
+                                  )
+                                  if (!quantity && original.trim()) {
+                                    fail(
+                                      'The expression defines its own units. Edit the expression to change it.',
+                                    )
+                                    return
+                                  }
+                                  const result = quantity
+                                    ? await client.query<{ expression: string }>({
+                                        op: 'display-value',
+                                        base,
+                                        ...quantity,
+                                        target_unit,
+                                      })
+                                    : { expression: '' }
+                                  fail('')
+                                  renderValues((old) => ({
+                                    ...old,
+                                    [p.key]: String(
+                                      result.expression === '' ? '' : Number(result.expression),
+                                    ),
+                                  }))
+                                  units((old) => ({ ...old, [p.key]: target_unit }))
+                                } catch (e) {
+                                  issue(e)
+                                } finally {
+                                  convert(false)
+                                }
+                              }}
+                            >
+                              {p.units.map((u) => (
+                                <option key={u}>{u}</option>
+                              ))}
+                            </select>
+                          )}
+                          {spec.kind === 'material' && (
+                            <small>
+                              {baseline(lib)[p.key] ? (
+                                inputs[p.key] === baseline(lib)[p.key] ? (
+                                  row?.source?.library === lib ? (
+                                    'Project snapshot'
+                                  ) : (
+                                    'Library value'
+                                  )
+                                ) : (
+                                  <>
+                                    {inputs[p.key]?.trim() ? 'Project override' : 'Will revert on Apply'} ·{' '}
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        dirty(true)
+                                        type({ ...inputs, [p.key]: baseline(lib)[p.key] })
+                                      }}
+                                    >
+                                      Restore {baseline(lib)[p.key]} {p.unit}
+                                    </button>
+                                  </>
+                                )
+                              ) : inputs[p.key]?.trim() ? (
+                                'Custom value'
+                              ) : info.required.includes(p.key) ? (
+                                'Missing · required'
+                              ) : (
+                                'Optional'
+                              )}
+                            </small>
+                          )}
+                        </div>
+                      ))}
+                    </fieldset>
+                  </>
+                )}
+                {def && (
+                  <>
+                    {!def.node && (
+                      <select
+                        aria-label="Definition type"
+                        value={def.kind}
+                        onChange={(e) => define({ ...def, kind: e.target.value as Definition['kind'] })}
+                      >
+                        <option value="variables">Component variable</option>
+                        <option value="func.analytic">Analytical function</option>
+                        <option value="func.interp">Piecewise linear · interpolation</option>
+                      </select>
+                    )}
+                    <label className="cadField">
+                      Name
+                      <input value={def.name} onChange={(e) => define({ ...def, name: e.target.value })} />
+                    </label>
+                    {def.kind !== 'variables' && (
+                      <>
+                        <label className="cadField">
+                          Argument
+                          <input
+                            value={def.argument}
+                            onChange={(e) => define({ ...def, argument: e.target.value })}
+                          />
+                        </label>
+                        <label className="cadField">
+                          Argument unit
+                          <input
+                            placeholder="1"
+                            value={def.argument_unit}
+                            onChange={(e) => define({ ...def, argument_unit: e.target.value })}
+                          />
+                        </label>
+                        <label className="cadField">
+                          Output unit
+                          <input
+                            placeholder="Infer"
+                            value={def.output_unit}
+                            onChange={(e) => define({ ...def, output_unit: e.target.value })}
+                          />
+                        </label>
+                        <p>
+                          Units declare dimensions. Use explicit units on data points and arguments. Values
+                          are evaluated in SI before solving.
+                        </p>
+                      </>
+                    )}
+                    {def.kind === 'func.interp' ? (
+                      <textarea
+                        aria-label="Data pairs"
+                        placeholder={'0[s], 300[K]\n1[s], 310[K]'}
+                        rows={4}
+                        value={table}
+                        onChange={(e) => rows(e.target.value)}
+                      />
+                    ) : (
+                      <label className="cadField">
+                        Expression
+                        <Expression
+                          id="definition"
+                          label="Expression"
+                          value={def.expression || ''}
+                          symbols={
+                            def.kind === 'func.analytic'
+                              ? [
+                                  { name: def.argument || 'x', descr: 'Argument', unit: def.argument_unit },
+                                  ...symbols,
+                                ]
+                              : [...symbols, ...functions]
+                          }
+                          change={(expression) => {
+                            dirty(true)
+                            define({ ...def, expression })
+                          }}
+                        />
+                      </label>
+                    )}
+                    {def.node && def.kind !== 'variables' && (
+                      <>
+                        <h4>Evaluate saved function</h4>
+                        {range.map((v, i) => (
+                          <label key={i} className="cadField">
+                            {i ? 'End' : 'Start'}
+                            <input
+                              value={v}
+                              onChange={(e) => bounds(range.map((x, j) => (i === j ? e.target.value : x)))}
+                            />
+                          </label>
+                        ))}
+                        <button
+                          onClick={() => {
+                            draw(undefined)
+                            client
+                              .query<Plot>({
+                                op: 'sample',
+                                node: def.node!,
+                                base,
+                                start: range[0],
+                                end: range[1],
+                                count: 65,
+                              })
+                              .then(draw)
+                              .catch(issue)
+                          }}
+                        >
+                          Plot values
+                        </button>
+                        {plot && <Graph plot={plot} format={format} />}
+                      </>
+                    )}
+                  </>
+                )}
+                <div className="row">
+                  <button
+                    disabled={locked || converting || incompatiblePick}
+                    className="primary"
+                    data-apply-input=""
+                    onClick={save}
+                  >
+                    Apply input
+                  </button>
+                  <button disabled={locked} onClick={cancel}>
+                    Cancel
+                  </button>
+                  {row?.removable && (
+                    <button
+                      disabled={locked}
+                      onClick={() => commit({ op: 'remove-input', node: row.node })}
+                    >
+                      Remove
+                    </button>
+                  )}
+                </div>
+                {row && (
+                  <details>
+                    <summary>Advanced · saved input record</summary>
+                    <pre>{JSON.stringify(row, null, 2)}</pre>
+                  </details>
+                )}
+              </>
+            ) : (
+              <>
+                <div className="cadPalette">
+                  {visibleActions
+                    .filter((a) => a.id.startsWith('input-') || (context.family && a.id.startsWith('add-')))
+                    .map((a) => (
+                      <ActionButton action={a} key={a.id} />
+                    ))}
+                </div>
+
+                {info.rows
+                  .filter((r) => relevant(r.kind))
+                  .map((r) => {
+                    const s = info.assignments.find((s) => s.kind === r.kind)
+                    const d = r.kind.startsWith('func.') || r.kind === 'variables'
+                    const text = (
+                      <>
+                        <span>
+                          {r.label}
+                          {r.source?.overrides.length && r.source.library ? (
+                            <small> · overrides {r.source.overrides.join(', ')}</small>
+                          ) : null}
+                        </span>
+                        <small>
+                          {r.review
+                            ? 'Reassign'
+                            : r.effective
+                              ? r.effective.length
+                                ? 'Default · ' + r.effective.length + ' exterior'
+                                : 'Overridden'
+                              : r.default
+                                ? 'Default'
+                                : r.selection?.all
+                                  ? 'All domains'
+                                  : r.selection?.entities.join(', ')}
+                        </small>
+                      </>
+                    )
+                    return s || d ? (
+                      <button key={r.node} className="inputRow" onClick={() => navigate(r.node)}>
+                        {text}
+                      </button>
+                    ) : (
+                      <div key={r.node} className="inputRow">
+                        {text}
+                        {r.removable && (
+                          <button
+                            disabled={locked}
+                            onClick={() => commit({ op: 'remove-input', node: r.node })}
+                          >
+                            Remove
+                          </button>
+                        )}
+                      </div>
+                    )
+                  })}
+              </>
+            )}
+          </>
+        )}
+        {(['Study', 'Results'].includes(area) || (area === 'Mesh' && !form)) && (
+          <>
+            {info.ready && area !== 'Results' && (
+              <>
+                <h3>{area === 'Mesh' ? 'Gmsh · quadratic tetrahedra' : 'Stationary · Elmer'}</h3>
+                <p>
+                  {info.mesh_issue ||
+                    (info.mesh
+                      ? 'Compatible mesh available'
+                      : 'No matching mesh · check geometry and size')}
+                </p>
+                {area === 'Study' && (
+                  <>
+                    <small>
+                      {info.solver
+                        ? info.solver.profile + ' · serial · ' + info.solver.openmp_threads + ' threads'
+                        : 'Solver unavailable'}
+                    </small>
+                    {info.study && (
+                      <details
+                        open={
+                          context.input === 'solver' ||
+                          info.settings?.some((s) => !!s.node && s.node === context.node)
+                        }
+                      >
+                        <summary>Solver configuration</summary>
+                        <small>
+                          Quadratic solids · Elmer · {info.settings?.map((s) => s.title).join(' + ')}
+                        </small>
+                        {info.settings?.map((s) => (
+                          <details
+                            key={s.interface}
+                            open={info.settings?.length === 1 || (!!s.node && s.node === context.node)}
+                          >
+                            <summary>
+                              {s.title} · {s.linear}
+                            </summary>
+                            <SolverPanel
+                              settings={s}
+                              study={info.study!}
+                              apply={commit}
+                              cancel={cancel}
+                              dirty={dirty}
+                              locked={locked || !!running}
+                            />
+                          </details>
+                        ))}
+                      </details>
+                    )}
+                    <h4>Preflight</h4>
+                    {!info.study && (
+                      <ActionButton action={actions.find((a) => a.id === 'add-stationary')!} />
+                    )}
+                    {info.diagnostics
+                      .filter((v) => v !== 'Create a stationary study')
+                      .map((v, i) => {
+                        const target = info.rows.find((r) => r.review && v.includes(r.label))
+                        const action = actions.find(
+                          (a) =>
+                            a.id ===
+                            (v.startsWith('Domain')
+                              ? 'library'
+                              : v.includes('stationary')
+                                ? 'add-stationary'
+                                : 'physics'),
+                        )
+                        return (
+                          <p className="warning" key={i}>
+                            {v}{' '}
+                            {target ? (
+                              <button onClick={() => navigate(target.node)}>Review {target.label}</button>
+                            ) : (
+                              action && <ActionButton action={action} />
+                            )}
+                          </p>
+                        )
+                      })}
+                    {!info.mesh && <ActionButton action={actions.find((a) => a.id === 'mesh')!} />}
+                    {!info.diagnostics.length && info.mesh && info.solver && <p>Ready for submission</p>}
+                  </>
+                )}
+                <div className="row">
+                  {visibleActions
+                    .filter((a) => ['generate', 'solve', 'view-mesh'].includes(a.id))
+                    .map((a) => (
+                      <ActionButton key={a.id} action={a} />
+                    ))}
+                </div>
+              </>
+            )}
+            {!!info.runs.length && (
+              <>
+                <h4>Datasets · attempts by revision</h4>
+                <select
+                  aria-label="Attempt"
+                  value={run}
+                  disabled={!!running}
+                  onChange={(e) => select(e.target.value)}
+                >
+                  {info.runs.map((r) => (
+                    <option value={r.run} key={r.run}>
+                      {r.op} · r{r.rev} · {job?.run === r.run ? job.status : r.status}
+                    </option>
+                  ))}
+                </select>
+              </>
+            )}
+            {job && job.run === run && (
+              <>
+                <p>
+                  {job.revision !== base ? 'Historical · ' : ''}
+                  {job.status} {active(job.status) && job.progress?.phase}{' '}
+                  {active(job.status) && job.progress?.iteration}
+                </p>
+                {active(job.status) && <ActionButton action={actions.find((a) => a.id === 'stop')!} />}
+                {job.intent.op === 'solve' && (
+                  <Monitor job={job} live={active(job.status)} expanded={context.input === 'monitor'} />
+                )}
+                {job.failure != null && (
+                  <div role="alert">
+                    {Object.entries(job.failure).map(([k, v]) => (
+                      <p key={k}>
+                        {k} · {String(v)}
+                      </p>
+                    ))}
+                  </div>
+                )}
+                {result && (
+                  <>
+                    <p>
+                      {result.mesh.nodes} nodes · {result.mesh.elements} elements
+                    </p>
+                    {result.values && (
+                      <>
+                        <b>{result.convergence}</b>
+                        <p>
+                          Verification {result.verification} · physical validation{' '}
+                          {result.physical_validation}
+                        </p>
+                        <h4>Derived values · temperature</h4>
+                        {Object.entries(result.values).map(([k, v]) => (
+                          <div key={k} className="inputRow" title={String(v)}>
+                            {k.replace('_', ' ')} <b>{format(v)} K</b>
+                          </div>
+                        ))}
+                        {prior?.result?.values && (
+                          <p>
+                            Δ volume mean from r{prior.revision} ·{' '}
+                            {format(result.values.volume_mean - prior.result.values.volume_mean)} K
+                          </p>
+                        )}
+                        <button onClick={() => compare(job)}>Pin for comparison</button>
+                        <button
+                          onClick={() =>
+                            download(
+                              new Blob(
+                                [
+                                  [
+                                    'revision,quantity,kelvin',
+                                    ...Object.entries(result.values!).map(([key, v]) =>
+                                      [job.revision, key, v].join(','),
+                                    ),
+                                  ].join('\n'),
+                                ],
+                                { type: 'text/csv' },
+                              ),
+                              run + '-temperature.csv',
+                            )
+                          }
+                        >
+                          Export table CSV
+                        </button>
+                        <h4>3D field and 2D solution cuts</h4>
+                      </>
+                    )}
+                    <button className="primary" onClick={() => layer()}>
+                      {result.source ? 'View temperature' : 'Inspect mesh quality'}
+                    </button>
+                    {result.worst && (
+                      <details>
+                        <summary>Lowest minSICN · {format(result.worst[0].quality)}</summary>
+                        {result.worst.map((cell, i) => (
+                          <button key={i} onClick={() => layer(i)}>
+                            D{cell.region} · cell {cell.cell} · {format(cell.quality)}
+                          </button>
+                        ))}
+                      </details>
+                    )}
+                    {result.deck && (
+                      <details>
+                        <summary>Native solver input</summary>
+                        <pre>{result.deck}</pre>
+                      </details>
+                    )}
+                    <button
+                      onClick={() =>
+                        client
+                          .original(run, result.source?.artifact || result.artifact!)
+                          .then((blob) =>
+                            download(blob, run + (result.source ? '.esm' : '-' + result.artifact + '.npz')),
+                          )
+                          .catch(issue)
+                      }
+                    >
+                      {result.source ? 'Download native model' : 'Export mesh · NPZ'}
+                    </button>
+                    <details>
+                      <summary>Advanced details · scientific provenance</summary>
+                      <pre>{JSON.stringify(job, null, 2)}</pre>
+                    </details>
+                  </>
+                )}
+              </>
+            )}
+            <details>
+              <summary>Advanced details · backend evidence</summary>
+              <pre>{JSON.stringify(info.capabilities, null, 2)}</pre>
+            </details>
+          </>
+        )}
+      </div>
+    </div>
+  )
+}
+
+function Graph({ plot, format }: { plot: Plot; format: Props['format'] }) {
+  const lo = Math.min(...plot.y),
+    hi = Math.max(...plot.y)
+  return (
+    <figure>
+      <figcaption>
+        {format(hi)} {plot.y_unit}
+      </figcaption>
+      <svg viewBox="0 0 240 100">
+        <polyline
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2"
+          points={plot.y
+            .map((y, i) =>
+              [2 + (236 * i) / (plot.y.length - 1), hi === lo ? 50 : 98 - (96 * (y - lo)) / (hi - lo)].join(
+                ',',
+              ),
+            )
+            .join(' ')}
+        />
+      </svg>
+      <figcaption>
+        {format(lo)} {plot.y_unit} · x {format(plot.x[0])} – {format(plot.x.at(-1)!)} {plot.x_unit}
+      </figcaption>
+      <details>
+        <summary>Samples</summary>
+        <pre>{plot.x.map((x, i) => x + '   ' + plot.y[i]).join('\n')}</pre>
+      </details>
+    </figure>
+  )
+}
+
+import { PlotControls } from './PlotControls'
+import type { Manifest } from './scene'
+export function AssetView({
+  client,
+  base,
+  layer,
+  close,
+  owner,
+}: {
+  client: Client
+  base: number
+  layer: Layer
+  owner: (id: string) => void
+  close: () => void
+}) {
+  const camera = useRef<Camera | undefined>(undefined),
+    epoch = useRef(0)
+  const [style, setStyle] = useState<Style>({
+    ...initialStyle,
+    mode: layer.source ? 'Temperature' : 'Mesh',
+    edges: !layer.source,
+  })
+  const [ids, choose] = useState<number[]>([])
+  const [display, project] = useState(layer)
+  const [manifest, report] = useState<Manifest>()
+  return (
+    <>
+      <PlotControls
+        client={client}
+        layer={display}
+        manifest={manifest}
+        update={(options) => {
+          project({ ...layer, ...options })
+          report(undefined)
+          choose([])
+          epoch.current++
+          setStyle({
+            ...initialStyle,
+            mode: layer.source || options.metric ? 'Temperature' : 'Mesh',
+            edges: !!(options.cut?.contours || options.cut?.outline) || (!layer.source && !options.metric),
+          })
+        }}
+      />
+      <Viewport
+        client={client}
+        current={base}
+        layer={display}
+        epoch={epoch}
+        camera={camera}
+        selected={ids}
+        onScene={report}
+        onPick={(_, hits, intent) => choose(combine(ids, hits, intent))}
+        inspectOwner={owner}
+        describeOwner={(id) => id.slice(0, 8)}
+        setCamera={(c) => (camera.current = c)}
+        style={style}
+        setStyle={setStyle}
+        record={!!layer.source || !!display.metric}
+        geometry={close}
+      />
+    </>
+  )
+}

@@ -1,0 +1,65 @@
+{
+  "project": "4256416abc5d4e49942a99b39187ecd8",
+  "revision": 11,
+  "inspected": "fe2a993fb9487cba27830b30d314f452cd2e089c1c727c08bcc443d615a7b520",
+  "identical_responses": 3,
+  "attempts": [
+    {
+      "op": "solve",
+      "revision": 11,
+      "run": "17083b13d7fa4afd8b480cfff2529ae4",
+      "historical": false,
+      "receipt": "c0e0898331006575ab9f29ac081acc16ad039e3bc2953aef20ff390cea79796c",
+      "deck": "bc65adfc1e900f9a6454b294890de31db4a20aa922411ab31a17c4dba5c7c2b1",
+      "source": {
+        "artifact": "0c23358a6d9c39306ce65c13b9fc8f7395d54d2cf9d1c46c248b8f8bd5e3cf70",
+        "attempt": "8acfb311ecc344cab12b18d12977d0d4",
+        "field_hash": "3460ad2e2ab81119ff38ec6fd337474d2f7b216b47dfd605bc3cfe540d6c54a7",
+        "input_hash": "488314cd65d9d7f5d1dd51bf4d880bbb742d978e86f86c3778143da97039dcc3",
+        "mesh_hash": "d433b8b0e7253d7d2626eced36c0ee42d575c7524e3ffcc33e5f3282bda5265e",
+        "project": "4256416abc5d4e49942a99b39187ecd8",
+        "quantity": {
+          "association": "point",
+          "components": 1,
+          "configuration": "undeformed",
+          "dtype": "float64",
+          "field": "T",
+          "frame": 0,
+          "selection": "all domains",
+          "step": 0,
+          "study": "stationary",
+          "unit": "K"
+        },
+        "revision": 11,
+        "run": "17083b13d7fa4afd8b480cfff2529ae4",
+        "study": "41221da5724b02e6e99cf873e86ff72c"
+      },
+      "values": {
+        "maximum": 310.00000000000006,
+        "minimum": 289.9999999999999,
+        "nodal_mean": 299.9950607735876,
+        "volume_mean": 299.9999999999973
+      }
+    },
+    {
+      "op": "mesh",
+      "revision": 10,
+      "run": "e606bda606dd47f8af672c8c21657b3f",
+      "historical": true,
+      "receipt": "79aa0a0cb93d77c3f835381894e8430e5fc2321f4000f2de347f67ca55e084ec",
+      "artifact": "d433b8b0e7253d7d2626eced36c0ee42d575c7524e3ffcc33e5f3282bda5265e",
+      "stats": {
+        "avg_quality": 0.8264458835635689,
+        "boundary_elements": 632,
+        "elements": 1014,
+        "min_quality": 0.32660002536335603,
+        "nodes": 2035,
+        "order": 2,
+        "time": 0.08121228218078613,
+        "types": {
+          "Tetrahedron 10": 1014
+        }
+      }
+    }
+  ]
+}

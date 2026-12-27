@@ -1,0 +1,272 @@
+import { useState, useRef } from 'react'
+import { type Cut, type Layer, type Manifest, type Metric, metricNames, readScene } from './scene'
+import { type Client, download } from './api'
+import { useDisplay } from './Display'
+import { Scissors, ChartColumn } from 'lucide-react'
+import './plot.css'
+
+const initial: Cut = { normal: [1, 0, 0], position: 0.5, contours: 0, outline: false }
+const planes: Record<string, number[]> = { XY: [0, 0, 1], XZ: [0, 1, 0], YZ: [1, 0, 0] }
+function short(x: number) {
+  return Number(x.toPrecision(5))
+}
+export function PlotControls({
+  client,
+  layer,
+  manifest,
+  update,
+}: {
+  client: Client
+  layer: Layer
+  manifest?: Manifest
+  update: (options: { cut?: Cut; metric?: Metric }) => void
+}) {
+  const [draft, change] = useState(initial)
+  const [message, notify] = useState('')
+  const { temperature, unit } = useDisplay()
+  const picker = useRef<HTMLInputElement>(null)
+  const m = manifest?.metrics
+  const s = manifest?.section
+  const key = ['cut-v1', layer.project, layer.run, layer.artifact].join('/')
+  function apply(c: Cut) {
+    if (
+      !c ||
+      typeof c.position !== 'number' ||
+      Object.keys(c).some((k) => !['normal', 'position', 'contours', 'outline'].includes(k)) ||
+      !Array.isArray(c.normal) ||
+      c.normal.length !== 3 ||
+      !c.normal.every(Number.isFinite) ||
+      !(Math.hypot(...c.normal) > 1e-12) ||
+      !(c.position > 0 && c.position < 1) ||
+      ![0, 8].includes(c.contours) ||
+      typeof c.outline !== 'boolean'
+    ) {
+      notify('Choose a finite, nonzero normal and an interior position.')
+      return
+    }
+    notify('')
+    change(c)
+    update({ cut: c })
+  }
+  async function csv() {
+    try {
+      const data = await readScene(await client.scene(layer), layer)
+      const rows = ['triangle,domain,corner,x_m,y_m,z_m,T_K']
+      data.tri.forEach((j, i) =>
+        rows.push(
+          [
+            Math.floor(i / 3) + 1,
+            data.faces[Math.floor(i / 3)],
+            (i % 3) + 1,
+            ...data.xyz.subarray(3 * j, 3 * j + 3),
+            data.temp![j],
+          ].join(','),
+        ),
+      )
+      download(
+        new Blob([rows.join('\n')], { type: 'text/csv' }),
+        'temperature-cut-r' + layer.revision + '-' + layer.run + '.csv',
+      )
+    } catch {
+      notify('Unable to verify this cut for export.')
+    }
+  }
+  if (layer.worst !== undefined) return null
+  return (
+    <div className="plotControls">
+      {layer.source ? (
+        <>
+          <div className="row wrap">
+            <Scissors size={15} />
+            <b>Temperature</b>
+            <button
+              aria-pressed={!layer.cut}
+              onClick={() => {
+                update({})
+                notify('')
+              }}
+            >
+              Surface
+            </button>
+            <button aria-pressed={!!layer.cut} onClick={() => apply(draft)}>
+              Cut plane
+            </button>
+            <button
+              onClick={() => {
+                try {
+                  apply(JSON.parse(localStorage.getItem(key) || 'null') ?? {})
+                } catch {
+                  notify('No readable view saved for this dataset.')
+                }
+              }}
+            >
+              Restore cut
+            </button>
+            <button onClick={() => picker.current?.click()}>Open cut…</button>
+            <input
+              hidden
+              ref={picker}
+              type="file"
+              accept=".json"
+              aria-label="Open saved cut"
+              onChange={async (e) => {
+                const file = e.target.files?.[0]
+                e.target.value = ''
+                if (!file) return
+                try {
+                  if (file.size > 4096) throw Error()
+                  const saved = JSON.parse(await file.text())
+                  if (saved.dataset !== key) throw Error()
+                  apply(saved.plane)
+                } catch {
+                  notify('Choose an exported plane for this exact dataset (up to 4 KiB).')
+                }
+              }}
+            />
+            {layer.cut && (
+              <button
+                disabled={!s}
+                onClick={() =>
+                  download(
+                    new Blob([JSON.stringify({ dataset: key, plane: layer.cut })], {
+                      type: 'application/json',
+                    }),
+                    'solution-cut-r' + layer.revision + '.json',
+                  )
+                }
+              >
+                Export cut
+              </button>
+            )}
+          </div>
+          {layer.cut && (
+            <>
+              <div className="row wrap">
+                {Object.entries(planes).map(([name, normal]) => (
+                  <button
+                    key={name}
+                    aria-pressed={normal.join() === draft.normal.join()}
+                    onClick={() => apply({ ...draft, normal })}
+                  >
+                    {name}
+                  </button>
+                ))}
+                Normal{' '}
+                {draft.normal.map((val, i) => (
+                  <input
+                    key={i}
+                    type="number"
+                    aria-label={'Normal ' + 'XYZ'[i]}
+                    value={Number.isFinite(val) ? val : ''}
+                    onChange={(e) =>
+                      change({
+                        ...draft,
+                        normal: draft.normal.map((x, j) => (i === j ? e.currentTarget.valueAsNumber : x)),
+                      })
+                    }
+                  />
+                ))}
+                <button onClick={() => apply(draft)}>Orient</button>
+                <label>
+                  Offset{' '}
+                  <input
+                    type="range"
+                    aria-label="Plane offset"
+                    min={1}
+                    max={99}
+                    value={100 * draft.position}
+                    onChange={(e) => change({ ...draft, position: Number(e.target.value) / 100 })}
+                    onPointerUp={() => apply(draft)}
+                    onKeyUp={() => apply(draft)}
+                  />{' '}
+                  {Math.round(draft.position * 100)}%
+                </label>
+                <button onClick={() => apply(draft)}>Move</button>
+                <label>
+                  <input
+                    type="checkbox"
+                    checked={!!draft.contours}
+                    onChange={(e) => apply({ ...draft, contours: e.target.checked ? 8 : 0 })}
+                  />{' '}
+                  Contours
+                </label>
+                <label>
+                  <input
+                    type="checkbox"
+                    checked={draft.outline}
+                    onChange={(e) => apply({ ...draft, outline: e.target.checked })}
+                  />{' '}
+                  Original outline
+                </label>
+                <button
+                  disabled={!s}
+                  onClick={() => {
+                    try {
+                      localStorage.setItem(key, JSON.stringify(layer.cut))
+                      notify('Cut saved in this browser origin. Export for another session.')
+                    } catch {
+                      notify('Local storage unavailable.')
+                    }
+                  }}
+                >
+                  Save cut
+                </button>
+                <button disabled={!s} onClick={csv}>
+                  Cut CSV
+                </button>
+              </div>
+              {s && (
+                <output>
+                  n · x = {short(s.offset)} m　Area {short(s.area)} m²　Area mean {temperature(s.mean)}{' '}
+                  {unit}　· Linear subcells through quadratic nodes
+                </output>
+              )}
+            </>
+          )}
+          {message && <small role="status">{message}</small>}
+        </>
+      ) : (
+        <>
+          <div className="row wrap">
+            <ChartColumn size={16} />
+            <b>Mesh display</b>
+            <select
+              aria-label="Mesh display"
+              value={layer.metric || ''}
+              onChange={(e) => update({ metric: (e.target.value || undefined) as Metric | undefined })}
+            >
+              <option value="">Uniform</option>
+              {Object.entries(metricNames).map(([id, name]) => (
+                <option key={id} value={id}>
+                  {name}
+                </option>
+              ))}
+            </select>
+            {m && (
+              <span>
+                {m.nodes.toLocaleString()} nodes · {m.elements.toLocaleString()} Tet10　Longest corner edge{' '}
+                {short(m.smallest)} – {short(m.largest)} m
+              </span>
+            )}
+          </div>
+          {m && (
+            <div className="row wrap">
+              <span>minSICN {short(m.minimumQuality)}　0</span>
+              <div className="qualityBins" aria-label="Quality histogram">
+                {m.histogram.map((count, i) => (
+                  <span
+                    key={i}
+                    title={i / 10 + ' to ' + (i + 1) / 10 + ' · ' + count + ' elements'}
+                    style={{ height: Math.max(1, (24 * count) / Math.max(...m.histogram)) }}
+                  />
+                ))}
+              </div>
+              1{m.minimumQuality < 0.1 && <strong>Inspect low quality cells</strong>}
+              {layer.metric && <small>Surface facets · shared faces use the lower-quality cell</small>}
+            </div>
+          )}
+        </>
+      )}
+    </div>
+  )
+}

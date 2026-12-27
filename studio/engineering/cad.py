@@ -11,11 +11,11 @@ import tempfile
 import threading
 from pathlib import Path
 
-from . import domain
+from . import cad_transfer, domain
 from .contracts import CadActivity, CadBuild, ValidationError, Error, decode, digest, encode, require
 from .storage import load
 
-LIMIT = 2 << 20
+LIMIT = 2 << 20  # Legacy JSON command only. The owner binary path uses the configured policy.
 
 
 def assets(db, state):
@@ -33,6 +33,7 @@ def assets(db, state):
 class Evaluator:
     def __init__(self):
         self.guard = threading.Lock()
+        self.policy = cad_transfer.Policy.configured()
         self.pending = None
         self.active = None
         self.cache = {}
@@ -48,15 +49,15 @@ class Evaluator:
                 self.pending = (name, bytearray())
             require(self.pending and self.pending[0] == name and len(self.pending[1]) == cmd.offset, "offset")
             data = self.pending[1]
-            require(len(data)+len(block) <= LIMIT, "asset-limit")
+            require(len(data)+len(block) <= min(LIMIT, self.policy.file), "asset-limit")
             data.extend(block)
             if not cmd.final:
                 return dict(offset=len(data))
             self.pending = None
             require(digest(bytes(data)) == cmd.checksum, "asset-integrity")
+            cad_transfer.reject_active(data)
+            self.policy.check(db, name, len(data))
             db.execute("INSERT OR IGNORE INTO assets VALUES (?,?)", (name, data))
-            size, count = db.execute("SELECT sum(length(data)),count(*) FROM assets").fetchone()
-            require(size <= 8 << 20 and count <= 32, "asset-budget")
             return dict(name=name, size=len(data))
 
     def lookup(self, stamp, revision, binary=False):

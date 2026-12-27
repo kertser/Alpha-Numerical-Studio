@@ -1,0 +1,57 @@
+{
+  "max_error_K": 7.219114195322618e-12,
+  "outward_W": [
+    -0.39999999999967856,
+    0.40000000000051017
+  ],
+  "net_W": 8.316125565954735e-13,
+  "result": {
+    "maximum": 310.0000000000001,
+    "minimum": 289.9999999999999,
+    "nodal_mean": 298.64202754697146,
+    "volume_mean": 300.00000000000637
+  },
+  "implementation": {
+    "packages": {
+      "gmsh": "4.15.2",
+      "numpy": "2.5.5",
+      "pyvista": "0.49.3",
+      "vtk": "9.7.2"
+    },
+    "python": "3.12.3",
+    "source": "27775cab89fb68224243bcb12ac5a5ac677bfc75e648cc394e4e2520e3d6f520"
+  },
+  "source": {
+    "artifact": "c46defa56e42f05298444257cc15c7dfc41d424c9da22da57d9d2a6cd51377ca",
+    "attempt": "53c66ed7fb2a4e999b3db9aba62296b5",
+    "field_hash": "c00f3d4bfeb73f619710fdbc75d94952e8c249f9aa9c21e5af536804bd9abc87",
+    "input_hash": "71a4ac4bd4346a245bcea19528ef250492c4eb3568ac4c1d36e7cbd1bd868753",
+    "mesh_hash": "92aaed2bcdfe4dff636ce5a555bf91c9eff853ccd860f033707b7d9cc32ccfb9",
+    "project": "3c411753b4944cc5b5212b2169fc7dbe",
+    "quantity": {
+      "association": "point",
+      "components": 1,
+      "configuration": "undeformed",
+      "dtype": "float64",
+      "field": "T",
+      "frame": 0,
+      "selection": "all domains",
+      "step": 0,
+      "study": "stationary",
+      "unit": "K"
+    },
+    "revision": 15,
+    "run": "a056a8371bc14b3ea449dc7b66b3a311",
+    "study": "d265f62e6773a0ac9d243ee12b514aef"
+  },
+  "mesh": {
+    "domains": 1,
+    "elements": 1179,
+    "family": "tetrahedron",
+    "nodes": 2391,
+    "order": 2,
+    "topology": "54983b40b2622722486618da527be3a6c94a107591d532f95cf943229605e20f"
+  },
+  "stop": "cancelled",
+  "historical": true
+}

@@ -1,0 +1,74 @@
+{
+  "association": "particle",
+  "source": "studio.core.particles.trace",
+  "unit": "m",
+  "time_unit": "s",
+  "components": [
+    "x",
+    "y",
+    "z"
+  ],
+  "artifact": "5cb5c5be6e0456c6fa5ebd322e9f84a3501ec694c53caa5e28f7d1b8240a522b",
+  "records": [
+    {
+      "field": {
+        "version": 1,
+        "name": "position",
+        "alias": "position",
+        "unit": "m",
+        "association": "particle",
+        "components": [
+          "x",
+          "y",
+          "z"
+        ],
+        "dtype": "float64",
+        "dimension": 2,
+        "layout": "trajectory samples",
+        "hash": "ee567a64641e18c7cafc02d70606afcb1b5d36b5ac64756e57823bf3021e7557",
+        "component": "e9cd866ba75e3a7d0edc0cb979e215d7",
+        "regions": [],
+        "coordinates": "Cartesian",
+        "frame": 0,
+        "study": "particle tracking",
+        "native": "5cb5c5be6e0456c6fa5ebd322e9f84a3501ec694c53caa5e28f7d1b8240a522b",
+        "mesh": "51ffbfbf092226387db499748c8ac0263891455b24eab5c6944008fc8e056c98"
+      },
+      "particle": 0,
+      "samples": 8,
+      "residence_s": 0.9,
+      "time": "7f906e0be5892c9b9c7c18557a7f35f72564fb5face93edbfee57cb657ff8ade",
+      "positions": "ee567a64641e18c7cafc02d70606afcb1b5d36b5ac64756e57823bf3021e7557"
+    },
+    {
+      "field": {
+        "version": 1,
+        "name": "position",
+        "alias": "position",
+        "unit": "m",
+        "association": "particle",
+        "components": [
+          "x",
+          "y",
+          "z"
+        ],
+        "dtype": "float64",
+        "dimension": 2,
+        "layout": "trajectory samples",
+        "hash": "0662bf40ba2331c88c372cb4389a3470ee73f41d63f55699939a5ff38e372142",
+        "component": "e9cd866ba75e3a7d0edc0cb979e215d7",
+        "regions": [],
+        "coordinates": "Cartesian",
+        "frame": 0,
+        "study": "particle tracking",
+        "native": "5cb5c5be6e0456c6fa5ebd322e9f84a3501ec694c53caa5e28f7d1b8240a522b",
+        "mesh": "51ffbfbf092226387db499748c8ac0263891455b24eab5c6944008fc8e056c98"
+      },
+      "particle": 1,
+      "samples": 16,
+      "residence_s": 0.7999999999999999,
+      "time": "2cd8edf8a1d03b4c27ebf222ec0aa3165b3cfaaa8d1ad836e15a687870602b68",
+      "positions": "0662bf40ba2331c88c372cb4389a3470ee73f41d63f55699939a5ff38e372142"
+    }
+  ]
+}

@@ -1,3 +1,4 @@
+import { metricNames } from './scene'
 import { Guide } from './Inspection'
 import { cadCursor } from './cursors'
 import { useDisplay } from './Display'
@@ -223,6 +224,7 @@ type Props = {
   client: Client
   layer: Layer
   current: number
+  reviewedPick?: boolean
   selected: number[]
   epoch: { current: number }
   onScene: (m: Manifest) => void
@@ -233,7 +235,7 @@ type Props = {
   setCamera: (a: Camera) => void
   style: Style
   setStyle: (s: Style) => void
-  record?: Evidence
+  record?: Evidence | boolean
   geometry: () => void
 }
 export const initialStyle: Style = { visible: true, edges: true, mode: 'Surface', axes: true }
@@ -284,6 +286,7 @@ export function Viewport(props: Props) {
     latest = useRef(props),
     manifest = useRef<Manifest | undefined>(undefined)
   latest.current = props
+  const menuPick = useRef<{ x: number; y: number; epoch: number } | null>(null)
   const drag = useRef<{
     x: number
     y: number
@@ -315,12 +318,16 @@ export function Viewport(props: Props) {
             a.run === p.layer.run &&
             a.revision === p.layer.revision &&
             p.epoch.current === epoch &&
-            p.current === a.revision
+            (p.current === a.revision || p.reviewedPick)
           ) {
             if (token !== undefined) {
               if (p.cad && token === hover.current) setHint(p.cad.hint(ids, intent))
-            } else if (document.activeElement === canvas.current)
+            } else if (document.activeElement === canvas.current) {
               p.cad ? p.cad.pick(ids, intent, box, window) : p.onPick(a, ids, intent, true)
+              const at = menuPick.current
+              menuPick.current = null
+              if (at && at.epoch === epoch) p.cad?.menu(at.x, at.y)
+            }
           }
         },
         onFrame: (f, m) => {
@@ -356,6 +363,7 @@ export function Viewport(props: Props) {
     return () => view.current?.dispose()
   }, [instance])
   const key =
+    JSON.stringify([layer.cut, layer.metric]) +
     (layer.build || layer.run || 'cad' + layer.revision) +
     '/' +
     (props.cad?.context.map((l) => l.build).join() || '')
@@ -363,6 +371,7 @@ export function Viewport(props: Props) {
     if (!ready) return
     let live = true
     latest.current.cad?.prepare('Transferring verified scene')
+    setFailure('')
     setScene(undefined)
     manifest.current = undefined
     const fetchScene = async (l: Layer): Promise<ArrayBuffer | true> =>
@@ -418,7 +427,7 @@ export function Viewport(props: Props) {
   const values = loaded ? frame?.scalar : undefined
   const palette = values && transfer(values.palette, values.center, values.minimum, values.maximum)
   const [centerText, enterCenter] = useState<string>()
-  const editable = !!loaded && layer.revision === current
+  const editable = !layer.cut && !!loaded && (layer.revision === current || !!props.reviewedPick)
   const pickable =
     editable && style.visible && style.mode !== 'Wire' && (style.highlight !== 'curve' || style.edges)
   const ids = props.cad?.ids ?? (scene ? eligible(scene, filter) : [])
@@ -532,7 +541,9 @@ export function Viewport(props: Props) {
           {props.cad && <option>Interfaces</option>}
           <option value="Mesh">{props.cad ? 'Facets' : 'Mesh'}</option>
           <option value="Wire">{props.cad ? 'Facet wire' : 'Wire'}</option>
-          {record && <option>Temperature</option>}
+          {record && (
+            <option value="Temperature">{layer.metric ? metricNames[layer.metric] : 'Temperature'}</option>
+          )}
         </select>
         {mode && values && palette && (
           <>
@@ -638,7 +649,7 @@ export function Viewport(props: Props) {
               }}
             >
               <option value="boundary">Boundaries</option>
-              <option value="contact">Contact faces</option>
+              {!!scene?.terminals.length && <option value="contact">Contact faces</option>}
               <option disabled>Domains · unavailable</option>
               <option disabled>Edges · unavailable</option>
               <option disabled>Points · unavailable</option>
@@ -799,6 +810,7 @@ export function Viewport(props: Props) {
             e.currentTarget.setPointerCapture(e.pointerId)
             warn('')
             view.current?.measure()
+            menuPick.current = null
             drag.current = {
               pixels: frame?.pixels.join(),
               x: e.clientX,
@@ -852,10 +864,16 @@ export function Viewport(props: Props) {
           onPointerUp={(e) => {
             const d = drag.current
             resetDrag()
-            if (d && !d.moved && e.button === 2 && Math.hypot(e.clientX - d.x, e.clientY - d.y) < 4)
-              props.cad?.menu(e.clientX, e.clientY)
+            const context =
+              d &&
+              !d.moved &&
+              e.button === 2 &&
+              Math.hypot(e.clientX - d.x, e.clientY - d.y) < 4 &&
+              props.cad
+            if (context && (!pickable || count || context.operand))
+              return context.menu(e.clientX, e.clientY)
             if (d && !d.moved && Math.hypot(e.clientX - d.x, e.clientY - d.y) >= 4) return
-            if (!pickable || !d || e.button !== 0 || (d.moved && !d.box)) return
+            if (!pickable || !d || (!context && e.button !== 0) || (d.moved && !d.box)) return
             // A resized canvas may still display the previous projection until the worker catches up.
             view.current?.measure()
             if (d.pixels !== view.current?.lastSize || frame?.pixels.join() !== d.pixels) {
@@ -864,6 +882,10 @@ export function Viewport(props: Props) {
             }
             const b = e.currentTarget.getBoundingClientRect(),
               end = fraction(e.clientX, e.clientY, b)
+            if (context) {
+              e.currentTarget.focus()
+              menuPick.current = { x: e.clientX, y: e.clientY, epoch: d.epoch }
+            }
             const query = d.moved ? { box: [...fraction(d.x, d.y, b), ...end] } : { point: end }
             send({
               epoch: d.epoch,
@@ -924,21 +946,27 @@ export function Viewport(props: Props) {
               )}
               <b>
                 {mode
-                  ? 'Temperature · T'
+                  ? layer.metric
+                    ? metricNames[layer.metric]
+                    : layer.cut
+                      ? 'Cut plane · T'
+                      : 'Temperature · T'
                   : layer.run
-                    ? 'Quadratic mesh'
+                    ? layer.worst !== undefined
+                      ? 'Cell inspection'
+                      : 'Quadratic mesh'
                     : props.cad?.preview || 'Geometry'}{' '}
               </b>
               <span>
-                {contextLabel(layer.revision, current, mode ? 'result' : layer.run ? 'mesh' : 'geometry')}{' '}
-                {layer.run ? '· ' + layer.run.slice(0, 8) : ''} · {scene.representation}
+                {contextLabel(layer.revision, current, mode ? 'result' : layer.run ? 'mesh' : 'geometry')} ·{' '}
+                {scene.representation}
               </span>
               {props.cad?.empty && <strong>All surfaces hidden · use Show all</strong>}
               {hint && <strong className="cadHint">{hint}</strong>}
             </div>
             {mode && values && palette && (
               <div className="legend">
-                <b title={palette.name}>{unit}</b>
+                <b title={palette.name}>{layer.metric ? metricNames[layer.metric] : unit}</b>
                 <div
                   className="scale"
                   style={{
@@ -950,7 +978,11 @@ export function Viewport(props: Props) {
                 />
                 {Array.from({ length: 5 }, (_, i) => (
                   <span key={i}>
-                    {temperature(values.maximum - ((values.maximum - values.minimum) * i) / 4)}
+                    {layer.metric
+                      ? Number(
+                          (values.maximum - ((values.maximum - values.minimum) * i) / 4).toPrecision(4),
+                        )
+                      : temperature(values.maximum - ((values.maximum - values.minimum) * i) / 4)}
                   </span>
                 ))}
               </div>
@@ -1015,10 +1047,12 @@ export function Viewport(props: Props) {
         )}
       </div>
       <div className="viewfoot">
-        {props.cad && layer.revision !== current && <button onClick={props.geometry}>Rebuild · F8</button>}
+        {props.cad && !props.reviewedPick && layer.revision !== current && (
+          <button onClick={props.geometry}>Rebuild · F8</button>
+        )}
         {layer.run && <button onClick={props.geometry}>Current CAD</button>}
         <span>
-          {(props.cad && layer.revision !== current
+          {(props.cad && !props.reviewedPick && layer.revision !== current
             ? 'Historical view · rebuild to pick current entities'
             : '') ||
             warning ||

@@ -1,10 +1,31 @@
 import { useEffect, useRef, useState } from 'react'
 import {
+  FilePlus,
+  Save,
+  SaveAll,
+  FilePen,
+  Folders,
+  Flame,
+  ThermometerSnowflake,
+  Shield,
+  Gauge,
+  Plug,
+  Earth,
+  SlidersHorizontal,
+  ScanLine,
+  Cable,
+  Cuboid,
+  ChartLine,
+  Settings,
+  Network,
   Eye,
   EyeOff,
   GripVertical,
+  Thermometer,
+  Zap,
+  Play,
+  Layers,
   AlertTriangle,
-  Check,
   Clock3,
   LoaderCircle,
   CircleDashed,
@@ -42,8 +63,38 @@ import type { CadNode, CadKind } from '../../experiments/p2/contracts'
 
 const art: Record<string, LucideIcon> = {
   ...cadIcons,
+  'ht.temperature': ThermometerSnowflake,
+  'ht.heatflux': Flame,
+  'ht.insulation': Shield,
+  'ht.init': Clock3,
+  'ht.solid': Cuboid,
+  'ec.init': Gauge,
+  'ec.pot': Plug,
+  'ec.ground': Earth,
+  'ec.ins': Shield,
+  'ec.cc': Cable,
+  'local.size': ScanLine,
+  'mesh.ftet': Network,
+  'study.stationary': Clock3,
+  solver: Settings,
+  results: ChartLine,
   chamfer2d: cadIcons.chamfer3d,
   geometry: Boxes,
+  'physics.ht': Thermometer,
+  'physics.ec': Zap,
+  'mp.jh': Cable,
+  global: SquareFunction,
+  definitions: SquareFunction,
+  multiphysics: Network,
+  materials: Layers,
+  material: Layers,
+  mesh: Grid3X3,
+  'mesh.size': SlidersHorizontal,
+  study: Play,
+
+  variables: SquareFunction,
+  'func.analytic': SquareFunction,
+  'func.interp': SquareFunction,
   params: SquareFunction,
   root: FolderOpen,
   component: Folder,
@@ -138,6 +189,7 @@ export function Palette({ actions, search }: { actions: Action[]; search: string
   )
 }
 export type Popup = {
+  summary?: string
   viewport?: boolean
   title: string
   x: number
@@ -146,6 +198,114 @@ export type Popup = {
   context?: string
   group?: string
 }
+export const projectCommands = (off: boolean, select: (command: string) => void): Action[] =>
+  document.documentElement.dataset.manager === 'true'
+    ? Object.entries({
+        new: 'New project',
+        open: 'Open project',
+        save: 'Save project',
+        saveAs: 'Save as…',
+        rename: 'Rename project',
+        projects: 'Manage projects',
+      }).map(([key, title]) => ({
+        id: 'project-' + key,
+        title,
+        group: 'Project',
+        Icon: (
+          {
+            new: FilePlus,
+            open: FolderOpen,
+            save: Save,
+            saveAs: SaveAll,
+            rename: FilePen,
+            projects: Folders,
+          } as Record<string, typeof Boxes>
+        )[key],
+        off,
+        run: () => select(key),
+      }))
+    : []
+
+export function MainMenus({
+  popup,
+  menu,
+  title,
+  status,
+}: {
+  popup?: Popup
+  menu: (popup?: Popup) => void
+  title: string
+  status: string
+}) {
+  const trigger = (group: string) => ({
+    'data-main': group,
+    'aria-expanded': popup?.group === group,
+    'aria-haspopup': 'dialog' as const,
+    onClick: (e: React.MouseEvent<HTMLButtonElement>) => {
+      if (popup?.group === group) return
+      const button = e.currentTarget
+      button.focus()
+      const r = button.getBoundingClientRect()
+      menu({
+        group,
+        title: group === 'Identity' ? title : group,
+        x: r.left,
+        y: r.bottom + 5,
+        summary:
+          group === 'Identity'
+            ? status + ' · ' + (document.documentElement.dataset.connection || 'Current workspace')
+            : undefined,
+      })
+    },
+    onPointerEnter: (e: React.PointerEvent<HTMLButtonElement>) => {
+      if (
+        e.pointerType === 'mouse' &&
+        popup?.group &&
+        popup.group !== group &&
+        !e.buttons &&
+        group !== 'Identity'
+      )
+        e.currentTarget.click()
+    },
+    onKeyDown: (e: React.KeyboardEvent<HTMLButtonElement>) => {
+      if (e.key === 'ArrowDown') {
+        e.preventDefault()
+        e.currentTarget.click()
+      }
+    },
+  })
+  return (
+    <>
+      <button className="file" title="Project actions" {...trigger('Identity')}>
+        {title} <span>{status}</span>
+      </button>
+      <nav className="mainCommands" aria-label="Main menu">
+        {[
+          'Project',
+          'Edit',
+          'Definitions',
+          'Geometry',
+          'Materials',
+          'Physics',
+          'Mesh',
+          'Study',
+          'Results',
+          'View',
+          'Help',
+        ].map((g) => (
+          <button key={g} {...trigger(g)}>
+            {g}
+          </button>
+        ))}
+      </nav>
+    </>
+  )
+}
+
+export function identityAction(a: Action) {
+  return ['properties', 'project-rename', 'project-projects'].includes(a.id)
+}
+
 export function CommandMenu({
   popup,
   actions,
@@ -165,7 +325,7 @@ export function CommandMenu({
   const list = groups.flatMap((g) => visible.filter((a) => a.group === g))
   useEffect(() => {
     const last = document.activeElement as HTMLElement
-    ref.current?.querySelector('input')?.focus()
+    ref.current?.querySelector<HTMLElement>('input,button:not(:disabled)')?.focus()
     return () => {
       if (last?.isConnected && document.activeElement === document.body) last.focus()
     }
@@ -205,6 +365,15 @@ export function CommandMenu({
           top: Math.max(6, Math.min(popup.y, innerHeight - (split ? 598 : 460))),
         }}
         onKeyDown={(e) => {
+          if (popup.group && !text && ['ArrowLeft', 'ArrowRight'].includes(e.key)) {
+            e.preventDefault()
+            const buttons = Array.from(
+              document.querySelectorAll<HTMLButtonElement>('.mainCommands [data-main]'),
+            )
+            const i = buttons.findIndex((b) => b.dataset.main === popup.group)
+            buttons[(i + (e.key === 'ArrowRight' ? 1 : -1) + buttons.length) % buttons.length]?.click()
+            return
+          }
           if (e.key === 'Tab') {
             close()
             return
@@ -213,7 +382,7 @@ export function CommandMenu({
             e.stopPropagation()
             close()
           }
-          if (e.key === 'Enter') {
+          if (e.key === 'Enter' || (!popup.search && !split && e.key === ' ')) {
             e.preventDefault()
             invoke(list[selected])
           }
@@ -225,22 +394,28 @@ export function CommandMenu({
           }
         }}
       >
-        <header>
-          <Search />
-          <input
-            role="combobox"
-            aria-label={popup.title}
-            aria-expanded
-            aria-controls="commandList"
-            aria-activedescendant={'action-' + selected}
-            placeholder={'Search · ' + popup.title}
-            value={text}
-            onChange={(e) => {
-              filter(e.target.value)
-              move(0)
-            }}
-          />
-        </header>
+        {(popup.summary || popup.search || split) && (
+          <header>
+            <Search />
+            {popup.summary ? (
+              <small>{popup.summary}</small>
+            ) : (
+              <input
+                role="combobox"
+                aria-label={popup.title}
+                aria-expanded
+                aria-controls="commandList"
+                aria-activedescendant={'action-' + selected}
+                placeholder={'Search · ' + popup.title}
+                value={text}
+                onChange={(e) => {
+                  filter(e.target.value)
+                  move(0)
+                }}
+              />
+            )}
+          </header>
+        )}
         <div id="commandList" role="listbox">
           {columns.map((groups, i) => (
             <div key={i}>
@@ -328,9 +503,8 @@ export function ModelTree({
       .map((n) => n.node),
   )
   for (const n of [...nodes].reverse()) if (n.parent && match.has(n.node)) match.add(n.parent)
-  const eligible = nodes.filter(
-    (n) => !['results', 'definitions', 'materials', 'mesh'].includes(n.kind.split('.')[0]),
-  )
+  // Empty Materials, Definitions and Mesh are creation contexts. Keep the native Results root.
+  const eligible = nodes.filter((n) => !n.kind.startsWith('results.'))
   const visible = eligible.filter((n) => match.has(n.node))
   function destination(n: CadNode, e: React.DragEvent) {
     const b = e.currentTarget.getBoundingClientRect()
@@ -374,7 +548,30 @@ export function ModelTree({
     choose(id, e.ctrlKey || e.metaKey, e.shiftKey, visible)
   }
   function branch(parent: string | null, level: number): React.ReactNode {
-    return children(parent).map((n) => {
+    const section = (kind: string) =>
+      (
+        ({
+          'ht.solid': 'Conduction · domains',
+          'ec.cc': 'Constitutive law · domains',
+          'ec.init': 'Initial conditions',
+          'ht.init': 'Initial conditions',
+          'ec.ins': 'Boundary conditions',
+          'ec.ground': 'Boundary conditions',
+          'ec.pot': 'Boundary conditions',
+          'ht.insulation': 'Boundary conditions',
+          'ht.temperature': 'Boundary conditions',
+          'ht.heatflux': 'Boundary conditions',
+        }) as Record<string, string>
+      )[kind]
+    const list = children(parent)
+    if (!filter && list.some((n) => section(n.kind))) {
+      const order = [...new Set(list.map((n) => section(n.kind)))]
+      list.sort((a, b) => order.indexOf(section(a.kind)) - order.indexOf(section(b.kind)))
+    }
+    return list.map((n, index) => {
+      const heading =
+        !filter && section(n.kind) && section(n.kind) !== section(list[index - 1]?.kind) && section(n.kind)
+      const state = states.get(n.node)
       const id = n.node,
         reference = !!graph && graph.parent.get(id) !== parent,
         movable =
@@ -387,6 +584,11 @@ export function ModelTree({
         Toggle = expanded ? ChevronDown : ChevronRight
       return (
         <div key={id} role="none">
+          {heading && (
+            <div className="treeSection" style={{ paddingLeft: level * 14 + 8 }}>
+              {heading}
+            </div>
+          )}
           <div
             className={'modelRow ' + (marks.get(id) || '')}
             style={{ paddingLeft: level * 14, '--indent': level * 10 + 'px' } as React.CSSProperties}
@@ -461,7 +663,12 @@ export function ModelTree({
                   selectRow(id, e)
                   return
                 }
-                if (n.kind === 'component' && e.key === 'Delete') {
+                if (
+                  (n.kind === 'component' ||
+                    (n.kind === 'mesh.size' && states.has(id)) ||
+                    n.kind === 'local.size') &&
+                  e.key === 'Delete'
+                ) {
                   e.preventDefault()
                   if (!e.repeat) command(id, 'delete')
                   return
@@ -537,7 +744,11 @@ export function ModelTree({
             >
               <Icon />
               <span>
-                {n.label}
+                {n.kind === 'mesh.size'
+                  ? states.get(id) === 'Local size'
+                    ? 'Local size'
+                    : 'Global size'
+                  : n.label}
                 {n.kind === 'component' ? ' · ' + n.dimension : ''}
                 {!n.enabled ? ' (off)' : ''}
               </span>
@@ -550,13 +761,23 @@ export function ModelTree({
               ) : states.get(id) === 'Build failed' ? (
                 <AlertTriangle aria-label="Build failed" className="failedIcon" />
               ) : states.get(id) === 'Built' ? (
-                <Check aria-label="Built" className="builtIcon" />
+                <Grid3X3 aria-label="Built" className="builtIcon" />
+              ) : state ? (
+                <span className="scientificState" aria-label={state} title={state + ' · model state only'}>
+                  {state === 'Configured'
+                    ? '◆'
+                    : state === 'Running'
+                      ? '◷'
+                      : state === 'Solved'
+                        ? '▥'
+                        : '◇'}
+                </span>
               ) : (
                 movable && <GripVertical className="gripIcon" />
               )}
               <small data-operand={relation || marks.get(id) || undefined}>
                 {reference ? '↗ ' : ''}
-                {marks.get(id) || relation || n.tag}
+                {marks.get(id) || relation}
               </small>
             </button>
             {visibility.has(id) && (

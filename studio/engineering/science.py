@@ -1,0 +1,564 @@
+"""Opt-in scientific authoring on an intact final CAD inventory."""
+from __future__ import annotations
+
+from importlib.resources import files
+import re
+
+from studio.core import optical_library, physics, quantity_units
+
+from studio.core import builder, materials, units
+from studio.core.model import node_type
+
+from . import definitions, domain, modeling
+from .contracts import Error, decode, digest, encode, require
+
+MATERIAL = ("k", "rho", "Cp", "sigma")
+# These additional native properties may be captured in the project snapshot.
+# They do not extend the active solver route or its required inputs.
+SUPPLEMENTARY = ("E", "nu", "alpha", "eps", "epsr", "mur")
+PROPS = {"material": MATERIAL + SUPPLEMENTARY, "ht.temperature": ("T0",), "ht.heatflux": ("h", "Text"),
+         "ec.pot": ("V0",), "ec.ground": (), "ht.init": ("T0",), "ec.init": ("V0",),
+         "mesh.size": ("hmax", "hmin", "hcurve", "hgrad"), "local.size": ("hmax",)}
+INITIAL = ("ht.init", "ec.init")
+BOUNDARY = ("ht.temperature", "ht.heatflux", "ec.pot", "ec.ground")
+# Reviewed constant solid snapshots. A material with three numeric properties can
+# also be a fluid or have zero conductivity. Do not infer eligibility from syntax.
+SOLIDS = ("Copper", "Aluminum", "Structural steel", "Stainless steel 304", "Titanium beta-21S",
+          "Titanium Ti-6Al-4V", "Brass", "Silver", "Gold", "Silicon", "Silica glass", "Concrete")
+LIBRARY = {name: materials.LIBRARY[name][1] for name in SOLIDS}
+VERSION = "stationary-solid/1"
+
+
+DISPLAY = {"m": ["m", "mm", "cm", "um"], "K": ["K", "degC", "degF"], "V": ["V", "mV", "kV"]}
+_LITERAL = re.compile(r"([+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?)(?:\s*\[(degC|degF|°C|°F)\])?")
+
+
+def declared(text, unit):
+    """Only plain literals inherit the declared field unit. Preserve symbolic input."""
+    match = _LITERAL.fullmatch(text.strip())
+    if not match or not unit:
+        return text
+    number, affine = match.groups()
+    if affine:
+        require(unit == "K", "dimension")
+        # The native affine preprocessor otherwise applies minus after conversion.
+        return format(units.to_si(float(number), affine), ".17g")+"[K]" if number.startswith("-") else text
+    return number+"["+unit+"]"
+
+
+def display_value(cmd):
+    families = [*DISPLAY.values(), *([u for _, u in units] for units in quantity_units.CHOICES.values())]
+    require(any(cmd.source_unit in options and cmd.target_unit in options for options in families),
+            "dimension")
+    try:
+        return dict(expression=quantity_units.convert_literal(cmd.expression, cmd.source_unit, cmd.target_unit))
+    except (ArithmeticError, ValueError) as exc:
+        raise Error("range") from exc
+
+
+def catalogue():
+    categories = {
+        "Metals and alloys": (*SOLIDS[:9], "Iron (soft magnetic)"),
+        "Polymers": ("Acrylic plastic", "Nylon", "Polyethylene (HDPE)", "PMMA", "Polycarbonate"),
+        "Liquids": ("Water, liquid", "Engine oil", "Glycerol"),
+        "Glasses and ceramics": ("Fused silica", "N-BK7", "Silica glass", "Sapphire (ordinary ray)"),
+        "Semiconductors": ("Silicon",), "Gases": ("Air",), "Composites": ("FR4 (Circuit Board)", "Concrete"),
+    }
+    families = {name: group for group, names in categories.items() for name in names}
+    for name, (_, values, _, note) in materials.LIBRARY.items():
+        optics = optical_library.OPTICAL_LIBRARY.get(name, {})
+        yield dict(name=name, category=families.get(name, "Other"), note=note,
+                   properties={k: f"{v} {materials.MATPROPS[k][2]}" for k, v in values.items()
+                               if k in materials.MATPROPS},
+                   optical=optics.get("provenance"), dispersion=optics.get("n"), wavelength=optics.get("range_nm"),
+                   assignable=name in LIBRARY)
+
+
+def descriptor(kind):
+    level = "boundary" if kind in BOUNDARY else "domain" if kind in ("material", "local.size") else None
+    nt = node_type("mesh.size" if kind == "local.size" else kind)
+    fields = []
+    for k in PROPS[kind]:
+        if kind == "material":
+            label, _, unit = materials.MATPROPS[k][:3]
+            default = ""
+        else:
+            prop = nt.prop(k)
+            label, unit, default = prop.label, prop.unit, prop.default
+            if unit == "LEN":
+                unit = "m"
+            if kind.endswith("size"):
+                default = dict(hmax="3[mm]", hmin="2[mm]", hcurve="0.2", hgrad="1.5")[k]
+            elif "[" not in default and unit:
+                default += f"[{unit}]"
+        fields.append(dict(key=k, label=label, unit=unit, initial=default, units=DISPLAY.get(unit, []),
+                           dimension=units.fmt_dim(units.unit_dims(unit))))
+    title = {"ht.heatflux": "Convective heat flux", "mesh.size": "Free tetrahedra · quadratic",
+             "local.size": "Local size", "ec.init": "Initial potential", "ht.init": "Initial temperature"}
+    return dict(kind=kind, title=title.get(kind, nt.title), level=level, fields=fields)
+
+
+def supported(model):
+    require(len(model.components()) == 1 and model.component.get("sdim") == "3D", "single-3d-component-required")
+    geom = model.component.child("geometry")
+    require(not any(n.kind == "geom.import" for n in geom.walk()), "import-meshing-unavailable")
+    require(not any(n.kind in ("geom.chamfer3d", "geom.fillet3d") and n.get("edges")
+                    or n.kind in modeling.BOOLEANS and n.get("keep") for n in geom.walk()), "unsupported-construction")
+    require(geom.child("geom.finalize").get("action") != "assembly", "unsupported-assembly")
+    return geom
+
+
+def current(state, model):
+    geom = supported(model)
+    scope = state.get("science")
+    require(scope and scope["version"] == VERSION, "prepare-required")
+    require(scope["source"]["component"] == state["ids"][model.component.tag] and
+            scope["prefix"] == modeling.prefix(model, state["ids"], geom, len(geom.children)),
+            "stale-geometry")
+    return scope
+
+
+def prepare(state, model, scene):
+    geom = supported(model)
+    ids = state["ids"]
+    require(scene["final"] and scene["component"] == ids[model.component.tag]
+            and scene["prefix"] == modeling.prefix(model, ids, geom, len(geom.children)), "final-build-required")
+    groups = {level: scene["entities"][level] for level in ("domain", "boundary", "edge", "point")}
+    require(len(encode(groups)) <= 512 << 10, "inventory-limit")
+    # Same UUID owners and complete geometric/adjacency record are necessary for reuse.
+    # Changed sets must be bound deliberately, even if the displayed ordinals remain.
+    previous = state.get("science")
+    topology = digest(groups)
+    if previous and (previous["inventory"] != topology or previous["source"]["project"] != scene["project"]):
+        for n in model.component.walk():
+            if n.meta.get("assignment"):
+                n.meta["review"] = n.selection.to_dict()
+                n.selection.entities = []
+                n.selection.sig = {}
+                del n.meta["assignment"]
+    named = {}
+    for name, results in scene["mappings"].items():
+        group = state["selections"][name]
+        level = group["level"]
+        if level in groups and all("number" in r for r in results):
+            named[name] = dict(level=level, numbers=[r["number"] for r in results], origin=digest(group))
+    state["science"] = dict(version=VERSION, source=modeling.source(scene), prefix=scene["prefix"],
+                            entities=groups, inventory=topology, named=named, kernel=scene["kernel"])
+    return model.component
+
+
+def add_interface(model, kind):
+    if kind == "stationary":
+        require(not model.studies(), "duplicate-study")
+        return builder.add_study(model, kind)
+    if kind == "mp.jh":
+        require(model.component.child("physics.ec") and model.component.child("physics.ht")
+                and not model.component.child("multiphysics"), "incompatible-coupling")
+        return builder.add_coupling(model, kind)
+    require(not model.component.child("physics."+kind), "duplicate-interface")
+    return builder.add_physics(model, kind)
+
+
+def members(state, scope, change, level):
+    require(scope["source"]["build"] == change.build, "stale-topology")
+    numbers = change.numbers
+    if change.named is not None:
+        group = scope["named"].get(change.named)
+        require(not numbers and group and group["level"] == level and
+                group["origin"] == digest(state["selections"].get(change.named)), "stale-selection")
+        numbers = group["numbers"]
+    if not level:
+        require(not numbers, "selection-locked")
+        return []
+    require(level in scope["entities"], "prepare-required")
+    items = scope["entities"][level]
+    require(numbers and len(set(numbers)) == len(numbers) and max(numbers) <= len(items), "missing-target")
+    selected = [items[i-1] for i in sorted(numbers)]
+    signatures = [digest(item["signature"][:7]) for item in items]
+    for item in selected:
+        require(item["owners"] and signatures.count(digest(item["signature"][:7])) == 1, "ambiguous-selection")
+        require(change.kind == "local.size" or level != "boundary" or len(item["up"]) == 1, "exterior-required")
+    return selected
+
+
+def kind_of(node):
+    if node.kind == "mesh.size" and node.get("scope") in ("domain", "boundary", "edge", "point"):
+        return "local.size"
+    return node.kind
+
+
+def material_snapshot(node):
+    """Keep old assignments tied to the selected revision even after catalogue updates."""
+    if "material_snapshot" in node.meta:
+        return node.meta["material_snapshot"]
+    prior = node.meta.get("source") or {}
+    library = LIBRARY.get(prior.get("library"), {})
+    if prior.get("digest") == digest(library):
+        return library
+    # Older projects saved the resolved values and the override keys. An
+    # overwritten baseline from a superseded catalogue cannot be recovered.
+    return {k: v for k, v in node.get("values").items() if k not in prior.get("overrides", [])}
+
+
+def assign(state, model, scope, change, node):
+    kind, fields = change.kind, change.fields
+    spec = descriptor(kind)
+    require(kind == "local.size" or change.target_level is None, "unsupported-level")
+    require(kind == "mesh.size" or change.algorithm is None, "unsupported-algorithm")
+    if kind == "local.size":
+        spec["level"] = change.target_level or (node.get("scope") if node else "domain")
+    if kind == "mesh.size" and "hgrad" not in fields:
+        fields = dict(fields, hgrad=node.get("hgrad", "1.5") if node else "1.5")
+    selected = members(state, scope, change, spec["level"])
+    require(not node or kind_of(node) == kind, "unsupported-kind")
+    require(kind == "material" or change.library is None, "unsupported-library")
+    if change.custom is not None:
+        require(kind == "material" and change.library is None and change.custom.acknowledged
+                and change.custom.name.strip() and change.custom.citation.strip(), "invalid-material-origin")
+    require(set(fields) <= set(PROPS[kind]) and (kind == "material" or set(fields) == set(PROPS[kind])),
+            "unsupported-field")
+    fields = {p["key"]: declared(fields[p["key"]], p["unit"]) for p in spec["fields"] if p["key"] in fields}
+    comp = model.component
+    if kind == "material":
+        name = change.library
+        same = node is not None and name and node.meta.get("source", {}).get("library") == name
+        require(name is None or same or name in LIBRARY, "unsupported-library")
+        node = node or model.create("material", comp.child("materials"))
+        source = material_snapshot(node) if same else LIBRARY.get(name, {})
+        node.meta["material_snapshot"] = dict(source)
+        node.label = name or ("Custom · "+change.custom.name if change.custom else "Custom solid")
+        node.props.update(values={**source, **fields}, libname=name or "")
+        node.meta["source"] = dict(library=name, digest=digest(source), overrides=sorted(fields))
+        if change.custom is not None:
+            node.meta["source"].update(custom=change.custom.model_dump(), digest=digest(fields))
+    elif kind.endswith("size"):
+        mesh = comp.child("mesh")
+        if kind == "mesh.size":
+            node = node or next((n for n in mesh.children if kind_of(n) == kind), None)
+            mesh.props.update(sequence="user", order="2")
+            if change.algorithm is not None:
+                mesh.props["algo3"] = change.algorithm
+        node = node or model.create("mesh.size", mesh, index=0 if kind == "mesh.size" else None)
+        node.props.update(mode="custom", scope=spec["level"] if selected else "entire", **fields)
+        if not mesh.child("mesh.ftet"):
+            model.create("mesh.ftet", mesh)
+    else:
+        ph = comp.child("physics."+kind.split(".")[0])
+        require(ph, "missing-interface")
+        if kind in INITIAL:
+            node = ph.child(kind)
+        else:
+            node = node or builder.add_feature(model, ph, kind)
+        node.props.update(fields)
+        if kind == "ht.heatflux":
+            node.props["type"] = "convective"
+    if selected:
+        sel = node.selection
+        if kind == "local.size":
+            sel.level = spec["level"]
+        require(sel.level == spec["level"] and not node.type.selection_locked, "selection-locked")
+        sel.all = False
+        sel.entities = [item["number"] for item in selected]
+        sel.sig = {str(item["number"]): item["signature"] for item in selected}
+        node.meta.pop("review", None)
+        node.meta["assignment"] = dict(source=scope["source"], named=change.named,
+                                       membership=digest(selected))
+    node.meta["configured"] = True
+    return node
+
+
+def apply(state, model, change, lookup):
+    if change.op == "wizard":
+        require(not model.studies() and not list(builder.physics_nodes(model)), "existing-study-or-physics")
+        prepare(state, model, lookup(change.build))
+        if change.physics == "joule":
+            add_interface(model, "ec")
+        add_interface(model, "ht")
+        if change.physics == "joule":
+            add_interface(model, "mp.jh")
+        if change.stationary:
+            add_interface(model, "stationary")
+        return model.component.child("materials")
+    if change.op == "prepare":
+        return prepare(state, model, lookup(change.build))
+    if change.op == "interface":
+        if not model.components() and change.kind in INTERFACES:
+            builder.add_component(model, "3D")
+        require(len(model.components()) == 1 and model.component.get("sdim") == "3D",
+                "single-3d-component-required")
+        return add_interface(model, change.kind)
+    scope = current(state, model)
+    ref = getattr(change, "node", None)
+    node = domain.resolve(model, state["ids"], ref) if ref else None
+    if change.op == "configure-solver":
+        require(model.studies() and state["ids"][model.studies()[0].tag] == change.study, "missing-study")
+        study = model.studies()[0]
+        ph = model.component.child("physics."+change.interface)
+        require(ph is not None, "missing-interface")
+        configs = builder.ensure_solver_configs(model, study)
+        cfg = next(n for n in configs.children if n.get("physics") == ph.tag)
+        cfg.props.update(lin=change.linear, iter=change.method, tol=str(change.tolerance),
+                         maxit=change.iterations, nl_tol=str(change.nonlinear), nl_maxit=change.limit)
+        return cfg
+    if change.op == "define":
+        return definitions.define(model, node, change)
+    if change.op == "remove-input":
+        require(node.kind in (*BOUNDARY, "material", *definitions.KINDS, "mp.jh")
+                or kind_of(node) == "local.size", "protected-node")
+        parent = node.parent
+        parent.remove(node)
+        if parent.kind == "multiphysics":
+            parent.parent.remove(parent)
+            return model.component
+        return parent
+    return assign(state, model, scope, change, node)
+
+
+def expressions(node):
+    if node.kind == "material":
+        return {k: node.get("values")[k] for k in node.meta["source"]["overrides"]}
+    return {k: node.get(k) for k in PROPS.get(kind_of(node), ())}
+
+
+def evaluate(model):
+    env, facts = definitions.inspect(model)
+    for n in model.component.walk():
+        if not n.meta.get("configured"):
+            continue
+        kind = kind_of(n)
+        values = {}
+        for p in descriptor(kind)["fields"]:
+            k = p["key"]
+            if k not in expressions(n):
+                continue
+            expr = expressions(n)[k]
+            # The native mesh size evaluator has global parameter scope only.
+            context = modeling.parameters(model) if kind.endswith("size") else env
+            val, _ = definitions.scalar(expr, context, p["unit"], k)
+            if k == "nu":
+                require(-1 < val < .5, "range", field=k)
+            elif k == "eps":
+                require(0 <= val <= 1, "range", field=k)
+            elif k not in ("V0", "alpha"):
+                require(val > 0, "nonpositive", field=k)
+            values[k] = dict(si=val, unit=p["unit"], dependencies=sorted(units.free_symbols(expr)))
+        if kind == "mesh.size":
+            require(1.01 <= values["hgrad"]["si"] <= 10, "growth-range")
+            require(values["hmin"]["si"] <= values["hmax"]["si"], "size-range")
+        facts[n.tag] = values
+    return facts
+
+
+def bind_constants(model, facts):
+    """Resolve approved constant calls on the private worker model, after identity verification."""
+    names = {f["name"] for f in facts.values() if f.get("kind") in ("func.analytic", "func.interp")}
+    if not names:
+        return
+    for n in model.component.walk():
+        if n.kind == "variables":
+            row = n.get("table")[0]
+            if names.intersection(re.findall(r"\b(\w+)\s*\(", row["expr"])):
+                row["expr"] = format(facts[n.tag]["si"], ".17g")
+        elif n.meta.get("configured") and not kind_of(n).endswith("size"):
+            for key, expr in expressions(n).items():
+                if names.intersection(re.findall(r"\b(\w+)\s*\(", expr)):
+                    dest = n.props["values"] if n.kind == "material" else n.props
+                    dest[key] = format(facts[n.tag][key]["si"], ".17g")
+
+
+def mesh_key(state, model):
+    scope = current(state, model)
+    mesh = model.component.child("mesh")
+    require(any(kind_of(n) == "mesh.size" for n in mesh.children), "missing-mesh-settings")
+    require(mesh.get("order") == "2" and mesh.get("mesher") == "gmsh", "unsupported-mesh")
+    require(not any(n.meta.get("review") for n in mesh.children), "reassignment-required")
+    return digest([scope["inventory"], scope["prefix"], scope["kernel"], mesh.to_dict()])
+
+
+def connected_domains(scope):
+    """Only shared CAD faces establish contact in the conforming solid formulation."""
+    graph = {item["number"]: set() for item in scope["entities"]["domain"]}
+    for face in scope["entities"]["boundary"]:
+        for region in face["up"]:
+            graph[region].update(face["up"])
+    remaining = set(graph)
+    while remaining:
+        pending = {min(remaining)}
+        group = set()
+        while pending:
+            region = pending.pop()
+            group.add(region)
+            pending.update(graph[region] - group)
+        remaining.difference_update(group)
+        yield group
+
+
+def issues(state, model):
+    scope = current(state, model)
+    comp = model.component
+    problems = []
+    h, e = comp.child("physics.ht"), comp.child("physics.ec")
+    if not h:
+        problems.append("Add heat transfer in solids")
+    if e and not comp.child("multiphysics"):
+        problems.append("Add Joule heating to couple currents to heat")
+    if not model.studies():
+        problems.append("Create a stationary study")
+    elif len(model.studies()) != 1 or model.studies()[0].get("backend") != "elmer" or [
+            n.kind for n in model.studies()[0].children] not in (["study.stationary"], ["study.stationary", "study.solvers"]):
+        problems.append("Incompatible study or backend")
+    assigned, seen = {}, {}
+    kinds = set()
+    constrained = {"ht": set(), "ec": set()}
+    for n in comp.walk():
+        if n.meta.get("review"):
+            problems.append(f"Reassign {n.label} after geometry change")
+        if not n.meta.get("assignment"):
+            continue
+        sel = n.selection
+        items = scope["entities"][sel.level]
+        require(n.meta["assignment"]["membership"] == digest([items[i-1] for i in sel.entities]),
+                "stale-selection")
+        if kind_of(n) == "local.size":
+            continue  # Combined by the native Gmsh minimum field.
+        kinds.add(n.kind)
+        for number in sel.entities:
+            key = (n.kind.split(".")[0], number)
+            if key in seen:
+                problems.append(f"Conflict on {sel.level} {number} between {seen[key]} and {n.label}")
+            seen[key] = n.label
+            if n.kind == "material":
+                assigned[number] = n
+            elif n.kind in BOUNDARY:
+                constrained[key[0]].update(items[number-1]["up"])
+    for item in scope["entities"]["domain"]:
+        i = item["number"]
+        required = MATERIAL if e else MATERIAL[:3]
+        missing = [k for k in required if i not in assigned or not assigned[i].get("values").get(k)]
+        if missing:
+            problems.append(f"Domain {i} needs {', '.join(missing)}")
+    for group in connected_domains(scope):
+        if h and group.isdisjoint(constrained["ht"]):
+            problems.append(f"Set temperature or convective cooling on connected domains {sorted(group)}")
+        if e and group.isdisjoint(constrained["ec"]):
+            problems.append(f"Set an electrical reference on connected domains {sorted(group)}")
+    if e and not {"ec.ground", "ec.pot"} <= kinds:
+        problems.append("Set potential and ground")
+    return problems
+
+
+# The roadmap augments native discovery. Non-admitted rows never supply an action.
+INTERFACES = ("ec", "ht")
+ROADMAP = (
+    ("Particle Tracking", "Particle trajectories", "Legacy / migration required", "Lagrangian trajectories through flow fields."),
+    ("Fluid Flow", "Turbulence", "Planned", "RANS closures, wall treatment and near-wall resolution."),
+    ("Fluid Flow", "Multiphase Flow", "Planned", "Phase fractions and interfacial transport."),
+    ("Fluid Flow", "Free Surface and Open Channel Flow", "Planned", "Gravity-driven water and air with VOF interfaces."),
+    ("Geomechanics", "Porous media mechanics", "Planned", "Deformation and pore pressure."),
+    ("Structural Mechanics", "Static and Dynamic Mechanics", "Planned", "General load histories, modal and forced response."),
+    ("Structural Mechanics", "Nonlinear Mechanics", "Planned", "Finite deformation and inelastic material laws."),
+    ("Structural Mechanics", "Contact", "Planned", "Separation, sliding and friction between surfaces."),
+    ("Structural Mechanics", "Fracture Mechanics", "Planned", "Crack-tip fields and propagation criteria."),
+    ("Optics and Radiation", "Radiative transfer", "Planned", "Absorption, scattering and energy exchange."),
+    ("Multiphysics Couplings", "Conjugate heat transfer", "Planned", "Fluid and solid energy balances across interfaces."),
+    ("Multiphysics Couplings", "Electric currents alone", "Unsupported combination", "Use stationary Joule heating with solid conduction."),
+)
+
+
+def physics_catalogue():
+    categories = {"AC/DC": "Electrical and Electromagnetic Fields", "Optics": "Optics and Radiation",
+                  "Mathematics": "Mathematical Models and PDEs"}
+    for kind, entry in physics.PHYSICS.items():
+        yield dict(kind=kind, category=categories.get(entry.category, entry.category), title=entry.name,
+                   dimensions=entry.dims, description=entry.description, admitted=kind in INTERFACES,
+                   status="Available" if kind in INTERFACES else "Legacy / migration required")
+    yield dict(kind="mp.jh", category="Multiphysics Couplings", title="Joule heating", dimensions=["3D"],
+               description="Heat generated by electric currents. Add both interfaces first.",
+               admitted=True, status="Available")
+    for category, title, status, description in ROADMAP:
+        yield dict(kind="", category=category, title=title, description=description, dimensions=[],
+                   admitted=False, status=status)
+
+
+def inspect(state, model, db):
+    from . import jobs
+    ids = state["ids"]
+    runs = [dict(row) for row in db.execute("SELECT run,rev,op,status FROM jobs ORDER BY rowid DESC")]
+    view = dict(symbols=modeling.expression_symbols(), catalogue=list(catalogue()),
+                physics=list(physics_catalogue()),
+                version=VERSION, ready=False, runs=runs, diagnostics=[], mesh=None, mesh_issue=None,
+                capabilities=decode(files("studio.engineering").joinpath("ledger.json").read_bytes()))
+    comp = model.component if model.components() else None
+    interfaces = [n.kind[8:] for n in builder.physics_nodes(model)] if comp else []
+    create = [dict(kind=k, title=node_type("physics."+k).title) for k in INTERFACES if k not in interfaces]
+    if len(interfaces) == 2 and not comp.child("multiphysics"):
+        create.append(dict(kind="mp.jh", title="Joule heating"))
+    if comp and not model.studies():
+        create.append(dict(kind="stationary", title="Stationary study"))
+    if not comp:
+        for option in create:
+            option["title"] += " · new 3D component"
+    elif len(model.components()) != 1 or comp.get("sdim") != "3D":
+        create = []
+    view.update(interfaces=create, rows=[], assignments=[])
+    try:
+        scope = current(state, model)
+    except Error as exc:
+        view["diagnostics"].append(exc.code)
+        return view
+    key = None
+    try:
+        key = mesh_key(state, model)
+    except Error as exc:
+        view["mesh_issue"] = exc.code
+    if key:
+        for row in db.execute("SELECT run,intent FROM jobs WHERE op='mesh' AND status='completed' ORDER BY rowid DESC"):
+            if decode(row["intent"])["mesh_key"] == key:
+                view["mesh"] = row["run"]
+                break
+    try:
+        _, view["solver"] = jobs.binding()
+    except Error:
+        view["solver"] = None
+    specs = [descriptor(k) for k in PROPS if k.split(".")[0] in (*interfaces, "mesh", "local", "material")]
+    facts = evaluate(model)
+    exterior = [e["number"] for e in scope["entities"]["boundary"] if len(e["up"]) == 1]
+    rows = []
+    for n in model.root.walk():
+        if n.kind not in (*definitions.KINDS, *PROPS, "mp.jh", "physics.ht", "physics.ec",
+                          "ht.insulation", "ec.ins", "ht.solid", "ec.cc", "study.stationary"):
+            continue
+        assignment = n.meta.get("assignment")
+        effective = None
+        if n.kind in ("ht.insulation", "ec.ins"):
+            explicit = {i for bc in n.parent.children if bc.kind in BOUNDARY and bc.meta.get("assignment")
+                        for i in bc.selection.entities}
+            effective = [i for i in exterior if i not in explicit]
+        rows.append(dict(node=ids[n.tag], effective=effective, kind=kind_of(n), label=n.label, default=bool(n.meta.get("default")),
+                         selection=n.selection.to_dict() if n.selection else None,
+                         assignment=assignment, review=n.meta.get("review"), source=n.meta.get("source"),
+                         snapshot=material_snapshot(n) if n.kind == "material" else None,
+                         fields=expressions(n), values=n.get("values") if n.kind == "material" else None,
+                         evaluated=facts.get(n.tag), removable=n.kind in (*BOUNDARY, "material", *definitions.KINDS,
+                                                                        "mp.jh") or kind_of(n) == "local.size"))
+    configs = model.studies()[0].child("study.solvers") if model.studies() else None
+    view["settings"] = []
+    for ph in builder.physics_nodes(model):
+        cfg = next((c for c in configs.children if c.get("physics") == ph.tag), None) if configs else None
+        settings = cfg.props if cfg else {}
+        view["settings"].append(dict(node=ids[cfg.tag] if cfg else None, interface=ph.kind[8:], title=ph.label,
+                                     linear=settings.get("lin","auto"), method=settings.get("iter","BiCGStabl"),
+                                     tolerance=float(settings.get("tol",1e-10)), iterations=int(settings.get("maxit",1000)),
+                                     nonlinear=float(settings.get("nl_tol",1e-7)), limit=int(settings.get("nl_maxit",0))))
+    bounds = [item["bounds"] for item in scope["entities"]["domain"]]
+    extent = max(max(b[i+3] for b in bounds) - min(b[i] for b in bounds) for i in range(3))
+    view.update(ready=True, extent=extent, topology=scope["source"]["topology"], component=ids[comp.tag], build=scope["source"]["build"],
+                named={name: group for name, group in scope["named"].items()
+                       if digest(state["selections"].get(name)) == group["origin"]},
+                domains=[e["number"] for e in scope["entities"]["domain"]],
+                targets={k: [e["number"] for e in rows_] for k, rows_ in scope["entities"].items()},
+                algorithm=comp.child("mesh").get("algo3", "1"), exterior=exterior,
+                interfaces=create, assignments=specs, rows=rows, diagnostics=issues(state, model),
+                required=list(MATERIAL if "ec" in interfaces else MATERIAL[:3]),
+                materials=LIBRARY, study=ids[model.studies()[0].tag] if model.studies() else None)
+    return view

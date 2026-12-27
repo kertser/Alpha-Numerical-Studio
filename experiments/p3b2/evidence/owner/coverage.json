@@ -1,0 +1,557 @@
+{
+  "source_sha256": {
+    "materials.py": "ad349ed94ff17fc6732d5c04b7b58b4111554e06ca00b40187531cba2d332e6e",
+    "optical_library.py": "d7efcbc3fcb2dc2e64887480d60b8d0d985c6178c9982f86ea5850e963b92df8"
+  },
+  "code": "1763eeed96cf59d7fcf4d54a636d2ccd63ea63ee",
+  "admission": "stationary-solid/1",
+  "external_imports": [],
+  "user_libraries_read": false,
+  "cards": 27,
+  "distinct_materials": null,
+  "distinct_grades": null,
+  "with_k_rho_Cp": 26,
+  "with_sigma": 25,
+  "with_optical_provenance": 8,
+  "heat_presets": 12,
+  "joule_presets": 11,
+  "inventory": [
+    {
+      "name": "Air",
+      "category": "Gases",
+      "keys": [
+        "Cp",
+        "alpha",
+        "c",
+        "eps",
+        "epsr",
+        "k",
+        "mu",
+        "mur",
+        "rho",
+        "sigma"
+      ],
+      "reference": "Dry air at 20 degC and 1 atm (constant properties).",
+      "optical": "Standard dry air, 15 degC, 101325 Pa, 450 ppm CO2: P. E. Ciddor, Appl. Opt. 35, 1566 (1996). Absorption not supplied by the library: enter measured data for your grade and thickness.",
+      "wavelength_nm": [
+        230,
+        1690
+      ],
+      "reviewed_solid": false
+    },
+    {
+      "name": "Water, liquid",
+      "category": "Liquids",
+      "keys": [
+        "Cp",
+        "alpha",
+        "c",
+        "eps",
+        "epsr",
+        "k",
+        "mu",
+        "mur",
+        "rho",
+        "sigma"
+      ],
+      "reference": "Pure water at 20 degC.",
+      "optical": "Water 20 degC: M. Daimon, A. Masumura, Appl. Opt. 46, 3811 (2007). Absorption not supplied by the library: enter measured data for your grade and thickness.",
+      "wavelength_nm": [
+        182,
+        1129
+      ],
+      "reviewed_solid": false
+    },
+    {
+      "name": "Copper",
+      "category": "Metals and alloys",
+      "keys": [
+        "Cp",
+        "E",
+        "alpha",
+        "eps",
+        "epsr",
+        "k",
+        "mur",
+        "nu",
+        "rho",
+        "sigma"
+      ],
+      "reference": "Annealed copper.",
+      "optical": null,
+      "wavelength_nm": null,
+      "reviewed_solid": true
+    },
+    {
+      "name": "Aluminum",
+      "category": "Metals and alloys",
+      "keys": [
+        "Cp",
+        "E",
+        "alpha",
+        "eps",
+        "epsr",
+        "k",
+        "mur",
+        "nu",
+        "rho",
+        "sigma"
+      ],
+      "reference": "Pure aluminum.",
+      "optical": null,
+      "wavelength_nm": null,
+      "reviewed_solid": true
+    },
+    {
+      "name": "Structural steel",
+      "category": "Metals and alloys",
+      "keys": [
+        "Cp",
+        "E",
+        "alpha",
+        "eps",
+        "epsr",
+        "k",
+        "mur",
+        "nu",
+        "rho",
+        "sigma"
+      ],
+      "reference": "Generic structural (carbon) steel.",
+      "optical": null,
+      "wavelength_nm": null,
+      "reviewed_solid": true
+    },
+    {
+      "name": "Stainless steel 304",
+      "category": "Metals and alloys",
+      "keys": [
+        "Cp",
+        "E",
+        "alpha",
+        "eps",
+        "epsr",
+        "k",
+        "mur",
+        "nu",
+        "rho",
+        "sigma"
+      ],
+      "reference": "Austenitic stainless steel AISI 304.",
+      "optical": null,
+      "wavelength_nm": null,
+      "reviewed_solid": true
+    },
+    {
+      "name": "Iron (soft magnetic)",
+      "category": "Metals and alloys",
+      "keys": [
+        "Cp",
+        "E",
+        "alpha",
+        "eps",
+        "epsr",
+        "k",
+        "mur",
+        "nu",
+        "rho",
+        "sigma"
+      ],
+      "reference": "Soft iron with constant relative permeability (linear).",
+      "optical": null,
+      "wavelength_nm": null,
+      "reviewed_solid": false
+    },
+    {
+      "name": "Titanium beta-21S",
+      "category": "Metals and alloys",
+      "keys": [
+        "Cp",
+        "E",
+        "alpha",
+        "eps",
+        "epsr",
+        "k",
+        "mur",
+        "nu",
+        "rho",
+        "sigma"
+      ],
+      "reference": "Beta titanium alloy (Ti-15Mo-2.7Nb-3Al-0.2Si), handbook values at 20 degC; resistivity 1.35 uOhm*m.",
+      "optical": null,
+      "wavelength_nm": null,
+      "reviewed_solid": true
+    },
+    {
+      "name": "Titanium Ti-6Al-4V",
+      "category": "Metals and alloys",
+      "keys": [
+        "Cp",
+        "E",
+        "alpha",
+        "eps",
+        "epsr",
+        "k",
+        "mur",
+        "nu",
+        "rho",
+        "sigma"
+      ],
+      "reference": "Titanium alloy, grade 5.",
+      "optical": null,
+      "wavelength_nm": null,
+      "reviewed_solid": true
+    },
+    {
+      "name": "Brass",
+      "category": "Metals and alloys",
+      "keys": [
+        "Cp",
+        "E",
+        "alpha",
+        "eps",
+        "epsr",
+        "k",
+        "mur",
+        "nu",
+        "rho",
+        "sigma"
+      ],
+      "reference": "Yellow brass.",
+      "optical": null,
+      "wavelength_nm": null,
+      "reviewed_solid": true
+    },
+    {
+      "name": "Silver",
+      "category": "Metals and alloys",
+      "keys": [
+        "Cp",
+        "E",
+        "alpha",
+        "eps",
+        "epsr",
+        "k",
+        "mur",
+        "nu",
+        "rho",
+        "sigma"
+      ],
+      "reference": "Pure silver.",
+      "optical": null,
+      "wavelength_nm": null,
+      "reviewed_solid": true
+    },
+    {
+      "name": "Gold",
+      "category": "Metals and alloys",
+      "keys": [
+        "Cp",
+        "E",
+        "alpha",
+        "eps",
+        "epsr",
+        "k",
+        "mur",
+        "nu",
+        "rho",
+        "sigma"
+      ],
+      "reference": "Pure gold.",
+      "optical": null,
+      "wavelength_nm": null,
+      "reviewed_solid": true
+    },
+    {
+      "name": "Silicon",
+      "category": "Semiconductors",
+      "keys": [
+        "Cp",
+        "E",
+        "alpha",
+        "eps",
+        "epsr",
+        "k",
+        "mur",
+        "nu",
+        "rho",
+        "sigma"
+      ],
+      "reference": "Single-crystal silicon, isotropic approximation, intrinsic conductivity.",
+      "optical": null,
+      "wavelength_nm": null,
+      "reviewed_solid": true
+    },
+    {
+      "name": "Silica glass",
+      "category": "Glasses and ceramics",
+      "keys": [
+        "Cp",
+        "E",
+        "alpha",
+        "c",
+        "eps",
+        "epsr",
+        "k",
+        "mur",
+        "nu",
+        "rho",
+        "sigma"
+      ],
+      "reference": "Fused silica (quartz glass).",
+      "optical": null,
+      "wavelength_nm": null,
+      "reviewed_solid": true
+    },
+    {
+      "name": "FR4 (Circuit Board)",
+      "category": "Composites",
+      "keys": [
+        "Cp",
+        "E",
+        "alpha",
+        "eps",
+        "epsr",
+        "k",
+        "mur",
+        "nu",
+        "rho",
+        "sigma"
+      ],
+      "reference": "Glass-reinforced epoxy laminate (in-plane properties).",
+      "optical": null,
+      "wavelength_nm": null,
+      "reviewed_solid": false
+    },
+    {
+      "name": "Concrete",
+      "category": "Composites",
+      "keys": [
+        "Cp",
+        "E",
+        "alpha",
+        "eps",
+        "k",
+        "nu",
+        "rho"
+      ],
+      "reference": "Normal-weight concrete.",
+      "optical": null,
+      "wavelength_nm": null,
+      "reviewed_solid": true
+    },
+    {
+      "name": "Acrylic plastic",
+      "category": "Polymers",
+      "keys": [
+        "Cp",
+        "E",
+        "alpha",
+        "eps",
+        "epsr",
+        "k",
+        "mur",
+        "nu",
+        "rho",
+        "sigma"
+      ],
+      "reference": "PMMA.",
+      "optical": null,
+      "wavelength_nm": null,
+      "reviewed_solid": false
+    },
+    {
+      "name": "Nylon",
+      "category": "Polymers",
+      "keys": [
+        "Cp",
+        "E",
+        "alpha",
+        "eps",
+        "epsr",
+        "k",
+        "mur",
+        "nu",
+        "rho",
+        "sigma"
+      ],
+      "reference": "Polyamide 6,6 (dry).",
+      "optical": null,
+      "wavelength_nm": null,
+      "reviewed_solid": false
+    },
+    {
+      "name": "Polyethylene (HDPE)",
+      "category": "Polymers",
+      "keys": [
+        "Cp",
+        "E",
+        "alpha",
+        "eps",
+        "epsr",
+        "k",
+        "mur",
+        "nu",
+        "rho",
+        "sigma"
+      ],
+      "reference": "High-density polyethylene.",
+      "optical": null,
+      "wavelength_nm": null,
+      "reviewed_solid": false
+    },
+    {
+      "name": "Engine oil",
+      "category": "Liquids",
+      "keys": [
+        "Cp",
+        "alpha",
+        "c",
+        "epsr",
+        "k",
+        "mu",
+        "mur",
+        "rho",
+        "sigma"
+      ],
+      "reference": "Unused SAE 30 engine oil at 20 degC.",
+      "optical": null,
+      "wavelength_nm": null,
+      "reviewed_solid": false
+    },
+    {
+      "name": "Glycerol",
+      "category": "Liquids",
+      "keys": [
+        "Cp",
+        "alpha",
+        "c",
+        "epsr",
+        "k",
+        "mu",
+        "mur",
+        "rho",
+        "sigma"
+      ],
+      "reference": "Glycerol at 20 degC.",
+      "optical": null,
+      "wavelength_nm": null,
+      "reviewed_solid": false
+    },
+    {
+      "name": "Vacuum",
+      "category": "Other",
+      "keys": [],
+      "reference": "Vacuum: refractive index 1 (optics only).",
+      "optical": "Exact.",
+      "wavelength_nm": null,
+      "reviewed_solid": false
+    },
+    {
+      "name": "Fused silica",
+      "category": "Glasses and ceramics",
+      "keys": [
+        "Cp",
+        "E",
+        "alpha",
+        "epsr",
+        "k",
+        "mur",
+        "nu",
+        "rho",
+        "sigma"
+      ],
+      "reference": "Fused silica (amorphous SiO2). Typical room-temperature values; optical data with provenance under Optical Properties.",
+      "optical": "I. H. Malitson, J. Opt. Soc. Am. 55, 1205 (1965), 20 degC. Absorption not supplied by the library: enter measured data for your grade and thickness.",
+      "wavelength_nm": [
+        210,
+        3710
+      ],
+      "reviewed_solid": false
+    },
+    {
+      "name": "N-BK7",
+      "category": "Glasses and ceramics",
+      "keys": [
+        "Cp",
+        "E",
+        "alpha",
+        "k",
+        "mur",
+        "nu",
+        "rho",
+        "sigma"
+      ],
+      "reference": "SCHOTT N-BK7 borosilicate crown. Typical room-temperature values; optical data with provenance under Optical Properties.",
+      "optical": "SCHOTT N-BK7 data sheet Sellmeier coefficients. Absorption not supplied by the library: enter measured data for your grade and thickness.",
+      "wavelength_nm": [
+        300,
+        2500
+      ],
+      "reviewed_solid": false
+    },
+    {
+      "name": "Sapphire (ordinary ray)",
+      "category": "Glasses and ceramics",
+      "keys": [
+        "Cp",
+        "E",
+        "alpha",
+        "k",
+        "mur",
+        "nu",
+        "rho",
+        "sigma"
+      ],
+      "reference": "Single-crystal Al2O3, ordinary-ray index. Typical room-temperature values; optical data with provenance under Optical Properties.",
+      "optical": "Ordinary ray, I. H. Malitson, J. Opt. Soc. Am. 52, 1377 (1962). Birefringence is not modelled. Absorption not supplied by the library: enter measured data for your grade and thickness.",
+      "wavelength_nm": [
+        200,
+        5000
+      ],
+      "reviewed_solid": false
+    },
+    {
+      "name": "PMMA",
+      "category": "Polymers",
+      "keys": [
+        "Cp",
+        "E",
+        "alpha",
+        "k",
+        "mur",
+        "nu",
+        "rho",
+        "sigma"
+      ],
+      "reference": "Poly(methyl methacrylate), acrylic. Typical room-temperature values; optical data with provenance under Optical Properties.",
+      "optical": "N. Sultanova et al., Acta Phys. Pol. A 116, 585 (2009). Absorption not supplied by the library: enter measured data for your grade and thickness.",
+      "wavelength_nm": [
+        437,
+        1052
+      ],
+      "reviewed_solid": false
+    },
+    {
+      "name": "Polycarbonate",
+      "category": "Polymers",
+      "keys": [
+        "Cp",
+        "E",
+        "alpha",
+        "k",
+        "mur",
+        "nu",
+        "rho",
+        "sigma"
+      ],
+      "reference": "Bisphenol-A polycarbonate. Typical room-temperature values; optical data with provenance under Optical Properties.",
+      "optical": "N. Sultanova et al., Acta Phys. Pol. A 116, 585 (2009). Absorption not supplied by the library: enter measured data for your grade and thickness.",
+      "wavelength_nm": [
+        437,
+        1052
+      ],
+      "reviewed_solid": false
+    }
+  ]
+}

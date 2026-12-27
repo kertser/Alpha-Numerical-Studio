@@ -336,7 +336,7 @@ export function Results({
           </>
         )}
         <details>
-          <summary>Checks, criteria and pinned source</summary>
+          <summary>Advanced details · verification record</summary>
           <pre>{JSON.stringify(record, null, 2)}</pre>
         </details>
         <button

@@ -1,0 +1,58 @@
+{
+  "pin": "41a2756571f1f9d0d2bcbd6b7c92bed139bb2c47",
+  "protocol": "p3b2-owner-v1",
+  "schema": 1,
+  "python": "3.12.3",
+  "checkout": "~/p3b2-qualification",
+  "candidate_root": "~/.alpha-numerical-studio/development/candidates",
+  "elmer": "auto",
+  "installed": [
+    "72d4d96515abd1956bb02e8814701489fec2441c"
+  ],
+  "client": "41a2756571f1f9d0d2bcbd6b7c92bed139bb2c47",
+  "client_protocol": "p3b2-owner-v1",
+  "node": "v22.23.5"
+}
+{
+  "pin": "41a2756571f1f9d0d2bcbd6b7c92bed139bb2c47",
+  "protocol": "p3b2-owner-v1",
+  "schema": 1,
+  "python": "3.12.3",
+  "checkout": "~/p3b2-qualification",
+  "candidate_root": "~/.alpha-numerical-studio/development/candidates",
+  "elmer": "auto",
+  "installed": [
+    "72d4d96515abd1956bb02e8814701489fec2441c"
+  ],
+  "client": "41a2756571f1f9d0d2bcbd6b7c92bed139bb2c47",
+  "client_protocol": "p3b2-owner-v1",
+  "node": "v22.23.5"
+}
+[
+  {
+    "name": "qOther",
+    "project": "1b4619567e07498f9f3cbc72029c19bc",
+    "revision": 1,
+    "model": "cad-v1"
+  },
+  {
+    "name": "qPlate",
+    "project": "ebeec5bc21244f4ba111986805fc8b7b",
+    "revision": 1,
+    "model": "cad-v1"
+  },
+  {
+    "name": "qTunnel",
+    "project": "090b61f67a03482fa3a196abba863d8e",
+    "revision": 11,
+    "model": "cad-v1"
+  }
+]
+{"pin": "41a2756571f1f9d0d2bcbd6b7c92bed139bb2c47", "protocol": "p3b2-owner-v1", "schema": 1, "python": "3.12.3", "checkout": "~/p3b2-qualification", "candidate_root": "~/.alpha-numerical-studio/development/candidates", "elmer": "auto", "installed": ["72d4d96515abd1956bb02e8814701489fec2441c"], "client": "41a2756571f1f9d0d2bcbd6b7c92bed139bb2c47", "client_protocol": "p3b2-owner-v1", "node": "v22.23.5"}
+{
+  "name": "qTunnel",
+  "project": "090b61f67a03482fa3a196abba863d8e",
+  "revision": 11,
+  "model": "cad-v1",
+  "path": "~/.alpha-numerical-studio/development/projects/qTunnel"
+}

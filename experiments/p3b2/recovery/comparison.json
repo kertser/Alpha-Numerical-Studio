@@ -1,0 +1,47 @@
+[
+  {
+    "h_mm": 10,
+    "deck": "bc65adfc1e900f9a6454b294890de31db4a20aa922411ab31a17c4dba5c7c2b1",
+    "same_assignments": true
+  },
+  {
+    "h_mm": 5,
+    "deck": "bc65adfc1e900f9a6454b294890de31db4a20aa922411ab31a17c4dba5c7c2b1",
+    "same_assignments": true
+  },
+  {
+    "h_mm": 2.5,
+    "deck": "bc65adfc1e900f9a6454b294890de31db4a20aa922411ab31a17c4dba5c7c2b1",
+    "same_assignments": true
+  },
+  {
+    "width_mm": 50,
+    "deck": "f303fa99184259143844fd5e7a9893fba8dfdaf78c5c690295dde13b410f95e8",
+    "same_assignments": true
+  },
+  {
+    "width_mm": 60,
+    "deck": "f303fa99184259143844fd5e7a9893fba8dfdaf78c5c690295dde13b410f95e8",
+    "same_assignments": true
+  },
+  {
+    "width_mm": 70,
+    "deck": "f303fa99184259143844fd5e7a9893fba8dfdaf78c5c690295dde13b410f95e8",
+    "same_assignments": true
+  },
+  {
+    "width_mm": 80,
+    "deck": "f303fa99184259143844fd5e7a9893fba8dfdaf78c5c690295dde13b410f95e8",
+    "same_assignments": true
+  },
+  {
+    "width_mm": 90,
+    "deck": "f303fa99184259143844fd5e7a9893fba8dfdaf78c5c690295dde13b410f95e8",
+    "same_assignments": true
+  },
+  {
+    "width_mm": 100,
+    "deck": "f303fa99184259143844fd5e7a9893fba8dfdaf78c5c690295dde13b410f95e8",
+    "same_assignments": true
+  }
+]

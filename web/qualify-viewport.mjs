@@ -42,6 +42,10 @@ try {
   }
   const button = (name) => page.getByRole('button', { name, exact: true }).first()
   const tag = (name) => page.locator('[data-tag="' + name + '"]')
+  const inspectTree = async (id) => {
+    await page.locator('.mainCommands').getByRole('button', { name: 'View', exact: true }).click()
+    await menu('tree-' + id).click()
+  }
   const menu = (id) => page.locator('.commandMenu [data-command="' + id + '"]')
   const shot = (name) => page.screenshot({ path: join(out, name + '.png') })
   let revision = 1
@@ -184,6 +188,8 @@ try {
       await page.getByLabel('Representation').selectOption('Surface')
       await page.locator('canvas[data-curves="12"]').waitFor()
       check(report.builds.length === 1, 'Interface inspection restores seams without a native build')
+      await page.locator('.mainCommands').getByText('View', { exact: true }).click()
+      await menu('measure').click()
       const exportFile = page.waitForEvent('download')
       await button('Export CSV').click()
       const csv = readFileSync(await (await exportFile).path(), 'utf8')
@@ -234,15 +240,14 @@ try {
       baseline ? 'Reproduced disabled tree drag' : 'Primary tree drag available',
     )
     if (!baseline) {
-      const mode = page.getByLabel('Geometry tree')
-      await mode.selectOption('History')
+      await inspectTree('History')
       assert.deepEqual(
         await page
           .locator('[data-tag][draggable=true]')
           .evaluateAll((nodes) => nodes.map((n) => n.dataset.tag)),
         ['blk1', 'cyl1', 'blk2', 'uni1'],
       )
-      await mode.selectOption('Composition')
+      await inspectTree('Composition')
       assert.equal(await tag('uni1').getAttribute('aria-expanded'), 'true')
       assert.equal(await tag('blk1').getAttribute('draggable'), 'false')
       for (const cls of ['.top', '.menu', '.toolbar']) {
@@ -272,8 +277,7 @@ try {
       await independent.waitFor()
     }
   } else if (process.env.STUDIO_CASE === 'tree') {
-    const treeMode = page.getByLabel('Geometry tree')
-    assert.equal(await treeMode.inputValue(), 'Composition')
+    assert.equal(await page.locator('.treeShell[data-mode]').getAttribute('data-mode'), 'Composition')
     await insert('block')
     await button('Component').click()
     await edit('3D component')
@@ -293,7 +297,7 @@ try {
     await page.keyboard.press('Escape')
     check(true, 'Cancel, confirm, restore empty component and protect populated one')
     await tag('blk1').click()
-    await treeMode.selectOption('History')
+    await inspectTree('History')
     const placement = page.getByLabel('Move Properties', { exact: true })
     report.widths = []
     for (const mode of ['docked', 'float', 'grow']) {
@@ -315,7 +319,7 @@ try {
     for (const [, ...items] of report.widths)
       for (const [, width, scroll] of items) assert.ok(scroll <= width + 1)
     check(true, 'Toolbar buttons fit at all sampled panel widths')
-    await treeMode.selectOption('Composition')
+    await inspectTree('Composition')
     await insert('cylinder', { x: '0.5', y: '0.5', r: '0.2', z: '-1', h: '3' })
     await insert('block', { x: '1.6' })
     await tag('blk1').click()
@@ -365,7 +369,7 @@ try {
       Math.abs(report.cap.areas.reduce((a, b) => a + b, 0) - (2.1 - 0.04 * Math.PI)) < 0.003,
       'Disconnected through-hole section preserves material',
     )
-    await treeMode.selectOption('History')
+    await inspectTree('History')
     const order = await page
       .locator('[data-tag][draggable=true]')
       .evaluateAll((nodes) => nodes.map((e) => e.dataset.tag))
@@ -449,7 +453,7 @@ try {
     await close()
     await cap('disk', Math.PI * 0.32 ** 2, 1, 0.0065)
     await eyeOf('blk1').click()
-    await button('Bodies').click()
+    await inspectTree('Bodies')
     await page.locator('.bodyRow button[title]').nth(2).click()
     await cap('annulus', 1 - Math.PI * 0.32 ** 2, 1, 0.0065)
     await page.locator('.bodyRow button[title]').nth(2).click()
@@ -530,7 +534,10 @@ try {
     await page.locator('#cad-file').setInputFiles(process.env.STUDIO_TEST_STEP)
     const source = page.locator('.cadField .sourceId')
     await source.locator('summary').filter({ hasText: 'Source asset' }).click()
-    await source.locator('code').filter({ hasText: /^[0-9a-f]{64}[.]step$/ }).waitFor()
+    await source
+      .locator('code')
+      .filter({ hasText: /^[0-9a-f]{64}[.]step$/ })
+      .waitFor()
     await edit('Add feature')
     const imp = tag('imp1'),
       key = await imp.getAttribute('data-id')
@@ -569,7 +576,8 @@ try {
       .filter({ hasText: 'boundary ' + inner.number })
       .waitFor()
     await shot('internal')
-    await button('Measurements').click()
+    await page.locator('.mainCommands').getByText('View', { exact: true }).click()
+    await menu('measure').click()
     await page.getByText(/Area 4 mm²/).waitFor()
     check(true, 'Normal to planar face and native area converted to square millimetres')
     check(true, 'Pick original native inner STEP face through open section')
@@ -643,7 +651,7 @@ try {
         Math.abs(hole.entities.domain[0].measure - (1 - Math.PI * 0.04)) < 1e-10,
       'Verified through-hole after compensation',
     )
-    assert.equal(await page.getByLabel('Geometry tree').inputValue(), 'Composition')
+    assert.equal(await page.locator('.treeShell[data-mode]').getAttribute('data-mode'), 'Composition')
     await page.locator('.modelRow small').filter({ hasText: 'Tool' }).waitFor()
     assert.equal(await block.getAttribute('draggable'), 'false')
     await block.press('Delete')
@@ -702,7 +710,7 @@ try {
     await settle()
     assert.equal(savedCamera, await canvas.getAttribute('data-camera'))
     await close()
-    await button('Bodies').click()
+    await inspectTree('Bodies')
     await page.getByLabel('Opacity · Body 1').selectOption('40')
     await settle()
     await shot('opacity')
@@ -717,7 +725,7 @@ try {
         hole.build === last.build,
       'Camera bookmark, opacity and section survive context recovery',
     )
-    await page.getByLabel('Geometry tree').selectOption('History')
+    await inspectTree('History')
     await button('Component').click()
     await edit('3D component')
     async function transfer(t, mode) {

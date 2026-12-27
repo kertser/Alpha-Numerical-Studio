@@ -1,0 +1,100 @@
+{
+  "profile": {
+    "solver": "elmer",
+    "profile": "auto",
+    "binary": "b514da0b1fe298b464726921cab4400f7b614f55717f7ecb56821a777b651791",
+    "distribution": null,
+    "processes": 1,
+    "openmp_threads": 2
+  },
+  "inputs": "c61da3f0cbbb61c01c086e6458b55d4dcb7ce618177f5d71c332f5ad2ce8320d",
+  "environment": {
+    "schema": 1,
+    "application_version": "0.1.0-dev",
+    "solver": "elmer",
+    "version": "26.2-unknown (Rev: unknown, Compiled: 2026-12-21)",
+    "executable": "ElmerSolver",
+    "ownership": "host-managed",
+    "host": {
+      "platform": "Linux",
+      "architecture": "x86_64",
+      "glibc": "2.39"
+    },
+    "processes": 1,
+    "openmp_threads": "2",
+    "mpi": null,
+    "archive_sha256": null,
+    "distribution_version": null
+  },
+  "status": "converged",
+  "fields": [
+    {
+      "version": 1,
+      "name": "displacement",
+      "alias": "solid.u_vec",
+      "unit": "m",
+      "association": "point",
+      "components": [
+        "x",
+        "y",
+        "z"
+      ],
+      "dtype": "float64",
+      "dimension": 2,
+      "layout": "native",
+      "hash": "f54b395dc7d8c6fcd7487c04f4998af35670d29b7a0309b84b5d7d3cc9bf77b0",
+      "component": "df89076415746063159ffdc3773274e8",
+      "regions": [
+        1
+      ],
+      "coordinates": "Cartesian",
+      "frame": 0,
+      "study": "study.stationary",
+      "native": "a67467b966a858246a3828ffc89d3773b2965ca89332e6340802b34a64d95443",
+      "mesh": "3745a1f2e591b4b9b9cdee8a902dceb98cc9e111f5f9a2a61fbfae17aaa988ff"
+    },
+    {
+      "version": 1,
+      "name": "stress",
+      "alias": "solid.sx",
+      "unit": "Pa",
+      "association": "point",
+      "components": [
+        "xx",
+        "yy",
+        "zz",
+        "xy"
+      ],
+      "dtype": "float64",
+      "dimension": 2,
+      "layout": "Elmer plane stress components",
+      "hash": "9d93b04128f0c754f1cbb59c63eede3db20ed1445b7e5e67497fc7aa305346e4",
+      "component": "df89076415746063159ffdc3773274e8",
+      "regions": [
+        1
+      ],
+      "coordinates": "Cartesian",
+      "frame": 0,
+      "study": "study.stationary",
+      "native": "a67467b966a858246a3828ffc89d3773b2965ca89332e6340802b34a64d95443",
+      "mesh": "3745a1f2e591b4b9b9cdee8a902dceb98cc9e111f5f9a2a61fbfae17aaa988ff"
+    }
+  ],
+  "boundaries": {
+    "solid.fixed": [
+      1
+    ],
+    "solid.roller": [
+      2,
+      3
+    ],
+    "solid.bload": [
+      4
+    ]
+  },
+  "tip_m": 4.999999999999409e-06,
+  "expected_m": 5e-06,
+  "stress_min_Pa": 999999.9999998092,
+  "stress_max_Pa": 1000000.000000061,
+  "expected_Pa": 1000000.0
+}

@@ -1,0 +1,64 @@
+{
+  "pin": "1763eeed96cf59d7fcf4d54a636d2ccd63ea63ee",
+  "protocol": "p3b2-owner-v1",
+  "schema": 1,
+  "python": "3.12.3",
+  "checkout": "<checkout>",
+  "candidate_root": "<private-home>/.alpha-numerical-studio/development/candidates",
+  "elmer": "auto",
+  "installed": [],
+  "client": "1763eeed96cf59d7fcf4d54a636d2ccd63ea63ee",
+  "client_protocol": "p3b2-owner-v1",
+  "node": "v22.23.5"
+}
+{"pin": "1763eeed96cf59d7fcf4d54a636d2ccd63ea63ee", "protocol": "p3b2-owner-v1", "schema": 1, "python": "3.12.3", "checkout": "<checkout>", "candidate_root": "<private-home>/.alpha-numerical-studio/development/candidates", "elmer": "auto", "installed": [], "client": "1763eeed96cf59d7fcf4d54a636d2ccd63ea63ee", "client_protocol": "p3b2-owner-v1", "node": "v22.23.5"}
+{
+  "name": "Plate",
+  "project": "ab6800ad1e9e4d698845b021d71d0dfa",
+  "revision": 1,
+  "model": "cad-v1",
+  "path": "<private-home>/.alpha-numerical-studio/development/projects/Plate"
+}
+{
+  "name": "Other",
+  "project": "205fc436936944d8a4232193de900bdf",
+  "revision": 1,
+  "model": "cad-v1",
+  "path": "<private-home>/.alpha-numerical-studio/development/projects/Other"
+}
+{"pin": "1763eeed96cf59d7fcf4d54a636d2ccd63ea63ee", "protocol": "p3b2-owner-v1", "schema": 1, "python": "3.12.3", "checkout": "<checkout>", "candidate_root": "<private-home>/.alpha-numerical-studio/development/candidates", "elmer": "auto", "installed": [], "client": "1763eeed96cf59d7fcf4d54a636d2ccd63ea63ee", "client_protocol": "p3b2-owner-v1", "node": "v22.23.5"}
+{
+  "name": "Coupled",
+  "project": "a4fb4ae7d46449e895c61269585414b6",
+  "revision": 1,
+  "model": "Busbar tutorial",
+  "path": "<private-home>/.alpha-numerical-studio/development/projects/Coupled"
+}
+[
+  {
+    "name": "Coupled",
+    "project": "a4fb4ae7d46449e895c61269585414b6",
+    "revision": 1,
+    "model": "Busbar tutorial"
+  },
+  {
+    "name": "Other",
+    "project": "205fc436936944d8a4232193de900bdf",
+    "revision": 1,
+    "model": "cad-v1"
+  },
+  {
+    "name": "Plate",
+    "project": "ab6800ad1e9e4d698845b021d71d0dfa",
+    "revision": 1,
+    "model": "cad-v1"
+  }
+]
+{"pin": "1763eeed96cf59d7fcf4d54a636d2ccd63ea63ee", "protocol": "p3b2-owner-v1", "schema": 1, "python": "3.12.3", "checkout": "<checkout>", "candidate_root": "<private-home>/.alpha-numerical-studio/development/candidates", "elmer": "auto", "installed": [], "client": "1763eeed96cf59d7fcf4d54a636d2ccd63ea63ee", "client_protocol": "p3b2-owner-v1", "node": "v22.23.5"}
+{
+  "name": "Plate",
+  "project": "ab6800ad1e9e4d698845b021d71d0dfa",
+  "revision": 1,
+  "model": "cad-v1",
+  "path": "<private-home>/.alpha-numerical-studio/development/projects/Plate"
+}

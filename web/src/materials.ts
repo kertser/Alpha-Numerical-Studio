@@ -1,0 +1,243 @@
+import type { MaterialOrigin } from '../../experiments/p2/contracts'
+import type { Reference } from './optical'
+
+export type Property = { key: string; label: string; unit: string }
+export type Values = Record<string, string>
+export type Origin = Omit<MaterialOrigin, 'acknowledged'>
+export type Draft = Origin & { properties: Values }
+export type Choice = { library: string; properties: Values; custom?: MaterialOrigin }
+export type NativeCard = {
+  name: string
+  category: string
+  note: string
+  properties: Values
+  optical?: string
+  dispersion?: string
+  wavelength?: number[]
+  assignable: boolean
+}
+export type Card = Draft & {
+  id: string
+  category: string
+  status: 'Reviewed preset' | 'Reference' | 'Custom · unverified' | 'Measured · unverified'
+  kind: 'preset' | 'reference' | 'sample' | 'custom'
+  note: string
+  aliases?: string[]
+  optical?: string
+  dispersion?: string
+  wavelength?: number[]
+  spectrum?: Reference
+  refs?: Values
+}
+
+// The server describes all editable fields. Only read-only references have
+// additional quantities. Never map an optical extinction coefficient to k.
+export const extra: Property[] = [
+  { key: 'mu', label: 'Dynamic viscosity', unit: 'Pa*s' },
+  { key: 'c', label: 'Speed of sound', unit: 'm/s' },
+  { key: 'bulk', label: 'Bulk modulus · VRH', unit: 'GPa' },
+  { key: 'shear', label: 'Shear modulus · VRH', unit: 'GPa' },
+  { key: 'porosity', label: 'Porosity', unit: '%' },
+]
+
+export function nativeCards(rows: NativeCard[], fields: Property[]): Card[] {
+  return rows.map((r) => {
+    const properties: Values = {}
+    for (const { key, unit } of [...fields, ...extra]) {
+      const value = r.properties[key]
+      if (value?.endsWith(' ' + unit)) properties[key] = value.slice(0, -1 - unit.length)
+    }
+    return {
+      ...r,
+      properties,
+      id: 'studio:' + r.name,
+      grade: r.name,
+      citation: 'Studio · stationary-solid/1 · handbook values',
+      conditions: r.name === 'Vacuum' ? 'Unspecified' : '20 °C · approximate constants',
+      kind: r.assignable ? 'preset' : 'reference',
+      status: r.assignable ? 'Reviewed preset' : 'Reference',
+    }
+  })
+}
+
+export function opticalCard(r: Reference): Card {
+  return {
+    name: r.name,
+    aliases: r.aliases,
+    category: r.category,
+    note: r.note,
+    properties: {},
+    id: 'optical:' + (r.path || r.name),
+    grade: r.name,
+    spectrum: r,
+    kind: 'reference',
+    status: 'Reference',
+    optical: r.optical,
+    conditions: r.conditions || 'Unspecified',
+    citation: r.path ? 'RefractiveIndex.INFO · CC0 · e6d15e3' : 'Private preview · unverified',
+  }
+}
+
+export function engineeringCards(data: typeof import('./engineering.json')): Card[] {
+  const cards: Card[] = []
+  for (const r of data.stones)
+    cards.push({
+      name: r.name,
+      grade: r.id,
+      id: 'stone:' + r.id,
+      category: 'Natural stone',
+      properties: r.properties,
+      citation:
+        'L. Vanhoutteghem et al. · RIBuild 2020 · doi:10.5281/zenodo.3834309 · row ' +
+        r.row +
+        ' · CC BY 4.0',
+      conditions: 'Temperature and moisture unspecified',
+      kind: 'sample',
+      status: 'Measured · unverified',
+      note: 'RTU specimen. Bulk density and specific heat capacity (converted from J/g K). Review the conditions before using constant values.',
+    })
+  for (const r of data.fluids)
+    cards.push({
+      name: r.name + ' · HEOS',
+      grade: r.id,
+      id: 'fluid:' + r.id,
+      category: r.phase === 'liquid' ? 'Liquids' : 'Gases',
+      aliases: r.aliases,
+      properties: Object.fromEntries(
+        Object.entries(r.properties).filter(([, v]) => v !== undefined),
+      ) as Values,
+      refs: Object.fromEntries(Object.entries(r.refs).filter(([, v]) => v !== undefined)) as Values,
+      citation: 'CoolProp 7.2.0 · HEOS · 98b3523 · MIT',
+      conditions: '293.15 K · 101325 Pa · ' + r.phase.replace('_', ' '),
+      kind: 'reference',
+      status: 'Reference',
+      note: 'Calculated fluid properties. Outside the stationary solid model.',
+    })
+  for (const r of data.crystals)
+    cards.push({
+      name: r.name + ' · ' + r.id,
+      grade: r.id,
+      id: 'crystal:' + r.id,
+      category: 'Crystals · elasticity',
+      properties: r.properties,
+      citation: 'M. de Jong et al. · Dryad 2016 · doi:10.5061/dryad.h505v · CC0',
+      conditions: 'DFT · relaxed crystal · space group ' + r.group,
+      kind: 'reference',
+      status: 'Reference',
+      note: 'Calculated elastic properties. Voigt–Reuss–Hill averages for the indicated structure. No thermal data.',
+    })
+  return cards
+}
+
+export function customCard(draft: Draft): Card {
+  return {
+    ...draft,
+    id: 'custom:' + draft.name,
+    category: 'My materials',
+    status: 'Custom · unverified',
+    kind: 'custom',
+    note: 'User-supplied SI constants. Stored in this session until exported or assigned.',
+  }
+}
+
+export function editable(properties: Values, fields: Property[]): Values {
+  return Object.fromEntries(fields.filter((f) => properties[f.key]).map((f) => [f.key, properties[f.key]]))
+}
+
+export function missing(card: Card, required: string[]) {
+  return required.filter((k) => !card.properties[k] || Number(card.properties[k]) <= 0)
+}
+
+export function asChoice(card: Card, fields: Property[], acknowledged: boolean): Choice {
+  const { name, grade, conditions, citation, kind } = card
+  if (kind === 'reference') throw Error('Reference only')
+  const properties = editable(card.properties, fields)
+  if (kind === 'preset') return { library: name, properties }
+  if (!acknowledged) throw Error('Acknowledge unverified values before use.')
+  return { library: '', properties, custom: { name, grade, conditions, citation, acknowledged } }
+}
+
+export function overrides(values: Values, baseline: Values): Values {
+  return Object.fromEntries(Object.entries(values).filter(([k, v]) => v.trim() && v !== baseline[k]))
+}
+
+export function searchText(c: Card, fields: Property[]) {
+  return [
+    c.name,
+    c.grade,
+    c.category,
+    c.citation,
+    c.note,
+    ...(c.aliases || []),
+    c.optical ? 'optics' : '',
+    c.properties.k ? 'heat' : '',
+    c.properties.sigma ? 'currents' : '',
+    ...fields.filter((p) => p.key in c.properties).map((p) => p.label + ' ' + p.key),
+  ]
+    .join(' ')
+    .toLowerCase()
+}
+
+const validString = (value: unknown, limit: number): value is string =>
+  typeof value === 'string' && value.length <= limit && !/[\u0000-\u001f]/.test(value)
+
+// Files contain scalar SI constants only. Never load expressions, trust flags,
+// material IDs, or a claimed preset status from a personal file.
+export function parseDraft(input: unknown, fields: Property[]): Draft {
+  if (!input || typeof input !== 'object' || Array.isArray(input))
+    throw Error('Expected a material record.')
+  const { name, grade, conditions, citation, properties } = input as Record<string, unknown>
+  if (
+    Object.keys(input).some(
+      (k) => !['name', 'grade', 'conditions', 'citation', 'properties'].includes(k),
+    ) ||
+    !validString(name, 80) ||
+    !name.trim() ||
+    /[\\/]/.test(name) ||
+    !validString(citation, 480) ||
+    !citation.trim() ||
+    !validString(grade, 120) ||
+    !validString(conditions, 200)
+  )
+    throw Error('Enter a name without slashes and identify the source. Check text lengths and fields.')
+  if (!properties || typeof properties !== 'object' || Array.isArray(properties))
+    throw Error('Expected scalar properties.')
+  const values: Values = {}
+  for (const [k, v] of Object.entries(properties)) {
+    const field = fields.find((f) => f.key === k)
+    if (!field || !validString(v, 60)) throw Error('Unknown property or value type.')
+    if (!v.trim()) continue
+    const n = Number(v)
+    if (
+      !/^[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?$/.test(v.trim()) ||
+      !Number.isFinite(n) ||
+      Math.abs(n) > 1e12 ||
+      (k === 'nu' ? n <= -1 || n >= 0.5 : k === 'eps' ? n < 0 || n > 1 : k !== 'alpha' && n <= 0)
+    )
+      throw Error('Invalid scalar for ' + field.label + ' (' + field.unit + ').')
+    values[k] = v.trim()
+  }
+  if (!Object.keys(values).length) throw Error('Enter at least one property.')
+  return { name: name.trim(), grade, conditions, citation, properties: values }
+}
+
+export const schema = 'studio.solid-si/1'
+
+export async function importDrafts(file: File, fields: Property[], existing: Draft[]) {
+  if (file.size > 2_000_000) throw Error('Choose a file smaller than 2 MB.')
+  const parsed = JSON.parse(await file.text())
+  if (
+    parsed?.schema !== schema ||
+    !Array.isArray(parsed.entries) ||
+    parsed.entries.length < 1 ||
+    parsed.entries.length + existing.length > 500
+  )
+    throw Error('Expected Studio solid SI JSON. Limit 500 drafts per session.')
+  const names = new Set(existing.map((d) => d.name.toLowerCase()))
+  return parsed.entries.map((entry: unknown) => {
+    const draft = parseDraft(entry, fields)
+    if (names.has(draft.name.toLowerCase())) throw Error('Duplicate material name · ' + draft.name)
+    names.add(draft.name.toLowerCase())
+    return draft
+  }) as Draft[]
+}

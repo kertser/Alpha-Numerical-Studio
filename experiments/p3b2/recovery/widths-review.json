@@ -1,0 +1,797 @@
+{
+  "reader": {
+    "source": "bf3f7ce6aa998ab8fe66917f520699e8882533b4a503164ce2f537acbc7faa3e",
+    "python": "3.12.3",
+    "packages": {
+      "gmsh": "4.15.2",
+      "numpy": "2.5.5",
+      "vtk": "9.7.2",
+      "pyvista": "0.49.3"
+    }
+  },
+  "case": "coupled",
+  "checks": [
+    {
+      "revision": 28,
+      "historical": true,
+      "run": "ebf381c01eac4433993ef1a208a07e07",
+      "mesh": "96dec96851c9866ccd18ecb0eb2edb74a4e0d1a4b7efdff3637a992987f46292",
+      "fields": [
+        {
+          "alias": "T",
+          "association": "point",
+          "component": "a3c3a94fb250f7d11cd0f130bfec38f6",
+          "components": [],
+          "coordinates": "Cartesian",
+          "dimension": 3,
+          "dtype": "float64",
+          "frame": 0,
+          "hash": "1670ce13912ad730847c9f86b5108d475beebdf1fa31b36eac8b030ec49f33d4",
+          "layout": "native",
+          "mesh": "96dec96851c9866ccd18ecb0eb2edb74a4e0d1a4b7efdff3637a992987f46292",
+          "name": "temperature",
+          "native": "965644005618138b174484576e148771f6fc74455a049c252c2553c2e78cc348",
+          "regions": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7
+          ],
+          "study": "study.stationary",
+          "unit": "K",
+          "version": 1
+        },
+        {
+          "alias": "V",
+          "association": "point",
+          "component": "a3c3a94fb250f7d11cd0f130bfec38f6",
+          "components": [],
+          "coordinates": "Cartesian",
+          "dimension": 3,
+          "dtype": "float64",
+          "frame": 0,
+          "hash": "a7e51935a15121d6bd006e6afe9aa869d83f2f7230d7e8a5b3219b279c6027c1",
+          "layout": "native",
+          "mesh": "96dec96851c9866ccd18ecb0eb2edb74a4e0d1a4b7efdff3637a992987f46292",
+          "name": "potential",
+          "native": "965644005618138b174484576e148771f6fc74455a049c252c2553c2e78cc348",
+          "regions": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7
+          ],
+          "study": "study.stationary",
+          "unit": "V",
+          "version": 1
+        }
+      ],
+      "convergence": {
+        "observed": {
+          "heat equation": {
+            "iteration": 2,
+            "relative_change": 2.1301782e-13
+          },
+          "heat flux solver": {
+            "iteration": 2,
+            "relative_change": 2.2783976e-12
+          },
+          "static current": {
+            "iteration": 2,
+            "relative_change": 3.6186735e-14
+          }
+        },
+        "solvers": [
+          {
+            "cross_depends": false,
+            "equation": "static current",
+            "is_nonlinear": false,
+            "nl_maxit": 1,
+            "nl_tol": 1e-07,
+            "post": false,
+            "ss_tol": 1e-06
+          },
+          {
+            "cross_depends": false,
+            "equation": "heat equation",
+            "is_nonlinear": false,
+            "nl_maxit": 1,
+            "nl_tol": 1e-07,
+            "post": false,
+            "ss_tol": 1e-06
+          },
+          {
+            "cross_depends": false,
+            "equation": "heat flux solver",
+            "is_nonlinear": false,
+            "nl_maxit": 1,
+            "nl_tol": 1e-07,
+            "post": true,
+            "ss_tol": 1e-06
+          },
+          {
+            "cross_depends": false,
+            "equation": "result output",
+            "is_nonlinear": false,
+            "nl_maxit": 1,
+            "nl_tol": 1e-07,
+            "post": true,
+            "ss_tol": 1e-06
+          }
+        ],
+        "ss_maxit": 30
+      },
+      "returncode": 0,
+      "conditions": {
+        "V0": 0.02,
+        "h": 5.0,
+        "T0": 293.15,
+        "Text": 293.15,
+        "terminal": "upper"
+      },
+      "width_mm": 50,
+      "control": "pass",
+      "checks": {
+        "domains": true,
+        "peak": true,
+        "span": true
+      }
+    },
+    {
+      "revision": 39,
+      "historical": true,
+      "run": "792d642e9e3d4adb8d82e5d75ea38ce4",
+      "mesh": "197875ea529a88ffe42d3a265e4a54f3eb9ffdf0eed3085e6c835419c3fd56a2",
+      "fields": [
+        {
+          "alias": "T",
+          "association": "point",
+          "component": "a3c3a94fb250f7d11cd0f130bfec38f6",
+          "components": [],
+          "coordinates": "Cartesian",
+          "dimension": 3,
+          "dtype": "float64",
+          "frame": 0,
+          "hash": "3826c42939133633544f2d554df7a42c1a4a83085339cdf267ecaa0073477f09",
+          "layout": "native",
+          "mesh": "197875ea529a88ffe42d3a265e4a54f3eb9ffdf0eed3085e6c835419c3fd56a2",
+          "name": "temperature",
+          "native": "a271e688217c5822bccc642b2996648e26a286095b4d584b62b46c1e3d60b85d",
+          "regions": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7
+          ],
+          "study": "study.stationary",
+          "unit": "K",
+          "version": 1
+        },
+        {
+          "alias": "V",
+          "association": "point",
+          "component": "a3c3a94fb250f7d11cd0f130bfec38f6",
+          "components": [],
+          "coordinates": "Cartesian",
+          "dimension": 3,
+          "dtype": "float64",
+          "frame": 0,
+          "hash": "763ee5abe0365fd95973776cd0f87eee5fcb5c4ff5382ff904cb34cb9e807f3a",
+          "layout": "native",
+          "mesh": "197875ea529a88ffe42d3a265e4a54f3eb9ffdf0eed3085e6c835419c3fd56a2",
+          "name": "potential",
+          "native": "a271e688217c5822bccc642b2996648e26a286095b4d584b62b46c1e3d60b85d",
+          "regions": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7
+          ],
+          "study": "study.stationary",
+          "unit": "V",
+          "version": 1
+        }
+      ],
+      "convergence": {
+        "observed": {
+          "heat equation": {
+            "iteration": 2,
+            "relative_change": 5.1217725e-13
+          },
+          "heat flux solver": {
+            "iteration": 2,
+            "relative_change": 4.5672103e-12
+          },
+          "static current": {
+            "iteration": 2,
+            "relative_change": 1.8578514e-13
+          }
+        },
+        "solvers": [
+          {
+            "cross_depends": false,
+            "equation": "static current",
+            "is_nonlinear": false,
+            "nl_maxit": 1,
+            "nl_tol": 1e-07,
+            "post": false,
+            "ss_tol": 1e-06
+          },
+          {
+            "cross_depends": false,
+            "equation": "heat equation",
+            "is_nonlinear": false,
+            "nl_maxit": 1,
+            "nl_tol": 1e-07,
+            "post": false,
+            "ss_tol": 1e-06
+          },
+          {
+            "cross_depends": false,
+            "equation": "heat flux solver",
+            "is_nonlinear": false,
+            "nl_maxit": 1,
+            "nl_tol": 1e-07,
+            "post": true,
+            "ss_tol": 1e-06
+          },
+          {
+            "cross_depends": false,
+            "equation": "result output",
+            "is_nonlinear": false,
+            "nl_maxit": 1,
+            "nl_tol": 1e-07,
+            "post": true,
+            "ss_tol": 1e-06
+          }
+        ],
+        "ss_maxit": 30
+      },
+      "returncode": 0,
+      "conditions": {
+        "V0": 0.02,
+        "h": 5.0,
+        "T0": 293.15,
+        "Text": 293.15,
+        "terminal": "upper"
+      },
+      "width_mm": 60,
+      "control": "inconclusive",
+      "checks": {
+        "domains": true
+      }
+    },
+    {
+      "revision": 50,
+      "historical": true,
+      "run": "371eb295f0c048ae8d2a355eb584c117",
+      "mesh": "605930d5d51a71fd49134da46fc0a1b409ba2ac2c549646bdd79d285586540d9",
+      "fields": [
+        {
+          "alias": "T",
+          "association": "point",
+          "component": "a3c3a94fb250f7d11cd0f130bfec38f6",
+          "components": [],
+          "coordinates": "Cartesian",
+          "dimension": 3,
+          "dtype": "float64",
+          "frame": 0,
+          "hash": "14910ee44b35086c9ed90e8443587c2adbf8279157f84fd0a1bae416d75ba8ae",
+          "layout": "native",
+          "mesh": "605930d5d51a71fd49134da46fc0a1b409ba2ac2c549646bdd79d285586540d9",
+          "name": "temperature",
+          "native": "84b44543174d9f8987c0ffb9138b55159d395b21b0ec44401108b5539db197a0",
+          "regions": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7
+          ],
+          "study": "study.stationary",
+          "unit": "K",
+          "version": 1
+        },
+        {
+          "alias": "V",
+          "association": "point",
+          "component": "a3c3a94fb250f7d11cd0f130bfec38f6",
+          "components": [],
+          "coordinates": "Cartesian",
+          "dimension": 3,
+          "dtype": "float64",
+          "frame": 0,
+          "hash": "e23ad36ff7b5f283f184f86828082d9d90d53783b914dab81718f939c3e64ec9",
+          "layout": "native",
+          "mesh": "605930d5d51a71fd49134da46fc0a1b409ba2ac2c549646bdd79d285586540d9",
+          "name": "potential",
+          "native": "84b44543174d9f8987c0ffb9138b55159d395b21b0ec44401108b5539db197a0",
+          "regions": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7
+          ],
+          "study": "study.stationary",
+          "unit": "V",
+          "version": 1
+        }
+      ],
+      "convergence": {
+        "observed": {
+          "heat equation": {
+            "iteration": 2,
+            "relative_change": 1.7174354e-13
+          },
+          "heat flux solver": {
+            "iteration": 2,
+            "relative_change": 5.2367114e-13
+          },
+          "static current": {
+            "iteration": 2,
+            "relative_change": 3.0409105e-13
+          }
+        },
+        "solvers": [
+          {
+            "cross_depends": false,
+            "equation": "static current",
+            "is_nonlinear": false,
+            "nl_maxit": 1,
+            "nl_tol": 1e-07,
+            "post": false,
+            "ss_tol": 1e-06
+          },
+          {
+            "cross_depends": false,
+            "equation": "heat equation",
+            "is_nonlinear": false,
+            "nl_maxit": 1,
+            "nl_tol": 1e-07,
+            "post": false,
+            "ss_tol": 1e-06
+          },
+          {
+            "cross_depends": false,
+            "equation": "heat flux solver",
+            "is_nonlinear": false,
+            "nl_maxit": 1,
+            "nl_tol": 1e-07,
+            "post": true,
+            "ss_tol": 1e-06
+          },
+          {
+            "cross_depends": false,
+            "equation": "result output",
+            "is_nonlinear": false,
+            "nl_maxit": 1,
+            "nl_tol": 1e-07,
+            "post": true,
+            "ss_tol": 1e-06
+          }
+        ],
+        "ss_maxit": 30
+      },
+      "returncode": 0,
+      "conditions": {
+        "V0": 0.02,
+        "h": 5.0,
+        "T0": 293.15,
+        "Text": 293.15,
+        "terminal": "upper"
+      },
+      "width_mm": 70,
+      "control": "inconclusive",
+      "checks": {
+        "domains": true
+      }
+    },
+    {
+      "revision": 61,
+      "historical": true,
+      "run": "0f0350a5d01e49c78c0bc0c2da23a15e",
+      "mesh": "92d45001d919f64e5e7248a3307b9a336e5ccbbc51396772795c67ef67bdea8e",
+      "fields": [
+        {
+          "alias": "T",
+          "association": "point",
+          "component": "a3c3a94fb250f7d11cd0f130bfec38f6",
+          "components": [],
+          "coordinates": "Cartesian",
+          "dimension": 3,
+          "dtype": "float64",
+          "frame": 0,
+          "hash": "e2de4c63f5bd706b584f21caeecf4de82350944af4297fcc3c945b9cb56c42a2",
+          "layout": "native",
+          "mesh": "92d45001d919f64e5e7248a3307b9a336e5ccbbc51396772795c67ef67bdea8e",
+          "name": "temperature",
+          "native": "a4d83fc523c2841fc2444fef8f50c20e3a6f33333278f11212b402db1f19a593",
+          "regions": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7
+          ],
+          "study": "study.stationary",
+          "unit": "K",
+          "version": 1
+        },
+        {
+          "alias": "V",
+          "association": "point",
+          "component": "a3c3a94fb250f7d11cd0f130bfec38f6",
+          "components": [],
+          "coordinates": "Cartesian",
+          "dimension": 3,
+          "dtype": "float64",
+          "frame": 0,
+          "hash": "63450ecc1806d62c416d1f8f985458f8e20590dd0d248153a7d5592ed563707c",
+          "layout": "native",
+          "mesh": "92d45001d919f64e5e7248a3307b9a336e5ccbbc51396772795c67ef67bdea8e",
+          "name": "potential",
+          "native": "a4d83fc523c2841fc2444fef8f50c20e3a6f33333278f11212b402db1f19a593",
+          "regions": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7
+          ],
+          "study": "study.stationary",
+          "unit": "V",
+          "version": 1
+        }
+      ],
+      "convergence": {
+        "observed": {
+          "heat equation": {
+            "iteration": 2,
+            "relative_change": 2.4068077e-13
+          },
+          "heat flux solver": {
+            "iteration": 2,
+            "relative_change": 4.0160106e-13
+          },
+          "static current": {
+            "iteration": 2,
+            "relative_change": 5.0240765e-13
+          }
+        },
+        "solvers": [
+          {
+            "cross_depends": false,
+            "equation": "static current",
+            "is_nonlinear": false,
+            "nl_maxit": 1,
+            "nl_tol": 1e-07,
+            "post": false,
+            "ss_tol": 1e-06
+          },
+          {
+            "cross_depends": false,
+            "equation": "heat equation",
+            "is_nonlinear": false,
+            "nl_maxit": 1,
+            "nl_tol": 1e-07,
+            "post": false,
+            "ss_tol": 1e-06
+          },
+          {
+            "cross_depends": false,
+            "equation": "heat flux solver",
+            "is_nonlinear": false,
+            "nl_maxit": 1,
+            "nl_tol": 1e-07,
+            "post": true,
+            "ss_tol": 1e-06
+          },
+          {
+            "cross_depends": false,
+            "equation": "result output",
+            "is_nonlinear": false,
+            "nl_maxit": 1,
+            "nl_tol": 1e-07,
+            "post": true,
+            "ss_tol": 1e-06
+          }
+        ],
+        "ss_maxit": 30
+      },
+      "returncode": 0,
+      "conditions": {
+        "V0": 0.02,
+        "h": 5.0,
+        "T0": 293.15,
+        "Text": 293.15,
+        "terminal": "upper"
+      },
+      "width_mm": 80,
+      "control": "inconclusive",
+      "checks": {
+        "domains": true
+      }
+    },
+    {
+      "revision": 72,
+      "historical": true,
+      "run": "a12314b687ed48da8859ae260c67503f",
+      "mesh": "4f7a7e52efbe7e11a57fb1e3c8bfc6e58740f946fc89a894f0ad5de16633e2dc",
+      "fields": [
+        {
+          "alias": "T",
+          "association": "point",
+          "component": "a3c3a94fb250f7d11cd0f130bfec38f6",
+          "components": [],
+          "coordinates": "Cartesian",
+          "dimension": 3,
+          "dtype": "float64",
+          "frame": 0,
+          "hash": "5e31263e25fa69b0f5113e9c6cc2a0492c8973034f7ef51da57e8b23cd036c95",
+          "layout": "native",
+          "mesh": "4f7a7e52efbe7e11a57fb1e3c8bfc6e58740f946fc89a894f0ad5de16633e2dc",
+          "name": "temperature",
+          "native": "023718de1dbf1f43959992f55c6b9bc82891aa85ed56b427e4827409021d7ee9",
+          "regions": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7
+          ],
+          "study": "study.stationary",
+          "unit": "K",
+          "version": 1
+        },
+        {
+          "alias": "V",
+          "association": "point",
+          "component": "a3c3a94fb250f7d11cd0f130bfec38f6",
+          "components": [],
+          "coordinates": "Cartesian",
+          "dimension": 3,
+          "dtype": "float64",
+          "frame": 0,
+          "hash": "b712fbe72094fa57c2ee8eb3433ee460a8b7f3b3c830575cbc857059ceeffe5f",
+          "layout": "native",
+          "mesh": "4f7a7e52efbe7e11a57fb1e3c8bfc6e58740f946fc89a894f0ad5de16633e2dc",
+          "name": "potential",
+          "native": "023718de1dbf1f43959992f55c6b9bc82891aa85ed56b427e4827409021d7ee9",
+          "regions": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7
+          ],
+          "study": "study.stationary",
+          "unit": "V",
+          "version": 1
+        }
+      ],
+      "convergence": {
+        "observed": {
+          "heat equation": {
+            "iteration": 2,
+            "relative_change": 3.2760205e-13
+          },
+          "heat flux solver": {
+            "iteration": 2,
+            "relative_change": 3.6798942e-13
+          },
+          "static current": {
+            "iteration": 2,
+            "relative_change": 1.9631358e-14
+          }
+        },
+        "solvers": [
+          {
+            "cross_depends": false,
+            "equation": "static current",
+            "is_nonlinear": false,
+            "nl_maxit": 1,
+            "nl_tol": 1e-07,
+            "post": false,
+            "ss_tol": 1e-06
+          },
+          {
+            "cross_depends": false,
+            "equation": "heat equation",
+            "is_nonlinear": false,
+            "nl_maxit": 1,
+            "nl_tol": 1e-07,
+            "post": false,
+            "ss_tol": 1e-06
+          },
+          {
+            "cross_depends": false,
+            "equation": "heat flux solver",
+            "is_nonlinear": false,
+            "nl_maxit": 1,
+            "nl_tol": 1e-07,
+            "post": true,
+            "ss_tol": 1e-06
+          },
+          {
+            "cross_depends": false,
+            "equation": "result output",
+            "is_nonlinear": false,
+            "nl_maxit": 1,
+            "nl_tol": 1e-07,
+            "post": true,
+            "ss_tol": 1e-06
+          }
+        ],
+        "ss_maxit": 30
+      },
+      "returncode": 0,
+      "conditions": {
+        "V0": 0.02,
+        "h": 5.0,
+        "T0": 293.15,
+        "Text": 293.15,
+        "terminal": "upper"
+      },
+      "width_mm": 90,
+      "control": "inconclusive",
+      "checks": {
+        "domains": true
+      }
+    },
+    {
+      "revision": 83,
+      "historical": false,
+      "run": "c9b45953c96f489383e4e272f9fe5919",
+      "mesh": "697f12dce2d84d54b76f45f1cbe3ab8080d65f6d66cf15cdfce9e62be24b3bb7",
+      "fields": [
+        {
+          "alias": "T",
+          "association": "point",
+          "component": "a3c3a94fb250f7d11cd0f130bfec38f6",
+          "components": [],
+          "coordinates": "Cartesian",
+          "dimension": 3,
+          "dtype": "float64",
+          "frame": 0,
+          "hash": "1c7278e90fd6a07222fae65da24ccc408785527532c52e3045b32d57e563ce3c",
+          "layout": "native",
+          "mesh": "697f12dce2d84d54b76f45f1cbe3ab8080d65f6d66cf15cdfce9e62be24b3bb7",
+          "name": "temperature",
+          "native": "4eb84bb32cbaa9e4d96ea5b946ac19636e5a0c8b5ede74cad9713f32f81c6b12",
+          "regions": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7
+          ],
+          "study": "study.stationary",
+          "unit": "K",
+          "version": 1
+        },
+        {
+          "alias": "V",
+          "association": "point",
+          "component": "a3c3a94fb250f7d11cd0f130bfec38f6",
+          "components": [],
+          "coordinates": "Cartesian",
+          "dimension": 3,
+          "dtype": "float64",
+          "frame": 0,
+          "hash": "75c5869ce2bf46588663c75f9d7162012994ac29a8ba9b3b34834a4abf4671e9",
+          "layout": "native",
+          "mesh": "697f12dce2d84d54b76f45f1cbe3ab8080d65f6d66cf15cdfce9e62be24b3bb7",
+          "name": "potential",
+          "native": "4eb84bb32cbaa9e4d96ea5b946ac19636e5a0c8b5ede74cad9713f32f81c6b12",
+          "regions": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7
+          ],
+          "study": "study.stationary",
+          "unit": "V",
+          "version": 1
+        }
+      ],
+      "convergence": {
+        "observed": {
+          "heat equation": {
+            "iteration": 2,
+            "relative_change": 1.2055905e-13
+          },
+          "heat flux solver": {
+            "iteration": 2,
+            "relative_change": 1.4388553e-12
+          },
+          "static current": {
+            "iteration": 2,
+            "relative_change": 6.3101014e-14
+          }
+        },
+        "solvers": [
+          {
+            "cross_depends": false,
+            "equation": "static current",
+            "is_nonlinear": false,
+            "nl_maxit": 1,
+            "nl_tol": 1e-07,
+            "post": false,
+            "ss_tol": 1e-06
+          },
+          {
+            "cross_depends": false,
+            "equation": "heat equation",
+            "is_nonlinear": false,
+            "nl_maxit": 1,
+            "nl_tol": 1e-07,
+            "post": false,
+            "ss_tol": 1e-06
+          },
+          {
+            "cross_depends": false,
+            "equation": "heat flux solver",
+            "is_nonlinear": false,
+            "nl_maxit": 1,
+            "nl_tol": 1e-07,
+            "post": true,
+            "ss_tol": 1e-06
+          },
+          {
+            "cross_depends": false,
+            "equation": "result output",
+            "is_nonlinear": false,
+            "nl_maxit": 1,
+            "nl_tol": 1e-07,
+            "post": true,
+            "ss_tol": 1e-06
+          }
+        ],
+        "ss_maxit": 30
+      },
+      "returncode": 0,
+      "conditions": {
+        "V0": 0.02,
+        "h": 5.0,
+        "T0": 293.15,
+        "Text": 293.15,
+        "terminal": "upper"
+      },
+      "width_mm": 100,
+      "control": "inconclusive",
+      "checks": {
+        "domains": true
+      }
+    }
+  ]
+}

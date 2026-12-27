@@ -1,0 +1,42 @@
+{
+  "browser": "161.0.8219.4",
+  "renderer": "SwiftShader",
+  "remote": true,
+  "progress": "Remote · SSH · r3 uploading CAD · 9%",
+  "cancelConfirmed": true,
+  "uploadMs": 1738,
+  "offsets": [
+    524288,
+    1048576,
+    1572864,
+    2097152,
+    2621440,
+    3145728,
+    3670016,
+    4194304,
+    4718592,
+    5242880,
+    5345649
+  ],
+  "receipt": {
+    "name": "117581823dbebe4ece16107528958d6fa798107e5ce363bff1e39d3bfa3cd066.step",
+    "size": 5345649
+  },
+  "downloadIdentical": true,
+  "kernel": "4.15.2",
+  "revision": 4,
+  "import": {
+    "asset": "117581823dbebe4ece16107528958d6fa798107e5ce363bff1e39d3bfa3cd066.step",
+    "bodies": 1,
+    "heal": true,
+    "measure": 0.00009985080636371318,
+    "messages": [],
+    "node": "adb7c7119089abaadc409f167fd51b3f",
+    "tolerance": 0.001,
+    "unit": "mm"
+  },
+  "topology": "a5313e1243c77968fd434616f71fad174e9c48f124da92eb5d717fac925527ee",
+  "reloadBuildIdentical": true,
+  "errors": [],
+  "httpFailures": []
+}

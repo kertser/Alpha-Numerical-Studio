@@ -1,0 +1,42 @@
+[
+  {
+    "check": "Add 3D component r2",
+    "after_ms": 6199
+  },
+  {
+    "check": "Add feature r3",
+    "after_ms": 7235
+  },
+  {
+    "check": "Create model settings r4",
+    "after_ms": 23121
+  },
+  {
+    "check": "Apply input r5",
+    "after_ms": 33917
+  },
+  {
+    "check": "Apply input r6",
+    "after_ms": 36403
+  },
+  {
+    "check": "Apply input r7",
+    "after_ms": 42459
+  },
+  {
+    "check": "Apply input r8",
+    "after_ms": 48548
+  },
+  {
+    "check": "Apply input r9",
+    "after_ms": 63001
+  },
+  {
+    "check": "Stale mesh retained in attempts",
+    "after_ms": 70042
+  },
+  {
+    "check": "Cancelled real mesh",
+    "after_ms": 75957
+  }
+]

@@ -10,7 +10,18 @@ export type Geometry = {
   boundaries: number
   terminals: { ref: Entity; bounds_m: number[] }[]
 }
+export type Cut = { normal: number[]; position: number; contours: number; outline: boolean }
+export type Metric = 'quality' | 'size' | 'domain' | 'boundary'
+export const metricNames = {
+  quality: 'minSICN',
+  size: 'Longest edge (m)',
+  domain: 'Domain',
+  boundary: 'Boundary',
+}
 export type Layer = {
+  cut?: Cut
+  metric?: Metric
+  worst?: number
   build?: string
   packet?: string
   topology?: string
@@ -23,6 +34,15 @@ export type Layer = {
 }
 export type Manifest = Geometry &
   Layer & {
+    metrics?: {
+      histogram: number[]
+      minimumQuality: number
+      smallest: number
+      largest: number
+      nodes: number
+      elements: number
+    }
+    section?: { area: number; mean: number; offset: number; minimum: number; maximum: number }
     cad?: boolean
     surface?: 'boundary' | 'domain'
     vertices?: number
@@ -127,6 +147,15 @@ export async function readScene(raw: ArrayBuffer, expected: Layer) {
     m.run !== expected.run ||
     m.artifact !== expected.artifact ||
     !!s !== !!expected.source ||
+    m.metric !== expected.metric ||
+    !!m.cut !== !!expected.cut ||
+    (!!m.metric && (!!s || !m.run || !Object.hasOwn(metricNames, m.metric))) ||
+    (m.cut &&
+      (!s ||
+        m.cut.position !== expected.cut?.position ||
+        m.cut.normal.join() !== expected.cut?.normal.join() ||
+        m.cut.contours !== expected.cut?.contours ||
+        m.cut.outline !== expected.cut?.outline)) ||
     !!expected.build !== !!m.cad ||
     (m.cad &&
       (m.build !== expected.build ||
@@ -142,7 +171,10 @@ export async function readScene(raw: ArrayBuffer, expected: Layer) {
         c > 250000 ||
         n > 250000 ||
         (!c && !l))) ||
-    ![n, c, l].every((v) => Number.isSafeInteger(v) && v >= (m.cad ? 0 : 1) && v <= 750000)
+    ![n, c, l].every(
+      (v, i) =>
+        Number.isSafeInteger(v) && v >= (m.cad || (i === 2 && (m.metric || m.cut)) ? 0 : 1) && v <= 750000,
+    )
   )
     throw Error('Scene identity mismatch')
   if (
@@ -172,11 +204,12 @@ export async function readScene(raw: ArrayBuffer, expected: Layer) {
   const hash = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', data)), (x) =>
     x.toString(16).padStart(2, '0'),
   ).join('')
-  if (hash !== m.hash || data.byteLength !== (s ? 32 : 24) * n + 16 * c + (m.cad ? 12 : 8) * l)
+  const scalar = s || m.metric
+  if (hash !== m.hash || data.byteLength !== (scalar ? 32 : 24) * n + 16 * c + (m.cad ? 12 : 8) * l)
     throw Error('Damaged display data')
   const xyz = new Float64Array(data, 0, n * 3),
-    temp = s ? new Float64Array(data, 24 * n, n) : null
-  const offset = (s ? 32 : 24) * n
+    temp = scalar ? new Float64Array(data, 24 * n, n) : null
+  const offset = (scalar ? 32 : 24) * n
   const tri = new Int32Array(data, offset, 3 * c),
     faces = new Int32Array(data, offset + c * 12, c),
     lines = new Int32Array(data, offset + c * 16, l * 2),

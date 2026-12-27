@@ -1,0 +1,58 @@
+f626267fc024bab37c5c72efa304a2670ed65d0f	refs/tags/alpha-numerical-phase-2
+46d7c09c179c3316f62068a76154ee8451908d5d alpha-numerical-phase-2 ancestor
+6692a2bf787aeac6eaefa580bfc2641928e8fd2b	refs/tags/alpha-numerical-phase-3-p1
+6bfee7077798c8bd88870ec5278156f366c0be72 alpha-numerical-phase-3-p1 ancestor
+0fa811c6b4f17e6ce1c89adabf1f007658d94d5f	refs/tags/alpha-numerical-phase-3-p2
+ee38583edea5c1ccf0de46f20d9732e0a088e62f alpha-numerical-phase-3-p2 ancestor
+5d2741bf0a893d5057af2bd7cf26817ed13db9e2	refs/tags/alpha-numerical-phase-3-p3a
+5858c3cac4dad921d5a9383ddb452a4482f75090 alpha-numerical-phase-3-p3a ancestor
+9693b2a9c4d9379346baee9a188b057d41cd2864	refs/tags/alpha-numerical-phase-3-p3b1
+1eca420c2fc27155503a8871fc940a8f7bf119bd alpha-numerical-phase-3-p3b1 ancestor
+f01bda0eec5ac7c3ed1ab5a22bb0cba7dc7cf7a9	refs/tags/alpha-numerical-phase-3-r0
+bf00a80ca9c37d7c642ff60b96518cc51c53bcb2 alpha-numerical-phase-3-r0 ancestor
+./README.md: OK
+./commits.txt: OK
+./experiments/p3b2/DECISIONS.md: OK
+./experiments/p3b2/DEVELOPMENT.md: OK
+./experiments/p3b2/OWNER_REVIEW.md: OK
+./experiments/p3b2/PARITY.md: OK
+./experiments/p3b2/PROTOCOL.md: OK
+./experiments/p3b2/README.md: OK
+./experiments/p3b2/REMEDIATION.md: OK
+./experiments/p3b2/evidence/owner/after.json: OK
+./experiments/p3b2/evidence/owner/before.json: OK
+./experiments/p3b2/evidence/owner/checks.json: OK
+./experiments/p3b2/evidence/owner/coupled-failure.txt: OK
+./experiments/p3b2/evidence/owner/coupled-inputs.json: OK
+./experiments/p3b2/evidence/owner/coverage.json: OK
+./experiments/p3b2/evidence/owner/heat-failure.txt: OK
+./experiments/p3b2/evidence/owner/heat-inputs.json: OK
+./experiments/p3b2/evidence/owner/latestbuild.txt: OK
+./experiments/p3b2/evidence/owner/owner-browser.txt: OK
+./experiments/p3b2/evidence/owner/owner-manager.txt: OK
+./experiments/p3b2/evidence/owner/owner-npm.txt: OK
+./experiments/p3b2/evidence/owner/owner-targeted.txt: OK
+./experiments/p3b2/evidence/owner/tracks.json: OK
+./experiments/p3b2/evidence/owner/update.txt: OK
+./p3b2.bundle: OK
+./patches/0001-Record-owner-workflow-regressions-and-node-driven-re.patch: OK
+./patches/0002-Project-native-catalogues-and-normalize-bare-assignm.patch: OK
+./patches/0003-Create-qualified-interface-sets-atomically-from-revi.patch: OK
+./patches/0004-Drive-scientific-settings-selection-native-run-contr.patch: OK
+./patches/0005-Add-a-scoped-development-project-selector-SSH-checks.patch: OK
+./patches/0006-Exercise-monitor-loss-with-and-without-a-surviving-p.patch: OK
+./patches/0007-Audit-native-pre-solve-connectivity-and-Busbar-decks.patch: OK
+./patches/0008-Resolve-unsaved-drafts-retain-stop-access-and-expose.patch: OK
+./patches/0009-Confine-forks-to-inventoried-projects-and-check-SSH-.patch: OK
+./patches/0010-Guide-blank-models-anchor-physics-drafts-and-exercis.patch: OK
+./patches/0011-Check-each-published-unary-function-against-the-scie.patch: OK
+./patches/0012-Publish-scoped-review-register-development-operation.patch: OK
+./review-candidate.sh: OK
+P3B2-review/p3b2.bundle is okay
+The bundle contains this ref:
+72d4d96515abd1956bb02e8814701489fec2441c refs/heads/phase3/p3b2-scientific-modeling
+The bundle requires this ref:
+bba8a74f7ea111a44bc277f337ce87f80d0aa219
+The bundle uses this hash algorithm: sha1
+b545325849c64015444494f481d1e2d340d1d67b
+b545325849c64015444494f481d1e2d340d1d67b

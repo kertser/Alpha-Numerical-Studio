@@ -1,0 +1,123 @@
+{
+  "profile": "coupled",
+  "forwarded": false,
+  "edits": [
+    1698.0963659999998,
+    640.0232270000015,
+    933.5195069999991,
+    996.0692909999998,
+    887.4420469999986,
+    939.8414470000007,
+    1914.7489910000004,
+    930.7046679999985,
+    370.7966379999998,
+    495.66888800000015,
+    989.4126219999962,
+    447.13158799999655,
+    434.4525330000033,
+    1516.7326329999996,
+    567.019573000005,
+    552.498768999998,
+    494.4052470000024,
+    922.981397999989,
+    1041.5631739999953,
+    993.063919999986,
+    1085.7787640000024,
+    525.0442440000043,
+    1028.3856289999967,
+    370.5081050000008,
+    496.36380000000645,
+    400.75570300000254,
+    1867.8506400000042
+  ],
+  "builds": [
+    {
+      "nativeRoundTrip": 1493.9639930000012,
+      "display": 14084.614608000002
+    },
+    {
+      "nativeRoundTrip": 2161.908835000002,
+      "display": 2171.145752000004
+    },
+    {
+      "nativeRoundTrip": 5774.989561000002,
+      "display": 5782.945922999999
+    },
+    {
+      "nativeRoundTrip": 2174.126342000003,
+      "display": 2182.6377829999983
+    },
+    {
+      "nativeRoundTrip": 2526.8968280000045,
+      "display": 2532.8723480000044
+    },
+    {
+      "nativeRoundTrip": 13547.532543999994,
+      "display": 13560.644359999998
+    }
+  ],
+  "tree": [
+    90.89743199999975,
+    83.63869599999998,
+    152.992483,
+    199.441288,
+    116.88653799999884,
+    247.96878800000195,
+    1438.3596220000036,
+    103.91421399999672,
+    140.0283780000027,
+    75.21216399999685,
+    188.08477400000265,
+    617.3314090000058,
+    1682.7791350000043,
+    2133.260408999995,
+    176.70365200000379
+  ],
+  "selections": [],
+  "transfer": [
+    {
+      "bytes": 4015,
+      "ms": 18.540000000000003
+    },
+    {
+      "bytes": 5104,
+      "ms": 23.809
+    },
+    {
+      "bytes": 7125,
+      "ms": 45.152
+    },
+    {
+      "bytes": 91578,
+      "ms": 15.635
+    },
+    {
+      "bytes": 122962,
+      "ms": 23.506999999999998
+    },
+    {
+      "bytes": 251098,
+      "ms": 27.259
+    },
+    {
+      "bytes": 1552197,
+      "ms": 727.181
+    },
+    {
+      "bytes": 1851029,
+      "ms": 477.608
+    }
+  ],
+  "frames": [
+    79.17886800001725,
+    62.825531999988016,
+    934.5861919999879,
+    1891.0429000000004
+  ],
+  "errors": [],
+  "browser": "161.0.8219.4",
+  "scale": 1,
+  "result": "Scientific model\nCAD\nModel\nStudy\nRefresh\nGmsh · quadratic tetrahedra\n\nCompatible mesh 6a684246\n\nGenerate mesh\nStationary · Elmer\nauto · serial · 2 threads\nSolve\nAttempts · original revisions\nsolve · r28 · completed · 82cb4b7d\nmesh · r27 · completed · 6a684246\n\ncompleted\n\n37268 nodes · 20889 elements\n\nconverged\n\nVerification not evaluated · physical validation unknown\n\nmaximum\n330.44978 K\nminimum\n322.43071 K\nnodal mean\n322.88452 K\nvolume mean\n322.75018 K\nPin for comparisonView temperature\nNative solver input\nDownload native artifact\nFull precision and provenance\nBackend qualification",
+  "heapBytes": 16777216,
+  "revision": 28
+}

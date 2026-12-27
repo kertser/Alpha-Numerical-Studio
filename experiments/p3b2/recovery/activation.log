@@ -1,0 +1,41 @@
+{
+  "pin": "f96e4db60b9b29db5bf2cba82e064cb0db1363d4",
+  "protocol": "p3b2-owner-v1",
+  "schema": 1,
+  "python": "3.12.3",
+  "checkout": "~/p3b2-qualification",
+  "candidate_root": "~/.alpha-numerical-studio/development/candidates",
+  "elmer": "auto",
+  "installed": [
+    "72d4d96515abd1956bb02e8814701489fec2441c"
+  ],
+  "client": "f96e4db60b9b29db5bf2cba82e064cb0db1363d4",
+  "client_protocol": "p3b2-owner-v1",
+  "node": "v22.23.5"
+}
+{
+  "pin": "f96e4db60b9b29db5bf2cba82e064cb0db1363d4",
+  "protocol": "p3b2-owner-v1",
+  "schema": 1,
+  "python": "3.12.3",
+  "checkout": "~/p3b2-qualification",
+  "candidate_root": "~/.alpha-numerical-studio/development/candidates",
+  "elmer": "auto",
+  "installed": [
+    "72d4d96515abd1956bb02e8814701489fec2441c"
+  ],
+  "client": "f96e4db60b9b29db5bf2cba82e064cb0db1363d4",
+  "client_protocol": "p3b2-owner-v1",
+  "node": "v22.23.5"
+}
+{"pin": "f96e4db60b9b29db5bf2cba82e064cb0db1363d4", "protocol": "p3b2-owner-v1", "schema": 1, "python": "3.12.3", "checkout": "~/p3b2-qualification", "candidate_root": "~/.alpha-numerical-studio/development/candidates", "elmer": "auto", "installed": ["72d4d96515abd1956bb02e8814701489fec2441c"], "client": "f96e4db60b9b29db5bf2cba82e064cb0db1363d4", "client_protocol": "p3b2-owner-v1", "node": "v22.23.5"}
+{
+  "name": "qTunnel",
+  "project": "090b61f67a03482fa3a196abba863d8e",
+  "revision": 1,
+  "model": "cad-v1",
+  "path": "~/.alpha-numerical-studio/development/projects/qTunnel"
+}
+Studio development check failed · candidate-mismatch
+
+Studio development check failed · A simulation is active. Wait for it to finish before changing the deployment.

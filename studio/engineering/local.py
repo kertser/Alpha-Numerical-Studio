@@ -64,21 +64,25 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(data)
 
-    def handle_request(self):
+    def request_info(self, mime, maximum):
         require(self.headers.get_all("Host") == [self.server.authority]
                 and self.headers.get_all("Origin") == [self.server.origin]
                 and self.headers.get("Sec-Fetch-Site", "same-origin") == "same-origin", "forbidden")
-        require(self.path in ("/v1/session", "/v1/command", "/v1/artifact")
-                and self.headers.get_all("Content-Type") == ["application/json"]
+        require(self.headers.get_all("Content-Type") == [mime]
                 and "Transfer-Encoding" not in self.headers, "malformed")
         for key in ("Authorization", "Content-Length", "X-Studio-CSRF"):
             require(len(self.headers.get_all(key, [])) <= 1, "malformed")
         length = self.headers.get("Content-Length", "")
         require(length.isascii() and length.isdigit() and len(length) <= 6
-                and 0 < int(length) <= MAX_REQUEST, "body-size")
+                and 0 < int(length) <= maximum, "body-size")
         auth = self.server.authenticate(self.path, self.headers.get("Authorization", ""),
                                         self.headers.get("X-Studio-CSRF"))
-        data = decode(self.rfile.read(int(length)))
+        return auth, int(length)
+
+    def handle_request(self):
+        require(self.path in ("/v1/session", "/v1/command", "/v1/artifact"), "malformed")
+        auth, length = self.request_info("application/json", MAX_REQUEST)
+        data = decode(self.rfile.read(length))
         if self.path == "/v1/session":
             require(data == {}, "malformed")
             return auth

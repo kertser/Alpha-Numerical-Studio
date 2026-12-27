@@ -41,6 +41,10 @@ try {
   }
   const button = (name) => page.getByRole('button', { name, exact: true }).first()
   const tag = (name) => page.locator('[data-tag="' + name + '"]')
+  const inspectTree = async (id) => {
+    await page.locator('.mainCommands').getByRole('button', { name: 'View', exact: true }).click()
+    await menu('tree-' + id).click()
+  }
   const menu = (id) => page.locator('.commandMenu [data-command="' + id + '"]')
   const shot = (name) => page.screenshot({ path: join(out, name + '.png') })
   let revision = 1
@@ -245,7 +249,7 @@ try {
   assert.equal(await tag('cyl1').count(), 0)
   await block.waitFor()
   await search.press('Escape')
-  await page.getByLabel('Geometry tree').selectOption('History')
+  await inspectTree('History')
   const order = () =>
     page.locator('[data-tag][draggable=true]').evaluateAll((nodes) => nodes.map((b) => b.dataset.tag))
   const old = await order()

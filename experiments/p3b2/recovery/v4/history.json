@@ -1,0 +1,87 @@
+{
+  "profile": "history",
+  "forwarded": false,
+  "edits": [
+    1665.248677999999,
+    2228.34894,
+    1204.6025219999974,
+    1094.2899019999968,
+    1132.2334139999948,
+    1128.7691360000026,
+    678.8471920000011,
+    708.6114299999899,
+    6156.448955,
+    2280.124125000002,
+    2712.1442240000033
+  ],
+  "builds": [
+    {
+      "nativeRoundTrip": 1451.1904250000007,
+      "display": 10507.323136
+    },
+    {
+      "nativeRoundTrip": 2088.4965159999992,
+      "display": 2101.175314
+    },
+    {
+      "nativeRoundTrip": 8736.436118000001,
+      "display": 8743.689772000002
+    },
+    {
+      "nativeRoundTrip": 2672.1890029999995,
+      "display": 2698.464500000002
+    },
+    {
+      "nativeRoundTrip": 10791.991832,
+      "display": 10804.115715
+    }
+  ],
+  "tree": [
+    744.5862530000004,
+    105.66348599999947,
+    143.01932500000112,
+    140.6345970000002,
+    94.42740500000218,
+    1939.1890609999973,
+    4541.247344000003,
+    283.5325709999961,
+    334.1394930000024,
+    241.68013400000928,
+    588.1147789999959,
+    416.1826779999974,
+    4128.505716999993,
+    2200.169102
+  ],
+  "selections": [],
+  "transfer": [
+    {
+      "bytes": 4016,
+      "ms": 25.022000000000002
+    },
+    {
+      "bytes": 5105,
+      "ms": 36.341
+    },
+    {
+      "bytes": 108050,
+      "ms": 11.404999999999998
+    },
+    {
+      "bytes": 139378,
+      "ms": 58.562
+    },
+    {
+      "bytes": 282802,
+      "ms": 19.378
+    },
+    {
+      "bytes": 2188213,
+      "ms": 1283.4009999999998
+    }
+  ],
+  "frames": [],
+  "errors": [],
+  "browser": "161.0.8219.4",
+  "result": "Study\nr39\nStationary · Elmer\n\nCompatible mesh f0a505b1\n\nauto · serial · 2 threads\nPreflight\n\nReady for submission\n\nSolve\nAttempts · original revisions\nsolve · r39 · completed · 1559ce63\nmesh · r39 · completed · f0a505b1\nsolve · r28 · completed · 160431a6\nmesh · r27 · completed · bf78d459\n\ncompleted\n\n44305 nodes · 24846 elements\n\nconverged\n\nVerification not evaluated · physical validation unknown\n\nmaximum\n326.40991 K\nminimum\n318.23939 K\nnodal mean\n318.63305 K\nvolume mean\n318.51479 K\n\nΔ volume mean from r28 · -4.2353827 K\n\nPin for comparisonView temperature\nNative solver input\nDownload native artifact\nFull precision and provenance\nBackend qualification",
+  "revision": 39
+}

@@ -1,0 +1,87 @@
+{
+  "profile": "history",
+  "forwarded": false,
+  "edits": [
+    1788.60815,
+    1204.6262940000015,
+    1077.695286000002,
+    1274.5595070000054,
+    957.2128639999937,
+    1112.125334999997,
+    451.8591069999966,
+    1016.3728220000048,
+    937.2142789999998,
+    534.8806180000029,
+    401.6251990000019
+  ],
+  "builds": [
+    {
+      "nativeRoundTrip": 2062.1315609999983,
+      "display": 9537.185848999998
+    },
+    {
+      "nativeRoundTrip": 2144.447139,
+      "display": 2287.987626000002
+    },
+    {
+      "nativeRoundTrip": 4192.182390000002,
+      "display": 4221.313036
+    },
+    {
+      "nativeRoundTrip": 2545.4232459999985,
+      "display": 2564.573897000002
+    },
+    {
+      "nativeRoundTrip": 2571.231609000002,
+      "display": 2781.406265000005
+    }
+  ],
+  "tree": [
+    802.8614880000005,
+    133.2885640000004,
+    129.12023500000214,
+    138.29948499999955,
+    99.62579000000187,
+    670.9762919999994,
+    3271.5165239999988,
+    2576.1543939999974,
+    180.1208570000017,
+    186.5950109999976,
+    85.75875000000087,
+    160.67633999999816,
+    103.30652499999997,
+    117.87096900000324
+  ],
+  "selections": [],
+  "transfer": [
+    {
+      "bytes": 4016,
+      "ms": 18.215999999999998
+    },
+    {
+      "bytes": 5105,
+      "ms": 29.127000000000002
+    },
+    {
+      "bytes": 108050,
+      "ms": 24.291
+    },
+    {
+      "bytes": 139378,
+      "ms": 29.110000000000003
+    },
+    {
+      "bytes": 282802,
+      "ms": 29.287
+    },
+    {
+      "bytes": 2188213,
+      "ms": 884.4549999999999
+    }
+  ],
+  "frames": [],
+  "errors": [],
+  "browser": "161.0.8219.4",
+  "result": "Scientific model\nCAD\nModel\nStudy\nRefresh\nGmsh · quadratic tetrahedra\n\nCompatible mesh 4ecd6bc8\n\nGenerate mesh\nStationary · Elmer\nauto · serial · 2 threads\nSolve\nAttempts · original revisions\nsolve · r39 · completed · 8ba8657e\nmesh · r39 · completed · 4ecd6bc8\nsolve · r28 · completed · 82cb4b7d\nmesh · r27 · completed · 6a684246\n\ncompleted\n\n44305 nodes · 24846 elements\n\nconverged\n\nVerification not evaluated · physical validation unknown\n\nmaximum\n326.40991 K\nminimum\n318.23939 K\nnodal mean\n318.63305 K\nvolume mean\n318.51479 K\n\nΔ volume mean from r28 · -4.2353827 K\n\nPin for comparisonView temperature\nNative solver input\nDownload native artifact\nFull precision and provenance\nBackend qualification",
+  "revision": 39
+}

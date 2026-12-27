@@ -21,3 +21,12 @@ test('apply host scale before formatting, never apply a missing scale', () => {
   assert.equal(contextLabel(3, 4, 'result'), 'Historical result r3 · current model r4')
   assert.equal(contextLabel(4, 4, 'result'), 'Current model r4')
 })
+
+import { displayLiteral } from './numbers.ts'
+test('display conversion splits explicit physical literals only', () => {
+  const split = (value) => displayLiteral(value, 'm', ['m', 'mm', 'cm'])
+  assert.deepEqual(split('0.015000000 [m]'), { expression: '0.015000000', source_unit: 'm' })
+  assert.equal(split('15[mm]').source_unit, 'mm')
+  assert.equal(split('depth/2'), undefined)
+  assert.equal(split('1[s]'), undefined)
+})

@@ -1,8 +1,10 @@
+import { Workbench } from './Workbench'
+import { symbol, projectCommands, identityAction, CommandMenu, type Action, type Popup } from './CadCommands'
 import { DisplayControls, DisplayContext } from './Display'
 import { settings, presentation } from './numbers'
 import { useMemo, useState, useEffect, useRef, useCallback } from 'react'
 import {
-  Search,
+  History as HistoryIcon,
   PanelsTopLeft,
   ChevronDown,
   Save,
@@ -54,17 +56,6 @@ import {
   labels,
   show,
 } from './layout'
-
-export function Brand() {
-  return (
-    <div className="brand">
-      <img width="35" height="35" src="/identity/studio.svg" alt="Alpha-Numerical Studio" />
-      <span>
-        Alpha-Numerical <b>Studio</b>
-      </span>
-    </div>
-  )
-}
 
 type Saved = {
   node: string
@@ -625,84 +616,195 @@ export function Studio({ client, snap: initialSnap }: { client: Client; snap: Sn
   }
   const info =
     offline || busy || (conflict ? 'Project advanced to r' + latest + ' · Refresh to review' : notice)
+  const [menu, openMenu] = useState<Popup>()
+  useEffect(() => openMenu(undefined), [base])
+  function manager(action?: string) {
+    const close = (window as Window & { studioCloseProject?: (action?: string) => Promise<void> })
+      .studioCloseProject
+    if (close) void close(action).catch(actionError)
+    else window.close()
+  }
+  function section(kind: string) {
+    if (kind === 'params' || kind.startsWith('global')) return 'Definitions'
+    if (kind.startsWith('geom')) return 'Geometry'
+    if (kind.startsWith('material')) return 'Materials'
+    if (kind.startsWith('mesh')) return 'Mesh'
+    if (/^(study|solver)/.test(kind)) return 'Study'
+    if (/^(results?|dataset|plot)/.test(kind)) return 'Results'
+    if (/^(physics|ec|ht|mp|multiphysics)/.test(kind)) return 'Physics'
+    return 'Project'
+  }
+  const groups = ['Mesh', 'Study', 'Study', 'Project', 'Edit', 'Edit', 'Geometry', 'Help']
+  const registry: Action[] = [
+    ...projectCommands(!!busy, manager),
+    {
+      id: 'properties',
+      title: 'Project properties',
+      group: 'Project',
+      Icon: FolderOpen,
+      run: () => choose(nodes[0]),
+    },
+    {
+      id: 'close-project',
+      title: 'Close project',
+      group: 'Project',
+      Icon: X,
+      off: !!busy,
+      run: () => manager(),
+    },
+    {
+      id: 'history',
+      title: 'Saved revisions',
+      group: 'Project',
+      Icon: HistoryIcon,
+      run: () => activate('history'),
+    },
+    {
+      id: 'data',
+      title: 'Measurements and evidence',
+      group: 'Results',
+      Icon: Hexagon,
+      run: () => activate('data'),
+    },
+    ...commands.slice(0, -nodes.length).map((c, i) => ({
+      id: 'command-' + i,
+      title: c.name,
+      group: groups[i] || 'View',
+      Icon: SlidersHorizontal,
+      off: !!c.reason,
+      hint: c.reason,
+      run: c.action,
+    })),
+    ...nodes
+      .filter((n) => section(n.kind) !== 'Project' && !/^(ec|ht|mp)\./.test(n.kind))
+      .map((n) => ({
+        id: n.node,
+        title: n.label,
+        group: section(n.kind),
+        Icon: symbol(n.kind),
+        run: () => choose(n),
+      })),
+  ]
+  const menuActions = registry.filter((a) =>
+    menu?.group === 'Identity' ? identityAction(a) : a.group === menu?.group,
+  )
   const workbench = (
-    <div className="studio">
-      <div className="top">
-        <Brand />
-        <div className="file">
-          <FolderOpen /> Busbar tutorial <span>r{base}</span>
-        </div>
-        <button className="discover" onClick={() => popup('commands')}>
-          <Search />
-          <span>Find command or node</span>
-          <kbd>Ctrl K</kbd>
-        </button>
-        <button onClick={() => popup('workspace')}>
-          <PanelsTopLeft />
-          <span>{book.current}</span>
-          <ChevronDown />
-        </button>
-        <button title="Offline help (F1)" onClick={reference}>
-          <BookOpen />
-        </button>
-      </div>
-      <div className="menu">
-        <button onClick={save} title="Save a model-only .esm copy (Ctrl S)" disabled={!!lock}>
-          <Save />
-          Save copy
-        </button>
-        <button title="Undo last committed revision" disabled={!!lock || base === 1} onClick={undo}>
-          <Undo2 />
-          Undo
-        </button>
-        <button title="Refresh project" disabled={!!busy} onClick={() => sync(true)}>
-          <RefreshCcw />
-        </button>
-        <i />
-        <button onClick={() => choose(find('params'))}>
-          <SlidersHorizontal />
-          Parameters
-        </button>
-        <button
-          onClick={() => {
-            cad()
-            choose(find('ec.pot'))
-          }}
-        >
-          <Target />
-          Contacts
-        </button>
-        <button
-          onClick={() => {
-            cad()
-            activate('view')
-          }}
-        >
-          <Box />
-          Geometry
-        </button>
-        <i />
-        <button title={reason} disabled={!!reason} onClick={() => launch('mesh')}>
-          <Hexagon />
-          Build mesh
-        </button>
-        {running ? (
-          <button className="stop" disabled={!!busy || !!offline || active?.stop_requested} onClick={stop}>
-            <Square />
-            {active?.stop_requested ? 'Stop requested' : 'Stop job'}
+    <Workbench
+      popup={menu}
+      menu={openMenu}
+      title={document.documentElement.dataset.projectTitle || 'Busbar tutorial'}
+      status={'r' + base + ' saved' + (drafts.length ? ' · draft' : '')}
+      find={() => popup('commands')}
+      workspace={
+        <>
+          {' '}
+          <button onClick={() => popup('workspace')}>
+            <PanelsTopLeft />
+            <span>{book.current}</span>
+            <ChevronDown />
           </button>
-        ) : (
-          <button className="primary" disabled={!!reason} title={reason} onClick={() => launch('solve')}>
-            <Play />
-            Solve
+          <button title="Offline help (F1)" onClick={reference}>
+            <BookOpen />
           </button>
-        )}
-        <span className="spacer" />
-        <button onClick={() => popup('workspace')}>
-          <PanelsTopLeft />
-          Panels
-        </button>
-      </div>
+        </>
+      }
+      tools={
+        <>
+          <button onClick={save} title="Save a model-only .esm copy (Ctrl S)" disabled={!!lock}>
+            <Save />
+            Save copy
+          </button>
+          <button title="Undo last committed revision" disabled={!!lock || base === 1} onClick={undo}>
+            <Undo2 />
+            Undo
+          </button>
+          <button title="Refresh project" disabled={!!busy} onClick={() => sync(true)}>
+            <RefreshCcw />
+          </button>
+          <i />
+          <button onClick={() => choose(find('params'))}>
+            <SlidersHorizontal />
+            Parameters
+          </button>
+          <button
+            onClick={() => {
+              cad()
+              choose(find('ec.pot'))
+            }}
+          >
+            <Target />
+            Contacts
+          </button>
+          <button
+            onClick={() => {
+              cad()
+              activate('view')
+            }}
+          >
+            <Box />
+            Geometry
+          </button>
+          <i />
+          <button title={reason} disabled={!!reason} onClick={() => launch('mesh')}>
+            <Hexagon />
+            Build mesh
+          </button>
+          {running ? (
+            <button
+              className="stop"
+              disabled={!!busy || !!offline || active?.stop_requested}
+              onClick={stop}
+            >
+              <Square />
+              {active?.stop_requested ? 'Stop requested' : 'Stop job'}
+            </button>
+          ) : (
+            <button className="primary" disabled={!!reason} title={reason} onClick={() => launch('solve')}>
+              <Play />
+              Solve
+            </button>
+          )}
+          <span className="spacer" />
+          <button onClick={() => popup('workspace')}>
+            <PanelsTopLeft />
+            Panels
+          </button>
+        </>
+      }
+      state=""
+      statusBar={
+        <>
+          {' '}
+          <span className={offline ? 'bad' : 'connected'}>
+            <i />
+            {offline ? 'Disconnected' : client.prefs.forwarded ? 'Remote · SSH' : 'Local session'}
+          </span>
+          <button onClick={() => activate('history')}>r{base} · saved</button>
+          <button onClick={() => activate('messages')}>
+            {drafts.length} drafts · {snap.diagnostics.length} diagnostics
+          </button>
+          <span className="spacer" />
+          {geo && (
+            <span>
+              {geo.domains} domains · {geo.boundaries} boundaries
+            </span>
+          )}
+          <button onClick={() => activate('jobs')}>
+            <Activity />
+            {running ? running.op + ' · ' + running.status : 'Studies · ' + remote.length}
+          </button>
+        </>
+      }
+    >
+      {menu && (
+        <CommandMenu
+          key={menu.group}
+          popup={menu}
+          actions={menuActions}
+          close={() => openMenu(undefined)}
+        />
+      )}
+
       {info && (
         <div className="banner" role="status">
           {info}
@@ -726,6 +828,10 @@ export function Studio({ client, snap: initialSnap }: { client: Client; snap: Sn
         content={{
           tree: (
             <Tree
+              context={(n, x, y) => {
+                choose(n)
+                openMenu({ title: n.label, group: section(n.kind), x, y, context: n.node })
+              }}
               snap={snap}
               current={current}
               choose={choose}
@@ -744,6 +850,7 @@ export function Studio({ client, snap: initialSnap }: { client: Client; snap: Sn
           inspect: (
             <>
               <Inspector
+                client={client}
                 {...{
                   snap,
                   desc,
@@ -871,10 +978,10 @@ export function Studio({ client, snap: initialSnap }: { client: Client; snap: Sn
                     <b>
                       r{p.base} · {p.id.slice(0, 8)} · {p.status} {p.base !== base && '· historical'}
                     </b>
-                    <pre>{JSON.stringify(p.diff.changes, null, 2)}</pre>
+                    <p>Proposed changes · {p.diff.changes.length}</p>
                     <p>Invalidates {p.diff.effects.join(', ')}</p>
                     <details>
-                      <summary>Complete preview</summary>
+                      <summary>Advanced details · complete preview</summary>
                       <pre>{JSON.stringify(p.diff, null, 2)}</pre>
                     </details>
                     {p.status === 'pending' && p.base === base && (
@@ -904,26 +1011,7 @@ export function Studio({ client, snap: initialSnap }: { client: Client; snap: Sn
           ),
         }}
       />
-      <footer>
-        <span className={offline ? 'bad' : 'connected'}>
-          <i />
-          {offline ? 'Disconnected' : client.prefs.forwarded ? 'Remote · SSH' : 'Local session'}
-        </span>
-        <button onClick={() => activate('history')}>r{base} · saved</button>
-        <button onClick={() => activate('messages')}>
-          {drafts.length} drafts · {snap.diagnostics.length} diagnostics
-        </button>
-        <span className="spacer" />
-        {geo && (
-          <span>
-            {geo.domains} domains · {geo.boundaries} boundaries
-          </span>
-        )}
-        <button onClick={() => activate('jobs')}>
-          <Activity />
-          {running ? running.op + ' · ' + running.status : 'Studies · ' + remote.length}
-        </button>
-      </footer>
+
       <dialog ref={dialog} onCancel={() => open('')} onClose={() => open('')}>
         <div className="dialog-title">
           <b>
@@ -1031,9 +1119,17 @@ export function Studio({ client, snap: initialSnap }: { client: Client; snap: Sn
             </div>
           </>
         )}
-        {modal === 'run' && <pre>{detail ? JSON.stringify(detail, null, 2) : 'Reading attempt…'}</pre>}
+        {modal === 'run' && (
+          <>
+            <p>{detail ? detail.status + ' · revision ' + detail.revision : 'Reading attempt…'}</p>
+            <details>
+              <summary>Advanced details · run record</summary>
+              <pre>{JSON.stringify(detail, null, 2)}</pre>
+            </details>
+          </>
+        )}
       </dialog>
-    </div>
+    </Workbench>
   )
   return <DisplayContext value={format}>{workbench}</DisplayContext>
 }

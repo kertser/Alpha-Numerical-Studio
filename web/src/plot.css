@@ -1,0 +1,48 @@
+.plotControls {
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--line);
+  background: #f5f8fc;
+  max-height: 35%;
+  overflow: auto;
+  flex: none;
+  font-size: var(--small);
+  color: #304861;
+}
+.plotControls .row {
+  gap: 6px;
+  margin: 2px 0;
+  flex-wrap: wrap;
+  align-items: center;
+}
+.plotControls input[type='number'] {
+  width: 56px;
+}
+.plotControls label {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+.plotControls button[aria-pressed='true'] {
+  background: #d9edfa;
+  border-color: #7cafd2;
+  color: #124d78;
+}
+.plotControls output {
+  display: block;
+  font-variant-numeric: tabular-nums;
+  padding-top: 4px;
+}
+.qualityBins {
+  display: flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 26px;
+  border-bottom: 1px solid #9babb9;
+}
+.qualityBins span {
+  width: 12px;
+  background: #2b7c94;
+}
+.qualityBins span:first-child {
+  background: #cc732d;
+}

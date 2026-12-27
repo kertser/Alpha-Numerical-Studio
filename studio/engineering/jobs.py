@@ -109,24 +109,27 @@ def reconcile(root, db, verify=False):
 def reserve(root, db, command, state, stack):
     require(sys.platform == "linux", "unsupported-platform")
     model = domain.model_at(state)
-    require(command.study == state["ids"][model.studies()[0].tag], "missing-study")
-    facts = domain.inputs(model)
-    geo, _ = domain.geometry_at(facts["wbb"]["si"])
-    domain.remap(model, geo)
     require(not any(r[0] in ACTIVE for r in db.execute("SELECT status FROM jobs")), "busy")
-    _, profile = binding()
+    if state.get("science"):
+        from .native import reservation
+        spec = reservation(db, command, model, state)
+    else:
+        require(command.study == state["ids"][model.studies()[0].tag], "missing-study")
+        facts = domain.inputs(model)
+        geo, _ = domain.geometry_at(facts["wbb"]["si"])
+        domain.remap(model, geo)
+        spec = dict(study=command.study, op=command.op, profile=binding()[1], protocol=evidence.PROTOCOL,
+                    inputs=facts, topology=domain.topology(geo), policy="rebuild on pinned revision")
     run, attempt = uid(), uid()
     folder = root / attempt
     folder.mkdir(mode=0o700)
     lock = stack.enter_context(FileLock(folder / "live", wait=0))
     lease = stack.enter_context(simulation_lease(share=True))
-    intent = dict(project=command.project, revision=command.base, study=command.study, run=run,
-                  attempt=attempt, op=command.op, profile=profile, input_hash=digest(state),
-                  protocol=evidence.PROTOCOL, inputs=facts, topology=domain.topology(geo),
-                  lease=location(folder/"live"), implementation=implementation(),
-                  requested=time.time(), policy="rebuild on pinned revision")
+    intent = dict(project=command.project, revision=command.base, run=run, attempt=attempt,
+                  input_hash=digest(state), lease=location(folder/"live"), implementation=implementation(),
+                  requested=time.time(), **spec)
     db.execute("INSERT INTO jobs(run,attempt,rev,op,status,intent,heartbeat) VALUES (?,?,?,?,?,?,?)",
-               (run, attempt, command.base, command.op, "queued", encode(intent), time.time()))
+               (run, attempt, command.base, intent["op"], "queued", encode(intent), time.time()))
     event(db, "queued", "owner", run=run, attempt=attempt, revision=command.base)
     return dict(run=run, attempt=attempt, revision=command.base), (lock.file.fileno(), lease)
 

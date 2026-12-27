@@ -10,7 +10,8 @@ if [ "${1:-}" = --server-only ]; then
   export QT_QPA_PLATFORM=offscreen
   exec .venv/bin/python -m web.host "$@"
 fi
-if ! command -v node >/dev/null && [ -s "$HOME/.nvm/nvm.sh" ]; then source "$HOME/.nvm/nvm.sh"; fi
+node_bin=$(python3.12 tools/node_runtime.py)
+export PATH="$node_bin:$PATH"
 if [ "$#" = 0 ] || [[ "$1" = --* ]]; then
   mkdir -p "${XDG_DATA_HOME:-$HOME/.local/share}/alpha-numerical-workbench"
   project=busbar

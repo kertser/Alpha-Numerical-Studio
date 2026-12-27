@@ -1,6 +1,7 @@
 """One isolated native attempt. No shell, client-specified files or dynamic backend."""
 from __future__ import annotations
 
+import math
 import os
 import sqlite3
 import sys
@@ -138,27 +139,51 @@ def perform(root, run, fds):
         return True
 
     try:
-        require(digest(state) == intent["input_hash"] and intent["protocol"] == evidence.PROTOCOL, "input-mismatch")
+        require(digest(state) == intent["input_hash"], "input-mismatch")
         require(intent["implementation"] == jobs.implementation(), "runtime-changed")
         model = domain.model_at(state)
-        require(domain.inputs(model) == intent["inputs"], "input-mismatch")
-        inst, profile = jobs.binding()
-        require(intent["profile"] == profile, "profile-changed")
-        mesh = meshing.build_mesh(model, inst=inst)
-        require(domain.topology(mesh.geometry) == intent["topology"], "stale-topology")
-        domain.remap(model, mesh.geometry)
+        prepared = state.get("science")
+        if not prepared or intent["op"] == "solve":
+            inst, profile = jobs.binding()
+            require(intent["profile"] == profile, "profile-changed")
+        if prepared:
+            from . import native
+            mesh = native.build(root, model, state, intent)
+        else:
+            require(intent["protocol"] == evidence.PROTOCOL and domain.inputs(model) == intent["inputs"],
+                    "input-mismatch")
+            mesh = meshing.build_mesh(model, inst=inst)
+            require(domain.topology(mesh.geometry) == intent["topology"], "stale-topology")
+            domain.remap(model, mesh.geometry)
         if lost.is_set():
             raise Error("monitor-lost")
         require(digest(model.to_dict()) == digest(state["model"]), "input-mismatch")
         if intent["op"] == "mesh":
-            result, blob = evidence.mesh_record(mesh, folder)
+            result, blob = native.record(mesh, folder, intent) if prepared else evidence.mesh_record(mesh, folder)
         else:
             progress["phase"] = phase = "solving"
             def observe(kind, payload):
+                # Copy on append. The supervisor snapshots progress on its existing heartbeat.
+                if not prepared:
+                    if kind == "conv":
+                        progress.update(iteration=int(payload[-1]), equation=str(payload[1])[:80])
+                    return
+                if kind in ("log", "warning", "error_line"):
+                    line = str(payload).strip()[:240]
+                    if line:
+                        key = "log" if kind == "log" else "warnings"
+                        progress[key] = progress.get(key, [])[-39:] + [line]
                 if kind == "conv":
+                    _, equation, category, value, iteration = payload
+                    if math.isfinite(value):
+                        progress["changes"] = progress.get("changes", [])[-159:] + [
+                            [str(equation)[:80], category, int(iteration), float(value)]]
                     progress["iteration"] = int(payload[-1])
                     progress["equation"] = str(payload[1])[:80]
 
+            if prepared:
+                from .science import bind_constants
+                bind_constants(model, intent["inputs"])
             runner = StudyRunner(model, model.studies()[0], str(folder), inst, mesh_cache=mesh,
                                  on_event=observe, lease_fds=fds)
             with transaction(root, False) as db:
@@ -172,8 +197,13 @@ def perform(root, run, fds):
             except StudyNotConverged as exc:
                 solution = exc.folder
             progress["phase"] = phase = "evaluating"
-            result, blob = evidence.measure(solution, model, mesh, intent, folder)
+            result, blob = (native.measure if prepared else evidence.measure)(solution, model, mesh, intent, folder)
+        if prepared:
+            require(intent["implementation"] == jobs.implementation(), "runtime-changed")
         if finish():
+            if prepared:
+                result["monitor"] = dict(phase=phase, seconds=max(0., time.time()-progress["started"]),
+                                         **{k:progress[k] for k in ("log", "warnings", "changes") if k in progress})
             publish(root, intent, result, blob)
     except Exception as exc:
         # Even an exception while consuming solver output must not release
