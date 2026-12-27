@@ -37,7 +37,7 @@ alpha-numerical-updates = "studio.update_cli:main"
 
 [project.optional-dependencies]
 engineering = ["pydantic>=2.10,<3"]
-optical-agent = ["mcp>=1.30,<2"]
+optical-agent = ["mcp>=1.30,<3"]
 
 [tool.setuptools.packages.find]
 include = ["studio", "studio.*"]
