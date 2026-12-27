@@ -644,7 +644,7 @@ export function ModelTree({
               )}
               <small data-operand={relation || marks.get(id) || undefined}>
                 {reference ? '↗ ' : ''}
-                {marks.get(id) || relation || (state && !n.editable ? '' : n.tag)}
+                {marks.get(id) || relation}
               </small>
             </button>
             {visibility.has(id) && (

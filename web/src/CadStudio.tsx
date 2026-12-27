@@ -685,7 +685,8 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
     return s
   }
   async function commit(change?: Change, resume?: Context) {
-    if (dirty && change?.op !== 'define' && change?.op !== 'assign' && !resolveDraft()) return
+    if (dirty && !['define', 'assign', 'configure-solver'].includes(change?.op || '') && !resolveDraft())
+      return
     if (locked) {
       issue('Finish or cancel construction before saving edits.')
       return
@@ -951,7 +952,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
       for (const evaluated of [b, ...companions]) {
         for (const warning of evaluated.messages) note(label(evaluated.component) + ' · ' + warning)
       }
-      if (!operand) activate('data')
+      if (!operand && !layout.hidden.includes('data')) activate('data')
       note(
         'r' +
           revision +
@@ -1446,6 +1447,15 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
           run: () => returnToManager(key),
         }))
       : []),
+    ...Object.entries(names)
+      .filter(([key]) => !['jobs', 'data'].includes(key))
+      .map(([key, title]) => ({
+        id: 'panel-' + key,
+        group: 'View',
+        title: 'Show ' + title,
+        Icon: PanelLeft,
+        run: () => activate(key as Panel),
+      })),
     ...['Composition', 'History', 'Bodies'].map((id, i) => ({
       id: 'tree-' + id,
       title: ['Feature tree', 'Build sequence', 'Bodies'][i],
@@ -3610,16 +3620,6 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
           <Search />
           Commands <kbd>Ctrl K</kbd>
         </button>
-        <select aria-label="Show panel" value="" onChange={(e) => activate(e.target.value as Panel)}>
-          <option disabled value="">
-            Panels
-          </option>
-          {Object.entries(names).map(([k, v]) => (
-            <option key={k} value={k}>
-              {v}
-            </option>
-          ))}
-        </select>
       </div>
       <div className="menu">
         <ActionButton action={actions.find((a) => a.id === 'undo')!} />

@@ -58,7 +58,10 @@ try {
   const button = (name) => page.getByRole('button', { name, exact: true }).first()
   const click = async (name) => button(name).click()
   const field = (k) => page.locator('#cad-' + k)
-  const shot = (name) => page.screenshot({ path: join(out, name + '.png'), timeout: 120000 })
+  const shot = (name) =>
+    process.env.STUDIO_WORKFLOW && !['functions', 'physics', 'mesh', 'monitor', 'cut'].includes(name)
+      ? undefined
+      : page.screenshot({ path: join(out, name + '.png'), timeout: 120000 })
   let revision = 1
   async function edit(name) {
     const t = performance.now()
@@ -190,18 +193,21 @@ try {
       await insert('geom1', 'move', { dx: '5' }, [[0, 'dif1']])
     }
     await build(true)
-    if (profile === 'busbar')
+    if (profile === 'busbar') {
+      await page.locator('.mainCommands').getByText('View', { exact: true }).click()
+      await page.locator('.commandMenu [data-command=measure]').click()
       await page
         .getByText(/43 boundaries ·/)
         .first()
         .waitFor()
+    }
     await shot(profile)
     if (science) {
       const { qualifyScience } = await import('./qualify-science.mjs')
       log.scale = scale
       await qualifyScience({ page, profile, edit, shot, click, log, out })
     } else {
-      await page.getByLabel('Show panel').selectOption('jobs')
+      await page.locator('.menu [data-command=selection]').click()
       const canvas = page.locator('canvas')
       await page.getByLabel('Click depth').selectOption('through')
       if (profile === 'independent') {
@@ -264,7 +270,7 @@ try {
       await page.getByLabel('Selection name').fill('Body')
       await edit('Save set')
       await build(true)
-      await page.getByLabel('Show panel').selectOption('jobs')
+      await page.locator('.menu [data-command=selection]').click()
       await page.getByText(/1 → 1 unchanged/).waitFor()
       if (profile === 'independent') {
         await page.getByLabel('Entity level').selectOption('point')

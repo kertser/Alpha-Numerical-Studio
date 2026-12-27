@@ -4,6 +4,7 @@ import { stat } from 'node:fs/promises'
 
 // Continue the existing blank-project CAD replay through the same visible controls as the owner.
 export async function qualifyScience({ page, profile, edit, shot, click, log, out }) {
+  const workflow = profile === 'heat' && !!process.env.STUDIO_WORKFLOW
   const panel = page.locator('.scientificInputs')
   const action = (name) => panel.getByRole('button', { name, exact: true })
   async function command(group, id, tag) {
@@ -17,7 +18,9 @@ export async function qualifyScience({ page, profile, edit, shot, click, log, ou
     const heat = profile === 'heat'
     const group = kind === 'material' ? 'Materials' : kind.endsWith('size') ? 'Mesh' : 'Physics'
     const context = kind.startsWith('ht.') ? 'ht' : group === 'Mesh' ? 'mesh1' : undefined
-    await (await command(group, 'input-' + kind, context)).click()
+    const graphical = workflow && kind === 'ht.temperature'
+    if (!graphical) await (await command(group, 'input-' + kind, context)).click()
+    else await page.getByLabel('Pick level').selectOption('boundary')
     if (library) {
       await panel.getByText(/Browse material library/).click()
       await panel.getByLabel('Search materials').fill(library)
@@ -39,7 +42,11 @@ export async function qualifyScience({ page, profile, edit, shot, click, log, ou
           targets === '1' ? -1 : 1,
         )
       }
-      await canvas.click()
+      if (graphical) {
+        if (targets === '1') await canvas.click()
+        await canvas.click({ button: 'right' })
+        await page.locator('.commandMenu [data-command="input-ht.temperature"]').click()
+      } else await canvas.click()
       await page.waitForFunction(
         (value) => document.querySelector('input[aria-label="Native targets"]')?.value === value,
         targets,
@@ -62,11 +69,33 @@ export async function qualifyScience({ page, profile, edit, shot, click, log, ou
         )
       }
     }
+    if (graphical && targets === '1') await shot('physics')
     await edit('Apply input')
     console.log('input', kind, targets)
   }
   await (await command('Physics', 'physics')).click()
   await edit('Use final geometry')
+  if (workflow) {
+    await (await command('Definitions', 'input-define')).click()
+    await panel.getByLabel('Definition type').selectOption('func.analytic')
+    await panel.getByLabel('Name', { exact: true }).fill('warm')
+    await panel.getByLabel('Expression', { exact: true }).fill('310[K]+0[K]*')
+    await panel.getByLabel('Insert symbol for Expression').click()
+    await shot('functions')
+    await page.getByLabel('Find symbol').fill('circle')
+    await page.getByLabel('Find symbol').press('Enter')
+    assert.equal(await panel.getByLabel('Expression', { exact: true }).inputValue(), '310[K]+0[K]*pi')
+    await panel.getByLabel('Expression', { exact: true }).fill('300[K]+5[K]*x')
+    await edit('Apply input')
+    await action('Plot values').click()
+    await panel.locator('figure polyline').waitFor()
+    assert.match(await panel.locator('figure').innerText(), /305/)
+    log.function = 'warm(1) = 305 K'
+    await (await command('Physics', 'physics')).click()
+    await panel.getByLabel('Availability').selectOption('all')
+    assert.ok(await panel.getByText('Geomechanics', { exact: true }).count())
+    await panel.getByLabel('Availability').selectOption('available')
+  }
   for (const kind of profile === 'heat' ? ['ht'] : ['ec', 'ht', 'mp.jh']) {
     await panel.getByText(/domains? · .* exterior faces/).waitFor()
     await (await command('Physics', 'physics')).click()
@@ -78,6 +107,23 @@ export async function qualifyScience({ page, profile, edit, shot, click, log, ou
     await input('ht.temperature', '1', { T0: '310' })
     await input('ht.temperature', '6', { T0: '290[K]' })
     await input('mesh.size', null, { hmax: '5[mm]', hmin: '2.5[mm]' })
+    if (workflow) {
+      await page.getByLabel('Pick level').selectOption('boundary')
+      await page.locator('canvas').click()
+      await page.locator('canvas').click({ button: 'right' })
+      await page.locator('.commandMenu [data-command="input-local.size"]').click()
+      assert.equal(await panel.getByLabel('Native targets').inputValue(), '6')
+      await panel.getByLabel('Value hmax', { exact: true }).fill('3[mm]')
+      await action('Cancel').click()
+      await panel.getByLabel('Native targets').waitFor({ state: 'hidden' })
+      await (await command('Mesh', 'input-local.size')).click()
+      await panel.getByLabel('Value hmax', { exact: true }).fill('3[mm]')
+      await panel.getByLabel('Native targets').fill('6')
+      await edit('Apply input')
+      await panel.getByLabel('Value hmax', { exact: true }).fill('2.8[mm]')
+      await edit('Apply input')
+      log.local = 'Face 6 · cancelled, created and edited'
+    }
   } else {
     await input('material', '1', {}, 'Copper')
     await input('material', '2-7', {}, 'Titanium beta-21S')
@@ -95,6 +141,15 @@ export async function qualifyScience({ page, profile, edit, shot, click, log, ou
   await action('Inspect mesh').waitFor({ timeout: 120000 })
   await action('Inspect mesh').click()
   await page.locator('.caption').filter({ hasText: 'Quadratic mesh' }).waitFor({ timeout: 90000 })
+  if (workflow) {
+    const select = page.getByLabel('Mesh display', { exact: true })
+    for (const mode of ['size', 'quality']) {
+      await select.selectOption(mode)
+      await page.getByLabel('Quality histogram').waitFor()
+      await page.locator('.legend').waitFor()
+    }
+    log.metrics = await page.locator('.plotControls').innerText()
+  }
   await shot('mesh')
   const saved = page.waitForEvent('download')
   await action('Download native artifact').click()
@@ -104,12 +159,28 @@ export async function qualifyScience({ page, profile, edit, shot, click, log, ou
   assert.ok(log.meshBytes > 0)
   await (await command('Study', 'preflight')).click()
   await edit('Create stationary study')
+  if (workflow) {
+    await (await command('Study', 'solver-settings')).click()
+    await panel.getByLabel('Linear system').selectOption('direct')
+    await edit('Apply solver')
+  }
   if (profile === 'heat') {
     const solve = await command('Study', 'solve', 'std1')
     await shot('study-menu')
     await solve.click()
   } else await action('Solve').click()
   await action('View temperature').waitFor({ timeout: 600000 })
+  if (workflow) {
+    if (
+      !(await panel
+        .locator('.solverMonitor')
+        .first()
+        .evaluate((d) => d.open))
+    )
+      await panel.locator('.solverMonitor summary').first().click()
+    await panel.locator('.solverMonitor').first().scrollIntoViewIfNeeded()
+    await shot('monitor')
+  }
   await action('View temperature').click()
   await page.locator('.legend').waitFor({ timeout: 90000 })
   log.result = await panel.innerText()
@@ -125,6 +196,41 @@ export async function qualifyScience({ page, profile, edit, shot, click, log, ou
     log.frames.push(performance.now() - t)
   }
   await shot('temperature')
+  if (workflow) {
+    const controls = page.locator('.plotControls')
+    const cut = (name) => controls.getByRole('button', { name, exact: true }).click()
+    await cut('Cut plane')
+    const read = async (temp) => {
+      await controls
+        .locator('output')
+        .filter({ hasText: 'Area mean ' + temp + ' K' })
+        .waitFor()
+      return controls.locator('output').innerText()
+    }
+    log.mid = await read(300)
+    await controls.getByLabel('Plane offset').fill('25')
+    await cut('Move')
+    log.quarter = await read(305)
+    await cut('XZ')
+    await read(300)
+    await controls.getByLabel('Contours').check()
+    await controls.getByLabel('Original outline').check()
+    await read(300)
+    await cut('Save cut')
+    await cut('Surface')
+    await cut('Restore cut')
+    await read(300)
+    await page.locator('.legend').waitFor()
+    await shot('cut')
+    const table = page.waitForEvent('download')
+    await cut('Cut CSV')
+    log.cutBytes = (await stat(await publishDownload(await table, out))).size
+    await action('Pin for comparison').click()
+    await panel.getByLabel('Attempt').selectOption({ index: 1 })
+    await action('Inspect mesh').waitFor()
+    await panel.getByLabel('Attempt').selectOption({ index: 0 })
+    await panel.getByText(/Δ volume mean/).waitFor()
+  }
 }
 
 // Repeat the 60 mm point from a completed, disposable 50 mm browser replay.

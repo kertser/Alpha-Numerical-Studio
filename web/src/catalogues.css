@@ -122,3 +122,28 @@ dialog.symbolExplorer {
   color: var(--teal);
   width: 14px;
 }
+.cad .top .discover {
+  flex: 0 1 auto;
+  min-width: 0;
+  margin-left: auto;
+  gap: 8px;
+}
+.cad .symbolExplorer footer {
+  color: var(--text);
+  background: var(--canvas);
+  height: auto;
+}
+.cad .symbolExplorer footer small {
+  color: var(--text);
+}
+@media (max-width: 1130px) {
+  .cad .top .discover kbd {
+    display: none;
+  }
+  .cad .top .file {
+    max-width: 155px;
+  }
+  .cad .top .mainCommands button {
+    padding: 5px 4px;
+  }
+}

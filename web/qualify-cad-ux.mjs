@@ -105,7 +105,7 @@ for (const reopen of [false, true]) {
         'Reopen preserves project, component, topology, signatures and membership',
       )
       assert.deepEqual(build.mappings, previous.mappings)
-      await page.getByLabel('Show panel').selectOption('jobs')
+      await page.locator('.menu [data-command=selection]').click()
       await click('Part · r6')
       await page.getByText(/Provisional selection · 1/).waitFor()
       check(true, 'Saved assignment resolves after closing and reopening')
@@ -254,7 +254,7 @@ for (const reopen of [false, true]) {
       await page.keyboard.press('F8')
       await built()
       verify(build, 2)
-      await page.getByLabel('Show panel').selectOption('jobs')
+      await page.locator('.menu [data-command=selection]').click()
       await page.getByLabel('Entity level').selectOption('domain')
       await page.locator('.cadChips button').first().click()
       await page.getByLabel('Selection name').fill('Part')
