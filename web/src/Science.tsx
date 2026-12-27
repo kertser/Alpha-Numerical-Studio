@@ -1,7 +1,8 @@
 import { Monitor, SolverPanel, type Settings, type Progress } from './SolverPanel'
 import { useEffect, useRef, useState } from 'react'
 
-import { personal, type Reference } from './optical'
+import { MaterialLibrary } from './MaterialLibrary'
+import { editable, overrides, type Choice, type NativeCard } from './materials'
 import { Expression, type SymbolRow } from './Expressions'
 import { literal } from './completion'
 import { ActionButton, type Action } from './CadCommands'
@@ -46,7 +47,9 @@ type Input = {
   effective?: number[]
   removable: boolean
   selection?: { level: Target; entities: number[]; all: boolean }
-  source?: { library: string; digest: string; overrides: string[] }
+  source?: { library: string | null; digest: string; overrides: string[]; custom?: Choice['custom'] }
+  snapshot?: Record<string, string>
+  values?: Record<string, string>
   assignment?: { named?: string }
   review?: { entities: number[] }
   fields: Record<string, string>
@@ -55,16 +58,7 @@ type Input = {
 export type Info = {
   symbols: SymbolRow[]
   required: string[]
-  catalogue: {
-    name: string
-    category: string
-    note: string
-    properties: Record<string, string>
-    optical?: string
-    dispersion?: string
-    wavelength?: number[]
-    assignable: boolean
-  }[]
+  catalogue: NativeCard[]
   physics: {
     kind: string
     category: string
@@ -144,7 +138,14 @@ type Props = {
   format: (n: number) => string
   build: () => void
 }
-export type Context = { area: string; input?: string; family?: string; node?: string }
+export type Context = {
+  openLibrary?: boolean
+  material?: string
+  area: string
+  input?: string
+  family?: string
+  node?: string
+}
 export function areaOf(kind: string) {
   if (/^(materials?)(\.|$)/.test(kind)) return 'Materials'
   if (/^(physics|ec|ht|mp|multiphysics)(\.|$)/.test(kind)) return 'Physics'
@@ -153,194 +154,6 @@ export function areaOf(kind: string) {
   if (/^(results?|dataset|plot)(\.|$)/.test(kind)) return 'Results'
   if (/^(variables|definitions|global|globaldefs|func)(\.|$)/.test(kind)) return 'Definitions'
   return ''
-}
-function Browser({ info, choose }: { info: Info; choose: (name: string) => void }) {
-  const [q, search] = useState('')
-  const [only, restrict] = useState(false)
-  type Card = Info['catalogue'][number] & Partial<Omit<Reference, 'assignable'>>
-  const [item, inspect] = useState<Card>()
-  const [records, load] = useState<Reference[]>([])
-  const [mine, preview] = useState<Reference[]>([])
-  const [failure, report] = useState('')
-  const cards: Card[] = [...info.catalogue, ...records, ...mine]
-  const [favorites, star] = useState<string[]>(() => {
-    try {
-      const saved: unknown = JSON.parse(localStorage.getItem('studio.favoriteCards') || '[]')
-      return Array.isArray(saved) ? saved.filter((s) => typeof s === 'string') : []
-    } catch {
-      return []
-    }
-  })
-  const [starred, showFavorites] = useState(false)
-  const list = cards.filter(
-    (m) =>
-      (!starred || favorites.includes(m.name)) &&
-      (!only || m.assignable) &&
-      [
-        m.name,
-        m.category,
-        m.note,
-        ...(m.aliases || []),
-        ...Object.keys(m.properties),
-        m.optical ? 'optics' : '',
-        m.assignable ? 'heat' : '',
-        m.assignable && 'sigma' in m.properties ? 'currents' : '',
-      ]
-        .join(' ')
-        .toLowerCase()
-        .includes(q.toLowerCase()),
-  )
-  return (
-    <details
-      className="library"
-      onToggle={async (e) => {
-        if (!e.currentTarget.open || records.length) return
-        try {
-          const data = await import('./optical.json')
-          load(
-            data.default.map((r) => ({
-              ...r,
-              properties: Object.fromEntries(Object.entries(r.properties).map(([k, v]) => [k, String(v)])),
-              assignable: false,
-            })),
-          )
-        } catch {
-          report('Optical shelf unavailable. Check the installed build.')
-        }
-      }}
-    >
-      <summary>Browse material library · {cards.length} cards</summary>
-      <input
-        type="search"
-        placeholder="Grade, family or property"
-        aria-label="Search materials"
-        value={q}
-        onChange={(e) => search(e.target.value)}
-      />
-      <label>
-        <input type="checkbox" checked={only} onChange={(e) => restrict(e.target.checked)} /> Reviewed
-        solids only
-      </label>
-      <label>
-        <input type="checkbox" checked={starred} onChange={(e) => showFavorites(e.target.checked)} />{' '}
-        Favorites on this device
-      </label>
-      <details>
-        <summary>Preview personal optical library</summary>
-        <p>Choose optical_materials.json. Read only on this device until this editor closes.</p>
-        <input
-          aria-label="Personal optical JSON"
-          type="file"
-          accept=".json"
-          onChange={async (e) => {
-            const file = e.target.files?.[0]
-            if (!file) return
-            inspect(undefined)
-            preview([])
-            try {
-              preview(await personal(file))
-              report('')
-            } catch {
-              report('Expected a Studio optical JSON library, 1–500 entries, up to 2 MB.')
-            }
-          }}
-        />
-      </details>
-      {failure && <p role="alert">{failure}</p>}
-      <small>
-        {list.length} matches · {info.required.join(', ')} required for this route
-      </small>
-      <div className="cards">
-        {[...new Set(list.map((m) => m.category))].sort().map((group) => (
-          <details key={group} open={!!q}>
-            <summary>{group}</summary>
-            {list
-              .filter((m) => m.category === group)
-              .map((m) => (
-                <button key={m.name} onClick={() => inspect(m)} aria-pressed={item === m}>
-                  {m.name}
-                </button>
-              ))}
-          </details>
-        ))}
-      </div>
-      {!list.length && <p>No matching cards</p>}
-      {item && list.some((c) => c.name === item.name) && (
-        <section>
-          {item.category !== 'User materials' && (
-            <button
-              aria-pressed={favorites.includes(item.name)}
-              onClick={() => {
-                const next = favorites.includes(item.name)
-                  ? favorites.filter((name) => name !== item.name)
-                  : [...favorites, item.name]
-                star(next)
-                try {
-                  localStorage.setItem('studio.favoriteCards', JSON.stringify(next))
-                } catch {
-                  /* session only */
-                }
-              }}
-            >
-              {favorites.includes(item.name) ? 'Remove favorite' : 'Add favorite'}
-            </button>
-          )}
-          <b>{item.name}</b>
-          <p>
-            {item.path
-              ? 'RefractiveIndex.INFO · CC0 · e6d15e3 · '
-              : item.aliases
-                ? ''
-                : 'Studio built-in · '}
-            {item.note}
-          </p>
-          {item.conditions && <p>{item.conditions}</p>}
-          {item.metadata && item.metadata !== '{}' && <pre>{item.metadata}</pre>}
-          {item.path && (
-            <details>
-              <summary>Record and SHA-256</summary>
-              <pre>
-                {item.path} · {item.digest}
-              </pre>
-            </details>
-          )}
-          <p>
-            Required by this route ·{' '}
-            {info.required.map((k) => (k in item.properties ? k : k + ' (missing)')).join(', ')}
-          </p>
-          {Object.entries(item.properties).map(([k, v]) =>
-            item.aliases ? (
-              <details key={k}>
-                <summary>{k}</summary>
-                <pre>{v}</pre>
-              </details>
-            ) : (
-              <div className="inputRow" key={k}>
-                {k}
-                <span>{v}</span>
-              </div>
-            ),
-          )}
-          {item.dispersion && (
-            <details>
-              <summary>Native refractive index</summary>
-              <pre>{item.dispersion}</pre>
-            </details>
-          )}
-          {item.optical && (
-            <p>
-              {item.optical} {item.wavelength && item.wavelength.join('–') + ' nm'}
-            </p>
-          )}
-          {item.assignable ? (
-            <button onClick={() => choose(item.name)}>Use {item.name}</button>
-          ) : (
-            <p>Reference only · outside stationary solid admission</p>
-          )}
-        </section>
-      )}
-    </details>
-  )
 }
 const active = (state: string) => ['running', 'queued', 'stopping', 'unknown'].includes(state)
 
@@ -389,6 +202,11 @@ export function Science({
         : info.exterior
   const [inputs, type] = useState<Record<string, string>>({})
   const [lib, source] = useState('')
+  const [custom, origin] = useState<Choice['custom']>()
+  const baseline = (key: string) =>
+    key && key === saved?.source?.library
+      ? (saved.snapshot ?? info.materials[key])
+      : info.materials[key] || {}
   const [named, name] = useState('')
   const [numbers, write] = useState('')
   const [def, define] = useState<Definition>()
@@ -415,13 +233,35 @@ export function Science({
       unit: String(r.evaluated?.unit),
       si: Number(r.evaluated?.si),
     }))
-  function applyLibrary(value: string) {
-    if (Object.values(inputs).some(Boolean) && !window.confirm('Replace current material overrides?'))
-      return
-    dirty(true)
-    source(value)
-    type({})
-    units({})
+  function applyLibrary(choice: Choice, apply = false) {
+    if (
+      Object.keys(overrides(inputs, baseline(lib))).length &&
+      !window.confirm('Replace current material overrides?')
+    )
+      return false
+    if (!form) return false
+    const fields = choice.library ? editable(baseline(choice.library), form.spec.fields) : choice.properties
+    if (apply) {
+      const ids = named ? [] : parseIds(numbers, info.domains)
+      void commit({
+        op: 'assign',
+        kind: 'material',
+        build: info.build,
+        node: form.node,
+        fields: overrides(fields, baseline(choice.library)),
+        custom: choice.custom,
+        library: choice.library || null,
+        named: named || null,
+        numbers: ids,
+      })
+    } else {
+      dirty(true)
+      source(choice.library)
+      origin(choice.custom)
+      type(fields)
+      units({})
+    }
+    return true
   }
   function issue(e: unknown) {
     fail(explain(e))
@@ -436,8 +276,21 @@ export function Science({
       }
     edit({ spec, node: row?.node })
     define(undefined)
-    type(row?.fields ?? Object.fromEntries(spec.fields.map((p) => [p.key, p.initial])))
-    source(row?.source?.library || '')
+    const preset =
+      spec.kind === 'material' &&
+      !row &&
+      context.material &&
+      Object.hasOwn(info.materials, context.material)
+        ? context.material
+        : ''
+    const library = row?.source?.library || preset
+    type(
+      spec.kind === 'material'
+        ? editable(row?.values ?? info.materials[library] ?? {}, spec.fields)
+        : (row?.fields ?? Object.fromEntries(spec.fields.map((p) => [p.key, p.initial]))),
+    )
+    source(library)
+    origin(row?.source?.custom)
     const bound = row?.assignment?.named
     name(bound && info?.named[bound]?.numbers.join(',') === row?.selection?.entities.join(',') ? bound : '')
     const ids = row?.selection?.entities ?? (reviewed && spec.level === level ? picked : [])
@@ -543,7 +396,8 @@ export function Science({
             : {}),
           build: info.build,
           node,
-          fields,
+          fields: spec.kind === 'material' ? overrides(fields, baseline(lib)) : fields,
+          custom,
           library: lib || null,
           named: named || null,
           numbers: ids,
@@ -610,7 +464,7 @@ export function Science({
       <div
         className="pad"
         onChangeCapture={(e) => {
-          if ((form || def) && !(e.target as HTMLElement).closest('.library')) dirty(true)
+          if ((form || def) && !(e.target as HTMLElement).closest('.materialPicker')) dirty(true)
         }}
       >
         {area === 'Project' && (
@@ -756,17 +610,45 @@ export function Science({
                           <select
                             aria-label="Material source"
                             value={lib}
-                            onChange={(e) => applyLibrary(e.target.value)}
+                            onChange={(e) => applyLibrary({ library: e.target.value, properties: {} })}
                           >
                             <option value="">Custom solid</option>
+                            {lib && !info.materials[lib] && <option value={lib}>{lib} · archived</option>}
                             {Object.keys(info.materials).map((k) => (
                               <option key={k}>{k}</option>
                             ))}
                           </select>
                         </label>
-                        <Browser info={info} choose={applyLibrary} />
+                        <MaterialLibrary
+                          info={info}
+                          fields={spec.fields}
+                          snapshot={row?.snapshot}
+                          savedSource={row?.source?.library}
+                          current={lib ? 'studio:' + lib : custom ? 'custom:' + custom.name : ''}
+                          disabled={locked || converting}
+                          domains={named ? info.named[named]?.numbers.join(', ') : numbers}
+                          autoOpen={context.openLibrary}
+                          choose={applyLibrary}
+                        />
+                        {custom && (
+                          <p>
+                            <b>{custom.name} · Unverified</b>
+                            <br />
+                            Based on {custom.citation} · {custom.grade} · {custom.conditions}
+                          </p>
+                        )}
+                        {lib && (
+                          <p className="materialSummary">
+                            {row?.source?.library === lib
+                              ? 'Project snapshot · ' + row.source.digest.slice(0, 12)
+                              : 'Studio · stationary-solid/1 · 20 °C'}
+                            <br />
+                            {info.catalogue.find((c) => c.name === lib)?.note}
+                          </p>
+                        )}
                         <small>
-                          Required · {info.required.join(', ')}. Enter a value to override a snapshot.
+                          Required · {info.required.join(', ')}. Edit a value to override it. Other fields
+                          are saved for reference.
                         </small>
                       </>
                     )}
@@ -1026,13 +908,34 @@ export function Science({
                           )}
                           {spec.kind === 'material' && (
                             <small>
-                              {info.materials[lib]?.[p.key]
-                                ? 'Snapshot · ' + info.materials[lib][p.key] + ' ' + p.unit
-                                : info.required.includes(p.key)
-                                  ? inputs[p.key]
-                                    ? 'Required'
-                                    : 'Missing · required'
-                                  : 'Optional'}
+                              {baseline(lib)[p.key] ? (
+                                inputs[p.key] === baseline(lib)[p.key] ? (
+                                  row?.source?.library === lib ? (
+                                    'Project snapshot'
+                                  ) : (
+                                    'Library value'
+                                  )
+                                ) : (
+                                  <>
+                                    {inputs[p.key]?.trim() ? 'Project override' : 'Will revert on Apply'} ·{' '}
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        dirty(true)
+                                        type({ ...inputs, [p.key]: baseline(lib)[p.key] })
+                                      }}
+                                    >
+                                      Restore {baseline(lib)[p.key]} {p.unit}
+                                    </button>
+                                  </>
+                                )
+                              ) : inputs[p.key]?.trim() ? (
+                                'Custom value'
+                              ) : info.required.includes(p.key) ? (
+                                'Missing · required'
+                              ) : (
+                                'Optional'
+                              )}
                             </small>
                           )}
                         </div>
