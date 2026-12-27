@@ -169,6 +169,19 @@ class Manager:
 
         self.win.after(100, poll)
 
+    def production(self):
+        # Use the installed Phase 2 dialog in isolation from this checkout.
+        # No development profile, checkout path or candidate flows into TUF.
+        def open_dialog():
+            command = [sys.executable, "-I", "-c",
+                "from PySide6.QtWidgets import QApplication; from studio.ui.update_manager import UpdateDialog; "
+                "app=QApplication([]); UpdateDialog().exec()"]
+            result = subprocess.run(command, capture_output=True, creationflags=self.dev.HIDDEN)
+            if result.returncode:
+                raise RuntimeError("Trusted updates require an installed Phase 2 Studio desktop with Qt "
+                                   "in this Python environment and an enrolled trust root.")
+        self.work("Opening installed Studio update controls…", open_dialog, lambda _: None)
+
     def solvers(self):
         def show(data):
             win = tk.Toplevel(self.win)
@@ -209,7 +222,7 @@ class Manager:
 
     def install(self, choice):
         repair = choice == "Repair client"
-        revision = (self.profile.get("client_pin") or self.dev.client_version()) if repair else self.versions.selection()[0]
+        revision = (self.profile.get("client_pin") or self.dev.client_version()) if repair else self.profile["pin"] if choice == "Repair server" else self.versions.selection()[0]
         if not messagebox.askyesno(choice, "Stage this development version in a separate installation?\n"
                 "Verify this revision against your trusted review before allowing setup.\n\n"+revision,
                 default="no"):
@@ -218,7 +231,9 @@ class Manager:
         key = self.key
         def stage():
             candidate = dict(profile)
-            if choice != "Update server":
+            if choice == "Repair server":
+                candidate["checkout"] = self.dev.prepare(profile, revision)
+            elif choice != "Update server":
                 candidate.update(self.dev.stage_client(revision))
             if choice in ("Update server", "Update both") and revision != profile["pin"]:
                 if revision not in self.info["installed"]:
@@ -233,7 +248,8 @@ class Manager:
                 return
 
             def activate():
-                self.dev.invoke(profile, "activate")
+                if choice != "Repair server":
+                    self.dev.invoke(profile, "activate")
                 self.dev.check(candidate, "activate")
                 if self.dev.read_profile(key) != profile:
                     raise ValueError("Profile changed. Refresh first.")
@@ -245,6 +261,7 @@ class Manager:
 
     def connections(self):
         self.reset("Connections & settings")
+        self.button(self.header, "Trusted updates", self.production, right=True)
         self.button(self.header, "Solver Manager", self.solvers, lambda: self.info, right=True)
         self.button(self.header, "Refresh", self.reload_connections, right=True)
         row = bar(self.body)
@@ -278,6 +295,7 @@ class Manager:
         row = bar(self.body, pady=(6, 0))
         for choice in ["Update client", "Update server", "Update both"]:
             self.button(row, choice, lambda c=choice: self.install(c), lambda: self.info and self.versions.selection())
+        self.button(row, "Repair server", lambda: self.install("Repair server"), lambda: self.profile, right=True)
         self.button(row, "Repair client", lambda: self.install("Repair client"), lambda: self.profile, right=True)
         self.select()
 
@@ -330,7 +348,10 @@ class Manager:
                 messagebox.showerror("Profile", str(exc), parent=dialog)
                 return
             profile = dict(server=alias.get().strip(), checkout=path.get().strip())
-            if not profile["server"] and not profile["checkout"] and sys.platform == "linux":
+            if not profile["server"] and sys.platform != "linux":
+                messagebox.showerror("Server required", "Choose a Linux server or SSH alias.", parent=dialog)
+                return
+            if not profile["server"] and not profile["checkout"] and (self.dev.ROOT/"web/dist/index.html").exists():
                 profile["checkout"] = str(self.dev.ROOT)
             dialog.destroy()
 
@@ -342,11 +363,13 @@ class Manager:
                     return
                 profile["pin"] = revision
                 if previous.get("server") == profile["server"]:
-                    profile.update(self.dev.preferences(previous))
+                    profile.update({k:previous[k] for k in ("client_dir", "client_pin") if k in previous})
 
                 def save(result):
-                    if editing and all(profile[k] == previous[k] for k in profile) and "previous" in previous:
-                        profile["previous"] = previous["previous"]
+                    if editing and all(profile.get(k) == previous.get(k) for k in ("server", "checkout", "pin")):
+                        profile.update(self.dev.preferences(previous))
+                        if "previous" in previous:
+                            profile["previous"] = previous["previous"]
                     self.dev.save(target, profile, create)
                     if editing and create:
                         self.dev.profile_path(self.key).unlink()
@@ -356,11 +379,33 @@ class Manager:
 
                 def verify():
                     # An in-place target change must also pass the activation checks.
-                    if editing and any(profile[k] != previous[k] for k in profile):
+                    if editing and any(profile[k] != previous.get(k) for k in profile):
                         return self.dev.check(profile, "activate"), self.dev.revisions(profile)
                     return self.inspect(profile)
 
-                self.work("Verifying checkout, assets, protocol and dependencies…", verify, save)
+                def dependencies(ready):
+                    if not ready:
+                        revision = self.dev.client_version()
+                        if not messagebox.askyesno("Prepare client", "Install a separate copy with locked dependencies "
+                                "and Chromium? Verify the client revision before allowing setup.\n\n"+revision,
+                                default="no"):
+                            return
+                        def prepare():
+                            profile.update(self.dev.stage_client(revision))
+                            return verify()
+                        self.work("Installing and verifying the client…", prepare, save)
+                    else:
+                        self.work("Verifying assets, protocol and dependencies…", verify, save)
+
+                def installed():
+                    self.dev.find_node()
+                    try:
+                        self.dev.probe(self.dev.client_root(profile))
+                        return True
+                    except RuntimeError:
+                        return False
+
+                self.work("Checking browser and launcher…", installed, dependencies)
 
             def located(paths):
                 if paths:
@@ -570,6 +615,8 @@ class Manager:
         self.help.configure(text={
             "Projects": "Applied revisions are durable. Save as creates an independent copy without jobs. "
                         "Model-only .esm interchange supports the Busbar tutorial.",
+            "Recent": "Recently opened projects on this connection.",
+            "Favorites": "Use Toggle favorite to pin or unpin a project.",
             "Drafts": "Unnamed workspaces stay here until saved. Close an edited draft to save, discard or continue editing.",
             "Trash": "Restore to use a project again. Up to 100 entries are retained, with no automatic deletion.",
         }[self.scope.get()])
@@ -717,16 +764,21 @@ class Manager:
 
         def apply():
             report = []
+            focus = None
             for row in rows:
                 try:
-                    self.request(action, row, confirm=row["project"])
+                    focus = self.request(action, row, confirm=row["project"])
                     status = {"purge":"Deleted", "trash":"In Trash", "restore":"Restored"}[action]
                 except Exception as exc:
                     status = "Skipped or incomplete · "+str(exc)[-180:]
                 report.append(row["title"]+" — "+status)
-            return report
+            return report, focus
 
-        def done(report):
+        def done(result):
+            report, focus = result
+            if len(rows) == 1 and focus and action != "purge":
+                self.refresh(focus, report[0])
+                return
             dialog = tk.Toplevel(self.win)
             dialog.title(verb)
             output = tk.Text(dialog, wrap="word", height=14)

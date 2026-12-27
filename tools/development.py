@@ -177,7 +177,7 @@ def locate(profile):
     # Only inspect conventional locations. Arbitrary paths require Advanced.
     revision = client_version()
     script = """set -e
-for root in "$HOME/.alpha-numerical-studio/development/candidates/$1" "$HOME"/Alpha-Numerical-Studio*; do
+for root in "$HOME"/.alpha-numerical-studio/development/candidates/* "$HOME"/Alpha-Numerical-Studio*; do
     if [ -f "$root/tools/dev_host.py" ] && [ -x "$root/.venv/bin/python" ] && [ -f "$root/web/dist/index.html" ]; then
         printf '%s\\n' "$root"
     fi
@@ -193,16 +193,16 @@ parent="$HOME/.alpha-numerical-studio/development/candidates"
 mkdir -p "$parent"
 cd "$parent"
 test "$(pwd -P)" = "$parent"
-mkdir "$1"
-cd "$1"
+target=$(mktemp -d "$1.XXXXXXXX")
+cd "$target"
 git init -q
 GIT_TERMINAL_PROMPT=0 git fetch -q --no-tags "$2" "$1"
 git checkout -q --detach "$1"
 test "$(git rev-parse HEAD)" = "$1"
 test -z "$(git status --porcelain)"
-bash setup-workbench.sh --server-only >&2
+bash setup-workbench.sh ${3:+"$3"} >&2
 pwd -P"""
-    return transport(dict(profile, checkout="/"), ["/bin/sh", "-c", script, "studio", pin(revision), SOURCE],
+    return transport(dict(profile, checkout="/"), ["/bin/sh", "-c", script, "studio", pin(revision), SOURCE, "--server-only" if profile["server"] else ""],
                      timeout=1800).strip()
 
 
@@ -254,8 +254,14 @@ def launch(profile, row, managed=False):
     env.pop("STUDIO_MANAGER_TITLE", None)
     if managed:
         env["STUDIO_MANAGER_TITLE"] = row["title"]
-    command = ([executable, "web/remote.mjs", profile["server"], profile["checkout"]] if profile["server"]
-               else ["bash", str(Path(profile["checkout"])/"review-studio.sh")])
+        env["STUDIO_CONNECTION"] = profile["server"] or "Local workstation"
+    if profile["server"]:
+        command = [executable, "web/remote.mjs", profile["server"], profile["checkout"]]
+    else:
+        command = [executable, str(root/"web/launch.mjs")]
+        env.update(PYTHONPATH=profile["checkout"], ALPHA_NUMERICAL_OFFLINE="1", OPENBLAS_NUM_THREADS="1",
+                   OMP_NUM_THREADS="2", PATH=profile["checkout"]+"/.venv/bin:"+env["PATH"])
+        root = Path(profile["checkout"])
     run = subprocess.run([*command, row["path"]], cwd=root, env=env, creationflags=HIDDEN,
                          encoding="utf-8", errors="replace", capture_output=managed, check=True)
     if managed:

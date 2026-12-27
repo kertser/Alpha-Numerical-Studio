@@ -64,10 +64,10 @@ def exercise(output):
             wait()
             print("Passed", text, flush=True)
 
-        click("Add profile")
+        click("Add connection")
         editor = next(w for w in win.winfo_children() if isinstance(w, Toplevel))
         next(w for w in descendants(editor) if isinstance(w, ttk.Entry)).insert(0, "Local-Linux")
-        next(w for w in descendants(editor) if isinstance(w, ttk.Button) and w["text"] == "Discover revision").invoke()
+        next(w for w in descendants(editor) if isinstance(w, ttk.Button) and w["text"] == "Find server").invoke()
         wait()
         assert app.info["pin"] == dev.client_version()
         click("Connect")

@@ -27,7 +27,7 @@ await review(
         .getByText("r2 saved", { exact: false })
         .waitFor();
     }
-    await page.getByTitle("Project actions", { exact: true }).click();
+    await page.locator('.mainCommands [data-main="Project"]').click();
     const choice = action === "save" ? "project-save" : "close-project";
     await page
       .locator('.commandMenu [data-command="' + choice + '"]')
