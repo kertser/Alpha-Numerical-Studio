@@ -71,6 +71,11 @@ export async function qualifyScience({ page, profile, edit, shot, click, log, ou
     }
     if (graphical && targets === '1') await shot('physics')
     await edit('Apply input')
+    if (graphical) {
+      const expected = targets === '1' ? 1 : 2
+      await page.locator('[data-tag=temp' + expected + ']').waitFor()
+      assert.equal(await page.locator('[data-tag^=temp]').count(), expected)
+    }
     console.log('input', kind, targets)
   }
   await (await command('Physics', 'physics')).click()

@@ -1424,6 +1424,16 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
         route({
           area: areaOf(s.kind),
           input: s.kind,
+          node:
+            popup?.viewport && s.kind === 'material'
+              ? info?.rows.find(
+                  (r) =>
+                    r.kind === 'material' &&
+                    !r.review &&
+                    r.selection?.entities.length === picked.length &&
+                    picked.every((id) => r.selection?.entities.includes(id)),
+                )?.node
+              : undefined,
           openLibrary: s.kind === 'material' && !!popup?.viewport,
         })
     },

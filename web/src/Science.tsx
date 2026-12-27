@@ -334,6 +334,8 @@ export function Science({
     else if (context.input === 'define' || saved?.kind.startsWith('func.') || saved?.kind === 'variables')
       definition(saved)
   }, [])
+  // An inspector for a saved feature is not a live assignment tool until explicitly armed.
+  const [retarget, armSelection] = useState(false)
   const lastPick = useRef(picked)
   const previousBuild = useRef(scene?.build)
   useEffect(() => {
@@ -350,7 +352,7 @@ export function Science({
   useEffect(() => {
     if (lastPick.current === picked) return
     lastPick.current = picked
-    if (!reviewed || form?.spec.level !== level || named) return
+    if (!reviewed || form?.spec.level !== level || named || (form.node && !retarget)) return
     if (
       form.spec.kind !== 'local.size' &&
       level === 'boundary' &&
@@ -440,6 +442,7 @@ export function Science({
   const incompatiblePick =
     reviewed &&
     !named &&
+    (!form?.node || retarget) &&
     spec?.kind !== 'local.size' &&
     spec?.level === 'boundary' &&
     level === 'boundary' &&
@@ -806,6 +809,7 @@ export function Science({
                               <>
                                 <button
                                   onClick={() => {
+                                    armSelection(true)
                                     write('')
                                     dirty(true)
                                     pick(spec.level!, [])
@@ -816,14 +820,30 @@ export function Science({
                                 <button
                                   onClick={() => {
                                     try {
+                                      armSelection(true)
                                       pick(spec.level!, numbers ? parseIds(numbers, allowedIds(spec)) : [])
                                     } catch (e) {
                                       issue(e)
                                     }
                                   }}
                                 >
-                                  Pick {spec.level}
+                                  {row && retarget ? 'Picking · ' : 'Pick '}
+                                  {spec.level}
                                 </button>
+                                {row &&
+                                  level === spec.level &&
+                                  !!picked.length &&
+                                  numbers !== picked.join(', ') &&
+                                  !retarget && (
+                                    <button
+                                      onClick={() => {
+                                        write(picked.join(', '))
+                                        dirty(true)
+                                      }}
+                                    >
+                                      Use selection
+                                    </button>
+                                  )}
                                 <small>
                                   {level === spec.level ? picked.length : 0} highlighted · Ctrl toggles,
                                   Shift adds
