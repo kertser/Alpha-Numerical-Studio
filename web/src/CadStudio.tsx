@@ -83,7 +83,7 @@ import {
   type Appearance,
 } from './visibility'
 import { capture, frameKey, reapply, type Preferences } from './viewState'
-import { DomainTable, Identifier } from './Measurements'
+import { DomainTable, Identifier } from './MeasurementPanel'
 import { tuple, quantity } from './measurements'
 import { presentation, defaults, settings } from './numbers'
 import { DisplayControls } from './Display'
