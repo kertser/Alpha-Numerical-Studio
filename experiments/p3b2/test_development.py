@@ -213,3 +213,23 @@ def test_shortcut_is_additive(monkeypatch, tmp_path):
     with pytest.raises(FileExistsError):
         dev.install_shortcut()
     assert link.read_text() == original
+
+
+@pytest.mark.parametrize("decision,action", [(True, "save"), (False, "trash"), (None, "open")])
+def test_edited_draft_resolution(monkeypatch, decision, action):
+    pytest.importorskip("tkinter")
+    from tools import dev_manager as gui
+    app = gui.Manager.__new__(gui.Manager)
+    calls = []
+    app.open = lambda operation, row: calls.append((operation, row))
+    app.change = lambda operation, row, **kw: calls.append((operation, row))
+    app.label_project = lambda operation, row, intent: calls.append((operation, row))
+    monkeypatch.setattr(gui.messagebox, "askyesnocancel", lambda *a, **kw: decision)
+    row = dict(draft=True, active=False, revision=2, title="Edited", project="selected")
+    app.closed(row, "new")
+    assert calls == [(action, row)]
+    # Neither running jobs nor untouched blanks should receive a save/discard prompt.
+    app.resume = lambda result, intent: calls.append(("resume", result))
+    for variant in (dict(row, active=True), dict(row, revision=1)):
+        app.closed(variant, None)
+        assert calls[-1] == ("resume", variant)

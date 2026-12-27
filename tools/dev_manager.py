@@ -124,6 +124,10 @@ class Manager:
         message = str(exc)
         if isinstance(exc, subprocess.CalledProcessError):
             message = "Connection lost or workbench could not open. Check SSH and project ownership. Refresh before reconnecting."
+        elif isinstance(exc, FileNotFoundError):
+            message = f"Could not find {exc.filename}. Check the executable search path and selected checkout."
+        elif "ModuleNotFoundError" in message:
+            message = "The server Python environment is incomplete. Run setup-workbench.sh and check again."
         elif "active-job" in message:
             message = "This project has a running or unresolved job. Reconnect and inspect its status first."
         elif "project-title-exists" in message:
@@ -440,6 +444,10 @@ class Manager:
     def select_project(self):
         selection = self.tree.selection()
         self.current = next((row for row in self.rows if row["project"] in selection), None)
+        if self.current and not self.busy:
+            row = self.current
+            self.status.configure(text=f"{row['title']}    ·    r{row['revision']}    ·    {row['project']}",
+                                  foreground=MUTED)
         self.states()
 
     def request(self, action, row=None, **params):

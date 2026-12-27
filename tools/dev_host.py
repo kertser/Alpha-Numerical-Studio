@@ -196,7 +196,9 @@ def manage(request):
         elif op in ("copy", "export"):
             require(not row["active"], "active-job")
             with Service(path) as source:
-                selection(summary(path), request)
+                locked = selection(summary(path), request)
+                require(not locked["active"], "active-job")
+                require(locked["project"] == row["project"] and locked["revision"] == row["revision"], "stale")
                 if op == "export":
                     require(row["model"] == "Busbar tutorial", "tutorial-only")
                     with tempfile.TemporaryDirectory(dir=folder("projects")) as temp:
