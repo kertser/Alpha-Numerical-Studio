@@ -157,9 +157,17 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
   const [prior, compareJob] = useState<Job>()
   const [draftVersion, resetDraft] = useState(0)
   const [closing, askClose] = useState(false)
-  function closeProject() {
-    const managed = (window as Window & { studioCloseProject?: () => Promise<void> }).studioCloseProject
-    if (managed) void managed().catch(issue)
+  const managedProject = document.documentElement.dataset.manager === 'true'
+  const [pendingAction, requestAction] = useState<string>()
+  function returnToManager(action?: string) {
+    requestAction(action)
+    if (running || unapplied) askClose(true)
+    else closeProject(action)
+  }
+  function closeProject(action?: string) {
+    const managed = (window as Window & { studioCloseProject?: (action?: string) => Promise<void> })
+      .studioCloseProject
+    if (managed) void managed(action).catch(issue)
     else {
       window.close()
       window.setTimeout(() => issue('Close this workbench window to release the project.'), 500)
@@ -341,12 +349,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
     scene.topology === info.topology &&
     (scene.build === info.build || live)
   )
-  const assigning = !!(
-    scientific &&
-    reviewed &&
-    !asset &&
-    ['Materials', 'Physics', 'Mesh'].includes(scientific.area)
-  )
+  const assigning = reviewed && !asset
   const locked = busy || !!attempt || sending
   const interfaces = style.mode === 'Interfaces' || style.mode === 'Wire' || style.mode === 'Mesh'
   const { hidden, absent, opacity, body, invisibleCurves, invisiblePoints } = useMemo(
@@ -681,7 +684,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
     epoch.current++
     return s
   }
-  async function commit(change?: Change) {
+  async function commit(change?: Change, resume?: Context) {
     if (dirty && change?.op !== 'define' && change?.op !== 'assign' && !resolveDraft()) return
     if (locked) {
       issue('Finish or cancel construction before saving edits.')
@@ -766,8 +769,17 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
         )
       }
       const input =
-        change && ['assign', 'interface', 'define', 'remove-input', 'prepare', 'wizard'].includes(change.op)
-      if (change?.op === 'prepare') openScience({ area: scientific?.area || 'Physics' })
+        change &&
+        ['assign', 'interface', 'define', 'remove-input', 'prepare', 'wizard', 'configure-solver'].includes(
+          change.op,
+        )
+      if (change?.op === 'prepare') {
+        if (resume) {
+          set(level, picked)
+          openScience(resume)
+          activate('inspect')
+        } else openScience({ area: scientific?.area || 'Physics' })
+      }
       if (change?.op === 'remove-input') openScience({ area: scientific?.area || 'Physics' })
       if (auto && !input && updated && !attempt && change?.op !== 'component') {
         const feature = updated.nodes.find((n) => n.node === (next || focus))
@@ -1411,6 +1423,59 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
     },
   }))
   const actions: Action[] = [
+    ...(managedProject
+      ? Object.entries({
+          new: 'New project',
+          open: 'Open project',
+          save: 'Save project',
+          saveAs: 'Save as…',
+          rename: 'Rename project',
+          projects: 'Manage projects',
+        }).map(([key, title]) => ({
+          id: 'project-' + key,
+          title,
+          group: 'Project',
+          Icon: FolderOpen,
+          off: locked,
+          hint: 'Return to Project Manager',
+          run: () => returnToManager(key),
+        }))
+      : []),
+    ...['Composition', 'History', 'Bodies'].map((id, i) => ({
+      id: 'tree-' + id,
+      title: ['Feature tree', 'Build sequence', 'Bodies'][i],
+      group: 'View',
+      Icon: Box,
+      run: () => {
+        switchTree(i === 1 ? 'History' : 'Composition')
+        showBodies(i === 2)
+        searchTree('')
+        set(level)
+        activate('tree')
+      },
+    })),
+    ...(!reviewed &&
+    live &&
+    scene?.final &&
+    scene.dimension === 3 &&
+    !info?.ready &&
+    picked.length &&
+    level !== 'object'
+      ? [
+          {
+            id: 'use-final',
+            title: level === 'domain' ? 'Use final geometry & assign material' : 'Review final geometry',
+            group: 'Model',
+            Icon: Layers,
+            off: locked,
+            run: () =>
+              commit(
+                { op: 'prepare', build: scene.build },
+                level === 'domain' ? { area: 'Materials', input: 'material' } : { area: 'Physics' },
+              ),
+          },
+        ]
+      : []),
     {
       id: 'remove-science',
       title: 'Remove ' + subject.label,
@@ -1426,10 +1491,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
       Icon: X,
       off: locked,
       hint: running ? 'Jobs continue independently' : 'Return to the launcher',
-      run: () => {
-        if (running || unapplied) askClose(true)
-        else closeProject()
-      },
+      run: () => returnToManager(),
     },
     {
       id: 'properties',
@@ -2053,68 +2115,96 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
         }
       },
     })
-  const menuActions = [...actions, ...creation, ...(!container ? destinationsMenu : [])].filter((a) => {
-    if (a.id === 'stop' && !running) return false
-    if (popup?.context && subject.kind === 'params') return a.id === 'params' || a.id === 'paramfile'
-    if (popup?.context && area) {
-      if (a.id === 'remove-science')
-        return !!info?.rows?.some((r) => r.node === subject.node && r.removable)
-      if (['expand', 'collapse', 'edit'].includes(a.id)) return true
-      if (area === 'Definitions' && a.id === 'params') return true
-      if (a.group !== area) return false
-      if (family && !subject.kind.startsWith('physics.')) return false
-      if (family) return a.id.startsWith('input-' + family + '.') || a.id === 'add-mp.jh'
-      return true
-    }
-    if (a.id === 'remove-science') return false
-    if (popup?.group === 'Create') return a.id.startsWith('geom.') || a.group === 'Choose destination'
-    if (a.group === 'Choose destination') return !!popup?.search || popup?.group === 'Geometry'
-    if (chosen.length > 1 && a.group === 'Sequence')
-      return a.id === 'delete' && chosen.includes(subject.node)
-    if (popup?.context && a.id === 'undo') return false
-    if (subject.kind === 'params' && ['rename', 'uses'].includes(a.id)) return false
-    if (popup?.context && !subject.component && ['selected', 'all', 'show'].includes(a.id)) return false
-    if (a.id === 'cancel' && !attempt) return false
-    if (popup?.viewport)
-      return [
-        'reveal',
-        'zoom-picked',
-        'only-pick',
-        'hide-pick',
-        'selection',
-        'fit',
-        'edges',
-        'show',
-        'measure',
-      ].includes(a.id)
-    if (popup?.search) return true
-    if (popup?.context && subject.kind === 'root')
-      return ['component', 'wizard', 'properties', 'saved', 'history', 'expand', 'collapse'].includes(a.id)
-    if (popup?.context)
-      return (
-        ['Edit', 'Sequence', 'Model'].includes(a.group) ||
-        [
-          'expand',
-          'collapse',
-          'original',
-          'hide',
-          'isolate',
+  const menuActions = [...actions, ...creation, ...(!container ? destinationsMenu : [])]
+    .filter((a) => {
+      if (a.id === 'stop' && !running) return false
+      if (popup?.context && subject.kind === 'params') return a.id === 'params' || a.id === 'paramfile'
+      if (popup?.context && area) {
+        if (a.id === 'remove-science')
+          return !!info?.rows?.some((r) => r.node === subject.node && r.removable)
+        if (['expand', 'collapse', 'edit'].includes(a.id)) return true
+        if (area === 'Definitions' && a.id === 'params') return true
+        if (a.group !== area) return false
+        if (family && !subject.kind.startsWith('physics.')) return false
+        if (family) return a.id.startsWith('input-' + family + '.') || a.id === 'add-mp.jh'
+        return true
+      }
+      if (a.id === 'remove-science') return false
+      if (popup?.group === 'Create') return a.id.startsWith('geom.') || a.group === 'Choose destination'
+      if (a.group === 'Choose destination') return !!popup?.search || popup?.group === 'Geometry'
+      if (chosen.length > 1 && a.group === 'Sequence')
+        return a.id === 'delete' && chosen.includes(subject.node)
+      if (popup?.context && a.id === 'undo') return false
+      if (subject.kind === 'params' && ['rename', 'uses'].includes(a.id)) return false
+      if (popup?.context && !subject.component && ['selected', 'all', 'show'].includes(a.id)) return false
+      if (a.id === 'cancel' && !attempt) return false
+      if (popup?.viewport && picked.length && !role && !measuring) {
+        if (a.id === 'use-final') return true
+        if (assigning && info) {
+          if (a.id === 'input-local.size') return level in info.targets
+          if (level === 'domain') {
+            if (a.id === 'input-material') return true
+            if (['add-ht', 'add-ec'].includes(a.id)) return info.targets.domain.length === picked.length
+          }
+          if (
+            level === 'boundary' &&
+            picked.every((i) => info.exterior.includes(i)) &&
+            info.assignments.some((s) => s.level === 'boundary' && a.id === 'input-' + s.kind)
+          )
+            return true
+        }
+      }
+      if (a.id === 'use-final') return false
+      if (popup?.viewport)
+        return [
+          'reveal',
+          'zoom-picked',
+          'only-pick',
+          'hide-pick',
+          'selection',
+          'fit',
+          'edges',
           'show',
-          'selected',
-          'all',
-          'cancel',
-          'params',
-        ].includes(a.id) ||
-        (subject.kind === 'root' && a.id === 'component') ||
-        a.id.startsWith('geom.')
+          'measure',
+        ].includes(a.id)
+      if (popup?.search) return true
+      if (popup?.context && subject.kind === 'root')
+        return ['component', 'wizard', 'properties', 'saved', 'history', 'expand', 'collapse'].includes(
+          a.id,
+        )
+      if (popup?.context)
+        return (
+          ['Edit', 'Sequence', 'Model'].includes(a.group) ||
+          [
+            'expand',
+            'collapse',
+            'original',
+            'hide',
+            'isolate',
+            'show',
+            'selected',
+            'all',
+            'cancel',
+            'params',
+          ].includes(a.id) ||
+          (subject.kind === 'root' && a.id === 'component') ||
+          a.id.startsWith('geom.')
+        )
+      return (
+        a.group === popup?.group ||
+        (popup?.group === 'Geometry' && a.id.startsWith('geom.')) ||
+        (popup?.group === 'Edit' && a.group === 'Sequence') ||
+        (popup?.group === 'Project' && a.id === 'geom.import')
       )
-    return (
-      a.group === popup?.group ||
-      (popup?.group === 'Geometry' && a.id.startsWith('geom.')) ||
-      (popup?.group === 'Edit' && a.group === 'Sequence') ||
-      (popup?.group === 'Project' && a.id === 'geom.import')
-    )
-  })
+    })
+    .map((a) => {
+      if (!popup?.viewport) return a
+      if (a.id === 'input-material') return { ...a, title: 'Assign material…' }
+      if (a.id.startsWith('input-ht.')) return { ...a, group: 'Heat transfer · boundary' }
+      if (a.id.startsWith('input-ec.')) return { ...a, group: 'Electric currents · boundary' }
+      if (a.id === 'input-local.size') return { ...a, title: 'Local size…' }
+      return a
+    })
   function invoke(id: string) {
     const a = actions.find((v) => v.id === id)
     if (a && !a.off) a.run()
@@ -2156,33 +2246,8 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
     )
   }
   const tree = (
-    <div className="treeShell">
-      <div className="treeModes">
-        <select
-          aria-label="Geometry tree"
-          value={treeMode}
-          onChange={(e) => {
-            switchTree(e.target.value)
-            showBodies(false)
-            searchTree('')
-            set(level)
-          }}
-        >
-          <option value="Composition">Feature tree</option>
-          <option value="History">Build sequence</option>
-        </select>
-        <button
-          aria-pressed={bodies}
-          title="Inspect realized geometry"
-          onClick={() => {
-            showBodies(!bodies)
-            set(level)
-          }}
-        >
-          <Box />
-          Bodies
-        </button>
-      </div>
+    <div className="treeShell" data-mode={bodies ? 'Bodies' : treeMode}>
+      {(!logical || bodies) && <button onClick={() => invoke('tree-Composition')}>← Feature tree</button>}
       {bodies ? (
         <div className="cadTree">
           {!scene || !live ? (
@@ -2622,9 +2687,15 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
                                         }),
                                       )
                                     } catch (e) {
-                                      if (controller.signal.aborted) issue('CAD upload cancelled. No feature was changed.')
-                                      else if (e instanceof TypeError || (e instanceof DOMException && e.name === 'TimeoutError'))
-                                        issue('CAD transfer interrupted. Reconnect and select the source again.')
+                                      if (controller.signal.aborted)
+                                        issue('CAD upload cancelled. No feature was changed.')
+                                      else if (
+                                        e instanceof TypeError ||
+                                        (e instanceof DOMException && e.name === 'TimeoutError')
+                                      )
+                                        issue(
+                                          'CAD transfer interrupted. Reconnect and select the source again.',
+                                        )
                                       else issue(e)
                                     } finally {
                                       uploadController.current = null
@@ -2636,7 +2707,8 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
                                 />
                                 <small>
                                   STEP, IGES or BREP · {client.prefs.cadFile >> 20} MiB per file ·{' '}
-                                  {client.prefs.cadBudget >> 20} MiB or {client.prefs.cadFiles} files per project
+                                  {client.prefs.cadBudget >> 20} MiB or {client.prefs.cadFiles} files per
+                                  project
                                 </small>
                                 {value && <Identifier label="Source asset" text={String(value)} />}
                                 {!kind && node.kind === 'geom.import' && value === p.value && (
@@ -3464,13 +3536,21 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
     <div className="studio cad">
       <div className="top">
         <Brand />
-        <div className="file">
-          {snap.nodes[0].label}{' '}
+        <button
+          className="file"
+          title="Project actions"
+          aria-haspopup="menu"
+          onClick={(e) => {
+            const r = e.currentTarget.getBoundingClientRect()
+            menu({ group: 'Project', title: 'Project', x: r.left, y: r.bottom + 6 })
+          }}
+        >
+          {document.documentElement.dataset.projectTitle || snap.nodes[0].label}{' '}
           <span>
             r{base} saved
             {dirty || rows || Object.values(drafts).some((d) => Object.keys(d).length) ? ' · draft' : ''}
           </span>
-        </div>
+        </button>
         <nav className="mainCommands">
           {[
             'Project',
@@ -3502,7 +3582,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
         </button>
         <select aria-label="Show panel" value="" onChange={(e) => activate(e.target.value as Panel)}>
           <option disabled value="">
-            Workspace
+            Panels
           </option>
           {Object.entries(names).map(([k, v]) => (
             <option key={k} value={k}>
@@ -3579,7 +3659,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
           {running && <p>The active attempt continues. Reopen this project to check its status.</p>}
           <div className="row">
             <button onClick={() => askClose(false)}>Keep editing</button>
-            <button className="danger" onClick={closeProject}>
+            <button className="danger" onClick={() => closeProject(pendingAction)}>
               Close and return to launcher
             </button>
           </div>
@@ -3816,7 +3896,9 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
           {transfer !== undefined ? 'uploading CAD · ' + transfer + '%' : busy ? 'saving…' : 'saved'}
         </span>
         {transfer !== undefined && transfer < 100 && (
-          <button type="button" onClick={() => uploadController.current?.abort()}>Cancel upload</button>
+          <button type="button" onClick={() => uploadController.current?.abort()}>
+            Cancel upload
+          </button>
         )}
         {task && <ActivityStrip task={task} detail={() => activate('messages')} />}
         {running && (

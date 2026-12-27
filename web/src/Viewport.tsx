@@ -286,6 +286,7 @@ export function Viewport(props: Props) {
     latest = useRef(props),
     manifest = useRef<Manifest | undefined>(undefined)
   latest.current = props
+  const menuPick = useRef<{ x: number; y: number; epoch: number } | null>(null)
   const drag = useRef<{
     x: number
     y: number
@@ -321,8 +322,12 @@ export function Viewport(props: Props) {
           ) {
             if (token !== undefined) {
               if (p.cad && token === hover.current) setHint(p.cad.hint(ids, intent))
-            } else if (document.activeElement === canvas.current)
+            } else if (document.activeElement === canvas.current) {
               p.cad ? p.cad.pick(ids, intent, box, window) : p.onPick(a, ids, intent, true)
+              const at = menuPick.current
+              menuPick.current = null
+              if (at && at.epoch === epoch) p.cad?.menu(at.x, at.y)
+            }
           }
         },
         onFrame: (f, m) => {
@@ -805,6 +810,7 @@ export function Viewport(props: Props) {
             e.currentTarget.setPointerCapture(e.pointerId)
             warn('')
             view.current?.measure()
+            menuPick.current = null
             drag.current = {
               pixels: frame?.pixels.join(),
               x: e.clientX,
@@ -858,10 +864,16 @@ export function Viewport(props: Props) {
           onPointerUp={(e) => {
             const d = drag.current
             resetDrag()
-            if (d && !d.moved && e.button === 2 && Math.hypot(e.clientX - d.x, e.clientY - d.y) < 4)
-              props.cad?.menu(e.clientX, e.clientY)
+            const context =
+              d &&
+              !d.moved &&
+              e.button === 2 &&
+              Math.hypot(e.clientX - d.x, e.clientY - d.y) < 4 &&
+              props.cad
+            if (context && (!pickable || count || context.operand))
+              return context.menu(e.clientX, e.clientY)
             if (d && !d.moved && Math.hypot(e.clientX - d.x, e.clientY - d.y) >= 4) return
-            if (!pickable || !d || e.button !== 0 || (d.moved && !d.box)) return
+            if (!pickable || !d || (!context && e.button !== 0) || (d.moved && !d.box)) return
             // A resized canvas may still display the previous projection until the worker catches up.
             view.current?.measure()
             if (d.pixels !== view.current?.lastSize || frame?.pixels.join() !== d.pixels) {
@@ -870,6 +882,10 @@ export function Viewport(props: Props) {
             }
             const b = e.currentTarget.getBoundingClientRect(),
               end = fraction(e.clientX, e.clientY, b)
+            if (context) {
+              e.currentTarget.focus()
+              menuPick.current = { x: e.clientX, y: e.clientY, epoch: d.epoch }
+            }
             const query = d.moved ? { box: [...fraction(d.x, d.y, b), ...end] } : { point: end }
             send({
               epoch: d.epoch,

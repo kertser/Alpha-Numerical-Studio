@@ -21,9 +21,7 @@ export function Identifier({ label, text }: { label: string; text: string }) {
   const { copy, status } = useCopy()
   return (
     <details className="sourceId">
-      <summary>
-        {label} · {text.slice(0, 8)}…
-      </summary>
+      <summary>{label} · advanced</summary>
       <code>{text}</code> <button onClick={() => copy(text)}>Copy</button>
       {status}
     </details>
