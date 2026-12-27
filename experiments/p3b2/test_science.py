@@ -336,3 +336,14 @@ def test_published_functions_have_real_model_time_evaluation(author):
     for text in ["exp(1[m])", "sin(1[s])", "f(1)", "sqrt(-1)", "tanh(" * 32 + "1" + ")" * 32]:
         with pytest.raises(Error):
             definitions.scalar(text, ({}, {}))
+
+
+def test_pending_physics(author):
+    a = author
+    assert any(i["kind"] == "ht" for i in a.science()["interfaces"])
+    a.interface("ht")
+    assert not a.science()["ready"]
+    assert not any(i["kind"] == "ht" for i in a.science()["interfaces"])
+    a.insert("block", w="1[m]", d="1[m]", h="1[m]")
+    a.prepare()
+    assert any(item["kind"] == "ht.temperature" for item in a.science()["assignments"])

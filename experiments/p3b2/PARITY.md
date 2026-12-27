@@ -69,3 +69,10 @@ evidence. No solver qualification level was raised by enabling an editor.
    documents and agent proposals on the existing roadmap. They depend on
    scoped grants, project ownership and reconnect semantics, revision-pinned
    evidence and manual review. No orchestration or P3C changes are included.
+
+## Owner corrections after 12ce8f9
+
+- Empty-path discovery and provisioning use a transport-only root. Normal checkout validation and strict SSH remain. Manager entries use native text commands and a shared context menu. Batch operations keep one confirmation and report inline with expandable failures.
+- Run the unsigned review Manager EXE on Windows x64. Launch Studio Manager (Review) in Start, add a connection and choose Find server. Use Windows OpenSSH with a trusted key and authorized agent. Confirm the candidate, then allow private client and server preparation. Network access and repository read access are required. Update, repair and rollback manage checkouts. Uninstall the bootstrap from Apps. Profiles, managed checkouts, projects and results remain. No release or trust enrollment. Physical Windows execution and layout checks remain open.
+- Builders run `python packaging/build_manager.py OUT` with NSIS on Linux. The Linux archive uses existing Python/Tk, Git and Node. Extract to a permanent folder and run install-manager.sh. This reuses the development desktop entry and refuses to overwrite it.
+- Both adapters now use Workbench, MainMenus and Dock. Legacy properties, tree operations and supported graphics tools retain their own implementations. No conversion on open. Materials has one library command. Choose Physics before geometry to create a pending interface in a 3D component. Only a reviewed final build supplies native selections. No new solver qualification.

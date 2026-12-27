@@ -1,5 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
 import {
+  FilePlus,
+  Save,
+  SaveAll,
+  FilePen,
+  Folders,
   Flame,
   ThermometerSnowflake,
   Shield,
@@ -206,7 +211,16 @@ export const projectCommands = (off: boolean, select: (command: string) => void)
         id: 'project-' + key,
         title,
         group: 'Project',
-        Icon: Boxes,
+        Icon: (
+          {
+            new: FilePlus,
+            open: FolderOpen,
+            save: Save,
+            saveAs: SaveAll,
+            rename: FilePen,
+            projects: Folders,
+          } as Record<string, typeof Boxes>
+        )[key],
         off,
         run: () => select(key),
       }))
@@ -368,7 +382,7 @@ export function CommandMenu({
             e.stopPropagation()
             close()
           }
-          if (e.key === 'Enter' || (popup.summary && e.key === ' ')) {
+          if (e.key === 'Enter' || (!popup.search && !split && e.key === ' ')) {
             e.preventDefault()
             invoke(list[selected])
           }
@@ -380,26 +394,28 @@ export function CommandMenu({
           }
         }}
       >
-        <header>
-          <Search />
-          {popup.summary ? (
-            <small>{popup.summary}</small>
-          ) : (
-            <input
-              role="combobox"
-              aria-label={popup.title}
-              aria-expanded
-              aria-controls="commandList"
-              aria-activedescendant={'action-' + selected}
-              placeholder={'Search · ' + popup.title}
-              value={text}
-              onChange={(e) => {
-                filter(e.target.value)
-                move(0)
-              }}
-            />
-          )}
-        </header>
+        {(popup.summary || popup.search || split) && (
+          <header>
+            <Search />
+            {popup.summary ? (
+              <small>{popup.summary}</small>
+            ) : (
+              <input
+                role="combobox"
+                aria-label={popup.title}
+                aria-expanded
+                aria-controls="commandList"
+                aria-activedescendant={'action-' + selected}
+                placeholder={'Search · ' + popup.title}
+                value={text}
+                onChange={(e) => {
+                  filter(e.target.value)
+                  move(0)
+                }}
+              />
+            )}
+          </header>
+        )}
         <div id="commandList" role="listbox">
           {columns.map((groups, i) => (
             <div key={i}>

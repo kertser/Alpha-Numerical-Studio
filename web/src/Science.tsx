@@ -520,8 +520,8 @@ export function Science({
           <>
             <h3>Stationary solid model</h3>
             <p>
-              Start with one Cartesian 3D component. Build its geometry and review the domain and face
-              inventory before creating physical interfaces.
+              Choose Physics now, or use this guided setup after building one 3D component. Review
+              domains and faces before making assignments.
             </p>
             <label className="cadField">
               Physics

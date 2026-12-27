@@ -1,16 +1,10 @@
-import {
-  MainMenus,
-  projectCommands,
-  identityAction,
-  CommandMenu,
-  type Action,
-  type Popup,
-} from './CadCommands'
+import { Workbench } from './Workbench'
+import { symbol, projectCommands, identityAction, CommandMenu, type Action, type Popup } from './CadCommands'
 import { DisplayControls, DisplayContext } from './Display'
 import { settings, presentation } from './numbers'
 import { useMemo, useState, useEffect, useRef, useCallback } from 'react'
 import {
-  Search,
+  History as HistoryIcon,
   PanelsTopLeft,
   ChevronDown,
   Save,
@@ -62,17 +56,6 @@ import {
   labels,
   show,
 } from './layout'
-
-export function Brand() {
-  return (
-    <div className="brand">
-      <img width="35" height="35" src="/identity/studio.svg" alt="Alpha-Numerical Studio" />
-      <span>
-        Alpha-Numerical <b>Studio</b>
-      </span>
-    </div>
-  )
-}
 
 type Saved = {
   node: string
@@ -665,7 +648,7 @@ export function Studio({ client, snap: initialSnap }: { client: Client; snap: Sn
       id: 'close-project',
       title: 'Close project',
       group: 'Project',
-      Icon: FolderOpen,
+      Icon: X,
       off: !!busy,
       run: () => manager(),
     },
@@ -673,7 +656,7 @@ export function Studio({ client, snap: initialSnap }: { client: Client; snap: Sn
       id: 'history',
       title: 'Saved revisions',
       group: 'Project',
-      Icon: FolderOpen,
+      Icon: HistoryIcon,
       run: () => activate('history'),
     },
     {
@@ -693,12 +676,12 @@ export function Studio({ client, snap: initialSnap }: { client: Client; snap: Sn
       run: c.action,
     })),
     ...nodes
-      .filter((n) => section(n.kind) !== 'Project')
+      .filter((n) => section(n.kind) !== 'Project' && !/^(ec|ht|mp)\./.test(n.kind))
       .map((n) => ({
         id: n.node,
         title: n.label,
         group: section(n.kind),
-        Icon: Hexagon,
+        Icon: symbol(n.kind),
         run: () => choose(n),
       })),
   ]
@@ -706,30 +689,113 @@ export function Studio({ client, snap: initialSnap }: { client: Client; snap: Sn
     menu?.group === 'Identity' ? identityAction(a) : a.group === menu?.group,
   )
   const workbench = (
-    <div className="studio">
-      <div className="top">
-        <Brand />
-        <MainMenus
-          popup={menu}
-          menu={openMenu}
-          title={document.documentElement.dataset.projectTitle || 'Busbar tutorial'}
-          status={'r' + base + ' saved' + (drafts.length ? ' · draft' : '')}
-        />
-
-        <button className="discover" onClick={() => popup('commands')}>
-          <Search />
-          <span>Find command or node</span>
-          <kbd>Ctrl K</kbd>
-        </button>
-        <button onClick={() => popup('workspace')}>
-          <PanelsTopLeft />
-          <span>{book.current}</span>
-          <ChevronDown />
-        </button>
-        <button title="Offline help (F1)" onClick={reference}>
-          <BookOpen />
-        </button>
-      </div>
+    <Workbench
+      popup={menu}
+      menu={openMenu}
+      title={document.documentElement.dataset.projectTitle || 'Busbar tutorial'}
+      status={'r' + base + ' saved' + (drafts.length ? ' · draft' : '')}
+      find={() => popup('commands')}
+      workspace={
+        <>
+          {' '}
+          <button onClick={() => popup('workspace')}>
+            <PanelsTopLeft />
+            <span>{book.current}</span>
+            <ChevronDown />
+          </button>
+          <button title="Offline help (F1)" onClick={reference}>
+            <BookOpen />
+          </button>
+        </>
+      }
+      tools={
+        <>
+          <button onClick={save} title="Save a model-only .esm copy (Ctrl S)" disabled={!!lock}>
+            <Save />
+            Save copy
+          </button>
+          <button title="Undo last committed revision" disabled={!!lock || base === 1} onClick={undo}>
+            <Undo2 />
+            Undo
+          </button>
+          <button title="Refresh project" disabled={!!busy} onClick={() => sync(true)}>
+            <RefreshCcw />
+          </button>
+          <i />
+          <button onClick={() => choose(find('params'))}>
+            <SlidersHorizontal />
+            Parameters
+          </button>
+          <button
+            onClick={() => {
+              cad()
+              choose(find('ec.pot'))
+            }}
+          >
+            <Target />
+            Contacts
+          </button>
+          <button
+            onClick={() => {
+              cad()
+              activate('view')
+            }}
+          >
+            <Box />
+            Geometry
+          </button>
+          <i />
+          <button title={reason} disabled={!!reason} onClick={() => launch('mesh')}>
+            <Hexagon />
+            Build mesh
+          </button>
+          {running ? (
+            <button
+              className="stop"
+              disabled={!!busy || !!offline || active?.stop_requested}
+              onClick={stop}
+            >
+              <Square />
+              {active?.stop_requested ? 'Stop requested' : 'Stop job'}
+            </button>
+          ) : (
+            <button className="primary" disabled={!!reason} title={reason} onClick={() => launch('solve')}>
+              <Play />
+              Solve
+            </button>
+          )}
+          <span className="spacer" />
+          <button onClick={() => popup('workspace')}>
+            <PanelsTopLeft />
+            Panels
+          </button>
+        </>
+      }
+      state=""
+      statusBar={
+        <>
+          {' '}
+          <span className={offline ? 'bad' : 'connected'}>
+            <i />
+            {offline ? 'Disconnected' : client.prefs.forwarded ? 'Remote · SSH' : 'Local session'}
+          </span>
+          <button onClick={() => activate('history')}>r{base} · saved</button>
+          <button onClick={() => activate('messages')}>
+            {drafts.length} drafts · {snap.diagnostics.length} diagnostics
+          </button>
+          <span className="spacer" />
+          {geo && (
+            <span>
+              {geo.domains} domains · {geo.boundaries} boundaries
+            </span>
+          )}
+          <button onClick={() => activate('jobs')}>
+            <Activity />
+            {running ? running.op + ' · ' + running.status : 'Studies · ' + remote.length}
+          </button>
+        </>
+      }
+    >
       {menu && (
         <CommandMenu
           key={menu.group}
@@ -738,63 +804,7 @@ export function Studio({ client, snap: initialSnap }: { client: Client; snap: Sn
           close={() => openMenu(undefined)}
         />
       )}
-      <div className="menu">
-        <button onClick={save} title="Save a model-only .esm copy (Ctrl S)" disabled={!!lock}>
-          <Save />
-          Save copy
-        </button>
-        <button title="Undo last committed revision" disabled={!!lock || base === 1} onClick={undo}>
-          <Undo2 />
-          Undo
-        </button>
-        <button title="Refresh project" disabled={!!busy} onClick={() => sync(true)}>
-          <RefreshCcw />
-        </button>
-        <i />
-        <button onClick={() => choose(find('params'))}>
-          <SlidersHorizontal />
-          Parameters
-        </button>
-        <button
-          onClick={() => {
-            cad()
-            choose(find('ec.pot'))
-          }}
-        >
-          <Target />
-          Contacts
-        </button>
-        <button
-          onClick={() => {
-            cad()
-            activate('view')
-          }}
-        >
-          <Box />
-          Geometry
-        </button>
-        <i />
-        <button title={reason} disabled={!!reason} onClick={() => launch('mesh')}>
-          <Hexagon />
-          Build mesh
-        </button>
-        {running ? (
-          <button className="stop" disabled={!!busy || !!offline || active?.stop_requested} onClick={stop}>
-            <Square />
-            {active?.stop_requested ? 'Stop requested' : 'Stop job'}
-          </button>
-        ) : (
-          <button className="primary" disabled={!!reason} title={reason} onClick={() => launch('solve')}>
-            <Play />
-            Solve
-          </button>
-        )}
-        <span className="spacer" />
-        <button onClick={() => popup('workspace')}>
-          <PanelsTopLeft />
-          Panels
-        </button>
-      </div>
+
       {info && (
         <div className="banner" role="status">
           {info}
@@ -1001,26 +1011,7 @@ export function Studio({ client, snap: initialSnap }: { client: Client; snap: Sn
           ),
         }}
       />
-      <footer>
-        <span className={offline ? 'bad' : 'connected'}>
-          <i />
-          {offline ? 'Disconnected' : client.prefs.forwarded ? 'Remote · SSH' : 'Local session'}
-        </span>
-        <button onClick={() => activate('history')}>r{base} · saved</button>
-        <button onClick={() => activate('messages')}>
-          {drafts.length} drafts · {snap.diagnostics.length} diagnostics
-        </button>
-        <span className="spacer" />
-        {geo && (
-          <span>
-            {geo.domains} domains · {geo.boundaries} boundaries
-          </span>
-        )}
-        <button onClick={() => activate('jobs')}>
-          <Activity />
-          {running ? running.op + ' · ' + running.status : 'Studies · ' + remote.length}
-        </button>
-      </footer>
+
       <dialog ref={dialog} onCancel={() => open('')} onClose={() => open('')}>
         <div className="dialog-title">
           <b>
@@ -1138,7 +1129,7 @@ export function Studio({ client, snap: initialSnap }: { client: Client; snap: Sn
           </>
         )}
       </dialog>
-    </div>
+    </Workbench>
   )
   return <DisplayContext value={format}>{workbench}</DisplayContext>
 }

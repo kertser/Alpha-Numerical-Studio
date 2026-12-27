@@ -281,6 +281,12 @@ def apply(state, model, change, lookup):
         return model.component.child("materials")
     if change.op == "prepare":
         return prepare(state, model, lookup(change.build))
+    if change.op == "interface":
+        if not model.components() and change.kind in INTERFACES:
+            builder.add_component(model, "3D")
+        require(len(model.components()) == 1 and model.component.get("sdim") == "3D",
+                "single-3d-component-required")
+        return add_interface(model, change.kind)
     scope = current(state, model)
     ref = getattr(change, "node", None)
     node = domain.resolve(model, state["ids"], ref) if ref else None
@@ -294,8 +300,6 @@ def apply(state, model, change, lookup):
         cfg.props.update(lin=change.linear, iter=change.method, tol=str(change.tolerance),
                          maxit=change.iterations, nl_tol=str(change.nonlinear), nl_maxit=change.limit)
         return cfg
-    if change.op == "interface":
-        return add_interface(model, change.kind)
     if change.op == "define":
         return definitions.define(model, node, change)
     if change.op == "remove-input":
@@ -484,6 +488,19 @@ def inspect(state, model, db):
                 physics=list(physics_catalogue()),
                 version=VERSION, ready=False, runs=runs, diagnostics=[], mesh=None, mesh_issue=None,
                 capabilities=decode(files("studio.engineering").joinpath("ledger.json").read_bytes()))
+    comp = model.component if model.components() else None
+    interfaces = [n.kind[8:] for n in builder.physics_nodes(model)] if comp else []
+    create = [dict(kind=k, title=node_type("physics."+k).title) for k in INTERFACES if k not in interfaces]
+    if len(interfaces) == 2 and not comp.child("multiphysics"):
+        create.append(dict(kind="mp.jh", title="Joule heating"))
+    if comp and not model.studies():
+        create.append(dict(kind="stationary", title="Stationary study"))
+    if not comp:
+        for option in create:
+            option["title"] += " · new 3D component"
+    elif len(model.components()) != 1 or comp.get("sdim") != "3D":
+        create = []
+    view.update(interfaces=create, rows=[], assignments=[])
     try:
         scope = current(state, model)
     except Error as exc:
@@ -503,13 +520,6 @@ def inspect(state, model, db):
         _, view["solver"] = jobs.binding()
     except Error:
         view["solver"] = None
-    comp = model.component
-    interfaces = [n.kind[8:] for n in builder.physics_nodes(model)]
-    create = [dict(kind=k, title=node_type("physics."+k).title) for k in INTERFACES if k not in interfaces]
-    if len(interfaces) == 2 and not comp.child("multiphysics"):
-        create.append(dict(kind="mp.jh", title="Joule heating"))
-    if not model.studies():
-        create.append(dict(kind="stationary", title="Stationary study"))
     specs = [descriptor(k) for k in PROPS if k.split(".")[0] in (*interfaces, "mesh", "local", "material")]
     facts = evaluate(model)
     exterior = [e["number"] for e in scope["entities"]["boundary"] if len(e["up"]) == 1]

@@ -1,4 +1,4 @@
-import { MainMenus, projectCommands, identityAction } from './CadCommands'
+import { projectCommands, identityAction } from './CadCommands'
 import { useMemo, useEffect, useRef, useState } from 'react'
 import {
   Thermometer,
@@ -53,7 +53,7 @@ import { download, type Client } from './api'
 import { uploadCad } from './cadUpload'
 import { Science, AssetView, areaOf, type Context, type Info, type Job } from './Science'
 import type { Layer } from './scene'
-import { Brand } from './Studio'
+import { Workbench } from './Workbench'
 import { Dock } from './Dock'
 import { initialStyle, Viewport } from './Viewport'
 import { editLayout, labels, restore, show, travel, type Layout, type Panel, type Journal } from './layout'
@@ -1207,8 +1207,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
     <div className="pad">
       <h3>New model</h3>
       <p>
-        Choose a Cartesian component. For heat transfer or Joule heating, start in 3D, build one solid
-        component and open Project → Model Wizard.
+        Start with Physics to create a 3D model, or choose a Cartesian component and draw its geometry.
       </p>
       <div className="row dimensionChoices">
         {(['2D', '3D'] as const).map((d) => (
@@ -1474,15 +1473,14 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
           },
         ]
       : []),
-    ...(['material-add', 'material-library'] as const).map((id) => ({
-      id,
-      title: id === 'material-add' ? 'Add material' : 'Material library & import',
+    {
+      id: 'material-library',
+      title: 'Material library',
       group: 'Materials',
       Icon: symbol('material'),
       off: locked,
-      run: () =>
-        route({ area: 'Materials', input: 'material', openLibrary: true, custom: id === 'material-add' }),
-    })),
+      run: () => route({ area: 'Materials', input: 'material', openLibrary: true }),
+    },
     ...(inputRow && ['material', 'local.size'].includes(inputRow.kind)
       ? [
           {
@@ -1579,7 +1577,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
       group: 'Project',
       Icon: SquareFunction,
       off: locked || snap.nodes.some((n) => n.kind.startsWith('physics.') || n.kind === 'study'),
-      hint: 'Create interfaces after building a 3D component',
+      hint: 'Guided setup for a built 3D component. Physics can also be added directly.',
       run: () => route({ area: 'Model Wizard' }),
     },
     ...inputs,
@@ -2276,7 +2274,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
     .filter((a) => {
       if (popup?.group === 'Identity') return identityAction(a)
       if (popup?.context && subject.kind === 'materials')
-        return ['material-add', 'material-library', 'input-material', 'library'].includes(a.id)
+        return ['material-library', 'input-material', 'library'].includes(a.id)
       if (popup?.context && inputRow && ['material', 'local.size'].includes(inputRow.kind))
         return ['edit', 'retarget-input', 'copy-input', 'toggle-size', 'remove-science', 'undo'].includes(
           a.id,
@@ -3708,82 +3706,124 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
     </div>
   )
   return (
-    <div className="studio cad">
-      <div className="top">
-        <Brand />
-        <MainMenus
-          popup={popup}
-          menu={menu}
-          title={document.documentElement.dataset.projectTitle || snap.nodes[0].label}
-          status={'r' + base + ' saved' + (unapplied ? ' · draft' : '')}
-        />
-        <button className="discover" onClick={find}>
-          <Search />
-          Commands <kbd>Ctrl K</kbd>
-        </button>
-      </div>
-      <div className="menu">
-        <ActionButton action={actions.find((a) => a.id === 'undo')!} />
-        <button
-          className="createFeature"
-          disabled={locked || !geometries.length}
-          aria-haspopup="dialog"
-          title={
-            container
-              ? 'Add to ' + label(container.component!) + ' / ' + container.label
-              : 'Choose a component and geometry'
-          }
-          onClick={(e) => {
-            const r = e.currentTarget.getBoundingClientRect()
-            menu({
-              title: container
-                ? label(container.component!) + ' / ' + container.label
-                : 'Choose destination',
-              group: 'Create',
-              x: r.left,
-              y: r.bottom + 4,
-            })
-          }}
-        >
-          <Plus />
-          Create feature
-          <ChevronDown />
-        </button>
-        {['component', 'params', 'geometry', 'selected', attempt ? 'cancel' : 'all'].map((id) => (
-          <ActionButton key={id} action={actions.find((a) => a.id === id)!} />
-        ))}
-        {['generate', 'solve', ...(running ? ['stop'] : [])].map((id) => (
-          <ActionButton key={id} action={actions.find((a) => a.id === id)!} />
-        ))}
-        {spatialTargets.length > 1 && (
+    <Workbench
+      popup={popup}
+      menu={menu}
+      title={document.documentElement.dataset.projectTitle || snap.nodes[0].label}
+      status={'r' + base + ' saved' + (unapplied ? ' · draft' : '')}
+      find={find}
+      tools={
+        <>
+          <ActionButton action={actions.find((a) => a.id === 'undo')!} />
           <button
-            title="Build two or three Cartesian 3D sequences. Switch the active component in Views."
-            disabled={locked || spatialTargets.length > 3}
-            onClick={() =>
-              build(
-                (spatialTargets.find((n) => n.component === geom?.component) || spatialTargets[0]).node,
-                base,
-                false,
-                snap,
-                true,
-              )
+            className="createFeature"
+            disabled={locked || !geometries.length}
+            aria-haspopup="dialog"
+            title={
+              container
+                ? 'Add to ' + label(container.component!) + ' / ' + container.label
+                : 'Choose a component and geometry'
             }
+            onClick={(e) => {
+              const r = e.currentTarget.getBoundingClientRect()
+              menu({
+                title: container
+                  ? label(container.component!) + ' / ' + container.label
+                  : 'Choose destination',
+                group: 'Create',
+                x: r.left,
+                y: r.bottom + 4,
+              })
+            }}
           >
-            <Boxes />
-            Build together
+            <Plus />
+            Create feature
+            <ChevronDown />
           </button>
-        )}
-        <select
-          aria-label="Build mode"
-          value={auto ? 'auto' : 'manual'}
-          onChange={(e) => automatic(e.target.value === 'auto')}
-        >
-          <option value="manual">Manual build</option>
-          <option value="auto">Build after apply</option>
-        </select>
-        <span className="spacer" />
-        <ActionButton action={actions.find((a) => a.id === 'selection')!} />
-      </div>
+          {['component', 'params', 'geometry', 'selected', attempt ? 'cancel' : 'all'].map((id) => (
+            <ActionButton key={id} action={actions.find((a) => a.id === id)!} />
+          ))}
+          {['generate', 'solve', ...(running ? ['stop'] : [])].map((id) => (
+            <ActionButton key={id} action={actions.find((a) => a.id === id)!} />
+          ))}
+          {spatialTargets.length > 1 && (
+            <button
+              title="Build two or three Cartesian 3D sequences. Switch the active component in Views."
+              disabled={locked || spatialTargets.length > 3}
+              onClick={() =>
+                build(
+                  (spatialTargets.find((n) => n.component === geom?.component) || spatialTargets[0]).node,
+                  base,
+                  false,
+                  snap,
+                  true,
+                )
+              }
+            >
+              <Boxes />
+              Build together
+            </button>
+          )}
+          <select
+            aria-label="Build mode"
+            value={auto ? 'auto' : 'manual'}
+            onChange={(e) => automatic(e.target.value === 'auto')}
+          >
+            <option value="manual">Manual build</option>
+            <option value="auto">Build after apply</option>
+          </select>
+          <span className="spacer" />
+          <ActionButton action={actions.find((a) => a.id === 'selection')!} />
+        </>
+      }
+      state={attempt ? 'building' : scene && !live && !sameGeometry && !asset ? 'outdated' : ''}
+      statusBar={
+        <>
+          {' '}
+          <span className="connected">
+            {client.prefs.forwarded ? 'Remote · SSH' : 'Local'} · r{base}{' '}
+            {transfer !== undefined ? 'uploading CAD · ' + transfer + '%' : busy ? 'saving…' : 'saved'}
+          </span>
+          {transfer !== undefined && transfer < 100 && (
+            <button type="button" onClick={() => uploadController.current?.abort()}>
+              Cancel upload
+            </button>
+          )}
+          {task && <ActivityStrip task={task} detail={() => activate('messages')} />}
+          {running && (
+            <button onClick={() => route({ area: running.op === 'mesh' ? 'Mesh' : 'Study' })}>
+              {running.op} · {running.status} · r{running.rev}
+            </button>
+          )}
+          <span className={task ? 'taskSummary' : ''}>
+            {attempt
+              ? 'Building native geometry…'
+              : asset
+                ? (asset.source ? 'Result' : 'Mesh') +
+                  ' · r' +
+                  asset.revision +
+                  (asset.revision === base ? '' : ' · historical')
+                : live
+                  ? 'Viewing r' + base
+                  : sameGeometry
+                    ? assigning
+                      ? 'Reviewed geometry · ' + level + ' picks'
+                      : 'Geometry unchanged · rebuild to refresh CAD picks'
+                    : scene
+                      ? 'Last valid build r' + scene.revision + ' · rebuild required'
+                      : 'No build'}
+          </span>
+          <span className="spacer" />
+          {role
+            ? 'Picking ' + role + ' · input preview'
+            : live && scene && !scene.final
+              ? 'Through ' + label(scene.target) + ' · intermediate'
+              : auto
+                ? 'Build after apply'
+                : 'Manual build · saved values only'}
+        </>
+      }
+    >
       {closing && (
         <ReviewDialog title="Close project?" cancel={() => askClose(false)}>
           {unapplied && <p>Unapplied drafts will be discarded. Saved revisions remain available.</p>}
@@ -4046,52 +4086,6 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
           ),
         }}
       />
-      <footer
-        aria-live="polite"
-        className={attempt ? 'building' : scene && !live && !sameGeometry && !asset ? 'outdated' : ''}
-      >
-        <span className="connected">
-          {client.prefs.forwarded ? 'Remote · SSH' : 'Local'} · r{base}{' '}
-          {transfer !== undefined ? 'uploading CAD · ' + transfer + '%' : busy ? 'saving…' : 'saved'}
-        </span>
-        {transfer !== undefined && transfer < 100 && (
-          <button type="button" onClick={() => uploadController.current?.abort()}>
-            Cancel upload
-          </button>
-        )}
-        {task && <ActivityStrip task={task} detail={() => activate('messages')} />}
-        {running && (
-          <button onClick={() => route({ area: running.op === 'mesh' ? 'Mesh' : 'Study' })}>
-            {running.op} · {running.status} · r{running.rev}
-          </button>
-        )}
-        <span className={task ? 'taskSummary' : ''}>
-          {attempt
-            ? 'Building native geometry…'
-            : asset
-              ? (asset.source ? 'Result' : 'Mesh') +
-                ' · r' +
-                asset.revision +
-                (asset.revision === base ? '' : ' · historical')
-              : live
-                ? 'Viewing r' + base
-                : sameGeometry
-                  ? assigning
-                    ? 'Reviewed geometry · ' + level + ' picks'
-                    : 'Geometry unchanged · rebuild to refresh CAD picks'
-                  : scene
-                    ? 'Last valid build r' + scene.revision + ' · rebuild required'
-                    : 'No build'}
-        </span>
-        <span className="spacer" />
-        {role
-          ? 'Picking ' + role + ' · input preview'
-          : live && scene && !scene.final
-            ? 'Through ' + label(scene.target) + ' · intermediate'
-            : auto
-              ? 'Build after apply'
-              : 'Manual build · saved values only'}
-      </footer>
-    </div>
+    </Workbench>
   )
 }
