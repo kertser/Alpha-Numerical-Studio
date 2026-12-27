@@ -28,3 +28,22 @@ The workbench includes selected optical constants from M. N. Polyanskiy,
 Scientific Data 11, 94 (2024). The [database](https://github.com/polyanskiy/refractiveindex.info-database/tree/e6d15e364f70de1cad8a96a20f75689f2fba8b21)
 is dedicated to the public domain under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/).
 Each reference card identifies the original publication. See tools/import_optical.py for selection and transformations.
+
+### Engineering references
+
+- M. de Jong, W. Chen, T. Angsten et al., [Charting the complete elastic properties of inorganic crystalline compounds](https://doi.org/10.1038/sdata.2015.9).
+  The original [Dryad data](https://doi.org/10.5061/dryad.h505v) are [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/).
+  We extracted only scalar properties, formula and structure identifiers through the
+  [matminer conversion](https://doi.org/10.6084/m9.figshare.7108787.v2), selecting one structure per formula.
+- I. H. Bell et al., [CoolProp](https://doi.org/10.1021/ie4033999).
+  [CoolProp 7.2.0](https://github.com/CoolProp/CoolProp/tree/98b3523d5daa98454618d381d2ae53f7471d216b)
+  generated the single-state fluid predictions. See the [MIT notice](web/COOLPROP-LICENSE.txt).
+  Where available the cards retain the model reference keys from the CoolProp bibliography.
+- L. Vanhoutteghem, T. K. Hansen, A. Blumberga et al.,
+  [RIBuild material properties for historic building materials and insulation materials](https://doi.org/10.5281/zenodo.3834309),
+  Zenodo (2020), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+  Six RTU stone specimens were selected. Specific heat was converted from J/(g K) to J/(kg K)
+  and sample identifiers separated from names.
+
+The [generator](tools/import_engineering.py) records source pins and transformations.
+The [inventory](experiments/p3b2/workflow/engineering.json) reports property coverage by source.
