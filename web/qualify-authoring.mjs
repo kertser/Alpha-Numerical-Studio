@@ -32,7 +32,9 @@ try {
       .waitFor()
   }
   const patch = physics === 'plane-stress' || physics === 'plane-strain'
-  const planar = patch || physics === 'duct2d'
+  const bendingModes = physics === 'plate-modes'
+  const plate = bendingModes || physics === 'plate'
+  const planar = plate || patch || physics === 'duct2d'
   const acoustic = physics === 'duct2d' || physics === 'acpr'
   const controlled = physics === 'current'
   const electrode = controlled || physics === 'cd'
@@ -48,7 +50,7 @@ try {
   const harmonic = physics === 'freq'
   const finite = physics === 'stretch'
   const loaded = ['prestress', 'buckling'].includes(physics)
-  const modal = physics === 'eigen' || loaded
+  const modal = bendingModes || physics === 'eigen' || loaded
   const findPhysics = async (query, command) => {
     await menu('Physics', 'physics')
     await panel.getByLabel('Find physics').fill(query)
@@ -57,7 +59,8 @@ try {
     if (command === 'add-cd') await page.screenshot({ path: root + '-search.png' })
     await item.click()
   }
-  if (planar) {
+  if (plate) await menu('Physics', 'add-plate')
+  else if (planar) {
     await button('2D component').click()
     await saved()
     await menu('Physics', patch ? 'add-solid' : 'add-acpr')
@@ -107,7 +110,7 @@ try {
               ? '40[mm]'
               : '10[mm]',
   }))
-    if (!planar || k !== 'd') await page.locator('#cad-' + k).fill(v)
+    if (!planar || k !== 'd') await page.locator('#cad-' + k).fill(plate ? '1[m]' : v)
   await button('Add feature').click()
   await saved()
   await button('Build all · F8').click()
@@ -151,6 +154,7 @@ try {
     species ||
     dynamic ||
     harmonic ||
+    plate ||
     patch ||
     finite ||
     modal ||
@@ -195,7 +199,9 @@ try {
                               ? { epsr: '4' }
                               : { sigma: electrode ? '20[S/m]' : '2[S/m]' }
     const elastic = { E: '200[GPa]', nu: '0.25', rho: '7850' }
-    for (const [k, v] of Object.entries(patch ? elastic : material))
+    for (const [k, v] of Object.entries(
+      plate ? { E: '70[GPa]', nu: '0.3', rho: '2700' } : patch ? elastic : material,
+    ))
       await panel.getByLabel('Value ' + k, { exact: true }).fill(v)
     await button('Apply input').click()
     await saved()
@@ -220,6 +226,11 @@ try {
         await saved()
       }
     }
+    const midsurface = [
+      ['plate.lemm', '', { h: '10[mm]' }],
+      [bendingModes ? 'plate.simple' : 'plate.clamped', '1 2 3 4', {}],
+      ...(bendingModes ? [] : [['plate.load', '1', { q: '1[kPa]' }]]),
+    ]
     const supports = [
       ['solid.disp', '1', { ux: '0' }],
       ['solid.disp', '2', { uy: '0' }],
@@ -340,7 +351,7 @@ try {
         ['ht.heatflux', '6', { q0: '1000[W/m^2]' }],
       )
     for (const [kind, id, fields] of [
-      ...(patch ? supports : cell ? reaction : assignments),
+      ...(plate ? midsurface : patch ? supports : cell ? reaction : assignments),
       ['mesh.size', '', {}],
     ]) {
       if (controlled && kind === 'cd.es') await findPhysics('Total current', 'input-cd.es')
@@ -350,6 +361,10 @@ try {
       if (ions && kind === 'mesh.size') {
         await panel.getByLabel('Value hmin', { exact: true }).fill(cell ? '0.25[um]' : '8[um]')
         await panel.getByLabel('Value hmax', { exact: true }).fill(cell ? '0.5[um]' : '16[um]')
+      }
+      if (plate && kind === 'mesh.size') {
+        await panel.getByLabel('Value hmax', { exact: true }).fill('25[mm]')
+        await panel.getByLabel('Value hmin', { exact: true }).fill('12.5[mm]')
       }
       if (acoustic && kind === 'mesh.size') {
         await panel.getByLabel('Value hmax', { exact: true }).fill('30[mm]')
@@ -436,27 +451,29 @@ try {
     await page.locator('[data-tag=std1]').first().click()
     await panel.getByText('Solve', { exact: true }).click()
     const view = panel.getByText(
-      acoustic
-        ? 'View acoustic pressure amplitude'
-        : electrode
-          ? 'View electrolyte potential'
-          : pde
-            ? 'View dependent variable u'
-            : species || transport || ions
-              ? 'View concentration'
-              : harmonic
-                ? 'View displacement amplitude'
-                : patch || finite || dynamic
-                  ? 'View displacement magnitude'
-                  : modal
-                    ? 'View mode shape'
-                    : transient || expansion || convection
-                      ? 'View temperature'
-                      : flow
-                        ? 'View pressure'
-                        : electrostatic
-                          ? 'View unit terminal potential'
-                          : 'View electric potential',
+      plate && !modal
+        ? 'View plate deflection'
+        : acoustic
+          ? 'View acoustic pressure amplitude'
+          : electrode
+            ? 'View electrolyte potential'
+            : pde
+              ? 'View dependent variable u'
+              : species || transport || ions
+                ? 'View concentration'
+                : harmonic
+                  ? 'View displacement amplitude'
+                  : patch || finite || dynamic
+                    ? 'View displacement magnitude'
+                    : modal
+                      ? 'View mode shape'
+                      : transient || expansion || convection
+                        ? 'View temperature'
+                        : flow
+                          ? 'View pressure'
+                          : electrostatic
+                            ? 'View unit terminal potential'
+                            : 'View electric potential',
       { exact: true },
     )
     await view.waitFor({ timeout: 90000 })
@@ -477,7 +494,7 @@ try {
             ? '1'
             : species || transport || ions
               ? 'mol/m^3'
-              : patch || dynamic || harmonic || finite
+              : (plate && !modal) || patch || dynamic || harmonic || finite
                 ? 'm'
                 : modal
                   ? 'a.u.'
@@ -566,6 +583,18 @@ try {
       await panel.getByText('Probe node', { exact: true }).first().click()
       await panel.getByText(/Node 0 · x_m/).waitFor()
     }
+    if (plate && !modal) {
+      const displacement = panel.getByLabel('deflection extrema')
+      await displacement.getByText('Locate extrema').click()
+      await displacement.getByText(/Maximum · .* m/).waitFor()
+      const text = await displacement.innerText()
+      const peak = Number(text.match(/Maximum · ([0-9.e+-]+) m/)?.[1])
+      if (!Number.isFinite(peak) || Math.abs(peak / 0.00019734 - 1) > 0.015) throw Error(text)
+      const rotation = panel.getByLabel('rotation_x extrema')
+      await rotation.getByText('Locate extrema').click()
+      await rotation.getByText(/Maximum · .* rad/).waitFor()
+      await displacement.scrollIntoViewIfNeeded()
+    }
     if (patch) {
       const displacement = panel.getByLabel('displacement extrema')
       await displacement.getByText('Locate extrema').click()
@@ -597,6 +626,11 @@ try {
       const output = panel.getByLabel('Eigenmode')
       if ((await output.inputValue()) !== '0' || (await output.locator('option').count()) !== 4)
         throw Error('Mode index')
+      if (bendingModes) {
+        const labels = await output.locator('option').allTextContents()
+        const first = Number(labels[0].match(/([0-9.]+) Hz/)?.[1])
+        if (!Number.isFinite(first) || Math.abs(first / 48.41 - 1) > 0.01) throw Error(labels.join())
+      }
       await output.selectOption('2')
       await page
         .locator('.plotControls')

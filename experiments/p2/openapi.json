@@ -94,6 +94,11 @@
               "ec.init",
               "mesh.size",
               "local.size",
+              "plate.lemm",
+              "plate.load",
+              "plate.simple",
+              "plate.clamped",
+              "plate.disp",
               "acpr.pressure",
               "acpr.soft",
               "acpr.nacc",
@@ -280,6 +285,13 @@
                   "pressure",
                   "convective",
                   "general",
+                  "w",
+                  "thx",
+                  "thy",
+                  "w_thx",
+                  "w_thy",
+                  "thx_thy",
+                  "w_thx_thy",
                   "x",
                   "y",
                   "z",
@@ -2091,7 +2103,8 @@
               "tds",
               "pde",
               "cd",
-              "acpr"
+              "acpr",
+              "plate"
             ],
             "title": "Interface",
             "type": "string"
@@ -3229,7 +3242,8 @@
               "tds",
               "pde",
               "cd",
-              "acpr"
+              "acpr",
+              "plate"
             ],
             "title": "Kind",
             "type": "string"

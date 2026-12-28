@@ -302,7 +302,8 @@ export function PlotControls({
             </select>
             {m && (
               <span>
-                {m.nodes.toLocaleString()} nodes · {m.elements.toLocaleString()} {planar ? 'Tri6' : 'Tet10'}
+                {m.nodes.toLocaleString()} nodes · {m.elements.toLocaleString()}{' '}
+                {planar ? (manifest?.elementOrder === 1 ? 'Tri3' : 'Tri6') : 'Tet10'}
                 　Longest corner edge {short(m.smallest)} – {short(m.largest)} m
               </span>
             )}

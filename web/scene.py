@@ -53,10 +53,13 @@ def solution(blob, source):
     with solution_archive(blob, source) as sol:
         quantity = source["quantity"]
         field = quantity["field"]
-        admitted = {"phil": "V", "u": "1", "concentration": "mol/m^3", "T": "K", "pressure": "Pa", "potential": "V", "terminal_potential": "V", "displacement_norm": "m"}
+        admitted = {"deflection": "m", "phil": "V", "u": "1", "concentration": "mol/m^3", "T": "K", "pressure": "Pa", "potential": "V", "terminal_potential": "V", "displacement_norm": "m"}
         require(field in admitted and
                 quantity == dict(evidence.FIELD, field=field, unit=admitted[field]), "field-mismatch")
-        if field == "T":
+        if field == "deflection":
+            require(sol.meta["physics"] == ["plate"] and sol.sdim == 2, "field-mismatch")
+            values = sol.evaluate("plate.w", 0)
+        elif field == "T":
             values = sol.evaluate("T", 0)
             require(sol.describe("T")[1] == "K", "field-mismatch")
         else:
@@ -74,6 +77,9 @@ def solution(blob, source):
 def surface(topo):
     planar = topo.sdim == 2
     grid = topo.bulk_grid() if planar else topo.boundary_grid()
+    if planar and topo.order == 1:
+        require(set(grid.celltypes) == {5} and topo.scale > 0, "unsupported-mesh")
+        return topo.nodes * topo.scale, grid.cell_connectivity.reshape(-1, 3), np.asarray(grid.cell_data["dom"])
     require(topo.order == 2 and set(grid.celltypes) == {22} and topo.scale > 0, "unsupported-mesh")
     # Retain the three midside nodes and the source boundary on every child.
     tri = grid.cell_connectivity.reshape(-1, 6)
@@ -172,6 +178,8 @@ def render_data(service: Service, request: Scene) -> bytes:
         else:
             require(not request.evaluation and request.frame is None, "missing-solution")
             topo = Topology(io.BytesIO(blob))
+        if topo.sdim == 2:
+            info["elementOrder"] = topo.order
         if request.worst is None:
             xyz, tri, face = surface(topo)
             if request.cut:
@@ -231,7 +239,7 @@ def render_data(service: Service, request: Scene) -> bytes:
                     points=len(xyz), triangles=len(face), lines=len(lines), owners=owners, signatures=signatures,
                     world="m", representation=("Linearized tet10 cut" if request.cut else
                                                   "Cell data" if request.metric else "Cell corner hull" if request.worst is not None else
-                                                  "tri6 × 4" if request.run else "CAD tessellation"),
+                                                  "tri3" if info.get("elementOrder") == 1 else "tri6 × 4" if request.run else "CAD tessellation"),
                     hash=digest(payload))
     header = encode(manifest).encode()
     require(len(header) <= 32768, "scene-limit")

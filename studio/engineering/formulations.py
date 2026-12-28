@@ -20,6 +20,10 @@ class Route:
 
 
 ROUTES = {
+    "plate": Route("Reissner–Mindlin plate · Smitc", ("E", "nu", "rho"),
+                   ("plate.clamped", "plate.simple", "plate.disp"), ("deflection", "rotation_x", "rotation_y"),
+                   "experiments/p3d/test_plate.py", "2D midsurface with linear triangles, one thickness. Stationary and unloaded eigenfrequency.",
+                   dimension=2, element="triangle3"),
     "acpr": Route("Helmholtz pressure waves", ("rho", "c"),
                   ("acpr.pressure", "acpr.soft", "acpr.nacc", "acpr.imp", "acpr.pwr", "acpr.swr"),
                   ("acoustic_phasor", "sound_level"), "experiments/p3d/test_acoustics.py",
@@ -57,5 +61,12 @@ def route(model):
     return next((k for k in ROUTES if model.component.child("physics."+k)), None)
 
 
-def registry():
-    return {key: asdict(value) for key, value in ROUTES.items()}
+def registry(planar=False):
+    records = {key: asdict(value) for key, value in ROUTES.items()}
+    if planar:
+        records["acpr"].update(dimension=2, element="triangle6",
+                               boundaries=[b for b in ROUTES["acpr"].boundaries if b != "acpr.swr"])
+        records["solid"].update(dimension=2, element="triangle6",
+                                boundaries=[b for b in ROUTES["solid"].boundaries if b != "solid.spring"],
+                                restriction="Stationary small-strain plane stress or plane strain.")
+    return records

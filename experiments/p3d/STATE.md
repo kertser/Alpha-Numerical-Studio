@@ -9,7 +9,7 @@ buckling, harmonic response, species and flow. All are bounded workflows.
 
 [Ledger](ledger.json) contains source pins, limitations and remaining IDs.
 List them with `python -c 'import json; print(*[(k,v["state"]) for k,v in json.load(open("experiments/p3d/ledger.json"))["rows"].items()])'`.
-116 partial and 666 pending entries include discovery leads. Function-level
+129 partial and 653 pending entries include discovery leads. Function-level
 coverage remains incomplete. Physical Windows and GPU acceptance, packaging
 and full remote regression remain open.
 
@@ -267,4 +267,23 @@ python -m pytest -q experiments/p3d/test_planar.py experiments/p3c/test_routes.p
 for mode in plane-stress plane-strain; do node web/qualify-authoring.mjs "$(mktemp -d)/patch" "$mode"; done
 ```
 
-Next verify Reissner–Mindlin plates with linear elements and mixed units.
+## Reissner–Mindlin plate
+
+[Stationary](plate.png) and [mode 3](plate-modes.png) from blank projects.
+Smitc uses linear triangles. Deflection and rotations have separate m and
+rad fields. The signed deflection of an eigenmode has arbitrary amplitude.
+For the legacy 1 m square with 10 mm thickness, peak deflection was
+0.197415 mm clamped and 0.636586 mm simply supported (references
+0.197340 and 0.633672 mm, tolerance 1.5%). Doubling thickness reduced the
+clamped peak by 7.96. First simply supported frequencies were 48.295,
+120.967, 120.980 and 193.525 Hz, within 1%. Clamping gave 88.270 Hz.
+Prescribed tip deflection and rotation passed. All ten legacy plate tests
+passed separately. Single midsurface domain. No foundation law or mapped
+quad authoring in the new workflow.
+
+```sh
+python -m pytest -qs experiments/p3d/test_plate.py tests/test_plate.py
+for mode in plate plate-modes; do node web/qualify-authoring.mjs "$(mktemp -d)/plate" "$mode"; done
+```
+
+Next restore planar magnetic fields, beginning with the stationary coil and round wire.

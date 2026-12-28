@@ -184,7 +184,8 @@ export type Context = {
 }
 export function areaOf(kind: string) {
   if (/^(materials?)(\.|$)/.test(kind)) return 'Materials'
-  if (/^(physics|ec|es|ht|spf|solid|tds|pde|cd|acpr|mp|multiphysics)(\.|$)/.test(kind)) return 'Physics'
+  if (/^(physics|ec|es|ht|spf|solid|tds|pde|cd|acpr|plate|mp|multiphysics)(\.|$)/.test(kind))
+    return 'Physics'
   if (/^(mesh|local)(\.|$)/.test(kind)) return 'Mesh'
   if (/^(studies|study|solver)(\.|$)/.test(kind)) return 'Study'
   if (/^(results?|dataset|plot)(\.|$)/.test(kind)) return 'Results'
@@ -195,6 +196,7 @@ function explainGeometry(code: string) {
   const messages: Record<string, string> = {
     'prepare-required': 'Build all geometry to select domains and faces.',
     'stale-geometry': 'Geometry changed. Build all to check existing assignments.',
+    'planar-component-required': 'Create a 2D component to model the plate midsurface.',
     'single-component-required': 'Choose a model with one Cartesian component.',
     'single-3d-component-required': 'Choose a model with one 3D component for this study.',
     'unsupported-assembly': 'This study requires a union. Assembly pairs are unavailable.',
@@ -206,12 +208,17 @@ function explainGeometry(code: string) {
 const active = (state: string) => ['running', 'queued', 'stopping', 'unknown'].includes(state)
 
 function ModeSettings({
+  plate,
   study,
   settings,
   locked,
   dirty,
   commit,
-}: Pick<Props, 'dirty' | 'commit' | 'locked'> & { study: string; settings: NonNullable<Info['eigen']> }) {
+}: Pick<Props, 'dirty' | 'commit' | 'locked'> & {
+  plate: boolean
+  study: string
+  settings: NonNullable<Info['eigen']>
+}) {
   const [analysis, setAnalysis] = useState(settings.analysis)
   return (
     <form
@@ -230,15 +237,17 @@ function ModeSettings({
       }}
     >
       <fieldset disabled={locked}>
-        <legend>Structural modes · fixed supports</legend>
-        <label>
-          Analysis
-          <select value={analysis} onChange={(e) => setAnalysis(e.target.value as typeof analysis)}>
-            <option value="modal">Unloaded eigenfrequency</option>
-            <option value="prestress">Prestressed eigenfrequency</option>
-            <option value="buckling">Linear buckling</option>
-          </select>
-        </label>
+        <legend>{plate ? 'Plate modes · unloaded' : 'Structural modes · fixed supports'}</legend>
+        {!plate && (
+          <label>
+            Analysis
+            <select value={analysis} onChange={(e) => setAnalysis(e.target.value as typeof analysis)}>
+              <option value="modal">Unloaded eigenfrequency</option>
+              <option value="prestress">Prestressed eigenfrequency</option>
+              <option value="buckling">Linear buckling</option>
+            </select>
+          </label>
+        )}
         {analysis === 'buckling' && (
           <p>Factors multiply the applied load. Negative factors reverse its direction.</p>
         )}
@@ -295,6 +304,8 @@ export function Science({
   const [job, setJob] = useState<Job>()
 
   const [form, edit] = useState<{ spec: Spec; node?: string }>()
+  const triangleLabel =
+    info.route === 'plate' ? 'Gmsh · linear triangles · Smitc' : 'Gmsh · quadratic triangles'
   const planar = dimensions[0] === '2D'
   const [algorithm, setAlgorithm] = useState(info.algorithm)
   const allowedIds = (spec: Spec) =>
@@ -891,6 +902,18 @@ export function Science({
                     </select>
                   </label>
                 )}
+                {spec?.kind === 'plate.lemm' && (
+                  <p>
+                    Set the thickness normal to the midsurface. Young’s modulus, Poisson’s ratio and density
+                    come from the domain material.
+                  </p>
+                )}
+                {spec?.kind === 'plate.load' && (
+                  <p>Positive pressure acts in the direction of positive deflection.</p>
+                )}
+                {spec?.kind === 'plate.disp' && (
+                  <p>w is transverse deflection. θx and θy are rotations of the normal in radians.</p>
+                )}
                 {spec?.kind === 'acpr.swr' && (
                   <p>
                     Select a closed outer sphere and enter its centre. The solver checks all selected faces
@@ -1007,7 +1030,7 @@ export function Science({
                     {spec.kind === 'mesh.size' && (
                       <>
                         {planar ? (
-                          <p>Gmsh · quadratic triangles</p>
+                          <p>{triangleLabel}</p>
                         ) : (
                           <label className="cadField">
                             Gmsh · quadratic tetrahedra
@@ -1563,7 +1586,7 @@ export function Science({
                 <h3>
                   {area === 'Mesh'
                     ? planar
-                      ? 'Gmsh · quadratic triangles'
+                      ? triangleLabel
                       : 'Gmsh · quadratic tetrahedra'
                     : info.frequency
                       ? 'Frequency domain · Elmer'
@@ -1579,6 +1602,7 @@ export function Science({
                 </h3>
                 {area === 'Study' && info.eigen && info.study && (
                   <ModeSettings
+                    plate={info.route === 'plate'}
                     key={JSON.stringify(info.eigen)}
                     study={info.study}
                     settings={info.eigen}
@@ -1767,7 +1791,9 @@ export function Science({
                             : info.eigen
                               ? 'Direct linear solver · eigenvalue tolerance 10⁻⁹ · smallest magnitude about shift'
                               : (planar
-                                  ? 'Quadratic triangles · Elmer · '
+                                  ? info.route === 'plate'
+                                    ? 'Linear triangles · Elmer · '
+                                    : 'Quadratic triangles · Elmer · '
                                   : 'Quadratic tetrahedra · Elmer · ') +
                                 info.settings?.map((s) => s.title).join(' + ')}
                         </small>
@@ -2038,27 +2064,29 @@ export function Science({
                     )}
                     <button className="primary" onClick={() => layer()}>
                       {result.source
-                        ? result.source.quantity.field === 'phil'
-                          ? 'View electrolyte potential'
-                          : result.source.quantity.field === 'u'
-                            ? 'View dependent variable u'
-                            : result.source.quantity.field === 'concentration'
-                              ? 'View concentration'
-                              : result.source.quantity.field === 'T'
-                                ? 'View temperature'
-                                : result.source.quantity.field === 'pressure'
-                                  ? 'View pressure'
-                                  : result.source.quantity.field === 'potential'
-                                    ? 'View electric potential'
-                                    : result.source.quantity.field === 'terminal_potential'
-                                      ? 'View unit terminal potential'
-                                      : result.source.quantity.study === 'eigen'
-                                        ? 'View mode shape'
-                                        : result.source.quantity.study === 'freq'
-                                          ? result.source.quantity.field === 'pressure_amplitude'
-                                            ? 'View acoustic pressure amplitude'
-                                            : 'View displacement amplitude'
-                                          : 'View displacement magnitude'
+                        ? result.source.quantity.field === 'deflection'
+                          ? 'View plate deflection'
+                          : result.source.quantity.field === 'phil'
+                            ? 'View electrolyte potential'
+                            : result.source.quantity.field === 'u'
+                              ? 'View dependent variable u'
+                              : result.source.quantity.field === 'concentration'
+                                ? 'View concentration'
+                                : result.source.quantity.field === 'T'
+                                  ? 'View temperature'
+                                  : result.source.quantity.field === 'pressure'
+                                    ? 'View pressure'
+                                    : result.source.quantity.field === 'potential'
+                                      ? 'View electric potential'
+                                      : result.source.quantity.field === 'terminal_potential'
+                                        ? 'View unit terminal potential'
+                                        : result.source.quantity.study === 'eigen'
+                                          ? 'View mode shape'
+                                          : result.source.quantity.study === 'freq'
+                                            ? result.source.quantity.field === 'pressure_amplitude'
+                                              ? 'View acoustic pressure amplitude'
+                                              : 'View displacement amplitude'
+                                            : 'View displacement magnitude'
                         : 'Inspect mesh quality'}
                     </button>
                     {result.worst && (

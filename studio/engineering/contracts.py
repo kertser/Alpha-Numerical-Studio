@@ -287,7 +287,7 @@ class DisplayValue(Base):
 
 class Interface(Record):
     op: Literal["interface"]
-    kind: Literal["ht", "ec", "mp.jh", "mp.te", "mp.nitf", "stationary", "time", "eigen", "freq", "spf", "solid", "es", "tds", "pde", "cd", "acpr"]
+    kind: Literal["ht", "ec", "mp.jh", "mp.te", "mp.nitf", "stationary", "time", "eigen", "freq", "spf", "solid", "es", "tds", "pde", "cd", "acpr", "plate"]
 
 
 class FrequencySettings(Record):
@@ -334,7 +334,7 @@ class ConfigureFlow(Record):
 class ConfigureSolver(Record):
     op: Literal["configure-solver"]
     study: Id
-    interface: Literal["ht", "ec", "spf", "solid", "es", "tds", "pde", "cd", "acpr"]
+    interface: Literal["ht", "ec", "spf", "solid", "es", "tds", "pde", "cd", "acpr", "plate"]
     linear: Literal["auto", "direct", "iterative"] = "auto"
     method: Literal["BiCGStabl", "GMRES"] = "BiCGStabl"
     tolerance: float = Field(default=1e-10, ge=1e-14, le=1e-10)
@@ -356,6 +356,7 @@ class Assignment(Record):
     op: Literal["assign"]
     kind: Literal["material", "mp.te", "mp.nitf", "ht.temperature", "ht.heatflux", "ec.pot", "ec.ground",
                   "ht.init", "ec.init", "mesh.size", "local.size",
+                  "plate.lemm", "plate.load", "plate.simple", "plate.clamped", "plate.disp",
                   "acpr.pressure", "acpr.soft", "acpr.nacc", "acpr.imp", "acpr.pwr", "acpr.swr", "acpr.efc",
                   "cd.es", "cd.pot", "cd.init", "cd.ncd", "cd.sym", "cd.source",
                   "pde.cfeq", "pde.init", "pde.dir", "pde.flux",
@@ -369,6 +370,7 @@ class Assignment(Record):
     variant: Literal["current_primary", "current_bv", "current_linear", "current_lim", "current_tafel_a",
                      "current_tafel_c", "primary", "bv", "linear", "lim", "tafel_a", "tafel_c", "forced", "boussinesq", "supg", "galerkin", "flow_supg", "flow_galerkin", "migration", "faraday", "nernst", "mt", "normal", "field", "mass_rate", "volume_rate", "noslip", "slip",
                      "traction", "force", "total", "pressure", "convective", "general",
+                     "w", "thx", "thy", "w_thx", "w_thy", "thx_thy", "w_thx_thy",
                      "x", "y", "z", "xy", "yz", "xz", "xyz"] | None = None
     node: Id | None = None
     build: Hash

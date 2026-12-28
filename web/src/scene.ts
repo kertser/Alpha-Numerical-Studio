@@ -24,12 +24,12 @@ type NativeQuantity = Omit<Source['quantity'], 'field' | 'unit'> &
     | { field: 'u'; unit: '1' }
     | { field: 'concentration'; unit: 'mol/m^3' }
     | { field: 'pressure'; unit: 'Pa' }
-    | { field: 'displacement_norm'; unit: 'm' }
+    | { field: 'displacement_norm' | 'deflection'; unit: 'm' }
   )
 export type Evaluation = { field: string; checksum: string; name: string; derived: boolean }
 type NodalQuantity = Omit<Source['quantity'], 'field' | 'unit'> & {
   field: 'nodal'
-  unit: 'm' | 'Pa' | 'm/s' | 'K' | 'V' | 'mol/m^3' | '1'
+  unit: 'm' | 'rad' | 'Pa' | 'm/s' | 'K' | 'V' | 'mol/m^3' | '1'
 }
 type HarmonicQuantity = Omit<Source['quantity'], 'study' | 'frame' | 'field' | 'unit'> & {
   study: 'freq'
@@ -46,7 +46,7 @@ type ModalQuantity = Omit<Source['quantity'], 'study' | 'frame' | 'field' | 'uni
   mode: number
   frequency_Hz?: number
   load_factor?: number
-  field: 'mode_norm' | 'nodal'
+  field: 'mode_norm' | 'plate_mode' | 'nodal'
   unit: 'a.u.'
 }
 type TimedQuantity = Omit<Source['quantity'], 'study' | 'frame' | 'field' | 'unit'> & {
@@ -87,8 +87,10 @@ export function fieldTitle(source?: FieldSource | null) {
         : e.field + ' · ' + e.name
   if (source?.quantity.field === 'pressure_amplitude') return 'Acoustic pressure amplitude'
   if (source?.quantity.field === 'displacement_amplitude') return 'Displacement amplitude'
+  if (source?.quantity.field === 'plate_mode') return 'Plate mode · signed deflection'
   if (source?.quantity.field === 'mode_norm') return 'Mode shape magnitude'
   if (source?.quantity.field === 'terminal_potential') return 'Unit terminal potential'
+  if (source?.quantity.field === 'deflection') return 'Plate deflection'
   if (source?.quantity.field === 'phil') return 'Electrolyte potential'
   if (source?.quantity.field === 'u') return 'Dependent variable u'
   if (source?.quantity.field === 'concentration') return 'Concentration'
@@ -125,6 +127,7 @@ export type Manifest = Geometry &
     }
     section?: { area: number; mean: number; offset: number; minimum: number; maximum: number }
     cad?: boolean
+    elementOrder?: 1 | 2
     surface?: 'boundary' | 'domain'
     vertices?: number
     curves?: number
@@ -284,7 +287,7 @@ export async function readScene(raw: ArrayBuffer, expected: Layer) {
           s.evaluation.field !== expected.source.evaluation.field ||
           s.evaluation.derived !== expected.source.evaluation.derived ||
           s.evaluation.checksum !== expected.source.evaluation.checksum ||
-          !['m', 'Pa', 'm/s', 'K', 'V', 'a.u.', 'dB', 'mol/m^3', '1'].includes(s.quantity.unit)
+          !['m', 'rad', 'Pa', 'm/s', 'K', 'V', 'a.u.', 'dB', 'mol/m^3', '1'].includes(s.quantity.unit)
         : !!s.evaluation ||
           !!expected.source.evaluation ||
           ![
@@ -296,7 +299,9 @@ export async function readScene(raw: ArrayBuffer, expected: Layer) {
             'u:1',
             'concentration:mol/m^3',
             'displacement_norm:m',
+            'deflection:m',
             'mode_norm:a.u.',
+            'plate_mode:a.u.',
             'pressure_amplitude:Pa',
             'displacement_amplitude:m',
           ].includes(s.quantity.field + ':' + s.quantity.unit)) ||

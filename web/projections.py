@@ -83,8 +83,10 @@ def metrics(topo, tri, face, mode):
     """Constant per-cell color on native boundary facets. No vertex averaging."""
     grid = topo.bulk_grid()
     planar = topo.sdim == 2
-    require(set(grid.celltypes) == {22 if planar else 24} and set(topo.bulk) == set(topo.quality), "unsupported-mesh")
-    cell = grid.cell_connectivity.reshape(-1,6)[:, :3] if planar else grid.cell_connectivity.reshape(-1,10)[:, :4]
+    linear = planar and topo.order == 1
+    vtk_type, width, corners = (5, 3, 3) if linear else (22, 6, 3) if planar else (24, 10, 4)
+    require(set(grid.celltypes) == {vtk_type} and set(topo.bulk) == set(topo.quality), "unsupported-mesh")
+    cell = grid.cell_connectivity.reshape(-1, width)[:, :corners]
     p = topo.nodes * topo.scale
     sizes = np.maximum.reduce([np.linalg.norm(p[cell[:,i]]-p[cell[:,j]],axis=1)
                                for i in range(cell.shape[1]) for j in range(i)])
@@ -97,7 +99,7 @@ def metrics(topo, tri, face, mode):
     if planar:
         require(mode != "boundary", "volume-required")
         values = {"quality": q, "size": sizes, "domain": np.asarray(grid.cell_data["dom"])}[mode]
-        return np.repeat(values, 4), stats
+        return (values if linear else np.repeat(values, 4)), stats
     if mode == "boundary":
         return face.astype(float), stats
     boundary = topo.boundary_grid().cell_connectivity.reshape(-1,6)[:, :3]

@@ -268,11 +268,20 @@ def inventory(main, extended, baseline):
                        interaction=((row.get("interaction") or "")+" web/qualify-authoring.mjs PROJECT plane-stress or plane-strain").strip(),
                        limitation=((row.get("limitation") or "").replace("3D bar only", "3D bar")+
                                    " Planar stationary patch with prescribed components and edge traction. No planar dynamics.").strip())
+        if name == "physics.plate" or name.startswith("plate."):
+            row.update(state="Partially qualified", ui="Physics > Plate",
+                       implementation=["studio/core/physics.py", "studio/engineering/science.py",
+                                       "studio/engineering/native.py", "studio/engineering/fields.py",
+                                       "web/src/Science.tsx", "web/scene.py"],
+                       scientific="experiments/p3d/test_plate.py",
+                       interaction=None if name in {"plate.disp", "plate.free"} else
+                                   "web/qualify-authoring.mjs PROJECT plate or plate-modes",
+                       limitation="Single 2D domain. Linear triangles. Static clamped or simply supported square, prescribed cantilever tip and unloaded bending modes. Mapped quad authoring pending.")
     ledger["rows"]["node:mesh.ftri"].update(state="Partially qualified",
         ui="2D component > Mesh > Global size",
         implementation=["studio/core/meshing.py", "studio/engineering/native.py", "web/scene.py", "web/projections.py"],
         interaction="web/qualify-authoring.mjs PROJECT duct2d", scientific="experiments/p3d/test_acoustics.py",
-        limitation="Free quadratic triangles, Gmsh minSICN. Structured and mixed meshes pending.")
+        limitation="Free quadratic triangles and linear plate triangles, Gmsh minSICN. Structured and mixed meshes pending.")
     return ledger
 
 

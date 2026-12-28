@@ -16,7 +16,9 @@ from .contracts import Error, NativeField, digest, require
 XYZ = ["x", "y", "z"]
 # Elmer publishes the unit terminal solution under a distinct VTU array name.
 ARRAY_NAMES = {"terminal_potential": "potential ConstraintMode1"}
-POINT = {"sound_level": ("acpr.Lp", "dB", []), "acoustic_phasor": ("acpr.absp", "Pa", ["Real", "Imaginary"]), "phil": ("cd.phil", "V", []), "u": ("pde.u", "1", []), "concentration": ("c", "mol/m^3", []),
+PLATE_AXES = {"deflection": 0, "rotation_x": 1, "rotation_y": 2}
+POINT = {"plate_mode": ("plate.w", "a.u.", []), "deflection": ("plate.w", "m", []), "rotation_x": ("plate.thx", "rad", []),
+         "rotation_y": ("plate.thy", "rad", []), "sound_level": ("acpr.Lp", "dB", []), "acoustic_phasor": ("acpr.absp", "Pa", ["Real", "Imaginary"]), "phil": ("cd.phil", "V", []), "u": ("pde.u", "1", []), "concentration": ("c", "mol/m^3", []),
          "displacement_phasor": ("solid.dispAmp", "m", ["Re x", "Re y", "Re z", "Im x", "Im y", "Im z"]),
          "mode_shape": ("solid.u_vec", "a.u.", XYZ), "terminal_potential": ("V", "V", []), "temperature": ("T", "K", []), "potential": ("V", "V", []),
          "velocity": ("spf.u_vec", "m/s", XYZ), "pressure": ("p", "Pa", []),
@@ -48,7 +50,7 @@ def field_record(sol, name, component, frame=0, *, with_array=False):
             np.array_equal(np.round(grid.points / sol.scale / span * 1e9),
                            np.round(sol.topo.nodes / span * 1e9)), "field-mismatch")
     alias, unit, components = POINT[name]
-    modal = name == "mode_shape"
+    modal = name in ("mode_shape", "plate_mode")
     # Bare u in the legacy expression catalogue means x displacement.
     # The standalone scalar solver publishes its own native u instead.
     if name == "u":
@@ -60,7 +62,18 @@ def field_record(sol, name, component, frame=0, *, with_array=False):
     require(modal == (sol.kind == "study.eigen") and observed == ("m" if modal else unit),
             "field-mismatch")
     layout = "native"
-    if name == "sound_level":
+    if name == "plate_mode":
+        require(sol.sdim == 2 and sol.meta["physics"] == ["plate"], "field-mismatch")
+        layout = f"deflection EigenMode{sol.frames[frame].mode}"
+        require(layout in grid.point_data, "field-mismatch")
+        array = np.asarray(grid.point_data[layout])[:, 0]
+    elif name in PLATE_AXES:
+        require(sol.sdim == 2 and sol.meta["physics"] == ["plate"], "field-mismatch")
+        raw = np.asarray(grid.point_data["deflection"])
+        require(raw.shape == (len(sol.topo.nodes), 3), "field-mismatch")
+        array = raw[:, PLATE_AXES[name]]
+        layout = "Deflection "+str(PLATE_AXES[name]+1)
+    elif name == "sound_level":
         require(sol.kind == "study.freq" and sol.meta["physics"] == ["acpr"], "field-mismatch")
         array = sol.evaluate(alias, frame)
         layout = "Derived RMS pressure level re 20 µPa, floor 1e-30 Pa"

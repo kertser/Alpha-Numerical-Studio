@@ -42,9 +42,11 @@ def reservation(db, cmd, model, state):
 
 
 def validate(mesh):
-    require(mesh.sdim in (2, 3) and mesh.order == 2 and np.isfinite(mesh.nodes).all()
+    require((mesh.sdim, mesh.order) in ((2, 1), (2, 2), (3, 2)) and np.isfinite(mesh.nodes).all()
             and mesh.nodes.shape == (len(mesh.nodes), 3) and 0 < len(mesh.nodes) <= 250000, "invalid-mesh")
     families = ((11, 10), (9, 6)) if mesh.sdim == 3 else ((9, 6), (8, 3))
+    if mesh.order == 1:
+        families = ((2, 3), (1, 2))
     for (groups, level), (element, width) in zip(((mesh.bulk, "domain"), (mesh.bnd, "boundary")), families):
         require(set(groups) == set(mesh.geometry.numbers[level]), "missing-group")
         for blocks in groups.values():
@@ -87,6 +89,7 @@ def build(root, model, state, intent):
     groups = {level: [entity(geo, state["ids"], level, i) for i in geo.numbers[level]]
               for level in scope["entities"]}
     require(digest(groups) == intent["topology"], "stale-topology")
+    require(mesh.order == (1 if model.component.child("physics.plate") else 2), "element-order")
     validate(mesh)
     require(digest(model.to_dict()) == digest(state["model"]), "input-mismatch")
     return mesh
@@ -200,7 +203,7 @@ def measure(folder, model, mesh, intent, work, cancel=lambda: False):
         data, extra["volume_method"] = heat_values(sol, values)
     quantity = evidence.FIELD
     if step:
-        names = ("mode_shape",) if modal else ("displacement_phasor",) if harmonic and route == "solid" else names
+        names = ("plate_mode" if route == "plate" else "mode_shape",) if modal else ("displacement_phasor",) if harmonic and route == "solid" else names
         if route == "spf":
             names = ("pressure", "velocity")
         primary = names[0]
