@@ -149,4 +149,11 @@ The owner and material browser replays exercised project overrides, personal
 library import and export, local mesh size, stale meshes and cancellation.
 49 web tests passed. Run `node web/qualify-materials.mjs PROJECT OUT` and
 `node web/qualify-owner.mjs PROJECT OUT` with separate new paths.
-Next connect physics search directly to feature formulations and conditions.
+
+## Physics search
+
+Search now indexes shared features and formulation choices. Couplings require
+their actual parent interfaces. The [browser replay](current-search.png)
+searched Butler from blank and Total current after material assignment,
+opened the editor and solved the 4 µA control. Use the current replay above.
+Next integrate frequency-domain pressure acoustics with the duct control.

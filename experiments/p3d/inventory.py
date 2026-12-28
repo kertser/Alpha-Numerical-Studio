@@ -219,7 +219,7 @@ def inventory(main, extended, baseline):
                        implementation=["studio/core/physics.py", "studio/engineering/science.py",
                                        "studio/engineering/native.py", "web/src/Science.tsx"],
                        scientific="experiments/p3d/test_electrodes.py",
-                       interaction=None if name in source_controls else "web/qualify-authoring.mjs PROJECT cd or current",
+                       interaction=None if name in source_controls else "web/qualify-authoring.mjs PROJECT cd or current (feature search)",
                        limitation="Stationary 3D electrolyte, potential or one total-current electrode. Six kinetic controls via API. No film resistance or competing reactions.")
     ledger["rows"]["node:materials"].update(
         state="Partially qualified", ui="Materials > Material Library",

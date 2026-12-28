@@ -106,3 +106,24 @@ def test_quadratic_mean():
     assert topology.affine_tet10_mean(x*y) == pytest.approx(.05)
     topology.nodes[4, 1] = .01
     assert topology.affine_tet10_mean(x*y) is None
+
+
+def test_physics_discovery(tmp_path):
+    with Service.blank(tmp_path/"discovery") as service:
+        a = Author(service)
+
+        def rows():
+            return {r["kind"]: r for r in a.science()["physics"] if r["kind"]}
+
+        empty = rows()
+        assert not any(p["admitted"] for k, p in empty.items() if k.startswith("mp."))
+        electrode, = [f for f in empty["cd"]["features"] if f["kind"] == "cd.es"]
+        assert any("Total current" in s and "Butler" in s for s in electrode["options"])
+        assert any(f["kind"] == "solid.damp" for f in empty["solid"]["features"])
+        a.interface("ht")
+        assert not rows()["mp.te"]["admitted"]
+        assert "Solid Mechanics" in rows()["mp.te"]["description"]
+        a.interface("solid")
+        pair = rows()
+        assert pair["mp.te"]["admitted"] and not pair["mp.jh"]["admitted"]
+        assert pair["solid"]["studies"] == ["stationary"]

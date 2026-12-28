@@ -91,6 +91,7 @@ export type Info = {
     backend?: string
     description: string
     status: string
+    features?: { kind: string; title: string; options: string[] }[]
     admitted: boolean
   }[]
   defaults: Record<string, { label: string; description: string; material: boolean; boundary: boolean }>

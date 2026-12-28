@@ -43,21 +43,31 @@ try {
   const finite = physics === 'stretch'
   const loaded = ['prestress', 'buckling'].includes(physics)
   const modal = physics === 'eigen' || loaded
-  await menu(
-    'Physics',
-    'add-' +
-      (electrode
-        ? 'cd'
-        : expansion
-          ? 'solid'
-          : pulse || convection
-            ? 'spf'
-            : decay
-              ? 'tds'
-              : dynamic || harmonic || modal || finite
-                ? 'solid'
-                : physics),
-  )
+  const findPhysics = async (query, command) => {
+    await menu('Physics', 'physics')
+    await panel.getByLabel('Find physics').fill(query)
+    const item = panel.locator('.physicsBrowser [data-command="' + command + '"]')
+    await item.scrollIntoViewIfNeeded()
+    if (command === 'add-cd') await page.screenshot({ path: root + '-search.png' })
+    await item.click()
+  }
+  if (controlled) await findPhysics('Butler', 'add-cd')
+  else
+    await menu(
+      'Physics',
+      'add-' +
+        (electrode
+          ? 'cd'
+          : expansion
+            ? 'solid'
+            : pulse || convection
+              ? 'spf'
+              : decay
+                ? 'tds'
+                : dynamic || harmonic || modal || finite
+                  ? 'solid'
+                  : physics),
+    )
   await saved()
   await page.locator('[data-tag=geom1]').click()
   await page.locator('[data-kind="geom.block"]').click()
@@ -229,7 +239,8 @@ try {
         ['ht.heatflux', '6', { q0: '1000[W/m^2]' }],
       )
     for (const [kind, id, fields] of [...assignments, ['mesh.size', '', {}]]) {
-      await menu(kind === 'mesh.size' ? 'Mesh' : 'Physics', 'input-' + kind)
+      if (controlled && kind === 'cd.es') await findPhysics('Total current', 'input-cd.es')
+      else await menu(kind === 'mesh.size' ? 'Mesh' : 'Physics', 'input-' + kind)
       if (kind === 'cd.es')
         await panel.getByLabel('Feature formulation').selectOption(controlled ? 'current_bv' : 'linear')
       if (electrode && kind === 'mesh.size') {

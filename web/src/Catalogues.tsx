@@ -207,6 +207,7 @@ export function SymbolCatalogue({
 export function PhysicsCatalogue({ info, actions }: { info: Info; actions: Action[] }) {
   const [term, search] = useState(''),
     [all, show] = useState(true)
+  const query = term.trim().toLowerCase()
   const rows = info.physics.filter(
     (p) =>
       (all || p.admitted) &&
@@ -216,13 +217,14 @@ export function PhysicsCatalogue({ info, actions }: { info: Info; actions: Actio
         p.category,
         p.status,
         p.formulation,
+        ...(p.features || []).flatMap((f) => [f.title, ...f.options]),
         p.backend,
         ...p.dimensions,
         ...(p.studies || []),
       ]
         .join(' ')
         .toLowerCase()
-        .includes(term.toLowerCase()),
+        .includes(query),
   )
   return (
     <section className="physicsBrowser">
@@ -231,7 +233,7 @@ export function PhysicsCatalogue({ info, actions }: { info: Info; actions: Actio
         <input
           type="search"
           aria-label="Find physics"
-          placeholder="Find physics"
+          placeholder="Physics, condition or law"
           value={term}
           onChange={(e) => search(e.target.value)}
         />
@@ -259,6 +261,7 @@ export function PhysicsCatalogue({ info, actions }: { info: Info; actions: Actio
               'Particle Tracking': Atom,
               Acoustics: Waves,
               'Chemical Species Transport': Atom,
+              Electrochemistry: Zap,
             } as Record<string, typeof Zap>
           )[g] || Compass
         return (
@@ -271,6 +274,11 @@ export function PhysicsCatalogue({ info, actions }: { info: Info; actions: Actio
               .filter((p) => p.category === g)
               .map((p) => {
                 const action = p.admitted && actions.find((a) => a.id === 'add-' + p.kind)
+                const matches = query
+                  ? p.features?.filter((f) =>
+                      [f.title, ...f.options].some((label) => label.toLowerCase().includes(query)),
+                    )
+                  : []
                 return (
                   <article key={p.title}>
                     {action ? <ActionButton action={action} /> : <b>{p.title}</b>}
@@ -290,6 +298,16 @@ export function PhysicsCatalogue({ info, actions }: { info: Info; actions: Actio
                       )}
                       {p.description}
                     </p>
+                    {matches?.map((f) => {
+                      const input = actions.find((a) => a.id === 'input-' + f.kind)
+                      const options = f.options.filter((v) => v.toLowerCase().includes(query))
+                      return (
+                        <div key={f.kind}>
+                          {input ? <ActionButton action={input} /> : <strong>{f.title}</strong>}
+                          {options.length > 0 && <small>{options.join(' · ')}</small>}
+                        </div>
+                      )
+                    })}
                   </article>
                 )
               })}

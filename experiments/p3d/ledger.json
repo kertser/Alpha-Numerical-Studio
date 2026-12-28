@@ -16370,7 +16370,7 @@
    "state": "Partially qualified",
    "ui": "Physics > Secondary Current Distribution",
    "scientific": "experiments/p3d/test_electrodes.py",
-   "interaction": "web/qualify-authoring.mjs PROJECT cd or current",
+   "interaction": "web/qualify-authoring.mjs PROJECT cd or current (feature search)",
    "implementation": [
     "studio/core/physics.py",
     "studio/engineering/science.py",
@@ -16488,7 +16488,7 @@
    "state": "Partially qualified",
    "ui": "Physics > Secondary Current Distribution",
    "scientific": "experiments/p3d/test_electrodes.py",
-   "interaction": "web/qualify-authoring.mjs PROJECT cd or current",
+   "interaction": "web/qualify-authoring.mjs PROJECT cd or current (feature search)",
    "implementation": [
     "studio/core/physics.py",
     "studio/engineering/science.py",
@@ -16559,7 +16559,7 @@
    "state": "Partially qualified",
    "ui": "Physics > Secondary Current Distribution",
    "scientific": "experiments/p3d/test_electrodes.py",
-   "interaction": "web/qualify-authoring.mjs PROJECT cd or current",
+   "interaction": "web/qualify-authoring.mjs PROJECT cd or current (feature search)",
    "implementation": [
     "studio/core/physics.py",
     "studio/engineering/science.py",
@@ -16869,7 +16869,7 @@
    "state": "Partially qualified",
    "ui": "Physics > Secondary Current Distribution",
    "scientific": "experiments/p3d/test_electrodes.py",
-   "interaction": "web/qualify-authoring.mjs PROJECT cd or current",
+   "interaction": "web/qualify-authoring.mjs PROJECT cd or current (feature search)",
    "implementation": [
     "studio/core/physics.py",
     "studio/engineering/science.py",
@@ -17032,7 +17032,7 @@
    "state": "Partially qualified",
    "ui": "Physics > Secondary Current Distribution",
    "scientific": "experiments/p3d/test_electrodes.py",
-   "interaction": "web/qualify-authoring.mjs PROJECT cd or current",
+   "interaction": "web/qualify-authoring.mjs PROJECT cd or current (feature search)",
    "implementation": [
     "studio/core/physics.py",
     "studio/engineering/science.py",
@@ -21149,7 +21149,7 @@
    "state": "Partially qualified",
    "ui": "Physics > Secondary Current Distribution",
    "scientific": "experiments/p3d/test_electrodes.py",
-   "interaction": "web/qualify-authoring.mjs PROJECT cd or current",
+   "interaction": "web/qualify-authoring.mjs PROJECT cd or current (feature search)",
    "implementation": [
     "studio/core/physics.py",
     "studio/engineering/science.py",
@@ -21177,7 +21177,7 @@
    "state": "Partially qualified",
    "ui": "Physics > Secondary Current Distribution",
    "scientific": "experiments/p3d/test_electrodes.py",
-   "interaction": "web/qualify-authoring.mjs PROJECT cd or current",
+   "interaction": "web/qualify-authoring.mjs PROJECT cd or current (feature search)",
    "implementation": [
     "studio/core/physics.py",
     "studio/engineering/science.py",
@@ -21261,7 +21261,7 @@
    "state": "Partially qualified",
    "ui": "Physics > Secondary Current Distribution",
    "scientific": "experiments/p3d/test_electrodes.py",
-   "interaction": "web/qualify-authoring.mjs PROJECT cd or current",
+   "interaction": "web/qualify-authoring.mjs PROJECT cd or current (feature search)",
    "implementation": [
     "studio/core/physics.py",
     "studio/engineering/science.py",
@@ -21317,7 +21317,7 @@
    "state": "Partially qualified",
    "ui": "Physics > Secondary Current Distribution",
    "scientific": "experiments/p3d/test_electrodes.py",
-   "interaction": "web/qualify-authoring.mjs PROJECT cd or current",
+   "interaction": "web/qualify-authoring.mjs PROJECT cd or current (feature search)",
    "implementation": [
     "studio/core/physics.py",
     "studio/engineering/science.py",
@@ -21373,7 +21373,7 @@
    "state": "Partially qualified",
    "ui": "Physics > Secondary Current Distribution",
    "scientific": "experiments/p3d/test_electrodes.py",
-   "interaction": "web/qualify-authoring.mjs PROJECT cd or current",
+   "interaction": "web/qualify-authoring.mjs PROJECT cd or current (feature search)",
    "implementation": [
     "studio/core/physics.py",
     "studio/engineering/science.py",
