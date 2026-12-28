@@ -94,6 +94,12 @@
               "local.size",
               "spf.inlet",
               "spf.outlet",
+              "spf.init",
+              "spf.open",
+              "spf.symmetry",
+              "spf.wall",
+              "spf.gravity",
+              "spf.vf",
               "solid.fixed",
               "solid.bload",
               "solid.roller",
@@ -212,6 +218,13 @@
             "anyOf": [
               {
                 "enum": [
+                  "normal",
+                  "field",
+                  "mass_rate",
+                  "volume_rate",
+                  "noslip",
+                  "slip",
+                  "traction",
                   "force",
                   "total",
                   "pressure",
@@ -1953,6 +1966,30 @@
         "title": "Configure",
         "type": "object"
       },
+      "ConfigureFlow": {
+        "additionalProperties": false,
+        "properties": {
+          "formulation": {
+            "enum": [
+              "laminar",
+              "stokes"
+            ],
+            "title": "Formulation",
+            "type": "string"
+          },
+          "op": {
+            "const": "configure-flow",
+            "title": "Op",
+            "type": "string"
+          }
+        },
+        "required": [
+          "op",
+          "formulation"
+        ],
+        "title": "ConfigureFlow",
+        "type": "object"
+      },
       "ConfigureSolver": {
         "additionalProperties": false,
         "properties": {
@@ -3234,6 +3271,7 @@
                 "clear-mesh": "#/components/schemas/Sequence",
                 "component": "#/components/schemas/Component",
                 "configure": "#/components/schemas/Configure",
+                "configure-flow": "#/components/schemas/ConfigureFlow",
                 "configure-solver": "#/components/schemas/ConfigureSolver",
                 "configure-trace": "#/components/schemas/ConfigureTrace",
                 "define": "#/components/schemas/Definition",
@@ -3315,6 +3353,9 @@
               },
               {
                 "$ref": "#/components/schemas/ConfigureTrace"
+              },
+              {
+                "$ref": "#/components/schemas/ConfigureFlow"
               }
             ],
             "title": "Change"
@@ -3386,6 +3427,7 @@
                 "clear-mesh": "#/components/schemas/Sequence",
                 "component": "#/components/schemas/Component",
                 "configure": "#/components/schemas/Configure",
+                "configure-flow": "#/components/schemas/ConfigureFlow",
                 "configure-solver": "#/components/schemas/ConfigureSolver",
                 "configure-trace": "#/components/schemas/ConfigureTrace",
                 "define": "#/components/schemas/Definition",
@@ -3467,6 +3509,9 @@
               },
               {
                 "$ref": "#/components/schemas/ConfigureTrace"
+              },
+              {
+                "$ref": "#/components/schemas/ConfigureFlow"
               }
             ],
             "title": "Change"

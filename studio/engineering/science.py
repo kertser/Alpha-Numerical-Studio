@@ -20,8 +20,10 @@ PROPS = {"spf.inlet": ("U0",), "spf.outlet": ("p0",), "solid.fixed": (), "solid.
          "material": MATERIAL + SUPPLEMENTARY, "ht.temperature": ("T0",), "ht.heatflux": ("h", "Text"),
          "ec.pot": ("V0",), "ec.ground": (), "ht.init": ("T0",), "ec.init": ("V0",),
          "mesh.size": ("hmax", "hmin", "hcurve", "hgrad"), "local.size": ("hmax",)}
-DOMAIN = ("es.scharge", "solid.bodyload", "solid.gravity", "solid.rotframe", "ht.source")
-PROPS.update({"es.pot": ("V0",), "es.ground": (), "es.init": ("V0",), "es.scd": ("rs",),
+DOMAIN = ("spf.gravity", "spf.vf", "es.scharge", "solid.bodyload", "solid.gravity", "solid.rotframe", "ht.source")
+PROPS.update({"spf.init": ("ux", "uy", "uz", "p0"), "spf.wall": (), "spf.symmetry": (), "spf.open": (),
+              "spf.gravity": ("gx", "gy", "gz"), "spf.vf": ("Fx", "Fy", "Fz"),
+              "es.pot": ("V0",), "es.ground": (), "es.init": ("V0",), "es.scd": ("rs",),
               "es.scharge": ("rv",), "es.terminal": ("V0",), "ec.ncd": ("Jn",),
               "solid.roller": (), "solid.symmetry": (), "solid.spring": ("k",),
               "solid.disp": ("ux",), "solid.bodyload": ("Fx", "Fy", "Fz"),
@@ -29,6 +31,10 @@ PROPS.update({"es.pot": ("V0",), "es.ground": (), "es.init": ("V0",), "es.scd": 
               "ht.source": ("Q0",), "ht.radiation": ("eps", "Tamb"), "ht.symmetry": ()})
 # First entries preserve the original assignment command defaults.
 VARIANTS = {
+    "spf.inlet": {"normal": ("U0",), "field": ("ux", "uy", "uz"), "pressure": ("p0",),
+                  "mass_rate": ("mass_rate",), "volume_rate": ("volume_rate",)},
+    "spf.outlet": {"traction": ("p0",), "normal": ("p0",)},
+    "spf.wall": {"noslip": (), "slip": ()},
     "solid.bload": {"force": PROPS["solid.bload"], "total": ("Ftx", "Fty", "Ftz"), "pressure": ("p",)},
     "ht.heatflux": {"convective": PROPS["ht.heatflux"], "general": ("q0",)},
     "solid.disp": {axes: tuple("u"+axis for axis in axes) for axes in ("x","y","z","xy","xz","yz","xyz")},
@@ -36,14 +42,20 @@ VARIANTS = {
 
 
 def variant_of(node):
+    if node.kind == "spf.inlet" and node.get("type", "velocity") == "velocity":
+        return node.get("spec", "normal")
+    if node.kind == "spf.outlet":
+        return "normal" if node.get("normal") else "traction"
+    if node.kind == "spf.wall":
+        return node.get("cond", "noslip")
     if node.kind == "solid.disp":
         return "".join(axis for axis in "xyz" if node.get("on"+axis))
     if node.kind in VARIANTS:
         return node.get("type")
 
 
-INITIAL = ("ht.init", "ec.init", "es.init")
-BOUNDARY = ("es.ground", "es.pot", "es.terminal", "es.scd", "ec.ncd", "solid.roller", "solid.symmetry", "solid.spring", "solid.disp", "ht.radiation", "ht.symmetry",
+INITIAL = ("spf.init", "ht.init", "ec.init", "es.init")
+BOUNDARY = ("spf.wall", "spf.open", "spf.symmetry", "es.ground", "es.pot", "es.terminal", "es.scd", "ec.ncd", "solid.roller", "solid.symmetry", "solid.spring", "solid.disp", "ht.radiation", "ht.symmetry",
             "spf.inlet", "spf.outlet", "solid.fixed", "solid.bload", "ht.temperature", "ht.heatflux", "ec.pot", "ec.ground")
 # Reviewed constant solid snapshots. A material with three numeric properties can
 # also be a fluid or have zero conductivity. Do not infer eligibility from syntax.
@@ -129,7 +141,7 @@ def descriptor(kind, variant=None):
                 unit = "m"
             if kind.endswith("size"):
                 default = dict(hmax="3[mm]", hmin="2[mm]", hcurve="0.2", hgrad="1.5")[k]
-            elif "[" not in default and unit:
+            elif default and "[" not in default and unit:
                 default += f"[{unit}]"
         fields.append(dict(key=k, label=label, unit=unit, initial=default, units=DISPLAY.get(unit, []),
                            dimension=units.fmt_dim(units.unit_dims(unit))))
@@ -142,8 +154,16 @@ def descriptor(kind, variant=None):
                              " · domain sources" if kind in DOMAIN else " · initial values")
     result = dict(kind=kind, title=title.get(kind, nt.title), level=level, fields=fields, group=group)
     if options and variant is None:
-        labels = ({key: "Prescribe "+", ".join(key) for key in options}
-                  if kind == "solid.disp" else dict(nt.prop("type").choices))
+        if kind == "solid.disp":
+            labels = {key: "Prescribe "+", ".join(key) for key in options}
+        elif kind == "spf.outlet":
+            labels = {"traction": "Pressure", "normal": "Pressure with normal flow"}
+        elif kind == "spf.wall":
+            labels = dict(nt.prop("cond").choices)
+        else:
+            labels = dict(nt.prop("type").choices)
+            if kind == "spf.inlet":
+                labels.update(nt.prop("spec").choices)
         result.update(variant=selected, variants=[
             dict(key=key, label=labels[key], fields=descriptor(kind, key)["fields"]) for key in options])
     return result
@@ -385,7 +405,16 @@ def assign(state, model, scope, change, node):
         node.props.update(fields)
         if kind in VARIANTS:
             choice = change.variant or next(iter(VARIANTS[kind]))
-            if kind == "solid.disp":
+            if kind == "spf.inlet":
+                if choice in ("normal", "field"):
+                    node.props.update(type="velocity", spec=choice)
+                else:
+                    node.props["type"] = choice
+            elif kind == "spf.outlet":
+                node.props["normal"] = choice == "normal"
+            elif kind == "spf.wall":
+                node.props["cond"] = choice
+            elif kind == "solid.disp":
                 node.props.update({"on"+axis: axis in choice for axis in "xyz"})
             else:
                 node.props["type"] = choice
@@ -403,7 +432,8 @@ def assign(state, model, scope, change, node):
         sel = node.selection
         if kind == "local.size":
             sel.level = spec["level"]
-        require(sel.level == spec["level"] and not node.type.selection_locked, "selection-locked")
+        require(sel.level == spec["level"] and (not node.type.selection_locked or
+                kind == "spf.wall" and not node.meta.get("default")), "selection-locked")
         sel.all = False
         sel.entities = [item["number"] for item in selected]
         sel.sig = {str(item["number"]): item["signature"] for item in selected}
@@ -437,6 +467,12 @@ def apply(state, model, change, lookup):
         require(len(model.components()) == 1 and model.component.get("sdim") == "3D",
                 "single-3d-component-required")
         return add_interface(model, change.kind)
+    if change.op == "configure-flow":
+        require(model.components() and formulations.route(model) == "spf", "flow-interface-required")
+        ph = model.component.child("physics.spf")
+        require(ph.get("turbulence_model", "laminar") == "laminar", "unsupported-combination")
+        ph.props["stokes"] = change.formulation == "stokes"
+        return ph
     scope = current(state, model)
     ref = getattr(change, "node", None)
     node = domain.resolve(model, state["ids"], ref) if ref else None
@@ -462,6 +498,7 @@ def apply(state, model, change, lookup):
     if change.op == "define":
         return definitions.define(model, node, change)
     if change.op == "remove-input":
+        require(not node.meta.get("default"), "protected-node")
         require(node.kind in (*BOUNDARY, *DOMAIN, "material", *definitions.KINDS, "mp.jh")
                 or kind_of(node) == "local.size", "protected-node")
         parent = node.parent
@@ -625,9 +662,25 @@ def issues(state, model):
             elif evaluate(model)[terminals[0].tag]["V0"]["si"] != 1:
                 problems.append("Set the capacitance terminal to 1 V")
     elif route == "spf":
-        for k in formulations.ROUTES[route].boundaries:
-            if k not in kinds:
-                problems.append("Set " + descriptor(k)["title"])
+        from studio.core.sif import flow_axis
+        conditions = [n for n in comp.child("physics.spf").children if n.meta.get("assignment")]
+        if any(n.kind == "spf.symmetry" or n.kind == "spf.wall" and variant_of(n) == "slip" for n in conditions):
+            for n in conditions:
+                inlet = n.kind == "spf.inlet" and variant_of(n) in ("normal", "volume_rate", "mass_rate")
+                if not (inlet or n.kind == "spf.symmetry" or n.kind == "spf.wall" and variant_of(n) == "slip"
+                        or n.kind == "spf.outlet" and variant_of(n) == "normal"):
+                    continue
+                for number in n.selection.entities:
+                    face = scope["entities"]["boundary"][number-1]
+                    domain = scope["entities"]["domain"][face["up"][0]-1] if inlet else None
+                    if flow_axis(face["bounds"], domain["bounds"] if domain else None) is None:
+                        problems.append(f"Face {number}: slip or symmetry needs axis-aligned normals and exterior-end inlets")
+        if not kinds.intersection(("spf.inlet", "spf.gravity", "spf.vf")):
+            problems.append("Set an inlet or a domain force")
+        if not kinds.intersection(("spf.outlet", "spf.open")):
+            problems.append("Set an outlet or open boundary")
+        if model.studies() and model.studies()[0].meta.get("particle") and "spf.outlet" not in kinds:
+            problems.append("Particle tracing requires a designated outlet")
     if e and ("ec.ground" not in kinds or not kinds.intersection(("ec.pot", "ec.ncd"))):
         problems.append("Set ground and a potential or normal current density")
     return problems
@@ -652,7 +705,6 @@ CONSTITUTIVE = {
 DEFAULTS = {
     **NATURAL, **CONSTITUTIVE,
     "solid.init": "Zero initial displacement in all three directions. The stationary study solves equilibrium without a displacement history.",
-    "spf.init": "Zero initial velocity and pressure for stationary flow. Inlet and outlet conditions set the driven solution.",
 }
 
 INTERFACES = ("ht", *formulations.ROUTES)
@@ -703,6 +755,8 @@ def inspect(state, model, db):
     interfaces = [n.kind[8:] for n in builder.physics_nodes(model)] if comp else []
     route = formulations.route(model) if comp else None
     available = (route,) if route and route != "ec" else ("ht", "ec") if interfaces else INTERFACES
+    if route == "spf":
+        view["flow"] = "stokes" if comp.child("physics.spf").get("stokes") else "laminar"
     presets = FLUIDS if route == "spf" else LIBRARY
     view.update(catalogue=list(catalogue(presets)), physics=list(physics_catalogue(available, coupled="ht" in interfaces)), formulations=formulations.registry(), route=route,
                 particle=model.studies()[0].meta.get("particle") if model.studies() else None)
@@ -753,7 +807,7 @@ def inspect(state, model, db):
             continue
         assignment = n.meta.get("assignment")
         effective = None
-        if n.kind in NATURAL:
+        if n.kind in NATURAL and n.meta.get("default"):
             explicit = {i for bc in n.parent.children if bc.kind in BOUNDARY and bc.meta.get("assignment")
                         for i in bc.selection.entities}
             effective = [i for i in exterior if i not in explicit]
@@ -765,7 +819,7 @@ def inspect(state, model, db):
                          source=n.meta.get("source"),
                          snapshot=material_snapshot(n) if n.kind == "material" else None,
                          variant=variant_of(n), fields=expressions(n), values=n.get("values") if n.kind == "material" else None,
-                         evaluated=facts.get(n.tag), removable=n.kind in (*BOUNDARY, *DOMAIN, "material", *definitions.KINDS,
+                         evaluated=facts.get(n.tag), removable=not n.meta.get("default") and n.kind in (*BOUNDARY, *DOMAIN, "material", *definitions.KINDS,
                                                                         "mp.jh") or kind_of(n) == "local.size"))
     configs = model.studies()[0].child("study.solvers") if model.studies() else None
     view["settings"] = []

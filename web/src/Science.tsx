@@ -65,6 +65,7 @@ type Input = {
 }
 export type Info = {
   route?: string
+  flow?: 'laminar' | 'stokes'
   particle?: ParticleRelease | null
   symbols: SymbolRow[]
   required: string[]
@@ -379,7 +380,7 @@ export function Science({
     fail('')
   }
   useEffect(() => {
-    if (!info.ready || area === 'Model Wizard') return
+    if (!info.ready || area === 'Model Wizard' || condition) return
     const spec = info.assignments.find((s) => s.kind === (context.input || saved?.kind))
     if (spec) {
       start(spec, saved)
@@ -641,6 +642,25 @@ export function Science({
               </button>
             )}
           </>
+        )}
+        {area === 'Physics' && info.flow && !form && !condition && (
+          <label className="cadField">
+            Flow formulation
+            <select
+              aria-label="Flow formulation"
+              disabled={locked}
+              value={info.flow}
+              onChange={(e) =>
+                commit({
+                  op: 'configure-flow',
+                  formulation: e.target.value === 'stokes' ? 'stokes' : 'laminar',
+                })
+              }
+            >
+              <option value="laminar">Laminar · Navier–Stokes</option>
+              <option value="stokes">Stokes · neglect inertia</option>
+            </select>
+          </label>
         )}
         {condition && (
           <section aria-label="Default condition">
@@ -1375,6 +1395,11 @@ export function Science({
                         ? info.solver.profile + ' · serial · ' + info.solver.openmp_threads + ' threads'
                         : 'Solver unavailable'}
                     </small>
+                    {info.flow && (
+                      <p>
+                        {info.flow === 'stokes' ? 'Stokes · inertia neglected' : 'Laminar Navier–Stokes'}
+                      </p>
+                    )}
                     {info.study && info.route === 'spf' && (
                       <ParticleSetup key={base} release={info.particle} commit={commit} locked={locked} />
                     )}

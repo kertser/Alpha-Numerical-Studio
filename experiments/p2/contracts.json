@@ -93,6 +93,12 @@
             "local.size",
             "spf.inlet",
             "spf.outlet",
+            "spf.init",
+            "spf.open",
+            "spf.symmetry",
+            "spf.wall",
+            "spf.gravity",
+            "spf.vf",
             "solid.fixed",
             "solid.bload",
             "solid.roller",
@@ -211,6 +217,13 @@
           "anyOf": [
             {
               "enum": [
+                "normal",
+                "field",
+                "mass_rate",
+                "volume_rate",
+                "noslip",
+                "slip",
+                "traction",
                 "force",
                 "total",
                 "pressure",
@@ -1952,6 +1965,30 @@
       "title": "Configure",
       "type": "object"
     },
+    "ConfigureFlow": {
+      "additionalProperties": false,
+      "properties": {
+        "formulation": {
+          "enum": [
+            "laminar",
+            "stokes"
+          ],
+          "title": "Formulation",
+          "type": "string"
+        },
+        "op": {
+          "const": "configure-flow",
+          "title": "Op",
+          "type": "string"
+        }
+      },
+      "required": [
+        "op",
+        "formulation"
+      ],
+      "title": "ConfigureFlow",
+      "type": "object"
+    },
     "ConfigureSolver": {
       "additionalProperties": false,
       "properties": {
@@ -3233,6 +3270,7 @@
               "clear-mesh": "#/$defs/Sequence",
               "component": "#/$defs/Component",
               "configure": "#/$defs/Configure",
+              "configure-flow": "#/$defs/ConfigureFlow",
               "configure-solver": "#/$defs/ConfigureSolver",
               "configure-trace": "#/$defs/ConfigureTrace",
               "define": "#/$defs/Definition",
@@ -3314,6 +3352,9 @@
             },
             {
               "$ref": "#/$defs/ConfigureTrace"
+            },
+            {
+              "$ref": "#/$defs/ConfigureFlow"
             }
           ],
           "title": "Change"
@@ -3385,6 +3426,7 @@
               "clear-mesh": "#/$defs/Sequence",
               "component": "#/$defs/Component",
               "configure": "#/$defs/Configure",
+              "configure-flow": "#/$defs/ConfigureFlow",
               "configure-solver": "#/$defs/ConfigureSolver",
               "configure-trace": "#/$defs/ConfigureTrace",
               "define": "#/$defs/Definition",
@@ -3466,6 +3508,9 @@
             },
             {
               "$ref": "#/$defs/ConfigureTrace"
+            },
+            {
+              "$ref": "#/$defs/ConfigureFlow"
             }
           ],
           "title": "Change"

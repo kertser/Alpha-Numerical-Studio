@@ -44,21 +44,38 @@ try {
   await menu('Materials', 'input-material')
   if ((await panel.getByLabel('Native targets').inputValue()) !== '1') throw Error('Expected sole domain')
   const library = page.getByRole('dialog', { name: 'Material Library' })
-  if (physics === 'es' || physics === 'ec') {
+  if (['es', 'ec', 'spf'].includes(physics)) {
     await library.getByLabel('Close material library').click()
     const electrostatic = physics === 'es'
-    await panel
-      .getByLabel(electrostatic ? 'Value epsr' : 'Value sigma', { exact: true })
-      .fill(electrostatic ? '4' : '2[S/m]')
+    const flow = physics === 'spf'
+    const material = flow
+      ? { rho: '1000', mu: '0.01' }
+      : electrostatic
+        ? { epsr: '4' }
+        : { sigma: '2[S/m]' }
+    for (const [k, v] of Object.entries(material))
+      await panel.getByLabel('Value ' + k, { exact: true }).fill(v)
     await button('Apply input').click()
     await saved()
-    for (const [kind, id] of [
-      [physics + '.ground', '1'],
-      [electrostatic ? 'es.terminal' : 'ec.pot', '6'],
-      ['mesh.size', ''],
-    ]) {
+    if (flow) {
+      await page.locator('[data-tag=spf]').click()
+      await panel.getByLabel('Flow formulation').selectOption('stokes')
+      await saved()
+    }
+    const assignments = flow
+      ? [
+          ['spf.gravity', '1', { gx: '-9.81[m/s^2]', gy: '0', gz: '0' }],
+          ['spf.outlet', '6', { p0: '1[Pa]' }],
+        ]
+      : [
+          [physics + '.ground', '1', {}],
+          [electrostatic ? 'es.terminal' : 'ec.pot', '6', {}],
+        ]
+    for (const [kind, id, fields] of [...assignments, ['mesh.size', '', {}]]) {
       await menu(kind === 'mesh.size' ? 'Mesh' : 'Physics', 'input-' + kind)
       if (id) await panel.getByLabel('Native targets').fill(id)
+      for (const [k, v] of Object.entries(fields))
+        await panel.getByLabel('Value ' + k, { exact: true }).fill(v)
       await button('Apply input').click()
       await saved()
     }
@@ -70,13 +87,16 @@ try {
     await page.locator('[data-tag=std1]').first().click()
     await panel.getByText('Solve', { exact: true }).click()
     const view = panel.getByText(
-      electrostatic ? 'View unit terminal potential' : 'View electric potential',
+      flow ? 'View pressure' : electrostatic ? 'View unit terminal potential' : 'View electric potential',
       { exact: true },
     )
     await view.waitFor({ timeout: 90000 })
     if (electrostatic) await panel.getByText(/Terminal capacitance · 8.854188e-14 F/).waitFor()
     await view.click()
-    await page.locator('.legend').getByText('V', { exact: true }).waitFor({ timeout: 60000 })
+    await page
+      .locator('.legend')
+      .getByText(flow ? 'Pa' : 'V', { exact: true })
+      .waitFor({ timeout: 60000 })
     await page.screenshot({ path: root + '.png' })
     console.log('Solved', physics, rev)
   } else {

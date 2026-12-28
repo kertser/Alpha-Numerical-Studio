@@ -120,6 +120,13 @@ def inventory(main, extended, baseline):
                 scientific="experiments/p3d/test_electrical.py::test_potential["+pid+"]",
                 interaction="web/qualify-authoring.mjs PROJECT "+pid,
                 limitation="Stationary 3D parallel plates, single domain. Only one grounded 1 V terminal case for ES.")
+    for name in ("physics.spf", "spf.gravity", "spf.vf", "spf.wall", "spf.symmetry", "spf.inlet", "spf.outlet"):
+        ledger["rows"]["node:"+name].update(
+            state="Partially qualified", ui="Physics > Laminar Flow",
+            implementation=["studio/core/physics.py", "studio/core/sif.py", "studio/engineering/science.py",
+                            "web/src/Science.tsx"], scientific="experiments/p3d/test_flow.py",
+            interaction="web/qualify-authoring.mjs PROJECT spf" if name in ("physics.spf","spf.gravity","spf.outlet") else None,
+            limitation="Stationary Elmer 3D Stokes column and axis-aligned plug flow. See STATE.md.")
     return ledger
 
 

@@ -728,6 +728,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
           'remove-input',
           'configure-solver',
           'configure-trace',
+          'configure-flow',
         ].includes(change.op)
           ? info?.pending_build
           : undefined
@@ -800,6 +801,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
           'wizard',
           'configure-solver',
           'configure-trace',
+          'configure-flow',
         ].includes(change.op)
       if (change?.op === 'clear-mesh') {
         showAsset(undefined)

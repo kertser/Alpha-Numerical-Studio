@@ -17734,10 +17734,17 @@
      ]
     ]
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "Physics > Laminar Flow",
+   "scientific": "experiments/p3d/test_flow.py",
+   "interaction": null,
+   "implementation": [
+    "studio/core/physics.py",
+    "studio/core/sif.py",
+    "studio/engineering/science.py",
+    "web/src/Science.tsx"
+   ],
+   "limitation": "Stationary Elmer 3D Stokes column and axis-aligned plug flow. See STATE.md."
   },
   "node:spf.inlet": {
    "main": {
@@ -17894,10 +17901,17 @@
      ]
     ]
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "Physics > Laminar Flow",
+   "scientific": "experiments/p3d/test_flow.py",
+   "interaction": null,
+   "implementation": [
+    "studio/core/physics.py",
+    "studio/core/sif.py",
+    "studio/engineering/science.py",
+    "web/src/Science.tsx"
+   ],
+   "limitation": "Stationary Elmer 3D Stokes column and axis-aligned plug flow. See STATE.md."
   },
   "node:spf.outlet": {
    "main": {
@@ -17942,10 +17956,17 @@
      ]
     ]
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "Physics > Laminar Flow",
+   "scientific": "experiments/p3d/test_flow.py",
+   "interaction": "web/qualify-authoring.mjs PROJECT spf",
+   "implementation": [
+    "studio/core/physics.py",
+    "studio/core/sif.py",
+    "studio/engineering/science.py",
+    "web/src/Science.tsx"
+   ],
+   "limitation": "Stationary Elmer 3D Stokes column and axis-aligned plug flow. See STATE.md."
   },
   "node:spf.symmetry": {
    "main": {
@@ -17963,10 +17984,17 @@
     "selection": "boundary",
     "properties": []
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "Physics > Laminar Flow",
+   "scientific": "experiments/p3d/test_flow.py",
+   "interaction": null,
+   "implementation": [
+    "studio/core/physics.py",
+    "studio/core/sif.py",
+    "studio/engineering/science.py",
+    "web/src/Science.tsx"
+   ],
+   "limitation": "Stationary Elmer 3D Stokes column and axis-aligned plug flow. See STATE.md."
   },
   "node:spf.open": {
    "main": {
@@ -18044,10 +18072,17 @@
      ]
     ]
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "Physics > Laminar Flow",
+   "scientific": "experiments/p3d/test_flow.py",
+   "interaction": null,
+   "implementation": [
+    "studio/core/physics.py",
+    "studio/core/sif.py",
+    "studio/engineering/science.py",
+    "web/src/Science.tsx"
+   ],
+   "limitation": "Stationary Elmer 3D Stokes column and axis-aligned plug flow. See STATE.md."
   },
   "node:spf.gravity": {
    "main": {
@@ -18104,10 +18139,17 @@
      ]
     ]
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "Physics > Laminar Flow",
+   "scientific": "experiments/p3d/test_flow.py",
+   "interaction": "web/qualify-authoring.mjs PROJECT spf",
+   "implementation": [
+    "studio/core/physics.py",
+    "studio/core/sif.py",
+    "studio/engineering/science.py",
+    "web/src/Science.tsx"
+   ],
+   "limitation": "Stationary Elmer 3D Stokes column and axis-aligned plug flow. See STATE.md."
   },
   "node:physics.spf": {
    "main": {
@@ -18317,10 +18359,17 @@
      ]
     }
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "Physics > Laminar Flow",
+   "scientific": "experiments/p3d/test_flow.py",
+   "interaction": "web/qualify-authoring.mjs PROJECT spf",
+   "implementation": [
+    "studio/core/physics.py",
+    "studio/core/sif.py",
+    "studio/engineering/science.py",
+    "web/src/Science.tsx"
+   ],
+   "limitation": "Stationary Elmer 3D Stokes column and axis-aligned plug flow. See STATE.md."
   },
   "node:acpr.pam": {
    "main": {

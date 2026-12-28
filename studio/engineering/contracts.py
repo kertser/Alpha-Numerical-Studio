@@ -290,6 +290,11 @@ class Interface(Record):
     kind: Literal["ht", "ec", "mp.jh", "stationary", "spf", "solid", "es"]
 
 
+class ConfigureFlow(Record):
+    op: Literal["configure-flow"]
+    formulation: Literal["laminar", "stokes"]
+
+
 class ConfigureSolver(Record):
     op: Literal["configure-solver"]
     study: Id
@@ -315,12 +320,14 @@ class Assignment(Record):
     op: Literal["assign"]
     kind: Literal["material", "ht.temperature", "ht.heatflux", "ec.pot", "ec.ground",
                   "ht.init", "ec.init", "mesh.size", "local.size",
-                  "spf.inlet", "spf.outlet", "solid.fixed", "solid.bload",
+                  "spf.inlet", "spf.outlet", "spf.init", "spf.open", "spf.symmetry",
+                  "spf.wall", "spf.gravity", "spf.vf", "solid.fixed", "solid.bload",
                   "solid.roller", "solid.symmetry", "solid.spring", "solid.disp",
                   "solid.bodyload", "solid.gravity", "solid.rotframe", "ht.source",
                   "ht.radiation", "ht.symmetry", "ec.ncd", "es.pot", "es.ground",
                   "es.init", "es.scd", "es.scharge", "es.terminal"]
-    variant: Literal["force", "total", "pressure", "convective", "general",
+    variant: Literal["normal", "field", "mass_rate", "volume_rate", "noslip", "slip",
+                     "traction", "force", "total", "pressure", "convective", "general",
                      "x", "y", "z", "xy", "yz", "xz", "xyz"] | None = None
     node: Id | None = None
     build: Hash
@@ -466,7 +473,7 @@ class Compute(Write):
 
 
 CadChange = Annotated[Union[Parameters, Component, Rename, Sequence, DeleteFeatures, Reorder, Transfer, Insert, Configure,
-                            NamedSelection, ForgetSelection, Prepare, Interface, Assignment, RemoveInput, Definition, Wizard, ConfigureSolver, ConfigureTrace], Field(discriminator="op")]
+                            NamedSelection, ForgetSelection, Prepare, Interface, Assignment, RemoveInput, Definition, Wizard, ConfigureSolver, ConfigureTrace, ConfigureFlow], Field(discriminator="op")]
 
 
 class ModelPreview(Base):

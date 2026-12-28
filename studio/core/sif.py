@@ -553,6 +553,57 @@ def _cartesian_roller(ctx: SifContext, b: int, kws: dict) -> dict:
     return out
 
 
+def cartesian_face(bounds):
+    """Axis normal to an axis-aligned plane, excluding collapsed edges."""
+    extent = [abs(bounds[i+3] - bounds[i]) for i in range(3)]
+    flat = [i for i, size in enumerate(extent) if size <= 1e-10*max(extent)]
+    return flat[0] if len(flat) == 1 else None
+
+
+def flow_axis(face, domain=None):
+    """Return component index and outward sign for a normal inlet."""
+    axis = cartesian_face(face)
+    if axis is None:
+        return None
+    if domain is None:
+        return axis, None
+    tol = 1e-10*(domain[axis+3]-domain[axis])
+    if abs(face[axis]-domain[axis]) <= tol:
+        return axis, -1
+    if abs(face[axis]-domain[axis+3]) <= tol:
+        return axis, 1
+    return None
+
+
+def _cartesian_flow(ctx, b, kws):
+    # Elmer rotates a shared node once. Independent normal constraints on
+    # intersecting faces therefore need Cartesian components in this route.
+    face = ctx.geo.bbox_of["boundary"][b]
+    speed = isinstance(kws.get("Velocity 1"), SifValue)
+    domains = ctx.geo.adj_up["boundary"][b]
+    if speed and len(domains) != 1:
+        raise SifError(f"Boundary {b}: an exterior inlet is required")
+    frame = flow_axis(face, ctx.geo.bbox_of["domain"][domains[0]] if speed else None)
+    if frame is None:
+        raise SifError(f"Boundary {b}: cannot verify the normal for intersecting flow conditions")
+    axis, sign = frame
+    out = {k: v for k, v in kws.items() if k != "Normal-Tangential Velocity" and not k.startswith("Velocity ")}
+    if "Velocity 2" in kws:
+        # Outlet normal flow or prescribed normal speed, both with zero tangential velocity.
+        for i in range(3):
+            if i != axis:
+                out[f"Velocity {i+1}"] = 0.
+    if "Velocity 1" in kws:
+        value = kws["Velocity 1"]
+        if isinstance(value, SifValue):
+            # Constant inward speed in the stationary engineering contract.
+            if value.depends or not value.text.startswith("Real "):
+                raise SifError(f"Boundary {b}: a constant exterior inlet speed is required")
+            value = sign*float(value.text[5:])
+        out[f"Velocity {axis+1}"] = value
+    return out
+
+
 def _bc_kind(key: str) -> str | None:
     if key.startswith(("Displacement", "Normal-Tangential Displacement")):
         return "constraint"
@@ -781,8 +832,13 @@ def build_sif(model: Model, study: Node, step: Node, geo, n_nodes: int = 0, over
                     per[b] = _stack_solid_bc(per[b], kws)       # a constraint and a load act together
                 else:
                     per[b] = dict(kws)    # later feature overrides earlier (COMSOL semantics)
+        align_flow = ph.kind == "physics.spf" and ctx.sdim == 3 and any(
+            f.meta.get("configured") and (f.kind == "spf.symmetry" or
+            (f.kind == "spf.wall" and f.get("cond") == "slip")) for f in _features(ph, "boundary"))
         for b, kws in per.items():
             if b in bc:
+                if align_flow and kws.get("Normal-Tangential Velocity"):
+                    kws = _cartesian_flow(ctx, b, kws)
                 if kws.get("Normal-Tangential Displacement") and ctx.step.kind in NT_UNROTATED:
                     kws = _cartesian_roller(ctx, b, kws)
                 _merge(bc[b], kws, owners.setdefault(("bc", b), {}), ph, f"boundary {b}")

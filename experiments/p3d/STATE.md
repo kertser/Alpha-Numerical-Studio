@@ -226,3 +226,26 @@ node web/qualify-authoring.mjs "$out/current" ec
 ```
 
 Next restore Stokes flow, flow rate, velocity, wall and domain settings.
+
+### P3D.2 Elmer flow
+
+The interface now selects laminar or Stokes flow. Added field, pressure,
+mass-rate and volume-rate inlets, normal-flow outlet, open boundary, symmetry,
+explicit slip and no-slip walls, editable initial values, gravity and volume
+force. Elmer rotates intersecting normal conditions at shared nodes. A test
+combining inlet and slip gave a false maximum of 0.004008 m/s. The compiler
+now resolves those configured conditions into Cartesian components. Only
+axis-aligned slip/symmetry combinations with verified end-face normal inlets
+are admitted. The default wall remains protected. Turbulence remains pending.
+
+Both rates returned 0.001 m/s throughout the channel (maximum difference
+1.87e-16 m/s). Both gravity and equivalent volume force returned a 392.4 Pa
+pressure difference. Five tests passed including legacy controls. The
+browser created, meshed, solved and displayed the Stokes gravity column from
+blank in r9. See hydrostatic.png. Remaining flow variants need native and
+rendered tests. Next add transient heat studies and time-addressed results.
+
+```sh
+python -m pytest -qs experiments/p3d/test_flow.py tests/test_flow_body_force.py tests/test_*inlet* -k 'not openfoam'
+node web/qualify-authoring.mjs "$(mktemp -d)/column" spf
+```
