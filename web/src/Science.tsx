@@ -894,8 +894,11 @@ export function Science({
                 )}
                 {spec?.kind === 'tds.tp' && (
                   <p>
-                    All domains · one dissolved species. Set diffusivity and velocity. Add Laminar Flow to
-                    use computed velocity. First-order reactions require Galerkin.
+                    {spec.variant === 'migration'
+                      ? 'Enter a signed, nonzero integer charge and absolute temperature. Set concentration and electrolyte potential on the same faces. The potential gradient drives migration without feedback from the species.'
+                      : spec.variant?.startsWith('flow_')
+                        ? 'Convection uses the computed fluid velocity. First-order reactions require Galerkin.'
+                        : 'One species with prescribed velocity. Add Laminar Flow for computed velocity or Current Distribution for migration. First-order reactions require Galerkin.'}
                   </p>
                 )}
                 {spec?.kind.endsWith('.init') && (

@@ -169,6 +169,8 @@ def measure(folder, model, mesh, intent, work, cancel=lambda: False):
                 and np.array_equal(sol.topo.nodes, mesh.nodes), "evidence-mismatch")
         terminal = route == "es" and model.component.child("physics.es").child("es.terminal")
         names = ["temperature"] if not route else ("terminal_potential",) if terminal else formulations.ROUTES[route].fields
+        if route == "cd" and "tds" in physics:
+            names = (*formulations.ROUTES["tds"].fields, *names)
         if route == "tds" and "spf" in physics:
             names = (*names, *formulations.ROUTES["spf"].fields)
         if modal:

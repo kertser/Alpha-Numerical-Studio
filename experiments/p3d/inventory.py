@@ -171,7 +171,7 @@ def inventory(main, extended, baseline):
                    scientific="experiments/p3d/test_species.py",
                    interaction="web/qualify-authoring.mjs PROJECT tds or transport" if name in (
                        "physics.tds", "tds.tp", "tds.tp.eq", "tds.conc", "tds.reac", "tds.reac.mat") else None,
-                   limitation="Stationary 3D single species. Prescribed or stationary computed velocity. One-way plug flow verified with SUPG and Galerkin. No migration or electrochemical coupling.")
+                   limitation="Stationary 3D single species. Prescribed or stationary computed velocity. One-way plug flow verified with SUPG and Galerkin. No electrode flux coupling.")
     for key in ("node:study.time", "node:physics.spf", "node:physics.tds", "node:tds.init"):
         row = ledger["rows"][key]
         row.update(scientific=row["scientific"]+" and experiments/p3d/test_transport_time.py",
@@ -243,6 +243,10 @@ def inventory(main, extended, baseline):
                        scientific="experiments/p3d/test_sphere.py",
                        interaction="web/qualify-acoustics.mjs",
                        limitation="3D homogeneous pulsating sphere at 500 Hz. Closed concentric outer surface, exterior points only. Directivity pending.")
+        if name in {"physics.tds", "tds.tp", "tds.conc", "physics.cd", "cd.pot", "cd.elyte"}:
+            row.update(scientific=row["scientific"]+" and experiments/p3d/test_ions.py",
+                       interaction=(row["interaction"] or "")+" or web/qualify-authoring.mjs PROJECT ions",
+                       limitation=row["limitation"]+" Nernst–Planck with prescribed potentials, paired concentration faces and one species. No concentration feedback.")
     return ledger
 
 

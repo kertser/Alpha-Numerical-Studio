@@ -339,6 +339,7 @@ export type Variant =
       | "galerkin"
       | "flow_supg"
       | "flow_galerkin"
+      | "migration"
       | "mt"
       | "normal"
       | "field"

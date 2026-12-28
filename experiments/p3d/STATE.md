@@ -205,4 +205,19 @@ python -m pytest -qs experiments/p3d/test_species.py::test_flow_transport
 node web/qualify-authoring.mjs "$(mktemp -d)/channel" transport
 ```
 
-Next check charged species against tests/test_migration.py.
+## Nernst–Planck transport
+
+[Migration replay](ions.png) from a blank project through 50 mV excitation,
+mesh, stationary solve, concentration extrema and probe. Reopened 3D
+solutions with 4,855 nodes matched the exponential profile to 3.57×10⁻⁷
+mol/m³ for z = +1 and 3.84×10⁻⁶ for z = −2. Both original 2D tests passed.
+Legacy limits remain 10⁻⁴ and 10⁻³. Restricted to one-way migration,
+constant temperature and matched concentration and potential boundaries.
+Eight species, transient transport and convection tests also passed at 8ded4e2.
+
+```sh
+python -m pytest -qs experiments/p3d/test_ions.py tests/test_migration.py
+node web/qualify-authoring.mjs "$(mktemp -d)/ions" ions
+```
+
+Next restore Electrode Surface Coupling (tds.esc) and check Faraday flux.

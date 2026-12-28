@@ -367,7 +367,7 @@ class Assignment(Record):
                   "ht.radiation", "ht.symmetry", "ec.ncd", "es.pot", "es.ground",
                   "es.init", "es.scd", "es.scharge", "es.terminal"]
     variant: Literal["current_primary", "current_bv", "current_linear", "current_lim", "current_tafel_a",
-                     "current_tafel_c", "primary", "bv", "linear", "lim", "tafel_a", "tafel_c", "forced", "boussinesq", "supg", "galerkin", "flow_supg", "flow_galerkin", "mt", "normal", "field", "mass_rate", "volume_rate", "noslip", "slip",
+                     "current_tafel_c", "primary", "bv", "linear", "lim", "tafel_a", "tafel_c", "forced", "boussinesq", "supg", "galerkin", "flow_supg", "flow_galerkin", "migration", "mt", "normal", "field", "mass_rate", "volume_rate", "noslip", "slip",
                      "traction", "force", "total", "pressure", "convective", "general",
                      "x", "y", "z", "xy", "yz", "xz", "xyz"] | None = None
     node: Id | None = None

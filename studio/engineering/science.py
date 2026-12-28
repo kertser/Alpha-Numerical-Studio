@@ -48,7 +48,7 @@ VARIANTS = {
               "tafel_c": PROPS["cd.es"] + ("i0", "Ac")},
     "mp.nitf": {"forced": (), "boussinesq": ("Tref",)},
     "tds.tp": {"supg": PROPS["tds.tp"], "galerkin": PROPS["tds.tp"],
-               "flow_supg": ("D",), "flow_galerkin": ("D",)},
+               "flow_supg": ("D",), "flow_galerkin": ("D",), "migration": ("D", "z", "Tm")},
     "tds.flux": {"general": ("N0",), "mt": ("kc", "cb")},
     "spf.inlet": {"normal": ("U0",), "field": ("ux", "uy", "uz"), "pressure": ("p0",),
                   "mass_rate": ("mass_rate",), "volume_rate": ("volume_rate",)},
@@ -69,6 +69,8 @@ def variant_of(node):
     if node.kind == "mp.nitf":
         return "boussinesq" if node.get("buoy") else "forced"
     if node.kind == "tds.tp":
+        if node.get("mig"):
+            return "migration"
         scheme = "supg" if node.parent.get("stab", False) else "galerkin"
         return ("flow_" if node.get("usrc") == "spf" else "") + scheme
     if node.kind == "spf.inlet" and node.get("type", "velocity") == "velocity":
@@ -204,7 +206,8 @@ def descriptor(kind, variant=None):
             labels = dict(forced="Computed convection", boussinesq="Boussinesq buoyancy · gravity −Z")
         elif kind == "tds.tp":
             labels = {"supg": "Streamline diffusion · SUPG", "galerkin": "Galerkin · ModelPDE",
-                      "flow_supg": "Computed velocity · SUPG", "flow_galerkin": "Computed velocity · Galerkin"}
+                      "flow_supg": "Computed velocity · SUPG", "flow_galerkin": "Computed velocity · Galerkin",
+                      "migration": "Nernst–Planck · electrolyte potential"}
         elif kind == "solid.disp":
             labels = {key: "Prescribe "+", ".join(key) for key in options}
         elif kind == "spf.outlet":
@@ -417,7 +420,7 @@ def coupling_for(interfaces):
 
 
 def compatible(interfaces):
-    return set(interfaces) == {"spf", "tds"} or bool(coupling_for(interfaces))
+    return set(interfaces) in ({"spf", "tds"}, {"cd", "tds"}) or bool(coupling_for(interfaces))
 
 
 def material_keys(model):
@@ -575,7 +578,11 @@ def assign(state, model, scope, change, node):
                 if change.variant or not node.meta.get("configured"):
                     computed = choice.startswith("flow_")
                     require(not computed or comp.child("physics.spf"), "flow-interface-required")
-                    node.props["usrc"] = "spf" if computed else "user"
+                    migration = choice == "migration"
+                    require(not migration or comp.child("physics.cd"), "electrolyte-interface-required")
+                    node.props.update(usrc="spf" if computed else "user", mig=migration)
+                    if migration:
+                        node.props.update(ux="0", uy="0", uz="0")
                     ph.props["stab"] = choice.endswith("supg")
             elif kind == "spf.inlet":
                 if choice in ("normal", "field"):
@@ -748,6 +755,8 @@ def evaluate(model):
                     require(val >= 0, "range", field=k)
             elif kind == "solid.damp" or kind.startswith("tds.") and k in ("c0", "cb", "k"):
                 require(val >= 0, "range", field=k)
+            elif kind == "tds.tp" and k == "z":
+                require(val != 0 and float(val).is_integer(), "invalid-charge-number", field=k)
             elif k == "nu":
                 require(-1 < val < .5, "range", field=k)
             elif k == "eps":
@@ -959,10 +968,19 @@ def issues(state, model):
             problems.append("Set a positive time derivative coefficient for a transient study.")
         if not transient and "pde.dir" not in kinds:
             problems.append("Set a Dirichlet value on at least one face.")
-    elif route == "tds":
+    if comp.child("physics.tds"):
         ph = comp.child("physics.tds")
         if not ph.child("tds.tp").meta.get("configured"):
             problems.append("Set the diffusion coefficient and velocity in Transport Properties.")
+        if comp.child("physics.cd"):
+            if not ph.child("tds.tp").get("mig"):
+                problems.append("Choose Nernst–Planck in Transport Properties to use the electrolyte potential.")
+            if kinds.intersection(("cd.es", "cd.ncd", "tds.flux", "tds.outflow", "tds.reac")):
+                problems.append("Migration supports prescribed electrolyte potentials and concentrations only.")
+            def faces(kind):
+                return {b for n in comp.walk() if n.kind == kind and n.meta.get("assignment") for b in n.selection.entities}
+            if faces("cd.pot") != faces("tds.conc"):
+                problems.append("Prescribe concentration on the same faces as electrolyte potential.")
         if flow and ph.child("tds.tp").get("usrc") != "spf":
             problems.append("Choose computed velocity in Transport Properties to couple Laminar Flow.")
         if not transient and "tds.conc" not in kinds:
@@ -1190,15 +1208,14 @@ def inspect(state, model, db):
     coupling = coupling_for(interfaces) if comp.child("multiphysics") else None
     specs = [descriptor(k) for k in PROPS
              if k == coupling or k.split(".")[0] in (*interfaces, "mesh", "local", "material")]
-    if "spf" not in interfaces:
-        for item in specs:
-            if item["kind"] == "tds.tp":
-                item["variants"] = [v for v in item["variants"] if not v["key"].startswith("flow_")]
-            if item["kind"] == "material":
-                item["fields"] = [p for p in item["fields"] if p["key"] != "mu"]
-    if "acpr" not in interfaces:
-        material = next(s for s in specs if s["kind"] == "material")
-        material["fields"] = [p for p in material["fields"] if p["key"] != "c"]
+    for item in specs:
+        if item["kind"] == "tds.tp":
+            item["variants"] = [v for v in item["variants"]
+                                if ("spf" in interfaces or not v["key"].startswith("flow_"))
+                                and ("cd" in interfaces or v["key"] != "migration")]
+        if item["kind"] == "material":
+            item["fields"] = [p for p in item["fields"] if ("spf" in interfaces or p["key"] != "mu")
+                              and ("acpr" in interfaces or p["key"] != "c")]
     facts = evaluate(model)
     exterior = [e["number"] for e in scope["entities"]["boundary"] if len(e["up"]) == 1]
     rows = []

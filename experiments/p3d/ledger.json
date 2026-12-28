@@ -16369,15 +16369,15 @@
    },
    "state": "Partially qualified",
    "ui": "Physics > Secondary Current Distribution",
-   "scientific": "experiments/p3d/test_electrodes.py",
-   "interaction": "web/qualify-authoring.mjs PROJECT cd or current (feature search)",
+   "scientific": "experiments/p3d/test_electrodes.py and experiments/p3d/test_ions.py",
+   "interaction": "web/qualify-authoring.mjs PROJECT cd or current (feature search) or web/qualify-authoring.mjs PROJECT ions",
    "implementation": [
     "studio/core/physics.py",
     "studio/engineering/science.py",
     "studio/engineering/native.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Stationary 3D electrolyte, potential or one total-current electrode. Six kinetic controls via API. No film resistance or competing reactions."
+   "limitation": "Stationary 3D electrolyte, potential or one total-current electrode. Six kinetic controls via API. No film resistance or competing reactions. Nernst–Planck with prescribed potentials, paired concentration faces and one species. No concentration feedback."
   },
   "node:cd.init": {
    "main": {
@@ -16558,15 +16558,15 @@
    },
    "state": "Partially qualified",
    "ui": "Physics > Secondary Current Distribution",
-   "scientific": "experiments/p3d/test_electrodes.py",
-   "interaction": "web/qualify-authoring.mjs PROJECT cd or current (feature search)",
+   "scientific": "experiments/p3d/test_electrodes.py and experiments/p3d/test_ions.py",
+   "interaction": "web/qualify-authoring.mjs PROJECT cd or current (feature search) or web/qualify-authoring.mjs PROJECT ions",
    "implementation": [
     "studio/core/physics.py",
     "studio/engineering/science.py",
     "studio/engineering/native.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Stationary 3D electrolyte, potential or one total-current electrode. Six kinetic controls via API. No film resistance or competing reactions."
+   "limitation": "Stationary 3D electrolyte, potential or one total-current electrode. Six kinetic controls via API. No film resistance or competing reactions. Nernst–Planck with prescribed potentials, paired concentration faces and one species. No concentration feedback."
   },
   "node:cd.ncd": {
    "main": {
@@ -17031,15 +17031,15 @@
    },
    "state": "Partially qualified",
    "ui": "Physics > Secondary Current Distribution",
-   "scientific": "experiments/p3d/test_electrodes.py",
-   "interaction": "web/qualify-authoring.mjs PROJECT cd or current (feature search)",
+   "scientific": "experiments/p3d/test_electrodes.py and experiments/p3d/test_ions.py",
+   "interaction": "web/qualify-authoring.mjs PROJECT cd or current (feature search) or web/qualify-authoring.mjs PROJECT ions",
    "implementation": [
     "studio/core/physics.py",
     "studio/engineering/science.py",
     "studio/engineering/native.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Stationary 3D electrolyte, potential or one total-current electrode. Six kinetic controls via API. No film resistance or competing reactions."
+   "limitation": "Stationary 3D electrolyte, potential or one total-current electrode. Six kinetic controls via API. No film resistance or competing reactions. Nernst–Planck with prescribed potentials, paired concentration faces and one species. No concentration feedback."
   },
   "node:mf.al": {
    "main": {
@@ -19190,15 +19190,15 @@
    },
    "state": "Partially qualified",
    "ui": "Physics > Transport of Diluted Species",
-   "scientific": "experiments/p3d/test_species.py",
-   "interaction": "web/qualify-authoring.mjs PROJECT tds or transport",
+   "scientific": "experiments/p3d/test_species.py and experiments/p3d/test_ions.py",
+   "interaction": "web/qualify-authoring.mjs PROJECT tds or transport or web/qualify-authoring.mjs PROJECT ions",
    "implementation": [
     "studio/core/physics.py",
     "studio/engineering/science.py",
     "studio/engineering/fields.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Stationary 3D single species. Prescribed or stationary computed velocity. One-way plug flow verified with SUPG and Galerkin. No migration or electrochemical coupling."
+   "limitation": "Stationary 3D single species. Prescribed or stationary computed velocity. One-way plug flow verified with SUPG and Galerkin. No electrode flux coupling. Nernst–Planck with prescribed potentials, paired concentration faces and one species. No concentration feedback."
   },
   "node:tds.init": {
    "main": {
@@ -19241,7 +19241,7 @@
     "studio/engineering/fields.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Stationary 3D single species. Prescribed or stationary computed velocity. One-way plug flow verified with SUPG and Galerkin. No migration or electrochemical coupling. Also 3D transient species decay and laminar plug-flow controls."
+   "limitation": "Stationary 3D single species. Prescribed or stationary computed velocity. One-way plug flow verified with SUPG and Galerkin. No electrode flux coupling. Also 3D transient species decay and laminar plug-flow controls."
   },
   "node:tds.reac": {
    "main": {
@@ -19296,7 +19296,7 @@
     "studio/engineering/fields.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Stationary 3D single species. Prescribed or stationary computed velocity. One-way plug flow verified with SUPG and Galerkin. No migration or electrochemical coupling."
+   "limitation": "Stationary 3D single species. Prescribed or stationary computed velocity. One-way plug flow verified with SUPG and Galerkin. No electrode flux coupling."
   },
   "node:tds.nf": {
    "main": {
@@ -19324,7 +19324,7 @@
     "studio/engineering/fields.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Stationary 3D single species. Prescribed or stationary computed velocity. One-way plug flow verified with SUPG and Galerkin. No migration or electrochemical coupling."
+   "limitation": "Stationary 3D single species. Prescribed or stationary computed velocity. One-way plug flow verified with SUPG and Galerkin. No electrode flux coupling."
   },
   "node:tds.conc": {
    "main": {
@@ -19359,15 +19359,15 @@
    },
    "state": "Partially qualified",
    "ui": "Physics > Transport of Diluted Species",
-   "scientific": "experiments/p3d/test_species.py",
-   "interaction": "web/qualify-authoring.mjs PROJECT tds or transport",
+   "scientific": "experiments/p3d/test_species.py and experiments/p3d/test_ions.py",
+   "interaction": "web/qualify-authoring.mjs PROJECT tds or transport or web/qualify-authoring.mjs PROJECT ions",
    "implementation": [
     "studio/core/physics.py",
     "studio/engineering/science.py",
     "studio/engineering/fields.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Stationary 3D single species. Prescribed or stationary computed velocity. One-way plug flow verified with SUPG and Galerkin. No migration or electrochemical coupling."
+   "limitation": "Stationary 3D single species. Prescribed or stationary computed velocity. One-way plug flow verified with SUPG and Galerkin. No electrode flux coupling. Nernst–Planck with prescribed potentials, paired concentration faces and one species. No concentration feedback."
   },
   "node:tds.flux": {
    "main": {
@@ -19446,7 +19446,7 @@
     "studio/engineering/fields.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Stationary 3D single species. Prescribed or stationary computed velocity. One-way plug flow verified with SUPG and Galerkin. No migration or electrochemical coupling."
+   "limitation": "Stationary 3D single species. Prescribed or stationary computed velocity. One-way plug flow verified with SUPG and Galerkin. No electrode flux coupling."
   },
   "node:tds.esc": {
    "main": {
@@ -19534,7 +19534,7 @@
     "studio/engineering/fields.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Stationary 3D single species. Prescribed or stationary computed velocity. One-way plug flow verified with SUPG and Galerkin. No migration or electrochemical coupling."
+   "limitation": "Stationary 3D single species. Prescribed or stationary computed velocity. One-way plug flow verified with SUPG and Galerkin. No electrode flux coupling."
   },
   "node:tds.outflow": {
    "main": {
@@ -19562,7 +19562,7 @@
     "studio/engineering/fields.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Stationary 3D single species. Prescribed or stationary computed velocity. One-way plug flow verified with SUPG and Galerkin. No migration or electrochemical coupling."
+   "limitation": "Stationary 3D single species. Prescribed or stationary computed velocity. One-way plug flow verified with SUPG and Galerkin. No electrode flux coupling."
   },
   "node:physics.tds": {
    "main": {
@@ -19681,15 +19681,15 @@
    },
    "state": "Partially qualified",
    "ui": "Physics > Transport of Diluted Species",
-   "scientific": "experiments/p3d/test_species.py and experiments/p3d/test_transport_time.py",
-   "interaction": "web/qualify-authoring.mjs PROJECT tds or transport or decay",
+   "scientific": "experiments/p3d/test_species.py and experiments/p3d/test_transport_time.py and experiments/p3d/test_ions.py",
+   "interaction": "web/qualify-authoring.mjs PROJECT tds or transport or decay or web/qualify-authoring.mjs PROJECT ions",
    "implementation": [
     "studio/core/physics.py",
     "studio/engineering/science.py",
     "studio/engineering/fields.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Stationary 3D single species. Prescribed or stationary computed velocity. One-way plug flow verified with SUPG and Galerkin. No migration or electrochemical coupling. Also 3D transient species decay and laminar plug-flow controls."
+   "limitation": "Stationary 3D single species. Prescribed or stationary computed velocity. One-way plug flow verified with SUPG and Galerkin. No electrode flux coupling. Also 3D transient species decay and laminar plug-flow controls. Nernst–Planck with prescribed potentials, paired concentration faces and one species. No concentration feedback."
   },
   "node:pde.cfeq": {
    "main": {
@@ -21228,15 +21228,15 @@
    },
    "state": "Partially qualified",
    "ui": "Physics > Secondary Current Distribution",
-   "scientific": "experiments/p3d/test_electrodes.py",
-   "interaction": "web/qualify-authoring.mjs PROJECT cd or current (feature search)",
+   "scientific": "experiments/p3d/test_electrodes.py and experiments/p3d/test_ions.py",
+   "interaction": "web/qualify-authoring.mjs PROJECT cd or current (feature search) or web/qualify-authoring.mjs PROJECT ions",
    "implementation": [
     "studio/core/physics.py",
     "studio/engineering/science.py",
     "studio/engineering/native.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Stationary 3D electrolyte, potential or one total-current electrode. Six kinetic controls via API. No film resistance or competing reactions."
+   "limitation": "Stationary 3D electrolyte, potential or one total-current electrode. Six kinetic controls via API. No film resistance or competing reactions. Nernst–Planck with prescribed potentials, paired concentration faces and one species. No concentration feedback."
   },
   "feature:cd.elyte.eq": {
    "main": {
@@ -21396,15 +21396,15 @@
    },
    "state": "Partially qualified",
    "ui": "Physics > Secondary Current Distribution",
-   "scientific": "experiments/p3d/test_electrodes.py",
-   "interaction": "web/qualify-authoring.mjs PROJECT cd or current (feature search)",
+   "scientific": "experiments/p3d/test_electrodes.py and experiments/p3d/test_ions.py",
+   "interaction": "web/qualify-authoring.mjs PROJECT cd or current (feature search) or web/qualify-authoring.mjs PROJECT ions",
    "implementation": [
     "studio/core/physics.py",
     "studio/engineering/science.py",
     "studio/engineering/native.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Stationary 3D electrolyte, potential or one total-current electrode. Six kinetic controls via API. No film resistance or competing reactions."
+   "limitation": "Stationary 3D electrolyte, potential or one total-current electrode. Six kinetic controls via API. No film resistance or competing reactions. Nernst–Planck with prescribed potentials, paired concentration faces and one species. No concentration feedback."
   },
   "feature:cd.ncd": {
    "main": {
@@ -22161,15 +22161,15 @@
    },
    "state": "Partially qualified",
    "ui": "Physics > Transport of Diluted Species",
-   "scientific": "experiments/p3d/test_species.py",
-   "interaction": "web/qualify-authoring.mjs PROJECT tds or transport",
+   "scientific": "experiments/p3d/test_species.py and experiments/p3d/test_ions.py",
+   "interaction": "web/qualify-authoring.mjs PROJECT tds or transport or web/qualify-authoring.mjs PROJECT ions",
    "implementation": [
     "studio/core/physics.py",
     "studio/engineering/science.py",
     "studio/engineering/fields.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Stationary 3D single species. Prescribed or stationary computed velocity. One-way plug flow verified with SUPG and Galerkin. No migration or electrochemical coupling."
+   "limitation": "Stationary 3D single species. Prescribed or stationary computed velocity. One-way plug flow verified with SUPG and Galerkin. No electrode flux coupling. Nernst–Planck with prescribed potentials, paired concentration faces and one species. No concentration feedback."
   },
   "feature:tds.tp.eq": {
    "main": {
@@ -22197,7 +22197,7 @@
     "studio/engineering/fields.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Stationary 3D single species. Prescribed or stationary computed velocity. One-way plug flow verified with SUPG and Galerkin. No migration or electrochemical coupling."
+   "limitation": "Stationary 3D single species. Prescribed or stationary computed velocity. One-way plug flow verified with SUPG and Galerkin. No electrode flux coupling."
   },
   "feature:tds.init": {
    "main": {
@@ -22225,7 +22225,7 @@
     "studio/engineering/fields.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Stationary 3D single species. Prescribed or stationary computed velocity. One-way plug flow verified with SUPG and Galerkin. No migration or electrochemical coupling."
+   "limitation": "Stationary 3D single species. Prescribed or stationary computed velocity. One-way plug flow verified with SUPG and Galerkin. No electrode flux coupling."
   },
   "feature:tds.reac": {
    "main": {
@@ -22253,7 +22253,7 @@
     "studio/engineering/fields.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Stationary 3D single species. Prescribed or stationary computed velocity. One-way plug flow verified with SUPG and Galerkin. No migration or electrochemical coupling."
+   "limitation": "Stationary 3D single species. Prescribed or stationary computed velocity. One-way plug flow verified with SUPG and Galerkin. No electrode flux coupling."
   },
   "feature:tds.reac.mat": {
    "main": {
@@ -22281,7 +22281,7 @@
     "studio/engineering/fields.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Stationary 3D single species. Prescribed or stationary computed velocity. One-way plug flow verified with SUPG and Galerkin. No migration or electrochemical coupling."
+   "limitation": "Stationary 3D single species. Prescribed or stationary computed velocity. One-way plug flow verified with SUPG and Galerkin. No electrode flux coupling."
   },
   "feature:tds.nf": {
    "main": {
@@ -22309,7 +22309,7 @@
     "studio/engineering/fields.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Stationary 3D single species. Prescribed or stationary computed velocity. One-way plug flow verified with SUPG and Galerkin. No migration or electrochemical coupling."
+   "limitation": "Stationary 3D single species. Prescribed or stationary computed velocity. One-way plug flow verified with SUPG and Galerkin. No electrode flux coupling."
   },
   "feature:tds.conc": {
    "main": {
@@ -22329,15 +22329,15 @@
    },
    "state": "Partially qualified",
    "ui": "Physics > Transport of Diluted Species",
-   "scientific": "experiments/p3d/test_species.py",
-   "interaction": "web/qualify-authoring.mjs PROJECT tds or transport",
+   "scientific": "experiments/p3d/test_species.py and experiments/p3d/test_ions.py",
+   "interaction": "web/qualify-authoring.mjs PROJECT tds or transport or web/qualify-authoring.mjs PROJECT ions",
    "implementation": [
     "studio/core/physics.py",
     "studio/engineering/science.py",
     "studio/engineering/fields.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Stationary 3D single species. Prescribed or stationary computed velocity. One-way plug flow verified with SUPG and Galerkin. No migration or electrochemical coupling."
+   "limitation": "Stationary 3D single species. Prescribed or stationary computed velocity. One-way plug flow verified with SUPG and Galerkin. No electrode flux coupling. Nernst–Planck with prescribed potentials, paired concentration faces and one species. No concentration feedback."
   },
   "feature:tds.flux": {
    "main": {
@@ -22365,7 +22365,7 @@
     "studio/engineering/fields.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Stationary 3D single species. Prescribed or stationary computed velocity. One-way plug flow verified with SUPG and Galerkin. No migration or electrochemical coupling."
+   "limitation": "Stationary 3D single species. Prescribed or stationary computed velocity. One-way plug flow verified with SUPG and Galerkin. No electrode flux coupling."
   },
   "feature:tds.esc": {
    "main": {
@@ -22414,7 +22414,7 @@
     "studio/engineering/fields.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Stationary 3D single species. Prescribed or stationary computed velocity. One-way plug flow verified with SUPG and Galerkin. No migration or electrochemical coupling."
+   "limitation": "Stationary 3D single species. Prescribed or stationary computed velocity. One-way plug flow verified with SUPG and Galerkin. No electrode flux coupling."
   },
   "feature:tds.outflow": {
    "main": {
@@ -22442,7 +22442,7 @@
     "studio/engineering/fields.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Stationary 3D single species. Prescribed or stationary computed velocity. One-way plug flow verified with SUPG and Galerkin. No migration or electrochemical coupling."
+   "limitation": "Stationary 3D single species. Prescribed or stationary computed velocity. One-way plug flow verified with SUPG and Galerkin. No electrode flux coupling."
   },
   "feature:pde.cfeq": {
    "main": {
