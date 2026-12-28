@@ -1556,6 +1556,7 @@
           "model-commit": "#/$defs/ModelCommit",
           "model-preview": "#/$defs/ModelPreview",
           "native-samples": "#/$defs/NativeSamples",
+          "nodal-statistics": "#/$defs/NodalStatistics",
           "personal-materials": "#/$defs/PersonalLibrary",
           "preflight": "#/$defs/Read",
           "preview": "#/$defs/Preview",
@@ -1661,6 +1662,9 @@
         },
         {
           "$ref": "#/$defs/NativeSamples"
+        },
+        {
+          "$ref": "#/$defs/NodalStatistics"
         }
       ],
       "title": "Command"
@@ -3701,17 +3705,81 @@
       "required": [
         "version",
         "project",
-        "op",
         "run",
         "revision",
         "artifact",
         "mesh",
         "field",
         "checksum",
+        "op",
         "start",
         "count"
       ],
       "title": "NativeSamples",
+      "type": "object"
+    },
+    "NodalStatistics": {
+      "additionalProperties": false,
+      "properties": {
+        "artifact": {
+          "pattern": "^[a-f0-9]{64}$",
+          "title": "Artifact",
+          "type": "string"
+        },
+        "checksum": {
+          "pattern": "^[a-f0-9]{64}$",
+          "title": "Checksum",
+          "type": "string"
+        },
+        "field": {
+          "pattern": "^[a-zA-Z0-9_.-]{1,64}$",
+          "title": "Field",
+          "type": "string"
+        },
+        "mesh": {
+          "pattern": "^[a-f0-9]{64}$",
+          "title": "Mesh",
+          "type": "string"
+        },
+        "op": {
+          "const": "nodal-statistics",
+          "title": "Op",
+          "type": "string"
+        },
+        "project": {
+          "pattern": "^[a-f0-9]{32}$",
+          "title": "Project",
+          "type": "string"
+        },
+        "revision": {
+          "maximum": 9007199254740991,
+          "minimum": 1,
+          "title": "Revision",
+          "type": "integer"
+        },
+        "run": {
+          "pattern": "^[a-f0-9]{32}$",
+          "title": "Run",
+          "type": "string"
+        },
+        "version": {
+          "const": 1,
+          "title": "Version",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "version",
+        "project",
+        "run",
+        "revision",
+        "artifact",
+        "mesh",
+        "field",
+        "checksum",
+        "op"
+      ],
+      "title": "NodalStatistics",
       "type": "object"
     },
     "Parameter": {

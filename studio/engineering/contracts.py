@@ -367,14 +367,21 @@ class MeshAsset(Write):
     component: Id
 
 
-class NativeSamples(Request):
-    op: Literal["native-samples"]
+class FieldAddress(Request):
     run: Id
     revision: Revision
     artifact: Hash
     mesh: Hash
     field: Key
     checksum: Hash
+
+
+class NodalStatistics(FieldAddress):
+    op: Literal["nodal-statistics"]
+
+
+class NativeSamples(FieldAddress):
+    op: Literal["native-samples"]
     start: Annotated[int, Field(ge=0, lt=250000)]
     count: Annotated[int, Field(gt=0, le=1024)]
 
@@ -485,7 +492,7 @@ class Upload(Base):
 COMMAND = TypeAdapter(Annotated[Union[History, Snapshot, Read, Describe, Preview, Commit, Undo,
                                       Decide, Submit, Stop, Query, Evaluate, Events, ModelPreview,
                                       ModelCommit, Library, CadEvaluate, Construct, CancelBuild, BuildActivity, Upload,
-                                      Science, SampleFunction, MeshAsset, Compute, DisplayValue, PersonalLibrary, SaveMaterials, NativeSamples],
+                                      Science, SampleFunction, MeshAsset, Compute, DisplayValue, PersonalLibrary, SaveMaterials, NativeSamples, NodalStatistics],
                                 Field(discriminator="op")])
 
 

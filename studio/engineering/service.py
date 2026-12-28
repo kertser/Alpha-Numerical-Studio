@@ -170,7 +170,7 @@ class Service(Workspace):
         if isinstance(cmd, (contracts.Construct, contracts.CancelBuild, contracts.BuildActivity)):
             require(principal == "owner" and cmd.project == self.project, "forbidden")
             return self.cad.run(self, cmd)
-        if isinstance(cmd, contracts.NativeSamples):
+        if isinstance(cmd, contracts.FieldAddress):
             from .fields import samples
             require(principal == "owner" and cmd.project == self.project, "forbidden")
             with self.tx(False) as db:

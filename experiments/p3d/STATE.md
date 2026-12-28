@@ -96,3 +96,18 @@ test_stationary[spf] passed in 417.43 s. Reopening the project with
 0.00205371761 m/s and outlet time 15.26822 s against the historical screening
 values 0.002096 m/s and 14.313 s (8% relative tolerance). This is the
 P3C one-particle control only.
+
+### L9 first result evaluation checkpoint
+
+Typed nodal-statistics verifies the same run, mesh, artifact and field as
+native-samples. Locate extrema returns node indices and SI coordinates for
+scalar and vector components, vector magnitude, Cartesian 3D von Mises and
+ordered principal stresses. These are extrema over nodes only. Evaluation
+and CSV export passed in Chromium on reopened flow and beam projects.
+The beam's nodal von Mises range was 999999.9999997582 to 1000000.0000004092
+Pa. Hydrostatic, pure shear, rotated uniaxial, vector, tied extrema and
+missing-component tests are in test_nodal.py. Recheck a solved bar with
+`python -m experiments.p3d.test_nodal SOLID_PROJECT`. Run
+`node web/qualify-routes.mjs SOLID_PROJECT FLOW_PROJECT SCREEN_DIR` for both.
+Next connect these nodal quantities to the existing VTK surface and section
+renderer while preserving source identity. L9 remains partial.

@@ -1,0 +1,64 @@
+"""Nodal extrema of derived quantities, independent of display interpolation."""
+import numpy as np
+import pytest
+
+from studio.engineering.fields import nodal_statistics, POINT
+from studio.engineering.contracts import Error
+
+
+def evaluate(name, values):
+    a = np.array(values, dtype=float)
+    record = dict(name=name, components=POINT[name][2], dimension=3)
+    xyz = np.zeros((len(a), 3))
+    xyz[:, 0] = np.arange(len(a)) * .001
+    return nodal_statistics(record, a, xyz)
+
+
+def test_tensor_invariants_and_location():
+    # Hydrostatic compression, pure shear, and a rotated uniaxial stress.
+    result = evaluate("stress", [[-4, -4, -4, 0, 0, 0], [0, 0, 0, 0, 2, 0],
+                                 [3, 3, 0, 3, 0, 0]])
+    mises = result["von Mises stress"]
+    assert mises["minimum"]["value"] == 0
+    assert mises["maximum"] == dict(node=2, value=6., xyz_m=[.002, 0., 0.])
+    assert result["Maximum principal stress"]["maximum"]["value"] == pytest.approx(6.)
+    assert result["Minimum principal stress"]["minimum"]["value"] == -4
+    shear = evaluate("stress", [[0, 0, 0, 0, 0, 2]])
+    assert shear["von Mises stress"]["maximum"]["value"] == pytest.approx(2*np.sqrt(3))
+    assert shear["Minimum principal stress"]["minimum"]["value"] == -2
+
+
+def test_vector_extrema_and_rejection():
+    r = evaluate("velocity", [[3, 4, 0], [0, 0, -5]])
+    assert r["Magnitude"]["maximum"] == dict(node=0, value=5., xyz_m=[0., 0., 0.])
+    assert r["z"]["minimum"]["node"] == 1
+    with pytest.raises(Error, match="field-mismatch"):
+        evaluate("stress", [[1, 2, 3, 4]])
+
+
+def check_bar(project):
+    """Run against the solved single-domain case from P3C test_stationary[solid]."""
+    from experiments.p3b2.test_science import Author
+    from studio.engineering.service import Service
+    with Service(project) as service:
+        a = Author(service)
+        run, = [r for r in a.science()["runs"] if r["op"] == "solve"]
+        result = a.call("run", run=run["run"])["result"]
+        stress, = [f for f in result["fields"] if f["name"] == "stress"]
+        query = dict(run=run["run"], revision=run["rev"], field="stress", checksum=stress["hash"],
+                     artifact=result["source"]["artifact"], mesh=stress["mesh"])
+        data = a.call("nodal-statistics", **query)
+        assert data["descriptor"] == stress
+        for point in ("minimum", "maximum"):
+            row = data["statistics"]["von Mises stress"][point]
+            assert row["value"] == pytest.approx(1e6, rel=1e-4)
+            assert 0 <= row["xyz_m"][0] <= .04 + 1e-12
+        with pytest.raises(Error, match="field-mismatch"):
+            a.call("nodal-statistics", **dict(query, checksum="0"*64))
+        return data["statistics"]["von Mises stress"]
+
+
+if __name__ == "__main__":
+    from pathlib import Path
+    import sys
+    print(check_bar(Path(sys.argv[1])))

@@ -78,6 +78,109 @@ export type Dataset = {
 }
 type Field = NonNullable<Dataset['fields']>[number]
 type Address = { client: Client; run: string; artifact: string; revision: number }
+type Extremum = { node: number; value: number; xyz_m: number[] }
+type Measure = { derived: boolean; minimum: Extremum; maximum: Extremum }
+function Locations({ field, client, run, artifact, revision }: Address & { field: Field }) {
+  const [statistics, report] = useState<Record<string, Measure>>()
+  const [selected, select] = useState('')
+  const [busy, wait] = useState(false)
+  const [failure, fail] = useState('')
+  async function evaluate() {
+    wait(true)
+    fail('')
+    try {
+      const result = await client.query<{ quantities: string[]; statistics: Record<string, Measure> }>({
+        op: 'nodal-statistics',
+        run,
+        artifact,
+        revision,
+        field: field.name,
+        checksum: field.hash,
+        mesh: field.mesh,
+      })
+      report(Object.fromEntries(result.quantities.map((name) => [name, result.statistics[name]])))
+      select(result.quantities[0])
+    } catch (e) {
+      fail(explain(e))
+    } finally {
+      wait(false)
+    }
+  }
+  const metric = statistics?.[selected]
+  const ends = ['minimum', 'maximum'] as const
+  function exportTable() {
+    if (!statistics) return
+    const rows = Object.entries(statistics).flatMap(([quantity, m]) =>
+      ends.map((end) =>
+        [
+          run,
+          revision,
+          artifact,
+          field.mesh,
+          field.hash,
+          field.name,
+          quantity,
+          m.derived,
+          field.unit,
+          end,
+          m[end].value,
+          m[end].node,
+          ...m[end].xyz_m,
+        ].join(','),
+      ),
+    )
+    download(
+      new Blob(
+        [
+          [
+            'run,revision,artifact,mesh,field_checksum,field,quantity,derived,unit,extremum,value,node,x_m,y_m,z_m',
+            ...rows,
+          ].join('\n'),
+        ],
+        { type: 'text/csv' },
+      ),
+      run + '-' + field.name + '-extrema.csv',
+    )
+  }
+  return (
+    <section aria-label={field.name + ' extrema'}>
+      {!statistics && (
+        <button disabled={busy} onClick={evaluate}>
+          {busy ? 'Evaluating…' : 'Locate extrema'}
+        </button>
+      )}
+      {failure && <p role="alert">{failure}</p>}
+      {statistics && metric && (
+        <>
+          <label className="cadField">
+            Quantity
+            <select value={selected} onChange={(e) => select(e.target.value)}>
+              {Object.keys(statistics).map((name) => (
+                <option key={name}>{name}</option>
+              ))}
+            </select>
+          </label>
+          <small>
+            {metric.derived ? 'Derived at native nodes' : 'Native nodal values'} · first node on ties
+          </small>
+          {ends.map((end) => (
+            <p key={end}>
+              {end === 'minimum' ? 'Minimum' : 'Maximum'} ·{' '}
+              <b>
+                {metric[end].value.toPrecision(7)} {field.unit}
+              </b>
+              <br />
+              Node {metric[end].node} · XYZ (m){' '}
+              {metric[end].xyz_m.map((x) => Number(x.toPrecision(7))).join(', ')}
+            </p>
+          ))}
+          <button onClick={exportTable}>Export all extrema (CSV)</button>
+        </>
+      )}
+    </section>
+  )
+}
+
 function Probe({ field, client, run, artifact, revision }: Address & { field: Field }) {
   const [output, set] = useState('')
   const [loading, read] = useState(false)
@@ -164,6 +267,7 @@ export function DatasetView({ data, run, client, artifact, revision }: Address &
             </div>
           ))}
           <Probe {...{ client, run, artifact, revision, field }} />
+          <Locations {...{ client, run, artifact, revision, field }} />
         </details>
       ))}
       {track && (

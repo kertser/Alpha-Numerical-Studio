@@ -1,5 +1,6 @@
 // Reopen the two native test_routes projects and exercise the editable study and actual VTK scene.
 import { chromium } from 'playwright'
+import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import assert from 'node:assert/strict'
 import { start, localPage } from './launch.mjs'
@@ -33,6 +34,29 @@ try {
       await panel.getByText('Probe node', { exact: true }).first().click()
       await panel.getByText(/Node 0 · x_m/).waitFor()
       if (kind === 'spf') await panel.getByText('Particle 1 · outlet').waitFor()
+      const extrema = panel.getByRole('region', {
+        name: (kind === 'solid' ? 'stress' : 'velocity') + ' extrema',
+      })
+      await extrema.getByText('Locate extrema').click()
+      const choice = extrema.getByLabel('Quantity')
+      await choice.waitFor()
+      assert.equal(await choice.inputValue(), kind === 'solid' ? 'von Mises stress' : 'Magnitude')
+      await extrema
+        .getByText(/XYZ \(m\)/)
+        .first()
+        .waitFor()
+      const download = page.waitForEvent('download')
+      await extrema.getByText('Export all extrema (CSV)').click()
+      const csv = await readFile(await (await download).path(), 'utf8')
+      assert.ok(csv.includes('field_checksum'))
+      const maximum = csv.split('\n')[2].split(',')
+      assert.equal(maximum[9], 'maximum')
+      if (kind === 'solid') {
+        assert.ok(Math.abs(Number(maximum[10]) - 1e6) < 100)
+        await choice.selectOption('Maximum principal stress')
+      } else assert.ok(Math.abs(Number(maximum[10]) - 0.002096) < 0.002096 * 0.08)
+      await extrema.scrollIntoViewIfNeeded()
+      await page.screenshot({ path: join(out, kind + '-extrema.png') })
       await panel.getByText('View ' + label, { exact: true }).click()
       const legend = page.locator('.legend')
       await legend.waitFor({ timeout: 90000 })

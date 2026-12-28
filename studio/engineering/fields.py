@@ -105,6 +105,39 @@ def solution_archive(blob, source):
         yield Solution(tmp)
 
 
+def nodal_statistics(record, values, xyz):
+    """First occurrence of each extremum. Coordinates in metres, values in field units."""
+    require(len(values) and xyz.shape == (len(values), 3) and
+            np.isfinite(xyz).all() and np.isfinite(values).all(), "field-mismatch")
+    names = record["components"]
+    require(values.shape == ((len(values), len(names)) if names else (len(values),)), "field-mismatch")
+    columns = dict(zip(names, values.T, strict=True)) if names else {record["name"]: values}
+    derived = {}
+    if record["name"] == "stress":
+        require(record["dimension"] == 3 and names == POINT["stress"][2], "field-mismatch")
+        xx, yy, zz, xy, yz, xz = values.T
+        # Cartesian physical shear stresses. Evaluate before taking spatial extrema.
+        tensors = np.stack((xx, xy, xz, xy, yy, yz, xz, yz, zz), axis=1).reshape(-1, 3, 3)
+        principal = np.linalg.eigvalsh(tensors)
+        derived["von Mises stress"] = np.sqrt(
+            ((xx-yy)**2 + (yy-zz)**2 + (zz-xx)**2) / 2 + 3*(xy**2 + yz**2 + xz**2))
+        derived["Maximum principal stress"] = principal[:, 2]
+        derived["Intermediate principal stress"] = principal[:, 1]
+        derived["Minimum principal stress"] = principal[:, 0]
+    elif names == XYZ:
+        derived["Magnitude"] = np.hypot.reduce(values, axis=1)
+
+    def point(column, index):
+        return dict(node=int(index), value=float(column[index]), xyz_m=xyz[index].tolist())
+
+    summary = {}
+    for name, column in {**derived, **columns}.items():
+        require(np.isfinite(column).all(), "field-mismatch")
+        summary[name] = dict(derived=name in derived,
+                            minimum=point(column, column.argmin()), maximum=point(column, column.argmax()))
+    return summary
+
+
 def samples(cmd, result, blob):
     """Return exact node rows from native arrays. Never interpolate across cells."""
     record = next((r for r in result.get("fields", ()) if r["name"] == cmd.field), None)
@@ -114,6 +147,10 @@ def samples(cmd, result, blob):
     with solution_archive(blob, source) as sol:
         actual, array = field_record(sol, cmd.field, record["component"], with_array=True)
         require(actual == record, "field-mismatch")
+        if cmd.op == "nodal-statistics":
+            statistics = nodal_statistics(record, array, sol.topo.nodes * sol.scale)
+            return dict(version=1, source=cmd.model_dump(), descriptor=record, total=len(array),
+                        quantities=list(statistics), statistics=statistics)
         end = cmd.start + cmd.count
         require(end <= len(array), "sample-range")
         xyz = sol.topo.nodes[cmd.start:end] * sol.scale
