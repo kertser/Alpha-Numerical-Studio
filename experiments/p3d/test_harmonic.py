@@ -1,0 +1,64 @@
+"""3D axial response using the legacy damped phasor benchmark and tolerances."""
+import base64
+
+import numpy as np
+import pytest
+
+from experiments.p3b2.test_science import Author, run_job
+from studio.engineering.contracts import Error
+from studio.engineering.service import Service
+from tests.test_solid_dynamics import FREQS, F1, ALPHA, BETA, exact_tip
+from web.scene import Scene, render_data
+
+
+def test_rod(tmp_path):
+    project = tmp_path/"rod"
+    with Service.blank(project) as service:
+        a = Author(service)
+        a.interface("solid")
+        a.insert("block", w="1[m]", d="50[mm]", h="50[mm]")
+        a.prepare()
+        a.assign("material", [1], E="200[GPa]", nu="0", rho="7850")
+        a.assign("solid.fixed", [1])
+        a.assign("solid.bload", [6], Fx="1[MPa]", Fy="0", Fz="0")
+        with pytest.raises(Error, match="range"):
+            a.assign("solid.damp", [1], alpha="-1[1/s]", beta="0")
+        a.assign("solid.damp", [1], alpha=f"{ALPHA}[1/s]", beta=f"{BETA}[s]")
+        a.size("30[mm]")
+        a.interface("freq")
+        study = a.science()["study"]
+        for values, reason in [(["0"], "invalid-frequencies"), (["1[kHz]", "1000[Hz]"], "invalid-frequencies"),
+                               (["1[m]"], "dimension")]:
+            with pytest.raises(Error, match=reason):
+                a.edit("configure-frequency", frequencies=values, study=study)
+        frequencies = [f"{f}[Hz]" for f in FREQS]
+        a.edit("configure-frequency", frequencies=frequencies, study=study)
+        view = a.science()
+        assert not view["diagnostics"], view["diagnostics"]
+        mesh = run_job(a, "generate-mesh", component=view["component"])
+        job = run_job(a, "compute", study=study, mesh=mesh["run"])
+    with Service(project) as service:
+        a = Author(service)
+        assert a.science()["frequency"] == frequencies
+        result = a.call("run", run=job["run"])["result"]
+        addr = dict(run=job["run"], revision=job["revision"], artifact=result["source"]["artifact"])
+        for i, (row, f) in enumerate(zip(result["series"], FREQS, strict=True)):
+            field, = row["fields"]
+            assert field["axes"]["frequency_Hz"] == pytest.approx(f)
+            query = dict(**addr, mesh=field["mesh"], field="displacement_phasor", checksum=field["hash"])
+            stats = a.call("nodal-statistics", **query, frame=i)
+            tips = []
+            for start in range(0, stats["total"], 1024):
+                samples = a.call("native-samples", **query, frame=i, start=start,
+                                 count=min(1024, stats["total"]-start))
+                rows = np.frombuffer(base64.b64decode(samples["binary"]), dtype="<f8").reshape(-1, 9)
+                tips.extend(rows[np.isclose(rows[:, 0], 1)])
+            assert len(tips) >= 3
+            u = np.mean([p[3]+1j*p[6] for p in tips])
+            exact = exact_tip(f, ALPHA, BETA)
+            print(f, u, abs(u-exact)/abs(exact), flush=True)
+            assert abs(u-exact) <= 2e-4*abs(exact)
+            if f == F1:
+                assert abs(u.real) < .05*abs(u.imag)
+                packet = render_data(service, Scene(version=1, project=service.project, op="scene", frame=i, **addr))
+                assert row["source"]["field_hash"].encode() in packet

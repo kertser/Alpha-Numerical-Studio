@@ -334,3 +334,24 @@ node web/qualify-authoring.mjs "$(mktemp -d)/stretch" stretch
 
 Next address node:study.freq and node:solid.damp with the exact phasor
 control in tests/test_solid_dynamics.py.
+
+## P3D.2 forced harmonic response after 2bd4797
+
+node:study.freq, node:solid.damp and feature:solid.damp are partial.
+Fixed 3D rod, real traction, nonnegative Rayleigh coefficients, direct
+complex solve. Original six frequencies including 1261.88616 Hz resonance.
+Maximum relative complex tip error 6.69e-7 versus legacy 2e-4 tolerance.
+Six legacy dynamics checks passed. Real and imaginary arrays use the core
+HarmonicMode1 normalization. The displacement amplitude is the vector
+phasor norm. No harmonic stresses. Reopen, samples, extrema and rendering
+passed. Browser created damping and changed frequency from 1 Hz to 1 kHz
+after solving, then located extrema and probed a node (freq.png).
+Build, schema, 48 web and three inventory and nodal checks passed.
+
+```sh
+python -m pytest -qs experiments/p3d/test_harmonic.py tests/test_solid_dynamics.py
+node web/qualify-authoring.mjs "$(mktemp -d)/freq" freq
+```
+
+Next handle renumbering of disconnected solids and named assignments
+after a topology deletion, then structural time response.

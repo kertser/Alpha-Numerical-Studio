@@ -287,7 +287,13 @@ class DisplayValue(Base):
 
 class Interface(Record):
     op: Literal["interface"]
-    kind: Literal["ht", "ec", "mp.jh", "stationary", "time", "eigen", "spf", "solid", "es"]
+    kind: Literal["ht", "ec", "mp.jh", "stationary", "time", "eigen", "freq", "spf", "solid", "es"]
+
+
+class FrequencySettings(Record):
+    op: Literal["configure-frequency"]
+    study: Id
+    frequencies: Annotated[list[Expression], Field(min_length=1, max_length=32)]
 
 
 class EigenSettings(Record):
@@ -343,7 +349,7 @@ class Assignment(Record):
     kind: Literal["material", "ht.temperature", "ht.heatflux", "ec.pot", "ec.ground",
                   "ht.init", "ec.init", "mesh.size", "local.size",
                   "spf.inlet", "spf.outlet", "spf.init", "spf.open", "spf.symmetry",
-                  "spf.wall", "spf.gravity", "spf.vf", "solid.fixed", "solid.bload",
+                  "spf.wall", "spf.gravity", "spf.vf", "solid.fixed", "solid.bload", "solid.damp",
                   "solid.roller", "solid.symmetry", "solid.spring", "solid.disp",
                   "solid.bodyload", "solid.gravity", "solid.rotframe", "ht.source",
                   "ht.radiation", "ht.symmetry", "ec.ncd", "es.pot", "es.ground",
@@ -496,7 +502,7 @@ class Compute(Write):
 
 
 CadChange = Annotated[Union[Parameters, Component, Rename, Sequence, DeleteFeatures, Reorder, Transfer, Insert, Configure,
-                            NamedSelection, ForgetSelection, Prepare, Interface, Assignment, RemoveInput, Definition, Wizard, ConfigureSolver, ConfigureTrace, ConfigureSolid, ConfigureFlow, TimeSettings, EigenSettings], Field(discriminator="op")]
+                            NamedSelection, ForgetSelection, Prepare, Interface, Assignment, RemoveInput, Definition, Wizard, ConfigureSolver, ConfigureTrace, ConfigureSolid, ConfigureFlow, TimeSettings, EigenSettings, FrequencySettings], Field(discriminator="op")]
 
 
 class ModelPreview(Base):

@@ -336,7 +336,7 @@ def delete_features(state, model, requested):
 
 def apply(state, model, change, lookup):
     op, ids = change.op, state["ids"]
-    if op in ("wizard", "prepare", "interface", "assign", "define", "remove-input", "configure-solver", "configure-trace", "configure-solid", "configure-flow", "configure-time", "configure-eigen"):
+    if op in ("wizard", "prepare", "interface", "assign", "define", "remove-input", "configure-solver", "configure-trace", "configure-solid", "configure-flow", "configure-time", "configure-eigen", "configure-frequency"):
         from . import science
         return science.apply(state, model, change, lookup)
     if op == "component":
@@ -528,7 +528,7 @@ def execute(service, db, cmd, head, state):
         if cmd.final_build:
             from . import science
             require(change.op in ("assign", "interface", "define", "remove-input",
-                                  "configure-solver", "configure-trace", "configure-solid", "configure-flow", "configure-time", "configure-eigen"), "unsupported-change")
+                                  "configure-solver", "configure-trace", "configure-solid", "configure-flow", "configure-time", "configure-eigen", "configure-frequency"), "unsupported-change")
             science.prepare(state, model, lookup(cmd.final_build))
         node = apply(state, model, change, lookup)
         if model.studies() and model.studies()[0].child("study.time"):
@@ -537,6 +537,9 @@ def execute(service, db, cmd, head, state):
         if model.studies() and model.studies()[0].child("study.eigen"):
             from .science import sync_modes
             sync_modes(model)
+        if model.studies() and model.studies()[0].child("study.freq"):
+            from .science import sync_frequencies
+            sync_frequencies(model)
         validate(model, db)
         if state.get("science"):
             from . import science

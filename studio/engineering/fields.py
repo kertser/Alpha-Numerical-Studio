@@ -16,7 +16,8 @@ from .contracts import NativeField, digest, require
 XYZ = ["x", "y", "z"]
 # Elmer publishes the unit terminal solution under a distinct VTU array name.
 ARRAY_NAMES = {"terminal_potential": "potential ConstraintMode1"}
-POINT = {"mode_shape": ("solid.u_vec", "a.u.", XYZ), "terminal_potential": ("V", "V", []), "temperature": ("T", "K", []), "potential": ("V", "V", []),
+POINT = {"displacement_phasor": ("solid.dispAmp", "m", ["Re x", "Re y", "Re z", "Im x", "Im y", "Im z"]),
+         "mode_shape": ("solid.u_vec", "a.u.", XYZ), "terminal_potential": ("V", "V", []), "temperature": ("T", "K", []), "potential": ("V", "V", []),
          "velocity": ("spf.u_vec", "m/s", XYZ), "pressure": ("p", "Pa", []),
          "displacement": ("solid.u_vec", "m", XYZ),
          "stress": ("solid.sx", "Pa", ["xx", "yy", "zz", "xy", "yz", "xz"])}
@@ -50,7 +51,16 @@ def field_record(sol, name, component, frame=0, *, with_array=False):
     require(modal == (sol.kind == "study.eigen") and sol.describe(alias)[1] == ("m" if modal else unit),
             "field-mismatch")
     layout = "native"
-    if name == "stress" and name not in grid.point_data:
+    if name == "displacement_phasor":
+        parts = ("displacement", "displacement im")
+        # Solution normalizes version-specific HarmonicMode1 suffixes.
+        arrays = sol.arrays(frame)
+        require(sol.kind == "study.freq" and all(k in arrays and
+                arrays[k].shape == (len(grid.points), 3) and arrays[k].dtype == np.float64
+                for k in parts), "field-mismatch")
+        layout = "Elmer displacement and displacement im"
+        array = np.column_stack([arrays[k] for k in parts])
+    elif name == "stress" and name not in grid.point_data:
         # ResultOutputSolve publishes separate arrays. Do not fabricate absent shear components.
         if sol.sdim == 2:
             components = components[:4]
@@ -74,6 +84,8 @@ def field_record(sol, name, component, frame=0, *, with_array=False):
         require(np.any(array), "empty-mode")
         key = "load_factor" if sol.meta["analysis"] == "buckling" else "frequency_Hz"
         record["axes"] = {"mode": sol.frames[frame].mode, key: sol.frames[frame].value}
+    if sol.kind == "study.freq":
+        record["axes"] = dict(frequency_Hz=sol.frames[frame].value)
     if sol.kind == "study.time":
         record["axes"] = dict(time_s=sol.frames[frame].value)
     validate(record, array, len(sol.topo.nodes))
@@ -112,7 +124,7 @@ def solution_archive(blob, source):
         (folder / "results").mkdir()
         frames = [name for name in archive.namelist()
                   if re.fullmatch(prefix + r"results/case_t[0-9]+\.vtu", name)]
-        timed = source.get("quantity", {}).get("study") == "time"
+        timed = source.get("quantity", {}).get("study") in ("time", "freq")
         require(1 <= len(frames) <= (64 if timed else 1)
                 and sum(archive.getinfo(f).file_size for f in frames) <= 128 << 20, "field-mismatch")
         for name in [prefix+"mesh.npz", prefix+"meta.json", *frames]:
@@ -141,6 +153,10 @@ def nodal_columns(record, values, xyz):
         derived["Maximum principal stress"] = principal[:, 2]
         derived["Intermediate principal stress"] = principal[:, 1]
         derived["Minimum principal stress"] = principal[:, 0]
+    elif record["name"] == "displacement_phasor":
+        derived["Magnitude"] = np.hypot.reduce(values, axis=1)
+        for i, axis in enumerate(XYZ):
+            derived[axis+" amplitude"] = np.hypot(values[:, i], values[:, i+3])
     elif names == XYZ:
         derived["Magnitude"] = np.hypot.reduce(values, axis=1)
 

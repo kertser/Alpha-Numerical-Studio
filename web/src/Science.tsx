@@ -64,6 +64,7 @@ type Input = {
   evaluated?: Record<string, unknown>
 }
 export type Info = {
+  frequency?: string[]
   eigen?: { analysis: 'modal' | 'prestress' | 'buckling'; modes: number; shift: string }
   time?: { interval: string; outputs: number; substeps: number; bdf: '1' | '2'; seconds: number }
   route?: string
@@ -586,7 +587,7 @@ export function Science({
   const frame = series
     ? sample?.run === run
       ? sample.frame
-      : raw?.source?.quantity.study === 'eigen'
+      : raw?.source?.quantity.study !== 'time'
         ? 0
         : series.length - 1
     : 0
@@ -715,7 +716,7 @@ export function Science({
               Structural kinematics
               <select
                 aria-label="Structural kinematics"
-                disabled={locked || !!info.eigen}
+                disabled={locked || !!info.eigen || !!info.frequency}
                 value={info.kinematics}
                 onChange={(e) =>
                   commit({
@@ -729,8 +730,8 @@ export function Science({
                 <option value="finite-deformation">Finite deformation · Saint Venant–Kirchhoff</option>
               </select>
             </label>
-            {info.eigen && (
-              <p>Structural modes require small strain. Use a stationary study for finite deformation.</p>
+            {(info.eigen || info.frequency) && (
+              <p>Dynamic studies require small strain. Use a stationary study for finite deformation.</p>
             )}
             {info.kinematics === 'finite-deformation' && (
               <p>
@@ -1481,15 +1482,17 @@ export function Science({
                 <h3>
                   {area === 'Mesh'
                     ? 'Gmsh · quadratic tetrahedra'
-                    : info.eigen
-                      ? info.eigen.analysis === 'buckling'
-                        ? 'Linear buckling · Elmer'
-                        : info.eigen.analysis === 'prestress'
-                          ? 'Prestressed eigenfrequency · Elmer'
-                          : 'Eigenfrequency · Elmer'
-                      : info.time
-                        ? 'Time dependent · Elmer'
-                        : 'Stationary · Elmer'}
+                    : info.frequency
+                      ? 'Frequency domain · Elmer'
+                      : info.eigen
+                        ? info.eigen.analysis === 'buckling'
+                          ? 'Linear buckling · Elmer'
+                          : info.eigen.analysis === 'prestress'
+                            ? 'Prestressed eigenfrequency · Elmer'
+                            : 'Eigenfrequency · Elmer'
+                        : info.time
+                          ? 'Time dependent · Elmer'
+                          : 'Stationary · Elmer'}
                 </h3>
                 {area === 'Study' && info.eigen && info.study && (
                   <ModeSettings
@@ -1500,6 +1503,49 @@ export function Science({
                     dirty={dirty}
                     commit={commit}
                   />
+                )}
+                {area === 'Study' && info.frequency && info.study && (
+                  <form
+                    key={JSON.stringify(info.frequency)}
+                    onChange={() => dirty(true)}
+                    className="scienceFields"
+                    onSubmit={(e) => {
+                      e.preventDefault()
+                      const lines = String(new FormData(e.currentTarget).get('frequencies'))
+                        .split('\n')
+                        .map((s) => s.trim())
+                        .filter(Boolean)
+                      const input = e.currentTarget.elements.namedItem('frequencies') as HTMLTextAreaElement
+                      input.setCustomValidity(
+                        lines.length && lines.length <= 32 ? '' : 'Enter 1 to 32 frequencies.',
+                      )
+                      if (!input.reportValidity()) return
+                      void commit({
+                        op: 'configure-frequency',
+                        study: info.study!,
+                        frequencies: [lines[0], ...lines.slice(1)],
+                      })
+                    }}
+                  >
+                    <fieldset disabled={locked || !!running}>
+                      <legend>Harmonic response</legend>
+                      <label>
+                        Frequencies (Hz)
+                        <textarea
+                          required
+                          name="frequencies"
+                          onInput={(e) => e.currentTarget.setCustomValidity('')}
+                          rows={4}
+                          defaultValue={info.frequency.join('\n')}
+                        />
+                      </label>
+                      <p>
+                        One positive frequency per line, up to 32. Boundary loads are real amplitudes. Add
+                        Rayleigh damping under Solid Mechanics.
+                      </p>
+                      <button type="submit">Apply frequencies</button>
+                    </fieldset>
+                  </form>
                 )}
                 {area === 'Study' && info.time && info.study && (
                   <form
@@ -1596,10 +1642,12 @@ export function Science({
                       >
                         <summary>Solver configuration</summary>
                         <small>
-                          {info.eigen
-                            ? 'Direct linear solver · eigenvalue tolerance 10⁻⁹ · smallest magnitude about shift'
-                            : 'Quadratic tetrahedra · Elmer · ' +
-                              info.settings?.map((s) => s.title).join(' + ')}
+                          {info.frequency
+                            ? 'Direct complex solve · UMFPACK'
+                            : info.eigen
+                              ? 'Direct linear solver · eigenvalue tolerance 10⁻⁹ · smallest magnitude about shift'
+                              : 'Quadratic tetrahedra · Elmer · ' +
+                                info.settings?.map((s) => s.title).join(' + ')}
                         </small>
                         {info.settings?.map((s) => (
                           <details
@@ -1626,7 +1674,9 @@ export function Science({
                     {!info.study && (
                       <>
                         {actions
-                          .filter((a) => ['add-stationary', 'add-time', 'add-eigen'].includes(a.id))
+                          .filter((a) =>
+                            ['add-stationary', 'add-time', 'add-eigen', 'add-freq'].includes(a.id),
+                          )
                           .map((a) => (
                             <ActionButton key={a.id} action={a} />
                           ))}
@@ -1717,10 +1767,16 @@ export function Science({
                       <label className="cadField">
                         {result.source?.quantity.study === 'eigen'
                           ? 'Mode (arbitrary amplitude)'
-                          : 'Output time'}
+                          : result.source?.quantity.study === 'freq'
+                            ? 'Frequency'
+                            : 'Output time'}
                         <select
                           aria-label={
-                            result.source?.quantity.study === 'eigen' ? 'Eigenmode' : 'Output time'
+                            result.source?.quantity.study === 'eigen'
+                              ? 'Eigenmode'
+                              : result.source?.quantity.study === 'freq'
+                                ? 'Frequency'
+                                : 'Output time'
                           }
                           value={frame}
                           onChange={(e) => {
@@ -1742,7 +1798,9 @@ export function Science({
                                 ? Number(source.quantity.time_s.toPrecision(10)) + ' s'
                                 : source.quantity.study === 'eigen'
                                   ? modeLabel(source.quantity)
-                                  : i}
+                                  : source.quantity.study === 'freq'
+                                    ? Number(source.quantity.frequency_Hz.toPrecision(10)) + ' Hz'
+                                    : i}
                             </option>
                           ))}
                         </select>
@@ -1853,7 +1911,9 @@ export function Science({
                                 ? 'View unit terminal potential'
                                 : result.source.quantity.study === 'eigen'
                                   ? 'View mode shape'
-                                  : 'View displacement magnitude'
+                                  : result.source.quantity.study === 'freq'
+                                    ? 'View displacement amplitude'
+                                    : 'View displacement magnitude'
                         : 'Inspect mesh quality'}
                     </button>
                     {result.worst && (

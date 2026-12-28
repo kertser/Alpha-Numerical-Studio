@@ -101,6 +101,7 @@
             "spf.vf",
             "solid.fixed",
             "solid.bload",
+            "solid.damp",
             "solid.roller",
             "solid.symmetry",
             "solid.spring",
@@ -2867,6 +2868,38 @@
       "title": "ForgetSelection",
       "type": "object"
     },
+    "FrequencySettings": {
+      "additionalProperties": false,
+      "properties": {
+        "frequencies": {
+          "items": {
+            "maxLength": 160,
+            "type": "string"
+          },
+          "maxItems": 32,
+          "minItems": 1,
+          "title": "Frequencies",
+          "type": "array"
+        },
+        "op": {
+          "const": "configure-frequency",
+          "title": "Op",
+          "type": "string"
+        },
+        "study": {
+          "pattern": "^[a-f0-9]{32}$",
+          "title": "Study",
+          "type": "string"
+        }
+      },
+      "required": [
+        "op",
+        "study",
+        "frequencies"
+      ],
+      "title": "FrequencySettings",
+      "type": "object"
+    },
     "History": {
       "additionalProperties": false,
       "properties": {
@@ -2981,6 +3014,7 @@
             "stationary",
             "time",
             "eigen",
+            "freq",
             "spf",
             "solid",
             "es"
@@ -3354,6 +3388,7 @@
               "configure": "#/$defs/Configure",
               "configure-eigen": "#/$defs/EigenSettings",
               "configure-flow": "#/$defs/ConfigureFlow",
+              "configure-frequency": "#/$defs/FrequencySettings",
               "configure-solid": "#/$defs/ConfigureSolid",
               "configure-solver": "#/$defs/ConfigureSolver",
               "configure-time": "#/$defs/TimeSettings",
@@ -3449,6 +3484,9 @@
             },
             {
               "$ref": "#/$defs/EigenSettings"
+            },
+            {
+              "$ref": "#/$defs/FrequencySettings"
             }
           ],
           "title": "Change"
@@ -3522,6 +3560,7 @@
               "configure": "#/$defs/Configure",
               "configure-eigen": "#/$defs/EigenSettings",
               "configure-flow": "#/$defs/ConfigureFlow",
+              "configure-frequency": "#/$defs/FrequencySettings",
               "configure-solid": "#/$defs/ConfigureSolid",
               "configure-solver": "#/$defs/ConfigureSolver",
               "configure-time": "#/$defs/TimeSettings",
@@ -3617,6 +3656,9 @@
             },
             {
               "$ref": "#/$defs/EigenSettings"
+            },
+            {
+              "$ref": "#/$defs/FrequencySettings"
             }
           ],
           "title": "Change"

@@ -120,14 +120,18 @@ def measure(folder, model, mesh, intent, work):
     extra = {}
     timed = model.studies()[0].child("study.time")
     modal = model.studies()[0].child("study.eigen")
+    harmonic = model.studies()[0].child("study.freq")
+    step = harmonic or modal or timed
     if route or timed:
         from studio.core.results import Solution
         sol = Solution(str(path))
         meta = sol.meta
+        count = (len(harmonic.meta["hz"]) if harmonic else modal.get("neig") if modal
+                 else timed.meta["outputs"] if timed else 1)
         require(meta["returncode"] == 0 and meta["status"] == "converged" and meta["convergence"]
                 and meta["physics"] == ([route] if route else ["ht"]) and meta["params"] == model.parameters()
-                and sol.kind == ("study.eigen" if modal else "study.time" if timed else "study.stationary") and meta["comp"] == model.component.tag
-                and meta["step_index"] == 0 and len(sol.frames) == (modal.get("neig") if modal else timed.meta["outputs"] if timed else 1)
+                and sol.kind == (step.kind if step else "study.stationary") and meta["comp"] == model.component.tag
+                and meta["step_index"] == 0 and len(sol.frames) == count
                 and np.array_equal(sol.topo.nodes, mesh.nodes), "evidence-mismatch")
         terminal = route == "es" and model.component.child("physics.es").child("es.terminal")
         names = ["temperature"] if timed else ("terminal_potential",) if terminal else formulations.ROUTES[route].fields
@@ -138,6 +142,9 @@ def measure(folder, model, mesh, intent, work):
                     and all(np.isfinite(v) and (v != 0 if buckling else v > 0) for v in meta["eigen"])
                     and Path(sol.frames[0].file).stat().st_size <= 64 << 20, "mode-mismatch")
             require(not mode_shape_problems(str(path), len(sol.frames)), "empty-mode")
+        if harmonic:
+            require(len(meta["freqs"]) == count and np.allclose(meta["freqs"], harmonic.meta["hz"], rtol=1e-12, atol=0)
+                    and sum(Path(f.file).stat().st_size for f in sol.frames) <= 128 << 20, "frame-mismatch")
         if timed:
             times = [timed.meta["seconds"]*(i+1) for i in range(timed.meta["outputs"])]
             require(len(meta.get("times", [])) == len(times)
@@ -157,16 +164,17 @@ def measure(folder, model, mesh, intent, work):
                                         statistics={"temperature": fields.summary(values, record)}))
         extra["volume_method"] = method
         arrays = {"temperature": (record, values)}
-    elif modal:
+    elif modal or harmonic:
+        name = "mode_shape" if modal else "displacement_phasor"
         extra["series"] = []
         for i in range(len(sol.frames)):
-            record, vector = fields.field_record(sol, "mode_shape", intent["component"], i, with_array=True)
+            record, vector = fields.field_record(sol, name, intent["component"], i, with_array=True)
             magnitude = np.hypot.reduce(vector, axis=1)
             extra["series"].append(dict(fields=[record], values=None,
                                         field_hash=digest(magnitude.astype("<f8").tobytes()),
-                                        statistics={"mode_shape": fields.summary(vector, record)}))
+                                        statistics={name: fields.summary(vector, record)}))
             if i == 0:
-                arrays = {"mode_shape": (record, vector)}
+                arrays = {name: (record, vector)}
                 values = magnitude
         data = None
     else:
@@ -174,7 +182,9 @@ def measure(folder, model, mesh, intent, work):
     descriptors = [record for record, _ in arrays.values()]
     extra["statistics"] = {k: fields.summary(v, r) for k, (r, v) in arrays.items()}
     quantity = evidence.FIELD
-    if modal:
+    if harmonic:
+        quantity = dict(evidence.FIELD, field="displacement_amplitude", unit="m")
+    elif modal:
         quantity = dict(evidence.FIELD, field="mode_norm", unit="a.u.")
     elif route:
         primary = names[0] if route != "spf" else "pressure"
@@ -198,10 +208,10 @@ def measure(folder, model, mesh, intent, work):
     project.save(model, str(archive), str(work))
     blob = archive.read_bytes()
     source["artifact"] = digest(blob)
-    if modal:
+    if modal or harmonic:
         for i, entry in enumerate(extra["series"]):
             entry["source"] = dict(source, field_hash=entry.pop("field_hash"),
-                                   quantity=dict(quantity, study="eigen", frame=i, **entry["fields"][0]["axes"]))
+                                   quantity=dict(quantity, study="eigen" if modal else "freq", frame=i, **entry["fields"][0]["axes"]))
         source = extra["series"][0]["source"]
     if timed:
         for i, entry in enumerate(extra["series"]):

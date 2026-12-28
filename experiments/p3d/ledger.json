@@ -3541,10 +3541,18 @@
      ]
     ]
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "Study > Create frequency-domain study",
+   "scientific": "experiments/p3d/test_harmonic.py",
+   "interaction": "web/qualify-authoring.mjs PROJECT freq",
+   "implementation": [
+    "studio/core/physics.py",
+    "studio/engineering/science.py",
+    "studio/engineering/native.py",
+    "studio/engineering/fields.py",
+    "web/src/Science.tsx"
+   ],
+   "limitation": "Single-domain 3D fixed solid. Real boundary load amplitudes, 1–32 frequencies, no harmonic stress."
   },
   "node:study.explicit": {
    "main": {
@@ -14977,10 +14985,18 @@
      ]
     ]
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "Physics > Rayleigh damping",
+   "scientific": "experiments/p3d/test_harmonic.py",
+   "interaction": "web/qualify-authoring.mjs PROJECT freq",
+   "implementation": [
+    "studio/core/physics.py",
+    "studio/engineering/science.py",
+    "studio/engineering/native.py",
+    "studio/engineering/fields.py",
+    "web/src/Science.tsx"
+   ],
+   "limitation": "Single-domain 3D fixed solid. Real boundary load amplitudes, 1–32 frequencies, no harmonic stress."
   },
   "node:physics.solid": {
    "main": {
@@ -20472,10 +20488,18 @@
     "section": "material",
     "source": "studio/core/physics.py:373"
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "Physics > Rayleigh damping",
+   "scientific": "experiments/p3d/test_harmonic.py",
+   "interaction": "web/qualify-authoring.mjs PROJECT freq",
+   "implementation": [
+    "studio/core/physics.py",
+    "studio/engineering/science.py",
+    "studio/engineering/native.py",
+    "studio/engineering/fields.py",
+    "web/src/Science.tsx"
+   ],
+   "limitation": "Single-domain 3D fixed solid. Real boundary load amplitudes, 1–32 frequencies, no harmonic stress."
   },
   "feature:plate.lemm": {
    "main": {

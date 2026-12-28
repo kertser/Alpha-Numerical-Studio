@@ -146,6 +146,15 @@ def inventory(main, extended, baseline):
             scientific="experiments/p3d/test_stretch.py and experiments/p3c/test_routes.py::test_stationary[solid]",
             interaction="web/qualify-authoring.mjs PROJECT stretch or solid",
             limitation="Single-domain 3D bar. Stationary Saint Venant–Kirchhoff stretch, no load continuation. Modal controls in node:study.eigen.")
+    for key in ("node:study.freq", "node:solid.damp", "feature:solid.damp"):
+        ledger["rows"][key].update(
+            state="Partially qualified",
+            ui="Study > Create frequency-domain study" if key.endswith("freq") else "Physics > Rayleigh damping",
+            implementation=["studio/core/physics.py", "studio/engineering/science.py", "studio/engineering/native.py",
+                            "studio/engineering/fields.py", "web/src/Science.tsx"],
+            scientific="experiments/p3d/test_harmonic.py",
+            interaction="web/qualify-authoring.mjs PROJECT freq",
+            limitation="Single-domain 3D fixed solid. Real boundary load amplitudes, 1–32 frequencies, no harmonic stress.")
     return ledger
 
 

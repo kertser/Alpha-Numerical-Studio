@@ -102,6 +102,7 @@ export function PlotControls({
             <Scissors size={15} />
             <b>{title}</b>
             {field?.study === 'eigen' && <span>{modeLabel(field)}</span>}
+            {field?.study === 'freq' && <span>f = {Number(field.frequency_Hz.toPrecision(10))} Hz</span>}
             {field?.study === 'time' && <span>t = {Number(field.time_s.toPrecision(10))} s</span>}
             {layer.source.evaluation && (
               <small>
