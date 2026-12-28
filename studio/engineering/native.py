@@ -121,6 +121,7 @@ def measure(folder, model, mesh, intent, work):
     timed = model.studies()[0].child("study.time")
     modal = model.studies()[0].child("study.eigen")
     harmonic = model.studies()[0].child("study.freq")
+    dynamic = bool(timed and route == "solid")
     step = harmonic or modal or timed
     if route or timed:
         from studio.core.results import Solution
@@ -155,7 +156,7 @@ def measure(folder, model, mesh, intent, work):
         meta = sol.meta
         names = ["temperature", "potential"] if "ec" in physics else ["temperature"]
         data, extra["volume_method"] = heat_values(sol, values)
-    if timed:
+    if timed and not dynamic:
         extra["series"] = []
         for i, frame in enumerate(sol.frames):
             record, values = fields.field_record(sol, "temperature", intent["component"], i, with_array=True)
@@ -164,8 +165,8 @@ def measure(folder, model, mesh, intent, work):
                                         statistics={"temperature": fields.summary(values, record)}))
         extra["volume_method"] = method
         arrays = {"temperature": (record, values)}
-    elif modal or harmonic:
-        name = "mode_shape" if modal else "displacement_phasor"
+    elif modal or harmonic or dynamic:
+        name = "mode_shape" if modal else "displacement" if dynamic else "displacement_phasor"
         extra["series"] = []
         for i in range(len(sol.frames)):
             record, vector = fields.field_record(sol, name, intent["component"], i, with_array=True)
@@ -173,7 +174,7 @@ def measure(folder, model, mesh, intent, work):
             extra["series"].append(dict(fields=[record], values=None,
                                         field_hash=digest(magnitude.astype("<f8").tobytes()),
                                         statistics={name: fields.summary(vector, record)}))
-            if i == 0:
+            if i == (len(sol.frames)-1 if dynamic else 0):
                 arrays = {name: (record, vector)}
                 values = magnitude
         data = None
@@ -182,7 +183,9 @@ def measure(folder, model, mesh, intent, work):
     descriptors = [record for record, _ in arrays.values()]
     extra["statistics"] = {k: fields.summary(v, r) for k, (r, v) in arrays.items()}
     quantity = evidence.FIELD
-    if harmonic:
+    if dynamic:
+        quantity = dict(evidence.FIELD, field="displacement_norm", unit="m")
+    elif harmonic:
         quantity = dict(evidence.FIELD, field="displacement_amplitude", unit="m")
     elif modal:
         quantity = dict(evidence.FIELD, field="mode_norm", unit="a.u.")
@@ -208,12 +211,12 @@ def measure(folder, model, mesh, intent, work):
     project.save(model, str(archive), str(work))
     blob = archive.read_bytes()
     source["artifact"] = digest(blob)
-    if modal or harmonic:
+    if modal or harmonic or dynamic:
         for i, entry in enumerate(extra["series"]):
             entry["source"] = dict(source, field_hash=entry.pop("field_hash"),
-                                   quantity=dict(quantity, study="eigen" if modal else "freq", frame=i, **entry["fields"][0]["axes"]))
-        source = extra["series"][0]["source"]
-    if timed:
+                                   quantity=dict(quantity, study=step.kind.split(".")[1], frame=i, **entry["fields"][0]["axes"]))
+        source = extra["series"][-1 if dynamic else 0]["source"]
+    elif timed:
         for i, entry in enumerate(extra["series"]):
             field = entry["fields"][0]
             entry["source"] = dict(source, field_hash=field["hash"],

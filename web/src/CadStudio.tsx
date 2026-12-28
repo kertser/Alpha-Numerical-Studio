@@ -710,6 +710,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
         'assign',
         'configure-solver',
         'configure-time',
+        'configure-dynamics',
         'configure-eigen',
         'configure-frequency',
       ].includes(change?.op || '') &&
@@ -742,6 +743,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
           'configure-flow',
           'configure-solid',
           'configure-time',
+          'configure-dynamics',
           'configure-eigen',
           'configure-frequency',
         ].includes(change.op)
@@ -819,6 +821,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
           'configure-flow',
           'configure-solid',
           'configure-time',
+          'configure-dynamics',
           'configure-eigen',
           'configure-frequency',
         ].includes(change.op)

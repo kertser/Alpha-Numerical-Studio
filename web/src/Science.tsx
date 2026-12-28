@@ -66,7 +66,14 @@ type Input = {
 export type Info = {
   frequency?: string[]
   eigen?: { analysis: 'modal' | 'prestress' | 'buckling'; modes: number; shift: string }
-  time?: { interval: string; outputs: number; substeps: number; bdf: '1' | '2'; seconds: number }
+  time?: {
+    interval: string
+    outputs: number
+    substeps: number
+    bdf?: '1' | '2'
+    sine_frequency?: string | null
+    seconds: number
+  }
   route?: string
   kinematics?: 'small-strain' | 'finite-deformation'
   flow?: 'laminar' | 'stokes'
@@ -716,7 +723,7 @@ export function Science({
               Structural kinematics
               <select
                 aria-label="Structural kinematics"
-                disabled={locked || !!info.eigen || !!info.frequency}
+                disabled={locked || !!info.eigen || !!info.frequency || !!info.time}
                 value={info.kinematics}
                 onChange={(e) =>
                   commit({
@@ -730,7 +737,7 @@ export function Science({
                 <option value="finite-deformation">Finite deformation · Saint Venant–Kirchhoff</option>
               </select>
             </label>
-            {(info.eigen || info.frequency) && (
+            {(info.eigen || info.frequency || info.time) && (
               <p>Dynamic studies require small strain. Use a stationary study for finite deformation.</p>
             )}
             {info.kinematics === 'finite-deformation' && (
@@ -869,7 +876,9 @@ export function Science({
                     </select>
                   </label>
                 )}
-                {spec?.kind.endsWith('.init') && <p>All domains · stationary initial guess</p>}
+                {spec?.kind.endsWith('.init') && (
+                  <p>All domains · {info.time ? 'initial state' : 'stationary initial guess'}</p>
+                )}
                 {spec && (
                   <>
                     {spec.kind === 'material' && (
@@ -1555,14 +1564,21 @@ export function Science({
                     onSubmit={(e) => {
                       e.preventDefault()
                       const data = new FormData(e.currentTarget)
-                      void commit({
-                        op: 'configure-time',
+                      const grid = {
                         study: info.study!,
                         interval: String(data.get('interval')),
                         outputs: Number(data.get('outputs')),
                         substeps: Number(data.get('substeps')),
-                        bdf: data.get('bdf') === '1' ? '1' : '2',
-                      })
+                      }
+                      void commit(
+                        info.kinematics
+                          ? {
+                              op: 'configure-dynamics',
+                              ...grid,
+                              sine_frequency: String(data.get('drive')).trim() || null,
+                            }
+                          : { op: 'configure-time', ...grid, bdf: data.get('bdf') === '1' ? '1' : '2' },
+                      )
                     }}
                   >
                     <fieldset disabled={locked || !!running}>
@@ -1593,16 +1609,35 @@ export function Science({
                           defaultValue={info.time.substeps}
                         />
                       </label>
-                      <label>
-                        Method
-                        <select name="bdf" defaultValue={info.time.bdf}>
-                          <option value="1">Backward Euler</option>
-                          <option value="2">BDF 2</option>
-                        </select>
-                      </label>
+                      {info.kinematics ? (
+                        <>
+                          <p>Bossak integration · zero initial displacement and velocity</p>
+                          <label>
+                            Sinusoidal drive (Hz)
+                            <input
+                              name="drive"
+                              defaultValue={info.time.sine_frequency || ''}
+                              placeholder="Constant load"
+                            />
+                          </label>
+                          <small>
+                            Leave blank for constant loads. Otherwise all boundary loads are multiplied by
+                            sin(2πft). Save more than two samples per cycle.
+                          </small>
+                        </>
+                      ) : (
+                        <label>
+                          Method
+                          <select name="bdf" defaultValue={info.time.bdf}>
+                            <option value="1">Backward Euler</option>
+                            <option value="2">BDF 2</option>
+                          </select>
+                        </label>
+                      )}
                       <p>
                         Saved interval · 0 to{' '}
-                        {Number((info.time.outputs * info.time.seconds).toPrecision(10))} s · up to 512
+                        {Number((info.time.outputs * info.time.seconds).toPrecision(10))} s · up to{' '}
+                        {info.kinematics ? 600 : 512}
                         internal steps
                       </p>
                       <button type="submit">Apply time settings</button>

@@ -374,3 +374,24 @@ python -m pytest -qs experiments/p3d/test_handoff.py
 ```
 
 Next restore node:study.time structural response using Bossak integration.
+
+## P3D.2 structural time response after 06c9cdf
+
+node:study.time now includes fixed 3D solids with zero initial conditions,
+constant or sinusoidal boundary loads and Rayleigh damping. The existing
+Elmer Bossak solver integrated 600 steps over the legacy 12 cycles. At
+the five saved times per cycle, the largest error relative to the steady
+harmonic amplitude fell from 27.08% in cycle one to 0.08686% in the final
+cycle (historical bound 1%). All 60 displacement frames persisted.
+The historical 50 samples per cycle test ran in the legacy dynamics suite.
+No transient stress UI or general load functions yet. Web solve from
+blank and output-time change, extrema and probe passed (dynamics.png).
+Schema, build, 48 web and ten Python regression checks also passed.
+
+```sh
+python -m pytest -qs experiments/p3d/test_dynamics.py
+node web/qualify-authoring.mjs "$(mktemp -d)/dynamics" dynamics
+```
+
+Next add node:physics.tds with the existing Elmer diffusion and transport
+implementations. Keep migration and electrochemical coupling separate.

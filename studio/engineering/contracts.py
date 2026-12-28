@@ -304,13 +304,21 @@ class EigenSettings(Record):
     shift: Expression
 
 
-class TimeSettings(Record):
-    op: Literal["configure-time"]
+class OutputGrid(Record):
     study: Id
     interval: Expression
     outputs: int = Field(ge=1, le=64)
     substeps: int = Field(ge=1, le=32)
+
+
+class TimeSettings(OutputGrid):
+    op: Literal["configure-time"]
     bdf: Literal["1", "2"]
+
+
+class DynamicsSettings(OutputGrid):
+    op: Literal["configure-dynamics"]
+    sine_frequency: Expression | None = None
 
 
 class ConfigureSolid(Record):
@@ -502,7 +510,7 @@ class Compute(Write):
 
 
 CadChange = Annotated[Union[Parameters, Component, Rename, Sequence, DeleteFeatures, Reorder, Transfer, Insert, Configure,
-                            NamedSelection, ForgetSelection, Prepare, Interface, Assignment, RemoveInput, Definition, Wizard, ConfigureSolver, ConfigureTrace, ConfigureSolid, ConfigureFlow, TimeSettings, EigenSettings, FrequencySettings], Field(discriminator="op")]
+                            NamedSelection, ForgetSelection, Prepare, Interface, Assignment, RemoveInput, Definition, Wizard, ConfigureSolver, ConfigureTrace, ConfigureSolid, ConfigureFlow, TimeSettings, DynamicsSettings, EigenSettings, FrequencySettings], Field(discriminator="op")]
 
 
 class ModelPreview(Base):

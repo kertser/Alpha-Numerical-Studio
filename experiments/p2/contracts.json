@@ -2454,6 +2454,60 @@
       "title": "DisplayValue",
       "type": "object"
     },
+    "DynamicsSettings": {
+      "additionalProperties": false,
+      "properties": {
+        "interval": {
+          "maxLength": 160,
+          "title": "Interval",
+          "type": "string"
+        },
+        "op": {
+          "const": "configure-dynamics",
+          "title": "Op",
+          "type": "string"
+        },
+        "outputs": {
+          "maximum": 64,
+          "minimum": 1,
+          "title": "Outputs",
+          "type": "integer"
+        },
+        "sine_frequency": {
+          "anyOf": [
+            {
+              "maxLength": 160,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Sine Frequency"
+        },
+        "study": {
+          "pattern": "^[a-f0-9]{32}$",
+          "title": "Study",
+          "type": "string"
+        },
+        "substeps": {
+          "maximum": 32,
+          "minimum": 1,
+          "title": "Substeps",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "study",
+        "interval",
+        "outputs",
+        "substeps",
+        "op"
+      ],
+      "title": "DynamicsSettings",
+      "type": "object"
+    },
     "EigenSettings": {
       "additionalProperties": false,
       "properties": {
@@ -3386,6 +3440,7 @@
               "clear-mesh": "#/$defs/Sequence",
               "component": "#/$defs/Component",
               "configure": "#/$defs/Configure",
+              "configure-dynamics": "#/$defs/DynamicsSettings",
               "configure-eigen": "#/$defs/EigenSettings",
               "configure-flow": "#/$defs/ConfigureFlow",
               "configure-frequency": "#/$defs/FrequencySettings",
@@ -3481,6 +3536,9 @@
             },
             {
               "$ref": "#/$defs/TimeSettings"
+            },
+            {
+              "$ref": "#/$defs/DynamicsSettings"
             },
             {
               "$ref": "#/$defs/EigenSettings"
@@ -3558,6 +3616,7 @@
               "clear-mesh": "#/$defs/Sequence",
               "component": "#/$defs/Component",
               "configure": "#/$defs/Configure",
+              "configure-dynamics": "#/$defs/DynamicsSettings",
               "configure-eigen": "#/$defs/EigenSettings",
               "configure-flow": "#/$defs/ConfigureFlow",
               "configure-frequency": "#/$defs/FrequencySettings",
@@ -3653,6 +3712,9 @@
             },
             {
               "$ref": "#/$defs/TimeSettings"
+            },
+            {
+              "$ref": "#/$defs/DynamicsSettings"
             },
             {
               "$ref": "#/$defs/EigenSettings"
@@ -5539,11 +5601,11 @@
         }
       },
       "required": [
-        "op",
         "study",
         "interval",
         "outputs",
         "substeps",
+        "op",
         "bdf"
       ],
       "title": "TimeSettings",

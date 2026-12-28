@@ -155,6 +155,10 @@ def inventory(main, extended, baseline):
             scientific="experiments/p3d/test_harmonic.py",
             interaction="web/qualify-authoring.mjs PROJECT freq",
             limitation="Single-domain 3D fixed solid. Real boundary load amplitudes, 1–32 frequencies, no harmonic stress.")
+    ledger["rows"]["node:study.time"].update(
+        interaction="web/qualify-authoring.mjs PROJECT ht or dynamics",
+        scientific="experiments/p3d/test_transient.py and experiments/p3d/test_dynamics.py",
+        limitation="3D conduction BDF or fixed solid Bossak. Uniform grid, 64 outputs. 512 heat or 600 solid steps. Displacement history only.")
     return ledger
 
 

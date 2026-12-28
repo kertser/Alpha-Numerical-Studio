@@ -333,11 +333,23 @@ def sync_modes(model):
 def sync_times(model):
     """Resolve the authored interval on each model edit, including parameter changes."""
     step = model.studies()[0].child("study.time")
-    require([p.kind for p in builder.physics_nodes(model)] == ["physics.ht"], "unsupported-combination")
-    interval = step.meta.get("interval", "0.1[s]")
+    interfaces = [p.kind for p in builder.physics_nodes(model)]
+    dynamic = interfaces == ["physics.solid"]
+    require(dynamic or interfaces == ["physics.ht"], "unsupported-combination")
+    if dynamic:
+        require(not model.component.child("physics.solid").get("nlgeom"), "stationary-required")
+    interval = step.meta.get("interval", "1e-5[s]" if dynamic else "0.1[s]")
     outputs = step.meta.get("outputs", 10)
     seconds, _ = definitions.scalar(declared(interval, "s"), modeling.parameters(model), "s", "interval")
-    require(seconds > 0 and 1 <= outputs <= 64 and outputs*step.get("substeps", 1) <= 512, "time-range")
+    substeps = step.get("substeps", 1)
+    require(seconds > 0 and 1 <= outputs <= 64 and outputs*substeps <= (600 if dynamic else 512), "time-range")
+    if dynamic:
+        drive = step.meta.get("sine_frequency")
+        hz = None
+        if drive is not None:
+            hz, _ = definitions.scalar(declared(drive, "Hz"), modeling.parameters(model), "Hz", "sine_frequency")
+            require(hz > 0 and seconds*hz < .5, "undersampled-drive")
+        step.meta["drive_Hz"] = hz
     step.props.update(tunit="s", times=" ".join(format(i*seconds, ".17g") for i in range(outputs+1)))
     step.meta.update(interval=interval, outputs=outputs, seconds=seconds)
 
@@ -534,12 +546,18 @@ def apply(state, model, change, lookup):
         step.meta["shift"] = change.shift
         step.props.update(neig=change.modes, analysis=change.analysis)
         return step
-    if change.op == "configure-time":
+    if change.op in ("configure-time", "configure-dynamics"):
         require(model.studies() and state["ids"][model.studies()[0].tag] == change.study, "missing-study")
         step = model.studies()[0].child("study.time")
         require(step is not None, "time-study-required")
         step.meta.update(interval=change.interval, outputs=change.outputs)
-        step.props.update(bdf=change.bdf, substeps=change.substeps)
+        dynamic = formulations.route(model) == "solid"
+        require(dynamic == (change.op == "configure-dynamics"), "unsupported-combination")
+        step.props["substeps"] = change.substeps
+        if dynamic:
+            step.meta["sine_frequency"] = change.sine_frequency
+        else:
+            step.props["bdf"] = change.bdf
         return step
     if change.op == "configure-solid":
         require(model.components() and formulations.route(model) == "solid", "solid-interface-required")
@@ -633,7 +651,9 @@ def evaluate(model):
 def bind_constants(model, facts):
     """Resolve approved constant calls on the private worker model, after identity verification."""
     names = {f["name"] for f in facts.values() if f.get("kind") in ("func.analytic", "func.interp")}
-    if not names:
+    timed = model.studies()[0].child("study.time")
+    drive = timed.meta.get("drive_Hz") if timed else None
+    if not names and not drive:
         return
     for n in model.component.walk():
         if n.kind == "variables":
@@ -642,7 +662,10 @@ def bind_constants(model, facts):
                 row["expr"] = format(facts[n.tag]["si"], ".17g")
         elif n.meta.get("configured") and not kind_of(n).endswith("size"):
             for key, expr in expressions(n).items():
-                if names.intersection(re.findall(r"\b(\w+)\s*\(", expr)):
+                if drive and n.kind == "solid.bload":
+                    amplitude = facts[n.tag][key]["si"]
+                    n.props[key] = f"({amplitude:.17g})*sin(2*pi*{drive:.17g}[Hz]*t)"
+                elif names.intersection(re.findall(r"\b(\w+)\s*\(", expr)):
                     dest = n.props["values"] if n.kind == "material" else n.props
                     dest[key] = format(facts[n.tag][key]["si"], ".17g")
 
@@ -731,10 +754,10 @@ def issues(state, model):
         if e and group.isdisjoint(constrained["ec"]):
             problems.append(f"Set an electrical reference on connected domains {sorted(group)}")
     if route == "solid":
-        if "solid.damp" in kinds and not harmonic:
-            problems.append("Rayleigh damping requires a frequency-domain study.")
-        if harmonic and ("solid.bload" not in kinds or kinds - {"material", "solid.damp", "solid.fixed", "solid.bload"}):
-            problems.append("Use fixed constraints and boundary loads with optional Rayleigh damping for harmonic response.")
+        if "solid.damp" in kinds and not (harmonic or transient):
+            problems.append("Rayleigh damping requires a time-dependent or frequency-domain study.")
+        if (harmonic or transient) and ("solid.bload" not in kinds or kinds - {"material", "solid.damp", "solid.fixed", "solid.bload"}):
+            problems.append("Use fixed constraints and boundary loads with optional Rayleigh damping for dynamic response.")
         if "solid.fixed" not in kinds and not any(n.kind == "solid.disp" and variant_of(n) == "xyz"
                                                 and n.meta.get("assignment") for n in comp.walk()):
             problems.append("Set a fixed constraint or prescribe all displacement components on a face")
@@ -832,7 +855,7 @@ def physics_catalogue(available=INTERFACES, *, coupled=False):
         route = None if kind == "ec" and coupled else formulations.ROUTES.get(kind)
         yield dict(kind=kind, category=categories.get(entry.category, entry.category), title=entry.name,
                    dimensions=["3D"] if kind in INTERFACES else entry.dims,
-                   studies=["stationary", "time"] if kind == "ht" else ["stationary", "eigen", "freq"] if kind == "solid" else ["stationary"] if kind in INTERFACES else entry.studies,
+                   studies=["stationary", "time"] if kind == "ht" else ["stationary", "eigen", "freq", "time"] if kind == "solid" else ["stationary"] if kind in INTERFACES else entry.studies,
                    backend="Elmer" if kind in INTERFACES else None,
                    formulation=route.formulation if route else None,
                    description=route.restriction if route else entry.description, admitted=kind in available,
@@ -864,9 +887,12 @@ def inspect(state, model, db):
     if modal:
         view["eigen"] = dict(analysis=modal.get("analysis"), modes=modal.get("neig"), shift=modal.meta["shift"])
     if timed:
-        available = ("ht",)
+        available = (route or "ht",)
         view["time"] = dict(interval=timed.meta["interval"], outputs=timed.meta["outputs"],
                             seconds=timed.meta["seconds"], substeps=timed.get("substeps"), bdf=timed.get("bdf"))
+        if route == "solid":
+            view["time"].pop("bdf")
+            view["time"]["sine_frequency"] = timed.meta.get("sine_frequency")
     if route == "spf":
         view["flow"] = "stokes" if comp.child("physics.spf").get("stokes") else "laminar"
     finite = route == "solid" and comp.child("physics.solid").get("nlgeom")
@@ -883,7 +909,7 @@ def inspect(state, model, db):
         if interfaces == ["solid"] and not finite:
             create.append(dict(kind="freq", title="Frequency Domain"))
             create.append(dict(kind="eigen", title="Eigenfrequency"))
-        if interfaces == ["ht"]:
+        if interfaces == ["ht"] or interfaces == ["solid"] and not finite:
             create.append(dict(kind="time", title="Time Dependent"))
     if not comp:
         for option in create:

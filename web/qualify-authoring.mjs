@@ -31,11 +31,12 @@ try {
       .getByText('r' + ++rev + ' saved', { exact: false })
       .waitFor()
   }
+  const dynamic = physics === 'dynamics'
   const harmonic = physics === 'freq'
   const finite = physics === 'stretch'
   const loaded = ['prestress', 'buckling'].includes(physics)
   const modal = physics === 'eigen' || loaded
-  await menu('Physics', 'add-' + (harmonic || modal || finite ? 'solid' : physics))
+  await menu('Physics', 'add-' + (dynamic || harmonic || modal || finite ? 'solid' : physics))
   await saved()
   await page.locator('[data-tag=geom1]').click()
   await page.locator('[data-kind="geom.block"]').click()
@@ -48,24 +49,25 @@ try {
   await menu('Materials', 'input-material')
   if ((await panel.getByLabel('Native targets').inputValue()) !== '1') throw Error('Expected sole domain')
   const library = page.getByRole('dialog', { name: 'Material Library' })
-  if (harmonic || finite || modal || ['es', 'ec', 'spf', 'ht'].includes(physics)) {
+  if (dynamic || harmonic || finite || modal || ['es', 'ec', 'spf', 'ht'].includes(physics)) {
     await library.getByLabel('Close material library').click()
     const electrostatic = physics === 'es'
     const flow = physics === 'spf'
     const transient = physics === 'ht'
-    const material = harmonic
-      ? { E: '200[GPa]', nu: '0', rho: '7850' }
-      : finite
-        ? { E: '1[MPa]', nu: '0', rho: '1000' }
-        : modal
-          ? { E: '200[GPa]', nu: '0.3', rho: '7850' }
-          : transient
-            ? { rho: '1000', Cp: '1000', k: '10' }
-            : flow
-              ? { rho: '1000', mu: '0.01' }
-              : electrostatic
-                ? { epsr: '4' }
-                : { sigma: '2[S/m]' }
+    const material =
+      dynamic || harmonic
+        ? { E: '200[GPa]', nu: '0', rho: '7850' }
+        : finite
+          ? { E: '1[MPa]', nu: '0', rho: '1000' }
+          : modal
+            ? { E: '200[GPa]', nu: '0.3', rho: '7850' }
+            : transient
+              ? { rho: '1000', Cp: '1000', k: '10' }
+              : flow
+                ? { rho: '1000', mu: '0.01' }
+                : electrostatic
+                  ? { epsr: '4' }
+                  : { sigma: '2[S/m]' }
     for (const [k, v] of Object.entries(material))
       await panel.getByLabel('Value ' + k, { exact: true }).fill(v)
     await button('Apply input').click()
@@ -82,33 +84,34 @@ try {
       await page.locator('[data-tag=lemm1]').click()
       await panel.getByText(/Saint Venant–Kirchhoff elasticity uses/).waitFor()
     }
-    const assignments = harmonic
-      ? [
-          ['solid.fixed', '1', {}],
-          ['solid.bload', '6', { Fx: '1[MPa]' }],
-          ['solid.damp', '1', { alpha: '10[1/s]', beta: '0.000001[s]' }],
-        ]
-      : finite
+    const assignments =
+      dynamic || harmonic
         ? [
             ['solid.fixed', '1', {}],
-            ['solid.bload', '6', { Fx: '115500[Pa]' }],
+            ['solid.bload', '6', { Fx: '1[MPa]' }],
+            ['solid.damp', '1', { alpha: '10[1/s]', beta: '0.000001[s]' }],
           ]
-        : modal
-          ? [['solid.fixed', '1', {}], ...(loaded ? [['solid.bload', '6', { Fx: '-1[MPa]' }]] : [])]
-          : transient
-            ? [
-                ['ht.init', '', { T0: '300[K]' }],
-                ['ht.source', '1', { Q0: '2e6[W/m^3]' }],
-              ]
-            : flow
+        : finite
+          ? [
+              ['solid.fixed', '1', {}],
+              ['solid.bload', '6', { Fx: '115500[Pa]' }],
+            ]
+          : modal
+            ? [['solid.fixed', '1', {}], ...(loaded ? [['solid.bload', '6', { Fx: '-1[MPa]' }]] : [])]
+            : transient
               ? [
-                  ['spf.gravity', '1', { gx: '-9.81[m/s^2]', gy: '0', gz: '0' }],
-                  ['spf.outlet', '6', { p0: '1[Pa]' }],
+                  ['ht.init', '', { T0: '300[K]' }],
+                  ['ht.source', '1', { Q0: '2e6[W/m^3]' }],
                 ]
-              : [
-                  [physics + '.ground', '1', {}],
-                  [electrostatic ? 'es.terminal' : 'ec.pot', '6', {}],
-                ]
+              : flow
+                ? [
+                    ['spf.gravity', '1', { gx: '-9.81[m/s^2]', gy: '0', gz: '0' }],
+                    ['spf.outlet', '6', { p0: '1[Pa]' }],
+                  ]
+                : [
+                    [physics + '.ground', '1', {}],
+                    [electrostatic ? 'es.terminal' : 'ec.pot', '6', {}],
+                  ]
     for (const [kind, id, fields] of [...assignments, ['mesh.size', '', {}]]) {
       await menu(kind === 'mesh.size' ? 'Mesh' : 'Physics', 'input-' + kind)
       if (id) await panel.getByLabel('Native targets').fill(id)
@@ -119,7 +122,7 @@ try {
     }
     await menu(
       'Study',
-      harmonic ? 'add-freq' : modal ? 'add-eigen' : transient ? 'add-time' : 'add-stationary',
+      harmonic ? 'add-freq' : modal ? 'add-eigen' : transient || dynamic ? 'add-time' : 'add-stationary',
     )
     await saved()
     if (harmonic) {
@@ -133,6 +136,14 @@ try {
       if (loaded) await panel.getByRole('combobox', { name: 'Analysis' }).selectOption(physics)
       await panel.getByLabel('Number of modes').fill('4')
       await button('Apply modal settings').click()
+      await saved()
+    }
+    if (dynamic) {
+      await page.locator('[data-tag=std1]').first().click()
+      await panel.getByLabel('Output interval').fill('1e-5[s]')
+      await panel.getByLabel('Sinusoidal drive (Hz)').fill('2[kHz]')
+      await panel.getByLabel('Substeps').fill('2')
+      await button('Apply time settings').click()
       await saved()
     }
     if (transient) {
@@ -150,7 +161,7 @@ try {
     const view = panel.getByText(
       harmonic
         ? 'View displacement amplitude'
-        : finite
+        : finite || dynamic
           ? 'View displacement magnitude'
           : modal
             ? 'View mode shape'
@@ -168,10 +179,26 @@ try {
     await view.click()
     await page
       .locator('.legend')
-      .getByText(harmonic || finite ? 'm' : modal ? 'a.u.' : transient ? 'K' : flow ? 'Pa' : 'V', {
-        exact: true,
-      })
+      .getByText(
+        dynamic || harmonic || finite ? 'm' : modal ? 'a.u.' : transient ? 'K' : flow ? 'Pa' : 'V',
+        {
+          exact: true,
+        },
+      )
       .waitFor({ timeout: 60000 })
+    if (dynamic) {
+      const output = panel.getByLabel('Output time')
+      if ((await output.inputValue()) !== '9') throw Error('Expected final displacement')
+      await output.selectOption('0')
+      await page.locator('.plotControls').getByText('t = 0.00001 s', { exact: true }).waitFor()
+      await panel.getByText('Locate extrema').first().click()
+      await panel
+        .getByText(/Maximum · .* m/)
+        .first()
+        .waitFor()
+      await panel.getByText('Probe node', { exact: true }).click()
+      await panel.getByText(/Node 0 · x_m/).waitFor()
+    }
     if (harmonic) {
       await panel.getByLabel('Frequency', { exact: true }).selectOption('1')
       await page.locator('.plotControls').getByText('f = 1000 Hz', { exact: true }).waitFor()
