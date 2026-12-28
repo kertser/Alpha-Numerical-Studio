@@ -9,7 +9,7 @@ buckling, harmonic response, species and flow. All are bounded workflows.
 
 [Ledger](ledger.json) contains source pins, limitations and remaining IDs.
 List them with `python -c 'import json; print(*[(k,v["state"]) for k,v in json.load(open("experiments/p3d/ledger.json"))["rows"].items()])'`.
-110 partial and 672 pending entries include discovery leads. Function-level
+112 partial and 670 pending entries include discovery leads. Function-level
 coverage remains incomplete. Physical Windows and GPU acceptance, packaging
 and full remote regression remain open.
 
@@ -220,4 +220,22 @@ python -m pytest -qs experiments/p3d/test_ions.py tests/test_migration.py
 node web/qualify-authoring.mjs "$(mktemp -d)/ions" ions
 ```
 
-Next restore Electrode Surface Coupling (tds.esc) and check Faraday flux.
+## Electrode Surface Coupling
+
+[Rendered 3D cell](faraday.png) from a blank project. Select the exact
+electrode faces and choose Faraday flux, optionally with linearized Nernst
+feedback for unit product stoichiometry. A 2 µm layer filling the cell gave
+23,529.411765 A/m² without feedback and 19,047.619048 A/m² with feedback.
+Surface concentration was 909.577214 and 863.126706 mol/m³ respectively.
+Both meet the legacy relative limits (10⁻⁸ for current and 10⁻⁶ for
+enrichment). The original two-domain 2D control passed separately.
+The new workflow requires one domain, stationary diffusion, zero velocity
+and a potential-controlled electrode. Only linear kinetics benchmarked
+with feedback. A nonpositive Nernst reference is rejected.
+
+```sh
+python -m pytest -qs experiments/p3d/test_{faraday,ions}.py tests/test_electrochemistry.py::test_tertiary_three_resistances tests/test_migration.py
+node web/qualify-authoring.mjs "$(mktemp -d)/cell" faraday
+```
+
+Next add planar quadratic mesh support and verify the 2D acoustic duct.

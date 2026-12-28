@@ -359,7 +359,7 @@ class Assignment(Record):
                   "acpr.pressure", "acpr.soft", "acpr.nacc", "acpr.imp", "acpr.pwr", "acpr.swr", "acpr.efc",
                   "cd.es", "cd.pot", "cd.init", "cd.ncd", "cd.sym", "cd.source",
                   "pde.cfeq", "pde.init", "pde.dir", "pde.flux",
-                  "tds.tp", "tds.init", "tds.conc", "tds.flux", "tds.reac", "tds.sym", "tds.outflow",
+                  "tds.esc", "tds.tp", "tds.init", "tds.conc", "tds.flux", "tds.reac", "tds.sym", "tds.outflow",
                   "spf.inlet", "spf.outlet", "spf.init", "spf.open", "spf.symmetry",
                   "spf.wall", "spf.gravity", "spf.vf", "solid.fixed", "solid.bload", "solid.damp",
                   "solid.roller", "solid.symmetry", "solid.spring", "solid.disp",
@@ -367,7 +367,7 @@ class Assignment(Record):
                   "ht.radiation", "ht.symmetry", "ec.ncd", "es.pot", "es.ground",
                   "es.init", "es.scd", "es.scharge", "es.terminal"]
     variant: Literal["current_primary", "current_bv", "current_linear", "current_lim", "current_tafel_a",
-                     "current_tafel_c", "primary", "bv", "linear", "lim", "tafel_a", "tafel_c", "forced", "boussinesq", "supg", "galerkin", "flow_supg", "flow_galerkin", "migration", "mt", "normal", "field", "mass_rate", "volume_rate", "noslip", "slip",
+                     "current_tafel_c", "primary", "bv", "linear", "lim", "tafel_a", "tafel_c", "forced", "boussinesq", "supg", "galerkin", "flow_supg", "flow_galerkin", "migration", "faraday", "nernst", "mt", "normal", "field", "mass_rate", "volume_rate", "noslip", "slip",
                      "traction", "force", "total", "pressure", "convective", "general",
                      "x", "y", "z", "xy", "yz", "xz", "xyz"] | None = None
     node: Id | None = None

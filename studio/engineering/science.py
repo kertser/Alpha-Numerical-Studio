@@ -31,7 +31,7 @@ PROPS.update({"acpr.pressure": ("p0",), "acpr.soft": (), "acpr.nacc": ("an",), "
               "pde.cfeq": ("c", "a", "f", "da", "bx", "by", "bz"), "pde.init": ("u0",),
               "pde.dir": ("r",), "pde.flux": ("g", "q"),
               "tds.tp": ("D", "ux", "uy", "uz"), "tds.init": ("c0",), "tds.conc": ("c0",),
-              "tds.sym": (), "tds.outflow": (), "tds.reac": ("k", "R0"), "tds.flux": ("N0",),
+              "tds.esc": ("nu", "nel"), "tds.sym": (), "tds.outflow": (), "tds.reac": ("k", "R0"), "tds.flux": ("N0",),
               "spf.init": ("ux", "uy", "uz", "p0"), "spf.wall": (), "spf.symmetry": (), "spf.open": (),
               "spf.gravity": ("gx", "gy", "gz"), "spf.vf": ("Fx", "Fy", "Fz"),
               "es.pot": ("V0",), "es.ground": (), "es.init": ("V0",), "es.scd": ("rs",),
@@ -49,6 +49,7 @@ VARIANTS = {
     "mp.nitf": {"forced": (), "boussinesq": ("Tref",)},
     "tds.tp": {"supg": PROPS["tds.tp"], "galerkin": PROPS["tds.tp"],
                "flow_supg": ("D",), "flow_galerkin": ("D",), "migration": ("D", "z", "Tm")},
+    "tds.esc": {"faraday": PROPS["tds.esc"], "nernst": ("nel", "cb")},
     "tds.flux": {"general": ("N0",), "mt": ("kc", "cb")},
     "spf.inlet": {"normal": ("U0",), "field": ("ux", "uy", "uz"), "pressure": ("p0",),
                   "mass_rate": ("mass_rate",), "volume_rate": ("volume_rate",)},
@@ -86,7 +87,7 @@ def variant_of(node):
 
 
 INITIAL = ("cd.init", "pde.init", "tds.init", "spf.init", "ht.init", "ec.init", "es.init")
-BOUNDARY = ("acpr.swr", "acpr.efc", "acpr.pressure", "acpr.soft", "acpr.nacc", "acpr.imp", "acpr.pwr", "cd.pot", "cd.ncd", "cd.sym", "cd.es", "pde.dir", "pde.flux", "tds.conc", "tds.flux", "tds.sym", "tds.outflow", "spf.wall", "spf.open", "spf.symmetry", "es.ground", "es.pot", "es.terminal", "es.scd", "ec.ncd", "solid.roller", "solid.symmetry", "solid.spring", "solid.disp", "ht.radiation", "ht.symmetry",
+BOUNDARY = ("acpr.swr", "acpr.efc", "acpr.pressure", "acpr.soft", "acpr.nacc", "acpr.imp", "acpr.pwr", "cd.pot", "cd.ncd", "cd.sym", "cd.es", "pde.dir", "pde.flux", "tds.esc", "tds.conc", "tds.flux", "tds.sym", "tds.outflow", "spf.wall", "spf.open", "spf.symmetry", "es.ground", "es.pot", "es.terminal", "es.scd", "ec.ncd", "solid.roller", "solid.symmetry", "solid.spring", "solid.disp", "ht.radiation", "ht.symmetry",
             "spf.inlet", "spf.outlet", "solid.fixed", "solid.bload", "ht.temperature", "ht.heatflux", "ec.pot", "ec.ground")
 # Reviewed constant solid snapshots. A material with three numeric properties can
 # also be a fluid or have zero conductivity. Do not infer eligibility from syntax.
@@ -163,6 +164,8 @@ def descriptor(kind, variant=None):
         if kind == "material":
             label, _, unit = materials.MATPROPS[k][:3]
             default = ""
+        elif kind == "tds.esc" and k == "cb":
+            label, unit, default = "Reference concentration:", "mol/m^3", "1[mol/m^3]"
         else:
             prop = nt.prop(k)
             label, unit, default = prop.label, prop.unit, prop.default
@@ -202,6 +205,8 @@ def descriptor(kind, variant=None):
             kinetics = dict(physics.CD_KINETICS)
             labels = {key: ("Total current" if key.startswith("current_") else "Potential") +
                       " · " + kinetics[key.removeprefix("current_")] for key in options}
+        elif kind == "tds.esc":
+            labels = dict(faraday="Faraday flux", nernst="Faraday flux · linearized Nernst feedback")
         elif kind == "mp.nitf":
             labels = dict(forced="Computed convection", boussinesq="Boussinesq buoyancy · gravity −Z")
         elif kind == "tds.tp":
@@ -522,6 +527,8 @@ def assign(state, model, scope, change, node):
             "unsupported-field")
     fields = {p["key"]: declared(fields[p["key"]], p["unit"]) for p in spec["fields"] if p["key"] in fields}
     comp = model.component
+    if kind == "tds.esc":
+        require(comp.child("physics.cd"), "electrolyte-interface-required")
     if kind == "material":
         flow = comp.child("physics.spf") is not None
         require(flow or "mu" not in fields, "unsupported-field", field="mu")
@@ -753,10 +760,15 @@ def evaluate(model):
                     require(val > 0, "range", field=k)
                 if k in ("a", "da", "q"):
                     require(val >= 0, "range", field=k)
-            elif kind == "solid.damp" or kind.startswith("tds.") and k in ("c0", "cb", "k"):
+            elif kind == "solid.damp" or (kind, k) in {("tds.init", "c0"), ("tds.conc", "c0"),
+                                                       ("tds.reac", "k"), ("tds.flux", "cb")}:
                 require(val >= 0, "range", field=k)
             elif kind == "tds.tp" and k == "z":
                 require(val != 0 and float(val).is_integer(), "invalid-charge-number", field=k)
+            elif kind == "tds.esc" and k == "nu":
+                require(val != 0, "zero-stoichiometry")
+            elif kind == "tds.esc" and k == "nel":
+                require(val > 0 and float(val).is_integer(), "invalid-electron-count")
             elif k == "nu":
                 require(-1 < val < .5, "range", field=k)
             elif k == "eps":
@@ -788,6 +800,19 @@ def bind_constants(model, facts):
         if (n.kind.startswith("pde.") or n.kind == "acpr.swr") and n.meta.get("configured"):
             for key in expressions(n):
                 n.props[key] = format(facts[n.tag][key]["si"], ".17g")
+        if n.kind == "tds.esc" and n.meta.get("assignment"):
+            surface = paired_surface(model.component, n)
+            require(surface is not None, "missing-electrode")
+            n.props.update(es=surface.tag, nel=str(facts[n.tag]["nel"]["si"]))
+            if variant_of(n) == "nernst":
+                n.props["nu"] = "1"
+                cb = facts[n.tag]["cb"]["si"]
+                values = facts[surface.tag]
+                slope = physics.R_CONST * values["T"]["si"] / (facts[n.tag]["nel"]["si"] * physics.F_CONST)
+                surface.props["Eeq"] = f'({values["Eeq"]["si"]!r}[V])+({slope!r}[V])*(c/({cb!r}[mol/m^3])-1)'
+            else:
+                n.props["nu"] = str(facts[n.tag]["nu"]["si"])
+            model.studies()[0].child("study.stationary").props.update(coupling=100, coupling_tol=1e-11)
         if n.kind == "tds.reac" and n.meta.get("assignment"):
             n.props["k"] = format(facts[n.tag]["k"]["si"], ".17g")
     if not names and not drive:
@@ -832,6 +857,13 @@ def connected_domains(scope):
             pending.update(graph[region] - group)
         remaining.difference_update(group)
         yield group
+
+
+def paired_surface(comp, flux):
+    surfaces = [n for n in comp.child("physics.cd").children
+                if n.kind == "cd.es" and n.meta.get("assignment")
+                and set(n.selection.entities) == set(flux.selection.entities)]
+    return surfaces[0] if len(surfaces) == 1 else None
 
 
 def issues(state, model):
@@ -972,9 +1004,23 @@ def issues(state, model):
         ph = comp.child("physics.tds")
         if not ph.child("tds.tp").meta.get("configured"):
             problems.append("Set the diffusion coefficient and velocity in Transport Properties.")
-        if comp.child("physics.cd"):
+        if comp.child("physics.cd") and "tds.esc" in kinds:
+            transport = ph.child("tds.tp")
+            inputs = evaluate(model).get(transport.tag, {})
+            if not inputs or variant_of(transport) != "galerkin" or any(
+                    inputs[key]["si"] for key in ("ux", "uy", "uz")):
+                problems.append("For electrode diffusion choose Galerkin with zero velocity and no migration.")
+            if kinds.intersection(("tds.reac", "tds.flux", "tds.outflow", "cd.ncd", "cd.source")):
+                problems.append("Use only electrode flux and fixed bulk concentration for electrode diffusion.")
+            if "cd.pot" not in kinds:
+                problems.append("Set a reference electrolyte potential for electrode diffusion.")
+            for flux in (n for n in ph.children if n.kind == "tds.esc" and n.meta.get("assignment")):
+                surface = paired_surface(comp, flux)
+                if not surface or variant_of(surface) not in ("linear", "bv"):
+                    problems.append(f"{flux.label} requires a matching potential-controlled linear or Butler–Volmer electrode.")
+        elif comp.child("physics.cd"):
             if not ph.child("tds.tp").get("mig"):
-                problems.append("Choose Nernst–Planck in Transport Properties to use the electrolyte potential.")
+                problems.append("Choose Nernst–Planck in Transport Properties or add Electrode Surface Coupling.")
             if kinds.intersection(("cd.es", "cd.ncd", "tds.flux", "tds.outflow", "tds.reac")):
                 problems.append("Migration supports prescribed electrolyte potentials and concentrations only.")
             def faces(kind):
@@ -1207,7 +1253,8 @@ def inspect(state, model, db):
         view["solver"] = None
     coupling = coupling_for(interfaces) if comp.child("multiphysics") else None
     specs = [descriptor(k) for k in PROPS
-             if k == coupling or k.split(".")[0] in (*interfaces, "mesh", "local", "material")]
+             if (k == coupling or k.split(".")[0] in (*interfaces, "mesh", "local", "material"))
+             and (k != "tds.esc" or "cd" in interfaces)]
     for item in specs:
         if item["kind"] == "tds.tp":
             item["variants"] = [v for v in item["variants"]

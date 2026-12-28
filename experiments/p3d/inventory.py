@@ -171,7 +171,7 @@ def inventory(main, extended, baseline):
                    scientific="experiments/p3d/test_species.py",
                    interaction="web/qualify-authoring.mjs PROJECT tds or transport" if name in (
                        "physics.tds", "tds.tp", "tds.tp.eq", "tds.conc", "tds.reac", "tds.reac.mat") else None,
-                   limitation="Stationary 3D single species. Prescribed or stationary computed velocity. One-way plug flow verified with SUPG and Galerkin. No electrode flux coupling.")
+                   limitation="Stationary 3D single species. Prescribed or stationary computed velocity. One-way plug flow verified with SUPG and Galerkin. Electrode reaction flux tested separately.")
     for key in ("node:study.time", "node:physics.spf", "node:physics.tds", "node:tds.init"):
         row = ledger["rows"][key]
         row.update(scientific=row["scientific"]+" and experiments/p3d/test_transport_time.py",
@@ -246,7 +246,17 @@ def inventory(main, extended, baseline):
         if name in {"physics.tds", "tds.tp", "tds.conc", "physics.cd", "cd.pot", "cd.elyte"}:
             row.update(scientific=row["scientific"]+" and experiments/p3d/test_ions.py",
                        interaction=(row["interaction"] or "")+" or web/qualify-authoring.mjs PROJECT ions",
-                       limitation=row["limitation"]+" Nernst–Planck with prescribed potentials, paired concentration faces and one species. No concentration feedback.")
+                       limitation=row["limitation"]+" Nernst–Planck with prescribed potentials, paired concentration faces and one species. Migration excludes concentration feedback.")
+        if name == "tds.esc":
+            row.update(state="Partially qualified", ui="Physics > Transport of Diluted Species > Electrode Surface Coupling",
+                       implementation=["studio/core/physics.py", "studio/engineering/science.py",
+                                       "studio/engineering/native.py", "web/src/Science.tsx"],
+                       scientific="experiments/p3d/test_faraday.py",
+                       interaction="web/qualify-authoring.mjs PROJECT faraday",
+                       limitation="Stationary 3D single diffusion domain, matching potential-controlled electrode. Linear kinetics tested with and without linearized Nernst feedback. No migration or separate bulk domain.")
+        if name in {"physics.cd", "cd.es", "physics.tds", "tds.tp", "tds.conc"}:
+            row.update(scientific=row["scientific"]+" and experiments/p3d/test_faraday.py",
+                       interaction=row["interaction"]+" or web/qualify-authoring.mjs PROJECT faraday")
     return ledger
 
 

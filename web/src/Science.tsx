@@ -892,6 +892,16 @@ export function Science({
                     outside it.
                   </p>
                 )}
+                {spec?.kind === 'tds.esc' && (
+                  <p>
+                    Select exactly the faces of a potential-controlled linear or Butler–Volmer electrode.
+                    Use Galerkin with zero velocity and set the bulk concentration.
+                    {spec.variant === 'nernst'
+                      ? ' One mole of product per reaction. A linearized Nernst shift adds RT(c/cᵦ − 1)/(nF) to the electrode equilibrium potential.'
+                      : ' A positive stoichiometric coefficient releases species into the electrolyte for anodic current.'}{' '}
+                    The coupled solve uses up to 100 iterations with tolerance 10⁻¹¹.
+                  </p>
+                )}
                 {spec?.kind === 'tds.tp' && (
                   <p>
                     {spec.variant === 'migration'

@@ -35,7 +35,8 @@ try {
   const controlled = physics === 'current'
   const electrode = controlled || physics === 'cd'
   const buoyancy = physics === 'buoyancy'
-  const ions = physics === 'ions'
+  const cell = physics === 'faraday'
+  const ions = cell || physics === 'ions'
   const transport = physics === 'transport'
   const convection = buoyancy || physics === 'convection'
   const expansion = physics === 'expansion'
@@ -76,9 +77,29 @@ try {
   await page.locator('[data-tag=geom1]').click()
   await page.locator('[data-kind="geom.block"]').click()
   for (const [k, v] of Object.entries({
-    w: ions ? '1[mm]' : acoustic ? '1[m]' : electrode ? '200[um]' : buoyancy ? '10[mm]' : '40[mm]',
-    d: ions ? '40[um]' : acoustic ? '50[mm]' : electrode ? '100[um]' : '10[mm]',
-    h: ions ? '40[um]' : acoustic ? '50[mm]' : electrode ? '100[um]' : buoyancy ? '40[mm]' : '10[mm]',
+    w: cell
+      ? '2[um]'
+      : ions
+        ? '1[mm]'
+        : acoustic
+          ? '1[m]'
+          : electrode
+            ? '200[um]'
+            : buoyancy
+              ? '10[mm]'
+              : '40[mm]',
+    d: cell ? '2[um]' : ions ? '40[um]' : acoustic ? '50[mm]' : electrode ? '100[um]' : '10[mm]',
+    h: cell
+      ? '2[um]'
+      : ions
+        ? '40[um]'
+        : acoustic
+          ? '50[mm]'
+          : electrode
+            ? '100[um]'
+            : buoyancy
+              ? '40[mm]'
+              : '10[mm]',
   }))
     await page.locator('#cad-' + k).fill(v)
   await button('Add feature').click()
@@ -130,31 +151,39 @@ try {
     const electrostatic = physics === 'es'
     const flow = transport || convection || pulse || physics === 'spf'
     const transient = physics === 'ht'
-    const material = ions
-      ? { sigma: '1[S/m]' }
-      : acoustic
-        ? { rho: '1.204', c: '343.2[m/s]' }
-        : pde
-          ? { c: '1e-3[m^2/s]', a: '0', f: '0', da: '1', bx: '0', by: '0', bz: '0' }
-          : convection
-            ? { rho: '1000', mu: '0.01', Cp: '1000', k: '10', ...(buoyancy ? { alpha: '1e-4[1/K]' } : {}) }
-            : expansion
-              ? { E: '200[GPa]', nu: '0.25', rho: '7850', k: '50', Cp: '480', alpha: '1e-5[1/K]' }
-              : species
-                ? { D: '1e-6[m^2/s]', ux: '0', uy: '0', uz: '0' }
-                : dynamic || harmonic
-                  ? { E: '200[GPa]', nu: '0', rho: '7850' }
-                  : finite
-                    ? { E: '1[MPa]', nu: '0', rho: '1000' }
-                    : modal
-                      ? { E: '200[GPa]', nu: '0.3', rho: '7850' }
-                      : transient
-                        ? { rho: '1000', Cp: '1000', k: '10' }
-                        : flow
-                          ? { rho: '1000', mu: '0.01' }
-                          : electrostatic
-                            ? { epsr: '4' }
-                            : { sigma: electrode ? '20[S/m]' : '2[S/m]' }
+    const material = cell
+      ? { sigma: '20[S/m]' }
+      : ions
+        ? { sigma: '1[S/m]' }
+        : acoustic
+          ? { rho: '1.204', c: '343.2[m/s]' }
+          : pde
+            ? { c: '1e-3[m^2/s]', a: '0', f: '0', da: '1', bx: '0', by: '0', bz: '0' }
+            : convection
+              ? {
+                  rho: '1000',
+                  mu: '0.01',
+                  Cp: '1000',
+                  k: '10',
+                  ...(buoyancy ? { alpha: '1e-4[1/K]' } : {}),
+                }
+              : expansion
+                ? { E: '200[GPa]', nu: '0.25', rho: '7850', k: '50', Cp: '480', alpha: '1e-5[1/K]' }
+                : species
+                  ? { D: '1e-6[m^2/s]', ux: '0', uy: '0', uz: '0' }
+                  : dynamic || harmonic
+                    ? { E: '200[GPa]', nu: '0', rho: '7850' }
+                    : finite
+                      ? { E: '1[MPa]', nu: '0', rho: '1000' }
+                      : modal
+                        ? { E: '200[GPa]', nu: '0.3', rho: '7850' }
+                        : transient
+                          ? { rho: '1000', Cp: '1000', k: '10' }
+                          : flow
+                            ? { rho: '1000', mu: '0.01' }
+                            : electrostatic
+                              ? { epsr: '4' }
+                              : { sigma: electrode ? '20[S/m]' : '2[S/m]' }
     for (const [k, v] of Object.entries(material))
       await panel.getByLabel('Value ' + k, { exact: true }).fill(v)
     await button('Apply input').click()
@@ -171,6 +200,19 @@ try {
       await page.locator('[data-tag=lemm1]').click()
       await panel.getByText(/Saint Venant–Kirchhoff elasticity uses/).waitFor()
     }
+    const bulk = '665.7120454728689[mol/m^3]'
+    const reaction = [
+      ['cd.pot', '6', { phil0: '0[V]' }],
+      [
+        'cd.es',
+        '1',
+        { phis: '0.02[V]', Eeq: '0', aa: '0.5', ac: '0.5', T: '298.15[K]', i0: '34256.77216199163[A/m^2]' },
+      ],
+      ['tds.tp', '', { D: '1e-9[m^2/s]', ux: '0', uy: '0', uz: '0' }],
+      ['tds.init', '', { c0: bulk }],
+      ['tds.conc', '6', { c0: bulk }],
+      ['tds.esc', '1', { nel: '2', cb: bulk }],
+    ]
     const assignments = ions
       ? [
           ['cd.pot', '1', { phil0: '0[V]' }],
@@ -272,14 +314,14 @@ try {
         ['ht.source', '1', { Q0: '1e5[W/m^3]' }],
         ['ht.heatflux', '6', { q0: '1000[W/m^2]' }],
       )
-    for (const [kind, id, fields] of [...assignments, ['mesh.size', '', {}]]) {
+    for (const [kind, id, fields] of [...(cell ? reaction : assignments), ['mesh.size', '', {}]]) {
       if (controlled && kind === 'cd.es') await findPhysics('Total current', 'input-cd.es')
       else await menu(kind === 'mesh.size' ? 'Mesh' : 'Physics', 'input-' + kind)
       if (kind === 'cd.es')
         await panel.getByLabel('Feature formulation').selectOption(controlled ? 'current_bv' : 'linear')
       if (ions && kind === 'mesh.size') {
-        await panel.getByLabel('Value hmin', { exact: true }).fill('8[um]')
-        await panel.getByLabel('Value hmax', { exact: true }).fill('16[um]')
+        await panel.getByLabel('Value hmin', { exact: true }).fill(cell ? '0.25[um]' : '8[um]')
+        await panel.getByLabel('Value hmax', { exact: true }).fill(cell ? '0.5[um]' : '16[um]')
       }
       if (acoustic && kind === 'mesh.size') {
         await panel.getByLabel('Value hmax', { exact: true }).fill('30[mm]')
@@ -292,7 +334,10 @@ try {
       if (kind === 'solid.disp') await panel.getByLabel('Feature formulation').selectOption('xyz')
       if (kind === 'ht.heatflux') await panel.getByLabel('Feature formulation').selectOption('general')
       if (kind === 'tds.tp')
-        await panel.getByLabel('Feature formulation').selectOption(ions ? 'migration' : 'flow_supg')
+        await panel
+          .getByLabel('Feature formulation')
+          .selectOption(cell ? 'galerkin' : ions ? 'migration' : 'flow_supg')
+      if (kind === 'tds.esc') await panel.getByLabel('Feature formulation').selectOption('nernst')
       if (kind === 'spf.wall') await panel.getByLabel('Feature formulation').selectOption('slip')
       if (id) await panel.getByLabel('Native targets').fill(id)
       for (const [k, v] of Object.entries(fields))
@@ -391,6 +436,7 @@ try {
       const potential = Number(text.match(/solved potential ([0-9.]+) V/)?.[1])
       if (!Number.isFinite(potential) || Math.abs(potential - 0.111637135714583) > 1e-6) throw Error(text)
     } else if (electrode) await panel.getByText(/current into electrolyte 1.908938e-6 A/).waitFor()
+    if (cell) await panel.getByText(/current into electrolyte 7.619048e-8 A/).waitFor()
     if (electrostatic) await panel.getByText(/Terminal capacitance · 8.854188e-14 F/).waitFor()
     await view.click()
     await page
@@ -435,11 +481,13 @@ try {
       await panel.getByText('Locate extrema').first().click()
       await panel
         .getByText(
-          transport
-            ? /Maximum · 1.000000 mol/
-            : decay
-              ? /Minimum · 0.95[0-9]+ mol/
-              : /Minimum · 1.000000 mol/,
+          cell
+            ? /Minimum · 665.7120 mol/
+            : transport
+              ? /Maximum · 1.000000 mol/
+              : decay
+                ? /Minimum · 0.95[0-9]+ mol/
+                : /Minimum · 1.000000 mol/,
         )
         .first()
         .waitFor()
