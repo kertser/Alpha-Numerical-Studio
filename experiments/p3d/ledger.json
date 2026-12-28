@@ -26252,10 +26252,16 @@
      ]
     ]
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "Study > Ray Tracing > Static optical dose",
+   "scientific": "experiments/p3d/test_optical.py::test_static_exposure",
+   "interaction": "web/qualify-optics.mjs PROJECT dose",
+   "implementation": [
+    "studio/core/dose.py",
+    "studio/engineering/optical.py",
+    "web/src/OpticalStudy.tsx"
+   ],
+   "limitation": "Static cell or grid volume and detector faces during trace. SI batch archives. Historical recomputation and trajectory dose pending."
   },
   "node:results.particles": {
    "extended": {

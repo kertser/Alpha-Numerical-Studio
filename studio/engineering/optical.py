@@ -25,6 +25,10 @@ def configure(step, settings: OpticalParameters):
     require(wavelengths == sorted(set(wavelengths)), "increasing-wavelengths-required")
     require(math.prod(settings.grid) <= 65536 and settings.packets >= settings.batches
             and settings.packets % settings.batches == 0, "invalid-optical-budget")
+    if settings.exposure:
+        exposure = settings.exposure
+        require((exposure.scoring == "detectors") == (exposure.quantity in ("incident", "absorbed_surface")),
+                "invalid-exposure-quantity")
     interval = settings.interval
     if interval:
         from studio.core.optical_spectrum import automatic_edges, window_weights
@@ -130,6 +134,12 @@ def issues(model, study, scope):
             spectral(values.spectral(medium.get("n"), data["name"]), wavelengths, data["name"])
         except ValueError as exc:
             yield str(exc)
+    if study:
+        exposure = ray_optics.raytrace_step(study).meta["optical"].get("exposure")
+        if exposure and exposure["scoring"] == "detectors":
+            count = sum(n.kind == "optics.detector" and bool(n.meta.get("assignment")) for n in ph.children)
+            if not 1 <= count <= 16:
+                yield "Assign 1 to 16 detectors to exterior faces for surface exposure."
     files = [n for n in ph.children if n.kind == "optics.raysrc"]
     if len({n.meta["rays"]["exterior"] for n in files}) > 1:
         yield "Choose the same exterior medium for all ray tables."
@@ -195,7 +205,38 @@ def bind(model, inputs, work):
             node.props[key] = format(fact["si"], ".17g")
 
 
-def measure(model, intent, work, folder):
+def exposures(model, result, folder, cancel):
+    from studio.core.dose import DoseRequest, analyse
+    study = model.studies()[0]
+    settings = ray_optics.raytrace_step(study).meta["optical"].get("exposure")
+    if not settings:
+        return []
+    scoring = settings["scoring"]
+    surface = scoring == "detectors"
+    targets = result.metadata["case"]["metadata"]["detectors"] if surface else [
+        dict(label="Optical tetrahedra" if scoring == "cells" else "Measurement voxels", boundaries=[])]
+    reports = []
+    for i, target in enumerate(targets):
+        request = DoseRequest("surface" if surface else "volume", settings["quantity"], settings["duration_s"],
+                              "cells" if surface else scoring, tuple(map(int, target["boundaries"])))
+        try:
+            field = analyse(result, request, sources=dict(optical_study=study.tag, label=target["label"]),
+                            cancel=cancel, memory_limit_mib=128)
+        except InterruptedError as exc:
+            raise StudyCancelled() from exc
+        stats = field.statistics()
+        name = f"exposure-{i+1}.npz"
+        field.save(Path(folder)/name)
+        if cancel.is_set():
+            raise StudyCancelled()
+        reports.append(dict(label=target["label"], duration_s=request.duration_s, file=name,
+                            weighting=field.metadata["weighting"], identity=field.identity(),
+                            **{k: stats[k] for k in ("unit", "quantity", "mean", "mean_optical_se",
+                                                    "minimum", "maximum", "percentiles", "bin_edges", "frequency")}))
+    return reports
+
+
+def measure(model, intent, work, folder, cancel):
     meta = json.loads((Path(folder)/"meta.json").read_text())
     if meta.get("cancelled"):
         raise StudyCancelled()
@@ -212,11 +253,12 @@ def measure(model, intent, work, folder):
         detectors.append(dict(label=item["label"], **reading))
     mean, error = result.grid_values("fluence_rate")
     require(np.isfinite(mean).all() and np.isfinite(error).all(), "invalid-fluence")
+    exposure = exposures(model, result, folder, cancel)
     archive = work/"result.esm"
     project.save(model, str(archive), str(work))
     blob = archive.read_bytes()
     mesh = result.mesh
-    optical = dict(balance=balance, detectors=detectors, wavelengths_nm=list(map(float, result.wavelengths_nm)),
+    optical = dict(exposure=exposure, balance=balance, detectors=detectors, wavelengths_nm=list(map(float, result.wavelengths_nm)),
                    edges_nm=result.metadata["case"]["metadata"].get("spectral_edges_nm"),
                    emitted_W=result.balances[:, :, 0].mean(axis=0).tolist(),
                    fluence_W_m2=dict(minimum=float(mean.min()), maximum=float(mean.max()),

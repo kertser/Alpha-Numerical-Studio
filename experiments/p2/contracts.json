@@ -4573,6 +4573,17 @@
           "title": "Batches",
           "type": "integer"
         },
+        "exposure": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/StaticExposure"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
         "grid": {
           "items": {
             "maximum": 128,
@@ -6042,6 +6053,50 @@
         "reference"
       ],
       "title": "SpectralInterval",
+      "type": "object"
+    },
+    "StaticExposure": {
+      "additionalProperties": false,
+      "properties": {
+        "duration_s": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "number"
+            }
+          ],
+          "gt": 0,
+          "le": 1000000000000.0,
+          "title": "Duration S"
+        },
+        "quantity": {
+          "enum": [
+            "fluence",
+            "absorbed_volume",
+            "incident",
+            "absorbed_surface"
+          ],
+          "title": "Quantity",
+          "type": "string"
+        },
+        "scoring": {
+          "enum": [
+            "cells",
+            "voxels",
+            "detectors"
+          ],
+          "title": "Scoring",
+          "type": "string"
+        }
+      },
+      "required": [
+        "duration_s",
+        "scoring",
+        "quantity"
+      ],
+      "title": "StaticExposure",
       "type": "object"
     },
     "Stop": {

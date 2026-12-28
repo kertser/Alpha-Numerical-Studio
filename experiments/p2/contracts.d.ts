@@ -498,6 +498,9 @@ export type Frequencies = [string, ...string[]];
 export type Op40 = "configure-frequency";
 export type Study5 = string;
 export type Batches = number;
+export type DurationS = number;
+export type Quantity = "fluence" | "absorbed_volume" | "incident" | "absorbed_surface";
+export type Scoring = "cells" | "voxels" | "detectors";
 /**
  * @minItems 3
  * @maxItems 3
@@ -1279,6 +1282,7 @@ export interface FrequencySettings {
 }
 export interface OpticalSettings {
   batches: Batches;
+  exposure?: StaticExposure | null;
   grid: Grid;
   interval?: SpectralInterval | null;
   lines: Lines;
@@ -1288,6 +1292,11 @@ export interface OpticalSettings {
   seed: Seed1;
   study: Study6;
   threads: Threads;
+}
+export interface StaticExposure {
+  duration_s: DurationS;
+  quantity: Quantity;
+  scoring: Scoring;
 }
 export interface SpectralInterval {
   interpretation: Interpretation;
@@ -1604,12 +1613,12 @@ export interface Source {
   input_hash: InputHash;
   mesh_hash: MeshHash;
   project: Project36;
-  quantity: Quantity;
+  quantity: Quantity1;
   revision: Revision8;
   run: Run8;
   study: Study10;
 }
-export interface Quantity {
+export interface Quantity1 {
   association: Association1;
   components: Components;
   configuration: Configuration;

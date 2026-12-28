@@ -4,6 +4,7 @@ import { existsSync } from 'node:fs'
 import { start, localPage } from './launch.mjs'
 
 const root = process.argv[2]
+const dose = process.argv[3] === 'dose'
 const bands = process.argv[3] === 'bands'
 const glass = process.argv[3] === 'glass'
 const film = process.argv[3] === 'film'
@@ -139,6 +140,10 @@ try {
   await saved()
   await page.locator('[data-tag=std1]').first().click()
   if (!film && !glass) await button('Add spectral line').click()
+  if (dose) {
+    await panel.getByLabel('Exposure scoring').selectOption('detectors')
+    await panel.getByLabel('Irradiation duration').fill('2')
+  }
   if (bands) await panel.getByLabel('Automatic wavelength bands').check()
   for (const [key, value] of Object.entries(
     bands
@@ -204,6 +209,11 @@ try {
     )
     .waitFor()
   if (bands) await report.getByText(/610–650 nm · centre 630 nm · 0.1333333 W emitted/).waitFor()
+  if (dose) {
+    await report.getByText(/Mean 3103.638 J\/m\^2/).waitFor()
+    await report.getByText('Weighted distribution').click()
+    await report.locator('tbody tr').first().waitFor()
+  }
   await report.scrollIntoViewIfNeeded()
   await page.screenshot({ path: root + '.png' })
   console.log('Solved optical slab', rev)

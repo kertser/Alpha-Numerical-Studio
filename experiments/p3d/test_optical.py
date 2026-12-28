@@ -399,3 +399,49 @@ def test_glass_dispersion(tmp_path):
         assert report["detectors"][0]["power"] == pytest.approx(expected, abs=.003)
         a.assign("optics.medium", n="1", scattering="0[1/m]", g="0")
         assert next(r for r in a.science()["rows"] if r["kind"] == "optics.medium")["dispersion"] is None
+
+
+@pytest.mark.parametrize("scoring,quantity,expected", [
+    ("cells", "absorbed_volume", 2*(1-np.exp(-1))/4e-5),
+    ("voxels", "fluence", 2*(1-np.exp(-1))/4e-4),
+    ("detectors", "incident", 2*np.exp(-1)/4e-4),
+    ("detectors", "absorbed_surface", 2*np.exp(-1)/4e-4),
+])
+def test_static_exposure(tmp_path, scoring, quantity, expected):
+    from studio.core.dose import DoseResult
+    path = tmp_path/"exposure"
+    with Service.blank(path) as service:
+        a = Author(service)
+        a.interface("optics")
+        a.insert("block", w="100[mm]", d="20[mm]", h="20[mm]")
+        a.prepare()
+        a.interface("raytrace")
+        a.assign("optics.medium", n="1", scattering="0[1/m]", g="0")
+        a.assign("optics.surfsrc", [1], power="1[W]")
+        study = a.science()["study"]
+        settings = dict(study=study, packets=8000, batches=8, seed=1, threads=2,
+                        mesh_size=5, grid=[10,1,1], lines=[dict(wavelength_nm=500,weight=1,absorption_per_m=10)])
+        with pytest.raises(Error, match="invalid-exposure-quantity"):
+            a.edit("configure-optics", exposure=dict(scoring="cells", quantity="incident", duration_s=2), **settings)
+        a.edit("configure-optics", exposure=dict(scoring=scoring, quantity=quantity, duration_s=2), **settings)
+        if scoring == "detectors":
+            assert "detectors" in str(a.science()["diagnostics"])
+            a.assign("optics.detector", [6])
+            a.edit("assign", kind="optics.finish", build=a.shape["build"], numbers=[6],
+                   variant="absorber", fields={})
+        job = run_job(a, "trace-rays", study=study)
+    with Service(path) as service:
+        a = Author(service)
+        assert a.science()["optical"]["exposure"]["quantity"] == quantity
+        result = a.call("run", run=job["run"])["result"]
+        report, = result["optical"]["exposure"]
+        print(quantity, report["mean"], expected, flush=True)
+        assert report["mean"] == pytest.approx(expected, rel=5e-9)
+        assert sum(report["frequency"]) == pytest.approx(1)
+        assert report["unit"] == ("J/m^3" if quantity == "absorbed_volume" else "J/m^2")
+        blob = service.artifact(dict(version=1, project=service.project, run=job["run"], artifact=result["artifact"]))
+        with zipfile.ZipFile(io.BytesIO(blob)) as archive:
+            name, = [p for p in archive.namelist() if p.endswith("/"+report["file"])]
+            field = DoseResult.load(io.BytesIO(archive.read(name)))
+            assert field.identity() == report["identity"]
+            assert field.statistics()["mean_optical_se"] == report["mean_optical_se"]

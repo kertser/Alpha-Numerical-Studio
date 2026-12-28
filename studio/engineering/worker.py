@@ -218,7 +218,7 @@ def perform(root, run, fds):
             if tracing:
                 if runner._stop.is_set():
                     raise StudyCancelled()
-                result, blob = optical.measure(model, intent, folder, solution)
+                result, blob = optical.measure(model, intent, folder, solution, runner._stop)
             elif prepared:
                 result, blob = native.measure(solution, model, mesh, intent, folder,
                                               cancel=lambda: lost.is_set() or runner._stop.is_set())

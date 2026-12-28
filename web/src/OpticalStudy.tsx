@@ -3,6 +3,21 @@ import type { OpticalSettings } from '../../experiments/p2/contracts'
 
 export type TraceSettings = Omit<OpticalSettings, 'op' | 'study'>
 export type TraceReport = {
+  exposure?: {
+    label: string
+    duration_s: number
+    file: string
+    quantity: string
+    unit: string
+    weighting: string
+    mean: number
+    mean_optical_se: number
+    minimum: number
+    maximum: number
+    percentiles: Record<string, number>
+    bin_edges: number[]
+    frequency: number[]
+  }[]
   balance: {
     emitted_W: number
     escaped_W: number
@@ -38,6 +53,7 @@ export function OpticalStudy({
   dirty: (v: boolean) => void
   commit: (change: OpticalSettings) => Promise<void>
 }) {
+  const [scoring, setScoring] = useState(settings.exposure?.scoring || '')
   const [automatic, setAutomatic] = useState(!!settings.interval)
   const [rows, setRows] = useState(settings.lines.map((line) => ({ ...line })))
   const [issue, setIssue] = useState('')
@@ -71,6 +87,20 @@ export function OpticalStudy({
         void commit({
           op: 'configure-optics',
           study,
+          exposure: scoring
+            ? {
+                duration_s: read('duration_s'),
+                scoring: scoring === 'detectors' ? 'detectors' : scoring === 'cells' ? 'cells' : 'voxels',
+                quantity:
+                  scoring === 'detectors'
+                    ? data.get('dose_quantity') === 'incident'
+                      ? 'incident'
+                      : 'absorbed_surface'
+                    : data.get('dose_quantity') === 'fluence'
+                      ? 'fluence'
+                      : 'absorbed_volume',
+              }
+            : null,
           interval: automatic
             ? {
                 minimum_nm: read('minimum_nm'),
@@ -212,6 +242,57 @@ export function OpticalStudy({
             {automatic ? 'Remove last sample' : 'Remove last line'}
           </button>
         )}
+        <fieldset>
+          <legend>Static optical dose</legend>
+          <label>
+            Exposure scoring
+            <select value={scoring} onChange={(e) => setScoring(e.target.value)}>
+              <option value="">Off</option>
+              <option value="cells">Optical tetrahedra</option>
+              <option value="voxels">Measurement voxels</option>
+              <option value="detectors">Detector faces</option>
+            </select>
+          </label>
+          {scoring && (
+            <>
+              <label>
+                Irradiation duration (s)
+                <input
+                  type="number"
+                  name="duration_s"
+                  min="1e-12"
+                  max="1e12"
+                  required
+                  step="any"
+                  defaultValue={settings.exposure?.duration_s ?? 1}
+                />
+              </label>
+              <label>
+                Exposure quantity
+                <select key={scoring} name="dose_quantity" defaultValue={settings.exposure?.quantity}>
+                  {scoring === 'detectors' ? (
+                    <>
+                      <option value="incident">Incident radiant exposure</option>
+                      <option value="absorbed_surface">Absorbed energy per area</option>
+                    </>
+                  ) : (
+                    <>
+                      <option value="fluence">Radiant exposure</option>
+                      <option value="absorbed_volume">Absorbed energy per volume</option>
+                    </>
+                  )}
+                </select>
+              </label>
+              <p>
+                {scoring === 'detectors'
+                  ? 'Each detector defines a separate face selection. Exposure includes both sides and repeated crossings.'
+                  : scoring === 'voxels'
+                    ? 'Includes the full volume of each voxel, even outside the material.'
+                    : 'Average over the optical domain.'}
+              </p>
+            </>
+          )}
+        </fieldset>
         <h4>Sampling and optical mesh</h4>
         {controls.map(([key, label, min, max]) => (
           <label key={key}>
@@ -249,6 +330,55 @@ export function OpticalReport({ report }: { report: TraceReport }) {
             Standard error {d.standard_error.toExponential(3)} W · area {d.area_m2.toPrecision(6)} m²
           </small>
         </div>
+      ))}
+      {report.exposure?.map((d) => (
+        <section key={d.file} aria-label="Optical dose">
+          <h4>
+            {d.quantity} · {d.duration_s} s
+          </h4>
+          <p>
+            {d.label} · weighted by {d.weighting}
+          </p>
+          <p>
+            Mean {d.mean.toPrecision(7)} {d.unit}
+          </p>
+          <p>
+            Optical standard error {d.mean_optical_se.toExponential(3)} {d.unit}
+          </p>
+          <small>
+            Includes batch uncertainty across all bands. Excludes spatial and spectral discretization
+            errors.
+          </small>
+          <p>
+            Range {d.minimum.toPrecision(5)}–{d.maximum.toPrecision(5)} {d.unit}
+          </p>
+          <details>
+            <summary>Weighted distribution</summary>
+            {Object.entries(d.percentiles).map(([name, v]) => (
+              <p key={name}>
+                {name} · {v.toPrecision(6)} {d.unit}
+              </p>
+            ))}
+            <table>
+              <thead>
+                <tr>
+                  <th>Interval ({d.unit})</th>
+                  <th>Weight</th>
+                </tr>
+              </thead>
+              <tbody>
+                {d.frequency.map((v, i) => (
+                  <tr key={i}>
+                    <td>
+                      {d.bin_edges[i].toPrecision(6)}–{d.bin_edges[i + 1].toPrecision(6)}
+                    </td>
+                    <td>{(v * 100).toFixed(2)}%</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </details>
+        </section>
       ))}
       <h4>Ray power balance</h4>
       {report.wavelengths_nm.map((w, i) => (

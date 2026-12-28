@@ -9,7 +9,7 @@ buckling, harmonic response, species and flow. All are bounded workflows.
 
 [Ledger](ledger.json) contains source pins, limitations and remaining IDs.
 List them with `python -c 'import json; print(*[(k,v["state"]) for k,v in json.load(open("experiments/p3d/ledger.json"))["rows"].items()])'`.
-192 partial and 590 pending entries include discovery leads. Function-level
+193 partial and 589 pending entries include discovery leads. Function-level
 coverage remains incomplete. Physical Windows and GPU acceptance, packaging
 and full remote regression remain open.
 
@@ -206,4 +206,22 @@ python -m pytest -qs experiments/p3d/test_optical.py -k glass_dispersion
 node web/qualify-optics.mjs "$(mktemp -d)/glass" glass
 ```
 
-Next restore static volume and selected surface dose with uncertainty.
+### Static exposure
+
+[Two-line exposure](dose.png) gave 3103.638 J/m² across the exit detector
+after 2 s. In separate absorbing slab runs, cell energy density was
+31606.02791 J/m³, voxel exposure 3160.60279 J/m² and incident or absorbed
+surface energy 1839.39721 J/m², within 5e−9 relative to analytical values.
+Reopened all four archives and reproduced the optical batch standard
+errors. Six targeted, five contract and inventory, and 50 Web tests passed.
+59 integrated optical, handoff and feature tests passed through 2001c47.
+Dose currently runs during tracing with one quantity and up to 16 detector
+selections. Historical recomputation and trajectory coupling remain open.
+
+```sh
+python -m pytest -qs experiments/p3d/test_optical.py tests/test_optical_dose.py -k 'static or distribution'
+node web/qualify-optics.mjs "$(mktemp -d)/dose" dose
+```
+
+Next qualify the legacy Elmer k-epsilon channel and expose its required
+inlet, wall and initialization inputs on a compatible flow formulation.

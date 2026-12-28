@@ -268,6 +268,12 @@ def inventory(main, extended, baseline):
                        interaction=((row.get("interaction") or "")+" web/qualify-authoring.mjs PROJECT plane-stress or plane-strain").strip(),
                        limitation=((row.get("limitation") or "").replace("3D bar only", "3D bar")+
                                    " Planar stationary patch with prescribed components and edge traction. No planar dynamics.").strip())
+        if name == "results.dose":
+            row.update(state="Partially qualified", ui="Study > Ray Tracing > Static optical dose",
+                       implementation=["studio/core/dose.py", "studio/engineering/optical.py", "web/src/OpticalStudy.tsx"],
+                       scientific="experiments/p3d/test_optical.py::test_static_exposure",
+                       interaction="web/qualify-optics.mjs PROJECT dose",
+                       limitation="Static cell or grid volume and detector faces during trace. SI batch archives. Historical recomputation and trajectory dose pending.")
         if name == "optics.raysrc":
             row.update(state="Partially qualified", ui="Physics > Ray Optics > Ray File Source",
                        implementation=["studio/core/optics.py", "studio/core/ray_optics.py",

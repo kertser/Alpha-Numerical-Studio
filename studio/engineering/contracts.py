@@ -304,7 +304,14 @@ class SpectralInterval(Record):
     reference: Literal["full", "interval"]
 
 
+class StaticExposure(Record):
+    duration_s: Annotated[int | float, Field(gt=0, le=1e12)]
+    scoring: Literal["cells", "voxels", "detectors"]
+    quantity: Literal["fluence", "absorbed_volume", "incident", "absorbed_surface"]
+
+
 class OpticalParameters(Record):
+    exposure: StaticExposure | None = None
     interval: SpectralInterval | None = None
     lines: Annotated[list[OpticalLine], Field(min_length=1, max_length=16)]
     packets: Annotated[int, Field(ge=100, le=1000000)]
