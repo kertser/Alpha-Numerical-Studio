@@ -9,7 +9,7 @@ buckling, harmonic response, species and flow. All are bounded workflows.
 
 [Ledger](ledger.json) contains source pins, limitations and remaining IDs.
 List them with `python -c 'import json; print(*[(k,v["state"]) for k,v in json.load(open("experiments/p3d/ledger.json"))["rows"].items()])'`.
-82 partial and 700 pending entries include discovery leads. Function-level
+90 partial and 692 pending entries include discovery leads. Function-level
 coverage remains incomplete. Physical Windows and GPU acceptance, packaging
 and full remote regression remain open.
 
@@ -108,11 +108,21 @@ primary, linearized and full Butler–Volmer, limiting and both Tafel controls
 within the original 10⁻⁹ relative current tolerance. Anodic and cathodic
 Tafel gave ±329.9625873 A/m². [Browser linearized strip](cd.png) reported
 1.908938 µA into the electrolyte. Current comes from native reaction loads.
-The source and normal current inputs still require independent checks.
 
 ```sh
 python -m pytest -qs experiments/p3d/test_electrodes.py
 node web/qualify-authoring.mjs "$(mktemp -d)/cd" cd
 ```
 
-Next integrate stationary total-current control using CurrentControl.
+Total-current control uses the same kinetic laws and legacy secant solver.
+Only one controlled surface is permitted with an independent potential reference.
+The [browser solve](current.png) and reopened API project at +4 µA gave
+0.111637189 V vs 0.111637136 V. At −2.5 µA the API returned −0.087143232 V
+vs −0.087143233 V. Both retained the original current and potential tolerances.
+A separate normal current and volumetric source solve gave exactly 1.1 mV
+within 10⁻⁸ relative. Run the electrode tests above and the browser command
+with `current` replacing `cd`. Film resistance, competing reactions, custom
+kinetics, electrode deformation and species coupling remain open.
+
+Next retain the exact unchanged subset of mixed assignments in graphical review
+without committing a partial reassignment.

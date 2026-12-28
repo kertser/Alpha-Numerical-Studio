@@ -31,7 +31,8 @@ try {
       .getByText('r' + ++rev + ' saved', { exact: false })
       .waitFor()
   }
-  const electrode = physics === 'cd'
+  const controlled = physics === 'current'
+  const electrode = controlled || physics === 'cd'
   const buoyancy = physics === 'buoyancy'
   const convection = buoyancy || physics === 'convection'
   const expansion = physics === 'expansion'
@@ -45,15 +46,17 @@ try {
   await menu(
     'Physics',
     'add-' +
-      (expansion
-        ? 'solid'
-        : pulse || convection
-          ? 'spf'
-          : decay
-            ? 'tds'
-            : dynamic || harmonic || modal || finite
-              ? 'solid'
-              : physics),
+      (electrode
+        ? 'cd'
+        : expansion
+          ? 'solid'
+          : pulse || convection
+            ? 'spf'
+            : decay
+              ? 'tds'
+              : dynamic || harmonic || modal || finite
+                ? 'solid'
+                : physics),
   )
   await saved()
   await page.locator('[data-tag=geom1]').click()
@@ -100,7 +103,7 @@ try {
     harmonic ||
     finite ||
     modal ||
-    ['cd', 'es', 'ec', 'spf', 'ht'].includes(physics)
+    ['current', 'cd', 'es', 'ec', 'spf', 'ht'].includes(physics)
   ) {
     if (species) await panel.getByLabel('Feature formulation').selectOption('galerkin')
     else if (!pde) await library.getByLabel('Close material library').click()
@@ -150,7 +153,14 @@ try {
           [
             'cd.es',
             '1',
-            { phis: '0.1[V]', Eeq: '0[V]', aa: '0.5', ac: '0.5', i0: '50[A/m^2]', T: '298.15[K]' },
+            {
+              ...(controlled ? { Iset: '4e-6[A]', phis: '0[V]' } : { phis: '0.1[V]' }),
+              Eeq: '0[V]',
+              aa: '0.5',
+              ac: '0.5',
+              i0: '50[A/m^2]',
+              T: '298.15[K]',
+            },
           ],
         ]
       : pde
@@ -220,7 +230,8 @@ try {
       )
     for (const [kind, id, fields] of [...assignments, ['mesh.size', '', {}]]) {
       await menu(kind === 'mesh.size' ? 'Mesh' : 'Physics', 'input-' + kind)
-      if (kind === 'cd.es') await panel.getByLabel('Feature formulation').selectOption('linear')
+      if (kind === 'cd.es')
+        await panel.getByLabel('Feature formulation').selectOption(controlled ? 'current_bv' : 'linear')
       if (electrode && kind === 'mesh.size') {
         await panel.getByLabel('Value hmin', { exact: true }).fill('25[um]')
         await panel.getByLabel('Value hmax', { exact: true }).fill('50[um]')
@@ -318,7 +329,13 @@ try {
       { exact: true },
     )
     await view.waitFor({ timeout: 90000 })
-    if (electrode) await panel.getByText(/current into electrolyte 1.908938e-6 A/).waitFor()
+    if (controlled) {
+      const text = await panel.getByText(/solved potential/).innerText()
+      const potential = Number(text.match(/solved potential ([0-9.]+) V/)?.[1])
+      if (!Number.isFinite(potential) || Math.abs(potential - 0.111637135714583) > 1e-6)
+        throw Error(text)
+    }
+    else if (electrode) await panel.getByText(/current into electrolyte 1.908938e-6 A/).waitFor()
     if (electrostatic) await panel.getByText(/Terminal capacitance · 8.854188e-14 F/).waitFor()
     await view.click()
     await page
@@ -445,14 +462,6 @@ try {
       ['mesh.size', '', { hmax: '2[mm]', hmin: '1[mm]' }],
     ]) {
       await menu(kind.startsWith('mesh') ? 'Mesh' : 'Physics', 'input-' + kind)
-      if (kind === 'cd.es') await panel.getByLabel('Feature formulation').selectOption('linear')
-      if (electrode && kind === 'mesh.size') {
-        await panel.getByLabel('Value hmin', { exact: true }).fill('25[um]')
-        await panel.getByLabel('Value hmax', { exact: true }).fill('50[um]')
-      }
-      if (kind === 'solid.disp') await panel.getByLabel('Feature formulation').selectOption('xyz')
-      if (kind === 'ht.heatflux') await panel.getByLabel('Feature formulation').selectOption('general')
-      if (kind === 'spf.wall') await panel.getByLabel('Feature formulation').selectOption('slip')
       if (id) await panel.getByLabel('Native targets').fill(id)
       for (const [k, v] of Object.entries(values))
         await panel.getByLabel('Value ' + k, { exact: true }).fill(v)

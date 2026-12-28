@@ -128,7 +128,7 @@ export type Job = {
   result?: Dataset & {
     series?: (Dataset & { source: FieldSource; values: Record<string, number> })[]
     capacitance_F?: number
-    electrodes?: { tag: string; label: string; current_A: number }[]
+    electrodes?: { tag: string; label: string; current_A: number; solved_V?: number; target_A?: number }[]
     monitor?: Progress
     source?: FieldSource
     artifact?: string
@@ -1871,6 +1871,13 @@ export function Science({
                           <p key={electrode.tag}>
                             {electrode.label} · current into electrolyte{' '}
                             {electrode.current_A.toExponential(6)} A
+                            {electrode.solved_V !== undefined && electrode.target_A !== undefined && (
+                              <>
+                                {' '}
+                                · target {electrode.target_A.toExponential(6)} A · solved potential{' '}
+                                {electrode.solved_V.toPrecision(7)} V
+                              </>
+                            )}
                           </p>
                         ))}
                         {result.capacitance_F !== undefined && (

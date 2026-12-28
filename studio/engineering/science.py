@@ -57,9 +57,12 @@ VARIANTS = {
 }
 
 
+VARIANTS["cd.es"].update({"current_"+key: ("Iset", *keys) for key, keys in VARIANTS["cd.es"].items()})
+
+
 def variant_of(node):
     if node.kind == "cd.es":
-        return node.get("kin", "bv")
+        return ("current_" if node.get("control") == "current" else "") + node.get("kin", "bv")
     if node.kind == "mp.nitf":
         return "boussinesq" if node.get("buoy") else "forced"
     if node.kind == "tds.tp":
@@ -157,6 +160,8 @@ def descriptor(kind, variant=None):
         else:
             prop = nt.prop(k)
             label, unit, default = prop.label, prop.unit, prop.default
+            if kind == "cd.es" and selected.startswith("current_") and k == "phis":
+                label = "Initial electrode potential:"
             if kind.startswith("pde."):
                 unit = PDE_UNITS[k]
             if default == "-g_const":
@@ -186,7 +191,9 @@ def descriptor(kind, variant=None):
     result = dict(kind=kind, title=title.get(kind, nt.title), level=level, fields=fields, group=group)
     if options and variant is None:
         if kind == "cd.es":
-            labels = dict(physics.CD_KINETICS)
+            kinetics = dict(physics.CD_KINETICS)
+            labels = {key: ("Total current" if key.startswith("current_") else "Potential") +
+                      " · " + kinetics[key.removeprefix("current_")] for key in options}
         elif kind == "mp.nitf":
             labels = dict(forced="Computed convection", boussinesq="Boussinesq buoyancy · gravity −Z")
         elif kind == "tds.tp":
@@ -539,7 +546,8 @@ def assign(state, model, scope, change, node):
         if kind in VARIANTS:
             choice = change.variant or next(iter(VARIANTS[kind]))
             if kind == "cd.es":
-                node.props["kin"] = choice
+                node.props.update(kin=choice.removeprefix("current_"),
+                                  control="current" if choice.startswith("current_") else "potential")
             elif kind == "tds.tp":
                 if change.variant or not node.meta.get("configured"):
                     ph.props["stab"] = choice == "supg"
@@ -718,7 +726,7 @@ def evaluate(model):
                 require(-1 < val < .5, "range", field=k)
             elif k == "eps":
                 require(0 <= val <= 1, "range", field=k)
-            elif k not in ("phis", "Eeq", "phil0", "Ql", "in", "N0", "R0", "V0", "alpha", "Fx", "Fy", "Fz", "p0", "Ftx", "Fty", "Ftz", "p",
+            elif k not in ("Iset", "phis", "Eeq", "phil0", "Ql", "in", "N0", "R0", "V0", "alpha", "Fx", "Fy", "Fz", "p0", "Ftx", "Fty", "Ftz", "p",
                             "ux", "uy", "uz", "gx", "gy", "gz", "omega", "x0", "y0", "q0", "Q0", "Jn", "rs", "rv"):
                 require(val > 0, "nonpositive", field=k)
             values[k] = dict(si=val, unit=p["unit"], dependencies=sorted(units.free_symbols(expr)))
@@ -737,6 +745,9 @@ def bind_constants(model, facts):
     # The legacy solver dispatch distinguishes a literal zero reaction
     # coefficient from a first-order term before resolving units.
     for n in model.component.walk():
+        if n.kind == "cd.es" and n.get("control") == "current":
+            for key in ("Iset", "phis"):
+                n.props[key] = format(facts[n.tag][key]["si"], ".17g")
         if n.kind.startswith("pde.") and n.meta.get("configured"):
             for key in expressions(n):
                 n.props[key] = format(facts[n.tag][key]["si"], ".17g")
@@ -872,8 +883,19 @@ def issues(state, model):
     elif route == "cd":
         if not kinds.intersection(("cd.pot", "cd.es")):
             problems.append("Set an electrolyte potential or a potential-controlled electrode.")
+        surfaces = [n for n in comp.walk() if n.kind == "cd.es" and n.meta.get("assignment")]
+        controls = [n for n in surfaces if n.get("control") == "current"]
+        if len(controls) > 1:
+            problems.append("Use total current on one electrode only.")
+        for n in controls:
+            if "phis_"+n.tag in model.parameters():
+                problems.append(f"Rename parameter phis_{n.tag} reserved for the solved potential.")
+            if "cd.pot" not in kinds and len(surfaces) == len(controls):
+                problems.append("Set a counter electrode potential for current control.")
+            target = evaluate(model)[n.tag]["Iset"]["si"]
+            if n.get("kin") == "tafel_a" and target <= 0 or n.get("kin") == "tafel_c" and target >= 0:
+                problems.append("Use positive anodic or negative cathodic current for Tafel kinetics.")
         if "cd.es" in kinds and "cd.pot" not in kinds:
-            surfaces = [n for n in comp.walk() if n.kind == "cd.es" and n.meta.get("assignment")]
             if len(surfaces) < 2 and "cd.ncd" not in kinds:
                 problems.append("Set a counter electrode, electrolyte potential or current density.")
     elif route == "pde":

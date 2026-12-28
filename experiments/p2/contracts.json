@@ -237,6 +237,12 @@
           "anyOf": [
             {
               "enum": [
+                "current_primary",
+                "current_bv",
+                "current_linear",
+                "current_lim",
+                "current_tafel_a",
+                "current_tafel_c",
                 "primary",
                 "bv",
                 "linear",

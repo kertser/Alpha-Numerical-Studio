@@ -126,10 +126,19 @@ def measure(folder, model, mesh, intent, work, cancel=lambda: False):
         from studio.core.results import Solution
         sol = Solution(str(path))
         meta = sol.meta
+        params = model.parameters()
+        if route == "cd":
+            for surface in model.component.child("physics.cd").children:
+                if surface.kind == "cd.es" and surface.get("control") == "current":
+                    key = "phis_"+surface.tag
+                    potential = meta["params"].get(key)
+                    require(key not in params and isinstance(potential, (int, float)) and np.isfinite(potential),
+                            "missing-electrode-potential")
+                    params[key] = potential
         count = (len(harmonic.meta["hz"]) if harmonic else modal.get("neig") if modal
                  else timed.meta["outputs"] if timed else 1)
         require(meta["returncode"] == 0 and meta["status"] == "converged" and meta["convergence"]
-                and meta["physics"] == ([route] if route else ["ht"]) and meta["params"] == model.parameters()
+                and meta["physics"] == ([route] if route else ["ht"]) and meta["params"] == params
                 and sol.kind == (step.kind if step else "study.stationary") and meta["comp"] == model.component.tag
                 and meta["step_index"] == 0 and len(sol.frames) == count
                 and np.array_equal(sol.topo.nodes, mesh.nodes), "evidence-mismatch")
@@ -212,7 +221,13 @@ def measure(folder, model, mesh, intent, work, cancel=lambda: False):
             if surface.kind == "cd.es" and surface.meta.get("assignment"):
                 current = float(sol.evaluate(f"cd.{surface.tag}.Itot", 0)[0])
                 require(np.isfinite(current), "field-mismatch")
-                extra["electrodes"].append(dict(tag=surface.tag, label=surface.label, current_A=current))
+                entry = dict(tag=surface.tag, label=surface.label, current_A=current)
+                if surface.get("control") == "current":
+                    from studio.core.study_runner import CurrentControl
+                    control = CurrentControl(model, model.component, model.studies()[0].child("study.stationary"), {})
+                    require(control.node is surface and control.update(current), "current-target-mismatch")
+                    entry.update(target_A=control.target, solved_V=params[control.param])
+                extra["electrodes"].append(entry)
     if "spf" in physics and (release := model.studies()[0].meta.get("particle")):
         extra["trajectory"] = fields.trace(sol, model, release, cancel)
     source = {k: intent[k] for k in ("project", "revision", "study", "run", "attempt", "input_hash")}
