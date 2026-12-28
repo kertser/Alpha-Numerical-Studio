@@ -29,8 +29,14 @@ type NodalQuantity = Omit<Source['quantity'], 'field' | 'unit'> & {
   field: 'nodal'
   unit: 'm' | 'Pa' | 'm/s' | 'K' | 'V'
 }
+type TimedQuantity = Omit<Source['quantity'], 'study' | 'frame' | 'field'> & {
+  study: 'time'
+  frame: number
+  time_s: number
+  field: 'T' | 'nodal'
+}
 export type FieldSource = (
-  Source | (Omit<Source, 'quantity'> & { quantity: NativeQuantity | NodalQuantity })
+  Source | (Omit<Source, 'quantity'> & { quantity: NativeQuantity | NodalQuantity | TimedQuantity })
 ) & { evaluation?: Evaluation }
 export function fieldTitle(source?: FieldSource | null) {
   const e = source?.evaluation
@@ -242,9 +248,19 @@ export async function readScene(raw: ArrayBuffer, expected: Layer) {
           !['T:K', 'potential:V', 'terminal_potential:V', 'pressure:Pa', 'displacement_norm:m'].includes(
             s.quantity.field + ':' + s.quantity.unit,
           )) ||
-      s.quantity.frame !== 0 ||
+      s.quantity.frame !== expected.source.quantity.frame ||
+      s.quantity.study !== expected.source.quantity.study ||
+      (s.quantity.study === 'time'
+        ? expected.source.quantity.study !== 'time' ||
+          s.quantity.time_s !== expected.source.quantity.time_s ||
+          !Number.isFinite(s.quantity.time_s) ||
+          s.quantity.time_s <= 0 ||
+          !Number.isInteger(s.quantity.frame) ||
+          s.quantity.frame < 0 ||
+          s.quantity.frame >= 64 ||
+          s.quantity.unit !== 'K'
+        : s.quantity.frame !== 0 || s.quantity.study !== 'stationary') ||
       s.quantity.components !== 1 ||
-      s.quantity.study !== 'stationary' ||
       s.quantity.selection !== 'all domains' ||
       s.quantity.step !== 0 ||
       s.quantity.association !== 'point' ||

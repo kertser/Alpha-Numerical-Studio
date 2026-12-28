@@ -2899,6 +2899,7 @@
             "ec",
             "mp.jh",
             "stationary",
+            "time",
             "spf",
             "solid",
             "es"
@@ -3272,6 +3273,7 @@
               "configure": "#/$defs/Configure",
               "configure-flow": "#/$defs/ConfigureFlow",
               "configure-solver": "#/$defs/ConfigureSolver",
+              "configure-time": "#/$defs/TimeSettings",
               "configure-trace": "#/$defs/ConfigureTrace",
               "define": "#/$defs/Definition",
               "delete": "#/$defs/Sequence",
@@ -3355,6 +3357,9 @@
             },
             {
               "$ref": "#/$defs/ConfigureFlow"
+            },
+            {
+              "$ref": "#/$defs/TimeSettings"
             }
           ],
           "title": "Change"
@@ -3428,6 +3433,7 @@
               "configure": "#/$defs/Configure",
               "configure-flow": "#/$defs/ConfigureFlow",
               "configure-solver": "#/$defs/ConfigureSolver",
+              "configure-time": "#/$defs/TimeSettings",
               "configure-trace": "#/$defs/ConfigureTrace",
               "define": "#/$defs/Definition",
               "delete": "#/$defs/Sequence",
@@ -3511,6 +3517,9 @@
             },
             {
               "$ref": "#/$defs/ConfigureFlow"
+            },
+            {
+              "$ref": "#/$defs/TimeSettings"
             }
           ],
           "title": "Change"
@@ -3777,6 +3786,20 @@
           "title": "Field",
           "type": "string"
         },
+        "frame": {
+          "anyOf": [
+            {
+              "exclusiveMaximum": 64,
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Frame"
+        },
         "mesh": {
           "pattern": "^[a-f0-9]{64}$",
           "title": "Mesh",
@@ -3848,6 +3871,20 @@
           "pattern": "^[a-zA-Z0-9_.-]{1,64}$",
           "title": "Field",
           "type": "string"
+        },
+        "frame": {
+          "anyOf": [
+            {
+              "exclusiveMaximum": 64,
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Frame"
         },
         "mesh": {
           "pattern": "^[a-f0-9]{64}$",
@@ -4218,6 +4255,20 @@
           "pattern": "^[a-zA-Z0-9_.-]{1,64}$",
           "title": "Field",
           "type": "string"
+        },
+        "frame": {
+          "anyOf": [
+            {
+              "exclusiveMaximum": 64,
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Frame"
         },
         "mesh": {
           "pattern": "^[a-f0-9]{64}$",
@@ -4866,6 +4917,20 @@
           "title": "Field",
           "type": "string"
         },
+        "frame": {
+          "anyOf": [
+            {
+              "exclusiveMaximum": 64,
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Frame"
+        },
         "key": {
           "pattern": "^[a-f0-9]{32}$",
           "title": "Key",
@@ -5293,6 +5358,56 @@
         "face"
       ],
       "title": "Terminal",
+      "type": "object"
+    },
+    "TimeSettings": {
+      "additionalProperties": false,
+      "properties": {
+        "bdf": {
+          "enum": [
+            "1",
+            "2"
+          ],
+          "title": "Bdf",
+          "type": "string"
+        },
+        "interval": {
+          "maxLength": 160,
+          "title": "Interval",
+          "type": "string"
+        },
+        "op": {
+          "const": "configure-time",
+          "title": "Op",
+          "type": "string"
+        },
+        "outputs": {
+          "maximum": 64,
+          "minimum": 1,
+          "title": "Outputs",
+          "type": "integer"
+        },
+        "study": {
+          "pattern": "^[a-f0-9]{32}$",
+          "title": "Study",
+          "type": "string"
+        },
+        "substeps": {
+          "maximum": 32,
+          "minimum": 1,
+          "title": "Substeps",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "op",
+        "study",
+        "interval",
+        "outputs",
+        "substeps",
+        "bdf"
+      ],
+      "title": "TimeSettings",
       "type": "object"
     },
     "Transfer": {

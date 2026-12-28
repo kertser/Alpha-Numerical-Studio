@@ -249,3 +249,29 @@ rendered tests. Next add transient heat studies and time-addressed results.
 python -m pytest -qs experiments/p3d/test_flow.py tests/test_flow_body_force.py tests/test_*inlet* -k 'not openfoam'
 node web/qualify-authoring.mjs "$(mktemp -d)/column" spf
 ```
+
+### P3D.2 transient conduction
+
+Uniform step intervals accept units and global parameters. Choose backward
+Euler or BDF2, up to 64 outputs and 512 internal steps. Results are bounded
+to 128 MiB total VTU content. The stationary wire format remains separate.
+Native samples, plots, cuts, CSV and extrema bind the frame and time. The
+temperature table exports every saved time. Reopened data rejected missing
+and mismatched frames. Mixed physics and nonuniform schedules remain open.
+
+Supervised 3D insulated heating with Q = 2 MW/m³, density 1000 kg/m³ and
+Cp = 1000 J/(kg K) gave 300.1 to 301 K across ten 50 ms frames with two
+substeps each. All frame means and extrema matched 300 + 2t within 1e-6 K.
+The stationary convergence observer reports unknown for transient output
+without steady iteration records. The run completed and passed the energy
+balance. No claim of time-step convergence. Chromium authored and solved
+the model then selected and probed the first frame (transient.png). Web
+build, 48 web tests, schema check and 13 focused Python checks passed.
+
+```sh
+python -m pytest -q experiments/p3d/test_transient.py
+node web/qualify-authoring.mjs "$(mktemp -d)/transient" ht
+```
+
+Next use the frame identity infrastructure for structural eigenfrequency
+studies and verify cantilever frequency and native mode shapes.

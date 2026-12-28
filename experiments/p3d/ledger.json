@@ -3394,10 +3394,17 @@
      ]
     ]
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "Study > Create time-dependent study",
+   "scientific": "experiments/p3d/test_transient.py",
+   "interaction": "web/qualify-authoring.mjs PROJECT ht",
+   "implementation": [
+    "studio/engineering/science.py",
+    "studio/engineering/native.py",
+    "studio/engineering/fields.py",
+    "web/src/Science.tsx"
+   ],
+   "limitation": "3D heat conduction only. Uniform time grid, 64 outputs and 512 internal steps at most."
   },
   "node:study.eigen": {
    "main": {

@@ -127,6 +127,13 @@ def inventory(main, extended, baseline):
                             "web/src/Science.tsx"], scientific="experiments/p3d/test_flow.py",
             interaction="web/qualify-authoring.mjs PROJECT spf" if name in ("physics.spf","spf.gravity","spf.outlet") else None,
             limitation="Stationary Elmer 3D Stokes column and axis-aligned plug flow. See STATE.md.")
+    ledger["rows"]["node:study.time"].update(
+        state="Partially qualified", ui="Study > Create time-dependent study",
+        implementation=["studio/engineering/science.py", "studio/engineering/native.py",
+                        "studio/engineering/fields.py", "web/src/Science.tsx"],
+        interaction="web/qualify-authoring.mjs PROJECT ht",
+        scientific="experiments/p3d/test_transient.py",
+        limitation="3D heat conduction only. Uniform time grid, 64 outputs and 512 internal steps at most.")
     return ledger
 
 

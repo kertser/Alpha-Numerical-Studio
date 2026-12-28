@@ -82,6 +82,7 @@ export function PlotControls({
       download(
         new Blob([rows.join('\n')], { type: 'text/csv' }),
         (thermal ? 'temperature' : title.replaceAll(' ', '_')) +
+          (field?.study === 'time' ? '-frame-' + field.frame : '') +
           '-cut-r' +
           layer.revision +
           '-' +
@@ -100,6 +101,7 @@ export function PlotControls({
           <div className="row wrap">
             <Scissors size={15} />
             <b>{title}</b>
+            {field?.study === 'time' && <span>t = {Number(field.time_s.toPrecision(10))} s</span>}
             {layer.source.evaluation && (
               <small>
                 {layer.source.evaluation.derived ? 'Derived at nodes' : 'Nodal field'} ·{' '}

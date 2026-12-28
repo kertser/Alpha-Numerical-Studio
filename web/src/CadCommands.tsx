@@ -115,6 +115,7 @@ const art: Record<string, LucideIcon> = {
   'ec.cc': Cable,
   'local.size': ScanLine,
   'mesh.ftet': Network,
+  'study.time': Clock3,
   'study.stationary': Clock3,
   solver: Settings,
   results: ChartLine,

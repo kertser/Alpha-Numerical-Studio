@@ -101,35 +101,54 @@ def record(mesh, folder, intent):
     return result, blob
 
 
+def heat_values(sol, values):
+    mean = sol.topo.affine_tet10_mean(values)
+    method = "affine P2 tetrahedra" if mean is not None else "VTK integration"
+    if mean is None:
+        mean = sol._integrate_values(values, average=True)
+    data = dict(minimum=float(values.min()), maximum=float(values.max()),
+                nodal_mean=float(values.mean()), volume_mean=float(mean))
+    require(np.isfinite(list(data.values())).all(), "invalid-values")
+    return data, method
+
+
 def measure(folder, model, mesh, intent, work):
     from studio.core import builder
     route = formulations.route(model)
     path = Path(folder)
     physics = [n.kind[8:] for n in builder.physics_nodes(model)]
     extra = {}
-    if route:
+    timed = model.studies()[0].child("study.time")
+    if route or timed:
         from studio.core.results import Solution
         sol = Solution(str(path))
         meta = sol.meta
         require(meta["returncode"] == 0 and meta["status"] == "converged" and meta["convergence"]
-                and meta["physics"] == [route] and meta["params"] == model.parameters()
-                and sol.kind == "study.stationary" and meta["comp"] == model.component.tag
-                and meta["step_index"] == 0 and len(sol.frames) == 1
+                and meta["physics"] == ([route] if route else ["ht"]) and meta["params"] == model.parameters()
+                and sol.kind == ("study.time" if timed else "study.stationary") and meta["comp"] == model.component.tag
+                and meta["step_index"] == 0 and len(sol.frames) == (timed.meta["outputs"] if timed else 1)
                 and np.array_equal(sol.topo.nodes, mesh.nodes), "evidence-mismatch")
         terminal = route == "es" and model.component.child("physics.es").child("es.terminal")
-        names = ("terminal_potential",) if terminal else formulations.ROUTES[route].fields
+        names = ["temperature"] if timed else ("terminal_potential",) if terminal else formulations.ROUTES[route].fields
+        if timed:
+            times = [timed.meta["seconds"]*(i+1) for i in range(timed.meta["outputs"])]
+            require(len(meta.get("times", [])) == len(times)
+                    and np.allclose(meta["times"], times, rtol=1e-12, atol=0)
+                    and sum(Path(f.file).stat().st_size for f in sol.frames) <= 128 << 20, "frame-mismatch")
     else:
         sol, values = evidence.temperature(folder, model, mesh, physics)
         meta = sol.meta
         names = ["temperature", "potential"] if "ec" in physics else ["temperature"]
-        mean = sol.topo.affine_tet10_mean(values)
-        extra["volume_method"] = "affine P2 tetrahedra" if mean is not None else "VTK integration"
-        if mean is None:
-            mean = float(sol.integrate("T", 0, "domain", None, average=True))
-        data = dict(minimum=float(values.min()), maximum=float(values.max()), nodal_mean=float(values.mean()),
-                    volume_mean=mean)
-        require(np.isfinite(list(data.values())).all(), "invalid-values")
-    arrays = {name: fields.field_record(sol, name, intent["component"], with_array=True) for name in names}
+        data, extra["volume_method"] = heat_values(sol, values)
+    if timed:
+        extra["series"] = []
+        for i, frame in enumerate(sol.frames):
+            record, values = fields.field_record(sol, "temperature", intent["component"], i, with_array=True)
+            data, method = heat_values(sol, values)
+            extra["series"].append(dict(fields=[record], values=data, volume_method=method,
+                                        statistics={"temperature": fields.summary(values, record)}))
+        extra["volume_method"] = method
+    arrays = {"temperature": (record, values)} if timed else {name: fields.field_record(sol, name, intent["component"], with_array=True) for name in names}
     descriptors = [record for record, _ in arrays.values()]
     extra["statistics"] = {k: fields.summary(v, r) for k, (r, v) in arrays.items()}
     quantity = evidence.FIELD
@@ -155,6 +174,12 @@ def measure(folder, model, mesh, intent, work):
     project.save(model, str(archive), str(work))
     blob = archive.read_bytes()
     source["artifact"] = digest(blob)
+    if timed:
+        for i, entry in enumerate(extra["series"]):
+            field = entry["fields"][0]
+            entry["source"] = dict(source, field_hash=field["hash"],
+                                   quantity=dict(quantity, study="time", frame=i, time_s=field["axes"]["time_s"]))
+        source = extra["series"][-1]["source"]
     status, criteria = evidence.convergence(meta, (path/"solver.log").read_text(errors="replace"))
     return dict(**extra, source=source, values=data, mesh=evidence.mesh_metadata(mesh), fields=descriptors,
                 execution="completed", returncode=meta["returncode"], convergence=status,

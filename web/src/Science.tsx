@@ -64,6 +64,7 @@ type Input = {
   evaluated?: Record<string, unknown>
 }
 export type Info = {
+  time?: { interval: string; outputs: number; substeps: number; bdf: '1' | '2'; seconds: number }
   route?: string
   flow?: 'laminar' | 'stokes'
   particle?: ParticleRelease | null
@@ -115,6 +116,7 @@ export type Job = {
   failure?: unknown
   intent: { op: string }
   result?: Dataset & {
+    series?: (Dataset & { source: FieldSource; values: Record<string, number> })[]
     capacitance_F?: number
     monitor?: Progress
     source?: FieldSource
@@ -524,7 +526,11 @@ export function Science({
     spec?.level === 'boundary' &&
     level === 'boundary' &&
     picked.some((i) => !info.exterior.includes(i))
-  const result = job?.run === run ? job.result : undefined
+  const [sample, selectFrame] = useState<{ run: string; frame: number }>()
+  const raw = job?.run === run ? job.result : undefined
+  const series = raw?.series
+  const frame = series ? (sample?.run === run ? sample.frame : series.length - 1) : 0
+  const result = series ? { ...raw!, ...series[frame] } : raw
   const layer = (worst?: number) => {
     if (!result || !job) return
     show({
@@ -1381,7 +1387,73 @@ export function Science({
           <>
             {info.ready && area !== 'Results' && (
               <>
-                <h3>{area === 'Mesh' ? 'Gmsh · quadratic tetrahedra' : 'Stationary · Elmer'}</h3>
+                <h3>
+                  {area === 'Mesh'
+                    ? 'Gmsh · quadratic tetrahedra'
+                    : info.time
+                      ? 'Time dependent · Elmer'
+                      : 'Stationary · Elmer'}
+                </h3>
+                {area === 'Study' && info.time && info.study && (
+                  <form
+                    className="scienceFields"
+                    onSubmit={(e) => {
+                      e.preventDefault()
+                      const data = new FormData(e.currentTarget)
+                      void commit({
+                        op: 'configure-time',
+                        study: info.study!,
+                        interval: String(data.get('interval')),
+                        outputs: Number(data.get('outputs')),
+                        substeps: Number(data.get('substeps')),
+                        bdf: data.get('bdf') === '1' ? '1' : '2',
+                      })
+                    }}
+                  >
+                    <fieldset disabled={locked || !!running}>
+                      <legend>Time stepping</legend>
+                      <label>
+                        Output interval
+                        <input required name="interval" defaultValue={info.time.interval} />
+                      </label>
+                      <label>
+                        Saved steps
+                        <input
+                          required
+                          name="outputs"
+                          type="number"
+                          min={1}
+                          max={64}
+                          defaultValue={info.time.outputs}
+                        />
+                      </label>
+                      <label>
+                        Substeps
+                        <input
+                          required
+                          name="substeps"
+                          type="number"
+                          min={1}
+                          max={32}
+                          defaultValue={info.time.substeps}
+                        />
+                      </label>
+                      <label>
+                        Method
+                        <select name="bdf" defaultValue={info.time.bdf}>
+                          <option value="1">Backward Euler</option>
+                          <option value="2">BDF 2</option>
+                        </select>
+                      </label>
+                      <p>
+                        Saved interval · 0 to{' '}
+                        {Number((info.time.outputs * info.time.seconds).toPrecision(10))} s · up to 512
+                        internal steps
+                      </p>
+                      <button type="submit">Apply time settings</button>
+                    </fieldset>
+                  </form>
+                )}
                 <p>
                   {info.mesh_issue ||
                     (info.mesh
@@ -1436,7 +1508,13 @@ export function Science({
                     )}
                     <h4>Preflight</h4>
                     {!info.study && (
-                      <ActionButton action={actions.find((a) => a.id === 'add-stationary')!} />
+                      <>
+                        {actions
+                          .filter((a) => ['add-stationary', 'add-time'].includes(a.id))
+                          .map((a) => (
+                            <ActionButton key={a.id} action={a} />
+                          ))}
+                      </>
                     )}
                     {info.diagnostics
                       .filter((v) => v !== 'Create a stationary study')
@@ -1517,6 +1595,35 @@ export function Science({
                     <p>
                       {result.mesh.nodes} nodes · {result.mesh.elements} elements
                     </p>
+                    {series && (
+                      <label className="cadField">
+                        Output time
+                        <select
+                          aria-label="Output time"
+                          value={frame}
+                          onChange={(e) => {
+                            const index = Number(e.target.value)
+                            const source = series[index].source
+                            selectFrame({ run, frame: index })
+                            show({
+                              project: client.project,
+                              revision: job.revision,
+                              run,
+                              artifact: source.artifact,
+                              source,
+                            })
+                          }}
+                        >
+                          {series.map(({ source }, i) => (
+                            <option key={i} value={i}>
+                              {source.quantity.study === 'time'
+                                ? Number(source.quantity.time_s.toPrecision(10)) + ' s'
+                                : i}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                    )}
                     {result.statistics && (
                       <>
                         {!result.values && (
@@ -1529,7 +1636,7 @@ export function Science({
                           <p>Terminal capacitance · {result.capacitance_F.toExponential(6)} F</p>
                         )}
                         <DatasetView
-                          key={run}
+                          key={run + '/' + frame}
                           plot={(source) =>
                             show({
                               project: client.project,
@@ -1560,23 +1667,43 @@ export function Science({
                             {k.replace('_', ' ')} <b>{format(v)} K</b>
                           </div>
                         ))}
-                        {prior?.result?.values && (
+                        {!series && prior?.result?.values && (
                           <p>
                             Δ volume mean from r{prior.revision} ·{' '}
                             {format(result.values.volume_mean - prior.result.values.volume_mean)} K
                           </p>
                         )}
-                        <button onClick={() => compare(job)}>Pin for comparison</button>
+                        {!series && <button onClick={() => compare(job)}>Pin for comparison</button>}
                         <button
                           onClick={() =>
                             download(
                               new Blob(
                                 [
                                   [
-                                    'revision,quantity,kelvin',
-                                    ...Object.entries(result.values!).map(([key, v]) =>
-                                      [job.revision, key, v].join(','),
-                                    ),
+                                    ...(series
+                                      ? [
+                                          'revision,run,frame,time_s,quantity,kelvin',
+                                          ...series.flatMap((entry, i) =>
+                                            Object.entries(entry.values).map(([key, value]) =>
+                                              [
+                                                job.revision,
+                                                run,
+                                                i,
+                                                entry.source.quantity.study === 'time'
+                                                  ? entry.source.quantity.time_s
+                                                  : '',
+                                                key,
+                                                value,
+                                              ].join(','),
+                                            ),
+                                          ),
+                                        ]
+                                      : [
+                                          'revision,quantity,kelvin',
+                                          ...Object.entries(result.values!).map(([key, v]) =>
+                                            [job.revision, key, v].join(','),
+                                          ),
+                                        ]),
                                   ].join('\n'),
                                 ],
                                 { type: 'text/csv' },

@@ -66,6 +66,8 @@ def field_record(sol, name, component, frame=0, *, with_array=False):
                   components=components, dtype="float64", hash=digest(array.astype("<f8").tobytes()),
                   component=component, regions=sorted(sol.topo.bulk), coordinates="Cartesian", frame=frame,
                   study=sol.kind, native=digest(path.read_bytes()), mesh=digest((path.parent.parent/"mesh.npz").read_bytes()))
+    if sol.kind == "study.time":
+        record["axes"] = dict(time_s=sol.frames[frame].value)
     validate(record, array, len(sol.topo.nodes))
     validated = NativeField.model_validate(record).model_dump(exclude_none=True)
     return (validated, array) if with_array else validated
@@ -94,7 +96,7 @@ def trace(sol, model, release):
 
 @contextmanager
 def solution_archive(blob, source):
-    """Read only the single stationary frame from an already sealed job."""
+    """Read bounded native output from an already sealed job."""
     from studio.core.results import Solution
     prefix = "work/std1/sol_0_0/"
     with zipfile.ZipFile(io.BytesIO(blob)) as archive, tempfile.TemporaryDirectory() as tmp:
@@ -102,7 +104,9 @@ def solution_archive(blob, source):
         (folder / "results").mkdir()
         frames = [name for name in archive.namelist()
                   if re.fullmatch(prefix + r"results/case_t[0-9]+\.vtu", name)]
-        require(len(frames) == 1, "field-mismatch")
+        timed = source.get("quantity", {}).get("study") == "time"
+        require(1 <= len(frames) <= (64 if timed else 1)
+                and sum(archive.getinfo(f).file_size for f in frames) <= 128 << 20, "field-mismatch")
         for name in [prefix+"mesh.npz", prefix+"meta.json", *frames]:
             require(archive.getinfo(name).file_size <= 64 << 20, "scene-limit")
             (folder / name[len(prefix):]).write_bytes(archive.read(name))
@@ -157,15 +161,27 @@ def nodal_statistics(record, values, xyz, source=None):
     return summary
 
 
+def frame_result(result, frame):
+    series = result.get("series")
+    if not series:
+        require(frame is None, "unexpected-frame")
+        return result
+    require(frame is not None and 0 <= frame < len(series), "missing-frame")
+    entry = series[frame]
+    require(entry["source"]["quantity"]["frame"] == frame, "field-mismatch")
+    return entry
+
+
 @contextmanager
 def verified_array(cmd, result, blob):
+    result = frame_result(result, cmd.frame)
     record = next((r for r in result.get("fields", ()) if r["name"] == cmd.field), None)
     source = result["source"]
     require(record and record["hash"] == cmd.checksum and record["mesh"] == cmd.mesh == source["mesh_hash"]
             and source["run"] == cmd.run and source["project"] == cmd.project
             and source["artifact"] == cmd.artifact and source["revision"] == cmd.revision, "field-mismatch")
     with solution_archive(blob, source) as sol:
-        actual, array = field_record(sol, cmd.field, record["component"], with_array=True)
+        actual, array = field_record(sol, cmd.field, record["component"], frame=cmd.frame or 0, with_array=True)
         require(actual == record, "field-mismatch")
         yield sol, record, array, source
 

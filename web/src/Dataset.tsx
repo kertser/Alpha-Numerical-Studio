@@ -65,6 +65,8 @@ export type Dataset = {
   fields?: {
     hash: string
     mesh: string
+    frame: number
+    axes?: { time_s?: number }
     name: string
     unit: string
     association: string
@@ -97,6 +99,7 @@ function Locations({ field, client, run, artifact, revision, plot }: Address & P
         artifact,
         revision,
         field: field.name,
+        frame: field.axes?.time_s !== undefined ? field.frame : undefined,
         checksum: field.hash,
         mesh: field.mesh,
       })
@@ -128,6 +131,8 @@ function Locations({ field, client, run, artifact, revision, plot }: Address & P
           m[end].value,
           m[end].node,
           ...m[end].xyz_m,
+          field.frame,
+          field.axes?.time_s ?? '',
         ].join(','),
       ),
     )
@@ -135,7 +140,7 @@ function Locations({ field, client, run, artifact, revision, plot }: Address & P
       new Blob(
         [
           [
-            'run,revision,artifact,mesh,field_checksum,field,quantity,derived,unit,extremum,value,node,x_m,y_m,z_m',
+            'run,revision,artifact,mesh,field_checksum,field,quantity,derived,unit,extremum,value,node,x_m,y_m,z_m,frame,time_s',
             ...rows,
           ].join('\n'),
         ],
@@ -202,6 +207,7 @@ function Probe({ field, client, run, artifact, revision }: Address & { field: Fi
             artifact,
             mesh: field.mesh,
             field: field.name,
+            frame: field.axes?.time_s !== undefined ? field.frame : undefined,
             checksum: field.hash,
             start,
             count: 1,

@@ -108,6 +108,7 @@ type Extra =
   | { op: 'begin-cad'; base: number; format: string; checksum: string; size: number }
   | { op: 'publish-cad' | 'abort-cad'; transfer: string }
   | {
+      frame?: number
       op: 'scene'
       revision: number
       run: string | null
@@ -178,6 +179,7 @@ export async function connect(credential: string) {
           worst,
           cut,
           metric,
+          frame: source?.quantity.study === 'time' ? source.quantity.frame : undefined,
           evaluation: source?.evaluation,
         })
       ).arrayBuffer(),

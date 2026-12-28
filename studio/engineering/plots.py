@@ -24,7 +24,7 @@ def validate(display):
 
 
 def execute(db, cmd):
-    address = cmd.model_dump(include=set(PlotAddress.model_fields))
+    address = cmd.model_dump(include=set(PlotAddress.model_fields), exclude_none=True)
     plot = digest(address)
     db.execute("""CREATE TABLE IF NOT EXISTS plot_versions(
         plot TEXT, version INTEGER, address TEXT, display TEXT, PRIMARY KEY(plot, version))""")

@@ -288,8 +288,20 @@ def prepare(state, model, scene):
     return model.component
 
 
+def sync_times(model):
+    """Resolve the authored interval on each model edit, including parameter changes."""
+    step = model.studies()[0].child("study.time")
+    require([p.kind for p in builder.physics_nodes(model)] == ["physics.ht"], "unsupported-combination")
+    interval = step.meta.get("interval", "0.1[s]")
+    outputs = step.meta.get("outputs", 10)
+    seconds, _ = definitions.scalar(declared(interval, "s"), modeling.parameters(model), "s", "interval")
+    require(seconds > 0 and 1 <= outputs <= 64 and outputs*step.get("substeps", 1) <= 512, "time-range")
+    step.props.update(tunit="s", times=" ".join(format(i*seconds, ".17g") for i in range(outputs+1)))
+    step.meta.update(interval=interval, outputs=outputs, seconds=seconds)
+
+
 def add_interface(model, kind):
-    if kind == "stationary":
+    if kind in ("stationary", "time"):
         require(not model.studies(), "duplicate-study")
         return builder.add_study(model, kind)
     if kind == "mp.jh":
@@ -467,6 +479,13 @@ def apply(state, model, change, lookup):
         require(len(model.components()) == 1 and model.component.get("sdim") == "3D",
                 "single-3d-component-required")
         return add_interface(model, change.kind)
+    if change.op == "configure-time":
+        require(model.studies() and state["ids"][model.studies()[0].tag] == change.study, "missing-study")
+        step = model.studies()[0].child("study.time")
+        require(step is not None, "time-study-required")
+        step.meta.update(interval=change.interval, outputs=change.outputs)
+        step.props.update(bdf=change.bdf, substeps=change.substeps)
+        return step
     if change.op == "configure-flow":
         require(model.components() and formulations.route(model) == "spf", "flow-interface-required")
         ph = model.component.child("physics.spf")
@@ -603,10 +622,11 @@ def issues(state, model):
         problems.append("Add heat transfer in solids")
     if e and h and not comp.child("multiphysics"):
         problems.append("Add Joule heating to couple currents to heat")
+    transient = model.studies() and model.studies()[0].child("study.time")
     if not model.studies():
         problems.append("Create a stationary study")
     elif len(model.studies()) != 1 or model.studies()[0].get("backend") != "elmer" or [
-            n.kind for n in model.studies()[0].children] not in (["study.stationary"], ["study.stationary", "study.solvers"]):
+            n.kind for n in model.studies()[0].children] not in (["study.stationary"], ["study.stationary", "study.solvers"], ["study.time"], ["study.time", "study.solvers"]):
         problems.append("Incompatible study or backend")
     assigned, seen = {}, {}
     kinds = set()
@@ -640,7 +660,7 @@ def issues(state, model):
         if missing:
             problems.append(f"Domain {i} needs {', '.join(missing)}")
     for group in connected_domains(scope):
-        if h and group.isdisjoint(constrained["ht"]):
+        if h and not transient and group.isdisjoint(constrained["ht"]):
             problems.append(f"Set temperature or convective cooling on connected domains {sorted(group)}")
         if e and group.isdisjoint(constrained["ec"]):
             problems.append(f"Set an electrical reference on connected domains {sorted(group)}")
@@ -731,7 +751,7 @@ def physics_catalogue(available=INTERFACES, *, coupled=False):
         route = None if kind == "ec" and coupled else formulations.ROUTES.get(kind)
         yield dict(kind=kind, category=categories.get(entry.category, entry.category), title=entry.name,
                    dimensions=["3D"] if kind in INTERFACES else entry.dims,
-                   studies=["stationary"] if kind in INTERFACES else entry.studies,
+                   studies=["stationary", "time"] if kind == "ht" else ["stationary"] if kind in INTERFACES else entry.studies,
                    backend="Elmer" if kind in INTERFACES else None,
                    formulation=route.formulation if route else None,
                    description=route.restriction if route else entry.description, admitted=kind in available,
@@ -755,6 +775,11 @@ def inspect(state, model, db):
     interfaces = [n.kind[8:] for n in builder.physics_nodes(model)] if comp else []
     route = formulations.route(model) if comp else None
     available = (route,) if route and route != "ec" else ("ht", "ec") if interfaces else INTERFACES
+    timed = model.studies()[0].child("study.time") if model.studies() else None
+    if timed:
+        available = ("ht",)
+        view["time"] = dict(interval=timed.meta["interval"], outputs=timed.meta["outputs"],
+                            seconds=timed.meta["seconds"], substeps=timed.get("substeps"), bdf=timed.get("bdf"))
     if route == "spf":
         view["flow"] = "stokes" if comp.child("physics.spf").get("stokes") else "laminar"
     presets = FLUIDS if route == "spf" else LIBRARY
@@ -765,6 +790,8 @@ def inspect(state, model, db):
         create.append(dict(kind="mp.jh", title="Joule heating"))
     if comp and not model.studies():
         create.append(dict(kind="stationary", title="Stationary study"))
+        if interfaces == ["ht"]:
+            create.append(dict(kind="time", title="Time Dependent"))
     if not comp:
         for option in create:
             option["title"] += " · new 3D component"
@@ -803,7 +830,7 @@ def inspect(state, model, db):
     rows = []
     for n in model.root.walk():
         if n.kind not in (*definitions.KINDS, *PROPS, "mp.jh", "physics.ht", "physics.ec", "physics.spf", "physics.solid", "physics.es",
-                          *DEFAULTS, "study.stationary"):
+                          *DEFAULTS, "study.stationary", "study.time"):
             continue
         assignment = n.meta.get("assignment")
         effective = None

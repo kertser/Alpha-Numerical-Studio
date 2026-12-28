@@ -729,6 +729,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
           'configure-solver',
           'configure-trace',
           'configure-flow',
+          'configure-time',
         ].includes(change.op)
           ? info?.pending_build
           : undefined
@@ -802,6 +803,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
           'configure-solver',
           'configure-trace',
           'configure-flow',
+          'configure-time',
         ].includes(change.op)
       if (change?.op === 'clear-mesh') {
         showAsset(undefined)
@@ -1583,9 +1585,14 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
     ...inputs,
     ...(info?.interfaces || []).map((i): Action => ({
       id: 'add-' + i.kind,
-      title: i.kind === 'stationary' ? 'Create stationary study' : 'Add ' + i.title,
-      group: i.kind === 'stationary' ? 'Study' : 'Physics',
-      Icon: symbol(i.kind === 'stationary' ? 'study' : 'physics.' + i.kind),
+      title:
+        i.kind === 'time'
+          ? 'Create time-dependent study'
+          : i.kind === 'stationary'
+            ? 'Create stationary study'
+            : 'Add ' + i.title,
+      group: ['stationary', 'time'].includes(i.kind) ? 'Study' : 'Physics',
+      Icon: symbol(['stationary', 'time'].includes(i.kind) ? 'study' : 'physics.' + i.kind),
       off: locked,
       run: () => {
         void commit({ op: 'interface', kind: i.kind })
@@ -2309,7 +2316,11 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
             if (a.id === 'input-material') return true
             if (info.assignments.some((s) => s.level === 'domain' && a.id === 'input-' + s.kind))
               return true
-            if (info.interfaces.some((i) => i.kind !== 'stationary' && a.id === 'add-' + i.kind))
+            if (
+              info.interfaces.some(
+                (i) => !['stationary', 'time'].includes(i.kind) && a.id === 'add-' + i.kind,
+              )
+            )
               return info.targets.domain.length === picked.length
           }
           if (
@@ -3619,7 +3630,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
   const needsReview = info?.rows?.filter((r) => r.review) || []
   const displayLayer = asset ? (
     <AssetView
-      key={JSON.stringify([asset.run, asset.worst, asset.source?.evaluation])}
+      key={JSON.stringify([asset.run, asset.worst, asset.source?.quantity.frame, asset.source?.evaluation])}
       layer={asset}
       owner={go}
       base={base}

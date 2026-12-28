@@ -21,9 +21,10 @@ export function ProjectPlot({
   const { run, revision, artifact, source } = layer
   const mesh = source!.mesh_hash,
     evaluation = source!.evaluation!
+  const frame = source?.quantity.study === 'time' ? source.quantity.frame : undefined
   const address = useMemo(
-    () => ({ run: run!, revision, artifact: artifact!, mesh, ...evaluation }),
-    [run, revision, artifact, mesh, evaluation],
+    () => ({ run: run!, revision, artifact: artifact!, mesh, frame, ...evaluation }),
+    [run, revision, artifact, mesh, frame, evaluation],
   )
   const [history, setHistory] = useState<Entry[]>([])
   const [index, select] = useState(-1)

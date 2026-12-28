@@ -287,7 +287,16 @@ class DisplayValue(Base):
 
 class Interface(Record):
     op: Literal["interface"]
-    kind: Literal["ht", "ec", "mp.jh", "stationary", "spf", "solid", "es"]
+    kind: Literal["ht", "ec", "mp.jh", "stationary", "time", "spf", "solid", "es"]
+
+
+class TimeSettings(Record):
+    op: Literal["configure-time"]
+    study: Id
+    interval: Expression
+    outputs: int = Field(ge=1, le=64)
+    substeps: int = Field(ge=1, le=32)
+    bdf: Literal["1", "2"]
 
 
 class ConfigureFlow(Record):
@@ -382,6 +391,7 @@ class MeshAsset(Write):
 
 
 class FieldAddress(Request):
+    frame: int | None = Field(default=None, ge=0, lt=64)
     run: Id
     revision: Revision
     artifact: Hash
@@ -473,7 +483,7 @@ class Compute(Write):
 
 
 CadChange = Annotated[Union[Parameters, Component, Rename, Sequence, DeleteFeatures, Reorder, Transfer, Insert, Configure,
-                            NamedSelection, ForgetSelection, Prepare, Interface, Assignment, RemoveInput, Definition, Wizard, ConfigureSolver, ConfigureTrace, ConfigureFlow], Field(discriminator="op")]
+                            NamedSelection, ForgetSelection, Prepare, Interface, Assignment, RemoveInput, Definition, Wizard, ConfigureSolver, ConfigureTrace, ConfigureFlow, TimeSettings], Field(discriminator="op")]
 
 
 class ModelPreview(Base):

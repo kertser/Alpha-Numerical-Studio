@@ -336,7 +336,7 @@ def delete_features(state, model, requested):
 
 def apply(state, model, change, lookup):
     op, ids = change.op, state["ids"]
-    if op in ("wizard", "prepare", "interface", "assign", "define", "remove-input", "configure-solver", "configure-trace", "configure-flow"):
+    if op in ("wizard", "prepare", "interface", "assign", "define", "remove-input", "configure-solver", "configure-trace", "configure-flow", "configure-time"):
         from . import science
         return science.apply(state, model, change, lookup)
     if op == "component":
@@ -528,9 +528,12 @@ def execute(service, db, cmd, head, state):
         if cmd.final_build:
             from . import science
             require(change.op in ("assign", "interface", "define", "remove-input",
-                                  "configure-solver", "configure-trace", "configure-flow"), "unsupported-change")
+                                  "configure-solver", "configure-trace", "configure-flow", "configure-time"), "unsupported-change")
             science.prepare(state, model, lookup(cmd.final_build))
         node = apply(state, model, change, lookup)
+        if model.studies() and model.studies()[0].child("study.time"):
+            from .science import sync_times
+            sync_times(model)
         validate(model, db)
         if state.get("science"):
             from . import science

@@ -1,0 +1,58 @@
+"""Adiabatic transient energy balance and output identity across a restart."""
+import pytest
+
+from experiments.p3b2.test_science import Author, run_job
+from studio.engineering.contracts import Error
+from studio.engineering.service import Service
+from web.scene import Scene, render_data
+
+
+def test_adiabatic(tmp_path):
+    project = tmp_path/"adiabatic"
+    with Service.blank(project) as service:
+        a = Author(service)
+        a.interface("ht")
+        a.insert("block", w="10[mm]", d="10[mm]", h="10[mm]")
+        a.prepare()
+        a.assign("material", [1], rho="1000", Cp="1000", k="10")
+        a.assign("ht.init", T0="300[K]")
+        a.assign("ht.source", [1], Q0="2e6[W/m^3]")
+        a.size("4[mm]")
+        a.interface("time")
+        with pytest.raises(Error, match="unsupported-combination"):
+            a.interface("ec")
+        study = a.science()["study"]
+        settings = dict(study=study, outputs=10, substeps=2, bdf="2")
+        with pytest.raises(Error, match="dimension"):
+            a.edit("configure-time", interval="50[mm]", **settings)
+        a.edit("configure-time", interval="50[ms]", **settings)
+        view = a.science()
+        assert not view["diagnostics"], view["diagnostics"]
+        mesh = run_job(a, "generate-mesh", component=view["component"])
+        job = run_job(a, "compute", study=study, mesh=mesh["run"])
+    with Service(project) as service:
+        a = Author(service)
+        result = a.call("run", run=job["run"])["result"]
+        series = result["series"]
+        print(result["convergence"], [d["values"]["volume_mean"] for d in series])
+        assert len(series) == 10
+        assert a.science()["time"]["seconds"] == .05
+        addr = dict(run=job["run"], revision=job["revision"], artifact=result["source"]["artifact"])
+        for i, row in enumerate(series):
+            t = (i+1)*.05
+            field, = row["fields"]
+            assert row["source"]["quantity"]["time_s"] == pytest.approx(t)
+            assert field["axes"]["time_s"] == pytest.approx(t)
+            for value in row["values"].values():
+                assert value == pytest.approx(300+2*t, abs=1e-6)
+        for i in (0,9):
+            field = series[i]["fields"][0]
+            query = dict(**addr, mesh=field["mesh"], field="temperature", checksum=field["hash"])
+            with pytest.raises(Error, match="missing-frame"):
+                a.call("nodal-statistics", **query)
+            with pytest.raises(Error, match="field-mismatch"):
+                a.call("nodal-statistics", **query, frame=9-i)
+            stats = a.call("nodal-statistics", **query, frame=i)
+            assert stats["statistics"]["temperature"]["maximum"]["value"] == pytest.approx(300+.1*(i+1), abs=1e-6)
+            packet = render_data(service, Scene(version=1, project=service.project, op="scene", frame=i, **addr))
+            assert field["hash"].encode() in packet

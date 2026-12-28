@@ -35,6 +35,7 @@ class Evaluation(Record):
 
 
 class Scene(Scope):
+    frame: int | None = Field(default=None, ge=0, lt=64)
     evaluation: Evaluation | None = None
     version: Literal[1]
     op: Literal["scene"]
@@ -106,6 +107,8 @@ def render_data(service: Service, request: Scene) -> bytes:
     if request.evaluation:
         require(request.run and request.artifact and not request.build and not request.metric
                 and request.worst is None, "invalid-projection")
+    if request.frame is not None:
+        require(request.run and not request.build, "unexpected-frame")
     projected = request.cut or request.metric
     require(not projected or (request.run and not request.build and request.worst is None
                                and not (request.metric and request.cut)), "invalid-projection")
@@ -139,20 +142,29 @@ def render_data(service: Service, request: Scene) -> bytes:
                 and job["intent"]["topology"] == info["topology"], "stale-topology")
         blob = service.artifact(dict(address, artifact=request.artifact))
         if job["intent"]["op"] == "solve":
-            source = job["result"]["source"]
+            from studio.engineering.fields import frame_result
+            frame = frame_result(job["result"], request.frame)
+            source = frame["source"]
             require(source["artifact"] == request.artifact and source["run"] == request.run
                     and source["attempt"] == job["attempt"], "artifact-mismatch")
-            if request.evaluation:
+            if request.evaluation or request.frame is not None:
                 from studio.engineering.fields import projection
                 selected = request.evaluation
-                cmd = NodalStatistics(**address, op="nodal-statistics", revision=request.revision,
+                if not selected:
+                    record = frame["fields"][0]
+                    selected = Evaluation(field=record["name"], checksum=record["hash"], name=record["name"], derived=False)
+                cmd = NodalStatistics(**address, frame=request.frame, op="nodal-statistics", revision=request.revision,
                                       artifact=request.artifact, mesh=source["mesh_hash"],
                                       field=selected.field, checksum=selected.checksum)
-                topo, temp, source = projection(cmd, job["result"], blob, selected)
+                topo, temp, evaluated = projection(cmd, job["result"], blob, selected)
+                if request.evaluation:
+                    source = evaluated
+                else:
+                    require(evaluated["field_hash"] == source["field_hash"], "field-mismatch")
             else:
                 topo, temp = solution(blob, source)
         else:
-            require(not request.evaluation, "missing-solution")
+            require(not request.evaluation and request.frame is None, "missing-solution")
             topo = Topology(io.BytesIO(blob))
         if request.worst is None:
             xyz, tri, face = surface(topo)
