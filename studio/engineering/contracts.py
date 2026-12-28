@@ -287,7 +287,7 @@ class DisplayValue(Base):
 
 class Interface(Record):
     op: Literal["interface"]
-    kind: Literal["ht", "ec", "mp.jh", "stationary", "time", "eigen", "freq", "spf", "solid", "es"]
+    kind: Literal["ht", "ec", "mp.jh", "stationary", "time", "eigen", "freq", "spf", "solid", "es", "tds"]
 
 
 class FrequencySettings(Record):
@@ -334,7 +334,7 @@ class ConfigureFlow(Record):
 class ConfigureSolver(Record):
     op: Literal["configure-solver"]
     study: Id
-    interface: Literal["ht", "ec", "spf", "solid", "es"]
+    interface: Literal["ht", "ec", "spf", "solid", "es", "tds"]
     linear: Literal["auto", "direct", "iterative"] = "auto"
     method: Literal["BiCGStabl", "GMRES"] = "BiCGStabl"
     tolerance: float = Field(default=1e-10, ge=1e-14, le=1e-10)
@@ -356,13 +356,14 @@ class Assignment(Record):
     op: Literal["assign"]
     kind: Literal["material", "ht.temperature", "ht.heatflux", "ec.pot", "ec.ground",
                   "ht.init", "ec.init", "mesh.size", "local.size",
+                  "tds.tp", "tds.init", "tds.conc", "tds.flux", "tds.reac", "tds.sym", "tds.outflow",
                   "spf.inlet", "spf.outlet", "spf.init", "spf.open", "spf.symmetry",
                   "spf.wall", "spf.gravity", "spf.vf", "solid.fixed", "solid.bload", "solid.damp",
                   "solid.roller", "solid.symmetry", "solid.spring", "solid.disp",
                   "solid.bodyload", "solid.gravity", "solid.rotframe", "ht.source",
                   "ht.radiation", "ht.symmetry", "ec.ncd", "es.pot", "es.ground",
                   "es.init", "es.scd", "es.scharge", "es.terminal"]
-    variant: Literal["normal", "field", "mass_rate", "volume_rate", "noslip", "slip",
+    variant: Literal["supg", "galerkin", "mt", "normal", "field", "mass_rate", "volume_rate", "noslip", "slip",
                      "traction", "force", "total", "pressure", "convective", "general",
                      "x", "y", "z", "xy", "yz", "xz", "xyz"] | None = None
     node: Id | None = None

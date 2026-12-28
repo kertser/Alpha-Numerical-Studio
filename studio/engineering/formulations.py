@@ -20,6 +20,9 @@ class Route:
 
 
 ROUTES = {
+    "tds": Route("Advection–diffusion · SUPG or Galerkin", (), ("tds.conc", "tds.flux", "tds.sym", "tds.outflow"),
+                 ("concentration",), "experiments/p3d/test_species.py",
+                 "One species and domain, prescribed velocity. First-order reactions require Galerkin."),
     "es": Route("Electrostatic potential", ("epsr",), ("es.ground", "es.pot", "es.scd", "es.terminal"),
                 ("potential",), "experiments/p3d/test_electrical.py",
                 "One dielectric domain, fixed potential or charge, one capacitance terminal with ground"),

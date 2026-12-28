@@ -395,3 +395,24 @@ node web/qualify-authoring.mjs "$(mktemp -d)/dynamics" dynamics
 
 Next add node:physics.tds with the existing Elmer diffusion and transport
 implementations. Keep migration and electrochemical coupling separate.
+
+## P3D.2 species transport after 47621d6
+
+node:physics.tds and the listed node/feature rows in ledger.json are
+partially qualified. Prescribed velocity, diffusion, constant source, first
+order loss, concentration, general inward flux, mass transfer, symmetry,
+outflow and default no flux use the original Elmer implementations.
+First-order loss with SUPG blocks submission until Galerkin is selected.
+No material card is needed for an explicitly defined diffusion coefficient.
+Largest absolute errors in mol/m³ were 1.27e-14 (legacy 2D diffusion),
+7.22e-15 (3D diffusion), 1.17e-14 (manufactured convection and source),
+1.07e-14 (reaction), 6.42e-14 (flux), 3.20e-14 (transfer) and 1.44e-14
+(outflow). Browser authored a Galerkin reaction case through concentration
+extrema and a probe (tds.png). Five legacy checks and 48 web checks passed.
+
+```sh
+python -m pytest -qs tests/test_pipeline.py::test_diffusion_1d_like tests/test_stabilization.py experiments/p3d/test_species.py
+node web/qualify-authoring.mjs "$(mktemp -d)/tds" tds
+```
+
+Next extend node:study.time to species, then address more core physics.

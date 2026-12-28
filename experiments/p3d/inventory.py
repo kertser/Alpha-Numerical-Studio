@@ -159,6 +159,18 @@ def inventory(main, extended, baseline):
         interaction="web/qualify-authoring.mjs PROJECT ht or dynamics",
         scientific="experiments/p3d/test_transient.py and experiments/p3d/test_dynamics.py",
         limitation="3D conduction BDF or fixed solid Bossak. Uniform grid, 64 outputs. 512 heat or 600 solid steps. Displacement history only.")
+    for key, row in ledger["rows"].items():
+        name = key.partition(":")[2]
+        if name not in ("physics.tds", "tds.tp", "tds.tp.eq", "tds.init", "tds.nf", "tds.conc", "tds.reac",
+                        "tds.reac.mat", "tds.flux", "tds.sym", "tds.outflow") or not key.startswith(("feature:", "node:")):
+            continue
+        row.update(state="Partially qualified", ui="Physics > Transport of Diluted Species",
+                   implementation=["studio/core/physics.py", "studio/engineering/science.py",
+                                   "studio/engineering/fields.py", "web/src/Science.tsx"],
+                   scientific="experiments/p3d/test_species.py",
+                   interaction="web/qualify-authoring.mjs PROJECT tds" if name in (
+                       "physics.tds", "tds.tp", "tds.conc", "tds.reac", "tds.reac.mat") else None,
+                   limitation="Stationary 3D single species. Constant prescribed velocity. No migration or electrochemical coupling.")
     return ledger
 
 

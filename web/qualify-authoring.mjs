@@ -46,16 +46,22 @@ try {
   await saved()
   await button('Build all · F8').click()
   await page.locator('.caption').filter({ hasText: 'r3 ' }).waitFor({ timeout: 90000 })
-  await menu('Materials', 'input-material')
-  if ((await panel.getByLabel('Native targets').inputValue()) !== '1') throw Error('Expected sole domain')
+  const species = physics === 'tds'
+  if (species) await menu('Physics', 'input-tds.tp')
+  else {
+    await menu('Materials', 'input-material')
+    if ((await panel.getByLabel('Native targets').inputValue()) !== '1') throw Error('Expected sole domain')
+  }
   const library = page.getByRole('dialog', { name: 'Material Library' })
-  if (dynamic || harmonic || finite || modal || ['es', 'ec', 'spf', 'ht'].includes(physics)) {
-    await library.getByLabel('Close material library').click()
+  if (species || dynamic || harmonic || finite || modal || ['es', 'ec', 'spf', 'ht'].includes(physics)) {
+    if (species) await panel.getByLabel('Feature formulation').selectOption('galerkin')
+    else await library.getByLabel('Close material library').click()
     const electrostatic = physics === 'es'
     const flow = physics === 'spf'
     const transient = physics === 'ht'
-    const material =
-      dynamic || harmonic
+    const material = species
+      ? { D: '1e-6[m^2/s]', ux: '0', uy: '0', uz: '0' }
+      : dynamic || harmonic
         ? { E: '200[GPa]', nu: '0', rho: '7850' }
         : finite
           ? { E: '1[MPa]', nu: '0', rho: '1000' }
@@ -84,8 +90,13 @@ try {
       await page.locator('[data-tag=lemm1]').click()
       await panel.getByText(/Saint Venant–Kirchhoff elasticity uses/).waitFor()
     }
-    const assignments =
-      dynamic || harmonic
+    const assignments = species
+      ? [
+          ['tds.conc', '1', { c0: '1[mol/m^3]' }],
+          ['tds.conc', '6', { c0: '1[mol/m^3]' }],
+          ['tds.reac', '1', { k: '0.01[1/s]', R0: '0.01[mol/(m^3*s)]' }],
+        ]
+      : dynamic || harmonic
         ? [
             ['solid.fixed', '1', {}],
             ['solid.bload', '6', { Fx: '1[MPa]' }],
@@ -159,19 +170,21 @@ try {
     await page.locator('[data-tag=std1]').first().click()
     await panel.getByText('Solve', { exact: true }).click()
     const view = panel.getByText(
-      harmonic
-        ? 'View displacement amplitude'
-        : finite || dynamic
-          ? 'View displacement magnitude'
-          : modal
-            ? 'View mode shape'
-            : transient
-              ? 'View temperature'
-              : flow
-                ? 'View pressure'
-                : electrostatic
-                  ? 'View unit terminal potential'
-                  : 'View electric potential',
+      species
+        ? 'View concentration'
+        : harmonic
+          ? 'View displacement amplitude'
+          : finite || dynamic
+            ? 'View displacement magnitude'
+            : modal
+              ? 'View mode shape'
+              : transient
+                ? 'View temperature'
+                : flow
+                  ? 'View pressure'
+                  : electrostatic
+                    ? 'View unit terminal potential'
+                    : 'View electric potential',
       { exact: true },
     )
     await view.waitFor({ timeout: 90000 })
@@ -180,12 +193,31 @@ try {
     await page
       .locator('.legend')
       .getByText(
-        dynamic || harmonic || finite ? 'm' : modal ? 'a.u.' : transient ? 'K' : flow ? 'Pa' : 'V',
+        species
+          ? 'mol/m^3'
+          : dynamic || harmonic || finite
+            ? 'm'
+            : modal
+              ? 'a.u.'
+              : transient
+                ? 'K'
+                : flow
+                  ? 'Pa'
+                  : 'V',
         {
           exact: true,
         },
       )
       .waitFor({ timeout: 60000 })
+    if (species) {
+      await panel.getByText('Locate extrema').first().click()
+      await panel
+        .getByText(/Minimum · 1.000000 mol/)
+        .first()
+        .waitFor()
+      await panel.getByText('Probe node', { exact: true }).click()
+      await panel.getByText(/Node 0 · x_m/).waitFor()
+    }
     if (dynamic) {
       const output = panel.getByLabel('Output time')
       if ((await output.inputValue()) !== '9') throw Error('Expected final displacement')

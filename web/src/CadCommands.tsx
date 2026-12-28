@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import {
+  FlaskConical,
   FilePlus,
   Save,
   SaveAll,
@@ -68,6 +69,13 @@ import type { CadNode, CadKind } from '../../experiments/p2/contracts'
 
 const art: Record<string, LucideIcon> = {
   ...cadIcons,
+  'physics.tds': FlaskConical,
+  'tds.tp': SlidersHorizontal,
+  'tds.reac': FlaskConical,
+  'tds.conc': Gauge,
+  'tds.flux': ArrowRightToLine,
+  'tds.nf': Shield,
+  'tds.outflow': ArrowLeftFromLine,
   'physics.spf': Waves,
   'physics.solid': Cuboid,
   'solid.lemm': Layers,

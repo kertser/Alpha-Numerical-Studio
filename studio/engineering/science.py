@@ -20,8 +20,10 @@ PROPS = {"spf.inlet": ("U0",), "spf.outlet": ("p0",), "solid.fixed": (), "solid.
          "material": MATERIAL + SUPPLEMENTARY, "ht.temperature": ("T0",), "ht.heatflux": ("h", "Text"),
          "ec.pot": ("V0",), "ec.ground": (), "ht.init": ("T0",), "ec.init": ("V0",),
          "mesh.size": ("hmax", "hmin", "hcurve", "hgrad"), "local.size": ("hmax",)}
-DOMAIN = ("solid.damp", "spf.gravity", "spf.vf", "es.scharge", "solid.bodyload", "solid.gravity", "solid.rotframe", "ht.source")
-PROPS.update({"spf.init": ("ux", "uy", "uz", "p0"), "spf.wall": (), "spf.symmetry": (), "spf.open": (),
+DOMAIN = ("tds.reac", "solid.damp", "spf.gravity", "spf.vf", "es.scharge", "solid.bodyload", "solid.gravity", "solid.rotframe", "ht.source")
+PROPS.update({"tds.tp": ("D", "ux", "uy", "uz"), "tds.init": ("c0",), "tds.conc": ("c0",),
+              "tds.sym": (), "tds.outflow": (), "tds.reac": ("k", "R0"), "tds.flux": ("N0",),
+              "spf.init": ("ux", "uy", "uz", "p0"), "spf.wall": (), "spf.symmetry": (), "spf.open": (),
               "spf.gravity": ("gx", "gy", "gz"), "spf.vf": ("Fx", "Fy", "Fz"),
               "es.pot": ("V0",), "es.ground": (), "es.init": ("V0",), "es.scd": ("rs",),
               "es.scharge": ("rv",), "es.terminal": ("V0",), "ec.ncd": ("Jn",),
@@ -31,6 +33,8 @@ PROPS.update({"spf.init": ("ux", "uy", "uz", "p0"), "spf.wall": (), "spf.symmetr
               "ht.source": ("Q0",), "ht.radiation": ("eps", "Tamb"), "ht.symmetry": ()})
 # First entries preserve the original assignment command defaults.
 VARIANTS = {
+    "tds.tp": {key: PROPS["tds.tp"] for key in ("supg", "galerkin")},
+    "tds.flux": {"general": ("N0",), "mt": ("kc", "cb")},
     "spf.inlet": {"normal": ("U0",), "field": ("ux", "uy", "uz"), "pressure": ("p0",),
                   "mass_rate": ("mass_rate",), "volume_rate": ("volume_rate",)},
     "spf.outlet": {"traction": ("p0",), "normal": ("p0",)},
@@ -42,6 +46,8 @@ VARIANTS = {
 
 
 def variant_of(node):
+    if node.kind == "tds.tp":
+        return "supg" if node.parent.get("stab", False) else "galerkin"
     if node.kind == "spf.inlet" and node.get("type", "velocity") == "velocity":
         return node.get("spec", "normal")
     if node.kind == "spf.outlet":
@@ -54,8 +60,8 @@ def variant_of(node):
         return node.get("type")
 
 
-INITIAL = ("spf.init", "ht.init", "ec.init", "es.init")
-BOUNDARY = ("spf.wall", "spf.open", "spf.symmetry", "es.ground", "es.pot", "es.terminal", "es.scd", "ec.ncd", "solid.roller", "solid.symmetry", "solid.spring", "solid.disp", "ht.radiation", "ht.symmetry",
+INITIAL = ("tds.init", "spf.init", "ht.init", "ec.init", "es.init")
+BOUNDARY = ("tds.conc", "tds.flux", "tds.sym", "tds.outflow", "spf.wall", "spf.open", "spf.symmetry", "es.ground", "es.pot", "es.terminal", "es.scd", "ec.ncd", "solid.roller", "solid.symmetry", "solid.spring", "solid.disp", "ht.radiation", "ht.symmetry",
             "spf.inlet", "spf.outlet", "solid.fixed", "solid.bload", "ht.temperature", "ht.heatflux", "ec.pot", "ec.ground")
 # Reviewed constant solid snapshots. A material with three numeric properties can
 # also be a fluid or have zero conductivity. Do not infer eligibility from syntax.
@@ -152,12 +158,16 @@ def descriptor(kind, variant=None):
         interface = physics.PHYSICS[kind.split(".")[0]].name
         group = interface + (" · boundary conditions" if kind in BOUNDARY else
                              " · domain sources" if kind in DOMAIN else " · initial values")
+    if kind == "tds.tp":
+        group = "Transport of Diluted Species · domain equations"
     if kind == "solid.damp":
         title[kind] = "Rayleigh damping"
         group = "Solid Mechanics · material laws"
     result = dict(kind=kind, title=title.get(kind, nt.title), level=level, fields=fields, group=group)
     if options and variant is None:
-        if kind == "solid.disp":
+        if kind == "tds.tp":
+            labels = {"supg": "Streamline diffusion · SUPG", "galerkin": "Galerkin · ModelPDE"}
+        elif kind == "solid.disp":
             labels = {key: "Prescribe "+", ".join(key) for key in options}
         elif kind == "spf.outlet":
             labels = {"traction": "Pressure", "normal": "Pressure with normal flow"}
@@ -464,14 +474,16 @@ def assign(state, model, scope, change, node):
     else:
         ph = comp.child("physics."+kind.split(".")[0])
         require(ph, "missing-interface")
-        if kind in INITIAL:
+        if kind in INITIAL or kind == "tds.tp":
             node = ph.child(kind)
         else:
             node = node or builder.add_feature(model, ph, kind)
         node.props.update(fields)
         if kind in VARIANTS:
             choice = change.variant or next(iter(VARIANTS[kind]))
-            if kind == "spf.inlet":
+            if kind == "tds.tp":
+                ph.props["stab"] = choice == "supg"
+            elif kind == "spf.inlet":
                 if choice in ("normal", "field"):
                     node.props.update(type="velocity", spec=choice)
                 else:
@@ -631,13 +643,13 @@ def evaluate(model):
             # The native mesh size evaluator has global parameter scope only.
             context = modeling.parameters(model) if kind.endswith("size") else env
             val, _ = definitions.scalar(expr, context, p["unit"], k)
-            if kind == "solid.damp":
+            if kind == "solid.damp" or kind.startswith("tds.") and k in ("c0", "cb", "k"):
                 require(val >= 0, "range", field=k)
             elif k == "nu":
                 require(-1 < val < .5, "range", field=k)
             elif k == "eps":
                 require(0 <= val <= 1, "range", field=k)
-            elif k not in ("V0", "alpha", "Fx", "Fy", "Fz", "p0", "Ftx", "Fty", "Ftz", "p",
+            elif k not in ("N0", "R0", "V0", "alpha", "Fx", "Fy", "Fz", "p0", "Ftx", "Fty", "Ftz", "p",
                             "ux", "uy", "uz", "gx", "gy", "gz", "omega", "x0", "y0", "q0", "Q0", "Jn", "rs", "rv"):
                 require(val > 0, "nonpositive", field=k)
             values[k] = dict(si=val, unit=p["unit"], dependencies=sorted(units.free_symbols(expr)))
@@ -653,6 +665,11 @@ def bind_constants(model, facts):
     names = {f["name"] for f in facts.values() if f.get("kind") in ("func.analytic", "func.interp")}
     timed = model.studies()[0].child("study.time")
     drive = timed.meta.get("drive_Hz") if timed else None
+    # The legacy solver dispatch distinguishes a literal zero reaction
+    # coefficient from a first-order term before resolving units.
+    for n in model.component.walk():
+        if n.kind == "tds.reac" and n.meta.get("assignment"):
+            n.props["k"] = format(facts[n.tag]["k"]["si"], ".17g")
     if not names and not drive:
         return
     for n in model.component.walk():
@@ -774,6 +791,16 @@ def issues(state, model):
                     problems.append("Apply a nonzero boundary load for prestress or buckling.")
         elif not kinds.intersection(("solid.bload", "solid.disp", *DOMAIN)):
             problems.append("Set a structural load or prescribed displacement")
+    elif route == "tds":
+        ph = comp.child("physics.tds")
+        if not ph.child("tds.tp").meta.get("configured"):
+            problems.append("Set the diffusion coefficient and velocity in Transport Properties.")
+        if "tds.conc" not in kinds:
+            problems.append("Set a concentration on an exterior face.")
+        facts = evaluate(model)
+        if ph.get("stab") and any(facts[n.tag]["k"]["si"] for n in ph.children
+                                  if n.kind == "tds.reac" and n.meta.get("assignment")):
+            problems.append("Choose Galerkin in Transport Properties for a first-order reaction.")
     elif route == "es":
         if "es.ground" not in kinds:
             problems.append("Set a ground face")
@@ -813,6 +840,7 @@ def issues(state, model):
 # The roadmap augments native discovery. Non-admitted rows never supply an action.
 # Default conditions are owned by their interface. Only explicit assignments override them.
 NATURAL = {
+    "tds.nf": "Zero normal diffusive flux on exterior faces without an explicit condition.",
     "solid.free": "Zero applied traction outside fixed and loaded faces.",
     "spf.wall": "Stationary no-slip wall outside inlet and outlet faces.",
     "ht.insulation": "Zero normal heat flux outside prescribed temperature and cooling faces.",
@@ -950,7 +978,7 @@ def inspect(state, model, db):
     exterior = [e["number"] for e in scope["entities"]["boundary"] if len(e["up"]) == 1]
     rows = []
     for n in model.root.walk():
-        if n.kind not in (*definitions.KINDS, *PROPS, "mp.jh", "physics.ht", "physics.ec", "physics.spf", "physics.solid", "physics.es",
+        if n.kind not in (*definitions.KINDS, *PROPS, "mp.jh", "physics.ht", "physics.ec", "physics.spf", "physics.solid", "physics.es", "physics.tds",
                           *DEFAULTS, "study.stationary", "study.time", "study.eigen", "study.freq"):
             continue
         assignment = n.meta.get("assignment")

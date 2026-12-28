@@ -19039,10 +19039,17 @@
      ]
     ]
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "Physics > Transport of Diluted Species",
+   "scientific": "experiments/p3d/test_species.py",
+   "interaction": "web/qualify-authoring.mjs PROJECT tds",
+   "implementation": [
+    "studio/core/physics.py",
+    "studio/engineering/science.py",
+    "studio/engineering/fields.py",
+    "web/src/Science.tsx"
+   ],
+   "limitation": "Stationary 3D single species. Constant prescribed velocity. No migration or electrochemical coupling."
   },
   "node:tds.init": {
    "main": {
@@ -19075,10 +19082,17 @@
      ]
     ]
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "Physics > Transport of Diluted Species",
+   "scientific": "experiments/p3d/test_species.py",
+   "interaction": null,
+   "implementation": [
+    "studio/core/physics.py",
+    "studio/engineering/science.py",
+    "studio/engineering/fields.py",
+    "web/src/Science.tsx"
+   ],
+   "limitation": "Stationary 3D single species. Constant prescribed velocity. No migration or electrochemical coupling."
   },
   "node:tds.reac": {
    "main": {
@@ -19123,10 +19137,17 @@
      ]
     ]
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "Physics > Transport of Diluted Species",
+   "scientific": "experiments/p3d/test_species.py",
+   "interaction": "web/qualify-authoring.mjs PROJECT tds",
+   "implementation": [
+    "studio/core/physics.py",
+    "studio/engineering/science.py",
+    "studio/engineering/fields.py",
+    "web/src/Science.tsx"
+   ],
+   "limitation": "Stationary 3D single species. Constant prescribed velocity. No migration or electrochemical coupling."
   },
   "node:tds.nf": {
    "main": {
@@ -19144,10 +19165,17 @@
     "selection": "boundary",
     "properties": []
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "Physics > Transport of Diluted Species",
+   "scientific": "experiments/p3d/test_species.py",
+   "interaction": null,
+   "implementation": [
+    "studio/core/physics.py",
+    "studio/engineering/science.py",
+    "studio/engineering/fields.py",
+    "web/src/Science.tsx"
+   ],
+   "limitation": "Stationary 3D single species. Constant prescribed velocity. No migration or electrochemical coupling."
   },
   "node:tds.conc": {
    "main": {
@@ -19180,10 +19208,17 @@
      ]
     ]
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "Physics > Transport of Diluted Species",
+   "scientific": "experiments/p3d/test_species.py",
+   "interaction": "web/qualify-authoring.mjs PROJECT tds",
+   "implementation": [
+    "studio/core/physics.py",
+    "studio/engineering/science.py",
+    "studio/engineering/fields.py",
+    "web/src/Science.tsx"
+   ],
+   "limitation": "Stationary 3D single species. Constant prescribed velocity. No migration or electrochemical coupling."
   },
   "node:tds.flux": {
    "main": {
@@ -19252,10 +19287,17 @@
      ]
     ]
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "Physics > Transport of Diluted Species",
+   "scientific": "experiments/p3d/test_species.py",
+   "interaction": null,
+   "implementation": [
+    "studio/core/physics.py",
+    "studio/engineering/science.py",
+    "studio/engineering/fields.py",
+    "web/src/Science.tsx"
+   ],
+   "limitation": "Stationary 3D single species. Constant prescribed velocity. No migration or electrochemical coupling."
   },
   "node:tds.esc": {
    "main": {
@@ -19333,10 +19375,17 @@
     "selection": "boundary",
     "properties": []
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "Physics > Transport of Diluted Species",
+   "scientific": "experiments/p3d/test_species.py",
+   "interaction": null,
+   "implementation": [
+    "studio/core/physics.py",
+    "studio/engineering/science.py",
+    "studio/engineering/fields.py",
+    "web/src/Science.tsx"
+   ],
+   "limitation": "Stationary 3D single species. Constant prescribed velocity. No migration or electrochemical coupling."
   },
   "node:tds.outflow": {
    "main": {
@@ -19354,10 +19403,17 @@
     "selection": "boundary",
     "properties": []
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "Physics > Transport of Diluted Species",
+   "scientific": "experiments/p3d/test_species.py",
+   "interaction": null,
+   "implementation": [
+    "studio/core/physics.py",
+    "studio/engineering/science.py",
+    "studio/engineering/fields.py",
+    "web/src/Science.tsx"
+   ],
+   "limitation": "Stationary 3D single species. Constant prescribed velocity. No migration or electrochemical coupling."
   },
   "node:physics.tds": {
    "main": {
@@ -19474,10 +19530,17 @@
      ]
     }
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "Physics > Transport of Diluted Species",
+   "scientific": "experiments/p3d/test_species.py",
+   "interaction": "web/qualify-authoring.mjs PROJECT tds",
+   "implementation": [
+    "studio/core/physics.py",
+    "studio/engineering/science.py",
+    "studio/engineering/fields.py",
+    "web/src/Science.tsx"
+   ],
+   "limitation": "Stationary 3D single species. Constant prescribed velocity. No migration or electrochemical coupling."
   },
   "node:pde.cfeq": {
    "main": {
@@ -21756,10 +21819,17 @@
     "section": "material",
     "source": "studio/core/physics.py:1765"
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "Physics > Transport of Diluted Species",
+   "scientific": "experiments/p3d/test_species.py",
+   "interaction": "web/qualify-authoring.mjs PROJECT tds",
+   "implementation": [
+    "studio/core/physics.py",
+    "studio/engineering/science.py",
+    "studio/engineering/fields.py",
+    "web/src/Science.tsx"
+   ],
+   "limitation": "Stationary 3D single species. Constant prescribed velocity. No migration or electrochemical coupling."
   },
   "feature:tds.tp.eq": {
    "main": {
@@ -21777,10 +21847,17 @@
     "section": "equation",
     "source": "studio/core/physics.py:1789"
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "Physics > Transport of Diluted Species",
+   "scientific": "experiments/p3d/test_species.py",
+   "interaction": null,
+   "implementation": [
+    "studio/core/physics.py",
+    "studio/engineering/science.py",
+    "studio/engineering/fields.py",
+    "web/src/Science.tsx"
+   ],
+   "limitation": "Stationary 3D single species. Constant prescribed velocity. No migration or electrochemical coupling."
   },
   "feature:tds.init": {
    "main": {
@@ -21798,10 +21875,17 @@
     "section": "ic",
     "source": "studio/core/physics.py:1833"
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "Physics > Transport of Diluted Species",
+   "scientific": "experiments/p3d/test_species.py",
+   "interaction": null,
+   "implementation": [
+    "studio/core/physics.py",
+    "studio/engineering/science.py",
+    "studio/engineering/fields.py",
+    "web/src/Science.tsx"
+   ],
+   "limitation": "Stationary 3D single species. Constant prescribed velocity. No migration or electrochemical coupling."
   },
   "feature:tds.reac": {
    "main": {
@@ -21819,10 +21903,17 @@
     "section": "bodyforce",
     "source": "studio/core/physics.py:1836"
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "Physics > Transport of Diluted Species",
+   "scientific": "experiments/p3d/test_species.py",
+   "interaction": "web/qualify-authoring.mjs PROJECT tds",
+   "implementation": [
+    "studio/core/physics.py",
+    "studio/engineering/science.py",
+    "studio/engineering/fields.py",
+    "web/src/Science.tsx"
+   ],
+   "limitation": "Stationary 3D single species. Constant prescribed velocity. No migration or electrochemical coupling."
   },
   "feature:tds.reac.mat": {
    "main": {
@@ -21840,10 +21931,17 @@
     "section": "material",
     "source": "studio/core/physics.py:1840"
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "Physics > Transport of Diluted Species",
+   "scientific": "experiments/p3d/test_species.py",
+   "interaction": "web/qualify-authoring.mjs PROJECT tds",
+   "implementation": [
+    "studio/core/physics.py",
+    "studio/engineering/science.py",
+    "studio/engineering/fields.py",
+    "web/src/Science.tsx"
+   ],
+   "limitation": "Stationary 3D single species. Constant prescribed velocity. No migration or electrochemical coupling."
   },
   "feature:tds.nf": {
    "main": {
@@ -21861,10 +21959,17 @@
     "section": "bc",
     "source": "studio/core/physics.py:1842"
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "Physics > Transport of Diluted Species",
+   "scientific": "experiments/p3d/test_species.py",
+   "interaction": null,
+   "implementation": [
+    "studio/core/physics.py",
+    "studio/engineering/science.py",
+    "studio/engineering/fields.py",
+    "web/src/Science.tsx"
+   ],
+   "limitation": "Stationary 3D single species. Constant prescribed velocity. No migration or electrochemical coupling."
   },
   "feature:tds.conc": {
    "main": {
@@ -21882,10 +21987,17 @@
     "section": "bc",
     "source": "studio/core/physics.py:1845"
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "Physics > Transport of Diluted Species",
+   "scientific": "experiments/p3d/test_species.py",
+   "interaction": "web/qualify-authoring.mjs PROJECT tds",
+   "implementation": [
+    "studio/core/physics.py",
+    "studio/engineering/science.py",
+    "studio/engineering/fields.py",
+    "web/src/Science.tsx"
+   ],
+   "limitation": "Stationary 3D single species. Constant prescribed velocity. No migration or electrochemical coupling."
   },
   "feature:tds.flux": {
    "main": {
@@ -21903,10 +22015,17 @@
     "section": "bc",
     "source": "studio/core/physics.py:1849"
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "Physics > Transport of Diluted Species",
+   "scientific": "experiments/p3d/test_species.py",
+   "interaction": null,
+   "implementation": [
+    "studio/core/physics.py",
+    "studio/engineering/science.py",
+    "studio/engineering/fields.py",
+    "web/src/Science.tsx"
+   ],
+   "limitation": "Stationary 3D single species. Constant prescribed velocity. No migration or electrochemical coupling."
   },
   "feature:tds.esc": {
    "main": {
@@ -21945,10 +22064,17 @@
     "section": "bc",
     "source": "studio/core/physics.py:1887"
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "Physics > Transport of Diluted Species",
+   "scientific": "experiments/p3d/test_species.py",
+   "interaction": null,
+   "implementation": [
+    "studio/core/physics.py",
+    "studio/engineering/science.py",
+    "studio/engineering/fields.py",
+    "web/src/Science.tsx"
+   ],
+   "limitation": "Stationary 3D single species. Constant prescribed velocity. No migration or electrochemical coupling."
   },
   "feature:tds.outflow": {
    "main": {
@@ -21966,10 +22092,17 @@
     "section": "bc",
     "source": "studio/core/physics.py:1888"
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "Physics > Transport of Diluted Species",
+   "scientific": "experiments/p3d/test_species.py",
+   "interaction": null,
+   "implementation": [
+    "studio/core/physics.py",
+    "studio/engineering/science.py",
+    "studio/engineering/fields.py",
+    "web/src/Science.tsx"
+   ],
+   "limitation": "Stationary 3D single species. Constant prescribed velocity. No migration or electrochemical coupling."
   },
   "feature:pde.cfeq": {
    "main": {

@@ -91,6 +91,13 @@
             "ec.init",
             "mesh.size",
             "local.size",
+            "tds.tp",
+            "tds.init",
+            "tds.conc",
+            "tds.flux",
+            "tds.reac",
+            "tds.sym",
+            "tds.outflow",
             "spf.inlet",
             "spf.outlet",
             "spf.init",
@@ -218,6 +225,9 @@
           "anyOf": [
             {
               "enum": [
+                "supg",
+                "galerkin",
+                "mt",
                 "normal",
                 "field",
                 "mass_rate",
@@ -2035,7 +2045,8 @@
             "ec",
             "spf",
             "solid",
-            "es"
+            "es",
+            "tds"
           ],
           "title": "Interface",
           "type": "string"
@@ -3071,7 +3082,8 @@
             "freq",
             "spf",
             "solid",
-            "es"
+            "es",
+            "tds"
           ],
           "title": "Kind",
           "type": "string"

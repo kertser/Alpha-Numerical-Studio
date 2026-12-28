@@ -220,7 +220,7 @@ export type Name2 = string;
 export type Op26 = "forget";
 export type Build2 = string;
 export type Op27 = "prepare";
-export type Kind1 = "ht" | "ec" | "mp.jh" | "stationary" | "time" | "eigen" | "freq" | "spf" | "solid" | "es";
+export type Kind1 = "ht" | "ec" | "mp.jh" | "stationary" | "time" | "eigen" | "freq" | "spf" | "solid" | "es" | "tds";
 export type Op28 = "interface";
 export type Algorithm = ("1" | "4" | "10") | null;
 export type Build3 = string;
@@ -239,6 +239,13 @@ export type Kind2 =
   | "ec.init"
   | "mesh.size"
   | "local.size"
+  | "tds.tp"
+  | "tds.init"
+  | "tds.conc"
+  | "tds.flux"
+  | "tds.reac"
+  | "tds.sym"
+  | "tds.outflow"
   | "spf.inlet"
   | "spf.outlet"
   | "spf.init"
@@ -279,6 +286,9 @@ export type RepairNamed = string | null;
 export type TargetLevel = ("domain" | "boundary" | "edge" | "point") | null;
 export type Variant =
   | (
+      | "supg"
+      | "galerkin"
+      | "mt"
       | "normal"
       | "field"
       | "mass_rate"
@@ -320,7 +330,7 @@ export type Build4 = string;
 export type Op32 = "wizard";
 export type Physics = "heat" | "joule";
 export type Stationary = boolean;
-export type Interface1 = "ht" | "ec" | "spf" | "solid" | "es";
+export type Interface1 = "ht" | "ec" | "spf" | "solid" | "es" | "tds";
 export type Iterations = number;
 export type Limit = number;
 export type Linear = "auto" | "direct" | "iterative";
