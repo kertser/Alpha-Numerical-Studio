@@ -1,6 +1,6 @@
 import { ProjectPlot } from './ProjectPlot'
 import { cutKey, legacyKey, saveView, readView, type Scale } from './cutView'
-import { fieldTitle } from './scene'
+import { fieldTitle, modeLabel } from './scene'
 import { useState, useRef } from 'react'
 import { type Cut, type Layer, type Manifest, type Metric, metricNames, readScene } from './scene'
 import { type Client, download } from './api'
@@ -101,11 +101,7 @@ export function PlotControls({
           <div className="row wrap">
             <Scissors size={15} />
             <b>{title}</b>
-            {field?.study === 'eigen' && (
-              <span>
-                Mode {field.mode} · {field.frequency_Hz.toPrecision(7)} Hz
-              </span>
-            )}
+            {field?.study === 'eigen' && <span>{modeLabel(field)}</span>}
             {field?.study === 'time' && <span>t = {Number(field.time_s.toPrecision(10))} s</span>}
             {layer.source.evaluation && (
               <small>

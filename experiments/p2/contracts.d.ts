@@ -339,6 +339,7 @@ export type Op36 = "configure-time";
 export type Outputs = number;
 export type Study2 = string;
 export type Substeps = number;
+export type Analysis = "modal" | "prestress" | "buckling";
 export type Modes = number;
 export type Op37 = "configure-eigen";
 export type Shift = string;
@@ -688,6 +689,7 @@ export type Stage = "starting" | "feature" | "import" | "topology" | "tessellati
 export type Alias = string;
 export type Association2 = "point" | "cell" | "face" | "integration-point" | "particle" | "quadrature" | "global";
 export type FrequencyHz = number | null;
+export type LoadFactor = number | null;
 export type Mode1 = number | null;
 export type Phase = string | null;
 export type Species = string | null;
@@ -1031,6 +1033,7 @@ export interface TimeSettings {
   substeps: Substeps;
 }
 export interface EigenSettings {
+  analysis?: Analysis;
   modes: Modes;
   op: Op37;
   shift: Shift;
@@ -1595,6 +1598,7 @@ export interface NativeField {
  */
 export interface Axes {
   frequency_Hz?: FrequencyHz;
+  load_factor?: LoadFactor;
   mode?: Mode1;
   phase?: Phase;
   species?: Species;

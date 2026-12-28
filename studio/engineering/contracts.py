@@ -292,6 +292,7 @@ class Interface(Record):
 
 class EigenSettings(Record):
     op: Literal["configure-eigen"]
+    analysis: Literal["modal", "prestress", "buckling"] = "modal"
     study: Id
     modes: int = Field(ge=1, le=12)
     shift: Expression
@@ -833,6 +834,7 @@ class Axes(Record):
     """Optional identities absent from the single stationary frame."""
     time_s: float | None = None
     frequency_Hz: float | None = None
+    load_factor: float | None = None
     mode: int | None = None
     phase: str | None = None
     species: str | None = None

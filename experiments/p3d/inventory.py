@@ -138,9 +138,9 @@ def inventory(main, extended, baseline):
         state="Partially qualified", ui="Study > Create eigenfrequency study",
         implementation=["studio/core/sif.py", "studio/engineering/science.py", "studio/engineering/native.py",
                         "studio/engineering/fields.py", "web/src/Science.tsx"],
-        interaction="web/qualify-authoring.mjs PROJECT eigen",
+        interaction="web/qualify-authoring.mjs PROJECT eigen or buckling",
         scientific="experiments/p3d/test_modal.py",
-        limitation="Unloaded 3D isotropic, fixed support, 1–12 modes. Arbitrary normalization.")
+        limitation="3D isotropic, fixed support, 1–12 modes. Prestress and buckling with boundary loads. Zero mode shapes rejected.")
     return ledger
 
 

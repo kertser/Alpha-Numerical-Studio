@@ -271,6 +271,18 @@
           "default": null,
           "title": "Frequency Hz"
         },
+        "load_factor": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Load Factor"
+        },
         "mode": {
           "anyOf": [
             {
@@ -2420,6 +2432,16 @@
     "EigenSettings": {
       "additionalProperties": false,
       "properties": {
+        "analysis": {
+          "default": "modal",
+          "enum": [
+            "modal",
+            "prestress",
+            "buckling"
+          ],
+          "title": "Analysis",
+          "type": "string"
+        },
         "modes": {
           "maximum": 12,
           "minimum": 1,

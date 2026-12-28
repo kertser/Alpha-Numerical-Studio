@@ -31,7 +31,8 @@ try {
       .getByText('r' + ++rev + ' saved', { exact: false })
       .waitFor()
   }
-  const modal = physics === 'eigen'
+  const loaded = ['prestress', 'buckling'].includes(physics)
+  const modal = physics === 'eigen' || loaded
   await menu('Physics', 'add-' + (modal ? 'solid' : physics))
   await saved()
   await page.locator('[data-tag=geom1]').click()
@@ -69,7 +70,7 @@ try {
       await saved()
     }
     const assignments = modal
-      ? [['solid.fixed', '1', {}]]
+      ? [['solid.fixed', '1', {}], ...(loaded ? [['solid.bload', '6', { Fx: '-1[MPa]' }]] : [])]
       : transient
         ? [
             ['ht.init', '', { T0: '300[K]' }],
@@ -96,6 +97,7 @@ try {
     await saved()
     if (modal) {
       await page.locator('[data-tag=std1]').first().click()
+      if (loaded) await panel.getByRole('combobox', { name: 'Analysis' }).selectOption(physics)
       await panel.getByLabel('Number of modes').fill('4')
       await button('Apply modal settings').click()
       await saved()
@@ -138,7 +140,7 @@ try {
       await output.selectOption('2')
       await page
         .locator('.plotControls')
-        .getByText(/Mode 3 · .* Hz/)
+        .getByText(physics === 'buckling' ? /Mode 3 · Load factor / : /Mode 3 · .* Hz/)
         .waitFor()
       await panel.getByText('Locate extrema').first().click()
       await panel

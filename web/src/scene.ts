@@ -33,7 +33,8 @@ type ModalQuantity = Omit<Source['quantity'], 'study' | 'frame' | 'field' | 'uni
   study: 'eigen'
   frame: number
   mode: number
-  frequency_Hz: number
+  frequency_Hz?: number
+  load_factor?: number
   field: 'mode_norm' | 'nodal'
   unit: 'a.u.'
 }
@@ -42,6 +43,16 @@ type TimedQuantity = Omit<Source['quantity'], 'study' | 'frame' | 'field'> & {
   frame: number
   time_s: number
   field: 'T' | 'nodal'
+}
+export function modeLabel(q: ModalQuantity) {
+  return (
+    'Mode ' +
+    q.mode +
+    ' · ' +
+    (q.load_factor !== undefined
+      ? 'Load factor ' + q.load_factor.toPrecision(7)
+      : q.frequency_Hz!.toPrecision(7) + ' Hz')
+  )
 }
 export type FieldSource = (
   | Source
@@ -271,8 +282,12 @@ export async function readScene(raw: ArrayBuffer, expected: Layer) {
         ? expected.source.quantity.study !== 'eigen' ||
           s.quantity.mode !== expected.source.quantity.mode ||
           s.quantity.frequency_Hz !== expected.source.quantity.frequency_Hz ||
-          !Number.isFinite(s.quantity.frequency_Hz) ||
-          s.quantity.frequency_Hz <= 0 ||
+          s.quantity.load_factor !== expected.source.quantity.load_factor ||
+          (s.quantity.load_factor === undefined
+            ? !Number.isFinite(s.quantity.frequency_Hz) || !(s.quantity.frequency_Hz! > 0)
+            : s.quantity.frequency_Hz !== undefined ||
+              !Number.isFinite(s.quantity.load_factor) ||
+              s.quantity.load_factor === 0) ||
           !Number.isInteger(s.quantity.frame) ||
           s.quantity.frame < 0 ||
           s.quantity.frame >= 12 ||

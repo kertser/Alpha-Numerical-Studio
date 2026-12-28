@@ -72,7 +72,8 @@ def field_record(sol, name, component, frame=0, *, with_array=False):
                   study=sol.kind, native=digest(path.read_bytes()), mesh=digest((path.parent.parent/"mesh.npz").read_bytes()))
     if modal:
         require(np.any(array), "empty-mode")
-        record["axes"] = dict(mode=sol.frames[frame].mode, frequency_Hz=sol.frames[frame].value)
+        key = "load_factor" if sol.meta["analysis"] == "buckling" else "frequency_Hz"
+        record["axes"] = {"mode": sol.frames[frame].mode, key: sol.frames[frame].value}
     if sol.kind == "study.time":
         record["axes"] = dict(time_s=sol.frames[frame].value)
     validate(record, array, len(sol.topo.nodes))

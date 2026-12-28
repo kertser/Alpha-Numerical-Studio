@@ -66,7 +66,7 @@ export type Dataset = {
     hash: string
     mesh: string
     frame: number
-    axes?: { time_s?: number; mode?: number; frequency_Hz?: number }
+    axes?: { time_s?: number; mode?: number; frequency_Hz?: number; load_factor?: number }
     name: string
     unit: string
     association: string
@@ -135,6 +135,7 @@ function Locations({ field, client, run, artifact, revision, plot }: Address & P
           field.axes?.time_s ?? '',
           field.axes?.mode ?? '',
           field.axes?.frequency_Hz ?? '',
+          field.axes?.load_factor ?? '',
         ].join(','),
       ),
     )
@@ -142,7 +143,7 @@ function Locations({ field, client, run, artifact, revision, plot }: Address & P
       new Blob(
         [
           [
-            'run,revision,artifact,mesh,field_checksum,field,quantity,derived,unit,extremum,value,node,x_m,y_m,z_m,frame,time_s,mode,frequency_Hz',
+            'run,revision,artifact,mesh,field_checksum,field,quantity,derived,unit,extremum,value,node,x_m,y_m,z_m,frame,time_s,mode,frequency_Hz,load_factor',
             ...rows,
           ].join('\n'),
         ],

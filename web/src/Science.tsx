@@ -18,7 +18,7 @@ import type {
 } from '../../experiments/p2/contracts'
 import { type Client, download, explain, type Row } from './api'
 import { ParticleSetup, DatasetView, type Dataset } from './Dataset'
-import { type FieldSource, type Camera, type Layer, type Style } from './scene'
+import { modeLabel, type FieldSource, type Camera, type Layer, type Style } from './scene'
 import { combine, parseIds } from './selection'
 import { initialStyle, Viewport } from './Viewport'
 
@@ -64,7 +64,7 @@ type Input = {
   evaluated?: Record<string, unknown>
 }
 export type Info = {
-  eigen?: { modes: number; shift: string }
+  eigen?: { analysis: 'modal' | 'prestress' | 'buckling'; modes: number; shift: string }
   time?: { interval: string; outputs: number; substeps: number; bdf: '1' | '2'; seconds: number }
   route?: string
   flow?: 'laminar' | 'stokes'
@@ -192,6 +192,58 @@ function explainGeometry(code: string) {
 }
 const active = (state: string) => ['running', 'queued', 'stopping', 'unknown'].includes(state)
 
+function ModeSettings({
+  study,
+  settings,
+  locked,
+  dirty,
+  commit,
+}: Pick<Props, 'dirty' | 'commit' | 'locked'> & { study: string; settings: NonNullable<Info['eigen']> }) {
+  const [analysis, setAnalysis] = useState(settings.analysis)
+  return (
+    <form
+      className="scienceFields"
+      onChange={() => dirty(true)}
+      onSubmit={(e) => {
+        e.preventDefault()
+        const data = new FormData(e.currentTarget)
+        void commit({
+          op: 'configure-eigen',
+          study,
+          analysis,
+          modes: Number(data.get('modes')),
+          shift: analysis === 'buckling' ? '0[Hz]' : String(data.get('shift')),
+        })
+      }}
+    >
+      <fieldset disabled={locked}>
+        <legend>Structural modes · fixed supports</legend>
+        <label>
+          Analysis
+          <select value={analysis} onChange={(e) => setAnalysis(e.target.value as typeof analysis)}>
+            <option value="modal">Unloaded eigenfrequency</option>
+            <option value="prestress">Prestressed eigenfrequency</option>
+            <option value="buckling">Linear buckling</option>
+          </select>
+        </label>
+        {analysis === 'buckling' && (
+          <p>Factors multiply the applied load. Negative factors reverse its direction.</p>
+        )}
+        <label>
+          Number of modes
+          <input name="modes" required type="number" min={1} max={12} defaultValue={settings.modes} />
+        </label>
+        {analysis !== 'buckling' && (
+          <label>
+            Search frequency (Hz)
+            <input name="shift" required defaultValue={settings.shift} />
+          </label>
+        )}
+        <button type="submit">Apply modal settings</button>
+      </fieldset>
+    </form>
+  )
+}
 export function Science({
   client,
   base,
@@ -1398,47 +1450,24 @@ export function Science({
                   {area === 'Mesh'
                     ? 'Gmsh · quadratic tetrahedra'
                     : info.eigen
-                      ? 'Eigenfrequency · Elmer'
+                      ? info.eigen.analysis === 'buckling'
+                        ? 'Linear buckling · Elmer'
+                        : info.eigen.analysis === 'prestress'
+                          ? 'Prestressed eigenfrequency · Elmer'
+                          : 'Eigenfrequency · Elmer'
                       : info.time
                         ? 'Time dependent · Elmer'
                         : 'Stationary · Elmer'}
                 </h3>
                 {area === 'Study' && info.eigen && info.study && (
-                  <form
-                    className="scienceFields"
+                  <ModeSettings
                     key={JSON.stringify(info.eigen)}
-                    onChange={() => dirty(true)}
-                    onSubmit={(e) => {
-                      e.preventDefault()
-                      const data = new FormData(e.currentTarget)
-                      void commit({
-                        op: 'configure-eigen',
-                        study: info.study!,
-                        modes: Number(data.get('modes')),
-                        shift: String(data.get('shift')),
-                      })
-                    }}
-                  >
-                    <fieldset disabled={locked || !!running}>
-                      <legend>Unloaded modes · fixed supports</legend>
-                      <label>
-                        Number of modes
-                        <input
-                          name="modes"
-                          required
-                          type="number"
-                          min={1}
-                          max={12}
-                          defaultValue={info.eigen.modes}
-                        />
-                      </label>
-                      <label>
-                        Search frequency (Hz)
-                        <input name="shift" required defaultValue={info.eigen.shift} />
-                      </label>
-                      <button type="submit">Apply modal settings</button>
-                    </fieldset>
-                  </form>
+                    study={info.study}
+                    settings={info.eigen}
+                    locked={locked || !!running}
+                    dirty={dirty}
+                    commit={commit}
+                  />
                 )}
                 {area === 'Study' && info.time && info.study && (
                   <form
@@ -1633,7 +1662,9 @@ export function Science({
                   <div role="alert">
                     {Object.entries(job.failure).map(([k, v]) => (
                       <p key={k}>
-                        {k} · {String(v)}
+                        {v === 'empty-mode'
+                          ? 'Elmer returned missing or zero mode shapes. Check the load direction and supports before solving again.'
+                          : k + ' · ' + String(v)}
                       </p>
                     ))}
                   </div>
@@ -1671,11 +1702,7 @@ export function Science({
                               {source.quantity.study === 'time'
                                 ? Number(source.quantity.time_s.toPrecision(10)) + ' s'
                                 : source.quantity.study === 'eigen'
-                                  ? 'Mode ' +
-                                    source.quantity.mode +
-                                    ' · ' +
-                                    source.quantity.frequency_Hz.toPrecision(7) +
-                                    ' Hz'
+                                  ? modeLabel(source.quantity)
                                   : i}
                             </option>
                           ))}

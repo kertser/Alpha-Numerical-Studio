@@ -133,10 +133,11 @@ def measure(folder, model, mesh, intent, work):
         names = ["temperature"] if timed else ("terminal_potential",) if terminal else formulations.ROUTES[route].fields
         if modal:
             from studio.core.results import mode_shape_problems
-            require(len(meta.get("eigen", [])) == len(sol.frames)
-                    and all(np.isfinite(v) and v > 0 for v in meta["eigen"])
-                    and Path(sol.frames[0].file).stat().st_size <= 64 << 20
-                    and not mode_shape_problems(str(path), len(sol.frames)), "mode-mismatch")
+            buckling = modal.get("analysis") == "buckling"
+            require(meta["analysis"] == modal.get("analysis") and len(meta.get("eigen", [])) == len(sol.frames)
+                    and all(np.isfinite(v) and (v != 0 if buckling else v > 0) for v in meta["eigen"])
+                    and Path(sol.frames[0].file).stat().st_size <= 64 << 20, "mode-mismatch")
+            require(not mode_shape_problems(str(path), len(sol.frames)), "empty-mode")
         if timed:
             times = [timed.meta["seconds"]*(i+1) for i in range(timed.meta["outputs"])]
             require(len(meta.get("times", [])) == len(times)

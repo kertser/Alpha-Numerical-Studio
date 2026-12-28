@@ -294,3 +294,21 @@ node web/qualify-authoring.mjs "$(mktemp -d)/modal" eigen
 
 Next extend node:study.eigen to prestressed modes and signed linear
 buckling factors. All ledger rows outside verified states remain open.
+
+## P3D.2 loaded structural modes after 1d9a27b
+
+Extended node:study.eigen. Fully clamped end, 3D isotropic column with
+10 MPa compression, no load and 10 MPa tension gave 38.80914, 40.70339
+and 42.49061 Hz. Linear buckling factor 10.26323 versus fixed-free Euler
+10.28084. Reversed traction gave −10.26323 but Elmer 26.2 wrote all-zero
+mode vectors. That attempt is rejected, with an explanation in the GUI.
+No buckling factor is converted to Hz. All 14 original gossamer tests
+passed. Rendered buckling authoring, solve, mode selection, probe and
+extrema passed (buckling.png). Prestress interaction coverage remains open.
+
+```sh
+python -m pytest -qs experiments/p3d/test_modal.py::test_loaded tests/test_gossamer_structures.py
+node web/qualify-authoring.mjs "$(mktemp -d)/buckling" buckling
+```
+
+Next expose stationary finite deformation with a constitutive control.

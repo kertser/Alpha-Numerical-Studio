@@ -294,7 +294,8 @@ def sync_modes(model):
     shift = step.meta.get("shift", "0[Hz]")
     hz, _ = definitions.scalar(declared(shift, "Hz"), modeling.parameters(model), "Hz", "shift")
     require(hz >= 0, "negative-frequency")
-    step.props.update(analysis="modal", shift=format(hz, ".17g"))
+    require(step.get("analysis") != "buckling" or hz == 0, "buckling-has-no-frequency")
+    step.props.update(shift=format(hz, ".17g"))
     step.meta.update(shift=shift, frequency_Hz=hz)
 
 
@@ -494,7 +495,7 @@ def apply(state, model, change, lookup):
         step = model.studies()[0].child("study.eigen")
         require(step is not None, "eigen-study-required")
         step.meta["shift"] = change.shift
-        step.props["neig"] = change.modes
+        step.props.update(neig=change.modes, analysis=change.analysis)
         return step
     if change.op == "configure-time":
         require(model.studies() and state["ids"][model.studies()[0].tag] == change.study, "missing-study")
@@ -687,8 +688,16 @@ def issues(state, model):
                                                 and n.meta.get("assignment") for n in comp.walk()):
             problems.append("Set a fixed constraint or prescribe all displacement components on a face")
         if modal:
-            if kinds - {"material", "solid.fixed"}:
-                problems.append("Unloaded modes support fixed faces only. Remove other structural assignments.")
+            if modal.get("analysis") == "modal":
+                if kinds - {"material", "solid.fixed"}:
+                    problems.append("Unloaded modes support fixed faces only. Remove loads or choose a loaded analysis.")
+            else:
+                if kinds - {"material", "solid.fixed", "solid.bload"}:
+                    problems.append("Use fixed faces and boundary loads for this analysis.")
+                facts = evaluate(model)
+                if not any(value["si"] for n in comp.walk() if n.kind == "solid.bload" and n.meta.get("assignment")
+                           for value in facts[n.tag].values()):
+                    problems.append("Apply a nonzero boundary load for prestress or buckling.")
         elif not kinds.intersection(("solid.bload", "solid.disp", *DOMAIN)):
             problems.append("Set a structural load or prescribed displacement")
     elif route == "es":
@@ -799,7 +808,7 @@ def inspect(state, model, db):
     timed = model.studies()[0].child("study.time") if model.studies() else None
     modal = model.studies()[0].child("study.eigen") if model.studies() else None
     if modal:
-        view["eigen"] = dict(modes=modal.get("neig"), shift=modal.meta["shift"])
+        view["eigen"] = dict(analysis=modal.get("analysis"), modes=modal.get("neig"), shift=modal.meta["shift"])
     if timed:
         available = ("ht",)
         view["time"] = dict(interval=timed.meta["interval"], outputs=timed.meta["outputs"],
