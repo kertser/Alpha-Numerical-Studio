@@ -9,7 +9,7 @@ buckling, harmonic response, species and flow. All are bounded workflows.
 
 [Ledger](ledger.json) contains source pins, limitations and remaining IDs.
 List them with `python -c 'import json; print(*[(k,v["state"]) for k,v in json.load(open("experiments/p3d/ledger.json"))["rows"].items()])'`.
-188 partial and 594 pending entries include discovery leads. Function-level
+190 partial and 592 pending entries include discovery leads. Function-level
 coverage remains incomplete. Physical Windows and GPU acceptance, packaging
 and full remote regression remain open.
 
@@ -132,4 +132,19 @@ python -m pytest -qs experiments/p3d/test_optical.py
 node web/qualify-optics.mjs "$(mktemp -d)/mirror" mirror
 ```
 
-Next expose region emitters through the shared feature registry.
+### Region sources
+
+[Collimated volume](region.png) emitted 1 W toward −X. Chromium recovered
+1 W at the facing detector. A separate isotropic point with 256,000
+packets in an 8³ grid gave 2.7263% relative RMS error and mean squared
+standardized residual 1.472 versus legacy limits of 4% and 2. Original
+voxel quadrature and exclusion radius retained. Zero direction rejected.
+Line, planar and oblique cases remain unqualified. The earlier integrated
+optics, circuit, magnetic, editor and handoff run passed 80 tests.
+
+```sh
+python -m pytest -qs experiments/p3d/test_optical.py -k 'point or collimated'
+node web/qualify-optics.mjs "$(mktemp -d)/region" region
+```
+
+Next restore ray-file sources with project-owned assets and explicit units.

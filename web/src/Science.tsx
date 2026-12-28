@@ -925,6 +925,13 @@ export function Science({
                     anisotropy gives isotropic scattering.
                   </p>
                 )}
+                {spec?.kind === 'optics.regsrc' && (
+                  <p>
+                    Place the origin inside the optical domain. Zero edge vectors give a point. Set one, two
+                    or three edges for a line, area or volume source. Keep the whole source inside the
+                    domain.
+                  </p>
+                )}
                 {spec?.kind === 'optics.surfsrc' && (
                   <p>
                     {spec.variant === 'exitance'

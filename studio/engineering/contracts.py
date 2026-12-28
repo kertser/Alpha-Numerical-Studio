@@ -377,7 +377,7 @@ class Assignment(Record):
     op: Literal["assign"]
     kind: Literal["material", "mp.te", "mp.nitf", "ht.temperature", "ht.heatflux", "ec.pot", "ec.ground",
                   "ht.init", "ec.init", "mesh.size", "local.size",
-                  "optics.medium", "optics.surfsrc", "optics.detector", "optics.finish",
+                  "optics.medium", "optics.regsrc", "optics.surfsrc", "optics.detector", "optics.finish",
                   "mf.ecd", "mf.coil", "mf.pot", "mf.pmc", "cir.resistor", "cir.vsource", "cir.isource",
                   "plate.lemm", "plate.load", "plate.simple", "plate.clamped", "plate.disp",
                   "acpr.pressure", "acpr.soft", "acpr.nacc", "acpr.imp", "acpr.pwr", "acpr.swr", "acpr.efc",
@@ -391,7 +391,7 @@ class Assignment(Record):
                   "ht.radiation", "ht.symmetry", "ec.ncd", "es.pot", "es.ground",
                   "es.init", "es.scd", "es.scharge", "es.terminal"]
     variant: Literal["mirror", "diffuse", "absorber", "coating", "absolute", "incident", "escaped",
-                     "exitance", "Lambertian", "isotropic", "stranded", "massive", "current_primary", "current_bv", "current_linear", "current_lim", "current_tafel_a",
+                     "exitance", "collimated", "Lambertian", "isotropic", "stranded", "massive", "current_primary", "current_bv", "current_linear", "current_lim", "current_tafel_a",
                      "current_tafel_c", "primary", "bv", "linear", "lim", "tafel_a", "tafel_c", "forced", "boussinesq", "supg", "galerkin", "flow_supg", "flow_galerkin", "migration", "faraday", "nernst", "mt", "normal", "field", "mass_rate", "volume_rate", "noslip", "slip",
                      "traction", "force", "total", "pressure", "convective", "general",
                      "w", "thx", "thy", "w_thx", "w_thy", "thx_thy", "w_thx_thy",

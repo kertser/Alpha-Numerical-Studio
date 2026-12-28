@@ -4,6 +4,7 @@ import { existsSync } from 'node:fs'
 import { start, localPage } from './launch.mjs'
 
 const root = process.argv[2]
+const region = process.argv[3] === 'region'
 const mirror = process.argv[3] === 'mirror'
 if (!root || existsSync(root)) throw Error('Use an unused directory')
 const browser = await chromium.launch({
@@ -45,16 +46,35 @@ try {
     .waitFor({ timeout: 90000 })
   for (const [kind, id, fields, variant] of [
     ['medium', '', { n: '1', scattering: '0[1/m]', g: '0' }],
-    ...(mirror
+    ...(region
       ? [
-          ['surfsrc', '1', { exitance: '2500[W/m^2]' }, 'exitance'],
-          ['finish', '6', { R: '0.75' }, 'mirror'],
-          ['detector', '6', {}, 'incident'],
+          [
+            'regsrc',
+            '',
+            {
+              power: '1[W]',
+              position_x: '50[mm]',
+              position_y: '5[mm]',
+              position_z: '5[mm]',
+              edge_u_y: '10[mm]',
+              edge_v_z: '10[mm]',
+              edge_w_x: '20[mm]',
+              direction_x: '-1',
+            },
+            'collimated',
+          ],
+          ['detector', '1', {}],
         ]
-      : [
-          ['surfsrc', '1', { power: '1000[mW]' }],
-          ['detector', '6', {}],
-        ]),
+      : mirror
+        ? [
+            ['surfsrc', '1', { exitance: '2500[W/m^2]' }, 'exitance'],
+            ['finish', '6', { R: '0.75' }, 'mirror'],
+            ['detector', '6', {}, 'incident'],
+          ]
+        : [
+            ['surfsrc', '1', { power: '1000[mW]' }],
+            ['detector', '6', {}],
+          ]),
   ]) {
     await menu('Physics', 'input-optics.' + kind)
     if (variant) await panel.getByLabel('Feature formulation').selectOption(variant)
@@ -71,7 +91,7 @@ try {
   for (const [key, value] of Object.entries({
     wave0: 450,
     weight0: 0.6,
-    abs0: mirror ? 0 : 10,
+    abs0: mirror || region ? 0 : 10,
     wave1: 650,
     weight1: 0.4,
     abs1: 0,
@@ -84,10 +104,22 @@ try {
   await panel.getByText('Solve', { exact: true }).click()
   const report = panel.getByLabel('Optical power balance')
   await report
-    .getByText(mirror ? /incident crossings · 1.0000000 W/ : /escaped power · 0.62072767 W/)
+    .getByText(
+      region
+        ? /escaped power · 1.0000000 W/
+        : mirror
+          ? /incident crossings · 1.0000000 W/
+          : /escaped power · 0.62072767 W/,
+    )
     .waitFor({ timeout: 90000 })
   await report
-    .getByText(mirror ? /Absorbed at surfaces · 0.25000000 W/ : /Absorbed in medium · 0.37927233 W/)
+    .getByText(
+      region
+        ? /Absorbed in medium · 0.0000000 W/
+        : mirror
+          ? /Absorbed at surfaces · 0.25000000 W/
+          : /Absorbed in medium · 0.37927233 W/,
+    )
     .waitFor()
   await report.scrollIntoViewIfNeeded()
   await page.screenshot({ path: root + '.png' })

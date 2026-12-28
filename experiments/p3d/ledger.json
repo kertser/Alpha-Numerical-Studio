@@ -27551,10 +27551,17 @@
      ]
     ]
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "Physics > Ray Optics > Region Source",
+   "scientific": "experiments/p3d/test_optical.py",
+   "interaction": "web/qualify-optics.mjs PROJECT region",
+   "implementation": [
+    "studio/core/ray_optics.py",
+    "studio/engineering/science.py",
+    "studio/engineering/optical.py",
+    "web/src/Science.tsx"
+   ],
+   "limitation": "Isotropic interior point and collimated volume source. Oblique line and plane cases pending."
   },
   "node:optics.raysrc": {
    "extended": {
@@ -28590,10 +28597,17 @@
     "section": "none",
     "source": "studio/core/ray_optics.py:48"
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "Physics > Ray Optics > Region Source",
+   "scientific": "experiments/p3d/test_optical.py",
+   "interaction": "web/qualify-optics.mjs PROJECT region",
+   "implementation": [
+    "studio/core/ray_optics.py",
+    "studio/engineering/science.py",
+    "studio/engineering/optical.py",
+    "web/src/Science.tsx"
+   ],
+   "limitation": "Isotropic interior point and collimated volume source. Oblique line and plane cases pending."
   },
   "feature:optics.raysrc": {
    "extended": {

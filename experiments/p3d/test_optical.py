@@ -156,3 +156,61 @@ def test_cone_and_diffuse_return(tmp_path, angular):
         assert 0 < detector["power"] < 1
         assert balance["surface_absorbed_W"] == pytest.approx(.3*detector["power"], rel=1e-9)
         assert abs(balance["closure_W"]) < 1e-12
+
+
+def region(a, origin, edges, angular, direction=None):
+    vectors = dict(position=origin, edge_u=edges[0], edge_v=edges[1], edge_w=edges[2])
+    if direction is not None:
+        vectors["direction"] = direction
+    fields = {key+"_"+axis: str(value)+("" if key=="direction" else "[m]")
+              for key, vector in vectors.items() for axis,value in zip("xyz", vector, strict=True)}
+    a.edit("assign", kind="optics.regsrc", variant=angular, build=a.shape["build"],
+           fields=dict(fields, power="1[W]"))
+
+
+def test_point_inverse_square(tmp_path):
+    """Reapply test_optics.py inverse-square voxel quadrature and both original thresholds."""
+    with Service.blank(tmp_path/"point") as service:
+        a = Author(service)
+        a.interface("optics")
+        a.insert("block", w="1[m]", d="1[m]", h="1[m]")
+        a.prepare()
+        a.interface("raytrace")
+        a.assign("optics.medium", n="1", scattering="0[1/m]", g="0")
+        region(a, [.5]*3, np.zeros((3,3)), "isotropic")
+        study = a.science()["study"]
+        a.edit("configure-optics", study=study, packets=256000, batches=8, seed=1, threads=2,
+               mesh_size=5, grid=[8]*3, lines=[dict(wavelength_nm=550, weight=1, absorption_per_m=0)])
+        job = run_job(a,"trace-rays",study=study)
+        blob = service.artifact(dict(version=1, project=service.project, run=job["run"], artifact=job["result"]["artifact"]))
+        with zipfile.ZipFile(io.BytesIO(blob)) as archive:
+            name, = [p for p in archive.namelist() if p.endswith("/result.npz")]
+            path = tmp_path/"point.npz"
+            path.write_bytes(archive.read(name))
+        mean, se = OpticalResult.load(path).grid_values()
+    centers = np.stack(np.meshgrid(*([np.arange(8)*.125+.0625]*3), indexing="ij"), axis=-1).reshape(-1,3)
+    selected = np.linalg.norm(centers-.5, axis=1) > .2
+    nodes, weights = np.polynomial.legendre.leggauss(6)
+    offsets = np.stack(np.meshgrid(nodes,nodes,nodes,indexing="ij"),axis=-1).reshape(-1,3)*.0625
+    quadrature = np.einsum("i,j,k->ijk", weights, weights, weights).ravel()/8
+    exact = (1/(4*np.pi*((centers[:,None,:]+offsets[None,:,:]-.5)**2).sum(axis=2))) @ quadrature
+    z = ((mean-exact)/se)[selected]
+    relative = np.sqrt(np.mean(((mean/exact-1)[selected])**2))
+    print("inverse square",relative,np.mean(z*z),flush=True)
+    assert np.mean(z*z) < 2 and relative < .04
+
+
+def test_collimated_box(tmp_path):
+    with Service.blank(tmp_path/"box") as service:
+        a = Author(service)
+        a.interface("optics")
+        a.insert("block", w="1[m]", d="1[m]", h="1[m]")
+        a.prepare()
+        a.interface("raytrace")
+        a.assign("optics.medium", n="1", scattering="0[1/m]", g="0")
+        with pytest.raises(Error, match="zero-optical-direction"):
+            region(a,[.75]*3,-.5*np.eye(3),"collimated",[0,0,0])
+        region(a,[.75]*3,-.5*np.eye(3),"collimated",[-1,0,0])
+        a.assign("optics.detector", [1])
+        job = run_job(a,"trace-rays",study=a.science()["study"])
+        assert job["result"]["optical"]["detectors"][0]["power"] == pytest.approx(1, rel=1e-9)

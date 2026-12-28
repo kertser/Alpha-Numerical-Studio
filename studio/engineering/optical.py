@@ -40,8 +40,9 @@ def issues(comp, study, scope):
         yield "Create a Ray Tracing study."
     if not ph.child("optics.medium").meta.get("configured"):
         yield "Set the optical medium under Ray Optics."
-    if not any(n.kind == "optics.surfsrc" and n.meta.get("assignment") for n in ph.children):
-        yield "Assign a surface source to an exterior face."
+    if not any((n.kind == "optics.surfsrc" and n.meta.get("assignment")) or
+               (n.kind == "optics.regsrc" and n.meta.get("configured")) for n in ph.children):
+        yield "Add an interior region source or assign a surface source to an exterior face."
     external = {item["number"] for item in scope["entities"]["boundary"] if len(item["up"]) == 1}
     finished = set()
     for node in ph.children:
@@ -61,9 +62,17 @@ def bind(model, inputs):
         if node.kind == "optics.medium":
             node.props.update(src="user", absorption=json.dumps([[r["wavelength_nm"], r["absorption_per_m"]]
                               for r in lines]) if len(lines)>1 else str(lines[0]["absorption_per_m"]))
-        if node.kind == "optics.surfsrc":
+        if node.kind in ("optics.surfsrc", "optics.regsrc"):
             node.props.update(spectrum=json.dumps([[r["wavelength_nm"], r["weight"]]
                               for r in lines]) if len(lines)>1 else "1")
+        if node.kind == "optics.regsrc":
+            from .science import REGION_VECTORS
+            facts = inputs[node.tag]
+            for vector in REGION_VECTORS:
+                if vector+"_x" in facts:
+                    node.props[vector] = " ".join(format(facts[vector+"_"+axis]["si"], ".17g") for axis in "xyz")
+            node.props["power"] = format(facts["power"]["si"], ".17g")
+            continue
         for key, fact in inputs.get(node.tag, {}).items():
             node.props[key] = format(fact["si"], ".17g")
 
