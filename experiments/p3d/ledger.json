@@ -27286,7 +27286,7 @@
    "state": "Partially qualified",
    "ui": "Physics > Ray Optics, Study > Ray Tracing",
    "scientific": "experiments/p3d/test_optical.py",
-   "interaction": "web/qualify-optics.mjs PROJECT",
+   "interaction": "web/qualify-optics.mjs PROJECT bands",
    "implementation": [
     "studio/core/optics.py",
     "studio/core/ray_optics.py",
@@ -27295,7 +27295,7 @@
     "web/src/OpticalStudy.tsx",
     "web/src/Coating.tsx"
    ],
-   "limitation": "One homogeneous 3D medium. Normal and cone sources, exitance, discrete lines, incident, entered and escaped power, constant-index coatings and ABg scattering, diffuse and mirror finishes, absorber, absolute partition and independent fluence grid. No optical viewport yet."
+   "limitation": "One homogeneous 3D medium. Normal and cone sources, exitance, discrete lines, automatic bands with shared density or line weights and full or interval power, incident, entered and escaped power, constant-index coatings and ABg scattering, diffuse and mirror finishes, absorber, absolute partition and independent fluence grid. No optical viewport yet."
   },
   "node:optics.surfsrc": {
    "extended": {
@@ -27417,7 +27417,7 @@
    "state": "Partially qualified",
    "ui": "Physics > Ray Optics, Study > Ray Tracing",
    "scientific": "experiments/p3d/test_optical.py",
-   "interaction": "web/qualify-optics.mjs PROJECT",
+   "interaction": "web/qualify-optics.mjs PROJECT bands",
    "implementation": [
     "studio/core/optics.py",
     "studio/core/ray_optics.py",
@@ -27426,7 +27426,7 @@
     "web/src/OpticalStudy.tsx",
     "web/src/Coating.tsx"
    ],
-   "limitation": "One homogeneous 3D medium. Normal and cone sources, exitance, discrete lines, incident, entered and escaped power, constant-index coatings and ABg scattering, diffuse and mirror finishes, absorber, absolute partition and independent fluence grid. No optical viewport yet."
+   "limitation": "One homogeneous 3D medium. Normal and cone sources, exitance, discrete lines, automatic bands with shared density or line weights and full or interval power, incident, entered and escaped power, constant-index coatings and ABg scattering, diffuse and mirror finishes, absorber, absolute partition and independent fluence grid. No optical viewport yet."
   },
   "node:optics.regsrc": {
    "extended": {
@@ -27775,7 +27775,7 @@
     "web/src/OpticalStudy.tsx",
     "web/src/Coating.tsx"
    ],
-   "limitation": "One homogeneous 3D medium. Normal and cone sources, exitance, discrete lines, incident, entered and escaped power, constant-index coatings and ABg scattering, diffuse and mirror finishes, absorber, absolute partition and independent fluence grid. No optical viewport yet."
+   "limitation": "One homogeneous 3D medium. Normal and cone sources, exitance, discrete lines, automatic bands with shared density or line weights and full or interval power, incident, entered and escaped power, constant-index coatings and ABg scattering, diffuse and mirror finishes, absorber, absolute partition and independent fluence grid. No optical viewport yet."
   },
   "node:optics.detector": {
    "extended": {
@@ -27826,7 +27826,7 @@
     "web/src/OpticalStudy.tsx",
     "web/src/Coating.tsx"
    ],
-   "limitation": "One homogeneous 3D medium. Normal and cone sources, exitance, discrete lines, incident, entered and escaped power, constant-index coatings and ABg scattering, diffuse and mirror finishes, absorber, absolute partition and independent fluence grid. No optical viewport yet."
+   "limitation": "One homogeneous 3D medium. Normal and cone sources, exitance, discrete lines, automatic bands with shared density or line weights and full or interval power, incident, entered and escaped power, constant-index coatings and ABg scattering, diffuse and mirror finishes, absorber, absolute partition and independent fluence grid. No optical viewport yet."
   },
   "node:physics.optics": {
    "extended": {
@@ -27882,7 +27882,7 @@
    "state": "Partially qualified",
    "ui": "Physics > Ray Optics, Study > Ray Tracing",
    "scientific": "experiments/p3d/test_optical.py",
-   "interaction": "web/qualify-optics.mjs PROJECT",
+   "interaction": "web/qualify-optics.mjs PROJECT bands",
    "implementation": [
     "studio/core/optics.py",
     "studio/core/ray_optics.py",
@@ -27891,7 +27891,7 @@
     "web/src/OpticalStudy.tsx",
     "web/src/Coating.tsx"
    ],
-   "limitation": "One homogeneous 3D medium. Normal and cone sources, exitance, discrete lines, incident, entered and escaped power, constant-index coatings and ABg scattering, diffuse and mirror finishes, absorber, absolute partition and independent fluence grid. No optical viewport yet."
+   "limitation": "One homogeneous 3D medium. Normal and cone sources, exitance, discrete lines, automatic bands with shared density or line weights and full or interval power, incident, entered and escaped power, constant-index coatings and ABg scattering, diffuse and mirror finishes, absorber, absolute partition and independent fluence grid. No optical viewport yet."
   },
   "node:study.raytrace": {
    "extended": {
@@ -28133,7 +28133,7 @@
    "state": "Partially qualified",
    "ui": "Physics > Ray Optics, Study > Ray Tracing",
    "scientific": "experiments/p3d/test_optical.py",
-   "interaction": "web/qualify-optics.mjs PROJECT",
+   "interaction": "web/qualify-optics.mjs PROJECT bands",
    "implementation": [
     "studio/core/optics.py",
     "studio/core/ray_optics.py",
@@ -28142,7 +28142,7 @@
     "web/src/OpticalStudy.tsx",
     "web/src/Coating.tsx"
    ],
-   "limitation": "One homogeneous 3D medium. Normal and cone sources, exitance, discrete lines, incident, entered and escaped power, constant-index coatings and ABg scattering, diffuse and mirror finishes, absorber, absolute partition and independent fluence grid. No optical viewport yet."
+   "limitation": "One homogeneous 3D medium. Normal and cone sources, exitance, discrete lines, automatic bands with shared density or line weights and full or interval power, incident, entered and escaped power, constant-index coatings and ABg scattering, diffuse and mirror finishes, absorber, absolute partition and independent fluence grid. No optical viewport yet."
   },
   "node:dset.optical": {
    "extended": {
@@ -28565,7 +28565,7 @@
    "state": "Partially qualified",
    "ui": "Physics > Ray Optics, Study > Ray Tracing",
    "scientific": "experiments/p3d/test_optical.py",
-   "interaction": "web/qualify-optics.mjs PROJECT",
+   "interaction": "web/qualify-optics.mjs PROJECT bands",
    "implementation": [
     "studio/core/optics.py",
     "studio/core/ray_optics.py",
@@ -28574,7 +28574,7 @@
     "web/src/OpticalStudy.tsx",
     "web/src/Coating.tsx"
    ],
-   "limitation": "One homogeneous 3D medium. Normal and cone sources, exitance, discrete lines, incident, entered and escaped power, constant-index coatings and ABg scattering, diffuse and mirror finishes, absorber, absolute partition and independent fluence grid. No optical viewport yet."
+   "limitation": "One homogeneous 3D medium. Normal and cone sources, exitance, discrete lines, automatic bands with shared density or line weights and full or interval power, incident, entered and escaped power, constant-index coatings and ABg scattering, diffuse and mirror finishes, absorber, absolute partition and independent fluence grid. No optical viewport yet."
   },
   "feature:optics.surfsrc": {
    "extended": {
@@ -28590,7 +28590,7 @@
    "state": "Partially qualified",
    "ui": "Physics > Ray Optics, Study > Ray Tracing",
    "scientific": "experiments/p3d/test_optical.py",
-   "interaction": "web/qualify-optics.mjs PROJECT",
+   "interaction": "web/qualify-optics.mjs PROJECT bands",
    "implementation": [
     "studio/core/optics.py",
     "studio/core/ray_optics.py",
@@ -28599,7 +28599,7 @@
     "web/src/OpticalStudy.tsx",
     "web/src/Coating.tsx"
    ],
-   "limitation": "One homogeneous 3D medium. Normal and cone sources, exitance, discrete lines, incident, entered and escaped power, constant-index coatings and ABg scattering, diffuse and mirror finishes, absorber, absolute partition and independent fluence grid. No optical viewport yet."
+   "limitation": "One homogeneous 3D medium. Normal and cone sources, exitance, discrete lines, automatic bands with shared density or line weights and full or interval power, incident, entered and escaped power, constant-index coatings and ABg scattering, diffuse and mirror finishes, absorber, absolute partition and independent fluence grid. No optical viewport yet."
   },
   "feature:optics.regsrc": {
    "extended": {
@@ -28670,7 +28670,7 @@
     "web/src/OpticalStudy.tsx",
     "web/src/Coating.tsx"
    ],
-   "limitation": "One homogeneous 3D medium. Normal and cone sources, exitance, discrete lines, incident, entered and escaped power, constant-index coatings and ABg scattering, diffuse and mirror finishes, absorber, absolute partition and independent fluence grid. No optical viewport yet."
+   "limitation": "One homogeneous 3D medium. Normal and cone sources, exitance, discrete lines, automatic bands with shared density or line weights and full or interval power, incident, entered and escaped power, constant-index coatings and ABg scattering, diffuse and mirror finishes, absorber, absolute partition and independent fluence grid. No optical viewport yet."
   },
   "feature:optics.detector": {
    "extended": {
@@ -28695,7 +28695,7 @@
     "web/src/OpticalStudy.tsx",
     "web/src/Coating.tsx"
    ],
-   "limitation": "One homogeneous 3D medium. Normal and cone sources, exitance, discrete lines, incident, entered and escaped power, constant-index coatings and ABg scattering, diffuse and mirror finishes, absorber, absolute partition and independent fluence grid. No optical viewport yet."
+   "limitation": "One homogeneous 3D medium. Normal and cone sources, exitance, discrete lines, automatic bands with shared density or line weights and full or interval power, incident, entered and escaped power, constant-index coatings and ABg scattering, diffuse and mirror finishes, absorber, absolute partition and independent fluence grid. No optical viewport yet."
   },
   "file:app/core/backends/openfoam/dialect.py": {
    "extended": {

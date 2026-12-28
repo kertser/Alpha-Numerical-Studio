@@ -324,3 +324,40 @@ def test_coated_entry(tmp_path):
         a.edit("assign", kind="optics.finish", build=a.shape["build"], numbers=[1],
                node=current()["node"], variant="mirror", fields=dict(R="1"))
         assert current()["coating"] is None
+
+
+def test_automatic_bands(tmp_path):
+    with Service.blank(tmp_path/"spectrum") as service:
+        a = Author(service)
+        a.interface("optics")
+        a.insert("block", w="100[mm]", d="20[mm]", h="20[mm]")
+        a.prepare()
+        a.interface("raytrace")
+        a.assign("optics.medium", n="1", scattering="0[1/m]", g="0")
+        a.assign("optics.surfsrc", [1], power="1[W]")
+        a.assign("optics.detector", [6])
+        study = a.science()["study"]
+
+        def configure(interval):
+            a.edit("configure-optics", study=study, packets=8000, batches=8, seed=1, threads=2,
+                   mesh_size=5, grid=[10,1,1], interval=interval,
+                   lines=[dict(wavelength_nm=w, weight=w-190, absorption_per_m=10) for w in [200,320]])
+
+        interval = dict(minimum_nm=210, maximum_nm=307, width_nm=34, interpretation="density", reference="full")
+        for overrides, error in [({"width_nm":1},"optical-band-limit"),
+                                 ({"maximum_nm":330},"optical-window-coverage"),
+                                 ({"interpretation":"lines"},"empty-optical-window")]:
+            with pytest.raises(Error, match=error):
+                configure(interval | overrides)
+        edges = [210,244,278,307]
+        weights = np.diff((np.array(edges)-190)**2/2)
+        for reference, denominator in [("full",8400),("interval",weights.sum())]:
+            configure(interval | {"reference": reference})
+            report = run_job(a,"trace-rays",study=study)["result"]["optical"]
+            print(reference, report["edges_nm"], report["emitted_W"], flush=True)
+            assert report["edges_nm"] == edges
+            assert report["wavelengths_nm"] == [227,261,292.5]
+            np.testing.assert_allclose(report["emitted_W"], weights/denominator, rtol=1e-12)
+            assert report["detectors"][0]["power"] == pytest.approx(weights.sum()/denominator*np.exp(-1),rel=5e-9)
+        configure(None)
+        assert a.science()["optical"]["interval"] is None

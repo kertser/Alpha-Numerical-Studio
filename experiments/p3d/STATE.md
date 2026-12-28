@@ -178,4 +178,19 @@ python -m pytest -qs experiments/p3d/test_optical.py tests/test_ray_optics.py te
 node web/qualify-optics.mjs "$(mktemp -d)/film" film
 ```
 
-Next restore automatic spectral intervals and integrated source densities.
+### Spectral intervals
+
+[Browser run](bands.png) retained 2/3 W of a flat 400–700 nm spectrum
+over 450–650 nm. The last 40 nm band carried 0.1333333 W. Supervised
+integration of a linear spectrum over 210–307 nm gave 0.7910119 W with
+full-spectrum power and 1 W with interval power. Three bands matched
+analytical integrals to 1e−12 relative and attenuation to 5e−9. Four
+targeted checks and 50 Web tests passed. Shared source samples and up to
+16 bands within absorption data coverage. Ray tables use discrete lines.
+
+```sh
+python -m pytest -qs experiments/p3d/test_optical.py tests/test_optical_workbench_m4.py -k 'automatic or endpoint or conventions'
+node web/qualify-optics.mjs "$(mktemp -d)/bands" bands
+```
+
+Next connect the built-in dispersion catalogue to Optical Medium.

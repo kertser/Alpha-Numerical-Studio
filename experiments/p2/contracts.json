@@ -4551,7 +4551,7 @@
               "type": "number"
             }
           ],
-          "gt": 0,
+          "ge": 0,
           "le": 1000000000.0,
           "title": "Weight"
         }
@@ -4583,6 +4583,17 @@
           "minItems": 3,
           "title": "Grid",
           "type": "array"
+        },
+        "interval": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SpectralInterval"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
         },
         "lines": {
           "items": {
@@ -5962,6 +5973,75 @@
         "quantity"
       ],
       "title": "Source",
+      "type": "object"
+    },
+    "SpectralInterval": {
+      "additionalProperties": false,
+      "properties": {
+        "interpretation": {
+          "enum": [
+            "lines",
+            "density"
+          ],
+          "title": "Interpretation",
+          "type": "string"
+        },
+        "maximum_nm": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "number"
+            }
+          ],
+          "gt": 0,
+          "le": 100000,
+          "title": "Maximum Nm"
+        },
+        "minimum_nm": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "number"
+            }
+          ],
+          "gt": 0,
+          "le": 100000,
+          "title": "Minimum Nm"
+        },
+        "reference": {
+          "enum": [
+            "full",
+            "interval"
+          ],
+          "title": "Reference",
+          "type": "string"
+        },
+        "width_nm": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "number"
+            }
+          ],
+          "ge": 1e-06,
+          "le": 100000,
+          "title": "Width Nm"
+        }
+      },
+      "required": [
+        "minimum_nm",
+        "maximum_nm",
+        "width_nm",
+        "interpretation",
+        "reference"
+      ],
+      "title": "SpectralInterval",
       "type": "object"
     },
     "Stop": {

@@ -122,7 +122,15 @@ type Extra =
 const id = () => crypto.randomUUID().replaceAll('-', '')
 export function explain(e: unknown) {
   const p = e as Problem
-  if (p?.error === 'invalid-optical-scatter') return String(p.details?.reason || 'Check the ABg scattering parameters.')
+  if (p?.error === 'optical-band-limit') return 'Increase the maximum band width to use at most 16 bands.'
+  if (p?.error === 'optical-window-coverage')
+    return 'Choose an increasing interval covered by the wavelength samples.'
+  if (p?.error === 'empty-optical-window')
+    return 'Include at least one emitting wavelength in the interval.'
+  if (p?.error === 'invalid-optical-spectrum')
+    return String(p.details?.reason || 'Check the source spectrum.')
+  if (p?.error === 'invalid-optical-scatter')
+    return String(p.details?.reason || 'Check the ABg scattering parameters.')
   if (p?.error === 'invalid-ray-table')
     return 'Check the ray table. ' + (p.details?.reason || 'Each row needs seven or eight numeric columns.')
   if (p?.error === 'material-overlap')

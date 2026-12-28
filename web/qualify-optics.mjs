@@ -4,6 +4,7 @@ import { existsSync } from 'node:fs'
 import { start, localPage } from './launch.mjs'
 
 const root = process.argv[2]
+const bands = process.argv[3] === 'bands'
 const film = process.argv[3] === 'film'
 const fileSource = process.argv[3] === 'rays'
 const region = process.argv[3] === 'region'
@@ -120,19 +121,34 @@ try {
   await saved()
   await page.locator('[data-tag=std1]').first().click()
   if (!film) await button('Add spectral line').click()
+  if (bands) await panel.getByLabel('Automatic wavelength bands').check()
   for (const [key, value] of Object.entries(
-    film
-      ? { wave0: 500, y: 1, z: 1 }
-      : {
-          wave0: 450,
-          weight0: 0.6,
-          abs0: mirror || region ? 0 : 10,
-          wave1: 650,
-          weight1: 0.4,
+    bands
+      ? {
+          wave0: 400,
+          wave1: 700,
+          weight0: 1,
+          weight1: 1,
+          abs0: 0,
           abs1: 0,
+          minimum_nm: 450,
+          maximum_nm: 650,
+          width_nm: 80,
           y: 1,
           z: 1,
-        },
+        }
+      : film
+        ? { wave0: 500, y: 1, z: 1 }
+        : {
+            wave0: 450,
+            weight0: 0.6,
+            abs0: mirror || region ? 0 : 10,
+            wave1: 650,
+            weight1: 0.4,
+            abs1: 0,
+            y: 1,
+            z: 1,
+          },
   ))
     await panel.locator('input[name="' + key + '"]').fill(String(value))
   await button('Apply ray settings').click()
@@ -141,20 +157,22 @@ try {
   const report = panel.getByLabel('Optical power balance')
   await report
     .getByText(
-      film
-        ? /power entering from the ambient · 1.0000000 W/
-        : region
-          ? /escaped power · 1.0000000 W/
-          : mirror
-            ? /incident crossings · 1.0000000 W/
-            : fileSource
-              ? /escaped power · 0.62072766 W/
-              : /escaped power · 0.62072767 W/,
+      bands
+        ? /escaped power · 0.66666667 W/
+        : film
+          ? /power entering from the ambient · 1.0000000 W/
+          : region
+            ? /escaped power · 1.0000000 W/
+            : mirror
+              ? /incident crossings · 1.0000000 W/
+              : fileSource
+                ? /escaped power · 0.62072766 W/
+                : /escaped power · 0.62072767 W/,
     )
     .waitFor({ timeout: 90000 })
   await report
     .getByText(
-      film || region
+      bands || film || region
         ? /Absorbed in medium · 0.0000000 W/
         : mirror
           ? /Absorbed at surfaces · 0.25000000 W/
@@ -163,6 +181,7 @@ try {
             : /Absorbed in medium · 0.37927233 W/,
     )
     .waitFor()
+  if (bands) await report.getByText(/610–650 nm · centre 630 nm · 0.1333333 W emitted/).waitFor()
   await report.scrollIntoViewIfNeeded()
   await page.screenshot({ path: root + '.png' })
   console.log('Solved optical slab', rev)

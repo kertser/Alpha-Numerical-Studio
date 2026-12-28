@@ -503,6 +503,11 @@ export type Batches = number;
  * @maxItems 3
  */
 export type Grid = [number, number, number];
+export type Interpretation = "lines" | "density";
+export type MaximumNm = number;
+export type MinimumNm = number;
+export type Reference = "full" | "interval";
+export type WidthNm = number;
 /**
  * @minItems 1
  * @maxItems 16
@@ -1275,6 +1280,7 @@ export interface FrequencySettings {
 export interface OpticalSettings {
   batches: Batches;
   grid: Grid;
+  interval?: SpectralInterval | null;
   lines: Lines;
   mesh_size: MeshSize;
   op: Op41;
@@ -1282,6 +1288,13 @@ export interface OpticalSettings {
   seed: Seed1;
   study: Study6;
   threads: Threads;
+}
+export interface SpectralInterval {
+  interpretation: Interpretation;
+  maximum_nm: MaximumNm;
+  minimum_nm: MinimumNm;
+  reference: Reference;
+  width_nm: WidthNm;
 }
 export interface OpticalLine {
   absorption_per_m: AbsorptionPerM;

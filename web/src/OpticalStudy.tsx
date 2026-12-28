@@ -20,6 +20,7 @@ export type TraceReport = {
     standard_error: number
   }[]
   wavelengths_nm: number[]
+  edges_nm?: number[] | null
   emitted_W: number[]
   fluence_W_m2: { minimum: number; maximum: number; max_standard_error: number }
 }
@@ -37,6 +38,7 @@ export function OpticalStudy({
   dirty: (v: boolean) => void
   commit: (change: OpticalSettings) => Promise<void>
 }) {
+  const [automatic, setAutomatic] = useState(!!settings.interval)
   const [rows, setRows] = useState(settings.lines.map((line) => ({ ...line })))
   const [issue, setIssue] = useState('')
   const controls = [
@@ -69,6 +71,15 @@ export function OpticalStudy({
         void commit({
           op: 'configure-optics',
           study,
+          interval: automatic
+            ? {
+                minimum_nm: read('minimum_nm'),
+                maximum_nm: read('maximum_nm'),
+                width_nm: read('width_nm'),
+                interpretation: data.get('interpretation') === 'lines' ? 'lines' : 'density',
+                reference: data.get('reference') === 'interval' ? 'interval' : 'full',
+              }
+            : null,
           lines: [lines[0], ...lines.slice(1)],
           grid,
           packets: read('packets'),
@@ -80,13 +91,60 @@ export function OpticalStudy({
       }}
     >
       <fieldset disabled={locked}>
-        <legend>Discrete spectral lines</legend>
-        <p>
-          All surface sources share these relative power weights. Absorption applies throughout the medium.
-        </p>
+        <legend>Source spectrum</legend>
+        <label>
+          <input type="checkbox" checked={automatic} onChange={(e) => setAutomatic(e.target.checked)} />
+          Automatic wavelength bands
+        </label>
+        {automatic && (
+          <fieldset>
+            <legend>Study interval</legend>
+            <label>
+              Source samples
+              <select name="interpretation" defaultValue={settings.interval?.interpretation ?? 'density'}>
+                <option value="density">Piecewise linear density</option>
+                <option value="lines">Discrete lines</option>
+              </select>
+            </label>
+            <label>
+              Specified power applies to
+              <select name="reference" defaultValue={settings.interval?.reference ?? 'full'}>
+                <option value="full">Full spectrum</option>
+                <option value="interval">Selected interval</option>
+              </select>
+            </label>
+            {(
+              [
+                ['minimum_nm', 'Minimum wavelength'],
+                ['maximum_nm', 'Maximum wavelength'],
+                ['width_nm', 'Maximum band width'],
+              ] as const
+            ).map(([key, label]) => (
+              <label key={key}>
+                {label} (nm)
+                <input
+                  required
+                  type="number"
+                  min="0.000001"
+                  max="100000"
+                  step="any"
+                  name={key}
+                  defaultValue={settings.interval?.[key]}
+                />
+              </label>
+            ))}
+            <p>
+              Use up to 16 bands within the sample range. Absorption is interpolated at each band centre.
+              Measured ray tables require discrete wavelengths.
+            </p>
+          </fieldset>
+        )}
+        <p>Surface and region sources share the spectrum. Absorption applies throughout the medium.</p>
         {rows.map((row, i) => (
           <fieldset key={i}>
-            <legend>Line {i + 1}</legend>
+            <legend>
+              {automatic ? 'Sample' : 'Line'} {i + 1}
+            </legend>
             <label>
               Wavelength (nm)
               <input
@@ -100,12 +158,12 @@ export function OpticalStudy({
               />
             </label>
             <label>
-              Relative power
+              {automatic ? 'Relative sample weight' : 'Relative power'}
               <input
                 name={'weight' + i}
                 type="number"
                 required
-                min="1e-12"
+                min={automatic ? '0' : '1e-12'}
                 max="1e9"
                 step="any"
                 defaultValue={row.weight}
@@ -140,7 +198,7 @@ export function OpticalStudy({
               dirty(true)
             }}
           >
-            Add spectral line
+            {automatic ? 'Add sample' : 'Add spectral line'}
           </button>
         )}
         {rows.length > 1 && (
@@ -151,7 +209,7 @@ export function OpticalStudy({
               dirty(true)
             }}
           >
-            Remove last line
+            {automatic ? 'Remove last sample' : 'Remove last line'}
           </button>
         )}
         <h4>Sampling and optical mesh</h4>
@@ -195,6 +253,11 @@ export function OpticalReport({ report }: { report: TraceReport }) {
       <h4>Ray power balance</h4>
       {report.wavelengths_nm.map((w, i) => (
         <p key={i}>
+          {report.edges_nm && (
+            <>
+              {report.edges_nm[i]}–{report.edges_nm[i + 1]} nm · centre{' '}
+            </>
+          )}
           {w} nm · {report.emitted_W[i].toPrecision(7)} W emitted
         </p>
       ))}

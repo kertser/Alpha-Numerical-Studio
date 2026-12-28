@@ -292,11 +292,20 @@ class Interface(Record):
 
 class OpticalLine(Record):
     wavelength_nm: Annotated[int | float, Field(gt=0, le=100000)]
-    weight: Annotated[int | float, Field(gt=0, le=1e9)]
+    weight: Annotated[int | float, Field(ge=0, le=1e9)]
     absorption_per_m: Annotated[int | float, Field(ge=0, le=1e9)]
 
 
+class SpectralInterval(Record):
+    minimum_nm: Annotated[int | float, Field(gt=0, le=100000)]
+    maximum_nm: Annotated[int | float, Field(gt=0, le=100000)]
+    width_nm: Annotated[int | float, Field(ge=1e-6, le=100000)]
+    interpretation: Literal["lines", "density"]
+    reference: Literal["full", "interval"]
+
+
 class OpticalParameters(Record):
+    interval: SpectralInterval | None = None
     lines: Annotated[list[OpticalLine], Field(min_length=1, max_length=16)]
     packets: Annotated[int, Field(ge=100, le=1000000)]
     batches: Annotated[int, Field(ge=2, le=64)]

@@ -25,6 +25,25 @@ def configure(step, settings: OpticalParameters):
     require(wavelengths == sorted(set(wavelengths)), "increasing-wavelengths-required")
     require(math.prod(settings.grid) <= 65536 and settings.packets >= settings.batches
             and settings.packets % settings.batches == 0, "invalid-optical-budget")
+    interval = settings.interval
+    if interval:
+        from studio.core.optical_spectrum import automatic_edges, window_weights
+        lo, hi, width = interval.minimum_nm, interval.maximum_nm, interval.width_nm
+        require(wavelengths[0] <= lo < hi <= wavelengths[-1], "optical-window-coverage")
+        require((hi-lo)/width <= 16, "optical-band-limit")
+        edges = automatic_edges(lo, hi, width)
+        centres = edges[:-1] + np.diff(edges)/2
+        require(len(centres) <= 16 and np.all(np.diff(centres) > 0), "optical-band-limit")
+        try:
+            weights, _, _ = window_weights([[r.wavelength_nm, r.weight] for r in settings.lines],
+                                            interval.interpretation, centres, edges)
+        except ValueError as exc:
+            raise Error("invalid-optical-spectrum", reason=str(exc)) from exc
+        require(weights.sum() > 0, "empty-optical-window")
+        step.props.update(spectral_mode="range", range_min_nm=str(lo), range_max_nm=str(hi), band_max_nm=str(width))
+    else:
+        require(all(r.weight > 0 for r in settings.lines), "empty-optical-line")
+        step.props["spectral_mode"] = "legacy"
     step.meta["optical"] = settings.model_dump(exclude={"study", "op"})
     step.props.update(wavelengths=" ".join(map(str, wavelengths)), packets=settings.packets,
                       batches=settings.batches, seed=settings.seed, threads=settings.threads,
@@ -94,6 +113,8 @@ def issues(comp, study, scope):
     if study and files:
         from studio.core.optics import nearest_ray_bands
         settings = ray_optics.raytrace_step(study).meta["optical"]
+        if settings.get("interval"):
+            yield "Use discrete wavelengths for measured rays. Automatic bands require surface or region sources."
         bands = [r["wavelength_nm"] for r in settings["lines"]]
         if len(bands) > 1 and any(n.meta["wavelengths"] is None for n in files):
             yield "Use one spectral line or supply a wavelength for every ray."
@@ -117,6 +138,7 @@ def issues(comp, study, scope):
 def bind(model, inputs, work):
     step = ray_optics.raytrace_step(model.studies()[0])
     lines = step.meta["optical"]["lines"]
+    interval = step.meta["optical"].get("interval")
     ph = model.component.child("physics.optics")
     for node in ph.children:
         if node.kind == "optics.raysrc":
@@ -131,6 +153,8 @@ def bind(model, inputs, work):
             node.props.update(src="user", absorption=json.dumps([[r["wavelength_nm"], r["absorption_per_m"]]
                               for r in lines]) if len(lines)>1 else str(lines[0]["absorption_per_m"]))
         if node.kind in ("optics.surfsrc", "optics.regsrc"):
+            if interval:
+                node.props.update(spectrum_mode=interval["interpretation"], power_reference=interval["reference"])
             node.props.update(spectrum=json.dumps([[r["wavelength_nm"], r["weight"]]
                               for r in lines]) if len(lines)>1 else "1")
         if node.kind == "optics.regsrc":
@@ -167,6 +191,7 @@ def measure(model, intent, work, folder):
     blob = archive.read_bytes()
     mesh = result.mesh
     optical = dict(balance=balance, detectors=detectors, wavelengths_nm=list(map(float, result.wavelengths_nm)),
+                   edges_nm=result.metadata["case"]["metadata"].get("spectral_edges_nm"),
                    emitted_W=result.balances[:, :, 0].mean(axis=0).tolist(),
                    fluence_W_m2=dict(minimum=float(mean.min()), maximum=float(mean.max()),
                                      max_standard_error=float(error.max())),
