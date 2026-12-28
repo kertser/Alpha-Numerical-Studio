@@ -1,0 +1,108 @@
+"""Stationary feature combinations on a prismatic bar with analytical solutions."""
+import pytest
+
+from experiments.p3b2.test_science import Author, run_job
+from studio.engineering.contracts import Error
+from studio.engineering.service import Service
+
+
+def setup(a, physics):
+    a.interface(physics)
+    a.insert("block", w="40[mm]", d="10[mm]", h="10[mm]")
+    a.prepare()
+    a.interface("stationary")
+    a.size("3[mm]")
+    if physics == "solid":
+        a.assign("material", [1], E="100[GPa]", nu="0", rho="7800")
+        a.assign("solid.fixed", [1])
+    else:
+        a.assign("material", [1], k="10[W/(m*K)]", rho="7800", Cp="500")
+        a.assign("ht.temperature", [1], T0="300[K]")
+
+
+def solve(a, mesh):
+    view = a.science()
+    assert not view["diagnostics"], view["diagnostics"]
+    result = run_job(a, "compute", study=view["study"], mesh=mesh)["result"]
+    assert result["convergence"] == "converged"
+    return result
+
+
+def test_bar_controls(tmp_path):
+    folder = tmp_path/"bar"
+    with Service.blank(folder) as service:
+        a = Author(service)
+        setup(a, "solid")
+        mesh = run_job(a, "generate-mesh", component=a.science()["component"])["run"]
+        with pytest.raises(Error, match="dimension"):
+            a.edit("assign", build=a.shape["build"], kind="solid.bload", numbers=[6],
+                   variant="pressure", fields={"p": "1[N]"})
+        with pytest.raises(Error, match="unsupported-variant"):
+            a.edit("assign", build=a.shape["build"], kind="solid.fixed", numbers=[2], variant="pressure")
+        load = None
+        for variant, fields, sign in (("total", dict(Ftx="100[N]", Fty="0", Ftz="0"), 1),
+                                      ("pressure", dict(p="1[MPa]"), -1)):
+            load = a.edit("assign", build=a.shape["build"], kind="solid.bload", node=load, numbers=[6],
+                          variant=variant, fields=fields)
+            result = solve(a, mesh)
+            extreme = "maximum" if sign > 0 else "minimum"
+            stats = result["statistics"]
+            print(variant, stats["displacement"]["x"][extreme], stats["stress"]["xx"][extreme], flush=True)
+            assert stats["displacement"]["x"][extreme] == pytest.approx(sign*4e-7, rel=1e-5)
+            assert stats["stress"]["xx"][extreme] == pytest.approx(sign*1e6, rel=1e-4)
+        a.edit("remove-input", node=load)
+        a.edit("assign", build=a.shape["build"], kind="solid.disp", variant="x",
+               numbers=[6], fields={"ux":"0.4[um]"})
+        a.assign("solid.roller", [2])
+        a.assign("solid.symmetry", [3])
+        result = solve(a, mesh)
+        assert result["statistics"]["stress"]["xx"]["minimum"] == pytest.approx(1e6, rel=1e-4)
+    with Service(folder) as service:
+        rows = Author(service).science()["rows"]
+        assert next(r for r in rows if r["kind"] == "solid.disp")["variant"] == "x"
+
+
+def test_source_and_flux(tmp_path):
+    with Service.blank(tmp_path/"conduction") as service:
+        a = Author(service)
+        setup(a, "ht")
+        a.assign("ht.source", [1], Q0="30000[W/m^3]")
+        a.assign("ht.symmetry", [2])
+        a.edit("assign", kind="ht.heatflux", variant="general", build=a.shape["build"],
+               numbers=[6], fields={"q0":"500[W/m^2]"})
+        mesh = run_job(a, "generate-mesh", component=a.science()["component"])["run"]
+        result = solve(a, mesh)
+        # T(0) + qL/(2k) + QL²/(3k), with positive inward flux at L.
+        print("mean", result["values"]["volume_mean"], flush=True)
+        assert result["values"]["volume_mean"] == pytest.approx(302.6, abs=1e-5)
+
+
+def test_body_forces(tmp_path):
+    with Service.blank(tmp_path/"body") as service:
+        a = Author(service)
+        setup(a, "solid")
+        mesh = run_job(a, "generate-mesh", component=a.science()["component"])["run"]
+        for kind, values in (("solid.gravity", dict(gx="10[m/s^2]", gy="0", gz="0")),
+                             ("solid.bodyload", dict(Fx="78000[N/m^3]", Fy="0", Fz="0"))):
+            node = a.assign(kind, [1], **values)
+            result = solve(a, mesh)
+            maximum = result["statistics"]["displacement"]["x"]["maximum"]
+            print(kind, maximum, flush=True)
+            expected = 78000*.04**2/(2*1e11)
+            assert maximum == pytest.approx(expected, rel=1e-5, abs=1e-16)
+            a.edit("remove-input", node=node)
+
+
+def test_quadratic_mean():
+    import numpy as np
+    from studio.core.results import Topology
+    topology = Topology.__new__(Topology)
+    topology.sdim = 3
+    topology.bulk = {1: [(11, np.arange(10).reshape(1, 10))]}
+    topology.nodes = np.array([[0,0,0], [1,0,0], [0,1,0], [0,0,1], [.5,0,0], [.5,.5,0],
+                               [0,.5,0], [0,0,.5], [0,.5,.5], [.5,0,.5]])
+    x, y, _ = topology.nodes.T
+    assert topology.affine_tet10_mean(x*x) == pytest.approx(.1)
+    assert topology.affine_tet10_mean(x*y) == pytest.approx(.05)
+    topology.nodes[4, 1] = .01
+    assert topology.affine_tet10_mean(x*y) is None

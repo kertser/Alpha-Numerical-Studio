@@ -94,7 +94,17 @@
             "spf.inlet",
             "spf.outlet",
             "solid.fixed",
-            "solid.bload"
+            "solid.bload",
+            "solid.roller",
+            "solid.symmetry",
+            "solid.spring",
+            "solid.disp",
+            "solid.bodyload",
+            "solid.gravity",
+            "solid.rotframe",
+            "ht.source",
+            "ht.radiation",
+            "ht.symmetry"
           ],
           "title": "Kind",
           "type": "string"
@@ -189,6 +199,32 @@
           ],
           "default": null,
           "title": "Target Level"
+        },
+        "variant": {
+          "anyOf": [
+            {
+              "enum": [
+                "force",
+                "total",
+                "pressure",
+                "convective",
+                "general",
+                "x",
+                "y",
+                "z",
+                "xy",
+                "yz",
+                "xz",
+                "xyz"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Variant"
         }
       },
       "required": [

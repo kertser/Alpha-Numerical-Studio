@@ -71,6 +71,23 @@ try {
   await button('Select effective faces').click()
   await page.getByText('Selection · 4', { exact: true }).first().waitFor()
   if (process.env.P3D_DEFAULT) await page.screenshot({ path: process.env.P3D_DEFAULT })
+  for (const [variant, key, value] of [
+    ['total', 'Ftx', '100[N]'],
+    ['pressure', 'p', '1[MPa]'],
+  ]) {
+    await page.locator('[data-tag=bndl1]').click()
+    await panel.getByLabel('Feature formulation').selectOption(variant)
+    await panel.getByLabel('Value ' + key, { exact: true }).fill(value)
+    await button('Apply input').click()
+    await saved()
+    await page.locator('[data-tag=fix1]').click()
+    await page.locator('[data-tag=bndl1]').click()
+    await panel.getByLabel('Value ' + key, { exact: true }).waitFor()
+    if ((await panel.getByLabel('Feature formulation').inputValue()) !== variant)
+      throw Error('Load variant lost')
+    if ((await panel.getByLabel('Native targets').inputValue()) !== '6') throw Error('Face changed')
+  }
+  if (process.env.P3D_LOAD) await page.screenshot({ path: process.env.P3D_LOAD })
   await menu('Study', 'add-stationary')
   await saved()
   await page.locator('[data-tag=std1]').first().click()

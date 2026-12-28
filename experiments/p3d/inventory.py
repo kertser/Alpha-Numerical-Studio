@@ -93,6 +93,23 @@ def inventory(main, extended, baseline):
         implementation=["studio/engineering/science.py", "studio/engineering/modeling.py", "web/src/Science.tsx"],
         interaction="web/qualify-reassign.mjs", scientific="experiments/p3d/reassign.py",
         limitation="Single 3D component, explicit and saved named sets. Changed connected solids require review.")
+    for name, title, control in [
+        ("solid.bload", "Boundary Load", "bar_controls"),
+        ("solid.disp", "Prescribed Displacement", "bar_controls"),
+        ("solid.roller", "Roller", "bar_controls"),
+        ("solid.symmetry", "Symmetry", "bar_controls"),
+        ("solid.gravity", "Gravity", "body_forces"),
+        ("solid.bodyload", "Body Load", "body_forces"),
+        ("ht.source", "Heat Source", "source_and_flux"),
+        ("ht.symmetry", "Symmetry", "source_and_flux"),
+        ("ht.heatflux", "Heat Flux", "source_and_flux"),
+    ]:
+        ledger["rows"]["node:"+name].update(
+            state="Partially qualified", ui="Physics > "+title,
+            implementation=["studio/core/physics.py", "studio/engineering/science.py", "web/src/Science.tsx"],
+            scientific="experiments/p3d/test_features.py::test_"+control,
+            interaction="web/qualify-authoring.mjs" if name == "solid.bload" else None,
+            limitation="Stationary 3D bar only. See STATE.md for combinations and GUI coverage.")
     return ledger
 
 

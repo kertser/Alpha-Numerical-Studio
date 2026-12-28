@@ -315,7 +315,12 @@ class Assignment(Record):
     op: Literal["assign"]
     kind: Literal["material", "ht.temperature", "ht.heatflux", "ec.pot", "ec.ground",
                   "ht.init", "ec.init", "mesh.size", "local.size",
-                  "spf.inlet", "spf.outlet", "solid.fixed", "solid.bload"]
+                  "spf.inlet", "spf.outlet", "solid.fixed", "solid.bload",
+                  "solid.roller", "solid.symmetry", "solid.spring", "solid.disp",
+                  "solid.bodyload", "solid.gravity", "solid.rotframe", "ht.source",
+                  "ht.radiation", "ht.symmetry"]
+    variant: Literal["force", "total", "pressure", "convective", "general",
+                     "x", "y", "z", "xy", "yz", "xz", "xyz"] | None = None
     node: Id | None = None
     build: Hash
     numbers: Annotated[list[Annotated[int, Field(gt=0)]], Field(max_length=512)] = []

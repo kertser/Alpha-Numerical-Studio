@@ -14,7 +14,7 @@ source and test file leads, examples and P1 register IDs. Historical backend
 qualification and limits are retained under historical by branch. A node has
 no individual qualification inferred from its parent. The baseline column
 locates reusable core code. No UI or solver parity inferred from matching keys.
-Eight node keys and registers L5, L9 and S3 have partial evidence. All remaining keys are pending. File leads still need function-level review, including
+See ledger.json for current partial evidence and pending IDs. File leads still need function-level review, including
 unregistered workflows, UI actions, example factories and historical checkpoints.
 The extended tree adds 17 nodes absent in P3C, including internal electrodes,
 electrochemical heating, geometric selections and function types.
@@ -177,5 +177,26 @@ node web/qualify-reassign.mjs "$out/beam" "$out"
 python -m experiments.p3d.reassign solve "$out/beam"
 ```
 
-Next extend stationary structural and heat features using the core feature
-descriptors. Continue P3D.1 verification in parallel with P3D.2.
+### P3D.2 stationary feature controls
+
+Shared descriptors use the core physics properties. Boundary Load now
+offers traction, total force and pressure. Prescribed Displacement selects
+components. Heat Flux offers general inward and convective flux. The browser
+authored the bar and switched between all three load types, saved edits
+and checked the target and formulation through r10 (pressure.png).
+
+Native Elmer controls in test_features.py on a 40 mm bar with 100 mm² ends
+gave +4e-7 m and +1 MPa under 100 N, and -4e-7 m and -1 MPa under 1 MPa
+pressure. Prescribed x displacement with roller and symmetry returned 1 MPa.
+Gravity and equivalent body force both returned 6.240000000000788e-10 m.
+With a volumetric source and inward flux the analytical mean is 302.6 K.
+VTK subdivision returned 302.5994764284714 K. Exact affine P2 integration
+returned 302.60000000000554 K. Curved elements use the previous VTK path.
+The original native heat regression passed. No tolerances changed.
+
+Run `python -m pytest -qs experiments/p3d/test_features.py` and
+`P3D_LOAD="$out/pressure.png" node web/qualify-authoring.mjs "$out/load"`.
+Only the load variants have rendered coverage in this batch. Spring, rotating
+frame and radiation have editor paths but no native verification yet. Shared
+features remain limited to 3D stationary models. Next integrate scalar
+electrical studies including electrostatics and standalone currents.

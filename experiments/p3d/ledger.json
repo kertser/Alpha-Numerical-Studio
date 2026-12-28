@@ -13810,10 +13810,16 @@
      ]
     ]
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "Physics > Heat Source",
+   "scientific": "experiments/p3d/test_features.py::test_source_and_flux",
+   "interaction": null,
+   "implementation": [
+    "studio/core/physics.py",
+    "studio/engineering/science.py",
+    "web/src/Science.tsx"
+   ],
+   "limitation": "Stationary 3D bar only. See STATE.md for combinations and GUI coverage."
   },
   "node:ht.insulation": {
    "main": {
@@ -13939,10 +13945,16 @@
      ]
     ]
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "Physics > Heat Flux",
+   "scientific": "experiments/p3d/test_features.py::test_source_and_flux",
+   "interaction": null,
+   "implementation": [
+    "studio/core/physics.py",
+    "studio/engineering/science.py",
+    "web/src/Science.tsx"
+   ],
+   "limitation": "Stationary 3D bar only. See STATE.md for combinations and GUI coverage."
   },
   "node:ht.radiation": {
    "main": {
@@ -14008,10 +14020,16 @@
     "selection": "boundary",
     "properties": []
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "Physics > Symmetry",
+   "scientific": "experiments/p3d/test_features.py::test_source_and_flux",
+   "interaction": null,
+   "implementation": [
+    "studio/core/physics.py",
+    "studio/engineering/science.py",
+    "web/src/Science.tsx"
+   ],
+   "limitation": "Stationary 3D bar only. See STATE.md for combinations and GUI coverage."
   },
   "node:physics.ht": {
    "main": {
@@ -14422,10 +14440,16 @@
      ]
     ]
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "Physics > Prescribed Displacement",
+   "scientific": "experiments/p3d/test_features.py::test_bar_controls",
+   "interaction": null,
+   "implementation": [
+    "studio/core/physics.py",
+    "studio/engineering/science.py",
+    "web/src/Science.tsx"
+   ],
+   "limitation": "Stationary 3D bar only. See STATE.md for combinations and GUI coverage."
   },
   "node:solid.roller": {
    "main": {
@@ -14443,10 +14467,16 @@
     "selection": "boundary",
     "properties": []
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "Physics > Roller",
+   "scientific": "experiments/p3d/test_features.py::test_bar_controls",
+   "interaction": null,
+   "implementation": [
+    "studio/core/physics.py",
+    "studio/engineering/science.py",
+    "web/src/Science.tsx"
+   ],
+   "limitation": "Stationary 3D bar only. See STATE.md for combinations and GUI coverage."
   },
   "node:solid.symmetry": {
    "main": {
@@ -14464,10 +14494,16 @@
     "selection": "boundary",
     "properties": []
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "Physics > Symmetry",
+   "scientific": "experiments/p3d/test_features.py::test_bar_controls",
+   "interaction": null,
+   "implementation": [
+    "studio/core/physics.py",
+    "studio/engineering/science.py",
+    "web/src/Science.tsx"
+   ],
+   "limitation": "Stationary 3D bar only. See STATE.md for combinations and GUI coverage."
   },
   "node:solid.bload": {
    "main": {
@@ -14586,14 +14622,14 @@
    },
    "state": "Partially qualified",
    "ui": "Physics > Boundary Load",
-   "scientific": "experiments/p3c/test_routes.py::test_stationary[solid]",
+   "scientific": "experiments/p3d/test_features.py::test_bar_controls",
    "interaction": "web/qualify-authoring.mjs",
    "implementation": [
+    "studio/core/physics.py",
     "studio/engineering/science.py",
-    "web/src/Science.tsx",
-    "web/src/CadStudio.tsx"
+    "web/src/Science.tsx"
    ],
-   "limitation": "Stationary single-domain 3D bar only. Separate GUI and solver controls. See experiments/p3d/STATE.md."
+   "limitation": "Stationary 3D bar only. See STATE.md for combinations and GUI coverage."
   },
   "node:solid.spring": {
    "main": {
@@ -14686,10 +14722,16 @@
      ]
     ]
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "Physics > Body Load",
+   "scientific": "experiments/p3d/test_features.py::test_body_forces",
+   "interaction": null,
+   "implementation": [
+    "studio/core/physics.py",
+    "studio/engineering/science.py",
+    "web/src/Science.tsx"
+   ],
+   "limitation": "Stationary 3D bar only. See STATE.md for combinations and GUI coverage."
   },
   "node:solid.gravity": {
    "main": {
@@ -14770,10 +14812,16 @@
      ]
     ]
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "Physics > Gravity",
+   "scientific": "experiments/p3d/test_features.py::test_body_forces",
+   "interaction": null,
+   "implementation": [
+    "studio/core/physics.py",
+    "studio/engineering/science.py",
+    "web/src/Science.tsx"
+   ],
+   "limitation": "Stationary 3D bar only. See STATE.md for combinations and GUI coverage."
   },
   "node:solid.rotframe": {
    "main": {

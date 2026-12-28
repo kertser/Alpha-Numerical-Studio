@@ -24,8 +24,9 @@ ROUTES = {
                  ("spf.inlet", "spf.outlet"), ("velocity", "pressure"),
                  "experiments/p3c/test_routes.py", "One domain, normal inlet, pressure outlet, no-slip elsewhere"),
     "solid": Route("Isotropic small-strain elasticity", ("E", "nu", "rho"),
-                   ("solid.fixed", "solid.bload"), ("displacement", "stress"),
-                   "experiments/p3c/test_routes.py", "One domain, clamped face and Cartesian traction"),
+                   ("solid.fixed", "solid.bload", "solid.disp", "solid.roller", "solid.symmetry", "solid.spring"),
+                   ("displacement", "stress"),
+                   "experiments/p3c/test_routes.py", "One domain, full face restraint, static surface and volume loads"),
 }
 
 

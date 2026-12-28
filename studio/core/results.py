@@ -256,6 +256,34 @@ class Topology:
         g.cell_data[idname] = np.concatenate(ids)
         return g
 
+    def affine_tet10_mean(self, values):
+        """Exact mean of a scalar P2 interpolant on a straight-sided tetrahedral mesh.
+
+        Return None for other geometry. In barycentric coordinates the mean of
+        L_i (2 L_i - 1) is -1/20 and the mean of 4 L_i L_j is 1/5.
+        """
+        values = np.asarray(values)
+        if values.shape != (len(self.nodes),) or self.sdim != 3:
+            return None
+        total = volume = 0.
+        for blocks in self.bulk.values():
+            for kind, conn in blocks:
+                if kind != 11:
+                    return None
+                for start in range(0, len(conn), 8192):
+                    cells = conn[start:start+8192, PERM_GMSH_TO_VTK[11]]
+                    p = self.nodes[cells]
+                    for i, (a, b) in enumerate(((0, 1), (1, 2), (2, 0), (0, 3), (1, 3), (2, 3)), 4):
+                        edge = p[:, b] - p[:, a]
+                        error = (p[:, i] - p[:, a]) - .5 * edge
+                        if np.any(np.linalg.norm(error, axis=1) > 1e-10*np.linalg.norm(edge, axis=1)):
+                            return None
+                    six_v = np.abs(np.linalg.det(p[:, 1:4] - p[:, :1]))
+                    u = values[cells]
+                    total += np.dot(six_v, .2*u[:, 4:].sum(axis=1) - .05*u[:, :4].sum(axis=1))
+                    volume += six_v.sum()
+        return float(total/volume) if volume else None
+
     def bulk_grid(self):
         g = self._grid(self.bulk, "dom")
         if self.quality and g.n_cells:

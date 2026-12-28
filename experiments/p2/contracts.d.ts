@@ -236,7 +236,17 @@ export type Kind2 =
   | "spf.inlet"
   | "spf.outlet"
   | "solid.fixed"
-  | "solid.bload";
+  | "solid.bload"
+  | "solid.roller"
+  | "solid.symmetry"
+  | "solid.spring"
+  | "solid.disp"
+  | "solid.bodyload"
+  | "solid.gravity"
+  | "solid.rotframe"
+  | "ht.source"
+  | "ht.radiation"
+  | "ht.symmetry";
 export type Library = string | null;
 export type Named = string | null;
 export type Node9 = string | null;
@@ -247,6 +257,8 @@ export type Numbers1 = number[];
 export type Op29 = "assign";
 export type RepairNamed = string | null;
 export type TargetLevel = ("domain" | "boundary" | "edge" | "point") | null;
+export type Variant =
+  ("force" | "total" | "pressure" | "convective" | "general" | "x" | "y" | "z" | "xy" | "yz" | "xz" | "xyz") | null;
 export type Node10 = string;
 export type Op30 = "remove-input";
 export type Argument = string;
@@ -884,6 +896,7 @@ export interface Assignment {
   op: Op29;
   repair_named?: RepairNamed;
   target_level?: TargetLevel;
+  variant?: Variant;
 }
 /**
  * Descriptive user-supplied attribution. Never used to look up or trust values.

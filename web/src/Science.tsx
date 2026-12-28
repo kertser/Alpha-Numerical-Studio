@@ -31,6 +31,8 @@ const targetLabels: Record<Target, string> = {
 }
 type Spec = {
   kind: Assignment['kind']
+  variant?: Assignment['variant']
+  variants?: { key: NonNullable<Assignment['variant']>; label: string; fields: Spec['fields'] }[]
   group?: string | null
   title: string
   level?: Target
@@ -44,6 +46,7 @@ type Spec = {
   }[]
 }
 type Input = {
+  variant?: Assignment['variant']
   node: string
   label: string
   kind: string
@@ -312,6 +315,8 @@ export function Science({
     fail(explain(e))
   }
   function start(spec: Spec, row?: Input) {
+    const variant = spec.variants?.find((v) => v.key === row?.variant)
+    if (variant) spec = { ...spec, variant: variant.key, fields: variant.fields }
     if (spec.kind === 'local.size')
       spec = {
         ...spec,
@@ -453,6 +458,7 @@ export function Science({
         void commit({
           op: 'assign',
           kind: spec.kind,
+          variant: spec.variant,
           ...(spec.kind === 'local.size' ? { target_level: spec.level } : {}),
           ...((spec.kind === 'mesh.size' && algorithm !== '1') ||
           (spec.kind === 'mesh.size' && info.algorithm !== '1')
@@ -710,6 +716,40 @@ export function Science({
                     ×
                   </button>
                 </div>
+                {spec?.variants && (
+                  <label className="cadField">
+                    {spec.kind === 'solid.disp' ? 'Constrained components' : 'Formulation'}
+                    <select
+                      aria-label="Feature formulation"
+                      value={spec.variant || ''}
+                      onChange={(e) => {
+                        const choice = spec.variants!.find((v) => v.key === e.target.value)!
+                        edit({ ...form!, spec: { ...spec, variant: choice.key, fields: choice.fields } })
+                        type(
+                          Object.fromEntries(
+                            choice.fields.map((p) => [
+                              p.key,
+                              inputs[p.key] ??
+                                (row?.variant === choice.key ? row.fields[p.key] : undefined) ??
+                                p.initial,
+                            ]),
+                          ),
+                        )
+                        written.current = {}
+                        units({})
+                        renderValues({})
+                        fail('')
+                        dirty(true)
+                      }}
+                    >
+                      {spec.variants.map((v) => (
+                        <option key={v.key} value={v.key}>
+                          {v.label}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                )}
                 {spec?.kind.endsWith('.init') && <p>All domains · stationary initial guess</p>}
                 {spec && (
                   <>

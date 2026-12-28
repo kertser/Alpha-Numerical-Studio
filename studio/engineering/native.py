@@ -121,8 +121,12 @@ def measure(folder, model, mesh, intent, work):
         sol, values = evidence.temperature(folder, model, mesh, physics)
         meta = sol.meta
         names = ["temperature", "potential"] if "ec" in physics else ["temperature"]
+        mean = sol.topo.affine_tet10_mean(values)
+        extra["volume_method"] = "affine P2 tetrahedra" if mean is not None else "VTK integration"
+        if mean is None:
+            mean = float(sol.integrate("T", 0, "domain", None, average=True))
         data = dict(minimum=float(values.min()), maximum=float(values.max()), nodal_mean=float(values.mean()),
-                    volume_mean=float(sol.integrate("T", 0, "domain", None, average=True)))
+                    volume_mean=mean)
         require(np.isfinite(list(data.values())).all(), "invalid-values")
     arrays = {name: fields.field_record(sol, name, intent["component"], with_array=True) for name in names}
     descriptors = [record for record, _ in arrays.values()]

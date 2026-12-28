@@ -20,8 +20,29 @@ PROPS = {"spf.inlet": ("U0",), "spf.outlet": ("p0",), "solid.fixed": (), "solid.
          "material": MATERIAL + SUPPLEMENTARY, "ht.temperature": ("T0",), "ht.heatflux": ("h", "Text"),
          "ec.pot": ("V0",), "ec.ground": (), "ht.init": ("T0",), "ec.init": ("V0",),
          "mesh.size": ("hmax", "hmin", "hcurve", "hgrad"), "local.size": ("hmax",)}
+DOMAIN = ("solid.bodyload", "solid.gravity", "solid.rotframe", "ht.source")
+PROPS.update({"solid.roller": (), "solid.symmetry": (), "solid.spring": ("k",),
+              "solid.disp": ("ux",), "solid.bodyload": ("Fx", "Fy", "Fz"),
+              "solid.gravity": ("gx", "gy", "gz"), "solid.rotframe": ("omega", "x0", "y0"),
+              "ht.source": ("Q0",), "ht.radiation": ("eps", "Tamb"), "ht.symmetry": ()})
+# First entries preserve the original assignment command defaults.
+VARIANTS = {
+    "solid.bload": {"force": PROPS["solid.bload"], "total": ("Ftx", "Fty", "Ftz"), "pressure": ("p",)},
+    "ht.heatflux": {"convective": PROPS["ht.heatflux"], "general": ("q0",)},
+    "solid.disp": {axes: tuple("u"+axis for axis in axes) for axes in ("x","y","z","xy","xz","yz","xyz")},
+}
+
+
+def variant_of(node):
+    if node.kind == "solid.disp":
+        return "".join(axis for axis in "xyz" if node.get("on"+axis))
+    if node.kind in VARIANTS:
+        return node.get("type")
+
+
 INITIAL = ("ht.init", "ec.init")
-BOUNDARY = ("spf.inlet", "spf.outlet", "solid.fixed", "solid.bload", "ht.temperature", "ht.heatflux", "ec.pot", "ec.ground")
+BOUNDARY = ("solid.roller", "solid.symmetry", "solid.spring", "solid.disp", "ht.radiation", "ht.symmetry",
+            "spf.inlet", "spf.outlet", "solid.fixed", "solid.bload", "ht.temperature", "ht.heatflux", "ec.pot", "ec.ground")
 # Reviewed constant solid snapshots. A material with three numeric properties can
 # also be a fluid or have zero conductivity. Do not infer eligibility from syntax.
 SOLIDS = ("Copper", "Aluminum", "Structural steel", "Stainless steel 304", "Titanium beta-21S",
@@ -86,17 +107,22 @@ def catalogue(presets=None):
                    assignable=name in presets)
 
 
-def descriptor(kind):
-    level = "boundary" if kind in BOUNDARY else "domain" if kind in ("material", "local.size") else None
+def descriptor(kind, variant=None):
+    level = "boundary" if kind in BOUNDARY else "domain" if kind in ("material", "local.size", *DOMAIN) else None
     nt = node_type("mesh.size" if kind == "local.size" else kind)
     fields = []
-    for k in PROPS[kind]:
+    options = VARIANTS.get(kind, {})
+    require(variant is None or variant in options, "unsupported-variant")
+    selected = variant or next(iter(options), None)
+    for k in options.get(selected, PROPS[kind]):
         if kind == "material":
             label, _, unit = materials.MATPROPS[k][:3]
             default = ""
         else:
             prop = nt.prop(k)
             label, unit, default = prop.label, prop.unit, prop.default
+            if default == "-g_const":
+                default = "-9.80665[m/s^2]"
             if unit == "LEN":
                 unit = "m"
             if kind.endswith("size"):
@@ -105,13 +131,20 @@ def descriptor(kind):
                 default += f"[{unit}]"
         fields.append(dict(key=k, label=label, unit=unit, initial=default, units=DISPLAY.get(unit, []),
                            dimension=units.fmt_dim(units.unit_dims(unit))))
-    title = {"ht.heatflux": "Convective heat flux", "mesh.size": "Free tetrahedra · quadratic",
+    title = {"mesh.size": "Free tetrahedra · quadratic",
              "local.size": "Local size", "ec.init": "Initial potential", "ht.init": "Initial temperature"}
     group = None
-    if kind in BOUNDARY or kind in INITIAL:
+    if kind in (*BOUNDARY, *INITIAL, *DOMAIN):
         interface = physics.PHYSICS[kind.split(".")[0]].name
-        group = interface + (" · boundary conditions" if kind in BOUNDARY else " · initial values")
-    return dict(kind=kind, title=title.get(kind, nt.title), level=level, fields=fields, group=group)
+        group = interface + (" · boundary conditions" if kind in BOUNDARY else
+                             " · domain sources" if kind in DOMAIN else " · initial values")
+    result = dict(kind=kind, title=title.get(kind, nt.title), level=level, fields=fields, group=group)
+    if options and variant is None:
+        labels = ({key: "Prescribe "+", ".join(key) for key in options}
+                  if kind == "solid.disp" else dict(nt.prop("type").choices))
+        result.update(variant=selected, variants=[
+            dict(key=key, label=labels[key], fields=descriptor(kind, key)["fields"]) for key in options])
+    return result
 
 
 def supported(model):
@@ -291,7 +324,7 @@ def material_snapshot(node):
 
 def assign(state, model, scope, change, node):
     kind, fields = change.kind, change.fields
-    spec = descriptor(kind)
+    spec = descriptor(kind, change.variant)
     require(kind == "local.size" or change.target_level is None, "unsupported-level")
     require(kind == "mesh.size" or change.algorithm is None, "unsupported-algorithm")
     if kind == "local.size":
@@ -304,7 +337,8 @@ def assign(state, model, scope, change, node):
     if change.custom is not None:
         require(kind == "material" and change.library is None
                 and change.custom.name.strip() and change.custom.citation.strip(), "invalid-material-origin")
-    require(set(fields) <= set(PROPS[kind]) and (kind == "material" or set(fields) == set(PROPS[kind])),
+    keys = {p["key"] for p in spec["fields"]}
+    require(set(fields) <= keys and (kind == "material" or set(fields) == keys),
             "unsupported-field")
     fields = {p["key"]: declared(fields[p["key"]], p["unit"]) for p in spec["fields"] if p["key"] in fields}
     comp = model.component
@@ -347,8 +381,12 @@ def assign(state, model, scope, change, node):
         else:
             node = node or builder.add_feature(model, ph, kind)
         node.props.update(fields)
-        if kind == "ht.heatflux":
-            node.props["type"] = "convective"
+        if kind in VARIANTS:
+            choice = change.variant or next(iter(VARIANTS[kind]))
+            if kind == "solid.disp":
+                node.props.update({"on"+axis: axis in choice for axis in "xyz"})
+            else:
+                node.props["type"] = choice
     if change.repair_named is not None:
         name = change.repair_named
         group = state["selections"].get(name)
@@ -422,7 +460,7 @@ def apply(state, model, change, lookup):
     if change.op == "define":
         return definitions.define(model, node, change)
     if change.op == "remove-input":
-        require(node.kind in (*BOUNDARY, "material", *definitions.KINDS, "mp.jh")
+        require(node.kind in (*BOUNDARY, *DOMAIN, "material", *definitions.KINDS, "mp.jh")
                 or kind_of(node) == "local.size", "protected-node")
         parent = node.parent
         parent.remove(node)
@@ -436,7 +474,8 @@ def apply(state, model, change, lookup):
 def expressions(node):
     if node.kind == "material":
         return {k: node.get("values")[k] for k in node.meta["source"]["overrides"]}
-    return {k: node.get(k) for k in PROPS.get(kind_of(node), ())}
+    kind = kind_of(node)
+    return {k: node.get(k) for k in VARIANTS.get(kind, {}).get(variant_of(node), PROPS.get(kind, ()))}
 
 
 def evaluate(model):
@@ -446,7 +485,7 @@ def evaluate(model):
             continue
         kind = kind_of(n)
         values = {}
-        for p in descriptor(kind)["fields"]:
+        for p in descriptor(kind, variant_of(n))["fields"]:
             k = p["key"]
             if k not in expressions(n):
                 continue
@@ -458,7 +497,8 @@ def evaluate(model):
                 require(-1 < val < .5, "range", field=k)
             elif k == "eps":
                 require(0 <= val <= 1, "range", field=k)
-            elif k not in ("V0", "alpha", "Fx", "Fy", "Fz", "p0"):
+            elif k not in ("V0", "alpha", "Fx", "Fy", "Fz", "p0", "Ftx", "Fty", "Ftz", "p",
+                            "ux", "uy", "uz", "gx", "gy", "gz", "omega", "x0", "y0", "q0", "Q0"):
                 require(val > 0, "nonpositive", field=k)
             values[k] = dict(si=val, unit=p["unit"], dependencies=sorted(units.free_symbols(expr)))
         if kind == "mesh.size":
@@ -545,13 +585,14 @@ def issues(state, model):
             continue  # Combined by the native Gmsh minimum field.
         kinds.add(n.kind)
         for number in sel.entities:
-            key = (n.kind.split(".")[0], number)
+            key = (n.kind.split(".")[0], number, sel.level)
             if key in seen:
                 problems.append(f"Conflict on {sel.level} {number} between {seen[key]} and {n.label}")
             seen[key] = n.label
             if n.kind == "material":
                 assigned[number] = n
-            elif n.kind in BOUNDARY:
+            elif n.kind in BOUNDARY and (not n.kind.startswith("ht.") or n.kind == "ht.temperature"
+                                         or n.kind == "ht.heatflux" and variant_of(n) == "convective"):
                 constrained[key[0]].update(items[number-1]["up"])
     for item in scope["entities"]["domain"]:
         i = item["number"]
@@ -564,7 +605,13 @@ def issues(state, model):
             problems.append(f"Set temperature or convective cooling on connected domains {sorted(group)}")
         if e and group.isdisjoint(constrained["ec"]):
             problems.append(f"Set an electrical reference on connected domains {sorted(group)}")
-    if route:
+    if route == "solid":
+        if "solid.fixed" not in kinds and not any(n.kind == "solid.disp" and variant_of(n) == "xyz"
+                                                and n.meta.get("assignment") for n in comp.walk()):
+            problems.append("Set a fixed constraint or prescribe all displacement components on a face")
+        if not kinds.intersection(("solid.bload", "solid.disp", *DOMAIN)):
+            problems.append("Set a structural load or prescribed displacement")
+    elif route:
         for k in formulations.ROUTES[route].boundaries:
             if k not in kinds:
                 problems.append("Set " + descriptor(k)["title"])
@@ -701,8 +748,8 @@ def inspect(state, model, db):
                                          and state["selections"][n.meta["review"]["named"]]["level"] == n.selection.level),
                          source=n.meta.get("source"),
                          snapshot=material_snapshot(n) if n.kind == "material" else None,
-                         fields=expressions(n), values=n.get("values") if n.kind == "material" else None,
-                         evaluated=facts.get(n.tag), removable=n.kind in (*BOUNDARY, "material", *definitions.KINDS,
+                         variant=variant_of(n), fields=expressions(n), values=n.get("values") if n.kind == "material" else None,
+                         evaluated=facts.get(n.tag), removable=n.kind in (*BOUNDARY, *DOMAIN, "material", *definitions.KINDS,
                                                                         "mp.jh") or kind_of(n) == "local.size"))
     configs = model.studies()[0].child("study.solvers") if model.studies() else None
     view["settings"] = []
