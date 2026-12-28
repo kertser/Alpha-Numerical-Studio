@@ -234,7 +234,8 @@ export type Kind1 =
   | "solid"
   | "es"
   | "tds"
-  | "pde";
+  | "pde"
+  | "cd";
 export type Op28 = "interface";
 export type Algorithm = ("1" | "4" | "10") | null;
 export type Build3 = string;
@@ -255,6 +256,12 @@ export type Kind2 =
   | "ec.init"
   | "mesh.size"
   | "local.size"
+  | "cd.es"
+  | "cd.pot"
+  | "cd.init"
+  | "cd.ncd"
+  | "cd.sym"
+  | "cd.source"
   | "pde.cfeq"
   | "pde.init"
   | "pde.dir"
@@ -306,6 +313,12 @@ export type RepairNamed = string | null;
 export type TargetLevel = ("domain" | "boundary" | "edge" | "point") | null;
 export type Variant =
   | (
+      | "primary"
+      | "bv"
+      | "linear"
+      | "lim"
+      | "tafel_a"
+      | "tafel_c"
       | "forced"
       | "boussinesq"
       | "supg"
@@ -352,7 +365,7 @@ export type Build4 = string;
 export type Op32 = "wizard";
 export type Physics = "heat" | "joule";
 export type Stationary = boolean;
-export type Interface1 = "ht" | "ec" | "spf" | "solid" | "es" | "tds" | "pde";
+export type Interface1 = "ht" | "ec" | "spf" | "solid" | "es" | "tds" | "pde" | "cd";
 export type Iterations = number;
 export type Limit = number;
 export type Linear = "auto" | "direct" | "iterative";

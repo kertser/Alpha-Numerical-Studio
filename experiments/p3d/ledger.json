@@ -16361,10 +16361,17 @@
      ]
     ]
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "Physics > Secondary Current Distribution",
+   "scientific": "experiments/p3d/test_electrodes.py",
+   "interaction": "web/qualify-authoring.mjs PROJECT cd",
+   "implementation": [
+    "studio/core/physics.py",
+    "studio/engineering/science.py",
+    "studio/engineering/native.py",
+    "web/src/Science.tsx"
+   ],
+   "limitation": "Stationary 3D electrolyte and potential control. Browser linearized kinetics. Six kinetic controls via API."
   },
   "node:cd.init": {
    "main": {
@@ -16458,10 +16465,17 @@
     "selection": "boundary",
     "properties": []
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "Physics > Secondary Current Distribution",
+   "scientific": "experiments/p3d/test_electrodes.py",
+   "interaction": "web/qualify-authoring.mjs PROJECT cd",
+   "implementation": [
+    "studio/core/physics.py",
+    "studio/engineering/science.py",
+    "studio/engineering/native.py",
+    "web/src/Science.tsx"
+   ],
+   "limitation": "Stationary 3D electrolyte and potential control. Browser linearized kinetics. Six kinetic controls via API."
   },
   "node:cd.sym": {
    "main": {
@@ -16515,10 +16529,17 @@
      ]
     ]
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "Physics > Secondary Current Distribution",
+   "scientific": "experiments/p3d/test_electrodes.py",
+   "interaction": "web/qualify-authoring.mjs PROJECT cd",
+   "implementation": [
+    "studio/core/physics.py",
+    "studio/engineering/science.py",
+    "studio/engineering/native.py",
+    "web/src/Science.tsx"
+   ],
+   "limitation": "Stationary 3D electrolyte and potential control. Browser linearized kinetics. Six kinetic controls via API."
   },
   "node:cd.ncd": {
    "main": {
@@ -16811,10 +16832,17 @@
      ]
     ]
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "Physics > Secondary Current Distribution",
+   "scientific": "experiments/p3d/test_electrodes.py",
+   "interaction": "web/qualify-authoring.mjs PROJECT cd",
+   "implementation": [
+    "studio/core/physics.py",
+    "studio/engineering/science.py",
+    "studio/engineering/native.py",
+    "web/src/Science.tsx"
+   ],
+   "limitation": "Stationary 3D electrolyte and potential control. Browser linearized kinetics. Six kinetic controls via API."
   },
   "node:physics.cd": {
    "main": {
@@ -16967,10 +16995,17 @@
      ]
     }
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "Physics > Secondary Current Distribution",
+   "scientific": "experiments/p3d/test_electrodes.py",
+   "interaction": "web/qualify-authoring.mjs PROJECT cd",
+   "implementation": [
+    "studio/core/physics.py",
+    "studio/engineering/science.py",
+    "studio/engineering/native.py",
+    "web/src/Science.tsx"
+   ],
+   "limitation": "Stationary 3D electrolyte and potential control. Browser linearized kinetics. Six kinetic controls via API."
   },
   "node:mf.al": {
    "main": {
@@ -21077,10 +21112,17 @@
     "section": "material",
     "source": "studio/core/physics.py:759"
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "Physics > Secondary Current Distribution",
+   "scientific": "experiments/p3d/test_electrodes.py",
+   "interaction": "web/qualify-authoring.mjs PROJECT cd",
+   "implementation": [
+    "studio/core/physics.py",
+    "studio/engineering/science.py",
+    "studio/engineering/native.py",
+    "web/src/Science.tsx"
+   ],
+   "limitation": "Stationary 3D electrolyte and potential control. Browser linearized kinetics. Six kinetic controls via API."
   },
   "feature:cd.elyte.eq": {
    "main": {
@@ -21098,10 +21140,17 @@
     "section": "equation",
     "source": "studio/core/physics.py:767"
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "Physics > Secondary Current Distribution",
+   "scientific": "experiments/p3d/test_electrodes.py",
+   "interaction": "web/qualify-authoring.mjs PROJECT cd",
+   "implementation": [
+    "studio/core/physics.py",
+    "studio/engineering/science.py",
+    "studio/engineering/native.py",
+    "web/src/Science.tsx"
+   ],
+   "limitation": "Stationary 3D electrolyte and potential control. Browser linearized kinetics. Six kinetic controls via API."
   },
   "feature:cd.init": {
    "main": {
@@ -21161,10 +21210,17 @@
     "section": "bc",
     "source": "studio/core/physics.py:792"
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "Physics > Secondary Current Distribution",
+   "scientific": "experiments/p3d/test_electrodes.py",
+   "interaction": "web/qualify-authoring.mjs PROJECT cd",
+   "implementation": [
+    "studio/core/physics.py",
+    "studio/engineering/science.py",
+    "studio/engineering/native.py",
+    "web/src/Science.tsx"
+   ],
+   "limitation": "Stationary 3D electrolyte and potential control. Browser linearized kinetics. Six kinetic controls via API."
   },
   "feature:cd.sym": {
    "main": {
@@ -21203,10 +21259,17 @@
     "section": "bc",
     "source": "studio/core/physics.py:797"
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "Physics > Secondary Current Distribution",
+   "scientific": "experiments/p3d/test_electrodes.py",
+   "interaction": "web/qualify-authoring.mjs PROJECT cd",
+   "implementation": [
+    "studio/core/physics.py",
+    "studio/engineering/science.py",
+    "studio/engineering/native.py",
+    "web/src/Science.tsx"
+   ],
+   "limitation": "Stationary 3D electrolyte and potential control. Browser linearized kinetics. Six kinetic controls via API."
   },
   "feature:cd.ncd": {
    "main": {
@@ -21245,10 +21308,17 @@
     "section": "bc",
     "source": "studio/core/physics.py:816"
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "Physics > Secondary Current Distribution",
+   "scientific": "experiments/p3d/test_electrodes.py",
+   "interaction": "web/qualify-authoring.mjs PROJECT cd",
+   "implementation": [
+    "studio/core/physics.py",
+    "studio/engineering/science.py",
+    "studio/engineering/native.py",
+    "web/src/Science.tsx"
+   ],
+   "limitation": "Stationary 3D electrolyte and potential control. Browser linearized kinetics. Six kinetic controls via API."
   },
   "feature:mf.al": {
    "main": {

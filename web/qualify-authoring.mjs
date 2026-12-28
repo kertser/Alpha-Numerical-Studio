@@ -31,6 +31,7 @@ try {
       .getByText('r' + ++rev + ' saved', { exact: false })
       .waitFor()
   }
+  const electrode = physics === 'cd'
   const buoyancy = physics === 'buoyancy'
   const convection = buoyancy || physics === 'convection'
   const expansion = physics === 'expansion'
@@ -58,9 +59,9 @@ try {
   await page.locator('[data-tag=geom1]').click()
   await page.locator('[data-kind="geom.block"]').click()
   for (const [k, v] of Object.entries({
-    w: buoyancy ? '10[mm]' : '40[mm]',
-    d: '10[mm]',
-    h: buoyancy ? '40[mm]' : '10[mm]',
+    w: electrode ? '200[um]' : buoyancy ? '10[mm]' : '40[mm]',
+    d: electrode ? '100[um]' : '10[mm]',
+    h: electrode ? '100[um]' : buoyancy ? '40[mm]' : '10[mm]',
   }))
     await page.locator('#cad-' + k).fill(v)
   await button('Add feature').click()
@@ -99,7 +100,7 @@ try {
     harmonic ||
     finite ||
     modal ||
-    ['es', 'ec', 'spf', 'ht'].includes(physics)
+    ['cd', 'es', 'ec', 'spf', 'ht'].includes(physics)
   ) {
     if (species) await panel.getByLabel('Feature formulation').selectOption('galerkin')
     else if (!pde) await library.getByLabel('Close material library').click()
@@ -126,7 +127,7 @@ try {
                       ? { rho: '1000', mu: '0.01' }
                       : electrostatic
                         ? { epsr: '4' }
-                        : { sigma: '2[S/m]' }
+                        : { sigma: electrode ? '20[S/m]' : '2[S/m]' }
     for (const [k, v] of Object.entries(material))
       await panel.getByLabel('Value ' + k, { exact: true }).fill(v)
     await button('Apply input').click()
@@ -143,61 +144,73 @@ try {
       await page.locator('[data-tag=lemm1]').click()
       await panel.getByText(/Saint Venant–Kirchhoff elasticity uses/).waitFor()
     }
-    const assignments = pde
+    const assignments = electrode
       ? [
-          ['pde.dir', '1', { r: '0' }],
-          ['pde.flux', '6', { g: '0.035[m/s]', q: '0.01[m/s]' }],
+          ['cd.pot', '6', { phil0: '0[V]' }],
+          [
+            'cd.es',
+            '1',
+            { phis: '0.1[V]', Eeq: '0[V]', aa: '0.5', ac: '0.5', i0: '50[A/m^2]', T: '298.15[K]' },
+          ],
         ]
-      : expansion
+      : pde
         ? [
-            ['mp.te', '', { Tref: '303.15[K]' }],
-            ['solid.disp', '1 2 3 4 5 6', { ux: '1e-6[m]', uy: '0', uz: '0' }],
-            ['ht.temperature', '1', { T0: '313.15[K]' }],
+            ['pde.dir', '1', { r: '0' }],
+            ['pde.flux', '6', { g: '0.035[m/s]', q: '0.01[m/s]' }],
           ]
-        : decay
+        : expansion
           ? [
-              ['tds.init', '', { c0: '1[mol/m^3]' }],
-              ['tds.reac', '1', { k: '1[1/s]', R0: '0' }],
+              ['mp.te', '', { Tref: '303.15[K]' }],
+              ['solid.disp', '1 2 3 4 5 6', { ux: '1e-6[m]', uy: '0', uz: '0' }],
+              ['ht.temperature', '1', { T0: '313.15[K]' }],
             ]
-          : species
+          : decay
             ? [
-                ['tds.conc', '1', { c0: '1[mol/m^3]' }],
-                ['tds.conc', '6', { c0: '1[mol/m^3]' }],
-                ['tds.reac', '1', { k: '0.01[1/s]', R0: '0.01[mol/(m^3*s)]' }],
+                ['tds.init', '', { c0: '1[mol/m^3]' }],
+                ['tds.reac', '1', { k: '1[1/s]', R0: '0' }],
               ]
-            : dynamic || harmonic
+            : species
               ? [
-                  ['solid.fixed', '1', {}],
-                  ['solid.bload', '6', { Fx: '1[MPa]' }],
-                  ['solid.damp', '1', { alpha: '10[1/s]', beta: '0.000001[s]' }],
+                  ['tds.conc', '1', { c0: '1[mol/m^3]' }],
+                  ['tds.conc', '6', { c0: '1[mol/m^3]' }],
+                  ['tds.reac', '1', { k: '0.01[1/s]', R0: '0.01[mol/(m^3*s)]' }],
                 ]
-              : finite
+              : dynamic || harmonic
                 ? [
                     ['solid.fixed', '1', {}],
-                    ['solid.bload', '6', { Fx: '115500[Pa]' }],
+                    ['solid.bload', '6', { Fx: '1[MPa]' }],
+                    ['solid.damp', '1', { alpha: '10[1/s]', beta: '0.000001[s]' }],
                   ]
-                : modal
-                  ? [['solid.fixed', '1', {}], ...(loaded ? [['solid.bload', '6', { Fx: '-1[MPa]' }]] : [])]
-                  : transient
+                : finite
+                  ? [
+                      ['solid.fixed', '1', {}],
+                      ['solid.bload', '6', { Fx: '115500[Pa]' }],
+                    ]
+                  : modal
                     ? [
-                        ['ht.init', '', { T0: '300[K]' }],
-                        ['ht.source', '1', { Q0: '2e6[W/m^3]' }],
+                        ['solid.fixed', '1', {}],
+                        ...(loaded ? [['solid.bload', '6', { Fx: '-1[MPa]' }]] : []),
                       ]
-                    : pulse || convection
+                    : transient
                       ? [
-                          ['spf.inlet', buoyancy ? '3' : '1', { U0: '0.001[m/s]' }],
-                          ['spf.outlet', buoyancy ? '4' : '6', { p0: '1[Pa]' }],
-                          ['spf.wall', buoyancy ? '1,2,5,6' : '2,3,4,5', {}],
+                          ['ht.init', '', { T0: '300[K]' }],
+                          ['ht.source', '1', { Q0: '2e6[W/m^3]' }],
                         ]
-                      : flow
+                      : pulse || convection
                         ? [
-                            ['spf.gravity', '1', { gx: '-9.81[m/s^2]', gy: '0', gz: '0' }],
-                            ['spf.outlet', '6', { p0: '1[Pa]' }],
+                            ['spf.inlet', buoyancy ? '3' : '1', { U0: '0.001[m/s]' }],
+                            ['spf.outlet', buoyancy ? '4' : '6', { p0: '1[Pa]' }],
+                            ['spf.wall', buoyancy ? '1,2,5,6' : '2,3,4,5', {}],
                           ]
-                        : [
-                            [physics + '.ground', '1', {}],
-                            [electrostatic ? 'es.terminal' : 'ec.pot', '6', {}],
-                          ]
+                        : flow
+                          ? [
+                              ['spf.gravity', '1', { gx: '-9.81[m/s^2]', gy: '0', gz: '0' }],
+                              ['spf.outlet', '6', { p0: '1[Pa]' }],
+                            ]
+                          : [
+                              [physics + '.ground', '1', {}],
+                              [electrostatic ? 'es.terminal' : 'ec.pot', '6', {}],
+                            ]
     if (buoyancy) assignments.push(['ht.temperature', '3', { T0: '310[K]' }])
     else if (convection)
       assignments.push(
@@ -207,6 +220,11 @@ try {
       )
     for (const [kind, id, fields] of [...assignments, ['mesh.size', '', {}]]) {
       await menu(kind === 'mesh.size' ? 'Mesh' : 'Physics', 'input-' + kind)
+      if (kind === 'cd.es') await panel.getByLabel('Feature formulation').selectOption('linear')
+      if (electrode && kind === 'mesh.size') {
+        await panel.getByLabel('Value hmin', { exact: true }).fill('25[um]')
+        await panel.getByLabel('Value hmax', { exact: true }).fill('50[um]')
+      }
       if (kind === 'solid.disp') await panel.getByLabel('Feature formulation').selectOption('xyz')
       if (kind === 'ht.heatflux') await panel.getByLabel('Feature formulation').selectOption('general')
       if (kind === 'spf.wall') await panel.getByLabel('Feature formulation').selectOption('slip')
@@ -278,26 +296,29 @@ try {
     await page.locator('[data-tag=std1]').first().click()
     await panel.getByText('Solve', { exact: true }).click()
     const view = panel.getByText(
-      pde
-        ? 'View dependent variable u'
-        : species
-          ? 'View concentration'
-          : harmonic
-            ? 'View displacement amplitude'
-            : finite || dynamic
-              ? 'View displacement magnitude'
-              : modal
-                ? 'View mode shape'
-                : transient || expansion || convection
-                  ? 'View temperature'
-                  : flow
-                    ? 'View pressure'
-                    : electrostatic
-                      ? 'View unit terminal potential'
-                      : 'View electric potential',
+      electrode
+        ? 'View electrolyte potential'
+        : pde
+          ? 'View dependent variable u'
+          : species
+            ? 'View concentration'
+            : harmonic
+              ? 'View displacement amplitude'
+              : finite || dynamic
+                ? 'View displacement magnitude'
+                : modal
+                  ? 'View mode shape'
+                  : transient || expansion || convection
+                    ? 'View temperature'
+                    : flow
+                      ? 'View pressure'
+                      : electrostatic
+                        ? 'View unit terminal potential'
+                        : 'View electric potential',
       { exact: true },
     )
     await view.waitFor({ timeout: 90000 })
+    if (electrode) await panel.getByText(/current into electrolyte 1.908938e-6 A/).waitFor()
     if (electrostatic) await panel.getByText(/Terminal capacitance · 8.854188e-14 F/).waitFor()
     await view.click()
     await page
@@ -424,6 +445,11 @@ try {
       ['mesh.size', '', { hmax: '2[mm]', hmin: '1[mm]' }],
     ]) {
       await menu(kind.startsWith('mesh') ? 'Mesh' : 'Physics', 'input-' + kind)
+      if (kind === 'cd.es') await panel.getByLabel('Feature formulation').selectOption('linear')
+      if (electrode && kind === 'mesh.size') {
+        await panel.getByLabel('Value hmin', { exact: true }).fill('25[um]')
+        await panel.getByLabel('Value hmax', { exact: true }).fill('50[um]')
+      }
       if (kind === 'solid.disp') await panel.getByLabel('Feature formulation').selectOption('xyz')
       if (kind === 'ht.heatflux') await panel.getByLabel('Feature formulation').selectOption('general')
       if (kind === 'spf.wall') await panel.getByLabel('Feature formulation').selectOption('slip')

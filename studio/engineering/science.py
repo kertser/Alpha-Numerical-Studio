@@ -21,10 +21,12 @@ PROPS = {"mp.nitf": (), "mp.te": ("Tref",), "spf.inlet": ("U0",), "spf.outlet": 
          "material": MATERIAL + SUPPLEMENTARY, "ht.temperature": ("T0",), "ht.heatflux": ("h", "Text"),
          "ec.pot": ("V0",), "ec.ground": (), "ht.init": ("T0",), "ec.init": ("V0",),
          "mesh.size": ("hmax", "hmin", "hcurve", "hgrad"), "local.size": ("hmax",)}
-DOMAIN = ("tds.reac", "solid.damp", "spf.gravity", "spf.vf", "es.scharge", "solid.bodyload", "solid.gravity", "solid.rotframe", "ht.source")
+DOMAIN = ("cd.source", "tds.reac", "solid.damp", "spf.gravity", "spf.vf", "es.scharge", "solid.bodyload", "solid.gravity", "solid.rotframe", "ht.source")
 PDE_UNITS = {"c": "m^2/s", "a": "1/s", "f": "1/s", "da": "1", "bx": "m/s", "by": "m/s",
              "bz": "m/s", "g": "m/s", "q": "m/s", "r": "1", "u0": "1"}
-PROPS.update({"pde.cfeq": ("c", "a", "f", "da", "bx", "by", "bz"), "pde.init": ("u0",),
+PROPS.update({"cd.es": ("phis", "Eeq"), "cd.pot": ("phil0",), "cd.init": ("phil0",),
+              "cd.ncd": ("in",), "cd.sym": (), "cd.source": ("Ql",),
+              "pde.cfeq": ("c", "a", "f", "da", "bx", "by", "bz"), "pde.init": ("u0",),
               "pde.dir": ("r",), "pde.flux": ("g", "q"),
               "tds.tp": ("D", "ux", "uy", "uz"), "tds.init": ("c0",), "tds.conc": ("c0",),
               "tds.sym": (), "tds.outflow": (), "tds.reac": ("k", "R0"), "tds.flux": ("N0",),
@@ -37,7 +39,11 @@ PROPS.update({"pde.cfeq": ("c", "a", "f", "da", "bx", "by", "bz"), "pde.init": (
               "solid.gravity": ("gx", "gy", "gz"), "solid.rotframe": ("omega", "x0", "y0"),
               "ht.source": ("Q0",), "ht.radiation": ("eps", "Tamb"), "ht.symmetry": ()})
 # First entries preserve the original assignment command defaults.
+KINETIC = PROPS["cd.es"] + ("i0", "aa", "ac", "T")
 VARIANTS = {
+    "cd.es": {"primary": PROPS["cd.es"], "linear": KINETIC, "bv": KINETIC,
+              "lim": KINETIC + ("ilim",), "tafel_a": PROPS["cd.es"] + ("i0", "Aa"),
+              "tafel_c": PROPS["cd.es"] + ("i0", "Ac")},
     "mp.nitf": {"forced": (), "boussinesq": ("Tref",)},
     "tds.tp": {key: PROPS["tds.tp"] for key in ("supg", "galerkin")},
     "tds.flux": {"general": ("N0",), "mt": ("kc", "cb")},
@@ -52,6 +58,8 @@ VARIANTS = {
 
 
 def variant_of(node):
+    if node.kind == "cd.es":
+        return node.get("kin", "bv")
     if node.kind == "mp.nitf":
         return "boussinesq" if node.get("buoy") else "forced"
     if node.kind == "tds.tp":
@@ -68,8 +76,8 @@ def variant_of(node):
         return node.get("type")
 
 
-INITIAL = ("pde.init", "tds.init", "spf.init", "ht.init", "ec.init", "es.init")
-BOUNDARY = ("pde.dir", "pde.flux", "tds.conc", "tds.flux", "tds.sym", "tds.outflow", "spf.wall", "spf.open", "spf.symmetry", "es.ground", "es.pot", "es.terminal", "es.scd", "ec.ncd", "solid.roller", "solid.symmetry", "solid.spring", "solid.disp", "ht.radiation", "ht.symmetry",
+INITIAL = ("cd.init", "pde.init", "tds.init", "spf.init", "ht.init", "ec.init", "es.init")
+BOUNDARY = ("cd.pot", "cd.ncd", "cd.sym", "cd.es", "pde.dir", "pde.flux", "tds.conc", "tds.flux", "tds.sym", "tds.outflow", "spf.wall", "spf.open", "spf.symmetry", "es.ground", "es.pot", "es.terminal", "es.scd", "ec.ncd", "solid.roller", "solid.symmetry", "solid.spring", "solid.disp", "ht.radiation", "ht.symmetry",
             "spf.inlet", "spf.outlet", "solid.fixed", "solid.bload", "ht.temperature", "ht.heatflux", "ec.pot", "ec.ground")
 # Reviewed constant solid snapshots. A material with three numeric properties can
 # also be a fluid or have zero conductivity. Do not infer eligibility from syntax.
@@ -177,7 +185,9 @@ def descriptor(kind, variant=None):
         group = "Solid Mechanics · material laws"
     result = dict(kind=kind, title=title.get(kind, nt.title), level=level, fields=fields, group=group)
     if options and variant is None:
-        if kind == "mp.nitf":
+        if kind == "cd.es":
+            labels = dict(physics.CD_KINETICS)
+        elif kind == "mp.nitf":
             labels = dict(forced="Computed convection", boussinesq="Boussinesq buoyancy · gravity −Z")
         elif kind == "tds.tp":
             labels = {"supg": "Streamline diffusion · SUPG", "galerkin": "Galerkin · ModelPDE"}
@@ -528,7 +538,9 @@ def assign(state, model, scope, change, node):
         node.props.update(fields)
         if kind in VARIANTS:
             choice = change.variant or next(iter(VARIANTS[kind]))
-            if kind == "tds.tp":
+            if kind == "cd.es":
+                node.props["kin"] = choice
+            elif kind == "tds.tp":
                 if change.variant or not node.meta.get("configured"):
                     ph.props["stab"] = choice == "supg"
             elif kind == "spf.inlet":
@@ -706,7 +718,7 @@ def evaluate(model):
                 require(-1 < val < .5, "range", field=k)
             elif k == "eps":
                 require(0 <= val <= 1, "range", field=k)
-            elif k not in ("N0", "R0", "V0", "alpha", "Fx", "Fy", "Fz", "p0", "Ftx", "Fty", "Ftz", "p",
+            elif k not in ("phis", "Eeq", "phil0", "Ql", "in", "N0", "R0", "V0", "alpha", "Fx", "Fy", "Fz", "p0", "Ftx", "Fty", "Ftz", "p",
                             "ux", "uy", "uz", "gx", "gy", "gz", "omega", "x0", "y0", "q0", "Q0", "Jn", "rs", "rv"):
                 require(val > 0, "nonpositive", field=k)
             values[k] = dict(si=val, unit=p["unit"], dependencies=sorted(units.free_symbols(expr)))
@@ -857,6 +869,13 @@ def issues(state, model):
                     problems.append("Apply a nonzero boundary load for prestress or buckling.")
         elif not expansion and not kinds.intersection(("solid.bload", "solid.disp", *DOMAIN)):
             problems.append("Set a structural load or prescribed displacement")
+    elif route == "cd":
+        if not kinds.intersection(("cd.pot", "cd.es")):
+            problems.append("Set an electrolyte potential or a potential-controlled electrode.")
+        if "cd.es" in kinds and "cd.pot" not in kinds:
+            surfaces = [n for n in comp.walk() if n.kind == "cd.es" and n.meta.get("assignment")]
+            if len(surfaces) < 2 and "cd.ncd" not in kinds:
+                problems.append("Set a counter electrode, electrolyte potential or current density.")
     elif route == "pde":
         eq = comp.child("physics.pde").child("pde.cfeq")
         if not eq.meta.get("configured"):
@@ -925,6 +944,7 @@ def issues(state, model):
 # The roadmap augments native discovery. Non-admitted rows never supply an action.
 # Default conditions are owned by their interface. Only explicit assignments override them.
 NATURAL = {
+    "cd.ins": "Zero electrolyte current through unassigned faces.",
     "pde.zf": "Zero normal diffusive flux outside explicit boundary conditions.",
     "tds.nf": "Zero normal diffusive flux on exterior faces without an explicit condition.",
     "solid.free": "Zero applied traction outside fixed and loaded faces.",
@@ -934,6 +954,7 @@ NATURAL = {
     "ec.ins": "Zero normal current outside potential and ground faces.",
 }
 CONSTITUTIVE = {
+    "cd.elyte": "Electrolyte charge conservation uses the assigned electrical conductivity.",
     "solid.lemm": "Isotropic small-strain elasticity uses Young’s modulus and Poisson’s ratio from each domain material.",
     "spf.fp": "Incompressible laminar flow uses density and dynamic viscosity from the domain material.",
     "ht.solid": "Solid conduction uses the thermal conductivity of each domain material.",
@@ -1081,7 +1102,7 @@ def inspect(state, model, db):
     exterior = [e["number"] for e in scope["entities"]["boundary"] if len(e["up"]) == 1]
     rows = []
     for n in model.root.walk():
-        if n.kind not in (*definitions.KINDS, *PROPS, *COUPLINGS, "physics.ht", "physics.ec", "physics.spf", "physics.solid", "physics.es", "physics.tds", "physics.pde",
+        if n.kind not in (*definitions.KINDS, *PROPS, *COUPLINGS, "physics.ht", "physics.ec", "physics.spf", "physics.solid", "physics.es", "physics.tds", "physics.pde", "physics.cd",
                           *DEFAULTS, "study.stationary", "study.time", "study.eigen", "study.freq"):
             continue
         assignment = n.meta.get("assignment")

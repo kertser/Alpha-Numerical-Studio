@@ -201,6 +201,18 @@ def measure(folder, model, mesh, intent, work, cancel=lambda: False):
             require(matrix is not None and matrix.shape == (1, 1) and np.isfinite(matrix).all()
                     and matrix[0, 0] > 0, "missing-capacitance")
             extra["capacitance_F"] = float(matrix[0, 0])
+    if route == "cd":
+        from studio.core.nodes import bind_results
+        from studio.core.physics import _cd_backend
+        ph = model.component.child("physics.cd")
+        bind_results(model, sol, mesh.geometry)
+        extra["electrolyte_backend"] = _cd_backend(ph)
+        extra["electrodes"] = []
+        for surface in ph.children:
+            if surface.kind == "cd.es" and surface.meta.get("assignment"):
+                current = float(sol.evaluate(f"cd.{surface.tag}.Itot", 0)[0])
+                require(np.isfinite(current), "field-mismatch")
+                extra["electrodes"].append(dict(tag=surface.tag, label=surface.label, current_A=current))
     if "spf" in physics and (release := model.studies()[0].meta.get("particle")):
         extra["trajectory"] = fields.trace(sol, model, release, cancel)
     source = {k: intent[k] for k in ("project", "revision", "study", "run", "attempt", "input_hash")}

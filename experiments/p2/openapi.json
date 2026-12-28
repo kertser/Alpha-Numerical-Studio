@@ -94,6 +94,12 @@
               "ec.init",
               "mesh.size",
               "local.size",
+              "cd.es",
+              "cd.pot",
+              "cd.init",
+              "cd.ncd",
+              "cd.sym",
+              "cd.source",
               "pde.cfeq",
               "pde.init",
               "pde.dir",
@@ -232,6 +238,12 @@
             "anyOf": [
               {
                 "enum": [
+                  "primary",
+                  "bv",
+                  "linear",
+                  "lim",
+                  "tafel_a",
+                  "tafel_c",
                   "forced",
                   "boussinesq",
                   "supg",
@@ -2056,7 +2068,8 @@
               "solid",
               "es",
               "tds",
-              "pde"
+              "pde",
+              "cd"
             ],
             "title": "Interface",
             "type": "string"
@@ -3192,7 +3205,8 @@
               "solid",
               "es",
               "tds",
-              "pde"
+              "pde",
+              "cd"
             ],
             "title": "Kind",
             "type": "string"

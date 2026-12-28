@@ -9,7 +9,7 @@ buckling, harmonic response, species and flow. All are bounded workflows.
 
 [Ledger](ledger.json) contains source pins, limitations and remaining IDs.
 List them with `python -c 'import json; print(*[(k,v["state"]) for k,v in json.load(open("experiments/p3d/ledger.json"))["rows"].items()])'`.
-72 partial and 710 pending entries include discovery leads. Function-level
+82 partial and 700 pending entries include discovery leads. Function-level
 coverage remains incomplete. Physical Windows and GPU acceptance, packaging
 and full remote regression remain open.
 
@@ -100,4 +100,19 @@ python -m pytest -q experiments/p3d/test_pde.py tests/test_pde_instances.py
 node web/qualify-authoring.mjs "$(mktemp -d)/pde" pde
 ```
 
-Next implement node:physics.cd with signed electrolyte potentials and electrode kinetics.
+## Current distribution
+
+One stationary 3D electrolyte with constant conductivity. The legacy strip
+was extruded to 100 µm depth. Six converged Elmer solves reproduced the
+primary, linearized and full Butler–Volmer, limiting and both Tafel controls
+within the original 10⁻⁹ relative current tolerance. Anodic and cathodic
+Tafel gave ±329.9625873 A/m². [Browser linearized strip](cd.png) reported
+1.908938 µA into the electrolyte. Current comes from native reaction loads.
+The source and normal current inputs still require independent checks.
+
+```sh
+python -m pytest -qs experiments/p3d/test_electrodes.py
+node web/qualify-authoring.mjs "$(mktemp -d)/cd" cd
+```
+
+Next integrate stationary total-current control using CurrentControl.

@@ -16,7 +16,7 @@ from .contracts import Error, NativeField, digest, require
 XYZ = ["x", "y", "z"]
 # Elmer publishes the unit terminal solution under a distinct VTU array name.
 ARRAY_NAMES = {"terminal_potential": "potential ConstraintMode1"}
-POINT = {"u": ("pde.u", "1", []), "concentration": ("c", "mol/m^3", []),
+POINT = {"phil": ("cd.phil", "V", []), "u": ("pde.u", "1", []), "concentration": ("c", "mol/m^3", []),
          "displacement_phasor": ("solid.dispAmp", "m", ["Re x", "Re y", "Re z", "Im x", "Im y", "Im z"]),
          "mode_shape": ("solid.u_vec", "a.u.", XYZ), "terminal_potential": ("V", "V", []), "temperature": ("T", "K", []), "potential": ("V", "V", []),
          "velocity": ("spf.u_vec", "m/s", XYZ), "pressure": ("p", "Pa", []),

@@ -20,7 +20,7 @@ export const metricNames = {
 }
 type NativeQuantity = Omit<Source['quantity'], 'field' | 'unit'> &
   (
-    | { field: 'potential' | 'terminal_potential'; unit: 'V' }
+    | { field: 'potential' | 'terminal_potential' | 'phil'; unit: 'V' }
     | { field: 'u'; unit: '1' }
     | { field: 'concentration'; unit: 'mol/m^3' }
     | { field: 'pressure'; unit: 'Pa' }
@@ -86,6 +86,7 @@ export function fieldTitle(source?: FieldSource | null) {
   if (source?.quantity.field === 'displacement_amplitude') return 'Displacement amplitude'
   if (source?.quantity.field === 'mode_norm') return 'Mode shape magnitude'
   if (source?.quantity.field === 'terminal_potential') return 'Unit terminal potential'
+  if (source?.quantity.field === 'phil') return 'Electrolyte potential'
   if (source?.quantity.field === 'u') return 'Dependent variable u'
   if (source?.quantity.field === 'concentration') return 'Concentration'
   if (source?.quantity.field === 'potential') return 'Electric potential'
@@ -288,6 +289,7 @@ export async function readScene(raw: ArrayBuffer, expected: Layer) {
           !!expected.source.evaluation ||
           ![
             'T:K',
+            'phil:V',
             'potential:V',
             'terminal_potential:V',
             'pressure:Pa',

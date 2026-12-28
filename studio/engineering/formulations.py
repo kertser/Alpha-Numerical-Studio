@@ -20,6 +20,10 @@ class Route:
 
 
 ROUTES = {
+    "cd": Route("Primary and secondary current distribution", ("sigma",),
+                ("cd.pot", "cd.es", "cd.ncd", "cd.sym"), ("phil",),
+                "experiments/p3d/test_electrodes.py",
+                "Stationary 3D electrolyte with potential-controlled electrodes and constant conductivity."),
     "pde": Route("Scalar coefficient form", (), ("pde.dir", "pde.flux"), ("u",),
                  "experiments/p3d/test_pde.py",
                  "Dimensionless u, SI diffusion, absorption, source and convection. One 3D domain."),

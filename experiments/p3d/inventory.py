@@ -210,6 +210,14 @@ def inventory(main, extended, baseline):
                        scientific="experiments/p3d/test_pde.py",
                        interaction=None if key.endswith((".init", ".src")) else "web/qualify-authoring.mjs PROJECT pde",
                        limitation="Single dimensionless scalar, constant coefficients, one 3D domain. Stationary Robin and transient reaction controls. No nonlinear expressions.")
+    for key, row in ledger["rows"].items():
+        if key.split(":", 1)[-1] in {"physics.cd", "cd.elyte", "cd.elyte.eq", "cd.es", "cd.ins", "cd.pot"}:
+            row.update(state="Partially qualified", ui="Physics > Secondary Current Distribution",
+                       implementation=["studio/core/physics.py", "studio/engineering/science.py",
+                                       "studio/engineering/native.py", "web/src/Science.tsx"],
+                       scientific="experiments/p3d/test_electrodes.py",
+                       interaction="web/qualify-authoring.mjs PROJECT cd",
+                       limitation="Stationary 3D electrolyte and potential control. Browser linearized kinetics. Six kinetic controls via API.")
     return ledger
 
 
