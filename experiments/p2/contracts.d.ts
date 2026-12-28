@@ -267,6 +267,7 @@ export type Kind2 =
   | "optics.medium"
   | "optics.surfsrc"
   | "optics.detector"
+  | "optics.finish"
   | "mf.ecd"
   | "mf.coil"
   | "mf.pot"
@@ -344,6 +345,16 @@ export type RepairNamed = string | null;
 export type TargetLevel = ("domain" | "boundary" | "edge" | "point") | null;
 export type Variant =
   | (
+      | "mirror"
+      | "diffuse"
+      | "absorber"
+      | "coating"
+      | "absolute"
+      | "incident"
+      | "escaped"
+      | "exitance"
+      | "Lambertian"
+      | "isotropic"
       | "stranded"
       | "massive"
       | "current_primary"

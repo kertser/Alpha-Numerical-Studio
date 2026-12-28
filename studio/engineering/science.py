@@ -25,7 +25,7 @@ PROPS = {"mp.nitf": (), "mp.te": ("Tref",), "spf.inlet": ("U0",), "spf.outlet": 
 DOMAIN = ("cir.vsource", "cir.isource", "mf.ecd", "mf.coil", "plate.load", "cd.source", "tds.reac", "solid.damp", "spf.gravity", "spf.vf", "es.scharge", "solid.bodyload", "solid.gravity", "solid.rotframe", "ht.source")
 PDE_UNITS = {"c": "m^2/s", "a": "1/s", "f": "1/s", "da": "1", "bx": "m/s", "by": "m/s",
              "bz": "m/s", "g": "m/s", "q": "m/s", "r": "1", "u0": "1"}
-PROPS.update({"optics.medium": ("n", "scattering", "g"), "optics.surfsrc": ("power",), "optics.detector": (),
+PROPS.update({"optics.medium": ("n", "scattering", "g"), "optics.surfsrc": ("power",), "optics.finish": ("R",), "optics.detector": (),
               "cir.vsource": ("V0",), "cir.isource": ("I0",), "cir.resistor": ("R",),
               "mf.ecd": ("Jz",), "mf.coil": ("N", "I", "cross_section"), "mf.pot": ("A0",), "mf.pmc": (),
               "plate.lemm": ("h",), "plate.load": ("q",), "plate.simple": (), "plate.clamped": (),
@@ -47,6 +47,12 @@ PROPS.update({"optics.medium": ("n", "scattering", "g"), "optics.surfsrc": ("pow
 # First entries preserve the original assignment command defaults.
 KINETIC = PROPS["cd.es"] + ("i0", "aa", "ac", "T")
 VARIANTS = {
+    "optics.surfsrc": {"normal": ("power",), "exitance": ("exitance",),
+                       "Lambertian": ("power", "cone_deg"), "isotropic": ("power", "cone_deg")},
+    "optics.detector": {"escaped": (), "incident": ()},
+    "optics.finish": {"mirror": ("R",), "diffuse": ("R",), "absorber": (),
+                      "coating": ("specular", "diffuse", "absorption"),
+                      "absolute": ("specular", "diffuse", "absorption", "transmission")},
     "mf.coil": {"stranded": PROPS["mf.coil"], "massive": ("cross_section",)},
     "plate.disp": {axes: tuple(c+"0" for c in axes.split("_"))
                    for axes in ("w", "thx", "thy", "w_thx", "w_thy", "thx_thy", "w_thx_thy")},
@@ -72,6 +78,12 @@ VARIANTS["cd.es"].update({"current_"+key: ("Iset", *keys) for key, keys in VARIA
 
 
 def variant_of(node):
+    if node.kind == "optics.surfsrc":
+        return "exitance" if node.get("power_kind") == "exitance" else node.get("angular", "normal")
+    if node.kind == "optics.finish":
+        return node.get("finish")
+    if node.kind == "optics.detector":
+        return node.get("measurement")
     if node.kind == "cd.es":
         return ("current_" if node.get("control") == "current" else "") + node.get("kin", "bv")
     if node.kind == "mp.nitf":
@@ -94,7 +106,7 @@ def variant_of(node):
 
 
 INITIAL = ("cd.init", "pde.init", "tds.init", "spf.init", "ht.init", "ec.init", "es.init")
-BOUNDARY = ("optics.surfsrc", "optics.detector", "mf.pot", "mf.pmc", "plate.clamped", "plate.simple", "plate.disp", "acpr.swr", "acpr.efc", "acpr.pressure", "acpr.soft", "acpr.nacc", "acpr.imp", "acpr.pwr", "cd.pot", "cd.ncd", "cd.sym", "cd.es", "pde.dir", "pde.flux", "tds.esc", "tds.conc", "tds.flux", "tds.sym", "tds.outflow", "spf.wall", "spf.open", "spf.symmetry", "es.ground", "es.pot", "es.terminal", "es.scd", "ec.ncd", "solid.roller", "solid.symmetry", "solid.spring", "solid.disp", "ht.radiation", "ht.symmetry",
+BOUNDARY = ("optics.finish", "optics.surfsrc", "optics.detector", "mf.pot", "mf.pmc", "plate.clamped", "plate.simple", "plate.disp", "acpr.swr", "acpr.efc", "acpr.pressure", "acpr.soft", "acpr.nacc", "acpr.imp", "acpr.pwr", "cd.pot", "cd.ncd", "cd.sym", "cd.es", "pde.dir", "pde.flux", "tds.esc", "tds.conc", "tds.flux", "tds.sym", "tds.outflow", "spf.wall", "spf.open", "spf.symmetry", "es.ground", "es.pot", "es.terminal", "es.scd", "ec.ncd", "solid.roller", "solid.symmetry", "solid.spring", "solid.disp", "ht.radiation", "ht.symmetry",
             "spf.inlet", "spf.outlet", "solid.fixed", "solid.bload", "ht.temperature", "ht.heatflux", "ec.pot", "ec.ground")
 # Reviewed constant solid snapshots. A material with three numeric properties can
 # also be a fluid or have zero conductivity. Do not infer eligibility from syntax.
@@ -224,7 +236,13 @@ def descriptor(kind, variant=None, *, planar=False, circuit=False):
         group = "Solid Mechanics · material laws"
     result = dict(kind=kind, title=title.get(kind, nt.title), level=level, fields=fields, group=group)
     if options and variant is None and (kind != "mf.coil" or circuit):
-        if kind == "cd.es":
+        if kind == "optics.surfsrc":
+            labels = dict(nt.prop("angular").choices, exitance="Normal · radiant exitance")
+        elif kind == "optics.finish":
+            labels = dict(nt.prop("finish").choices)
+        elif kind == "optics.detector":
+            labels = dict(nt.prop("measurement").choices)
+        elif kind == "cd.es":
             kinetics = dict(physics.CD_KINETICS)
             labels = {key: ("Total current" if key.startswith("current_") else "Potential") +
                       " · " + kinetics[key.removeprefix("current_")] for key in options}
@@ -644,7 +662,14 @@ def assign(state, model, scope, change, node):
         node.props.update(fields)
         if kind in VARIANTS:
             choice = change.variant or next(iter(VARIANTS[kind]))
-            if kind == "cd.es":
+            if kind == "optics.surfsrc":
+                node.props.update(angular="normal" if choice=="exitance" else choice,
+                                  power_kind="exitance" if choice=="exitance" else "total")
+            elif kind == "optics.detector":
+                node.props["measurement"] = choice
+            elif kind == "optics.finish":
+                node.props["finish"] = choice
+            elif kind == "cd.es":
                 node.props.update(kin=choice.removeprefix("current_"),
                                   control="current" if choice.startswith("current_") else "potential")
             elif kind == "tds.tp":
@@ -858,6 +883,10 @@ def evaluate(model):
                 require(0 <= val <= 1, "range", field=k)
             elif kind == "material" and k == "sigma" and model.component.child("physics.mf"):
                 require(val >= 0, "range", field=k)
+            elif kind == "optics.finish":
+                require(0 <= val <= 1, "range", field=k)
+            elif kind == "optics.surfsrc" and k == "cone_deg":
+                require(0 < val <= 90, "range", field=k)
             elif kind == "optics.medium" and k == "scattering":
                 require(val >= 0, "range", field=k)
             elif kind == "optics.medium" and k == "g":
@@ -871,6 +900,10 @@ def evaluate(model):
         if kind == "mesh.size":
             require(1.01 <= values["hgrad"]["si"] <= 10, "growth-range")
             require(values["hmin"]["si"] <= values["hmax"]["si"], "size-range")
+        if kind == "optics.finish" and variant_of(n) in ("coating", "absolute"):
+            total = sum(v["si"] for v in values.values())
+            require(total <= 1+1e-12 and (variant_of(n) != "absolute" or abs(total-1) <= 1e-12),
+                    "invalid-surface-partition")
         facts[n.tag] = values
     return facts
 

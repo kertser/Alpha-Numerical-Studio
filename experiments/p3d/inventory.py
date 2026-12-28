@@ -268,14 +268,14 @@ def inventory(main, extended, baseline):
                        interaction=((row.get("interaction") or "")+" web/qualify-authoring.mjs PROJECT plane-stress or plane-strain").strip(),
                        limitation=((row.get("limitation") or "").replace("3D bar only", "3D bar")+
                                    " Planar stationary patch with prescribed components and edge traction. No planar dynamics.").strip())
-        if name in {"physics.optics", "optics.medium", "optics.surfsrc", "optics.detector", "study.raytrace"}:
+        if name in {"physics.optics", "optics.medium", "optics.surfsrc", "optics.detector", "optics.finish", "study.raytrace"}:
             row.update(state="Partially qualified", ui="Physics > Ray Optics, Study > Ray Tracing",
                        implementation=["studio/core/optics.py", "studio/core/ray_optics.py",
                                        "studio/engineering/optical.py", "studio/engineering/worker.py",
                                        "web/src/OpticalStudy.tsx"],
                        scientific="experiments/p3d/test_optical.py",
-                       interaction="web/qualify-optics.mjs PROJECT",
-                       limitation="One homogeneous 3D medium. Two CPU threads, inward normal source, exact spectral lines, escaped power and independent fluence grid. No optical viewport yet.")
+                       interaction="web/qualify-optics.mjs PROJECT mirror" if name == "optics.finish" else "web/qualify-optics.mjs PROJECT",
+                       limitation="One homogeneous 3D medium. Normal and cone sources, exitance, discrete lines, incident and escaped power, diffuse and mirror finishes, absorber, absolute partition and independent fluence grid. No optical viewport yet.")
         if name in {"physics.cir", "cir.vsource", "cir.isource", "cir.resistor"}:
             row.update(state="Partially qualified", ui="Physics > Magnetic Fields > Add Electrical Circuit",
                        implementation=["studio/core/physics.py", "studio/engineering/science.py",

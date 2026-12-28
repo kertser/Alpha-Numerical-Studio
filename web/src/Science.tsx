@@ -927,12 +927,28 @@ export function Science({
                 )}
                 {spec?.kind === 'optics.surfsrc' && (
                   <p>
-                    Emit inward along the surface normal. Total radiant flux is shared across the selected
-                    faces by area.
+                    {spec.variant === 'exitance'
+                      ? 'Power equals radiant exitance times selected area. Emission is normal to each face.'
+                      : 'Radiant flux is shared across the selected faces by area. Angles are measured from the inward normal.'}
                   </p>
                 )}
                 {spec?.kind === 'optics.detector' && (
-                  <p>Measure escaped radiant power without changing the surface.</p>
+                  <p>
+                    {spec.variant === 'incident'
+                      ? 'Measure incident power before surface reflection or absorption.'
+                      : 'Measure escaped radiant power without changing the surface.'}
+                  </p>
+                )}
+                {spec?.kind === 'optics.finish' && (
+                  <p>
+                    {spec.variant === 'absolute'
+                      ? 'Fractions must sum to one. Transmission requires matched refractive indices.'
+                      : spec.variant === 'coating'
+                        ? 'The remaining fraction follows the Fresnel interface.'
+                        : spec.variant === 'absorber'
+                          ? 'Absorb all incident power.'
+                          : 'Absorb the unreflected fraction.'}
+                  </p>
                 )}
                 {spec?.kind === 'mf.coil' && (
                   <p>

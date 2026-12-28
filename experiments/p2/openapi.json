@@ -97,6 +97,7 @@
               "optics.medium",
               "optics.surfsrc",
               "optics.detector",
+              "optics.finish",
               "mf.ecd",
               "mf.coil",
               "mf.pot",
@@ -261,6 +262,16 @@
             "anyOf": [
               {
                 "enum": [
+                  "mirror",
+                  "diffuse",
+                  "absorber",
+                  "coating",
+                  "absolute",
+                  "incident",
+                  "escaped",
+                  "exitance",
+                  "Lambertian",
+                  "isotropic",
                   "stranded",
                   "massive",
                   "current_primary",

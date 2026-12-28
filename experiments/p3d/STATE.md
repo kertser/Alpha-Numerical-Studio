@@ -9,7 +9,7 @@ buckling, harmonic response, species and flow. All are bounded workflows.
 
 [Ledger](ledger.json) contains source pins, limitations and remaining IDs.
 List them with `python -c 'import json; print(*[(k,v["state"]) for k,v in json.load(open("experiments/p3d/ledger.json"))["rows"].items()])'`.
-186 partial and 596 pending entries include discovery leads. Function-level
+188 partial and 594 pending entries include discovery leads. Function-level
 coverage remains incomplete. Physical Windows and GPU acceptance, packaging
 and full remote regression remain open.
 
@@ -108,7 +108,7 @@ and absorbed power 0.3792723349 W match the legacy exponential reference
 within 1e−9 relative. Residual −1.33e−15 W. All ten archived grid cells
 passed at 1e−6 relative. Chromium authored and solved the slab. Cancellation
 during a million-packet job reopened as cancelled with no published field.
-Single homogeneous domain, normal surface emission, escaped power only.
+Single homogeneous domain with discrete wavelengths.
 Optical grid rendering, independent material spectra, remote and packaged
 backend qualification remain pending.
 
@@ -117,4 +117,19 @@ python -m pytest -qs experiments/p3d/test_optical.py tests/test_ray_optics.py
 node web/qualify-optics.mjs "$(mktemp -d)/light"
 ```
 
-Next extend optical source, surface finish and detector formulations.
+### Optical interfaces
+
+[Mirror benchmark](mirror.png) supplied 2500 W/m² across 4 cm².
+Chromium measured 1 W incident and 0.25 W absorbed with 75% specular
+reflection. Absorber and absolute partition tests gave 1 W and 0.25 W
+absorbed. Lambertian and uniform-solid-angle cones both reproduced
+30% of the measured incident power as absorbed at a diffuse reflector.
+Five supervised checks passed, plus schema, inventory and 50 web checks.
+Thin films, tabulated scattering and independent material spectra remain open.
+
+```sh
+python -m pytest -qs experiments/p3d/test_optical.py
+node web/qualify-optics.mjs "$(mktemp -d)/mirror" mirror
+```
+
+Next expose region emitters through the shared feature registry.

@@ -94,3 +94,65 @@ def test_cancel_trace_and_reopen(tmp_path):
                 break
             time.sleep(.1)
         assert row["status"] == "cancelled" and row["stop_requested"] and "result" not in row
+
+
+@pytest.mark.parametrize("finish,parameters,absorbed", [
+    ("mirror", {"R":"0.75"}, .25),
+    ("absorber", {}, 1.),
+    ("absolute", {"specular":".25", "diffuse":"0", "absorption":".25", "transmission":".5"}, .25),
+])
+def test_finish(tmp_path, finish, parameters, absorbed):
+    with Service.blank(tmp_path/"finished") as service:
+        a = Author(service)
+        a.interface("optics")
+        a.insert("block", w="100[mm]", d="20[mm]", h="20[mm]")
+        a.prepare()
+        a.interface("raytrace")
+        a.assign("optics.medium", n="1", scattering="0[1/m]", g="0")
+
+        def assign(kind, face, variant, **fields):
+            return a.edit("assign", kind="optics."+kind, build=a.shape["build"],
+                          numbers=[face], variant=variant, fields=fields)
+
+        assign("surfsrc", 1, "exitance", exitance="2500[W/m^2]")
+        assign("detector", 6, "incident")
+        with pytest.raises(Error, match="invalid-surface-partition"):
+            assign("finish", 6, "coating", specular=".8", diffuse=".3", absorption="0")
+        assign("finish", 6, finish, **parameters)
+        view = a.science()
+        assert not view["diagnostics"], view["diagnostics"]
+        report = run_job(a, "trace-rays", study=view["study"])["result"]["optical"]
+        balance = report["balance"]
+        print(finish, balance["surface_absorbed_W"], report["detectors"][0], flush=True)
+        assert balance["emitted_W"] == pytest.approx(1, rel=1e-9)
+        assert balance["surface_absorbed_W"] == pytest.approx(absorbed, rel=1e-9)
+        assert abs(balance["closure_W"]) < 1e-12
+        assert report["detectors"][0]["power"] == pytest.approx(1, rel=1e-9)
+
+
+@pytest.mark.parametrize("angular", ["Lambertian", "isotropic"])
+def test_cone_and_diffuse_return(tmp_path, angular):
+    # A 70% diffuse back face. Every packet either leaves the other
+    # five faces or hits that reflector once and returns to those faces.
+    with Service.blank(tmp_path/"cone") as service:
+        a = Author(service)
+        a.interface("optics")
+        a.insert("block", w="10[mm]", d="20[mm]", h="20[mm]")
+        a.prepare()
+        a.interface("raytrace")
+        a.assign("optics.medium", n="1", scattering="0[1/m]", g="0")
+
+        def assign(kind, variant, face, fields):
+            a.edit("assign", kind="optics."+kind, variant=variant, numbers=[face],
+                   build=a.shape["build"], fields=fields)
+
+        with pytest.raises(Error, match="range"):
+            assign("surfsrc", angular, 1, dict(power="1[W]", cone_deg="120"))
+        assign("surfsrc", angular, 1, dict(power="1[W]", cone_deg="45"))
+        assign("finish", "diffuse", 6, dict(R=".7"))
+        assign("detector", "incident", 6, {})
+        result = run_job(a, "trace-rays", study=a.science()["study"])["result"]["optical"]
+        balance, detector = result["balance"], result["detectors"][0]
+        assert 0 < detector["power"] < 1
+        assert balance["surface_absorbed_W"] == pytest.approx(.3*detector["power"], rel=1e-9)
+        assert abs(balance["closure_W"]) < 1e-12

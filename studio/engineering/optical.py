@@ -43,7 +43,12 @@ def issues(comp, study, scope):
     if not any(n.kind == "optics.surfsrc" and n.meta.get("assignment") for n in ph.children):
         yield "Assign a surface source to an exterior face."
     external = {item["number"] for item in scope["entities"]["boundary"] if len(item["up"]) == 1}
+    finished = set()
     for node in ph.children:
+        if node.kind == "optics.finish" and node.meta.get("assignment"):
+            if finished.intersection(node.selection.entities):
+                yield "Assign only one optical finish to each face."
+            finished.update(node.selection.entities)
         if node.meta.get("assignment") and not set(node.selection.entities) <= external:
             yield "Use exterior faces for optical sources and detectors."
 
@@ -57,7 +62,7 @@ def bind(model, inputs):
             node.props.update(src="user", absorption=json.dumps([[r["wavelength_nm"], r["absorption_per_m"]]
                               for r in lines]) if len(lines)>1 else str(lines[0]["absorption_per_m"]))
         if node.kind == "optics.surfsrc":
-            node.props.update(angular="normal", spectrum=json.dumps([[r["wavelength_nm"], r["weight"]]
+            node.props.update(spectrum=json.dumps([[r["wavelength_nm"], r["weight"]]
                               for r in lines]) if len(lines)>1 else "1")
         for key, fact in inputs.get(node.tag, {}).items():
             node.props[key] = format(fact["si"], ".17g")
