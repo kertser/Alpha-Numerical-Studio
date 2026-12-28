@@ -29464,10 +29464,16 @@
      "tests/test_multicomponent.py"
     ]
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "Build all > Review assignments > Pick > Apply input",
+   "scientific": "experiments/p3d/reassign.py",
+   "interaction": "web/qualify-reassign.mjs",
+   "implementation": [
+    "studio/engineering/science.py",
+    "studio/engineering/modeling.py",
+    "web/src/Science.tsx"
+   ],
+   "limitation": "Single 3D component, explicit and saved named sets. Changed connected solids require review."
   },
   "register:V1": {
    "r0": {

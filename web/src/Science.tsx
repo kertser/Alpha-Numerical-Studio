@@ -55,7 +55,8 @@ type Input = {
   snapshot?: Record<string, string>
   values?: Record<string, string>
   assignment?: { named?: string }
-  review?: { entities: number[] }
+  review?: { entities: number[]; named?: string }
+  repairable?: boolean
   fields: Record<string, string>
   evaluated?: Record<string, unknown>
 }
@@ -235,6 +236,7 @@ export function Science({
     key && key === saved?.source?.library
       ? (saved.snapshot ?? info.materials[key])
       : info.materials[key] || {}
+  const [repair, setRepair] = useState(false)
   const [named, name] = useState('')
   const [numbers, write] = useState('')
   const [def, define] = useState<Definition>()
@@ -292,6 +294,7 @@ export function Science({
         custom: choice.custom,
         library: choice.library || null,
         named: named || null,
+        repair_named: !named && repair ? saved?.review?.named : undefined,
         numbers: ids,
       })
     } else {
@@ -336,6 +339,7 @@ export function Science({
     )
     source(library)
     origin(row?.source?.custom)
+    setRepair(false)
     const bound = row?.assignment?.named
     name(bound && info?.named[bound]?.numbers.join(',') === row?.selection?.entities.join(',') ? bound : '')
     const selected = reviewed && spec.level === level ? picked : []
@@ -378,7 +382,7 @@ export function Science({
       definition(saved)
   }, [])
   // An inspector for a saved feature is not a live assignment tool until explicitly armed.
-  const [retarget, armSelection] = useState(!!context.retarget)
+  const [retarget, armSelection] = useState(!!context.retarget || !!saved?.review)
   const lastPick = useRef(picked)
   const previousBuild = useRef(scene?.build)
   useEffect(() => {
@@ -460,6 +464,7 @@ export function Science({
           custom,
           library: lib || null,
           named: named || null,
+          repair_named: !named && repair ? row?.review?.named : undefined,
           numbers: ids,
         })
       } else if (def) {
@@ -550,6 +555,21 @@ export function Science({
             dirty(true)
         }}
       >
+        {info.ready && info.rows.some((r) => r.review) && (
+          <section aria-label="Assignment review" className="warning">
+            <strong>Assignments to review</strong>
+            {info.rows
+              .filter((r) => r.review)
+              .map((r) => (
+                <div key={r.node}>
+                  <button disabled={locked || context.node === r.node} onClick={() => navigate(r.node)}>
+                    {context.node === r.node ? 'Editing' : 'Reassign'} {r.label} ·{' '}
+                    {r.review?.named || r.selection?.level} {r.review?.entities.join(', ')}
+                  </button>
+                </div>
+              ))}
+          </section>
+        )}
         {area === 'Project' && (
           <>
             <p>{client.prefs.forwarded ? 'Remote via SSH' : 'Local'} · Engineering project</p>
@@ -966,7 +986,25 @@ export function Science({
                               </p>
                             ))}
                         {row?.review && (
-                          <p className="warning">Review previous IDs {row.review.entities.join(', ')}</p>
+                          <div className="warning">
+                            Previous {spec.level} IDs · {row.review.entities.join(', ')}
+                            {row.review.named && ' · ' + row.review.named}
+                            <p>
+                              Pick the new {spec.level} selection in the model or choose a named set, then
+                              apply.
+                            </p>
+                            {row.repairable && !named && (
+                              <label>
+                                <input
+                                  type="checkbox"
+                                  checked={repair}
+                                  onChange={(e) => setRepair(e.target.checked)}
+                                />
+                                Replace named set “{row.review.named}” with these targets. Other affected
+                                assignments will need review.
+                              </label>
+                            )}
+                          </div>
                         )}
                       </>
                     )}

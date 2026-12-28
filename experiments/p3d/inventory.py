@@ -88,6 +88,11 @@ def inventory(main, extended, baseline):
             interaction="web/qualify-routes.mjs",
             scientific="experiments/p3d/test_nodal.py",
             limitation="Stationary 3D bar and flow. Native node extrema and single linearized plane only.")
+    ledger["rows"]["register:S3"].update(
+        state="Partially qualified", ui="Build all > Review assignments > Pick > Apply input",
+        implementation=["studio/engineering/science.py", "studio/engineering/modeling.py", "web/src/Science.tsx"],
+        interaction="web/qualify-reassign.mjs", scientific="experiments/p3d/reassign.py",
+        limitation="Single 3D component, explicit and saved named sets. Changed connected solids require review.")
     return ledger
 
 

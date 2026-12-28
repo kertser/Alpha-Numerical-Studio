@@ -1500,6 +1500,10 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
             off: locked,
             run: () => route({ area, node: subject.node, duplicate: true }),
           },
+        ]
+      : []),
+    ...(inputRow?.selection && (inputRow.assignment || inputRow.review)
+      ? [
           {
             id: 'retarget-input',
             title: 'Reassign',
@@ -3611,6 +3615,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
         }}
       />
     )
+  const needsReview = info?.rows?.filter((r) => r.review) || []
   const displayLayer = asset ? (
     <AssetView
       key={JSON.stringify([asset.run, asset.worst, asset.source?.evaluation])}
@@ -3621,7 +3626,17 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
       close={() => showAsset(undefined)}
     />
   ) : (
-    view
+    <>
+      {!!needsReview.length && !scientific && (
+        <div className="row wrap warning">
+          <button disabled={locked} onClick={() => go(needsReview[0].node)}>
+            Review assignments ({needsReview.length})
+          </button>
+          <small>Geometry or selection changed</small>
+        </div>
+      )}
+      {view}
+    </>
   )
   const help = (
     <div className="pad">

@@ -320,6 +320,7 @@ class Assignment(Record):
     build: Hash
     numbers: Annotated[list[Annotated[int, Field(gt=0)]], Field(max_length=512)] = []
     named: Label | None = None
+    repair_named: Label | None = None
     target_level: Literal["domain", "boundary", "edge", "point"] | None = None
     algorithm: Literal["1", "4", "10"] | None = None
     library: Label | None = None

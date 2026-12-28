@@ -245,6 +245,7 @@ export type Node9 = string | null;
  */
 export type Numbers1 = number[];
 export type Op29 = "assign";
+export type RepairNamed = string | null;
 export type TargetLevel = ("domain" | "boundary" | "edge" | "point") | null;
 export type Node10 = string;
 export type Op30 = "remove-input";
@@ -881,6 +882,7 @@ export interface Assignment {
   node?: Node9;
   numbers?: Numbers1;
   op: Op29;
+  repair_named?: RepairNamed;
   target_level?: TargetLevel;
 }
 /**

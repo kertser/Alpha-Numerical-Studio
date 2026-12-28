@@ -57,3 +57,40 @@ def test_only_changed_solid_requires_review(tmp_path):
         assert materials["Aluminum"]["review"]["entities"] == [2]
         assert materials["Copper"]["selection"]["entities"] == [1]
         assert not materials["Copper"]["review"]
+
+
+def test_named_replacement_and_topology(tmp_path):
+    with Service.blank(tmp_path / "named") as service:
+        a = Author(service)
+        a.interface("ht")
+        block = a.insert("block")
+        first = a.build()
+        a.edit("selection", name="Hot", build=first["build"], level="boundary", numbers=[1])
+        a.prepare()
+        temp = a.assign("ht.temperature", named="Hot", T0="310[K]")
+        a.assign("material", [1], library="Copper")
+        a.insert("block", x="3[m]")
+        a.prepare()
+
+        def temperature():
+            return next(r for r in a.science()["rows"] if r["node"] == temp)
+
+        assert temperature()["assignment"]["named"] == "Hot"
+        a.edit("selection", name="Hot", build=a.build()["build"], level="boundary", numbers=[2])
+        assert temperature()["review"]["named"] == "Hot"
+        assert not temperature()["selection"]["entities"]
+        a.assign("ht.temperature", node=temp, named="Hot", T0="310[K]")
+        assert temperature()["selection"]["entities"] == [2]
+        a.edit("configure", node=block, fields={"w": "2[m]"})
+        a.prepare()
+        assert temperature()["repairable"]
+        repair = dict(kind="ht.temperature", build=a.shape["build"], node=temp, numbers=[3],
+                      fields={"T0": "310[K]"})
+        with pytest.raises(Error, match="stale-selection"):
+            a.edit("assign", **repair, repair_named="Other")
+        a.edit("assign", **repair, repair_named="Hot")
+        assert temperature()["assignment"]["named"] == "Hot"
+        assert a.science()["named"]["Hot"]["numbers"] == [3]
+        a.call("undo", base=a.base, key=uid())
+        a.refresh()
+        assert temperature()["review"]["entities"] == [2]

@@ -14,7 +14,7 @@ source and test file leads, examples and P1 register IDs. Historical backend
 qualification and limits are retained under historical by branch. A node has
 no individual qualification inferred from its parent. The baseline column
 locates reusable core code. No UI or solver parity inferred from matching keys.
-Eight node keys and registers L5 and L9 have partial evidence. All remaining keys are pending. File leads still need function-level review, including
+Eight node keys and registers L5, L9 and S3 have partial evidence. All remaining keys are pending. File leads still need function-level review, including
 unregistered workflows, UI actions, example factories and historical checkpoints.
 The extended tree adds 17 nodes absent in P3C, including internal electrodes,
 electrochemical heating, geometric selections and function types.
@@ -154,5 +154,28 @@ Web build, schema check, 48 web tests and 15 targeted Python tests passed.
 Both scripts above passed including separate server and browser restarts.
 See solid-reopened.png (1 MPa) and spf-reopened.png (0.000918444 m/s).
 
-Next return to P3D.1 and test graphical retargeting of changed assignments
-after Build All, then expand the stationary feature editor.
+### P3D.1 graphical assignment review
+
+An unchanged disconnected solid retains its named assignments when a new
+solid is added. Replacing the named set invalidates changed assignments.
+Removing the name keeps the current explicit snapshot. Changed components
+require review. Old target numbers are shown for reference only. Repair of a
+previous named set requires an explicit choice. Other affected assignments
+stay blocked. Named replacement, wrong name rejection and undo passed in
+test_handoff.py. Multi-component and general remapping remain open.
+
+The rendered replay resized a named 30 mm bar to 40 mm and picked the domain,
+clamp and loaded end in the canvas. See reassignment.png. The reopened r14
+project restored LoadedEnd. Supervised Gmsh and Elmer 26.2 returned
+4.000000000000949e-7 m and 999999.9999997708 Pa, matching the 40 mm
+reference with the original tolerances. Reproduce with a fresh directory.
+
+```sh
+out=$(mktemp -d)
+python -m experiments.p3d.reassign seed "$out/beam"
+node web/qualify-reassign.mjs "$out/beam" "$out"
+python -m experiments.p3d.reassign solve "$out/beam"
+```
+
+Next extend stationary structural and heat features using the core feature
+descriptors. Continue P3D.1 verification in parallel with P3D.2.

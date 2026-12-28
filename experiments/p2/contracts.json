@@ -157,6 +157,21 @@
           "title": "Op",
           "type": "string"
         },
+        "repair_named": {
+          "anyOf": [
+            {
+              "maxLength": 80,
+              "minLength": 1,
+              "pattern": "^[^\\x00-\\x1f/\\\\]+$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Repair Named"
+        },
         "target_level": {
           "anyOf": [
             {

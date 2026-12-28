@@ -163,6 +163,40 @@ def unchanged_entities(previous, groups, scene):
     return adjacent.keys() - changed
 
 
+def invalidate(node):
+    previous = node.meta.pop("assignment")
+    node.meta["review"] = dict(node.selection.to_dict(), named=previous.get("named"),
+                               source=previous["source"])
+    node.selection.entities = []
+    node.selection.sig = {}
+
+
+def selection_changed(state, model, name, scene=None):
+    """Do not redirect committed conditions when a named selection is replaced."""
+    scope = state.get("science")
+    if not scope:
+        return
+    group = state["selections"].get(name)
+    scope["named"].pop(name, None)
+    target = None
+    if (group and scene and group["level"] in scope["entities"]
+            and scene["component"] == scope["source"]["component"]
+            and scene["project"] == scope["source"]["project"]
+            and scene["prefix"] == scope["prefix"]
+            and scene["entities"][group["level"]] == scope["entities"][group["level"]]):
+        target = dict(level=group["level"], numbers=[e["number"] for e in group["entities"]],
+                      origin=digest(group))
+        scope["named"][name] = target
+    for n in model.component.walk():
+        if n.meta.get("assignment", {}).get("named") != name:
+            continue
+        if not group:
+            # Removing the name leaves the reviewed explicit snapshot in place.
+            n.meta["assignment"]["named"] = None
+        elif not target or target["level"] != n.selection.level or target["numbers"] != n.selection.entities:
+            invalidate(n)
+
+
 def prepare(state, model, scene):
     geom = supported(model)
     ids = state["ids"]
@@ -174,24 +208,26 @@ def prepare(state, model, scene):
     # Changed sets must be bound deliberately, even if the displayed ordinals remain.
     previous = state.get("science")
     topology = digest(groups)
-    if previous and (previous["inventory"] != topology or previous["source"]["project"] != scene["project"]):
-        unchanged = unchanged_entities(previous, groups, scene)
-        for n in model.component.walk():
-            if n.meta.get("assignment"):
-                if (not n.meta["assignment"].get("named") and n.selection.entities and
-                        all((n.selection.level, i) in unchanged for i in n.selection.entities)):
-                    n.meta["assignment"]["source"] = modeling.source(scene)
-                    continue
-                n.meta["review"] = n.selection.to_dict()
-                n.selection.entities = []
-                n.selection.sig = {}
-                del n.meta["assignment"]
     named = {}
     for name, results in scene["mappings"].items():
         group = state["selections"][name]
         level = group["level"]
         if level in groups and all("number" in r for r in results):
             named[name] = dict(level=level, numbers=[r["number"] for r in results], origin=digest(group))
+    if previous and (previous["inventory"] != topology or previous["source"]["project"] != scene["project"]
+                     or previous["kernel"] != scene["kernel"]):
+        unchanged = unchanged_entities(previous, groups, scene)
+        for n in model.component.walk():
+            if not n.meta.get("assignment"):
+                continue
+            group = n.meta["assignment"].get("named")
+            target = named.get(group)
+            if (n.selection.entities and all((n.selection.level, i) in unchanged for i in n.selection.entities)
+                    and (not group or (target and target["level"] == n.selection.level
+                                       and sorted(target["numbers"]) == n.selection.entities))):
+                n.meta["assignment"]["source"] = modeling.source(scene)
+            else:
+                invalidate(n)
     state["science"] = dict(version=VERSION, source=modeling.source(scene), prefix=scene["prefix"],
                             entities=groups, inventory=topology, named=named, kernel=scene["kernel"])
     return model.component
@@ -313,6 +349,16 @@ def assign(state, model, scope, change, node):
         node.props.update(fields)
         if kind == "ht.heatflux":
             node.props["type"] = "convective"
+    if change.repair_named is not None:
+        name = change.repair_named
+        group = state["selections"].get(name)
+        require(selected and change.node and change.named is None and group
+                and node.meta.get("review", {}).get("named") == name
+                and group["level"] == spec["level"] and group["source"]["component"] == scope["source"]["component"],
+                "stale-selection")
+        state["selections"][name] = dict(source=scope["source"], level=spec["level"], entities=selected)
+        require(len(encode(state["selections"]).encode()) <= 512 << 10, "selection-limit")
+        selection_changed(state, model, name, dict(scope["source"], prefix=scope["prefix"], entities=scope["entities"]))
     if selected:
         sel = node.selection
         if kind == "local.size":
@@ -322,7 +368,7 @@ def assign(state, model, scope, change, node):
         sel.entities = [item["number"] for item in selected]
         sel.sig = {str(item["number"]): item["signature"] for item in selected}
         node.meta.pop("review", None)
-        node.meta["assignment"] = dict(source=scope["source"], named=change.named,
+        node.meta["assignment"] = dict(source=scope["source"], named=change.repair_named or change.named,
                                        membership=digest(selected))
     node.meta["configured"] = True
     return node
@@ -650,7 +696,10 @@ def inspect(state, model, db):
             effective = [i for i in exterior if i not in explicit]
         rows.append(dict(node=ids[n.tag], effective=effective, kind=kind_of(n), label=n.label, default=bool(n.meta.get("default")),
                          selection=n.selection.to_dict() if n.selection else None,
-                         assignment=assignment, review=n.meta.get("review"), source=n.meta.get("source"),
+                         assignment=assignment, review=n.meta.get("review"),
+                         repairable=bool(n.meta.get("review", {}).get("named") in state["selections"]
+                                         and state["selections"][n.meta["review"]["named"]]["level"] == n.selection.level),
+                         source=n.meta.get("source"),
                          snapshot=material_snapshot(n) if n.kind == "material" else None,
                          fields=expressions(n), values=n.get("values") if n.kind == "material" else None,
                          evaluated=facts.get(n.tag), removable=n.kind in (*BOUNDARY, "material", *definitions.KINDS,

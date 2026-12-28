@@ -358,6 +358,8 @@ def apply(state, model, change, lookup):
             require(len(items) == len(change.numbers) and (change.name in sets or len(sets) < 24), "selection-limit")
             sets[change.name] = dict(source=source(scene), level=change.level, entities=items)
             require(len(encode(sets).encode()) <= 512 << 10, "selection-limit")
+        from . import science
+        science.selection_changed(state, model, change.name, scene if op == "selection" else None)
         return None
     if op == "insert":
         parent = domain.resolve(model, ids, change.parent)
