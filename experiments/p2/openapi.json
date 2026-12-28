@@ -85,6 +85,7 @@
             "enum": [
               "material",
               "mp.te",
+              "mp.nitf",
               "ht.temperature",
               "ht.heatflux",
               "ec.pot",
@@ -227,6 +228,8 @@
             "anyOf": [
               {
                 "enum": [
+                  "forced",
+                  "boussinesq",
                   "supg",
                   "galerkin",
                   "mt",

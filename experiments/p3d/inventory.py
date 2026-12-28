@@ -199,9 +199,9 @@ def inventory(main, extended, baseline):
         state="Partially qualified", ui="Physics > Nonisothermal Flow",
         implementation=["studio/core/physics.py", "studio/engineering/science.py",
                         "studio/engineering/native.py", "web/src/Science.tsx"],
-        interaction="web/qualify-authoring.mjs PROJECT convection",
+        interaction="web/qualify-authoring.mjs PROJECT convection or buoyancy",
         scientific="experiments/p3d/test_convection.py",
-        limitation="Stationary 3D plug flow, one fluid domain. No buoyancy or conjugate heat transfer.")
+        limitation="Stationary 3D plug flow, one fluid domain. Optional Boussinesq with −Z gravity. No conjugate heat transfer.")
     return ledger
 
 

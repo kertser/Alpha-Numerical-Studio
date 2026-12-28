@@ -245,6 +245,7 @@ export type Name3 = string;
 export type Kind2 =
   | "material"
   | "mp.te"
+  | "mp.nitf"
   | "ht.temperature"
   | "ht.heatflux"
   | "ec.pot"
@@ -300,6 +301,8 @@ export type RepairNamed = string | null;
 export type TargetLevel = ("domain" | "boundary" | "edge" | "point") | null;
 export type Variant =
   | (
+      | "forced"
+      | "boussinesq"
       | "supg"
       | "galerkin"
       | "mt"

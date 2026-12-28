@@ -17,7 +17,7 @@ MATERIAL = ("k", "rho", "Cp", "sigma")
 # They do not extend the active solver route or its required inputs.
 SUPPLEMENTARY = ("E", "nu", "alpha", "eps", "epsr", "mur", "mu")
 COUPLINGS = ("mp.jh", "mp.te", "mp.nitf")
-PROPS = {"mp.te": ("Tref",), "spf.inlet": ("U0",), "spf.outlet": ("p0",), "solid.fixed": (), "solid.bload": ("Fx", "Fy", "Fz"),
+PROPS = {"mp.nitf": (), "mp.te": ("Tref",), "spf.inlet": ("U0",), "spf.outlet": ("p0",), "solid.fixed": (), "solid.bload": ("Fx", "Fy", "Fz"),
          "material": MATERIAL + SUPPLEMENTARY, "ht.temperature": ("T0",), "ht.heatflux": ("h", "Text"),
          "ec.pot": ("V0",), "ec.ground": (), "ht.init": ("T0",), "ec.init": ("V0",),
          "mesh.size": ("hmax", "hmin", "hcurve", "hgrad"), "local.size": ("hmax",)}
@@ -34,6 +34,7 @@ PROPS.update({"tds.tp": ("D", "ux", "uy", "uz"), "tds.init": ("c0",), "tds.conc"
               "ht.source": ("Q0",), "ht.radiation": ("eps", "Tamb"), "ht.symmetry": ()})
 # First entries preserve the original assignment command defaults.
 VARIANTS = {
+    "mp.nitf": {"forced": (), "boussinesq": ("Tref",)},
     "tds.tp": {key: PROPS["tds.tp"] for key in ("supg", "galerkin")},
     "tds.flux": {"general": ("N0",), "mt": ("kc", "cb")},
     "spf.inlet": {"normal": ("U0",), "field": ("ux", "uy", "uz"), "pressure": ("p0",),
@@ -47,6 +48,8 @@ VARIANTS = {
 
 
 def variant_of(node):
+    if node.kind == "mp.nitf":
+        return "boussinesq" if node.get("buoy") else "forced"
     if node.kind == "tds.tp":
         return "supg" if node.parent.get("stab", False) else "galerkin"
     if node.kind == "spf.inlet" and node.get("type", "velocity") == "velocity":
@@ -166,7 +169,9 @@ def descriptor(kind, variant=None):
         group = "Solid Mechanics · material laws"
     result = dict(kind=kind, title=title.get(kind, nt.title), level=level, fields=fields, group=group)
     if options and variant is None:
-        if kind == "tds.tp":
+        if kind == "mp.nitf":
+            labels = dict(forced="Computed convection", boussinesq="Boussinesq buoyancy · gravity −Z")
+        elif kind == "tds.tp":
             labels = {"supg": "Streamline diffusion · SUPG", "galerkin": "Galerkin · ModelPDE"}
         elif kind == "solid.disp":
             labels = {key: "Prescribe "+", ".join(key) for key in options}
@@ -369,11 +374,15 @@ def coupling_for(interfaces):
     return next((k for k in COUPLINGS if set(physics.COUPLINGS[k]["requires"]) == set(interfaces)), None)
 
 
-def material_keys(route, interfaces):
+def material_keys(model):
+    route = formulations.route(model)
+    interfaces = [n.kind[8:] for n in builder.physics_nodes(model)]
     if route:
         return formulations.ROUTES[route].material
     if "spf" in interfaces:
-        return MATERIAL[:3] + ("mu",)
+        mp = model.component.child("multiphysics")
+        buoy = mp and mp.child("mp.nitf") and mp.child("mp.nitf").get("buoy")
+        return MATERIAL[:3] + ("mu",) + (("alpha",) if buoy else ())
     if "solid" in interfaces:
         return MATERIAL[:3] + ("E", "nu", "alpha")
     return MATERIAL if "ec" in interfaces else MATERIAL[:3]
@@ -493,10 +502,13 @@ def assign(state, model, scope, change, node):
         node.props.update(mode="custom", scope=spec["level"] if selected else "entire", **fields)
         if not mesh.child("mesh.ftet"):
             model.create("mesh.ftet", mesh)
-    elif kind == "mp.te":
+    elif kind in ("mp.te", "mp.nitf"):
         parent = comp.child("multiphysics")
         require(parent and parent.child(kind), "missing-coupling")
         node = parent.child(kind)
+        if kind == "mp.nitf":
+            require(change.variant, "missing-variant")
+            node.props["buoy"] = change.variant == "boussinesq"
         node.props.update(fields)
     else:
         ph = comp.child("physics."+kind.split(".")[0])
@@ -797,7 +809,7 @@ def issues(state, model):
             elif n.kind in BOUNDARY and n.kind not in ("ec.ncd", "es.scd") and (not n.kind.startswith("ht.") or n.kind == "ht.temperature"
                                          or n.kind == "ht.heatflux" and variant_of(n) == "convective"):
                 constrained[key[0]].update(items[number-1]["up"])
-    required = material_keys(route, [n.kind[8:] for n in builder.physics_nodes(model)])
+    required = material_keys(model)
     for item in scope["entities"]["domain"]:
         i = item["number"]
         missing = [k for k in required if i not in assigned or not assigned[i].get("values").get(k)]
@@ -864,7 +876,10 @@ def issues(state, model):
                     domain = scope["entities"]["domain"][face["up"][0]-1] if inlet else None
                     if flow_axis(face["bounds"], domain["bounds"] if domain else None) is None:
                         problems.append(f"Face {number}: slip or symmetry needs axis-aligned normals and exterior-end inlets")
-        if not kinds.intersection(("spf.inlet", "spf.gravity", "spf.vf")):
+        buoyancy = variant_of(comp.child("multiphysics").child("mp.nitf")) == "boussinesq" if comp.child("multiphysics") else False
+        if buoyancy and "spf.gravity" in kinds:
+            problems.append("Remove explicit gravity when using Boussinesq buoyancy with gravity along −Z.")
+        if not buoyancy and not kinds.intersection(("spf.inlet", "spf.gravity", "spf.vf")):
             problems.append("Set an inlet or a domain force")
         if not kinds.intersection(("spf.outlet", "spf.open")):
             problems.append("Set an outlet or open boundary")
@@ -944,7 +959,7 @@ def physics_catalogue(available=INTERFACES, *, active=()):
                status="Experimental" if "solid" in available and "ht" in available else "Incompatible")
     convection = "spf" in available and "ht" in available
     yield dict(kind="mp.nitf", category="Multiphysics Couplings", title="Nonisothermal Flow", dimensions=["3D"],
-               backend="Elmer", studies=["stationary"], description="Heat transport with the computed velocity. No buoyancy.",
+               backend="Elmer", studies=["stationary"], description="Heat transport with computed velocity and optional Boussinesq buoyancy along the vertical axis.",
                admitted=convection, status="Experimental" if convection else "Incompatible")
     for category, title, status, description in ROADMAP:
         yield dict(kind="", category=category, title=title, description=description, dimensions=[],
@@ -1078,6 +1093,6 @@ def inspect(state, model, db):
                 targets={k: [e["number"] for e in rows_] for k, rows_ in scope["entities"].items()},
                 algorithm=comp.child("mesh").get("algo3", "1"), exterior=exterior,
                 interfaces=create, assignments=specs, rows=rows, diagnostics=issues(state, model),
-                required=list(material_keys(route, interfaces)),
+                required=list(material_keys(model)),
                 materials=presets, study=ids[model.studies()[0].tag] if model.studies() else None)
     return view

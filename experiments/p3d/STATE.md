@@ -70,4 +70,16 @@ node web/qualify-authoring.mjs "$(mktemp -d)/convection" convection
 Expansion, handoff, features, inventory and P3B2 science checks passed across
 runs after updating the old eigenstudy rejection assertion. Unknown studies
 are malformed. A known eigenstudy on pure heat is an unsupported combination.
-See [browser solve](convection.png). Next check Boussinesq coupling under vertical gravity.
+See [browser solve](convection.png).
+
+## Boussinesq coupling
+
+Physics > Nonisothermal Flow supports optional Boussinesq buoyancy with
+fixed gravity −Z, material expansion coefficient and reference
+temperature. Explicit gravity is rejected in this mode. For the 40 mm vertical
+Stokes column at 310 K, Tref 300 K, α 10⁻⁴/K and 1 Pa outlet, the browser
+and API solves converged with inlet pressure 0.607734 Pa vs 0.607734 Pa
+analytical. Reproduce with test_convection.py and the browser command above
+using `buoyancy` in place of `convection`. [Browser evidence](buoyancy.png).
+
+Next implement the scalar Coefficient Form PDE with ModelPDE.

@@ -354,7 +354,7 @@ class MaterialOrigin(Record):
 
 class Assignment(Record):
     op: Literal["assign"]
-    kind: Literal["material", "mp.te", "ht.temperature", "ht.heatflux", "ec.pot", "ec.ground",
+    kind: Literal["material", "mp.te", "mp.nitf", "ht.temperature", "ht.heatflux", "ec.pot", "ec.ground",
                   "ht.init", "ec.init", "mesh.size", "local.size",
                   "tds.tp", "tds.init", "tds.conc", "tds.flux", "tds.reac", "tds.sym", "tds.outflow",
                   "spf.inlet", "spf.outlet", "spf.init", "spf.open", "spf.symmetry",
@@ -363,7 +363,7 @@ class Assignment(Record):
                   "solid.bodyload", "solid.gravity", "solid.rotframe", "ht.source",
                   "ht.radiation", "ht.symmetry", "ec.ncd", "es.pot", "es.ground",
                   "es.init", "es.scd", "es.scharge", "es.terminal"]
-    variant: Literal["supg", "galerkin", "mt", "normal", "field", "mass_rate", "volume_rate", "noslip", "slip",
+    variant: Literal["forced", "boussinesq", "supg", "galerkin", "mt", "normal", "field", "mass_rate", "volume_rate", "noslip", "slip",
                      "traction", "force", "total", "pressure", "convective", "general",
                      "x", "y", "z", "xy", "yz", "xz", "xyz"] | None = None
     node: Id | None = None

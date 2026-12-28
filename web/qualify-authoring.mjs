@@ -31,7 +31,8 @@ try {
       .getByText('r' + ++rev + ' saved', { exact: false })
       .waitFor()
   }
-  const convection = physics === 'convection'
+  const buoyancy = physics === 'buoyancy'
+  const convection = buoyancy || physics === 'convection'
   const expansion = physics === 'expansion'
   const pulse = physics === 'pulse'
   const decay = physics === 'decay'
@@ -56,7 +57,11 @@ try {
   await saved()
   await page.locator('[data-tag=geom1]').click()
   await page.locator('[data-kind="geom.block"]').click()
-  for (const [k, v] of Object.entries({ w: '40[mm]', d: '10[mm]', h: '10[mm]' }))
+  for (const [k, v] of Object.entries({
+    w: buoyancy ? '10[mm]' : '40[mm]',
+    d: '10[mm]',
+    h: buoyancy ? '40[mm]' : '10[mm]',
+  }))
     await page.locator('#cad-' + k).fill(v)
   await button('Add feature').click()
   await saved()
@@ -67,6 +72,13 @@ try {
       await menu('Physics', action)
       await saved()
     }
+  }
+  if (buoyancy) {
+    await menu('Physics', 'input-mp.nitf')
+    await panel.getByLabel('Feature formulation').selectOption('boussinesq')
+    await panel.getByLabel('Value Tref', { exact: true }).fill('300[K]')
+    await button('Apply input').click()
+    await saved()
   }
   const species = decay || physics === 'tds'
   if (species) await menu('Physics', 'input-tds.tp')
@@ -92,7 +104,7 @@ try {
     const flow = convection || pulse || physics === 'spf'
     const transient = physics === 'ht'
     const material = convection
-      ? { rho: '1000', mu: '0.01', Cp: '1000', k: '10' }
+      ? { rho: '1000', mu: '0.01', Cp: '1000', k: '10', ...(buoyancy ? { alpha: '1e-4[1/K]' } : {}) }
       : expansion
         ? { E: '200[GPa]', nu: '0.25', rho: '7850', k: '50', Cp: '480', alpha: '1e-5[1/K]' }
         : species
@@ -163,9 +175,9 @@ try {
                     ]
                   : pulse || convection
                     ? [
-                        ['spf.inlet', '1', { U0: '0.001[m/s]' }],
-                        ['spf.outlet', '6', { p0: '1[Pa]' }],
-                        ['spf.wall', '2,3,4,5', {}],
+                        ['spf.inlet', buoyancy ? '3' : '1', { U0: '0.001[m/s]' }],
+                        ['spf.outlet', buoyancy ? '4' : '6', { p0: '1[Pa]' }],
+                        ['spf.wall', buoyancy ? '1,2,5,6' : '2,3,4,5', {}],
                       ]
                     : flow
                       ? [
@@ -176,7 +188,8 @@ try {
                           [physics + '.ground', '1', {}],
                           [electrostatic ? 'es.terminal' : 'ec.pot', '6', {}],
                         ]
-    if (convection)
+    if (buoyancy) assignments.push(['ht.temperature', '3', { T0: '310[K]' }])
+    else if (convection)
       assignments.push(
         ['ht.temperature', '1', { T0: '300[K]' }],
         ['ht.source', '1', { Q0: '1e5[W/m^3]' }],
