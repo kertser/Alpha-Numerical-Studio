@@ -68,7 +68,7 @@ type Input = {
   snapshot?: Record<string, string>
   values?: Record<string, string>
   assignment?: { named?: string }
-  review?: { entities: number[]; named?: string; retained?: number[] }
+  review?: { entities: number[]; named?: string; retained?: number[]; preview?: number[] }
   repairable?: boolean
   fields: Record<string, string>
   evaluated?: Record<string, unknown>
@@ -1432,6 +1432,26 @@ export function Science({
                               Pick the new {spec.level} selection in the model or choose a named set, then
                               apply.
                             </p>
+                            {!!row.review.preview?.length && !named && (
+                              <>
+                                <p>
+                                  Matching bounds and total measure. Inspect the highlighted region before
+                                  applying.
+                                </p>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    const ids = row.review!.preview!
+                                    write(ids.join(', '))
+                                    dirty(true)
+                                    if (reviewed) pick(spec.level!, ids)
+                                    fail('')
+                                  }}
+                                >
+                                  Preview {spec.level} IDs · {row.review.preview.join(', ')}
+                                </button>
+                              </>
+                            )}
                             {!!row.review.retained?.length && !named && (
                               <button
                                 onClick={() => {

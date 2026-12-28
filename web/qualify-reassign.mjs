@@ -22,7 +22,34 @@ page.setDefaultTimeout(14000)
 page.on('pageerror', (e) => console.error(e.message))
 try {
   await page.goto(host.origin)
-  if (process.argv[4] === 'mixed') {
+  if (process.argv[4] === 'split') {
+    await page.locator('[data-tag=geom1]').click()
+    await button('Build all · F8').click()
+    await button('Review assignments (3)').waitFor({ timeout: 60000 })
+    await button('Review assignments (3)').click()
+    let revision = 11
+    for (const [tag, level, ids] of [
+      ['mat1', 'domain', '1, 2'],
+      ['fix1', 'boundary', '1'],
+      ['bndl1', 'boundary', '11'],
+    ]) {
+      await page.locator('[data-tag="' + tag + '"]').click()
+      const input = panel.getByLabel('Native targets')
+      if ((await input.inputValue()) !== '') throw Error('Stale targets')
+      await button('Preview ' + level + ' IDs · ' + ids).click()
+      await panel
+        .getByText(new RegExp(ids.split(',').length + ' highlighted'))
+        .first()
+        .waitFor()
+      if ((await input.inputValue()) !== ids) throw Error('Incorrect preview')
+      if (tag === 'bndl1') {
+        await panel.getByRole('checkbox', { name: /Replace named set/ }).check()
+        await page.screenshot({ path: join(out, 'split.png') })
+      }
+      await button('Apply input').click()
+      await saved(++revision)
+    }
+  } else if (process.argv[4] === 'mixed') {
     await page.locator('[data-tag=geom1]').click()
     await button('Build all · F8').click()
     await button('Review assignments (2)').waitFor({ timeout: 60000 })

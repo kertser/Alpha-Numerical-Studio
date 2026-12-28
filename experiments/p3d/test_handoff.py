@@ -153,3 +153,61 @@ def test_retained_is_only_a_suggestion(tmp_path):
         for row in a.science()["rows"]:
             if row["review"]:
                 assert not row["review"].get("retained")
+
+
+def test_split_preview_requires_complete_exterior_coverage():
+    from studio.engineering.science import replacement_preview
+    face = dict(bounds=[0, 0, 0, 1, 1, 0], measure=1, owners=["a"], up=[1], number=1)
+    left = dict(face, bounds=[0, 0, 0, .5, 1, 0], measure=.5)
+    right = dict(face, bounds=[.5, 0, 0, 1, 1, 0], measure=.5, number=7)
+    assert replacement_preview(face, [left, right], "boundary") == [1, 7]
+    for change in (dict(up=[1, 2]), dict(owners=["b"]), dict(measure=.49),
+                   dict(bounds=[.6, 0, 0, 1.1, 1, 0])):
+        assert not replacement_preview(face, [left, dict(right, **change)], "boundary")
+    assert not replacement_preview(face, [left, right, right], "boundary")
+
+
+def test_split_preview_is_invalidated_by_a_further_edit(tmp_path):
+    from experiments.p3d.reassign import split
+    project = tmp_path/"partition"
+    split(project)
+    with Service(project) as service:
+        a = Author(service)
+        a.prepare()
+        assert a.science()["diagnostics"]
+        a.edit("configure", node=a.ids["blk2"], fields={"x": "15[mm]", "w": "15[mm]"})
+        a.prepare()
+        pending = [r for r in a.science()["rows"] if r["review"]]
+        assert len(pending) == 3
+        assert all(not r["review"].get("preview") and not r["assignment"] for r in pending)
+
+
+def test_two_material_bar(tmp_path):
+    with Service.blank(tmp_path/"series") as service:
+        a = Author(service)
+        a.interface("solid")
+        a.insert("block", w="10[mm]", d="10[mm]", h="10[mm]")
+        second = a.insert("block", x="15[mm]", w="20[mm]", d="10[mm]", h="10[mm]")
+        a.interface("stationary")
+        a.prepare()
+        assert "connected solid" in str(a.science()["diagnostics"])
+        a.edit("configure", node=second, fields={"x": "10[mm]"})
+        a.prepare()
+        for domain in a.shape["entities"]["domain"]:
+            modulus = "100[GPa]" if domain["bounds"][0] < .005 else "200[GPa]"
+            a.assign("material", [domain["number"]], E=modulus, nu="0", rho="7800")
+        faces = a.shape["entities"]["boundary"]
+        ends = {x: next(b["number"] for b in faces if max(abs(b["bounds"][i]-x) for i in (0, 3)) < 1e-9)
+                for x in (0, .03)}
+        a.assign("solid.fixed", [ends[0]])
+        a.assign("solid.bload", [ends[.03]], Fx="1[MPa]", Fy="0", Fz="0")
+        a.size("2[mm]")
+        info = a.science()
+        assert not info["diagnostics"]
+        mesh = run_job(a, "generate-mesh", component=info["component"])
+        result = run_job(a, "compute", study=info["study"], mesh=mesh["run"])["result"]
+        stats = result["statistics"]
+        expected = 1e6*(.01/1e11 + .02/2e11)
+        assert stats["displacement"]["x"]["maximum"] == pytest.approx(expected, rel=1e-5)
+        for extremum in ("minimum", "maximum"):
+            assert stats["stress"]["xx"][extremum] == pytest.approx(1e6, rel=1e-4)

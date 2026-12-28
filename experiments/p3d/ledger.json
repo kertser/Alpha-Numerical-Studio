@@ -2382,14 +2382,14 @@
    },
    "state": "Partially qualified",
    "ui": "Materials > Assign material > Browse material library",
-   "scientific": "experiments/p3c/test_routes.py::test_stationary[solid]",
-   "interaction": "web/qualify-authoring.mjs",
+   "scientific": "experiments/p3c/test_routes.py::test_stationary[solid] experiments/p3d/reassign.py and experiments/p3d/test_handoff.py::test_two_material_bar",
+   "interaction": "web/qualify-authoring.mjs and web/qualify-reassign.mjs PROJECT OUT split",
    "implementation": [
     "studio/engineering/science.py",
     "web/src/Science.tsx",
     "web/src/CadStudio.tsx"
    ],
-   "limitation": "Stationary single-domain 3D bar only. Separate GUI and solver controls. See experiments/p3d/STATE.md."
+   "limitation": "Stationary 3D bar. See experiments/p3d/STATE.md. Connected two-domain bars tested in stationary 3D linear elasticity only. No contact."
   },
   "node:root": {
    "main": {
@@ -12731,14 +12731,14 @@
    },
    "state": "Partially qualified",
    "ui": "Geometry > Build all",
-   "scientific": "experiments/p3c/test_routes.py::test_stationary[solid]",
-   "interaction": "web/qualify-authoring.mjs",
+   "scientific": "experiments/p3c/test_routes.py::test_stationary[solid] experiments/p3d/reassign.py and experiments/p3d/test_handoff.py::test_two_material_bar",
+   "interaction": "web/qualify-authoring.mjs and web/qualify-reassign.mjs PROJECT OUT split",
    "implementation": [
     "studio/engineering/science.py",
     "web/src/Science.tsx",
     "web/src/CadStudio.tsx"
    ],
-   "limitation": "Stationary single-domain 3D bar only. Separate GUI and solver controls. See experiments/p3d/STATE.md."
+   "limitation": "Stationary 3D bar. See experiments/p3d/STATE.md. Connected two-domain bars tested in stationary 3D linear elasticity only. No contact."
   },
   "node:mesh": {
    "main": {
@@ -14290,15 +14290,15 @@
    },
    "state": "Partially qualified",
    "ui": "Solid Mechanics > Linear Elastic Material",
-   "scientific": "experiments/p3d/test_stretch.py and experiments/p3c/test_routes.py::test_stationary[solid] experiments/p3d/test_planar.py",
-   "interaction": "web/qualify-authoring.mjs PROJECT stretch or solid web/qualify-authoring.mjs PROJECT plane-stress or plane-strain",
+   "scientific": "experiments/p3d/test_stretch.py and experiments/p3c/test_routes.py::test_stationary[solid] experiments/p3d/test_planar.py experiments/p3d/reassign.py and experiments/p3d/test_handoff.py::test_two_material_bar",
+   "interaction": "web/qualify-authoring.mjs PROJECT stretch or solid web/qualify-authoring.mjs PROJECT plane-stress or plane-strain and web/qualify-reassign.mjs PROJECT OUT split",
    "implementation": [
     "studio/core/physics.py",
     "studio/engineering/science.py",
     "studio/engineering/fields.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Single-domain 3D bar. Stationary Saint Venant–Kirchhoff stretch, no load continuation. Modal controls in node:study.eigen. Planar stationary patch with prescribed components and edge traction. No planar dynamics."
+   "limitation": "Single-domain 3D nonlinear bar. Stationary Saint Venant–Kirchhoff stretch, no load continuation. Modal controls in node:study.eigen. Planar stationary patch with prescribed components and edge traction. No planar dynamics. Connected two-domain bars tested in stationary 3D linear elasticity only. No contact."
   },
   "node:solid.init": {
    "main": {
@@ -14411,14 +14411,14 @@
    },
    "state": "Partially qualified",
    "ui": "Physics > Fixed Constraint",
-   "scientific": "experiments/p3c/test_routes.py::test_stationary[solid]",
-   "interaction": "web/qualify-authoring.mjs",
+   "scientific": "experiments/p3c/test_routes.py::test_stationary[solid] experiments/p3d/reassign.py and experiments/p3d/test_handoff.py::test_two_material_bar",
+   "interaction": "web/qualify-authoring.mjs and web/qualify-reassign.mjs PROJECT OUT split",
    "implementation": [
     "studio/engineering/science.py",
     "web/src/Science.tsx",
     "web/src/CadStudio.tsx"
    ],
-   "limitation": "Stationary single-domain 3D bar only. Separate GUI and solver controls. See experiments/p3d/STATE.md."
+   "limitation": "Stationary 3D bar. See experiments/p3d/STATE.md. Connected two-domain bars tested in stationary 3D linear elasticity only. No contact."
   },
   "node:solid.disp": {
    "main": {
@@ -14694,15 +14694,15 @@
    },
    "state": "Partially qualified",
    "ui": "Physics > Boundary Load",
-   "scientific": "experiments/p3d/test_features.py::test_bar_controls experiments/p3d/test_planar.py",
-   "interaction": "web/qualify-authoring.mjs web/qualify-authoring.mjs PROJECT plane-stress or plane-strain",
+   "scientific": "experiments/p3d/test_features.py::test_bar_controls experiments/p3d/test_planar.py experiments/p3d/reassign.py and experiments/p3d/test_handoff.py::test_two_material_bar",
+   "interaction": "web/qualify-authoring.mjs web/qualify-authoring.mjs PROJECT plane-stress or plane-strain and web/qualify-reassign.mjs PROJECT OUT split",
    "implementation": [
     "studio/core/physics.py",
     "studio/engineering/science.py",
     "studio/engineering/fields.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Stationary 3D bar. See STATE.md for combinations and GUI coverage. Planar stationary patch with prescribed components and edge traction. No planar dynamics."
+   "limitation": "Stationary 3D bar. See STATE.md for combinations and GUI coverage. Planar stationary patch with prescribed components and edge traction. No planar dynamics. Connected two-domain bars tested in stationary 3D linear elasticity only. No contact."
   },
   "node:solid.spring": {
    "main": {
@@ -15201,15 +15201,15 @@
    },
    "state": "Partially qualified",
    "ui": "Physics > Solid Mechanics",
-   "scientific": "experiments/p3d/test_stretch.py and experiments/p3c/test_routes.py::test_stationary[solid] experiments/p3d/test_planar.py",
-   "interaction": "web/qualify-authoring.mjs PROJECT stretch or solid web/qualify-authoring.mjs PROJECT plane-stress or plane-strain",
+   "scientific": "experiments/p3d/test_stretch.py and experiments/p3c/test_routes.py::test_stationary[solid] experiments/p3d/test_planar.py experiments/p3d/reassign.py and experiments/p3d/test_handoff.py::test_two_material_bar",
+   "interaction": "web/qualify-authoring.mjs PROJECT stretch or solid web/qualify-authoring.mjs PROJECT plane-stress or plane-strain and web/qualify-reassign.mjs PROJECT OUT split",
    "implementation": [
     "studio/core/physics.py",
     "studio/engineering/science.py",
     "studio/engineering/fields.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Single-domain 3D bar. Stationary Saint Venant–Kirchhoff stretch, no load continuation. Modal controls in node:study.eigen. Planar stationary patch with prescribed components and edge traction. No planar dynamics."
+   "limitation": "Single-domain 3D nonlinear bar. Stationary Saint Venant–Kirchhoff stretch, no load continuation. Modal controls in node:study.eigen. Planar stationary patch with prescribed components and edge traction. No planar dynamics. Connected two-domain bars tested in stationary 3D linear elasticity only. No contact."
   },
   "node:plate.lemm": {
    "main": {
@@ -20860,14 +20860,14 @@
    },
    "state": "Partially qualified",
    "ui": "Physics > Fixed Constraint",
-   "scientific": "experiments/p3c/test_routes.py::test_stationary[solid]",
-   "interaction": "web/qualify-authoring.mjs",
+   "scientific": "experiments/p3c/test_routes.py::test_stationary[solid] experiments/p3d/reassign.py and experiments/p3d/test_handoff.py::test_two_material_bar",
+   "interaction": "web/qualify-authoring.mjs and web/qualify-reassign.mjs PROJECT OUT split",
    "implementation": [
     "studio/engineering/science.py",
     "web/src/Science.tsx",
     "web/src/CadStudio.tsx"
    ],
-   "limitation": "Stationary single-domain 3D bar only. Separate GUI and solver controls. See experiments/p3d/STATE.md."
+   "limitation": "Stationary 3D bar. See experiments/p3d/STATE.md. Connected two-domain bars tested in stationary 3D linear elasticity only. No contact."
   },
   "feature:solid.disp": {
    "main": {
@@ -30937,13 +30937,13 @@
    "state": "Partially qualified",
    "ui": "Build all > Review assignments > Pick > Apply input",
    "scientific": "experiments/p3d/reassign.py, experiments/p3d/mixed.py and experiments/p3d/test_handoff.py",
-   "interaction": "web/qualify-reassign.mjs (beam and mixed)",
+   "interaction": "web/qualify-reassign.mjs (beam, mixed and split)",
    "implementation": [
     "studio/engineering/science.py",
     "studio/engineering/modeling.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Single 3D component. Exact intact connected solids may renumber. Mixed sets require explicit confirmation. Changed or ambiguous solids require review."
+   "limitation": "Single 3D component. Exact intact connected solids may renumber. Mixed sets and box partition previews require explicit confirmation. Changed or ambiguous solids require review."
   },
   "register:V1": {
    "r0": {

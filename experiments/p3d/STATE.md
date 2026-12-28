@@ -278,5 +278,29 @@ python -m pytest -qs experiments/p3d/test_foam.py -k rans
 for case in sst foam-ke; do node web/qualify-authoring.mjs "$(mktemp -d)/channel" "$case"; done
 ```
 
-Next qualify graphical repair after a block splits and the former load
-boundary becomes an interior interface.
+## Split geometry and conforming stationary elasticity
+
+Chromium rebuilt the 30 mm beam after partitioning at 10 mm. All three
+assignments stayed inactive until confirmed. The material covered both
+regions, the clamp stayed on face 1 and [LoadedEnd](split.png) moved from
+face 6 (now internal) to 11. After reopening, Elmer gave 3.00000000000009e-7 m
+and 999999.99999982 Pa against 3e-7 m and 1 MPa. A second control with
+100 and 200 GPa regions passed the series compliance check (2e-7 m, relative
+tolerance 1e-5) and both stress extrema (1 MPa, 1e-4). Eight handoff tests
+passed in two batches, plus five inventory/contracts and 50 web tests.
+
+Previews require a single previous box or exterior rectangle, common
+ownership and matching measure. A further topology change clears them.
+Manual picking remains available. Dynamic, nonlinear and disconnected
+multi-domain solids remain outside this qualification.
+
+```sh
+python -m pytest -q experiments/p3d/test_handoff.py
+out=$(mktemp -d)
+python -m experiments.p3d.reassign split "$out/bar"
+node web/qualify-reassign.mjs "$out/bar" "$out" split
+python -m experiments.p3d.reassign solve-split "$out/bar"
+```
+
+Next enable axisymmetric components with restricted formulation selection,
+negative radius validation and revolved scientific controls.

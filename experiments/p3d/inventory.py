@@ -79,7 +79,7 @@ def inventory(main, extended, baseline):
             implementation=["studio/engineering/science.py", "web/src/Science.tsx", "web/src/CadStudio.tsx"],
             interaction="web/qualify-authoring.mjs",
             scientific="experiments/p3c/test_routes.py::test_stationary[solid]",
-            limitation="Stationary single-domain 3D bar only. Separate GUI and solver controls. See experiments/p3d/STATE.md.")
+            limitation="Stationary 3D bar. See experiments/p3d/STATE.md.")
     for key, action in (("L5", "Plot quantity > Cut plane"), ("L9", "Locate extrema")):
         ledger["rows"]["register:"+key].update(
             state="Partially qualified", ui="Results > Native fields > "+action,
@@ -91,9 +91,9 @@ def inventory(main, extended, baseline):
     ledger["rows"]["register:S3"].update(
         state="Partially qualified", ui="Build all > Review assignments > Pick > Apply input",
         implementation=["studio/engineering/science.py", "studio/engineering/modeling.py", "web/src/Science.tsx"],
-        interaction="web/qualify-reassign.mjs (beam and mixed)",
+        interaction="web/qualify-reassign.mjs (beam, mixed and split)",
         scientific="experiments/p3d/reassign.py, experiments/p3d/mixed.py and experiments/p3d/test_handoff.py",
-        limitation="Single 3D component. Exact intact connected solids may renumber. Mixed sets require explicit confirmation. Changed or ambiguous solids require review.")
+        limitation="Single 3D component. Exact intact connected solids may renumber. Mixed sets and box partition previews require explicit confirmation. Changed or ambiguous solids require review.")
     for name, title, control in [
         ("solid.bload", "Boundary Load", "bar_controls"),
         ("solid.disp", "Prescribed Displacement", "bar_controls"),
@@ -146,7 +146,7 @@ def inventory(main, extended, baseline):
         ledger["rows"]["node:"+kind].update(
             scientific="experiments/p3d/test_stretch.py and experiments/p3c/test_routes.py::test_stationary[solid]",
             interaction="web/qualify-authoring.mjs PROJECT stretch or solid",
-            limitation="Single-domain 3D bar. Stationary Saint Venant–Kirchhoff stretch, no load continuation. Modal controls in node:study.eigen.")
+            limitation="Single-domain 3D nonlinear bar. Stationary Saint Venant–Kirchhoff stretch, no load continuation. Modal controls in node:study.eigen.")
     for key in ("node:study.freq", "node:solid.damp", "feature:solid.damp"):
         ledger["rows"][key].update(
             state="Partially qualified",
@@ -354,6 +354,12 @@ def inventory(main, extended, baseline):
                             "web/src/FlowBackend.tsx", "web/src/Science.tsx", "web/src/Dataset.tsx"],
             scientific="experiments/p3d/test_foam.py", interaction="web/qualify-authoring.mjs PROJECT openfoam, sst, foam-ke",
             limitation="Foundation 13 on Linux, serial rectangular channel with laminar, k-epsilon and k-omega SST. Independent blockMesh, native cell archive and reconstructed nodal display. Other dialects unqualified.")
+    for name in ("geom.finalize", "material", "physics.solid", "solid.lemm", "solid.fixed", "solid.bload"):
+        row = ledger["rows"]["node:"+name]
+        row["interaction"] += " and web/qualify-reassign.mjs PROJECT OUT split"
+        row["scientific"] += " experiments/p3d/reassign.py and experiments/p3d/test_handoff.py::test_two_material_bar"
+        row["limitation"] = row["limitation"] + (
+            " Connected two-domain bars tested in stationary 3D linear elasticity only. No contact.")
     # Same legacy identifier, separate implementation and node records.
     # Keep their original source references, and share only bounded evidence.
     for name in ("ht.solid", "ht.init", "ht.insulation", "ht.source", "ht.heatflux", "ht.symmetry",

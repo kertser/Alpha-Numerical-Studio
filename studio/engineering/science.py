@@ -381,6 +381,35 @@ def unchanged_entities(previous, groups, scene):
     return {k: target[1] for k, target in mapping.items() if k not in changed}
 
 
+def replacement_preview(old, candidates, level):
+    """Suggest pieces of a single box or exterior rectangle for manual inspection."""
+    if level not in ("domain", "boundary"):
+        return []
+    bounds = old["bounds"]
+    lengths = [bounds[i+3]-bounds[i] for i in range(3)]
+    tol = max(lengths)*1e-9
+    axes = [i for i, length in enumerate(lengths) if length > tol]
+    if len(axes) != (3 if level == "domain" else 2) or level == "boundary" and len(old["up"]) != 1:
+        return []
+
+    def filled(item):
+        b = item["bounds"]
+        measure = math.prod(b[i+3]-b[i] for i in axes)
+        return measure > 0 and math.isclose(measure, item["measure"], rel_tol=1e-8)
+
+    if not filled(old):
+        return []
+    pieces = [item for item in candidates
+              if (level == "domain" or len(item["up"]) == 1)
+              and set(item["owners"]).intersection(old["owners"])
+              and all(bounds[i]-tol <= item["bounds"][i] and item["bounds"][i+3] <= bounds[i+3]+tol
+                      for i in range(3))]
+    if (not all(map(filled, pieces))
+            or not math.isclose(sum(item["measure"] for item in pieces), old["measure"], rel_tol=1e-8)):
+        return []
+    return [item["number"] for item in pieces]
+
+
 def invalidate(node):
     previous = node.meta.pop("assignment")
     node.meta["review"] = dict(node.selection.to_dict(), named=previous.get("named"),
@@ -439,6 +468,8 @@ def prepare(state, model, scene):
             # Suggestions are never active assignments. Re-check them against
             # every intermediate topology, including renumbering and forks.
             review = n.meta.get("review")
+            if review:
+                review.pop("preview", None)
             if review and review.get("retained"):
                 level = n.selection.level
                 review["retained"] = sorted(unchanged[level, i] for i in review["retained"]
@@ -451,7 +482,17 @@ def prepare(state, model, scene):
             numbers = sorted(unchanged[level, i] for i in n.selection.entities if (level, i) in unchanged)
             if (not numbers or len(numbers) != len(n.selection.entities)
                     or group and (not target or target["level"] != level or sorted(target["numbers"]) != numbers)):
+                if (len(n.selection.entities) == 1 and level in ("domain", "boundary")
+                        and previous["source"]["project"] == scene["project"]
+                        and previous["source"]["component"] == scene["component"]
+                        and previous["kernel"] == scene["kernel"] and model.component.get("sdim") == "3D"):
+                    old = previous["entities"][level][n.selection.entities[0]-1]
+                    preview = replacement_preview(old, groups[level], level)
+                else:
+                    preview = []
                 invalidate(n)
+                if preview:
+                    n.meta["review"]["preview"] = preview
                 if numbers and len(numbers) < len(n.meta["review"]["entities"]):
                     n.meta["review"]["retained"] = numbers
                 continue
@@ -1116,7 +1157,13 @@ def issues(state, model):
     if flow and h and not comp.child("multiphysics"):
         problems.append("Add Nonisothermal Flow to convect heat with the computed velocity")
     if route != "mf" and (route or expansion or flow) and len(scope["entities"]["domain"]) != 1:
-        problems.append("This formulation requires one domain")
+        if (route == "solid" and not expansion and comp.get("sdim") == "3D"
+                and not comp.child("physics.solid").get("nlgeom")
+                and model.studies() and model.studies()[0].child("study.stationary")):
+            if len(list(connected_domains(scope))) != 1:
+                problems.append("Use a connected solid with shared faces between domains.")
+        else:
+            problems.append("This formulation requires one domain")
     if not h and not route:
         problems.append("Add heat transfer in solids")
     if e and h and not comp.child("multiphysics"):
