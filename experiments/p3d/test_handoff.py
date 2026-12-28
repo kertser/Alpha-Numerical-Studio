@@ -132,3 +132,24 @@ def test_deleted_neighbour_renumbers_only_unchanged_solid(tmp_path):
         job = run_job(a, "compute", study=view["study"], mesh=mesh["run"])
         for value in job["result"]["values"].values():
             assert value == pytest.approx(310, abs=1e-6)
+
+
+def test_retained_is_only_a_suggestion(tmp_path):
+    from experiments.p3d.mixed import seed
+    project = tmp_path/"mixed"
+    seed(project)
+    with Service(project) as service:
+        a = Author(service)
+        a.prepare()
+        view = a.science()
+        assert view["diagnostics"]
+        pending = [r for r in view["rows"] if r["review"]]
+        assert len(pending) == 2
+        for row in pending:
+            assert row["review"]["retained"] == [1]
+            assert not row["assignment"] and not row["selection"]["entities"]
+        a.edit("configure", node=a.ids["blk2"], fields={"w": "2[m]"})
+        a.prepare()
+        for row in a.science()["rows"]:
+            if row["review"]:
+                assert not row["review"].get("retained")

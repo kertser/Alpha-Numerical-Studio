@@ -332,10 +332,8 @@ try {
     if (controlled) {
       const text = await panel.getByText(/solved potential/).innerText()
       const potential = Number(text.match(/solved potential ([0-9.]+) V/)?.[1])
-      if (!Number.isFinite(potential) || Math.abs(potential - 0.111637135714583) > 1e-6)
-        throw Error(text)
-    }
-    else if (electrode) await panel.getByText(/current into electrolyte 1.908938e-6 A/).waitFor()
+      if (!Number.isFinite(potential) || Math.abs(potential - 0.111637135714583) > 1e-6) throw Error(text)
+    } else if (electrode) await panel.getByText(/current into electrolyte 1.908938e-6 A/).waitFor()
     if (electrostatic) await panel.getByText(/Terminal capacitance · 8.854188e-14 F/).waitFor()
     await view.click()
     await page

@@ -328,6 +328,13 @@ def prepare(state, model, scene):
                      or previous["kernel"] != scene["kernel"]):
         unchanged = unchanged_entities(previous, groups, scene)
         for n in model.component.walk():
+            # Suggestions are never active assignments. Re-check them against
+            # every intermediate topology, including renumbering and forks.
+            review = n.meta.get("review")
+            if review and review.get("retained"):
+                level = n.selection.level
+                review["retained"] = sorted(unchanged[level, i] for i in review["retained"]
+                                            if (level, i) in unchanged)
             if not n.meta.get("assignment"):
                 continue
             group = n.meta["assignment"].get("named")
@@ -337,6 +344,8 @@ def prepare(state, model, scene):
             if (not numbers or len(numbers) != len(n.selection.entities)
                     or group and (not target or target["level"] != level or sorted(target["numbers"]) != numbers)):
                 invalidate(n)
+                if numbers and len(numbers) < len(n.meta["review"]["entities"]):
+                    n.meta["review"]["retained"] = numbers
                 continue
             selected = [groups[level][i-1] for i in numbers]
             n.selection.entities = numbers

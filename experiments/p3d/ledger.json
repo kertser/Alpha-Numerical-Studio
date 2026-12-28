@@ -30015,14 +30015,14 @@
    },
    "state": "Partially qualified",
    "ui": "Build all > Review assignments > Pick > Apply input",
-   "scientific": "experiments/p3d/reassign.py and experiments/p3d/test_handoff.py",
-   "interaction": "web/qualify-reassign.mjs",
+   "scientific": "experiments/p3d/reassign.py, experiments/p3d/mixed.py and experiments/p3d/test_handoff.py",
+   "interaction": "web/qualify-reassign.mjs (beam and mixed)",
    "implementation": [
     "studio/engineering/science.py",
     "studio/engineering/modeling.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Single 3D component. Exact intact connected solids may renumber. Changed or ambiguous solids require review."
+   "limitation": "Single 3D component. Exact intact connected solids may renumber. Mixed sets require explicit confirmation. Changed or ambiguous solids require review."
   },
   "register:V1": {
    "r0": {

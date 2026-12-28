@@ -124,5 +124,20 @@ within 10⁻⁸ relative. Run the electrode tests above and the browser command
 with `current` replacing `cd`. Film resistance, competing reactions, custom
 kinetics, electrode deformation and species coupling remain open.
 
-Next retain the exact unchanged subset of mixed assignments in graphical review
-without committing a partial reassignment.
+## Review mixed named assignments
+
+Deleting one of two solids offers intact, renumbered entities as a draft.
+Changed targets stay unassigned until explicit application. Rebuilding again
+rechecks the suggested subset. [Browser replay](mixed.png) restored Metals
+and HotEnds after deletion. The reopened model solved to 310 K. The resized
+beam replay still gave 0.4 µm and 1 MPa. Thirty combined electrochemistry
+and current-control tests passed, plus the signed source test.
+
+```sh
+out=$(mktemp -d)
+python -m experiments.p3d.mixed seed "$out/model"
+node web/qualify-reassign.mjs "$out/model" "$out" mixed
+python -m experiments.p3d.mixed solve "$out/model"
+```
+
+Next add measured optical material graphs and readable source details.

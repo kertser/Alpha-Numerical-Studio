@@ -58,7 +58,7 @@ type Input = {
   snapshot?: Record<string, string>
   values?: Record<string, string>
   assignment?: { named?: string }
-  review?: { entities: number[]; named?: string }
+  review?: { entities: number[]; named?: string; retained?: number[] }
   repairable?: boolean
   fields: Record<string, string>
   evaluated?: Record<string, unknown>
@@ -1170,6 +1170,26 @@ export function Science({
                               Pick the new {spec.level} selection in the model or choose a named set, then
                               apply.
                             </p>
+                            {!!row.review.retained?.length && !named && (
+                              <button
+                                onClick={() => {
+                                  try {
+                                    const draft = numbers ? parseIds(numbers, allowedIds(spec)) : []
+                                    const ids = [...new Set([...draft, ...row.review!.retained!])].sort(
+                                      (a, b) => a - b,
+                                    )
+                                    write(ids.join(', '))
+                                    dirty(true)
+                                    if (reviewed) pick(spec.level!, ids)
+                                    fail('')
+                                  } catch (e) {
+                                    issue(e)
+                                  }
+                                }}
+                              >
+                                Include unchanged {spec.level} IDs · {row.review.retained.join(', ')}
+                              </button>
+                            )}
                             {row.repairable && !named && (
                               <label>
                                 <input
