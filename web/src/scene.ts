@@ -19,7 +19,11 @@ export const metricNames = {
   boundary: 'Boundary',
 }
 type NativeQuantity = Omit<Source['quantity'], 'field' | 'unit'> &
-  ({ field: 'pressure'; unit: 'Pa' } | { field: 'displacement_norm'; unit: 'm' })
+  (
+    | { field: 'potential' | 'terminal_potential'; unit: 'V' }
+    | { field: 'pressure'; unit: 'Pa' }
+    | { field: 'displacement_norm'; unit: 'm' }
+  )
 export type Evaluation = { field: string; checksum: string; name: string; derived: boolean }
 type NodalQuantity = Omit<Source['quantity'], 'field' | 'unit'> & {
   field: 'nodal'
@@ -36,6 +40,8 @@ export function fieldTitle(source?: FieldSource | null) {
       : e.field === e.name
         ? e.name
         : e.field + ' · ' + e.name
+  if (source?.quantity.field === 'terminal_potential') return 'Unit terminal potential'
+  if (source?.quantity.field === 'potential') return 'Electric potential'
   return source?.quantity.field === 'pressure'
     ? 'Pressure'
     : source?.quantity.field === 'displacement_norm'
@@ -233,7 +239,7 @@ export async function readScene(raw: ArrayBuffer, expected: Layer) {
           !['m', 'Pa', 'm/s', 'K', 'V'].includes(s.quantity.unit)
         : !!s.evaluation ||
           !!expected.source.evaluation ||
-          !['T:K', 'pressure:Pa', 'displacement_norm:m'].includes(
+          !['T:K', 'potential:V', 'terminal_potential:V', 'pressure:Pa', 'displacement_norm:m'].includes(
             s.quantity.field + ':' + s.quantity.unit,
           )) ||
       s.quantity.frame !== 0 ||

@@ -104,7 +104,14 @@
             "solid.rotframe",
             "ht.source",
             "ht.radiation",
-            "ht.symmetry"
+            "ht.symmetry",
+            "ec.ncd",
+            "es.pot",
+            "es.ground",
+            "es.init",
+            "es.scd",
+            "es.scharge",
+            "es.terminal"
           ],
           "title": "Kind",
           "type": "string"
@@ -1953,7 +1960,8 @@
             "ht",
             "ec",
             "spf",
-            "solid"
+            "solid",
+            "es"
           ],
           "title": "Interface",
           "type": "string"
@@ -2855,7 +2863,8 @@
             "mp.jh",
             "stationary",
             "spf",
-            "solid"
+            "solid",
+            "es"
           ],
           "title": "Kind",
           "type": "string"

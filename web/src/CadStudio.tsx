@@ -571,7 +571,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
     const target = fresh || byId(id)
     if (target) {
       const area = areaOf(target.kind)
-      const family = target.kind.match(/^(?:physics\.)?(ec|ht|spf|solid)(?:\.|$)/)?.[1]
+      const family = target.kind.match(/^(?:physics\.)?(ec|es|ht|spf|solid)(?:\.|$)/)?.[1]
       openScience(area ? { area, node: id, family } : undefined)
       if (!area || ['Materials', 'Physics', 'Mesh'].includes(area)) showAsset(undefined)
     }
@@ -1382,11 +1382,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
         n.kind ===
         (
           {
-            Physics: context.input?.startsWith('ht.')
-              ? 'physics.ht'
-              : context.input?.startsWith('ec.')
-                ? 'physics.ec'
-                : 'component',
+            Physics: context.input ? 'physics.' + context.input.split('.')[0] : 'component',
             Mesh: 'mesh',
             Materials: 'materials',
             Study: 'study',
@@ -1448,7 +1444,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
           : undefined
   const area = areaOf(subject.kind)
   const inputRow = info?.rows?.find((r) => r.node === subject.node)
-  const family = subject.kind.match(/^(?:physics\.)?(ec|ht|spf|solid)(?:\.|$)/)?.[1]
+  const family = subject.kind.match(/^(?:physics\.)?(ec|es|ht|spf|solid)(?:\.|$)/)?.[1]
   const inputs: Action[] = (info?.assignments || []).map((s) => ({
     id: 'input-' + s.kind,
     group: areaOf(s.kind),
@@ -2309,7 +2305,10 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
           if (a.id === 'input-local.size') return level in info.targets
           if (level === 'domain') {
             if (a.id === 'input-material') return true
-            if (['add-ht', 'add-ec'].includes(a.id)) return info.targets.domain.length === picked.length
+            if (info.assignments.some((s) => s.level === 'domain' && a.id === 'input-' + s.kind))
+              return true
+            if (info.interfaces.some((i) => i.kind !== 'stationary' && a.id === 'add-' + i.kind))
+              return info.targets.domain.length === picked.length
           }
           if (
             level === 'boundary' &&

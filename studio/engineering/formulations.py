@@ -20,6 +20,12 @@ class Route:
 
 
 ROUTES = {
+    "es": Route("Electrostatic potential", ("epsr",), ("es.ground", "es.pot", "es.scd", "es.terminal"),
+                ("potential",), "experiments/p3d/test_electrical.py",
+                "One dielectric domain, fixed potential or charge, one capacitance terminal with ground"),
+    "ec": Route("Steady current conservation", ("sigma",), ("ec.ground", "ec.pot", "ec.ncd"),
+                ("potential",), "experiments/p3d/test_electrical.py",
+                "Stationary conduction with potential or normal current. Add heat transfer for Joule heating."),
     "spf": Route("Incompressible laminar Navier–Stokes", ("rho", "mu"),
                  ("spf.inlet", "spf.outlet"), ("velocity", "pressure"),
                  "experiments/p3c/test_routes.py", "One domain, normal inlet, pressure outlet, no-slip elsewhere"),
@@ -31,6 +37,8 @@ ROUTES = {
 
 
 def route(model):
+    if model.component.child("physics.ht"):
+        return None
     return next((k for k in ROUTES if model.component.child("physics."+k)), None)
 
 

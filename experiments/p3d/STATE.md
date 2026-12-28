@@ -200,3 +200,29 @@ Only the load variants have rendered coverage in this batch. Spring, rotating
 frame and radiation have editor paths but no native verification yet. Shared
 features remain limited to 3D stationary models. Next integrate scalar
 electrical studies including electrostatics and standalone currents.
+
+### P3D.2 electrical interfaces
+
+Electrostatics now requires relative permittivity. Standalone Electric
+Currents requires conductivity. The combined heat and current route retains
+its existing material requirements. Reopened parallel plates under 1 V gave
+maximum voltage errors of 4.66e-15 V (electrostatics) and 6.00e-15 V
+(currents). One 1 V terminal against ground gave 8.85418781279988e-14 F
+versus 8.8541878128e-14 F. The native constraint mode retains separate
+identity. No general capacitance matrix, infinity boundary or multi-domain
+standalone qualification yet. Additional density conditions need benchmarks.
+
+Both projects were also created from blank and solved through the controls
+in Chromium, with potential plotted in V. See capacitor.png and current.png.
+48 web tests passed. A combined Python run was stopped by the host after
+30 tests. A split rerun passed both electrical cases and three existing
+catalogue and wizard controls after correcting the coupled catalogue status.
+
+```sh
+python -m pytest -q experiments/p3d/test_electrical.py
+out=$(mktemp -d)
+node web/qualify-authoring.mjs "$out/capacitor" es
+node web/qualify-authoring.mjs "$out/current" ec
+```
+
+Next restore Stokes flow, flow rate, velocity, wall and domain settings.

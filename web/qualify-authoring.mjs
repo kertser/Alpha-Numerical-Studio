@@ -4,6 +4,7 @@ import { existsSync } from 'node:fs'
 import { start, localPage } from './launch.mjs'
 
 const root = process.argv[2]
+const physics = process.argv[3] || 'solid'
 if (!root || existsSync(root)) throw Error('Use an unused directory')
 const browser = await chromium.launch({
   chromiumSandbox: true,
@@ -30,7 +31,7 @@ try {
       .getByText('r' + ++rev + ' saved', { exact: false })
       .waitFor()
   }
-  await menu('Physics', 'add-solid')
+  await menu('Physics', 'add-' + physics)
   await saved()
   await page.locator('[data-tag=geom1]').click()
   await page.locator('[data-kind="geom.block"]').click()
@@ -43,56 +44,93 @@ try {
   await menu('Materials', 'input-material')
   if ((await panel.getByLabel('Native targets').inputValue()) !== '1') throw Error('Expected sole domain')
   const library = page.getByRole('dialog', { name: 'Material Library' })
-  await library.getByLabel('Search materials').fill('1.0503')
-  await library.getByText('1C45', { exact: true }).first().click()
-  if (process.env.P3D_SCREEN) await page.screenshot({ path: process.env.P3D_SCREEN })
-  await library.locator('.mlFooter .primary').click()
-  await saved()
-  for (const [kind, id, values] of [
-    ['solid.fixed', '1', {}],
-    ['solid.bload', '6', { Fx: '1[MPa]' }],
-    ['mesh.size', '', { hmax: '2[mm]', hmin: '1[mm]' }],
-  ]) {
-    await menu(kind.startsWith('mesh') ? 'Mesh' : 'Physics', 'input-' + kind)
-    if (id) await panel.getByLabel('Native targets').fill(id)
-    for (const [k, v] of Object.entries(values))
-      await panel.getByLabel('Value ' + k, { exact: true }).fill(v)
+  if (physics === 'es' || physics === 'ec') {
+    await library.getByLabel('Close material library').click()
+    const electrostatic = physics === 'es'
+    await panel
+      .getByLabel(electrostatic ? 'Value epsr' : 'Value sigma', { exact: true })
+      .fill(electrostatic ? '4' : '2[S/m]')
     await button('Apply input').click()
     await saved()
-  }
-  for (const [tag, text] of [
-    ['lemm1', 'Young’s modulus'],
-    ['init1', 'Zero initial displacement'],
-    ['free1', 'Effective exterior faces · 2, 3, 4, 5'],
-  ]) {
-    await page.locator('[data-tag="' + tag + '"]').click()
-    await panel.getByLabel('Default condition').getByText(text, { exact: false }).waitFor()
-  }
-  await button('Select effective faces').click()
-  await page.getByText('Selection · 4', { exact: true }).first().waitFor()
-  if (process.env.P3D_DEFAULT) await page.screenshot({ path: process.env.P3D_DEFAULT })
-  for (const [variant, key, value] of [
-    ['total', 'Ftx', '100[N]'],
-    ['pressure', 'p', '1[MPa]'],
-  ]) {
-    await page.locator('[data-tag=bndl1]').click()
-    await panel.getByLabel('Feature formulation').selectOption(variant)
-    await panel.getByLabel('Value ' + key, { exact: true }).fill(value)
-    await button('Apply input').click()
+    for (const [kind, id] of [
+      [physics + '.ground', '1'],
+      [electrostatic ? 'es.terminal' : 'ec.pot', '6'],
+      ['mesh.size', ''],
+    ]) {
+      await menu(kind === 'mesh.size' ? 'Mesh' : 'Physics', 'input-' + kind)
+      if (id) await panel.getByLabel('Native targets').fill(id)
+      await button('Apply input').click()
+      await saved()
+    }
+    await menu('Study', 'add-stationary')
     await saved()
-    await page.locator('[data-tag=fix1]').click()
-    await page.locator('[data-tag=bndl1]').click()
-    await panel.getByLabel('Value ' + key, { exact: true }).waitFor()
-    if ((await panel.getByLabel('Feature formulation').inputValue()) !== variant)
-      throw Error('Load variant lost')
-    if ((await panel.getByLabel('Native targets').inputValue()) !== '6') throw Error('Face changed')
+    await page.locator('[data-tag=mesh1]').click()
+    await button('Build mesh').click()
+    await panel.getByText('Inspect mesh quality', { exact: true }).waitFor({ timeout: 90000 })
+    await page.locator('[data-tag=std1]').first().click()
+    await panel.getByText('Solve', { exact: true }).click()
+    const view = panel.getByText(
+      electrostatic ? 'View unit terminal potential' : 'View electric potential',
+      { exact: true },
+    )
+    await view.waitFor({ timeout: 90000 })
+    if (electrostatic) await panel.getByText(/Terminal capacitance · 8.854188e-14 F/).waitFor()
+    await view.click()
+    await page.locator('.legend').getByText('V', { exact: true }).waitFor({ timeout: 60000 })
+    await page.screenshot({ path: root + '.png' })
+    console.log('Solved', physics, rev)
+  } else {
+    await library.getByLabel('Search materials').fill('1.0503')
+    await library.getByText('1C45', { exact: true }).first().click()
+    if (process.env.P3D_SCREEN) await page.screenshot({ path: process.env.P3D_SCREEN })
+    await library.locator('.mlFooter .primary').click()
+    await saved()
+    for (const [kind, id, values] of [
+      ['solid.fixed', '1', {}],
+      ['solid.bload', '6', { Fx: '1[MPa]' }],
+      ['mesh.size', '', { hmax: '2[mm]', hmin: '1[mm]' }],
+    ]) {
+      await menu(kind.startsWith('mesh') ? 'Mesh' : 'Physics', 'input-' + kind)
+      if (id) await panel.getByLabel('Native targets').fill(id)
+      for (const [k, v] of Object.entries(values))
+        await panel.getByLabel('Value ' + k, { exact: true }).fill(v)
+      await button('Apply input').click()
+      await saved()
+    }
+    for (const [tag, text] of [
+      ['lemm1', 'Young’s modulus'],
+      ['init1', 'Zero initial displacement'],
+      ['free1', 'Effective exterior faces · 2, 3, 4, 5'],
+    ]) {
+      await page.locator('[data-tag="' + tag + '"]').click()
+      await panel.getByLabel('Default condition').getByText(text, { exact: false }).waitFor()
+    }
+    await button('Select effective faces').click()
+    await page.getByText('Selection · 4', { exact: true }).first().waitFor()
+    if (process.env.P3D_DEFAULT) await page.screenshot({ path: process.env.P3D_DEFAULT })
+    for (const [variant, key, value] of [
+      ['total', 'Ftx', '100[N]'],
+      ['pressure', 'p', '1[MPa]'],
+    ]) {
+      await page.locator('[data-tag=bndl1]').click()
+      await panel.getByLabel('Feature formulation').selectOption(variant)
+      await panel.getByLabel('Value ' + key, { exact: true }).fill(value)
+      await button('Apply input').click()
+      await saved()
+      await page.locator('[data-tag=fix1]').click()
+      await page.locator('[data-tag=bndl1]').click()
+      await panel.getByLabel('Value ' + key, { exact: true }).waitFor()
+      if ((await panel.getByLabel('Feature formulation').inputValue()) !== variant)
+        throw Error('Load variant lost')
+      if ((await panel.getByLabel('Native targets').inputValue()) !== '6') throw Error('Face changed')
+    }
+    if (process.env.P3D_LOAD) await page.screenshot({ path: process.env.P3D_LOAD })
+    await menu('Study', 'add-stationary')
+    await saved()
+    await page.locator('[data-tag=std1]').first().click()
+    await panel.getByText('Preflight', { exact: true }).waitFor()
+    console.log('Authored static study through revision', rev, (await panel.innerText()).slice(0, 210))
   }
-  if (process.env.P3D_LOAD) await page.screenshot({ path: process.env.P3D_LOAD })
-  await menu('Study', 'add-stationary')
-  await saved()
-  await page.locator('[data-tag=std1]').first().click()
-  await panel.getByText('Preflight', { exact: true }).waitFor()
-  console.log('Authored static study through revision', rev, (await panel.innerText()).slice(0, 210))
 } catch (error) {
   if (page) console.error((await page.locator('body').innerText()).slice(-640))
   throw error

@@ -15700,10 +15700,17 @@
      ]
     ]
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "Physics > Electrostatics",
+   "scientific": "experiments/p3d/test_electrical.py::test_potential[es]",
+   "interaction": "web/qualify-authoring.mjs PROJECT es",
+   "implementation": [
+    "studio/core/physics.py",
+    "studio/engineering/science.py",
+    "studio/engineering/native.py",
+    "web/src/Science.tsx"
+   ],
+   "limitation": "Stationary 3D parallel plates, single domain. Only one grounded 1 V terminal case for ES."
   },
   "node:es.infinity": {
    "main": {
@@ -15742,10 +15749,17 @@
     "selection": "boundary",
     "properties": []
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "Physics > Electrostatics",
+   "scientific": "experiments/p3d/test_electrical.py::test_potential[es]",
+   "interaction": "web/qualify-authoring.mjs PROJECT es",
+   "implementation": [
+    "studio/core/physics.py",
+    "studio/engineering/science.py",
+    "studio/engineering/native.py",
+    "web/src/Science.tsx"
+   ],
+   "limitation": "Stationary 3D parallel plates, single domain. Only one grounded 1 V terminal case for ES."
   },
   "node:es.pot": {
    "main": {
@@ -15946,10 +15960,17 @@
      ]
     }
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "Physics > Electrostatics",
+   "scientific": "experiments/p3d/test_electrical.py::test_potential[es]",
+   "interaction": "web/qualify-authoring.mjs PROJECT es",
+   "implementation": [
+    "studio/core/physics.py",
+    "studio/engineering/science.py",
+    "studio/engineering/native.py",
+    "web/src/Science.tsx"
+   ],
+   "limitation": "Stationary 3D parallel plates, single domain. Only one grounded 1 V terminal case for ES."
   },
   "node:ec.cc": {
    "main": {
@@ -16072,10 +16093,17 @@
     "selection": "boundary",
     "properties": []
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "Physics > Electric Currents",
+   "scientific": "experiments/p3d/test_electrical.py::test_potential[ec]",
+   "interaction": "web/qualify-authoring.mjs PROJECT ec",
+   "implementation": [
+    "studio/core/physics.py",
+    "studio/engineering/science.py",
+    "studio/engineering/native.py",
+    "web/src/Science.tsx"
+   ],
+   "limitation": "Stationary 3D parallel plates, single domain. Only one grounded 1 V terminal case for ES."
   },
   "node:ec.pot": {
    "main": {
@@ -16108,10 +16136,17 @@
      ]
     ]
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "Physics > Electric Currents",
+   "scientific": "experiments/p3d/test_electrical.py::test_potential[ec]",
+   "interaction": "web/qualify-authoring.mjs PROJECT ec",
+   "implementation": [
+    "studio/core/physics.py",
+    "studio/engineering/science.py",
+    "studio/engineering/native.py",
+    "web/src/Science.tsx"
+   ],
+   "limitation": "Stationary 3D parallel plates, single domain. Only one grounded 1 V terminal case for ES."
   },
   "node:ec.ncd": {
    "main": {
@@ -16240,10 +16275,17 @@
      ]
     }
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "Physics > Electric Currents",
+   "scientific": "experiments/p3d/test_electrical.py::test_potential[ec]",
+   "interaction": "web/qualify-authoring.mjs PROJECT ec",
+   "implementation": [
+    "studio/core/physics.py",
+    "studio/engineering/science.py",
+    "studio/engineering/native.py",
+    "web/src/Science.tsx"
+   ],
+   "limitation": "Stationary 3D parallel plates, single domain. Only one grounded 1 V terminal case for ES."
   },
   "node:cd.elyte": {
    "main": {

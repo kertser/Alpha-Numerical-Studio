@@ -14,7 +14,9 @@ import numpy as np
 from .contracts import NativeField, digest, require
 
 XYZ = ["x", "y", "z"]
-POINT = {"temperature": ("T", "K", []), "potential": ("V", "V", []),
+# Elmer publishes the unit terminal solution under a distinct VTU array name.
+ARRAY_NAMES = {"terminal_potential": "potential ConstraintMode1"}
+POINT = {"terminal_potential": ("V", "V", []), "temperature": ("T", "K", []), "potential": ("V", "V", []),
          "velocity": ("spf.u_vec", "m/s", XYZ), "pressure": ("p", "Pa", []),
          "displacement": ("solid.u_vec", "m", XYZ),
          "stress": ("solid.sx", "Pa", ["xx", "yy", "zz", "xy", "yz", "xz"])}
@@ -55,8 +57,11 @@ def field_record(sol, name, component, frame=0, *, with_array=False):
         require(all(key in grid.point_data for key in names), "field-mismatch")
         array = np.column_stack([grid.point_data[key] for key in names])
     else:
-        require(name in grid.point_data, "field-mismatch")
-        array = np.asarray(grid.point_data[name])
+        native_name = ARRAY_NAMES.get(name, name)
+        if native_name != name:
+            layout = native_name
+        require(native_name in grid.point_data, "field-mismatch")
+        array = np.asarray(grid.point_data[native_name])
     record = dict(version=1, dimension=sol.sdim, layout=layout, name=name, alias=alias, association="point", unit=unit,
                   components=components, dtype="float64", hash=digest(array.astype("<f8").tobytes()),
                   component=component, regions=sorted(sol.topo.bulk), coordinates="Cartesian", frame=frame,

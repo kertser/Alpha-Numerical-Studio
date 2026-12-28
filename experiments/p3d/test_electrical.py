@@ -1,0 +1,51 @@
+"""Parallel plates on opposite faces with insulating sides."""
+import numpy as np
+import pytest
+
+from experiments.p3b2.test_science import Author, run_job
+from studio.engineering.contracts import Error
+from studio.engineering.service import Service
+from web.scene import Scene, render_data
+
+
+@pytest.mark.parametrize("kind", ["es", "ec"])
+def test_potential(tmp_path, kind):
+    path = tmp_path/kind
+    with Service.blank(path) as service:
+        a = Author(service)
+        a.interface(kind)
+        with pytest.raises(Error, match="unsupported-combination"):
+            a.interface("ec" if kind == "es" else "es")
+        a.insert("block", w="40[mm]", d="10[mm]", h="10[mm]")
+        a.prepare()
+        a.interface("stationary")
+        a.size("3[mm]")
+        props = dict(epsr="4") if kind == "es" else dict(sigma="2[S/m]")
+        assert a.science()["required"] == list(props)
+        a.assign("material", [1], **props)
+        a.assign(kind+".ground", [1])
+        a.assign(kind+".terminal" if kind == "es" else kind+".pot", [6], V0="1[V]")
+        view = a.science()
+        assert not view["diagnostics"], view["diagnostics"]
+        mesh = run_job(a, "generate-mesh", component=view["component"])
+        job = run_job(a, "compute", study=view["study"], mesh=mesh["run"])
+    with Service(path) as service:
+        a = Author(service)
+        result = a.call("run", run=job["run"])["result"]
+        assert result["convergence"] == "converged"
+        source = result["source"]
+        field, = result["fields"]
+        assert field["unit"] == "V" and field["name"] == ("terminal_potential" if kind == "es" else "potential")
+        addr = dict(run=job["run"], revision=job["revision"], artifact=source["artifact"])
+        render_data(service, Scene(version=1, project=service.project, op="scene", **addr))
+        from studio.engineering.fields import solution_archive
+        with solution_archive(service.artifact(dict(version=1, project=service.project,
+                                                   run=job["run"], artifact=source["artifact"])), source) as sol:
+            import pyvista as pv
+            voltage = pv.read(sol.frames[0].file).point_data[
+                "potential ConstraintMode1" if kind == "es" else "potential"]
+            error = abs(voltage-sol.topo.nodes[:,0]*sol.scale/.04).max()
+            print(kind, "max voltage error", error, "C", result.get("capacitance_F"), flush=True)
+            assert np.isfinite(voltage).all() and error < 1e-6
+        if kind == "es":
+            assert result["capacitance_F"] == pytest.approx(8.8541878128e-12*4*1e-4/.04, rel=1e-5, abs=0)

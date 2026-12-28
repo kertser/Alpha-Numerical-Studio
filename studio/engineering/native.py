@@ -116,7 +116,8 @@ def measure(folder, model, mesh, intent, work):
                 and sol.kind == "study.stationary" and meta["comp"] == model.component.tag
                 and meta["step_index"] == 0 and len(sol.frames) == 1
                 and np.array_equal(sol.topo.nodes, mesh.nodes), "evidence-mismatch")
-        names = formulations.ROUTES[route].fields
+        terminal = route == "es" and model.component.child("physics.es").child("es.terminal")
+        names = ("terminal_potential",) if terminal else formulations.ROUTES[route].fields
     else:
         sol, values = evidence.temperature(folder, model, mesh, physics)
         meta = sol.meta
@@ -133,12 +134,17 @@ def measure(folder, model, mesh, intent, work):
     extra["statistics"] = {k: fields.summary(v, r) for k, (r, v) in arrays.items()}
     quantity = evidence.FIELD
     if route:
-        primary = "pressure" if route == "spf" else "displacement"
+        primary = names[0] if route != "spf" else "pressure"
         record, array = arrays[primary]
-        values = array if primary == "pressure" else np.linalg.norm(array, axis=1)
-        quantity = dict(evidence.FIELD, field=primary if primary == "pressure" else "displacement_norm",
+        values = np.linalg.norm(array, axis=1) if primary == "displacement" else array
+        quantity = dict(evidence.FIELD, field="displacement_norm" if primary == "displacement" else primary,
                         unit=record["unit"])
         data = None
+        if terminal:
+            matrix = sol.capacitance_matrix
+            require(matrix is not None and matrix.shape == (1, 1) and np.isfinite(matrix).all()
+                    and matrix[0, 0] > 0, "missing-capacitance")
+            extra["capacitance_F"] = float(matrix[0, 0])
         if route == "spf" and (release := model.studies()[0].meta.get("particle")):
             extra["trajectory"] = fields.trace(sol, model, release)
     source = {k: intent[k] for k in ("project", "revision", "study", "run", "attempt", "input_hash")}

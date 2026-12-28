@@ -114,6 +114,7 @@ export type Job = {
   failure?: unknown
   intent: { op: string }
   result?: Dataset & {
+    capacitance_F?: number
     monitor?: Progress
     source?: FieldSource
     artifact?: string
@@ -167,7 +168,7 @@ export type Context = {
 }
 export function areaOf(kind: string) {
   if (/^(materials?)(\.|$)/.test(kind)) return 'Materials'
-  if (/^(physics|ec|ht|spf|solid|mp|multiphysics)(\.|$)/.test(kind)) return 'Physics'
+  if (/^(physics|ec|es|ht|spf|solid|mp|multiphysics)(\.|$)/.test(kind)) return 'Physics'
   if (/^(mesh|local)(\.|$)/.test(kind)) return 'Mesh'
   if (/^(studies|study|solver)(\.|$)/.test(kind)) return 'Study'
   if (/^(results?|dataset|plot)(\.|$)/.test(kind)) return 'Results'
@@ -1499,6 +1500,9 @@ export function Science({
                             {result.physical_validation}
                           </p>
                         )}
+                        {result.capacitance_F !== undefined && (
+                          <p>Terminal capacitance · {result.capacitance_F.toExponential(6)} F</p>
+                        )}
                         <DatasetView
                           key={run}
                           plot={(source) =>
@@ -1567,7 +1571,11 @@ export function Science({
                           ? 'View temperature'
                           : result.source.quantity.field === 'pressure'
                             ? 'View pressure'
-                            : 'View displacement magnitude'
+                            : result.source.quantity.field === 'potential'
+                              ? 'View electric potential'
+                              : result.source.quantity.field === 'terminal_potential'
+                                ? 'View unit terminal potential'
+                                : 'View displacement magnitude'
                         : 'Inspect mesh quality'}
                     </button>
                     {result.worst && (

@@ -287,13 +287,13 @@ class DisplayValue(Base):
 
 class Interface(Record):
     op: Literal["interface"]
-    kind: Literal["ht", "ec", "mp.jh", "stationary", "spf", "solid"]
+    kind: Literal["ht", "ec", "mp.jh", "stationary", "spf", "solid", "es"]
 
 
 class ConfigureSolver(Record):
     op: Literal["configure-solver"]
     study: Id
-    interface: Literal["ht", "ec", "spf", "solid"]
+    interface: Literal["ht", "ec", "spf", "solid", "es"]
     linear: Literal["auto", "direct", "iterative"] = "auto"
     method: Literal["BiCGStabl", "GMRES"] = "BiCGStabl"
     tolerance: float = Field(default=1e-10, ge=1e-14, le=1e-10)
@@ -318,7 +318,8 @@ class Assignment(Record):
                   "spf.inlet", "spf.outlet", "solid.fixed", "solid.bload",
                   "solid.roller", "solid.symmetry", "solid.spring", "solid.disp",
                   "solid.bodyload", "solid.gravity", "solid.rotframe", "ht.source",
-                  "ht.radiation", "ht.symmetry"]
+                  "ht.radiation", "ht.symmetry", "ec.ncd", "es.pot", "es.ground",
+                  "es.init", "es.scd", "es.scharge", "es.terminal"]
     variant: Literal["force", "total", "pressure", "convective", "general",
                      "x", "y", "z", "xy", "yz", "xz", "xyz"] | None = None
     node: Id | None = None

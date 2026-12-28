@@ -214,7 +214,7 @@ export type Name2 = string;
 export type Op26 = "forget";
 export type Build2 = string;
 export type Op27 = "prepare";
-export type Kind1 = "ht" | "ec" | "mp.jh" | "stationary" | "spf" | "solid";
+export type Kind1 = "ht" | "ec" | "mp.jh" | "stationary" | "spf" | "solid" | "es";
 export type Op28 = "interface";
 export type Algorithm = ("1" | "4" | "10") | null;
 export type Build3 = string;
@@ -246,7 +246,14 @@ export type Kind2 =
   | "solid.rotframe"
   | "ht.source"
   | "ht.radiation"
-  | "ht.symmetry";
+  | "ht.symmetry"
+  | "ec.ncd"
+  | "es.pot"
+  | "es.ground"
+  | "es.init"
+  | "es.scd"
+  | "es.scharge"
+  | "es.terminal";
 export type Library = string | null;
 export type Named = string | null;
 export type Node9 = string | null;
@@ -279,7 +286,7 @@ export type Build4 = string;
 export type Op32 = "wizard";
 export type Physics = "heat" | "joule";
 export type Stationary = boolean;
-export type Interface1 = "ht" | "ec" | "spf" | "solid";
+export type Interface1 = "ht" | "ec" | "spf" | "solid" | "es";
 export type Iterations = number;
 export type Limit = number;
 export type Linear = "auto" | "direct" | "iterative";

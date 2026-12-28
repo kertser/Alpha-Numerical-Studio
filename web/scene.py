@@ -48,11 +48,11 @@ class Scene(Scope):
 
 def solution(blob, source):
     """Only called on an internally published, verified P2 solver archive."""
-    from studio.engineering.fields import solution_archive
+    from studio.engineering.fields import ARRAY_NAMES, solution_archive
     with solution_archive(blob, source) as sol:
         quantity = source["quantity"]
         field = quantity["field"]
-        admitted = {"T": "K", "pressure": "Pa", "displacement_norm": "m"}
+        admitted = {"T": "K", "pressure": "Pa", "potential": "V", "terminal_potential": "V", "displacement_norm": "m"}
         require(field in admitted and
                 quantity == dict(evidence.FIELD, field=field, unit=admitted[field]), "field-mismatch")
         if field == "T":
@@ -61,7 +61,7 @@ def solution(blob, source):
         else:
             import pyvista as pv
             grid = pv.read(sol.frames[0].file)
-            values = np.asarray(grid.point_data["pressure" if field == "pressure" else "displacement"])
+            values = np.asarray(grid.point_data["displacement" if field == "displacement_norm" else ARRAY_NAMES.get(field, field)])
             if field == "displacement_norm":
                 values = np.linalg.norm(values, axis=1)
         require(values.dtype == np.float64 and values.shape == (len(sol.topo.nodes),)

@@ -20,8 +20,10 @@ PROPS = {"spf.inlet": ("U0",), "spf.outlet": ("p0",), "solid.fixed": (), "solid.
          "material": MATERIAL + SUPPLEMENTARY, "ht.temperature": ("T0",), "ht.heatflux": ("h", "Text"),
          "ec.pot": ("V0",), "ec.ground": (), "ht.init": ("T0",), "ec.init": ("V0",),
          "mesh.size": ("hmax", "hmin", "hcurve", "hgrad"), "local.size": ("hmax",)}
-DOMAIN = ("solid.bodyload", "solid.gravity", "solid.rotframe", "ht.source")
-PROPS.update({"solid.roller": (), "solid.symmetry": (), "solid.spring": ("k",),
+DOMAIN = ("es.scharge", "solid.bodyload", "solid.gravity", "solid.rotframe", "ht.source")
+PROPS.update({"es.pot": ("V0",), "es.ground": (), "es.init": ("V0",), "es.scd": ("rs",),
+              "es.scharge": ("rv",), "es.terminal": ("V0",), "ec.ncd": ("Jn",),
+              "solid.roller": (), "solid.symmetry": (), "solid.spring": ("k",),
               "solid.disp": ("ux",), "solid.bodyload": ("Fx", "Fy", "Fz"),
               "solid.gravity": ("gx", "gy", "gz"), "solid.rotframe": ("omega", "x0", "y0"),
               "ht.source": ("Q0",), "ht.radiation": ("eps", "Tamb"), "ht.symmetry": ()})
@@ -40,8 +42,8 @@ def variant_of(node):
         return node.get("type")
 
 
-INITIAL = ("ht.init", "ec.init")
-BOUNDARY = ("solid.roller", "solid.symmetry", "solid.spring", "solid.disp", "ht.radiation", "ht.symmetry",
+INITIAL = ("ht.init", "ec.init", "es.init")
+BOUNDARY = ("es.ground", "es.pot", "es.terminal", "es.scd", "ec.ncd", "solid.roller", "solid.symmetry", "solid.spring", "solid.disp", "ht.radiation", "ht.symmetry",
             "spf.inlet", "spf.outlet", "solid.fixed", "solid.bload", "ht.temperature", "ht.heatflux", "ec.pot", "ec.ground")
 # Reviewed constant solid snapshots. A material with three numeric properties can
 # also be a fluid or have zero conductivity. Do not infer eligibility from syntax.
@@ -276,7 +278,7 @@ def add_interface(model, kind):
         return builder.add_coupling(model, kind)
     require(not model.component.child("physics."+kind), "duplicate-interface")
     existing = list(builder.physics_nodes(model))
-    require(not existing or (kind not in formulations.ROUTES and not formulations.route(model)),
+    require(not existing or ({n.kind for n in existing} | {"physics."+kind}) == {"physics.ht", "physics.ec"},
             "unsupported-combination")
     return builder.add_physics(model, kind)
 
@@ -498,7 +500,7 @@ def evaluate(model):
             elif k == "eps":
                 require(0 <= val <= 1, "range", field=k)
             elif k not in ("V0", "alpha", "Fx", "Fy", "Fz", "p0", "Ftx", "Fty", "Ftz", "p",
-                            "ux", "uy", "uz", "gx", "gy", "gz", "omega", "x0", "y0", "q0", "Q0"):
+                            "ux", "uy", "uz", "gx", "gy", "gz", "omega", "x0", "y0", "q0", "Q0", "Jn", "rs", "rv"):
                 require(val > 0, "nonpositive", field=k)
             values[k] = dict(si=val, unit=p["unit"], dependencies=sorted(units.free_symbols(expr)))
         if kind == "mesh.size":
@@ -562,7 +564,7 @@ def issues(state, model):
         problems.append("This formulation requires one domain")
     if not h and not route:
         problems.append("Add heat transfer in solids")
-    if e and not comp.child("multiphysics"):
+    if e and h and not comp.child("multiphysics"):
         problems.append("Add Joule heating to couple currents to heat")
     if not model.studies():
         problems.append("Create a stationary study")
@@ -591,7 +593,7 @@ def issues(state, model):
             seen[key] = n.label
             if n.kind == "material":
                 assigned[number] = n
-            elif n.kind in BOUNDARY and (not n.kind.startswith("ht.") or n.kind == "ht.temperature"
+            elif n.kind in BOUNDARY and n.kind not in ("ec.ncd", "es.scd") and (not n.kind.startswith("ht.") or n.kind == "ht.temperature"
                                          or n.kind == "ht.heatflux" and variant_of(n) == "convective"):
                 constrained[key[0]].update(items[number-1]["up"])
     for item in scope["entities"]["domain"]:
@@ -611,12 +613,23 @@ def issues(state, model):
             problems.append("Set a fixed constraint or prescribe all displacement components on a face")
         if not kinds.intersection(("solid.bload", "solid.disp", *DOMAIN)):
             problems.append("Set a structural load or prescribed displacement")
-    elif route:
+    elif route == "es":
+        if "es.ground" not in kinds:
+            problems.append("Set a ground face")
+        if not kinds.intersection(("es.pot", "es.scd", "es.scharge", "es.terminal")):
+            problems.append("Set a potential, charge or capacitance terminal")
+        if "es.terminal" in kinds:
+            terminals = [n for n in comp.walk() if n.kind == "es.terminal" and n.meta.get("assignment")]
+            if len(terminals) != 1 or kinds.intersection(("es.pot", "es.scd", "es.scharge")):
+                problems.append("Use one capacitance terminal against ground without other excitation")
+            elif evaluate(model)[terminals[0].tag]["V0"]["si"] != 1:
+                problems.append("Set the capacitance terminal to 1 V")
+    elif route == "spf":
         for k in formulations.ROUTES[route].boundaries:
             if k not in kinds:
                 problems.append("Set " + descriptor(k)["title"])
-    if e and not {"ec.ground", "ec.pot"} <= kinds:
-        problems.append("Set potential and ground")
+    if e and ("ec.ground" not in kinds or not kinds.intersection(("ec.pot", "ec.ncd"))):
+        problems.append("Set ground and a potential or normal current density")
     return problems
 
 
@@ -626,12 +639,14 @@ NATURAL = {
     "solid.free": "Zero applied traction outside fixed and loaded faces.",
     "spf.wall": "Stationary no-slip wall outside inlet and outlet faces.",
     "ht.insulation": "Zero normal heat flux outside prescribed temperature and cooling faces.",
+    "es.zc": "Zero normal electric displacement on other exterior faces.",
     "ec.ins": "Zero normal current outside potential and ground faces.",
 }
 CONSTITUTIVE = {
     "solid.lemm": "Isotropic small-strain elasticity uses Young’s modulus and Poisson’s ratio from each domain material.",
     "spf.fp": "Incompressible laminar flow uses density and dynamic viscosity from the domain material.",
     "ht.solid": "Solid conduction uses the thermal conductivity of each domain material.",
+    "es.ccm": "Charge conservation uses the relative permittivity of the domain material.",
     "ec.cc": "Current conservation uses the electrical conductivity of each domain material.",
 }
 DEFAULTS = {
@@ -640,7 +655,7 @@ DEFAULTS = {
     "spf.init": "Zero initial velocity and pressure for stationary flow. Inlet and outlet conditions set the driven solution.",
 }
 
-INTERFACES = ("ec", "ht", *formulations.ROUTES)
+INTERFACES = ("ht", *formulations.ROUTES)
 ROADMAP = (
     ("Particle Tracking", "Particle trajectories", "Legacy / migration required", "Lagrangian trajectories through flow fields."),
     ("Fluid Flow", "Turbulence", "Planned", "RANS closures, wall treatment and near-wall resolution."),
@@ -653,21 +668,22 @@ ROADMAP = (
     ("Structural Mechanics", "Fracture Mechanics", "Planned", "Crack-tip fields and propagation criteria."),
     ("Optics and Radiation", "Radiative transfer", "Planned", "Absorption, scattering and energy exchange."),
     ("Multiphysics Couplings", "Conjugate heat transfer", "Planned", "Fluid and solid energy balances across interfaces."),
-    ("Multiphysics Couplings", "Electric currents alone", "Unsupported combination", "Use stationary Joule heating with solid conduction."),
 )
 
 
-def physics_catalogue(available=INTERFACES):
+def physics_catalogue(available=INTERFACES, *, coupled=False):
     categories = {"AC/DC": "Electrical and Electromagnetic Fields", "Optics": "Optics and Radiation",
                   "Mathematics": "Mathematical Models and PDEs"}
     for kind, entry in physics.PHYSICS.items():
+        # The established Joule route has its own qualification and domain scope.
+        route = None if kind == "ec" and coupled else formulations.ROUTES.get(kind)
         yield dict(kind=kind, category=categories.get(entry.category, entry.category), title=entry.name,
                    dimensions=["3D"] if kind in INTERFACES else entry.dims,
                    studies=["stationary"] if kind in INTERFACES else entry.studies,
                    backend="Elmer" if kind in INTERFACES else None,
-                   formulation=formulations.ROUTES[kind].formulation if kind in formulations.ROUTES else None,
-                   description=formulations.ROUTES[kind].restriction if kind in formulations.ROUTES else entry.description, admitted=kind in available,
-                   status="Experimental" if kind in formulations.ROUTES and kind in available else "Available" if kind in available else "Incompatible" if kind in INTERFACES else "Legacy / migration required")
+                   formulation=route.formulation if route else None,
+                   description=route.restriction if route else entry.description, admitted=kind in available,
+                   status="Experimental" if route and kind in available else "Available" if kind in available else "Incompatible" if kind in INTERFACES else "Legacy / migration required")
     yield dict(kind="mp.jh", category="Multiphysics Couplings", title="Joule heating", dimensions=["3D"],
                backend="Elmer", studies=["stationary"], description="Heat generated by electric currents. Add both interfaces first.",
                admitted="ht" in available, status="Available" if "ht" in available else "Incompatible")
@@ -686,9 +702,9 @@ def inspect(state, model, db):
     comp = model.component if model.components() else None
     interfaces = [n.kind[8:] for n in builder.physics_nodes(model)] if comp else []
     route = formulations.route(model) if comp else None
-    available = (route,) if route else ("ht", "ec") if interfaces else INTERFACES
+    available = (route,) if route and route != "ec" else ("ht", "ec") if interfaces else INTERFACES
     presets = FLUIDS if route == "spf" else LIBRARY
-    view.update(catalogue=list(catalogue(presets)), physics=list(physics_catalogue(available)), formulations=formulations.registry(), route=route,
+    view.update(catalogue=list(catalogue(presets)), physics=list(physics_catalogue(available, coupled="ht" in interfaces)), formulations=formulations.registry(), route=route,
                 particle=model.studies()[0].meta.get("particle") if model.studies() else None)
     create = [dict(kind=k, title=node_type("physics."+k).title) for k in available if k not in interfaces]
     if len(interfaces) == 2 and not comp.child("multiphysics"):
@@ -732,7 +748,7 @@ def inspect(state, model, db):
     exterior = [e["number"] for e in scope["entities"]["boundary"] if len(e["up"]) == 1]
     rows = []
     for n in model.root.walk():
-        if n.kind not in (*definitions.KINDS, *PROPS, "mp.jh", "physics.ht", "physics.ec", "physics.spf", "physics.solid",
+        if n.kind not in (*definitions.KINDS, *PROPS, "mp.jh", "physics.ht", "physics.ec", "physics.spf", "physics.solid", "physics.es",
                           *DEFAULTS, "study.stationary"):
             continue
         assignment = n.meta.get("assignment")
