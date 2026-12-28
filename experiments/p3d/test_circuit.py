@@ -123,3 +123,30 @@ def test_circuit_requires_conductor_and_one_source(tmp_path):
         diagnostics = a.science()["diagnostics"]
         assert any("positive conductivity" in d for d in diagnostics)
         assert any("exactly one" in d for d in diagnostics)
+
+
+def test_massive_conductor(tmp_path):
+    project = tmp_path/"massive"
+    with Service.blank(project) as service:
+        a = Author(service)
+        target = prepare_coil(a, "stationary")
+        def winding(area, node=None):
+            a.edit("assign", kind="mf.coil", variant="massive", numbers=target, node=node,
+                   build=a.shape["build"], fields={"cross_section":area})
+        winding("1[cm^2]")
+        assert any("domain area" in d for d in a.science()["diagnostics"])
+        node = next(r["node"] for r in a.science()["rows"] if r["kind"] == "mf.coil")
+        winding("4[cm^2]", node)
+        a.assign("cir.resistor", R=".001[ohm]")
+        a.assign("cir.vsource", target, V0="1[V]")
+        a.size("5[mm]")
+        job = solve(a)
+    with Service(project) as service:
+        a = Author(service)
+        row = next(r for r in a.science()["rows"] if r["kind"] == "mf.coil")
+        assert row["variant"] == "massive" and list(row["fields"]) == ["cross_section"]
+        source, coil, resistor = a.call("run", run=job["run"])["result"]["circuit"]
+        current = 1/(.001+1/(5.998e7*.0004))
+        print(coil, current, flush=True)
+        assert coil["current_A"] == pytest.approx(current, rel=1e-4)
+        assert resistor["voltage_V"] == pytest.approx(.001*current, rel=1e-4)

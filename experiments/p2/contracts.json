@@ -257,6 +257,8 @@
           "anyOf": [
             {
               "enum": [
+                "stranded",
+                "massive",
                 "current_primary",
                 "current_bv",
                 "current_linear",

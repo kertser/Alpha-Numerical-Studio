@@ -337,6 +337,8 @@ export type RepairNamed = string | null;
 export type TargetLevel = ("domain" | "boundary" | "edge" | "point") | null;
 export type Variant =
   | (
+      | "stranded"
+      | "massive"
       | "current_primary"
       | "current_bv"
       | "current_linear"

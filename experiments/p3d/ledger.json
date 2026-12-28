@@ -13630,10 +13630,17 @@
      ]
     ]
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "Physics > Heat Transfer",
+   "scientific": "experiments/p3d/test_transient.py",
+   "interaction": "web/qualify-authoring.mjs PROJECT ht",
+   "implementation": [
+    "studio/core/physics.py",
+    "studio/engineering/science.py",
+    "studio/engineering/native.py",
+    "web/src/Science.tsx"
+   ],
+   "limitation": "3D insulated solid with uniform initial temperature and volumetric heating."
   },
   "node:ht.fluid": {
    "main": {
@@ -13810,10 +13817,17 @@
      ]
     ]
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "Physics > Heat Transfer",
+   "scientific": "experiments/p3d/test_transient.py",
+   "interaction": "web/qualify-authoring.mjs PROJECT ht",
+   "implementation": [
+    "studio/core/physics.py",
+    "studio/engineering/science.py",
+    "studio/engineering/native.py",
+    "web/src/Science.tsx"
+   ],
+   "limitation": "3D insulated solid with uniform initial temperature and volumetric heating."
   },
   "node:ht.source": {
    "main": {
@@ -13873,10 +13887,17 @@
     "selection": "boundary",
     "properties": []
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "Physics > Heat Transfer",
+   "scientific": "experiments/p3d/test_transient.py",
+   "interaction": "web/qualify-authoring.mjs PROJECT ht",
+   "implementation": [
+    "studio/core/physics.py",
+    "studio/engineering/science.py",
+    "studio/engineering/native.py",
+    "web/src/Science.tsx"
+   ],
+   "limitation": "3D insulated solid with uniform initial temperature and volumetric heating."
   },
   "node:ht.temperature": {
    "main": {
@@ -14158,10 +14179,17 @@
      ]
     }
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "Physics > Heat Transfer",
+   "scientific": "experiments/p3d/test_transient.py",
+   "interaction": "web/qualify-authoring.mjs PROJECT ht",
+   "implementation": [
+    "studio/core/physics.py",
+    "studio/engineering/science.py",
+    "studio/engineering/native.py",
+    "web/src/Science.tsx"
+   ],
+   "limitation": "3D insulated solid with uniform initial temperature and volumetric heating."
   },
   "node:solid.lemm": {
    "main": {
@@ -17193,7 +17221,7 @@
     "studio/engineering/fields.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Planar wire, stranded coil and uniform strip. Harmonic skin depth with potential excitation at 50 and 500 Hz. DC, harmonic and transient loop in experiments/p3d/test_circuit.py. Axisymmetry pending."
+   "limitation": "Planar wire, stranded coil and uniform strip. Harmonic skin depth with potential excitation at 50 and 500 Hz. Stranded DC, AC, transient and massive DC in experiments/p3d/test_circuit.py. Axisymmetry pending."
   },
   "node:mf.init": {
    "main": {
@@ -17222,7 +17250,7 @@
     "studio/engineering/fields.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Planar wire, stranded coil and uniform strip. Harmonic skin depth with potential excitation at 50 and 500 Hz. DC, harmonic and transient loop in experiments/p3d/test_circuit.py. Axisymmetry pending."
+   "limitation": "Planar wire, stranded coil and uniform strip. Harmonic skin depth with potential excitation at 50 and 500 Hz. Stranded DC, AC, transient and massive DC in experiments/p3d/test_circuit.py. Axisymmetry pending."
   },
   "node:mf.ecd": {
    "main": {
@@ -17266,7 +17294,7 @@
     "studio/engineering/fields.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Planar wire, stranded coil and uniform strip. Harmonic skin depth with potential excitation at 50 and 500 Hz. DC, harmonic and transient loop in experiments/p3d/test_circuit.py. Axisymmetry pending."
+   "limitation": "Planar wire, stranded coil and uniform strip. Harmonic skin depth with potential excitation at 50 and 500 Hz. Stranded DC, AC, transient and massive DC in experiments/p3d/test_circuit.py. Axisymmetry pending."
   },
   "node:mf.coil": {
    "main": {
@@ -17346,7 +17374,7 @@
     "studio/engineering/fields.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Planar wire, stranded coil and uniform strip. Harmonic skin depth with potential excitation at 50 and 500 Hz. DC, harmonic and transient loop in experiments/p3d/test_circuit.py. Axisymmetry pending."
+   "limitation": "Planar wire, stranded coil and uniform strip. Harmonic skin depth with potential excitation at 50 and 500 Hz. Stranded DC, AC, transient and massive DC in experiments/p3d/test_circuit.py. Axisymmetry pending."
   },
   "node:mf.mi": {
    "main": {
@@ -17375,7 +17403,7 @@
     "studio/engineering/fields.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Planar wire, stranded coil and uniform strip. Harmonic skin depth with potential excitation at 50 and 500 Hz. DC, harmonic and transient loop in experiments/p3d/test_circuit.py. Axisymmetry pending."
+   "limitation": "Planar wire, stranded coil and uniform strip. Harmonic skin depth with potential excitation at 50 and 500 Hz. Stranded DC, AC, transient and massive DC in experiments/p3d/test_circuit.py. Axisymmetry pending."
   },
   "node:mf.pot": {
    "main": {
@@ -17419,7 +17447,7 @@
     "studio/engineering/fields.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Planar wire, stranded coil and uniform strip. Harmonic skin depth with potential excitation at 50 and 500 Hz. DC, harmonic and transient loop in experiments/p3d/test_circuit.py. Axisymmetry pending."
+   "limitation": "Planar wire, stranded coil and uniform strip. Harmonic skin depth with potential excitation at 50 and 500 Hz. Stranded DC, AC, transient and massive DC in experiments/p3d/test_circuit.py. Axisymmetry pending."
   },
   "node:mf.pmc": {
    "main": {
@@ -17448,7 +17476,7 @@
     "studio/engineering/fields.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Planar wire, stranded coil and uniform strip. Harmonic skin depth with potential excitation at 50 and 500 Hz. DC, harmonic and transient loop in experiments/p3d/test_circuit.py. Axisymmetry pending."
+   "limitation": "Planar wire, stranded coil and uniform strip. Harmonic skin depth with potential excitation at 50 and 500 Hz. Stranded DC, AC, transient and massive DC in experiments/p3d/test_circuit.py. Axisymmetry pending."
   },
   "node:physics.mf": {
    "main": {
@@ -17552,7 +17580,7 @@
     "studio/engineering/fields.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Planar wire, stranded coil and uniform strip. Harmonic skin depth with potential excitation at 50 and 500 Hz. DC, harmonic and transient loop in experiments/p3d/test_circuit.py. Axisymmetry pending."
+   "limitation": "Planar wire, stranded coil and uniform strip. Harmonic skin depth with potential excitation at 50 and 500 Hz. Stranded DC, AC, transient and massive DC in experiments/p3d/test_circuit.py. Axisymmetry pending."
   },
   "node:cir.resistor": {
    "main": {
@@ -17588,14 +17616,14 @@
    "state": "Partially qualified",
    "ui": "Physics > Magnetic Fields > Add Electrical Circuit",
    "scientific": "experiments/p3d/test_circuit.py",
-   "interaction": "web/qualify-authoring.mjs PROJECT circuit, circuit-ac or circuit-rl",
+   "interaction": "web/qualify-authoring.mjs PROJECT circuit, circuit-ac, circuit-rl or massive",
    "implementation": [
     "studio/core/physics.py",
     "studio/engineering/science.py",
     "studio/engineering/native.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Planar series loop with one stranded coil. DC voltage and current. AC and transient voltage drive. Zero phase. Massive coil pending."
+   "limitation": "Planar series loop with one stranded coil. DC voltage and current. AC and transient voltage drive. Zero phase. Massive copper conductor with DC voltage."
   },
   "node:cir.vsource": {
    "main": {
@@ -17643,14 +17671,14 @@
    "state": "Partially qualified",
    "ui": "Physics > Magnetic Fields > Add Electrical Circuit",
    "scientific": "experiments/p3d/test_circuit.py",
-   "interaction": "web/qualify-authoring.mjs PROJECT circuit, circuit-ac or circuit-rl",
+   "interaction": "web/qualify-authoring.mjs PROJECT circuit, circuit-ac, circuit-rl or massive",
    "implementation": [
     "studio/core/physics.py",
     "studio/engineering/science.py",
     "studio/engineering/native.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Planar series loop with one stranded coil. DC voltage and current. AC and transient voltage drive. Zero phase. Massive coil pending."
+   "limitation": "Planar series loop with one stranded coil. DC voltage and current. AC and transient voltage drive. Zero phase. Massive copper conductor with DC voltage."
   },
   "node:cir.isource": {
    "main": {
@@ -17705,7 +17733,7 @@
     "studio/engineering/native.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Planar series loop with one stranded coil. DC voltage and current. AC and transient voltage drive. Zero phase. Massive coil pending."
+   "limitation": "Planar series loop with one stranded coil. DC voltage and current. AC and transient voltage drive. Zero phase. Massive copper conductor with DC voltage."
   },
   "node:physics.cir": {
    "main": {
@@ -17780,14 +17808,14 @@
    "state": "Partially qualified",
    "ui": "Physics > Magnetic Fields > Add Electrical Circuit",
    "scientific": "experiments/p3d/test_circuit.py",
-   "interaction": "web/qualify-authoring.mjs PROJECT circuit, circuit-ac or circuit-rl",
+   "interaction": "web/qualify-authoring.mjs PROJECT circuit, circuit-ac, circuit-rl or massive",
    "implementation": [
     "studio/core/physics.py",
     "studio/engineering/science.py",
     "studio/engineering/native.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Planar series loop with one stranded coil. DC voltage and current. AC and transient voltage drive. Zero phase. Massive coil pending."
+   "limitation": "Planar series loop with one stranded coil. DC voltage and current. AC and transient voltage drive. Zero phase. Massive copper conductor with DC voltage."
   },
   "node:spf.fp": {
    "main": {
@@ -20467,10 +20495,17 @@
     "section": "material",
     "source": "studio/core/physics.py:167"
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "Physics > Heat Transfer",
+   "scientific": "experiments/p3d/test_transient.py",
+   "interaction": "web/qualify-authoring.mjs PROJECT ht",
+   "implementation": [
+    "studio/core/physics.py",
+    "studio/engineering/science.py",
+    "studio/engineering/native.py",
+    "web/src/Science.tsx"
+   ],
+   "limitation": "3D insulated solid with uniform initial temperature and volumetric heating."
   },
   "feature:ht.fluid": {
    "main": {
@@ -20530,10 +20565,17 @@
     "section": "ic",
     "source": "studio/core/physics.py:197"
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "Physics > Heat Transfer",
+   "scientific": "experiments/p3d/test_transient.py",
+   "interaction": "web/qualify-authoring.mjs PROJECT ht",
+   "implementation": [
+    "studio/core/physics.py",
+    "studio/engineering/science.py",
+    "studio/engineering/native.py",
+    "web/src/Science.tsx"
+   ],
+   "limitation": "3D insulated solid with uniform initial temperature and volumetric heating."
   },
   "feature:ht.source": {
    "main": {
@@ -20551,10 +20593,16 @@
     "section": "bodyforce",
     "source": "studio/core/physics.py:200"
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "Physics > Heat Source",
+   "scientific": "experiments/p3d/test_features.py::test_source_and_flux",
+   "interaction": null,
+   "implementation": [
+    "studio/core/physics.py",
+    "studio/engineering/science.py",
+    "web/src/Science.tsx"
+   ],
+   "limitation": "Stationary 3D bar only. See STATE.md for combinations and GUI coverage."
   },
   "feature:ht.insulation": {
    "main": {
@@ -20572,10 +20620,17 @@
     "section": "bc",
     "source": "studio/core/physics.py:203"
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "Physics > Heat Transfer",
+   "scientific": "experiments/p3d/test_transient.py",
+   "interaction": "web/qualify-authoring.mjs PROJECT ht",
+   "implementation": [
+    "studio/core/physics.py",
+    "studio/engineering/science.py",
+    "studio/engineering/native.py",
+    "web/src/Science.tsx"
+   ],
+   "limitation": "3D insulated solid with uniform initial temperature and volumetric heating."
   },
   "feature:ht.temperature": {
    "main": {
@@ -20614,10 +20669,16 @@
     "section": "bc",
     "source": "studio/core/physics.py:211"
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "Physics > Heat Flux",
+   "scientific": "experiments/p3d/test_features.py::test_source_and_flux",
+   "interaction": null,
+   "implementation": [
+    "studio/core/physics.py",
+    "studio/engineering/science.py",
+    "web/src/Science.tsx"
+   ],
+   "limitation": "Stationary 3D bar only. See STATE.md for combinations and GUI coverage."
   },
   "feature:ht.radiation": {
    "main": {
@@ -20656,10 +20717,16 @@
     "section": "bc",
     "source": "studio/core/physics.py:234"
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "Physics > Symmetry",
+   "scientific": "experiments/p3d/test_features.py::test_source_and_flux",
+   "interaction": null,
+   "implementation": [
+    "studio/core/physics.py",
+    "studio/engineering/science.py",
+    "web/src/Science.tsx"
+   ],
+   "limitation": "Stationary 3D bar only. See STATE.md for combinations and GUI coverage."
   },
   "feature:solid.lemm": {
    "main": {
@@ -20705,10 +20772,16 @@
     "section": "ic",
     "source": "studio/core/physics.py:276"
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "Solid Mechanics > Initial Values",
+   "scientific": "experiments/p3c/test_routes.py::test_stationary[solid]",
+   "interaction": "web/qualify-authoring.mjs",
+   "implementation": [
+    "studio/engineering/science.py",
+    "web/src/Science.tsx",
+    "web/src/CadStudio.tsx"
+   ],
+   "limitation": "Stationary single-domain 3D bar only. Separate GUI and solver controls. See experiments/p3d/STATE.md."
   },
   "feature:solid.free": {
    "main": {
@@ -20726,10 +20799,16 @@
     "section": "bc",
     "source": "studio/core/physics.py:278"
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "Solid Mechanics > Free > Select effective faces",
+   "scientific": "experiments/p3c/test_routes.py::test_stationary[solid]",
+   "interaction": "web/qualify-authoring.mjs",
+   "implementation": [
+    "studio/engineering/science.py",
+    "web/src/Science.tsx",
+    "web/src/CadStudio.tsx"
+   ],
+   "limitation": "Stationary single-domain 3D bar only. Separate GUI and solver controls. See experiments/p3d/STATE.md."
   },
   "feature:solid.fixed": {
    "main": {
@@ -20747,10 +20826,16 @@
     "section": "bc",
     "source": "studio/core/physics.py:281"
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "Physics > Fixed Constraint",
+   "scientific": "experiments/p3c/test_routes.py::test_stationary[solid]",
+   "interaction": "web/qualify-authoring.mjs",
+   "implementation": [
+    "studio/engineering/science.py",
+    "web/src/Science.tsx",
+    "web/src/CadStudio.tsx"
+   ],
+   "limitation": "Stationary single-domain 3D bar only. Separate GUI and solver controls. See experiments/p3d/STATE.md."
   },
   "feature:solid.disp": {
    "main": {
@@ -20796,10 +20881,16 @@
     "section": "bc",
     "source": "studio/core/physics.py:301"
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "Physics > Roller",
+   "scientific": "experiments/p3d/test_features.py::test_bar_controls",
+   "interaction": null,
+   "implementation": [
+    "studio/core/physics.py",
+    "studio/engineering/science.py",
+    "web/src/Science.tsx"
+   ],
+   "limitation": "Stationary 3D bar only. See STATE.md for combinations and GUI coverage."
   },
   "feature:solid.symmetry": {
    "main": {
@@ -20817,10 +20908,16 @@
     "section": "bc",
     "source": "studio/core/physics.py:304"
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "Physics > Symmetry",
+   "scientific": "experiments/p3d/test_features.py::test_bar_controls",
+   "interaction": null,
+   "implementation": [
+    "studio/core/physics.py",
+    "studio/engineering/science.py",
+    "web/src/Science.tsx"
+   ],
+   "limitation": "Stationary 3D bar only. See STATE.md for combinations and GUI coverage."
   },
   "feature:solid.bload": {
    "main": {
@@ -20887,10 +20984,16 @@
     "section": "bodyforce",
     "source": "studio/core/physics.py:338"
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "Physics > Body Load",
+   "scientific": "experiments/p3d/test_features.py::test_body_forces",
+   "interaction": null,
+   "implementation": [
+    "studio/core/physics.py",
+    "studio/engineering/science.py",
+    "web/src/Science.tsx"
+   ],
+   "limitation": "Stationary 3D bar only. See STATE.md for combinations and GUI coverage."
   },
   "feature:solid.gravity": {
    "main": {
@@ -20908,10 +21011,16 @@
     "section": "bodyforce",
     "source": "studio/core/physics.py:342"
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "Physics > Gravity",
+   "scientific": "experiments/p3d/test_features.py::test_body_forces",
+   "interaction": null,
+   "implementation": [
+    "studio/core/physics.py",
+    "studio/engineering/science.py",
+    "web/src/Science.tsx"
+   ],
+   "limitation": "Stationary 3D bar only. See STATE.md for combinations and GUI coverage."
   },
   "feature:solid.rotframe": {
    "main": {
@@ -21222,10 +21331,17 @@
     "section": "bc",
     "source": "studio/core/physics.py:562"
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "Physics > Electrostatics",
+   "scientific": "experiments/p3d/test_electrical.py::test_potential[es]",
+   "interaction": "web/qualify-authoring.mjs PROJECT es",
+   "implementation": [
+    "studio/core/physics.py",
+    "studio/engineering/science.py",
+    "studio/engineering/native.py",
+    "web/src/Science.tsx"
+   ],
+   "limitation": "Stationary 3D parallel plates, single domain. Only one grounded 1 V terminal case for ES."
   },
   "feature:es.infinity": {
    "main": {
@@ -21264,10 +21380,17 @@
     "section": "bc",
     "source": "studio/core/physics.py:598"
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "Physics > Electrostatics",
+   "scientific": "experiments/p3d/test_electrical.py::test_potential[es]",
+   "interaction": "web/qualify-authoring.mjs PROJECT es",
+   "implementation": [
+    "studio/core/physics.py",
+    "studio/engineering/science.py",
+    "studio/engineering/native.py",
+    "web/src/Science.tsx"
+   ],
+   "limitation": "Stationary 3D parallel plates, single domain. Only one grounded 1 V terminal case for ES."
   },
   "feature:es.pot": {
    "main": {
@@ -21411,10 +21534,17 @@
     "section": "bc",
     "source": "studio/core/physics.py:650"
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "Physics > Electric Currents",
+   "scientific": "experiments/p3d/test_electrical.py::test_potential[ec]",
+   "interaction": "web/qualify-authoring.mjs PROJECT ec",
+   "implementation": [
+    "studio/core/physics.py",
+    "studio/engineering/science.py",
+    "studio/engineering/native.py",
+    "web/src/Science.tsx"
+   ],
+   "limitation": "Stationary 3D parallel plates, single domain. Only one grounded 1 V terminal case for ES."
   },
   "feature:ec.pot": {
    "main": {
@@ -21432,10 +21562,17 @@
     "section": "bc",
     "source": "studio/core/physics.py:652"
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "Physics > Electric Currents",
+   "scientific": "experiments/p3d/test_electrical.py::test_potential[ec]",
+   "interaction": "web/qualify-authoring.mjs PROJECT ec",
+   "implementation": [
+    "studio/core/physics.py",
+    "studio/engineering/science.py",
+    "studio/engineering/native.py",
+    "web/src/Science.tsx"
+   ],
+   "limitation": "Stationary 3D parallel plates, single domain. Only one grounded 1 V terminal case for ES."
   },
   "feature:ec.ncd": {
    "main": {
@@ -21737,7 +21874,7 @@
     "studio/engineering/fields.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Planar wire, stranded coil and uniform strip. Harmonic skin depth with potential excitation at 50 and 500 Hz. DC, harmonic and transient loop in experiments/p3d/test_circuit.py. Axisymmetry pending."
+   "limitation": "Planar wire, stranded coil and uniform strip. Harmonic skin depth with potential excitation at 50 and 500 Hz. Stranded DC, AC, transient and massive DC in experiments/p3d/test_circuit.py. Axisymmetry pending."
   },
   "feature:mf.init": {
    "main": {
@@ -21766,7 +21903,7 @@
     "studio/engineering/fields.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Planar wire, stranded coil and uniform strip. Harmonic skin depth with potential excitation at 50 and 500 Hz. DC, harmonic and transient loop in experiments/p3d/test_circuit.py. Axisymmetry pending."
+   "limitation": "Planar wire, stranded coil and uniform strip. Harmonic skin depth with potential excitation at 50 and 500 Hz. Stranded DC, AC, transient and massive DC in experiments/p3d/test_circuit.py. Axisymmetry pending."
   },
   "feature:mf.ecd": {
    "main": {
@@ -21795,7 +21932,7 @@
     "studio/engineering/fields.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Planar wire, stranded coil and uniform strip. Harmonic skin depth with potential excitation at 50 and 500 Hz. DC, harmonic and transient loop in experiments/p3d/test_circuit.py. Axisymmetry pending."
+   "limitation": "Planar wire, stranded coil and uniform strip. Harmonic skin depth with potential excitation at 50 and 500 Hz. Stranded DC, AC, transient and massive DC in experiments/p3d/test_circuit.py. Axisymmetry pending."
   },
   "feature:mf.coil": {
    "main": {
@@ -21824,7 +21961,7 @@
     "studio/engineering/fields.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Planar wire, stranded coil and uniform strip. Harmonic skin depth with potential excitation at 50 and 500 Hz. DC, harmonic and transient loop in experiments/p3d/test_circuit.py. Axisymmetry pending."
+   "limitation": "Planar wire, stranded coil and uniform strip. Harmonic skin depth with potential excitation at 50 and 500 Hz. Stranded DC, AC, transient and massive DC in experiments/p3d/test_circuit.py. Axisymmetry pending."
   },
   "feature:mf.mi": {
    "main": {
@@ -21853,7 +21990,7 @@
     "studio/engineering/fields.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Planar wire, stranded coil and uniform strip. Harmonic skin depth with potential excitation at 50 and 500 Hz. DC, harmonic and transient loop in experiments/p3d/test_circuit.py. Axisymmetry pending."
+   "limitation": "Planar wire, stranded coil and uniform strip. Harmonic skin depth with potential excitation at 50 and 500 Hz. Stranded DC, AC, transient and massive DC in experiments/p3d/test_circuit.py. Axisymmetry pending."
   },
   "feature:mf.pot": {
    "main": {
@@ -21882,7 +22019,7 @@
     "studio/engineering/fields.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Planar wire, stranded coil and uniform strip. Harmonic skin depth with potential excitation at 50 and 500 Hz. DC, harmonic and transient loop in experiments/p3d/test_circuit.py. Axisymmetry pending."
+   "limitation": "Planar wire, stranded coil and uniform strip. Harmonic skin depth with potential excitation at 50 and 500 Hz. Stranded DC, AC, transient and massive DC in experiments/p3d/test_circuit.py. Axisymmetry pending."
   },
   "feature:mf.pmc": {
    "main": {
@@ -21911,7 +22048,7 @@
     "studio/engineering/fields.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Planar wire, stranded coil and uniform strip. Harmonic skin depth with potential excitation at 50 and 500 Hz. DC, harmonic and transient loop in experiments/p3d/test_circuit.py. Axisymmetry pending."
+   "limitation": "Planar wire, stranded coil and uniform strip. Harmonic skin depth with potential excitation at 50 and 500 Hz. Stranded DC, AC, transient and massive DC in experiments/p3d/test_circuit.py. Axisymmetry pending."
   },
   "feature:cir.resistor": {
    "main": {
@@ -21932,14 +22069,14 @@
    "state": "Partially qualified",
    "ui": "Physics > Magnetic Fields > Add Electrical Circuit",
    "scientific": "experiments/p3d/test_circuit.py",
-   "interaction": "web/qualify-authoring.mjs PROJECT circuit, circuit-ac or circuit-rl",
+   "interaction": "web/qualify-authoring.mjs PROJECT circuit, circuit-ac, circuit-rl or massive",
    "implementation": [
     "studio/core/physics.py",
     "studio/engineering/science.py",
     "studio/engineering/native.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Planar series loop with one stranded coil. DC voltage and current. AC and transient voltage drive. Zero phase. Massive coil pending."
+   "limitation": "Planar series loop with one stranded coil. DC voltage and current. AC and transient voltage drive. Zero phase. Massive copper conductor with DC voltage."
   },
   "feature:cir.vsource": {
    "main": {
@@ -21960,14 +22097,14 @@
    "state": "Partially qualified",
    "ui": "Physics > Magnetic Fields > Add Electrical Circuit",
    "scientific": "experiments/p3d/test_circuit.py",
-   "interaction": "web/qualify-authoring.mjs PROJECT circuit, circuit-ac or circuit-rl",
+   "interaction": "web/qualify-authoring.mjs PROJECT circuit, circuit-ac, circuit-rl or massive",
    "implementation": [
     "studio/core/physics.py",
     "studio/engineering/science.py",
     "studio/engineering/native.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Planar series loop with one stranded coil. DC voltage and current. AC and transient voltage drive. Zero phase. Massive coil pending."
+   "limitation": "Planar series loop with one stranded coil. DC voltage and current. AC and transient voltage drive. Zero phase. Massive copper conductor with DC voltage."
   },
   "feature:cir.isource": {
    "main": {
@@ -21995,7 +22132,7 @@
     "studio/engineering/native.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Planar series loop with one stranded coil. DC voltage and current. AC and transient voltage drive. Zero phase. Massive coil pending."
+   "limitation": "Planar series loop with one stranded coil. DC voltage and current. AC and transient voltage drive. Zero phase. Massive copper conductor with DC voltage."
   },
   "feature:spf.fp": {
    "main": {
@@ -22055,10 +22192,17 @@
     "section": "bc",
     "source": "studio/core/physics.py:1266"
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "Physics > Laminar Flow",
+   "scientific": "experiments/p3d/test_flow.py",
+   "interaction": null,
+   "implementation": [
+    "studio/core/physics.py",
+    "studio/core/sif.py",
+    "studio/engineering/science.py",
+    "web/src/Science.tsx"
+   ],
+   "limitation": "Stationary Elmer 3D Stokes column and axis-aligned plug flow. See STATE.md."
   },
   "feature:spf.inlet": {
    "main": {
@@ -22076,10 +22220,17 @@
     "section": "bc",
     "source": "studio/core/physics.py:1400"
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "Physics > Laminar Flow",
+   "scientific": "experiments/p3d/test_flow.py and experiments/p3d/test_release.py",
+   "interaction": "web/qualify-authoring.mjs PROJECT pulse",
+   "implementation": [
+    "studio/core/physics.py",
+    "studio/core/sif.py",
+    "studio/engineering/science.py",
+    "web/src/Science.tsx"
+   ],
+   "limitation": "Stationary Elmer 3D Stokes column and axis-aligned plug flow. See STATE.md."
   },
   "feature:spf.outlet": {
    "main": {
@@ -22097,10 +22248,17 @@
     "section": "bc",
     "source": "studio/core/physics.py:1445"
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "Physics > Laminar Flow",
+   "scientific": "experiments/p3d/test_flow.py and experiments/p3d/test_release.py",
+   "interaction": "web/qualify-authoring.mjs PROJECT pulse",
+   "implementation": [
+    "studio/core/physics.py",
+    "studio/core/sif.py",
+    "studio/engineering/science.py",
+    "web/src/Science.tsx"
+   ],
+   "limitation": "Stationary Elmer 3D Stokes column and axis-aligned plug flow. See STATE.md."
   },
   "feature:spf.symmetry": {
    "main": {
@@ -22118,10 +22276,17 @@
     "section": "bc",
     "source": "studio/core/physics.py:1462"
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "Physics > Laminar Flow",
+   "scientific": "experiments/p3d/test_flow.py",
+   "interaction": null,
+   "implementation": [
+    "studio/core/physics.py",
+    "studio/core/sif.py",
+    "studio/engineering/science.py",
+    "web/src/Science.tsx"
+   ],
+   "limitation": "Stationary Elmer 3D Stokes column and axis-aligned plug flow. See STATE.md."
   },
   "feature:spf.open": {
    "main": {
@@ -22160,10 +22325,17 @@
     "section": "bodyforce",
     "source": "studio/core/physics.py:1466"
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "Physics > Laminar Flow",
+   "scientific": "experiments/p3d/test_flow.py",
+   "interaction": null,
+   "implementation": [
+    "studio/core/physics.py",
+    "studio/core/sif.py",
+    "studio/engineering/science.py",
+    "web/src/Science.tsx"
+   ],
+   "limitation": "Stationary Elmer 3D Stokes column and axis-aligned plug flow. See STATE.md."
   },
   "feature:spf.gravity": {
    "main": {
@@ -22181,10 +22353,17 @@
     "section": "bodyforce",
     "source": "studio/core/physics.py:1485"
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "Physics > Laminar Flow",
+   "scientific": "experiments/p3d/test_flow.py",
+   "interaction": "web/qualify-authoring.mjs PROJECT spf",
+   "implementation": [
+    "studio/core/physics.py",
+    "studio/core/sif.py",
+    "studio/engineering/science.py",
+    "web/src/Science.tsx"
+   ],
+   "limitation": "Stationary Elmer 3D Stokes column and axis-aligned plug flow. See STATE.md."
   },
   "feature:acpr.pam": {
    "main": {

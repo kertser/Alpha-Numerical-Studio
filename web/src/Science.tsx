@@ -918,9 +918,11 @@ export function Science({
                 )}
                 {spec?.kind === 'mf.coil' && (
                   <p>
-                    {spec.fields.some((f) => f.key === 'I')
-                      ? 'Stranded coil · enter signed turns, current and winding cross section. The uniform current density is NI/A in the out-of-plane direction.'
-                      : 'Circuit-driven stranded coil · select one conducting domain. The series loop determines the current for one metre of depth.'}
+                    {spec.variant === 'massive'
+                      ? 'Solid conductor · choose one domain and enter its full cross-sectional area. Use a stationary voltage source. The current is for one metre of depth.'
+                      : spec.fields.some((f) => f.key === 'I')
+                        ? 'Stranded coil · enter signed turns, current and winding cross section. The uniform current density is NI/A in the out-of-plane direction.'
+                        : 'Circuit-driven stranded coil · select one conducting domain. The series loop determines the current for one metre of depth.'}
                   </p>
                 )}
                 {spec?.kind.startsWith('cir.') && (

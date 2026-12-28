@@ -9,7 +9,7 @@ buckling, harmonic response, species and flow. All are bounded workflows.
 
 [Ledger](ledger.json) contains source pins, limitations and remaining IDs.
 List them with `python -c 'import json; print(*[(k,v["state"]) for k,v in json.load(open("experiments/p3d/ledger.json"))["rows"].items()])'`.
-151 partial and 631 pending entries include discovery leads. Function-level
+178 partial and 604 pending entries include discovery leads. Function-level
 coverage remains incomplete. Physical Windows and GPU acceptance, packaging
 and full remote regression remain open.
 
@@ -349,4 +349,19 @@ python -m pytest -qs experiments/p3d/test_circuit.py tests/test_circuits_magneto
 for m in circuit-ac circuit-rl; do node web/qualify-authoring.mjs "$(mktemp -d)/loop" "$m"; done
 ```
 
-Next restore the massive conductor option in the circuit coil editor.
+### Massive conductor and evidence reconciliation
+
+[Solid copper](massive.png) at 1 V with a 1 mΩ resistor gave 959.987196 A
+and 38.41178 W winding loss. DC voltage only. The cross section must match
+the selected domain. The test edits a mismatched area then solves and
+reopens. Both original and migrated tests passed. Thirteen checks covering
+handoff, shared editors, circuit inputs and legacy AC and RL passed.
+Matched duplicate feature and node references for previously tested
+thermal, structural, electric and flow workflows. No qualification upgrade.
+
+```sh
+python -m pytest -qs experiments/p3d/test_circuit.py tests/test_circuits_magnetodynamics.py -k massive
+node web/qualify-authoring.mjs "$(mktemp -d)/solid" massive
+```
+
+Next connect Ray Optics to supervised jobs and the two-line absorption benchmark.

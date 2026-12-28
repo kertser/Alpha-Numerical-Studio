@@ -273,8 +273,8 @@ def inventory(main, extended, baseline):
                        implementation=["studio/core/physics.py", "studio/engineering/science.py",
                                        "studio/engineering/native.py", "web/src/Science.tsx"],
                        scientific="experiments/p3d/test_circuit.py",
-                       interaction=None if name == "cir.isource" else "web/qualify-authoring.mjs PROJECT circuit, circuit-ac or circuit-rl",
-                       limitation="Planar series loop with one stranded coil. DC voltage and current. AC and transient voltage drive. Zero phase. Massive coil pending.")
+                       interaction=None if name == "cir.isource" else "web/qualify-authoring.mjs PROJECT circuit, circuit-ac, circuit-rl or massive",
+                       limitation="Planar series loop with one stranded coil. DC voltage and current. AC and transient voltage drive. Zero phase. Massive copper conductor with DC voltage.")
         if name in {"physics.mf", "mf.al", "mf.ecd", "mf.coil", "mf.mi", "mf.init", "mf.pot", "mf.pmc"}:
             row.update(state="Partially qualified", ui="Physics > Magnetic Fields",
                        implementation=["studio/core/physics.py", "studio/engineering/science.py",
@@ -282,7 +282,7 @@ def inventory(main, extended, baseline):
                                        "web/src/Science.tsx"],
                        scientific="experiments/p3d/test_magnetic.py",
                        interaction=None if name in {"mf.ecd", "mf.pmc"} else "web/qualify-authoring.mjs PROJECT " + ("skin" if name == "mf.pot" else "mf"),
-                       limitation="Planar wire, stranded coil and uniform strip. Harmonic skin depth with potential excitation at 50 and 500 Hz. DC, harmonic and transient loop in experiments/p3d/test_circuit.py. Axisymmetry pending.")
+                       limitation="Planar wire, stranded coil and uniform strip. Harmonic skin depth with potential excitation at 50 and 500 Hz. Stranded DC, AC, transient and massive DC in experiments/p3d/test_circuit.py. Axisymmetry pending.")
         if name == "physics.plate" or name.startswith("plate."):
             row.update(state="Partially qualified", ui="Physics > Plate",
                        implementation=["studio/core/physics.py", "studio/engineering/science.py",
@@ -297,6 +297,23 @@ def inventory(main, extended, baseline):
         implementation=["studio/core/meshing.py", "studio/engineering/native.py", "web/scene.py", "web/projections.py"],
         interaction="web/qualify-authoring.mjs PROJECT duct2d", scientific="experiments/p3d/test_acoustics.py",
         limitation="Free quadratic triangles and linear plate triangles, Gmsh minSICN. Structured and mixed meshes pending.")
+    for kind in ("physics.ht", "ht.solid", "ht.init", "ht.insulation"):
+        ledger["rows"]["node:"+kind].update(state="Partially qualified",
+            ui="Physics > Heat Transfer",
+            implementation=["studio/core/physics.py", "studio/engineering/science.py",
+                            "studio/engineering/native.py", "web/src/Science.tsx"],
+            scientific="experiments/p3d/test_transient.py",
+            interaction="web/qualify-authoring.mjs PROJECT ht",
+            limitation="3D insulated solid with uniform initial temperature and volumetric heating.")
+    # Same legacy identifier, separate implementation and node records.
+    # Keep their original source references, and share only bounded evidence.
+    for name in ("ht.solid", "ht.init", "ht.insulation", "ht.source", "ht.heatflux", "ht.symmetry",
+                 "solid.init", "solid.free", "solid.fixed", "solid.roller", "solid.symmetry",
+                 "solid.bodyload", "solid.gravity", "es.terminal", "es.ground", "ec.ground", "ec.pot",
+                 "spf.wall", "spf.inlet", "spf.outlet", "spf.symmetry", "spf.vf", "spf.gravity"):
+        node = ledger["rows"]["node:"+name]
+        ledger["rows"]["feature:"+name].update({field: node[field] for field in
+            ("state", "ui", "implementation", "scientific", "interaction", "limitation")})
     return ledger
 
 

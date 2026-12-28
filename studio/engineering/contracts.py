@@ -368,7 +368,7 @@ class Assignment(Record):
                   "solid.bodyload", "solid.gravity", "solid.rotframe", "ht.source",
                   "ht.radiation", "ht.symmetry", "ec.ncd", "es.pot", "es.ground",
                   "es.init", "es.scd", "es.scharge", "es.terminal"]
-    variant: Literal["current_primary", "current_bv", "current_linear", "current_lim", "current_tafel_a",
+    variant: Literal["stranded", "massive", "current_primary", "current_bv", "current_linear", "current_lim", "current_tafel_a",
                      "current_tafel_c", "primary", "bv", "linear", "lim", "tafel_a", "tafel_c", "forced", "boussinesq", "supg", "galerkin", "flow_supg", "flow_galerkin", "migration", "faraday", "nernst", "mt", "normal", "field", "mass_rate", "volume_rate", "noslip", "slip",
                      "traction", "force", "total", "pressure", "convective", "general",
                      "w", "thx", "thy", "w_thx", "w_thy", "thx_thy", "w_thx_thy",

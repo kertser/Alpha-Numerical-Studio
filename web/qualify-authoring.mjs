@@ -37,7 +37,8 @@ try {
   const skin = physics === 'skin'
   const ac = physics === 'circuit-ac'
   const rl = physics === 'circuit-rl'
-  const circuit = ac || rl || physics === 'circuit'
+  const massive = physics === 'massive'
+  const circuit = massive || ac || rl || physics === 'circuit'
   const magnet = circuit || skin || physics === 'mf'
   const planar = magnet || plate || patch || physics === 'duct2d'
   const acoustic = physics === 'duct2d' || physics === 'acpr'
@@ -248,8 +249,8 @@ try {
     }
     const coil = circuit
       ? [
-          ['mf.coil', '1', { N: '100', cross_section: '4[cm^2]' }],
-          ['cir.resistor', '', { R: '10[ohm]' }],
+          ['mf.coil', '1', massive ? { cross_section: '4[cm^2]' } : { N: '100', cross_section: '4[cm^2]' }],
+          ['cir.resistor', '', { R: massive ? '0.001[ohm]' : '10[ohm]' }],
           ['cir.vsource', '1', { V0: '1[V]' }],
         ]
       : skin
@@ -385,6 +386,8 @@ try {
     ]) {
       if (controlled && kind === 'cd.es') await findPhysics('Total current', 'input-cd.es')
       else await menu(kind === 'mesh.size' ? 'Mesh' : 'Physics', 'input-' + kind)
+      if (massive && kind === 'mf.coil')
+        await panel.getByLabel('Feature formulation').selectOption('massive')
       if (kind === 'cd.es')
         await panel.getByLabel('Feature formulation').selectOption(controlled ? 'current_bv' : 'linear')
       if (ions && kind === 'mesh.size') {
@@ -662,7 +665,9 @@ try {
         await page.locator('.plotControls').getByText('t = 0.00005 s', { exact: true }).waitFor()
         if ((await current.innerText()) === last) throw Error('Current did not change with time')
       } else {
-        await loop.getByText(/Loop current · 0.09599872 A/).waitFor()
+        await loop
+          .getByText(massive ? /Loop current · 959.9872 A/ : /Loop current · 0.09599872 A/)
+          .waitFor()
         await loop.getByText(/winding loss/).scrollIntoViewIfNeeded()
       }
       await loop.scrollIntoViewIfNeeded()

@@ -46,6 +46,7 @@ PROPS.update({"cir.vsource": ("V0",), "cir.isource": ("I0",), "cir.resistor": ("
 # First entries preserve the original assignment command defaults.
 KINETIC = PROPS["cd.es"] + ("i0", "aa", "ac", "T")
 VARIANTS = {
+    "mf.coil": {"stranded": PROPS["mf.coil"], "massive": ("cross_section",)},
     "plate.disp": {axes: tuple(c+"0" for c in axes.split("_"))
                    for axes in ("w", "thx", "thy", "w_thx", "w_thy", "thx_thy", "w_thx_thy")},
     "cd.es": {"primary": PROPS["cd.es"], "linear": KINETIC, "bv": KINETIC,
@@ -164,6 +165,8 @@ def descriptor(kind, variant=None, *, planar=False, circuit=False):
     nt = node_type("mesh.size" if kind == "local.size" else kind)
     fields = []
     options = VARIANTS.get(kind, {})
+    if kind == "mf.coil" and not circuit:
+        options = {"stranded": options["stranded"]}
     if planar and kind == "solid.disp":
         options = {key: options[key] for key in ("x", "y", "xy")}
     if planar and kind == "solid.bload":
@@ -217,7 +220,7 @@ def descriptor(kind, variant=None, *, planar=False, circuit=False):
         title[kind] = "Rayleigh damping"
         group = "Solid Mechanics · material laws"
     result = dict(kind=kind, title=title.get(kind, nt.title), level=level, fields=fields, group=group)
-    if options and variant is None:
+    if options and variant is None and (kind != "mf.coil" or circuit):
         if kind == "cd.es":
             kinetics = dict(physics.CD_KINETICS)
             labels = {key: ("Total current" if key.startswith("current_") else "Potential") +
@@ -243,7 +246,7 @@ def descriptor(kind, variant=None, *, planar=False, circuit=False):
             if kind == "spf.inlet":
                 labels.update(nt.prop("spec").choices)
         result.update(variant=selected, variants=[
-            dict(key=key, label=labels[key], fields=descriptor(kind, key, planar=planar)["fields"]) for key in options])
+            dict(key=key, label=labels[key], fields=descriptor(kind, key, planar=planar, circuit=circuit)["fields"]) for key in options])
     return result
 
 
@@ -793,7 +796,7 @@ def expressions(node):
         return {k: node.get("values")[k] for k in node.meta["source"]["overrides"]}
     kind = kind_of(node)
     if kind == "mf.coil" and node.ancestor("component").child("physics.cir"):
-        return {k: node.get(k) for k in PROPS[kind] if k != "I"}
+        return {k: node.get(k) for k in VARIANTS[kind][variant_of(node)] if k != "I"}
     if kind == "solid.bload" and node.ancestor("component").get("sdim") == "2D":
         return {p["key"]: node.get(p["key"]) for p in descriptor(kind, variant_of(node), planar=True)["fields"]}
     return {k: node.get(k) for k in VARIANTS.get(kind, {}).get(variant_of(node), PROPS.get(kind, ()))}
@@ -806,7 +809,7 @@ def evaluate(model):
             continue
         kind = kind_of(n)
         values = {}
-        for p in descriptor(kind, variant_of(n), planar=model.component.get("sdim") == "2D")["fields"]:
+        for p in descriptor(kind, variant_of(n), planar=model.component.get("sdim") == "2D", circuit=bool(model.component.child("physics.cir")))["fields"]:
             k = p["key"]
             if k not in expressions(n):
                 continue
@@ -1039,16 +1042,22 @@ def issues(state, model):
             if len(sources) != 1:
                 problems.append("Add exactly one voltage or current source to the series loop.")
             if len(coils) != 1 or len(coils[0].selection.entities) != 1:
-                problems.append("Assign one stranded coil to a single conducting domain.")
+                problems.append("Assign one coil to a single conducting domain.")
             elif sources and sources[0].selection.entities != coils[0].selection.entities:
                 problems.append("Assign the circuit source to the coil domain.")
             if len(coils) == 1 and len(coils[0].selection.entities) == 1:
+                if coils[0].get("type") == "massive":
+                    if harmonic or transient or "cir.isource" in kinds:
+                        problems.append("Use a stationary voltage source for a massive conductor.")
+                    area = scope["entities"]["domain"][coils[0].selection.entities[0]-1]["measure"]
+                    if not math.isclose(area, evaluate(model)[coils[0].tag]["cross_section"]["si"], rel_tol=1e-6):
+                        problems.append("Match the massive conductor cross section to its domain area.")
                 material = assigned.get(coils[0].selection.entities[0])
                 if material and material.get("values").get("sigma"):
                     override = evaluate(model)[material.tag].get("sigma")
                     sigma = override["si"] if override else units.evaluate(str(material.get("values")["sigma"]), {})
                     if sigma <= 0:
-                        problems.append("Set positive conductivity on the stranded coil domain.")
+                        problems.append("Set positive conductivity on the coil domain.")
             if "mf.ecd" in kinds or "mf.pot" in kinds:
                 problems.append("Remove external excitation for a circuit-driven coil.")
         if harmonic and not comp.child("physics.cir") and kinds.intersection(("mf.ecd", "mf.coil")):
@@ -1275,7 +1284,7 @@ def physics_catalogue(available=tuple(k for k in INTERFACES if k != "cir"), *, a
                    backend="Elmer" if kind in INTERFACES else None,
                    features=list(feature_index(kind, planar)) if kind in INTERFACES else [],
                    formulation=route.formulation if route else None,
-                   description=("Series loop with one stranded coil. Sources use zero phase in frequency studies. Add Magnetic Fields first, then Electrical Circuit before assigning the coil." if kind == "cir" else "Stationary plane strain or plane stress. In-plane traction or pressure." if planar and kind == "solid"
+                   description=("Series loop with one stranded coil or a massive conductor under DC voltage. Sources use zero phase in frequency studies. Add Magnetic Fields first, then Electrical Circuit before assigning the coil." if kind == "cir" else "Stationary plane strain or plane stress. In-plane traction or pressure." if planar and kind == "solid"
                                 else route.restriction if route else entry.description), admitted=kind in available,
                    status="Experimental" if (route or kind == "cir") and kind in available else "Available" if kind in available else "Incompatible" if kind in INTERFACES else "Legacy / migration required")
     for key in COUPLINGS:
