@@ -154,6 +154,8 @@ def measure(folder, model, mesh, intent, work, cancel=lambda: False):
         sol, values = evidence.temperature(folder, model, mesh, physics)
         meta = sol.meta
         names = ["temperature", "potential"] if "ec" in physics else ["temperature"]
+        if "solid" in physics:
+            names.extend(formulations.ROUTES["solid"].fields)
         data, extra["volume_method"] = heat_values(sol, values)
     quantity = evidence.FIELD
     if step:

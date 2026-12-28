@@ -220,7 +220,8 @@ export type Name2 = string;
 export type Op26 = "forget";
 export type Build2 = string;
 export type Op27 = "prepare";
-export type Kind1 = "ht" | "ec" | "mp.jh" | "stationary" | "time" | "eigen" | "freq" | "spf" | "solid" | "es" | "tds";
+export type Kind1 =
+  "ht" | "ec" | "mp.jh" | "mp.te" | "stationary" | "time" | "eigen" | "freq" | "spf" | "solid" | "es" | "tds";
 export type Op28 = "interface";
 export type Algorithm = ("1" | "4" | "10") | null;
 export type Build3 = string;
@@ -231,6 +232,7 @@ export type Grade = string;
 export type Name3 = string;
 export type Kind2 =
   | "material"
+  | "mp.te"
   | "ht.temperature"
   | "ht.heatflux"
   | "ec.pot"

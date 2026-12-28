@@ -188,6 +188,13 @@ def inventory(main, extended, baseline):
     for key in ("node:spf.inlet", "node:spf.outlet"):
         ledger["rows"][key].update(interaction="web/qualify-authoring.mjs PROJECT pulse",
             scientific="experiments/p3d/test_flow.py and experiments/p3d/test_release.py")
+    ledger["rows"]["node:mp.te"].update(
+        state="Partially qualified", ui="Physics > Thermal Expansion",
+        implementation=["studio/core/physics.py", "studio/engineering/science.py",
+                        "studio/engineering/native.py", "web/src/Science.tsx"],
+        interaction="web/qualify-authoring.mjs PROJECT expansion",
+        scientific="experiments/p3d/test_expansion.py",
+        limitation="One 3D domain, stationary small-strain isotropic elasticity, constant expansion coefficient.")
     return ledger
 
 

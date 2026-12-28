@@ -84,6 +84,7 @@
           "kind": {
             "enum": [
               "material",
+              "mp.te",
               "ht.temperature",
               "ht.heatflux",
               "ec.pot",
@@ -3173,6 +3174,7 @@
               "ht",
               "ec",
               "mp.jh",
+              "mp.te",
               "stationary",
               "time",
               "eigen",

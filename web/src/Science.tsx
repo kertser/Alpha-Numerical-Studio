@@ -322,7 +322,9 @@ export function Science({
   const visibleActions = actions.filter(
     (a) =>
       a.group === area &&
-      (!context.family || a.id === 'add-mp.jh' || (a.id.startsWith('input-') && relevant(a.id.slice(6)))),
+      (!context.family ||
+        a.id.startsWith('add-mp.') ||
+        (a.id.startsWith('input-') && relevant(a.id.slice(6)))),
   )
   const symbols = [...parameters, ...info.symbols]
   const functions = (info.rows || [])

@@ -2324,7 +2324,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
         if (area === 'Definitions' && a.id === 'params') return true
         if (a.group !== area) return false
         if (family && !subject.kind.startsWith('physics.')) return false
-        if (family) return a.id.startsWith('input-' + family + '.') || a.id === 'add-mp.jh'
+        if (family) return a.id.startsWith('input-' + family + '.') || a.id.startsWith('add-mp.')
         return true
       }
       if (a.id === 'remove-science') return false

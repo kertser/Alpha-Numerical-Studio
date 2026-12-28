@@ -9,7 +9,7 @@ buckling, harmonic response, species and flow. All are bounded workflows.
 
 [Ledger](ledger.json) contains source pins, limitations and remaining IDs.
 List them with `python -c 'import json; print(*[(k,v["state"]) for k,v in json.load(open("experiments/p3d/ledger.json"))["rows"].items()])'`.
-58 partial and 724 pending entries include discovery leads. Function-level
+59 partial and 723 pending entries include discovery leads. Function-level
 coverage remains incomplete. Physical Windows and GPU acceptance, packaging
 and full remote regression remain open.
 
@@ -30,5 +30,24 @@ node web/qualify-authoring.mjs "$(mktemp -d)/pulse" pulse
 
 Limits include 64 parcels across all assigned inlets and eight pulses.
 Independent wall controls, reuse of historical solutions, additional source
-types, animation and dose remain open. Next integrate node:mp.te using
-the existing thermal strain law and constrained expansion benchmark.
+types, animation and dose remain open.
+
+## Stationary thermal expansion
+
+Shared interface compatibility and material requirements now admit HT and
+small-strain Solid Mechanics on one 3D domain. Edit strain reference temperature
+in Physics > Thermal Expansion. At 313.15 K with a 303.15 K reference, E 200
+GPa, ν 0.25 and α 10⁻⁵/K, the restrained cube and [browser bar](expansion.png)
+gave −40 MPa in all normal directions. A uniform 1 µm displacement on all faces
+keeps strain zero while avoiding an ill-conditioned relative convergence test.
+The earlier zero-displacement control reached the same stresses but exhausted
+30 iterations near a displacement norm of 10⁻²⁰. No tolerances changed.
+
+```sh
+python -m pytest -qs experiments/p3d/test_expansion.py
+node web/qualify-authoring.mjs "$(mktemp -d)/expansion" expansion
+```
+
+Dynamics, transient heat, harmonic and modal solver regression passed (5).
+Stationary and transient CFD with particle unit tests passed (22, one skip).
+Next implement node:mp.nitf with computed convection and a heat balance control.

@@ -287,7 +287,7 @@ class DisplayValue(Base):
 
 class Interface(Record):
     op: Literal["interface"]
-    kind: Literal["ht", "ec", "mp.jh", "stationary", "time", "eigen", "freq", "spf", "solid", "es", "tds"]
+    kind: Literal["ht", "ec", "mp.jh", "mp.te", "stationary", "time", "eigen", "freq", "spf", "solid", "es", "tds"]
 
 
 class FrequencySettings(Record):
@@ -354,7 +354,7 @@ class MaterialOrigin(Record):
 
 class Assignment(Record):
     op: Literal["assign"]
-    kind: Literal["material", "ht.temperature", "ht.heatflux", "ec.pot", "ec.ground",
+    kind: Literal["material", "mp.te", "ht.temperature", "ht.heatflux", "ec.pot", "ec.ground",
                   "ht.init", "ec.init", "mesh.size", "local.size",
                   "tds.tp", "tds.init", "tds.conc", "tds.flux", "tds.reac", "tds.sym", "tds.outflow",
                   "spf.inlet", "spf.outlet", "spf.init", "spf.open", "spf.symmetry",

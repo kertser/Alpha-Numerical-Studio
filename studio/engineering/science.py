@@ -16,7 +16,8 @@ MATERIAL = ("k", "rho", "Cp", "sigma")
 # These additional native properties may be captured in the project snapshot.
 # They do not extend the active solver route or its required inputs.
 SUPPLEMENTARY = ("E", "nu", "alpha", "eps", "epsr", "mur", "mu")
-PROPS = {"spf.inlet": ("U0",), "spf.outlet": ("p0",), "solid.fixed": (), "solid.bload": ("Fx", "Fy", "Fz"),
+COUPLINGS = ("mp.jh", "mp.te")
+PROPS = {"mp.te": ("Tref",), "spf.inlet": ("U0",), "spf.outlet": ("p0",), "solid.fixed": (), "solid.bload": ("Fx", "Fy", "Fz"),
          "material": MATERIAL + SUPPLEMENTARY, "ht.temperature": ("T0",), "ht.heatflux": ("h", "Text"),
          "ec.pot": ("V0",), "ec.ground": (), "ht.init": ("T0",), "ec.init": ("V0",),
          "mesh.size": ("hmax", "hmin", "hcurve", "hgrad"), "local.size": ("hmax",)}
@@ -364,18 +365,37 @@ def sync_times(model):
     step.meta.update(interval=interval, outputs=outputs, seconds=seconds)
 
 
+def coupling_for(interfaces):
+    return next((k for k in COUPLINGS if set(physics.COUPLINGS[k]["requires"]) == set(interfaces)), None)
+
+
+def material_keys(route, interfaces):
+    if route:
+        return formulations.ROUTES[route].material
+    if "solid" in interfaces:
+        return MATERIAL[:3] + ("E", "nu", "alpha")
+    return MATERIAL if "ec" in interfaces else MATERIAL[:3]
+
+
 def add_interface(model, kind):
+    active = [n.kind[8:] for n in builder.physics_nodes(model)]
     if kind in ("stationary", "time", "eigen", "freq"):
         require(not model.studies(), "duplicate-study")
+        require(len(active) < 2 or kind == "stationary", "stationary-required")
         return builder.add_study(model, kind)
-    if kind == "mp.jh":
-        require(model.component.child("physics.ec") and model.component.child("physics.ht")
+    if kind in COUPLINGS:
+        require(kind == coupling_for(active)
                 and not model.component.child("multiphysics"), "incompatible-coupling")
-        return builder.add_coupling(model, kind)
+        node = builder.add_coupling(model, kind)
+        if kind in PROPS:
+            node.meta["configured"] = True
+        return node
     require(not model.component.child("physics."+kind), "duplicate-interface")
-    existing = list(builder.physics_nodes(model))
-    require(not existing or ({n.kind for n in existing} | {"physics."+kind}) == {"physics.ht", "physics.ec"},
-            "unsupported-combination")
+    if active:
+        require(coupling_for(active + [kind]), "unsupported-combination")
+        require(not model.studies() or model.studies()[0].child("study.stationary"), "stationary-required")
+        require("solid" not in active or not model.component.child("physics.solid").get("nlgeom"),
+                "small-strain-required")
     return builder.add_physics(model, kind)
 
 
@@ -471,6 +491,11 @@ def assign(state, model, scope, change, node):
         node.props.update(mode="custom", scope=spec["level"] if selected else "entire", **fields)
         if not mesh.child("mesh.ftet"):
             model.create("mesh.ftet", mesh)
+    elif kind == "mp.te":
+        parent = comp.child("multiphysics")
+        require(parent and parent.child(kind), "missing-coupling")
+        node = parent.child(kind)
+        node.props.update(fields)
     else:
         ph = comp.child("physics."+kind.split(".")[0])
         require(ph, "missing-interface")
@@ -615,7 +640,7 @@ def apply(state, model, change, lookup):
         return definitions.define(model, node, change)
     if change.op == "remove-input":
         require(not node.meta.get("default"), "protected-node")
-        require(node.kind in (*BOUNDARY, *DOMAIN, "material", *definitions.KINDS, "mp.jh")
+        require(node.kind in (*BOUNDARY, *DOMAIN, "material", *definitions.KINDS, *COUPLINGS)
                 or kind_of(node) == "local.size", "protected-node")
         parent = node.parent
         parent.remove(node)
@@ -725,7 +750,10 @@ def issues(state, model):
     problems = []
     h, e = comp.child("physics.ht"), comp.child("physics.ec")
     route = formulations.route(model)
-    if route and len(scope["entities"]["domain"]) != 1:
+    expansion = h and comp.child("physics.solid")
+    if expansion and not comp.child("multiphysics"):
+        problems.append("Add Thermal Expansion to couple temperature to Solid Mechanics")
+    if (route or expansion) and len(scope["entities"]["domain"]) != 1:
         problems.append("This formulation requires one domain")
     if not h and not route:
         problems.append("Add heat transfer in solids")
@@ -764,9 +792,9 @@ def issues(state, model):
             elif n.kind in BOUNDARY and n.kind not in ("ec.ncd", "es.scd") and (not n.kind.startswith("ht.") or n.kind == "ht.temperature"
                                          or n.kind == "ht.heatflux" and variant_of(n) == "convective"):
                 constrained[key[0]].update(items[number-1]["up"])
+    required = material_keys(route, [n.kind[8:] for n in builder.physics_nodes(model)])
     for item in scope["entities"]["domain"]:
         i = item["number"]
-        required = formulations.ROUTES[route].material if route else MATERIAL if e else MATERIAL[:3]
         missing = [k for k in required if i not in assigned or not assigned[i].get("values").get(k)]
         if missing:
             problems.append(f"Domain {i} needs {', '.join(missing)}")
@@ -775,7 +803,7 @@ def issues(state, model):
             problems.append(f"Set temperature or convective cooling on connected domains {sorted(group)}")
         if e and group.isdisjoint(constrained["ec"]):
             problems.append(f"Set an electrical reference on connected domains {sorted(group)}")
-    if route == "solid":
+    if route == "solid" or expansion:
         if "solid.damp" in kinds and not (harmonic or transient):
             problems.append("Rayleigh damping requires a time-dependent or frequency-domain study.")
         if (harmonic or transient) and ("solid.bload" not in kinds or kinds - {"material", "solid.damp", "solid.fixed", "solid.bload"}):
@@ -794,7 +822,7 @@ def issues(state, model):
                 if not any(value["si"] for n in comp.walk() if n.kind == "solid.bload" and n.meta.get("assignment")
                            for value in facts[n.tag].values()):
                     problems.append("Apply a nonzero boundary load for prestress or buckling.")
-        elif not kinds.intersection(("solid.bload", "solid.disp", *DOMAIN)):
+        elif not expansion and not kinds.intersection(("solid.bload", "solid.disp", *DOMAIN)):
             problems.append("Set a structural load or prescribed displacement")
     elif route == "tds":
         ph = comp.child("physics.tds")
@@ -888,15 +916,16 @@ ROADMAP = (
 )
 
 
-def physics_catalogue(available=INTERFACES, *, coupled=False):
+def physics_catalogue(available=INTERFACES, *, active=()):
     categories = {"AC/DC": "Electrical and Electromagnetic Fields", "Optics": "Optics and Radiation",
                   "Mathematics": "Mathematical Models and PDEs"}
     for kind, entry in physics.PHYSICS.items():
         # The established Joule route has its own qualification and domain scope.
-        route = None if kind == "ec" and coupled else formulations.ROUTES.get(kind)
+        route = None if kind == "ec" and "ht" in active else formulations.ROUTES.get(kind)
         yield dict(kind=kind, category=categories.get(entry.category, entry.category), title=entry.name,
                    dimensions=["3D"] if kind in INTERFACES else entry.dims,
-                   studies=["stationary", "time"] if kind in ("ht", "tds", "spf") else ["stationary", "eigen", "freq", "time"] if kind == "solid" else ["stationary"] if kind in INTERFACES else entry.studies,
+                   studies=["stationary"] if kind in available and len(set(active) | {kind}) > 1 else
+                   ["stationary", "time"] if kind in ("ht", "tds", "spf") else ["stationary", "eigen", "freq", "time"] if kind == "solid" else ["stationary"] if kind in INTERFACES else entry.studies,
                    backend="Elmer" if kind in INTERFACES else None,
                    formulation=route.formulation if route else None,
                    description=route.restriction if route else entry.description, admitted=kind in available,
@@ -904,6 +933,10 @@ def physics_catalogue(available=INTERFACES, *, coupled=False):
     yield dict(kind="mp.jh", category="Multiphysics Couplings", title="Joule heating", dimensions=["3D"],
                backend="Elmer", studies=["stationary"], description="Heat generated by electric currents. Add both interfaces first.",
                admitted="ec" in available, status="Available" if "ec" in available else "Incompatible")
+    yield dict(kind="mp.te", category="Multiphysics Couplings", title="Thermal Expansion", dimensions=["3D"],
+               backend="Elmer", studies=["stationary"], description=node_type("mp.te").description,
+               admitted="solid" in available and "ht" in available,
+               status="Experimental" if "solid" in available and "ht" in available else "Incompatible")
     for category, title, status, description in ROADMAP:
         yield dict(kind="", category=category, title=title, description=description, dimensions=[],
                    admitted=False, status=status)
@@ -919,7 +952,7 @@ def inspect(state, model, db):
     comp = model.component if model.components() else None
     interfaces = [n.kind[8:] for n in builder.physics_nodes(model)] if comp else []
     route = formulations.route(model) if comp else None
-    available = (route,) if route and route != "ec" else ("ht", "ec") if interfaces else INTERFACES
+    available = INTERFACES
     timed = model.studies()[0].child("study.time") if model.studies() else None
     modal = model.studies()[0].child("study.eigen") if model.studies() else None
     harmonic = model.studies()[0].child("study.freq") if model.studies() else None
@@ -928,7 +961,6 @@ def inspect(state, model, db):
     if modal:
         view["eigen"] = dict(analysis=modal.get("analysis"), modes=modal.get("neig"), shift=modal.meta["shift"])
     if timed:
-        available = (route or "ht",)
         view["time"] = dict(interval=timed.meta["interval"], outputs=timed.meta["outputs"],
                             seconds=timed.meta["seconds"], substeps=timed.get("substeps"), bdf=timed.get("bdf"))
         if route == "solid":
@@ -939,12 +971,17 @@ def inspect(state, model, db):
     finite = route == "solid" and comp.child("physics.solid").get("nlgeom")
     if route == "solid":
         view["kinematics"] = "finite-deformation" if finite else "small-strain"
+    if interfaces:
+        available = tuple(interfaces)
+        if not (finite or harmonic or timed or modal):
+            available += tuple(k for k in INTERFACES if k not in interfaces and coupling_for(interfaces + [k]))
     presets = FLUIDS if route == "spf" else LIBRARY
-    view.update(catalogue=list(catalogue(presets)), physics=list(physics_catalogue(available, coupled="ht" in interfaces)), formulations=formulations.registry(), route=route,
+    view.update(catalogue=list(catalogue(presets)), physics=list(physics_catalogue(available, active=interfaces)), formulations=formulations.registry(), route=route,
                 particle=model.studies()[0].meta.get("particle") if model.studies() else None)
     create = [dict(kind=k, title=node_type("physics."+k).title) for k in available if k not in interfaces]
     if len(interfaces) == 2 and not comp.child("multiphysics"):
-        create.append(dict(kind="mp.jh", title="Joule heating"))
+        key = coupling_for(interfaces)
+        create.append(dict(kind=key, title="Joule heating" if key == "mp.jh" else node_type(key).title))
     if comp and not model.studies():
         create.append(dict(kind="stationary", title="Stationary study"))
         if interfaces == ["solid"] and not finite:
@@ -983,7 +1020,9 @@ def inspect(state, model, db):
         _, view["solver"] = jobs.binding()
     except Error:
         view["solver"] = None
-    specs = [descriptor(k) for k in PROPS if k.split(".")[0] in (*interfaces, "mesh", "local", "material")]
+    coupling = coupling_for(interfaces) if comp.child("multiphysics") else None
+    specs = [descriptor(k) for k in PROPS
+             if k == coupling or k.split(".")[0] in (*interfaces, "mesh", "local", "material")]
     if route != "spf":
         material = next(s for s in specs if s["kind"] == "material")
         material["fields"] = [p for p in material["fields"] if p["key"] != "mu"]
@@ -1009,7 +1048,7 @@ def inspect(state, model, db):
                          snapshot=material_snapshot(n) if n.kind == "material" else None,
                          variant=variant_of(n), fields=expressions(n), values=n.get("values") if n.kind == "material" else None,
                          evaluated=facts.get(n.tag), removable=not n.meta.get("default") and n.kind in (*BOUNDARY, *DOMAIN, "material", *definitions.KINDS,
-                                                                        "mp.jh") or kind_of(n) == "local.size"))
+                                                                        *COUPLINGS) or kind_of(n) == "local.size"))
     configs = model.studies()[0].child("study.solvers") if model.studies() else None
     view["settings"] = []
     for ph in ([] if modal or harmonic else builder.physics_nodes(model)):
@@ -1028,6 +1067,6 @@ def inspect(state, model, db):
                 targets={k: [e["number"] for e in rows_] for k, rows_ in scope["entities"].items()},
                 algorithm=comp.child("mesh").get("algo3", "1"), exterior=exterior,
                 interfaces=create, assignments=specs, rows=rows, diagnostics=issues(state, model),
-                required=list(formulations.ROUTES[route].material if route else MATERIAL if "ec" in interfaces else MATERIAL[:3]),
+                required=list(material_keys(route, interfaces)),
                 materials=presets, study=ids[model.studies()[0].tag] if model.studies() else None)
     return view
