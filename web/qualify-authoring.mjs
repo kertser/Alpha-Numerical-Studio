@@ -31,12 +31,16 @@ try {
       .getByText('r' + ++rev + ' saved', { exact: false })
       .waitFor()
   }
+  const decay = physics === 'decay'
   const dynamic = physics === 'dynamics'
   const harmonic = physics === 'freq'
   const finite = physics === 'stretch'
   const loaded = ['prestress', 'buckling'].includes(physics)
   const modal = physics === 'eigen' || loaded
-  await menu('Physics', 'add-' + (dynamic || harmonic || modal || finite ? 'solid' : physics))
+  await menu(
+    'Physics',
+    'add-' + (decay ? 'tds' : dynamic || harmonic || modal || finite ? 'solid' : physics),
+  )
   await saved()
   await page.locator('[data-tag=geom1]').click()
   await page.locator('[data-kind="geom.block"]').click()
@@ -46,7 +50,7 @@ try {
   await saved()
   await button('Build all · F8').click()
   await page.locator('.caption').filter({ hasText: 'r3 ' }).waitFor({ timeout: 90000 })
-  const species = physics === 'tds'
+  const species = decay || physics === 'tds'
   if (species) await menu('Physics', 'input-tds.tp')
   else {
     await menu('Materials', 'input-material')
@@ -90,39 +94,44 @@ try {
       await page.locator('[data-tag=lemm1]').click()
       await panel.getByText(/Saint Venant–Kirchhoff elasticity uses/).waitFor()
     }
-    const assignments = species
+    const assignments = decay
       ? [
-          ['tds.conc', '1', { c0: '1[mol/m^3]' }],
-          ['tds.conc', '6', { c0: '1[mol/m^3]' }],
-          ['tds.reac', '1', { k: '0.01[1/s]', R0: '0.01[mol/(m^3*s)]' }],
+          ['tds.init', '', { c0: '1[mol/m^3]' }],
+          ['tds.reac', '1', { k: '1[1/s]', R0: '0' }],
         ]
-      : dynamic || harmonic
+      : species
         ? [
-            ['solid.fixed', '1', {}],
-            ['solid.bload', '6', { Fx: '1[MPa]' }],
-            ['solid.damp', '1', { alpha: '10[1/s]', beta: '0.000001[s]' }],
+            ['tds.conc', '1', { c0: '1[mol/m^3]' }],
+            ['tds.conc', '6', { c0: '1[mol/m^3]' }],
+            ['tds.reac', '1', { k: '0.01[1/s]', R0: '0.01[mol/(m^3*s)]' }],
           ]
-        : finite
+        : dynamic || harmonic
           ? [
               ['solid.fixed', '1', {}],
-              ['solid.bload', '6', { Fx: '115500[Pa]' }],
+              ['solid.bload', '6', { Fx: '1[MPa]' }],
+              ['solid.damp', '1', { alpha: '10[1/s]', beta: '0.000001[s]' }],
             ]
-          : modal
-            ? [['solid.fixed', '1', {}], ...(loaded ? [['solid.bload', '6', { Fx: '-1[MPa]' }]] : [])]
-            : transient
-              ? [
-                  ['ht.init', '', { T0: '300[K]' }],
-                  ['ht.source', '1', { Q0: '2e6[W/m^3]' }],
-                ]
-              : flow
+          : finite
+            ? [
+                ['solid.fixed', '1', {}],
+                ['solid.bload', '6', { Fx: '115500[Pa]' }],
+              ]
+            : modal
+              ? [['solid.fixed', '1', {}], ...(loaded ? [['solid.bload', '6', { Fx: '-1[MPa]' }]] : [])]
+              : transient
                 ? [
-                    ['spf.gravity', '1', { gx: '-9.81[m/s^2]', gy: '0', gz: '0' }],
-                    ['spf.outlet', '6', { p0: '1[Pa]' }],
+                    ['ht.init', '', { T0: '300[K]' }],
+                    ['ht.source', '1', { Q0: '2e6[W/m^3]' }],
                   ]
-                : [
-                    [physics + '.ground', '1', {}],
-                    [electrostatic ? 'es.terminal' : 'ec.pot', '6', {}],
-                  ]
+                : flow
+                  ? [
+                      ['spf.gravity', '1', { gx: '-9.81[m/s^2]', gy: '0', gz: '0' }],
+                      ['spf.outlet', '6', { p0: '1[Pa]' }],
+                    ]
+                  : [
+                      [physics + '.ground', '1', {}],
+                      [electrostatic ? 'es.terminal' : 'ec.pot', '6', {}],
+                    ]
     for (const [kind, id, fields] of [...assignments, ['mesh.size', '', {}]]) {
       await menu(kind === 'mesh.size' ? 'Mesh' : 'Physics', 'input-' + kind)
       if (id) await panel.getByLabel('Native targets').fill(id)
@@ -133,7 +142,13 @@ try {
     }
     await menu(
       'Study',
-      harmonic ? 'add-freq' : modal ? 'add-eigen' : transient || dynamic ? 'add-time' : 'add-stationary',
+      harmonic
+        ? 'add-freq'
+        : modal
+          ? 'add-eigen'
+          : transient || dynamic || decay
+            ? 'add-time'
+            : 'add-stationary',
     )
     await saved()
     if (harmonic) {
@@ -157,7 +172,7 @@ try {
       await button('Apply time settings').click()
       await saved()
     }
-    if (transient) {
+    if (transient || decay) {
       await page.locator('[data-tag=std1]').first().click()
       await panel.getByLabel('Output interval').fill('50[ms]')
       await panel.getByLabel('Substeps').fill('2')
@@ -210,9 +225,13 @@ try {
       )
       .waitFor({ timeout: 60000 })
     if (species) {
+      if (decay) {
+        await panel.getByLabel('Output time').selectOption('0')
+        await page.locator('.plotControls').getByText('t = 0.05 s', { exact: true }).waitFor()
+      }
       await panel.getByText('Locate extrema').first().click()
       await panel
-        .getByText(/Minimum · 1.000000 mol/)
+        .getByText(decay ? /Minimum · 0.95[0-9]+ mol/ : /Minimum · 1.000000 mol/)
         .first()
         .waitFor()
       await panel.getByText('Probe node', { exact: true }).click()

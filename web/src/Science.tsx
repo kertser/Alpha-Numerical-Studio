@@ -1672,7 +1672,13 @@ export function Science({
                       </p>
                     )}
                     {info.study && info.route === 'spf' && (
-                      <ParticleSetup key={base} release={info.particle} commit={commit} locked={locked} />
+                      <ParticleSetup
+                        start={info.time?.seconds}
+                        key={base}
+                        release={info.particle}
+                        commit={commit}
+                        locked={locked}
+                      />
                     )}
                     {info.study && (
                       <details

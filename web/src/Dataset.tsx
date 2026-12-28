@@ -4,10 +4,12 @@ import type { Change, ParticleRelease } from '../../experiments/p2/contracts'
 import { download, explain, type Client } from './api'
 
 export function ParticleSetup({
+  start,
   release,
   commit,
   locked,
 }: {
+  start?: number
   release?: ParticleRelease | null
   commit: (change: Change) => Promise<void>
   locked: boolean
@@ -17,8 +19,12 @@ export function ParticleSetup({
     <details>
       <summary>Passive particle · {release ? 'enabled' : 'off'}</summary>
       <p>
-        Choose a point inside the fluid. Recheck after geometry changes. One-way tracing uses the stationary
-        velocity field.
+        Choose a point inside the fluid. Recheck after geometry changes.{' '}
+        {start === undefined
+          ? 'One-way tracing uses the stationary velocity field.'
+          : 'Injection starts at the first saved velocity frame (' +
+            start +
+            ' s). Tracing ends no later than the last saved frame.'}
       </p>
       <form
         onSubmit={(e) => {

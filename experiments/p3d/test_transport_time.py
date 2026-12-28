@@ -1,0 +1,63 @@
+"""Analytical decay and transient CFD to a passive particle through persisted frames."""
+import math
+
+import pytest
+
+from experiments.p3b2.test_science import Author, run_job
+from studio.engineering.service import Service
+from web.scene import Scene, render_data
+
+
+@pytest.mark.parametrize("kind", ["tds", "spf"])
+def test_transport(tmp_path, kind):
+    project = tmp_path/kind
+    with Service.blank(project) as service:
+        a = Author(service)
+        a.interface(kind)
+        a.insert("block", w="40[mm]", d="10[mm]", h="10[mm]")
+        a.prepare()
+        a.interface("time")
+        a.size("5[mm]")
+        if kind == "tds":
+            a.edit("assign", build=a.shape["build"], kind="tds.tp", variant="galerkin",
+                   fields=dict(D="1e-6", ux="0", uy="0", uz="0"))
+            a.assign("tds.init", c0="1[mol/m^3]")
+            a.assign("tds.reac", [1], k="1[1/s]", R0="0")
+        else:
+            a.assign("material", [1], rho="1000", mu="0.01")
+            a.assign("spf.init", ux="0.001", uy="0", uz="0", p0="1")
+            a.assign("spf.inlet", [1], U0="0.001[m/s]")
+            a.assign("spf.outlet", [6], p0="1[Pa]")
+            a.edit("assign", kind="spf.wall", build=a.shape["build"], numbers=[2, 3, 4, 5], variant="slip")
+            a.edit("configure-trace", release=dict(x=.01, y=.005, z=.005, duration=1., step=.01))
+        a.edit("configure-time", study=a.science()["study"], interval="0.1[s]", outputs=5,
+               substeps=5 if kind=="tds" else 1, bdf="2")
+        view = a.science()
+        assert not view["diagnostics"], view["diagnostics"]
+        mesh = run_job(a, "generate-mesh", component=view["component"])
+        job = run_job(a, "compute", study=view["study"], mesh=mesh["run"])
+    with Service(project) as service:
+        a = Author(service)
+        result = a.call("run", run=job["run"])["result"]
+        assert len(result["series"]) == 5
+        for i, row in enumerate(result["series"]):
+            t = row["source"]["quantity"]["time_s"]
+            assert t == pytest.approx(.1*(i+1))
+            if kind == "tds":
+                actual = row["statistics"]["concentration"]["concentration"]
+                expected = math.exp(-t)
+            else:
+                actual = row["statistics"]["velocity"]["x"]
+                expected = .001
+            print(kind, t, actual["minimum"], actual["maximum"])
+            for key in ("minimum", "maximum"):
+                assert actual[key] == pytest.approx(expected, rel=.003 if kind=="tds" else 1e-5)
+            packet = render_data(service, Scene(version=1, project=service.project, op="scene", frame=i,
+                                 revision=job["revision"], run=job["run"], artifact=result["source"]["artifact"]))
+            assert row["source"]["field_hash"].encode() in packet
+        if kind == "spf":
+            trajectory = result["trajectory"]
+            assert trajectory["time_s"][0] == pytest.approx(.1)
+            assert trajectory["time_s"][-1] == pytest.approx(.5)
+            assert trajectory["position_m"][-1][0] == pytest.approx(.0104, abs=1e-8)
+            assert trajectory["summary"]["termination_status"] == "end_of_data"

@@ -3396,15 +3396,15 @@
    },
    "state": "Partially qualified",
    "ui": "Study > Create time-dependent study",
-   "scientific": "experiments/p3d/test_transient.py and experiments/p3d/test_dynamics.py",
-   "interaction": "web/qualify-authoring.mjs PROJECT ht or dynamics",
+   "scientific": "experiments/p3d/test_transient.py and experiments/p3d/test_dynamics.py and experiments/p3d/test_transport_time.py",
+   "interaction": "web/qualify-authoring.mjs PROJECT ht or dynamics or decay",
    "implementation": [
     "studio/engineering/science.py",
     "studio/engineering/native.py",
     "studio/engineering/fields.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "3D conduction BDF or fixed solid Bossak. Uniform grid, 64 outputs. 512 heat or 600 solid steps. Displacement history only."
+   "limitation": "3D conduction BDF or fixed solid Bossak. Uniform grid, 64 outputs. 512 BDF or 600 solid steps. Native displacement and stress. Also 3D transient species decay and laminar plug-flow controls."
   },
   "node:study.eigen": {
    "main": {
@@ -18392,7 +18392,7 @@
    },
    "state": "Partially qualified",
    "ui": "Physics > Laminar Flow",
-   "scientific": "experiments/p3d/test_flow.py",
+   "scientific": "experiments/p3d/test_flow.py and experiments/p3d/test_transport_time.py",
    "interaction": "web/qualify-authoring.mjs PROJECT spf",
    "implementation": [
     "studio/core/physics.py",
@@ -18400,7 +18400,7 @@
     "studio/engineering/science.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Stationary Elmer 3D Stokes column and axis-aligned plug flow. See STATE.md."
+   "limitation": "Stationary Elmer 3D Stokes column and axis-aligned plug flow. See STATE.md. Also 3D transient species decay and laminar plug-flow controls."
   },
   "node:acpr.pam": {
    "main": {
@@ -19084,15 +19084,15 @@
    },
    "state": "Partially qualified",
    "ui": "Physics > Transport of Diluted Species",
-   "scientific": "experiments/p3d/test_species.py",
-   "interaction": null,
+   "scientific": "experiments/p3d/test_species.py and experiments/p3d/test_transport_time.py",
+   "interaction": "web/qualify-authoring.mjs PROJECT or decay",
    "implementation": [
     "studio/core/physics.py",
     "studio/engineering/science.py",
     "studio/engineering/fields.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Stationary 3D single species. Constant prescribed velocity. No migration or electrochemical coupling."
+   "limitation": "Stationary 3D single species. Constant prescribed velocity. No migration or electrochemical coupling. Also 3D transient species decay and laminar plug-flow controls."
   },
   "node:tds.reac": {
    "main": {
@@ -19532,15 +19532,15 @@
    },
    "state": "Partially qualified",
    "ui": "Physics > Transport of Diluted Species",
-   "scientific": "experiments/p3d/test_species.py",
-   "interaction": "web/qualify-authoring.mjs PROJECT tds",
+   "scientific": "experiments/p3d/test_species.py and experiments/p3d/test_transport_time.py",
+   "interaction": "web/qualify-authoring.mjs PROJECT tds or decay",
    "implementation": [
     "studio/core/physics.py",
     "studio/engineering/science.py",
     "studio/engineering/fields.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Stationary 3D single species. Constant prescribed velocity. No migration or electrochemical coupling."
+   "limitation": "Stationary 3D single species. Constant prescribed velocity. No migration or electrochemical coupling. Also 3D transient species decay and laminar plug-flow controls."
   },
   "node:pde.cfeq": {
    "main": {

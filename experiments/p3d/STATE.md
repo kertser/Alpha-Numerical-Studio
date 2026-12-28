@@ -416,3 +416,20 @@ node web/qualify-authoring.mjs "$(mktemp -d)/tds" tds
 ```
 
 Next extend node:study.time to species, then address more core physics.
+
+## P3D.2 transient transport after 2be7c68
+
+node:study.time now handles single-species decay and single-phase flow.
+Saved frames share field and axis checks for temperature, concentration,
+pressure/velocity and solid displacement/stress. The 3D reaction decay
+matched exp(−t) within 0.03% across five outputs. Browser solve and first
+frame checks passed (decay.png). The transient plug-flow run maintained
+1 mm/s. A particle moved from x=10 to 10.4 mm between 0.1 and 0.5 s
+and reported end_of_data. No extrapolation or outlet recovery assumed.
+
+```sh
+python -m pytest -qs experiments/p3d/test_transport_time.py
+node web/qualify-authoring.mjs "$(mktemp -d)/decay" decay
+```
+
+Next integrate the core flux-weighted release, RTD and V/Q controls.

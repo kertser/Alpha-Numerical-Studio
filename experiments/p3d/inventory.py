@@ -158,7 +158,7 @@ def inventory(main, extended, baseline):
     ledger["rows"]["node:study.time"].update(
         interaction="web/qualify-authoring.mjs PROJECT ht or dynamics",
         scientific="experiments/p3d/test_transient.py and experiments/p3d/test_dynamics.py",
-        limitation="3D conduction BDF or fixed solid Bossak. Uniform grid, 64 outputs. 512 heat or 600 solid steps. Displacement history only.")
+        limitation="3D conduction BDF or fixed solid Bossak. Uniform grid, 64 outputs. 512 BDF or 600 solid steps. Native displacement and stress.")
     for key, row in ledger["rows"].items():
         name = key.partition(":")[2]
         if name not in ("physics.tds", "tds.tp", "tds.tp.eq", "tds.init", "tds.nf", "tds.conc", "tds.reac",
@@ -171,6 +171,12 @@ def inventory(main, extended, baseline):
                    interaction="web/qualify-authoring.mjs PROJECT tds" if name in (
                        "physics.tds", "tds.tp", "tds.conc", "tds.reac", "tds.reac.mat") else None,
                    limitation="Stationary 3D single species. Constant prescribed velocity. No migration or electrochemical coupling.")
+    for key in ("node:study.time", "node:physics.spf", "node:physics.tds", "node:tds.init"):
+        row = ledger["rows"][key]
+        row.update(scientific=row["scientific"]+" and experiments/p3d/test_transport_time.py",
+                   limitation=row["limitation"]+" Also 3D transient species decay and laminar plug-flow controls.")
+        if key != "node:physics.spf":
+            row["interaction"] = (row["interaction"] or "web/qualify-authoring.mjs PROJECT")+" or decay"
     return ledger
 
 

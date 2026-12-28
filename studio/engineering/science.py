@@ -345,7 +345,7 @@ def sync_times(model):
     step = model.studies()[0].child("study.time")
     interfaces = [p.kind for p in builder.physics_nodes(model)]
     dynamic = interfaces == ["physics.solid"]
-    require(dynamic or interfaces == ["physics.ht"], "unsupported-combination")
+    require(dynamic or interfaces in (["physics.ht"], ["physics.tds"], ["physics.spf"]), "unsupported-combination")
     if dynamic:
         require(not model.component.child("physics.solid").get("nlgeom"), "stationary-required")
     interval = step.meta.get("interval", "1e-5[s]" if dynamic else "0.1[s]")
@@ -482,7 +482,8 @@ def assign(state, model, scope, change, node):
         if kind in VARIANTS:
             choice = change.variant or next(iter(VARIANTS[kind]))
             if kind == "tds.tp":
-                ph.props["stab"] = choice == "supg"
+                if change.variant or not node.meta.get("configured"):
+                    ph.props["stab"] = choice == "supg"
             elif kind == "spf.inlet":
                 if choice in ("normal", "field"):
                     node.props.update(type="velocity", spec=choice)
@@ -795,7 +796,7 @@ def issues(state, model):
         ph = comp.child("physics.tds")
         if not ph.child("tds.tp").meta.get("configured"):
             problems.append("Set the diffusion coefficient and velocity in Transport Properties.")
-        if "tds.conc" not in kinds:
+        if not transient and "tds.conc" not in kinds:
             problems.append("Set a concentration on an exterior face.")
         facts = evaluate(model)
         if ph.get("stab") and any(facts[n.tag]["k"]["si"] for n in ph.children
@@ -830,6 +831,8 @@ def issues(state, model):
             problems.append("Set an inlet or a domain force")
         if not kinds.intersection(("spf.outlet", "spf.open")):
             problems.append("Set an outlet or open boundary")
+        if transient and model.studies()[0].meta.get("particle") and transient.meta["outputs"] < 2:
+            problems.append("Save at least two velocity frames for particle tracing.")
         if model.studies() and model.studies()[0].meta.get("particle") and "spf.outlet" not in kinds:
             problems.append("Particle tracing requires a designated outlet")
     if e and ("ec.ground" not in kinds or not kinds.intersection(("ec.pot", "ec.ncd"))):
@@ -883,7 +886,7 @@ def physics_catalogue(available=INTERFACES, *, coupled=False):
         route = None if kind == "ec" and coupled else formulations.ROUTES.get(kind)
         yield dict(kind=kind, category=categories.get(entry.category, entry.category), title=entry.name,
                    dimensions=["3D"] if kind in INTERFACES else entry.dims,
-                   studies=["stationary", "time"] if kind == "ht" else ["stationary", "eigen", "freq", "time"] if kind == "solid" else ["stationary"] if kind in INTERFACES else entry.studies,
+                   studies=["stationary", "time"] if kind in ("ht", "tds", "spf") else ["stationary", "eigen", "freq", "time"] if kind == "solid" else ["stationary"] if kind in INTERFACES else entry.studies,
                    backend="Elmer" if kind in INTERFACES else None,
                    formulation=route.formulation if route else None,
                    description=route.restriction if route else entry.description, admitted=kind in available,
@@ -937,7 +940,7 @@ def inspect(state, model, db):
         if interfaces == ["solid"] and not finite:
             create.append(dict(kind="freq", title="Frequency Domain"))
             create.append(dict(kind="eigen", title="Eigenfrequency"))
-        if interfaces == ["ht"] or interfaces == ["solid"] and not finite:
+        if interfaces in (["ht"], ["tds"], ["spf"]) or interfaces == ["solid"] and not finite:
             create.append(dict(kind="time", title="Time Dependent"))
     if not comp:
         for option in create:

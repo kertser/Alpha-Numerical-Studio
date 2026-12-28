@@ -105,7 +105,8 @@ def summary(array, record):
 def trace(sol, model, release):
     from studio.core import particles
     field = particles.MeshField.from_solution(sol)
-    seed = particles.make_release(field, count=1, point=tuple(release[k] for k in "xyz"))
+    start = float(field.times[0]) if field.times is not None else 0.
+    seed = particles.make_release(field, count=1, start=start, point=tuple(release[k] for k in "xyz"))
     outlets = tuple(i for bc in model.component.child("physics.spf").children
                     if bc.kind == "spf.outlet" for i in bc.selection.entities)
     settings = particles.TrackingSettings(max_time=release["duration"], max_step=release["step"],

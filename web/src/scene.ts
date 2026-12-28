@@ -50,7 +50,13 @@ type TimedQuantity = Omit<Source['quantity'], 'study' | 'frame' | 'field' | 'uni
   study: 'time'
   frame: number
   time_s: number
-} & ({ field: 'T' | 'nodal'; unit: 'K' } | { field: 'displacement_norm' | 'nodal'; unit: 'm' })
+} & (
+    | { field: 'concentration' | 'nodal'; unit: 'mol/m^3' }
+    | { field: 'pressure' | 'nodal'; unit: 'Pa' }
+    | { field: 'nodal'; unit: 'm/s' }
+    | { field: 'T' | 'nodal'; unit: 'K' }
+    | { field: 'displacement_norm' | 'nodal'; unit: 'm' }
+  )
 export function modeLabel(q: ModalQuantity) {
   return (
     'Mode ' +
@@ -322,7 +328,7 @@ export async function readScene(raw: ArrayBuffer, expected: Layer) {
               s.quantity.frame < 0 ||
               s.quantity.frame >= 64 ||
               s.quantity.unit !== expected.source.quantity.unit ||
-              !['K', 'm'].includes(s.quantity.unit)
+              !['K', 'm', 'Pa', 'm/s', 'mol/m^3'].includes(s.quantity.unit)
             : s.quantity.frame !== 0 || s.quantity.study !== 'stationary') ||
       s.quantity.components !== 1 ||
       s.quantity.selection !== 'all domains' ||

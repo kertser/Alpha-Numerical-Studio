@@ -121,7 +121,6 @@ def measure(folder, model, mesh, intent, work):
     timed = model.studies()[0].child("study.time")
     modal = model.studies()[0].child("study.eigen")
     harmonic = model.studies()[0].child("study.freq")
-    dynamic = bool(timed and route == "solid")
     step = harmonic or modal or timed
     if route or timed:
         from studio.core.results import Solution
@@ -135,7 +134,7 @@ def measure(folder, model, mesh, intent, work):
                 and meta["step_index"] == 0 and len(sol.frames) == count
                 and np.array_equal(sol.topo.nodes, mesh.nodes), "evidence-mismatch")
         terminal = route == "es" and model.component.child("physics.es").child("es.terminal")
-        names = ["temperature"] if timed else ("terminal_potential",) if terminal else formulations.ROUTES[route].fields
+        names = ["temperature"] if not route else ("terminal_potential",) if terminal else formulations.ROUTES[route].fields
         if modal:
             from studio.core.results import mode_shape_problems
             buckling = modal.get("analysis") == "buckling"
@@ -156,40 +155,37 @@ def measure(folder, model, mesh, intent, work):
         meta = sol.meta
         names = ["temperature", "potential"] if "ec" in physics else ["temperature"]
         data, extra["volume_method"] = heat_values(sol, values)
-    if timed and not dynamic:
-        extra["series"] = []
-        for i, frame in enumerate(sol.frames):
-            record, values = fields.field_record(sol, "temperature", intent["component"], i, with_array=True)
-            data, method = heat_values(sol, values)
-            extra["series"].append(dict(fields=[record], values=data, volume_method=method,
-                                        statistics={"temperature": fields.summary(values, record)}))
-        extra["volume_method"] = method
-        arrays = {"temperature": (record, values)}
-    elif modal or harmonic or dynamic:
-        name = "mode_shape" if modal else "displacement" if dynamic else "displacement_phasor"
+    quantity = evidence.FIELD
+    if step:
+        names = ("mode_shape",) if modal else ("displacement_phasor",) if harmonic else names
+        if route == "spf":
+            names = ("pressure", "velocity")
+        primary = names[0]
+        field_name = {"mode_shape": "mode_norm", "displacement": "displacement_norm",
+                      "displacement_phasor": "displacement_amplitude", "temperature": "T"}.get(primary, primary)
+        selected = len(sol.frames)-1 if timed else 0
         extra["series"] = []
         for i in range(len(sol.frames)):
-            record, vector = fields.field_record(sol, name, intent["component"], i, with_array=True)
-            magnitude = np.hypot.reduce(vector, axis=1)
-            extra["series"].append(dict(fields=[record], values=None,
-                                        field_hash=digest(magnitude.astype("<f8").tobytes()),
-                                        statistics={name: fields.summary(vector, record)}))
-            if i == (len(sol.frames)-1 if dynamic else 0):
-                arrays = {name: (record, vector)}
-                values = magnitude
-        data = None
+            arrays = {k: fields.field_record(sol, k, intent["component"], i, with_array=True) for k in names}
+            record, array = arrays[primary]
+            scalar = np.hypot.reduce(array, axis=1) if record["components"] else array
+            entry = dict(fields=[r for r, _ in arrays.values()], values=None,
+                         field_hash=digest(scalar.astype("<f8").tobytes()),
+                         statistics={k: fields.summary(v, r) for k, (r, v) in arrays.items()})
+            if primary == "temperature":
+                entry["values"], entry["volume_method"] = heat_values(sol, scalar)
+            extra["series"].append(entry)
+            if i == selected:
+                quantity = dict(evidence.FIELD, field=field_name, unit=record["unit"])
+                values, descriptors, data = scalar, entry["fields"], entry["values"]
+                extra["statistics"] = entry["statistics"]
+                if "volume_method" in entry:
+                    extra["volume_method"] = entry["volume_method"]
     else:
         arrays = {name: fields.field_record(sol, name, intent["component"], with_array=True) for name in names}
-    descriptors = [record for record, _ in arrays.values()]
-    extra["statistics"] = {k: fields.summary(v, r) for k, (r, v) in arrays.items()}
-    quantity = evidence.FIELD
-    if dynamic:
-        quantity = dict(evidence.FIELD, field="displacement_norm", unit="m")
-    elif harmonic:
-        quantity = dict(evidence.FIELD, field="displacement_amplitude", unit="m")
-    elif modal:
-        quantity = dict(evidence.FIELD, field="mode_norm", unit="a.u.")
-    elif route:
+        descriptors = [record for record, _ in arrays.values()]
+        extra["statistics"] = {k: fields.summary(v, r) for k, (r, v) in arrays.items()}
+    if route and not step:
         primary = names[0] if route != "spf" else "pressure"
         record, array = arrays[primary]
         values = np.linalg.norm(array, axis=1) if primary == "displacement" else array
@@ -201,8 +197,8 @@ def measure(folder, model, mesh, intent, work):
             require(matrix is not None and matrix.shape == (1, 1) and np.isfinite(matrix).all()
                     and matrix[0, 0] > 0, "missing-capacitance")
             extra["capacitance_F"] = float(matrix[0, 0])
-        if route == "spf" and (release := model.studies()[0].meta.get("particle")):
-            extra["trajectory"] = fields.trace(sol, model, release)
+    if route == "spf" and (release := model.studies()[0].meta.get("particle")):
+        extra["trajectory"] = fields.trace(sol, model, release)
     source = {k: intent[k] for k in ("project", "revision", "study", "run", "attempt", "input_hash")}
     source.update(mesh_hash=digest((path/"mesh.npz").read_bytes()), quantity=quantity,
                   field_hash=digest(values.astype("<f8").tobytes()))
@@ -211,17 +207,11 @@ def measure(folder, model, mesh, intent, work):
     project.save(model, str(archive), str(work))
     blob = archive.read_bytes()
     source["artifact"] = digest(blob)
-    if modal or harmonic or dynamic:
+    if step:
         for i, entry in enumerate(extra["series"]):
             entry["source"] = dict(source, field_hash=entry.pop("field_hash"),
                                    quantity=dict(quantity, study=step.kind.split(".")[1], frame=i, **entry["fields"][0]["axes"]))
-        source = extra["series"][-1 if dynamic else 0]["source"]
-    elif timed:
-        for i, entry in enumerate(extra["series"]):
-            field = entry["fields"][0]
-            entry["source"] = dict(source, field_hash=field["hash"],
-                                   quantity=dict(quantity, study="time", frame=i, time_s=field["axes"]["time_s"]))
-        source = extra["series"][-1]["source"]
+        source = extra["series"][selected]["source"]
     status, criteria = evidence.convergence(meta, (path/"solver.log").read_text(errors="replace"))
     return dict(**extra, source=source, values=data, mesh=evidence.mesh_metadata(mesh), fields=descriptors,
                 execution="completed", returncode=meta["returncode"], convergence=status,
