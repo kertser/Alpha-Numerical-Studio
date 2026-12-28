@@ -257,6 +257,14 @@ def inventory(main, extended, baseline):
         if name in {"physics.cd", "cd.es", "physics.tds", "tds.tp", "tds.conc"}:
             row.update(scientific=row["scientific"]+" and experiments/p3d/test_faraday.py",
                        interaction=row["interaction"]+" or web/qualify-authoring.mjs PROJECT faraday")
+        if name in {"physics.acpr", "acpr.pam", "acpr.pressure", "acpr.soft", "acpr.hard"}:
+            row.update(interaction=row["interaction"]+" or duct2d",
+                       limitation=row["limitation"]+" Also planar quadratic duct with sound-soft termination.")
+    ledger["rows"]["node:mesh.ftri"].update(state="Partially qualified",
+        ui="2D component > Mesh > Global size",
+        implementation=["studio/core/meshing.py", "studio/engineering/native.py", "web/scene.py", "web/projections.py"],
+        interaction="web/qualify-authoring.mjs PROJECT duct2d", scientific="experiments/p3d/test_acoustics.py",
+        limitation="Free quadratic triangles, Gmsh minSICN. Structured and mixed meshes pending.")
     return ledger
 
 

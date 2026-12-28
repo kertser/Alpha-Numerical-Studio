@@ -1086,9 +1086,9 @@ export function Viewport(props: Props) {
             (props.cad && count
               ? 'Shift adds · Ctrl toggles · Esc clears'
               : selected.length === 1
-                ? 'Boundary ' + selected[0]
+                ? (scene?.surface === 'domain' ? 'Domain ' : 'Boundary ') + selected[0]
                 : selected.length
-                  ? selected.length + ' boundaries'
+                  ? selected.length + (scene?.surface === 'domain' ? ' domains' : ' boundaries')
                   : !pickable
                     ? 'Picking unavailable'
                     : boxMode
@@ -1100,7 +1100,13 @@ export function Viewport(props: Props) {
           onClick={props.cad?.open ?? (() => showList(!list))}
         >
           {props.cad?.level ??
-            (boxMode ? 'Box · through' : filter === 'contact' ? 'Contact faces' : 'Boundaries')}{' '}
+            (boxMode
+              ? 'Box · through'
+              : filter === 'contact'
+                ? 'Contact faces'
+                : scene?.surface === 'domain'
+                  ? 'Domains'
+                  : 'Boundaries')}{' '}
           · {count}
         </button>
       </div>

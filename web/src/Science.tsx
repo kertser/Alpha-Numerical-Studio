@@ -194,6 +194,7 @@ function explainGeometry(code: string) {
   const messages: Record<string, string> = {
     'prepare-required': 'Build all geometry to select domains and faces.',
     'stale-geometry': 'Geometry changed. Build all to check existing assignments.',
+    'single-component-required': 'Choose a model with one Cartesian component.',
     'single-3d-component-required': 'Choose a model with one 3D component for this study.',
     'unsupported-assembly': 'This study requires a union. Assembly pairs are unavailable.',
     'import-meshing-unavailable': 'Imported geometry supports inspection only in this study.',
@@ -293,6 +294,7 @@ export function Science({
   const [job, setJob] = useState<Job>()
 
   const [form, edit] = useState<{ spec: Spec; node?: string }>()
+  const planar = dimensions[0] === '2D'
   const [algorithm, setAlgorithm] = useState(info.algorithm)
   const allowedIds = (spec: Spec) =>
     spec.kind === 'local.size'
@@ -831,7 +833,7 @@ export function Science({
           <>
             <small>
               {info.domains.length} {info.domains.length === 1 ? 'domain' : 'domains'} ·{' '}
-              {info.exterior.length} exterior faces · r{base}
+              {info.exterior.length} exterior {planar ? 'edges' : 'faces'} · r{base}
             </small>
             {live && !form && !def && scene.build !== info.build && (
               <button disabled={locked} onClick={() => commit({ op: 'prepare', build: scene.build })}>
@@ -995,18 +997,22 @@ export function Science({
                     )}
                     {spec.kind === 'mesh.size' && (
                       <>
-                        <label className="cadField">
-                          Gmsh · quadratic tetrahedra
-                          <select
-                            aria-label="3D algorithm"
-                            value={algorithm}
-                            onChange={(e) => setAlgorithm(e.target.value as typeof algorithm)}
-                          >
-                            <option value="1">Delaunay</option>
-                            <option value="4">Frontal (Netgen)</option>
-                            <option value="10">HXT</option>
-                          </select>
-                        </label>
+                        {planar ? (
+                          <p>Gmsh · quadratic triangles</p>
+                        ) : (
+                          <label className="cadField">
+                            Gmsh · quadratic tetrahedra
+                            <select
+                              aria-label="3D algorithm"
+                              value={algorithm}
+                              onChange={(e) => setAlgorithm(e.target.value as typeof algorithm)}
+                            >
+                              <option value="1">Delaunay</option>
+                              <option value="4">Frontal (Netgen)</option>
+                              <option value="10">HXT</option>
+                            </select>
+                          </label>
+                        )}
                         <div className="row">
                           {['Coarse', 'Normal', 'Fine', 'Halve sizes'].map((label, i) => (
                             <button
@@ -1077,7 +1083,9 @@ export function Science({
                             ? targetLabels[spec.level]
                             : spec.level === 'domain'
                               ? 'Domains'
-                              : 'Exterior faces'}
+                              : planar
+                                ? 'Exterior edges'
+                                : 'Exterior faces'}
                           <input
                             aria-label="Native targets"
                             disabled={!!named}
@@ -1545,7 +1553,9 @@ export function Science({
               <>
                 <h3>
                   {area === 'Mesh'
-                    ? 'Gmsh · quadratic tetrahedra'
+                    ? planar
+                      ? 'Gmsh · quadratic triangles'
+                      : 'Gmsh · quadratic tetrahedra'
                     : info.frequency
                       ? 'Frequency domain · Elmer'
                       : info.eigen
@@ -2012,7 +2022,7 @@ export function Science({
                         >
                           Export table CSV
                         </button>
-                        <h4>3D field and 2D solution cuts</h4>
+                        <h4>{planar ? 'Planar field' : '3D field and 2D solution cuts'}</h4>
                       </>
                     )}
                     <button className="primary" onClick={() => layer()}>

@@ -1,4 +1,4 @@
-"""Bounded, read-only display operations on verified quadratic tetrahedra."""
+"""Bounded, read-only display operations on verified quadratic triangles and tetrahedra."""
 import numpy as np
 from studio.engineering.contracts import require
 
@@ -82,17 +82,22 @@ def isolines(xyz, temp, tri, count):
 def metrics(topo, tri, face, mode):
     """Constant per-cell color on native boundary facets. No vertex averaging."""
     grid = topo.bulk_grid()
-    require(set(grid.celltypes) == {24} and set(topo.bulk) == set(topo.quality), "unsupported-mesh")
-    cell = grid.cell_connectivity.reshape(-1,10)[:, :4]
+    planar = topo.sdim == 2
+    require(set(grid.celltypes) == {22 if planar else 24} and set(topo.bulk) == set(topo.quality), "unsupported-mesh")
+    cell = grid.cell_connectivity.reshape(-1,6)[:, :3] if planar else grid.cell_connectivity.reshape(-1,10)[:, :4]
     p = topo.nodes * topo.scale
     sizes = np.maximum.reduce([np.linalg.norm(p[cell[:,i]]-p[cell[:,j]],axis=1)
-                               for i in range(4) for j in range(i)])
+                               for i in range(cell.shape[1]) for j in range(i)])
     q = np.asarray(grid.cell_data["quality"])
     hist, _ = np.histogram(q, bins=10, range=(0,1))
     stats = dict(histogram=hist.tolist(), smallest=float(sizes.min()), largest=float(sizes.max()),
                  minimumQuality=float(q.min()), elements=len(q), nodes=len(p))
     if not mode:
         return None, stats
+    if planar:
+        require(mode != "boundary", "volume-required")
+        values = {"quality": q, "size": sizes, "domain": np.asarray(grid.cell_data["dom"])}[mode]
+        return np.repeat(values, 4), stats
     if mode == "boundary":
         return face.astype(float), stats
     boundary = topo.boundary_grid().cell_connectivity.reshape(-1,6)[:, :3]

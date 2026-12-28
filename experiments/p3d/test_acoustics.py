@@ -1,4 +1,4 @@
-"""3D extrusion of tests/test_pipeline.py::test_acoustic_duct."""
+"""Planar control and 3D extrusion of tests/test_pipeline.py::test_acoustic_duct."""
 import base64
 
 import numpy as np
@@ -10,23 +10,37 @@ from studio.engineering.service import Service
 from web.scene import Scene, render_data
 
 
-@pytest.mark.parametrize("termination", ["soft", "pwr", "imp", "acceleration"])
+@pytest.mark.parametrize("termination", ["soft", "pwr", "imp", "acceleration", "planar"])
 def test_duct(tmp_path, termination):
     project = tmp_path/"duct"
     with Service.blank(project) as service:
         a = Author(service)
+        planar = termination == "planar"
+        if planar:
+            a.edit("component", dimension="2D")
+            with pytest.raises(Error, match="unsupported-planar-interface"):
+                a.interface("spf")
+            termination = "soft"
         a.interface("acpr")
-        a.insert("block", w="1[m]", d="50[mm]", h="50[mm]")
+        if planar:
+            a.insert("rectangle", w="1[m]", h="50[mm]")
+        else:
+            a.insert("block", w="1[m]", d="50[mm]", h="50[mm]")
         a.prepare()
-        with pytest.raises(Error, match="frequency-study-required"):
+        ends = sorted(a.shape["entities"]["boundary"], key=lambda v:v["bounds"][0]+v["bounds"][3])
+        left, right = ends[0]["number"], ends[-1]["number"]
+        if planar:
+            with pytest.raises(Error, match="unsupported-planar-feature"):
+                a.assign("acpr.swr", [left], x0="0", y0="0", z0="0")
+        with pytest.raises(Error, match="unsupported-planar-interface" if planar else "frequency-study-required"):
             a.interface("stationary")
         a.assign("material", [1], library="Air")
         if termination == "acceleration":
-            a.assign("acpr.nacc", [1], an="1[m/s^2]")
+            a.assign("acpr.nacc", [left], an="1[m/s^2]")
         else:
-            a.assign("acpr.pressure", [1], p0="1[Pa]")
+            a.assign("acpr.pressure", [left], p0="1[Pa]")
         fields = {"Z":"1.204*343.2[Pa*s/m]"} if termination == "imp" else {}
-        a.assign("acpr."+("pwr" if termination == "acceleration" else termination), [6], **fields)
+        a.assign("acpr."+("pwr" if termination == "acceleration" else termination), [right], **fields)
         a.size("30[mm]")
         a.interface("freq")
         study = a.science()["study"]
@@ -34,6 +48,13 @@ def test_duct(tmp_path, termination):
         view = a.science()
         assert not view["diagnostics"], view["diagnostics"]
         mesh = run_job(a, "generate-mesh", component=view["component"])
+        if planar:
+            assert mesh["result"]["asset"]["family"] == "triangle"
+            print(left, right, mesh["result"]["stats"])
+            req = dict(version=1, project=service.project, op="scene", revision=a.base, run=mesh["run"],
+                       artifact=mesh["result"]["artifact"])
+            for metric in (None, "quality", "size", "domain"):
+                assert render_data(service, Scene(**req, metric=metric))
         job = run_job(a, "compute", study=study, mesh=mesh["run"])
     with Service(project) as service:
         a = Author(service)

@@ -13017,10 +13017,17 @@
     "selection": "domain",
     "properties": []
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "2D component > Mesh > Global size",
+   "scientific": "experiments/p3d/test_acoustics.py",
+   "interaction": "web/qualify-authoring.mjs PROJECT duct2d",
+   "implementation": [
+    "studio/core/meshing.py",
+    "studio/engineering/native.py",
+    "web/scene.py",
+    "web/projections.py"
+   ],
+   "limitation": "Free quadratic triangles, Gmsh minSICN. Structured and mixed meshes pending."
   },
   "node:mesh.fquad": {
    "main": {
@@ -18541,7 +18548,7 @@
    "state": "Partially qualified",
    "ui": "Physics > Pressure Acoustics, Frequency Domain",
    "scientific": "experiments/p3d/test_acoustics.py",
-   "interaction": "web/qualify-authoring.mjs PROJECT acpr",
+   "interaction": "web/qualify-authoring.mjs PROJECT acpr or duct2d",
    "implementation": [
     "studio/core/physics.py",
     "studio/engineering/science.py",
@@ -18549,7 +18556,7 @@
     "studio/engineering/native.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "3D homogeneous duct with two frequencies. Exterior pressure tested separately. Directivity pending."
+   "limitation": "3D homogeneous duct with two frequencies. Exterior pressure tested separately. Directivity pending. Also planar quadratic duct with sound-soft termination."
   },
   "node:acpr.init": {
    "main": {
@@ -18591,7 +18598,7 @@
    "state": "Partially qualified",
    "ui": "Physics > Pressure Acoustics, Frequency Domain",
    "scientific": "experiments/p3d/test_acoustics.py",
-   "interaction": "web/qualify-authoring.mjs PROJECT acpr",
+   "interaction": "web/qualify-authoring.mjs PROJECT acpr or duct2d",
    "implementation": [
     "studio/core/physics.py",
     "studio/engineering/science.py",
@@ -18599,7 +18606,7 @@
     "studio/engineering/native.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "3D homogeneous duct with two frequencies. Exterior pressure tested separately. Directivity pending."
+   "limitation": "3D homogeneous duct with two frequencies. Exterior pressure tested separately. Directivity pending. Also planar quadratic duct with sound-soft termination."
   },
   "node:acpr.soft": {
    "main": {
@@ -18620,7 +18627,7 @@
    "state": "Partially qualified",
    "ui": "Physics > Pressure Acoustics, Frequency Domain",
    "scientific": "experiments/p3d/test_acoustics.py",
-   "interaction": "web/qualify-authoring.mjs PROJECT acpr",
+   "interaction": "web/qualify-authoring.mjs PROJECT acpr or duct2d",
    "implementation": [
     "studio/core/physics.py",
     "studio/engineering/science.py",
@@ -18628,7 +18635,7 @@
     "studio/engineering/native.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "3D homogeneous duct with two frequencies. Exterior pressure tested separately. Directivity pending."
+   "limitation": "3D homogeneous duct with two frequencies. Exterior pressure tested separately. Directivity pending. Also planar quadratic duct with sound-soft termination."
   },
   "node:acpr.pressure": {
    "main": {
@@ -18664,7 +18671,7 @@
    "state": "Partially qualified",
    "ui": "Physics > Pressure Acoustics, Frequency Domain",
    "scientific": "experiments/p3d/test_acoustics.py",
-   "interaction": "web/qualify-authoring.mjs PROJECT acpr",
+   "interaction": "web/qualify-authoring.mjs PROJECT acpr or duct2d",
    "implementation": [
     "studio/core/physics.py",
     "studio/engineering/science.py",
@@ -18672,7 +18679,7 @@
     "studio/engineering/native.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "3D homogeneous duct with two frequencies. Exterior pressure tested separately. Directivity pending."
+   "limitation": "3D homogeneous duct with two frequencies. Exterior pressure tested separately. Directivity pending. Also planar quadratic duct with sound-soft termination."
   },
   "node:acpr.nacc": {
    "main": {
@@ -19063,7 +19070,7 @@
    "state": "Partially qualified",
    "ui": "Physics > Pressure Acoustics, Frequency Domain",
    "scientific": "experiments/p3d/test_acoustics.py",
-   "interaction": "web/qualify-authoring.mjs PROJECT acpr",
+   "interaction": "web/qualify-authoring.mjs PROJECT acpr or duct2d",
    "implementation": [
     "studio/core/physics.py",
     "studio/engineering/science.py",
@@ -19071,7 +19078,7 @@
     "studio/engineering/native.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "3D homogeneous duct with two frequencies. Exterior pressure tested separately. Directivity pending."
+   "limitation": "3D homogeneous duct with two frequencies. Exterior pressure tested separately. Directivity pending. Also planar quadratic duct with sound-soft termination."
   },
   "node:tds.tp": {
    "main": {
@@ -21887,7 +21894,7 @@
    "state": "Partially qualified",
    "ui": "Physics > Pressure Acoustics, Frequency Domain",
    "scientific": "experiments/p3d/test_acoustics.py",
-   "interaction": "web/qualify-authoring.mjs PROJECT acpr",
+   "interaction": "web/qualify-authoring.mjs PROJECT acpr or duct2d",
    "implementation": [
     "studio/core/physics.py",
     "studio/engineering/science.py",
@@ -21895,7 +21902,7 @@
     "studio/engineering/native.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "3D homogeneous duct with two frequencies. Exterior pressure tested separately. Directivity pending."
+   "limitation": "3D homogeneous duct with two frequencies. Exterior pressure tested separately. Directivity pending. Also planar quadratic duct with sound-soft termination."
   },
   "feature:acpr.init": {
    "main": {
@@ -21937,7 +21944,7 @@
    "state": "Partially qualified",
    "ui": "Physics > Pressure Acoustics, Frequency Domain",
    "scientific": "experiments/p3d/test_acoustics.py",
-   "interaction": "web/qualify-authoring.mjs PROJECT acpr",
+   "interaction": "web/qualify-authoring.mjs PROJECT acpr or duct2d",
    "implementation": [
     "studio/core/physics.py",
     "studio/engineering/science.py",
@@ -21945,7 +21952,7 @@
     "studio/engineering/native.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "3D homogeneous duct with two frequencies. Exterior pressure tested separately. Directivity pending."
+   "limitation": "3D homogeneous duct with two frequencies. Exterior pressure tested separately. Directivity pending. Also planar quadratic duct with sound-soft termination."
   },
   "feature:acpr.soft": {
    "main": {
@@ -21966,7 +21973,7 @@
    "state": "Partially qualified",
    "ui": "Physics > Pressure Acoustics, Frequency Domain",
    "scientific": "experiments/p3d/test_acoustics.py",
-   "interaction": "web/qualify-authoring.mjs PROJECT acpr",
+   "interaction": "web/qualify-authoring.mjs PROJECT acpr or duct2d",
    "implementation": [
     "studio/core/physics.py",
     "studio/engineering/science.py",
@@ -21974,7 +21981,7 @@
     "studio/engineering/native.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "3D homogeneous duct with two frequencies. Exterior pressure tested separately. Directivity pending."
+   "limitation": "3D homogeneous duct with two frequencies. Exterior pressure tested separately. Directivity pending. Also planar quadratic duct with sound-soft termination."
   },
   "feature:acpr.pressure": {
    "main": {
@@ -21995,7 +22002,7 @@
    "state": "Partially qualified",
    "ui": "Physics > Pressure Acoustics, Frequency Domain",
    "scientific": "experiments/p3d/test_acoustics.py",
-   "interaction": "web/qualify-authoring.mjs PROJECT acpr",
+   "interaction": "web/qualify-authoring.mjs PROJECT acpr or duct2d",
    "implementation": [
     "studio/core/physics.py",
     "studio/engineering/science.py",
@@ -22003,7 +22010,7 @@
     "studio/engineering/native.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "3D homogeneous duct with two frequencies. Exterior pressure tested separately. Directivity pending."
+   "limitation": "3D homogeneous duct with two frequencies. Exterior pressure tested separately. Directivity pending. Also planar quadratic duct with sound-soft termination."
   },
   "feature:acpr.nacc": {
    "main": {

@@ -42,9 +42,10 @@ def reservation(db, cmd, model, state):
 
 
 def validate(mesh):
-    require(mesh.sdim == 3 and mesh.order == 2 and np.isfinite(mesh.nodes).all()
+    require(mesh.sdim in (2, 3) and mesh.order == 2 and np.isfinite(mesh.nodes).all()
             and mesh.nodes.shape == (len(mesh.nodes), 3) and 0 < len(mesh.nodes) <= 250000, "invalid-mesh")
-    for groups, element, width, level in ((mesh.bulk, 11, 10, "domain"), (mesh.bnd, 9, 6, "boundary")):
+    families = ((11, 10), (9, 6)) if mesh.sdim == 3 else ((9, 6), (8, 3))
+    for (groups, level), (element, width) in zip(((mesh.bulk, "domain"), (mesh.bnd, "boundary")), families):
         require(set(groups) == set(mesh.geometry.numbers[level]), "missing-group")
         for blocks in groups.values():
             require(len(blocks) == 1, "element-family")
@@ -95,7 +96,7 @@ def record(mesh, folder, intent):
     result, blob = evidence.mesh_record(mesh, folder)
     result["asset"] = MeshTopology(version=1, component=intent["component"], inventory=intent["topology"],
                                    native=digest(blob), frame="Cartesian", regions=sorted(mesh.bulk),
-                                   unit=mesh.unit, family="tetrahedron", order=mesh.order,
+                                   unit=mesh.unit, family=result["mesh"]["family"], order=mesh.order,
                                    nodes=len(mesh.nodes), elements=mesh.stats["elements"]).model_dump(exclude_none=True)
     result.update(stats=mesh.stats, worst=validate(mesh), quality="Gmsh minSICN", index_base=0)
     return result, blob

@@ -1461,7 +1461,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
   const why = dirty
     ? 'Apply the input or resolve the draft first'
     : !info?.ready
-      ? 'Build final 3D geometry'
+      ? 'Build final geometry'
       : running
         ? 'Attempt ' + running.status
         : locked

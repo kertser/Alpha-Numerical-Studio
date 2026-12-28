@@ -9,7 +9,7 @@ buckling, harmonic response, species and flow. All are bounded workflows.
 
 [Ledger](ledger.json) contains source pins, limitations and remaining IDs.
 List them with `python -c 'import json; print(*[(k,v["state"]) for k,v in json.load(open("experiments/p3d/ledger.json"))["rows"].items()])'`.
-112 partial and 670 pending entries include discovery leads. Function-level
+113 partial and 669 pending entries include discovery leads. Function-level
 coverage remains incomplete. Physical Windows and GPU acceptance, packaging
 and full remote regression remain open.
 
@@ -238,4 +238,18 @@ python -m pytest -qs experiments/p3d/test_{faraday,ions}.py tests/test_electroch
 node web/qualify-authoring.mjs "$(mktemp -d)/cell" faraday
 ```
 
-Next add planar quadratic mesh support and verify the 2D acoustic duct.
+## Planar acoustic duct
+
+[2D browser replay](duct2d.png) through rectangle, edge assignments, mesh,
+100 and 200 Hz solve, pressure extrema and SPL. The 353-node mesh uses
+140 quadratic triangles. All three midside samples are retained in display.
+Pressure errors were 3.78×10⁻⁷ and 5.82×10⁻⁶ Pa (original limit 0.02 Pa).
+Mesh quality, size and domain are per triangle. Volume cuts and spherical
+exterior evaluation are excluded on planar components.
+
+```sh
+python -m pytest -qs experiments/p3d/test_acoustics.py tests/test_pipeline.py::test_acoustic_duct experiments/p3b2/test_science.py::test_independent_mesh
+node web/qualify-authoring.mjs "$(mktemp -d)/duct" duct2d
+```
+
+Next verify plane strain and plane stress, including out-of-plane stress in invariants.

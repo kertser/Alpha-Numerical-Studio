@@ -31,7 +31,8 @@ try {
       .getByText('r' + ++rev + ' saved', { exact: false })
       .waitFor()
   }
-  const acoustic = physics === 'acpr'
+  const planar = physics === 'duct2d'
+  const acoustic = planar || physics === 'acpr'
   const controlled = physics === 'current'
   const electrode = controlled || physics === 'cd'
   const buoyancy = physics === 'buoyancy'
@@ -55,7 +56,11 @@ try {
     if (command === 'add-cd') await page.screenshot({ path: root + '-search.png' })
     await item.click()
   }
-  if (ions) await menu('Physics', 'add-cd')
+  if (planar) {
+    await button('2D component').click()
+    await saved()
+    await menu('Physics', 'add-acpr')
+  } else if (ions) await menu('Physics', 'add-cd')
   else if (controlled) await findPhysics('Butler', 'add-cd')
   else
     await menu(
@@ -75,7 +80,7 @@ try {
     )
   await saved()
   await page.locator('[data-tag=geom1]').click()
-  await page.locator('[data-kind="geom.block"]').click()
+  await page.locator(planar ? '[data-kind="geom.rectangle"]' : '[data-kind="geom.block"]').click()
   for (const [k, v] of Object.entries({
     w: cell
       ? '2[um]'
@@ -101,11 +106,14 @@ try {
               ? '40[mm]'
               : '10[mm]',
   }))
-    await page.locator('#cad-' + k).fill(v)
+    if (!planar || k !== 'd') await page.locator('#cad-' + k).fill(v)
   await button('Add feature').click()
   await saved()
   await button('Build all · F8').click()
-  await page.locator('.caption').filter({ hasText: 'r3 ' }).waitFor({ timeout: 90000 })
+  await page
+    .locator('.caption')
+    .filter({ hasText: 'r' + rev + ' ' })
+    .waitFor({ timeout: 90000 })
   if (ions || transport) {
     await menu('Physics', 'add-tds')
     await saved()
@@ -144,7 +152,7 @@ try {
     harmonic ||
     finite ||
     modal ||
-    ['acpr', 'current', 'cd', 'es', 'ec', 'spf', 'ht'].includes(physics)
+    ['duct2d', 'acpr', 'current', 'cd', 'es', 'ec', 'spf', 'ht'].includes(physics)
   ) {
     if (species) await panel.getByLabel('Feature formulation').selectOption('galerkin')
     else if (!pde) await library.getByLabel('Close material library').click()
@@ -224,7 +232,7 @@ try {
       : acoustic
         ? [
             ['acpr.pressure', '1', { p0: '1[Pa]' }],
-            ['acpr.soft', '6', {}],
+            ['acpr.soft', planar ? '4' : '6', {}],
           ]
         : electrode
           ? [
@@ -508,6 +516,8 @@ try {
       await panel.getByText(/Node 0 · x_m/).waitFor()
     }
     if (acoustic) {
+      if (planar && (await page.getByText('Cut plane', { exact: true }).count()))
+        throw Error('Volume controls on planar field')
       await panel.getByLabel('Frequency', { exact: true }).selectOption('1')
       await page.locator('.plotControls').getByText('f = 200 Hz', { exact: true }).waitFor()
       await panel.getByText('Locate extrema').first().click()

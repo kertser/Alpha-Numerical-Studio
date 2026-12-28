@@ -61,7 +61,7 @@ def series(rows):
 
 def mesh_metadata(mesh):
     return dict(nodes=len(mesh.nodes), domains=len(mesh.bulk), elements=mesh.stats["elements"],
-                topology=topology(mesh.geometry), order=mesh.order, family="tetrahedron")
+                topology=topology(mesh.geometry), order=mesh.order, family="triangle" if mesh.sdim == 2 else "tetrahedron")
 
 
 def convergence(meta, log):

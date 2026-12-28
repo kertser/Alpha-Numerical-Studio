@@ -3469,6 +3469,7 @@
           "family": {
             "enum": [
               "tetrahedron",
+              "triangle",
               "polyhedron"
             ],
             "title": "Family",

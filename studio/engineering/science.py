@@ -228,8 +228,12 @@ def descriptor(kind, variant=None):
     return result
 
 
+PLANAR = ("acpr",)
+SPHERICAL = ("acpr.efc", "acpr.swr")
+
+
 def supported(model):
-    require(len(model.components()) == 1 and model.component.get("sdim") == "3D", "single-3d-component-required")
+    require(len(model.components()) == 1 and model.component.get("sdim") in ("2D", "3D"), "single-component-required")
     geom = model.component.child("geometry")
     require(not any(n.kind == "geom.import" for n in geom.walk()), "import-meshing-unavailable")
     require(not any(n.kind in ("geom.chamfer3d", "geom.fillet3d") and n.get("edges")
@@ -253,7 +257,7 @@ def unchanged_entities(previous, groups, scene):
     if (previous["source"]["project"] != scene["project"] or previous["kernel"] != scene["kernel"]
             or previous["source"]["component"] != scene["component"]):
         return {}
-    levels = ("domain", "boundary", "edge", "point")
+    levels = tuple(k for k in ("domain", "boundary", "edge", "point") if k in groups)
 
     def inventory(entities):
         unique, neighbors = {}, {}
@@ -327,7 +331,7 @@ def prepare(state, model, scene):
     ids = state["ids"]
     require(scene["final"] and scene["component"] == ids[model.component.tag]
             and scene["prefix"] == modeling.prefix(model, ids, geom, len(geom.children)), "final-build-required")
-    groups = {level: scene["entities"][level] for level in ("domain", "boundary", "edge", "point")}
+    groups = {level: scene["entities"][level] for level in ("domain", "boundary", "edge", "point") if level in scene["entities"]}
     require(len(encode(groups)) <= 512 << 10, "inventory-limit")
     # Same UUID owners and complete geometric/adjacency record are necessary for reuse.
     # Changed sets must be bound deliberately, even if the displayed ordinals remain.
@@ -444,6 +448,8 @@ def material_keys(model):
 
 def add_interface(model, kind):
     active = [n.kind[8:] for n in builder.physics_nodes(model)]
+    if model.component.get("sdim") == "2D":
+        require(kind in PLANAR or (kind == "freq" and active == ["acpr"]), "unsupported-planar-interface")
     if kind in ("stationary", "time", "eigen", "freq"):
         require(not model.studies(), "duplicate-study")
         require("acpr" not in active or kind == "freq", "frequency-study-required")
@@ -509,6 +515,8 @@ def material_snapshot(node):
 
 def assign(state, model, scope, change, node):
     kind, fields = change.kind, change.fields
+    if model.component.get("sdim") == "2D":
+        require(kind not in SPHERICAL and not change.algorithm and change.target_level != "edge", "unsupported-planar-feature")
     spec = descriptor(kind, change.variant)
     require(kind == "local.size" or change.target_level is None, "unsupported-level")
     require(kind == "mesh.size" or change.algorithm is None, "unsupported-algorithm")
@@ -558,8 +566,9 @@ def assign(state, model, scope, change, node):
                 mesh.props["algo3"] = change.algorithm
         node = node or model.create("mesh.size", mesh, index=0 if kind == "mesh.size" else None)
         node.props.update(mode="custom", scope=spec["level"] if selected else "entire", **fields)
-        if not mesh.child("mesh.ftet"):
-            model.create("mesh.ftet", mesh)
+        family = "mesh.ftri" if comp.get("sdim") == "2D" else "mesh.ftet"
+        if not mesh.child(family):
+            model.create(family, mesh)
     elif kind in ("mp.te", "mp.nitf"):
         parent = comp.child("multiphysics")
         require(parent and parent.child(kind), "missing-coupling")
@@ -650,8 +659,8 @@ def apply(state, model, change, lookup):
                     "review-solid-materials-before-flow")
         if not model.components() and change.kind in INTERFACES:
             builder.add_component(model, "3D")
-        require(len(model.components()) == 1 and model.component.get("sdim") == "3D",
-                "single-3d-component-required")
+        require(len(model.components()) == 1 and model.component.get("sdim") in ("2D", "3D"),
+                "single-component-required")
         return add_interface(model, change.kind)
     if change.op == "configure-frequency":
         require(model.studies() and state["ids"][model.studies()[0].tag] == change.study, "missing-study")
@@ -1141,7 +1150,7 @@ def physics_catalogue(available=INTERFACES, *, active=()):
         # The established Joule route has its own qualification and domain scope.
         route = None if kind == "ec" and "ht" in active else formulations.ROUTES.get(kind)
         yield dict(kind=kind, category=categories.get(entry.category, entry.category), title=entry.name,
-                   dimensions=["3D"] if kind in INTERFACES else entry.dims,
+                   dimensions=["2D", "3D"] if kind in PLANAR else ["3D"] if kind in INTERFACES else entry.dims,
                    studies=["freq"] if kind == "acpr" else ["stationary"] if kind in available and len(set(active) | {kind}) > 1 else
                    ["stationary", "time"] if kind in ("ht", "tds", "pde", "spf") else ["stationary", "eigen", "freq", "time"] if kind == "solid" else ["stationary"] if kind in INTERFACES else entry.studies,
                    backend="Elmer" if kind in INTERFACES else None,
@@ -1178,7 +1187,8 @@ def inspect(state, model, db):
     comp = model.component if model.components() else None
     interfaces = [n.kind[8:] for n in builder.physics_nodes(model)] if comp else []
     route = formulations.route(model) if comp else None
-    available = INTERFACES
+    planar = comp and comp.get("sdim") == "2D"
+    available = PLANAR if planar else INTERFACES
     timed = model.studies()[0].child("study.time") if model.studies() else None
     modal = model.studies()[0].child("study.eigen") if model.studies() else None
     harmonic = model.studies()[0].child("study.freq") if model.studies() else None
@@ -1208,7 +1218,7 @@ def inspect(state, model, db):
     if coupling_for(interfaces) and not comp.child("multiphysics"):
         key = coupling_for(interfaces)
         create.append(dict(kind=key, title="Joule heating" if key == "mp.jh" else node_type(key).title))
-    if comp and not model.studies():
+    if comp and not model.studies() and (interfaces or not planar):
         if route == "acpr":
             create.append(dict(kind="freq", title="Frequency Domain"))
         else:
@@ -1221,7 +1231,7 @@ def inspect(state, model, db):
     if not comp:
         for option in create:
             option["title"] += " · new 3D component"
-    elif len(model.components()) != 1 or comp.get("sdim") != "3D":
+    elif len(model.components()) != 1 or comp.get("sdim") not in ("2D", "3D"):
         create = []
     view.update(interfaces=create, rows=[], assignments=[], defaults={
         ids[n.tag]: dict(label="Fluid heat transport" if n.kind == "ht.solid" and "spf" in interfaces else n.label, description=(
@@ -1255,6 +1265,9 @@ def inspect(state, model, db):
     specs = [descriptor(k) for k in PROPS
              if (k == coupling or k.split(".")[0] in (*interfaces, "mesh", "local", "material"))
              and (k != "tds.esc" or "cd" in interfaces)]
+    if planar:
+        specs = [item for item in specs if item["kind"] not in SPHERICAL]
+        next(item for item in specs if item["kind"] == "mesh.size")["title"] = "Free triangles · quadratic"
     for item in specs:
         if item["kind"] == "tds.tp":
             item["variants"] = [v for v in item["variants"]

@@ -35,6 +35,7 @@ export function PlotControls({
   const unit = thermal ? displayUnits.unit : field.unit
   const temperature = thermal ? displayUnits.temperature : (x: number) => String(Number(x.toPrecision(6)))
   const picker = useRef<HTMLInputElement>(null)
+  const planar = manifest?.surface === 'domain'
   const m = manifest?.metrics
   const s = manifest?.section
   const key = cutKey(layer)
@@ -99,7 +100,7 @@ export function PlotControls({
       {layer.source ? (
         <>
           <div className="row wrap">
-            <Scissors size={15} />
+            {!planar && <Scissors size={15} />}
             <b>{title}</b>
             {field?.study === 'eigen' && <span>{modeLabel(field)}</span>}
             {field?.study === 'freq' && <span>f = {Number(field.frequency_Hz.toPrecision(10))} Hz</span>}
@@ -110,53 +111,57 @@ export function PlotControls({
                 {layer.cut ? 'interpolated section' : 'interpolated surface'}
               </small>
             )}
-            <button
-              aria-pressed={!layer.cut}
-              onClick={() => {
-                update({})
-                notify('')
-              }}
-            >
-              Surface
-            </button>
-            <button aria-pressed={!!layer.cut} onClick={() => apply(draft)}>
-              Cut plane
-            </button>
-            <button
-              onClick={() => {
-                try {
-                  const legacy = legacyKey(layer)
-                  const text = localStorage.getItem(key)
-                  if (text) restore(text)
-                  else if (legacy && localStorage.getItem(legacy))
-                    apply(JSON.parse(localStorage.getItem(legacy)!))
-                  else notify('No cut saved for this quantity in this browser.')
-                } catch {
-                  notify('No readable view saved for this dataset.')
-                }
-              }}
-            >
-              Restore cut
-            </button>
-            <button onClick={() => picker.current?.click()}>Open cut…</button>
-            <input
-              hidden
-              ref={picker}
-              type="file"
-              accept=".json"
-              aria-label="Open saved cut"
-              onChange={async (e) => {
-                const file = e.target.files?.[0]
-                e.target.value = ''
-                if (!file) return
-                try {
-                  if (file.size > 4096) throw Error()
-                  restore(await file.text())
-                } catch {
-                  notify('Choose an exported plane for this exact dataset (up to 4 KiB).')
-                }
-              }}
-            />
+            {manifest && !planar && (
+              <>
+                <button
+                  aria-pressed={!layer.cut}
+                  onClick={() => {
+                    update({})
+                    notify('')
+                  }}
+                >
+                  Surface
+                </button>
+                <button aria-pressed={!!layer.cut} onClick={() => apply(draft)}>
+                  Cut plane
+                </button>
+                <button
+                  onClick={() => {
+                    try {
+                      const legacy = legacyKey(layer)
+                      const text = localStorage.getItem(key)
+                      if (text) restore(text)
+                      else if (legacy && localStorage.getItem(legacy))
+                        apply(JSON.parse(localStorage.getItem(legacy)!))
+                      else notify('No cut saved for this quantity in this browser.')
+                    } catch {
+                      notify('No readable view saved for this dataset.')
+                    }
+                  }}
+                >
+                  Restore cut
+                </button>
+                <button onClick={() => picker.current?.click()}>Open cut…</button>
+                <input
+                  hidden
+                  ref={picker}
+                  type="file"
+                  accept=".json"
+                  aria-label="Open saved cut"
+                  onChange={async (e) => {
+                    const file = e.target.files?.[0]
+                    e.target.value = ''
+                    if (!file) return
+                    try {
+                      if (file.size > 4096) throw Error()
+                      restore(await file.text())
+                    } catch {
+                      notify('Choose an exported plane for this exact dataset (up to 4 KiB).')
+                    }
+                  }}
+                />
+              </>
+            )}
             {layer.cut && (
               <button
                 disabled={!s}
@@ -287,16 +292,18 @@ export function PlotControls({
               onChange={(e) => update({ metric: (e.target.value || undefined) as Metric | undefined })}
             >
               <option value="">Uniform</option>
-              {Object.entries(metricNames).map(([id, name]) => (
-                <option key={id} value={id}>
-                  {name}
-                </option>
-              ))}
+              {Object.entries(metricNames)
+                .filter(([key]) => !planar || key !== 'boundary')
+                .map(([id, name]) => (
+                  <option key={id} value={id}>
+                    {name}
+                  </option>
+                ))}
             </select>
             {m && (
               <span>
-                {m.nodes.toLocaleString()} nodes · {m.elements.toLocaleString()} Tet10　Longest corner edge{' '}
-                {short(m.smallest)} – {short(m.largest)} m
+                {m.nodes.toLocaleString()} nodes · {m.elements.toLocaleString()} {planar ? 'Tri6' : 'Tet10'}
+                　Longest corner edge {short(m.smallest)} – {short(m.largest)} m
               </span>
             )}
           </div>

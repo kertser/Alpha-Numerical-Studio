@@ -908,7 +908,7 @@ class MeshTopology(Record):
     frame: str
     regions: list[int]
     unit: str
-    family: Literal["tetrahedron", "polyhedron"]
+    family: Literal["tetrahedron", "triangle", "polyhedron"]
     order: int
     nodes: int
     elements: int
