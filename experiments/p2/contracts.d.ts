@@ -265,6 +265,7 @@ export type Kind2 =
   | "mesh.size"
   | "local.size"
   | "optics.medium"
+  | "optics.raysrc"
   | "optics.regsrc"
   | "optics.surfsrc"
   | "optics.detector"
@@ -342,6 +343,9 @@ export type Node9 = string | null;
  */
 export type Numbers1 = number[];
 export type Op29 = "assign";
+export type Exterior = "void" | "ambient";
+export type LengthUnit = "m" | "mm" | "cm" | "um";
+export type Text = string;
 export type RepairNamed = string | null;
 export type TargetLevel = ("domain" | "boundary" | "edge" | "point") | null;
 export type Variant =
@@ -1120,6 +1124,7 @@ export interface Assignment {
   node?: Node9;
   numbers?: Numbers1;
   op: Op29;
+  rays?: RayTable | null;
   repair_named?: RepairNamed;
   target_level?: TargetLevel;
   variant?: Variant;
@@ -1140,6 +1145,11 @@ export interface Fields2 {
    * via the `patternProperty` "^[a-zA-Z0-9_.-]{1,64}$".
    */
   [k: string]: string;
+}
+export interface RayTable {
+  exterior: Exterior;
+  length_unit: LengthUnit;
+  text: Text;
 }
 export interface RemoveInput {
   node: Node10;

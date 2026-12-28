@@ -214,3 +214,54 @@ def test_collimated_box(tmp_path):
         a.assign("optics.detector", [1])
         job = run_job(a,"trace-rays",study=a.science()["study"])
         assert job["result"]["optical"]["detectors"][0]["power"] == pytest.approx(1, rel=1e-9)
+
+
+def test_ray_file(tmp_path):
+    from studio.core import project, ray_optics
+    rng = np.random.default_rng(1)
+    power = rng.random(50)
+    rays = np.column_stack((np.full(50, -5.), rng.uniform(3, 17, 50), rng.uniform(3, 17, 50),
+                            np.tile([1.,0,0], (50,1)), power))
+    stream = io.StringIO()
+    np.savetxt(stream, rays, delimiter=",", header="x,y,z,dx,dy,dz,power")
+    text = stream.getvalue()
+    with Service.blank(tmp_path/"measured") as service:
+        a = Author(service)
+        a.interface("optics")
+        a.insert("block", w="100[mm]", d="20[mm]", h="20[mm]")
+        a.prepare()
+        a.interface("raytrace")
+        a.assign("optics.medium", n="1", scattering="0[1/m]", g="0")
+        a.assign("optics.detector", [6])
+
+        def upload(table):
+            a.edit("assign", kind="optics.raysrc", build=a.shape["build"], fields={"scale":"2"},
+                   rays=dict(length_unit="mm", exterior="ambient", text=table))
+
+        for bad in ("/tmp/input.csv", text+"bad,row", "0 0 0 0 0 0 2", "1 2 3 1 0 0 -1"):
+            with pytest.raises(Error,match="invalid-ray-table"):
+                upload(bad)
+        upload(text)
+        study = a.science()["study"]
+        a.edit("configure-optics", study=study, packets=8000, batches=8, seed=1,
+               threads=2, mesh_size=5, grid=[10,1,1], lines=[dict(wavelength_nm=550,weight=1,absorption_per_m=10)])
+        job = run_job(a,"trace-rays",study=study)
+        report = job["result"]["optical"]
+        print("rays", report["balance"]["emitted_W"], report["detectors"][0]["power"], flush=True)
+        assert report["balance"]["emitted_W"] == pytest.approx(2*power.sum(), rel=1e-12)
+        assert report["detectors"][0]["power"] == pytest.approx(2*power.sum()*np.exp(-1),rel=1e-9)
+        blob = service.artifact(dict(version=1, project=service.project, run=job["run"], artifact=job["result"]["artifact"]))
+    with zipfile.ZipFile(io.BytesIO(blob)) as archive:
+        name, = [p for p in archive.namelist() if p.startswith("assets/") and p.endswith(".csv")]
+        assert archive.read(name) == text.encode()
+    # Simulate transferring only the exported archive to a different machine.
+    for asset in (tmp_path/"measured").glob("*/rays-*.csv"):
+        asset.unlink()
+    path = tmp_path/"rays.esm"
+    path.write_bytes(blob)
+    model, work = project.load(str(path))
+    try:
+        stored = ray_optics.load_result(model, work, model.studies()[0])
+        assert stored.energy_balance()["emitted_W"] == pytest.approx(2*power.sum(), rel=1e-12)
+    finally:
+        project.discard_workdir(work)

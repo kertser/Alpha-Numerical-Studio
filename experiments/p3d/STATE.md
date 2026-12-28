@@ -9,7 +9,7 @@ buckling, harmonic response, species and flow. All are bounded workflows.
 
 [Ledger](ledger.json) contains source pins, limitations and remaining IDs.
 List them with `python -c 'import json; print(*[(k,v["state"]) for k,v in json.load(open("experiments/p3d/ledger.json"))["rows"].items()])'`.
-190 partial and 592 pending entries include discovery leads. Function-level
+192 partial and 590 pending entries include discovery leads. Function-level
 coverage remains incomplete. Physical Windows and GPU acceptance, packaging
 and full remote regression remain open.
 
@@ -147,4 +147,19 @@ python -m pytest -qs experiments/p3d/test_optical.py -k 'point or collimated'
 node web/qualify-optics.mjs "$(mktemp -d)/region" region
 ```
 
-Next restore ray-file sources with project-owned assets and explicit units.
+### Measured ray sources
+
+[Chromium import](rays.png) verified two wavelengths from outside the slab.
+50 seeded rays from −5 mm emitted 51.9714085160747 W after scaling and
+19.119212721786546 W escaped. Sum and Beer attenuation passed relative
+limits 1e−12 and 1e−9. Reopened archive after deleting staged CSV. Invalid
+rows, paths, negative power and zero directions rejected. UTF-8 text up
+to 128 KiB, physical powers, one homogeneous domain, exterior index 1.
+NPZ and commercial formats remain open.
+
+```sh
+python -m pytest -qs experiments/p3d/test_optical.py tests/test_ray_optics.py -k ray_file
+node web/qualify-optics.mjs "$(mktemp -d)/rays" rays
+```
+
+Next restore thin films and ABg scatter through the shared finish editor.

@@ -28,7 +28,7 @@ PDE_UNITS = {"c": "m^2/s", "a": "1/s", "f": "1/s", "da": "1", "bx": "m/s", "by":
 REGION_VECTORS = ("position", "edge_u", "edge_v", "edge_w", "direction")
 REGION_FIELDS = {f"{vector}_{axis}": (vector, axis) for vector in REGION_VECTORS for axis in "xyz"}
 REGION = ("power", *(key for key, (vector, _) in REGION_FIELDS.items() if vector != "direction"))
-PROPS.update({"optics.regsrc": REGION, "optics.medium": ("n", "scattering", "g"), "optics.surfsrc": ("power",), "optics.finish": ("R",), "optics.detector": (),
+PROPS.update({"optics.raysrc": ("scale",), "optics.regsrc": REGION, "optics.medium": ("n", "scattering", "g"), "optics.surfsrc": ("power",), "optics.finish": ("R",), "optics.detector": (),
               "cir.vsource": ("V0",), "cir.isource": ("I0",), "cir.resistor": ("R",),
               "mf.ecd": ("Jz",), "mf.coil": ("N", "I", "cross_section"), "mf.pot": ("A0",), "mf.pmc": (),
               "plate.lemm": ("h",), "plate.load": ("q",), "plate.simple": (), "plate.clamped": (),
@@ -603,6 +603,7 @@ def material_snapshot(node):
 
 def assign(state, model, scope, change, node):
     kind, fields = change.kind, change.fields
+    require((kind == "optics.raysrc") == (change.rays is not None), "ray-table-required")
     if model.component.get("sdim") == "2D":
         require(planar_feature(kind) and not change.algorithm and change.target_level != "edge", "unsupported-planar-feature")
     spec = descriptor(kind, change.variant, planar=model.component.get("sdim") == "2D", circuit=bool(model.component.child("physics.cir")))
@@ -673,6 +674,9 @@ def assign(state, model, scope, change, node):
         else:
             node = node or builder.add_feature(model, ph, kind)
         node.props.update(fields)
+        if kind == "optics.raysrc":
+            from . import optical
+            optical.set_table(node, change.rays)
         if kind in VARIANTS:
             choice = change.variant or next(iter(VARIANTS[kind]))
             if kind == "optics.regsrc":
@@ -842,7 +846,7 @@ def apply(state, model, change, lookup):
         return definitions.define(model, node, change)
     if change.op == "remove-input":
         require(not node.meta.get("default"), "protected-node")
-        require(node.kind in (*BOUNDARY, *DOMAIN, "cir.resistor", "optics.regsrc", "material", *definitions.KINDS, *COUPLINGS)
+        require(node.kind in (*BOUNDARY, *DOMAIN, "cir.resistor", "optics.raysrc", "optics.regsrc", "material", *definitions.KINDS, *COUPLINGS)
                 or kind_of(node) == "local.size", "protected-node")
         parent = node.parent
         parent.remove(node)
@@ -1535,10 +1539,10 @@ def inspect(state, model, db):
                          assignment=assignment, review=n.meta.get("review"),
                          repairable=bool(n.meta.get("review", {}).get("named") in state["selections"]
                                          and state["selections"][n.meta["review"]["named"]]["level"] == n.selection.level),
-                         source=n.meta.get("source"),
+                         source=n.meta.get("source"), rays=n.meta.get("rays"),
                          snapshot=material_snapshot(n) if n.kind == "material" else None,
                          variant=variant_of(n), fields=expressions(n), values=n.get("values") if n.kind == "material" else None,
-                         evaluated=facts.get(n.tag), removable=not n.meta.get("default") and n.kind in (*BOUNDARY, *DOMAIN, "cir.resistor", "optics.regsrc", "material", *definitions.KINDS,
+                         evaluated=facts.get(n.tag), removable=not n.meta.get("default") and n.kind in (*BOUNDARY, *DOMAIN, "cir.resistor", "optics.raysrc", "optics.regsrc", "material", *definitions.KINDS,
                                                                         *COUPLINGS) or kind_of(n) == "local.size"))
     configs = model.studies()[0].child("study.solvers") if model.studies() else None
     view["settings"] = []

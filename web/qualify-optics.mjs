@@ -4,6 +4,7 @@ import { existsSync } from 'node:fs'
 import { start, localPage } from './launch.mjs'
 
 const root = process.argv[2]
+const fileSource = process.argv[3] === 'rays'
 const region = process.argv[3] === 'region'
 const mirror = process.argv[3] === 'mirror'
 if (!root || existsSync(root)) throw Error('Use an unused directory')
@@ -46,37 +47,53 @@ try {
     .waitFor({ timeout: 90000 })
   for (const [kind, id, fields, variant] of [
     ['medium', '', { n: '1', scattering: '0[1/m]', g: '0' }],
-    ...(region
+    ...(fileSource
       ? [
-          [
-            'regsrc',
-            '',
-            {
-              power: '1[W]',
-              position_x: '50[mm]',
-              position_y: '5[mm]',
-              position_z: '5[mm]',
-              edge_u_y: '10[mm]',
-              edge_v_z: '10[mm]',
-              edge_w_x: '20[mm]',
-              direction_x: '-1',
-            },
-            'collimated',
-          ],
-          ['detector', '1', {}],
+          ['raysrc', '', { scale: '2' }],
+          ['detector', '6', {}],
         ]
-      : mirror
+      : region
         ? [
-            ['surfsrc', '1', { exitance: '2500[W/m^2]' }, 'exitance'],
-            ['finish', '6', { R: '0.75' }, 'mirror'],
-            ['detector', '6', {}, 'incident'],
+            [
+              'regsrc',
+              '',
+              {
+                power: '1[W]',
+                position_x: '50[mm]',
+                position_y: '5[mm]',
+                position_z: '5[mm]',
+                edge_u_y: '10[mm]',
+                edge_v_z: '10[mm]',
+                edge_w_x: '20[mm]',
+                direction_x: '-1',
+              },
+              'collimated',
+            ],
+            ['detector', '1', {}],
           ]
-        : [
-            ['surfsrc', '1', { power: '1000[mW]' }],
-            ['detector', '6', {}],
-          ]),
+        : mirror
+          ? [
+              ['surfsrc', '1', { exitance: '2500[W/m^2]' }, 'exitance'],
+              ['finish', '6', { R: '0.75' }, 'mirror'],
+              ['detector', '6', {}, 'incident'],
+            ]
+          : [
+              ['surfsrc', '1', { power: '1000[mW]' }],
+              ['detector', '6', {}],
+            ]),
   ]) {
     await menu('Physics', 'input-optics.' + kind)
+    if (kind === 'raysrc') {
+      await panel.getByLabel('Exterior medium').selectOption('ambient')
+      const csv = 'x,y,z,dx,dy,dz,power,wavelength_nm\n-5,7,7,1,0,0,0.3,450\n-5,13,13,1,0,0,0.2,650'
+      await panel
+        .getByLabel('Import rays')
+        .setInputFiles({ name: 'measured.csv', mimeType: 'text/csv', buffer: Buffer.from(csv) })
+      await page.waitForFunction(
+        (value) => Array.from(document.querySelectorAll('textarea')).some((el) => el.value === value),
+        csv,
+      )
+    }
     if (variant) await panel.getByLabel('Feature formulation').selectOption(variant)
     if (id) await panel.getByLabel('Native targets').fill(id)
     for (const [k, v] of Object.entries(fields))
@@ -109,7 +126,9 @@ try {
         ? /escaped power · 1.0000000 W/
         : mirror
           ? /incident crossings · 1.0000000 W/
-          : /escaped power · 0.62072767 W/,
+          : fileSource
+            ? /escaped power · 0.62072766 W/
+            : /escaped power · 0.62072767 W/,
     )
     .waitFor({ timeout: 90000 })
   await report
@@ -118,7 +137,9 @@ try {
         ? /Absorbed in medium · 0.0000000 W/
         : mirror
           ? /Absorbed at surfaces · 0.25000000 W/
-          : /Absorbed in medium · 0.37927233 W/,
+          : fileSource
+            ? /Absorbed in medium · 0.37927234 W/
+            : /Absorbed in medium · 0.37927233 W/,
     )
     .waitFor()
   await report.scrollIntoViewIfNeeded()

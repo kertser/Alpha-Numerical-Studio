@@ -290,29 +290,51 @@ def load_ray_file(filename, unit=1.0):
             position, direction, power = (np.asarray(z[k], float) for k in ("position", "direction", "power"))
             wavelength = np.asarray(z["wavelength_nm"], float) if "wavelength_nm" in z else None
     else:
-        rows = []
-        for line in path.read_text(encoding="utf-8", errors="replace").splitlines():
-            parts = line.replace(",", " ").replace(";", " ").split()
-            try:
-                values = [float(v) for v in parts]
-            except ValueError:
-                continue
-            if values:
-                rows.append(values)
-        widths = {len(r) for r in rows}
-        if not rows or len(widths) != 1 or widths.pop() not in (7, 8):
-            raise ValueError(f"{path.name}: ray rows need 7 or 8 numeric columns "
-                             "(x y z dx dy dz power [wavelength_nm]).")
-        a = np.array(rows)
-        position, direction, power = a[:, :3], a[:, 3:6], a[:, 6]
-        wavelength = a[:, 7] if a.shape[1] == 8 else None
+        return parse_ray_text(path.read_text(encoding="utf-8", errors="replace"), unit, name=path.name)
+    return _ray_arrays(position, direction, power, wavelength, unit, path.name)
+
+
+def nearest_ray_bands(wavelength, lines):
+    """Assign exact-line rays within the original half-nanometre window."""
+    w = np.asarray(lines, dtype=float)
+    wavelength = np.asarray(wavelength, dtype=float)
+    nearest = np.abs(wavelength[:, None] - w[None]).argmin(axis=1)
+    return np.where(np.abs(wavelength - w[nearest]) <= 0.5, nearest, -1)
+
+
+def parse_ray_text(text, unit=1.0, *, name="Ray table", strict=False):
+    """The interactive importer refuses malformed rows instead of dropping ray power."""
+    rows = []
+    for number, line in enumerate(text.splitlines(), 1):
+        parts = line.replace(",", " ").replace(";", " ").split()
+        if not parts or parts[0].startswith("#"):
+            continue
+        try:
+            values = [float(v) for v in parts]
+        except ValueError:
+            if strict and (rows or [k.lower() for k in parts] not in (
+                "x y z dx dy dz power".split(), "x y z dx dy dz power wavelength_nm".split())):
+                raise ValueError(f"Invalid numeric ray data on line {number}.") from None
+            continue
+        rows.append(values)
+    widths = {len(r) for r in rows}
+    if not rows or len(widths) != 1 or widths.pop() not in (7, 8):
+        raise ValueError(f"{name}: ray rows need 7 or 8 numeric columns "
+                         "(x y z dx dy dz power [wavelength_nm]).")
+    a = np.array(rows)
+    if strict and (not np.isfinite(a).all() or np.max(abs(a)) > 1e12):
+        raise ValueError("Nonfinite or out-of-range ray data.")
+    return _ray_arrays(a[:, :3], a[:, 3:6], a[:, 6], a[:, 7] if a.shape[1] == 8 else None, unit, name)
+
+
+def _ray_arrays(position, direction, power, wavelength, unit, name):
     if position.ndim != 2 or position.shape[1] != 3 or direction.shape != position.shape or \
             power.shape != (len(position),) or (wavelength is not None and wavelength.shape != power.shape):
-        raise ValueError(f"{path.name}: inconsistent ray array shapes.")
+        raise ValueError(f"{name}: inconsistent ray array shapes.")
     _finite(position, "ray positions"), _finite(direction, "ray directions"), _finite(power, "ray powers", 0)
     norm = np.linalg.norm(direction, axis=1)
     if not len(power) or np.any(norm == 0) or power.sum() <= 0:
-        raise ValueError(f"{path.name}: rays need nonzero directions and positive total power.")
+        raise ValueError(f"{name}: rays need nonzero directions and positive total power.")
     if wavelength is not None:
         _finite(wavelength, "ray wavelengths", 0)
     return position * float(unit), direction / norm[:, None], power, wavelength
@@ -837,8 +859,7 @@ class Case:
                     for i in range(len(w)):
                         band[(wavelength >= w[i] - widths[i] / 2) & (wavelength < w[i] + widths[i] / 2)] = i
                 else:
-                    nearest = np.abs(wavelength[:, None] - w[None]).argmin(axis=1)
-                    band = np.where(np.abs(wavelength - w[nearest]) <= 0.5, nearest, -1)
+                    band = nearest_ray_bands(wavelength, w)
                 if np.any(band < 0):
                     raise ValueError(f"{source.name}: {np.count_nonzero(band < 0)} rays lie outside every spectral "
                                      "band; add the bands or remove the rays (none are silently dropped).")

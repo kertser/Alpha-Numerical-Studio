@@ -122,6 +122,8 @@ type Extra =
 const id = () => crypto.randomUUID().replaceAll('-', '')
 export function explain(e: unknown) {
   const p = e as Problem
+  if (p?.error === 'invalid-ray-table')
+    return 'Check the ray table. ' + (p.details?.reason || 'Each row needs seven or eight numeric columns.')
   if (p?.error === 'material-overlap')
     return 'Domains already assigned. Edit the existing material or choose other domains.'
   return p?.error

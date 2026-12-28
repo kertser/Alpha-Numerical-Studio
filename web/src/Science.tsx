@@ -17,6 +17,7 @@ import type {
   Definition,
   Interface,
   Release,
+  RayTable,
 } from '../../experiments/p2/contracts'
 import { type Client, download, explain, type Row } from './api'
 import { ParticleSetup, DatasetView, type Dataset } from './Dataset'
@@ -48,6 +49,7 @@ type Spec = {
   }[]
 }
 type Input = {
+  rays?: RayTable | null
   variant?: Assignment['variant']
   node: string
   label: string
@@ -331,6 +333,7 @@ export function Science({
       : spec.level === 'domain'
         ? info.domains
         : info.exterior
+  const [rays, setRays] = useState<RayTable>({ text: '', length_unit: 'mm', exterior: 'void' })
   const [inputs, type] = useState<Record<string, string>>({})
   const [lib, source] = useState('')
   const [custom, origin] = useState<Choice['custom']>()
@@ -425,6 +428,8 @@ export function Science({
           row?.selection?.level ||
           (reviewed && picked.length && level in info.targets ? (level as Target) : 'domain'),
       }
+    if (spec.kind === 'optics.raysrc')
+      setRays(row?.rays || { text: '', length_unit: 'mm', exterior: 'void' })
     edit({ spec, node: context.duplicate ? undefined : row?.node })
     renderValues({})
     written.current = {}
@@ -560,6 +565,7 @@ export function Science({
           op: 'assign',
           kind: spec.kind,
           variant: spec.variant,
+          rays: spec.kind === 'optics.raysrc' ? rays : undefined,
           ...(spec.kind === 'local.size' ? { target_level: spec.level } : {}),
           ...((spec.kind === 'mesh.size' && algorithm !== '1') ||
           (spec.kind === 'mesh.size' && info.algorithm !== '1')
@@ -924,6 +930,75 @@ export function Science({
                     Homogeneous medium. Set absorption by wavelength in the Ray Tracing study. Zero
                     anisotropy gives isotropic scattering.
                   </p>
+                )}
+                {spec?.kind === 'optics.raysrc' && (
+                  <fieldset disabled={locked} onChange={() => dirty(true)}>
+                    <legend>Measured rays</legend>
+                    <p>
+                      Supply x, y, z, dx, dy, dz, power (W) and optional wavelength (nm). Ray powers replace
+                      the relative study weights. Use a wavelength column for multiple lines.
+                    </p>
+                    <label>
+                      Ray coordinates
+                      <select
+                        value={rays.length_unit}
+                        onChange={(e) =>
+                          setRays({ ...rays, length_unit: e.target.value as RayTable['length_unit'] })
+                        }
+                      >
+                        {['m', 'mm', 'cm', 'um'].map((unit) => (
+                          <option key={unit}>{unit}</option>
+                        ))}
+                      </select>
+                    </label>
+                    <label>
+                      Exterior medium
+                      <select
+                        value={rays.exterior}
+                        onChange={(e) =>
+                          setRays({ ...rays, exterior: e.target.value as RayTable['exterior'] })
+                        }
+                      >
+                        <option value="void">Void · interior origins only</option>
+                        <option value="ambient">Ambient · external rays, index 1</option>
+                      </select>
+                    </label>
+                    <label>
+                      Import rays (CSV or text, 128 KiB)
+                      <input
+                        type="file"
+                        accept=".csv,.txt,.ray,.dat"
+                        onChange={async (e) => {
+                          const file = e.target.files?.[0]
+                          if (!file) return
+                          setRays((prev) => ({ ...prev, text: '' }))
+                          const control = e.currentTarget
+                          if (file.size > 131072) return fail('Use a ray table no larger than 128 KiB.')
+                          try {
+                            const text = new TextDecoder('utf-8', { fatal: true }).decode(
+                              await file.arrayBuffer(),
+                            )
+                            if (!control.isConnected || control.files?.[0] !== file) return
+                            setRays((prev) => ({ ...prev, text }))
+                            fail('')
+                          } catch {
+                            fail('Choose a readable UTF-8 ray table.')
+                          }
+                        }}
+                      />
+                    </label>
+                    <label>
+                      Ray table
+                      <textarea
+                        rows={5}
+                        required
+                        aria-label="Ray table"
+                        maxLength={131072}
+                        value={rays.text}
+                        onChange={(e) => setRays({ ...rays, text: e.target.value })}
+                      />
+                    </label>
+                  </fieldset>
                 )}
                 {spec?.kind === 'optics.regsrc' && (
                   <p>

@@ -27608,10 +27608,17 @@
      ]
     ]
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "Physics > Ray Optics > Ray File Source",
+   "scientific": "experiments/p3d/test_optical.py::test_ray_file",
+   "interaction": "web/qualify-optics.mjs PROJECT rays",
+   "implementation": [
+    "studio/core/optics.py",
+    "studio/core/ray_optics.py",
+    "studio/engineering/optical.py",
+    "web/src/Science.tsx"
+   ],
+   "limitation": "UTF-8 ray tables up to 128 KiB, physical powers only. External launch with unit ambient index. NPZ import pending."
   },
   "node:optics.finish": {
    "extended": {
@@ -28620,10 +28627,17 @@
     "section": "none",
     "source": "studio/core/ray_optics.py:48"
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "Physics > Ray Optics > Ray File Source",
+   "scientific": "experiments/p3d/test_optical.py::test_ray_file",
+   "interaction": "web/qualify-optics.mjs PROJECT rays",
+   "implementation": [
+    "studio/core/optics.py",
+    "studio/core/ray_optics.py",
+    "studio/engineering/optical.py",
+    "web/src/Science.tsx"
+   ],
+   "limitation": "UTF-8 ray tables up to 128 KiB, physical powers only. External launch with unit ambient index. NPZ import pending."
   },
   "feature:optics.finish": {
    "extended": {

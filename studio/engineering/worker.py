@@ -193,7 +193,7 @@ def perform(root, run, fds):
                     progress["equation"] = str(payload[1])[:80]
 
             if tracing:
-                optical.bind(model, intent["inputs"])
+                optical.bind(model, intent["inputs"], folder)
             elif prepared:
                 from .science import bind_constants
                 bind_constants(model, intent["inputs"])

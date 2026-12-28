@@ -268,6 +268,13 @@ def inventory(main, extended, baseline):
                        interaction=((row.get("interaction") or "")+" web/qualify-authoring.mjs PROJECT plane-stress or plane-strain").strip(),
                        limitation=((row.get("limitation") or "").replace("3D bar only", "3D bar")+
                                    " Planar stationary patch with prescribed components and edge traction. No planar dynamics.").strip())
+        if name == "optics.raysrc":
+            row.update(state="Partially qualified", ui="Physics > Ray Optics > Ray File Source",
+                       implementation=["studio/core/optics.py", "studio/core/ray_optics.py",
+                                       "studio/engineering/optical.py", "web/src/Science.tsx"],
+                       scientific="experiments/p3d/test_optical.py::test_ray_file",
+                       interaction="web/qualify-optics.mjs PROJECT rays",
+                       limitation="UTF-8 ray tables up to 128 KiB, physical powers only. External launch with unit ambient index. NPZ import pending.")
         if name == "optics.regsrc":
             row.update(state="Partially qualified", ui="Physics > Ray Optics > Region Source",
                        implementation=["studio/core/ray_optics.py", "studio/engineering/science.py",

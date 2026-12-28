@@ -95,6 +95,7 @@
               "mesh.size",
               "local.size",
               "optics.medium",
+              "optics.raysrc",
               "optics.regsrc",
               "optics.surfsrc",
               "optics.detector",
@@ -225,6 +226,17 @@
             "const": "assign",
             "title": "Op",
             "type": "string"
+          },
+          "rays": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RayTable"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
           },
           "repair_named": {
             "anyOf": [
@@ -5115,6 +5127,42 @@
           "run"
         ],
         "title": "Query",
+        "type": "object"
+      },
+      "RayTable": {
+        "additionalProperties": false,
+        "properties": {
+          "exterior": {
+            "enum": [
+              "void",
+              "ambient"
+            ],
+            "title": "Exterior",
+            "type": "string"
+          },
+          "length_unit": {
+            "enum": [
+              "m",
+              "mm",
+              "cm",
+              "um"
+            ],
+            "title": "Length Unit",
+            "type": "string"
+          },
+          "text": {
+            "maxLength": 131072,
+            "minLength": 1,
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text",
+          "length_unit",
+          "exterior"
+        ],
+        "title": "RayTable",
         "type": "object"
       },
       "Read": {

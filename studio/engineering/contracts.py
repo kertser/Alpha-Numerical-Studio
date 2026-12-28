@@ -373,11 +373,18 @@ class MaterialOrigin(Record):
     acknowledged: bool
 
 
+class RayTable(Record):
+    text: Annotated[str, Field(min_length=1, max_length=131072)]
+    length_unit: Literal["m", "mm", "cm", "um"]
+    exterior: Literal["void", "ambient"]
+
+
 class Assignment(Record):
+    rays: RayTable | None = None
     op: Literal["assign"]
     kind: Literal["material", "mp.te", "mp.nitf", "ht.temperature", "ht.heatflux", "ec.pot", "ec.ground",
                   "ht.init", "ec.init", "mesh.size", "local.size",
-                  "optics.medium", "optics.regsrc", "optics.surfsrc", "optics.detector", "optics.finish",
+                  "optics.medium", "optics.raysrc", "optics.regsrc", "optics.surfsrc", "optics.detector", "optics.finish",
                   "mf.ecd", "mf.coil", "mf.pot", "mf.pmc", "cir.resistor", "cir.vsource", "cir.isource",
                   "plate.lemm", "plate.load", "plate.simple", "plate.clamped", "plate.disp",
                   "acpr.pressure", "acpr.soft", "acpr.nacc", "acpr.imp", "acpr.pwr", "acpr.swr", "acpr.efc",

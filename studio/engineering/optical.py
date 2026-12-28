@@ -8,7 +8,7 @@ import numpy as np
 
 from studio.core import optical_native, project, ray_optics
 from studio.core.study_runner import StudyCancelled
-from .contracts import OpticalParameters, digest, require
+from .contracts import Error, OpticalParameters, digest, require
 
 
 def profile():
@@ -32,6 +32,20 @@ def configure(step, settings: OpticalParameters):
                       memory_mode="manual", memory_limit_mb=512, grid_counts=" ".join(map(str, settings.grid)))
 
 
+def set_table(node, table):
+    # The public command carries data only. No caller controls a worker path.
+    from studio.core.optics import parse_ray_text
+    text = table.text
+    require(len(text.encode()) <= 131072, "ray-table-limit")
+    try:
+        _, _, _, wavelength = parse_ray_text(text, strict=True)
+    except ValueError as exc:
+        raise Error("invalid-ray-table", reason=str(exc)) from exc
+    node.meta.update(rays=table.model_dump(), ray_digest=digest(text.encode()),
+                     wavelengths=None if wavelength is None else sorted(set(wavelength.tolist())))
+    node.props.update(unit={"m":"1", "mm":"0.001", "cm":"0.01", "um":"1e-6"}[table.length_unit])
+
+
 def issues(comp, study, scope):
     ph = comp.child("physics.optics")
     if len(scope["entities"]["domain"]) != 1:
@@ -40,7 +54,19 @@ def issues(comp, study, scope):
         yield "Create a Ray Tracing study."
     if not ph.child("optics.medium").meta.get("configured"):
         yield "Set the optical medium under Ray Optics."
-    if not any((n.kind == "optics.surfsrc" and n.meta.get("assignment")) or
+    files = [n for n in ph.children if n.kind == "optics.raysrc"]
+    if len({n.meta["rays"]["exterior"] for n in files}) > 1:
+        yield "Choose the same exterior medium for all ray tables."
+    if study and files:
+        from studio.core.optics import nearest_ray_bands
+        settings = ray_optics.raytrace_step(study).meta["optical"]
+        bands = [r["wavelength_nm"] for r in settings["lines"]]
+        if len(bands) > 1 and any(n.meta["wavelengths"] is None for n in files):
+            yield "Use one spectral line or supply a wavelength for every ray."
+        for n in files:
+            if np.any(nearest_ray_bands(n.meta["wavelengths"] or [], bands) < 0):
+                yield f"Match every wavelength of {n.label} to a study line within 0.5 nm."
+    if not files and not any((n.kind == "optics.surfsrc" and n.meta.get("assignment")) or
                (n.kind == "optics.regsrc" and n.meta.get("configured")) for n in ph.children):
         yield "Add an interior region source or assign a surface source to an exterior face."
     external = {item["number"] for item in scope["entities"]["boundary"] if len(item["up"]) == 1}
@@ -54,11 +80,19 @@ def issues(comp, study, scope):
             yield "Use exterior faces for optical sources and detectors."
 
 
-def bind(model, inputs):
+def bind(model, inputs, work):
     step = ray_optics.raytrace_step(model.studies()[0])
     lines = step.meta["optical"]["lines"]
     ph = model.component.child("physics.optics")
     for node in ph.children:
+        if node.kind == "optics.raysrc":
+            data = node.meta["rays"]["text"].encode()
+            require(digest(data) == node.meta["ray_digest"], "ray-table-mismatch")
+            ph.props["exterior"] = node.meta["rays"]["exterior"]
+            path = work/("rays-"+str(ph.children.index(node))+".csv")
+            with path.open("xb") as output:
+                output.write(data)
+            node.props["file"] = str(path)
         if node.kind == "optics.medium":
             node.props.update(src="user", absorption=json.dumps([[r["wavelength_nm"], r["absorption_per_m"]]
                               for r in lines]) if len(lines)>1 else str(lines[0]["absorption_per_m"]))
