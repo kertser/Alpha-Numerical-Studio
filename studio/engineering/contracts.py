@@ -365,7 +365,7 @@ class ConfigureSolid(Record):
 
 class ConfigureFlow(Record):
     op: Literal["configure-flow"]
-    formulation: Literal["laminar", "stokes"]
+    formulation: Literal["laminar", "stokes", "k_epsilon"]
 
 
 class ConfigureSolver(Record):

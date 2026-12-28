@@ -83,3 +83,123 @@ def test_equal_pressures(tmp_path, pressure):
             assert stats["pressure"]["pressure"][key] == pytest.approx(pressure, abs=1e-7)
             for axis in "xyz":
                 assert stats["velocity"][axis][key] == pytest.approx(0, abs=1e-9)
+
+
+def test_planar_turbulence(tmp_path):
+    path = tmp_path/"channel"
+    with Service.blank(path) as service:
+        a = Author(service)
+        a.edit("component", dimension="2D")
+        a.interface("spf")
+        a.edit("configure-flow", formulation="k_epsilon")
+        a.insert("rectangle", w="100[mm]", h="10[mm]")
+        a.prepare()
+        a.interface("stationary")
+        a.assign("material", [1], library="Water, liquid")
+        size = a.assign("mesh.size", hmax="1.2[mm]", hmin="0.3[mm]", hcurve=".3")
+        edges = a.shape["entities"]["boundary"]
+        left, right = [fn(edges, key=lambda e: e["bounds"][0]+e["bounds"][3])["number"] for fn in (min, max)]
+        walls = sorted({1,2,3,4}-{left,right})
+        print("edges",left, right, walls, flush=True)
+        a.assign("spf.inlet", [left], U0="10[m/s]", turb_I="0.05", turb_L="5[mm]")
+        a.assign("spf.outlet", [right], p0="0[Pa]")
+        assert "wall distance" in str(a.science()["diagnostics"])
+        with pytest.raises(Error, match="nonpositive"):
+            a.assign("spf.wall", walls, delta_w="0[m]")
+        a.assign("spf.wall", walls, delta_w="0.2[mm]")
+        k = 1.5*(10*.05)**2
+        ep = .09**.75*k**1.5/.005
+        a.assign("spf.init", ux="0", uy="0", p0="0", k0=f"{k}[m^2/s^2]", ep0=f"{ep}[m^2/s^3]")
+        view = a.science()
+        assert not view["diagnostics"], view["diagnostics"]
+        from studio.engineering.fields import solution_archive
+        from tests.test_turbulent_flow import _log_law_error
+        errors = []
+        for hmax in ("1.2[mm]", "0.6[mm]"):
+            if errors:
+                a.assign("mesh.size", node=size, hmax=hmax, hmin="0.3[mm]", hcurve=".3")
+            mesh = run_job(a, "generate-mesh", component=view["component"])
+            assert mesh["result"]["asset"]["order"] == 1
+            job = run_job(a, "compute", study=view["study"], mesh=mesh["run"])
+            result = job["result"]
+            assert result["convergence"] == "converged" and "KESolver" in result["deck"]
+            for name in ("kinetic_energy", "dissipation_rate"):
+                assert result["statistics"][name][name]["maximum"] > 0
+            assert result["statistics"]["velocity"]["x"]["maximum"] > 0
+            source = result["source"]
+            addr = dict(version=1, project=service.project, run=job["run"], artifact=source["artifact"])
+            with solution_archive(service.artifact(addr), source) as sol:
+                water = view["materials"]["Water, liquid"]
+                err, count = _log_law_error(sol, .01, .1, float(water["rho"]), float(water["mu"]))
+                print(hmax, err, count, flush=True)
+                errors.append(err)
+        assert errors[1] < .15 and errors[1] < errors[0]
+    with Service(path) as service:
+        assert Author(service).science()["flow"] == "k_epsilon"
+
+
+def test_planar_poiseuille(tmp_path):
+    import numpy as np
+    from studio.engineering.fields import solution_archive
+    with Service.blank(tmp_path/"poiseuille") as service:
+        a = Author(service)
+        a.edit("component", dimension="2D")
+        a.interface("spf")
+        a.insert("rectangle", w="100[mm]", h="10[mm]")
+        a.prepare()
+        a.interface("stationary")
+        a.assign("material", [1], library="Water, liquid")
+        a.assign("mesh.size", hmax=".5[mm]", hmin=".01[mm]", hcurve=".3")
+        a.assign("spf.inlet", [1], U0="1[mm/s]")
+        a.assign("spf.outlet", [4], p0="0[Pa]")
+        view = a.science()
+        mesh = run_job(a, "generate-mesh", component=view["component"])
+        job = run_job(a, "compute", study=view["study"], mesh=mesh["run"])
+        result = job["result"]
+        assert result["convergence"] == "converged"
+        assert "kinetic_energy" not in result["statistics"]
+        source = result["source"]
+        addr = dict(version=1, project=service.project, run=job["run"], artifact=source["artifact"])
+        with solution_archive(service.artifact(addr), source) as sol:
+            xy = sol.topo.nodes
+            ux = sol.arrays(0)["velocity"][:, 0]
+
+            def profile(x):
+                ids = np.where(np.isclose(xy[:, 0], x, atol=1e-9))[0]
+                ids = ids[np.argsort(xy[ids, 1])]
+                return np.trapezoid(ux[ids], xy[ids, 1]), ux[ids].max()
+
+            inlet, _ = profile(0)
+            outlet, peak = profile(.1)
+            print("Poiseuille", peak, 1.5*inlet/.01, outlet/inlet, flush=True)
+            assert peak == pytest.approx(1.5*inlet/.01, rel=.01)
+            assert outlet/inlet == pytest.approx(1, abs=.01)
+
+
+def test_flow_switch_requires_review(tmp_path):
+    with Service.blank(tmp_path/"switch") as service:
+        a = Author(service)
+        a.edit("component", dimension="2D")
+        a.interface("spf")
+        a.insert("rectangle", w="100[mm]", h="10[mm]")
+        a.prepare()
+        a.assign("spf.init", ux="0", uy="0", p0="0")
+        inlet = a.assign("spf.inlet", [1], U0="1[m/s]")
+        wall = a.assign("spf.wall", [2,3])
+        a.edit("configure-flow", formulation="k_epsilon")
+        diagnostics = str(a.science()["diagnostics"])
+        assert "initial k" in diagnostics and diagnostics.count("Set turbulence inputs") == 2
+        with pytest.raises(Error, match="unsupported-planar-interface"):
+            a.interface("time")
+        a.assign("spf.inlet", [1], node=inlet, U0="1[m/s]", turb_I=".05", turb_L="1[mm]")
+        a.assign("spf.wall", [2,3], node=wall, delta_w="0.1[mm]")
+        a.assign("spf.init", ux="0", uy="0", p0="0", k0=".01", ep0=".01")
+        diagnostics = str(a.science()["diagnostics"])
+        assert "initial k" not in diagnostics and "Set turbulence inputs" not in diagnostics
+        a.edit("configure-flow", formulation="stokes")
+        assert not any("delta_w" in r["fields"] for r in a.science()["rows"])
+    with Service.blank(tmp_path/"unsupported") as service:
+        a = Author(service)
+        a.interface("spf")
+        with pytest.raises(Error, match="planar-component-required"):
+            a.edit("configure-flow", formulation="k_epsilon")

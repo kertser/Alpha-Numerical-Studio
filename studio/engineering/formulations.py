@@ -68,6 +68,8 @@ def route(model):
 def registry(planar=False):
     records = {key: asdict(value) for key, value in ROUTES.items()}
     if planar:
+        records["spf"].update(dimension=2, element="triangle3", formulation="Laminar, Stokes or RANS k-epsilon",
+                              restriction="Stationary single domain. Elmer k-epsilon uses wall functions.")
         records["acpr"].update(dimension=2, element="triangle6",
                                boundaries=[b for b in ROUTES["acpr"].boundaries if b != "acpr.swr"])
         records["solid"].update(dimension=2, element="triangle6",

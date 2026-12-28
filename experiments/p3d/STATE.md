@@ -9,7 +9,7 @@ buckling, harmonic response, species and flow. All are bounded workflows.
 
 [Ledger](ledger.json) contains source pins, limitations and remaining IDs.
 List them with `python -c 'import json; print(*[(k,v["state"]) for k,v in json.load(open("experiments/p3d/ledger.json"))["rows"].items()])'`.
-193 partial and 589 pending entries include discovery leads. Function-level
+197 partial and 585 pending entries include discovery leads. Function-level
 coverage remains incomplete. Physical Windows and GPU acceptance, packaging
 and full remote regression remain open.
 
@@ -223,5 +223,25 @@ python -m pytest -qs experiments/p3d/test_optical.py tests/test_optical_dose.py 
 node web/qualify-optics.mjs "$(mktemp -d)/dose" dose
 ```
 
-Next qualify the legacy Elmer k-epsilon channel and expose its required
-inlet, wall and initialization inputs on a compatible flow formulation.
+### Planar flow and Elmer k-epsilon
+
+[Chromium channel](k-epsilon.png) solved with explicit wall distances,
+initial k and epsilon and inlet intensity and length scale. Both native
+turbulence fields were evaluated and displayed. On 1.2 and 0.6 mm meshes
+the legacy log-law metric improved from about 27.5% to 9.92% (140 fine
+samples), passing the original improvement and <15% gates. The original
+Elmer KESolver channel and SIF controls passed. The original and restored
+Poiseuille channels gave 0.00142309 m/s against 0.001425 m/s (0.13% error),
+with flow ratio 1.000000. Switching from laminar requires explicit review
+of turbulence inputs. One stationary 2D domain and linear triangles.
+Transient planar, axisymmetric and 3D RANS remain outside this evidence.
+
+```sh
+python -m pytest -qs experiments/p3d/test_flow.py -k 'planar or switch'
+python -m pytest -qs tests/test_pipeline.py -k poiseuille
+python -m pytest -qs tests/test_turbulent_flow.py -k 'turbulent_channel_solve or turbulence_sif_emits_k_epsilon'
+node web/qualify-authoring.mjs "$(mktemp -d)/channel" k-epsilon
+```
+
+Next connect OpenFOAM 13 blockMesh to supervised planar flow. Preserve
+cell data separately from reconstructed nodes and use Solver Manager.

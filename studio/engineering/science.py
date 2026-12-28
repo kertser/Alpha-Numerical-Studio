@@ -180,7 +180,16 @@ def catalogue(presets=None):
                    assignable=name in presets)
 
 
-def descriptor(kind, variant=None, *, planar=False, circuit=False):
+def turbulent(comp):
+    flow = comp.child("physics.spf") if comp else None
+    return bool(flow and flow.get("turbulence_model") == "k_epsilon")
+
+
+def linear_mesh(comp):
+    return bool(comp.child("physics.plate") or comp.get("sdim") == "2D" and comp.child("physics.spf"))
+
+
+def descriptor(kind, variant=None, *, planar=False, circuit=False, ke=False):
     level = "boundary" if kind in BOUNDARY else "domain" if kind in ("material", "local.size", *DOMAIN) else None
     nt = node_type("mesh.size" if kind == "local.size" else kind)
     fields = []
@@ -191,9 +200,23 @@ def descriptor(kind, variant=None, *, planar=False, circuit=False):
         options = {key: options[key] for key in ("x", "y", "xy")}
     if planar and kind == "solid.bload":
         options = {"force": ("Fx", "Fy"), "pressure": ("p",)}
+    if planar and kind == "spf.inlet":
+        options = {key: options[key] for key in ("normal", "field", "pressure")}
     require(variant is None or variant in options, "unsupported-variant")
     selected = variant or next(iter(options), None)
-    for k in options.get(selected, PROPS[kind]):
+    keys = options.get(selected, PROPS[kind])
+    if planar and kind.startswith("spf."):
+        keys = tuple(k for k in keys if k not in ("uz", "gz", "Fz"))
+        if ke:
+            if kind == "spf.init":
+                keys += ("k0", "ep0")
+            elif kind == "spf.inlet":
+                keys += ("turb_I", "turb_L")
+                if selected == "pressure":
+                    keys += ("Uref",)
+            elif kind == "spf.wall" and selected == "noslip":
+                keys += ("delta_w",)
+    for k in keys:
         if circuit and kind == "mf.coil" and k == "I":
             continue
         if kind == "material":
@@ -280,12 +303,12 @@ def descriptor(kind, variant=None, *, planar=False, circuit=False):
             if kind == "spf.inlet":
                 labels.update(nt.prop("spec").choices)
         result.update(variant=selected, variants=[
-            dict(key=key, label=labels[key], fields=descriptor(kind, key, planar=planar, circuit=circuit)["fields"]) for key in options])
+            dict(key=key, label=labels[key], fields=descriptor(kind, key, planar=planar, circuit=circuit, ke=ke)["fields"]) for key in options])
     return result
 
 
 PLANAR_ONLY = ("plate", "mf")
-PLANAR = ("acpr", "solid", *PLANAR_ONLY)
+PLANAR = ("spf", "acpr", "solid", *PLANAR_ONLY)
 PLANAR_SOLID = ("solid.fixed", "solid.disp", "solid.bload", "solid.symmetry", "solid.roller")
 SPHERICAL = ("acpr.efc", "acpr.swr")
 
@@ -519,7 +542,7 @@ def add_interface(model, kind):
     if model.component.get("sdim") == "2D":
         require((kind == "cir" and active == ["mf"]) or kind in PLANAR or (kind == "freq" and active in (["acpr"], ["mf"]))
                 or (kind in ("freq", "time") and active == ["mf", "cir"])
-                or (kind == "stationary" and active in (["solid"], ["plate"], ["mf"], ["mf", "cir"]))
+                or (kind == "stationary" and active in (["spf"], ["solid"], ["plate"], ["mf"], ["mf", "cir"]))
                 or (kind == "eigen" and active == ["plate"]), "unsupported-planar-interface")
     else:
         require(kind not in (*PLANAR_ONLY, "cir"), "planar-component-required")
@@ -553,7 +576,7 @@ def add_interface(model, kind):
                 "small-strain-required")
     if kind == "cir":
         require(not model.component.child("physics.mf").child("mf.coil"), "remove-current-driven-coil-first")
-    if kind == "plate":
+    if kind == "plate" or kind == "spf" and model.component.get("sdim") == "2D":
         mesh = model.component.child("mesh")
         if mesh.child("mesh.size"):
             mesh.props["order"] = "1"
@@ -609,7 +632,7 @@ def assign(state, model, scope, change, node):
     require((kind == "optics.raysrc") == (change.rays is not None), "ray-table-required")
     if model.component.get("sdim") == "2D":
         require(planar_feature(kind) and not change.algorithm and change.target_level != "edge", "unsupported-planar-feature")
-    spec = descriptor(kind, change.variant, planar=model.component.get("sdim") == "2D", circuit=bool(model.component.child("physics.cir")))
+    spec = descriptor(kind, change.variant, planar=model.component.get("sdim") == "2D", circuit=bool(model.component.child("physics.cir")), ke=turbulent(model.component))
     require(kind == "local.size" or change.target_level is None, "unsupported-level")
     require(kind == "mesh.size" or change.algorithm is None, "unsupported-algorithm")
     if kind == "local.size":
@@ -655,7 +678,7 @@ def assign(state, model, scope, change, node):
         mesh = comp.child("mesh")
         if kind == "mesh.size":
             node = node or next((n for n in mesh.children if kind_of(n) == kind), None)
-            mesh.props.update(sequence="user", order="1" if comp.child("physics.plate") else "2")
+            mesh.props.update(sequence="user", order="1" if linear_mesh(comp) else "2")
             if change.algorithm is not None:
                 mesh.props["algo3"] = change.algorithm
         node = node or model.create("mesh.size", mesh, index=0 if kind == "mesh.size" else None)
@@ -679,6 +702,8 @@ def assign(state, model, scope, change, node):
         else:
             node = node or builder.add_feature(model, ph, kind)
         node.props.update(fields)
+        if kind in ("spf.init", "spf.inlet", "spf.wall") and comp.get("sdim") == "2D":
+            node.meta["ke_inputs"] = turbulent(comp)
         if kind == "optics.medium":
             from . import optical
             optical.set_index(node, change.library)
@@ -821,13 +846,16 @@ def apply(state, model, change, lookup):
     if change.op == "configure-flow":
         require(model.components() and model.component.child("physics.spf"), "flow-interface-required")
         ph = model.component.child("physics.spf")
-        require(ph.get("turbulence_model", "laminar") == "laminar", "unsupported-combination")
+        if change.formulation == "k_epsilon":
+            require(model.component.get("sdim") == "2D", "planar-component-required")
+        ph.props["turbulence_model"] = "k_epsilon" if change.formulation == "k_epsilon" else "laminar"
         ph.props["stokes"] = change.formulation == "stokes"
         return ph
     scope = current(state, model)
     ref = getattr(change, "node", None)
     node = domain.resolve(model, state["ids"], ref) if ref else None
     if change.op == "configure-trace":
+        require(model.component.get("sdim") == "3D", "unsupported-planar-feature")
         require(model.component.child("physics.spf") and model.studies(), "flow-study-required")
         study = model.studies()[0]
         if change.release:
@@ -877,6 +905,9 @@ def expressions(node):
         return dict(power=node.get("power"), **node.meta.get("vectors", {}))
     if kind == "mf.coil" and node.ancestor("component").child("physics.cir"):
         return {k: node.get(k) for k in VARIANTS[kind][variant_of(node)] if k != "I"}
+    if kind in PROPS and kind.startswith("spf.") and node.ancestor("component").get("sdim") == "2D":
+        spec = descriptor(kind, variant_of(node), planar=True, ke=turbulent(node.ancestor("component")) and node.meta.get("ke_inputs"))
+        return {p["key"]: node.get(p["key"]) for p in spec["fields"] if node.get(p["key"])}
     if kind == "solid.bload" and node.ancestor("component").get("sdim") == "2D":
         return {p["key"]: node.get(p["key"]) for p in descriptor(kind, variant_of(node), planar=True)["fields"]}
     return {k: node.get(k) for k in VARIANTS.get(kind, {}).get(variant_of(node), PROPS.get(kind, ()))}
@@ -889,7 +920,7 @@ def evaluate(model):
             continue
         kind = kind_of(n)
         values = {}
-        for p in descriptor(kind, variant_of(n), planar=model.component.get("sdim") == "2D", circuit=bool(model.component.child("physics.cir")))["fields"]:
+        for p in descriptor(kind, variant_of(n), planar=model.component.get("sdim") == "2D", circuit=bool(model.component.child("physics.cir")), ke=turbulent(model.component))["fields"]:
             k = p["key"]
             if k not in expressions(n):
                 continue
@@ -962,6 +993,9 @@ def bind_constants(model, facts):
         if n.kind == "cd.es" and n.get("control") == "current":
             for key in ("Iset", "phis"):
                 n.props[key] = format(facts[n.tag][key]["si"], ".17g")
+        if n.kind.startswith("spf.") and n.meta.get("configured") and turbulent(model.component):
+            for key in expressions(n):
+                n.props[key] = format(facts[n.tag][key]["si"], ".17g")
         if (n.kind.startswith("pde.") or n.kind == "acpr.swr") and n.meta.get("configured"):
             for key in expressions(n):
                 n.props[key] = format(facts[n.tag][key]["si"], ".17g")
@@ -1001,7 +1035,7 @@ def mesh_key(state, model):
     scope = current(state, model)
     mesh = model.component.child("mesh")
     require(any(kind_of(n) == "mesh.size" for n in mesh.children), "missing-mesh-settings")
-    require(mesh.get("order") == ("1" if model.component.child("physics.plate") else "2") and mesh.get("mesher") == "gmsh", "unsupported-mesh")
+    require(mesh.get("order") == ("1" if linear_mesh(model.component) else "2") and mesh.get("mesher") == "gmsh", "unsupported-mesh")
     require(not any(n.meta.get("review") for n in mesh.children), "reassignment-required")
     return digest([scope["inventory"], scope["prefix"], scope["kernel"], mesh.to_dict()])
 
@@ -1289,6 +1323,16 @@ def issues(state, model):
     if flow:
         from studio.core.sif import flow_axis
         conditions = [n for n in comp.child("physics.spf").children if n.meta.get("assignment")]
+        if turbulent(comp):
+            if not flow.child("spf.init").meta.get("ke_inputs"):
+                problems.append("Set initial k and epsilon under Initial Values.")
+            assigned_edges = {i for n in conditions for i in n.selection.entities}
+            if set(range(1, len(scope["entities"]["boundary"])+1)) - assigned_edges:
+                problems.append("Assign the remaining edges explicitly. Wall functions need a wall distance.")
+            for n in conditions:
+                keys = descriptor(n.kind, variant_of(n), planar=True, ke=True)["fields"]
+                if any(p["key"] not in expressions(n) for p in keys):
+                    problems.append(f"Set turbulence inputs on {n.label}.")
         if any(n.kind == "spf.symmetry" or n.kind == "spf.wall" and variant_of(n) == "slip" for n in conditions):
             for n in conditions:
                 inlet = n.kind == "spf.inlet" and variant_of(n) in ("normal", "volume_rate", "mass_rate")
@@ -1356,7 +1400,7 @@ DEFAULTS = {
 INTERFACES = ("ht", *formulations.ROUTES, "cir", "optics")
 ROADMAP = (
     ("Particle Tracking", "Particle trajectories", "Legacy / migration required", "Lagrangian trajectories through flow fields."),
-    ("Fluid Flow", "Turbulence", "Planned", "RANS closures, wall treatment and near-wall resolution."),
+    ("Fluid Flow", "OpenFOAM turbulence", "Legacy / migration required", "OpenFOAM k-epsilon and k-omega SST."),
     ("Fluid Flow", "Multiphase Flow", "Planned", "Phase fractions and interfacial transport."),
     ("Fluid Flow", "Free Surface and Open Channel Flow", "Planned", "Gravity-driven water and air with VOF interfaces."),
     ("Geomechanics", "Porous media mechanics", "Planned", "Deformation and pore pressure."),
@@ -1388,12 +1432,14 @@ def physics_catalogue(available=tuple(k for k in INTERFACES if k != "cir"), *, a
         route = None if kind == "ec" and "ht" in active else formulations.ROUTES.get(kind)
         yield dict(kind=kind, category=categories.get(entry.category, entry.category), title=entry.name,
                    dimensions=["2D"] if kind in (*PLANAR_ONLY, "cir") else ["2D", "3D"] if kind in PLANAR else ["3D"] if kind in INTERFACES else entry.dims,
-                   studies=["raytrace"] if kind == "optics" else ["stationary", "freq", "time"] if kind == "cir" or kind == "mf" and "cir" in active else ["stationary", "freq"] if kind == "mf" else ["stationary","eigen"] if kind == "plate" else ["stationary"] if planar and kind == "solid" else ["freq"] if kind == "acpr" else ["stationary"] if kind in available and len(set(active) | {kind}) > 1 else
+                   studies=["raytrace"] if kind == "optics" else ["stationary", "freq", "time"] if kind == "cir" or kind == "mf" and "cir" in active else ["stationary", "freq"] if kind == "mf" else ["stationary","eigen"] if kind == "plate" else ["stationary"] if planar and kind in ("solid", "spf") else ["freq"] if kind == "acpr" else ["stationary"] if kind in available and len(set(active) | {kind}) > 1 else
                    ["stationary", "time"] if kind in ("ht", "tds", "pde", "spf") else ["stationary", "eigen", "freq", "time"] if kind == "solid" else ["stationary"] if kind in INTERFACES else entry.studies,
                    backend="Native CPU" if kind == "optics" else "Elmer" if kind in INTERFACES else None,
                    features=list(feature_index(kind, planar)) if kind in INTERFACES else [],
-                   formulation=route.formulation if route else None,
-                   description=("One homogeneous 3D domain. Normal surface sources, discrete spectral lines, escaped-power detectors and an independent linear mesh." if kind=="optics" else "Series loop with one stranded coil or a massive conductor under DC voltage. Sources use zero phase in frequency studies. Add Magnetic Fields first, then Electrical Circuit before assigning the coil." if kind == "cir" else "Stationary plane strain or plane stress. In-plane traction or pressure." if planar and kind == "solid"
+                   formulation=("Laminar, Stokes or RANS k-epsilon" if planar and kind == "spf"
+                                else route.formulation if route else None),
+                   description=("Stationary planar turbulence with Elmer k-epsilon wall functions. Choose a 2D component and set Flow formulation." if kind == "spf" and planar else
+                                "One homogeneous 3D domain. Surface, region or ray table sources, spectral bands, thin films, detectors and static exposure." if kind=="optics" else "Series loop with one stranded coil or a massive conductor under DC voltage. Sources use zero phase in frequency studies. Add Magnetic Fields first, then Electrical Circuit before assigning the coil." if kind == "cir" else "Stationary plane strain or plane stress. In-plane traction or pressure." if planar and kind == "solid"
                                 else route.restriction if route else entry.description), admitted=kind in available,
                    status="Experimental" if (route or kind in ("cir", "optics")) and kind in available else "Available" if kind in available else "Incompatible" if kind in INTERFACES else "Legacy / migration required")
     for key in COUPLINGS:
@@ -1445,7 +1491,7 @@ def inspect(state, model, db):
             view["time"].pop("bdf")
             view["time"]["sine_frequency"] = timed.meta.get("sine_frequency")
     if "spf" in interfaces:
-        view["flow"] = "stokes" if comp.child("physics.spf").get("stokes") else "laminar"
+        view["flow"] = "k_epsilon" if turbulent(comp) else "stokes" if comp.child("physics.spf").get("stokes") else "laminar"
     finite = route == "solid" and comp.child("physics.solid").get("nlgeom")
     if route == "solid":
         view["kinematics"] = ("plane-"+comp.child("physics.solid").get("plane", "strain") if planar else
@@ -1479,7 +1525,7 @@ def inspect(state, model, db):
         if interfaces == ["solid"] and not finite and not planar:
             create.append(dict(kind="freq", title="Frequency Domain"))
             create.append(dict(kind="eigen", title="Eigenfrequency"))
-        if interfaces in (["ht"], ["tds"], ["pde"], ["spf"]) or interfaces == ["solid"] and not finite and not planar:
+        if not planar and (interfaces in (["ht"], ["tds"], ["pde"], ["spf"]) or interfaces == ["solid"] and not finite):
             create.append(dict(kind="time", title="Time Dependent"))
     if not comp:
         for option in create:
@@ -1488,6 +1534,10 @@ def inspect(state, model, db):
         create = []
     view.update(interfaces=create, rows=[], assignments=[], defaults={
         ids[n.tag]: dict(label="Fluid heat transport" if n.kind == "ht.solid" and "spf" in interfaces else n.label, description=(
+            "Explicitly assign all edges. No-slip walls use Reichardt wall functions and require the wall distance."
+            if turbulent(comp) and n.kind == "spf.wall" else
+            "RANS k-epsilon uses the fluid density and dynamic viscosity with the standard turbulent viscosity model."
+            if turbulent(comp) and n.kind == "spf.fp" else
             "Thermal conductivity, density and heat capacity come from the fluid material. Nonisothermal Flow supplies the velocity."
             if n.kind == "ht.solid" and "spf" in interfaces else
             "Saint Venant–Kirchhoff elasticity uses Green–Lagrange strain with the assigned Young’s modulus and Poisson’s ratio."
@@ -1520,7 +1570,7 @@ def inspect(state, model, db):
     except (Error, OSError, RuntimeError):
         view["solver"] = None
     coupling = coupling_for(interfaces) if comp.child("multiphysics") else None
-    specs = [descriptor(k, planar=planar, circuit="cir" in interfaces) for k in PROPS
+    specs = [descriptor(k, planar=planar, circuit="cir" in interfaces, ke=turbulent(comp)) for k in PROPS
              if (k == coupling or k.split(".")[0] in (*interfaces, "mesh", "local", "material"))
              and (k != "tds.esc" or "cd" in interfaces)]
     if route == "optics":
@@ -1529,7 +1579,7 @@ def inspect(state, model, db):
                            for name, item in optical_library.OPTICAL_LIBRARY.items()}
     if planar:
         specs = [item for item in specs if planar_feature(item["kind"])]
-        next(item for item in specs if item["kind"] == "mesh.size")["title"] = "Free triangles · linear" if route == "plate" else "Free triangles · quadratic"
+        next(item for item in specs if item["kind"] == "mesh.size")["title"] = "Free triangles · linear" if linear_mesh(comp) else "Free triangles · quadratic"
     for item in specs:
         if item["kind"] == "tds.tp":
             item["variants"] = [v for v in item["variants"]

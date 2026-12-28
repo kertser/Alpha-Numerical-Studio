@@ -86,7 +86,7 @@ export type Info = {
   optical?: TraceSettings
   route?: string
   kinematics?: ConfigureSolid['kinematics']
-  flow?: 'laminar' | 'stokes'
+  flow?: 'laminar' | 'stokes' | 'k_epsilon'
   particle?: Release
   symbols: SymbolRow[]
   required: string[]
@@ -330,7 +330,11 @@ export function Science({
 
   const [form, edit] = useState<{ spec: Spec; node?: string }>()
   const triangleLabel =
-    info.route === 'plate' ? 'Gmsh · linear triangles · Smitc' : 'Gmsh · quadratic triangles'
+    info.route === 'plate'
+      ? 'Gmsh · linear triangles · Smitc'
+      : info.route === 'spf'
+        ? 'Gmsh · linear triangles'
+        : 'Gmsh · quadratic triangles'
   const planar = dimensions[0] === '2D'
   const [algorithm, setAlgorithm] = useState(info.algorithm)
   const allowedIds = (spec: Spec) =>
@@ -454,7 +458,9 @@ export function Science({
     type(
       spec.kind === 'material'
         ? editable(row?.values ?? info.materials[library] ?? {}, spec.fields)
-        : (row?.fields ?? Object.fromEntries(spec.fields.map((p) => [p.key, p.initial]))),
+        : spec.kind.startsWith('spf.')
+          ? Object.fromEntries(spec.fields.map((p) => [p.key, row?.fields[p.key] ?? p.initial]))
+          : (row?.fields ?? Object.fromEntries(spec.fields.map((p) => [p.key, p.initial]))),
     )
     source(library)
     origin(row?.source?.custom)
@@ -818,13 +824,25 @@ export function Science({
               onChange={(e) =>
                 commit({
                   op: 'configure-flow',
-                  formulation: e.target.value === 'stokes' ? 'stokes' : 'laminar',
+                  formulation:
+                    e.target.value === 'k_epsilon'
+                      ? 'k_epsilon'
+                      : e.target.value === 'stokes'
+                        ? 'stokes'
+                        : 'laminar',
                 })
               }
             >
               <option value="laminar">Laminar · Navier–Stokes</option>
               <option value="stokes">Stokes · neglect inertia</option>
+              {planar && <option value="k_epsilon">RANS k–ε · Elmer wall functions</option>}
             </select>
+            {info.flow === 'k_epsilon' && (
+              <small>
+                Set initial k and ε, inlet intensity and length scale, and the distance from each no-slip
+                edge to the physical wall. Use explicit conditions on all edges.
+              </small>
+            )}
           </label>
         )}
         {condition && (
@@ -1982,10 +2000,14 @@ export function Science({
                     )}
                     {info.flow && (
                       <p>
-                        {info.flow === 'stokes' ? 'Stokes · inertia neglected' : 'Laminar Navier–Stokes'}
+                        {info.flow === 'k_epsilon'
+                          ? 'Elmer KESolver · stationary RANS k–ε · wall functions · relaxation 0.75 · up to 2500 iterations · default coupling tolerance 1e−5'
+                          : info.flow === 'stokes'
+                            ? 'Stokes · inertia neglected'
+                            : 'Laminar Navier–Stokes'}
                       </p>
                     )}
-                    {info.study && info.flow && (
+                    {info.study && info.flow && !planar && (
                       <ParticleSetup
                         start={info.time?.seconds}
                         dirty={dirty}
@@ -2013,7 +2035,7 @@ export function Science({
                             : info.eigen
                               ? 'Direct linear solver · eigenvalue tolerance 10⁻⁹ · smallest magnitude about shift'
                               : (planar
-                                  ? info.route === 'plate'
+                                  ? info.route === 'plate' || info.route === 'spf'
                                     ? 'Linear triangles · Elmer · '
                                     : 'Quadratic triangles · Elmer · '
                                   : 'Quadratic tetrahedra · Elmer · ') +

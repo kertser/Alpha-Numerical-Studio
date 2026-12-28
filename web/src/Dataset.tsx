@@ -364,7 +364,11 @@ export function DatasetView({
                     ? 'Acoustic pressure phasor'
                     : field.name === 'displacement_phasor'
                       ? 'Displacement phasor'
-                      : field.name}{' '}
+                      : field.name === 'kinetic_energy'
+                        ? 'Turbulent kinetic energy'
+                        : field.name === 'dissipation_rate'
+                          ? 'Turbulent dissipation rate'
+                          : field.name}{' '}
             · {field.unit} · {field.association}
           </summary>
           {field.name === 'flux_density' && (

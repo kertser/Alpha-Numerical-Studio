@@ -100,7 +100,7 @@ def build(root, model, state, intent):
     groups = {level: [entity(geo, state["ids"], level, i) for i in geo.numbers[level]]
               for level in scope["entities"]}
     require(digest(groups) == intent["topology"], "stale-topology")
-    require(mesh.order == (1 if model.component.child("physics.plate") else 2), "element-order")
+    require(mesh.order == (1 if science.linear_mesh(model.component) else 2), "element-order")
     validate(mesh)
     require(digest(model.to_dict()) == digest(state["model"]), "input-mismatch")
     return mesh
@@ -221,6 +221,8 @@ def measure(folder, model, mesh, intent, work, cancel=lambda: False):
                 and np.array_equal(sol.topo.nodes, mesh.nodes), "evidence-mismatch")
         terminal = route == "es" and model.component.child("physics.es").child("es.terminal")
         names = ["temperature"] if not route else ("terminal_potential",) if terminal else formulations.ROUTES[route].fields
+        if route == "spf" and science.turbulent(model.component):
+            names = (*names, "kinetic_energy", "dissipation_rate")
         if route == "cd" and "tds" in physics:
             names = (*formulations.ROUTES["tds"].fields, *names)
         if route == "tds" and "spf" in physics:

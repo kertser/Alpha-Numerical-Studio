@@ -40,7 +40,8 @@ try {
   const massive = physics === 'massive'
   const circuit = massive || ac || rl || physics === 'circuit'
   const magnet = circuit || skin || physics === 'mf'
-  const planar = magnet || plate || patch || physics === 'duct2d'
+  const ke = physics === 'k-epsilon'
+  const planar = ke || magnet || plate || patch || physics === 'duct2d'
   const acoustic = physics === 'duct2d' || physics === 'acpr'
   const controlled = physics === 'current'
   const electrode = controlled || physics === 'cd'
@@ -70,7 +71,7 @@ try {
   else if (planar) {
     await button('2D component').click()
     await saved()
-    await menu('Physics', patch ? 'add-solid' : 'add-acpr')
+    await menu('Physics', ke ? 'add-spf' : patch ? 'add-solid' : 'add-acpr')
   } else if (ions) await menu('Physics', 'add-cd')
   else if (controlled) await findPhysics('Butler', 'add-cd')
   else
@@ -97,17 +98,19 @@ try {
   await page.locator('[data-tag=geom1]').click()
   await page.locator(planar ? '[data-kind="geom.rectangle"]' : '[data-kind="geom.block"]').click()
   for (const [k, v] of Object.entries({
-    w: cell
-      ? '2[um]'
-      : ions
-        ? '1[mm]'
-        : acoustic
-          ? '1[m]'
-          : electrode
-            ? '200[um]'
-            : buoyancy
-              ? '10[mm]'
-              : '40[mm]',
+    w: ke
+      ? '100[mm]'
+      : cell
+        ? '2[um]'
+        : ions
+          ? '1[mm]'
+          : acoustic
+            ? '1[m]'
+            : electrode
+              ? '200[um]'
+              : buoyancy
+                ? '10[mm]'
+                : '40[mm]',
     d: cell ? '2[um]' : ions ? '40[um]' : acoustic ? '50[mm]' : electrode ? '100[um]' : '10[mm]',
     h: cell
       ? '2[um]'
@@ -173,46 +176,49 @@ try {
     patch ||
     finite ||
     modal ||
+    ke ||
     ['duct2d', 'acpr', 'current', 'cd', 'es', 'ec', 'spf', 'ht'].includes(physics)
   ) {
     if (species) await panel.getByLabel('Feature formulation').selectOption('galerkin')
     else if (!pde) await library.getByLabel('Close material library').click()
     const electrostatic = physics === 'es'
-    const flow = transport || convection || pulse || physics === 'spf'
+    const flow = ke || transport || convection || pulse || physics === 'spf'
     const transient = physics === 'ht'
-    const material = cell
-      ? { sigma: '20[S/m]' }
-      : ions
-        ? { sigma: '1[S/m]' }
-        : acoustic
-          ? { rho: '1.204', c: '343.2[m/s]' }
-          : pde
-            ? { c: '1e-3[m^2/s]', a: '0', f: '0', da: '1', bx: '0', by: '0', bz: '0' }
-            : convection
-              ? {
-                  rho: '1000',
-                  mu: '0.01',
-                  Cp: '1000',
-                  k: '10',
-                  ...(buoyancy ? { alpha: '1e-4[1/K]' } : {}),
-                }
-              : expansion
-                ? { E: '200[GPa]', nu: '0.25', rho: '7850', k: '50', Cp: '480', alpha: '1e-5[1/K]' }
-                : species
-                  ? { D: '1e-6[m^2/s]', ux: '0', uy: '0', uz: '0' }
-                  : dynamic || harmonic
-                    ? { E: '200[GPa]', nu: '0', rho: '7850' }
-                    : finite
-                      ? { E: '1[MPa]', nu: '0', rho: '1000' }
-                      : modal
-                        ? { E: '200[GPa]', nu: '0.3', rho: '7850' }
-                        : transient
-                          ? { rho: '1000', Cp: '1000', k: '10' }
-                          : flow
-                            ? { rho: '1000', mu: '0.01' }
-                            : electrostatic
-                              ? { epsr: '4' }
-                              : { sigma: electrode ? '20[S/m]' : '2[S/m]' }
+    const material = ke
+      ? { rho: '998.2', mu: '1.002e-3' }
+      : cell
+        ? { sigma: '20[S/m]' }
+        : ions
+          ? { sigma: '1[S/m]' }
+          : acoustic
+            ? { rho: '1.204', c: '343.2[m/s]' }
+            : pde
+              ? { c: '1e-3[m^2/s]', a: '0', f: '0', da: '1', bx: '0', by: '0', bz: '0' }
+              : convection
+                ? {
+                    rho: '1000',
+                    mu: '0.01',
+                    Cp: '1000',
+                    k: '10',
+                    ...(buoyancy ? { alpha: '1e-4[1/K]' } : {}),
+                  }
+                : expansion
+                  ? { E: '200[GPa]', nu: '0.25', rho: '7850', k: '50', Cp: '480', alpha: '1e-5[1/K]' }
+                  : species
+                    ? { D: '1e-6[m^2/s]', ux: '0', uy: '0', uz: '0' }
+                    : dynamic || harmonic
+                      ? { E: '200[GPa]', nu: '0', rho: '7850' }
+                      : finite
+                        ? { E: '1[MPa]', nu: '0', rho: '1000' }
+                        : modal
+                          ? { E: '200[GPa]', nu: '0.3', rho: '7850' }
+                          : transient
+                            ? { rho: '1000', Cp: '1000', k: '10' }
+                            : flow
+                              ? { rho: '1000', mu: '0.01' }
+                              : electrostatic
+                                ? { epsr: '4' }
+                                : { sigma: electrode ? '20[S/m]' : '2[S/m]' }
     const elastic = { E: '200[GPa]', nu: '0.25', rho: '7850' }
     for (const [k, v] of Object.entries(
       magnet
@@ -228,7 +234,7 @@ try {
     await saved()
     if (flow) {
       await page.locator('[data-tag=spf]').click()
-      await panel.getByLabel('Flow formulation').selectOption('stokes')
+      await panel.getByLabel('Flow formulation').selectOption(ke ? 'k_epsilon' : 'stokes')
       await saved()
     }
     if (finite) {
@@ -381,8 +387,33 @@ try {
         ['ht.heatflux', '6', { q0: '1000[W/m^2]' }],
       )
     for (const [kind, id, fields] of [
-      ...(magnet ? coil : plate ? midsurface : patch ? supports : cell ? reaction : assignments),
-      ['mesh.size', '', {}],
+      ...(ke
+        ? [
+            [
+              'spf.init',
+              '',
+              {
+                ux: '0',
+                uy: '0',
+                p0: '0',
+                k0: '0.375[m^2/s^2]',
+                ep0: String((0.09 ** 0.75 * 0.375 ** 1.5) / 0.005) + '[m^2/s^3]',
+              },
+            ],
+            ['spf.inlet', '1', { U0: '10[m/s]', turb_I: '0.05', turb_L: '5[mm]' }],
+            ['spf.outlet', '4', { p0: '0[Pa]' }],
+            ['spf.wall', '2 3', { delta_w: '0.2[mm]' }],
+          ]
+        : magnet
+          ? coil
+          : plate
+            ? midsurface
+            : patch
+              ? supports
+              : cell
+                ? reaction
+                : assignments),
+      ['mesh.size', '', ke ? { hmax: '1.5[mm]', hmin: '0.3[mm]', hcurve: '0.3' } : {}],
     ]) {
       if (controlled && kind === 'cd.es') await findPhysics('Total current', 'input-cd.es')
       else await menu(kind === 'mesh.size' ? 'Mesh' : 'Physics', 'input-' + kind)
@@ -418,7 +449,7 @@ try {
           .getByLabel('Feature formulation')
           .selectOption(cell ? 'galerkin' : ions ? 'migration' : 'flow_supg')
       if (kind === 'tds.esc') await panel.getByLabel('Feature formulation').selectOption('nernst')
-      if (kind === 'spf.wall') await panel.getByLabel('Feature formulation').selectOption('slip')
+      if (!ke && kind === 'spf.wall') await panel.getByLabel('Feature formulation').selectOption('slip')
       if (id) await panel.getByLabel('Native targets').fill(id)
       for (const [k, v] of Object.entries(fields))
         await panel.getByLabel('Value ' + k, { exact: true }).fill(v)
@@ -533,7 +564,7 @@ try {
                               : 'View electric potential',
       { exact: true },
     )
-    await view.waitFor({ timeout: 90000 })
+    await view.waitFor({ timeout: ke ? 240000 : 90000 })
     if (controlled) {
       const text = await panel.getByText(/solved potential/).innerText()
       const potential = Number(text.match(/solved potential ([0-9.]+) V/)?.[1])
@@ -643,6 +674,18 @@ try {
         .waitFor()
       await panel.getByText('Probe node', { exact: true }).first().click()
       await panel.getByText(/Node 0 · x_m/).waitFor()
+    }
+    if (ke) {
+      for (const [field, unit] of [
+        ['kinetic_energy', 'm^2/s^2'],
+        ['dissipation_rate', 'm^2/s^3'],
+      ]) {
+        const result = panel.getByLabel(field + ' extrema')
+        await result.getByText('Locate extrema').click()
+        await result.getByText(/Maximum · /).waitFor()
+        await result.getByText('Plot quantity').click()
+        await page.locator('.legend').getByText(unit, { exact: true }).waitFor()
+      }
     }
     if (skin) {
       await panel.getByLabel('Frequency', { exact: true }).selectOption('1')

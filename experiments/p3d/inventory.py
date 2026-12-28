@@ -324,7 +324,7 @@ def inventory(main, extended, baseline):
         ui="2D component > Mesh > Global size",
         implementation=["studio/core/meshing.py", "studio/engineering/native.py", "web/scene.py", "web/projections.py"],
         interaction="web/qualify-authoring.mjs PROJECT duct2d", scientific="experiments/p3d/test_acoustics.py",
-        limitation="Free quadratic triangles and linear plate triangles, Gmsh minSICN. Structured and mixed meshes pending.")
+        limitation="Free quadratic triangles and linear plate and planar flow triangles, Gmsh minSICN. Structured and mixed meshes pending.")
     for kind in ("physics.ht", "ht.solid", "ht.init", "ht.insulation"):
         ledger["rows"]["node:"+kind].update(state="Partially qualified",
             ui="Physics > Heat Transfer",
@@ -333,12 +333,20 @@ def inventory(main, extended, baseline):
             scientific="experiments/p3d/test_transient.py",
             interaction="web/qualify-authoring.mjs PROJECT ht",
             limitation="3D insulated solid with uniform initial temperature and volumetric heating.")
+    for name in ("physics.spf", "spf.fp", "spf.init", "spf.wall", "spf.inlet", "spf.outlet"):
+        row = ledger["rows"]["node:"+name]
+        row.update(state="Partially qualified", ui="Physics > Single-Phase Flow > Flow formulation",
+                   implementation=["studio/core/physics.py", "studio/core/sif.py", "studio/engineering/science.py",
+                                   "studio/engineering/native.py", "studio/engineering/fields.py", "web/src/Science.tsx"],
+                   scientific=((row.get("scientific") or "")+" experiments/p3d/test_flow.py").strip(),
+                   interaction=((row.get("interaction") or "")+" web/qualify-authoring.mjs PROJECT k-epsilon").strip(),
+                   limitation=((row.get("limitation") or "")+" Stationary planar Elmer Poiseuille and k-epsilon channel only. No OpenFOAM or axisymmetric qualification.").strip())
     # Same legacy identifier, separate implementation and node records.
     # Keep their original source references, and share only bounded evidence.
     for name in ("ht.solid", "ht.init", "ht.insulation", "ht.source", "ht.heatflux", "ht.symmetry",
                  "solid.init", "solid.free", "solid.fixed", "solid.roller", "solid.symmetry",
                  "solid.bodyload", "solid.gravity", "es.terminal", "es.ground", "ec.ground", "ec.pot",
-                 "spf.wall", "spf.inlet", "spf.outlet", "spf.symmetry", "spf.vf", "spf.gravity"):
+                 "spf.init", "spf.fp", "spf.wall", "spf.inlet", "spf.outlet", "spf.symmetry", "spf.vf", "spf.gravity"):
         node = ledger["rows"]["node:"+name]
         ledger["rows"]["feature:"+name].update({field: node[field] for field in
             ("state", "ui", "implementation", "scientific", "interaction", "limitation")})

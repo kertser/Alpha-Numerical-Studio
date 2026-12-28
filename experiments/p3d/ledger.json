@@ -13027,7 +13027,7 @@
     "web/scene.py",
     "web/projections.py"
    ],
-   "limitation": "Free quadratic triangles and linear plate triangles, Gmsh minSICN. Structured and mixed meshes pending."
+   "limitation": "Free quadratic triangles and linear plate and planar flow triangles, Gmsh minSICN. Structured and mixed meshes pending."
   },
   "node:mesh.fquad": {
    "main": {
@@ -17884,10 +17884,19 @@
      ]
     ]
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "Physics > Single-Phase Flow > Flow formulation",
+   "scientific": "experiments/p3d/test_flow.py",
+   "interaction": "web/qualify-authoring.mjs PROJECT k-epsilon",
+   "implementation": [
+    "studio/core/physics.py",
+    "studio/core/sif.py",
+    "studio/engineering/science.py",
+    "studio/engineering/native.py",
+    "studio/engineering/fields.py",
+    "web/src/Science.tsx"
+   ],
+   "limitation": "Stationary planar Elmer Poiseuille and k-epsilon channel only. No OpenFOAM or axisymmetric qualification."
   },
   "node:spf.init": {
    "main": {
@@ -17980,10 +17989,19 @@
      ]
     ]
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "Physics > Single-Phase Flow > Flow formulation",
+   "scientific": "experiments/p3d/test_flow.py",
+   "interaction": "web/qualify-authoring.mjs PROJECT k-epsilon",
+   "implementation": [
+    "studio/core/physics.py",
+    "studio/core/sif.py",
+    "studio/engineering/science.py",
+    "studio/engineering/native.py",
+    "studio/engineering/fields.py",
+    "web/src/Science.tsx"
+   ],
+   "limitation": "Stationary planar Elmer Poiseuille and k-epsilon channel only. No OpenFOAM or axisymmetric qualification."
   },
   "node:spf.wall": {
    "main": {
@@ -18029,16 +18047,18 @@
     ]
    },
    "state": "Partially qualified",
-   "ui": "Physics > Laminar Flow",
-   "scientific": "experiments/p3d/test_flow.py",
-   "interaction": null,
+   "ui": "Physics > Single-Phase Flow > Flow formulation",
+   "scientific": "experiments/p3d/test_flow.py experiments/p3d/test_flow.py",
+   "interaction": "web/qualify-authoring.mjs PROJECT k-epsilon",
    "implementation": [
     "studio/core/physics.py",
     "studio/core/sif.py",
     "studio/engineering/science.py",
+    "studio/engineering/native.py",
+    "studio/engineering/fields.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Stationary Elmer 3D Stokes column and axis-aligned plug flow. See STATE.md."
+   "limitation": "Stationary Elmer 3D Stokes column and axis-aligned plug flow. See STATE.md. Stationary planar Elmer Poiseuille and k-epsilon channel only. No OpenFOAM or axisymmetric qualification."
   },
   "node:spf.inlet": {
    "main": {
@@ -18196,16 +18216,18 @@
     ]
    },
    "state": "Partially qualified",
-   "ui": "Physics > Laminar Flow",
-   "scientific": "experiments/p3d/test_flow.py and experiments/p3d/test_release.py",
-   "interaction": "web/qualify-authoring.mjs PROJECT pulse",
+   "ui": "Physics > Single-Phase Flow > Flow formulation",
+   "scientific": "experiments/p3d/test_flow.py and experiments/p3d/test_release.py experiments/p3d/test_flow.py",
+   "interaction": "web/qualify-authoring.mjs PROJECT pulse web/qualify-authoring.mjs PROJECT k-epsilon",
    "implementation": [
     "studio/core/physics.py",
     "studio/core/sif.py",
     "studio/engineering/science.py",
+    "studio/engineering/native.py",
+    "studio/engineering/fields.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Stationary Elmer 3D Stokes column and axis-aligned plug flow. See STATE.md."
+   "limitation": "Stationary Elmer 3D Stokes column and axis-aligned plug flow. See STATE.md. Stationary planar Elmer Poiseuille and k-epsilon channel only. No OpenFOAM or axisymmetric qualification."
   },
   "node:spf.outlet": {
    "main": {
@@ -18251,16 +18273,18 @@
     ]
    },
    "state": "Partially qualified",
-   "ui": "Physics > Laminar Flow",
-   "scientific": "experiments/p3d/test_flow.py and experiments/p3d/test_release.py",
-   "interaction": "web/qualify-authoring.mjs PROJECT pulse",
+   "ui": "Physics > Single-Phase Flow > Flow formulation",
+   "scientific": "experiments/p3d/test_flow.py and experiments/p3d/test_release.py experiments/p3d/test_flow.py",
+   "interaction": "web/qualify-authoring.mjs PROJECT pulse web/qualify-authoring.mjs PROJECT k-epsilon",
    "implementation": [
     "studio/core/physics.py",
     "studio/core/sif.py",
     "studio/engineering/science.py",
+    "studio/engineering/native.py",
+    "studio/engineering/fields.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Stationary Elmer 3D Stokes column and axis-aligned plug flow. See STATE.md."
+   "limitation": "Stationary Elmer 3D Stokes column and axis-aligned plug flow. See STATE.md. Stationary planar Elmer Poiseuille and k-epsilon channel only. No OpenFOAM or axisymmetric qualification."
   },
   "node:spf.symmetry": {
    "main": {
@@ -18654,16 +18678,18 @@
     }
    },
    "state": "Partially qualified",
-   "ui": "Physics > Laminar Flow",
-   "scientific": "experiments/p3d/test_flow.py and experiments/p3d/test_transport_time.py",
-   "interaction": "web/qualify-authoring.mjs PROJECT spf",
+   "ui": "Physics > Single-Phase Flow > Flow formulation",
+   "scientific": "experiments/p3d/test_flow.py and experiments/p3d/test_transport_time.py experiments/p3d/test_flow.py",
+   "interaction": "web/qualify-authoring.mjs PROJECT spf web/qualify-authoring.mjs PROJECT k-epsilon",
    "implementation": [
     "studio/core/physics.py",
     "studio/core/sif.py",
     "studio/engineering/science.py",
+    "studio/engineering/native.py",
+    "studio/engineering/fields.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Stationary Elmer 3D Stokes column and axis-aligned plug flow. See STATE.md. Also 3D transient species decay and laminar plug-flow controls."
+   "limitation": "Stationary Elmer 3D Stokes column and axis-aligned plug flow. See STATE.md. Also 3D transient species decay and laminar plug-flow controls. Stationary planar Elmer Poiseuille and k-epsilon channel only. No OpenFOAM or axisymmetric qualification."
   },
   "node:acpr.pam": {
    "main": {
@@ -22150,10 +22176,19 @@
     "section": "material",
     "source": "studio/core/physics.py:1250"
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "Physics > Single-Phase Flow > Flow formulation",
+   "scientific": "experiments/p3d/test_flow.py",
+   "interaction": "web/qualify-authoring.mjs PROJECT k-epsilon",
+   "implementation": [
+    "studio/core/physics.py",
+    "studio/core/sif.py",
+    "studio/engineering/science.py",
+    "studio/engineering/native.py",
+    "studio/engineering/fields.py",
+    "web/src/Science.tsx"
+   ],
+   "limitation": "Stationary planar Elmer Poiseuille and k-epsilon channel only. No OpenFOAM or axisymmetric qualification."
   },
   "feature:spf.init": {
    "main": {
@@ -22171,10 +22206,19 @@
     "section": "ic",
     "source": "studio/core/physics.py:1257"
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "Physics > Single-Phase Flow > Flow formulation",
+   "scientific": "experiments/p3d/test_flow.py",
+   "interaction": "web/qualify-authoring.mjs PROJECT k-epsilon",
+   "implementation": [
+    "studio/core/physics.py",
+    "studio/core/sif.py",
+    "studio/engineering/science.py",
+    "studio/engineering/native.py",
+    "studio/engineering/fields.py",
+    "web/src/Science.tsx"
+   ],
+   "limitation": "Stationary planar Elmer Poiseuille and k-epsilon channel only. No OpenFOAM or axisymmetric qualification."
   },
   "feature:spf.wall": {
    "main": {
@@ -22193,16 +22237,18 @@
     "source": "studio/core/physics.py:1266"
    },
    "state": "Partially qualified",
-   "ui": "Physics > Laminar Flow",
-   "scientific": "experiments/p3d/test_flow.py",
-   "interaction": null,
+   "ui": "Physics > Single-Phase Flow > Flow formulation",
+   "scientific": "experiments/p3d/test_flow.py experiments/p3d/test_flow.py",
+   "interaction": "web/qualify-authoring.mjs PROJECT k-epsilon",
    "implementation": [
     "studio/core/physics.py",
     "studio/core/sif.py",
     "studio/engineering/science.py",
+    "studio/engineering/native.py",
+    "studio/engineering/fields.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Stationary Elmer 3D Stokes column and axis-aligned plug flow. See STATE.md."
+   "limitation": "Stationary Elmer 3D Stokes column and axis-aligned plug flow. See STATE.md. Stationary planar Elmer Poiseuille and k-epsilon channel only. No OpenFOAM or axisymmetric qualification."
   },
   "feature:spf.inlet": {
    "main": {
@@ -22221,16 +22267,18 @@
     "source": "studio/core/physics.py:1400"
    },
    "state": "Partially qualified",
-   "ui": "Physics > Laminar Flow",
-   "scientific": "experiments/p3d/test_flow.py and experiments/p3d/test_release.py",
-   "interaction": "web/qualify-authoring.mjs PROJECT pulse",
+   "ui": "Physics > Single-Phase Flow > Flow formulation",
+   "scientific": "experiments/p3d/test_flow.py and experiments/p3d/test_release.py experiments/p3d/test_flow.py",
+   "interaction": "web/qualify-authoring.mjs PROJECT pulse web/qualify-authoring.mjs PROJECT k-epsilon",
    "implementation": [
     "studio/core/physics.py",
     "studio/core/sif.py",
     "studio/engineering/science.py",
+    "studio/engineering/native.py",
+    "studio/engineering/fields.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Stationary Elmer 3D Stokes column and axis-aligned plug flow. See STATE.md."
+   "limitation": "Stationary Elmer 3D Stokes column and axis-aligned plug flow. See STATE.md. Stationary planar Elmer Poiseuille and k-epsilon channel only. No OpenFOAM or axisymmetric qualification."
   },
   "feature:spf.outlet": {
    "main": {
@@ -22249,16 +22297,18 @@
     "source": "studio/core/physics.py:1445"
    },
    "state": "Partially qualified",
-   "ui": "Physics > Laminar Flow",
-   "scientific": "experiments/p3d/test_flow.py and experiments/p3d/test_release.py",
-   "interaction": "web/qualify-authoring.mjs PROJECT pulse",
+   "ui": "Physics > Single-Phase Flow > Flow formulation",
+   "scientific": "experiments/p3d/test_flow.py and experiments/p3d/test_release.py experiments/p3d/test_flow.py",
+   "interaction": "web/qualify-authoring.mjs PROJECT pulse web/qualify-authoring.mjs PROJECT k-epsilon",
    "implementation": [
     "studio/core/physics.py",
     "studio/core/sif.py",
     "studio/engineering/science.py",
+    "studio/engineering/native.py",
+    "studio/engineering/fields.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Stationary Elmer 3D Stokes column and axis-aligned plug flow. See STATE.md."
+   "limitation": "Stationary Elmer 3D Stokes column and axis-aligned plug flow. See STATE.md. Stationary planar Elmer Poiseuille and k-epsilon channel only. No OpenFOAM or axisymmetric qualification."
   },
   "feature:spf.symmetry": {
    "main": {

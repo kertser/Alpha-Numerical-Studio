@@ -30,7 +30,20 @@ type NativeQuantity = Omit<Source['quantity'], 'field' | 'unit'> &
 export type Evaluation = { field: string; checksum: string; name: string; derived: boolean }
 type NodalQuantity = Omit<Source['quantity'], 'field' | 'unit'> & {
   field: 'nodal'
-  unit: 'm' | 'rad' | 'T' | 'A/m^2' | 'Wb/m' | 'Pa' | 'm/s' | 'K' | 'V' | 'mol/m^3' | '1'
+  unit:
+    | 'm'
+    | 'rad'
+    | 'T'
+    | 'A/m^2'
+    | 'Wb/m'
+    | 'Pa'
+    | 'm/s'
+    | 'm^2/s^2'
+    | 'm^2/s^3'
+    | 'K'
+    | 'V'
+    | 'mol/m^3'
+    | '1'
 }
 type HarmonicQuantity = Omit<Source['quantity'], 'study' | 'frame' | 'field' | 'unit'> & {
   study: 'freq'
@@ -303,6 +316,8 @@ export async function readScene(raw: ArrayBuffer, expected: Layer) {
             'W/m^3',
             'Pa',
             'm/s',
+            'm^2/s^2',
+            'm^2/s^3',
             'K',
             'V',
             'a.u.',

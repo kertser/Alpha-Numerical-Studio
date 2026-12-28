@@ -2150,7 +2150,8 @@
           "formulation": {
             "enum": [
               "laminar",
-              "stokes"
+              "stokes",
+              "k_epsilon"
             ],
             "title": "Formulation",
             "type": "string"
