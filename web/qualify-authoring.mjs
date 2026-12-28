@@ -35,6 +35,7 @@ try {
   const controlled = physics === 'current'
   const electrode = controlled || physics === 'cd'
   const buoyancy = physics === 'buoyancy'
+  const transport = physics === 'transport'
   const convection = buoyancy || physics === 'convection'
   const expansion = physics === 'expansion'
   const pulse = physics === 'pulse'
@@ -61,7 +62,7 @@ try {
           ? 'cd'
           : expansion
             ? 'solid'
-            : pulse || convection
+            : pulse || convection || transport
               ? 'spf'
               : decay
                 ? 'tds'
@@ -82,6 +83,10 @@ try {
   await saved()
   await button('Build all · F8').click()
   await page.locator('.caption').filter({ hasText: 'r3 ' }).waitFor({ timeout: 90000 })
+  if (transport) {
+    await menu('Physics', 'add-tds')
+    await saved()
+  }
   if (expansion || convection) {
     for (const action of ['add-ht', convection ? 'add-mp.nitf' : 'add-mp.te']) {
       await menu('Physics', action)
@@ -106,6 +111,7 @@ try {
   const library = page.getByRole('dialog', { name: 'Material Library' })
   if (
     expansion ||
+    transport ||
     convection ||
     pulse ||
     pde ||
@@ -119,7 +125,7 @@ try {
     if (species) await panel.getByLabel('Feature formulation').selectOption('galerkin')
     else if (!pde) await library.getByLabel('Close material library').click()
     const electrostatic = physics === 'es'
-    const flow = convection || pulse || physics === 'spf'
+    const flow = transport || convection || pulse || physics === 'spf'
     const transient = physics === 'ht'
     const material = acoustic
       ? { rho: '1.204', c: '343.2[m/s]' }
@@ -224,7 +230,7 @@ try {
                             ['ht.init', '', { T0: '300[K]' }],
                             ['ht.source', '1', { Q0: '2e6[W/m^3]' }],
                           ]
-                        : pulse || convection
+                        : pulse || convection || transport
                           ? [
                               ['spf.inlet', buoyancy ? '3' : '1', { U0: '0.001[m/s]' }],
                               ['spf.outlet', buoyancy ? '4' : '6', { p0: '1[Pa]' }],
@@ -239,6 +245,13 @@ try {
                                 [physics + '.ground', '1', {}],
                                 [electrostatic ? 'es.terminal' : 'ec.pot', '6', {}],
                               ]
+    if (transport)
+      assignments.push(
+        ['tds.tp', '', { D: '1e-5[m^2/s]' }],
+        ['tds.conc', '1', { c0: '1' }],
+        ['tds.conc', '6', { c0: '0' }],
+        ['tds.reac', '1', { k: '0', R0: '-0.025[mol/(m^3*s)]' }],
+      )
     if (buoyancy) assignments.push(['ht.temperature', '3', { T0: '310[K]' }])
     else if (convection)
       assignments.push(
@@ -261,6 +274,7 @@ try {
       }
       if (kind === 'solid.disp') await panel.getByLabel('Feature formulation').selectOption('xyz')
       if (kind === 'ht.heatflux') await panel.getByLabel('Feature formulation').selectOption('general')
+      if (kind === 'tds.tp') await panel.getByLabel('Feature formulation').selectOption('flow_supg')
       if (kind === 'spf.wall') await panel.getByLabel('Feature formulation').selectOption('slip')
       if (id) await panel.getByLabel('Native targets').fill(id)
       for (const [k, v] of Object.entries(fields))
@@ -336,7 +350,7 @@ try {
           ? 'View electrolyte potential'
           : pde
             ? 'View dependent variable u'
-            : species
+            : species || transport
               ? 'View concentration'
               : harmonic
                 ? 'View displacement amplitude'
@@ -368,7 +382,7 @@ try {
           ? 'Pa'
           : pde
             ? '1'
-            : species
+            : species || transport
               ? 'mol/m^3'
               : dynamic || harmonic || finite
                 ? 'm'
@@ -395,17 +409,23 @@ try {
       await results.getByText('History · 5.00000 s').waitFor()
       await results.scrollIntoViewIfNeeded()
     }
-    if (species) {
+    if (species || transport) {
       if (decay) {
         await panel.getByLabel('Output time').selectOption('0')
         await page.locator('.plotControls').getByText('t = 0.05 s', { exact: true }).waitFor()
       }
       await panel.getByText('Locate extrema').first().click()
       await panel
-        .getByText(decay ? /Minimum · 0.95[0-9]+ mol/ : /Minimum · 1.000000 mol/)
+        .getByText(
+          transport
+            ? /Maximum · 1.000000 mol/
+            : decay
+              ? /Minimum · 0.95[0-9]+ mol/
+              : /Minimum · 1.000000 mol/,
+        )
         .first()
         .waitFor()
-      await panel.getByText('Probe node', { exact: true }).click()
+      await panel.getByText('Probe node', { exact: true }).first().click()
       await panel.getByText(/Node 0 · x_m/).waitFor()
     }
     if (dynamic) {
@@ -418,7 +438,7 @@ try {
         .getByText(/Maximum · .* m/)
         .first()
         .waitFor()
-      await panel.getByText('Probe node', { exact: true }).click()
+      await panel.getByText('Probe node', { exact: true }).first().click()
       await panel.getByText(/Node 0 · x_m/).waitFor()
     }
     if (acoustic) {
@@ -446,7 +466,7 @@ try {
         .getByText(/Maximum · .* m/)
         .first()
         .waitFor()
-      await panel.getByText('Probe node', { exact: true }).click()
+      await panel.getByText('Probe node', { exact: true }).first().click()
       await panel.getByText(/Node 0 · x_m/).waitFor()
     }
     if (finite) {
@@ -474,7 +494,7 @@ try {
         .getByText(/Maximum · .* a.u./)
         .first()
         .waitFor()
-      await panel.getByText('Probe node', { exact: true }).click()
+      await panel.getByText('Probe node', { exact: true }).first().click()
       await panel.getByText(/Node 0 · x_m/).waitFor()
     }
     if (transient) {
@@ -487,7 +507,7 @@ try {
         .getByText(/Minimum · 300.1000 K/)
         .first()
         .waitFor()
-      await panel.getByText('Probe node', { exact: true }).click()
+      await panel.getByText('Probe node', { exact: true }).first().click()
       await panel.getByText(/Node 0 · x_m/).waitFor()
     }
     await page.screenshot({ path: root + '.png' })

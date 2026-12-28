@@ -191,4 +191,18 @@ args=$(python -m experiments.p3d.test_sphere "$root")
 node web/qualify-acoustics.mjs "$root" $args
 ```
 
-Next connect computed flow to species transport and check solute balance.
+## Computed velocity in species transport
+
+[Rendered channel](transport.png) from an empty project, including slip
+walls, inflow, outlet, concentration boundaries, reaction, meshing, solve,
+extrema and probe. On reopening the 40 mm channel, the maximum absolute
+nodal errors against c = 1 − 25 x (x in m) were 8.50×10⁻¹⁵ mol/m³ for SUPG
+and 7.61×10⁻¹⁵ for Galerkin. Both used computed 1 mm/s Stokes velocity.
+Only stationary one-way flow is admitted with transport.
+
+```sh
+python -m pytest -qs experiments/p3d/test_species.py::test_flow_transport
+node web/qualify-authoring.mjs "$(mktemp -d)/channel" transport
+```
+
+Next check charged species against tests/test_migration.py.

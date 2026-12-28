@@ -169,9 +169,9 @@ def inventory(main, extended, baseline):
                    implementation=["studio/core/physics.py", "studio/engineering/science.py",
                                    "studio/engineering/fields.py", "web/src/Science.tsx"],
                    scientific="experiments/p3d/test_species.py",
-                   interaction="web/qualify-authoring.mjs PROJECT tds" if name in (
-                       "physics.tds", "tds.tp", "tds.conc", "tds.reac", "tds.reac.mat") else None,
-                   limitation="Stationary 3D single species. Constant prescribed velocity. No migration or electrochemical coupling.")
+                   interaction="web/qualify-authoring.mjs PROJECT tds or transport" if name in (
+                       "physics.tds", "tds.tp", "tds.tp.eq", "tds.conc", "tds.reac", "tds.reac.mat") else None,
+                   limitation="Stationary 3D single species. Prescribed or stationary computed velocity. One-way plug flow verified with SUPG and Galerkin. No migration or electrochemical coupling.")
     for key in ("node:study.time", "node:physics.spf", "node:physics.tds", "node:tds.init"):
         row = ledger["rows"][key]
         row.update(scientific=row["scientific"]+" and experiments/p3d/test_transport_time.py",

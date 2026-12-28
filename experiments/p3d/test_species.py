@@ -102,3 +102,51 @@ def test_fluxes(tmp_path):
         a.assign("tds.tp", node=tp, D="1e-6", ux="1e-5", uy="0", uz="0")
         a.assign("tds.outflow", [6])
         profile(0)
+
+
+@pytest.mark.parametrize("scheme,first", [("flow_supg", "spf"), ("flow_galerkin", "tds")])
+def test_flow_transport(tmp_path, scheme, first):
+    """A uniform inlet and slip walls give u=.001. R=u dc/dx balances c=1-25x."""
+    project = tmp_path/"transport"
+    with Service.blank(project) as service:
+        a = Author(service)
+        a.interface(first)
+        a.insert("block", w="40[mm]", d="10[mm]", h="10[mm]")
+        a.prepare()
+        build = a.shape["build"]
+        if first == "tds":
+            with pytest.raises(Error, match="flow-interface-required"):
+                a.edit("assign", kind="tds.tp", build=build, variant=scheme, fields={"D":"1e-5"})
+        a.interface("tds" if first == "spf" else "spf")
+        a.edit("configure-flow", formulation="stokes")
+        a.assign("material", [1], rho="1000", mu="0.01")
+        a.assign("spf.inlet", [1], U0=".001")
+        a.assign("spf.outlet", [6], p0="1[Pa]")
+        a.edit("assign", kind="spf.wall", build=build, numbers=[2,3,4,5], variant="slip")
+        a.assign("tds.conc", [1], c0="1")
+        a.assign("tds.conc", [6], c0="0")
+        a.assign("tds.reac", [1], k="0", R0="-0.025[mol/(m^3*s)]")
+        a.size("5[mm]")
+        a.interface("stationary")
+        assert "computed velocity" in str(a.science()["diagnostics"])
+        a.edit("assign", kind="tds.tp", build=build, variant=scheme, fields={"D":"1e-5[m^2/s]"})
+        view = a.science()
+        assert not view["diagnostics"], view["diagnostics"]
+        mesh = run_job(a, "generate-mesh", component=view["component"])
+        job = run_job(a, "compute", study=view["study"], mesh=mesh["run"])
+    with Service(project) as service:
+        a = Author(service)
+        result = a.call("run", run=job["run"])["result"]
+        for end in ("minimum", "maximum"):
+            assert result["statistics"]["velocity"]["x"][end] == pytest.approx(.001, rel=1e-6)
+        field = result["fields"][0]
+        assert field["unit"] == "mol/m^3"
+        query = dict(run=job["run"], revision=job["revision"], artifact=result["source"]["artifact"],
+                     mesh=field["mesh"], field="concentration", checksum=field["hash"])
+        total = a.call("nodal-statistics", **query)["total"]
+        for start in range(0, total, 1024):
+            data = a.call("native-samples", **query, start=start, count=min(1024, total-start))
+            rows = np.frombuffer(base64.b64decode(data["binary"]), dtype="<f8").reshape(-1, 4)
+            error = np.max(abs(rows[:, 3]-(1-25*rows[:, 0])))
+            print(scheme, error)
+            assert error < 1e-6

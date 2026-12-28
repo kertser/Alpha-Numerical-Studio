@@ -19191,14 +19191,14 @@
    "state": "Partially qualified",
    "ui": "Physics > Transport of Diluted Species",
    "scientific": "experiments/p3d/test_species.py",
-   "interaction": "web/qualify-authoring.mjs PROJECT tds",
+   "interaction": "web/qualify-authoring.mjs PROJECT tds or transport",
    "implementation": [
     "studio/core/physics.py",
     "studio/engineering/science.py",
     "studio/engineering/fields.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Stationary 3D single species. Constant prescribed velocity. No migration or electrochemical coupling."
+   "limitation": "Stationary 3D single species. Prescribed or stationary computed velocity. One-way plug flow verified with SUPG and Galerkin. No migration or electrochemical coupling."
   },
   "node:tds.init": {
    "main": {
@@ -19241,7 +19241,7 @@
     "studio/engineering/fields.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Stationary 3D single species. Constant prescribed velocity. No migration or electrochemical coupling. Also 3D transient species decay and laminar plug-flow controls."
+   "limitation": "Stationary 3D single species. Prescribed or stationary computed velocity. One-way plug flow verified with SUPG and Galerkin. No migration or electrochemical coupling. Also 3D transient species decay and laminar plug-flow controls."
   },
   "node:tds.reac": {
    "main": {
@@ -19289,14 +19289,14 @@
    "state": "Partially qualified",
    "ui": "Physics > Transport of Diluted Species",
    "scientific": "experiments/p3d/test_species.py",
-   "interaction": "web/qualify-authoring.mjs PROJECT tds",
+   "interaction": "web/qualify-authoring.mjs PROJECT tds or transport",
    "implementation": [
     "studio/core/physics.py",
     "studio/engineering/science.py",
     "studio/engineering/fields.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Stationary 3D single species. Constant prescribed velocity. No migration or electrochemical coupling."
+   "limitation": "Stationary 3D single species. Prescribed or stationary computed velocity. One-way plug flow verified with SUPG and Galerkin. No migration or electrochemical coupling."
   },
   "node:tds.nf": {
    "main": {
@@ -19324,7 +19324,7 @@
     "studio/engineering/fields.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Stationary 3D single species. Constant prescribed velocity. No migration or electrochemical coupling."
+   "limitation": "Stationary 3D single species. Prescribed or stationary computed velocity. One-way plug flow verified with SUPG and Galerkin. No migration or electrochemical coupling."
   },
   "node:tds.conc": {
    "main": {
@@ -19360,14 +19360,14 @@
    "state": "Partially qualified",
    "ui": "Physics > Transport of Diluted Species",
    "scientific": "experiments/p3d/test_species.py",
-   "interaction": "web/qualify-authoring.mjs PROJECT tds",
+   "interaction": "web/qualify-authoring.mjs PROJECT tds or transport",
    "implementation": [
     "studio/core/physics.py",
     "studio/engineering/science.py",
     "studio/engineering/fields.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Stationary 3D single species. Constant prescribed velocity. No migration or electrochemical coupling."
+   "limitation": "Stationary 3D single species. Prescribed or stationary computed velocity. One-way plug flow verified with SUPG and Galerkin. No migration or electrochemical coupling."
   },
   "node:tds.flux": {
    "main": {
@@ -19446,7 +19446,7 @@
     "studio/engineering/fields.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Stationary 3D single species. Constant prescribed velocity. No migration or electrochemical coupling."
+   "limitation": "Stationary 3D single species. Prescribed or stationary computed velocity. One-way plug flow verified with SUPG and Galerkin. No migration or electrochemical coupling."
   },
   "node:tds.esc": {
    "main": {
@@ -19534,7 +19534,7 @@
     "studio/engineering/fields.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Stationary 3D single species. Constant prescribed velocity. No migration or electrochemical coupling."
+   "limitation": "Stationary 3D single species. Prescribed or stationary computed velocity. One-way plug flow verified with SUPG and Galerkin. No migration or electrochemical coupling."
   },
   "node:tds.outflow": {
    "main": {
@@ -19562,7 +19562,7 @@
     "studio/engineering/fields.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Stationary 3D single species. Constant prescribed velocity. No migration or electrochemical coupling."
+   "limitation": "Stationary 3D single species. Prescribed or stationary computed velocity. One-way plug flow verified with SUPG and Galerkin. No migration or electrochemical coupling."
   },
   "node:physics.tds": {
    "main": {
@@ -19682,14 +19682,14 @@
    "state": "Partially qualified",
    "ui": "Physics > Transport of Diluted Species",
    "scientific": "experiments/p3d/test_species.py and experiments/p3d/test_transport_time.py",
-   "interaction": "web/qualify-authoring.mjs PROJECT tds or decay",
+   "interaction": "web/qualify-authoring.mjs PROJECT tds or transport or decay",
    "implementation": [
     "studio/core/physics.py",
     "studio/engineering/science.py",
     "studio/engineering/fields.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Stationary 3D single species. Constant prescribed velocity. No migration or electrochemical coupling. Also 3D transient species decay and laminar plug-flow controls."
+   "limitation": "Stationary 3D single species. Prescribed or stationary computed velocity. One-way plug flow verified with SUPG and Galerkin. No migration or electrochemical coupling. Also 3D transient species decay and laminar plug-flow controls."
   },
   "node:pde.cfeq": {
    "main": {
@@ -22162,14 +22162,14 @@
    "state": "Partially qualified",
    "ui": "Physics > Transport of Diluted Species",
    "scientific": "experiments/p3d/test_species.py",
-   "interaction": "web/qualify-authoring.mjs PROJECT tds",
+   "interaction": "web/qualify-authoring.mjs PROJECT tds or transport",
    "implementation": [
     "studio/core/physics.py",
     "studio/engineering/science.py",
     "studio/engineering/fields.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Stationary 3D single species. Constant prescribed velocity. No migration or electrochemical coupling."
+   "limitation": "Stationary 3D single species. Prescribed or stationary computed velocity. One-way plug flow verified with SUPG and Galerkin. No migration or electrochemical coupling."
   },
   "feature:tds.tp.eq": {
    "main": {
@@ -22190,14 +22190,14 @@
    "state": "Partially qualified",
    "ui": "Physics > Transport of Diluted Species",
    "scientific": "experiments/p3d/test_species.py",
-   "interaction": null,
+   "interaction": "web/qualify-authoring.mjs PROJECT tds or transport",
    "implementation": [
     "studio/core/physics.py",
     "studio/engineering/science.py",
     "studio/engineering/fields.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Stationary 3D single species. Constant prescribed velocity. No migration or electrochemical coupling."
+   "limitation": "Stationary 3D single species. Prescribed or stationary computed velocity. One-way plug flow verified with SUPG and Galerkin. No migration or electrochemical coupling."
   },
   "feature:tds.init": {
    "main": {
@@ -22225,7 +22225,7 @@
     "studio/engineering/fields.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Stationary 3D single species. Constant prescribed velocity. No migration or electrochemical coupling."
+   "limitation": "Stationary 3D single species. Prescribed or stationary computed velocity. One-way plug flow verified with SUPG and Galerkin. No migration or electrochemical coupling."
   },
   "feature:tds.reac": {
    "main": {
@@ -22246,14 +22246,14 @@
    "state": "Partially qualified",
    "ui": "Physics > Transport of Diluted Species",
    "scientific": "experiments/p3d/test_species.py",
-   "interaction": "web/qualify-authoring.mjs PROJECT tds",
+   "interaction": "web/qualify-authoring.mjs PROJECT tds or transport",
    "implementation": [
     "studio/core/physics.py",
     "studio/engineering/science.py",
     "studio/engineering/fields.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Stationary 3D single species. Constant prescribed velocity. No migration or electrochemical coupling."
+   "limitation": "Stationary 3D single species. Prescribed or stationary computed velocity. One-way plug flow verified with SUPG and Galerkin. No migration or electrochemical coupling."
   },
   "feature:tds.reac.mat": {
    "main": {
@@ -22274,14 +22274,14 @@
    "state": "Partially qualified",
    "ui": "Physics > Transport of Diluted Species",
    "scientific": "experiments/p3d/test_species.py",
-   "interaction": "web/qualify-authoring.mjs PROJECT tds",
+   "interaction": "web/qualify-authoring.mjs PROJECT tds or transport",
    "implementation": [
     "studio/core/physics.py",
     "studio/engineering/science.py",
     "studio/engineering/fields.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Stationary 3D single species. Constant prescribed velocity. No migration or electrochemical coupling."
+   "limitation": "Stationary 3D single species. Prescribed or stationary computed velocity. One-way plug flow verified with SUPG and Galerkin. No migration or electrochemical coupling."
   },
   "feature:tds.nf": {
    "main": {
@@ -22309,7 +22309,7 @@
     "studio/engineering/fields.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Stationary 3D single species. Constant prescribed velocity. No migration or electrochemical coupling."
+   "limitation": "Stationary 3D single species. Prescribed or stationary computed velocity. One-way plug flow verified with SUPG and Galerkin. No migration or electrochemical coupling."
   },
   "feature:tds.conc": {
    "main": {
@@ -22330,14 +22330,14 @@
    "state": "Partially qualified",
    "ui": "Physics > Transport of Diluted Species",
    "scientific": "experiments/p3d/test_species.py",
-   "interaction": "web/qualify-authoring.mjs PROJECT tds",
+   "interaction": "web/qualify-authoring.mjs PROJECT tds or transport",
    "implementation": [
     "studio/core/physics.py",
     "studio/engineering/science.py",
     "studio/engineering/fields.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Stationary 3D single species. Constant prescribed velocity. No migration or electrochemical coupling."
+   "limitation": "Stationary 3D single species. Prescribed or stationary computed velocity. One-way plug flow verified with SUPG and Galerkin. No migration or electrochemical coupling."
   },
   "feature:tds.flux": {
    "main": {
@@ -22365,7 +22365,7 @@
     "studio/engineering/fields.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Stationary 3D single species. Constant prescribed velocity. No migration or electrochemical coupling."
+   "limitation": "Stationary 3D single species. Prescribed or stationary computed velocity. One-way plug flow verified with SUPG and Galerkin. No migration or electrochemical coupling."
   },
   "feature:tds.esc": {
    "main": {
@@ -22414,7 +22414,7 @@
     "studio/engineering/fields.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Stationary 3D single species. Constant prescribed velocity. No migration or electrochemical coupling."
+   "limitation": "Stationary 3D single species. Prescribed or stationary computed velocity. One-way plug flow verified with SUPG and Galerkin. No migration or electrochemical coupling."
   },
   "feature:tds.outflow": {
    "main": {
@@ -22442,7 +22442,7 @@
     "studio/engineering/fields.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Stationary 3D single species. Constant prescribed velocity. No migration or electrochemical coupling."
+   "limitation": "Stationary 3D single species. Prescribed or stationary computed velocity. One-way plug flow verified with SUPG and Galerkin. No migration or electrochemical coupling."
   },
   "feature:pde.cfeq": {
    "main": {

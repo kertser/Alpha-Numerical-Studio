@@ -337,6 +337,8 @@ export type Variant =
       | "boussinesq"
       | "supg"
       | "galerkin"
+      | "flow_supg"
+      | "flow_galerkin"
       | "mt"
       | "normal"
       | "field"

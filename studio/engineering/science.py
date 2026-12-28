@@ -47,7 +47,8 @@ VARIANTS = {
               "lim": KINETIC + ("ilim",), "tafel_a": PROPS["cd.es"] + ("i0", "Aa"),
               "tafel_c": PROPS["cd.es"] + ("i0", "Ac")},
     "mp.nitf": {"forced": (), "boussinesq": ("Tref",)},
-    "tds.tp": {key: PROPS["tds.tp"] for key in ("supg", "galerkin")},
+    "tds.tp": {"supg": PROPS["tds.tp"], "galerkin": PROPS["tds.tp"],
+               "flow_supg": ("D",), "flow_galerkin": ("D",)},
     "tds.flux": {"general": ("N0",), "mt": ("kc", "cb")},
     "spf.inlet": {"normal": ("U0",), "field": ("ux", "uy", "uz"), "pressure": ("p0",),
                   "mass_rate": ("mass_rate",), "volume_rate": ("volume_rate",)},
@@ -68,7 +69,8 @@ def variant_of(node):
     if node.kind == "mp.nitf":
         return "boussinesq" if node.get("buoy") else "forced"
     if node.kind == "tds.tp":
-        return "supg" if node.parent.get("stab", False) else "galerkin"
+        scheme = "supg" if node.parent.get("stab", False) else "galerkin"
+        return ("flow_" if node.get("usrc") == "spf" else "") + scheme
     if node.kind == "spf.inlet" and node.get("type", "velocity") == "velocity":
         return node.get("spec", "normal")
     if node.kind == "spf.outlet":
@@ -201,7 +203,8 @@ def descriptor(kind, variant=None):
         elif kind == "mp.nitf":
             labels = dict(forced="Computed convection", boussinesq="Boussinesq buoyancy · gravity −Z")
         elif kind == "tds.tp":
-            labels = {"supg": "Streamline diffusion · SUPG", "galerkin": "Galerkin · ModelPDE"}
+            labels = {"supg": "Streamline diffusion · SUPG", "galerkin": "Galerkin · ModelPDE",
+                      "flow_supg": "Computed velocity · SUPG", "flow_galerkin": "Computed velocity · Galerkin"}
         elif kind == "solid.disp":
             labels = {key: "Prescribe "+", ".join(key) for key in options}
         elif kind == "spf.outlet":
@@ -413,11 +416,15 @@ def coupling_for(interfaces):
     return next((k for k in COUPLINGS if set(physics.COUPLINGS[k]["requires"]) == set(interfaces)), None)
 
 
+def compatible(interfaces):
+    return set(interfaces) == {"spf", "tds"} or bool(coupling_for(interfaces))
+
+
 def material_keys(model):
     route = formulations.route(model)
     interfaces = [n.kind[8:] for n in builder.physics_nodes(model)]
     if route:
-        return formulations.ROUTES[route].material
+        return formulations.ROUTES["spf" if "spf" in interfaces else route].material
     if "spf" in interfaces:
         mp = model.component.child("multiphysics")
         buoy = mp and mp.child("mp.nitf") and mp.child("mp.nitf").get("buoy")
@@ -444,7 +451,7 @@ def add_interface(model, kind):
     require(kind != "acpr" or not model.studies(), "frequency-study-required")
     require(not model.component.child("physics."+kind), "duplicate-interface")
     if active:
-        require(coupling_for(active + [kind]), "unsupported-combination")
+        require(compatible(active + [kind]), "unsupported-combination")
         require(not model.studies() or model.studies()[0].child("study.stationary"), "stationary-required")
         require("solid" not in active or not model.component.child("physics.solid").get("nlgeom"),
                 "small-strain-required")
@@ -566,7 +573,10 @@ def assign(state, model, scope, change, node):
                                   control="current" if choice.startswith("current_") else "potential")
             elif kind == "tds.tp":
                 if change.variant or not node.meta.get("configured"):
-                    ph.props["stab"] = choice == "supg"
+                    computed = choice.startswith("flow_")
+                    require(not computed or comp.child("physics.spf"), "flow-interface-required")
+                    node.props["usrc"] = "spf" if computed else "user"
+                    ph.props["stab"] = choice.endswith("supg")
             elif kind == "spf.inlet":
                 if choice in ("normal", "field"):
                     node.props.update(type="velocity", spec=choice)
@@ -953,6 +963,8 @@ def issues(state, model):
         ph = comp.child("physics.tds")
         if not ph.child("tds.tp").meta.get("configured"):
             problems.append("Set the diffusion coefficient and velocity in Transport Properties.")
+        if flow and ph.child("tds.tp").get("usrc") != "spf":
+            problems.append("Choose computed velocity in Transport Properties to couple Laminar Flow.")
         if not transient and "tds.conc" not in kinds:
             problems.append("Set a concentration on an exterior face.")
         facts = evaluate(model)
@@ -970,7 +982,7 @@ def issues(state, model):
                 problems.append("Use one capacitance terminal against ground without other excitation")
             elif evaluate(model)[terminals[0].tag]["V0"]["si"] != 1:
                 problems.append("Set the capacitance terminal to 1 V")
-    elif flow:
+    if flow:
         from studio.core.sif import flow_axis
         conditions = [n for n in comp.child("physics.spf").children if n.meta.get("assignment")]
         if any(n.kind == "spf.symmetry" or n.kind == "spf.wall" and variant_of(n) == "slip" for n in conditions):
@@ -1124,12 +1136,12 @@ def inspect(state, model, db):
     if interfaces:
         available = tuple(interfaces)
         if not (finite or harmonic or timed or modal):
-            available += tuple(k for k in INTERFACES if k not in interfaces and coupling_for(interfaces + [k]))
+            available += tuple(k for k in INTERFACES if k not in interfaces and compatible(interfaces + [k]))
     presets = FLUIDS if "spf" in interfaces or "acpr" in interfaces else LIBRARY
     view.update(catalogue=list(catalogue(presets)), physics=list(physics_catalogue(available, active=interfaces)), formulations=formulations.registry(), route=route,
                 particle=model.studies()[0].meta.get("particle") if model.studies() else None)
     create = [dict(kind=k, title=node_type("physics."+k).title) for k in available if k not in interfaces]
-    if len(interfaces) == 2 and not comp.child("multiphysics"):
+    if coupling_for(interfaces) and not comp.child("multiphysics"):
         key = coupling_for(interfaces)
         create.append(dict(kind=key, title="Joule heating" if key == "mp.jh" else node_type(key).title))
     if comp and not model.studies():
@@ -1179,8 +1191,11 @@ def inspect(state, model, db):
     specs = [descriptor(k) for k in PROPS
              if k == coupling or k.split(".")[0] in (*interfaces, "mesh", "local", "material")]
     if "spf" not in interfaces:
-        material = next(s for s in specs if s["kind"] == "material")
-        material["fields"] = [p for p in material["fields"] if p["key"] != "mu"]
+        for item in specs:
+            if item["kind"] == "tds.tp":
+                item["variants"] = [v for v in item["variants"] if not v["key"].startswith("flow_")]
+            if item["kind"] == "material":
+                item["fields"] = [p for p in item["fields"] if p["key"] != "mu"]
     if "acpr" not in interfaces:
         material = next(s for s in specs if s["kind"] == "material")
         material["fields"] = [p for p in material["fields"] if p["key"] != "c"]

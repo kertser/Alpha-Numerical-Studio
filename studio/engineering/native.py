@@ -163,12 +163,14 @@ def measure(folder, model, mesh, intent, work, cancel=lambda: False):
         count = (len(harmonic.meta["hz"]) if harmonic else modal.get("neig") if modal
                  else timed.meta["outputs"] if timed else 1)
         require(meta["returncode"] == 0 and meta["status"] == "converged" and meta["convergence"]
-                and meta["physics"] == ([route] if route else ["ht"]) and meta["params"] == params
+                and meta["physics"] == physics and meta["params"] == params
                 and sol.kind == (step.kind if step else "study.stationary") and meta["comp"] == model.component.tag
                 and meta["step_index"] == 0 and len(sol.frames) == count
                 and np.array_equal(sol.topo.nodes, mesh.nodes), "evidence-mismatch")
         terminal = route == "es" and model.component.child("physics.es").child("es.terminal")
         names = ["temperature"] if not route else ("terminal_potential",) if terminal else formulations.ROUTES[route].fields
+        if route == "tds" and "spf" in physics:
+            names = (*names, *formulations.ROUTES["spf"].fields)
         if modal:
             from studio.core.results import mode_shape_problems
             buckling = modal.get("analysis") == "buckling"

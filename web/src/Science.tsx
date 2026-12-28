@@ -894,8 +894,8 @@ export function Science({
                 )}
                 {spec?.kind === 'tds.tp' && (
                   <p>
-                    All domains · one dissolved species. Set the diffusion coefficient and prescribed
-                    velocity here. First-order reactions require Galerkin.
+                    All domains · one dissolved species. Set diffusivity and velocity. Add Laminar Flow to
+                    use computed velocity. First-order reactions require Galerkin.
                   </p>
                 )}
                 {spec?.kind.endsWith('.init') && (
