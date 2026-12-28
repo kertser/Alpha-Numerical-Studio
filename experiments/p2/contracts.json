@@ -93,6 +93,10 @@
             "ec.init",
             "mesh.size",
             "local.size",
+            "pde.cfeq",
+            "pde.init",
+            "pde.dir",
+            "pde.flux",
             "tds.tp",
             "tds.init",
             "tds.conc",
@@ -2050,7 +2054,8 @@
             "spf",
             "solid",
             "es",
-            "tds"
+            "tds",
+            "pde"
           ],
           "title": "Interface",
           "type": "string"
@@ -3185,7 +3190,8 @@
             "spf",
             "solid",
             "es",
-            "tds"
+            "tds",
+            "pde"
           ],
           "title": "Kind",
           "type": "string"

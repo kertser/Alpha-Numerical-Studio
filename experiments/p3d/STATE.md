@@ -9,7 +9,7 @@ buckling, harmonic response, species and flow. All are bounded workflows.
 
 [Ledger](ledger.json) contains source pins, limitations and remaining IDs.
 List them with `python -c 'import json; print(*[(k,v["state"]) for k,v in json.load(open("experiments/p3d/ledger.json"))["rows"].items()])'`.
-60 partial and 722 pending entries include discovery leads. Function-level
+72 partial and 710 pending entries include discovery leads. Function-level
 coverage remains incomplete. Physical Windows and GPU acceptance, packaging
 and full remote regression remain open.
 
@@ -82,4 +82,22 @@ and API solves converged with inlet pressure 0.607734 Pa vs 0.607734 Pa
 analytical. Reproduce with test_convection.py and the browser command above
 using `buoyancy` in place of `convection`. [Browser evidence](buoyancy.png).
 
-Next implement the scalar Coefficient Form PDE with ModelPDE.
+## Coefficient Form PDE
+
+Single 3D domain with dimensionless u and constant SI coefficients.
+The native array u is identified by pde.u to avoid interpreting it as
+x displacement. [Stationary browser solve](pde.png) uses Dirichlet and
+Robin data. The analytical maximum 1 was reproduced within 1.2×10⁻¹⁴.
+The unit-square Poisson control extruded with zero-flux caps gave 0.07362320
+against 0.07367135, within the original 3%. Transient decay gave 0.60656628
+at 0.5 s vs 0.60653066. The generic steady-state convergence observer reports
+unknown on this time history. No nonlinear, eigen or frequency-domain claim.
+Nine buoyancy, expansion, handoff, inventory and named selection tests passed.
+Web suite passed (48). Reproduce with
+
+```sh
+python -m pytest -q experiments/p3d/test_pde.py tests/test_pde_instances.py
+node web/qualify-authoring.mjs "$(mktemp -d)/pde" pde
+```
+
+Next implement node:physics.cd with signed electrolyte potentials and electrode kinetics.

@@ -233,7 +233,8 @@ export type Kind1 =
   | "spf"
   | "solid"
   | "es"
-  | "tds";
+  | "tds"
+  | "pde";
 export type Op28 = "interface";
 export type Algorithm = ("1" | "4" | "10") | null;
 export type Build3 = string;
@@ -254,6 +255,10 @@ export type Kind2 =
   | "ec.init"
   | "mesh.size"
   | "local.size"
+  | "pde.cfeq"
+  | "pde.init"
+  | "pde.dir"
+  | "pde.flux"
   | "tds.tp"
   | "tds.init"
   | "tds.conc"
@@ -347,7 +352,7 @@ export type Build4 = string;
 export type Op32 = "wizard";
 export type Physics = "heat" | "joule";
 export type Stationary = boolean;
-export type Interface1 = "ht" | "ec" | "spf" | "solid" | "es" | "tds";
+export type Interface1 = "ht" | "ec" | "spf" | "solid" | "es" | "tds" | "pde";
 export type Iterations = number;
 export type Limit = number;
 export type Linear = "auto" | "direct" | "iterative";

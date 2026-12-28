@@ -202,6 +202,14 @@ def inventory(main, extended, baseline):
         interaction="web/qualify-authoring.mjs PROJECT convection or buoyancy",
         scientific="experiments/p3d/test_convection.py",
         limitation="Stationary 3D plug flow, one fluid domain. Optional Boussinesq with −Z gravity. No conjugate heat transfer.")
+    for key, row in ledger["rows"].items():
+        if key == "node:physics.pde" or key.startswith(("node:pde.", "feature:pde.")):
+            row.update(state="Partially qualified", ui="Physics > Coefficient Form PDE",
+                       implementation=["studio/core/physics.py", "studio/engineering/science.py",
+                                       "studio/engineering/fields.py", "web/src/Science.tsx"],
+                       scientific="experiments/p3d/test_pde.py",
+                       interaction=None if key.endswith((".init", ".src")) else "web/qualify-authoring.mjs PROJECT pde",
+                       limitation="Single dimensionless scalar, constant coefficients, one 3D domain. Stationary Robin and transient reaction controls. No nonlinear expressions.")
     return ledger
 
 

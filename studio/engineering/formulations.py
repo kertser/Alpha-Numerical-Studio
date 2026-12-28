@@ -20,6 +20,9 @@ class Route:
 
 
 ROUTES = {
+    "pde": Route("Scalar coefficient form", (), ("pde.dir", "pde.flux"), ("u",),
+                 "experiments/p3d/test_pde.py",
+                 "Dimensionless u, SI diffusion, absorption, source and convection. One 3D domain."),
     "tds": Route("Advection–diffusion · SUPG or Galerkin", (), ("tds.conc", "tds.flux", "tds.sym", "tds.outflow"),
                  ("concentration",), "experiments/p3d/test_species.py",
                  "One species and domain, prescribed velocity. First-order reactions require Galerkin."),

@@ -19645,10 +19645,17 @@
      ]
     ]
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "Physics > Coefficient Form PDE",
+   "scientific": "experiments/p3d/test_pde.py",
+   "interaction": "web/qualify-authoring.mjs PROJECT pde",
+   "implementation": [
+    "studio/core/physics.py",
+    "studio/engineering/science.py",
+    "studio/engineering/fields.py",
+    "web/src/Science.tsx"
+   ],
+   "limitation": "Single dimensionless scalar, constant coefficients, one 3D domain. Stationary Robin and transient reaction controls. No nonlinear expressions."
   },
   "node:pde.init": {
    "main": {
@@ -19681,10 +19688,17 @@
      ]
     ]
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "Physics > Coefficient Form PDE",
+   "scientific": "experiments/p3d/test_pde.py",
+   "interaction": null,
+   "implementation": [
+    "studio/core/physics.py",
+    "studio/engineering/science.py",
+    "studio/engineering/fields.py",
+    "web/src/Science.tsx"
+   ],
+   "limitation": "Single dimensionless scalar, constant coefficients, one 3D domain. Stationary Robin and transient reaction controls. No nonlinear expressions."
   },
   "node:pde.zf": {
    "main": {
@@ -19702,10 +19716,17 @@
     "selection": "boundary",
     "properties": []
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "Physics > Coefficient Form PDE",
+   "scientific": "experiments/p3d/test_pde.py",
+   "interaction": "web/qualify-authoring.mjs PROJECT pde",
+   "implementation": [
+    "studio/core/physics.py",
+    "studio/engineering/science.py",
+    "studio/engineering/fields.py",
+    "web/src/Science.tsx"
+   ],
+   "limitation": "Single dimensionless scalar, constant coefficients, one 3D domain. Stationary Robin and transient reaction controls. No nonlinear expressions."
   },
   "node:pde.dir": {
    "main": {
@@ -19738,10 +19759,17 @@
      ]
     ]
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "Physics > Coefficient Form PDE",
+   "scientific": "experiments/p3d/test_pde.py",
+   "interaction": "web/qualify-authoring.mjs PROJECT pde",
+   "implementation": [
+    "studio/core/physics.py",
+    "studio/engineering/science.py",
+    "studio/engineering/fields.py",
+    "web/src/Science.tsx"
+   ],
+   "limitation": "Single dimensionless scalar, constant coefficients, one 3D domain. Stationary Robin and transient reaction controls. No nonlinear expressions."
   },
   "node:pde.flux": {
    "main": {
@@ -19786,10 +19814,17 @@
      ]
     ]
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "Physics > Coefficient Form PDE",
+   "scientific": "experiments/p3d/test_pde.py",
+   "interaction": "web/qualify-authoring.mjs PROJECT pde",
+   "implementation": [
+    "studio/core/physics.py",
+    "studio/engineering/science.py",
+    "studio/engineering/fields.py",
+    "web/src/Science.tsx"
+   ],
+   "limitation": "Single dimensionless scalar, constant coefficients, one 3D domain. Stationary Robin and transient reaction controls. No nonlinear expressions."
   },
   "node:physics.pde": {
    "main": {
@@ -19894,10 +19929,17 @@
      ]
     }
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "Physics > Coefficient Form PDE",
+   "scientific": "experiments/p3d/test_pde.py",
+   "interaction": "web/qualify-authoring.mjs PROJECT pde",
+   "implementation": [
+    "studio/core/physics.py",
+    "studio/engineering/science.py",
+    "studio/engineering/fields.py",
+    "web/src/Science.tsx"
+   ],
+   "limitation": "Single dimensionless scalar, constant coefficients, one 3D domain. Stationary Robin and transient reaction controls. No nonlinear expressions."
   },
   "node:multiphysics": {
    "main": {
@@ -22134,10 +22176,17 @@
     "section": "material",
     "source": "studio/core/physics.py:1941"
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "Physics > Coefficient Form PDE",
+   "scientific": "experiments/p3d/test_pde.py",
+   "interaction": "web/qualify-authoring.mjs PROJECT pde",
+   "implementation": [
+    "studio/core/physics.py",
+    "studio/engineering/science.py",
+    "studio/engineering/fields.py",
+    "web/src/Science.tsx"
+   ],
+   "limitation": "Single dimensionless scalar, constant coefficients, one 3D domain. Stationary Robin and transient reaction controls. No nonlinear expressions."
   },
   "feature:pde.cfeq.src": {
    "main": {
@@ -22155,10 +22204,17 @@
     "section": "bodyforce",
     "source": "studio/core/physics.py:1960"
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "Physics > Coefficient Form PDE",
+   "scientific": "experiments/p3d/test_pde.py",
+   "interaction": null,
+   "implementation": [
+    "studio/core/physics.py",
+    "studio/engineering/science.py",
+    "studio/engineering/fields.py",
+    "web/src/Science.tsx"
+   ],
+   "limitation": "Single dimensionless scalar, constant coefficients, one 3D domain. Stationary Robin and transient reaction controls. No nonlinear expressions."
   },
   "feature:pde.init": {
    "main": {
@@ -22176,10 +22232,17 @@
     "section": "ic",
     "source": "studio/core/physics.py:1962"
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "Physics > Coefficient Form PDE",
+   "scientific": "experiments/p3d/test_pde.py",
+   "interaction": null,
+   "implementation": [
+    "studio/core/physics.py",
+    "studio/engineering/science.py",
+    "studio/engineering/fields.py",
+    "web/src/Science.tsx"
+   ],
+   "limitation": "Single dimensionless scalar, constant coefficients, one 3D domain. Stationary Robin and transient reaction controls. No nonlinear expressions."
   },
   "feature:pde.zf": {
    "main": {
@@ -22197,10 +22260,17 @@
     "section": "bc",
     "source": "studio/core/physics.py:1964"
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "Physics > Coefficient Form PDE",
+   "scientific": "experiments/p3d/test_pde.py",
+   "interaction": "web/qualify-authoring.mjs PROJECT pde",
+   "implementation": [
+    "studio/core/physics.py",
+    "studio/engineering/science.py",
+    "studio/engineering/fields.py",
+    "web/src/Science.tsx"
+   ],
+   "limitation": "Single dimensionless scalar, constant coefficients, one 3D domain. Stationary Robin and transient reaction controls. No nonlinear expressions."
   },
   "feature:pde.dir": {
    "main": {
@@ -22218,10 +22288,17 @@
     "section": "bc",
     "source": "studio/core/physics.py:1967"
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "Physics > Coefficient Form PDE",
+   "scientific": "experiments/p3d/test_pde.py",
+   "interaction": "web/qualify-authoring.mjs PROJECT pde",
+   "implementation": [
+    "studio/core/physics.py",
+    "studio/engineering/science.py",
+    "studio/engineering/fields.py",
+    "web/src/Science.tsx"
+   ],
+   "limitation": "Single dimensionless scalar, constant coefficients, one 3D domain. Stationary Robin and transient reaction controls. No nonlinear expressions."
   },
   "feature:pde.flux": {
    "main": {
@@ -22239,10 +22316,17 @@
     "section": "bc",
     "source": "studio/core/physics.py:1971"
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "Physics > Coefficient Form PDE",
+   "scientific": "experiments/p3d/test_pde.py",
+   "interaction": "web/qualify-authoring.mjs PROJECT pde",
+   "implementation": [
+    "studio/core/physics.py",
+    "studio/engineering/science.py",
+    "studio/engineering/fields.py",
+    "web/src/Science.tsx"
+   ],
+   "limitation": "Single dimensionless scalar, constant coefficients, one 3D domain. Stationary Robin and transient reaction controls. No nonlinear expressions."
   },
   "file:app/core/__init__.py": {
    "main": {

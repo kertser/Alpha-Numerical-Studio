@@ -22,7 +22,11 @@ PROPS = {"mp.nitf": (), "mp.te": ("Tref",), "spf.inlet": ("U0",), "spf.outlet": 
          "ec.pot": ("V0",), "ec.ground": (), "ht.init": ("T0",), "ec.init": ("V0",),
          "mesh.size": ("hmax", "hmin", "hcurve", "hgrad"), "local.size": ("hmax",)}
 DOMAIN = ("tds.reac", "solid.damp", "spf.gravity", "spf.vf", "es.scharge", "solid.bodyload", "solid.gravity", "solid.rotframe", "ht.source")
-PROPS.update({"tds.tp": ("D", "ux", "uy", "uz"), "tds.init": ("c0",), "tds.conc": ("c0",),
+PDE_UNITS = {"c": "m^2/s", "a": "1/s", "f": "1/s", "da": "1", "bx": "m/s", "by": "m/s",
+             "bz": "m/s", "g": "m/s", "q": "m/s", "r": "1", "u0": "1"}
+PROPS.update({"pde.cfeq": ("c", "a", "f", "da", "bx", "by", "bz"), "pde.init": ("u0",),
+              "pde.dir": ("r",), "pde.flux": ("g", "q"),
+              "tds.tp": ("D", "ux", "uy", "uz"), "tds.init": ("c0",), "tds.conc": ("c0",),
               "tds.sym": (), "tds.outflow": (), "tds.reac": ("k", "R0"), "tds.flux": ("N0",),
               "spf.init": ("ux", "uy", "uz", "p0"), "spf.wall": (), "spf.symmetry": (), "spf.open": (),
               "spf.gravity": ("gx", "gy", "gz"), "spf.vf": ("Fx", "Fy", "Fz"),
@@ -64,8 +68,8 @@ def variant_of(node):
         return node.get("type")
 
 
-INITIAL = ("tds.init", "spf.init", "ht.init", "ec.init", "es.init")
-BOUNDARY = ("tds.conc", "tds.flux", "tds.sym", "tds.outflow", "spf.wall", "spf.open", "spf.symmetry", "es.ground", "es.pot", "es.terminal", "es.scd", "ec.ncd", "solid.roller", "solid.symmetry", "solid.spring", "solid.disp", "ht.radiation", "ht.symmetry",
+INITIAL = ("pde.init", "tds.init", "spf.init", "ht.init", "ec.init", "es.init")
+BOUNDARY = ("pde.dir", "pde.flux", "tds.conc", "tds.flux", "tds.sym", "tds.outflow", "spf.wall", "spf.open", "spf.symmetry", "es.ground", "es.pot", "es.terminal", "es.scd", "ec.ncd", "solid.roller", "solid.symmetry", "solid.spring", "solid.disp", "ht.radiation", "ht.symmetry",
             "spf.inlet", "spf.outlet", "solid.fixed", "solid.bload", "ht.temperature", "ht.heatflux", "ec.pot", "ec.ground")
 # Reviewed constant solid snapshots. A material with three numeric properties can
 # also be a fluid or have zero conductivity. Do not infer eligibility from syntax.
@@ -145,6 +149,8 @@ def descriptor(kind, variant=None):
         else:
             prop = nt.prop(k)
             label, unit, default = prop.label, prop.unit, prop.default
+            if kind.startswith("pde."):
+                unit = PDE_UNITS[k]
             if default == "-g_const":
                 default = "-9.80665[m/s^2]"
             if unit == "LEN":
@@ -162,6 +168,8 @@ def descriptor(kind, variant=None):
         interface = physics.PHYSICS[kind.split(".")[0]].name
         group = interface + (" · boundary conditions" if kind in BOUNDARY else
                              " · domain sources" if kind in DOMAIN else " · initial values")
+    if kind == "pde.cfeq":
+        group = "Coefficient Form PDE · domain equations"
     if kind == "tds.tp":
         group = "Transport of Diluted Species · domain equations"
     if kind == "solid.damp":
@@ -351,7 +359,7 @@ def sync_times(model):
     step = model.studies()[0].child("study.time")
     interfaces = [p.kind for p in builder.physics_nodes(model)]
     dynamic = interfaces == ["physics.solid"]
-    require(dynamic or interfaces in (["physics.ht"], ["physics.tds"], ["physics.spf"]), "unsupported-combination")
+    require(dynamic or interfaces in (["physics.ht"], ["physics.tds"], ["physics.pde"], ["physics.spf"]), "unsupported-combination")
     if dynamic:
         require(not model.component.child("physics.solid").get("nlgeom"), "stationary-required")
     interval = step.meta.get("interval", "1e-5[s]" if dynamic else "0.1[s]")
@@ -513,7 +521,7 @@ def assign(state, model, scope, change, node):
     else:
         ph = comp.child("physics."+kind.split(".")[0])
         require(ph, "missing-interface")
-        if kind in INITIAL or kind == "tds.tp":
+        if kind in INITIAL or kind in ("tds.tp", "pde.cfeq"):
             node = ph.child(kind)
         else:
             node = node or builder.add_feature(model, ph, kind)
@@ -687,7 +695,12 @@ def evaluate(model):
             # The native mesh size evaluator has global parameter scope only.
             context = modeling.parameters(model) if kind.endswith("size") else env
             val, _ = definitions.scalar(expr, context, p["unit"], k)
-            if kind == "solid.damp" or kind.startswith("tds.") and k in ("c0", "cb", "k"):
+            if kind.startswith("pde."):
+                if k == "c":
+                    require(val > 0, "range", field=k)
+                if k in ("a", "da", "q"):
+                    require(val >= 0, "range", field=k)
+            elif kind == "solid.damp" or kind.startswith("tds.") and k in ("c0", "cb", "k"):
                 require(val >= 0, "range", field=k)
             elif k == "nu":
                 require(-1 < val < .5, "range", field=k)
@@ -712,6 +725,9 @@ def bind_constants(model, facts):
     # The legacy solver dispatch distinguishes a literal zero reaction
     # coefficient from a first-order term before resolving units.
     for n in model.component.walk():
+        if n.kind.startswith("pde.") and n.meta.get("configured"):
+            for key in expressions(n):
+                n.props[key] = format(facts[n.tag][key]["si"], ".17g")
         if n.kind == "tds.reac" and n.meta.get("assignment"):
             n.props["k"] = format(facts[n.tag]["k"]["si"], ".17g")
     if not names and not drive:
@@ -841,6 +857,14 @@ def issues(state, model):
                     problems.append("Apply a nonzero boundary load for prestress or buckling.")
         elif not expansion and not kinds.intersection(("solid.bload", "solid.disp", *DOMAIN)):
             problems.append("Set a structural load or prescribed displacement")
+    elif route == "pde":
+        eq = comp.child("physics.pde").child("pde.cfeq")
+        if not eq.meta.get("configured"):
+            problems.append("Set coefficients in Coefficient Form PDE.")
+        elif transient and evaluate(model)[eq.tag]["da"]["si"] <= 0:
+            problems.append("Set a positive time derivative coefficient for a transient study.")
+        if not transient and "pde.dir" not in kinds:
+            problems.append("Set a Dirichlet value on at least one face.")
     elif route == "tds":
         ph = comp.child("physics.tds")
         if not ph.child("tds.tp").meta.get("configured"):
@@ -901,6 +925,7 @@ def issues(state, model):
 # The roadmap augments native discovery. Non-admitted rows never supply an action.
 # Default conditions are owned by their interface. Only explicit assignments override them.
 NATURAL = {
+    "pde.zf": "Zero normal diffusive flux outside explicit boundary conditions.",
     "tds.nf": "Zero normal diffusive flux on exterior faces without an explicit condition.",
     "solid.free": "Zero applied traction outside fixed and loaded faces.",
     "spf.wall": "Stationary no-slip wall outside inlet and outlet faces.",
@@ -945,7 +970,7 @@ def physics_catalogue(available=INTERFACES, *, active=()):
         yield dict(kind=kind, category=categories.get(entry.category, entry.category), title=entry.name,
                    dimensions=["3D"] if kind in INTERFACES else entry.dims,
                    studies=["stationary"] if kind in available and len(set(active) | {kind}) > 1 else
-                   ["stationary", "time"] if kind in ("ht", "tds", "spf") else ["stationary", "eigen", "freq", "time"] if kind == "solid" else ["stationary"] if kind in INTERFACES else entry.studies,
+                   ["stationary", "time"] if kind in ("ht", "tds", "pde", "spf") else ["stationary", "eigen", "freq", "time"] if kind == "solid" else ["stationary"] if kind in INTERFACES else entry.studies,
                    backend="Elmer" if kind in INTERFACES else None,
                    formulation=route.formulation if route else None,
                    description=route.restriction if route else entry.description, admitted=kind in available,
@@ -1011,7 +1036,7 @@ def inspect(state, model, db):
         if interfaces == ["solid"] and not finite:
             create.append(dict(kind="freq", title="Frequency Domain"))
             create.append(dict(kind="eigen", title="Eigenfrequency"))
-        if interfaces in (["ht"], ["tds"], ["spf"]) or interfaces == ["solid"] and not finite:
+        if interfaces in (["ht"], ["tds"], ["pde"], ["spf"]) or interfaces == ["solid"] and not finite:
             create.append(dict(kind="time", title="Time Dependent"))
     if not comp:
         for option in create:
@@ -1056,7 +1081,7 @@ def inspect(state, model, db):
     exterior = [e["number"] for e in scope["entities"]["boundary"] if len(e["up"]) == 1]
     rows = []
     for n in model.root.walk():
-        if n.kind not in (*definitions.KINDS, *PROPS, *COUPLINGS, "physics.ht", "physics.ec", "physics.spf", "physics.solid", "physics.es", "physics.tds",
+        if n.kind not in (*definitions.KINDS, *PROPS, *COUPLINGS, "physics.ht", "physics.ec", "physics.spf", "physics.solid", "physics.es", "physics.tds", "physics.pde",
                           *DEFAULTS, "study.stationary", "study.time", "study.eigen", "study.freq"):
             continue
         assignment = n.meta.get("assignment")

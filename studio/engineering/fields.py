@@ -16,7 +16,7 @@ from .contracts import Error, NativeField, digest, require
 XYZ = ["x", "y", "z"]
 # Elmer publishes the unit terminal solution under a distinct VTU array name.
 ARRAY_NAMES = {"terminal_potential": "potential ConstraintMode1"}
-POINT = {"concentration": ("c", "mol/m^3", []),
+POINT = {"u": ("pde.u", "1", []), "concentration": ("c", "mol/m^3", []),
          "displacement_phasor": ("solid.dispAmp", "m", ["Re x", "Re y", "Re z", "Im x", "Im y", "Im z"]),
          "mode_shape": ("solid.u_vec", "a.u.", XYZ), "terminal_potential": ("V", "V", []), "temperature": ("T", "K", []), "potential": ("V", "V", []),
          "velocity": ("spf.u_vec", "m/s", XYZ), "pressure": ("p", "Pa", []),
@@ -49,7 +49,15 @@ def field_record(sol, name, component, frame=0, *, with_array=False):
                            np.round(sol.topo.nodes / span * 1e9)), "field-mismatch")
     alias, unit, components = POINT[name]
     modal = name == "mode_shape"
-    require(modal == (sol.kind == "study.eigen") and sol.describe(alias)[1] == ("m" if modal else unit),
+    # Bare u in the legacy expression catalogue means x displacement.
+    # The standalone scalar solver publishes its own native u instead.
+    if name == "u":
+        from studio.core.physics import PHYSICS
+        require(sol.meta["physics"] == ["pde"], "field-mismatch")
+        observed = PHYSICS["pde"].depvars["u"][2]
+    else:
+        observed = sol.describe(alias)[1]
+    require(modal == (sol.kind == "study.eigen") and observed == ("m" if modal else unit),
             "field-mismatch")
     layout = "native"
     if name == "displacement_phasor":

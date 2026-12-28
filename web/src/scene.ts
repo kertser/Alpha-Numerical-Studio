@@ -21,6 +21,7 @@ export const metricNames = {
 type NativeQuantity = Omit<Source['quantity'], 'field' | 'unit'> &
   (
     | { field: 'potential' | 'terminal_potential'; unit: 'V' }
+    | { field: 'u'; unit: '1' }
     | { field: 'concentration'; unit: 'mol/m^3' }
     | { field: 'pressure'; unit: 'Pa' }
     | { field: 'displacement_norm'; unit: 'm' }
@@ -28,7 +29,7 @@ type NativeQuantity = Omit<Source['quantity'], 'field' | 'unit'> &
 export type Evaluation = { field: string; checksum: string; name: string; derived: boolean }
 type NodalQuantity = Omit<Source['quantity'], 'field' | 'unit'> & {
   field: 'nodal'
-  unit: 'm' | 'Pa' | 'm/s' | 'K' | 'V' | 'mol/m^3'
+  unit: 'm' | 'Pa' | 'm/s' | 'K' | 'V' | 'mol/m^3' | '1'
 }
 type HarmonicQuantity = Omit<Source['quantity'], 'study' | 'frame' | 'field' | 'unit'> & {
   study: 'freq'
@@ -51,6 +52,7 @@ type TimedQuantity = Omit<Source['quantity'], 'study' | 'frame' | 'field' | 'uni
   frame: number
   time_s: number
 } & (
+    | { field: 'u' | 'nodal'; unit: '1' }
     | { field: 'concentration' | 'nodal'; unit: 'mol/m^3' }
     | { field: 'pressure' | 'nodal'; unit: 'Pa' }
     | { field: 'nodal'; unit: 'm/s' }
@@ -84,6 +86,7 @@ export function fieldTitle(source?: FieldSource | null) {
   if (source?.quantity.field === 'displacement_amplitude') return 'Displacement amplitude'
   if (source?.quantity.field === 'mode_norm') return 'Mode shape magnitude'
   if (source?.quantity.field === 'terminal_potential') return 'Unit terminal potential'
+  if (source?.quantity.field === 'u') return 'Dependent variable u'
   if (source?.quantity.field === 'concentration') return 'Concentration'
   if (source?.quantity.field === 'potential') return 'Electric potential'
   return source?.quantity.field === 'pressure'
@@ -280,7 +283,7 @@ export async function readScene(raw: ArrayBuffer, expected: Layer) {
           s.evaluation.field !== expected.source.evaluation.field ||
           s.evaluation.derived !== expected.source.evaluation.derived ||
           s.evaluation.checksum !== expected.source.evaluation.checksum ||
-          !['m', 'Pa', 'm/s', 'K', 'V', 'a.u.', 'mol/m^3'].includes(s.quantity.unit)
+          !['m', 'Pa', 'm/s', 'K', 'V', 'a.u.', 'mol/m^3', '1'].includes(s.quantity.unit)
         : !!s.evaluation ||
           !!expected.source.evaluation ||
           ![
@@ -288,6 +291,7 @@ export async function readScene(raw: ArrayBuffer, expected: Layer) {
             'potential:V',
             'terminal_potential:V',
             'pressure:Pa',
+            'u:1',
             'concentration:mol/m^3',
             'displacement_norm:m',
             'mode_norm:a.u.',
@@ -328,7 +332,7 @@ export async function readScene(raw: ArrayBuffer, expected: Layer) {
               s.quantity.frame < 0 ||
               s.quantity.frame >= 64 ||
               s.quantity.unit !== expected.source.quantity.unit ||
-              !['K', 'm', 'Pa', 'm/s', 'mol/m^3'].includes(s.quantity.unit)
+              !['K', 'm', 'Pa', 'm/s', 'mol/m^3', '1'].includes(s.quantity.unit)
             : s.quantity.frame !== 0 || s.quantity.study !== 'stationary') ||
       s.quantity.components !== 1 ||
       s.quantity.selection !== 'all domains' ||
