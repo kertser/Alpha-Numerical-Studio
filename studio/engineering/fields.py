@@ -16,7 +16,7 @@ from .contracts import Error, NativeField, digest, require
 XYZ = ["x", "y", "z"]
 # Elmer publishes the unit terminal solution under a distinct VTU array name.
 ARRAY_NAMES = {"terminal_potential": "potential ConstraintMode1"}
-POINT = {"acoustic_phasor": ("acpr.absp", "Pa", ["Real", "Imaginary"]), "phil": ("cd.phil", "V", []), "u": ("pde.u", "1", []), "concentration": ("c", "mol/m^3", []),
+POINT = {"sound_level": ("acpr.Lp", "dB", []), "acoustic_phasor": ("acpr.absp", "Pa", ["Real", "Imaginary"]), "phil": ("cd.phil", "V", []), "u": ("pde.u", "1", []), "concentration": ("c", "mol/m^3", []),
          "displacement_phasor": ("solid.dispAmp", "m", ["Re x", "Re y", "Re z", "Im x", "Im y", "Im z"]),
          "mode_shape": ("solid.u_vec", "a.u.", XYZ), "terminal_potential": ("V", "V", []), "temperature": ("T", "K", []), "potential": ("V", "V", []),
          "velocity": ("spf.u_vec", "m/s", XYZ), "pressure": ("p", "Pa", []),
@@ -60,7 +60,11 @@ def field_record(sol, name, component, frame=0, *, with_array=False):
     require(modal == (sol.kind == "study.eigen") and observed == ("m" if modal else unit),
             "field-mismatch")
     layout = "native"
-    if name == "acoustic_phasor":
+    if name == "sound_level":
+        require(sol.kind == "study.freq" and sol.meta["physics"] == ["acpr"], "field-mismatch")
+        array = sol.evaluate(alias, frame)
+        layout = "Derived RMS pressure level re 20 µPa, floor 1e-30 Pa"
+    elif name == "acoustic_phasor":
         # ResultOutputSolver can publish the two pressure components separately.
         # Solution.arrays normalizes those and packed vectors to the same node order.
         wave = sol.arrays(frame).get("pressure wave")
@@ -193,7 +197,9 @@ def nodal_columns(record, values, xyz):
     require(values.shape == ((len(values), len(names)) if names else (len(values),)), "field-mismatch")
     columns = dict(zip(names, values.T, strict=True)) if names else {record["name"]: values}
     derived = {}
-    if record["name"] == "stress":
+    if record["name"] == "sound_level":
+        derived["Sound pressure level"] = columns.pop("sound_level")
+    elif record["name"] == "stress":
         require(record["dimension"] == 3 and names == POINT["stress"][2], "field-mismatch")
         xx, yy, zz, xy, yz, xz = values.T
         # Cartesian physical shear stresses. Evaluate before taking spatial extrema.

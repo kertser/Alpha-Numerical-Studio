@@ -349,24 +349,29 @@ export function DatasetView({
   if (!data.statistics) return null
   return (
     <>
-      <h4>Native fields</h4>
+      <h4>{data.fields?.some((f) => f.name === 'sound_level') ? 'Pressure fields' : 'Native fields'}</h4>
       {data.fields?.map((field) => (
         <details key={field.name} open>
           <summary>
-            {field.name === 'acoustic_phasor'
-              ? 'Acoustic pressure phasor'
-              : field.name === 'displacement_phasor'
-                ? 'Displacement phasor'
-                : field.name}{' '}
+            {field.name === 'sound_level'
+              ? 'Sound pressure level'
+              : field.name === 'acoustic_phasor'
+                ? 'Acoustic pressure phasor'
+                : field.name === 'displacement_phasor'
+                  ? 'Displacement phasor'
+                  : field.name}{' '}
             · {field.unit} · {field.association}
           </summary>
+          {field.name === 'sound_level' && (
+            <p>Derived at nodes · RMS relative to 20 µPa. Values below 10⁻³⁰ Pa use that floor.</p>
+          )}
           {Object.entries(data.statistics![field.name]).map(([component, r]) => (
             <div
               className="inputRow"
               key={component}
               title={'Native node indices · ' + r.min_node + ' / ' + r.max_node}
             >
-              {component}{' '}
+              {field.name === 'sound_level' ? 'Level' : component}{' '}
               <b>
                 {r.minimum.toPrecision(5)} … {r.maximum.toPrecision(5)}
               </b>

@@ -10,7 +10,7 @@ from studio.engineering.service import Service
 from web.scene import Scene, render_data
 
 
-@pytest.mark.parametrize("termination", ["soft", "pwr", "imp"])
+@pytest.mark.parametrize("termination", ["soft", "pwr", "imp", "acceleration"])
 def test_duct(tmp_path, termination):
     project = tmp_path/"duct"
     with Service.blank(project) as service:
@@ -21,9 +21,12 @@ def test_duct(tmp_path, termination):
         with pytest.raises(Error, match="frequency-study-required"):
             a.interface("stationary")
         a.assign("material", [1], library="Air")
-        a.assign("acpr.pressure", [1], p0="1[Pa]")
+        if termination == "acceleration":
+            a.assign("acpr.nacc", [1], an="1[m/s^2]")
+        else:
+            a.assign("acpr.pressure", [1], p0="1[Pa]")
         fields = {"Z":"1.204*343.2[Pa*s/m]"} if termination == "imp" else {}
-        a.assign("acpr."+termination, [6], **fields)
+        a.assign("acpr."+("pwr" if termination == "acceleration" else termination), [6], **fields)
         a.size("30[mm]")
         a.interface("freq")
         study = a.science()["study"]
@@ -37,7 +40,8 @@ def test_duct(tmp_path, termination):
         result = a.call("run", run=job["run"])["result"]
         addr = dict(run=job["run"], revision=job["revision"], artifact=result["source"]["artifact"])
         for i, (row, f) in enumerate(zip(result["series"], [100, 200], strict=True)):
-            field, = row["fields"]
+            field, level = row["fields"]
+            assert level["unit"] == "dB" and level["alias"] == "acpr.Lp"
             assert field["axes"]["frequency_Hz"] == f and field["unit"] == "Pa"
             args = dict(**addr, mesh=field["mesh"], field=field["name"], checksum=field["hash"], frame=i)
             count = a.call("nodal-statistics", **args)["total"]
@@ -48,6 +52,13 @@ def test_duct(tmp_path, termination):
             x, _, _, real, imag = np.vstack(chunks).T
             k = 2*np.pi*f/343.2
             exact = np.sin(k*(1-x))/np.sin(k) if termination == "soft" else np.exp(-1j*k*x)
+            if termination == "acceleration":
+                exact *= -1j*1.204/k
+            levels = a.call("nodal-statistics", **addr, field=level["name"], checksum=level["hash"],
+                            mesh=level["mesh"], frame=i)["statistics"]["Sound pressure level"]
+            assert levels["derived"] and levels["source"]["quantity"]["unit"] == "dB"
+            maximum = 20*np.log10(np.abs(real + 1j*imag).max()/np.sqrt(2)/20e-6)
+            assert levels["maximum"]["value"] == pytest.approx(maximum, abs=1e-9)
             error = np.max(np.abs(real + 1j*imag - exact))
             print(termination, f, error, imag[x.argmax()], flush=True)
             assert error < 2e-2

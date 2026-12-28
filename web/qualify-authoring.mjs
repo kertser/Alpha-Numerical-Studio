@@ -429,6 +429,14 @@ try {
         .getByText(/Maximum · .* Pa/)
         .first()
         .waitFor()
+      const level = panel
+        .locator('details')
+        .filter({ has: page.locator('summary').filter({ hasText: 'Sound pressure level' }) })
+        .last()
+      await level.getByText('Locate extrema').click()
+      await level.getByText(/Maximum · .* dB/).waitFor()
+      await level.getByText('Plot quantity').click()
+      await page.locator('.legend').getByText('dB', { exact: true }).waitFor()
     }
     if (harmonic) {
       await panel.getByLabel('Frequency', { exact: true }).selectOption('1')

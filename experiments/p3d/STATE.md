@@ -9,7 +9,7 @@ buckling, harmonic response, species and flow. All are bounded workflows.
 
 [Ledger](ledger.json) contains source pins, limitations and remaining IDs.
 List them with `python -c 'import json; print(*[(k,v["state"]) for k,v in json.load(open("experiments/p3d/ledger.json"))["rows"].items()])'`.
-104 partial and 678 pending entries include discovery leads. Function-level
+106 partial and 676 pending entries include discovery leads. Function-level
 coverage remains incomplete. Physical Windows and GPU acceptance, packaging
 and full remote regression remain open.
 
@@ -172,4 +172,9 @@ python -m pytest -qs tests/test_pipeline.py::test_acoustic_duct experiments/p3d/
 node web/qualify-authoring.mjs "$(mktemp -d)/acpr" acpr
 ```
 
-Next verify normal acceleration and restore sound pressure levels.
+The normal acceleration control reproduced complex travelling waves with
+maximum errors of 1.24×10⁻⁶ and 4.92×10⁻⁶ Pa. The same browser replay
+now opens [sound pressure level](spl.png) at 200 Hz. This is derived at
+nodes from RMS relative to 20 µPa using the legacy 10⁻³⁰ Pa display floor.
+
+Next verify spherical radiation and exterior acoustic evaluation.

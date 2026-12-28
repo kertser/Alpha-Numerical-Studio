@@ -18729,10 +18729,18 @@
      ]
     ]
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "Physics > Pressure Acoustics, Frequency Domain",
+   "scientific": "experiments/p3d/test_acoustics.py",
+   "interaction": null,
+   "implementation": [
+    "studio/core/physics.py",
+    "studio/engineering/science.py",
+    "studio/engineering/fields.py",
+    "studio/engineering/native.py",
+    "web/src/Science.tsx"
+   ],
+   "limitation": "3D homogeneous duct with two frequencies. No exterior calculation, spherical radiation or directivity."
   },
   "node:acpr.imp": {
    "main": {
@@ -21990,10 +21998,18 @@
     "section": "bc",
     "source": "studio/core/physics.py:1607"
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "Physics > Pressure Acoustics, Frequency Domain",
+   "scientific": "experiments/p3d/test_acoustics.py",
+   "interaction": null,
+   "implementation": [
+    "studio/core/physics.py",
+    "studio/engineering/science.py",
+    "studio/engineering/fields.py",
+    "studio/engineering/native.py",
+    "web/src/Science.tsx"
+   ],
+   "limitation": "3D homogeneous duct with two frequencies. No exterior calculation, spherical radiation or directivity."
   },
   "feature:acpr.imp": {
    "main": {

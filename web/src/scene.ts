@@ -37,6 +37,7 @@ type HarmonicQuantity = Omit<Source['quantity'], 'study' | 'frame' | 'field' | '
   frame: number
 } & (
     | { field: 'displacement_amplitude' | 'nodal'; unit: 'm' }
+    | { field: 'nodal'; unit: 'dB' }
     | { field: 'pressure_amplitude' | 'nodal'; unit: 'Pa' }
   )
 type ModalQuantity = Omit<Source['quantity'], 'study' | 'frame' | 'field' | 'unit'> & {
@@ -79,7 +80,7 @@ export type FieldSource = (
 export function fieldTitle(source?: FieldSource | null) {
   const e = source?.evaluation
   if (e)
-    return e.derived && e.field === 'stress'
+    return e.derived && (e.field === 'stress' || e.field === 'sound_level')
       ? e.name
       : e.field === e.name
         ? e.name
@@ -286,7 +287,7 @@ export async function readScene(raw: ArrayBuffer, expected: Layer) {
           s.evaluation.field !== expected.source.evaluation.field ||
           s.evaluation.derived !== expected.source.evaluation.derived ||
           s.evaluation.checksum !== expected.source.evaluation.checksum ||
-          !['m', 'Pa', 'm/s', 'K', 'V', 'a.u.', 'mol/m^3', '1'].includes(s.quantity.unit)
+          !['m', 'Pa', 'm/s', 'K', 'V', 'a.u.', 'dB', 'mol/m^3', '1'].includes(s.quantity.unit)
         : !!s.evaluation ||
           !!expected.source.evaluation ||
           ![
@@ -312,7 +313,11 @@ export async function readScene(raw: ArrayBuffer, expected: Layer) {
           !Number.isInteger(s.quantity.frame) ||
           s.quantity.frame < 0 ||
           s.quantity.frame >= 32 ||
-          !['m', 'Pa'].includes(s.quantity.unit)
+          (s.quantity.unit === 'dB'
+            ? !s.evaluation?.derived ||
+              s.evaluation.field !== 'sound_level' ||
+              s.evaluation.name !== 'Sound pressure level'
+            : !['m', 'Pa'].includes(s.quantity.unit))
         : s.quantity.study === 'eigen'
           ? expected.source.quantity.study !== 'eigen' ||
             s.quantity.mode !== expected.source.quantity.mode ||

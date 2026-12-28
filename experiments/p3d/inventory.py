@@ -228,13 +228,13 @@ def inventory(main, extended, baseline):
         limitation="Reference spectra display original samples only. Formula-only records are not graphed. Optical constants are not solid material inputs.")
     for key, row in ledger["rows"].items():
         name = key.split(":", 1)[-1]
-        if name in {"physics.acpr", "acpr.pressure", "acpr.soft", "acpr.pwr", "acpr.imp", "acpr.hard", "acpr.pam"}:
+        if name in {"physics.acpr", "acpr.pressure", "acpr.soft", "acpr.nacc", "acpr.pwr", "acpr.imp", "acpr.hard", "acpr.pam"}:
             row.update(state="Partially qualified", ui="Physics > Pressure Acoustics, Frequency Domain",
                        implementation=["studio/core/physics.py", "studio/engineering/science.py",
                                        "studio/engineering/fields.py", "studio/engineering/native.py",
                                        "web/src/Science.tsx"],
                        scientific="experiments/p3d/test_acoustics.py",
-                       interaction=None if name in {"acpr.imp", "acpr.pwr"} else "web/qualify-authoring.mjs PROJECT acpr",
+                       interaction=None if name in {"acpr.imp", "acpr.nacc", "acpr.pwr"} else "web/qualify-authoring.mjs PROJECT acpr",
                        limitation="3D homogeneous duct with two frequencies. No exterior calculation, spherical radiation or directivity.")
     return ledger
 

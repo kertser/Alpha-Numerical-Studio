@@ -22,7 +22,7 @@ class Route:
 ROUTES = {
     "acpr": Route("Helmholtz pressure waves", ("rho", "c"),
                   ("acpr.pressure", "acpr.soft", "acpr.nacc", "acpr.imp", "acpr.pwr"),
-                  ("acoustic_phasor",), "experiments/p3d/test_acoustics.py",
+                  ("acoustic_phasor", "sound_level"), "experiments/p3d/test_acoustics.py",
                   "Single homogeneous 3D fluid, real boundary amplitudes and positive real impedance.",
                   study="freq"),
     "cd": Route("Primary and secondary current distribution", ("sigma",),
