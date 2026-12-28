@@ -16,6 +16,7 @@ export type Progress = {
 
 export function SolverPanel({
   settings,
+  transient,
   study,
   apply,
   cancel,
@@ -23,6 +24,7 @@ export function SolverPanel({
   locked,
 }: {
   settings: Settings
+  transient: boolean
   study: string
   apply: (c: ConfigureSolver) => void
   cancel: () => void
@@ -68,7 +70,9 @@ export function SolverPanel({
       }}
     >
       <fieldset className="scienceFields" disabled={locked}>
-        <legend>{draft.title} · stationary</legend>
+        <legend>
+          {draft.title} · {transient ? 'time dependent' : 'stationary'}
+        </legend>
         <label className="cadField">
           Linear system
           <select
@@ -106,10 +110,7 @@ export function SolverPanel({
           {number('nonlinear', 'Relative tolerance', 1e-14, 1e-7)}
           {number('limit', 'Iteration limit · 0 uses interface default', 0, 1000)}
         </details>
-        <small>
-          Dimensionless limits. Participation follows the configured stationary interfaces. Coupled heat
-          requires currents and Joule heating together.
-        </small>
+        <small>Tolerances are dimensionless. Settings apply to {draft.title} in this study.</small>
         <div className="row">
           <button className="primary" type="submit">
             Apply solver

@@ -291,6 +291,7 @@ def prepare(state, model, scene):
 def sync_modes(model):
     step = model.studies()[0].child("study.eigen")
     require(formulations.route(model) == "solid", "unsupported-combination")
+    require(not model.component.child("physics.solid").get("nlgeom"), "stationary-required")
     shift = step.meta.get("shift", "0[Hz]")
     hz, _ = definitions.scalar(declared(shift, "Hz"), modeling.parameters(model), "Hz", "shift")
     require(hz >= 0, "negative-frequency")
@@ -504,6 +505,11 @@ def apply(state, model, change, lookup):
         step.meta.update(interval=change.interval, outputs=change.outputs)
         step.props.update(bdf=change.bdf, substeps=change.substeps)
         return step
+    if change.op == "configure-solid":
+        require(model.components() and formulations.route(model) == "solid", "solid-interface-required")
+        ph = model.component.child("physics.solid")
+        ph.props["nlgeom"] = change.kinematics == "finite-deformation"
+        return ph
     if change.op == "configure-flow":
         require(model.components() and formulations.route(model) == "spf", "flow-interface-required")
         ph = model.component.child("physics.spf")
@@ -525,6 +531,7 @@ def apply(state, model, change, lookup):
     if change.op == "configure-solver":
         require(model.studies() and state["ids"][model.studies()[0].tag] == change.study, "missing-study")
         study = model.studies()[0]
+        require(not study.child("study.eigen"), "fixed-eigensolver")
         ph = model.component.child("physics."+change.interface)
         require(ph is not None, "missing-interface")
         configs = builder.ensure_solver_configs(model, study)
@@ -764,8 +771,8 @@ ROADMAP = (
     ("Fluid Flow", "Multiphase Flow", "Planned", "Phase fractions and interfacial transport."),
     ("Fluid Flow", "Free Surface and Open Channel Flow", "Planned", "Gravity-driven water and air with VOF interfaces."),
     ("Geomechanics", "Porous media mechanics", "Planned", "Deformation and pore pressure."),
-    ("Structural Mechanics", "Static and Dynamic Mechanics", "Planned", "General load histories, modal and forced response."),
-    ("Structural Mechanics", "Nonlinear Mechanics", "Planned", "Finite deformation and inelastic material laws."),
+    ("Structural Mechanics", "Transient structural loads", "Planned", "General load histories and transient response."),
+    ("Structural Mechanics", "Inelastic material laws", "Planned", "Plasticity and irreversible deformation."),
     ("Structural Mechanics", "Contact", "Planned", "Separation, sliding and friction between surfaces."),
     ("Structural Mechanics", "Fracture Mechanics", "Planned", "Crack-tip fields and propagation criteria."),
     ("Optics and Radiation", "Radiative transfer", "Planned", "Absorption, scattering and energy exchange."),
@@ -815,6 +822,9 @@ def inspect(state, model, db):
                             seconds=timed.meta["seconds"], substeps=timed.get("substeps"), bdf=timed.get("bdf"))
     if route == "spf":
         view["flow"] = "stokes" if comp.child("physics.spf").get("stokes") else "laminar"
+    finite = route == "solid" and comp.child("physics.solid").get("nlgeom")
+    if route == "solid":
+        view["kinematics"] = "finite-deformation" if finite else "small-strain"
     presets = FLUIDS if route == "spf" else LIBRARY
     view.update(catalogue=list(catalogue(presets)), physics=list(physics_catalogue(available, coupled="ht" in interfaces)), formulations=formulations.registry(), route=route,
                 particle=model.studies()[0].meta.get("particle") if model.studies() else None)
@@ -823,7 +833,7 @@ def inspect(state, model, db):
         create.append(dict(kind="mp.jh", title="Joule heating"))
     if comp and not model.studies():
         create.append(dict(kind="stationary", title="Stationary study"))
-        if interfaces == ["solid"]:
+        if interfaces == ["solid"] and not finite:
             create.append(dict(kind="eigen", title="Eigenfrequency"))
         if interfaces == ["ht"]:
             create.append(dict(kind="time", title="Time Dependent"))
@@ -833,7 +843,9 @@ def inspect(state, model, db):
     elif len(model.components()) != 1 or comp.get("sdim") != "3D":
         create = []
     view.update(interfaces=create, rows=[], assignments=[], defaults={
-        ids[n.tag]: dict(label=n.label, description=DEFAULTS[n.kind],
+        ids[n.tag]: dict(label=n.label, description=(
+            "Saint Venant–Kirchhoff elasticity uses Green–Lagrange strain with the assigned Young’s modulus and Poisson’s ratio."
+            if finite and n.kind == "solid.lemm" else DEFAULTS[n.kind]),
                          material=n.kind in CONSTITUTIVE, boundary=n.kind in NATURAL)
         for n in model.root.walk() if n.kind in DEFAULTS and n.meta.get("default")
     })
@@ -885,7 +897,7 @@ def inspect(state, model, db):
                                                                         "mp.jh") or kind_of(n) == "local.size"))
     configs = model.studies()[0].child("study.solvers") if model.studies() else None
     view["settings"] = []
-    for ph in builder.physics_nodes(model):
+    for ph in ([] if modal else builder.physics_nodes(model)):
         cfg = next((c for c in configs.children if c.get("physics") == ph.tag), None) if configs else None
         settings = cfg.props if cfg else {}
         view["settings"].append(dict(node=ids[cfg.tag] if cfg else None, interface=ph.kind[8:], title=ph.label,

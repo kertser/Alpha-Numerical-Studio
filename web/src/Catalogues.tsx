@@ -282,7 +282,6 @@ export function PhysicsCatalogue({ info, actions }: { info: Info; actions: Actio
                       {!p.backend && p.dimensions.length > 0 && ' · Legacy ' + p.dimensions.join(', ')}
                     </small>
                     <p>
-                      {p.kind === 'ec' ? 'Requires Joule coupling with Heat Transfer. ' : ''}
                       {p.formulation && (
                         <b>
                           {p.formulation}

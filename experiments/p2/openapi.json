@@ -2002,6 +2002,30 @@
         "title": "ConfigureFlow",
         "type": "object"
       },
+      "ConfigureSolid": {
+        "additionalProperties": false,
+        "properties": {
+          "kinematics": {
+            "enum": [
+              "small-strain",
+              "finite-deformation"
+            ],
+            "title": "Kinematics",
+            "type": "string"
+          },
+          "op": {
+            "const": "configure-solid",
+            "title": "Op",
+            "type": "string"
+          }
+        },
+        "required": [
+          "op",
+          "kinematics"
+        ],
+        "title": "ConfigureSolid",
+        "type": "object"
+      },
       "ConfigureSolver": {
         "additionalProperties": false,
         "properties": {
@@ -3331,6 +3355,7 @@
                 "configure": "#/components/schemas/Configure",
                 "configure-eigen": "#/components/schemas/EigenSettings",
                 "configure-flow": "#/components/schemas/ConfigureFlow",
+                "configure-solid": "#/components/schemas/ConfigureSolid",
                 "configure-solver": "#/components/schemas/ConfigureSolver",
                 "configure-time": "#/components/schemas/TimeSettings",
                 "configure-trace": "#/components/schemas/ConfigureTrace",
@@ -3413,6 +3438,9 @@
               },
               {
                 "$ref": "#/components/schemas/ConfigureTrace"
+              },
+              {
+                "$ref": "#/components/schemas/ConfigureSolid"
               },
               {
                 "$ref": "#/components/schemas/ConfigureFlow"
@@ -3495,6 +3523,7 @@
                 "configure": "#/components/schemas/Configure",
                 "configure-eigen": "#/components/schemas/EigenSettings",
                 "configure-flow": "#/components/schemas/ConfigureFlow",
+                "configure-solid": "#/components/schemas/ConfigureSolid",
                 "configure-solver": "#/components/schemas/ConfigureSolver",
                 "configure-time": "#/components/schemas/TimeSettings",
                 "configure-trace": "#/components/schemas/ConfigureTrace",
@@ -3577,6 +3606,9 @@
               },
               {
                 "$ref": "#/components/schemas/ConfigureTrace"
+              },
+              {
+                "$ref": "#/components/schemas/ConfigureSolid"
               },
               {
                 "$ref": "#/components/schemas/ConfigureFlow"

@@ -141,6 +141,11 @@ def inventory(main, extended, baseline):
         interaction="web/qualify-authoring.mjs PROJECT eigen or buckling",
         scientific="experiments/p3d/test_modal.py",
         limitation="3D isotropic, fixed support, 1–12 modes. Prestress and buckling with boundary loads. Zero mode shapes rejected.")
+    for kind in ("physics.solid", "solid.lemm"):
+        ledger["rows"]["node:"+kind].update(
+            scientific="experiments/p3d/test_stretch.py and experiments/p3c/test_routes.py::test_stationary[solid]",
+            interaction="web/qualify-authoring.mjs PROJECT stretch or solid",
+            limitation="Single-domain 3D bar. Stationary Saint Venant–Kirchhoff stretch, no load continuation. Modal controls in node:study.eigen.")
     return ledger
 
 

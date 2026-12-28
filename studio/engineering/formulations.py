@@ -29,10 +29,10 @@ ROUTES = {
     "spf": Route("Incompressible laminar Navier–Stokes or Stokes", ("rho", "mu"),
                  ("spf.inlet", "spf.outlet", "spf.symmetry", "spf.wall", "spf.open"), ("velocity", "pressure"),
                  "experiments/p3c/test_routes.py", "One domain, velocity, pressure or rate inlet, pressure outlet or open boundary, default no-slip walls"),
-    "solid": Route("Isotropic small-strain elasticity", ("E", "nu", "rho"),
+    "solid": Route("Isotropic elasticity", ("E", "nu", "rho"),
                    ("solid.fixed", "solid.bload", "solid.disp", "solid.roller", "solid.symmetry", "solid.spring"),
                    ("displacement", "stress"),
-                   "experiments/p3c/test_routes.py", "One domain, full face restraint, static surface and volume loads"),
+                   "experiments/p3c/test_routes.py", "One domain. Small strain or stationary Saint Venant–Kirchhoff deformation. Fixed supports for modes and buckling."),
 }
 
 

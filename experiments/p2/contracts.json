@@ -2001,6 +2001,30 @@
       "title": "ConfigureFlow",
       "type": "object"
     },
+    "ConfigureSolid": {
+      "additionalProperties": false,
+      "properties": {
+        "kinematics": {
+          "enum": [
+            "small-strain",
+            "finite-deformation"
+          ],
+          "title": "Kinematics",
+          "type": "string"
+        },
+        "op": {
+          "const": "configure-solid",
+          "title": "Op",
+          "type": "string"
+        }
+      },
+      "required": [
+        "op",
+        "kinematics"
+      ],
+      "title": "ConfigureSolid",
+      "type": "object"
+    },
     "ConfigureSolver": {
       "additionalProperties": false,
       "properties": {
@@ -3330,6 +3354,7 @@
               "configure": "#/$defs/Configure",
               "configure-eigen": "#/$defs/EigenSettings",
               "configure-flow": "#/$defs/ConfigureFlow",
+              "configure-solid": "#/$defs/ConfigureSolid",
               "configure-solver": "#/$defs/ConfigureSolver",
               "configure-time": "#/$defs/TimeSettings",
               "configure-trace": "#/$defs/ConfigureTrace",
@@ -3412,6 +3437,9 @@
             },
             {
               "$ref": "#/$defs/ConfigureTrace"
+            },
+            {
+              "$ref": "#/$defs/ConfigureSolid"
             },
             {
               "$ref": "#/$defs/ConfigureFlow"
@@ -3494,6 +3522,7 @@
               "configure": "#/$defs/Configure",
               "configure-eigen": "#/$defs/EigenSettings",
               "configure-flow": "#/$defs/ConfigureFlow",
+              "configure-solid": "#/$defs/ConfigureSolid",
               "configure-solver": "#/$defs/ConfigureSolver",
               "configure-time": "#/$defs/TimeSettings",
               "configure-trace": "#/$defs/ConfigureTrace",
@@ -3576,6 +3605,9 @@
             },
             {
               "$ref": "#/$defs/ConfigureTrace"
+            },
+            {
+              "$ref": "#/$defs/ConfigureSolid"
             },
             {
               "$ref": "#/$defs/ConfigureFlow"

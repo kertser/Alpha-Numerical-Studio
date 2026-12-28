@@ -14235,14 +14235,14 @@
    },
    "state": "Partially qualified",
    "ui": "Solid Mechanics > Linear Elastic Material",
-   "scientific": "experiments/p3c/test_routes.py::test_stationary[solid]",
-   "interaction": "web/qualify-authoring.mjs",
+   "scientific": "experiments/p3d/test_stretch.py and experiments/p3c/test_routes.py::test_stationary[solid]",
+   "interaction": "web/qualify-authoring.mjs PROJECT stretch or solid",
    "implementation": [
     "studio/engineering/science.py",
     "web/src/Science.tsx",
     "web/src/CadStudio.tsx"
    ],
-   "limitation": "Stationary single-domain 3D bar only. Separate GUI and solver controls. See experiments/p3d/STATE.md."
+   "limitation": "Single-domain 3D bar. Stationary Saint Venant–Kirchhoff stretch, no load continuation. Modal controls in node:study.eigen."
   },
   "node:solid.init": {
    "main": {
@@ -15135,14 +15135,14 @@
    },
    "state": "Partially qualified",
    "ui": "Physics > Solid Mechanics",
-   "scientific": "experiments/p3c/test_routes.py::test_stationary[solid]",
-   "interaction": "web/qualify-authoring.mjs",
+   "scientific": "experiments/p3d/test_stretch.py and experiments/p3c/test_routes.py::test_stationary[solid]",
+   "interaction": "web/qualify-authoring.mjs PROJECT stretch or solid",
    "implementation": [
     "studio/engineering/science.py",
     "web/src/Science.tsx",
     "web/src/CadStudio.tsx"
    ],
-   "limitation": "Stationary single-domain 3D bar only. Separate GUI and solver controls. See experiments/p3d/STATE.md."
+   "limitation": "Single-domain 3D bar. Stationary Saint Venant–Kirchhoff stretch, no load continuation. Modal controls in node:study.eigen."
   },
   "node:plate.lemm": {
    "main": {

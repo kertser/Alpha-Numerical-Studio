@@ -312,3 +312,25 @@ node web/qualify-authoring.mjs "$(mktemp -d)/buckling" buckling
 ```
 
 Next expose stationary finite deformation with a constitutive control.
+
+## P3D.2 finite deformation after 95cca37
+
+node:physics.solid and node:solid.lemm now use the same kinematics command.
+Finite deformation selects the existing stationary ElasticSolve implementation.
+The reopened 40 mm bar gave 4.000 mm extension with Saint Venant–Kirchhoff
+and 4.620 mm with small strain under 115500 Pa (E = 1 MPa, ν = 0).
+Both converged and matched analytical values within the historical 1e-6
+relative tolerance. Browser creation via Linear Elastic Material, solve and
+extrema passed (stretch.png). No continuation, plasticity or contact. The
+legacy follower-pressure benchmark reports loss of convergence above
+roughly 0.07 E in compression. Finite deformation with eigenfrequency and
+iteration overrides on the fixed direct eigensolver are explicitly rejected.
+Schema, web build and 48 web checks passed.
+
+```sh
+python -m pytest -qs experiments/p3d/test_stretch.py experiments/p3d/test_modal.py::test_cantilever experiments/p3d/test_transient.py
+node web/qualify-authoring.mjs "$(mktemp -d)/stretch" stretch
+```
+
+Next address node:study.freq and node:solid.damp with the exact phasor
+control in tests/test_solid_dynamics.py.

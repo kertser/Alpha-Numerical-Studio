@@ -735,6 +735,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
           'configure-solver',
           'configure-trace',
           'configure-flow',
+          'configure-solid',
           'configure-time',
           'configure-eigen',
         ].includes(change.op)
@@ -810,6 +811,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
           'configure-solver',
           'configure-trace',
           'configure-flow',
+          'configure-solid',
           'configure-time',
           'configure-eigen',
         ].includes(change.op)

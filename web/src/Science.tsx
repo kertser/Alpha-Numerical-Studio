@@ -67,6 +67,7 @@ export type Info = {
   eigen?: { analysis: 'modal' | 'prestress' | 'buckling'; modes: number; shift: string }
   time?: { interval: string; outputs: number; substeps: number; bdf: '1' | '2'; seconds: number }
   route?: string
+  kinematics?: 'small-strain' | 'finite-deformation'
   flow?: 'laminar' | 'stokes'
   particle?: ParticleRelease | null
   symbols: SymbolRow[]
@@ -705,6 +706,37 @@ export function Science({
               <button disabled={locked} onClick={build}>
                 Build final geometry
               </button>
+            )}
+          </>
+        )}
+        {area === 'Physics' && info.kinematics && !form && (!condition || saved?.kind === 'solid.lemm') && (
+          <>
+            <label className="cadField">
+              Structural kinematics
+              <select
+                aria-label="Structural kinematics"
+                disabled={locked || !!info.eigen}
+                value={info.kinematics}
+                onChange={(e) =>
+                  commit({
+                    op: 'configure-solid',
+                    kinematics:
+                      e.target.value === 'finite-deformation' ? 'finite-deformation' : 'small-strain',
+                  })
+                }
+              >
+                <option value="small-strain">Small strain</option>
+                <option value="finite-deformation">Finite deformation · Saint Venant–Kirchhoff</option>
+              </select>
+            </label>
+            {info.eigen && (
+              <p>Structural modes require small strain. Use a stationary study for finite deformation.</p>
+            )}
+            {info.kinematics === 'finite-deformation' && (
+              <p>
+                Stationary Newton solve. Pressure follows the surface. Traction keeps its direction. Large
+                loads may require load stepping, currently unavailable.
+              </p>
             )}
           </>
         )}
@@ -1544,6 +1576,9 @@ export function Science({
                         ? info.solver.profile + ' · serial · ' + info.solver.openmp_threads + ' threads'
                         : 'Solver unavailable'}
                     </small>
+                    {info.kinematics === 'finite-deformation' && (
+                      <p>Finite deformation · Newton iteration</p>
+                    )}
                     {info.flow && (
                       <p>
                         {info.flow === 'stokes' ? 'Stokes · inertia neglected' : 'Laminar Navier–Stokes'}
@@ -1561,7 +1596,10 @@ export function Science({
                       >
                         <summary>Solver configuration</summary>
                         <small>
-                          Quadratic solids · Elmer · {info.settings?.map((s) => s.title).join(' + ')}
+                          {info.eigen
+                            ? 'Direct linear solver · eigenvalue tolerance 10⁻⁹ · smallest magnitude about shift'
+                            : 'Quadratic tetrahedra · Elmer · ' +
+                              info.settings?.map((s) => s.title).join(' + ')}
                         </small>
                         {info.settings?.map((s) => (
                           <details
@@ -1573,6 +1611,7 @@ export function Science({
                             </summary>
                             <SolverPanel
                               settings={s}
+                              transient={!!info.time}
                               study={info.study!}
                               apply={commit}
                               cancel={cancel}

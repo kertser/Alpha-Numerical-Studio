@@ -25,6 +25,9 @@ def test_cantilever(tmp_path):
         a.size("24[mm]")
         a.interface("eigen")
         study = a.science()["study"]
+        assert not a.science()["settings"]
+        with pytest.raises(Error, match="fixed-eigensolver"):
+            a.edit("configure-solver", study=study, interface="solid", linear="iterative")
         with pytest.raises(Error, match="dimension"):
             a.edit("configure-eigen", study=study, modes=4, shift="1[s]")
         a.edit("configure-eigen", study=study, modes=4, shift="0[Hz]")

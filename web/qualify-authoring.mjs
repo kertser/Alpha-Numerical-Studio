@@ -31,9 +31,10 @@ try {
       .getByText('r' + ++rev + ' saved', { exact: false })
       .waitFor()
   }
+  const finite = physics === 'stretch'
   const loaded = ['prestress', 'buckling'].includes(physics)
   const modal = physics === 'eigen' || loaded
-  await menu('Physics', 'add-' + (modal ? 'solid' : physics))
+  await menu('Physics', 'add-' + (modal || finite ? 'solid' : physics))
   await saved()
   await page.locator('[data-tag=geom1]').click()
   await page.locator('[data-kind="geom.block"]').click()
@@ -46,20 +47,22 @@ try {
   await menu('Materials', 'input-material')
   if ((await panel.getByLabel('Native targets').inputValue()) !== '1') throw Error('Expected sole domain')
   const library = page.getByRole('dialog', { name: 'Material Library' })
-  if (modal || ['es', 'ec', 'spf', 'ht'].includes(physics)) {
+  if (finite || modal || ['es', 'ec', 'spf', 'ht'].includes(physics)) {
     await library.getByLabel('Close material library').click()
     const electrostatic = physics === 'es'
     const flow = physics === 'spf'
     const transient = physics === 'ht'
-    const material = modal
-      ? { E: '200[GPa]', nu: '0.3', rho: '7850' }
-      : transient
-        ? { rho: '1000', Cp: '1000', k: '10' }
-        : flow
-          ? { rho: '1000', mu: '0.01' }
-          : electrostatic
-            ? { epsr: '4' }
-            : { sigma: '2[S/m]' }
+    const material = finite
+      ? { E: '1[MPa]', nu: '0', rho: '1000' }
+      : modal
+        ? { E: '200[GPa]', nu: '0.3', rho: '7850' }
+        : transient
+          ? { rho: '1000', Cp: '1000', k: '10' }
+          : flow
+            ? { rho: '1000', mu: '0.01' }
+            : electrostatic
+              ? { epsr: '4' }
+              : { sigma: '2[S/m]' }
     for (const [k, v] of Object.entries(material))
       await panel.getByLabel('Value ' + k, { exact: true }).fill(v)
     await button('Apply input').click()
@@ -69,22 +72,34 @@ try {
       await panel.getByLabel('Flow formulation').selectOption('stokes')
       await saved()
     }
-    const assignments = modal
-      ? [['solid.fixed', '1', {}], ...(loaded ? [['solid.bload', '6', { Fx: '-1[MPa]' }]] : [])]
-      : transient
-        ? [
-            ['ht.init', '', { T0: '300[K]' }],
-            ['ht.source', '1', { Q0: '2e6[W/m^3]' }],
-          ]
-        : flow
+    if (finite) {
+      await page.locator('[data-tag=lemm1]').click()
+      await panel.getByLabel('Structural kinematics').selectOption('finite-deformation')
+      await saved()
+      await page.locator('[data-tag=lemm1]').click()
+      await panel.getByText(/Saint Venant–Kirchhoff elasticity uses/).waitFor()
+    }
+    const assignments = finite
+      ? [
+          ['solid.fixed', '1', {}],
+          ['solid.bload', '6', { Fx: '115500[Pa]' }],
+        ]
+      : modal
+        ? [['solid.fixed', '1', {}], ...(loaded ? [['solid.bload', '6', { Fx: '-1[MPa]' }]] : [])]
+        : transient
           ? [
-              ['spf.gravity', '1', { gx: '-9.81[m/s^2]', gy: '0', gz: '0' }],
-              ['spf.outlet', '6', { p0: '1[Pa]' }],
+              ['ht.init', '', { T0: '300[K]' }],
+              ['ht.source', '1', { Q0: '2e6[W/m^3]' }],
             ]
-          : [
-              [physics + '.ground', '1', {}],
-              [electrostatic ? 'es.terminal' : 'ec.pot', '6', {}],
-            ]
+          : flow
+            ? [
+                ['spf.gravity', '1', { gx: '-9.81[m/s^2]', gy: '0', gz: '0' }],
+                ['spf.outlet', '6', { p0: '1[Pa]' }],
+              ]
+            : [
+                [physics + '.ground', '1', {}],
+                [electrostatic ? 'es.terminal' : 'ec.pot', '6', {}],
+              ]
     for (const [kind, id, fields] of [...assignments, ['mesh.size', '', {}]]) {
       await menu(kind === 'mesh.size' ? 'Mesh' : 'Physics', 'input-' + kind)
       if (id) await panel.getByLabel('Native targets').fill(id)
@@ -115,15 +130,17 @@ try {
     await page.locator('[data-tag=std1]').first().click()
     await panel.getByText('Solve', { exact: true }).click()
     const view = panel.getByText(
-      modal
-        ? 'View mode shape'
-        : transient
-          ? 'View temperature'
-          : flow
-            ? 'View pressure'
-            : electrostatic
-              ? 'View unit terminal potential'
-              : 'View electric potential',
+      finite
+        ? 'View displacement magnitude'
+        : modal
+          ? 'View mode shape'
+          : transient
+            ? 'View temperature'
+            : flow
+              ? 'View pressure'
+              : electrostatic
+                ? 'View unit terminal potential'
+                : 'View electric potential',
       { exact: true },
     )
     await view.waitFor({ timeout: 90000 })
@@ -131,8 +148,19 @@ try {
     await view.click()
     await page
       .locator('.legend')
-      .getByText(modal ? 'a.u.' : transient ? 'K' : flow ? 'Pa' : 'V', { exact: true })
+      .getByText(finite ? 'm' : modal ? 'a.u.' : transient ? 'K' : flow ? 'Pa' : 'V', { exact: true })
       .waitFor({ timeout: 60000 })
+    if (finite) {
+      await panel
+        .getByText(/… 0.0040000/)
+        .first()
+        .waitFor()
+      await panel.getByText('Locate extrema').first().click()
+      await panel
+        .getByText(/Maximum · 0.004000000 m/)
+        .first()
+        .waitFor()
+    }
     if (modal) {
       const output = panel.getByLabel('Eigenmode')
       if ((await output.inputValue()) !== '0' || (await output.locator('option').count()) !== 4)

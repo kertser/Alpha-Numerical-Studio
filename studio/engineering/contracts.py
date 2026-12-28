@@ -307,6 +307,11 @@ class TimeSettings(Record):
     bdf: Literal["1", "2"]
 
 
+class ConfigureSolid(Record):
+    op: Literal["configure-solid"]
+    kinematics: Literal["small-strain", "finite-deformation"]
+
+
 class ConfigureFlow(Record):
     op: Literal["configure-flow"]
     formulation: Literal["laminar", "stokes"]
@@ -491,7 +496,7 @@ class Compute(Write):
 
 
 CadChange = Annotated[Union[Parameters, Component, Rename, Sequence, DeleteFeatures, Reorder, Transfer, Insert, Configure,
-                            NamedSelection, ForgetSelection, Prepare, Interface, Assignment, RemoveInput, Definition, Wizard, ConfigureSolver, ConfigureTrace, ConfigureFlow, TimeSettings, EigenSettings], Field(discriminator="op")]
+                            NamedSelection, ForgetSelection, Prepare, Interface, Assignment, RemoveInput, Definition, Wizard, ConfigureSolver, ConfigureTrace, ConfigureSolid, ConfigureFlow, TimeSettings, EigenSettings], Field(discriminator="op")]
 
 
 class ModelPreview(Base):
