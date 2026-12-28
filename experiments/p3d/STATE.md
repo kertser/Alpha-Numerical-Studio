@@ -116,7 +116,19 @@ Reopened bar and flow passed the same browser command including manual limit
 validation and switching derived quantities. See solid-section.png, spf-section.png
 and spf-extrema.png. The bar midplane measured 0.0001 m² with a mean maximum
 principal stress of 1 MPa. The section interpolates nodal quantities on linear
-subcells. Automatic limits pad nearly uniform data for display only. Manual and
-symmetric limits currently belong to the active view. Web tests passed 45/45.
-Next check saved section identity across fields and restore scale and field
-settings when reopening a saved plot. Both registers remain partial.
+subcells. Automatic limits pad nearly uniform data for display only. Both registers remain partial.
+
+### L5 saved sections
+
+Save cut and Export cut now bind the plane, palette, reference and limits
+to the exact source and nodal evaluation. Earlier geometry-only cuts remain
+readable on the primary field. Browser storage is origin-specific. Portable
+JSON is still required between origins. Web build and 48 tests passed.
+qualify-routes.mjs passed both reopened cases including switching fields,
+rejecting cross-field restore and recovering the saved view and manual range.
+Targeted Python suite passed 10 tests under experiments/p3d,
+experiments/p2/test_contracts.py and experiments/p3b2/test_projection.py.
+
+Next implement revisioned project plot objects with typed commands and
+source validation, then test undo, redo and close/reopen across origins.
+Keep display-only edits from invalidating solver inputs.

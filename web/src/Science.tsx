@@ -1603,7 +1603,8 @@ export function AssetView({
         client={client}
         layer={display}
         manifest={manifest}
-        update={(options) => {
+        style={style}
+        update={({ scale, ...options }) => {
           project({ ...layer, ...options })
           report(undefined)
           choose([])
@@ -1613,6 +1614,7 @@ export function AssetView({
             limits: style.limits,
             palette: style.palette,
             centerK: style.centerK,
+            ...scale,
             mode: layer.source || options.metric ? 'Temperature' : 'Mesh',
             edges: !!(options.cut?.contours || options.cut?.outline) || (!layer.source && !options.metric),
           })

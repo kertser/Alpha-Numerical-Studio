@@ -1,3 +1,4 @@
+import { cutKey, legacyKey, saveView, readView, type Scale } from './cutView'
 import { fieldTitle } from './scene'
 import { useState, useRef } from 'react'
 import { type Cut, type Layer, type Manifest, type Metric, metricNames, readScene } from './scene'
@@ -15,12 +16,14 @@ export function PlotControls({
   client,
   layer,
   manifest,
+  style,
   update,
 }: {
   client: Client
   layer: Layer
   manifest?: Manifest
-  update: (options: { cut?: Cut; metric?: Metric }) => void
+  style: Scale
+  update: (options: { cut?: Cut; metric?: Metric; scale?: Scale }) => void
 }) {
   const [draft, change] = useState(initial)
   const [message, notify] = useState('')
@@ -33,8 +36,12 @@ export function PlotControls({
   const picker = useRef<HTMLInputElement>(null)
   const m = manifest?.metrics
   const s = manifest?.section
-  const key = ['cut-v1', layer.project, layer.run, layer.artifact].join('/')
-  function apply(c: Cut) {
+  const key = cutKey(layer)
+  function restore(text: string) {
+    const { plane, scale } = readView(layer, text)
+    apply(plane, scale)
+  }
+  function apply(c: Cut, scale?: Scale) {
     if (
       !c ||
       typeof c.position !== 'number' ||
@@ -52,7 +59,7 @@ export function PlotControls({
     }
     notify('')
     change(c)
-    update({ cut: c })
+    update({ cut: c, scale })
   }
   async function csv() {
     try {
@@ -113,7 +120,12 @@ export function PlotControls({
             <button
               onClick={() => {
                 try {
-                  apply(JSON.parse(localStorage.getItem(key) || 'null') ?? {})
+                  const legacy = legacyKey(layer)
+                  const text = localStorage.getItem(key)
+                  if (text) restore(text)
+                  else if (legacy && localStorage.getItem(legacy))
+                    apply(JSON.parse(localStorage.getItem(legacy)!))
+                  else notify('No cut saved for this quantity in this browser.')
                 } catch {
                   notify('No readable view saved for this dataset.')
                 }
@@ -134,9 +146,7 @@ export function PlotControls({
                 if (!file) return
                 try {
                   if (file.size > 4096) throw Error()
-                  const saved = JSON.parse(await file.text())
-                  if (saved.dataset !== key) throw Error()
-                  apply(saved.plane)
+                  restore(await file.text())
                 } catch {
                   notify('Choose an exported plane for this exact dataset (up to 4 KiB).')
                 }
@@ -147,7 +157,7 @@ export function PlotControls({
                 disabled={!s}
                 onClick={() =>
                   download(
-                    new Blob([JSON.stringify({ dataset: key, plane: layer.cut })], {
+                    new Blob([saveView(layer, style)], {
                       type: 'application/json',
                     }),
                     'solution-cut-r' + layer.revision + '.json',
@@ -221,8 +231,10 @@ export function PlotControls({
                   disabled={!s}
                   onClick={() => {
                     try {
-                      localStorage.setItem(key, JSON.stringify(layer.cut))
-                      notify('Cut saved in this browser origin. Export for another session.')
+                      localStorage.setItem(key, saveView(layer, style))
+                      notify(
+                        'Plane and color scale saved for this quantity in this browser. Export to share.',
+                      )
                     } catch {
                       notify('Local storage unavailable.')
                     }
