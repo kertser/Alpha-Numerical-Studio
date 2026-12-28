@@ -40,7 +40,8 @@ try {
   const massive = physics === 'massive'
   const circuit = massive || ac || rl || physics === 'circuit'
   const magnet = circuit || skin || physics === 'mf'
-  const ke = physics === 'k-epsilon'
+  const foam = physics === 'openfoam'
+  const ke = physics === 'k-epsilon' || foam
   const planar = ke || magnet || plate || patch || physics === 'duct2d'
   const acoustic = physics === 'duct2d' || physics === 'acpr'
   const controlled = physics === 'current'
@@ -232,7 +233,7 @@ try {
       await panel.getByLabel('Value ' + k, { exact: true }).fill(v)
     await button('Apply input').click()
     await saved()
-    if (flow) {
+    if (flow && !foam) {
       await page.locator('[data-tag=spf]').click()
       await panel.getByLabel('Flow formulation').selectOption(ke ? 'k_epsilon' : 'stokes')
       await saved()
@@ -387,34 +388,40 @@ try {
         ['ht.heatflux', '6', { q0: '1000[W/m^2]' }],
       )
     for (const [kind, id, fields] of [
-      ...(ke
+      ...(foam
         ? [
-            [
-              'spf.init',
-              '',
-              {
-                ux: '0',
-                uy: '0',
-                p0: '0',
-                k0: '0.375[m^2/s^2]',
-                ep0: String((0.09 ** 0.75 * 0.375 ** 1.5) / 0.005) + '[m^2/s^3]',
-              },
-            ],
-            ['spf.inlet', '1', { U0: '10[m/s]', turb_I: '0.05', turb_L: '5[mm]' }],
+            ['spf.inlet', '1', { U0: '0.001[m/s]' }],
             ['spf.outlet', '4', { p0: '0[Pa]' }],
-            ['spf.wall', '2 3', { delta_w: '0.2[mm]' }],
           ]
-        : magnet
-          ? coil
-          : plate
-            ? midsurface
-            : patch
-              ? supports
-              : cell
-                ? reaction
-                : assignments),
+        : ke
+          ? [
+              [
+                'spf.init',
+                '',
+                {
+                  ux: '0',
+                  uy: '0',
+                  p0: '0',
+                  k0: '0.375[m^2/s^2]',
+                  ep0: String((0.09 ** 0.75 * 0.375 ** 1.5) / 0.005) + '[m^2/s^3]',
+                },
+              ],
+              ['spf.inlet', '1', { U0: '10[m/s]', turb_I: '0.05', turb_L: '5[mm]' }],
+              ['spf.outlet', '4', { p0: '0[Pa]' }],
+              ['spf.wall', '2 3', { delta_w: '0.2[mm]' }],
+            ]
+          : magnet
+            ? coil
+            : plate
+              ? midsurface
+              : patch
+                ? supports
+                : cell
+                  ? reaction
+                  : assignments),
       ['mesh.size', '', ke ? { hmax: '1.5[mm]', hmin: '0.3[mm]', hcurve: '0.3' } : {}],
     ]) {
+      if (foam && kind === 'mesh.size') continue
       if (controlled && kind === 'cd.es') await findPhysics('Total current', 'input-cd.es')
       else await menu(kind === 'mesh.size' ? 'Mesh' : 'Physics', 'input-' + kind)
       if (massive && kind === 'mf.coil')
@@ -529,9 +536,16 @@ try {
       await button('Apply time settings').click()
       await saved()
     }
-    await page.locator('[data-tag=mesh1]').click()
-    await button('Build mesh').click()
-    await panel.getByText('Inspect mesh quality', { exact: true }).waitFor({ timeout: 90000 })
+    if (foam) {
+      await page.locator('[data-tag=std1]').first().click()
+      await panel.getByLabel('Maximum cell size (m)').fill('0.0005')
+      await button('Use OpenFOAM').click()
+      await saved()
+    } else {
+      await page.locator('[data-tag=mesh1]').click()
+      await button('Build mesh').click()
+      await panel.getByText('Inspect mesh quality', { exact: true }).waitFor({ timeout: 90000 })
+    }
     await page.locator('[data-tag=std1]').first().click()
     await panel.getByText('Solve', { exact: true }).click()
     const view = panel.getByText(
@@ -675,7 +689,12 @@ try {
       await panel.getByText('Probe node', { exact: true }).first().click()
       await panel.getByText(/Node 0 · x_m/).waitFor()
     }
-    if (ke) {
+    if (foam) {
+      await panel
+        .getByLabel('OpenFOAM cell results')
+        .getByText(/4000 cells/)
+        .waitFor()
+    } else if (ke) {
       for (const [field, unit] of [
         ['kinetic_energy', 'm^2/s^2'],
         ['dissipation_rate', 'm^2/s^3'],

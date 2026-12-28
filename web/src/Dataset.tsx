@@ -153,6 +153,7 @@ type Range = { minimum: number; maximum: number; min_node: number; max_node: num
 export type Dataset = {
   exterior?: { tag: string; label: string; point_m: number[]; pressure_Pa: [number, number] }[]
   fields?: {
+    layout?: string
     hash: string
     mesh: string
     frame: number
@@ -257,7 +258,12 @@ function Locations({ field, client, run, artifact, revision, plot }: Address & P
             </select>
           </label>
           <small>
-            {metric.derived ? 'Derived at native nodes' : 'Native nodal values'} · first node on ties
+            {field.layout?.startsWith('OpenFOAM')
+              ? 'Reconstructed from cell values'
+              : metric.derived
+                ? 'Derived at native nodes'
+                : 'Native nodal values'}{' '}
+            · first node on ties
           </small>
           {ends.map((end) => (
             <p key={end}>
@@ -350,7 +356,13 @@ export function DatasetView({
   if (!data.statistics) return null
   return (
     <>
-      <h4>{data.fields?.some((f) => f.name === 'sound_level') ? 'Pressure fields' : 'Native fields'}</h4>
+      <h4>
+        {data.fields?.[0].layout?.startsWith('OpenFOAM')
+          ? 'Reconstructed nodal fields'
+          : data.fields?.some((f) => f.name === 'sound_level')
+            ? 'Pressure fields'
+            : 'Native fields'}
+      </h4>
       {data.fields?.map((field) => (
         <details key={field.name} open>
           <summary>
@@ -381,7 +393,7 @@ export function DatasetView({
             <div
               className="inputRow"
               key={component}
-              title={'Native node indices · ' + r.min_node + ' / ' + r.max_node}
+              title={'Node indices · ' + r.min_node + ' / ' + r.max_node}
             >
               {field.name === 'sound_level' ? 'Level' : component}{' '}
               <b>

@@ -81,6 +81,12 @@ def surface(topo):
     planar = topo.sdim == 2
     grid = topo.bulk_grid() if planar else topo.boundary_grid()
     if planar and topo.order == 1:
+        if set(grid.celltypes) == {9}:
+            # Linear planar quads from blockMesh. Split only the client display geometry.
+            require(topo.scale > 0, "unsupported-mesh")
+            quads = grid.cell_connectivity.reshape(-1, 4)
+            cells = quads[:, [[0, 1, 2], [0, 2, 3]]].reshape(-1, 3)
+            return topo.nodes * topo.scale, cells, np.repeat(grid.cell_data["dom"], 2)
         require(set(grid.celltypes) == {5} and topo.scale > 0, "unsupported-mesh")
         return topo.nodes * topo.scale, grid.cell_connectivity.reshape(-1, 3), np.asarray(grid.cell_data["dom"])
     require(topo.order == 2 and set(grid.celltypes) == {22} and topo.scale > 0, "unsupported-mesh")

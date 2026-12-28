@@ -86,6 +86,7 @@ export type Info = {
   optical?: TraceSettings
   route?: string
   kinematics?: ConfigureSolid['kinematics']
+  foam?: number
   flow?: 'laminar' | 'stokes' | 'k_epsilon'
   particle?: Release
   symbols: SymbolRow[]
@@ -144,6 +145,7 @@ export type Job = {
   result?: Dataset & {
     series?: (Dataset & { source: FieldSource; values: Record<string, number> })[]
     capacitance_F?: number
+    foam?: { cells: number; iterations: number; max_speed_m_s: number; pressure_Pa: number[] }
     optical?: TraceReport
     energy_J_per_m?: number
     circuit?: Array<{
@@ -814,7 +816,7 @@ export function Science({
             )}
           </>
         )}
-        {area === 'Physics' && info.flow && !form && !condition && (
+        {area === 'Physics' && info.flow && !info.foam && !form && !condition && (
           <label className="cadField">
             Flow formulation
             <select
@@ -1801,26 +1803,81 @@ export function Science({
             {info.ready && area !== 'Results' && (
               <>
                 <h3>
-                  {info.route === 'optics'
-                    ? area === 'Mesh'
-                      ? 'Independent optical mesh'
-                      : 'Ray Tracing · native CPU'
-                    : area === 'Mesh'
-                      ? planar
-                        ? triangleLabel
-                        : 'Gmsh · quadratic tetrahedra'
-                      : info.frequency
-                        ? 'Frequency domain · Elmer'
-                        : info.eigen
-                          ? info.eigen.analysis === 'buckling'
-                            ? 'Linear buckling · Elmer'
-                            : info.eigen.analysis === 'prestress'
-                              ? 'Prestressed eigenfrequency · Elmer'
-                              : 'Eigenfrequency · Elmer'
-                          : info.time
-                            ? 'Time dependent · Elmer'
-                            : 'Stationary · Elmer'}
+                  {info.foam
+                    ? 'OpenFOAM 13 · blockMesh and SIMPLE'
+                    : info.route === 'optics'
+                      ? area === 'Mesh'
+                        ? 'Independent optical mesh'
+                        : 'Ray Tracing · native CPU'
+                      : area === 'Mesh'
+                        ? planar
+                          ? triangleLabel
+                          : 'Gmsh · quadratic tetrahedra'
+                        : info.frequency
+                          ? 'Frequency domain · Elmer'
+                          : info.eigen
+                            ? info.eigen.analysis === 'buckling'
+                              ? 'Linear buckling · Elmer'
+                              : info.eigen.analysis === 'prestress'
+                                ? 'Prestressed eigenfrequency · Elmer'
+                                : 'Eigenfrequency · Elmer'
+                            : info.time
+                              ? 'Time dependent · Elmer'
+                              : 'Stationary · Elmer'}
                 </h3>
+                {planar &&
+                  info.flow &&
+                  info.study &&
+                  (info.flow === 'laminar' ? (
+                    <form
+                      key={base}
+                      className="scienceFields"
+                      onChange={() => dirty(true)}
+                      onSubmit={(event) => {
+                        event.preventDefault()
+                        const data = new FormData(event.currentTarget)
+                        void commit({
+                          op: 'flow-backend',
+                          study: info.study!,
+                          backend: 'openfoam',
+                          cell_size_m: Number(data.get('spacing')),
+                        })
+                      }}
+                    >
+                      <fieldset disabled={locked || !!running}>
+                        <legend>Finite volume · OpenFOAM Foundation 13</legend>
+                        <p>
+                          Stationary laminar flow in one axis-aligned rectangular domain. Uses independent
+                          cells. Gmsh settings apply to Elmer only.
+                        </p>
+                        <label>
+                          Maximum cell size (m)
+                          <input
+                            name="spacing"
+                            defaultValue={info.foam}
+                            type="number"
+                            step="any"
+                            required
+                            min="1e-12"
+                            max="1e6"
+                          />
+                        </label>
+                        <button type="submit">{info.foam ? 'Apply cell size' : 'Use OpenFOAM'}</button>
+                        {info.foam && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              commit({ op: 'flow-backend', study: info.study!, backend: 'elmer' })
+                            }
+                          >
+                            Use Elmer
+                          </button>
+                        )}
+                      </fieldset>
+                    </form>
+                  ) : (
+                    <p>OpenFOAM currently requires laminar Navier–Stokes flow.</p>
+                  ))}
                 {info.optical && info.study && (
                   <OpticalStudy
                     key={base}
@@ -1993,7 +2050,9 @@ export function Science({
                           (info.route === 'optics' ? ' · ' : ' · serial · ') +
                           info.solver.openmp_threads +
                           ' threads'
-                        : 'Solver unavailable'}
+                        : info.foam
+                          ? 'Select OpenFOAM Foundation 13 in Solver Manager'
+                          : 'Solver unavailable'}
                     </small>
                     {info.kinematics === 'finite-deformation' && (
                       <p>Finite deformation · Newton iteration</p>
@@ -2017,7 +2076,7 @@ export function Science({
                         locked={locked}
                       />
                     )}
-                    {info.study && info.route !== 'optics' && (
+                    {info.study && !info.foam && info.route !== 'optics' && (
                       <details
                         open={
                           context.input === 'solver' ||
@@ -2104,12 +2163,12 @@ export function Science({
                           </p>
                         )
                       })}
-                    {info.route !== 'optics' && !info.mesh && (
+                    {info.route !== 'optics' && !info.foam && !info.mesh && (
                       <ActionButton action={actions.find((a) => a.id === 'mesh')!} />
                     )}
-                    {!info.diagnostics.length && (info.mesh || info.optical) && info.solver && (
-                      <p>Ready for submission</p>
-                    )}
+                    {!info.diagnostics.length &&
+                      (info.mesh || info.optical || info.foam) &&
+                      info.solver && <p>Ready for submission</p>}
                   </>
                 )}
                 <div className="row">
@@ -2173,6 +2232,22 @@ export function Science({
                     <p>
                       {result.mesh.nodes} nodes · {result.mesh.elements} elements
                     </p>
+                    {result.foam && (
+                      <section aria-label="OpenFOAM cell results">
+                        <h4>
+                          OpenFOAM · {result.foam.cells} cells · {result.foam.iterations} iterations
+                        </h4>
+                        <p>Maximum cell speed {result.foam.max_speed_m_s.toPrecision(7)} m/s</p>
+                        <p>
+                          Cell pressure {result.foam.pressure_Pa.map((v) => v.toPrecision(6)).join(' to ')}{' '}
+                          Pa
+                        </p>
+                        <p>
+                          Plots and node probes use reconstructed values. The archive includes original cell
+                          velocities and kinematic pressures.
+                        </p>
+                      </section>
+                    )}
                     {result.optical && <OpticalReport report={result.optical} />}
                     {series && (
                       <label className="cadField">

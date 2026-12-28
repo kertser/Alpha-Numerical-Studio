@@ -62,7 +62,7 @@ def publish(root, intent, result, blob):
         _, state = load(db, row["rev"])
         require(intent["input_hash"] == digest(state), "fenced")
         stopping = jobs.stop_requested(db, run)
-        if stopping and (row["op"] == "mesh" or "optical" in intent):
+        if stopping and (row["op"] == "mesh" or "optical" in intent or "foam" in intent):
             raise StudyCancelled()
         db.execute("UPDATE jobs SET result=?,seal=?,artifact=? WHERE run=?",
                    (encode(result), digest([row["intent"], result, digest(blob)]), blob, run))
@@ -146,7 +146,17 @@ def perform(root, run, fds):
         model = domain.model_at(state)
         prepared = state.get("science")
         tracing = prepared and "optical" in intent
-        if tracing:
+        foam_run = prepared and intent.get("foam")
+        foam_install = None
+        if foam_run:
+            from . import foam, science
+            foam_install, profile = foam.binding()
+            require(profile == intent["profile"], "profile-changed")
+            require(science.foam_study(model) and not science.issues(state, model)
+                    and intent["inputs"] == science.evaluate(model)
+                    and intent["topology"] == science.current(state, model)["inventory"], "input-mismatch")
+            inst, mesh = None, None
+        elif tracing:
             from . import optical, science
             require(intent["profile"] == optical.profile(), "profile-changed")
             require(not science.issues(state, model) and intent["inputs"] == science.evaluate(model)
@@ -155,7 +165,7 @@ def perform(root, run, fds):
         elif not prepared or intent["op"] == "solve":
             inst, profile = jobs.binding()
             require(intent["profile"] == profile, "profile-changed")
-        if prepared and not tracing:
+        if prepared and not tracing and not foam_run:
             from . import native
             mesh = native.build(root, model, state, intent)
         elif not prepared:
@@ -177,7 +187,7 @@ def perform(root, run, fds):
                     if kind == "conv":
                         progress.update(iteration=int(payload[-1]), equation=str(payload[1])[:80])
                     return
-                if tracing and kind == "progress":
+                if (tracing or foam_run) and kind == "progress":
                     progress.update(fraction=float(payload[0]), message=str(payload[1])[:160])
                 if kind in ("log", "message", "warning", "error_line"):
                     line = str(payload).strip()[:240]
@@ -194,12 +204,15 @@ def perform(root, run, fds):
 
             if tracing:
                 optical.bind(model, intent["inputs"], folder)
+            elif foam_run:
+                science.bind_constants(model, intent["inputs"])
+                cells = foam.prepare(model, state)
             elif prepared:
                 from .science import bind_constants
                 bind_constants(model, intent["inputs"])
                 native.validate_radiation(model, mesh, intent["inputs"])
             runner = StudyRunner(model, model.studies()[0], str(folder), inst, mesh_cache=mesh,
-                                 on_event=observe, lease_fds=fds)
+                                 on_event=observe, lease_fds=fds, foam=foam_install)
             with transaction(root, False) as db:
                 owned(db, root, intent)
                 if lost.is_set() or jobs.stop_requested(db, run):
@@ -219,6 +232,8 @@ def perform(root, run, fds):
                 if runner._stop.is_set():
                     raise StudyCancelled()
                 result, blob = optical.measure(model, intent, folder, solution, runner._stop)
+            elif foam_run:
+                result, blob = foam.measure(model, intent, folder, solution, cells)
             elif prepared:
                 result, blob = native.measure(solution, model, mesh, intent, folder,
                                               cancel=lambda: lost.is_set() or runner._stop.is_set())

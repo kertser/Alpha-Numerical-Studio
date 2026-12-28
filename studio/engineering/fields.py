@@ -134,6 +134,8 @@ def field_record(sol, name, component, frame=0, *, with_array=False):
             layout = native_name
         require(native_name in grid.point_data, "field-mismatch")
         array = np.asarray(grid.point_data[native_name])
+    if sol.meta.get("backend") == "openfoam":
+        layout = "OpenFOAM cell-to-node reconstruction"
     record = dict(version=1, dimension=sol.sdim, layout=layout, name=name, alias=alias, association="point", unit=unit,
                   components=components, dtype="float64", hash=digest(array.astype("<f8").tobytes()),
                   component=component, regions=sorted(sol.topo.bulk), coordinates="Cartesian", frame=frame,

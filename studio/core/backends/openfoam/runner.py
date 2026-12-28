@@ -485,7 +485,9 @@ class FoamStudy:
         r.emit("log", f"===== {command} =====")
         self.proc = subprocess.Popen(self.inst.argv(command, case), cwd=case, env=self.inst.env(),
                                      stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace",
-                                     bufsize=1, **self.inst.popen_kwargs())
+                                     bufsize=1, **self.inst.popen_kwargs(),
+                                     **({"pass_fds": r.lease_fds} if r.lease_fds else {}))
+        r._proc = self.proc
         r._killer = self.kill
         t0 = time.time()
         with open(os.path.join(case, f"log.{command.split()[0]}"), "w", errors="replace") as logf:
@@ -518,6 +520,7 @@ class FoamStudy:
         self.proc.wait()
         rs.returncode = self.proc.returncode
         self.proc = None
+        r._proc = None
         r._killer = None
         if r._stop.is_set():
             raise StudyCancelled()

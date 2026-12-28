@@ -29,6 +29,14 @@ def mesh_row(db, run, key):
 
 
 def reservation(db, cmd, model, state):
+    if cmd.op == "solve-foam":
+        from . import foam
+        require(science.foam_study(model) and cmd.study == state["ids"][model.studies()[0].tag], "openfoam-required")
+        problems = science.issues(state, model)
+        require(not problems, "incomplete-model", diagnostics=problems)
+        return dict(op="solve", study=cmd.study, profile=foam.binding()[1], policy="OpenFOAM blockMesh",
+                    inputs=science.evaluate(model), foam=True, component=state["ids"][model.component.tag], topology=science.current(state, model)["inventory"])
+    require(not science.foam_study(model), "independent-block-mesh")
     if cmd.op == "trace-rays":
         from . import optical
         require(model.component.child("physics.optics") and model.studies()

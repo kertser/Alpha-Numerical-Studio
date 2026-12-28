@@ -185,6 +185,10 @@ def turbulent(comp):
     return bool(flow and flow.get("turbulence_model") == "k_epsilon")
 
 
+def foam_study(model):
+    return bool(model.studies() and model.studies()[0].get("backend") == "openfoam")
+
+
 def linear_mesh(comp):
     return bool(comp.child("physics.plate") or comp.get("sdim") == "2D" and comp.child("physics.spf"))
 
@@ -843,7 +847,23 @@ def apply(state, model, change, lookup):
             ph.props["plane"] = change.kinematics.removeprefix("plane-")
         ph.props["nlgeom"] = change.kinematics == "finite-deformation"
         return ph
+    if change.op == "flow-backend":
+        require(model.studies() and state["ids"][model.studies()[0].tag] == change.study, "missing-study")
+        study = model.studies()[0]
+        require(model.component.get("sdim") == "2D" and model.component.child("physics.spf")
+                and study.child("study.stationary"), "planar-flow-required")
+        if change.backend == "openfoam":
+            require(change.cell_size_m is not None, "cell-size-required")
+            ph = model.component.child("physics.spf")
+            require(not turbulent(model.component) and not ph.get("stokes"), "laminar-flow-required")
+            study.meta["block_size_m"] = change.cell_size_m
+        else:
+            require(change.cell_size_m is None, "unsupported-cell-size")
+            study.meta.pop("block_size_m", None)
+        study.props["backend"] = change.backend
+        return study
     if change.op == "configure-flow":
+        require(not foam_study(model), "elmer-flow-required")
         require(model.components() and model.component.child("physics.spf"), "flow-interface-required")
         ph = model.component.child("physics.spf")
         if change.formulation == "k_epsilon":
@@ -871,6 +891,7 @@ def apply(state, model, change, lookup):
     if change.op == "configure-solver":
         require(model.studies() and state["ids"][model.studies()[0].tag] == change.study, "missing-study")
         study = model.studies()[0]
+        require(not foam_study(model), "elmer-flow-required")
         require(not study.child("study.freq"), "fixed-harmonic-solver")
         require(not study.child("study.eigen"), "fixed-eigensolver")
         ph = model.component.child("physics."+change.interface)
@@ -1098,6 +1119,9 @@ def issues(state, model):
     transient = model.studies() and model.studies()[0].child("study.time")
     if not model.studies():
         problems.append("Create a frequency-domain study" if route == "acpr" else "Create a stationary study")
+    elif foam_study(model):
+        from . import foam
+        problems.extend(foam.issues(model))
     elif len(model.studies()) != 1 or model.studies()[0].get("backend") != "elmer" or [
             n.kind for n in model.studies()[0].children] not in (["study.freq"], ["study.freq", "study.solvers"], ["study.eigen"], ["study.eigen", "study.solvers"], ["study.stationary"], ["study.stationary", "study.solvers"], ["study.time"], ["study.time", "study.solvers"]):
         problems.append("Incompatible study or backend")
@@ -1561,7 +1585,12 @@ def inspect(state, model, db):
                 view["mesh"] = row["run"]
                 break
     try:
-        if route == "optics":
+        if foam_study(model):
+            from . import foam
+            view.update(foam=model.studies()[0].meta["block_size_m"], mesh=None,
+                        mesh_issue="OpenFOAM builds its own block mesh during the solve.")
+            view["solver"] = foam.profile()
+        elif route == "optics":
             from . import optical
             view["solver"] = dict(optical.profile(), openmp_threads=view.get("optical", {}).get("threads", 2))
             view["mesh_issue"] = "Ray Tracing builds an independent optical mesh."

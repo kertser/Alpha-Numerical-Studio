@@ -1816,6 +1816,7 @@
           "science": "#/$defs/Science",
           "snapshot": "#/$defs/Snapshot",
           "solve": "#/$defs/Submit",
+          "solve-foam": "#/$defs/SolveFoam",
           "stop": "#/$defs/Stop",
           "trace-rays": "#/$defs/TraceRays",
           "undo": "#/$defs/Undo",
@@ -1901,6 +1902,9 @@
         },
         {
           "$ref": "#/$defs/TraceRays"
+        },
+        {
+          "$ref": "#/$defs/SolveFoam"
         },
         {
           "$ref": "#/$defs/DisplayValue"
@@ -3077,6 +3081,57 @@
       "title": "Evidence",
       "type": "object"
     },
+    "FlowBackend": {
+      "additionalProperties": false,
+      "properties": {
+        "backend": {
+          "enum": [
+            "elmer",
+            "openfoam"
+          ],
+          "title": "Backend",
+          "type": "string"
+        },
+        "cell_size_m": {
+          "anyOf": [
+            {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "number"
+                }
+              ],
+              "gt": 0,
+              "le": 1000000.0
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Cell Size M"
+        },
+        "op": {
+          "const": "flow-backend",
+          "title": "Op",
+          "type": "string"
+        },
+        "study": {
+          "pattern": "^[a-f0-9]{32}$",
+          "title": "Study",
+          "type": "string"
+        }
+      },
+      "required": [
+        "op",
+        "study",
+        "backend"
+      ],
+      "title": "FlowBackend",
+      "type": "object"
+    },
     "ForgetSelection": {
       "additionalProperties": false,
       "properties": {
@@ -3738,6 +3793,7 @@
               "duplicate": "#/$defs/Sequence",
               "earlier": "#/$defs/Sequence",
               "enable": "#/$defs/Sequence",
+              "flow-backend": "#/$defs/FlowBackend",
               "forget": "#/$defs/ForgetSelection",
               "insert": "#/$defs/Insert",
               "interface": "#/$defs/Interface",
@@ -3816,6 +3872,9 @@
             },
             {
               "$ref": "#/$defs/ConfigureFlow"
+            },
+            {
+              "$ref": "#/$defs/FlowBackend"
             },
             {
               "$ref": "#/$defs/TimeSettings"
@@ -3918,6 +3977,7 @@
               "duplicate": "#/$defs/Sequence",
               "earlier": "#/$defs/Sequence",
               "enable": "#/$defs/Sequence",
+              "flow-backend": "#/$defs/FlowBackend",
               "forget": "#/$defs/ForgetSelection",
               "insert": "#/$defs/Insert",
               "interface": "#/$defs/Interface",
@@ -3996,6 +4056,9 @@
             },
             {
               "$ref": "#/$defs/ConfigureFlow"
+            },
+            {
+              "$ref": "#/$defs/FlowBackend"
             },
             {
               "$ref": "#/$defs/TimeSettings"
@@ -5917,6 +5980,52 @@
         "op"
       ],
       "title": "Snapshot",
+      "type": "object"
+    },
+    "SolveFoam": {
+      "additionalProperties": false,
+      "properties": {
+        "base": {
+          "maximum": 9007199254740991,
+          "minimum": 1,
+          "title": "Base",
+          "type": "integer"
+        },
+        "key": {
+          "pattern": "^[a-zA-Z0-9_.-]{1,64}$",
+          "title": "Key",
+          "type": "string"
+        },
+        "op": {
+          "const": "solve-foam",
+          "title": "Op",
+          "type": "string"
+        },
+        "project": {
+          "pattern": "^[a-f0-9]{32}$",
+          "title": "Project",
+          "type": "string"
+        },
+        "study": {
+          "pattern": "^[a-f0-9]{32}$",
+          "title": "Study",
+          "type": "string"
+        },
+        "version": {
+          "const": 1,
+          "title": "Version",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "version",
+        "project",
+        "base",
+        "key",
+        "op",
+        "study"
+      ],
+      "title": "SolveFoam",
       "type": "object"
     },
     "Source": {

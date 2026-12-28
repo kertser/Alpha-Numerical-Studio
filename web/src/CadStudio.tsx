@@ -716,6 +716,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
         'configure-dynamics',
         'configure-eigen',
         'configure-frequency',
+        'flow-backend',
         'configure-optics',
       ].includes(change?.op || '') &&
       !resolveDraft()
@@ -745,6 +746,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
           'configure-solver',
           'configure-trace',
           'configure-flow',
+          'flow-backend',
           'configure-solid',
           'configure-time',
           'configure-dynamics',
@@ -824,6 +826,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
           'configure-solver',
           'configure-trace',
           'configure-flow',
+          'flow-backend',
           'configure-solid',
           'configure-time',
           'configure-dynamics',
@@ -1448,9 +1451,11 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
       }
       const response = await client.query<{ run: string }>(
         op === 'compute'
-          ? info.route === 'optics'
-            ? { op: 'trace-rays', base: revision, key, study: info.study! }
-            : { op, base: revision, key, mesh: info.mesh!, study: info.study! }
+          ? info.foam
+            ? { op: 'solve-foam', base: revision, key, study: info.study! }
+            : info.route === 'optics'
+              ? { op: 'trace-rays', base: revision, key, study: info.study! }
+              : { op, base: revision, key, mesh: info.mesh!, study: info.study! }
           : op === 'stop'
             ? { op, run: running!.run, key }
             : { op, base: revision, key, component: info.component },
@@ -1782,21 +1787,25 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
       off:
         gate ||
         !info ||
-        (info.route !== 'optics' && !info.mesh) ||
+        (info.route !== 'optics' && !info.foam && !info.mesh) ||
         !info.solver ||
         !!info.diagnostics.length,
       hint:
         why ||
         info?.diagnostics[0] ||
-        (info?.route === 'optics'
+        (info?.foam
           ? info.solver
-            ? 'Trace rays on the independent optical mesh'
-            : 'Native optical backend unavailable'
-          : !info?.mesh
-            ? 'Generate a matching mesh'
-            : !info.solver
-              ? 'Elmer unavailable'
-              : 'F9'),
+            ? 'Build block mesh and solve'
+            : 'Select OpenFOAM Foundation 13 in Solver Manager'
+          : info?.route === 'optics'
+            ? info.solver
+              ? 'Trace rays on the independent optical mesh'
+              : 'Native optical backend unavailable'
+            : !info?.mesh
+              ? 'Generate a matching mesh'
+              : !info.solver
+                ? 'Elmer unavailable'
+                : 'F9'),
       run: () => submit('compute'),
     },
     {

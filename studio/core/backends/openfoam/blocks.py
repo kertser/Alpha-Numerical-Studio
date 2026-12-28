@@ -57,7 +57,7 @@ def _axis_aligned(bb, tol) -> list[int]:
     return [i for i in range(3) if bb[i + 3] - bb[i] <= tol]
 
 
-def analyse(model: Model, overrides=None) -> BlockLayout:
+def analyse(model: Model, overrides=None, *, verify_geometry=None) -> BlockLayout:
     """Build the geometry and cut it into blocks; raises BlockRefusal with the reason when that is not exact."""
     import gmsh
     comp = model.component
@@ -68,6 +68,9 @@ def analyse(model: Model, overrides=None) -> BlockLayout:
         gb = GeometryBuilder(model, comp.child("geometry"), overrides)
         geo = gb.build(display=False)
         apply_named_selections(model, geo)
+        # Compare the original CAD inventory before replacing padded OCC boxes with exact vertices.
+        if verify_geometry is not None:
+            verify_geometry(geo)
         sd = geo.sdim
         if sd not in (2, 3):
             raise BlockRefusal("The OpenFOAM backend needs a 2D or 3D component.")

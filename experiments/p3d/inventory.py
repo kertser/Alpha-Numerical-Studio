@@ -340,7 +340,15 @@ def inventory(main, extended, baseline):
                                    "studio/engineering/native.py", "studio/engineering/fields.py", "web/src/Science.tsx"],
                    scientific=((row.get("scientific") or "")+" experiments/p3d/test_flow.py").strip(),
                    interaction=((row.get("interaction") or "")+" web/qualify-authoring.mjs PROJECT k-epsilon").strip(),
-                   limitation=((row.get("limitation") or "")+" Stationary planar Elmer Poiseuille and k-epsilon channel only. No OpenFOAM or axisymmetric qualification.").strip())
+                   limitation=((row.get("limitation") or "")+" Stationary planar Elmer Poiseuille and k-epsilon channel only. OpenFOAM laminar evidence under file:app/core/backends/openfoam/runner.py. Axisymmetric pending.").strip())
+    for module in ("blocks", "case", "convert", "dicts", "install", "polymesh", "runner", "dialect"):
+        path = f"core/backends/openfoam/{module}.py"
+        ledger["rows"]["file:app/"+path].update(
+            state="Partially qualified", ui="Stationary planar flow > Study > Use OpenFOAM",
+            implementation=["studio/"+path, "studio/engineering/foam.py", "studio/engineering/worker.py",
+                            "web/src/Science.tsx", "web/src/Dataset.tsx"],
+            scientific="experiments/p3d/test_foam.py", interaction="web/qualify-authoring.mjs PROJECT openfoam",
+            limitation="Foundation 13 on Linux, serial laminar rectangular channel. Independent blockMesh, native cell archive and reconstructed nodal display. Other dialects unqualified.")
     # Same legacy identifier, separate implementation and node records.
     # Keep their original source references, and share only bounded evidence.
     for name in ("ht.solid", "ht.init", "ht.insulation", "ht.source", "ht.heatflux", "ht.symmetry",

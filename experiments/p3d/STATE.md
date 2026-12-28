@@ -9,7 +9,7 @@ buckling, harmonic response, species and flow. All are bounded workflows.
 
 [Ledger](ledger.json) contains source pins, limitations and remaining IDs.
 List them with `python -c 'import json; print(*[(k,v["state"]) for k,v in json.load(open("experiments/p3d/ledger.json"))["rows"].items()])'`.
-197 partial and 585 pending entries include discovery leads. Function-level
+205 partial and 577 pending entries include discovery leads. Function-level
 coverage remains incomplete. Physical Windows and GPU acceptance, packaging
 and full remote regression remain open.
 
@@ -243,5 +243,23 @@ python -m pytest -qs tests/test_turbulent_flow.py -k 'turbulent_channel_solve or
 node web/qualify-authoring.mjs "$(mktemp -d)/channel" k-epsilon
 ```
 
-Next connect OpenFOAM 13 blockMesh to supervised planar flow. Preserve
-cell data separately from reconstructed nodes and use Solver Manager.
+### OpenFOAM Foundation 13
+
+[Planar stationary laminar channel](openfoam.png) through Solver Manager, blockMesh and
+foamRun. Original and supervised 4,000-cell results both reached
+0.00149254 m/s at the outlet against 0.0015 m/s. Original Elmer comparison
+also passed with backend-specific inlet fluxes. The archive preserves
+native cell centres, connectivity, velocity, kinematic and physical
+pressure in cells.npz. Nodal probes and plots use reconstructed data.
+Tested live cancellation and reopened the stopped attempt. Gravity and
+Gmsh job requests are rejected on this route. Linux serial only. Other
+versions, MPI and Windows remain open.
+
+```sh
+python -m pytest -qs experiments/p3d/test_foam.py
+python -m pytest -qs tests/test_openfoam.py -k 'poiseuille_profile_and_pressure_drop or against_elmer_and_the_closed_form'
+node web/qualify-authoring.mjs "$(mktemp -d)/channel" openfoam
+```
+
+Next expose OpenFOAM k-epsilon and k-omega SST and graded distributions
+using tests/test_openfoam_turbulence.py as the reference.

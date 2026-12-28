@@ -363,6 +363,13 @@ class ConfigureSolid(Record):
     kinematics: Literal["small-strain", "finite-deformation", "plane-stress", "plane-strain"]
 
 
+class FlowBackend(Record):
+    op: Literal["flow-backend"]
+    study: Id
+    backend: Literal["elmer", "openfoam"]
+    cell_size_m: Annotated[int | float, Field(gt=0, le=1e6)] | None = None
+
+
 class ConfigureFlow(Record):
     op: Literal["configure-flow"]
     formulation: Literal["laminar", "stokes", "k_epsilon"]
@@ -588,6 +595,11 @@ class ConfigureTrace(Record):
     release: ParticleRelease | InletRelease | None
 
 
+class SolveFoam(Write):
+    op: Literal["solve-foam"]
+    study: Id
+
+
 class TraceRays(Write):
     op: Literal["trace-rays"]
     study: Id
@@ -600,7 +612,7 @@ class Compute(Write):
 
 
 CadChange = Annotated[Union[Parameters, Component, Rename, Sequence, DeleteFeatures, Reorder, Transfer, Insert, Configure,
-                            NamedSelection, ForgetSelection, Prepare, Interface, Assignment, RemoveInput, Definition, Wizard, ConfigureSolver, ConfigureTrace, ConfigureSolid, ConfigureFlow, TimeSettings, DynamicsSettings, EigenSettings, FrequencySettings, OpticalSettings], Field(discriminator="op")]
+                            NamedSelection, ForgetSelection, Prepare, Interface, Assignment, RemoveInput, Definition, Wizard, ConfigureSolver, ConfigureTrace, ConfigureSolid, ConfigureFlow, FlowBackend, TimeSettings, DynamicsSettings, EigenSettings, FrequencySettings, OpticalSettings], Field(discriminator="op")]
 
 
 class ModelPreview(Base):
@@ -667,7 +679,7 @@ class Upload(Base):
 COMMAND = TypeAdapter(Annotated[Union[History, Snapshot, Read, Describe, Preview, Commit, Undo,
                                       Decide, Submit, Stop, Query, Evaluate, Events, ModelPreview,
                                       ModelCommit, Library, CadEvaluate, Construct, CancelBuild, BuildActivity, Upload,
-                                      Science, SampleFunction, MeshAsset, Compute, TraceRays, DisplayValue, PersonalLibrary, SaveMaterials, NativeSamples, NodalStatistics, PlotHistory, SavePlot],
+                                      Science, SampleFunction, MeshAsset, Compute, TraceRays, SolveFoam, DisplayValue, PersonalLibrary, SaveMaterials, NativeSamples, NodalStatistics, PlotHistory, SavePlot],
                                 Field(discriminator="op")])
 
 
