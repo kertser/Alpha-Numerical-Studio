@@ -275,3 +275,22 @@ node web/qualify-authoring.mjs "$(mktemp -d)/transient" ht
 
 Next use the frame identity infrastructure for structural eigenfrequency
 studies and verify cantilever frequency and native mode shapes.
+
+## P3D.2 structural modes after d7a216e
+
+Partially qualified node:study.eigen. Unloaded isotropic 3D solid with fixed
+support, 1–12 modes and unit-checked search frequency. Solved beam after
+reopening gave 40.80946 Hz against 40.76886 Hz analytical (legacy test
+40.92 Hz on its own mesh, unchanged 3% tolerance). Four distinct native
+mode arrays, zero displacement on the fixed face and wrong-frame rejection
+passed. Browser creation, solve, mode 3 selection, extrema and probe passed
+(modal.png). Mode amplitudes have arbitrary normalization. Build and 48 web
+tests passed. Time and mode editor drafts now block accidental solves.
+
+```sh
+python -m pytest -qs experiments/p3d/test_modal.py tests/test_pipeline.py::test_eigen_beam tests/test_eigen_modeshapes.py
+node web/qualify-authoring.mjs "$(mktemp -d)/modal" eigen
+```
+
+Next extend node:study.eigen to prestressed modes and signed linear
+buckling factors. All ledger rows outside verified states remain open.

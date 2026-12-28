@@ -21,7 +21,7 @@ export function ProjectPlot({
   const { run, revision, artifact, source } = layer
   const mesh = source!.mesh_hash,
     evaluation = source!.evaluation!
-  const frame = source?.quantity.study === 'time' ? source.quantity.frame : undefined
+  const frame = source && source.quantity.study !== 'stationary' ? source.quantity.frame : undefined
   const address = useMemo(
     () => ({ run: run!, revision, artifact: artifact!, mesh, frame, ...evaluation }),
     [run, revision, artifact, mesh, frame, evaluation],

@@ -179,7 +179,7 @@ export async function connect(credential: string) {
           worst,
           cut,
           metric,
-          frame: source?.quantity.study === 'time' ? source.quantity.frame : undefined,
+          frame: source && source.quantity.study !== 'stationary' ? source.quantity.frame : undefined,
           evaluation: source?.evaluation,
         })
       ).arrayBuffer(),

@@ -134,6 +134,13 @@ def inventory(main, extended, baseline):
         interaction="web/qualify-authoring.mjs PROJECT ht",
         scientific="experiments/p3d/test_transient.py",
         limitation="3D heat conduction only. Uniform time grid, 64 outputs and 512 internal steps at most.")
+    ledger["rows"]["node:study.eigen"].update(
+        state="Partially qualified", ui="Study > Create eigenfrequency study",
+        implementation=["studio/core/sif.py", "studio/engineering/science.py", "studio/engineering/native.py",
+                        "studio/engineering/fields.py", "web/src/Science.tsx"],
+        interaction="web/qualify-authoring.mjs PROJECT eigen",
+        scientific="experiments/p3d/test_modal.py",
+        limitation="Unloaded 3D isotropic, fixed support, 1–12 modes. Arbitrary normalization.")
     return ledger
 
 

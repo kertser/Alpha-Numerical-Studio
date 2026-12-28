@@ -16,7 +16,7 @@ from .contracts import NativeField, digest, require
 XYZ = ["x", "y", "z"]
 # Elmer publishes the unit terminal solution under a distinct VTU array name.
 ARRAY_NAMES = {"terminal_potential": "potential ConstraintMode1"}
-POINT = {"terminal_potential": ("V", "V", []), "temperature": ("T", "K", []), "potential": ("V", "V", []),
+POINT = {"mode_shape": ("solid.u_vec", "a.u.", XYZ), "terminal_potential": ("V", "V", []), "temperature": ("T", "K", []), "potential": ("V", "V", []),
          "velocity": ("spf.u_vec", "m/s", XYZ), "pressure": ("p", "Pa", []),
          "displacement": ("solid.u_vec", "m", XYZ),
          "stress": ("solid.sx", "Pa", ["xx", "yy", "zz", "xy", "yz", "xz"])}
@@ -46,7 +46,9 @@ def field_record(sol, name, component, frame=0, *, with_array=False):
             np.array_equal(np.round(grid.points / sol.scale / span * 1e9),
                            np.round(sol.topo.nodes / span * 1e9)), "field-mismatch")
     alias, unit, components = POINT[name]
-    require(sol.describe(alias)[1] == unit, "field-mismatch")
+    modal = name == "mode_shape"
+    require(modal == (sol.kind == "study.eigen") and sol.describe(alias)[1] == ("m" if modal else unit),
+            "field-mismatch")
     layout = "native"
     if name == "stress" and name not in grid.point_data:
         # ResultOutputSolve publishes separate arrays. Do not fabricate absent shear components.
@@ -58,6 +60,8 @@ def field_record(sol, name, component, frame=0, *, with_array=False):
         array = np.column_stack([grid.point_data[key] for key in names])
     else:
         native_name = ARRAY_NAMES.get(name, name)
+        if modal:
+            native_name = f"displacement EigenMode{sol.frames[frame].mode}"
         if native_name != name:
             layout = native_name
         require(native_name in grid.point_data, "field-mismatch")
@@ -66,6 +70,9 @@ def field_record(sol, name, component, frame=0, *, with_array=False):
                   components=components, dtype="float64", hash=digest(array.astype("<f8").tobytes()),
                   component=component, regions=sorted(sol.topo.bulk), coordinates="Cartesian", frame=frame,
                   study=sol.kind, native=digest(path.read_bytes()), mesh=digest((path.parent.parent/"mesh.npz").read_bytes()))
+    if modal:
+        require(np.any(array), "empty-mode")
+        record["axes"] = dict(mode=sol.frames[frame].mode, frequency_Hz=sol.frames[frame].value)
     if sol.kind == "study.time":
         record["axes"] = dict(time_s=sol.frames[frame].value)
     validate(record, array, len(sol.topo.nodes))

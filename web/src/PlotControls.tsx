@@ -82,7 +82,7 @@ export function PlotControls({
       download(
         new Blob([rows.join('\n')], { type: 'text/csv' }),
         (thermal ? 'temperature' : title.replaceAll(' ', '_')) +
-          (field?.study === 'time' ? '-frame-' + field.frame : '') +
+          (field && field.study !== 'stationary' ? '-frame-' + field.frame : '') +
           '-cut-r' +
           layer.revision +
           '-' +
@@ -101,6 +101,11 @@ export function PlotControls({
           <div className="row wrap">
             <Scissors size={15} />
             <b>{title}</b>
+            {field?.study === 'eigen' && (
+              <span>
+                Mode {field.mode} · {field.frequency_Hz.toPrecision(7)} Hz
+              </span>
+            )}
             {field?.study === 'time' && <span>t = {Number(field.time_s.toPrecision(10))} s</span>}
             {layer.source.evaluation && (
               <small>

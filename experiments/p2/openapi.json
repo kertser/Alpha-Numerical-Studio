@@ -2418,6 +2418,40 @@
         "title": "DisplayValue",
         "type": "object"
       },
+      "EigenSettings": {
+        "additionalProperties": false,
+        "properties": {
+          "modes": {
+            "maximum": 12,
+            "minimum": 1,
+            "title": "Modes",
+            "type": "integer"
+          },
+          "op": {
+            "const": "configure-eigen",
+            "title": "Op",
+            "type": "string"
+          },
+          "shift": {
+            "maxLength": 160,
+            "title": "Shift",
+            "type": "string"
+          },
+          "study": {
+            "pattern": "^[a-f0-9]{32}$",
+            "title": "Study",
+            "type": "string"
+          }
+        },
+        "required": [
+          "op",
+          "study",
+          "modes",
+          "shift"
+        ],
+        "title": "EigenSettings",
+        "type": "object"
+      },
       "Entity": {
         "additionalProperties": false,
         "properties": {
@@ -2901,6 +2935,7 @@
               "mp.jh",
               "stationary",
               "time",
+              "eigen",
               "spf",
               "solid",
               "es"
@@ -3272,6 +3307,7 @@
                 "clear-mesh": "#/components/schemas/Sequence",
                 "component": "#/components/schemas/Component",
                 "configure": "#/components/schemas/Configure",
+                "configure-eigen": "#/components/schemas/EigenSettings",
                 "configure-flow": "#/components/schemas/ConfigureFlow",
                 "configure-solver": "#/components/schemas/ConfigureSolver",
                 "configure-time": "#/components/schemas/TimeSettings",
@@ -3361,6 +3397,9 @@
               },
               {
                 "$ref": "#/components/schemas/TimeSettings"
+              },
+              {
+                "$ref": "#/components/schemas/EigenSettings"
               }
             ],
             "title": "Change"
@@ -3432,6 +3471,7 @@
                 "clear-mesh": "#/components/schemas/Sequence",
                 "component": "#/components/schemas/Component",
                 "configure": "#/components/schemas/Configure",
+                "configure-eigen": "#/components/schemas/EigenSettings",
                 "configure-flow": "#/components/schemas/ConfigureFlow",
                 "configure-solver": "#/components/schemas/ConfigureSolver",
                 "configure-time": "#/components/schemas/TimeSettings",
@@ -3521,6 +3561,9 @@
               },
               {
                 "$ref": "#/components/schemas/TimeSettings"
+              },
+              {
+                "$ref": "#/components/schemas/EigenSettings"
               }
             ],
             "title": "Change"

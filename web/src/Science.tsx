@@ -64,6 +64,7 @@ type Input = {
   evaluated?: Record<string, unknown>
 }
 export type Info = {
+  eigen?: { modes: number; shift: string }
   time?: { interval: string; outputs: number; substeps: number; bdf: '1' | '2'; seconds: number }
   route?: string
   flow?: 'laminar' | 'stokes'
@@ -529,7 +530,13 @@ export function Science({
   const [sample, selectFrame] = useState<{ run: string; frame: number }>()
   const raw = job?.run === run ? job.result : undefined
   const series = raw?.series
-  const frame = series ? (sample?.run === run ? sample.frame : series.length - 1) : 0
+  const frame = series
+    ? sample?.run === run
+      ? sample.frame
+      : raw?.source?.quantity.study === 'eigen'
+        ? 0
+        : series.length - 1
+    : 0
   const result = series ? { ...raw!, ...series[frame] } : raw
   const layer = (worst?: number) => {
     if (!result || !job) return
@@ -1390,12 +1397,53 @@ export function Science({
                 <h3>
                   {area === 'Mesh'
                     ? 'Gmsh · quadratic tetrahedra'
-                    : info.time
-                      ? 'Time dependent · Elmer'
-                      : 'Stationary · Elmer'}
+                    : info.eigen
+                      ? 'Eigenfrequency · Elmer'
+                      : info.time
+                        ? 'Time dependent · Elmer'
+                        : 'Stationary · Elmer'}
                 </h3>
+                {area === 'Study' && info.eigen && info.study && (
+                  <form
+                    className="scienceFields"
+                    key={JSON.stringify(info.eigen)}
+                    onChange={() => dirty(true)}
+                    onSubmit={(e) => {
+                      e.preventDefault()
+                      const data = new FormData(e.currentTarget)
+                      void commit({
+                        op: 'configure-eigen',
+                        study: info.study!,
+                        modes: Number(data.get('modes')),
+                        shift: String(data.get('shift')),
+                      })
+                    }}
+                  >
+                    <fieldset disabled={locked || !!running}>
+                      <legend>Unloaded modes · fixed supports</legend>
+                      <label>
+                        Number of modes
+                        <input
+                          name="modes"
+                          required
+                          type="number"
+                          min={1}
+                          max={12}
+                          defaultValue={info.eigen.modes}
+                        />
+                      </label>
+                      <label>
+                        Search frequency (Hz)
+                        <input name="shift" required defaultValue={info.eigen.shift} />
+                      </label>
+                      <button type="submit">Apply modal settings</button>
+                    </fieldset>
+                  </form>
+                )}
                 {area === 'Study' && info.time && info.study && (
                   <form
+                    key={JSON.stringify(info.time)}
+                    onChange={() => dirty(true)}
                     className="scienceFields"
                     onSubmit={(e) => {
                       e.preventDefault()
@@ -1510,7 +1558,7 @@ export function Science({
                     {!info.study && (
                       <>
                         {actions
-                          .filter((a) => ['add-stationary', 'add-time'].includes(a.id))
+                          .filter((a) => ['add-stationary', 'add-time', 'add-eigen'].includes(a.id))
                           .map((a) => (
                             <ActionButton key={a.id} action={a} />
                           ))}
@@ -1597,9 +1645,13 @@ export function Science({
                     </p>
                     {series && (
                       <label className="cadField">
-                        Output time
+                        {result.source?.quantity.study === 'eigen'
+                          ? 'Mode (arbitrary amplitude)'
+                          : 'Output time'}
                         <select
-                          aria-label="Output time"
+                          aria-label={
+                            result.source?.quantity.study === 'eigen' ? 'Eigenmode' : 'Output time'
+                          }
                           value={frame}
                           onChange={(e) => {
                             const index = Number(e.target.value)
@@ -1618,7 +1670,13 @@ export function Science({
                             <option key={i} value={i}>
                               {source.quantity.study === 'time'
                                 ? Number(source.quantity.time_s.toPrecision(10)) + ' s'
-                                : i}
+                                : source.quantity.study === 'eigen'
+                                  ? 'Mode ' +
+                                    source.quantity.mode +
+                                    ' · ' +
+                                    source.quantity.frequency_Hz.toPrecision(7) +
+                                    ' Hz'
+                                  : i}
                             </option>
                           ))}
                         </select>
@@ -1727,7 +1785,9 @@ export function Science({
                               ? 'View electric potential'
                               : result.source.quantity.field === 'terminal_potential'
                                 ? 'View unit terminal potential'
-                                : 'View displacement magnitude'
+                                : result.source.quantity.study === 'eigen'
+                                  ? 'View mode shape'
+                                  : 'View displacement magnitude'
                         : 'Inspect mesh quality'}
                     </button>
                     {result.worst && (

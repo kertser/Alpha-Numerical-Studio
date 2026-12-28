@@ -703,7 +703,13 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
     })
   }
   async function commit(change?: Change) {
-    if (dirty && !['define', 'assign', 'configure-solver'].includes(change?.op || '') && !resolveDraft())
+    if (
+      dirty &&
+      !['define', 'assign', 'configure-solver', 'configure-time', 'configure-eigen'].includes(
+        change?.op || '',
+      ) &&
+      !resolveDraft()
+    )
       return
     if (locked) {
       issue('Finish or cancel construction before saving edits.')
@@ -730,6 +736,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
           'configure-trace',
           'configure-flow',
           'configure-time',
+          'configure-eigen',
         ].includes(change.op)
           ? info?.pending_build
           : undefined
@@ -804,6 +811,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
           'configure-trace',
           'configure-flow',
           'configure-time',
+          'configure-eigen',
         ].includes(change.op)
       if (change?.op === 'clear-mesh') {
         showAsset(undefined)
@@ -1586,13 +1594,15 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
     ...(info?.interfaces || []).map((i): Action => ({
       id: 'add-' + i.kind,
       title:
-        i.kind === 'time'
-          ? 'Create time-dependent study'
-          : i.kind === 'stationary'
-            ? 'Create stationary study'
-            : 'Add ' + i.title,
-      group: ['stationary', 'time'].includes(i.kind) ? 'Study' : 'Physics',
-      Icon: symbol(['stationary', 'time'].includes(i.kind) ? 'study' : 'physics.' + i.kind),
+        i.kind === 'eigen'
+          ? 'Create eigenfrequency study'
+          : i.kind === 'time'
+            ? 'Create time-dependent study'
+            : i.kind === 'stationary'
+              ? 'Create stationary study'
+              : 'Add ' + i.title,
+      group: ['stationary', 'time', 'eigen'].includes(i.kind) ? 'Study' : 'Physics',
+      Icon: symbol(['stationary', 'time', 'eigen'].includes(i.kind) ? 'study' : 'physics.' + i.kind),
       off: locked,
       run: () => {
         void commit({ op: 'interface', kind: i.kind })
@@ -2318,7 +2328,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
               return true
             if (
               info.interfaces.some(
-                (i) => !['stationary', 'time'].includes(i.kind) && a.id === 'add-' + i.kind,
+                (i) => !['stationary', 'time', 'eigen'].includes(i.kind) && a.id === 'add-' + i.kind,
               )
             )
               return info.targets.domain.length === picked.length

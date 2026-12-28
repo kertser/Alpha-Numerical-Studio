@@ -287,7 +287,14 @@ class DisplayValue(Base):
 
 class Interface(Record):
     op: Literal["interface"]
-    kind: Literal["ht", "ec", "mp.jh", "stationary", "time", "spf", "solid", "es"]
+    kind: Literal["ht", "ec", "mp.jh", "stationary", "time", "eigen", "spf", "solid", "es"]
+
+
+class EigenSettings(Record):
+    op: Literal["configure-eigen"]
+    study: Id
+    modes: int = Field(ge=1, le=12)
+    shift: Expression
 
 
 class TimeSettings(Record):
@@ -483,7 +490,7 @@ class Compute(Write):
 
 
 CadChange = Annotated[Union[Parameters, Component, Rename, Sequence, DeleteFeatures, Reorder, Transfer, Insert, Configure,
-                            NamedSelection, ForgetSelection, Prepare, Interface, Assignment, RemoveInput, Definition, Wizard, ConfigureSolver, ConfigureTrace, ConfigureFlow, TimeSettings], Field(discriminator="op")]
+                            NamedSelection, ForgetSelection, Prepare, Interface, Assignment, RemoveInput, Definition, Wizard, ConfigureSolver, ConfigureTrace, ConfigureFlow, TimeSettings, EigenSettings], Field(discriminator="op")]
 
 
 class ModelPreview(Base):

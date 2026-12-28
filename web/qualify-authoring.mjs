@@ -31,7 +31,8 @@ try {
       .getByText('r' + ++rev + ' saved', { exact: false })
       .waitFor()
   }
-  await menu('Physics', 'add-' + physics)
+  const modal = physics === 'eigen'
+  await menu('Physics', 'add-' + (modal ? 'solid' : physics))
   await saved()
   await page.locator('[data-tag=geom1]').click()
   await page.locator('[data-kind="geom.block"]').click()
@@ -44,18 +45,20 @@ try {
   await menu('Materials', 'input-material')
   if ((await panel.getByLabel('Native targets').inputValue()) !== '1') throw Error('Expected sole domain')
   const library = page.getByRole('dialog', { name: 'Material Library' })
-  if (['es', 'ec', 'spf', 'ht'].includes(physics)) {
+  if (modal || ['es', 'ec', 'spf', 'ht'].includes(physics)) {
     await library.getByLabel('Close material library').click()
     const electrostatic = physics === 'es'
     const flow = physics === 'spf'
     const transient = physics === 'ht'
-    const material = transient
-      ? { rho: '1000', Cp: '1000', k: '10' }
-      : flow
-        ? { rho: '1000', mu: '0.01' }
-        : electrostatic
-          ? { epsr: '4' }
-          : { sigma: '2[S/m]' }
+    const material = modal
+      ? { E: '200[GPa]', nu: '0.3', rho: '7850' }
+      : transient
+        ? { rho: '1000', Cp: '1000', k: '10' }
+        : flow
+          ? { rho: '1000', mu: '0.01' }
+          : electrostatic
+            ? { epsr: '4' }
+            : { sigma: '2[S/m]' }
     for (const [k, v] of Object.entries(material))
       await panel.getByLabel('Value ' + k, { exact: true }).fill(v)
     await button('Apply input').click()
@@ -65,20 +68,22 @@ try {
       await panel.getByLabel('Flow formulation').selectOption('stokes')
       await saved()
     }
-    const assignments = transient
-      ? [
-          ['ht.init', '', { T0: '300[K]' }],
-          ['ht.source', '1', { Q0: '2e6[W/m^3]' }],
-        ]
-      : flow
+    const assignments = modal
+      ? [['solid.fixed', '1', {}]]
+      : transient
         ? [
-            ['spf.gravity', '1', { gx: '-9.81[m/s^2]', gy: '0', gz: '0' }],
-            ['spf.outlet', '6', { p0: '1[Pa]' }],
+            ['ht.init', '', { T0: '300[K]' }],
+            ['ht.source', '1', { Q0: '2e6[W/m^3]' }],
           ]
-        : [
-            [physics + '.ground', '1', {}],
-            [electrostatic ? 'es.terminal' : 'ec.pot', '6', {}],
-          ]
+        : flow
+          ? [
+              ['spf.gravity', '1', { gx: '-9.81[m/s^2]', gy: '0', gz: '0' }],
+              ['spf.outlet', '6', { p0: '1[Pa]' }],
+            ]
+          : [
+              [physics + '.ground', '1', {}],
+              [electrostatic ? 'es.terminal' : 'ec.pot', '6', {}],
+            ]
     for (const [kind, id, fields] of [...assignments, ['mesh.size', '', {}]]) {
       await menu(kind === 'mesh.size' ? 'Mesh' : 'Physics', 'input-' + kind)
       if (id) await panel.getByLabel('Native targets').fill(id)
@@ -87,8 +92,14 @@ try {
       await button('Apply input').click()
       await saved()
     }
-    await menu('Study', transient ? 'add-time' : 'add-stationary')
+    await menu('Study', modal ? 'add-eigen' : transient ? 'add-time' : 'add-stationary')
     await saved()
+    if (modal) {
+      await page.locator('[data-tag=std1]').first().click()
+      await panel.getByLabel('Number of modes').fill('4')
+      await button('Apply modal settings').click()
+      await saved()
+    }
     if (transient) {
       await page.locator('[data-tag=std1]').first().click()
       await panel.getByLabel('Output interval').fill('50[ms]')
@@ -102,13 +113,15 @@ try {
     await page.locator('[data-tag=std1]').first().click()
     await panel.getByText('Solve', { exact: true }).click()
     const view = panel.getByText(
-      transient
-        ? 'View temperature'
-        : flow
-          ? 'View pressure'
-          : electrostatic
-            ? 'View unit terminal potential'
-            : 'View electric potential',
+      modal
+        ? 'View mode shape'
+        : transient
+          ? 'View temperature'
+          : flow
+            ? 'View pressure'
+            : electrostatic
+              ? 'View unit terminal potential'
+              : 'View electric potential',
       { exact: true },
     )
     await view.waitFor({ timeout: 90000 })
@@ -116,8 +129,25 @@ try {
     await view.click()
     await page
       .locator('.legend')
-      .getByText(transient ? 'K' : flow ? 'Pa' : 'V', { exact: true })
+      .getByText(modal ? 'a.u.' : transient ? 'K' : flow ? 'Pa' : 'V', { exact: true })
       .waitFor({ timeout: 60000 })
+    if (modal) {
+      const output = panel.getByLabel('Eigenmode')
+      if ((await output.inputValue()) !== '0' || (await output.locator('option').count()) !== 4)
+        throw Error('Mode index')
+      await output.selectOption('2')
+      await page
+        .locator('.plotControls')
+        .getByText(/Mode 3 · .* Hz/)
+        .waitFor()
+      await panel.getByText('Locate extrema').first().click()
+      await panel
+        .getByText(/Maximum · .* a.u./)
+        .first()
+        .waitFor()
+      await panel.getByText('Probe node', { exact: true }).click()
+      await panel.getByText(/Node 0 · x_m/).waitFor()
+    }
     if (transient) {
       const output = panel.getByLabel('Output time')
       if ((await output.inputValue()) !== '9') throw Error('Expected the last thermal frame')

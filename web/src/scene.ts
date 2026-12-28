@@ -29,6 +29,14 @@ type NodalQuantity = Omit<Source['quantity'], 'field' | 'unit'> & {
   field: 'nodal'
   unit: 'm' | 'Pa' | 'm/s' | 'K' | 'V'
 }
+type ModalQuantity = Omit<Source['quantity'], 'study' | 'frame' | 'field' | 'unit'> & {
+  study: 'eigen'
+  frame: number
+  mode: number
+  frequency_Hz: number
+  field: 'mode_norm' | 'nodal'
+  unit: 'a.u.'
+}
 type TimedQuantity = Omit<Source['quantity'], 'study' | 'frame' | 'field'> & {
   study: 'time'
   frame: number
@@ -36,7 +44,10 @@ type TimedQuantity = Omit<Source['quantity'], 'study' | 'frame' | 'field'> & {
   field: 'T' | 'nodal'
 }
 export type FieldSource = (
-  Source | (Omit<Source, 'quantity'> & { quantity: NativeQuantity | NodalQuantity | TimedQuantity })
+  | Source
+  | (Omit<Source, 'quantity'> & {
+      quantity: NativeQuantity | NodalQuantity | TimedQuantity | ModalQuantity
+    })
 ) & { evaluation?: Evaluation }
 export function fieldTitle(source?: FieldSource | null) {
   const e = source?.evaluation
@@ -46,6 +57,7 @@ export function fieldTitle(source?: FieldSource | null) {
       : e.field === e.name
         ? e.name
         : e.field + ' · ' + e.name
+  if (source?.quantity.field === 'mode_norm') return 'Mode shape magnitude'
   if (source?.quantity.field === 'terminal_potential') return 'Unit terminal potential'
   if (source?.quantity.field === 'potential') return 'Electric potential'
   return source?.quantity.field === 'pressure'
@@ -242,24 +254,40 @@ export async function readScene(raw: ArrayBuffer, expected: Layer) {
           s.evaluation.field !== expected.source.evaluation.field ||
           s.evaluation.derived !== expected.source.evaluation.derived ||
           s.evaluation.checksum !== expected.source.evaluation.checksum ||
-          !['m', 'Pa', 'm/s', 'K', 'V'].includes(s.quantity.unit)
+          !['m', 'Pa', 'm/s', 'K', 'V', 'a.u.'].includes(s.quantity.unit)
         : !!s.evaluation ||
           !!expected.source.evaluation ||
-          !['T:K', 'potential:V', 'terminal_potential:V', 'pressure:Pa', 'displacement_norm:m'].includes(
-            s.quantity.field + ':' + s.quantity.unit,
-          )) ||
+          ![
+            'T:K',
+            'potential:V',
+            'terminal_potential:V',
+            'pressure:Pa',
+            'displacement_norm:m',
+            'mode_norm:a.u.',
+          ].includes(s.quantity.field + ':' + s.quantity.unit)) ||
       s.quantity.frame !== expected.source.quantity.frame ||
       s.quantity.study !== expected.source.quantity.study ||
-      (s.quantity.study === 'time'
-        ? expected.source.quantity.study !== 'time' ||
-          s.quantity.time_s !== expected.source.quantity.time_s ||
-          !Number.isFinite(s.quantity.time_s) ||
-          s.quantity.time_s <= 0 ||
+      (s.quantity.study === 'eigen'
+        ? expected.source.quantity.study !== 'eigen' ||
+          s.quantity.mode !== expected.source.quantity.mode ||
+          s.quantity.frequency_Hz !== expected.source.quantity.frequency_Hz ||
+          !Number.isFinite(s.quantity.frequency_Hz) ||
+          s.quantity.frequency_Hz <= 0 ||
           !Number.isInteger(s.quantity.frame) ||
           s.quantity.frame < 0 ||
-          s.quantity.frame >= 64 ||
-          s.quantity.unit !== 'K'
-        : s.quantity.frame !== 0 || s.quantity.study !== 'stationary') ||
+          s.quantity.frame >= 12 ||
+          s.quantity.mode !== s.quantity.frame + 1 ||
+          s.quantity.unit !== 'a.u.'
+        : s.quantity.study === 'time'
+          ? expected.source.quantity.study !== 'time' ||
+            s.quantity.time_s !== expected.source.quantity.time_s ||
+            !Number.isFinite(s.quantity.time_s) ||
+            s.quantity.time_s <= 0 ||
+            !Number.isInteger(s.quantity.frame) ||
+            s.quantity.frame < 0 ||
+            s.quantity.frame >= 64 ||
+            s.quantity.unit !== 'K'
+          : s.quantity.frame !== 0 || s.quantity.study !== 'stationary') ||
       s.quantity.components !== 1 ||
       s.quantity.selection !== 'all domains' ||
       s.quantity.step !== 0 ||

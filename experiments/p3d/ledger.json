@@ -3473,10 +3473,18 @@
      ]
     ]
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "Study > Create eigenfrequency study",
+   "scientific": "experiments/p3d/test_modal.py",
+   "interaction": "web/qualify-authoring.mjs PROJECT eigen",
+   "implementation": [
+    "studio/core/sif.py",
+    "studio/engineering/science.py",
+    "studio/engineering/native.py",
+    "studio/engineering/fields.py",
+    "web/src/Science.tsx"
+   ],
+   "limitation": "Unloaded 3D isotropic, fixed support, 1–12 modes. Arbitrary normalization."
   },
   "node:study.freq": {
    "main": {

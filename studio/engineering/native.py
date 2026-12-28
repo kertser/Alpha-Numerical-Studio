@@ -119,17 +119,24 @@ def measure(folder, model, mesh, intent, work):
     physics = [n.kind[8:] for n in builder.physics_nodes(model)]
     extra = {}
     timed = model.studies()[0].child("study.time")
+    modal = model.studies()[0].child("study.eigen")
     if route or timed:
         from studio.core.results import Solution
         sol = Solution(str(path))
         meta = sol.meta
         require(meta["returncode"] == 0 and meta["status"] == "converged" and meta["convergence"]
                 and meta["physics"] == ([route] if route else ["ht"]) and meta["params"] == model.parameters()
-                and sol.kind == ("study.time" if timed else "study.stationary") and meta["comp"] == model.component.tag
-                and meta["step_index"] == 0 and len(sol.frames) == (timed.meta["outputs"] if timed else 1)
+                and sol.kind == ("study.eigen" if modal else "study.time" if timed else "study.stationary") and meta["comp"] == model.component.tag
+                and meta["step_index"] == 0 and len(sol.frames) == (modal.get("neig") if modal else timed.meta["outputs"] if timed else 1)
                 and np.array_equal(sol.topo.nodes, mesh.nodes), "evidence-mismatch")
         terminal = route == "es" and model.component.child("physics.es").child("es.terminal")
         names = ["temperature"] if timed else ("terminal_potential",) if terminal else formulations.ROUTES[route].fields
+        if modal:
+            from studio.core.results import mode_shape_problems
+            require(len(meta.get("eigen", [])) == len(sol.frames)
+                    and all(np.isfinite(v) and v > 0 for v in meta["eigen"])
+                    and Path(sol.frames[0].file).stat().st_size <= 64 << 20
+                    and not mode_shape_problems(str(path), len(sol.frames)), "mode-mismatch")
         if timed:
             times = [timed.meta["seconds"]*(i+1) for i in range(timed.meta["outputs"])]
             require(len(meta.get("times", [])) == len(times)
@@ -148,11 +155,27 @@ def measure(folder, model, mesh, intent, work):
             extra["series"].append(dict(fields=[record], values=data, volume_method=method,
                                         statistics={"temperature": fields.summary(values, record)}))
         extra["volume_method"] = method
-    arrays = {"temperature": (record, values)} if timed else {name: fields.field_record(sol, name, intent["component"], with_array=True) for name in names}
+        arrays = {"temperature": (record, values)}
+    elif modal:
+        extra["series"] = []
+        for i in range(len(sol.frames)):
+            record, vector = fields.field_record(sol, "mode_shape", intent["component"], i, with_array=True)
+            magnitude = np.hypot.reduce(vector, axis=1)
+            extra["series"].append(dict(fields=[record], values=None,
+                                        field_hash=digest(magnitude.astype("<f8").tobytes()),
+                                        statistics={"mode_shape": fields.summary(vector, record)}))
+            if i == 0:
+                arrays = {"mode_shape": (record, vector)}
+                values = magnitude
+        data = None
+    else:
+        arrays = {name: fields.field_record(sol, name, intent["component"], with_array=True) for name in names}
     descriptors = [record for record, _ in arrays.values()]
     extra["statistics"] = {k: fields.summary(v, r) for k, (r, v) in arrays.items()}
     quantity = evidence.FIELD
-    if route:
+    if modal:
+        quantity = dict(evidence.FIELD, field="mode_norm", unit="a.u.")
+    elif route:
         primary = names[0] if route != "spf" else "pressure"
         record, array = arrays[primary]
         values = np.linalg.norm(array, axis=1) if primary == "displacement" else array
@@ -174,6 +197,11 @@ def measure(folder, model, mesh, intent, work):
     project.save(model, str(archive), str(work))
     blob = archive.read_bytes()
     source["artifact"] = digest(blob)
+    if modal:
+        for i, entry in enumerate(extra["series"]):
+            entry["source"] = dict(source, field_hash=entry.pop("field_hash"),
+                                   quantity=dict(quantity, study="eigen", frame=i, **entry["fields"][0]["axes"]))
+        source = extra["series"][0]["source"]
     if timed:
         for i, entry in enumerate(extra["series"]):
             field = entry["fields"][0]

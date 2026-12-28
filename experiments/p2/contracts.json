@@ -2417,6 +2417,40 @@
       "title": "DisplayValue",
       "type": "object"
     },
+    "EigenSettings": {
+      "additionalProperties": false,
+      "properties": {
+        "modes": {
+          "maximum": 12,
+          "minimum": 1,
+          "title": "Modes",
+          "type": "integer"
+        },
+        "op": {
+          "const": "configure-eigen",
+          "title": "Op",
+          "type": "string"
+        },
+        "shift": {
+          "maxLength": 160,
+          "title": "Shift",
+          "type": "string"
+        },
+        "study": {
+          "pattern": "^[a-f0-9]{32}$",
+          "title": "Study",
+          "type": "string"
+        }
+      },
+      "required": [
+        "op",
+        "study",
+        "modes",
+        "shift"
+      ],
+      "title": "EigenSettings",
+      "type": "object"
+    },
     "Entity": {
       "additionalProperties": false,
       "properties": {
@@ -2900,6 +2934,7 @@
             "mp.jh",
             "stationary",
             "time",
+            "eigen",
             "spf",
             "solid",
             "es"
@@ -3271,6 +3306,7 @@
               "clear-mesh": "#/$defs/Sequence",
               "component": "#/$defs/Component",
               "configure": "#/$defs/Configure",
+              "configure-eigen": "#/$defs/EigenSettings",
               "configure-flow": "#/$defs/ConfigureFlow",
               "configure-solver": "#/$defs/ConfigureSolver",
               "configure-time": "#/$defs/TimeSettings",
@@ -3360,6 +3396,9 @@
             },
             {
               "$ref": "#/$defs/TimeSettings"
+            },
+            {
+              "$ref": "#/$defs/EigenSettings"
             }
           ],
           "title": "Change"
@@ -3431,6 +3470,7 @@
               "clear-mesh": "#/$defs/Sequence",
               "component": "#/$defs/Component",
               "configure": "#/$defs/Configure",
+              "configure-eigen": "#/$defs/EigenSettings",
               "configure-flow": "#/$defs/ConfigureFlow",
               "configure-solver": "#/$defs/ConfigureSolver",
               "configure-time": "#/$defs/TimeSettings",
@@ -3520,6 +3560,9 @@
             },
             {
               "$ref": "#/$defs/TimeSettings"
+            },
+            {
+              "$ref": "#/$defs/EigenSettings"
             }
           ],
           "title": "Change"

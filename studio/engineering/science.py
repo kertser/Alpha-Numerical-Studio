@@ -288,6 +288,16 @@ def prepare(state, model, scene):
     return model.component
 
 
+def sync_modes(model):
+    step = model.studies()[0].child("study.eigen")
+    require(formulations.route(model) == "solid", "unsupported-combination")
+    shift = step.meta.get("shift", "0[Hz]")
+    hz, _ = definitions.scalar(declared(shift, "Hz"), modeling.parameters(model), "Hz", "shift")
+    require(hz >= 0, "negative-frequency")
+    step.props.update(analysis="modal", shift=format(hz, ".17g"))
+    step.meta.update(shift=shift, frequency_Hz=hz)
+
+
 def sync_times(model):
     """Resolve the authored interval on each model edit, including parameter changes."""
     step = model.studies()[0].child("study.time")
@@ -301,7 +311,7 @@ def sync_times(model):
 
 
 def add_interface(model, kind):
-    if kind in ("stationary", "time"):
+    if kind in ("stationary", "time", "eigen"):
         require(not model.studies(), "duplicate-study")
         return builder.add_study(model, kind)
     if kind == "mp.jh":
@@ -479,6 +489,13 @@ def apply(state, model, change, lookup):
         require(len(model.components()) == 1 and model.component.get("sdim") == "3D",
                 "single-3d-component-required")
         return add_interface(model, change.kind)
+    if change.op == "configure-eigen":
+        require(model.studies() and state["ids"][model.studies()[0].tag] == change.study, "missing-study")
+        step = model.studies()[0].child("study.eigen")
+        require(step is not None, "eigen-study-required")
+        step.meta["shift"] = change.shift
+        step.props["neig"] = change.modes
+        return step
     if change.op == "configure-time":
         require(model.studies() and state["ids"][model.studies()[0].tag] == change.study, "missing-study")
         step = model.studies()[0].child("study.time")
@@ -622,11 +639,12 @@ def issues(state, model):
         problems.append("Add heat transfer in solids")
     if e and h and not comp.child("multiphysics"):
         problems.append("Add Joule heating to couple currents to heat")
+    modal = model.studies() and model.studies()[0].child("study.eigen")
     transient = model.studies() and model.studies()[0].child("study.time")
     if not model.studies():
         problems.append("Create a stationary study")
     elif len(model.studies()) != 1 or model.studies()[0].get("backend") != "elmer" or [
-            n.kind for n in model.studies()[0].children] not in (["study.stationary"], ["study.stationary", "study.solvers"], ["study.time"], ["study.time", "study.solvers"]):
+            n.kind for n in model.studies()[0].children] not in (["study.eigen"], ["study.eigen", "study.solvers"], ["study.stationary"], ["study.stationary", "study.solvers"], ["study.time"], ["study.time", "study.solvers"]):
         problems.append("Incompatible study or backend")
     assigned, seen = {}, {}
     kinds = set()
@@ -668,7 +686,10 @@ def issues(state, model):
         if "solid.fixed" not in kinds and not any(n.kind == "solid.disp" and variant_of(n) == "xyz"
                                                 and n.meta.get("assignment") for n in comp.walk()):
             problems.append("Set a fixed constraint or prescribe all displacement components on a face")
-        if not kinds.intersection(("solid.bload", "solid.disp", *DOMAIN)):
+        if modal:
+            if kinds - {"material", "solid.fixed"}:
+                problems.append("Unloaded modes support fixed faces only. Remove other structural assignments.")
+        elif not kinds.intersection(("solid.bload", "solid.disp", *DOMAIN)):
             problems.append("Set a structural load or prescribed displacement")
     elif route == "es":
         if "es.ground" not in kinds:
@@ -751,14 +772,14 @@ def physics_catalogue(available=INTERFACES, *, coupled=False):
         route = None if kind == "ec" and coupled else formulations.ROUTES.get(kind)
         yield dict(kind=kind, category=categories.get(entry.category, entry.category), title=entry.name,
                    dimensions=["3D"] if kind in INTERFACES else entry.dims,
-                   studies=["stationary", "time"] if kind == "ht" else ["stationary"] if kind in INTERFACES else entry.studies,
+                   studies=["stationary", "time"] if kind == "ht" else ["stationary", "eigen"] if kind == "solid" else ["stationary"] if kind in INTERFACES else entry.studies,
                    backend="Elmer" if kind in INTERFACES else None,
                    formulation=route.formulation if route else None,
                    description=route.restriction if route else entry.description, admitted=kind in available,
                    status="Experimental" if route and kind in available else "Available" if kind in available else "Incompatible" if kind in INTERFACES else "Legacy / migration required")
     yield dict(kind="mp.jh", category="Multiphysics Couplings", title="Joule heating", dimensions=["3D"],
                backend="Elmer", studies=["stationary"], description="Heat generated by electric currents. Add both interfaces first.",
-               admitted="ht" in available, status="Available" if "ht" in available else "Incompatible")
+               admitted="ec" in available, status="Available" if "ec" in available else "Incompatible")
     for category, title, status, description in ROADMAP:
         yield dict(kind="", category=category, title=title, description=description, dimensions=[],
                    admitted=False, status=status)
@@ -776,6 +797,9 @@ def inspect(state, model, db):
     route = formulations.route(model) if comp else None
     available = (route,) if route and route != "ec" else ("ht", "ec") if interfaces else INTERFACES
     timed = model.studies()[0].child("study.time") if model.studies() else None
+    modal = model.studies()[0].child("study.eigen") if model.studies() else None
+    if modal:
+        view["eigen"] = dict(modes=modal.get("neig"), shift=modal.meta["shift"])
     if timed:
         available = ("ht",)
         view["time"] = dict(interval=timed.meta["interval"], outputs=timed.meta["outputs"],
@@ -790,6 +814,8 @@ def inspect(state, model, db):
         create.append(dict(kind="mp.jh", title="Joule heating"))
     if comp and not model.studies():
         create.append(dict(kind="stationary", title="Stationary study"))
+        if interfaces == ["solid"]:
+            create.append(dict(kind="eigen", title="Eigenfrequency"))
         if interfaces == ["ht"]:
             create.append(dict(kind="time", title="Time Dependent"))
     if not comp:
@@ -830,7 +856,7 @@ def inspect(state, model, db):
     rows = []
     for n in model.root.walk():
         if n.kind not in (*definitions.KINDS, *PROPS, "mp.jh", "physics.ht", "physics.ec", "physics.spf", "physics.solid", "physics.es",
-                          *DEFAULTS, "study.stationary", "study.time"):
+                          *DEFAULTS, "study.stationary", "study.time", "study.eigen"):
             continue
         assignment = n.meta.get("assignment")
         effective = None

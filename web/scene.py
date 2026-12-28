@@ -152,7 +152,9 @@ def render_data(service: Service, request: Scene) -> bytes:
                 selected = request.evaluation
                 if not selected:
                     record = frame["fields"][0]
-                    selected = Evaluation(field=record["name"], checksum=record["hash"], name=record["name"], derived=False)
+                    modal = record["name"] == "mode_shape"
+                    selected = Evaluation(field=record["name"], checksum=record["hash"],
+                                          name="Magnitude" if modal else record["name"], derived=modal)
                 cmd = NodalStatistics(**address, frame=request.frame, op="nodal-statistics", revision=request.revision,
                                       artifact=request.artifact, mesh=source["mesh_hash"],
                                       field=selected.field, checksum=selected.checksum)
