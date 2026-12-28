@@ -70,3 +70,83 @@ def test_coil(tmp_path):
         assert stats["current_density"]["current_density"]["maximum"] == pytest.approx(5e6, rel=.001)
         assert stats["flux_density"]["flux_density"]["maximum"] > 0
         assert result["energy_J_per_m"] > 0
+
+
+@pytest.mark.parametrize("conducting", [True, False])
+def test_skin_depth(tmp_path, conducting):
+    """Same slab, sampling window and tolerances as the legacy mapped-mesh test."""
+    sigma = 5.998e7
+    project = tmp_path/"slab"
+    frequencies = [50, 500] if conducting else [50]
+    with Service.blank(project) as service:
+        a = Author(service)
+        a.interface("mf")
+        a.insert("rectangle", w="100[mm]", h="100[mm]")
+        a.prepare()
+        a.interface("freq")
+        a.edit("configure-frequency", study=a.science()["study"],
+               frequencies=[f"{f}[Hz]" for f in frequencies])
+        left = min(a.shape["entities"]["boundary"], key=lambda item:item["bounds"][3])
+        a.assign("material", [1], library="Copper", **({} if conducting else {"sigma":"0[S/m]"}))
+        a.assign("mf.pot", [left["number"]], A0="1[Wb/m]")
+        a.size("2[mm]")
+        job = solve(a)
+    with Service(project) as service:
+        result = Author(service).call("run", run=job["run"])["result"]
+        assert "energy_J_per_m" not in result
+        source = result["source"]
+        addr = dict(version=1, project=service.project, run=job["run"], artifact=source["artifact"])
+        depths = []
+        with solution_archive(service.artifact(addr), source) as sol:
+            for i, f in enumerate(frequencies):
+                image = render_data(service, Scene(**addr, op="scene", revision=job["revision"], frame=i))
+                assert result["series"][i]["source"]["field_hash"].encode() in image
+                delta = math.sqrt(1/(math.pi*f*4e-7*math.pi*sigma))
+                x = np.linspace(.001, min(.095, 5*delta), 16)
+                pts = np.column_stack([x, np.full_like(x, .05)])
+                az = np.hypot(sol.point_eval("az_re", i, pts), sol.point_eval("az_im", i, pts))
+                mask = x > .002
+                slope = np.polyfit(x[mask], np.log(np.maximum(az[mask], 1e-15)), 1)[0]
+                depth = -1/slope if slope < 0 else math.inf
+                print(f, depth, delta, flush=True)
+                if not conducting:
+                    assert depth > 2*delta
+                    continue
+                depths.append(depth)
+                k = (1+1j)/delta
+                exact = abs(np.sinh(k*(.1-x[mask]))/np.sinh(k*.1))
+                np.testing.assert_allclose(az[mask]/az[mask][0], exact/exact[0], rtol=.15)
+                assert depth == pytest.approx(delta, rel=.2)
+                if f == 50:
+                    raw = sol.arrays(i)
+                    a2 = raw["az re"]**2 + raw["az im"]**2
+                    sel = a2 > .05*a2.max()
+                    assert sel.sum() > 20
+                    ratio = sol.evaluate("mf.Q_loss", i)[sel]/(.5*sigma*(2*np.pi*f)**2*a2[sel])
+                    print("loss ratio", np.median(ratio), flush=True)
+                    assert abs(np.median(ratio)-1) < .02
+                    assert np.mean(abs(ratio-1) < .05) > .9
+        if conducting:
+            assert depths[1] < depths[0]
+
+
+def test_perfect_magnetic_conductor(tmp_path):
+    # Az varies linearly between the vertical sides. Natural horizontal
+    # edges enforce zero tangential H, giving a uniform transverse field.
+    with Service.blank(tmp_path/"strip") as service:
+        a = Author(service)
+        a.interface("mf")
+        a.insert("rectangle", w="100[mm]", h="50[mm]")
+        a.prepare()
+        a.interface("stationary")
+        a.assign("material", [1], library="Air")
+        sides = sorted(a.shape["entities"]["boundary"], key=lambda v:v["bounds"][0]+v["bounds"][3])
+        left, bottom, top, right = [s["number"] for s in sides]
+        a.assign("mf.pmc", [bottom, top])
+        a.assign("mf.pot", [left], A0="0.001[Wb/m]")
+        a.size("5[mm]")
+        result = solve(a)["result"]
+        flux = result["statistics"]["flux_density"]["flux_density"]
+        for key in ("minimum", "maximum"):
+            assert flux[key] == pytest.approx(.01, rel=1e-4)
+        assert result["energy_J_per_m"] == pytest.approx(.01**2*.005/(8e-7*math.pi), rel=1e-4)

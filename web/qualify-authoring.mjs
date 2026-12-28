@@ -34,7 +34,8 @@ try {
   const patch = physics === 'plane-stress' || physics === 'plane-strain'
   const bendingModes = physics === 'plate-modes'
   const plate = bendingModes || physics === 'plate'
-  const magnet = physics === 'mf'
+  const skin = physics === 'skin'
+  const magnet = skin || physics === 'mf'
   const planar = magnet || plate || patch || physics === 'duct2d'
   const acoustic = physics === 'duct2d' || physics === 'acpr'
   const controlled = physics === 'current'
@@ -113,7 +114,9 @@ try {
               : '10[mm]',
   }))
     if (!planar || k !== 'd')
-      await page.locator('#cad-' + k).fill(magnet ? (k === 'w' ? '100[mm]' : '50[mm]') : plate ? '1[m]' : v)
+      await page
+        .locator('#cad-' + k)
+        .fill(magnet ? (skin || k === 'w' ? '100[mm]' : '50[mm]') : plate ? '1[m]' : v)
   await button('Add feature').click()
   await saved()
   await button('Build all · F8').click()
@@ -236,7 +239,9 @@ try {
         await saved()
       }
     }
-    const coil = [['mf.coil', '1', { I: '5[A]', N: '100', cross_section: '1[cm^2]' }]]
+    const coil = skin
+      ? [['mf.pot', '1', { A0: '1[Wb/m]' }]]
+      : [['mf.coil', '1', { I: '5[A]', N: '100', cross_section: '1[cm^2]' }]]
     const midsurface = [
       ['plate.lemm', '', { h: '10[mm]' }],
       [bendingModes ? 'plate.simple' : 'plate.clamped', '1 2 3 4', {}],
@@ -406,7 +411,7 @@ try {
     }
     await menu(
       'Study',
-      acoustic || harmonic
+      skin || acoustic || harmonic
         ? 'add-freq'
         : modal
           ? 'add-eigen'
@@ -432,9 +437,11 @@ try {
       await button('Save release').click()
       await saved()
     }
-    if (acoustic || harmonic) {
+    if (skin || acoustic || harmonic) {
       await page.locator('[data-tag=std1]').first().click()
-      await panel.getByLabel('Frequencies (Hz)').fill(acoustic ? '100[Hz]\n200[Hz]' : '1[Hz]\n1[kHz]')
+      await panel
+        .getByLabel('Frequencies (Hz)')
+        .fill(skin ? '50[Hz]\n500[Hz]' : acoustic ? '100[Hz]\n200[Hz]' : '1[Hz]\n1[kHz]')
       await button('Apply frequencies').click()
       await saved()
     }
@@ -467,7 +474,9 @@ try {
     await panel.getByText('Solve', { exact: true }).click()
     const view = panel.getByText(
       magnet
-        ? 'View magnetic flux density'
+        ? skin
+          ? 'View magnetic potential amplitude'
+          : 'View magnetic flux density'
         : plate && !modal
           ? 'View plate deflection'
           : acoustic
@@ -506,7 +515,9 @@ try {
       .locator('.legend')
       .getByText(
         magnet
-          ? 'T'
+          ? skin
+            ? 'Wb/m'
+            : 'T'
           : acoustic
             ? 'Pa'
             : pde
@@ -602,7 +613,15 @@ try {
       await panel.getByText('Probe node', { exact: true }).first().click()
       await panel.getByText(/Node 0 · x_m/).waitFor()
     }
-    if (magnet) {
+    if (skin) {
+      await panel.getByLabel('Frequency', { exact: true }).selectOption('1')
+      await page.locator('.plotControls').getByText('f = 500 Hz', { exact: true }).waitFor()
+      const loss = panel.getByLabel('eddy_loss extrema')
+      await loss.getByText('Locate extrema').click()
+      await loss.getByText(/Maximum · .* W/).waitFor()
+      await loss.getByText('Plot quantity').click()
+      await page.locator('.legend').getByText('W/m^3', { exact: true }).waitFor()
+    } else if (magnet) {
       await panel.getByText(/Magnetic energy per unit depth · .* J.m/).waitFor()
       const current = panel.getByLabel('current_density extrema')
       await current.getByText('Locate extrema').click()

@@ -9,7 +9,7 @@ buckling, harmonic response, species and flow. All are bounded workflows.
 
 [Ledger](ledger.json) contains source pins, limitations and remaining IDs.
 List them with `python -c 'import json; print(*[(k,v["state"]) for k,v in json.load(open("experiments/p3d/ledger.json"))["rows"].items()])'`.
-140 partial and 642 pending entries include discovery leads. Function-level
+144 partial and 638 pending entries include discovery leads. Function-level
 coverage remains incomplete. Physical Windows and GPU acceptance, packaging
 and full remote regression remain open.
 
@@ -299,4 +299,19 @@ python -m pytest -qs experiments/p3d/test_magnetic.py tests/test_circuits_magnet
 node web/qualify-authoring.mjs "$(mktemp -d)/coil" mf
 ```
 
-Next restore planar harmonic eddy currents and check copper skin depth.
+### Harmonic eddy currents and perfect magnetic conductors
+
+[Copper slab](skin.png) switched frequency and plotted cycle-averaged
+loss in Chromium. Reopened quadratic triangles gave skin depths of
+9.261 and 2.905 mm against 9.190 and 2.906 mm at 50 and 500 Hz.
+The zero-conductivity control gave 35.716 mm at 50 Hz. Median recovered
+loss divided by ½σω²|Az|² was 1.000027 at 50 Hz. The stationary strip
+with natural side edges recovered 10 mT and the analytical energy within
+0.01%. Harmonic drive is limited to prescribed potential.
+
+```sh
+python -m pytest -qs experiments/p3d/test_magnetic.py tests/test_circuits_magnetodynamics.py -k 'skin or mf_harmonic or perfect'
+node web/qualify-authoring.mjs "$(mktemp -d)/slab" skin
+```
+
+Next integrate the legacy Electrical Circuit series loop with planar coils.

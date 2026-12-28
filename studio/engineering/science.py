@@ -398,8 +398,8 @@ def prepare(state, model, scene):
 def sync_frequencies(model):
     step = model.studies()[0].child("study.freq")
     route = formulations.route(model)
-    require(route in ("solid", "acpr"), "unsupported-combination")
-    require(route == "acpr" or not model.component.child("physics.solid").get("nlgeom"), "stationary-required")
+    require(route in ("solid", "acpr", "mf"), "unsupported-combination")
+    require(route in ("acpr", "mf") or not model.component.child("physics.solid").get("nlgeom"), "stationary-required")
     frequencies = step.meta.get("frequencies", ["500[Hz]"])
     env = modeling.parameters(model)
     hz = [definitions.scalar(declared(f, "Hz"), env, "Hz", "frequency")[0] for f in frequencies]
@@ -473,7 +473,7 @@ def material_keys(model):
 def add_interface(model, kind):
     active = [n.kind[8:] for n in builder.physics_nodes(model)]
     if model.component.get("sdim") == "2D":
-        require(kind in PLANAR or (kind == "freq" and active == ["acpr"])
+        require(kind in PLANAR or (kind == "freq" and active in (["acpr"], ["mf"]))
                 or (kind == "stationary" and active in (["solid"], ["plate"], ["mf"]))
                 or (kind == "eigen" and active == ["plate"]), "unsupported-planar-interface")
     else:
@@ -1023,6 +1023,8 @@ def issues(state, model):
         elif not expansion and not kinds.intersection(("solid.bload", "solid.disp", *DOMAIN)):
             problems.append("Set a structural load or prescribed displacement")
     elif route == "mf":
+        if harmonic and kinds.intersection(("mf.ecd", "mf.coil")):
+            problems.append("Use prescribed magnetic potential for harmonic excitation. Current sources require a stationary study.")
         if not kinds.intersection(("mf.ecd", "mf.coil", "mf.pot")):
             problems.append("Set external current density, a stranded coil or magnetic potential.")
         natural = {b for n in comp.walk() if n.kind == "mf.pmc" and n.meta.get("assignment")
@@ -1198,7 +1200,7 @@ CONSTITUTIVE = {
 }
 DEFAULTS = {
     "mf.al": "Linear isotropic media use relative permeability and conductivity from each domain material.",
-    "mf.init": "The stationary solver starts from zero vector potential. No initial condition is imposed.",
+    "mf.init": "Stationary and frequency-domain solves impose no initial condition.",
     "mf.mi": "Unassigned exterior edges have zero out-of-plane magnetic vector potential.",
     "plate.free": "Edges without imposed constraints are free to deflect and rotate.",
     **NATURAL, **CONSTITUTIVE,
@@ -1240,7 +1242,7 @@ def physics_catalogue(available=INTERFACES, *, active=(), planar=False):
         route = None if kind == "ec" and "ht" in active else formulations.ROUTES.get(kind)
         yield dict(kind=kind, category=categories.get(entry.category, entry.category), title=entry.name,
                    dimensions=["2D"] if kind in PLANAR_ONLY else ["2D", "3D"] if kind in PLANAR else ["3D"] if kind in INTERFACES else entry.dims,
-                   studies=["stationary","eigen"] if kind == "plate" else ["stationary"] if planar and kind == "solid" else ["freq"] if kind == "acpr" else ["stationary"] if kind in available and len(set(active) | {kind}) > 1 else
+                   studies=["stationary", "freq"] if kind == "mf" else ["stationary","eigen"] if kind == "plate" else ["stationary"] if planar and kind == "solid" else ["freq"] if kind == "acpr" else ["stationary"] if kind in available and len(set(active) | {kind}) > 1 else
                    ["stationary", "time"] if kind in ("ht", "tds", "pde", "spf") else ["stationary", "eigen", "freq", "time"] if kind == "solid" else ["stationary"] if kind in INTERFACES else entry.studies,
                    backend="Elmer" if kind in INTERFACES else None,
                    features=list(feature_index(kind, planar)) if kind in INTERFACES else [],
@@ -1314,6 +1316,8 @@ def inspect(state, model, db):
             create.append(dict(kind="freq", title="Frequency Domain"))
         else:
             create.append(dict(kind="stationary", title="Stationary study"))
+        if interfaces == ["mf"]:
+            create.append(dict(kind="freq", title="Frequency Domain"))
         if interfaces == ["plate"]:
             create.append(dict(kind="eigen", title="Eigenfrequency"))
         if interfaces == ["solid"] and not finite and not planar:

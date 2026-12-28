@@ -17193,7 +17193,7 @@
     "studio/engineering/fields.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Stationary planar isotropic wire and stranded coil with default insulation. Axisymmetric and circuit coupling pending."
+   "limitation": "Planar wire, stranded coil and uniform strip. Harmonic skin depth with potential excitation at 50 and 500 Hz. Axisymmetry and circuit coupling pending."
   },
   "node:mf.init": {
    "main": {
@@ -17222,7 +17222,7 @@
     "studio/engineering/fields.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Stationary planar isotropic wire and stranded coil with default insulation. Axisymmetric and circuit coupling pending."
+   "limitation": "Planar wire, stranded coil and uniform strip. Harmonic skin depth with potential excitation at 50 and 500 Hz. Axisymmetry and circuit coupling pending."
   },
   "node:mf.ecd": {
    "main": {
@@ -17266,7 +17266,7 @@
     "studio/engineering/fields.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Stationary planar isotropic wire and stranded coil with default insulation. Axisymmetric and circuit coupling pending."
+   "limitation": "Planar wire, stranded coil and uniform strip. Harmonic skin depth with potential excitation at 50 and 500 Hz. Axisymmetry and circuit coupling pending."
   },
   "node:mf.coil": {
    "main": {
@@ -17346,7 +17346,7 @@
     "studio/engineering/fields.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Stationary planar isotropic wire and stranded coil with default insulation. Axisymmetric and circuit coupling pending."
+   "limitation": "Planar wire, stranded coil and uniform strip. Harmonic skin depth with potential excitation at 50 and 500 Hz. Axisymmetry and circuit coupling pending."
   },
   "node:mf.mi": {
    "main": {
@@ -17375,7 +17375,7 @@
     "studio/engineering/fields.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Stationary planar isotropic wire and stranded coil with default insulation. Axisymmetric and circuit coupling pending."
+   "limitation": "Planar wire, stranded coil and uniform strip. Harmonic skin depth with potential excitation at 50 and 500 Hz. Axisymmetry and circuit coupling pending."
   },
   "node:mf.pot": {
    "main": {
@@ -17408,10 +17408,18 @@
      ]
     ]
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "Physics > Magnetic Fields",
+   "scientific": "experiments/p3d/test_magnetic.py",
+   "interaction": "web/qualify-authoring.mjs PROJECT skin",
+   "implementation": [
+    "studio/core/physics.py",
+    "studio/engineering/science.py",
+    "studio/engineering/native.py",
+    "studio/engineering/fields.py",
+    "web/src/Science.tsx"
+   ],
+   "limitation": "Planar wire, stranded coil and uniform strip. Harmonic skin depth with potential excitation at 50 and 500 Hz. Axisymmetry and circuit coupling pending."
   },
   "node:mf.pmc": {
    "main": {
@@ -17429,10 +17437,18 @@
     "selection": "boundary",
     "properties": []
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "Physics > Magnetic Fields",
+   "scientific": "experiments/p3d/test_magnetic.py",
+   "interaction": null,
+   "implementation": [
+    "studio/core/physics.py",
+    "studio/engineering/science.py",
+    "studio/engineering/native.py",
+    "studio/engineering/fields.py",
+    "web/src/Science.tsx"
+   ],
+   "limitation": "Planar wire, stranded coil and uniform strip. Harmonic skin depth with potential excitation at 50 and 500 Hz. Axisymmetry and circuit coupling pending."
   },
   "node:physics.mf": {
    "main": {
@@ -17536,7 +17552,7 @@
     "studio/engineering/fields.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Stationary planar isotropic wire and stranded coil with default insulation. Axisymmetric and circuit coupling pending."
+   "limitation": "Planar wire, stranded coil and uniform strip. Harmonic skin depth with potential excitation at 50 and 500 Hz. Axisymmetry and circuit coupling pending."
   },
   "node:cir.resistor": {
    "main": {
@@ -21693,7 +21709,7 @@
     "studio/engineering/fields.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Stationary planar isotropic wire and stranded coil with default insulation. Axisymmetric and circuit coupling pending."
+   "limitation": "Planar wire, stranded coil and uniform strip. Harmonic skin depth with potential excitation at 50 and 500 Hz. Axisymmetry and circuit coupling pending."
   },
   "feature:mf.init": {
    "main": {
@@ -21722,7 +21738,7 @@
     "studio/engineering/fields.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Stationary planar isotropic wire and stranded coil with default insulation. Axisymmetric and circuit coupling pending."
+   "limitation": "Planar wire, stranded coil and uniform strip. Harmonic skin depth with potential excitation at 50 and 500 Hz. Axisymmetry and circuit coupling pending."
   },
   "feature:mf.ecd": {
    "main": {
@@ -21751,7 +21767,7 @@
     "studio/engineering/fields.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Stationary planar isotropic wire and stranded coil with default insulation. Axisymmetric and circuit coupling pending."
+   "limitation": "Planar wire, stranded coil and uniform strip. Harmonic skin depth with potential excitation at 50 and 500 Hz. Axisymmetry and circuit coupling pending."
   },
   "feature:mf.coil": {
    "main": {
@@ -21780,7 +21796,7 @@
     "studio/engineering/fields.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Stationary planar isotropic wire and stranded coil with default insulation. Axisymmetric and circuit coupling pending."
+   "limitation": "Planar wire, stranded coil and uniform strip. Harmonic skin depth with potential excitation at 50 and 500 Hz. Axisymmetry and circuit coupling pending."
   },
   "feature:mf.mi": {
    "main": {
@@ -21809,7 +21825,7 @@
     "studio/engineering/fields.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Stationary planar isotropic wire and stranded coil with default insulation. Axisymmetric and circuit coupling pending."
+   "limitation": "Planar wire, stranded coil and uniform strip. Harmonic skin depth with potential excitation at 50 and 500 Hz. Axisymmetry and circuit coupling pending."
   },
   "feature:mf.pot": {
    "main": {
@@ -21827,10 +21843,18 @@
     "section": "bc",
     "source": "studio/core/physics.py:989"
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "Physics > Magnetic Fields",
+   "scientific": "experiments/p3d/test_magnetic.py",
+   "interaction": "web/qualify-authoring.mjs PROJECT skin",
+   "implementation": [
+    "studio/core/physics.py",
+    "studio/engineering/science.py",
+    "studio/engineering/native.py",
+    "studio/engineering/fields.py",
+    "web/src/Science.tsx"
+   ],
+   "limitation": "Planar wire, stranded coil and uniform strip. Harmonic skin depth with potential excitation at 50 and 500 Hz. Axisymmetry and circuit coupling pending."
   },
   "feature:mf.pmc": {
    "main": {
@@ -21848,10 +21872,18 @@
     "section": "bc",
     "source": "studio/core/physics.py:992"
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "Physics > Magnetic Fields",
+   "scientific": "experiments/p3d/test_magnetic.py",
+   "interaction": null,
+   "implementation": [
+    "studio/core/physics.py",
+    "studio/engineering/science.py",
+    "studio/engineering/native.py",
+    "studio/engineering/fields.py",
+    "web/src/Science.tsx"
+   ],
+   "limitation": "Planar wire, stranded coil and uniform strip. Harmonic skin depth with potential excitation at 50 and 500 Hz. Axisymmetry and circuit coupling pending."
   },
   "feature:cir.resistor": {
    "main": {

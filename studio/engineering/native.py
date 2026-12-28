@@ -204,10 +204,12 @@ def measure(folder, model, mesh, intent, work, cancel=lambda: False):
     quantity = evidence.FIELD
     if step:
         names = ("plate_mode" if route == "plate" else "mode_shape",) if modal else ("displacement_phasor",) if harmonic and route == "solid" else names
+        if harmonic and route == "mf":
+            names = ("az_phasor", "eddy_loss")
         if route == "spf":
             names = ("pressure", "velocity")
         primary = names[0]
-        field_name = {"acoustic_phasor": "pressure_amplitude", "mode_shape": "mode_norm", "displacement": "displacement_norm",
+        field_name = {"az_phasor": "az_amplitude", "acoustic_phasor": "pressure_amplitude", "mode_shape": "mode_norm", "displacement": "displacement_norm",
                       "displacement_phasor": "displacement_amplitude", "temperature": "T"}.get(primary, primary)
         selected = len(sol.frames)-1 if timed else 0
         extra["series"] = []
@@ -257,7 +259,7 @@ def measure(folder, model, mesh, intent, work, cancel=lambda: False):
             require(matrix is not None and matrix.shape == (1, 1) and np.isfinite(matrix).all()
                     and matrix[0, 0] > 0, "missing-capacitance")
             extra["capacitance_F"] = float(matrix[0, 0])
-    if route == "mf":
+    if route == "mf" and not harmonic:
         energy = sol.scalar("mf.W_mag", 0)
         require(energy is not None and np.isfinite(energy) and energy >= 0, "magnetic-energy-unavailable")
         extra["energy_J_per_m"] = energy

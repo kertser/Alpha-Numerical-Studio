@@ -19,7 +19,9 @@ ARRAY_NAMES = {"terminal_potential": "potential ConstraintMode1"}
 PLATE_AXES = {"deflection": 0, "rotation_x": 1, "rotation_y": 2}
 MAGNETIC = {"flux_density": ("mf.normB", "T", []), "magnetic_potential": ("mf.Az", "Wb/m", []),
             "current_density": ("mf.normJ", "A/m^2", [])}
-POINT = {**MAGNETIC, "plate_mode": ("plate.w", "a.u.", []), "deflection": ("plate.w", "m", []), "rotation_x": ("plate.thx", "rad", []),
+POINT = {**MAGNETIC, "az_phasor": ("mf.Az", "Wb/m", ["Real", "Imaginary"]),
+         "eddy_loss": ("mf.Q_loss", "W/m^3", []),
+         "plate_mode": ("plate.w", "a.u.", []), "deflection": ("plate.w", "m", []), "rotation_x": ("plate.thx", "rad", []),
          "rotation_y": ("plate.thy", "rad", []), "sound_level": ("acpr.Lp", "dB", []), "acoustic_phasor": ("acpr.absp", "Pa", ["Real", "Imaginary"]), "phil": ("cd.phil", "V", []), "u": ("pde.u", "1", []), "concentration": ("c", "mol/m^3", []),
          "displacement_phasor": ("solid.dispAmp", "m", ["Re x", "Re y", "Re z", "Im x", "Im y", "Im z"]),
          "mode_shape": ("solid.u_vec", "a.u.", XYZ), "terminal_potential": ("V", "V", []), "temperature": ("T", "K", []), "potential": ("V", "V", []),
@@ -59,12 +61,26 @@ def field_record(sol, name, component, frame=0, *, with_array=False):
         from studio.core.physics import PHYSICS
         require(sol.meta["physics"] == ["pde"], "field-mismatch")
         observed = PHYSICS["pde"].depvars["u"][2]
+    elif name == "az_phasor":
+        # The harmonic solver splits Az into two real-valued arrays.
+        from studio.core.physics import PHYSICS
+        observed = PHYSICS["mf"].depvars["Az"][2]
     else:
         observed = sol.describe(alias)[1]
     require(modal == (sol.kind == "study.eigen") and observed == ("m" if modal else unit),
             "field-mismatch")
     layout = "native"
-    if name in MAGNETIC:
+    if name in ("az_phasor", "eddy_loss"):
+        require(sol.sdim == 2 and sol.kind == "study.freq" and sol.meta["physics"] == ["mf"], "field-mismatch")
+        if name == "az_phasor":
+            raw = sol.arrays(frame)
+            require("az re" in raw and "az im" in raw, "field-mismatch")
+            array = np.column_stack((raw["az re"], raw["az im"]))
+            layout = "Az re, Az im"
+        else:
+            array = sol.evaluate(alias, frame)
+            layout = "Elmer nodal Joule heating"
+    elif name in MAGNETIC:
         require(sol.sdim == 2 and sol.meta["physics"] == ["mf"], "field-mismatch")
         array = sol.evaluate(alias, frame)
         layout = "Nodal vector magnitude" if name != "magnetic_potential" else "az"
@@ -235,7 +251,7 @@ def nodal_columns(record, values, xyz):
         derived["Maximum principal stress"] = principal[:, 2]
         derived["Intermediate principal stress"] = principal[:, 1]
         derived["Minimum principal stress"] = principal[:, 0]
-    elif record["name"] == "acoustic_phasor":
+    elif record["name"] in ("az_phasor", "acoustic_phasor"):
         derived["Magnitude"] = np.hypot(values[:, 0], values[:, 1])
     elif record["name"] == "displacement_phasor":
         derived["Magnitude"] = np.hypot.reduce(values, axis=1)

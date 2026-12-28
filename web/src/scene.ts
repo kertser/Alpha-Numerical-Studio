@@ -38,6 +38,8 @@ type HarmonicQuantity = Omit<Source['quantity'], 'study' | 'frame' | 'field' | '
   frame: number
 } & (
     | { field: 'displacement_amplitude' | 'nodal'; unit: 'm' }
+    | { field: 'az_amplitude' | 'nodal'; unit: 'Wb/m' }
+    | { field: 'nodal'; unit: 'W/m^3' }
     | { field: 'nodal'; unit: 'dB' }
     | { field: 'pressure_amplitude' | 'nodal'; unit: 'Pa' }
   )
@@ -86,6 +88,7 @@ export function fieldTitle(source?: FieldSource | null) {
       : e.field === e.name
         ? e.name
         : e.field + ' · ' + e.name
+  if (source?.quantity.field === 'az_amplitude') return 'Magnetic vector potential amplitude'
   if (source?.quantity.field === 'pressure_amplitude') return 'Acoustic pressure amplitude'
   if (source?.quantity.field === 'displacement_amplitude') return 'Displacement amplitude'
   if (source?.quantity.field === 'plate_mode') return 'Plate mode · signed deflection'
@@ -289,9 +292,22 @@ export async function readScene(raw: ArrayBuffer, expected: Layer) {
           s.evaluation.field !== expected.source.evaluation.field ||
           s.evaluation.derived !== expected.source.evaluation.derived ||
           s.evaluation.checksum !== expected.source.evaluation.checksum ||
-          !['m', 'rad', 'T', 'A/m^2', 'Wb/m', 'Pa', 'm/s', 'K', 'V', 'a.u.', 'dB', 'mol/m^3', '1'].includes(
-            s.quantity.unit,
-          )
+          ![
+            'm',
+            'rad',
+            'T',
+            'A/m^2',
+            'Wb/m',
+            'W/m^3',
+            'Pa',
+            'm/s',
+            'K',
+            'V',
+            'a.u.',
+            'dB',
+            'mol/m^3',
+            '1',
+          ].includes(s.quantity.unit)
         : !!s.evaluation ||
           !!expected.source.evaluation ||
           ![
@@ -308,6 +324,7 @@ export async function readScene(raw: ArrayBuffer, expected: Layer) {
             'mode_norm:a.u.',
             'plate_mode:a.u.',
             'pressure_amplitude:Pa',
+            'az_amplitude:Wb/m',
             'displacement_amplitude:m',
           ].includes(s.quantity.field + ':' + s.quantity.unit)) ||
       s.quantity.frame !== expected.source.quantity.frame ||
@@ -324,7 +341,9 @@ export async function readScene(raw: ArrayBuffer, expected: Layer) {
             ? !s.evaluation?.derived ||
               s.evaluation.field !== 'sound_level' ||
               s.evaluation.name !== 'Sound pressure level'
-            : !['m', 'Pa'].includes(s.quantity.unit))
+            : s.quantity.unit === 'W/m^3'
+              ? s.evaluation?.field !== 'eddy_loss'
+              : !['m', 'Pa', 'Wb/m'].includes(s.quantity.unit))
         : s.quantity.study === 'eigen'
           ? expected.source.quantity.study !== 'eigen' ||
             s.quantity.mode !== expected.source.quantity.mode ||

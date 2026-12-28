@@ -268,14 +268,14 @@ def inventory(main, extended, baseline):
                        interaction=((row.get("interaction") or "")+" web/qualify-authoring.mjs PROJECT plane-stress or plane-strain").strip(),
                        limitation=((row.get("limitation") or "").replace("3D bar only", "3D bar")+
                                    " Planar stationary patch with prescribed components and edge traction. No planar dynamics.").strip())
-        if name in {"physics.mf", "mf.al", "mf.ecd", "mf.coil", "mf.mi", "mf.init"}:
+        if name in {"physics.mf", "mf.al", "mf.ecd", "mf.coil", "mf.mi", "mf.init", "mf.pot", "mf.pmc"}:
             row.update(state="Partially qualified", ui="Physics > Magnetic Fields",
                        implementation=["studio/core/physics.py", "studio/engineering/science.py",
                                        "studio/engineering/native.py", "studio/engineering/fields.py",
                                        "web/src/Science.tsx"],
                        scientific="experiments/p3d/test_magnetic.py",
-                       interaction=None if name == "mf.ecd" else "web/qualify-authoring.mjs PROJECT mf",
-                       limitation="Stationary planar isotropic wire and stranded coil with default insulation. Axisymmetric and circuit coupling pending.")
+                       interaction=None if name in {"mf.ecd", "mf.pmc"} else "web/qualify-authoring.mjs PROJECT " + ("skin" if name == "mf.pot" else "mf"),
+                       limitation="Planar wire, stranded coil and uniform strip. Harmonic skin depth with potential excitation at 50 and 500 Hz. Axisymmetry and circuit coupling pending.")
         if name == "physics.plate" or name.startswith("plate."):
             row.update(state="Partially qualified", ui="Physics > Plate",
                        implementation=["studio/core/physics.py", "studio/engineering/science.py",

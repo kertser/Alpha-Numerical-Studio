@@ -1655,9 +1655,11 @@ export function Science({
                       </label>
                       <p>
                         One positive frequency per line, up to 32.{' '}
-                        {info.route === 'acpr'
-                          ? 'Pressure and acceleration use real amplitudes. The response includes phase.'
-                          : 'Boundary loads are real amplitudes. Add Rayleigh damping under Solid Mechanics.'}
+                        {info.route === 'mf'
+                          ? 'Prescribe the real amplitude of the magnetic vector potential. Loss density is averaged over a cycle.'
+                          : info.route === 'acpr'
+                            ? 'Pressure and acceleration use real amplitudes. The response includes phase.'
+                            : 'Boundary loads are real amplitudes. Add Rayleigh damping under Solid Mechanics.'}
                       </p>
                       <button type="submit">Apply frequencies</button>
                     </fieldset>
@@ -1794,7 +1796,9 @@ export function Science({
                           {info.frequency
                             ? info.route === 'acpr'
                               ? 'Elmer Helmholtz solver'
-                              : 'Direct complex solve · UMFPACK'
+                              : info.route === 'mf'
+                                ? 'Elmer MagnetoDynamics2DHarmonic'
+                                : 'Direct complex solve · UMFPACK'
                             : info.eigen
                               ? 'Direct linear solver · eigenvalue tolerance 10⁻⁹ · smallest magnitude about shift'
                               : (planar
@@ -2099,7 +2103,9 @@ export function Science({
                                             : result.source.quantity.study === 'freq'
                                               ? result.source.quantity.field === 'pressure_amplitude'
                                                 ? 'View acoustic pressure amplitude'
-                                                : 'View displacement amplitude'
+                                                : result.source.quantity.field === 'az_amplitude'
+                                                  ? 'View magnetic potential amplitude'
+                                                  : 'View displacement amplitude'
                                               : 'View displacement magnitude'
                         : 'Inspect mesh quality'}
                     </button>

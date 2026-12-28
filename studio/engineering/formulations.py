@@ -20,9 +20,9 @@ class Route:
 
 
 ROUTES = {
-    "mf": Route("Planar magnetostatics · MagnetoDynamics2D", ("mur", "sigma"),
+    "mf": Route("Planar magnetic fields · MagnetoDynamics2D", ("mur", "sigma"),
                 ("mf.pot", "mf.pmc"), ("flux_density", "magnetic_potential", "current_density"),
-                "experiments/p3d/test_magnetic.py", "Stationary linear media. External current density or current-driven stranded coils.",
+                "experiments/p3d/test_magnetic.py", "Stationary current sources and stranded coils. Harmonic eddy currents driven by magnetic potential.",
                 dimension=2, element="triangle6"),
     "plate": Route("Reissner–Mindlin plate · Smitc", ("E", "nu", "rho"),
                    ("plate.clamped", "plate.simple", "plate.disp"), ("deflection", "rotation_x", "rotation_y"),

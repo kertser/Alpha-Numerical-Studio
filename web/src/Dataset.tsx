@@ -356,11 +356,15 @@ export function DatasetView({
           <summary>
             {field.name === 'sound_level'
               ? 'Sound pressure level'
-              : field.name === 'acoustic_phasor'
-                ? 'Acoustic pressure phasor'
-                : field.name === 'displacement_phasor'
-                  ? 'Displacement phasor'
-                  : field.name}{' '}
+              : field.name === 'az_phasor'
+                ? 'Magnetic vector potential phasor'
+                : field.name === 'eddy_loss'
+                  ? 'Cycle-averaged eddy loss density'
+                  : field.name === 'acoustic_phasor'
+                    ? 'Acoustic pressure phasor'
+                    : field.name === 'displacement_phasor'
+                      ? 'Displacement phasor'
+                      : field.name}{' '}
             · {field.unit} · {field.association}
           </summary>
           {field.name === 'flux_density' && (
