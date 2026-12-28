@@ -107,7 +107,11 @@ def descriptor(kind):
                            dimension=units.fmt_dim(units.unit_dims(unit))))
     title = {"ht.heatflux": "Convective heat flux", "mesh.size": "Free tetrahedra · quadratic",
              "local.size": "Local size", "ec.init": "Initial potential", "ht.init": "Initial temperature"}
-    return dict(kind=kind, title=title.get(kind, nt.title), level=level, fields=fields)
+    group = None
+    if kind in BOUNDARY or kind in INITIAL:
+        interface = physics.PHYSICS[kind.split(".")[0]].name
+        group = interface + (" · boundary conditions" if kind in BOUNDARY else " · initial values")
+    return dict(kind=kind, title=title.get(kind, nt.title), level=level, fields=fields, group=group)
 
 
 def supported(model):
@@ -275,6 +279,11 @@ def assign(state, model, scope, change, node):
         name = change.library
         same = node is not None and name and node.meta.get("source", {}).get("library") == name
         require(name is None or same or name in presets, "unsupported-library")
+        targets = {item["number"] for item in selected}
+        for other in comp.child("materials").children:
+            if other is not node and other.meta.get("assignment"):
+                overlap = targets.intersection(other.selection.entities)
+                require(not overlap, "material-overlap", domains=sorted(overlap), material=other.label)
         node = node or model.create("material", comp.child("materials"))
         source = material_snapshot(node) if same else presets.get(name, {})
         node.meta["material_snapshot"] = dict(source)

@@ -21,14 +21,18 @@ export async function qualifyScience({ page, profile, edit, shot, click, log, ou
     const graphical = workflow && kind === 'ht.temperature'
     if (!graphical) await (await command(group, 'input-' + kind, context)).click()
     else await page.getByLabel('Pick level').selectOption('boundary')
+    if (kind === 'material' && !library)
+      await page
+        .getByRole('dialog', { name: 'Material Library' })
+        .getByRole('button', { name: 'Cancel', exact: true })
+        .click()
     if (library) {
-      await panel.getByText(/Browse material library/).click()
       await panel.getByLabel('Search materials').fill(library)
       await action(library).click()
       if (library === 'Copper') await shot('copper')
       await action('Use ' + library).click()
     }
-    if (targets && heat) {
+    if (targets && heat && kind !== 'material') {
       const canvas = page.locator('canvas')
       if (kind === 'ht.temperature') {
         await click('Camera views')

@@ -44,6 +44,7 @@ type Props = {
   info: Info
   fields: Property[]
   domains: string
+  scopeIssue: string
   current: string
   savedSource?: string | null
   snapshot?: Record<string, string>
@@ -272,6 +273,7 @@ function Library({
   savedSource,
   snapshot,
   domains,
+  scopeIssue,
   disabled,
   choose,
   close,
@@ -508,9 +510,17 @@ function Library({
       ref={modal}
       className="materialLibrary"
       aria-label="Material Library"
+      aria-busy={writing}
+      onClickCapture={(e) => {
+        if (writing) {
+          e.preventDefault()
+          e.stopPropagation()
+        }
+      }}
       onKeyDown={(e) => e.stopPropagation()}
       onCancel={(e) => {
         e.preventDefault()
+        if (writing) return
         if (editing) edit(undefined)
         else close()
       }}
@@ -518,7 +528,9 @@ function Library({
       <div className="mlHeader">
         <BookOpen />
         <strong>Material Library</strong>
-        <small>Personal · server v{revision ?? '…'}</small>
+        <small role="status">
+          {writing ? 'Saving personal library…' : 'Personal · server v' + (revision ?? '…')}
+        </small>
         <small>{cards.length.toLocaleString('en-US')} records</small>
         <div className="mlSpacer" />
         <button disabled={!browse} onClick={() => add()}>
@@ -529,6 +541,7 @@ function Library({
           hidden
           ref={file}
           aria-label="Import solid materials"
+          disabled={writing || revision === undefined}
           type="file"
           accept=".json"
           onChange={(e) => read(e.currentTarget, false)}
@@ -706,7 +719,7 @@ function Library({
                       Edit
                     </button>
                     <button
-                      disabled={used}
+                      disabled={used || writing}
                       onClick={() => {
                         if (
                           window.confirm(
@@ -767,12 +780,12 @@ function Library({
           {domains || 'not selected'}
           <br />
           <small>
-            {editing || folder === 'My materials'
-              ? 'Personal drafts last until reload. Export to keep.'
+            {editing
+              ? 'Save to your personal library on this server.'
               : item?.kind === 'reference'
                 ? 'Reference only · outside this route'
-                : !domains
-                  ? 'Use in Properties, select domains, then apply.'
+                : scopeIssue
+                  ? 'Use in Properties. ' + scopeIssue
                   : item && !match(item, required)
                     ? 'Use in Properties to supply ' + missing(item, required).join(', ')
                     : 'Use loads Properties. Apply saves the assignment.'}
@@ -806,12 +819,16 @@ function Library({
           item &&
           item.kind !== 'reference' && (
             <>
-              <button disabled={disabled} aria-label={'Use ' + item.name} onClick={() => use(false)}>
+              <button
+                disabled={disabled || writing}
+                aria-label={'Use ' + item.name}
+                onClick={() => use(false)}
+              >
                 Use in Properties
               </button>
               <button
                 className="primary"
-                disabled={disabled || !domains || !match(item, required)}
+                disabled={writing || disabled || !!scopeIssue || !match(item, required)}
                 onClick={() => use(true)}
               >
                 <Check />

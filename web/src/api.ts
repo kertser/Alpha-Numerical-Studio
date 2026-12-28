@@ -120,6 +120,8 @@ type Extra =
 const id = () => crypto.randomUUID().replaceAll('-', '')
 export function explain(e: unknown) {
   const p = e as Problem
+  if (p?.error === 'material-overlap')
+    return 'Domains already assigned. Edit the existing material or choose other domains.'
   return p?.error
     ? [
         p.error,

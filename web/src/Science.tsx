@@ -31,6 +31,7 @@ const targetLabels: Record<Target, string> = {
 }
 type Spec = {
   kind: Assignment['kind']
+  group?: string | null
   title: string
   level?: Target
   fields: {
@@ -481,6 +482,27 @@ export function Science({
   }
   const spec = form?.spec
   const row = info?.rows?.find((r) => r.node === (form?.node || def?.node))
+  function materialIssue() {
+    if (spec?.kind !== 'material') return ''
+    if (!named && !numbers.trim()) return 'Choose a domain in the model or enter domain numbers to apply.'
+    try {
+      const ids = named ? info.named[named]?.numbers : parseIds(numbers, info.domains)
+      if (!ids?.length) return 'Choose a nonempty domain selection.'
+      const owner = info.rows.find(
+        (r) =>
+          r.kind === 'material' &&
+          r.node !== form?.node &&
+          r.assignment &&
+          r.selection?.entities.some((id) => ids.includes(id)),
+      )
+      if (owner)
+        return 'Already assigned to ' + owner.label + '. Edit that material or change the selection.'
+    } catch (e) {
+      return (e as Error).message
+    }
+    return ''
+  }
+  const scopeIssue = materialIssue()
   const incompatiblePick =
     reviewed &&
     !named &&
@@ -673,20 +695,14 @@ export function Science({
                   <>
                     {spec.kind === 'material' && (
                       <>
-                        <label className="cadField">
-                          Source
-                          <select
-                            aria-label="Material source"
-                            value={lib}
-                            onChange={(e) => applyLibrary({ library: e.target.value, properties: {} })}
+                        {(lib || custom) && (
+                          <button
+                            disabled={locked || converting}
+                            onClick={() => applyLibrary({ library: '', properties: {} })}
                           >
-                            <option value="">Custom material</option>
-                            {lib && !info.materials[lib] && <option value={lib}>{lib} · archived</option>}
-                            {Object.keys(info.materials).map((k) => (
-                              <option key={k}>{k}</option>
-                            ))}
-                          </select>
-                        </label>
+                            Clear material values
+                          </button>
+                        )}
                         <MaterialLibrary
                           client={client}
                           info={info}
@@ -696,6 +712,7 @@ export function Science({
                           current={lib ? 'studio:' + lib : custom ? 'custom:' + custom.name : ''}
                           disabled={locked || converting}
                           domains={named ? info.named[named]?.numbers.join(', ') : numbers}
+                          scopeIssue={scopeIssue}
                           autoOpen={context.openLibrary}
                           addCustom={context.custom}
                           choose={applyLibrary}
@@ -1172,9 +1189,10 @@ export function Science({
                     )}
                   </>
                 )}
+                {scopeIssue && <p role="status">{scopeIssue}</p>}
                 <div className="row">
                   <button
-                    disabled={locked || converting || incompatiblePick}
+                    disabled={locked || converting || incompatiblePick || !!scopeIssue}
                     className="primary"
                     data-apply-input=""
                     onClick={save}

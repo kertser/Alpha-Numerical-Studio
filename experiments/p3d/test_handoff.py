@@ -47,6 +47,8 @@ def test_only_changed_solid_requires_review(tmp_path):
         a.prepare()
         a.assign("material", [1], library="Copper")
         a.assign("material", [2], library="Aluminum")
+        with pytest.raises(Error, match="material-overlap"):
+            a.assign("material", [1, 2], library="Copper")
         a.edit("configure", node=second, fields={"x": "4[m]"})
         assert not a.science()["ready"]
         stamp = a.build()["build"]

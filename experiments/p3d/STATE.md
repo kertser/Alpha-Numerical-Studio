@@ -31,8 +31,7 @@ for earlier clients and job submission after rebuilding.
 
 One unassigned domain defaults into the new material form. Unverified custom
 snapshots retain attribution and record no checkbox acknowledgement. The
-structural route requires E, ν and density. The library and existing preset
-editor still need consolidation. [Grade search](grade.png) and [effective
+structural route requires E, ν and density. All grades, presets and custom records now use the same selector. [Grade search](grade.png) and [effective
 faces](free.png) show software Chromium on Linux. The default inspectors
 explain material sources, stationary initialization and boundary overrides.
 Physics search includes formulation, dimension, study and backend metadata.
@@ -74,8 +73,26 @@ node web/qualify-materials.mjs "$out/materials" "$out/screens"
 ```
 
 Remaining IDs are all keys in ledger.json with state Migration pending or
-Partially qualified. Next address register P1 and the material editor by
-linking the shared default and feature descriptors to grouped context menus
-and a single assignment editor. Test graphical retargeting after rebuild.
+Partially qualified. Next extend the physics feature editor beyond the stationary subset. Test graphical retargeting after rebuild.
 P3D.2–5, complete inventory, installation, SSH, physical Windows and GPU
 review, and owner acceptance remain open. No release or merge.
+
+
+### Assignment and physics menus
+
+The main menu, tree and viewport open the same material selector. Use in
+Properties supports material-first editing. Clear material values starts
+manual entry. The editor identifies conflicting assignments and the API
+rejects an overlapping material without mutating the project. Physics menu
+groups now use the backend feature descriptors. Both Chromium authoring
+and material scripts passed after adding waits for confirmed personal
+library revisions on delete, import and update. Nine focused API checks
+passed including overlap, invalid units, named scope and snapshot recovery.
+
+The first laminar solve was invalidated at evaluation by a runtime source
+change. The unchanged supervision guard rejected it. An isolated rerun of
+test_stationary[spf] passed in 417.43 s. Reopening the project with
+`python -m experiments.p3d.recheck spf PROJECT` confirmed peak axial speed
+0.00205371761 m/s and outlet time 15.26822 s against the historical screening
+values 0.002096 m/s and 14.313 s (8% relative tolerance). This is the
+P3C one-particle control only.

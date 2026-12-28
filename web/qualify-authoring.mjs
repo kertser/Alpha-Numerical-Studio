@@ -42,7 +42,6 @@ try {
   await page.locator('.caption').filter({ hasText: 'r3 ' }).waitFor({ timeout: 90000 })
   await menu('Materials', 'input-material')
   if ((await panel.getByLabel('Native targets').inputValue()) !== '1') throw Error('Expected sole domain')
-  await panel.getByText(/Browse material library/).click()
   const library = page.getByRole('dialog', { name: 'Material Library' })
   await library.getByLabel('Search materials').fill('1.0503')
   await library.getByText('1C45', { exact: true }).first().click()

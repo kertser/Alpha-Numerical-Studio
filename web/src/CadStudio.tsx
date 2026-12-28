@@ -1452,7 +1452,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
   const inputs: Action[] = (info?.assignments || []).map((s) => ({
     id: 'input-' + s.kind,
     group: areaOf(s.kind),
-    title: s.kind === 'material' ? 'Assign material' : s.kind === 'mesh.size' ? 'Global size' : s.title,
+    title: s.kind === 'material' ? 'Assign material…' : s.kind === 'mesh.size' ? 'Global size' : s.title,
     Icon: symbol(s.kind),
     off: locked,
     run: () => {
@@ -1472,7 +1472,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
                     picked.every((id) => r.selection?.entities.includes(id)),
                 )?.node
               : undefined,
-          openLibrary: s.kind === 'material' && !!popup?.viewport,
+          openLibrary: s.kind === 'material',
         })
     },
   }))
@@ -1490,14 +1490,6 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
           },
         ]
       : []),
-    {
-      id: 'material-library',
-      title: 'Material library',
-      group: 'Materials',
-      Icon: symbol('material'),
-      off: locked,
-      run: () => route({ area: 'Materials', input: 'material', openLibrary: true }),
-    },
     ...(inputRow && ['material', 'local.size'].includes(inputRow.kind)
       ? [
           {
@@ -1573,6 +1565,19 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
       hint: 'Guided setup for a built 3D component. Physics can also be added directly.',
       run: () => route({ area: 'Model Wizard' }),
     },
+    ...(!info?.ready
+      ? [
+          {
+            id: 'input-material',
+            title: 'Assign material…',
+            group: 'Materials',
+            Icon: symbol('material'),
+            off: true,
+            hint: why,
+            run: () => route({ area: 'Materials' }),
+          },
+        ]
+      : []),
     ...inputs,
     ...(info?.interfaces || []).map((i): Action => ({
       id: 'add-' + i.kind,
@@ -2267,7 +2272,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
     .filter((a) => {
       if (popup?.group === 'Identity') return identityAction(a)
       if (popup?.context && subject.kind === 'materials')
-        return ['material-library', 'input-material', 'library'].includes(a.id)
+        return ['input-material', 'library'].includes(a.id)
       if (popup?.context && inputRow && ['material', 'local.size'].includes(inputRow.kind))
         return ['edit', 'retarget-input', 'copy-input', 'toggle-size', 'remove-science', 'undo'].includes(
           a.id,
@@ -2355,10 +2360,10 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
     })
     .map((a) => {
       if (popup?.context && inputRow && a.id === 'edit') return { ...a, title: 'Edit properties' }
+      const spec = info?.assignments.find((s) => a.id === 'input-' + s.kind)
+      if (spec?.group) return { ...a, group: spec.group }
       if (!popup?.viewport) return a
       if (a.id === 'input-material') return { ...a, title: 'Assign material…' }
-      if (a.id.startsWith('input-ht.')) return { ...a, group: 'Heat transfer · boundary' }
-      if (a.id.startsWith('input-ec.')) return { ...a, group: 'Electric currents · boundary' }
       if (a.id === 'input-local.size') return { ...a, title: 'Local size…' }
       return a
     })

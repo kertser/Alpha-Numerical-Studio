@@ -75,14 +75,17 @@ try {
   await commit('Apply input')
   await tree('mat1').click()
   assert.equal(await field('k').inputValue(), '238')
-  await panel.getByLabel('Material source').selectOption('')
+  await click('Clear material values')
   await panel
     .getByText(/Missing · required/)
     .first()
     .waitFor()
   await page.waitForFunction(() => document.querySelector('[aria-label="Native targets"]')?.value === '1')
   assert.doesNotMatch(await panel.innerText(), /Default · Thermal Insulation/)
-  await panel.getByLabel('Material source').selectOption('Aluminum')
+  await panel.getByText(/Browse material library/).click()
+  await library.getByLabel('Search materials').fill('Aluminum')
+  await library.getByRole('button', { name: 'Aluminum', exact: true }).click()
+  await library.getByRole('button', { name: 'Use Aluminum', exact: true }).click()
   for (const [k, v] of Object.entries({
     rho: '2700',
     k: '238',
@@ -157,7 +160,10 @@ try {
   const file = await (await saving).path()
   page.on('dialog', (d) => d.accept())
   await option('Delete').click()
+  await dialog.getByText('Personal · server v2', { exact: true }).waitFor()
+  await option('Titanium beta-21S copy').waitFor({ state: 'detached' })
   await dialog.getByLabel('Import solid materials').setInputFiles(file)
+  await dialog.getByText('Personal · server v3', { exact: true }).waitFor()
   await option('Titanium beta-21S copy').waitFor()
   assert.ok(await option('Apply').isEnabled())
   await option('Apply').click()
@@ -170,6 +176,7 @@ try {
   await option('Edit').click()
   await dialog.getByLabel('Custom k', { exact: true }).fill('13.5')
   await option('Save draft').click()
+  await dialog.getByText('Personal · server v4', { exact: true }).waitFor()
   await option('Cancel').click()
   assert.equal(await field('k').inputValue(), '12.5[W/(m*K)]')
   record('Assigned r7 through the library, blocked deletion, preserved immutable custom values')
