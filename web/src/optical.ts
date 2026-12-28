@@ -40,3 +40,22 @@ export async function personal(file: File): Promise<Reference[]> {
     }
   })
 }
+
+/** Only bundled tables with a declared wavelength and known columns.
+ * Preserve source order, including repeated wavelengths. */
+export function opticalSamples(title: string, text: string) {
+  const match = /^\d+ · λ \(µm\), (n, k|n|k)$/.exec(title)
+  if (!match) return
+  const columns = match[1].split(', ')
+  const rows = text
+    .trim()
+    .split(/\r?\n/)
+    .map((line) => line.trim().split(/\s+/).map(Number))
+  if (
+    rows.length < 2 ||
+    rows.length > 50000 ||
+    rows.some((row) => row.length !== columns.length + 1 || !row.every(Number.isFinite) || row[0] <= 0)
+  )
+    return
+  return { columns, rows }
+}

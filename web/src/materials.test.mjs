@@ -86,3 +86,25 @@ test('personal material exchange is bounded, atomic and cannot grant preset trus
     assert.throws(() => parseDraft({ ...draft, properties }, inputs))
   }
 })
+
+test('optical tables retain every wavelength sample and reject unknown formats', async () => {
+  const { opticalSamples } = await import('./optical.ts')
+  const records = JSON.parse(readFileSync(new URL('./optical.json', import.meta.url)))
+  let tables = 0,
+    samples = 0
+  for (const record of records) {
+    for (const [key, value] of Object.entries(record.properties)) {
+      const table = opticalSamples(key, value)
+      if (!key.includes('λ')) {
+        assert.equal(table, undefined)
+        continue
+      }
+      assert.ok(table, record.name)
+      tables++
+      samples += table.rows.length
+    }
+  }
+  assert.equal(tables, 130)
+  assert.equal(samples, 104993)
+  assert.equal(opticalSamples('1 · λ (µm), k', '0.1 3\n0.2 NaN'), undefined)
+})

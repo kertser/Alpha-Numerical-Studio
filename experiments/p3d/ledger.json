@@ -2274,10 +2274,16 @@
     "selection": null,
     "properties": []
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "Materials > Material Library",
+   "scientific": "web/src/materials.test.mjs",
+   "interaction": "web/qualify-materials.mjs",
+   "implementation": [
+    "web/src/MaterialLibrary.tsx",
+    "web/src/OpticalSamples.tsx",
+    "web/src/optical.ts"
+   ],
+   "limitation": "Reference spectra display original samples only. Formula-only records are not graphed. Optical constants are not solid material inputs."
   },
   "node:material": {
    "main": {

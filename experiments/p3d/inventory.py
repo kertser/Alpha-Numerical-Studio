@@ -221,6 +221,11 @@ def inventory(main, extended, baseline):
                        scientific="experiments/p3d/test_electrodes.py",
                        interaction=None if name in source_controls else "web/qualify-authoring.mjs PROJECT cd or current",
                        limitation="Stationary 3D electrolyte, potential or one total-current electrode. Six kinetic controls via API. No film resistance or competing reactions.")
+    ledger["rows"]["node:materials"].update(
+        state="Partially qualified", ui="Materials > Material Library",
+        implementation=["web/src/MaterialLibrary.tsx", "web/src/OpticalSamples.tsx", "web/src/optical.ts"],
+        interaction="web/qualify-materials.mjs", scientific="web/src/materials.test.mjs",
+        limitation="Reference spectra display original samples only. Formula-only records are not graphed. Optical constants are not solid material inputs.")
     return ledger
 
 

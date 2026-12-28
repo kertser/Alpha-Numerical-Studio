@@ -17,6 +17,7 @@ import {
   X,
 } from 'lucide-react'
 import { download, type Client, explain } from './api'
+import { OpticalSamples } from './OpticalSamples'
 import { personal as personalOptics } from './optical'
 import {
   asChoice,
@@ -177,7 +178,8 @@ function Details({ card, fields, required }: { card: Card; fields: Property[]; r
           : absent.length
             ? 'Incomplete material'
             : 'Required properties available'}
-        {!!absent.length && ' · Missing ' + absent.join(', ')}
+        {!spectrum && !!absent.length && ' · Missing ' + absent.join(', ')}
+        {spectrum && ' · Optical data only'}
       </div>
       {!spectrum && (
         <table>
@@ -209,10 +211,7 @@ function Details({ card, fields, required }: { card: Card; fields: Property[]; r
       )}
       {spectrum &&
         Object.entries(spectrum.properties).map(([k, v]) => (
-          <details key={k}>
-            <summary>{k}</summary>
-            <pre>{v}</pre>
-          </details>
+          <OpticalSamples key={card.id + ':' + k} title={k} text={v} />
         ))}
       {card.dispersion && (
         <details>
@@ -225,7 +224,16 @@ function Details({ card, fields, required }: { card: Card; fields: Property[]; r
           {card.optical} {card.wavelength && card.wavelength.join('–') + ' nm'}
         </p>
       )}
-      {spectrum?.metadata && spectrum.metadata !== '{}' && <pre>{spectrum.metadata}</pre>}
+      {spectrum?.metadata && spectrum.metadata !== '{}' && (
+        <dl>
+          {Object.entries(JSON.parse(spectrum.metadata)).map(([name, value]) => (
+            <div key={name} style={{ display: 'contents' }}>
+              <dt>{name}</dt>
+              <dd>{String(value)}</dd>
+            </div>
+          ))}
+        </dl>
+      )}
       <h4>Source and conditions</h4>
       <dl>
         <dt>Grade / ID</dt>
@@ -244,7 +252,14 @@ function Details({ card, fields, required }: { card: Card; fields: Property[]; r
       {card.refs && (
         <details>
           <summary>Property references</summary>
-          <pre>{JSON.stringify(card.refs, null, 2)}</pre>
+          <dl>
+            {Object.entries(card.refs).map(([name, value]) => (
+              <div key={name} style={{ display: 'contents' }}>
+                <dt>{name}</dt>
+                <dd>{value}</dd>
+              </div>
+            ))}
+          </dl>
         </details>
       )}
       {spectrum?.path && (

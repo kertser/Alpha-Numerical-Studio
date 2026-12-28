@@ -354,3 +354,18 @@ dialog.materialLibrary[open] {
     padding: 5px 9px;
   }
 }
+.cad .mlSpectrum svg {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 400 / 184;
+  color: var(--text);
+  display: block;
+  font-size: 13px;
+  fill: currentColor;
+  font-variant-numeric: tabular-nums;
+}
+.mlSpectrum :is(select, input, output) {
+  display: block;
+  width: 100%;
+  font-variant-numeric: tabular-nums;
+}

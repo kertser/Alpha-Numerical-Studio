@@ -9,7 +9,7 @@ buckling, harmonic response, species and flow. All are bounded workflows.
 
 [Ledger](ledger.json) contains source pins, limitations and remaining IDs.
 List them with `python -c 'import json; print(*[(k,v["state"]) for k,v in json.load(open("experiments/p3d/ledger.json"))["rows"].items()])'`.
-90 partial and 692 pending entries include discovery leads. Function-level
+91 partial and 691 pending entries include discovery leads. Function-level
 coverage remains incomplete. Physical Windows and GPU acceptance, packaging
 and full remote regression remain open.
 
@@ -140,4 +140,13 @@ node web/qualify-reassign.mjs "$out/model" "$out" mixed
 python -m experiments.p3d.mixed solve "$out/model"
 ```
 
-Next add measured optical material graphs and readable source details.
+## Material reference data
+
+[Optical graph](silver-samples.png) covers measured n and k with source
+sample selection. All 104,993 rows in 130 wavelength tables parsed without
+dropping repeated wavelengths. Formula-only references stay textual.
+The owner and material browser replays exercised project overrides, personal
+library import and export, local mesh size, stale meshes and cancellation.
+49 web tests passed. Run `node web/qualify-materials.mjs PROJECT OUT` and
+`node web/qualify-owner.mjs PROJECT OUT` with separate new paths.
+Next connect physics search directly to feature formulations and conditions.
