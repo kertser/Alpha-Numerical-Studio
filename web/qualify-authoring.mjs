@@ -4,8 +4,15 @@ import { existsSync } from 'node:fs'
 import { start, localPage } from './launch.mjs'
 
 const root = process.argv[2]
-const axial = ['coaxial', 'annular-current'].includes(process.argv[3])
-const physics = axial ? (process.argv[3] === 'coaxial' ? 'es' : 'ec') : process.argv[3] || 'solid'
+const winding = process.argv[3] === 'winding'
+const axial = ['coaxial', 'annular-current', 'winding'].includes(process.argv[3])
+const physics = winding
+  ? 'mf'
+  : axial
+    ? process.argv[3] === 'coaxial'
+      ? 'es'
+      : 'ec'
+    : process.argv[3] || 'solid'
 if (!root || existsSync(root)) throw Error('Use an unused directory')
 const browser = await chromium.launch({
   chromiumSandbox: true,
@@ -69,7 +76,7 @@ try {
     if (command === 'add-cd') await page.screenshot({ path: root + '-search.png' })
     await item.click()
   }
-  if (magnet) await menu('Physics', 'add-mf')
+  if (magnet && !axial) await menu('Physics', 'add-mf')
   else if (plate) await menu('Physics', 'add-plate')
   else if (planar) {
     await button(axial ? 'Axisymmetric component' : '2D component').click()
@@ -135,7 +142,19 @@ try {
     if (!planar || k !== 'd')
       await page
         .locator('#cad-' + k)
-        .fill(circuit ? '20[mm]' : magnet ? (skin || k === 'w' ? '100[mm]' : '50[mm]') : plate ? '1[m]' : v)
+        .fill(
+          winding
+            ? v
+            : circuit
+              ? '20[mm]'
+              : magnet
+                ? skin || k === 'w'
+                  ? '100[mm]'
+                  : '50[mm]'
+                : plate
+                  ? '1[m]'
+                  : v,
+        )
   await button('Add feature').click()
   await saved()
   await button('Build all · F8').click()
@@ -261,15 +280,21 @@ try {
         await saved()
       }
     }
-    const coil = circuit
-      ? [
-          ['mf.coil', '1', massive ? { cross_section: '4[cm^2]' } : { N: '100', cross_section: '4[cm^2]' }],
-          ['cir.resistor', '', { R: massive ? '0.001[ohm]' : '10[ohm]' }],
-          ['cir.vsource', '1', { V0: '1[V]' }],
-        ]
-      : skin
-        ? [['mf.pot', '1', { A0: '1[Wb/m]' }]]
-        : [['mf.coil', '1', { I: '5[A]', N: '100', cross_section: '1[cm^2]' }]]
+    const coil = winding
+      ? [['mf.ecd', '1', { Jz: '5[A/mm^2]' }]]
+      : circuit
+        ? [
+            [
+              'mf.coil',
+              '1',
+              massive ? { cross_section: '4[cm^2]' } : { N: '100', cross_section: '4[cm^2]' },
+            ],
+            ['cir.resistor', '', { R: massive ? '0.001[ohm]' : '10[ohm]' }],
+            ['cir.vsource', '1', { V0: '1[V]' }],
+          ]
+        : skin
+          ? [['mf.pot', '1', { A0: '1[Wb/m]' }]]
+          : [['mf.coil', '1', { I: '5[A]', N: '100', cross_section: '1[cm^2]' }]]
     const midsurface = [
       ['plate.lemm', '', { h: '10[mm]' }],
       [bendingModes ? 'plate.simple' : 'plate.clamped', '1 2 3 4', {}],
@@ -451,7 +476,7 @@ try {
         await panel.getByLabel('Value hmin', { exact: true }).fill(cell ? '0.25[um]' : '8[um]')
         await panel.getByLabel('Value hmax', { exact: true }).fill(cell ? '0.5[um]' : '16[um]')
       }
-      if (magnet && kind === 'mesh.size') {
+      if (magnet && !winding && kind === 'mesh.size') {
         await panel.getByLabel('Value hmax', { exact: true }).fill('5[mm]')
         await panel.getByLabel('Value hmin', { exact: true }).fill('2.5[mm]')
       }
@@ -769,7 +794,11 @@ try {
       }
       await loop.scrollIntoViewIfNeeded()
     } else if (magnet) {
-      await panel.getByText(/Magnetic energy per unit depth · .* J.m/).waitFor()
+      await panel
+        .getByText(
+          winding ? /Magnetic energy · full revolution · .* J/ : /Magnetic energy per unit depth · .* J.m/,
+        )
+        .waitFor()
       const current = panel.getByLabel('current_density extrema')
       await current.getByText('Locate extrema').click()
       await current.getByText(/Maximum · 5000000 A/).waitFor()

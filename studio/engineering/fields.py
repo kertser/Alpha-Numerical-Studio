@@ -84,7 +84,7 @@ def field_record(sol, name, component, frame=0, *, with_array=False):
     elif name in MAGNETIC:
         require(sol.sdim == 2 and sol.kind in ("study.stationary", "study.time") and sol.meta["physics"] in (["mf"], ["mf", "cir"]), "field-mismatch")
         array = sol.evaluate(alias, frame)
-        layout = "Nodal vector magnitude" if name != "magnetic_potential" else "az"
+        layout = "Nodal vector magnitude" if name != "magnetic_potential" else ("A_phi" if sol.meta.get("axi") else "az")
     elif name == "plate_mode":
         require(sol.sdim == 2 and sol.meta["physics"] == ["plate"], "field-mismatch")
         layout = f"deflection EigenMode{sol.frames[frame].mode}"
@@ -224,7 +224,18 @@ def solution_archive(blob, source):
         if matrix in archive.namelist():
             require(archive.getinfo(matrix).file_size <= 65536, "scene-limit")
             (folder / "cmatrix.dat").write_bytes(archive.read(matrix))
-        for name in [prefix+"mesh.npz", prefix+"meta.json", *frames]:
+        # Pair each native frame with its body-resolved values when present.
+        # Keep the same file and aggregate limits as the primary VTU series.
+        sides = [f.replace("/case_t", "/sides_t") for f in frames]
+        sides = [f for f in sides if f in archive.namelist()]
+        require(len(sides) in (0, len(frames))
+                and sum(archive.getinfo(f).file_size for f in sides) <= 128 << 20, "field-mismatch")
+        for scalar in ("scalars.dat", "scalars.dat.names"):
+            key = prefix+"results/"+scalar
+            if key in archive.namelist():
+                require(archive.getinfo(key).file_size <= 4 << 20, "scene-limit")
+                (folder/"results"/scalar).write_bytes(archive.read(key))
+        for name in [prefix+"mesh.npz", prefix+"meta.json", *frames, *sides]:
             require(archive.getinfo(name).file_size <= 64 << 20, "scene-limit")
             (folder / name[len(prefix):]).write_bytes(archive.read(name))
         require(digest((folder / "mesh.npz").read_bytes()) == source["mesh_hash"], "mesh-mismatch")

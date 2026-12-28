@@ -22,7 +22,7 @@ particle releases, electrochemistry, acoustics, planar elasticity and plates.
 two-domain wire matched all four analytical samples within 1%. Elmer
 reported 0.00157455074 J/m against 0.00157456282 J/m analytically.
 Seven new and legacy checks, five inventory and contract checks and 50 web
-tests passed. Axisymmetry remains pending.
+tests passed. For stationary axisymmetric external currents see the iron-core control below.
 
 ```sh
 python -m pytest -qs experiments/p3d/test_magnetic.py tests/test_circuits_magnetodynamics.py -k 'test_wire or test_coil or mf_stationary or stranded_coil or mf_result'
@@ -319,5 +319,24 @@ python -m pytest -qs experiments/p3d/test_electrical.py experiments/p3d/test_pla
 for case in coaxial annular-current; do node web/qualify-authoring.mjs "$(mktemp -d)/annulus" "$case"; done
 ```
 
-Next reproduce the axisymmetric iron core and copper coil, including
-revolved magnetic energy and the legacy current work comparison.
+## Axisymmetric iron-core coil
+
+The supervised three-domain reproduction of core.examples.coil_axi used
+a 2 mm mesh. Elmer reported 0.0234250267 J, the revolved current work was
+0.0234174650 J and the separate body fields gave 0.0234485562 J, both within
+the original 3% tolerance. The historical default mesh was about 0.022996 J.
+The reopened archive supplies native scalars and per-body fields.
+[Chromium](winding.png) covered an annular winding with external current
+density 5 MA/m² and full-turn energy. Only stationary external currents
+with default insulation are admitted here. Circuit-driven coils remain
+planar. Twelve original magnetic energy tests, six supervised magnetic
+tests, five contract/inventory tests and 50 web tests passed.
+
+```sh
+python -m pytest -q tests/test_magnetic_energy.py
+python -m pytest -qs experiments/p3d/test_magnetic.py experiments/p3d/test_electrical.py
+node web/qualify-authoring.mjs "$(mktemp -d)/winding" winding
+```
+
+Next verify plane and cylindrical conduction with the corresponding
+area and revolved volume measures, then transient heating.

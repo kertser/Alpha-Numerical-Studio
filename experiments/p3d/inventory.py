@@ -116,7 +116,7 @@ def inventory(main, extended, baseline):
         implementation=["studio/engineering/modeling.py", "studio/engineering/science.py", "web/src/CadStudio.tsx"],
         scientific="experiments/p3b1/test_model.py and experiments/p3d/test_electrical.py",
         interaction="web/qualify-authoring.mjs PROJECT coaxial",
-        limitation="Single scientific component. Axisymmetric stationary electrostatics and electric currents only.")
+        limitation="Single scientific component. Axisymmetric stationary electrostatics, electric currents and magnetic fields with external current density.")
     for pid, names in {"es": ("physics.es", "es.ground", "es.terminal"),
                        "ec": ("physics.ec", "ec.ground", "ec.pot")}.items():
         for name in names:
@@ -315,8 +315,9 @@ def inventory(main, extended, baseline):
                                        "studio/engineering/native.py", "studio/engineering/fields.py",
                                        "web/src/Science.tsx"],
                        scientific="experiments/p3d/test_magnetic.py",
-                       interaction=None if name in {"mf.ecd", "mf.pmc"} else "web/qualify-authoring.mjs PROJECT " + ("skin" if name == "mf.pot" else "mf"),
-                       limitation="Planar wire, stranded coil and uniform strip. Harmonic skin depth with potential excitation at 50 and 500 Hz. Stranded DC, AC, transient and massive DC in experiments/p3d/test_circuit.py. Axisymmetry pending.")
+                       interaction=None if name == "mf.pmc" else "web/qualify-authoring.mjs PROJECT " + (
+                           "skin" if name == "mf.pot" else "mf" if name == "mf.coil" else "winding" if name == "mf.ecd" else "mf or winding"),
+                       limitation="Planar wire, stranded coil and uniform strip. Harmonic skin depth with potential excitation at 50 and 500 Hz. Stranded DC, AC, transient and massive DC in experiments/p3d/test_circuit.py. Axisymmetry restricted to stationary external azimuthal current density and default magnetic insulation.")
         if name == "physics.plate" or name.startswith("plate."):
             row.update(state="Partially qualified", ui="Physics > Plate",
                        implementation=["studio/core/physics.py", "studio/engineering/science.py",

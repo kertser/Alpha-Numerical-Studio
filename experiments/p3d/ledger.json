@@ -2692,7 +2692,7 @@
     "studio/engineering/science.py",
     "web/src/CadStudio.tsx"
    ],
-   "limitation": "Single scientific component. Axisymmetric stationary electrostatics and electric currents only."
+   "limitation": "Single scientific component. Axisymmetric stationary electrostatics, electric currents and magnetic fields with external current density."
   },
   "node:definitions": {
    "main": {
@@ -17225,7 +17225,7 @@
    "state": "Partially qualified",
    "ui": "Physics > Magnetic Fields",
    "scientific": "experiments/p3d/test_magnetic.py",
-   "interaction": "web/qualify-authoring.mjs PROJECT mf",
+   "interaction": "web/qualify-authoring.mjs PROJECT mf or winding",
    "implementation": [
     "studio/core/physics.py",
     "studio/engineering/science.py",
@@ -17233,7 +17233,7 @@
     "studio/engineering/fields.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Planar wire, stranded coil and uniform strip. Harmonic skin depth with potential excitation at 50 and 500 Hz. Stranded DC, AC, transient and massive DC in experiments/p3d/test_circuit.py. Axisymmetry pending."
+   "limitation": "Planar wire, stranded coil and uniform strip. Harmonic skin depth with potential excitation at 50 and 500 Hz. Stranded DC, AC, transient and massive DC in experiments/p3d/test_circuit.py. Axisymmetry restricted to stationary external azimuthal current density and default magnetic insulation."
   },
   "node:mf.init": {
    "main": {
@@ -17254,7 +17254,7 @@
    "state": "Partially qualified",
    "ui": "Physics > Magnetic Fields",
    "scientific": "experiments/p3d/test_magnetic.py",
-   "interaction": "web/qualify-authoring.mjs PROJECT mf",
+   "interaction": "web/qualify-authoring.mjs PROJECT mf or winding",
    "implementation": [
     "studio/core/physics.py",
     "studio/engineering/science.py",
@@ -17262,7 +17262,7 @@
     "studio/engineering/fields.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Planar wire, stranded coil and uniform strip. Harmonic skin depth with potential excitation at 50 and 500 Hz. Stranded DC, AC, transient and massive DC in experiments/p3d/test_circuit.py. Axisymmetry pending."
+   "limitation": "Planar wire, stranded coil and uniform strip. Harmonic skin depth with potential excitation at 50 and 500 Hz. Stranded DC, AC, transient and massive DC in experiments/p3d/test_circuit.py. Axisymmetry restricted to stationary external azimuthal current density and default magnetic insulation."
   },
   "node:mf.ecd": {
    "main": {
@@ -17298,7 +17298,7 @@
    "state": "Partially qualified",
    "ui": "Physics > Magnetic Fields",
    "scientific": "experiments/p3d/test_magnetic.py",
-   "interaction": null,
+   "interaction": "web/qualify-authoring.mjs PROJECT winding",
    "implementation": [
     "studio/core/physics.py",
     "studio/engineering/science.py",
@@ -17306,7 +17306,7 @@
     "studio/engineering/fields.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Planar wire, stranded coil and uniform strip. Harmonic skin depth with potential excitation at 50 and 500 Hz. Stranded DC, AC, transient and massive DC in experiments/p3d/test_circuit.py. Axisymmetry pending."
+   "limitation": "Planar wire, stranded coil and uniform strip. Harmonic skin depth with potential excitation at 50 and 500 Hz. Stranded DC, AC, transient and massive DC in experiments/p3d/test_circuit.py. Axisymmetry restricted to stationary external azimuthal current density and default magnetic insulation."
   },
   "node:mf.coil": {
    "main": {
@@ -17386,7 +17386,7 @@
     "studio/engineering/fields.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Planar wire, stranded coil and uniform strip. Harmonic skin depth with potential excitation at 50 and 500 Hz. Stranded DC, AC, transient and massive DC in experiments/p3d/test_circuit.py. Axisymmetry pending."
+   "limitation": "Planar wire, stranded coil and uniform strip. Harmonic skin depth with potential excitation at 50 and 500 Hz. Stranded DC, AC, transient and massive DC in experiments/p3d/test_circuit.py. Axisymmetry restricted to stationary external azimuthal current density and default magnetic insulation."
   },
   "node:mf.mi": {
    "main": {
@@ -17407,7 +17407,7 @@
    "state": "Partially qualified",
    "ui": "Physics > Magnetic Fields",
    "scientific": "experiments/p3d/test_magnetic.py",
-   "interaction": "web/qualify-authoring.mjs PROJECT mf",
+   "interaction": "web/qualify-authoring.mjs PROJECT mf or winding",
    "implementation": [
     "studio/core/physics.py",
     "studio/engineering/science.py",
@@ -17415,7 +17415,7 @@
     "studio/engineering/fields.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Planar wire, stranded coil and uniform strip. Harmonic skin depth with potential excitation at 50 and 500 Hz. Stranded DC, AC, transient and massive DC in experiments/p3d/test_circuit.py. Axisymmetry pending."
+   "limitation": "Planar wire, stranded coil and uniform strip. Harmonic skin depth with potential excitation at 50 and 500 Hz. Stranded DC, AC, transient and massive DC in experiments/p3d/test_circuit.py. Axisymmetry restricted to stationary external azimuthal current density and default magnetic insulation."
   },
   "node:mf.pot": {
    "main": {
@@ -17459,7 +17459,7 @@
     "studio/engineering/fields.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Planar wire, stranded coil and uniform strip. Harmonic skin depth with potential excitation at 50 and 500 Hz. Stranded DC, AC, transient and massive DC in experiments/p3d/test_circuit.py. Axisymmetry pending."
+   "limitation": "Planar wire, stranded coil and uniform strip. Harmonic skin depth with potential excitation at 50 and 500 Hz. Stranded DC, AC, transient and massive DC in experiments/p3d/test_circuit.py. Axisymmetry restricted to stationary external azimuthal current density and default magnetic insulation."
   },
   "node:mf.pmc": {
    "main": {
@@ -17488,7 +17488,7 @@
     "studio/engineering/fields.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Planar wire, stranded coil and uniform strip. Harmonic skin depth with potential excitation at 50 and 500 Hz. Stranded DC, AC, transient and massive DC in experiments/p3d/test_circuit.py. Axisymmetry pending."
+   "limitation": "Planar wire, stranded coil and uniform strip. Harmonic skin depth with potential excitation at 50 and 500 Hz. Stranded DC, AC, transient and massive DC in experiments/p3d/test_circuit.py. Axisymmetry restricted to stationary external azimuthal current density and default magnetic insulation."
   },
   "node:physics.mf": {
    "main": {
@@ -17584,7 +17584,7 @@
    "state": "Partially qualified",
    "ui": "Physics > Magnetic Fields",
    "scientific": "experiments/p3d/test_magnetic.py",
-   "interaction": "web/qualify-authoring.mjs PROJECT mf",
+   "interaction": "web/qualify-authoring.mjs PROJECT mf or winding",
    "implementation": [
     "studio/core/physics.py",
     "studio/engineering/science.py",
@@ -17592,7 +17592,7 @@
     "studio/engineering/fields.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Planar wire, stranded coil and uniform strip. Harmonic skin depth with potential excitation at 50 and 500 Hz. Stranded DC, AC, transient and massive DC in experiments/p3d/test_circuit.py. Axisymmetry pending."
+   "limitation": "Planar wire, stranded coil and uniform strip. Harmonic skin depth with potential excitation at 50 and 500 Hz. Stranded DC, AC, transient and massive DC in experiments/p3d/test_circuit.py. Axisymmetry restricted to stationary external azimuthal current density and default magnetic insulation."
   },
   "node:cir.resistor": {
    "main": {
@@ -21904,7 +21904,7 @@
    "state": "Partially qualified",
    "ui": "Physics > Magnetic Fields",
    "scientific": "experiments/p3d/test_magnetic.py",
-   "interaction": "web/qualify-authoring.mjs PROJECT mf",
+   "interaction": "web/qualify-authoring.mjs PROJECT mf or winding",
    "implementation": [
     "studio/core/physics.py",
     "studio/engineering/science.py",
@@ -21912,7 +21912,7 @@
     "studio/engineering/fields.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Planar wire, stranded coil and uniform strip. Harmonic skin depth with potential excitation at 50 and 500 Hz. Stranded DC, AC, transient and massive DC in experiments/p3d/test_circuit.py. Axisymmetry pending."
+   "limitation": "Planar wire, stranded coil and uniform strip. Harmonic skin depth with potential excitation at 50 and 500 Hz. Stranded DC, AC, transient and massive DC in experiments/p3d/test_circuit.py. Axisymmetry restricted to stationary external azimuthal current density and default magnetic insulation."
   },
   "feature:mf.init": {
    "main": {
@@ -21933,7 +21933,7 @@
    "state": "Partially qualified",
    "ui": "Physics > Magnetic Fields",
    "scientific": "experiments/p3d/test_magnetic.py",
-   "interaction": "web/qualify-authoring.mjs PROJECT mf",
+   "interaction": "web/qualify-authoring.mjs PROJECT mf or winding",
    "implementation": [
     "studio/core/physics.py",
     "studio/engineering/science.py",
@@ -21941,7 +21941,7 @@
     "studio/engineering/fields.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Planar wire, stranded coil and uniform strip. Harmonic skin depth with potential excitation at 50 and 500 Hz. Stranded DC, AC, transient and massive DC in experiments/p3d/test_circuit.py. Axisymmetry pending."
+   "limitation": "Planar wire, stranded coil and uniform strip. Harmonic skin depth with potential excitation at 50 and 500 Hz. Stranded DC, AC, transient and massive DC in experiments/p3d/test_circuit.py. Axisymmetry restricted to stationary external azimuthal current density and default magnetic insulation."
   },
   "feature:mf.ecd": {
    "main": {
@@ -21962,7 +21962,7 @@
    "state": "Partially qualified",
    "ui": "Physics > Magnetic Fields",
    "scientific": "experiments/p3d/test_magnetic.py",
-   "interaction": null,
+   "interaction": "web/qualify-authoring.mjs PROJECT winding",
    "implementation": [
     "studio/core/physics.py",
     "studio/engineering/science.py",
@@ -21970,7 +21970,7 @@
     "studio/engineering/fields.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Planar wire, stranded coil and uniform strip. Harmonic skin depth with potential excitation at 50 and 500 Hz. Stranded DC, AC, transient and massive DC in experiments/p3d/test_circuit.py. Axisymmetry pending."
+   "limitation": "Planar wire, stranded coil and uniform strip. Harmonic skin depth with potential excitation at 50 and 500 Hz. Stranded DC, AC, transient and massive DC in experiments/p3d/test_circuit.py. Axisymmetry restricted to stationary external azimuthal current density and default magnetic insulation."
   },
   "feature:mf.coil": {
    "main": {
@@ -21999,7 +21999,7 @@
     "studio/engineering/fields.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Planar wire, stranded coil and uniform strip. Harmonic skin depth with potential excitation at 50 and 500 Hz. Stranded DC, AC, transient and massive DC in experiments/p3d/test_circuit.py. Axisymmetry pending."
+   "limitation": "Planar wire, stranded coil and uniform strip. Harmonic skin depth with potential excitation at 50 and 500 Hz. Stranded DC, AC, transient and massive DC in experiments/p3d/test_circuit.py. Axisymmetry restricted to stationary external azimuthal current density and default magnetic insulation."
   },
   "feature:mf.mi": {
    "main": {
@@ -22020,7 +22020,7 @@
    "state": "Partially qualified",
    "ui": "Physics > Magnetic Fields",
    "scientific": "experiments/p3d/test_magnetic.py",
-   "interaction": "web/qualify-authoring.mjs PROJECT mf",
+   "interaction": "web/qualify-authoring.mjs PROJECT mf or winding",
    "implementation": [
     "studio/core/physics.py",
     "studio/engineering/science.py",
@@ -22028,7 +22028,7 @@
     "studio/engineering/fields.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Planar wire, stranded coil and uniform strip. Harmonic skin depth with potential excitation at 50 and 500 Hz. Stranded DC, AC, transient and massive DC in experiments/p3d/test_circuit.py. Axisymmetry pending."
+   "limitation": "Planar wire, stranded coil and uniform strip. Harmonic skin depth with potential excitation at 50 and 500 Hz. Stranded DC, AC, transient and massive DC in experiments/p3d/test_circuit.py. Axisymmetry restricted to stationary external azimuthal current density and default magnetic insulation."
   },
   "feature:mf.pot": {
    "main": {
@@ -22057,7 +22057,7 @@
     "studio/engineering/fields.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Planar wire, stranded coil and uniform strip. Harmonic skin depth with potential excitation at 50 and 500 Hz. Stranded DC, AC, transient and massive DC in experiments/p3d/test_circuit.py. Axisymmetry pending."
+   "limitation": "Planar wire, stranded coil and uniform strip. Harmonic skin depth with potential excitation at 50 and 500 Hz. Stranded DC, AC, transient and massive DC in experiments/p3d/test_circuit.py. Axisymmetry restricted to stationary external azimuthal current density and default magnetic insulation."
   },
   "feature:mf.pmc": {
    "main": {
@@ -22086,7 +22086,7 @@
     "studio/engineering/fields.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Planar wire, stranded coil and uniform strip. Harmonic skin depth with potential excitation at 50 and 500 Hz. Stranded DC, AC, transient and massive DC in experiments/p3d/test_circuit.py. Axisymmetry pending."
+   "limitation": "Planar wire, stranded coil and uniform strip. Harmonic skin depth with potential excitation at 50 and 500 Hz. Stranded DC, AC, transient and massive DC in experiments/p3d/test_circuit.py. Axisymmetry restricted to stationary external azimuthal current density and default magnetic insulation."
   },
   "feature:cir.resistor": {
    "main": {

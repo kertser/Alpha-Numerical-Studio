@@ -150,3 +150,39 @@ def test_perfect_magnetic_conductor(tmp_path):
         for key in ("minimum", "maximum"):
             assert flux[key] == pytest.approx(.01, rel=1e-4)
         assert result["energy_J_per_m"] == pytest.approx(.01**2*.005/(8e-7*math.pi), rel=1e-4)
+
+
+def test_axisymmetric_coil(tmp_path):
+    """Rebuild core.examples.coil_axi and retain the legacy 3% work tolerance."""
+    project = tmp_path/"iron"
+    with Service.blank(project) as service:
+        a = Author(service)
+        a.edit("component", dimension="2Daxi")
+        a.interface("mf")
+        air = a.insert("rectangle", w="100[mm]", h="200[mm]", y="-100[mm]")
+        core = a.insert("rectangle", w="10[mm]", h="60[mm]", y="-30[mm]")
+        coil = a.insert("rectangle", w="10[mm]", h="40[mm]", x="15[mm]", y="-20[mm]")
+        a.insert("union", input=[air, core, coil])
+        a.prepare()
+        with pytest.raises(Error, match="unsupported-axisymmetric-interface"):
+            a.interface("freq")
+        a.interface("stationary")
+        winding, iron, outside = sorted(a.shape["entities"]["domain"], key=lambda d: d["measure"])
+        target = [winding["number"]]
+        for d, material in ((outside, "Air"), (iron, "Iron (soft magnetic)"), (winding, "Copper")):
+            a.assign("material", [d["number"]], library=material)
+        a.assign("mf.ecd", target, Jz="2[A/mm^2]")
+        a.size("2[mm]")
+        job = solve(a)
+    with Service(project) as service:
+        result = Author(service).call("run", run=job["run"])["result"]
+        assert "energy_J_per_m" not in result
+        source = result["source"]
+        addr = dict(version=1, project=service.project, run=job["run"], artifact=source["artifact"])
+        with solution_archive(service.artifact(addr), source) as sol:
+            assert sol.sides(0) and result["energy_J"] == sol.scalar("mf.W_mag", 0)
+            work = 1e6*sol._integrate_values(sol.evaluate("Az", 0), "domain", target, revolved=True)
+            side = sol.integrate("mf_wm", 0, level="domain", revolved=True)
+            print("work, B.H, Elmer", work, side, result["energy_J"])
+            assert work == pytest.approx(result["energy_J"], rel=.03)
+            assert side == pytest.approx(result["energy_J"], rel=.03)

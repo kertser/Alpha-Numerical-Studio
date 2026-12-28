@@ -156,6 +156,7 @@ export type Job = {
       pressure_Pa: number[]
     }
     optical?: TraceReport
+    energy_J?: number
     energy_J_per_m?: number
     circuit?: Array<{
       tag: string
@@ -2348,6 +2349,9 @@ export function Science({
                               </p>
                             ))}
                           </section>
+                        )}
+                        {result.energy_J !== undefined && (
+                          <p>Magnetic energy · full revolution · {result.energy_J.toExponential(6)} J</p>
                         )}
                         {result.energy_J_per_m !== undefined && (
                           <p>

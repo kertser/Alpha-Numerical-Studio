@@ -110,6 +110,8 @@ def build(root, model, state, intent):
     require(digest(groups) == intent["topology"], "stale-topology")
     require(mesh.order == (1 if science.linear_mesh(model.component) else 2), "element-order")
     validate(mesh)
+    if model.component.get("sdim") == "2Daxi":
+        require(mesh.nodes[:, 0].min() >= -32*np.spacing(np.abs(mesh.nodes).max()), "negative-radius")
     require(digest(model.to_dict()) == digest(state["model"]), "input-mismatch")
     return mesh
 
@@ -332,7 +334,10 @@ def measure(folder, model, mesh, intent, work, cancel=lambda: False):
     if route == "mf" and not step:
         energy = sol.scalar("mf.W_mag", 0)
         require(energy is not None and np.isfinite(energy) and energy >= 0, "magnetic-energy-unavailable")
-        extra["energy_J_per_m"] = energy
+        axial = model.component.get("sdim") == "2Daxi"
+        require(bool(sol.meta.get("axi")) == axial, "coordinate-system-mismatch")
+        # Solution.scalar already integrates over the full revolution.
+        extra["energy_J" if axial else "energy_J_per_m"] = energy
         if "cir" in physics:
             extra["circuit"] = circuit_results(model, sol)
     if route == "cd":
