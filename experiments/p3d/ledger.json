@@ -30381,7 +30381,9 @@
     "studio/engineering/fields.py",
     "web/scene.py",
     "web/src/Dataset.tsx",
-    "web/src/PlotControls.tsx"
+    "web/src/PlotControls.tsx",
+    "web/src/ProjectPlot.tsx",
+    "studio/engineering/plots.py"
    ],
    "limitation": "Stationary 3D bar and flow. Native node extrema and single linearized plane only."
   },
@@ -30478,7 +30480,9 @@
     "studio/engineering/fields.py",
     "web/scene.py",
     "web/src/Dataset.tsx",
-    "web/src/PlotControls.tsx"
+    "web/src/PlotControls.tsx",
+    "web/src/ProjectPlot.tsx",
+    "studio/engineering/plots.py"
    ],
    "limitation": "Stationary 3D bar and flow. Native node extrema and single linearized plane only."
   },

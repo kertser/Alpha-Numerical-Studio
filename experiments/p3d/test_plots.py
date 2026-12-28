@@ -1,0 +1,56 @@
+"""Project display history must never advance the solver input revision."""
+from pathlib import Path
+
+import pytest
+
+from experiments.p3b2.test_science import Author
+from studio.engineering.contracts import Error, PlotDisplay, uid
+from studio.engineering.plots import validate
+from studio.engineering.service import Service
+
+
+@pytest.mark.parametrize("options,reason", [
+    (dict(limits=[1, 1]), "invalid-range"),
+    (dict(limits=[2**54, 2**54+1]), "invalid-range"),
+    (dict(limits=[-1e308, 1e308]), "invalid-range"),
+    (dict(limits=[0, 1], palette="Blue–red", center=1), "invalid-center"),
+    (dict(plane=dict(normal=[0, 0, 0], position=.5, contours=8, outline=True)), "invalid-plane"),
+])
+def test_invalid_display(options, reason):
+    with pytest.raises(Error, match=reason):
+        validate(PlotDisplay(**options))
+
+
+def check_history(path):
+    with Service(path) as service:
+        a = Author(service)
+        run, = [r for r in a.science()["runs"] if r["op"] == "solve"]
+        result = a.call("run", run=run["run"])["result"]
+        stress, = [f for f in result["fields"] if f["name"] == "stress"]
+        addr = dict(run=run["run"], revision=run["rev"], field="stress", checksum=stress["hash"],
+                    artifact=result["source"]["artifact"], mesh=stress["mesh"],
+                    name="von Mises stress", derived=True)
+        history = a.call("plot-history", **addr)["revisions"]
+        previous = history[0]["version"] if history else 0
+        display = dict(palette="Cividis", plane=dict(normal=[1, 0, 0], position=.5, contours=0,
+                                                   outline=False), limits=[900000, 1100000])
+        request = dict(**addr, previous=previous, display=display, key=uid())
+        with pytest.raises(Error, match="field-mismatch"):
+            a.call("save-plot", **dict(request, previous=0, checksum="0"*64))
+        entry = a.call("save-plot", **request)
+        assert a.call("save-plot", **request) == entry
+        with pytest.raises(Error, match="stale-plot"):
+            a.call("save-plot", **dict(request, key=uid()))
+        assert entry["version"] == previous+1
+        snapshot = a.snap
+    with Service(path) as service:
+        a = Author(service)
+        assert a.snap["model_hash"] == snapshot["model_hash"] and a.base == snapshot["revision"]
+        latest = a.call("plot-history", **addr)["revisions"][0]
+        assert latest == dict(version=previous+1, display=display)
+        assert a.call("plot-history", **addr, before=latest["version"])["revisions"] == history
+
+
+if __name__ == "__main__":
+    import sys
+    check_history(Path(sys.argv[1]))

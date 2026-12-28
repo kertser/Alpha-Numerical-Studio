@@ -170,7 +170,7 @@ class Service(Workspace):
         if isinstance(cmd, (contracts.Construct, contracts.CancelBuild, contracts.BuildActivity)):
             require(principal == "owner" and cmd.project == self.project, "forbidden")
             return self.cad.run(self, cmd)
-        if isinstance(cmd, contracts.FieldAddress):
+        if isinstance(cmd, (contracts.NativeSamples, contracts.NodalStatistics)):
             from .fields import samples
             require(principal == "owner" and cmd.project == self.project, "forbidden")
             with self.tx(False) as db:
@@ -199,7 +199,10 @@ class Service(Workspace):
                     require(cmd.base == head, "stale", head=head, base=cmd.base)
                 if state.get("capability"):
                     require(state["capability"] == "cad-v1" and principal == "owner", "forbidden")
-                    if isinstance(cmd, (contracts.MeshAsset, contracts.Compute)) and state.get("science"):
+                    if isinstance(cmd, (contracts.PlotHistory, contracts.SavePlot)) and state.get("science"):
+                        from .plots import execute
+                        reply = execute(db, cmd)
+                    elif isinstance(cmd, (contracts.MeshAsset, contracts.Compute)) and state.get("science"):
                         reply, launch = jobs.reserve(self.root, db, cmd, state, stack)
                     elif cmd.op in ("undo", "events") or cmd.op in ("run", "stop", "evaluate", "evidence") and db.execute(
                             "SELECT 1 FROM jobs WHERE run=?", (cmd.run,)).fetchone():

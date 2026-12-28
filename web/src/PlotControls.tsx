@@ -1,3 +1,4 @@
+import { ProjectPlot } from './ProjectPlot'
 import { cutKey, legacyKey, saveView, readView, type Scale } from './cutView'
 import { fieldTitle } from './scene'
 import { useState, useRef } from 'react'
@@ -253,6 +254,21 @@ export function PlotControls({
                 </output>
               )}
             </>
+          )}
+          {layer.source.evaluation && (
+            <ProjectPlot
+              client={client}
+              layer={layer}
+              style={style}
+              ready={!!manifest && (!layer.cut || !!s)}
+              open={(plane, scale) => {
+                if (plane) apply(plane, scale)
+                else {
+                  notify('')
+                  update({ scale })
+                }
+              }}
+            />
           )}
           {message && <small role="status">{message}</small>}
         </>

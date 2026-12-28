@@ -376,6 +376,40 @@ class FieldAddress(Request):
     checksum: Hash
 
 
+Number = int | float
+
+
+class PlotPlane(Record):
+    normal: list[Number] = Field(min_length=3, max_length=3)
+    position: Annotated[Number, Field(gt=0, lt=1)]
+    contours: Literal[0, 8]
+    outline: bool
+
+
+class PlotDisplay(Record):
+    plane: PlotPlane | None = None
+    palette: Literal["Viridis", "Cividis", "Classic Studio", "Blue–red"] = "Viridis"
+    limits: Literal["symmetric"] | Annotated[list[Number], Field(min_length=2, max_length=2)] | None = None
+    center: Number | None = None
+
+
+class PlotAddress(FieldAddress):
+    name: str = Field(min_length=1, max_length=64)
+    derived: bool
+
+
+class PlotHistory(PlotAddress):
+    op: Literal["plot-history"]
+    before: Revision | None = None
+
+
+class SavePlot(PlotAddress):
+    op: Literal["save-plot"]
+    key: Id
+    previous: Annotated[int, Field(ge=0, le=2**53-2)]
+    display: PlotDisplay
+
+
 class NodalStatistics(FieldAddress):
     op: Literal["nodal-statistics"]
 
@@ -492,7 +526,7 @@ class Upload(Base):
 COMMAND = TypeAdapter(Annotated[Union[History, Snapshot, Read, Describe, Preview, Commit, Undo,
                                       Decide, Submit, Stop, Query, Evaluate, Events, ModelPreview,
                                       ModelCommit, Library, CadEvaluate, Construct, CancelBuild, BuildActivity, Upload,
-                                      Science, SampleFunction, MeshAsset, Compute, DisplayValue, PersonalLibrary, SaveMaterials, NativeSamples, NodalStatistics],
+                                      Science, SampleFunction, MeshAsset, Compute, DisplayValue, PersonalLibrary, SaveMaterials, NativeSamples, NodalStatistics, PlotHistory, SavePlot],
                                 Field(discriminator="op")])
 
 

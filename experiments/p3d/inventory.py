@@ -84,7 +84,7 @@ def inventory(main, extended, baseline):
         ledger["rows"]["register:"+key].update(
             state="Partially qualified", ui="Results > Native fields > "+action,
             implementation=["studio/engineering/fields.py", "web/scene.py", "web/src/Dataset.tsx",
-                            "web/src/PlotControls.tsx"],
+                            "web/src/PlotControls.tsx", "web/src/ProjectPlot.tsx", "studio/engineering/plots.py"],
             interaction="web/qualify-routes.mjs",
             scientific="experiments/p3d/test_nodal.py",
             limitation="Stationary 3D bar and flow. Native node extrema and single linearized plane only.")

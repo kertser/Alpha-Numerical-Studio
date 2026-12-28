@@ -123,12 +123,36 @@ subcells. Automatic limits pad nearly uniform data for display only. Both regist
 Save cut and Export cut now bind the plane, palette, reference and limits
 to the exact source and nodal evaluation. Earlier geometry-only cuts remain
 readable on the primary field. Browser storage is origin-specific. Portable
-JSON is still required between origins. Web build and 48 tests passed.
+JSON carries the browser cut between origins. Web build and 48 tests passed.
 qualify-routes.mjs passed both reopened cases including switching fields,
 rejecting cross-field restore and recovering the saved view and manual range.
 Targeted Python suite passed 10 tests under experiments/p3d,
 experiments/p2/test_contracts.py and experiments/p3b2/test_projection.py.
 
-Next implement revisioned project plot objects with typed commands and
-source validation, then test undo, redo and close/reopen across origins.
-Keep display-only edits from invalidating solver inputs.
+### L5 project plot history
+
+Save plot to project records an evaluated surface or cut and its color
+settings in project.sqlite. Each exact run, artifact, mesh, field, checksum
+and evaluation has independent append-only versions. Save validates against
+the sealed job. Replaying the same command key returns its receipt. A stale
+version fails. Display edits leave the solver revision and model hash intact.
+The version selector opens the latest 32 versions. The typed history query
+supports paging. Reopen the attempt and plot the same evaluated quantity to
+access Open plot. Named plot groups, camera persistence, automatic workspace
+restoration, dedicated undo and redo, primary-field project views and remote
+qualification remain open. Personal browser cuts remain available separately.
+
+Reproduce on disposable solved P3C projects. These tests append plot versions.
+
+```sh
+python -m experiments.p3d.test_plots "$solid"
+node web/qualify-routes.mjs "$solid" "$flow" "$out"
+node web/qualify-routes.mjs "$solid" "$flow" "$out" reopen
+```
+
+Web build, schema check, 48 web tests and 15 targeted Python tests passed.
+Both scripts above passed including separate server and browser restarts.
+See solid-reopened.png (1 MPa) and spf-reopened.png (0.000918444 m/s).
+
+Next return to P3D.1 and test graphical retargeting of changed assignments
+after Build All, then expand the stationary feature editor.

@@ -1,0 +1,47 @@
+"""Append-only display revisions, independent of numerical model revisions."""
+import math
+
+from . import fields, jobs
+from .contracts import PlotAddress, PlotHistory, decode, digest, encode, require
+from .storage import event
+
+
+def validate(display):
+    try:
+        if display.plane:
+            length = math.sqrt(sum(float(x) ** 2 for x in display.plane.normal))
+            require(math.isfinite(length) and length > 1e-12, "invalid-plane")
+        limits = display.limits
+        if isinstance(limits, list):
+            low, high = limits
+            require(float(low) < float(high) and math.isfinite(float(high) - float(low)), "invalid-range")
+            if display.palette == "Blue–red":
+                require(display.center is not None and low < display.center < high, "invalid-center")
+        if display.center is not None:
+            require(math.isfinite(display.center), "invalid-center")
+    except OverflowError:
+        require(False, "invalid-range")
+
+
+def execute(db, cmd):
+    address = cmd.model_dump(include=set(PlotAddress.model_fields))
+    plot = digest(address)
+    db.execute("""CREATE TABLE IF NOT EXISTS plot_versions(
+        plot TEXT, version INTEGER, address TEXT, display TEXT, PRIMARY KEY(plot, version))""")
+    if isinstance(cmd, PlotHistory):
+        rows = db.execute("""SELECT version, display FROM plot_versions
+            WHERE plot=? AND version<? ORDER BY version DESC LIMIT 32""", (plot, cmd.before or 2**53))
+        return dict(plot=plot, revisions=[dict(version=v, display=decode(body)) for v, body in rows])
+
+    validate(cmd.display)
+    current = db.execute("SELECT MAX(version) FROM plot_versions WHERE plot=?", (plot,)).fetchone()[0] or 0
+    require(current == cmd.previous, "stale-plot", current=current)
+    row = jobs.get(db, cmd.run)
+    require(row["status"] == "completed" and row["op"] == "solve" and jobs.valid(row), "unavailable")
+    require(row["rev"] == cmd.revision and digest(row["artifact"]) == cmd.artifact, "artifact-mismatch")
+    fields.projection(cmd, decode(row["result"]), row["artifact"], cmd)
+    version = current + 1
+    display = cmd.display.model_dump(exclude_none=True)
+    db.execute("INSERT INTO plot_versions VALUES(?,?,?,?)", (plot, version, encode(address), encode(display)))
+    event(db, "plot-saved", "owner", plot=plot, version=version, run=cmd.run)
+    return dict(plot=plot, version=version, display=display)

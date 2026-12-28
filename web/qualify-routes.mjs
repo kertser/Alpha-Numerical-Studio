@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import assert from 'node:assert/strict'
 import { start, localPage } from './launch.mjs'
 
-const [solid, flow, out] = process.argv.slice(2)
+const [solid, flow, out, mode] = process.argv.slice(2)
 const browser = await chromium.launch({
   chromiumSandbox: true,
   headless: true,
@@ -63,6 +63,18 @@ try {
       const evaluatedLegend = page.locator('.legend')
       await evaluatedLegend.waitFor({ timeout: 90000 })
       assert.ok((await evaluatedLegend.innerText()).includes(kind === 'solid' ? 'Pa' : 'm/s'))
+      if (mode === 'reopen') {
+        await controls.getByText('Open plot', { exact: true }).click()
+        const reopened = controls.locator('output').filter({ hasText: 'Area mean' })
+        await reopened.waitFor({ timeout: 90000 })
+        if (kind === 'solid') {
+          assert.match(await reopened.innerText(), /Area mean 1000000 Pa/)
+          await evaluatedLegend.getByText('1100000', { exact: true }).waitFor()
+        } else assert.match(await reopened.innerText(), /m\/s/)
+        await page.screenshot({ path: join(out, kind + '-reopened.png') })
+        console.log('Project plot reopened', kind, await reopened.innerText())
+        continue
+      }
       if (kind === 'solid') {
         await page
           .getByText(/Nearly uniform/)
@@ -94,6 +106,8 @@ try {
         )
         .waitFor()
       await page.screenshot({ path: join(out, kind + '-section.png') })
+      await controls.getByText('Save plot to project').click()
+      await controls.getByText(/Saved plot v[0-9]+ in project/).waitFor()
       await controls.getByText('Save cut', { exact: true }).click()
       await controls.getByText(/Plane and color scale saved/).waitFor()
       await panel.getByText('View ' + label, { exact: true }).click()
@@ -107,9 +121,17 @@ try {
       await controls.getByText('Restore cut').click()
       await cut.waitFor({ timeout: 90000 })
       if (kind === 'solid') await evaluatedLegend.getByText('1100000', { exact: true }).waitFor()
+      await controls.getByText('Surface', { exact: true }).click()
+      await controls.getByText('Open plot', { exact: true }).click()
+      await cut.waitFor({ timeout: 90000 })
+      if (kind === 'solid') await evaluatedLegend.getByText('1100000', { exact: true }).waitFor()
       console.log('Reopened', kind, (await legend.innerText()).slice(0, 110))
     } catch (e) {
-      if (page) console.error((await page.locator('body').innerText()).slice(-520))
+      if (page)
+        console.error(
+          await page.locator('.plotControls').allInnerTexts(),
+          (await page.locator('body').innerText()).slice(-520),
+        )
       throw e
     } finally {
       await page?.close()

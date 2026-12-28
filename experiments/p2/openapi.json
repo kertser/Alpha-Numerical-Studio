@@ -1559,6 +1559,7 @@
             "native-samples": "#/components/schemas/NativeSamples",
             "nodal-statistics": "#/components/schemas/NodalStatistics",
             "personal-materials": "#/components/schemas/PersonalLibrary",
+            "plot-history": "#/components/schemas/PlotHistory",
             "preflight": "#/components/schemas/Read",
             "preview": "#/components/schemas/Preview",
             "propose": "#/components/schemas/Commit",
@@ -1567,6 +1568,7 @@
             "run": "#/components/schemas/Query",
             "sample": "#/components/schemas/SampleFunction",
             "save-materials": "#/components/schemas/SaveMaterials",
+            "save-plot": "#/components/schemas/SavePlot",
             "science": "#/components/schemas/Science",
             "snapshot": "#/components/schemas/Snapshot",
             "solve": "#/components/schemas/Submit",
@@ -1666,6 +1668,12 @@
           },
           {
             "$ref": "#/components/schemas/NodalStatistics"
+          },
+          {
+            "$ref": "#/components/schemas/PlotHistory"
+          },
+          {
+            "$ref": "#/components/schemas/SavePlot"
           }
         ],
         "title": "Command"
@@ -3999,6 +4007,222 @@
         "title": "PersonalLibrary",
         "type": "object"
       },
+      "PlotDisplay": {
+        "additionalProperties": false,
+        "properties": {
+          "center": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Center"
+          },
+          "limits": {
+            "anyOf": [
+              {
+                "const": "symmetric",
+                "type": "string"
+              },
+              {
+                "items": {
+                  "anyOf": [
+                    {
+                      "type": "integer"
+                    },
+                    {
+                      "type": "number"
+                    }
+                  ]
+                },
+                "maxItems": 2,
+                "minItems": 2,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Limits"
+          },
+          "palette": {
+            "default": "Viridis",
+            "enum": [
+              "Viridis",
+              "Cividis",
+              "Classic Studio",
+              "Blue\u2013red"
+            ],
+            "title": "Palette",
+            "type": "string"
+          },
+          "plane": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PlotPlane"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          }
+        },
+        "title": "PlotDisplay",
+        "type": "object"
+      },
+      "PlotHistory": {
+        "additionalProperties": false,
+        "properties": {
+          "artifact": {
+            "pattern": "^[a-f0-9]{64}$",
+            "title": "Artifact",
+            "type": "string"
+          },
+          "before": {
+            "anyOf": [
+              {
+                "maximum": 9007199254740991,
+                "minimum": 1,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Before"
+          },
+          "checksum": {
+            "pattern": "^[a-f0-9]{64}$",
+            "title": "Checksum",
+            "type": "string"
+          },
+          "derived": {
+            "title": "Derived",
+            "type": "boolean"
+          },
+          "field": {
+            "pattern": "^[a-zA-Z0-9_.-]{1,64}$",
+            "title": "Field",
+            "type": "string"
+          },
+          "mesh": {
+            "pattern": "^[a-f0-9]{64}$",
+            "title": "Mesh",
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "op": {
+            "const": "plot-history",
+            "title": "Op",
+            "type": "string"
+          },
+          "project": {
+            "pattern": "^[a-f0-9]{32}$",
+            "title": "Project",
+            "type": "string"
+          },
+          "revision": {
+            "maximum": 9007199254740991,
+            "minimum": 1,
+            "title": "Revision",
+            "type": "integer"
+          },
+          "run": {
+            "pattern": "^[a-f0-9]{32}$",
+            "title": "Run",
+            "type": "string"
+          },
+          "version": {
+            "const": 1,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version",
+          "project",
+          "run",
+          "revision",
+          "artifact",
+          "mesh",
+          "field",
+          "checksum",
+          "name",
+          "derived",
+          "op"
+        ],
+        "title": "PlotHistory",
+        "type": "object"
+      },
+      "PlotPlane": {
+        "additionalProperties": false,
+        "properties": {
+          "contours": {
+            "enum": [
+              0,
+              8
+            ],
+            "title": "Contours",
+            "type": "integer"
+          },
+          "normal": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "number"
+                }
+              ]
+            },
+            "maxItems": 3,
+            "minItems": 3,
+            "title": "Normal",
+            "type": "array"
+          },
+          "outline": {
+            "title": "Outline",
+            "type": "boolean"
+          },
+          "position": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "gt": 0,
+            "lt": 1,
+            "title": "Position"
+          }
+        },
+        "required": [
+          "normal",
+          "position",
+          "contours",
+          "outline"
+        ],
+        "title": "PlotPlane",
+        "type": "object"
+      },
       "Prepare": {
         "additionalProperties": false,
         "properties": {
@@ -4511,6 +4735,99 @@
           "cards"
         ],
         "title": "SaveMaterials",
+        "type": "object"
+      },
+      "SavePlot": {
+        "additionalProperties": false,
+        "properties": {
+          "artifact": {
+            "pattern": "^[a-f0-9]{64}$",
+            "title": "Artifact",
+            "type": "string"
+          },
+          "checksum": {
+            "pattern": "^[a-f0-9]{64}$",
+            "title": "Checksum",
+            "type": "string"
+          },
+          "derived": {
+            "title": "Derived",
+            "type": "boolean"
+          },
+          "display": {
+            "$ref": "#/components/schemas/PlotDisplay"
+          },
+          "field": {
+            "pattern": "^[a-zA-Z0-9_.-]{1,64}$",
+            "title": "Field",
+            "type": "string"
+          },
+          "key": {
+            "pattern": "^[a-f0-9]{32}$",
+            "title": "Key",
+            "type": "string"
+          },
+          "mesh": {
+            "pattern": "^[a-f0-9]{64}$",
+            "title": "Mesh",
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "op": {
+            "const": "save-plot",
+            "title": "Op",
+            "type": "string"
+          },
+          "previous": {
+            "maximum": 9007199254740990,
+            "minimum": 0,
+            "title": "Previous",
+            "type": "integer"
+          },
+          "project": {
+            "pattern": "^[a-f0-9]{32}$",
+            "title": "Project",
+            "type": "string"
+          },
+          "revision": {
+            "maximum": 9007199254740991,
+            "minimum": 1,
+            "title": "Revision",
+            "type": "integer"
+          },
+          "run": {
+            "pattern": "^[a-f0-9]{32}$",
+            "title": "Run",
+            "type": "string"
+          },
+          "version": {
+            "const": 1,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version",
+          "project",
+          "run",
+          "revision",
+          "artifact",
+          "mesh",
+          "field",
+          "checksum",
+          "name",
+          "derived",
+          "op",
+          "key",
+          "previous",
+          "display"
+        ],
+        "title": "SavePlot",
         "type": "object"
       },
       "Science": {
