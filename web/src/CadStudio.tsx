@@ -572,7 +572,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
     if (target) {
       const area = areaOf(target.kind)
       const family = target.kind.match(
-        /^(?:physics\.)?(ec|es|ht|spf|solid|tds|pde|cd|acpr|plate)(?:\.|$)/,
+        /^(?:physics\.)?(ec|es|ht|spf|solid|tds|pde|cd|acpr|plate|mf)(?:\.|$)/,
       )?.[1]
       openScience(area ? { area, node: id, family } : undefined)
       if (!area || ['Materials', 'Physics', 'Mesh'].includes(area)) showAsset(undefined)
@@ -1472,7 +1472,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
   const area = areaOf(subject.kind)
   const inputRow = info?.rows?.find((r) => r.node === subject.node)
   const family = subject.kind.match(
-    /^(?:physics\.)?(ec|es|ht|spf|solid|tds|pde|cd|acpr|plate)(?:\.|$)/,
+    /^(?:physics\.)?(ec|es|ht|spf|solid|tds|pde|cd|acpr|plate|mf)(?:\.|$)/,
   )?.[1]
   const inputs: Action[] = (info?.assignments || []).map((s) => ({
     id: 'input-' + s.kind,

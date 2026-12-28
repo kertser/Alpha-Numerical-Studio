@@ -53,10 +53,13 @@ def solution(blob, source):
     with solution_archive(blob, source) as sol:
         quantity = source["quantity"]
         field = quantity["field"]
-        admitted = {"deflection": "m", "phil": "V", "u": "1", "concentration": "mol/m^3", "T": "K", "pressure": "Pa", "potential": "V", "terminal_potential": "V", "displacement_norm": "m"}
+        admitted = {"flux_density": "T", "deflection": "m", "phil": "V", "u": "1", "concentration": "mol/m^3", "T": "K", "pressure": "Pa", "potential": "V", "terminal_potential": "V", "displacement_norm": "m"}
         require(field in admitted and
                 quantity == dict(evidence.FIELD, field=field, unit=admitted[field]), "field-mismatch")
-        if field == "deflection":
+        if field == "flux_density":
+            require(sol.meta["physics"] == ["mf"] and sol.sdim == 2, "field-mismatch")
+            values = sol.evaluate("mf.normB", 0)
+        elif field == "deflection":
             require(sol.meta["physics"] == ["plate"] and sol.sdim == 2, "field-mismatch")
             values = sol.evaluate("plate.w", 0)
         elif field == "T":

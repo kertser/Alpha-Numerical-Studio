@@ -22,10 +22,11 @@ PROPS = {"mp.nitf": (), "mp.te": ("Tref",), "spf.inlet": ("U0",), "spf.outlet": 
          "material": MATERIAL + SUPPLEMENTARY, "ht.temperature": ("T0",), "ht.heatflux": ("h", "Text"),
          "ec.pot": ("V0",), "ec.ground": (), "ht.init": ("T0",), "ec.init": ("V0",),
          "mesh.size": ("hmax", "hmin", "hcurve", "hgrad"), "local.size": ("hmax",)}
-DOMAIN = ("plate.load", "cd.source", "tds.reac", "solid.damp", "spf.gravity", "spf.vf", "es.scharge", "solid.bodyload", "solid.gravity", "solid.rotframe", "ht.source")
+DOMAIN = ("mf.ecd", "mf.coil", "plate.load", "cd.source", "tds.reac", "solid.damp", "spf.gravity", "spf.vf", "es.scharge", "solid.bodyload", "solid.gravity", "solid.rotframe", "ht.source")
 PDE_UNITS = {"c": "m^2/s", "a": "1/s", "f": "1/s", "da": "1", "bx": "m/s", "by": "m/s",
              "bz": "m/s", "g": "m/s", "q": "m/s", "r": "1", "u0": "1"}
-PROPS.update({"plate.lemm": ("h",), "plate.load": ("q",), "plate.simple": (), "plate.clamped": (),
+PROPS.update({"mf.ecd": ("Jz",), "mf.coil": ("N", "I", "cross_section"), "mf.pot": ("A0",), "mf.pmc": (),
+              "plate.lemm": ("h",), "plate.load": ("q",), "plate.simple": (), "plate.clamped": (),
               "plate.disp": ("w0",), "acpr.pressure": ("p0",), "acpr.soft": (), "acpr.nacc": ("an",), "acpr.imp": ("Z",),
               "acpr.pwr": (), "acpr.swr": ("x0", "y0", "z0"), "acpr.efc": ("px", "py", "pz"), "cd.es": ("phis", "Eeq"), "cd.pot": ("phil0",), "cd.init": ("phil0",),
               "cd.ncd": ("in",), "cd.sym": (), "cd.source": ("Ql",),
@@ -90,13 +91,14 @@ def variant_of(node):
 
 
 INITIAL = ("cd.init", "pde.init", "tds.init", "spf.init", "ht.init", "ec.init", "es.init")
-BOUNDARY = ("plate.clamped", "plate.simple", "plate.disp", "acpr.swr", "acpr.efc", "acpr.pressure", "acpr.soft", "acpr.nacc", "acpr.imp", "acpr.pwr", "cd.pot", "cd.ncd", "cd.sym", "cd.es", "pde.dir", "pde.flux", "tds.esc", "tds.conc", "tds.flux", "tds.sym", "tds.outflow", "spf.wall", "spf.open", "spf.symmetry", "es.ground", "es.pot", "es.terminal", "es.scd", "ec.ncd", "solid.roller", "solid.symmetry", "solid.spring", "solid.disp", "ht.radiation", "ht.symmetry",
+BOUNDARY = ("mf.pot", "mf.pmc", "plate.clamped", "plate.simple", "plate.disp", "acpr.swr", "acpr.efc", "acpr.pressure", "acpr.soft", "acpr.nacc", "acpr.imp", "acpr.pwr", "cd.pot", "cd.ncd", "cd.sym", "cd.es", "pde.dir", "pde.flux", "tds.esc", "tds.conc", "tds.flux", "tds.sym", "tds.outflow", "spf.wall", "spf.open", "spf.symmetry", "es.ground", "es.pot", "es.terminal", "es.scd", "ec.ncd", "solid.roller", "solid.symmetry", "solid.spring", "solid.disp", "ht.radiation", "ht.symmetry",
             "spf.inlet", "spf.outlet", "solid.fixed", "solid.bload", "ht.temperature", "ht.heatflux", "ec.pot", "ec.ground")
 # Reviewed constant solid snapshots. A material with three numeric properties can
 # also be a fluid or have zero conductivity. Do not infer eligibility from syntax.
 SOLIDS = ("Copper", "Aluminum", "Structural steel", "Stainless steel 304", "Titanium beta-21S",
           "Titanium Ti-6Al-4V", "Brass", "Silver", "Gold", "Silicon", "Silica glass", "Concrete")
 LIBRARY = {name: materials.LIBRARY[name][1] for name in SOLIDS}
+MAGNETIC = {**LIBRARY, "Air": materials.LIBRARY["Air"][1]}
 FLUIDS = {name: materials.LIBRARY[name][1] for name in ("Water, liquid", "Air", "Glycerol", "Engine oil")}
 VERSION = "stationary-solid/1"
 
@@ -240,7 +242,8 @@ def descriptor(kind, variant=None, *, planar=False):
     return result
 
 
-PLANAR = ("acpr", "solid", "plate")
+PLANAR_ONLY = ("plate", "mf")
+PLANAR = ("acpr", "solid", *PLANAR_ONLY)
 PLANAR_SOLID = ("solid.fixed", "solid.disp", "solid.bload", "solid.symmetry", "solid.roller")
 SPHERICAL = ("acpr.efc", "acpr.swr")
 
@@ -471,10 +474,10 @@ def add_interface(model, kind):
     active = [n.kind[8:] for n in builder.physics_nodes(model)]
     if model.component.get("sdim") == "2D":
         require(kind in PLANAR or (kind == "freq" and active == ["acpr"])
-                or (kind == "stationary" and active in (["solid"], ["plate"]))
+                or (kind == "stationary" and active in (["solid"], ["plate"], ["mf"]))
                 or (kind == "eigen" and active == ["plate"]), "unsupported-planar-interface")
     else:
-        require(kind != "plate", "planar-component-required")
+        require(kind not in PLANAR_ONLY, "planar-component-required")
     if kind in ("stationary", "time", "eigen", "freq"):
         require(not model.studies(), "duplicate-study")
         require("acpr" not in active or kind == "freq", "frequency-study-required")
@@ -569,7 +572,7 @@ def assign(state, model, scope, change, node):
     if kind == "material":
         flow = comp.child("physics.spf") is not None
         require(flow or "mu" not in fields, "unsupported-field", field="mu")
-        presets = FLUIDS if flow or comp.child("physics.acpr") else LIBRARY
+        presets = FLUIDS if flow or comp.child("physics.acpr") else MAGNETIC if comp.child("physics.mf") else LIBRARY
         name = change.library
         same = node is not None and name and node.meta.get("source", {}).get("library") == name
         require(name is None or same or name in presets, "unsupported-library")
@@ -689,7 +692,7 @@ def apply(state, model, change, lookup):
             require(not any(n.kind == "material" and n.get("libname") for n in model.component.walk()),
                     "review-solid-materials-before-flow")
         if not model.components() and change.kind in INTERFACES:
-            builder.add_component(model, "2D" if change.kind == "plate" else "3D")
+            builder.add_component(model, "2D" if change.kind in PLANAR_ONLY else "3D")
         require(len(model.components()) == 1 and model.component.get("sdim") in ("2D", "3D"),
                 "single-component-required")
         return add_interface(model, change.kind)
@@ -819,7 +822,11 @@ def evaluate(model):
                 require(-1 < val < .5, "range", field=k)
             elif k == "eps":
                 require(0 <= val <= 1, "range", field=k)
-            elif k not in ("w0", "thx0", "thy0", "q", "px", "py", "pz", "z0", "an", "Iset", "phis", "Eeq", "phil0", "Ql", "in", "N0", "R0", "V0", "alpha", "Fx", "Fy", "Fz", "p0", "Ftx", "Fty", "Ftz", "p",
+            elif kind == "material" and k == "sigma" and model.component.child("physics.mf"):
+                require(val >= 0, "range", field=k)
+            elif kind == "mf.coil" and k == "N":
+                require(val != 0 and float(val).is_integer(), "invalid-turn-count")
+            elif k not in ("Jz", "I", "A0", "w0", "thx0", "thy0", "q", "px", "py", "pz", "z0", "an", "Iset", "phis", "Eeq", "phil0", "Ql", "in", "N0", "R0", "V0", "alpha", "Fx", "Fy", "Fz", "p0", "Ftx", "Fty", "Ftz", "p",
                             "ux", "uy", "uz", "gx", "gy", "gz", "omega", "x0", "y0", "q0", "Q0", "Jn", "rs", "rv"):
                 require(val > 0, "nonpositive", field=k)
             values[k] = dict(si=val, unit=p["unit"], dependencies=sorted(units.free_symbols(expr)))
@@ -924,7 +931,7 @@ def issues(state, model):
     flow = comp.child("physics.spf")
     if flow and h and not comp.child("multiphysics"):
         problems.append("Add Nonisothermal Flow to convect heat with the computed velocity")
-    if (route or expansion or flow) and len(scope["entities"]["domain"]) != 1:
+    if route != "mf" and (route or expansion or flow) and len(scope["entities"]["domain"]) != 1:
         problems.append("This formulation requires one domain")
     if not h and not route:
         problems.append("Add heat transfer in solids")
@@ -1015,6 +1022,15 @@ def issues(state, model):
                     problems.append("Apply a nonzero boundary load for prestress or buckling.")
         elif not expansion and not kinds.intersection(("solid.bload", "solid.disp", *DOMAIN)):
             problems.append("Set a structural load or prescribed displacement")
+    elif route == "mf":
+        if not kinds.intersection(("mf.ecd", "mf.coil", "mf.pot")):
+            problems.append("Set external current density, a stranded coil or magnetic potential.")
+        natural = {b for n in comp.walk() if n.kind == "mf.pmc" and n.meta.get("assignment")
+                   for b in n.selection.entities}
+        for group in connected_domains(scope):
+            if not any(len(item["up"]) == 1 and item["up"][0] in group and item["number"] not in natural
+                       for item in scope["entities"]["boundary"]):
+                problems.append("Keep magnetic insulation or a prescribed magnetic potential on each connected region.")
     elif route == "plate":
         plate = comp.child("physics.plate")
         if not plate.child("plate.lemm").meta.get("configured"):
@@ -1181,6 +1197,9 @@ CONSTITUTIVE = {
     "ec.cc": "Current conservation uses the electrical conductivity of each domain material.",
 }
 DEFAULTS = {
+    "mf.al": "Linear isotropic media use relative permeability and conductivity from each domain material.",
+    "mf.init": "The stationary solver starts from zero vector potential. No initial condition is imposed.",
+    "mf.mi": "Unassigned exterior edges have zero out-of-plane magnetic vector potential.",
     "plate.free": "Edges without imposed constraints are free to deflect and rotate.",
     **NATURAL, **CONSTITUTIVE,
     "solid.init": "Zero initial displacement in all three directions. The stationary study solves equilibrium without a displacement history.",
@@ -1220,7 +1239,7 @@ def physics_catalogue(available=INTERFACES, *, active=(), planar=False):
         # The established Joule route has its own qualification and domain scope.
         route = None if kind == "ec" and "ht" in active else formulations.ROUTES.get(kind)
         yield dict(kind=kind, category=categories.get(entry.category, entry.category), title=entry.name,
-                   dimensions=["2D"] if kind == "plate" else ["2D", "3D"] if kind in PLANAR else ["3D"] if kind in INTERFACES else entry.dims,
+                   dimensions=["2D"] if kind in PLANAR_ONLY else ["2D", "3D"] if kind in PLANAR else ["3D"] if kind in INTERFACES else entry.dims,
                    studies=["stationary","eigen"] if kind == "plate" else ["stationary"] if planar and kind == "solid" else ["freq"] if kind == "acpr" else ["stationary"] if kind in available and len(set(active) | {kind}) > 1 else
                    ["stationary", "time"] if kind in ("ht", "tds", "pde", "spf") else ["stationary", "eigen", "freq", "time"] if kind == "solid" else ["stationary"] if kind in INTERFACES else entry.studies,
                    backend="Elmer" if kind in INTERFACES else None,
@@ -1259,7 +1278,7 @@ def inspect(state, model, db):
     interfaces = [n.kind[8:] for n in builder.physics_nodes(model)] if comp else []
     route = formulations.route(model) if comp else None
     planar = comp and comp.get("sdim") == "2D"
-    available = PLANAR if planar else tuple(k for k in INTERFACES if not comp or k != "plate")
+    available = PLANAR if planar else tuple(k for k in INTERFACES if not comp or k not in PLANAR_ONLY)
     timed = model.studies()[0].child("study.time") if model.studies() else None
     modal = model.studies()[0].child("study.eigen") if model.studies() else None
     harmonic = model.studies()[0].child("study.freq") if model.studies() else None
@@ -1283,7 +1302,7 @@ def inspect(state, model, db):
         available = tuple(interfaces)
         if not (planar or finite or harmonic or timed or modal):
             available += tuple(k for k in INTERFACES if k not in interfaces and compatible(interfaces + [k]))
-    presets = FLUIDS if "spf" in interfaces or "acpr" in interfaces else LIBRARY
+    presets = FLUIDS if "spf" in interfaces or "acpr" in interfaces else MAGNETIC if "mf" in interfaces else LIBRARY
     view.update(catalogue=list(catalogue(presets)), physics=list(physics_catalogue(available, active=interfaces, planar=planar)), formulations=formulations.registry(planar), route=route,
                 particle=model.studies()[0].meta.get("particle") if model.studies() else None)
     create = [dict(kind=k, title=node_type("physics."+k).title) for k in available if k not in interfaces]
@@ -1304,7 +1323,7 @@ def inspect(state, model, db):
             create.append(dict(kind="time", title="Time Dependent"))
     if not comp:
         for option in create:
-            option["title"] += " · new 2D component" if option["kind"] == "plate" else " · new 3D component"
+            option["title"] += " · new 2D component" if option["kind"] in PLANAR_ONLY else " · new 3D component"
     elif len(model.components()) != 1 or comp.get("sdim") not in ("2D", "3D"):
         create = []
     view.update(interfaces=create, rows=[], assignments=[], defaults={
@@ -1354,7 +1373,7 @@ def inspect(state, model, db):
     exterior = [e["number"] for e in scope["entities"]["boundary"] if len(e["up"]) == 1]
     rows = []
     for n in model.root.walk():
-        if n.kind not in (*definitions.KINDS, *PROPS, *COUPLINGS, "physics.ht", "physics.ec", "physics.spf", "physics.solid", "physics.es", "physics.tds", "physics.pde", "physics.cd", "physics.acpr", "physics.plate",
+        if n.kind not in (*definitions.KINDS, *PROPS, *COUPLINGS, "physics.ht", "physics.ec", "physics.spf", "physics.solid", "physics.es", "physics.tds", "physics.pde", "physics.cd", "physics.acpr", "physics.plate", "physics.mf",
                           *DEFAULTS, "study.stationary", "study.time", "study.eigen", "study.freq"):
             continue
         assignment = n.meta.get("assignment")

@@ -24,12 +24,13 @@ type NativeQuantity = Omit<Source['quantity'], 'field' | 'unit'> &
     | { field: 'u'; unit: '1' }
     | { field: 'concentration'; unit: 'mol/m^3' }
     | { field: 'pressure'; unit: 'Pa' }
+    | { field: 'flux_density'; unit: 'T' }
     | { field: 'displacement_norm' | 'deflection'; unit: 'm' }
   )
 export type Evaluation = { field: string; checksum: string; name: string; derived: boolean }
 type NodalQuantity = Omit<Source['quantity'], 'field' | 'unit'> & {
   field: 'nodal'
-  unit: 'm' | 'rad' | 'Pa' | 'm/s' | 'K' | 'V' | 'mol/m^3' | '1'
+  unit: 'm' | 'rad' | 'T' | 'A/m^2' | 'Wb/m' | 'Pa' | 'm/s' | 'K' | 'V' | 'mol/m^3' | '1'
 }
 type HarmonicQuantity = Omit<Source['quantity'], 'study' | 'frame' | 'field' | 'unit'> & {
   study: 'freq'
@@ -91,6 +92,7 @@ export function fieldTitle(source?: FieldSource | null) {
   if (source?.quantity.field === 'mode_norm') return 'Mode shape magnitude'
   if (source?.quantity.field === 'terminal_potential') return 'Unit terminal potential'
   if (source?.quantity.field === 'deflection') return 'Plate deflection'
+  if (source?.quantity.field === 'flux_density') return 'Magnetic flux density magnitude'
   if (source?.quantity.field === 'phil') return 'Electrolyte potential'
   if (source?.quantity.field === 'u') return 'Dependent variable u'
   if (source?.quantity.field === 'concentration') return 'Concentration'
@@ -287,7 +289,9 @@ export async function readScene(raw: ArrayBuffer, expected: Layer) {
           s.evaluation.field !== expected.source.evaluation.field ||
           s.evaluation.derived !== expected.source.evaluation.derived ||
           s.evaluation.checksum !== expected.source.evaluation.checksum ||
-          !['m', 'rad', 'Pa', 'm/s', 'K', 'V', 'a.u.', 'dB', 'mol/m^3', '1'].includes(s.quantity.unit)
+          !['m', 'rad', 'T', 'A/m^2', 'Wb/m', 'Pa', 'm/s', 'K', 'V', 'a.u.', 'dB', 'mol/m^3', '1'].includes(
+            s.quantity.unit,
+          )
         : !!s.evaluation ||
           !!expected.source.evaluation ||
           ![
@@ -296,6 +300,7 @@ export async function readScene(raw: ArrayBuffer, expected: Layer) {
             'potential:V',
             'terminal_potential:V',
             'pressure:Pa',
+            'flux_density:T',
             'u:1',
             'concentration:mol/m^3',
             'displacement_norm:m',

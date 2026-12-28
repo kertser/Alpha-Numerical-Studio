@@ -69,6 +69,11 @@ import type { CadNode, CadKind } from '../../experiments/p2/contracts'
 
 const art: Record<string, LucideIcon> = {
   ...cadIcons,
+  'physics.mf': Waves,
+  'mf.al': Waves,
+  'mf.mi': Shield,
+  'mf.coil': Waves,
+  'mf.ecd': ArrowRightToLine,
   'physics.plate': Layers,
   'plate.lemm': Layers,
   'plate.clamped': Shield,

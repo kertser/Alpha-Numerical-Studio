@@ -9,7 +9,7 @@ buckling, harmonic response, species and flow. All are bounded workflows.
 
 [Ledger](ledger.json) contains source pins, limitations and remaining IDs.
 List them with `python -c 'import json; print(*[(k,v["state"]) for k,v in json.load(open("experiments/p3d/ledger.json"))["rows"].items()])'`.
-129 partial and 653 pending entries include discovery leads. Function-level
+140 partial and 642 pending entries include discovery leads. Function-level
 coverage remains incomplete. Physical Windows and GPU acceptance, packaging
 and full remote regression remain open.
 
@@ -286,4 +286,17 @@ python -m pytest -qs experiments/p3d/test_plate.py tests/test_plate.py
 for mode in plate plate-modes; do node web/qualify-authoring.mjs "$(mktemp -d)/plate" "$mode"; done
 ```
 
-Next restore planar magnetic fields, beginning with the stationary coil and round wire.
+### Planar magnetostatics
+
+[Stranded coil](coil.png) reached 5 MA/m² in the browser. The reopened
+two-domain wire matched all four analytical samples within 1%. Elmer
+reported 0.00157455074 J/m against 0.00157456282 J/m analytically.
+Seven new and legacy checks, five inventory and contract checks and 50 web
+tests passed. Axisymmetry and circuit coupling remain pending.
+
+```sh
+python -m pytest -qs experiments/p3d/test_magnetic.py tests/test_circuits_magnetodynamics.py -k 'test_wire or test_coil or mf_stationary or stranded_coil or mf_result'
+node web/qualify-authoring.mjs "$(mktemp -d)/coil" mf
+```
+
+Next restore planar harmonic eddy currents and check copper skin depth.

@@ -17,7 +17,9 @@ XYZ = ["x", "y", "z"]
 # Elmer publishes the unit terminal solution under a distinct VTU array name.
 ARRAY_NAMES = {"terminal_potential": "potential ConstraintMode1"}
 PLATE_AXES = {"deflection": 0, "rotation_x": 1, "rotation_y": 2}
-POINT = {"plate_mode": ("plate.w", "a.u.", []), "deflection": ("plate.w", "m", []), "rotation_x": ("plate.thx", "rad", []),
+MAGNETIC = {"flux_density": ("mf.normB", "T", []), "magnetic_potential": ("mf.Az", "Wb/m", []),
+            "current_density": ("mf.normJ", "A/m^2", [])}
+POINT = {**MAGNETIC, "plate_mode": ("plate.w", "a.u.", []), "deflection": ("plate.w", "m", []), "rotation_x": ("plate.thx", "rad", []),
          "rotation_y": ("plate.thy", "rad", []), "sound_level": ("acpr.Lp", "dB", []), "acoustic_phasor": ("acpr.absp", "Pa", ["Real", "Imaginary"]), "phil": ("cd.phil", "V", []), "u": ("pde.u", "1", []), "concentration": ("c", "mol/m^3", []),
          "displacement_phasor": ("solid.dispAmp", "m", ["Re x", "Re y", "Re z", "Im x", "Im y", "Im z"]),
          "mode_shape": ("solid.u_vec", "a.u.", XYZ), "terminal_potential": ("V", "V", []), "temperature": ("T", "K", []), "potential": ("V", "V", []),
@@ -62,7 +64,11 @@ def field_record(sol, name, component, frame=0, *, with_array=False):
     require(modal == (sol.kind == "study.eigen") and observed == ("m" if modal else unit),
             "field-mismatch")
     layout = "native"
-    if name == "plate_mode":
+    if name in MAGNETIC:
+        require(sol.sdim == 2 and sol.meta["physics"] == ["mf"], "field-mismatch")
+        array = sol.evaluate(alias, frame)
+        layout = "Nodal vector magnitude" if name != "magnetic_potential" else "az"
+    elif name == "plate_mode":
         require(sol.sdim == 2 and sol.meta["physics"] == ["plate"], "field-mismatch")
         layout = f"deflection EigenMode{sol.frames[frame].mode}"
         require(layout in grid.point_data, "field-mismatch")

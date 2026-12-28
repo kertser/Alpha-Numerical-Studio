@@ -257,6 +257,10 @@ def measure(folder, model, mesh, intent, work, cancel=lambda: False):
             require(matrix is not None and matrix.shape == (1, 1) and np.isfinite(matrix).all()
                     and matrix[0, 0] > 0, "missing-capacitance")
             extra["capacitance_F"] = float(matrix[0, 0])
+    if route == "mf":
+        energy = sol.scalar("mf.W_mag", 0)
+        require(energy is not None and np.isfinite(energy) and energy >= 0, "magnetic-energy-unavailable")
+        extra["energy_J_per_m"] = energy
     if route == "cd":
         from studio.core.nodes import bind_results
         from studio.core.physics import _cd_backend

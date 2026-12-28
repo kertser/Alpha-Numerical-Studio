@@ -17182,10 +17182,18 @@
      ]
     ]
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "Physics > Magnetic Fields",
+   "scientific": "experiments/p3d/test_magnetic.py",
+   "interaction": "web/qualify-authoring.mjs PROJECT mf",
+   "implementation": [
+    "studio/core/physics.py",
+    "studio/engineering/science.py",
+    "studio/engineering/native.py",
+    "studio/engineering/fields.py",
+    "web/src/Science.tsx"
+   ],
+   "limitation": "Stationary planar isotropic wire and stranded coil with default insulation. Axisymmetric and circuit coupling pending."
   },
   "node:mf.init": {
    "main": {
@@ -17203,10 +17211,18 @@
     "selection": "domain",
     "properties": []
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "Physics > Magnetic Fields",
+   "scientific": "experiments/p3d/test_magnetic.py",
+   "interaction": "web/qualify-authoring.mjs PROJECT mf",
+   "implementation": [
+    "studio/core/physics.py",
+    "studio/engineering/science.py",
+    "studio/engineering/native.py",
+    "studio/engineering/fields.py",
+    "web/src/Science.tsx"
+   ],
+   "limitation": "Stationary planar isotropic wire and stranded coil with default insulation. Axisymmetric and circuit coupling pending."
   },
   "node:mf.ecd": {
    "main": {
@@ -17239,10 +17255,18 @@
      ]
     ]
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "Physics > Magnetic Fields",
+   "scientific": "experiments/p3d/test_magnetic.py",
+   "interaction": null,
+   "implementation": [
+    "studio/core/physics.py",
+    "studio/engineering/science.py",
+    "studio/engineering/native.py",
+    "studio/engineering/fields.py",
+    "web/src/Science.tsx"
+   ],
+   "limitation": "Stationary planar isotropic wire and stranded coil with default insulation. Axisymmetric and circuit coupling pending."
   },
   "node:mf.coil": {
    "main": {
@@ -17311,10 +17335,18 @@
      ]
     ]
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "Physics > Magnetic Fields",
+   "scientific": "experiments/p3d/test_magnetic.py",
+   "interaction": "web/qualify-authoring.mjs PROJECT mf",
+   "implementation": [
+    "studio/core/physics.py",
+    "studio/engineering/science.py",
+    "studio/engineering/native.py",
+    "studio/engineering/fields.py",
+    "web/src/Science.tsx"
+   ],
+   "limitation": "Stationary planar isotropic wire and stranded coil with default insulation. Axisymmetric and circuit coupling pending."
   },
   "node:mf.mi": {
    "main": {
@@ -17332,10 +17364,18 @@
     "selection": "boundary",
     "properties": []
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "Physics > Magnetic Fields",
+   "scientific": "experiments/p3d/test_magnetic.py",
+   "interaction": "web/qualify-authoring.mjs PROJECT mf",
+   "implementation": [
+    "studio/core/physics.py",
+    "studio/engineering/science.py",
+    "studio/engineering/native.py",
+    "studio/engineering/fields.py",
+    "web/src/Science.tsx"
+   ],
+   "limitation": "Stationary planar isotropic wire and stranded coil with default insulation. Axisymmetric and circuit coupling pending."
   },
   "node:mf.pot": {
    "main": {
@@ -17485,10 +17525,18 @@
      ]
     }
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "Physics > Magnetic Fields",
+   "scientific": "experiments/p3d/test_magnetic.py",
+   "interaction": "web/qualify-authoring.mjs PROJECT mf",
+   "implementation": [
+    "studio/core/physics.py",
+    "studio/engineering/science.py",
+    "studio/engineering/native.py",
+    "studio/engineering/fields.py",
+    "web/src/Science.tsx"
+   ],
+   "limitation": "Stationary planar isotropic wire and stranded coil with default insulation. Axisymmetric and circuit coupling pending."
   },
   "node:cir.resistor": {
    "main": {
@@ -21634,10 +21682,18 @@
     "section": "material",
     "source": "studio/core/physics.py:959"
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "Physics > Magnetic Fields",
+   "scientific": "experiments/p3d/test_magnetic.py",
+   "interaction": "web/qualify-authoring.mjs PROJECT mf",
+   "implementation": [
+    "studio/core/physics.py",
+    "studio/engineering/science.py",
+    "studio/engineering/native.py",
+    "studio/engineering/fields.py",
+    "web/src/Science.tsx"
+   ],
+   "limitation": "Stationary planar isotropic wire and stranded coil with default insulation. Axisymmetric and circuit coupling pending."
   },
   "feature:mf.init": {
    "main": {
@@ -21655,10 +21711,18 @@
     "section": "ic",
     "source": "studio/core/physics.py:967"
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "Physics > Magnetic Fields",
+   "scientific": "experiments/p3d/test_magnetic.py",
+   "interaction": "web/qualify-authoring.mjs PROJECT mf",
+   "implementation": [
+    "studio/core/physics.py",
+    "studio/engineering/science.py",
+    "studio/engineering/native.py",
+    "studio/engineering/fields.py",
+    "web/src/Science.tsx"
+   ],
+   "limitation": "Stationary planar isotropic wire and stranded coil with default insulation. Axisymmetric and circuit coupling pending."
   },
   "feature:mf.ecd": {
    "main": {
@@ -21676,10 +21740,18 @@
     "section": "bodyforce",
     "source": "studio/core/physics.py:969"
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "Physics > Magnetic Fields",
+   "scientific": "experiments/p3d/test_magnetic.py",
+   "interaction": null,
+   "implementation": [
+    "studio/core/physics.py",
+    "studio/engineering/science.py",
+    "studio/engineering/native.py",
+    "studio/engineering/fields.py",
+    "web/src/Science.tsx"
+   ],
+   "limitation": "Stationary planar isotropic wire and stranded coil with default insulation. Axisymmetric and circuit coupling pending."
   },
   "feature:mf.coil": {
    "main": {
@@ -21697,10 +21769,18 @@
     "section": "bodyforce",
     "source": "studio/core/physics.py:974"
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "Physics > Magnetic Fields",
+   "scientific": "experiments/p3d/test_magnetic.py",
+   "interaction": "web/qualify-authoring.mjs PROJECT mf",
+   "implementation": [
+    "studio/core/physics.py",
+    "studio/engineering/science.py",
+    "studio/engineering/native.py",
+    "studio/engineering/fields.py",
+    "web/src/Science.tsx"
+   ],
+   "limitation": "Stationary planar isotropic wire and stranded coil with default insulation. Axisymmetric and circuit coupling pending."
   },
   "feature:mf.mi": {
    "main": {
@@ -21718,10 +21798,18 @@
     "section": "bc",
     "source": "studio/core/physics.py:987"
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "Physics > Magnetic Fields",
+   "scientific": "experiments/p3d/test_magnetic.py",
+   "interaction": "web/qualify-authoring.mjs PROJECT mf",
+   "implementation": [
+    "studio/core/physics.py",
+    "studio/engineering/science.py",
+    "studio/engineering/native.py",
+    "studio/engineering/fields.py",
+    "web/src/Science.tsx"
+   ],
+   "limitation": "Stationary planar isotropic wire and stranded coil with default insulation. Axisymmetric and circuit coupling pending."
   },
   "feature:mf.pot": {
    "main": {

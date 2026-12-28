@@ -130,6 +130,7 @@ export type Job = {
   result?: Dataset & {
     series?: (Dataset & { source: FieldSource; values: Record<string, number> })[]
     capacitance_F?: number
+    energy_J_per_m?: number
     electrodes?: { tag: string; label: string; current_A: number; solved_V?: number; target_A?: number }[]
     monitor?: Progress
     source?: FieldSource
@@ -184,7 +185,7 @@ export type Context = {
 }
 export function areaOf(kind: string) {
   if (/^(materials?)(\.|$)/.test(kind)) return 'Materials'
-  if (/^(physics|ec|es|ht|spf|solid|tds|pde|cd|acpr|plate|mp|multiphysics)(\.|$)/.test(kind))
+  if (/^(physics|ec|es|ht|spf|solid|tds|pde|cd|acpr|plate|mf|mp|multiphysics)(\.|$)/.test(kind))
     return 'Physics'
   if (/^(mesh|local)(\.|$)/.test(kind)) return 'Mesh'
   if (/^(studies|study|solver)(\.|$)/.test(kind)) return 'Study'
@@ -901,6 +902,12 @@ export function Science({
                       ))}
                     </select>
                   </label>
+                )}
+                {spec?.kind === 'mf.coil' && (
+                  <p>
+                    Stranded coil · enter signed turns, current and winding cross section. The uniform
+                    current density is NI/A in the out-of-plane direction.
+                  </p>
                 )}
                 {spec?.kind === 'plate.lemm' && (
                   <p>
@@ -1977,6 +1984,11 @@ export function Science({
                             )}
                           </p>
                         ))}
+                        {result.energy_J_per_m !== undefined && (
+                          <p>
+                            Magnetic energy per unit depth · {result.energy_J_per_m.toExponential(6)} J/m
+                          </p>
+                        )}
                         {result.capacitance_F !== undefined && (
                           <p>Terminal capacitance · {result.capacitance_F.toExponential(6)} F</p>
                         )}
@@ -2064,29 +2076,31 @@ export function Science({
                     )}
                     <button className="primary" onClick={() => layer()}>
                       {result.source
-                        ? result.source.quantity.field === 'deflection'
-                          ? 'View plate deflection'
-                          : result.source.quantity.field === 'phil'
-                            ? 'View electrolyte potential'
-                            : result.source.quantity.field === 'u'
-                              ? 'View dependent variable u'
-                              : result.source.quantity.field === 'concentration'
-                                ? 'View concentration'
-                                : result.source.quantity.field === 'T'
-                                  ? 'View temperature'
-                                  : result.source.quantity.field === 'pressure'
-                                    ? 'View pressure'
-                                    : result.source.quantity.field === 'potential'
-                                      ? 'View electric potential'
-                                      : result.source.quantity.field === 'terminal_potential'
-                                        ? 'View unit terminal potential'
-                                        : result.source.quantity.study === 'eigen'
-                                          ? 'View mode shape'
-                                          : result.source.quantity.study === 'freq'
-                                            ? result.source.quantity.field === 'pressure_amplitude'
-                                              ? 'View acoustic pressure amplitude'
-                                              : 'View displacement amplitude'
-                                            : 'View displacement magnitude'
+                        ? result.source.quantity.field === 'flux_density'
+                          ? 'View magnetic flux density'
+                          : result.source.quantity.field === 'deflection'
+                            ? 'View plate deflection'
+                            : result.source.quantity.field === 'phil'
+                              ? 'View electrolyte potential'
+                              : result.source.quantity.field === 'u'
+                                ? 'View dependent variable u'
+                                : result.source.quantity.field === 'concentration'
+                                  ? 'View concentration'
+                                  : result.source.quantity.field === 'T'
+                                    ? 'View temperature'
+                                    : result.source.quantity.field === 'pressure'
+                                      ? 'View pressure'
+                                      : result.source.quantity.field === 'potential'
+                                        ? 'View electric potential'
+                                        : result.source.quantity.field === 'terminal_potential'
+                                          ? 'View unit terminal potential'
+                                          : result.source.quantity.study === 'eigen'
+                                            ? 'View mode shape'
+                                            : result.source.quantity.study === 'freq'
+                                              ? result.source.quantity.field === 'pressure_amplitude'
+                                                ? 'View acoustic pressure amplitude'
+                                                : 'View displacement amplitude'
+                                              : 'View displacement magnitude'
                         : 'Inspect mesh quality'}
                     </button>
                     {result.worst && (

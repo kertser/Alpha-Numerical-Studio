@@ -363,6 +363,9 @@ export function DatasetView({
                   : field.name}{' '}
             · {field.unit} · {field.association}
           </summary>
+          {field.name === 'flux_density' && (
+            <p>Nodal magnitude. Material interfaces may average values from adjacent domains.</p>
+          )}
           {field.name === 'sound_level' && (
             <p>Derived at nodes · RMS relative to 20 µPa. Values below 10⁻³⁰ Pa use that floor.</p>
           )}

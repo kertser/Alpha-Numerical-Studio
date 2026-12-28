@@ -94,6 +94,10 @@
               "ec.init",
               "mesh.size",
               "local.size",
+              "mf.ecd",
+              "mf.coil",
+              "mf.pot",
+              "mf.pmc",
               "plate.lemm",
               "plate.load",
               "plate.simple",
@@ -2104,7 +2108,8 @@
               "pde",
               "cd",
               "acpr",
-              "plate"
+              "plate",
+              "mf"
             ],
             "title": "Interface",
             "type": "string"
@@ -3243,7 +3248,8 @@
               "pde",
               "cd",
               "acpr",
-              "plate"
+              "plate",
+              "mf"
             ],
             "title": "Kind",
             "type": "string"

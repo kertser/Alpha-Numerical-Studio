@@ -20,6 +20,10 @@ class Route:
 
 
 ROUTES = {
+    "mf": Route("Planar magnetostatics · MagnetoDynamics2D", ("mur", "sigma"),
+                ("mf.pot", "mf.pmc"), ("flux_density", "magnetic_potential", "current_density"),
+                "experiments/p3d/test_magnetic.py", "Stationary linear media. External current density or current-driven stranded coils.",
+                dimension=2, element="triangle6"),
     "plate": Route("Reissner–Mindlin plate · Smitc", ("E", "nu", "rho"),
                    ("plate.clamped", "plate.simple", "plate.disp"), ("deflection", "rotation_x", "rotation_y"),
                    "experiments/p3d/test_plate.py", "2D midsurface with linear triangles, one thickness. Stationary and unloaded eigenfrequency.",
