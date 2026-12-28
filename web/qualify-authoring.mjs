@@ -35,7 +35,9 @@ try {
   const bendingModes = physics === 'plate-modes'
   const plate = bendingModes || physics === 'plate'
   const skin = physics === 'skin'
-  const circuit = physics === 'circuit'
+  const ac = physics === 'circuit-ac'
+  const rl = physics === 'circuit-rl'
+  const circuit = ac || rl || physics === 'circuit'
   const magnet = circuit || skin || physics === 'mf'
   const planar = magnet || plate || patch || physics === 'duct2d'
   const acoustic = physics === 'duct2d' || physics === 'acpr'
@@ -422,11 +424,11 @@ try {
     }
     await menu(
       'Study',
-      skin || acoustic || harmonic
+      ac || skin || acoustic || harmonic
         ? 'add-freq'
         : modal
           ? 'add-eigen'
-          : transient || dynamic || decay
+          : rl || transient || dynamic || decay
             ? 'add-time'
             : 'add-stationary',
     )
@@ -448,11 +450,19 @@ try {
       await button('Save release').click()
       await saved()
     }
-    if (skin || acoustic || harmonic) {
+    if (ac || skin || acoustic || harmonic) {
       await page.locator('[data-tag=std1]').first().click()
       await panel
         .getByLabel('Frequencies (Hz)')
-        .fill(skin ? '50[Hz]\n500[Hz]' : acoustic ? '100[Hz]\n200[Hz]' : '1[Hz]\n1[kHz]')
+        .fill(
+          ac
+            ? '50[Hz]\n100[Hz]'
+            : skin
+              ? '50[Hz]\n500[Hz]'
+              : acoustic
+                ? '100[Hz]\n200[Hz]'
+                : '1[Hz]\n1[kHz]',
+        )
       await button('Apply frequencies').click()
       await saved()
     }
@@ -471,6 +481,13 @@ try {
       await button('Apply time settings').click()
       await saved()
     }
+    if (rl) {
+      await page.locator('[data-tag=std1]').first().click()
+      await panel.getByLabel('Output interval').fill('50[us]')
+      await panel.getByLabel('Saved steps').fill('10')
+      await button('Apply time settings').click()
+      await saved()
+    }
     if (transient || decay) {
       await page.locator('[data-tag=std1]').first().click()
       await panel.getByLabel('Output interval').fill('50[ms]')
@@ -485,7 +502,7 @@ try {
     await panel.getByText('Solve', { exact: true }).click()
     const view = panel.getByText(
       magnet
-        ? skin
+        ? skin || ac
           ? 'View magnetic potential amplitude'
           : 'View magnetic flux density'
         : plate && !modal
@@ -526,7 +543,7 @@ try {
       .locator('.legend')
       .getByText(
         magnet
-          ? skin
+          ? skin || ac
             ? 'Wb/m'
             : 'T'
           : acoustic
@@ -633,9 +650,22 @@ try {
       await loss.getByText('Plot quantity').click()
       await page.locator('.legend').getByText('W/m^3', { exact: true }).waitFor()
     } else if (circuit) {
-      const loop = panel.getByLabel('DC circuit results')
-      await loop.getByText(/Loop current · 0.09599872 A/).waitFor()
-      await loop.getByText(/winding loss/).scrollIntoViewIfNeeded()
+      const loop = panel.getByLabel('Series circuit results')
+      if (ac) {
+        await panel.getByLabel('Frequency', { exact: true }).selectOption('1')
+        await page.locator('.plotControls').getByText('f = 100 Hz', { exact: true }).waitFor()
+        await loop.getByText(/Loop current · .* − j/).waitFor()
+      } else if (rl) {
+        const current = loop.getByText(/Loop current/)
+        const last = await current.innerText()
+        await panel.getByLabel('Output time').selectOption('0')
+        await page.locator('.plotControls').getByText('t = 0.00005 s', { exact: true }).waitFor()
+        if ((await current.innerText()) === last) throw Error('Current did not change with time')
+      } else {
+        await loop.getByText(/Loop current · 0.09599872 A/).waitFor()
+        await loop.getByText(/winding loss/).scrollIntoViewIfNeeded()
+      }
+      await loop.scrollIntoViewIfNeeded()
     } else if (magnet) {
       await panel.getByText(/Magnetic energy per unit depth · .* J.m/).waitFor()
       const current = panel.getByLabel('current_density extrema')

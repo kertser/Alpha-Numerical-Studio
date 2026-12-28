@@ -434,7 +434,7 @@ def sync_times(model):
     step = model.studies()[0].child("study.time")
     interfaces = [p.kind for p in builder.physics_nodes(model)]
     dynamic = interfaces == ["physics.solid"]
-    require(dynamic or interfaces in (["physics.ht"], ["physics.tds"], ["physics.pde"], ["physics.spf"]), "unsupported-combination")
+    require(dynamic or interfaces in (["physics.mf", "physics.cir"], ["physics.ht"], ["physics.tds"], ["physics.pde"], ["physics.spf"]), "unsupported-combination")
     if dynamic:
         require(not model.component.child("physics.solid").get("nlgeom"), "stationary-required")
     interval = step.meta.get("interval", "1e-5[s]" if dynamic else "0.1[s]")
@@ -479,6 +479,7 @@ def add_interface(model, kind):
     active = [n.kind[8:] for n in builder.physics_nodes(model)]
     if model.component.get("sdim") == "2D":
         require((kind == "cir" and active == ["mf"]) or kind in PLANAR or (kind == "freq" and active in (["acpr"], ["mf"]))
+                or (kind in ("freq", "time") and active == ["mf", "cir"])
                 or (kind == "stationary" and active in (["solid"], ["plate"], ["mf"], ["mf", "cir"]))
                 or (kind == "eigen" and active == ["plate"]), "unsupported-planar-interface")
     else:
@@ -486,7 +487,7 @@ def add_interface(model, kind):
     if kind in ("stationary", "time", "eigen", "freq"):
         require(not model.studies(), "duplicate-study")
         require("acpr" not in active or kind == "freq", "frequency-study-required")
-        require(len(active) < 2 or kind == "stationary", "stationary-required")
+        require(len(active) < 2 or active == ["mf", "cir"] or kind == "stationary", "stationary-required")
         return builder.add_study(model, kind)
     if kind in COUPLINGS:
         require(kind == coupling_for(active)
@@ -1050,7 +1051,7 @@ def issues(state, model):
                         problems.append("Set positive conductivity on the stranded coil domain.")
             if "mf.ecd" in kinds or "mf.pot" in kinds:
                 problems.append("Remove external excitation for a circuit-driven coil.")
-        if harmonic and kinds.intersection(("mf.ecd", "mf.coil")):
+        if harmonic and not comp.child("physics.cir") and kinds.intersection(("mf.ecd", "mf.coil")):
             problems.append("Use prescribed magnetic potential for harmonic excitation. Current sources require a stationary study.")
         if not kinds.intersection(("mf.ecd", "mf.coil", "mf.pot")):
             problems.append("Set external current density, a stranded coil or magnetic potential.")
@@ -1227,7 +1228,7 @@ CONSTITUTIVE = {
 }
 DEFAULTS = {
     "mf.al": "Linear isotropic media use relative permeability and conductivity from each domain material.",
-    "mf.init": "Stationary and frequency-domain solves impose no initial condition.",
+    "mf.init": "Transient circuits start with zero vector potential. Stationary and frequency-domain solves impose no initial condition.",
     "mf.mi": "Unassigned exterior edges have zero out-of-plane magnetic vector potential.",
     "plate.free": "Edges without imposed constraints are free to deflect and rotate.",
     **NATURAL, **CONSTITUTIVE,
@@ -1269,12 +1270,12 @@ def physics_catalogue(available=tuple(k for k in INTERFACES if k != "cir"), *, a
         route = None if kind == "ec" and "ht" in active else formulations.ROUTES.get(kind)
         yield dict(kind=kind, category=categories.get(entry.category, entry.category), title=entry.name,
                    dimensions=["2D"] if kind in (*PLANAR_ONLY, "cir") else ["2D", "3D"] if kind in PLANAR else ["3D"] if kind in INTERFACES else entry.dims,
-                   studies=["stationary"] if kind == "mf" and "cir" in active else ["stationary", "freq"] if kind == "mf" else ["stationary","eigen"] if kind == "plate" else ["stationary"] if planar and kind == "solid" else ["freq"] if kind == "acpr" else ["stationary"] if kind in available and len(set(active) | {kind}) > 1 else
+                   studies=["stationary", "freq", "time"] if kind == "cir" or kind == "mf" and "cir" in active else ["stationary", "freq"] if kind == "mf" else ["stationary","eigen"] if kind == "plate" else ["stationary"] if planar and kind == "solid" else ["freq"] if kind == "acpr" else ["stationary"] if kind in available and len(set(active) | {kind}) > 1 else
                    ["stationary", "time"] if kind in ("ht", "tds", "pde", "spf") else ["stationary", "eigen", "freq", "time"] if kind == "solid" else ["stationary"] if kind in INTERFACES else entry.studies,
                    backend="Elmer" if kind in INTERFACES else None,
                    features=list(feature_index(kind, planar)) if kind in INTERFACES else [],
                    formulation=route.formulation if route else None,
-                   description=("Stationary series loop with one stranded coil. Add Magnetic Fields first, then Electrical Circuit before assigning the coil." if kind == "cir" else "Stationary plane strain or plane stress. In-plane traction or pressure." if planar and kind == "solid"
+                   description=("Series loop with one stranded coil. Sources use zero phase in frequency studies. Add Magnetic Fields first, then Electrical Circuit before assigning the coil." if kind == "cir" else "Stationary plane strain or plane stress. In-plane traction or pressure." if planar and kind == "solid"
                                 else route.restriction if route else entry.description), admitted=kind in available,
                    status="Experimental" if (route or kind == "cir") and kind in available else "Available" if kind in available else "Incompatible" if kind in INTERFACES else "Legacy / migration required")
     for key in COUPLINGS:
@@ -1345,7 +1346,9 @@ def inspect(state, model, db):
             create.append(dict(kind="freq", title="Frequency Domain"))
         else:
             create.append(dict(kind="stationary", title="Stationary study"))
-        if interfaces == ["mf"]:
+        if interfaces == ["mf", "cir"]:
+            create.append(dict(kind="time", title="Time Dependent"))
+        if interfaces in (["mf"], ["mf", "cir"]):
             create.append(dict(kind="freq", title="Frequency Domain"))
         if interfaces == ["plate"]:
             create.append(dict(kind="eigen", title="Eigenfrequency"))

@@ -120,6 +120,10 @@ export type Info = {
   rows: Input[]
   capabilities: unknown
 }
+function complexValue(real: number, imaginary?: number) {
+  if (imaginary === undefined) return real.toPrecision(7)
+  return real.toPrecision(7) + (imaginary < 0 ? ' − j' : ' + j') + Math.abs(imaginary).toPrecision(7)
+}
 export type Job = {
   run: string
   revision: number
@@ -131,7 +135,15 @@ export type Job = {
     series?: (Dataset & { source: FieldSource; values: Record<string, number> })[]
     capacitance_F?: number
     energy_J_per_m?: number
-    circuit?: Array<{ tag: string; label: string; current_A: number; voltage_V: number; loss_W?: number }>
+    circuit?: Array<{
+      tag: string
+      label: string
+      current_A: number
+      voltage_V: number
+      imag_current_A?: number
+      imag_voltage_V?: number
+      loss_W?: number
+    }>
     electrodes?: { tag: string; label: string; current_A: number; solved_V?: number; target_A?: number }[]
     monitor?: Progress
     source?: FieldSource
@@ -915,7 +927,7 @@ export function Science({
                   <p>
                     {spec.kind === 'cir.resistor'
                       ? 'The resistance is in series with the coil and any other resistors.'
-                      : 'Assign one DC source to the same domain as the stranded coil.'}
+                      : 'Assign one source to the same domain as the stranded coil.'}
                   </p>
                 )}
                 {spec?.kind === 'plate.lemm' && (
@@ -1665,7 +1677,9 @@ export function Science({
                       <p>
                         One positive frequency per line, up to 32.{' '}
                         {info.route === 'mf'
-                          ? 'Prescribe the real amplitude of the magnetic vector potential. Loss density is averaged over a cycle.'
+                          ? info.rows.some((row) => row.kind === 'physics.cir')
+                            ? 'Circuit sources use real amplitudes at zero phase. Loop quantities are complex phasors.'
+                            : 'Prescribe the real amplitude of the magnetic vector potential. Loss density is averaged over a cycle.'
                           : info.route === 'acpr'
                             ? 'Pressure and acceleration use real amplitudes. The response includes phase.'
                             : 'Boundary loads are real amplitudes. Add Rayleigh damping under Solid Mechanics.'}
@@ -1917,6 +1931,12 @@ export function Science({
                 )}
                 {job.failure != null && (
                   <div role="alert">
+                    {Object.values(job.failure).includes('solver-file-limit') && (
+                      <p>
+                        Elmer reached the worker’s individual file size limit. Reduce the number of saved
+                        steps or adjust mesh resolution, then check convergence again.
+                      </p>
+                    )}
                     {Object.entries(job.failure).map(([k, v]) => (
                       <p key={k}>
                         {v === 'invalid-injection'
@@ -1998,12 +2018,16 @@ export function Science({
                           </p>
                         ))}
                         {result.circuit && (
-                          <section aria-label="DC circuit results">
+                          <section aria-label="Series circuit results">
                             <h4>Series loop · 1 m depth</h4>
-                            <p>Loop current · {result.circuit[0].current_A.toPrecision(7)} A</p>
+                            <p>
+                              Loop current ·{' '}
+                              {complexValue(result.circuit[0].current_A, result.circuit[0].imag_current_A)}{' '}
+                              A
+                            </p>
                             {result.circuit.map((row) => (
                               <p key={row.tag}>
-                                {row.label} · {row.voltage_V.toPrecision(7)} V
+                                {row.label} · {complexValue(row.voltage_V, row.imag_voltage_V)} V
                                 {row.loss_W !== undefined && (
                                   <> · winding loss {row.loss_W.toPrecision(7)} W</>
                                 )}

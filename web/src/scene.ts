@@ -57,6 +57,8 @@ type TimedQuantity = Omit<Source['quantity'], 'study' | 'frame' | 'field' | 'uni
   frame: number
   time_s: number
 } & (
+    | { field: 'flux_density' | 'nodal'; unit: 'T' }
+    | { field: 'nodal'; unit: 'Wb/m' | 'A/m^2' }
     | { field: 'u' | 'nodal'; unit: '1' }
     | { field: 'concentration' | 'nodal'; unit: 'mol/m^3' }
     | { field: 'pressure' | 'nodal'; unit: 'Pa' }
@@ -368,7 +370,7 @@ export async function readScene(raw: ArrayBuffer, expected: Layer) {
               s.quantity.frame < 0 ||
               s.quantity.frame >= 64 ||
               s.quantity.unit !== expected.source.quantity.unit ||
-              !['K', 'm', 'Pa', 'm/s', 'mol/m^3', '1'].includes(s.quantity.unit)
+              !['K', 'm', 'T', 'Wb/m', 'A/m^2', 'Pa', 'm/s', 'mol/m^3', '1'].includes(s.quantity.unit)
             : s.quantity.frame !== 0 || s.quantity.study !== 'stationary') ||
       s.quantity.components !== 1 ||
       s.quantity.selection !== 'all domains' ||

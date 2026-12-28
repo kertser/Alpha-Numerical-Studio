@@ -71,7 +71,7 @@ def field_record(sol, name, component, frame=0, *, with_array=False):
             "field-mismatch")
     layout = "native"
     if name in ("az_phasor", "eddy_loss"):
-        require(sol.sdim == 2 and sol.kind == "study.freq" and sol.meta["physics"] == ["mf"], "field-mismatch")
+        require(sol.sdim == 2 and sol.kind == "study.freq" and sol.meta["physics"] in (["mf"], ["mf", "cir"]), "field-mismatch")
         if name == "az_phasor":
             raw = sol.arrays(frame)
             require("az re" in raw and "az im" in raw, "field-mismatch")
@@ -81,7 +81,7 @@ def field_record(sol, name, component, frame=0, *, with_array=False):
             array = sol.evaluate(alias, frame)
             layout = "Elmer nodal Joule heating"
     elif name in MAGNETIC:
-        require(sol.sdim == 2 and sol.kind == "study.stationary" and sol.meta["physics"] in (["mf"], ["mf", "cir"]), "field-mismatch")
+        require(sol.sdim == 2 and sol.kind in ("study.stationary", "study.time") and sol.meta["physics"] in (["mf"], ["mf", "cir"]), "field-mismatch")
         array = sol.evaluate(alias, frame)
         layout = "Nodal vector magnitude" if name != "magnetic_potential" else "az"
     elif name == "plate_mode":

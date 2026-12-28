@@ -273,8 +273,8 @@ def inventory(main, extended, baseline):
                        implementation=["studio/core/physics.py", "studio/engineering/science.py",
                                        "studio/engineering/native.py", "web/src/Science.tsx"],
                        scientific="experiments/p3d/test_circuit.py",
-                       interaction=None if name == "cir.isource" else "web/qualify-authoring.mjs PROJECT circuit",
-                       limitation="Planar DC series loop with one stranded coil and one voltage or current source. Massive coils and dynamic studies pending.")
+                       interaction=None if name == "cir.isource" else "web/qualify-authoring.mjs PROJECT circuit, circuit-ac or circuit-rl",
+                       limitation="Planar series loop with one stranded coil. DC voltage and current. AC and transient voltage drive. Zero phase. Massive coil pending.")
         if name in {"physics.mf", "mf.al", "mf.ecd", "mf.coil", "mf.mi", "mf.init", "mf.pot", "mf.pmc"}:
             row.update(state="Partially qualified", ui="Physics > Magnetic Fields",
                        implementation=["studio/core/physics.py", "studio/engineering/science.py",
@@ -282,7 +282,7 @@ def inventory(main, extended, baseline):
                                        "web/src/Science.tsx"],
                        scientific="experiments/p3d/test_magnetic.py",
                        interaction=None if name in {"mf.ecd", "mf.pmc"} else "web/qualify-authoring.mjs PROJECT " + ("skin" if name == "mf.pot" else "mf"),
-                       limitation="Planar wire, stranded coil and uniform strip. Harmonic skin depth with potential excitation at 50 and 500 Hz. DC series loop in experiments/p3d/test_circuit.py. Axisymmetry pending.")
+                       limitation="Planar wire, stranded coil and uniform strip. Harmonic skin depth with potential excitation at 50 and 500 Hz. DC, harmonic and transient loop in experiments/p3d/test_circuit.py. Axisymmetry pending.")
         if name == "physics.plate" or name.startswith("plate."):
             row.update(state="Partially qualified", ui="Physics > Plate",
                        implementation=["studio/core/physics.py", "studio/engineering/science.py",

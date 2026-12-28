@@ -329,5 +329,24 @@ python -m pytest -qs experiments/p3d/test_circuit.py tests/test_circuits_magneto
 node web/qualify-authoring.mjs "$(mktemp -d)/loop" circuit
 ```
 
-Next verify harmonic impedance and the transient RL response against a
-separate field-only inductance solve.
+### AC and transient circuits
+
+[AC](circuit-ac.png) and [transient](circuit-rl.png) browser replays
+changed frames and checked loop current. The 10 mm field-only reference
+gave 4.977744 mH for one metre depth. The coupled solve measured
+10.416806 + j1.563804 Ω at 50 Hz and 10.416806 + j3.127609 Ω at 100 Hz.
+The 30-step, 50 µs BDF2 response had peak error 0.5554% of steady current
+versus 1% allowed. At 1.5 ms current reached 0.09185436 A versus 0.09183953 A.
+
+A 5 mm mesh reached the worker's 128 MiB restart file limit during the
+30-step solve. Both reference and coupled runs were repeated at 10 mm.
+The worker keeps the limit and distinguishes SIGXFSZ. The new failure message
+still needs a browser replay. These checks do not establish mesh convergence.
+Only real source amplitudes are exposed.
+
+```sh
+python -m pytest -qs experiments/p3d/test_circuit.py tests/test_circuits_magnetodynamics.py -k 'impedance or transient_rl or requires_conductor'
+for m in circuit-ac circuit-rl; do node web/qualify-authoring.mjs "$(mktemp -d)/loop" "$m"; done
+```
+
+Next restore the massive conductor option in the circuit coil editor.

@@ -141,30 +141,40 @@ def validate_radiation(model, mesh, inputs):
                 require(np.linalg.norm(location-center) > radius*(1+1e-6), "exterior-point-required")
 
 
-def circuit_results(model, sol):
-    """Read the converged series loop from the same SaveScalars rows as field energy."""
+def circuit_results(model, sol, frame=0):
+    """Read each series loop from the same SaveScalars rows as field energy."""
     from studio.core.physics import _cir_source_name
     circuit = model.component.child("physics.cir")
     coil = model.component.child("physics.mf").child("mf.coil")
     source = circuit.child("cir.vsource") or circuit.child("cir.isource")
     data = sol.scalars()
+    harmonic = sol.kind == "study.freq"
 
     def scalar(key):
         column = data.get("res: "+key.lower())
-        require(column is not None and len(column) and np.isfinite(column[-1]), "missing-circuit-result")
-        return float(column[-1])
+        require(column is not None and len(column) == len(sol.frames)
+                and np.isfinite(column[frame]), "missing-circuit-result")
+        return float(column[frame])
 
+    if sol.kind == "study.time":
+        require(np.isclose(scalar("time"), sol.frames[frame].value, rtol=1e-10, atol=0), "circuit-time-mismatch")
     entries = []
     for node in [source, coil, *(n for n in circuit.children if n.kind == "cir.resistor")]:
         stem = "component(1)" if node is coil else _cir_source_name(node)
-        row = dict(tag=node.tag, label=node.label, current_A=scalar("i_"+stem), voltage_V=scalar("v_"+stem))
-        if node is coil:
+        row = dict(tag=node.tag, label=node.label)
+        for quantity, key in (("current_A", "i_"), ("voltage_V", "v_")):
+            row[quantity] = scalar(key+stem+(" re" if harmonic else ""))
+            if harmonic:
+                row["imag_"+quantity] = scalar(key+stem+" im")
+        if node is coil and sol.kind == "study.stationary":
             row["loss_W"] = scalar("p_dc_"+stem)
         entries.append(row)
-    require(all(np.isclose(row["current_A"], entries[0]["current_A"], rtol=1e-4, atol=1e-12)
-                for row in entries[1:]), "circuit-current-imbalance")
-    require(np.isclose(sum(row["voltage_V"] for row in entries[1:]), entries[0]["voltage_V"],
-                       rtol=1e-4, atol=1e-12), "circuit-voltage-imbalance")
+    for prefix in (("", "imag_") if harmonic else ("",)):
+        current, voltage = prefix+"current_A", prefix+"voltage_V"
+        require(all(np.isclose(row[current], entries[0][current], rtol=1e-4, atol=1e-12)
+                    for row in entries[1:]), "circuit-current-imbalance")
+        require(np.isclose(sum(row[voltage] for row in entries[1:]), entries[0][voltage],
+                           rtol=1e-4, atol=1e-12), "circuit-voltage-imbalance")
     return entries
 
 
@@ -263,6 +273,11 @@ def measure(folder, model, mesh, intent, work, cancel=lambda: False):
                 require(np.isfinite(pressure), "invalid-exterior-pressure")
                 entry.setdefault("exterior", []).append(dict(tag=point.tag, label=point.label, point_m=coords,
                                                                pressure_Pa=[float(pressure.real), float(pressure.imag)]))
+            if "cir" in physics:
+                entry["circuit"] = circuit_results(model, sol, i)
+                energy = sol.scalar("mf.W_mag", i)
+                require(energy is not None and np.isfinite(energy) and energy >= 0, "magnetic-energy-unavailable")
+                entry["energy_J_per_m"] = energy
             extra["series"].append(entry)
             if i == selected:
                 quantity = dict(evidence.FIELD, field=field_name, unit=record["unit"])
@@ -286,7 +301,7 @@ def measure(folder, model, mesh, intent, work, cancel=lambda: False):
             require(matrix is not None and matrix.shape == (1, 1) and np.isfinite(matrix).all()
                     and matrix[0, 0] > 0, "missing-capacitance")
             extra["capacitance_F"] = float(matrix[0, 0])
-    if route == "mf" and not harmonic:
+    if route == "mf" and not step:
         energy = sol.scalar("mf.W_mag", 0)
         require(energy is not None and np.isfinite(energy) and energy >= 0, "magnetic-energy-unavailable")
         extra["energy_J_per_m"] = energy

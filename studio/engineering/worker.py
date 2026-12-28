@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import math
 import os
+import signal
 import sqlite3
 import sys
 import threading
@@ -229,6 +230,8 @@ def perform(root, run, fds):
         if isinstance(exc, StudyRunError) and exc.folder:
             meta = decode((Path(exc.folder)/"meta.json").read_bytes())
             failure.update(returncode=meta.get("returncode"), convergence=meta.get("status"))
+            if sys.platform.startswith("linux") and failure["returncode"] == -signal.SIGXFSZ:
+                failure["code"] = "solver-file-limit"
         with transaction(root) as db:
             owned(db, root, intent)
             db.execute("UPDATE jobs SET result=? WHERE run=?", (encode(failure), run))
