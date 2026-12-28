@@ -35,7 +35,8 @@ try {
   const bendingModes = physics === 'plate-modes'
   const plate = bendingModes || physics === 'plate'
   const skin = physics === 'skin'
-  const magnet = skin || physics === 'mf'
+  const circuit = physics === 'circuit'
+  const magnet = circuit || skin || physics === 'mf'
   const planar = magnet || plate || patch || physics === 'duct2d'
   const acoustic = physics === 'duct2d' || physics === 'acpr'
   const controlled = physics === 'current'
@@ -86,6 +87,10 @@ try {
                   : physics),
     )
   await saved()
+  if (circuit) {
+    await findPhysics('Electrical Circuit', 'add-cir')
+    await saved()
+  }
   await page.locator('[data-tag=geom1]').click()
   await page.locator(planar ? '[data-kind="geom.rectangle"]' : '[data-kind="geom.block"]').click()
   for (const [k, v] of Object.entries({
@@ -116,7 +121,7 @@ try {
     if (!planar || k !== 'd')
       await page
         .locator('#cad-' + k)
-        .fill(magnet ? (skin || k === 'w' ? '100[mm]' : '50[mm]') : plate ? '1[m]' : v)
+        .fill(circuit ? '20[mm]' : magnet ? (skin || k === 'w' ? '100[mm]' : '50[mm]') : plate ? '1[m]' : v)
   await button('Add feature').click()
   await saved()
   await button('Build all · F8').click()
@@ -239,9 +244,15 @@ try {
         await saved()
       }
     }
-    const coil = skin
-      ? [['mf.pot', '1', { A0: '1[Wb/m]' }]]
-      : [['mf.coil', '1', { I: '5[A]', N: '100', cross_section: '1[cm^2]' }]]
+    const coil = circuit
+      ? [
+          ['mf.coil', '1', { N: '100', cross_section: '4[cm^2]' }],
+          ['cir.resistor', '', { R: '10[ohm]' }],
+          ['cir.vsource', '1', { V0: '1[V]' }],
+        ]
+      : skin
+        ? [['mf.pot', '1', { A0: '1[Wb/m]' }]]
+        : [['mf.coil', '1', { I: '5[A]', N: '100', cross_section: '1[cm^2]' }]]
     const midsurface = [
       ['plate.lemm', '', { h: '10[mm]' }],
       [bendingModes ? 'plate.simple' : 'plate.clamped', '1 2 3 4', {}],
@@ -621,6 +632,10 @@ try {
       await loss.getByText(/Maximum · .* W/).waitFor()
       await loss.getByText('Plot quantity').click()
       await page.locator('.legend').getByText('W/m^3', { exact: true }).waitFor()
+    } else if (circuit) {
+      const loop = panel.getByLabel('DC circuit results')
+      await loop.getByText(/Loop current · 0.09599872 A/).waitFor()
+      await loop.getByText(/winding loss/).scrollIntoViewIfNeeded()
     } else if (magnet) {
       await panel.getByText(/Magnetic energy per unit depth · .* J.m/).waitFor()
       const current = panel.getByLabel('current_density extrema')

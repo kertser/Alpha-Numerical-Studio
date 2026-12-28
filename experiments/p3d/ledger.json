@@ -17193,7 +17193,7 @@
     "studio/engineering/fields.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Planar wire, stranded coil and uniform strip. Harmonic skin depth with potential excitation at 50 and 500 Hz. Axisymmetry and circuit coupling pending."
+   "limitation": "Planar wire, stranded coil and uniform strip. Harmonic skin depth with potential excitation at 50 and 500 Hz. DC series loop in experiments/p3d/test_circuit.py. Axisymmetry pending."
   },
   "node:mf.init": {
    "main": {
@@ -17222,7 +17222,7 @@
     "studio/engineering/fields.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Planar wire, stranded coil and uniform strip. Harmonic skin depth with potential excitation at 50 and 500 Hz. Axisymmetry and circuit coupling pending."
+   "limitation": "Planar wire, stranded coil and uniform strip. Harmonic skin depth with potential excitation at 50 and 500 Hz. DC series loop in experiments/p3d/test_circuit.py. Axisymmetry pending."
   },
   "node:mf.ecd": {
    "main": {
@@ -17266,7 +17266,7 @@
     "studio/engineering/fields.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Planar wire, stranded coil and uniform strip. Harmonic skin depth with potential excitation at 50 and 500 Hz. Axisymmetry and circuit coupling pending."
+   "limitation": "Planar wire, stranded coil and uniform strip. Harmonic skin depth with potential excitation at 50 and 500 Hz. DC series loop in experiments/p3d/test_circuit.py. Axisymmetry pending."
   },
   "node:mf.coil": {
    "main": {
@@ -17346,7 +17346,7 @@
     "studio/engineering/fields.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Planar wire, stranded coil and uniform strip. Harmonic skin depth with potential excitation at 50 and 500 Hz. Axisymmetry and circuit coupling pending."
+   "limitation": "Planar wire, stranded coil and uniform strip. Harmonic skin depth with potential excitation at 50 and 500 Hz. DC series loop in experiments/p3d/test_circuit.py. Axisymmetry pending."
   },
   "node:mf.mi": {
    "main": {
@@ -17375,7 +17375,7 @@
     "studio/engineering/fields.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Planar wire, stranded coil and uniform strip. Harmonic skin depth with potential excitation at 50 and 500 Hz. Axisymmetry and circuit coupling pending."
+   "limitation": "Planar wire, stranded coil and uniform strip. Harmonic skin depth with potential excitation at 50 and 500 Hz. DC series loop in experiments/p3d/test_circuit.py. Axisymmetry pending."
   },
   "node:mf.pot": {
    "main": {
@@ -17419,7 +17419,7 @@
     "studio/engineering/fields.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Planar wire, stranded coil and uniform strip. Harmonic skin depth with potential excitation at 50 and 500 Hz. Axisymmetry and circuit coupling pending."
+   "limitation": "Planar wire, stranded coil and uniform strip. Harmonic skin depth with potential excitation at 50 and 500 Hz. DC series loop in experiments/p3d/test_circuit.py. Axisymmetry pending."
   },
   "node:mf.pmc": {
    "main": {
@@ -17448,7 +17448,7 @@
     "studio/engineering/fields.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Planar wire, stranded coil and uniform strip. Harmonic skin depth with potential excitation at 50 and 500 Hz. Axisymmetry and circuit coupling pending."
+   "limitation": "Planar wire, stranded coil and uniform strip. Harmonic skin depth with potential excitation at 50 and 500 Hz. DC series loop in experiments/p3d/test_circuit.py. Axisymmetry pending."
   },
   "node:physics.mf": {
    "main": {
@@ -17552,7 +17552,7 @@
     "studio/engineering/fields.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Planar wire, stranded coil and uniform strip. Harmonic skin depth with potential excitation at 50 and 500 Hz. Axisymmetry and circuit coupling pending."
+   "limitation": "Planar wire, stranded coil and uniform strip. Harmonic skin depth with potential excitation at 50 and 500 Hz. DC series loop in experiments/p3d/test_circuit.py. Axisymmetry pending."
   },
   "node:cir.resistor": {
    "main": {
@@ -17585,10 +17585,17 @@
      ]
     ]
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "Physics > Magnetic Fields > Add Electrical Circuit",
+   "scientific": "experiments/p3d/test_circuit.py",
+   "interaction": "web/qualify-authoring.mjs PROJECT circuit",
+   "implementation": [
+    "studio/core/physics.py",
+    "studio/engineering/science.py",
+    "studio/engineering/native.py",
+    "web/src/Science.tsx"
+   ],
+   "limitation": "Planar DC series loop with one stranded coil and one voltage or current source. Massive coils and dynamic studies pending."
   },
   "node:cir.vsource": {
    "main": {
@@ -17633,10 +17640,17 @@
      ]
     ]
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "Physics > Magnetic Fields > Add Electrical Circuit",
+   "scientific": "experiments/p3d/test_circuit.py",
+   "interaction": "web/qualify-authoring.mjs PROJECT circuit",
+   "implementation": [
+    "studio/core/physics.py",
+    "studio/engineering/science.py",
+    "studio/engineering/native.py",
+    "web/src/Science.tsx"
+   ],
+   "limitation": "Planar DC series loop with one stranded coil and one voltage or current source. Massive coils and dynamic studies pending."
   },
   "node:cir.isource": {
    "main": {
@@ -17681,10 +17695,17 @@
      ]
     ]
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "Physics > Magnetic Fields > Add Electrical Circuit",
+   "scientific": "experiments/p3d/test_circuit.py",
+   "interaction": null,
+   "implementation": [
+    "studio/core/physics.py",
+    "studio/engineering/science.py",
+    "studio/engineering/native.py",
+    "web/src/Science.tsx"
+   ],
+   "limitation": "Planar DC series loop with one stranded coil and one voltage or current source. Massive coils and dynamic studies pending."
   },
   "node:physics.cir": {
    "main": {
@@ -17756,10 +17777,17 @@
     ],
     "variables": {}
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "Physics > Magnetic Fields > Add Electrical Circuit",
+   "scientific": "experiments/p3d/test_circuit.py",
+   "interaction": "web/qualify-authoring.mjs PROJECT circuit",
+   "implementation": [
+    "studio/core/physics.py",
+    "studio/engineering/science.py",
+    "studio/engineering/native.py",
+    "web/src/Science.tsx"
+   ],
+   "limitation": "Planar DC series loop with one stranded coil and one voltage or current source. Massive coils and dynamic studies pending."
   },
   "node:spf.fp": {
    "main": {
@@ -21709,7 +21737,7 @@
     "studio/engineering/fields.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Planar wire, stranded coil and uniform strip. Harmonic skin depth with potential excitation at 50 and 500 Hz. Axisymmetry and circuit coupling pending."
+   "limitation": "Planar wire, stranded coil and uniform strip. Harmonic skin depth with potential excitation at 50 and 500 Hz. DC series loop in experiments/p3d/test_circuit.py. Axisymmetry pending."
   },
   "feature:mf.init": {
    "main": {
@@ -21738,7 +21766,7 @@
     "studio/engineering/fields.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Planar wire, stranded coil and uniform strip. Harmonic skin depth with potential excitation at 50 and 500 Hz. Axisymmetry and circuit coupling pending."
+   "limitation": "Planar wire, stranded coil and uniform strip. Harmonic skin depth with potential excitation at 50 and 500 Hz. DC series loop in experiments/p3d/test_circuit.py. Axisymmetry pending."
   },
   "feature:mf.ecd": {
    "main": {
@@ -21767,7 +21795,7 @@
     "studio/engineering/fields.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Planar wire, stranded coil and uniform strip. Harmonic skin depth with potential excitation at 50 and 500 Hz. Axisymmetry and circuit coupling pending."
+   "limitation": "Planar wire, stranded coil and uniform strip. Harmonic skin depth with potential excitation at 50 and 500 Hz. DC series loop in experiments/p3d/test_circuit.py. Axisymmetry pending."
   },
   "feature:mf.coil": {
    "main": {
@@ -21796,7 +21824,7 @@
     "studio/engineering/fields.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Planar wire, stranded coil and uniform strip. Harmonic skin depth with potential excitation at 50 and 500 Hz. Axisymmetry and circuit coupling pending."
+   "limitation": "Planar wire, stranded coil and uniform strip. Harmonic skin depth with potential excitation at 50 and 500 Hz. DC series loop in experiments/p3d/test_circuit.py. Axisymmetry pending."
   },
   "feature:mf.mi": {
    "main": {
@@ -21825,7 +21853,7 @@
     "studio/engineering/fields.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Planar wire, stranded coil and uniform strip. Harmonic skin depth with potential excitation at 50 and 500 Hz. Axisymmetry and circuit coupling pending."
+   "limitation": "Planar wire, stranded coil and uniform strip. Harmonic skin depth with potential excitation at 50 and 500 Hz. DC series loop in experiments/p3d/test_circuit.py. Axisymmetry pending."
   },
   "feature:mf.pot": {
    "main": {
@@ -21854,7 +21882,7 @@
     "studio/engineering/fields.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Planar wire, stranded coil and uniform strip. Harmonic skin depth with potential excitation at 50 and 500 Hz. Axisymmetry and circuit coupling pending."
+   "limitation": "Planar wire, stranded coil and uniform strip. Harmonic skin depth with potential excitation at 50 and 500 Hz. DC series loop in experiments/p3d/test_circuit.py. Axisymmetry pending."
   },
   "feature:mf.pmc": {
    "main": {
@@ -21883,7 +21911,7 @@
     "studio/engineering/fields.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Planar wire, stranded coil and uniform strip. Harmonic skin depth with potential excitation at 50 and 500 Hz. Axisymmetry and circuit coupling pending."
+   "limitation": "Planar wire, stranded coil and uniform strip. Harmonic skin depth with potential excitation at 50 and 500 Hz. DC series loop in experiments/p3d/test_circuit.py. Axisymmetry pending."
   },
   "feature:cir.resistor": {
    "main": {
@@ -21901,10 +21929,17 @@
     "section": "bodyforce",
     "source": "studio/core/physics.py:1194"
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "Physics > Magnetic Fields > Add Electrical Circuit",
+   "scientific": "experiments/p3d/test_circuit.py",
+   "interaction": "web/qualify-authoring.mjs PROJECT circuit",
+   "implementation": [
+    "studio/core/physics.py",
+    "studio/engineering/science.py",
+    "studio/engineering/native.py",
+    "web/src/Science.tsx"
+   ],
+   "limitation": "Planar DC series loop with one stranded coil and one voltage or current source. Massive coils and dynamic studies pending."
   },
   "feature:cir.vsource": {
    "main": {
@@ -21922,10 +21957,17 @@
     "section": "bodyforce",
     "source": "studio/core/physics.py:1198"
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "Physics > Magnetic Fields > Add Electrical Circuit",
+   "scientific": "experiments/p3d/test_circuit.py",
+   "interaction": "web/qualify-authoring.mjs PROJECT circuit",
+   "implementation": [
+    "studio/core/physics.py",
+    "studio/engineering/science.py",
+    "studio/engineering/native.py",
+    "web/src/Science.tsx"
+   ],
+   "limitation": "Planar DC series loop with one stranded coil and one voltage or current source. Massive coils and dynamic studies pending."
   },
   "feature:cir.isource": {
    "main": {
@@ -21943,10 +21985,17 @@
     "section": "bodyforce",
     "source": "studio/core/physics.py:1203"
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "Physics > Magnetic Fields > Add Electrical Circuit",
+   "scientific": "experiments/p3d/test_circuit.py",
+   "interaction": null,
+   "implementation": [
+    "studio/core/physics.py",
+    "studio/engineering/science.py",
+    "studio/engineering/native.py",
+    "web/src/Science.tsx"
+   ],
+   "limitation": "Planar DC series loop with one stranded coil and one voltage or current source. Massive coils and dynamic studies pending."
   },
   "feature:spf.fp": {
    "main": {

@@ -131,6 +131,7 @@ export type Job = {
     series?: (Dataset & { source: FieldSource; values: Record<string, number> })[]
     capacitance_F?: number
     energy_J_per_m?: number
+    circuit?: Array<{ tag: string; label: string; current_A: number; voltage_V: number; loss_W?: number }>
     electrodes?: { tag: string; label: string; current_A: number; solved_V?: number; target_A?: number }[]
     monitor?: Progress
     source?: FieldSource
@@ -185,7 +186,7 @@ export type Context = {
 }
 export function areaOf(kind: string) {
   if (/^(materials?)(\.|$)/.test(kind)) return 'Materials'
-  if (/^(physics|ec|es|ht|spf|solid|tds|pde|cd|acpr|plate|mf|mp|multiphysics)(\.|$)/.test(kind))
+  if (/^(physics|ec|es|ht|spf|solid|tds|pde|cd|acpr|plate|mf|cir|mp|multiphysics)(\.|$)/.test(kind))
     return 'Physics'
   if (/^(mesh|local)(\.|$)/.test(kind)) return 'Mesh'
   if (/^(studies|study|solver)(\.|$)/.test(kind)) return 'Study'
@@ -905,8 +906,16 @@ export function Science({
                 )}
                 {spec?.kind === 'mf.coil' && (
                   <p>
-                    Stranded coil · enter signed turns, current and winding cross section. The uniform
-                    current density is NI/A in the out-of-plane direction.
+                    {spec.fields.some((f) => f.key === 'I')
+                      ? 'Stranded coil · enter signed turns, current and winding cross section. The uniform current density is NI/A in the out-of-plane direction.'
+                      : 'Circuit-driven stranded coil · select one conducting domain. The series loop determines the current for one metre of depth.'}
+                  </p>
+                )}
+                {spec?.kind.startsWith('cir.') && (
+                  <p>
+                    {spec.kind === 'cir.resistor'
+                      ? 'The resistance is in series with the coil and any other resistors.'
+                      : 'Assign one DC source to the same domain as the stranded coil.'}
                   </p>
                 )}
                 {spec?.kind === 'plate.lemm' && (
@@ -1988,6 +1997,20 @@ export function Science({
                             )}
                           </p>
                         ))}
+                        {result.circuit && (
+                          <section aria-label="DC circuit results">
+                            <h4>Series loop · 1 m depth</h4>
+                            <p>Loop current · {result.circuit[0].current_A.toPrecision(7)} A</p>
+                            {result.circuit.map((row) => (
+                              <p key={row.tag}>
+                                {row.label} · {row.voltage_V.toPrecision(7)} V
+                                {row.loss_W !== undefined && (
+                                  <> · winding loss {row.loss_W.toPrecision(7)} W</>
+                                )}
+                              </p>
+                            ))}
+                          </section>
+                        )}
                         {result.energy_J_per_m !== undefined && (
                           <p>
                             Magnetic energy per unit depth · {result.energy_J_per_m.toExponential(6)} J/m

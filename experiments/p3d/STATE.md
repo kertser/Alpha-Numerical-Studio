@@ -9,7 +9,7 @@ buckling, harmonic response, species and flow. All are bounded workflows.
 
 [Ledger](ledger.json) contains source pins, limitations and remaining IDs.
 List them with `python -c 'import json; print(*[(k,v["state"]) for k,v in json.load(open("experiments/p3d/ledger.json"))["rows"].items()])'`.
-144 partial and 638 pending entries include discovery leads. Function-level
+151 partial and 631 pending entries include discovery leads. Function-level
 coverage remains incomplete. Physical Windows and GPU acceptance, packaging
 and full remote regression remain open.
 
@@ -292,7 +292,7 @@ for mode in plate plate-modes; do node web/qualify-authoring.mjs "$(mktemp -d)/p
 two-domain wire matched all four analytical samples within 1%. Elmer
 reported 0.00157455074 J/m against 0.00157456282 J/m analytically.
 Seven new and legacy checks, five inventory and contract checks and 50 web
-tests passed. Axisymmetry and circuit coupling remain pending.
+tests passed. Axisymmetry remains pending.
 
 ```sh
 python -m pytest -qs experiments/p3d/test_magnetic.py tests/test_circuits_magnetodynamics.py -k 'test_wire or test_coil or mf_stationary or stranded_coil or mf_result'
@@ -314,4 +314,20 @@ python -m pytest -qs experiments/p3d/test_magnetic.py tests/test_circuits_magnet
 node web/qualify-authoring.mjs "$(mktemp -d)/slab" skin
 ```
 
-Next integrate the legacy Electrical Circuit series loop with planar coils.
+### Electrical Circuit
+
+[DC series loop](circuit.png) uses Magnetic Fields followed by Electrical
+Circuit before assigning the winding. A 100-turn copper coil of 4 cm²,
+1 m deep, with 10 Ω in series gave 0.09599872 A at 1 V. Reopening also
+verified a −0.1 A current source at −1.04168056 V, component voltages and
+winding loss. Both sources use the original CircuitsAndDynamics solver.
+The result reader checks current and voltage balance. One stranded coil
+only. A prescribed coil current cannot silently become circuit-driven.
+
+```sh
+python -m pytest -qs experiments/p3d/test_circuit.py tests/test_circuits_magnetodynamics.py -k 'series_loop or circuit_dc_current or circuit_needs or two_equal'
+node web/qualify-authoring.mjs "$(mktemp -d)/loop" circuit
+```
+
+Next verify harmonic impedance and the transient RL response against a
+separate field-only inductance solve.

@@ -238,7 +238,8 @@ export type Kind1 =
   | "cd"
   | "acpr"
   | "plate"
-  | "mf";
+  | "mf"
+  | "cir";
 export type Op28 = "interface";
 export type Algorithm = ("1" | "4" | "10") | null;
 export type Build3 = string;
@@ -263,6 +264,9 @@ export type Kind2 =
   | "mf.coil"
   | "mf.pot"
   | "mf.pmc"
+  | "cir.resistor"
+  | "cir.vsource"
+  | "cir.isource"
   | "plate.lemm"
   | "plate.load"
   | "plate.simple"

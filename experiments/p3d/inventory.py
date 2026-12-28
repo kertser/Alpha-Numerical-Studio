@@ -268,6 +268,13 @@ def inventory(main, extended, baseline):
                        interaction=((row.get("interaction") or "")+" web/qualify-authoring.mjs PROJECT plane-stress or plane-strain").strip(),
                        limitation=((row.get("limitation") or "").replace("3D bar only", "3D bar")+
                                    " Planar stationary patch with prescribed components and edge traction. No planar dynamics.").strip())
+        if name in {"physics.cir", "cir.vsource", "cir.isource", "cir.resistor"}:
+            row.update(state="Partially qualified", ui="Physics > Magnetic Fields > Add Electrical Circuit",
+                       implementation=["studio/core/physics.py", "studio/engineering/science.py",
+                                       "studio/engineering/native.py", "web/src/Science.tsx"],
+                       scientific="experiments/p3d/test_circuit.py",
+                       interaction=None if name == "cir.isource" else "web/qualify-authoring.mjs PROJECT circuit",
+                       limitation="Planar DC series loop with one stranded coil and one voltage or current source. Massive coils and dynamic studies pending.")
         if name in {"physics.mf", "mf.al", "mf.ecd", "mf.coil", "mf.mi", "mf.init", "mf.pot", "mf.pmc"}:
             row.update(state="Partially qualified", ui="Physics > Magnetic Fields",
                        implementation=["studio/core/physics.py", "studio/engineering/science.py",
@@ -275,7 +282,7 @@ def inventory(main, extended, baseline):
                                        "web/src/Science.tsx"],
                        scientific="experiments/p3d/test_magnetic.py",
                        interaction=None if name in {"mf.ecd", "mf.pmc"} else "web/qualify-authoring.mjs PROJECT " + ("skin" if name == "mf.pot" else "mf"),
-                       limitation="Planar wire, stranded coil and uniform strip. Harmonic skin depth with potential excitation at 50 and 500 Hz. Axisymmetry and circuit coupling pending.")
+                       limitation="Planar wire, stranded coil and uniform strip. Harmonic skin depth with potential excitation at 50 and 500 Hz. DC series loop in experiments/p3d/test_circuit.py. Axisymmetry pending.")
         if name == "physics.plate" or name.startswith("plate."):
             row.update(state="Partially qualified", ui="Physics > Plate",
                        implementation=["studio/core/physics.py", "studio/engineering/science.py",

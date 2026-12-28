@@ -97,6 +97,9 @@
             "mf.coil",
             "mf.pot",
             "mf.pmc",
+            "cir.resistor",
+            "cir.vsource",
+            "cir.isource",
             "plate.lemm",
             "plate.load",
             "plate.simple",
@@ -3248,7 +3251,8 @@
             "cd",
             "acpr",
             "plate",
-            "mf"
+            "mf",
+            "cir"
           ],
           "title": "Kind",
           "type": "string"

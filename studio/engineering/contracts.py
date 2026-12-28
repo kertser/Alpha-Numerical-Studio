@@ -287,7 +287,7 @@ class DisplayValue(Base):
 
 class Interface(Record):
     op: Literal["interface"]
-    kind: Literal["ht", "ec", "mp.jh", "mp.te", "mp.nitf", "stationary", "time", "eigen", "freq", "spf", "solid", "es", "tds", "pde", "cd", "acpr", "plate", "mf"]
+    kind: Literal["ht", "ec", "mp.jh", "mp.te", "mp.nitf", "stationary", "time", "eigen", "freq", "spf", "solid", "es", "tds", "pde", "cd", "acpr", "plate", "mf", "cir"]
 
 
 class FrequencySettings(Record):
@@ -356,7 +356,7 @@ class Assignment(Record):
     op: Literal["assign"]
     kind: Literal["material", "mp.te", "mp.nitf", "ht.temperature", "ht.heatflux", "ec.pot", "ec.ground",
                   "ht.init", "ec.init", "mesh.size", "local.size",
-                  "mf.ecd", "mf.coil", "mf.pot", "mf.pmc",
+                  "mf.ecd", "mf.coil", "mf.pot", "mf.pmc", "cir.resistor", "cir.vsource", "cir.isource",
                   "plate.lemm", "plate.load", "plate.simple", "plate.clamped", "plate.disp",
                   "acpr.pressure", "acpr.soft", "acpr.nacc", "acpr.imp", "acpr.pwr", "acpr.swr", "acpr.efc",
                   "cd.es", "cd.pot", "cd.init", "cd.ncd", "cd.sym", "cd.source",

@@ -57,7 +57,7 @@ def solution(blob, source):
         require(field in admitted and
                 quantity == dict(evidence.FIELD, field=field, unit=admitted[field]), "field-mismatch")
         if field == "flux_density":
-            require(sol.meta["physics"] == ["mf"] and sol.sdim == 2, "field-mismatch")
+            require(sol.meta["physics"] in (["mf"], ["mf", "cir"]) and sol.sdim == 2, "field-mismatch")
             values = sol.evaluate("mf.normB", 0)
         elif field == "deflection":
             require(sol.meta["physics"] == ["plate"] and sol.sdim == 2, "field-mismatch")

@@ -22,10 +22,11 @@ PROPS = {"mp.nitf": (), "mp.te": ("Tref",), "spf.inlet": ("U0",), "spf.outlet": 
          "material": MATERIAL + SUPPLEMENTARY, "ht.temperature": ("T0",), "ht.heatflux": ("h", "Text"),
          "ec.pot": ("V0",), "ec.ground": (), "ht.init": ("T0",), "ec.init": ("V0",),
          "mesh.size": ("hmax", "hmin", "hcurve", "hgrad"), "local.size": ("hmax",)}
-DOMAIN = ("mf.ecd", "mf.coil", "plate.load", "cd.source", "tds.reac", "solid.damp", "spf.gravity", "spf.vf", "es.scharge", "solid.bodyload", "solid.gravity", "solid.rotframe", "ht.source")
+DOMAIN = ("cir.vsource", "cir.isource", "mf.ecd", "mf.coil", "plate.load", "cd.source", "tds.reac", "solid.damp", "spf.gravity", "spf.vf", "es.scharge", "solid.bodyload", "solid.gravity", "solid.rotframe", "ht.source")
 PDE_UNITS = {"c": "m^2/s", "a": "1/s", "f": "1/s", "da": "1", "bx": "m/s", "by": "m/s",
              "bz": "m/s", "g": "m/s", "q": "m/s", "r": "1", "u0": "1"}
-PROPS.update({"mf.ecd": ("Jz",), "mf.coil": ("N", "I", "cross_section"), "mf.pot": ("A0",), "mf.pmc": (),
+PROPS.update({"cir.vsource": ("V0",), "cir.isource": ("I0",), "cir.resistor": ("R",),
+              "mf.ecd": ("Jz",), "mf.coil": ("N", "I", "cross_section"), "mf.pot": ("A0",), "mf.pmc": (),
               "plate.lemm": ("h",), "plate.load": ("q",), "plate.simple": (), "plate.clamped": (),
               "plate.disp": ("w0",), "acpr.pressure": ("p0",), "acpr.soft": (), "acpr.nacc": ("an",), "acpr.imp": ("Z",),
               "acpr.pwr": (), "acpr.swr": ("x0", "y0", "z0"), "acpr.efc": ("px", "py", "pz"), "cd.es": ("phis", "Eeq"), "cd.pot": ("phil0",), "cd.init": ("phil0",),
@@ -158,7 +159,7 @@ def catalogue(presets=None):
                    assignable=name in presets)
 
 
-def descriptor(kind, variant=None, *, planar=False):
+def descriptor(kind, variant=None, *, planar=False, circuit=False):
     level = "boundary" if kind in BOUNDARY else "domain" if kind in ("material", "local.size", *DOMAIN) else None
     nt = node_type("mesh.size" if kind == "local.size" else kind)
     fields = []
@@ -170,6 +171,8 @@ def descriptor(kind, variant=None, *, planar=False):
     require(variant is None or variant in options, "unsupported-variant")
     selected = variant or next(iter(options), None)
     for k in options.get(selected, PROPS[kind]):
+        if circuit and kind == "mf.coil" and k == "I":
+            continue
         if kind == "material":
             label, _, unit = materials.MATPROPS[k][:3]
             default = ""
@@ -199,6 +202,8 @@ def descriptor(kind, variant=None, *, planar=False):
         interface = physics.PHYSICS[kind.split(".")[0]].name
         group = interface + (" · boundary conditions" if kind in BOUNDARY else
                              " · domain sources" if kind in DOMAIN else " · initial values")
+    if kind.startswith("cir."):
+        group = "Electrical Circuit · series loop"
     if kind == "acpr.efc":
         group = "Pressure Acoustics · exterior evaluation"
     if kind == "pde.cfeq":
@@ -453,7 +458,7 @@ def coupling_for(interfaces):
 
 
 def compatible(interfaces):
-    return set(interfaces) in ({"spf", "tds"}, {"cd", "tds"}) or bool(coupling_for(interfaces))
+    return set(interfaces) in ({"mf", "cir"}, {"spf", "tds"}, {"cd", "tds"}) or bool(coupling_for(interfaces))
 
 
 def material_keys(model):
@@ -473,11 +478,11 @@ def material_keys(model):
 def add_interface(model, kind):
     active = [n.kind[8:] for n in builder.physics_nodes(model)]
     if model.component.get("sdim") == "2D":
-        require(kind in PLANAR or (kind == "freq" and active in (["acpr"], ["mf"]))
-                or (kind == "stationary" and active in (["solid"], ["plate"], ["mf"]))
+        require((kind == "cir" and active == ["mf"]) or kind in PLANAR or (kind == "freq" and active in (["acpr"], ["mf"]))
+                or (kind == "stationary" and active in (["solid"], ["plate"], ["mf"], ["mf", "cir"]))
                 or (kind == "eigen" and active == ["plate"]), "unsupported-planar-interface")
     else:
-        require(kind not in PLANAR_ONLY, "planar-component-required")
+        require(kind not in (*PLANAR_ONLY, "cir"), "planar-component-required")
     if kind in ("stationary", "time", "eigen", "freq"):
         require(not model.studies(), "duplicate-study")
         require("acpr" not in active or kind == "freq", "frequency-study-required")
@@ -497,6 +502,8 @@ def add_interface(model, kind):
         require(not model.studies() or model.studies()[0].child("study.stationary"), "stationary-required")
         require("solid" not in active or not model.component.child("physics.solid").get("nlgeom"),
                 "small-strain-required")
+    if kind == "cir":
+        require(not model.component.child("physics.mf").child("mf.coil"), "remove-current-driven-coil-first")
     if kind == "plate":
         mesh = model.component.child("mesh")
         if mesh.child("mesh.size"):
@@ -549,7 +556,7 @@ def assign(state, model, scope, change, node):
     kind, fields = change.kind, change.fields
     if model.component.get("sdim") == "2D":
         require(planar_feature(kind) and not change.algorithm and change.target_level != "edge", "unsupported-planar-feature")
-    spec = descriptor(kind, change.variant, planar=model.component.get("sdim") == "2D")
+    spec = descriptor(kind, change.variant, planar=model.component.get("sdim") == "2D", circuit=bool(model.component.child("physics.cir")))
     require(kind == "local.size" or change.target_level is None, "unsupported-level")
     require(kind == "mesh.size" or change.algorithm is None, "unsupported-algorithm")
     if kind == "local.size":
@@ -769,7 +776,7 @@ def apply(state, model, change, lookup):
         return definitions.define(model, node, change)
     if change.op == "remove-input":
         require(not node.meta.get("default"), "protected-node")
-        require(node.kind in (*BOUNDARY, *DOMAIN, "material", *definitions.KINDS, *COUPLINGS)
+        require(node.kind in (*BOUNDARY, *DOMAIN, "cir.resistor", "material", *definitions.KINDS, *COUPLINGS)
                 or kind_of(node) == "local.size", "protected-node")
         parent = node.parent
         parent.remove(node)
@@ -784,6 +791,8 @@ def expressions(node):
     if node.kind == "material":
         return {k: node.get("values")[k] for k in node.meta["source"]["overrides"]}
     kind = kind_of(node)
+    if kind == "mf.coil" and node.ancestor("component").child("physics.cir"):
+        return {k: node.get(k) for k in PROPS[kind] if k != "I"}
     if kind == "solid.bload" and node.ancestor("component").get("sdim") == "2D":
         return {p["key"]: node.get(p["key"]) for p in descriptor(kind, variant_of(node), planar=True)["fields"]}
     return {k: node.get(k) for k in VARIANTS.get(kind, {}).get(variant_of(node), PROPS.get(kind, ()))}
@@ -826,7 +835,7 @@ def evaluate(model):
                 require(val >= 0, "range", field=k)
             elif kind == "mf.coil" and k == "N":
                 require(val != 0 and float(val).is_integer(), "invalid-turn-count")
-            elif k not in ("Jz", "I", "A0", "w0", "thx0", "thy0", "q", "px", "py", "pz", "z0", "an", "Iset", "phis", "Eeq", "phil0", "Ql", "in", "N0", "R0", "V0", "alpha", "Fx", "Fy", "Fz", "p0", "Ftx", "Fty", "Ftz", "p",
+            elif k not in ("I0", "Jz", "I", "A0", "w0", "thx0", "thy0", "q", "px", "py", "pz", "z0", "an", "Iset", "phis", "Eeq", "phil0", "Ql", "in", "N0", "R0", "V0", "alpha", "Fx", "Fy", "Fz", "p0", "Ftx", "Fty", "Ftz", "p",
                             "ux", "uy", "uz", "gx", "gy", "gz", "omega", "x0", "y0", "q0", "Q0", "Jn", "rs", "rv"):
                 require(val > 0, "nonpositive", field=k)
             values[k] = dict(si=val, unit=p["unit"], dependencies=sorted(units.free_symbols(expr)))
@@ -1023,6 +1032,24 @@ def issues(state, model):
         elif not expansion and not kinds.intersection(("solid.bload", "solid.disp", *DOMAIN)):
             problems.append("Set a structural load or prescribed displacement")
     elif route == "mf":
+        if comp.child("physics.cir"):
+            sources = [n for n in comp.walk() if n.kind in ("cir.vsource", "cir.isource") and n.meta.get("assignment")]
+            coils = [n for n in comp.walk() if n.kind == "mf.coil" and n.meta.get("assignment")]
+            if len(sources) != 1:
+                problems.append("Add exactly one voltage or current source to the series loop.")
+            if len(coils) != 1 or len(coils[0].selection.entities) != 1:
+                problems.append("Assign one stranded coil to a single conducting domain.")
+            elif sources and sources[0].selection.entities != coils[0].selection.entities:
+                problems.append("Assign the circuit source to the coil domain.")
+            if len(coils) == 1 and len(coils[0].selection.entities) == 1:
+                material = assigned.get(coils[0].selection.entities[0])
+                if material and material.get("values").get("sigma"):
+                    override = evaluate(model)[material.tag].get("sigma")
+                    sigma = override["si"] if override else units.evaluate(str(material.get("values")["sigma"]), {})
+                    if sigma <= 0:
+                        problems.append("Set positive conductivity on the stranded coil domain.")
+            if "mf.ecd" in kinds or "mf.pot" in kinds:
+                problems.append("Remove external excitation for a circuit-driven coil.")
         if harmonic and kinds.intersection(("mf.ecd", "mf.coil")):
             problems.append("Use prescribed magnetic potential for harmonic excitation. Current sources require a stationary study.")
         if not kinds.intersection(("mf.ecd", "mf.coil", "mf.pot")):
@@ -1207,7 +1234,7 @@ DEFAULTS = {
     "solid.init": "Zero initial displacement in all three directions. The stationary study solves equilibrium without a displacement history.",
 }
 
-INTERFACES = ("ht", *formulations.ROUTES)
+INTERFACES = ("ht", *formulations.ROUTES, "cir")
 ROADMAP = (
     ("Particle Tracking", "Particle trajectories", "Legacy / migration required", "Lagrangian trajectories through flow fields."),
     ("Fluid Flow", "Turbulence", "Planned", "RANS closures, wall treatment and near-wall resolution."),
@@ -1234,22 +1261,22 @@ def feature_index(interface, planar=False):
                        options=list(dict.fromkeys(v["label"] for v in spec.get("variants", []))))
 
 
-def physics_catalogue(available=INTERFACES, *, active=(), planar=False):
+def physics_catalogue(available=tuple(k for k in INTERFACES if k != "cir"), *, active=(), planar=False):
     categories = {"AC/DC": "Electrical and Electromagnetic Fields", "Optics": "Optics and Radiation",
                   "Mathematics": "Mathematical Models and PDEs"}
     for kind, entry in physics.PHYSICS.items():
         # The established Joule route has its own qualification and domain scope.
         route = None if kind == "ec" and "ht" in active else formulations.ROUTES.get(kind)
         yield dict(kind=kind, category=categories.get(entry.category, entry.category), title=entry.name,
-                   dimensions=["2D"] if kind in PLANAR_ONLY else ["2D", "3D"] if kind in PLANAR else ["3D"] if kind in INTERFACES else entry.dims,
-                   studies=["stationary", "freq"] if kind == "mf" else ["stationary","eigen"] if kind == "plate" else ["stationary"] if planar and kind == "solid" else ["freq"] if kind == "acpr" else ["stationary"] if kind in available and len(set(active) | {kind}) > 1 else
+                   dimensions=["2D"] if kind in (*PLANAR_ONLY, "cir") else ["2D", "3D"] if kind in PLANAR else ["3D"] if kind in INTERFACES else entry.dims,
+                   studies=["stationary"] if kind == "mf" and "cir" in active else ["stationary", "freq"] if kind == "mf" else ["stationary","eigen"] if kind == "plate" else ["stationary"] if planar and kind == "solid" else ["freq"] if kind == "acpr" else ["stationary"] if kind in available and len(set(active) | {kind}) > 1 else
                    ["stationary", "time"] if kind in ("ht", "tds", "pde", "spf") else ["stationary", "eigen", "freq", "time"] if kind == "solid" else ["stationary"] if kind in INTERFACES else entry.studies,
                    backend="Elmer" if kind in INTERFACES else None,
                    features=list(feature_index(kind, planar)) if kind in INTERFACES else [],
                    formulation=route.formulation if route else None,
-                   description=("Stationary plane strain or plane stress. In-plane traction or pressure." if planar and kind == "solid"
+                   description=("Stationary series loop with one stranded coil. Add Magnetic Fields first, then Electrical Circuit before assigning the coil." if kind == "cir" else "Stationary plane strain or plane stress. In-plane traction or pressure." if planar and kind == "solid"
                                 else route.restriction if route else entry.description), admitted=kind in available,
-                   status="Experimental" if route and kind in available else "Available" if kind in available else "Incompatible" if kind in INTERFACES else "Legacy / migration required")
+                   status="Experimental" if (route or kind == "cir") and kind in available else "Available" if kind in available else "Incompatible" if kind in INTERFACES else "Legacy / migration required")
     for key in COUPLINGS:
         needs = physics.COUPLINGS[key]["requires"]
         admitted = key == coupling_for(active)
@@ -1280,7 +1307,7 @@ def inspect(state, model, db):
     interfaces = [n.kind[8:] for n in builder.physics_nodes(model)] if comp else []
     route = formulations.route(model) if comp else None
     planar = comp and comp.get("sdim") == "2D"
-    available = PLANAR if planar else tuple(k for k in INTERFACES if not comp or k not in PLANAR_ONLY)
+    available = PLANAR if planar else tuple(k for k in INTERFACES if k != "cir" and (not comp or k not in PLANAR_ONLY))
     timed = model.studies()[0].child("study.time") if model.studies() else None
     modal = model.studies()[0].child("study.eigen") if model.studies() else None
     harmonic = model.studies()[0].child("study.freq") if model.studies() else None
@@ -1302,6 +1329,8 @@ def inspect(state, model, db):
                               "finite-deformation" if finite else "small-strain")
     if interfaces:
         available = tuple(interfaces)
+        if interfaces == ["mf"] and not harmonic and not comp.child("physics.mf").child("mf.coil"):
+            available += ("cir",)
         if not (planar or finite or harmonic or timed or modal):
             available += tuple(k for k in INTERFACES if k not in interfaces and compatible(interfaces + [k]))
     presets = FLUIDS if "spf" in interfaces or "acpr" in interfaces else MAGNETIC if "mf" in interfaces else LIBRARY
@@ -1359,7 +1388,7 @@ def inspect(state, model, db):
     except Error:
         view["solver"] = None
     coupling = coupling_for(interfaces) if comp.child("multiphysics") else None
-    specs = [descriptor(k, planar=planar) for k in PROPS
+    specs = [descriptor(k, planar=planar, circuit="cir" in interfaces) for k in PROPS
              if (k == coupling or k.split(".")[0] in (*interfaces, "mesh", "local", "material"))
              and (k != "tds.esc" or "cd" in interfaces)]
     if planar:
@@ -1377,7 +1406,7 @@ def inspect(state, model, db):
     exterior = [e["number"] for e in scope["entities"]["boundary"] if len(e["up"]) == 1]
     rows = []
     for n in model.root.walk():
-        if n.kind not in (*definitions.KINDS, *PROPS, *COUPLINGS, "physics.ht", "physics.ec", "physics.spf", "physics.solid", "physics.es", "physics.tds", "physics.pde", "physics.cd", "physics.acpr", "physics.plate", "physics.mf",
+        if n.kind not in (*definitions.KINDS, *PROPS, *COUPLINGS, "physics.ht", "physics.ec", "physics.spf", "physics.solid", "physics.es", "physics.tds", "physics.pde", "physics.cd", "physics.acpr", "physics.plate", "physics.mf", "physics.cir",
                           *DEFAULTS, "study.stationary", "study.time", "study.eigen", "study.freq"):
             continue
         assignment = n.meta.get("assignment")
@@ -1394,11 +1423,13 @@ def inspect(state, model, db):
                          source=n.meta.get("source"),
                          snapshot=material_snapshot(n) if n.kind == "material" else None,
                          variant=variant_of(n), fields=expressions(n), values=n.get("values") if n.kind == "material" else None,
-                         evaluated=facts.get(n.tag), removable=not n.meta.get("default") and n.kind in (*BOUNDARY, *DOMAIN, "material", *definitions.KINDS,
+                         evaluated=facts.get(n.tag), removable=not n.meta.get("default") and n.kind in (*BOUNDARY, *DOMAIN, "cir.resistor", "material", *definitions.KINDS,
                                                                         *COUPLINGS) or kind_of(n) == "local.size"))
     configs = model.studies()[0].child("study.solvers") if model.studies() else None
     view["settings"] = []
     for ph in ([] if modal or harmonic else builder.physics_nodes(model)):
+        if ph.kind == "physics.cir":
+            continue
         cfg = next((c for c in configs.children if c.get("physics") == ph.tag), None) if configs else None
         settings = cfg.props if cfg else {}
         view["settings"].append(dict(node=ids[cfg.tag] if cfg else None, interface=ph.kind[8:], title=ph.label,

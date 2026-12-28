@@ -141,6 +141,33 @@ def validate_radiation(model, mesh, inputs):
                 require(np.linalg.norm(location-center) > radius*(1+1e-6), "exterior-point-required")
 
 
+def circuit_results(model, sol):
+    """Read the converged series loop from the same SaveScalars rows as field energy."""
+    from studio.core.physics import _cir_source_name
+    circuit = model.component.child("physics.cir")
+    coil = model.component.child("physics.mf").child("mf.coil")
+    source = circuit.child("cir.vsource") or circuit.child("cir.isource")
+    data = sol.scalars()
+
+    def scalar(key):
+        column = data.get("res: "+key.lower())
+        require(column is not None and len(column) and np.isfinite(column[-1]), "missing-circuit-result")
+        return float(column[-1])
+
+    entries = []
+    for node in [source, coil, *(n for n in circuit.children if n.kind == "cir.resistor")]:
+        stem = "component(1)" if node is coil else _cir_source_name(node)
+        row = dict(tag=node.tag, label=node.label, current_A=scalar("i_"+stem), voltage_V=scalar("v_"+stem))
+        if node is coil:
+            row["loss_W"] = scalar("p_dc_"+stem)
+        entries.append(row)
+    require(all(np.isclose(row["current_A"], entries[0]["current_A"], rtol=1e-4, atol=1e-12)
+                for row in entries[1:]), "circuit-current-imbalance")
+    require(np.isclose(sum(row["voltage_V"] for row in entries[1:]), entries[0]["voltage_V"],
+                       rtol=1e-4, atol=1e-12), "circuit-voltage-imbalance")
+    return entries
+
+
 def measure(folder, model, mesh, intent, work, cancel=lambda: False):
     from studio.core import builder
     route = formulations.route(model)
@@ -263,6 +290,8 @@ def measure(folder, model, mesh, intent, work, cancel=lambda: False):
         energy = sol.scalar("mf.W_mag", 0)
         require(energy is not None and np.isfinite(energy) and energy >= 0, "magnetic-energy-unavailable")
         extra["energy_J_per_m"] = energy
+        if "cir" in physics:
+            extra["circuit"] = circuit_results(model, sol)
     if route == "cd":
         from studio.core.nodes import bind_results
         from studio.core.physics import _cd_backend
