@@ -46,6 +46,37 @@ def set_table(node, table):
     node.props.update(unit={"m":"1", "mm":"0.001", "cm":"0.01", "um":"1e-6"}[table.length_unit])
 
 
+def set_coating(node, coating):
+    node.meta.pop("coating", None)
+    node.props.update(film=False, layers=[], scatter="none")
+    for law in ("brdf", "btdf"):
+        for key in ("A", "B", "g"):
+            name = f"{law}_{key}"
+            node.props[name] = node.type.prop(name).default
+    if coating is None:
+        return
+    node.meta["coating"] = coating.model_dump()
+    node.props.update(film=bool(coating.layers),
+                      layers=[dict(n=str(r.n), k=str(r.k), thickness=str(r.thickness_nm))
+                              for r in coating.layers])
+    laws = [law for law in ("brdf", "btdf") if getattr(coating, law)]
+    if laws:
+        node.props["scatter"] = "both" if len(laws) == 2 else laws[0]
+    for law in laws:
+        for key, value in getattr(coating, law).model_dump().items():
+            node.props[f"{law}_{key}"] = str(value)
+
+
+def check_coating(node, total):
+    # Constant laws have the same integrated scatter budget in every band.
+    from studio.core.optics import Surface
+    data = node.meta["coating"]
+    try:
+        Surface(specular=total, brdf=data["brdf"], btdf=data["btdf"]).coefficients([550.])
+    except ValueError as exc:
+        raise Error("invalid-optical-scatter", reason=str(exc)) from exc
+
+
 def issues(comp, study, scope):
     ph = comp.child("physics.optics")
     if len(scope["entities"]["domain"]) != 1:
@@ -57,6 +88,9 @@ def issues(comp, study, scope):
     files = [n for n in ph.children if n.kind == "optics.raysrc"]
     if len({n.meta["rays"]["exterior"] for n in files}) > 1:
         yield "Choose the same exterior medium for all ray tables."
+    if not any(n.meta["rays"]["exterior"] == "ambient" for n in files) and any(
+            n.kind == "optics.detector" and n.get("measurement") == "entered" for n in ph.children):
+        yield "Use an ambient exterior ray table to measure entering power."
     if study and files:
         from studio.core.optics import nearest_ray_bands
         settings = ray_optics.raytrace_step(study).meta["optical"]

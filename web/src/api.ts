@@ -122,6 +122,7 @@ type Extra =
 const id = () => crypto.randomUUID().replaceAll('-', '')
 export function explain(e: unknown) {
   const p = e as Problem
+  if (p?.error === 'invalid-optical-scatter') return String(p.details?.reason || 'Check the ABg scattering parameters.')
   if (p?.error === 'invalid-ray-table')
     return 'Check the ray table. ' + (p.details?.reason || 'Each row needs seven or eight numeric columns.')
   if (p?.error === 'material-overlap')

@@ -1,5 +1,56 @@
 {
   "$defs": {
+    "AngularScatter": {
+      "additionalProperties": false,
+      "properties": {
+        "A": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "number"
+            }
+          ],
+          "gt": 0,
+          "le": 1000000.0,
+          "title": "A"
+        },
+        "B": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "number"
+            }
+          ],
+          "ge": 0,
+          "le": 1000000.0,
+          "title": "B"
+        },
+        "g": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "number"
+            }
+          ],
+          "ge": 0,
+          "le": 10,
+          "title": "G"
+        }
+      },
+      "required": [
+        "A",
+        "B",
+        "g"
+      ],
+      "title": "AngularScatter",
+      "type": "object"
+    },
     "Artifact": {
       "additionalProperties": false,
       "properties": {
@@ -57,6 +108,17 @@
           "pattern": "^[a-f0-9]{64}$",
           "title": "Build",
           "type": "string"
+        },
+        "coating": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/OpticalCoating"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
         },
         "custom": {
           "anyOf": [
@@ -281,6 +343,7 @@
                 "absolute",
                 "incident",
                 "escaped",
+                "entered",
                 "exitance",
                 "collimated",
                 "Lambertian",
@@ -4357,6 +4420,97 @@
         "op"
       ],
       "title": "NodalStatistics",
+      "type": "object"
+    },
+    "OpticalCoating": {
+      "additionalProperties": false,
+      "properties": {
+        "brdf": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/AngularScatter"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "btdf": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/AngularScatter"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "layers": {
+          "items": {
+            "$ref": "#/$defs/OpticalLayer"
+          },
+          "maxItems": 12,
+          "title": "Layers",
+          "type": "array"
+        }
+      },
+      "required": [
+        "layers"
+      ],
+      "title": "OpticalCoating",
+      "type": "object"
+    },
+    "OpticalLayer": {
+      "additionalProperties": false,
+      "properties": {
+        "k": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "number"
+            }
+          ],
+          "ge": 0,
+          "le": 1000,
+          "title": "K"
+        },
+        "n": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "number"
+            }
+          ],
+          "gt": 0,
+          "le": 1000,
+          "title": "N"
+        },
+        "thickness_nm": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "number"
+            }
+          ],
+          "gt": 0,
+          "le": 100000000.0,
+          "title": "Thickness Nm"
+        }
+      },
+      "required": [
+        "n",
+        "k",
+        "thickness_nm"
+      ],
+      "title": "OpticalLayer",
       "type": "object"
     },
     "OpticalLine": {

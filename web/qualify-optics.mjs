@@ -4,6 +4,7 @@ import { existsSync } from 'node:fs'
 import { start, localPage } from './launch.mjs'
 
 const root = process.argv[2]
+const film = process.argv[3] === 'film'
 const fileSource = process.argv[3] === 'rays'
 const region = process.argv[3] === 'region'
 const mirror = process.argv[3] === 'mirror'
@@ -46,46 +47,55 @@ try {
     .filter({ hasText: 'r' + rev + ' ' })
     .waitFor({ timeout: 90000 })
   for (const [kind, id, fields, variant] of [
-    ['medium', '', { n: '1', scattering: '0[1/m]', g: '0' }],
-    ...(fileSource
+    ['medium', '', { n: film ? '1.5' : '1', scattering: '0[1/m]', g: '0' }],
+    ...(film
       ? [
-          ['raysrc', '', { scale: '2' }],
+          ['raysrc', '', { scale: '1' }],
+          ['finish', '1', { specular: '0', diffuse: '0', absorption: '0' }, 'coating'],
+          ['detector', '1', {}, 'entered'],
           ['detector', '6', {}],
         ]
-      : region
+      : fileSource
         ? [
-            [
-              'regsrc',
-              '',
-              {
-                power: '1[W]',
-                position_x: '50[mm]',
-                position_y: '5[mm]',
-                position_z: '5[mm]',
-                edge_u_y: '10[mm]',
-                edge_v_z: '10[mm]',
-                edge_w_x: '20[mm]',
-                direction_x: '-1',
-              },
-              'collimated',
-            ],
-            ['detector', '1', {}],
+            ['raysrc', '', { scale: '2' }],
+            ['detector', '6', {}],
           ]
-        : mirror
+        : region
           ? [
-              ['surfsrc', '1', { exitance: '2500[W/m^2]' }, 'exitance'],
-              ['finish', '6', { R: '0.75' }, 'mirror'],
-              ['detector', '6', {}, 'incident'],
+              [
+                'regsrc',
+                '',
+                {
+                  power: '1[W]',
+                  position_x: '50[mm]',
+                  position_y: '5[mm]',
+                  position_z: '5[mm]',
+                  edge_u_y: '10[mm]',
+                  edge_v_z: '10[mm]',
+                  edge_w_x: '20[mm]',
+                  direction_x: '-1',
+                },
+                'collimated',
+              ],
+              ['detector', '1', {}],
             ]
-          : [
-              ['surfsrc', '1', { power: '1000[mW]' }],
-              ['detector', '6', {}],
-            ]),
+          : mirror
+            ? [
+                ['surfsrc', '1', { exitance: '2500[W/m^2]' }, 'exitance'],
+                ['finish', '6', { R: '0.75' }, 'mirror'],
+                ['detector', '6', {}, 'incident'],
+              ]
+            : [
+                ['surfsrc', '1', { power: '1000[mW]' }],
+                ['detector', '6', {}],
+              ]),
   ]) {
     await menu('Physics', 'input-optics.' + kind)
     if (kind === 'raysrc') {
       await panel.getByLabel('Exterior medium').selectOption('ambient')
-      const csv = 'x,y,z,dx,dy,dz,power,wavelength_nm\n-5,7,7,1,0,0,0.3,450\n-5,13,13,1,0,0,0.2,650'
+      const csv = film
+        ? '-10,10,10,1,0,0,1'
+        : 'x,y,z,dx,dy,dz,power,wavelength_nm\n-5,7,7,1,0,0,0.3,450\n-5,13,13,1,0,0,0.2,650'
       await panel
         .getByLabel('Import rays')
         .setInputFiles({ name: 'measured.csv', mimeType: 'text/csv', buffer: Buffer.from(csv) })
@@ -95,6 +105,11 @@ try {
       )
     }
     if (variant) await panel.getByLabel('Feature formulation').selectOption(variant)
+    if (variant === 'coating') {
+      await button('Add film layer').click()
+      await panel.getByLabel('Refractive index n').fill(String(Math.sqrt(1.5)))
+      await panel.getByLabel('Thickness (nm)').fill(String(500 / (4 * Math.sqrt(1.5))))
+    }
     if (id) await panel.getByLabel('Native targets').fill(id)
     for (const [k, v] of Object.entries(fields))
       await panel.getByLabel('Value ' + k, { exact: true }).fill(v)
@@ -104,17 +119,21 @@ try {
   await menu('Study', 'add-raytrace')
   await saved()
   await page.locator('[data-tag=std1]').first().click()
-  await button('Add spectral line').click()
-  for (const [key, value] of Object.entries({
-    wave0: 450,
-    weight0: 0.6,
-    abs0: mirror || region ? 0 : 10,
-    wave1: 650,
-    weight1: 0.4,
-    abs1: 0,
-    y: 1,
-    z: 1,
-  }))
+  if (!film) await button('Add spectral line').click()
+  for (const [key, value] of Object.entries(
+    film
+      ? { wave0: 500, y: 1, z: 1 }
+      : {
+          wave0: 450,
+          weight0: 0.6,
+          abs0: mirror || region ? 0 : 10,
+          wave1: 650,
+          weight1: 0.4,
+          abs1: 0,
+          y: 1,
+          z: 1,
+        },
+  ))
     await panel.locator('input[name="' + key + '"]').fill(String(value))
   await button('Apply ray settings').click()
   await saved()
@@ -122,18 +141,20 @@ try {
   const report = panel.getByLabel('Optical power balance')
   await report
     .getByText(
-      region
-        ? /escaped power · 1.0000000 W/
-        : mirror
-          ? /incident crossings · 1.0000000 W/
-          : fileSource
-            ? /escaped power · 0.62072766 W/
-            : /escaped power · 0.62072767 W/,
+      film
+        ? /power entering from the ambient · 1.0000000 W/
+        : region
+          ? /escaped power · 1.0000000 W/
+          : mirror
+            ? /incident crossings · 1.0000000 W/
+            : fileSource
+              ? /escaped power · 0.62072766 W/
+              : /escaped power · 0.62072767 W/,
     )
     .waitFor({ timeout: 90000 })
   await report
     .getByText(
-      region
+      film || region
         ? /Absorbed in medium · 0.0000000 W/
         : mirror
           ? /Absorbed at surfaces · 0.25000000 W/

@@ -1,3 +1,4 @@
+import { Coating, coatingInput, type FinishDraft } from './Coating'
 import { OpticalStudy, OpticalReport, type TraceSettings, type TraceReport } from './OpticalStudy'
 import { displayLiteral } from './numbers'
 import { PhysicsCatalogue } from './Catalogues'
@@ -17,6 +18,7 @@ import type {
   Definition,
   Interface,
   Release,
+  OpticalCoating,
   RayTable,
 } from '../../experiments/p2/contracts'
 import { type Client, download, explain, type Row } from './api'
@@ -49,6 +51,7 @@ type Spec = {
   }[]
 }
 type Input = {
+  coating?: OpticalCoating | null
   rays?: RayTable | null
   variant?: Assignment['variant']
   node: string
@@ -333,6 +336,7 @@ export function Science({
       : spec.level === 'domain'
         ? info.domains
         : info.exterior
+  const [coating, setCoating] = useState<FinishDraft>({ layers: [] })
   const [rays, setRays] = useState<RayTable>({ text: '', length_unit: 'mm', exterior: 'void' })
   const [inputs, type] = useState<Record<string, string>>({})
   const [lib, source] = useState('')
@@ -428,6 +432,7 @@ export function Science({
           row?.selection?.level ||
           (reviewed && picked.length && level in info.targets ? (level as Target) : 'domain'),
       }
+    if (spec.kind === 'optics.finish') setCoating(row?.coating || { layers: [] })
     if (spec.kind === 'optics.raysrc')
       setRays(row?.rays || { text: '', length_unit: 'mm', exterior: 'void' })
     edit({ spec, node: context.duplicate ? undefined : row?.node })
@@ -565,6 +570,8 @@ export function Science({
           op: 'assign',
           kind: spec.kind,
           variant: spec.variant,
+          coating:
+            spec.kind === 'optics.finish' && spec.variant === 'coating' ? coatingInput(coating) : undefined,
           rays: spec.kind === 'optics.raysrc' ? rays : undefined,
           ...(spec.kind === 'local.size' ? { target_level: spec.level } : {}),
           ...((spec.kind === 'mesh.size' && algorithm !== '1') ||
@@ -1018,15 +1025,20 @@ export function Science({
                   <p>
                     {spec.variant === 'incident'
                       ? 'Measure incident power before surface reflection or absorption.'
-                      : 'Measure escaped radiant power without changing the surface.'}
+                      : spec.variant === 'entered'
+                        ? 'Measure power transmitted into the model from the ambient exterior.'
+                        : 'Measure escaped radiant power without changing the surface.'}
                   </p>
+                )}
+                {spec?.kind === 'optics.finish' && spec.variant === 'coating' && (
+                  <Coating value={coating} change={setCoating} />
                 )}
                 {spec?.kind === 'optics.finish' && (
                   <p>
                     {spec.variant === 'absolute'
                       ? 'Fractions must sum to one. Transmission requires matched refractive indices.'
                       : spec.variant === 'coating'
-                        ? 'The remaining fraction follows the Fresnel interface.'
+                        ? 'After explicit fractions and scattering, the remaining power follows the layered or bare interface.'
                         : spec.variant === 'absorber'
                           ? 'Absorb all incident power.'
                           : 'Absorb the unreflected fraction.'}

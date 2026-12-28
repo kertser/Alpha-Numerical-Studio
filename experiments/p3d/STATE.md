@@ -162,4 +162,20 @@ python -m pytest -qs experiments/p3d/test_optical.py tests/test_ray_optics.py -k
 node web/qualify-optics.mjs "$(mktemp -d)/rays" rays
 ```
 
-Next restore thin films and ABg scatter through the shared finish editor.
+### Optical coatings
+
+[Chromium quarter-wave coating](film.png) and 20,000-packet supervised
+500 nm slab control. Bare glass entered/rear 0.9592/0.9225 W against
+0.96/0.923077 W. Coated 1/0.9607 W against 1/0.96 W. Passed original
+0.003 W limits and 0.002 W coated entrance limit. Editing the finish to
+combined ABg reflection and transmission on matched glass gave 0.69825 W
+entering against 0.7 W. Singular and excessive scatter rejected. One
+exterior stack per face, up to 12 constant-index layers. Spectral films,
+oblique and multilayer controls and browser ABg editing still open.
+
+```sh
+python -m pytest -qs experiments/p3d/test_optical.py tests/test_ray_optics.py tests/test_optical_tracepro.py -k 'coated_entry or ambient_exterior_with_ar or abg or finish'
+node web/qualify-optics.mjs "$(mktemp -d)/film" film
+```
+
+Next restore automatic spectral intervals and integrated source densities.

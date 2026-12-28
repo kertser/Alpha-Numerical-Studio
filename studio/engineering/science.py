@@ -54,7 +54,7 @@ VARIANTS = {
                       "Lambertian": ("power", *REGION_FIELDS)},
     "optics.surfsrc": {"normal": ("power",), "exitance": ("exitance",),
                        "Lambertian": ("power", "cone_deg"), "isotropic": ("power", "cone_deg")},
-    "optics.detector": {"escaped": (), "incident": ()},
+    "optics.detector": {"escaped": (), "incident": (), "entered": ()},
     "optics.finish": {"mirror": ("R",), "diffuse": ("R",), "absorber": (),
                       "coating": ("specular", "diffuse", "absorption"),
                       "absolute": ("specular", "diffuse", "absorption", "transmission")},
@@ -603,6 +603,8 @@ def material_snapshot(node):
 
 def assign(state, model, scope, change, node):
     kind, fields = change.kind, change.fields
+    require(change.coating is None or (kind == "optics.finish" and change.variant == "coating"),
+            "unsupported-coating")
     require((kind == "optics.raysrc") == (change.rays is not None), "ray-table-required")
     if model.component.get("sdim") == "2D":
         require(planar_feature(kind) and not change.algorithm and change.target_level != "edge", "unsupported-planar-feature")
@@ -688,7 +690,9 @@ def assign(state, model, scope, change, node):
             elif kind == "optics.detector":
                 node.props["measurement"] = choice
             elif kind == "optics.finish":
+                from . import optical
                 node.props["finish"] = choice
+                optical.set_coating(node, change.coating)
             elif kind == "cd.es":
                 node.props.update(kin=choice.removeprefix("current_"),
                                   control="current" if choice.startswith("current_") else "potential")
@@ -930,6 +934,9 @@ def evaluate(model):
             total = sum(v["si"] for v in values.values())
             require(total <= 1+1e-12 and (variant_of(n) != "absolute" or abs(total-1) <= 1e-12),
                     "invalid-surface-partition")
+            if n.meta.get("coating"):
+                from . import optical
+                optical.check_coating(n, total)
         facts[n.tag] = values
     return facts
 
@@ -1539,7 +1546,7 @@ def inspect(state, model, db):
                          assignment=assignment, review=n.meta.get("review"),
                          repairable=bool(n.meta.get("review", {}).get("named") in state["selections"]
                                          and state["selections"][n.meta["review"]["named"]]["level"] == n.selection.level),
-                         source=n.meta.get("source"), rays=n.meta.get("rays"),
+                         source=n.meta.get("source"), rays=n.meta.get("rays"), coating=n.meta.get("coating"),
                          snapshot=material_snapshot(n) if n.kind == "material" else None,
                          variant=variant_of(n), fields=expressions(n), values=n.get("values") if n.kind == "material" else None,
                          evaluated=facts.get(n.tag), removable=not n.meta.get("default") and n.kind in (*BOUNDARY, *DOMAIN, "cir.resistor", "optics.raysrc", "optics.regsrc", "material", *definitions.KINDS,

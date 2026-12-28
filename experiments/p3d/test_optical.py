@@ -265,3 +265,62 @@ def test_ray_file(tmp_path):
         assert stored.energy_balance()["emitted_W"] == pytest.approx(2*power.sum(), rel=1e-12)
     finally:
         project.discard_workdir(work)
+
+
+def test_coated_entry(tmp_path):
+    with Service.blank(tmp_path/"glass") as service:
+        a = Author(service)
+        a.interface("optics")
+        a.insert("block", w="100[mm]", d="20[mm]", h="20[mm]")
+        a.prepare()
+        a.interface("raytrace")
+        a.assign("optics.medium", n="1.5", scattering="0[1/m]", g="0")
+        a.assign("optics.detector", [6])
+        a.edit("assign", kind="optics.detector", build=a.shape["build"], numbers=[1],
+               variant="entered", fields={})
+        a.edit("assign", kind="optics.raysrc", build=a.shape["build"], fields={"scale":"1"},
+               rays=dict(length_unit="mm", exterior="ambient", text="-10,10,10,1,0,0,1"))
+        study = a.science()["study"]
+        a.edit("configure-optics", study=study, packets=20000, batches=4, seed=1,
+               threads=2, mesh_size=5, grid=[10,1,1], lines=[dict(wavelength_nm=500,weight=1,absorption_per_m=0)])
+
+        def power():
+            report = run_job(a, "trace-rays", study=study)["result"]["optical"]
+            rear, front = [d["power"] for d in report["detectors"]]
+            print("glass", rear, front, flush=True)
+            return rear, front
+
+        def finish(**settings):
+            a.edit("assign", kind="optics.finish", build=a.shape["build"], numbers=[1],
+                   variant="coating", fields=dict(specular="0", diffuse="0", absorption="0"),
+                   coating={"layers": [], **settings})
+
+        with pytest.raises(Error, match="invalid-optical-scatter"):
+            finish(brdf=dict(A=1, B=0, g=0))
+        with pytest.raises(Error, match="invalid-optical-scatter"):
+            finish(btdf=dict(A=.1, B=0, g=2))
+        rear, front = power()
+        assert rear == pytest.approx(.96/1.04, abs=.003)
+        assert front == pytest.approx(.96, abs=.003)
+        n = 1.5**.5
+        finish(layers=[dict(n=n, k=0, thickness_nm=500/(4*n))])
+        rear, front = power()
+        assert rear == pytest.approx(.96, abs=.003)
+        assert front == pytest.approx(1, abs=.002)
+
+        def current():
+            return next(r for r in a.science()["rows"] if r["kind"] == "optics.finish")
+
+        assert current()["coating"]["layers"][0]["n"] == n
+        a.assign("optics.medium", n="1", scattering="0[1/m]", g="0")
+        a.edit("assign", kind="optics.finish", build=a.shape["build"], numbers=[1],
+               node=current()["node"], variant="coating", fields=dict(specular="0", diffuse="0", absorption="0"),
+               coating=dict(layers=[], brdf=dict(A=.3/np.pi*1.5, B=.5, g=0),
+                            btdf=dict(A=.2/np.pi*1.5, B=.5, g=0)))
+        # Index matched. 30% reflected, 20% transmitted diffusely, 50% directly.
+        rear, front = power()
+        assert front == pytest.approx(.7, abs=.003)
+        assert .49 < rear < .53
+        a.edit("assign", kind="optics.finish", build=a.shape["build"], numbers=[1],
+               node=current()["node"], variant="mirror", fields=dict(R="1"))
+        assert current()["coating"] is None

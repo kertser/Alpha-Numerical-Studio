@@ -379,7 +379,26 @@ class RayTable(Record):
     exterior: Literal["void", "ambient"]
 
 
+class OpticalLayer(Record):
+    n: Annotated[int | float, Field(gt=0, le=1000)]
+    k: Annotated[int | float, Field(ge=0, le=1000)]
+    thickness_nm: Annotated[int | float, Field(gt=0, le=1e8)]
+
+
+class AngularScatter(Record):
+    A: Annotated[int | float, Field(gt=0, le=1e6)]
+    B: Annotated[int | float, Field(ge=0, le=1e6)]
+    g: Annotated[int | float, Field(ge=0, le=10)]
+
+
+class OpticalCoating(Record):
+    layers: Annotated[list[OpticalLayer], Field(max_length=12)]
+    brdf: AngularScatter | None = None
+    btdf: AngularScatter | None = None
+
+
 class Assignment(Record):
+    coating: OpticalCoating | None = None
     rays: RayTable | None = None
     op: Literal["assign"]
     kind: Literal["material", "mp.te", "mp.nitf", "ht.temperature", "ht.heatflux", "ec.pot", "ec.ground",
@@ -397,7 +416,7 @@ class Assignment(Record):
                   "solid.bodyload", "solid.gravity", "solid.rotframe", "ht.source",
                   "ht.radiation", "ht.symmetry", "ec.ncd", "es.pot", "es.ground",
                   "es.init", "es.scd", "es.scharge", "es.terminal"]
-    variant: Literal["mirror", "diffuse", "absorber", "coating", "absolute", "incident", "escaped",
+    variant: Literal["mirror", "diffuse", "absorber", "coating", "absolute", "incident", "escaped", "entered",
                      "exitance", "collimated", "Lambertian", "isotropic", "stranded", "massive", "current_primary", "current_bv", "current_linear", "current_lim", "current_tafel_a",
                      "current_tafel_c", "primary", "bv", "linear", "lim", "tafel_a", "tafel_c", "forced", "boussinesq", "supg", "galerkin", "flow_supg", "flow_galerkin", "migration", "faraday", "nernst", "mt", "normal", "field", "mass_rate", "volume_rate", "noslip", "slip",
                      "traction", "force", "total", "pressure", "convective", "general",

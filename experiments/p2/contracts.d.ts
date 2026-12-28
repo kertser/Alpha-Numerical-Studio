@@ -247,6 +247,16 @@ export type Kind1 =
 export type Op28 = "interface";
 export type Algorithm = ("1" | "4" | "10") | null;
 export type Build3 = string;
+export type A = number;
+export type B = number;
+export type G = number;
+export type K = number;
+export type N = number;
+export type ThicknessNm = number;
+/**
+ * @maxItems 12
+ */
+export type Layers = OpticalLayer[];
 export type Acknowledged = boolean;
 export type Citation = string;
 export type Conditions = string;
@@ -357,6 +367,7 @@ export type Variant =
       | "absolute"
       | "incident"
       | "escaped"
+      | "entered"
       | "exitance"
       | "collimated"
       | "Lambertian"
@@ -1116,6 +1127,7 @@ export interface Interface {
 export interface Assignment {
   algorithm?: Algorithm;
   build: Build3;
+  coating?: OpticalCoating | null;
   custom?: MaterialOrigin | null;
   fields?: Fields2;
   kind: Kind2;
@@ -1128,6 +1140,21 @@ export interface Assignment {
   repair_named?: RepairNamed;
   target_level?: TargetLevel;
   variant?: Variant;
+}
+export interface OpticalCoating {
+  brdf?: AngularScatter | null;
+  btdf?: AngularScatter | null;
+  layers: Layers;
+}
+export interface AngularScatter {
+  A: A;
+  B: B;
+  g: G;
+}
+export interface OpticalLayer {
+  k: K;
+  n: N;
+  thickness_nm: ThicknessNm;
 }
 /**
  * Descriptive user-supplied attribution. Never used to look up or trust values.
