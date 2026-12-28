@@ -1141,3 +1141,16 @@ footer {
   white-space: normal;
   row-gap: 2px;
 }
+.scaleEditor {
+  width: min(430px, 90vw);
+  padding: 18px;
+  border: 1px solid #bccbdc;
+  border-radius: 6px;
+  color: #213954;
+  font-size: 13px;
+  white-space: normal;
+}
+.scaleEditor::backdrop { background: #112f5040; }
+.scaleEditor label { display: flex; justify-content: space-between; gap: 10px; margin-block: 6px; }
+.scaleEditor input { width: 62%; }
+.scaleEditor [role='alert'] { color: #912e1a; }

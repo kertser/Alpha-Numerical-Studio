@@ -80,6 +80,14 @@ def inventory(main, extended, baseline):
             interaction="web/qualify-authoring.mjs",
             scientific="experiments/p3c/test_routes.py::test_stationary[solid]",
             limitation="Stationary single-domain 3D bar only. Separate GUI and solver controls. See experiments/p3d/STATE.md.")
+    for key, action in (("L5", "Plot quantity > Cut plane"), ("L9", "Locate extrema")):
+        ledger["rows"]["register:"+key].update(
+            state="Partially qualified", ui="Results > Native fields > "+action,
+            implementation=["studio/engineering/fields.py", "web/scene.py", "web/src/Dataset.tsx",
+                            "web/src/PlotControls.tsx"],
+            interaction="web/qualify-routes.mjs",
+            scientific="experiments/p3d/test_nodal.py",
+            limitation="Stationary 3D bar and flow. Native node extrema and single linearized plane only.")
     return ledger
 
 

@@ -49,6 +49,25 @@ def check_bar(project):
                      artifact=result["source"]["artifact"], mesh=stress["mesh"])
         data = a.call("nodal-statistics", **query)
         assert data["descriptor"] == stress
+        from web.scene import Scene, render_data
+        import struct
+        import json
+        selected = data["statistics"]["von Mises stress"]["source"]
+        view = Scene(version=1, op="scene", project=service.project, revision=run["rev"],
+                     run=run["run"], artifact=query["artifact"], evaluation=selected["evaluation"])
+        for cut in (None, dict(normal=[1., 0., 0.], position=.5)):
+            request = Scene.model_validate(dict(view.model_dump(), cut=cut))
+            raw = render_data(service, request)
+            length, = struct.unpack("<I", raw[:4])
+            manifest = json.loads(raw[4:4+length])
+            assert manifest["source"] == selected
+            if cut:
+                assert manifest["section"]["mean"] == pytest.approx(1e6, rel=1e-4)
+                assert manifest["section"]["area"] == pytest.approx(1e-4, rel=1e-6)
+        for bad in (dict(checksum="0"*64), dict(derived=False), dict(name="unknown")):
+            evaluation = dict(selected["evaluation"], **bad)
+            with pytest.raises(Error, match="field-mismatch"):
+                render_data(service, Scene.model_validate(dict(view.model_dump(), evaluation=evaluation)))
         for point in ("minimum", "maximum"):
             row = data["statistics"]["von Mises stress"][point]
             assert row["value"] == pytest.approx(1e6, rel=1e-4)

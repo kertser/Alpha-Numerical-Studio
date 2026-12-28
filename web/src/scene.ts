@@ -20,7 +20,28 @@ export const metricNames = {
 }
 type NativeQuantity = Omit<Source['quantity'], 'field' | 'unit'> &
   ({ field: 'pressure'; unit: 'Pa' } | { field: 'displacement_norm'; unit: 'm' })
-export type FieldSource = Source | (Omit<Source, 'quantity'> & { quantity: NativeQuantity })
+export type Evaluation = { field: string; checksum: string; name: string; derived: boolean }
+type NodalQuantity = Omit<Source['quantity'], 'field' | 'unit'> & {
+  field: 'nodal'
+  unit: 'm' | 'Pa' | 'm/s' | 'K' | 'V'
+}
+export type FieldSource = (
+  Source | (Omit<Source, 'quantity'> & { quantity: NativeQuantity | NodalQuantity })
+) & { evaluation?: Evaluation }
+export function fieldTitle(source?: FieldSource | null) {
+  const e = source?.evaluation
+  if (e)
+    return e.derived && e.field === 'stress'
+      ? e.name
+      : e.field === e.name
+        ? e.name
+        : e.field + ' · ' + e.name
+  return source?.quantity.field === 'pressure'
+    ? 'Pressure'
+    : source?.quantity.field === 'displacement_norm'
+      ? 'Displacement magnitude'
+      : 'Temperature'
+}
 export type Layer = {
   cut?: Cut
   metric?: Metric
@@ -71,6 +92,7 @@ export type Camera = {
 export type Style = {
   palette?: import('./colors').Palette
   centerK?: number
+  limits?: import('./colors').Limits
   mode: 'Surface' | 'Interfaces' | 'Mesh' | 'Wire' | 'Temperature'
   shells?: Record<string, import('./caps').Shell[]>
   masks?: Record<string, number[]>
@@ -100,7 +122,15 @@ export type Gesture = {
   restore?: Camera
 }
 export type Frame = {
-  scalar?: { minimum: number; maximum: number; palette?: Style['palette']; center?: number }
+  scalar?: {
+    dataMin: number
+    dataMax: number
+    padded?: boolean
+    minimum: number
+    maximum: number
+    palette?: Style['palette']
+    center?: number
+  }
   camera: Camera
   axis: number[][]
   disk: number[][]
@@ -193,7 +223,19 @@ export async function readScene(raw: ArrayBuffer, expected: Layer) {
       s.field_hash !== expected.source?.field_hash ||
       s.quantity.field !== expected.source?.quantity.field ||
       s.quantity.unit !== expected.source.quantity.unit ||
-      !['T:K', 'pressure:Pa', 'displacement_norm:m'].includes(s.quantity.field + ':' + s.quantity.unit) ||
+      (s.quantity.field === 'nodal'
+        ? !s.evaluation ||
+          !expected.source.evaluation ||
+          s.evaluation.name !== expected.source.evaluation.name ||
+          s.evaluation.field !== expected.source.evaluation.field ||
+          s.evaluation.derived !== expected.source.evaluation.derived ||
+          s.evaluation.checksum !== expected.source.evaluation.checksum ||
+          !['m', 'Pa', 'm/s', 'K', 'V'].includes(s.quantity.unit)
+        : !!s.evaluation ||
+          !!expected.source.evaluation ||
+          !['T:K', 'pressure:Pa', 'displacement_norm:m'].includes(
+            s.quantity.field + ':' + s.quantity.unit,
+          )) ||
       s.quantity.frame !== 0 ||
       s.quantity.components !== 1 ||
       s.quantity.study !== 'stationary' ||

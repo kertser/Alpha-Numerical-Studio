@@ -2,7 +2,7 @@ import { sectionFill, type Fill } from './caps'
 import { clippedCells, side, candidates, detailHits, boxHits, projectPoints, eligible } from './selection'
 import { loadAsync } from '@kitware/vtk-wasm'
 import { readScene } from './scene'
-import { transfer, rgba } from './colors'
+import { transfer, rgba, colorLimits } from './colors'
 import type { Layer, Style, Gesture, Camera, Frame } from './scene'
 
 // The upstream JS proxy resolves C++ methods at runtime. Keep it behind this worker.
@@ -200,7 +200,7 @@ function load(data: Surface) {
     const t = array(data.temp, 1, 'T')
     skin.getPointData().setScalars(t)
     const range = t.getRange(0)
-    scalar = { minimum: range[0], maximum: range[1] }
+    scalar = { dataMin: range[0], dataMax: range[1], ...colorLimits(range[0], range[1]) }
     main.mapper.setScalarRange(...range)
     main.lut.setTableRange(range)
   }
@@ -338,10 +338,22 @@ function display(next: Style, selected: number[]) {
   if (
     field &&
     scalar &&
-    (style?.mode !== next.mode || style?.palette !== next.palette || style?.centerK !== next.centerK)
+    (style?.mode !== next.mode ||
+      style?.palette !== next.palette ||
+      style?.centerK !== next.centerK ||
+      String(style?.limits) !== String(next.limits))
   ) {
+    const { dataMin, dataMax } = scalar
+    scalar = {
+      dataMin,
+      dataMax,
+      ...colorLimits(dataMin, dataMax, next.limits),
+      palette: next.palette,
+      center: next.centerK,
+    }
     const { minimum, maximum } = scalar
-    scalar = { minimum, maximum, palette: next.palette, center: next.centerK }
+    main.mapper.setScalarRange(minimum, maximum)
+    main.lut.setTableRange([minimum, maximum])
     setTable(main.lut, transfer(next.palette, next.centerK, minimum, maximum).stops)
   }
   main.actor.setVisibility(+(next.visible && !!opaqueCount))

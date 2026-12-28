@@ -79,3 +79,21 @@ test('rejects mismatched scientific identities and quantities', async () => {
     )
   }
 })
+
+test('nodal plots bind the input tensor and selected invariant even for equal field hashes', async () => {
+  const evaluation = { field: 'stress', name: 'von Mises stress', derived: true, checksum: 'stress-hash' }
+  const selected = { ...source, evaluation, quantity: { ...source.quantity, field: 'nodal', unit: 'Pa' } }
+  const expected = { ...ref, source: selected }
+  await readScene(packet(expected), expected)
+  for (const change of [
+    { field: 'velocity' },
+    { name: 'Maximum principal stress' },
+    { derived: false },
+    { checksum: 'other' },
+  ]) {
+    await assert.rejects(
+      readScene(packet({ source: { ...selected, evaluation: { ...evaluation, ...change } } }), expected),
+      /Field source mismatch/,
+    )
+  }
+})

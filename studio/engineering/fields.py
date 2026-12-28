@@ -105,8 +105,8 @@ def solution_archive(blob, source):
         yield Solution(tmp)
 
 
-def nodal_statistics(record, values, xyz):
-    """First occurrence of each extremum. Coordinates in metres, values in field units."""
+def nodal_columns(record, values, xyz):
+    """Component and invariant arrays on the original nodes in field units."""
     require(len(values) and xyz.shape == (len(values), 3) and
             np.isfinite(xyz).all() and np.isfinite(values).all(), "field-mismatch")
     names = record["components"]
@@ -127,28 +127,57 @@ def nodal_statistics(record, values, xyz):
     elif names == XYZ:
         derived["Magnitude"] = np.hypot.reduce(values, axis=1)
 
+    for name, column in {**derived, **columns}.items():
+        require(np.isfinite(column).all(), "field-mismatch")
+        yield name, column, name in derived
+
+
+def evaluated_source(source, record, name, column, derived):
+    evaluation = dict(field=record["name"], checksum=record["hash"], name=name, derived=derived)
+    return dict(source, evaluation=evaluation, field_hash=digest(column.astype("<f8").tobytes()),
+                quantity=dict(source["quantity"], field="nodal", unit=record["unit"]))
+
+
+def nodal_statistics(record, values, xyz, source=None):
+    """Report first occurrence on ties. Coordinates in metres."""
     def point(column, index):
         return dict(node=int(index), value=float(column[index]), xyz_m=xyz[index].tolist())
 
     summary = {}
-    for name, column in {**derived, **columns}.items():
-        require(np.isfinite(column).all(), "field-mismatch")
-        summary[name] = dict(derived=name in derived,
-                            minimum=point(column, column.argmin()), maximum=point(column, column.argmax()))
+    for name, column, derived in nodal_columns(record, values, xyz):
+        summary[name] = dict(derived=derived, minimum=point(column, column.argmin()),
+                             maximum=point(column, column.argmax()))
+        if source is not None:
+            summary[name]["source"] = evaluated_source(source, record, name, column, derived)
     return summary
+
+
+@contextmanager
+def verified_array(cmd, result, blob):
+    record = next((r for r in result.get("fields", ()) if r["name"] == cmd.field), None)
+    source = result["source"]
+    require(record and record["hash"] == cmd.checksum and record["mesh"] == cmd.mesh == source["mesh_hash"]
+            and source["run"] == cmd.run and source["project"] == cmd.project
+            and source["artifact"] == cmd.artifact and source["revision"] == cmd.revision, "field-mismatch")
+    with solution_archive(blob, source) as sol:
+        actual, array = field_record(sol, cmd.field, record["component"], with_array=True)
+        require(actual == record, "field-mismatch")
+        yield sol, record, array, source
+
+
+def projection(cmd, result, blob, selection):
+    with verified_array(cmd, result, blob) as (sol, record, values, source):
+        for name, column, derived in nodal_columns(record, values, sol.topo.nodes):
+            if name == selection.name and derived == selection.derived:
+                return sol.topo, column, evaluated_source(source, record, name, column, derived)
+    require(False, "field-mismatch")
 
 
 def samples(cmd, result, blob):
     """Return exact node rows from native arrays. Never interpolate across cells."""
-    record = next((r for r in result.get("fields", ()) if r["name"] == cmd.field), None)
-    source = result["source"]
-    require(record and record["hash"] == cmd.checksum and record["mesh"] == cmd.mesh == source["mesh_hash"]
-            and source["run"] == cmd.run and source["project"] == cmd.project, "field-mismatch")
-    with solution_archive(blob, source) as sol:
-        actual, array = field_record(sol, cmd.field, record["component"], with_array=True)
-        require(actual == record, "field-mismatch")
+    with verified_array(cmd, result, blob) as (sol, record, array, source):
         if cmd.op == "nodal-statistics":
-            statistics = nodal_statistics(record, array, sol.topo.nodes * sol.scale)
+            statistics = nodal_statistics(record, array, sol.topo.nodes * sol.scale, source)
             return dict(version=1, source=cmd.model_dump(), descriptor=record, total=len(array),
                         quantities=list(statistics), statistics=statistics)
         end = cmd.start + cmd.count

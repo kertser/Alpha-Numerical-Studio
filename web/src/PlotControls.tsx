@@ -1,3 +1,4 @@
+import { fieldTitle } from './scene'
 import { useState, useRef } from 'react'
 import { type Cut, type Layer, type Manifest, type Metric, metricNames, readScene } from './scene'
 import { type Client, download } from './api'
@@ -25,8 +26,8 @@ export function PlotControls({
   const [message, notify] = useState('')
   const displayUnits = useDisplay()
   const field = layer.source?.quantity
-  const thermal = !field || field.field === 'T'
-  const title = thermal ? 'Temperature' : field.field === 'pressure' ? 'Pressure' : 'Displacement magnitude'
+  const thermal = !field || field.field === 'T' || field.unit === 'K'
+  const title = fieldTitle(layer.source)
   const unit = thermal ? displayUnits.unit : field.unit
   const temperature = thermal ? displayUnits.temperature : (x: number) => String(Number(x.toPrecision(6)))
   const picker = useRef<HTMLInputElement>(null)
@@ -56,7 +57,9 @@ export function PlotControls({
   async function csv() {
     try {
       const data = await readScene(await client.scene(layer), layer)
-      const rows = ['triangle,domain,corner,x_m,y_m,z_m,' + (thermal ? 'T_K' : field.field + '_' + unit)]
+      const rows = [
+        'triangle,domain,corner,x_m,y_m,z_m,' + (thermal ? 'T_K' : title.replaceAll(' ', '_') + '_' + unit),
+      ]
       data.tri.forEach((j, i) =>
         rows.push(
           [
@@ -70,7 +73,12 @@ export function PlotControls({
       )
       download(
         new Blob([rows.join('\n')], { type: 'text/csv' }),
-        (thermal ? 'temperature' : field.field) + '-cut-r' + layer.revision + '-' + layer.run + '.csv',
+        (thermal ? 'temperature' : title.replaceAll(' ', '_')) +
+          '-cut-r' +
+          layer.revision +
+          '-' +
+          layer.run +
+          '.csv',
       )
     } catch {
       notify('Unable to verify this cut for export.')
@@ -84,6 +92,12 @@ export function PlotControls({
           <div className="row wrap">
             <Scissors size={15} />
             <b>{title}</b>
+            {layer.source.evaluation && (
+              <small>
+                {layer.source.evaluation.derived ? 'Derived at nodes' : 'Nodal field'} ·{' '}
+                {layer.cut ? 'interpolated section' : 'interpolated surface'}
+              </small>
+            )}
             <button
               aria-pressed={!layer.cut}
               onClick={() => {

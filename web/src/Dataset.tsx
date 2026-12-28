@@ -1,3 +1,4 @@
+import type { FieldSource } from './scene'
 import { useState } from 'react'
 import type { Change, ParticleRelease } from '../../experiments/p2/contracts'
 import { download, explain, type Client } from './api'
@@ -79,8 +80,9 @@ export type Dataset = {
 type Field = NonNullable<Dataset['fields']>[number]
 type Address = { client: Client; run: string; artifact: string; revision: number }
 type Extremum = { node: number; value: number; xyz_m: number[] }
-type Measure = { derived: boolean; minimum: Extremum; maximum: Extremum }
-function Locations({ field, client, run, artifact, revision }: Address & { field: Field }) {
+type Measure = { source: FieldSource; derived: boolean; minimum: Extremum; maximum: Extremum }
+type Plot = { plot: (source: FieldSource) => void }
+function Locations({ field, client, run, artifact, revision, plot }: Address & Plot & { field: Field }) {
   const [statistics, report] = useState<Record<string, Measure>>()
   const [selected, select] = useState('')
   const [busy, wait] = useState(false)
@@ -152,7 +154,7 @@ function Locations({ field, client, run, artifact, revision }: Address & { field
       {failure && <p role="alert">{failure}</p>}
       {statistics && metric && (
         <>
-          <label className="cadField">
+          <label style={{ display: 'grid', gap: 4 }}>
             Quantity
             <select value={selected} onChange={(e) => select(e.target.value)}>
               {Object.keys(statistics).map((name) => (
@@ -174,6 +176,7 @@ function Locations({ field, client, run, artifact, revision }: Address & { field
               {metric[end].xyz_m.map((x) => Number(x.toPrecision(7))).join(', ')}
             </p>
           ))}
+          <button onClick={() => plot(metric.source)}>Plot quantity</button>
           <button onClick={exportTable}>Export all extrema (CSV)</button>
         </>
       )}
@@ -241,7 +244,14 @@ function Probe({ field, client, run, artifact, revision }: Address & { field: Fi
     </form>
   )
 }
-export function DatasetView({ data, run, client, artifact, revision }: Address & { data: Dataset }) {
+export function DatasetView({
+  data,
+  run,
+  client,
+  artifact,
+  revision,
+  plot,
+}: Address & Plot & { data: Dataset }) {
   const track = data.trajectory
   const [index, select] = useState(0)
   const n = Math.min(index, (track?.time_s.length || 1) - 1)
@@ -267,7 +277,7 @@ export function DatasetView({ data, run, client, artifact, revision }: Address &
             </div>
           ))}
           <Probe {...{ client, run, artifact, revision, field }} />
-          <Locations {...{ client, run, artifact, revision, field }} />
+          <Locations {...{ client, run, artifact, revision, field, plot }} />
         </details>
       ))}
       {track && (

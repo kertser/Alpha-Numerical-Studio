@@ -1,3 +1,4 @@
+import { fieldTitle } from './scene'
 import { metricNames } from './scene'
 import { Guide } from './Inspection'
 import { cadCursor } from './cursors'
@@ -24,7 +25,7 @@ import {
   RefreshCcw,
 } from 'lucide-react'
 import type { Camera, Frame, Layer, Manifest, Style, Gesture, Renderer } from './scene'
-import { maps, transfer, type Palette } from './colors'
+import { maps, transfer, colorLimits, type Palette } from './colors'
 import { download, explain, type Client, type Evidence } from './api'
 
 type Events = {
@@ -145,6 +146,7 @@ class View implements Renderer {
       this.style.mode === style.mode &&
       this.style.palette === style.palette &&
       this.style.centerK === style.centerK &&
+      this.style.limits === style.limits &&
       this.style.edges === style.edges &&
       this.style.visible === style.visible &&
       this.selected.join() === faces.join()
@@ -243,8 +245,8 @@ export function Viewport(props: Props) {
   const displayUnits = useDisplay()
   const { client, layer, current, selected, style, setStyle, record } = props
   const field = layer.source?.quantity
-  const thermal = !field || field.field === 'T'
-  const title = thermal ? 'Temperature' : field.field === 'pressure' ? 'Pressure' : 'Displacement magnitude'
+  const thermal = !field || field.field === 'T' || field.unit === 'K'
+  const title = fieldTitle(layer.source)
   const unit = thermal ? displayUnits.unit : field.unit
   const temperature = thermal ? displayUnits.temperature : (x: number) => String(Number(x.toPrecision(6)))
   const [instance, restart] = useState(0),
@@ -368,7 +370,7 @@ export function Viewport(props: Props) {
     return () => view.current?.dispose()
   }, [instance])
   const key =
-    JSON.stringify([layer.cut, layer.metric]) +
+    JSON.stringify([layer.cut, layer.metric, layer.source?.evaluation]) +
     (layer.build || layer.run || 'cad' + layer.revision) +
     '/' +
     (props.cad?.context.map((l) => l.build).join() || '')
@@ -568,6 +570,9 @@ export function Viewport(props: Props) {
                 </option>
               ))}
             </select>
+            {layer.source && (
+              <ScaleEditor values={values} style={style} change={change} unit={thermal ? 'K' : unit} />
+            )}
             {palette.name === 'Blue–red' && (
               <label title="Reference in native units, strictly inside the field range">
                 Centre ({thermal ? 'K' : unit}){' '}
@@ -954,7 +959,7 @@ export function Viewport(props: Props) {
                   ? layer.metric
                     ? metricNames[layer.metric]
                     : layer.cut
-                      ? 'Cut plane · T'
+                      ? 'Cut plane · ' + (thermal ? 'T' : title)
                       : thermal
                         ? 'Temperature · T'
                         : title
@@ -973,6 +978,10 @@ export function Viewport(props: Props) {
                       mode ? 'result' : layer.run ? 'mesh' : 'geometry',
                     )}{' '}
                 · {scene.representation}
+                {mode && values?.padded && ' · Nearly uniform · padded scale'}
+                {mode &&
+                  style.limits &&
+                  (style.limits === 'symmetric' ? ' · Symmetric scale' : ' · Fixed scale')}
               </span>
               {props.cad?.empty && <strong>All surfaces hidden · use Show all</strong>}
               {hint && <strong className="cadHint">{hint}</strong>}
@@ -1095,6 +1104,90 @@ export function Viewport(props: Props) {
           · {count}
         </button>
       </div>
+    </>
+  )
+}
+
+function ScaleEditor({
+  values,
+  style,
+  change,
+  unit,
+}: {
+  values: NonNullable<Frame['scalar']>
+  style: Style
+  change: (style: Partial<Style>) => void
+  unit: string
+}) {
+  const ref = useRef<HTMLDialogElement>(null)
+  const [error, fail] = useState('')
+  const [low, lo] = useState('')
+  const [high, hi] = useState('')
+  function apply(limits?: Style['limits']) {
+    const range = colorLimits(values.dataMin, values.dataMax, limits)
+    const centerK = style.palette === 'Blue–red' ? (range.minimum + range.maximum) / 2 : undefined
+    change({ limits, centerK })
+    ref.current?.close()
+  }
+  return (
+    <>
+      <button
+        onClick={() => {
+          lo(String(values.minimum))
+          hi(String(values.maximum))
+          fail('')
+          ref.current?.showModal()
+        }}
+      >
+        Color limits
+      </button>
+      <dialog
+        ref={ref}
+        aria-label="Color limits"
+        className="scaleEditor"
+        onKeyDown={(e) => e.stopPropagation()}
+      >
+        <form
+          onSubmit={(e) => {
+            e.preventDefault()
+            if (!low.trim() || !high.trim() || !(+low < +high) || !Number.isFinite(+high - +low)) {
+              fail('Enter finite limits with the upper value above the lower value.')
+              return
+            }
+            apply([+low, +high])
+          }}
+        >
+          <b>Color limits ({unit})</b>
+          <p>
+            Data range · {values.dataMin} to {values.dataMax}
+          </p>
+          <label>
+            Lower limit
+            <input type="number" step="any" value={low} onChange={(e) => lo(e.target.value)} />
+          </label>
+          <label>
+            Upper limit
+            <input type="number" step="any" value={high} onChange={(e) => hi(e.target.value)} />
+          </label>
+          <p>
+            Values outside the limits use the endpoint colors. Evaluation and export use the original
+            values.
+          </p>
+          {error && <p role="alert">{error}</p>}
+          <div className="row wrap">
+            <button type="button" onClick={() => apply()}>
+              Automatic
+            </button>
+            <button type="button" onClick={() => apply('symmetric')}>
+              Symmetric
+            </button>
+            <button type="button" onClick={() => ref.current?.close()}>
+              Cancel
+            </button>
+            <button className="primary">Apply limits</button>
+          </div>
+        </form>
+      </dialog>
     </>
   )
 }

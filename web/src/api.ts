@@ -116,6 +116,7 @@ type Extra =
       worst?: number
       cut?: Layer['cut']
       metric?: Layer['metric']
+      evaluation?: import('./scene').Evaluation
     }
 const id = () => crypto.randomUUID().replaceAll('-', '')
 export function explain(e: unknown) {
@@ -166,8 +167,20 @@ export async function connect(credential: string) {
     prefs,
     save: (view?: string, layout?: string) =>
       query({ op: 'preferences', tab, view, layout, sequence: ++sequence }),
-    scene: async ({ revision, run, artifact, build, worst, cut, metric }: Layer) =>
-      (await send({ op: 'scene', revision, run, artifact, build, worst, cut, metric })).arrayBuffer(),
+    scene: async ({ revision, run, artifact, build, worst, cut, metric, source }: Layer) =>
+      (
+        await send({
+          op: 'scene',
+          revision,
+          run,
+          artifact,
+          build,
+          worst,
+          cut,
+          metric,
+          evaluation: source?.evaluation,
+        })
+      ).arrayBuffer(),
     sendCadChunk: async (
       transfer: string,
       offset: number,

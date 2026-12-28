@@ -14,7 +14,7 @@ source and test file leads, examples and P1 register IDs. Historical backend
 qualification and limits are retained under historical by branch. A node has
 no individual qualification inferred from its parent. The baseline column
 locates reusable core code. No UI or solver parity inferred from matching keys.
-Eight node keys have partial evidence. All remaining keys are pending. File leads still need function-level review, including
+Eight node keys and registers L5 and L9 have partial evidence. All remaining keys are pending. File leads still need function-level review, including
 unregistered workflows, UI actions, example factories and historical checkpoints.
 The extended tree adds 17 nodes absent in P3C, including internal electrodes,
 electrochemical heating, geometric selections and function types.
@@ -109,5 +109,14 @@ Pa. Hydrostatic, pure shear, rotated uniaxial, vector, tied extrema and
 missing-component tests are in test_nodal.py. Recheck a solved bar with
 `python -m experiments.p3d.test_nodal SOLID_PROJECT`. Run
 `node web/qualify-routes.mjs SOLID_PROJECT FLOW_PROJECT SCREEN_DIR` for both.
-Next connect these nodal quantities to the existing VTK surface and section
-renderer while preserving source identity. L9 remains partial.
+
+### L5 and L9 field plots
+
+Reopened bar and flow passed the same browser command including manual limit
+validation and switching derived quantities. See solid-section.png, spf-section.png
+and spf-extrema.png. The bar midplane measured 0.0001 m² with a mean maximum
+principal stress of 1 MPa. The section interpolates nodal quantities on linear
+subcells. Automatic limits pad nearly uniform data for display only. Manual and
+symmetric limits currently belong to the active view. Web tests passed 45/45.
+Next check saved section identity across fields and restore scale and field
+settings when reopening a saved plot. Both registers remain partial.

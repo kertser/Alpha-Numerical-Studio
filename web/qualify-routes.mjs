@@ -55,8 +55,45 @@ try {
         assert.ok(Math.abs(Number(maximum[10]) - 1e6) < 100)
         await choice.selectOption('Maximum principal stress')
       } else assert.ok(Math.abs(Number(maximum[10]) - 0.002096) < 0.002096 * 0.08)
+      await extrema.getByText('Plot quantity').click()
+      const controls = page.locator('.plotControls')
+      await controls
+        .getByText(kind === 'solid' ? 'Maximum principal stress' : 'velocity · Magnitude', { exact: true })
+        .waitFor()
+      const evaluatedLegend = page.locator('.legend')
+      await evaluatedLegend.waitFor({ timeout: 90000 })
+      assert.ok((await evaluatedLegend.innerText()).includes(kind === 'solid' ? 'Pa' : 'm/s'))
+      if (kind === 'solid') {
+        await page
+          .getByText(/Nearly uniform/)
+          .first()
+          .waitFor()
+        const limits = page.getByRole('dialog', { name: 'Color limits' })
+        await page.getByRole('button', { name: 'Color limits', exact: true }).click()
+        await limits.getByLabel('Lower limit').fill('1200000')
+        await limits.getByLabel('Upper limit').fill('1100000')
+        await limits.getByText('Apply limits').click()
+        await limits.getByRole('alert').waitFor()
+        await limits.getByLabel('Lower limit').fill('900000')
+        await limits.getByText('Apply limits').click()
+        await evaluatedLegend.getByText('1100000', { exact: true }).waitFor()
+      }
       await extrema.scrollIntoViewIfNeeded()
       await page.screenshot({ path: join(out, kind + '-extrema.png') })
+      await controls.getByText('Cut plane', { exact: true }).click()
+      const cut = controls.locator('output').filter({ hasText: 'Area mean' })
+      await cut.waitFor({ timeout: 90000 })
+      if (kind === 'solid') {
+        assert.match(await cut.innerText(), /Area mean 1000000 Pa/)
+        await evaluatedLegend.getByText('1100000', { exact: true }).waitFor()
+      }
+      await page
+        .getByText(
+          'Cut plane · ' + (kind === 'solid' ? 'Maximum principal stress' : 'velocity · Magnitude'),
+          { exact: true },
+        )
+        .waitFor()
+      await page.screenshot({ path: join(out, kind + '-section.png') })
       await panel.getByText('View ' + label, { exact: true }).click()
       const legend = page.locator('.legend')
       await legend.waitFor({ timeout: 90000 })

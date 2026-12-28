@@ -3613,7 +3613,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
     )
   const displayLayer = asset ? (
     <AssetView
-      key={asset.run + '/' + asset.worst}
+      key={JSON.stringify([asset.run, asset.worst, asset.source?.evaluation])}
       layer={asset}
       owner={go}
       base={base}

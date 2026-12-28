@@ -1423,6 +1423,15 @@ export function Science({
                         )}
                         <DatasetView
                           key={run}
+                          plot={(source) =>
+                            show({
+                              project: client.project,
+                              revision: job.revision,
+                              run,
+                              artifact: source.artifact,
+                              source,
+                            })
+                          }
                           data={result}
                           run={run}
                           client={client}
@@ -1601,6 +1610,9 @@ export function AssetView({
           epoch.current++
           setStyle({
             ...initialStyle,
+            limits: style.limits,
+            palette: style.palette,
+            centerK: style.centerK,
             mode: layer.source || options.metric ? 'Temperature' : 'Mesh',
             edges: !!(options.cut?.contours || options.cut?.outline) || (!layer.source && !options.metric),
           })
