@@ -261,10 +261,7 @@ export async function readScene(raw: ArrayBuffer, expected: Layer) {
         c > 250000 ||
         n > 250000 ||
         (!c && !l))) ||
-    ![n, c, l].every(
-      (v, i) =>
-        Number.isSafeInteger(v) && v >= (m.cad || (i === 2 && (m.metric || m.cut)) ? 0 : 1) && v <= 750000,
-    )
+    ![n, c, l].every((v, i) => Number.isSafeInteger(v) && v >= (m.cad || i === 2 ? 0 : 1) && v <= 750000)
   )
     throw Error('Scene identity mismatch')
   if (

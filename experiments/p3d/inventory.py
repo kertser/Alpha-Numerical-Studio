@@ -235,7 +235,14 @@ def inventory(main, extended, baseline):
                                        "web/src/Science.tsx"],
                        scientific="experiments/p3d/test_acoustics.py",
                        interaction=None if name in {"acpr.imp", "acpr.nacc", "acpr.pwr"} else "web/qualify-authoring.mjs PROJECT acpr",
-                       limitation="3D homogeneous duct with two frequencies. No exterior calculation, spherical radiation or directivity.")
+                       limitation="3D homogeneous duct with two frequencies. Exterior pressure tested separately. Directivity pending.")
+        if name in {"acpr.nacc", "acpr.swr", "acpr.efc"}:
+            row.update(state="Partially qualified", ui="Physics > Pressure Acoustics > boundary features",
+                       implementation=["studio/core/acoustics.py", "studio/engineering/science.py",
+                                       "studio/engineering/native.py", "web/src/Science.tsx", "web/src/Dataset.tsx"],
+                       scientific="experiments/p3d/test_sphere.py",
+                       interaction="web/qualify-acoustics.mjs",
+                       limitation="3D homogeneous pulsating sphere at 500 Hz. Closed concentric outer surface, exterior points only. Directivity pending.")
     return ledger
 
 

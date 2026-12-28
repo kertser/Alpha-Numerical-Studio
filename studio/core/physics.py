@@ -1688,6 +1688,8 @@ feature("acpr.swr", "Spherical Wave Radiation", "swr", "feature_boundary", "boun
 
 
 feature("acpr.efc", "Exterior Field Calculation", "efc", "far_field", "boundary", "post", None,
+        props=[Prop("p"+axis, f"Observation point, {axis}:", default="0", unit="m", section="Exterior Point")
+               for axis in "xyz"],
         description="Kirchhoff-Helmholtz integral over the selected closed surface: the pressure anywhere outside it "
                     "(acpr.efc1.pext, acpr.efc1.Lp_pext) for grids, radiation patterns and directivity plots.",
         equation=r"$p_{ext}(\mathbf{x}) = \oint_S \left(p\,\frac{\partial G}{\partial n} - G\,\frac{\partial p}{\partial n}\right) dS,"

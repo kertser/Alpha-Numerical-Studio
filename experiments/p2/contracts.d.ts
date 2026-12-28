@@ -262,6 +262,8 @@ export type Kind2 =
   | "acpr.nacc"
   | "acpr.imp"
   | "acpr.pwr"
+  | "acpr.swr"
+  | "acpr.efc"
   | "cd.es"
   | "cd.pot"
   | "cd.init"

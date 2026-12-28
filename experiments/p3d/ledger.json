@@ -18549,7 +18549,7 @@
     "studio/engineering/native.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "3D homogeneous duct with two frequencies. No exterior calculation, spherical radiation or directivity."
+   "limitation": "3D homogeneous duct with two frequencies. Exterior pressure tested separately. Directivity pending."
   },
   "node:acpr.init": {
    "main": {
@@ -18599,7 +18599,7 @@
     "studio/engineering/native.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "3D homogeneous duct with two frequencies. No exterior calculation, spherical radiation or directivity."
+   "limitation": "3D homogeneous duct with two frequencies. Exterior pressure tested separately. Directivity pending."
   },
   "node:acpr.soft": {
    "main": {
@@ -18628,7 +18628,7 @@
     "studio/engineering/native.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "3D homogeneous duct with two frequencies. No exterior calculation, spherical radiation or directivity."
+   "limitation": "3D homogeneous duct with two frequencies. Exterior pressure tested separately. Directivity pending."
   },
   "node:acpr.pressure": {
    "main": {
@@ -18672,7 +18672,7 @@
     "studio/engineering/native.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "3D homogeneous duct with two frequencies. No exterior calculation, spherical radiation or directivity."
+   "limitation": "3D homogeneous duct with two frequencies. Exterior pressure tested separately. Directivity pending."
   },
   "node:acpr.nacc": {
    "main": {
@@ -18730,17 +18730,17 @@
     ]
    },
    "state": "Partially qualified",
-   "ui": "Physics > Pressure Acoustics, Frequency Domain",
-   "scientific": "experiments/p3d/test_acoustics.py",
-   "interaction": null,
+   "ui": "Physics > Pressure Acoustics > boundary features",
+   "scientific": "experiments/p3d/test_sphere.py",
+   "interaction": "web/qualify-acoustics.mjs",
    "implementation": [
-    "studio/core/physics.py",
+    "studio/core/acoustics.py",
     "studio/engineering/science.py",
-    "studio/engineering/fields.py",
     "studio/engineering/native.py",
-    "web/src/Science.tsx"
+    "web/src/Science.tsx",
+    "web/src/Dataset.tsx"
    ],
-   "limitation": "3D homogeneous duct with two frequencies. No exterior calculation, spherical radiation or directivity."
+   "limitation": "3D homogeneous pulsating sphere at 500 Hz. Closed concentric outer surface, exterior points only. Directivity pending."
   },
   "node:acpr.imp": {
    "main": {
@@ -18808,7 +18808,7 @@
     "studio/engineering/native.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "3D homogeneous duct with two frequencies. No exterior calculation, spherical radiation or directivity."
+   "limitation": "3D homogeneous duct with two frequencies. Exterior pressure tested separately. Directivity pending."
   },
   "node:acpr.pwr": {
    "main": {
@@ -18837,7 +18837,7 @@
     "studio/engineering/native.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "3D homogeneous duct with two frequencies. No exterior calculation, spherical radiation or directivity."
+   "limitation": "3D homogeneous duct with two frequencies. Exterior pressure tested separately. Directivity pending."
   },
   "node:acpr.swr": {
    "main": {
@@ -18930,10 +18930,18 @@
      ]
     ]
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "Physics > Pressure Acoustics > boundary features",
+   "scientific": "experiments/p3d/test_sphere.py",
+   "interaction": "web/qualify-acoustics.mjs",
+   "implementation": [
+    "studio/core/acoustics.py",
+    "studio/engineering/science.py",
+    "studio/engineering/native.py",
+    "web/src/Science.tsx",
+    "web/src/Dataset.tsx"
+   ],
+   "limitation": "3D homogeneous pulsating sphere at 500 Hz. Closed concentric outer surface, exterior points only. Directivity pending."
   },
   "node:acpr.efc": {
    "main": {
@@ -18951,10 +18959,18 @@
     "selection": "boundary",
     "properties": []
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "Physics > Pressure Acoustics > boundary features",
+   "scientific": "experiments/p3d/test_sphere.py",
+   "interaction": "web/qualify-acoustics.mjs",
+   "implementation": [
+    "studio/core/acoustics.py",
+    "studio/engineering/science.py",
+    "studio/engineering/native.py",
+    "web/src/Science.tsx",
+    "web/src/Dataset.tsx"
+   ],
+   "limitation": "3D homogeneous pulsating sphere at 500 Hz. Closed concentric outer surface, exterior points only. Directivity pending."
   },
   "node:physics.acpr": {
    "main": {
@@ -19055,7 +19071,7 @@
     "studio/engineering/native.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "3D homogeneous duct with two frequencies. No exterior calculation, spherical radiation or directivity."
+   "limitation": "3D homogeneous duct with two frequencies. Exterior pressure tested separately. Directivity pending."
   },
   "node:tds.tp": {
    "main": {
@@ -21872,7 +21888,7 @@
     "studio/engineering/native.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "3D homogeneous duct with two frequencies. No exterior calculation, spherical radiation or directivity."
+   "limitation": "3D homogeneous duct with two frequencies. Exterior pressure tested separately. Directivity pending."
   },
   "feature:acpr.init": {
    "main": {
@@ -21922,7 +21938,7 @@
     "studio/engineering/native.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "3D homogeneous duct with two frequencies. No exterior calculation, spherical radiation or directivity."
+   "limitation": "3D homogeneous duct with two frequencies. Exterior pressure tested separately. Directivity pending."
   },
   "feature:acpr.soft": {
    "main": {
@@ -21951,7 +21967,7 @@
     "studio/engineering/native.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "3D homogeneous duct with two frequencies. No exterior calculation, spherical radiation or directivity."
+   "limitation": "3D homogeneous duct with two frequencies. Exterior pressure tested separately. Directivity pending."
   },
   "feature:acpr.pressure": {
    "main": {
@@ -21980,7 +21996,7 @@
     "studio/engineering/native.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "3D homogeneous duct with two frequencies. No exterior calculation, spherical radiation or directivity."
+   "limitation": "3D homogeneous duct with two frequencies. Exterior pressure tested separately. Directivity pending."
   },
   "feature:acpr.nacc": {
    "main": {
@@ -21999,17 +22015,17 @@
     "source": "studio/core/physics.py:1607"
    },
    "state": "Partially qualified",
-   "ui": "Physics > Pressure Acoustics, Frequency Domain",
-   "scientific": "experiments/p3d/test_acoustics.py",
-   "interaction": null,
+   "ui": "Physics > Pressure Acoustics > boundary features",
+   "scientific": "experiments/p3d/test_sphere.py",
+   "interaction": "web/qualify-acoustics.mjs",
    "implementation": [
-    "studio/core/physics.py",
+    "studio/core/acoustics.py",
     "studio/engineering/science.py",
-    "studio/engineering/fields.py",
     "studio/engineering/native.py",
-    "web/src/Science.tsx"
+    "web/src/Science.tsx",
+    "web/src/Dataset.tsx"
    ],
-   "limitation": "3D homogeneous duct with two frequencies. No exterior calculation, spherical radiation or directivity."
+   "limitation": "3D homogeneous pulsating sphere at 500 Hz. Closed concentric outer surface, exterior points only. Directivity pending."
   },
   "feature:acpr.imp": {
    "main": {
@@ -22038,7 +22054,7 @@
     "studio/engineering/native.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "3D homogeneous duct with two frequencies. No exterior calculation, spherical radiation or directivity."
+   "limitation": "3D homogeneous duct with two frequencies. Exterior pressure tested separately. Directivity pending."
   },
   "feature:acpr.pwr": {
    "main": {
@@ -22067,7 +22083,7 @@
     "studio/engineering/native.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "3D homogeneous duct with two frequencies. No exterior calculation, spherical radiation or directivity."
+   "limitation": "3D homogeneous duct with two frequencies. Exterior pressure tested separately. Directivity pending."
   },
   "feature:acpr.swr": {
    "main": {
@@ -22085,10 +22101,18 @@
     "section": "bc",
     "source": "studio/core/physics.py:1623"
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "Physics > Pressure Acoustics > boundary features",
+   "scientific": "experiments/p3d/test_sphere.py",
+   "interaction": "web/qualify-acoustics.mjs",
+   "implementation": [
+    "studio/core/acoustics.py",
+    "studio/engineering/science.py",
+    "studio/engineering/native.py",
+    "web/src/Science.tsx",
+    "web/src/Dataset.tsx"
+   ],
+   "limitation": "3D homogeneous pulsating sphere at 500 Hz. Closed concentric outer surface, exterior points only. Directivity pending."
   },
   "feature:acpr.efc": {
    "main": {
@@ -22106,10 +22130,18 @@
     "section": "post",
     "source": "studio/core/physics.py:1684"
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "Physics > Pressure Acoustics > boundary features",
+   "scientific": "experiments/p3d/test_sphere.py",
+   "interaction": "web/qualify-acoustics.mjs",
+   "implementation": [
+    "studio/core/acoustics.py",
+    "studio/engineering/science.py",
+    "studio/engineering/native.py",
+    "web/src/Science.tsx",
+    "web/src/Dataset.tsx"
+   ],
+   "limitation": "3D homogeneous pulsating sphere at 500 Hz. Closed concentric outer surface, exterior points only. Directivity pending."
   },
   "feature:tds.tp": {
    "main": {

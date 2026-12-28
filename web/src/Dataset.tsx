@@ -151,6 +151,7 @@ export function ParticleSetup({
 }
 type Range = { minimum: number; maximum: number; min_node: number; max_node: number }
 export type Dataset = {
+  exterior?: { tag: string; label: string; point_m: number[]; pressure_Pa: [number, number] }[]
   fields?: {
     hash: string
     mesh: string
@@ -380,6 +381,16 @@ export function DatasetView({
           <Probe {...{ client, run, artifact, revision, field }} />
           <Locations {...{ client, run, artifact, revision, field, plot }} />
         </details>
+      ))}
+      {data.exterior?.map(({ tag, label, point_m, pressure_Pa: [re, im] }) => (
+        <section key={tag} aria-label={label}>
+          <h4>{label}</h4>
+          <p>XYZ (m) · {point_m.join(', ')}</p>
+          <p>
+            Exterior pressure · {re.toPrecision(7)} {im < 0 ? '−' : '+'} {Math.abs(im).toPrecision(7)} i Pa
+          </p>
+          <small>Kirchhoff–Helmholtz integral · exp(+iωt)</small>
+        </section>
       ))}
       {data.trajectory && <ParticleResults data={data.trajectory} run={run} />}
       <button

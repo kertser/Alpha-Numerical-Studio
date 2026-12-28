@@ -880,6 +880,18 @@ export function Science({
                     </select>
                   </label>
                 )}
+                {spec?.kind === 'acpr.swr' && (
+                  <p>
+                    Select a closed outer sphere and enter its centre. The solver checks all selected faces
+                    against the mesh.
+                  </p>
+                )}
+                {spec?.kind === 'acpr.efc' && (
+                  <p>
+                    Select the same closed sphere as Spherical Wave Radiation. Enter one observation point
+                    outside it.
+                  </p>
+                )}
                 {spec?.kind === 'tds.tp' && (
                   <p>
                     All domains · one dissolved species. Set the diffusion coefficient and prescribed

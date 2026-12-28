@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from importlib.resources import files
+import math
 import re
 
 from studio.core import optical_library, physics, quantity_units
@@ -25,7 +26,7 @@ DOMAIN = ("cd.source", "tds.reac", "solid.damp", "spf.gravity", "spf.vf", "es.sc
 PDE_UNITS = {"c": "m^2/s", "a": "1/s", "f": "1/s", "da": "1", "bx": "m/s", "by": "m/s",
              "bz": "m/s", "g": "m/s", "q": "m/s", "r": "1", "u0": "1"}
 PROPS.update({"acpr.pressure": ("p0",), "acpr.soft": (), "acpr.nacc": ("an",), "acpr.imp": ("Z",),
-              "acpr.pwr": (), "cd.es": ("phis", "Eeq"), "cd.pot": ("phil0",), "cd.init": ("phil0",),
+              "acpr.pwr": (), "acpr.swr": ("x0", "y0", "z0"), "acpr.efc": ("px", "py", "pz"), "cd.es": ("phis", "Eeq"), "cd.pot": ("phil0",), "cd.init": ("phil0",),
               "cd.ncd": ("in",), "cd.sym": (), "cd.source": ("Ql",),
               "pde.cfeq": ("c", "a", "f", "da", "bx", "by", "bz"), "pde.init": ("u0",),
               "pde.dir": ("r",), "pde.flux": ("g", "q"),
@@ -81,7 +82,7 @@ def variant_of(node):
 
 
 INITIAL = ("cd.init", "pde.init", "tds.init", "spf.init", "ht.init", "ec.init", "es.init")
-BOUNDARY = ("acpr.pressure", "acpr.soft", "acpr.nacc", "acpr.imp", "acpr.pwr", "cd.pot", "cd.ncd", "cd.sym", "cd.es", "pde.dir", "pde.flux", "tds.conc", "tds.flux", "tds.sym", "tds.outflow", "spf.wall", "spf.open", "spf.symmetry", "es.ground", "es.pot", "es.terminal", "es.scd", "ec.ncd", "solid.roller", "solid.symmetry", "solid.spring", "solid.disp", "ht.radiation", "ht.symmetry",
+BOUNDARY = ("acpr.swr", "acpr.efc", "acpr.pressure", "acpr.soft", "acpr.nacc", "acpr.imp", "acpr.pwr", "cd.pot", "cd.ncd", "cd.sym", "cd.es", "pde.dir", "pde.flux", "tds.conc", "tds.flux", "tds.sym", "tds.outflow", "spf.wall", "spf.open", "spf.symmetry", "es.ground", "es.pot", "es.terminal", "es.scd", "ec.ncd", "solid.roller", "solid.symmetry", "solid.spring", "solid.disp", "ht.radiation", "ht.symmetry",
             "spf.inlet", "spf.outlet", "solid.fixed", "solid.bload", "ht.temperature", "ht.heatflux", "ec.pot", "ec.ground")
 # Reviewed constant solid snapshots. A material with three numeric properties can
 # also be a fluid or have zero conductivity. Do not infer eligibility from syntax.
@@ -182,6 +183,8 @@ def descriptor(kind, variant=None):
         interface = physics.PHYSICS[kind.split(".")[0]].name
         group = interface + (" · boundary conditions" if kind in BOUNDARY else
                              " · domain sources" if kind in DOMAIN else " · initial values")
+    if kind == "acpr.efc":
+        group = "Pressure Acoustics · exterior evaluation"
     if kind == "pde.cfeq":
         group = "Coefficient Form PDE · domain equations"
     if kind == "tds.tp":
@@ -739,7 +742,7 @@ def evaluate(model):
                 require(-1 < val < .5, "range", field=k)
             elif k == "eps":
                 require(0 <= val <= 1, "range", field=k)
-            elif k not in ("an", "Iset", "phis", "Eeq", "phil0", "Ql", "in", "N0", "R0", "V0", "alpha", "Fx", "Fy", "Fz", "p0", "Ftx", "Fty", "Ftz", "p",
+            elif k not in ("px", "py", "pz", "z0", "an", "Iset", "phis", "Eeq", "phil0", "Ql", "in", "N0", "R0", "V0", "alpha", "Fx", "Fy", "Fz", "p0", "Ftx", "Fty", "Ftz", "p",
                             "ux", "uy", "uz", "gx", "gy", "gz", "omega", "x0", "y0", "q0", "Q0", "Jn", "rs", "rv"):
                 require(val > 0, "nonpositive", field=k)
             values[k] = dict(si=val, unit=p["unit"], dependencies=sorted(units.free_symbols(expr)))
@@ -758,10 +761,12 @@ def bind_constants(model, facts):
     # The legacy solver dispatch distinguishes a literal zero reaction
     # coefficient from a first-order term before resolving units.
     for n in model.component.walk():
+        if n.kind == "material" and model.component.child("physics.acpr") and "c" in facts[n.tag]:
+            n.props["values"]["c"] = format(facts[n.tag]["c"]["si"], ".17g")
         if n.kind == "cd.es" and n.get("control") == "current":
             for key in ("Iset", "phis"):
                 n.props[key] = format(facts[n.tag][key]["si"], ".17g")
-        if n.kind.startswith("pde.") and n.meta.get("configured"):
+        if (n.kind.startswith("pde.") or n.kind == "acpr.swr") and n.meta.get("configured"):
             for key in expressions(n):
                 n.props[key] = format(facts[n.tag][key]["si"], ".17g")
         if n.kind == "tds.reac" and n.meta.get("assignment"):
@@ -851,6 +856,8 @@ def issues(state, model):
         if kind_of(n) == "local.size":
             continue  # Combined by the native Gmsh minimum field.
         kinds.add(n.kind)
+        if n.kind == "acpr.efc":
+            continue  # Observation surfaces do not impose a boundary condition.
         for number in sel.entities:
             key = (n.kind if n.kind == "solid.damp" else n.kind.split(".")[0], number, sel.level)
             if key in seen:
@@ -896,6 +903,24 @@ def issues(state, model):
     elif route == "acpr":
         if model.studies() and not harmonic:
             problems.append("Pressure acoustics requires a frequency-domain study.")
+        surfaces = [n for n in comp.child("physics.acpr").children if n.meta.get("assignment")]
+        waves = [n for n in surfaces if n.kind == "acpr.swr"]
+        observers = [n for n in surfaces if n.kind == "acpr.efc"]
+        if len(observers) > 32:
+            problems.append("Use at most 32 exterior observation points per study.")
+        if waves or observers:
+            facts = evaluate(model)
+            for n in observers:
+                wave = next((w for w in waves if w.selection.entities == n.selection.entities), None)
+                if not wave:
+                    problems.append(f"{n.label} needs the full Spherical Wave Radiation surface.")
+                    continue
+                centre = [facts[wave.tag][k]["si"] for k in ("x0", "y0", "z0")]
+                point = [facts[n.tag][k]["si"] for k in ("px", "py", "pz")]
+                radius = max(abs(scope["entities"]["boundary"][b-1]["bounds"][j] - centre[j%3])
+                             for b in wave.selection.entities for j in range(6))
+                if math.dist(centre, point) <= radius:
+                    problems.append(f"Move {n.label} outside the radiation sphere.")
         if not kinds.intersection(("acpr.pressure", "acpr.nacc")):
             problems.append("Set a pressure or normal acceleration on an exterior face.")
     elif route == "cd":
@@ -1169,7 +1194,7 @@ def inspect(state, model, db):
         assignment = n.meta.get("assignment")
         effective = None
         if n.kind in NATURAL and n.meta.get("default"):
-            explicit = {i for bc in n.parent.children if bc.kind in BOUNDARY and bc.meta.get("assignment")
+            explicit = {i for bc in n.parent.children if bc.kind in BOUNDARY and bc.kind != "acpr.efc" and bc.meta.get("assignment")
                         for i in bc.selection.entities}
             effective = [i for i in exterior if i not in explicit]
         rows.append(dict(node=ids[n.tag], effective=effective, kind=kind_of(n), label=n.label, default=bool(n.meta.get("default")),

@@ -184,6 +184,7 @@ def perform(root, run, fds):
             if prepared:
                 from .science import bind_constants
                 bind_constants(model, intent["inputs"])
+                native.validate_radiation(model, mesh, intent["inputs"])
             runner = StudyRunner(model, model.studies()[0], str(folder), inst, mesh_cache=mesh,
                                  on_event=observe, lease_fds=fds)
             with transaction(root, False) as db:

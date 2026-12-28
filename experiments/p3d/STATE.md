@@ -9,7 +9,7 @@ buckling, harmonic response, species and flow. All are bounded workflows.
 
 [Ledger](ledger.json) contains source pins, limitations and remaining IDs.
 List them with `python -c 'import json; print(*[(k,v["state"]) for k,v in json.load(open("experiments/p3d/ledger.json"))["rows"].items()])'`.
-106 partial and 676 pending entries include discovery leads. Function-level
+110 partial and 672 pending entries include discovery leads. Function-level
 coverage remains incomplete. Physical Windows and GPU acceptance, packaging
 and full remote regression remain open.
 
@@ -177,4 +177,18 @@ maximum errors of 1.24×10⁻⁶ and 4.92×10⁻⁶ Pa. The same browser replay
 now opens [sound pressure level](spl.png) at 200 Hz. This is derived at
 nodes from RMS relative to 20 µPa using the legacy 10⁻³⁰ Pa display floor.
 
-Next verify spherical radiation and exterior acoustic evaluation.
+[Exterior pressure](exterior.png) uses the legacy Kirchhoff–Helmholtz
+operator on a closed spherical radiation boundary. The four external
+points of the 500 Hz pulsating sphere gave a maximum normalized error of
+0.647% within the original 2% threshold. Interior probes and mismatched
+surfaces block solving. Directivity and incident waves remain pending.
+The viewport now accepts closed triangulated surfaces without feature lines.
+
+```sh
+python -m pytest -q experiments/p3d/test_{sphere,acoustics}.py tests/test_tutorial_acoustics.py::test_pulsating_sphere_3d_exterior_field
+root=$(mktemp -d)/sphere
+args=$(python -m experiments.p3d.test_sphere "$root")
+node web/qualify-acoustics.mjs "$root" $args
+```
+
+Next connect computed flow to species transport and check solute balance.

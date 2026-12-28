@@ -29,7 +29,7 @@ const layer = { ...ref, source }
 function packet(meta = {}, index = 2) {
   const bytes = Buffer.concat([
     Buffer.from(new Float64Array([0, 0, 0, 1, 0, 0, 0, 1, 0, 300, 301, 302]).buffer),
-    Buffer.from(new Int32Array([0, 1, index, 43, 0, 1]).buffer),
+    Buffer.from(new Int32Array([0, 1, index, 43, ...(meta.lines === 0 ? [] : [0, 1])]).buffer),
   ])
   const header = Buffer.from(
     JSON.stringify({
@@ -96,4 +96,11 @@ test('nodal plots bind the input tensor and selected invariant even for equal fi
       /Field source mismatch/,
     )
   }
+})
+
+test('closed surfaces can have triangles without any feature lines', async () => {
+  const scene = await readScene(packet({ lines: 0 }), layer)
+  assert.equal(scene.lines.length, 0)
+  await assert.rejects(readScene(packet({ triangles: 0, lines: 0 }), layer), /identity/)
+  await assert.rejects(readScene(packet({ lines: -1 }), layer), /identity/)
 })

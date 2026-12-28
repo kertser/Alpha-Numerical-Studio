@@ -112,6 +112,31 @@ def heat_values(sol, values):
     return data, method
 
 
+def validate_radiation(model, mesh, inputs):
+    """Accept only a closed, concentric outer surface on the actual solver mesh."""
+    ph = model.component.child("physics.acpr")
+    if not ph:
+        return
+    xyz = mesh.nodes * mesh.scale
+    for wave in ph.children:
+        if wave.kind != "acpr.swr":
+            continue
+        center = np.array([inputs[wave.tag][key]["si"] for key in ("x0", "y0", "z0")])
+        triangles = np.vstack([mesh.bnd[b][0][1] for b in wave.selection.entities])
+        distance = np.linalg.norm(xyz-center, axis=1)
+        radii = distance[triangles[:, :3]]
+        radius = radii.mean()
+        require(radius > 0 and np.allclose(radii, radius, rtol=1e-6, atol=0)
+                and distance.max() <= radius*(1+1e-6), "outer-sphere-required")
+        edges = np.vstack([triangles[:, pair] for pair in ((0,1), (1,2), (2,0))])
+        _, counts = np.unique(np.sort(edges, axis=1), axis=0, return_counts=True)
+        require(np.all(counts == 2), "open-radiation-surface")
+        for point in ph.children:
+            if point.kind == "acpr.efc" and point.selection.entities == wave.selection.entities:
+                location = [inputs[point.tag][key]["si"] for key in ("px", "py", "pz")]
+                require(np.linalg.norm(location-center) > radius*(1+1e-6), "exterior-point-required")
+
+
 def measure(folder, model, mesh, intent, work, cancel=lambda: False):
     from studio.core import builder
     route = formulations.route(model)
@@ -178,6 +203,14 @@ def measure(folder, model, mesh, intent, work, cancel=lambda: False):
                       "displacement_phasor": "displacement_amplitude", "temperature": "T"}.get(primary, primary)
         selected = len(sol.frames)-1 if timed else 0
         extra["series"] = []
+        observers = []
+        if route == "acpr":
+            from studio.core.acoustics import efc_operators
+            operators = efc_operators(model, sol, mesh.geometry)
+            for point in model.component.child("physics.acpr").children:
+                if point.kind == "acpr.efc":
+                    require(point.tag in operators, "missing-exterior-field")
+                    observers.append((point, [intent["inputs"][point.tag][k]["si"] for k in ("px", "py", "pz")]))
         for i in range(len(sol.frames)):
             arrays = {k: fields.field_record(sol, k, intent["component"], i, with_array=True) for k in names}
             record, array = arrays[primary]
@@ -187,6 +220,12 @@ def measure(folder, model, mesh, intent, work, cancel=lambda: False):
                          statistics={k: fields.summary(v, r) for k, (r, v) in arrays.items()})
             if primary == "temperature":
                 entry["values"], entry["volume_method"] = heat_values(sol, scalar)
+            for point, coords in observers:
+                require(not cancel(), "cancelled")
+                pressure = operators[point.tag].pressure(i, [coords])[0]
+                require(np.isfinite(pressure), "invalid-exterior-pressure")
+                entry.setdefault("exterior", []).append(dict(tag=point.tag, label=point.label, point_m=coords,
+                                                               pressure_Pa=[float(pressure.real), float(pressure.imag)]))
             extra["series"].append(entry)
             if i == selected:
                 quantity = dict(evidence.FIELD, field=field_name, unit=record["unit"])
