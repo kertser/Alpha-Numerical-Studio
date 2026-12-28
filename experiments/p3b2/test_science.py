@@ -137,6 +137,8 @@ def test_named_scope_and_incomplete(author):
     with pytest.raises(Error, match="incomplete-model"):
         a.call("compute", base=a.base, key=uid(), study=uid(), mesh=uid())
     with pytest.raises(Error, match="malformed"):
+        a.edit("interface", kind="unknown-study")
+    with pytest.raises(Error, match="unsupported-combination"):
         a.edit("interface", kind="eigen")
     with a.s.tx(False) as db:
         _, state = load(db)

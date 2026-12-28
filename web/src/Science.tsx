@@ -1673,7 +1673,7 @@ export function Science({
                         {info.flow === 'stokes' ? 'Stokes · inertia neglected' : 'Laminar Navier–Stokes'}
                       </p>
                     )}
-                    {info.study && info.route === 'spf' && (
+                    {info.study && info.flow && (
                       <ParticleSetup
                         start={info.time?.seconds}
                         dirty={dirty}

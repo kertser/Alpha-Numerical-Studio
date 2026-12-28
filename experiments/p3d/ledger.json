@@ -20075,10 +20075,17 @@
      ]
     ]
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "Physics > Nonisothermal Flow",
+   "scientific": "experiments/p3d/test_convection.py",
+   "interaction": "web/qualify-authoring.mjs PROJECT convection",
+   "implementation": [
+    "studio/core/physics.py",
+    "studio/engineering/science.py",
+    "studio/engineering/native.py",
+    "web/src/Science.tsx"
+   ],
+   "limitation": "Stationary 3D plug flow, one fluid domain. No buoyancy or conjugate heat transfer."
   },
   "feature:ht.solid": {
    "main": {

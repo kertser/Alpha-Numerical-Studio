@@ -195,6 +195,13 @@ def inventory(main, extended, baseline):
         interaction="web/qualify-authoring.mjs PROJECT expansion",
         scientific="experiments/p3d/test_expansion.py",
         limitation="One 3D domain, stationary small-strain isotropic elasticity, constant expansion coefficient.")
+    ledger["rows"]["node:mp.nitf"].update(
+        state="Partially qualified", ui="Physics > Nonisothermal Flow",
+        implementation=["studio/core/physics.py", "studio/engineering/science.py",
+                        "studio/engineering/native.py", "web/src/Science.tsx"],
+        interaction="web/qualify-authoring.mjs PROJECT convection",
+        scientific="experiments/p3d/test_convection.py",
+        limitation="Stationary 3D plug flow, one fluid domain. No buoyancy or conjugate heat transfer.")
     return ledger
 
 

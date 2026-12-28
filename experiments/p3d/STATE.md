@@ -9,7 +9,7 @@ buckling, harmonic response, species and flow. All are bounded workflows.
 
 [Ledger](ledger.json) contains source pins, limitations and remaining IDs.
 List them with `python -c 'import json; print(*[(k,v["state"]) for k,v in json.load(open("experiments/p3d/ledger.json"))["rows"].items()])'`.
-59 partial and 723 pending entries include discovery leads. Function-level
+60 partial and 722 pending entries include discovery leads. Function-level
 coverage remains incomplete. Physical Windows and GPU acceptance, packaging
 and full remote regression remain open.
 
@@ -50,4 +50,24 @@ node web/qualify-authoring.mjs "$(mktemp -d)/expansion" expansion
 
 Dynamics, transient heat, harmonic and modal solver regression passed (5).
 Stationary and transient CFD with particle unit tests passed (22, one skip).
-Next implement node:mp.nitf with computed convection and a heat balance control.
+
+## Computed convection
+
+Single-domain 3D stationary Nonisothermal Flow uses computed velocity with
+fluid conductivity, density, heat capacity and viscosity. The manufactured
+plug-flow control has a 1 mm/s Stokes field, 100 kW/m³ source and inward
+1 kW/m² conductive flux on the outlet. Conductive fluxes cancel and the
+0.4 W source equals the advected enthalpy rise. API results were 300–304 K,
+volume mean 302 K. The initial trial used the opposite outlet flux sign and
+gave 302.3433 K maximum. Correcting the input restored the analytical linear
+profile extrema and mean with unchanged 10⁻⁶ K tolerance.
+
+```sh
+python -m pytest -q experiments/p3d/test_convection.py
+node web/qualify-authoring.mjs "$(mktemp -d)/convection" convection
+```
+
+Expansion, handoff, features, inventory and P3B2 science checks passed across
+runs after updating the old eigenstudy rejection assertion. Unknown studies
+are malformed. A known eigenstudy on pure heat is an unsupported combination.
+See [browser solve](convection.png). Next check Boussinesq coupling under vertical gravity.

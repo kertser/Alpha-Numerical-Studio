@@ -16,7 +16,7 @@ MATERIAL = ("k", "rho", "Cp", "sigma")
 # These additional native properties may be captured in the project snapshot.
 # They do not extend the active solver route or its required inputs.
 SUPPLEMENTARY = ("E", "nu", "alpha", "eps", "epsr", "mur", "mu")
-COUPLINGS = ("mp.jh", "mp.te")
+COUPLINGS = ("mp.jh", "mp.te", "mp.nitf")
 PROPS = {"mp.te": ("Tref",), "spf.inlet": ("U0",), "spf.outlet": ("p0",), "solid.fixed": (), "solid.bload": ("Fx", "Fy", "Fz"),
          "material": MATERIAL + SUPPLEMENTARY, "ht.temperature": ("T0",), "ht.heatflux": ("h", "Text"),
          "ec.pot": ("V0",), "ec.ground": (), "ht.init": ("T0",), "ec.init": ("V0",),
@@ -372,6 +372,8 @@ def coupling_for(interfaces):
 def material_keys(route, interfaces):
     if route:
         return formulations.ROUTES[route].material
+    if "spf" in interfaces:
+        return MATERIAL[:3] + ("mu",)
     if "solid" in interfaces:
         return MATERIAL[:3] + ("E", "nu", "alpha")
     return MATERIAL if "ec" in interfaces else MATERIAL[:3]
@@ -461,7 +463,7 @@ def assign(state, model, scope, change, node):
     fields = {p["key"]: declared(fields[p["key"]], p["unit"]) for p in spec["fields"] if p["key"] in fields}
     comp = model.component
     if kind == "material":
-        flow = formulations.route(model) == "spf"
+        flow = comp.child("physics.spf") is not None
         require(flow or "mu" not in fields, "unsupported-field", field="mu")
         presets = FLUIDS if flow else LIBRARY
         name = change.library
@@ -475,7 +477,7 @@ def assign(state, model, scope, change, node):
         node = node or model.create("material", comp.child("materials"))
         source = material_snapshot(node) if same else presets.get(name, {})
         node.meta["material_snapshot"] = dict(source)
-        node.label = name or ("Custom · "+change.custom.name if change.custom else "Custom fluid" if formulations.route(model) == "spf" else "Custom solid")
+        node.label = name or ("Custom · "+change.custom.name if change.custom else "Custom fluid" if flow else "Custom solid")
         node.props.update(values={**source, **fields}, libname=name or "")
         node.meta["source"] = dict(library=name, digest=digest(source), overrides=sorted(fields))
         if change.custom is not None:
@@ -603,7 +605,7 @@ def apply(state, model, change, lookup):
         ph.props["nlgeom"] = change.kinematics == "finite-deformation"
         return ph
     if change.op == "configure-flow":
-        require(model.components() and formulations.route(model) == "spf", "flow-interface-required")
+        require(model.components() and model.component.child("physics.spf"), "flow-interface-required")
         ph = model.component.child("physics.spf")
         require(ph.get("turbulence_model", "laminar") == "laminar", "unsupported-combination")
         ph.props["stokes"] = change.formulation == "stokes"
@@ -612,7 +614,7 @@ def apply(state, model, change, lookup):
     ref = getattr(change, "node", None)
     node = domain.resolve(model, state["ids"], ref) if ref else None
     if change.op == "configure-trace":
-        require(formulations.route(model) == "spf" and model.studies(), "flow-study-required")
+        require(model.component.child("physics.spf") and model.studies(), "flow-study-required")
         study = model.studies()[0]
         if change.release:
             require(change.release.duration/change.release.step <= 2000, "step-limit")
@@ -753,7 +755,10 @@ def issues(state, model):
     expansion = h and comp.child("physics.solid")
     if expansion and not comp.child("multiphysics"):
         problems.append("Add Thermal Expansion to couple temperature to Solid Mechanics")
-    if (route or expansion) and len(scope["entities"]["domain"]) != 1:
+    flow = comp.child("physics.spf")
+    if flow and h and not comp.child("multiphysics"):
+        problems.append("Add Nonisothermal Flow to convect heat with the computed velocity")
+    if (route or expansion or flow) and len(scope["entities"]["domain"]) != 1:
         problems.append("This formulation requires one domain")
     if not h and not route:
         problems.append("Add heat transfer in solids")
@@ -845,7 +850,7 @@ def issues(state, model):
                 problems.append("Use one capacitance terminal against ground without other excitation")
             elif evaluate(model)[terminals[0].tag]["V0"]["si"] != 1:
                 problems.append("Set the capacitance terminal to 1 V")
-    elif route == "spf":
+    elif flow:
         from studio.core.sif import flow_axis
         conditions = [n for n in comp.child("physics.spf").children if n.meta.get("assignment")]
         if any(n.kind == "spf.symmetry" or n.kind == "spf.wall" and variant_of(n) == "slip" for n in conditions):
@@ -937,6 +942,10 @@ def physics_catalogue(available=INTERFACES, *, active=()):
                backend="Elmer", studies=["stationary"], description=node_type("mp.te").description,
                admitted="solid" in available and "ht" in available,
                status="Experimental" if "solid" in available and "ht" in available else "Incompatible")
+    convection = "spf" in available and "ht" in available
+    yield dict(kind="mp.nitf", category="Multiphysics Couplings", title="Nonisothermal Flow", dimensions=["3D"],
+               backend="Elmer", studies=["stationary"], description="Heat transport with the computed velocity. No buoyancy.",
+               admitted=convection, status="Experimental" if convection else "Incompatible")
     for category, title, status, description in ROADMAP:
         yield dict(kind="", category=category, title=title, description=description, dimensions=[],
                    admitted=False, status=status)
@@ -966,7 +975,7 @@ def inspect(state, model, db):
         if route == "solid":
             view["time"].pop("bdf")
             view["time"]["sine_frequency"] = timed.meta.get("sine_frequency")
-    if route == "spf":
+    if "spf" in interfaces:
         view["flow"] = "stokes" if comp.child("physics.spf").get("stokes") else "laminar"
     finite = route == "solid" and comp.child("physics.solid").get("nlgeom")
     if route == "solid":
@@ -975,7 +984,7 @@ def inspect(state, model, db):
         available = tuple(interfaces)
         if not (finite or harmonic or timed or modal):
             available += tuple(k for k in INTERFACES if k not in interfaces and coupling_for(interfaces + [k]))
-    presets = FLUIDS if route == "spf" else LIBRARY
+    presets = FLUIDS if "spf" in interfaces else LIBRARY
     view.update(catalogue=list(catalogue(presets)), physics=list(physics_catalogue(available, active=interfaces)), formulations=formulations.registry(), route=route,
                 particle=model.studies()[0].meta.get("particle") if model.studies() else None)
     create = [dict(kind=k, title=node_type("physics."+k).title) for k in available if k not in interfaces]
@@ -995,7 +1004,9 @@ def inspect(state, model, db):
     elif len(model.components()) != 1 or comp.get("sdim") != "3D":
         create = []
     view.update(interfaces=create, rows=[], assignments=[], defaults={
-        ids[n.tag]: dict(label=n.label, description=(
+        ids[n.tag]: dict(label="Fluid heat transport" if n.kind == "ht.solid" and "spf" in interfaces else n.label, description=(
+            "Thermal conductivity, density and heat capacity come from the fluid material. Nonisothermal Flow supplies the velocity."
+            if n.kind == "ht.solid" and "spf" in interfaces else
             "Saint Venant–Kirchhoff elasticity uses Green–Lagrange strain with the assigned Young’s modulus and Poisson’s ratio."
             if finite and n.kind == "solid.lemm" else DEFAULTS[n.kind]),
                          material=n.kind in CONSTITUTIVE, boundary=n.kind in NATURAL)
@@ -1023,14 +1034,14 @@ def inspect(state, model, db):
     coupling = coupling_for(interfaces) if comp.child("multiphysics") else None
     specs = [descriptor(k) for k in PROPS
              if k == coupling or k.split(".")[0] in (*interfaces, "mesh", "local", "material")]
-    if route != "spf":
+    if "spf" not in interfaces:
         material = next(s for s in specs if s["kind"] == "material")
         material["fields"] = [p for p in material["fields"] if p["key"] != "mu"]
     facts = evaluate(model)
     exterior = [e["number"] for e in scope["entities"]["boundary"] if len(e["up"]) == 1]
     rows = []
     for n in model.root.walk():
-        if n.kind not in (*definitions.KINDS, *PROPS, "mp.jh", "physics.ht", "physics.ec", "physics.spf", "physics.solid", "physics.es", "physics.tds",
+        if n.kind not in (*definitions.KINDS, *PROPS, *COUPLINGS, "physics.ht", "physics.ec", "physics.spf", "physics.solid", "physics.es", "physics.tds",
                           *DEFAULTS, "study.stationary", "study.time", "study.eigen", "study.freq"):
             continue
         assignment = n.meta.get("assignment")

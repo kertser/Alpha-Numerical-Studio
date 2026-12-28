@@ -31,6 +31,7 @@ try {
       .getByText('r' + ++rev + ' saved', { exact: false })
       .waitFor()
   }
+  const convection = physics === 'convection'
   const expansion = physics === 'expansion'
   const pulse = physics === 'pulse'
   const decay = physics === 'decay'
@@ -44,7 +45,7 @@ try {
     'add-' +
       (expansion
         ? 'solid'
-        : pulse
+        : pulse || convection
           ? 'spf'
           : decay
             ? 'tds'
@@ -61,8 +62,8 @@ try {
   await saved()
   await button('Build all · F8').click()
   await page.locator('.caption').filter({ hasText: 'r3 ' }).waitFor({ timeout: 90000 })
-  if (expansion) {
-    for (const action of ['add-ht', 'add-mp.te']) {
+  if (expansion || convection) {
+    for (const action of ['add-ht', convection ? 'add-mp.nitf' : 'add-mp.te']) {
       await menu('Physics', action)
       await saved()
     }
@@ -76,6 +77,7 @@ try {
   const library = page.getByRole('dialog', { name: 'Material Library' })
   if (
     expansion ||
+    convection ||
     pulse ||
     species ||
     dynamic ||
@@ -87,25 +89,27 @@ try {
     if (species) await panel.getByLabel('Feature formulation').selectOption('galerkin')
     else await library.getByLabel('Close material library').click()
     const electrostatic = physics === 'es'
-    const flow = pulse || physics === 'spf'
+    const flow = convection || pulse || physics === 'spf'
     const transient = physics === 'ht'
-    const material = expansion
-      ? { E: '200[GPa]', nu: '0.25', rho: '7850', k: '50', Cp: '480', alpha: '1e-5[1/K]' }
-      : species
-        ? { D: '1e-6[m^2/s]', ux: '0', uy: '0', uz: '0' }
-        : dynamic || harmonic
-          ? { E: '200[GPa]', nu: '0', rho: '7850' }
-          : finite
-            ? { E: '1[MPa]', nu: '0', rho: '1000' }
-            : modal
-              ? { E: '200[GPa]', nu: '0.3', rho: '7850' }
-              : transient
-                ? { rho: '1000', Cp: '1000', k: '10' }
-                : flow
-                  ? { rho: '1000', mu: '0.01' }
-                  : electrostatic
-                    ? { epsr: '4' }
-                    : { sigma: '2[S/m]' }
+    const material = convection
+      ? { rho: '1000', mu: '0.01', Cp: '1000', k: '10' }
+      : expansion
+        ? { E: '200[GPa]', nu: '0.25', rho: '7850', k: '50', Cp: '480', alpha: '1e-5[1/K]' }
+        : species
+          ? { D: '1e-6[m^2/s]', ux: '0', uy: '0', uz: '0' }
+          : dynamic || harmonic
+            ? { E: '200[GPa]', nu: '0', rho: '7850' }
+            : finite
+              ? { E: '1[MPa]', nu: '0', rho: '1000' }
+              : modal
+                ? { E: '200[GPa]', nu: '0.3', rho: '7850' }
+                : transient
+                  ? { rho: '1000', Cp: '1000', k: '10' }
+                  : flow
+                    ? { rho: '1000', mu: '0.01' }
+                    : electrostatic
+                      ? { epsr: '4' }
+                      : { sigma: '2[S/m]' }
     for (const [k, v] of Object.entries(material))
       await panel.getByLabel('Value ' + k, { exact: true }).fill(v)
     await button('Apply input').click()
@@ -157,7 +161,7 @@ try {
                       ['ht.init', '', { T0: '300[K]' }],
                       ['ht.source', '1', { Q0: '2e6[W/m^3]' }],
                     ]
-                  : pulse
+                  : pulse || convection
                     ? [
                         ['spf.inlet', '1', { U0: '0.001[m/s]' }],
                         ['spf.outlet', '6', { p0: '1[Pa]' }],
@@ -172,9 +176,16 @@ try {
                           [physics + '.ground', '1', {}],
                           [electrostatic ? 'es.terminal' : 'ec.pot', '6', {}],
                         ]
+    if (convection)
+      assignments.push(
+        ['ht.temperature', '1', { T0: '300[K]' }],
+        ['ht.source', '1', { Q0: '1e5[W/m^3]' }],
+        ['ht.heatflux', '6', { q0: '1000[W/m^2]' }],
+      )
     for (const [kind, id, fields] of [...assignments, ['mesh.size', '', {}]]) {
       await menu(kind === 'mesh.size' ? 'Mesh' : 'Physics', 'input-' + kind)
       if (kind === 'solid.disp') await panel.getByLabel('Feature formulation').selectOption('xyz')
+      if (kind === 'ht.heatflux') await panel.getByLabel('Feature formulation').selectOption('general')
       if (kind === 'spf.wall') await panel.getByLabel('Feature formulation').selectOption('slip')
       if (id) await panel.getByLabel('Native targets').fill(id)
       for (const [k, v] of Object.entries(fields))
@@ -252,7 +263,7 @@ try {
             ? 'View displacement magnitude'
             : modal
               ? 'View mode shape'
-              : transient || expansion
+              : transient || expansion || convection
                 ? 'View temperature'
                 : flow
                   ? 'View pressure'
@@ -273,7 +284,7 @@ try {
             ? 'm'
             : modal
               ? 'a.u.'
-              : transient || expansion
+              : transient || expansion || convection
                 ? 'K'
                 : flow
                   ? 'Pa'
@@ -386,6 +397,7 @@ try {
     ]) {
       await menu(kind.startsWith('mesh') ? 'Mesh' : 'Physics', 'input-' + kind)
       if (kind === 'solid.disp') await panel.getByLabel('Feature formulation').selectOption('xyz')
+      if (kind === 'ht.heatflux') await panel.getByLabel('Feature formulation').selectOption('general')
       if (kind === 'spf.wall') await panel.getByLabel('Feature formulation').selectOption('slip')
       if (id) await panel.getByLabel('Native targets').fill(id)
       for (const [k, v] of Object.entries(values))

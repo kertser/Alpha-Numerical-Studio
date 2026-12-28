@@ -221,7 +221,19 @@ export type Op26 = "forget";
 export type Build2 = string;
 export type Op27 = "prepare";
 export type Kind1 =
-  "ht" | "ec" | "mp.jh" | "mp.te" | "stationary" | "time" | "eigen" | "freq" | "spf" | "solid" | "es" | "tds";
+  | "ht"
+  | "ec"
+  | "mp.jh"
+  | "mp.te"
+  | "mp.nitf"
+  | "stationary"
+  | "time"
+  | "eigen"
+  | "freq"
+  | "spf"
+  | "solid"
+  | "es"
+  | "tds";
 export type Op28 = "interface";
 export type Algorithm = ("1" | "4" | "10") | null;
 export type Build3 = string;
