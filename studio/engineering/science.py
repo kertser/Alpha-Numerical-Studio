@@ -603,6 +603,7 @@ def material_snapshot(node):
 
 def assign(state, model, scope, change, node):
     kind, fields = change.kind, change.fields
+    require(not model.component.child("physics.optics") or kind.startswith("optics."), "unsupported-optical-input")
     require(change.coating is None or (kind == "optics.finish" and change.variant == "coating"),
             "unsupported-coating")
     require((kind == "optics.raysrc") == (change.rays is not None), "ray-table-required")
@@ -617,11 +618,13 @@ def assign(state, model, scope, change, node):
         fields = dict(fields, hgrad=node.get("hgrad", "1.5") if node else "1.5")
     selected = members(state, scope, change, spec["level"])
     require(not node or kind_of(node) == kind, "unsupported-kind")
-    require(kind == "material" or change.library is None, "unsupported-library")
+    require(kind in ("material", "optics.medium") or change.library is None, "unsupported-library")
     if change.custom is not None:
         require(kind == "material" and change.library is None
                 and change.custom.name.strip() and change.custom.citation.strip(), "invalid-material-origin")
     keys = {p["key"] for p in spec["fields"]}
+    if kind == "optics.medium" and change.library is not None:
+        keys.remove("n")
     require(set(fields) <= keys and (kind == "material" or set(fields) == keys),
             "unsupported-field")
     fields = {p["key"]: declared(fields[p["key"]], p["unit"]) for p in spec["fields"] if p["key"] in fields}
@@ -676,6 +679,9 @@ def assign(state, model, scope, change, node):
         else:
             node = node or builder.add_feature(model, ph, kind)
         node.props.update(fields)
+        if kind == "optics.medium":
+            from . import optical
+            optical.set_index(node, change.library)
         if kind == "optics.raysrc":
             from . import optical
             optical.set_table(node, change.rays)
@@ -865,6 +871,8 @@ def expressions(node):
     if node.kind == "material":
         return {k: node.get("values")[k] for k in node.meta["source"]["overrides"]}
     kind = kind_of(node)
+    if kind == "optics.medium" and node.meta.get("dispersion"):
+        return {k: node.get(k) for k in ("scattering", "g")}
     if kind == "optics.regsrc":
         return dict(power=node.get("power"), **node.meta.get("vectors", {}))
     if kind == "mf.coil" and node.ancestor("component").child("physics.cir"):
@@ -1036,7 +1044,7 @@ def issues(state, model):
                 sel = n.selection
                 items = scope["entities"][sel.level]
                 require(n.meta["assignment"]["membership"] == digest([items[i-1] for i in sel.entities]), "stale-selection")
-        return problems + list(optical.issues(comp, next(iter(model.studies()), None), scope))
+        return problems + list(optical.issues(model, next(iter(model.studies()), None), scope))
     h, e = comp.child("physics.ht"), comp.child("physics.ec")
     route = formulations.route(model)
     expansion = h and comp.child("physics.solid")
@@ -1517,6 +1525,8 @@ def inspect(state, model, db):
              and (k != "tds.esc" or "cd" in interfaces)]
     if route == "optics":
         specs = [item for item in specs if item["kind"].startswith("optics.")]
+        view["indices"] = {name: dict(provenance=item["provenance"], wavelength=item["range_nm"])
+                           for name, item in optical_library.OPTICAL_LIBRARY.items()}
     if planar:
         specs = [item for item in specs if planar_feature(item["kind"])]
         next(item for item in specs if item["kind"] == "mesh.size")["title"] = "Free triangles · linear" if route == "plate" else "Free triangles · quadratic"
@@ -1547,6 +1557,7 @@ def inspect(state, model, db):
                          repairable=bool(n.meta.get("review", {}).get("named") in state["selections"]
                                          and state["selections"][n.meta["review"]["named"]]["level"] == n.selection.level),
                          source=n.meta.get("source"), rays=n.meta.get("rays"), coating=n.meta.get("coating"),
+                         dispersion=n.meta.get("dispersion"),
                          snapshot=material_snapshot(n) if n.kind == "material" else None,
                          variant=variant_of(n), fields=expressions(n), values=n.get("values") if n.kind == "material" else None,
                          evaluated=facts.get(n.tag), removable=not n.meta.get("default") and n.kind in (*BOUNDARY, *DOMAIN, "cir.resistor", "optics.raysrc", "optics.regsrc", "material", *definitions.KINDS,

@@ -193,4 +193,17 @@ python -m pytest -qs experiments/p3d/test_optical.py tests/test_optical_workbenc
 node web/qualify-optics.mjs "$(mktemp -d)/bands" bands
 ```
 
-Next connect the built-in dispersion catalogue to Optical Medium.
+### Optical index snapshots
+
+[Glass selector](glass.png) uses built-in index data and preserves the
+formula, validity and attribution. Reopened N-BK7 at 587.6 nm admitted
+0.9589 W versus 0.957835 W for n = 1.5168. Blocked 250 nm extrapolation
+and verified reverting to a user expression. Scattering and absorption
+remain user inputs. Personal dispersion import into the solver is pending.
+
+```sh
+python -m pytest -qs experiments/p3d/test_optical.py -k glass_dispersion
+node web/qualify-optics.mjs "$(mktemp -d)/glass" glass
+```
+
+Next restore static volume and selected surface dose with uncertainty.

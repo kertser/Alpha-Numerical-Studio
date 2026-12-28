@@ -288,8 +288,8 @@ def inventory(main, extended, baseline):
                                        "studio/engineering/optical.py", "studio/engineering/worker.py",
                                        "web/src/OpticalStudy.tsx", "web/src/Coating.tsx"],
                        scientific="experiments/p3d/test_optical.py",
-                       interaction=("web/qualify-optics.mjs PROJECT film" if name in {"optics.finish", "optics.detector"} else "web/qualify-optics.mjs PROJECT bands"),
-                       limitation="One homogeneous 3D medium. Normal and cone sources, exitance, discrete lines, automatic bands with shared density or line weights and full or interval power, incident, entered and escaped power, constant-index coatings and ABg scattering, diffuse and mirror finishes, absorber, absolute partition and independent fluence grid. No optical viewport yet.")
+                       interaction=("web/qualify-optics.mjs PROJECT glass" if name == "optics.medium" else "web/qualify-optics.mjs PROJECT film" if name in {"optics.finish", "optics.detector"} else "web/qualify-optics.mjs PROJECT bands"),
+                       limitation="One homogeneous 3D medium. Built-in dispersion snapshots, personal optical import pending. Normal and cone sources, exitance, discrete lines, automatic bands with shared density or line weights and full or interval power, incident, entered and escaped power, constant-index coatings and ABg scattering, diffuse and mirror finishes, absorber, absolute partition and independent fluence grid. No optical viewport yet.")
         if name in {"physics.cir", "cir.vsource", "cir.isource", "cir.resistor"}:
             row.update(state="Partially qualified", ui="Physics > Magnetic Fields > Add Electrical Circuit",
                        implementation=["studio/core/physics.py", "studio/engineering/science.py",

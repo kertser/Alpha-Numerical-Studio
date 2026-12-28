@@ -361,3 +361,41 @@ def test_automatic_bands(tmp_path):
             assert report["detectors"][0]["power"] == pytest.approx(weights.sum()/denominator*np.exp(-1),rel=5e-9)
         configure(None)
         assert a.science()["optical"]["interval"] is None
+
+
+def test_glass_dispersion(tmp_path):
+    path = tmp_path/"catalogue"
+    with Service.blank(path) as service:
+        a = Author(service)
+        a.interface("optics")
+        a.insert("block", w="100[mm]", d="20[mm]", h="20[mm]")
+        a.prepare()
+        a.interface("raytrace")
+        with pytest.raises(Error, match="unsupported-optical-input"):
+            a.assign("material", [1], k="10[W/(m*K)]")
+        a.assign("optics.medium", library="N-BK7", scattering="0[1/m]", g="0")
+        a.edit("assign", kind="optics.raysrc", build=a.shape["build"], fields={"scale":"1"},
+               rays=dict(length_unit="mm", exterior="ambient", text="-10,10,10,1,0,0,1"))
+        a.edit("assign", kind="optics.detector", build=a.shape["build"], numbers=[1],
+               variant="entered", fields={})
+        study = a.science()["study"]
+
+        def wavelength(w):
+            a.edit("configure-optics", study=study, packets=40000, batches=8, seed=1,
+                   threads=2, mesh_size=5, grid=[10,1,1], lines=[dict(wavelength_nm=w,weight=1,absorption_per_m=0)])
+
+        wavelength(250)
+        assert "exceed formula validity" in str(a.science()["diagnostics"])
+        wavelength(587.6)
+        saved_shape = a.shape
+    with Service(path) as service:
+        a = Author(service)
+        a.shape = saved_shape
+        medium = next(r for r in a.science()["rows"] if r["kind"] == "optics.medium")
+        assert medium["dispersion"]["name"] == "N-BK7" and "SCHOTT" in medium["dispersion"]["provenance"]
+        report = run_job(a, "trace-rays", study=study)["result"]["optical"]
+        expected = 1-((1.5168-1)/(1.5168+1))**2
+        print("N-BK7",report["detectors"][0]["power"],expected,flush=True)
+        assert report["detectors"][0]["power"] == pytest.approx(expected, abs=.003)
+        a.assign("optics.medium", n="1", scattering="0[1/m]", g="0")
+        assert next(r for r in a.science()["rows"] if r["kind"] == "optics.medium")["dispersion"] is None

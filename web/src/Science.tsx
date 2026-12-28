@@ -50,7 +50,9 @@ type Spec = {
     dimension: string
   }[]
 }
+type OpticalIndex = { provenance: string; wavelength: number[] | null }
 type Input = {
+  dispersion?: (OpticalIndex & { name: string; digest: string }) | null
   coating?: OpticalCoating | null
   rays?: RayTable | null
   variant?: Assignment['variant']
@@ -88,6 +90,7 @@ export type Info = {
   particle?: Release
   symbols: SymbolRow[]
   required: string[]
+  indices?: Record<string, OpticalIndex>
   catalogue: NativeCard[]
   physics: {
     kind: string
@@ -447,7 +450,7 @@ export function Science({
       Object.hasOwn(info.materials, context.material)
         ? context.material
         : ''
-    const library = row?.source?.library || preset
+    const library = row?.dispersion?.name || row?.source?.library || preset
     type(
       spec.kind === 'material'
         ? editable(row?.values ?? info.materials[library] ?? {}, spec.fields)
@@ -560,7 +563,7 @@ export function Science({
         const ids = spec.level && !named ? parseIds(numbers, allowedIds(spec)) : []
         const fields = Object.fromEntries(
           Object.entries(inputs)
-            .filter(([, v]) => v.trim())
+            .filter(([key, v]) => v.trim() && !(spec.kind === 'optics.medium' && lib && key === 'n'))
             .map(([k, v]) => [
               k,
               written.current[k] && literal.test(v.trim()) ? v.trim() + '[' + written.current[k] + ']' : v,
@@ -607,6 +610,7 @@ export function Science({
   }
   const spec = form?.spec
   const row = info?.rows?.find((r) => r.node === (form?.node || def?.node))
+  const indexData = row?.dispersion?.name === lib ? row.dispersion : info?.indices?.[lib]
   function materialIssue() {
     if (spec?.kind !== 'material') return ''
     if (!named && !numbers.trim()) return 'Choose a domain in the model or enter domain numbers to apply.'
@@ -1031,7 +1035,13 @@ export function Science({
                   </p>
                 )}
                 {spec?.kind === 'optics.finish' && spec.variant === 'coating' && (
-                  <Coating value={coating} change={setCoating} />
+                  <Coating
+                    value={coating}
+                    change={(value) => {
+                      setCoating(value)
+                      dirty(true)
+                    }}
+                  />
                 )}
                 {spec?.kind === 'optics.finish' && (
                   <p>
@@ -1430,108 +1440,139 @@ export function Science({
                       </>
                     )}
                     <fieldset className="scienceFields" disabled={converting}>
-                      {spec.fields.map((p) => (
-                        <div key={p.key} className="cadField">
-                          <label htmlFor={'input-' + p.key}>
-                            {p.label} {!p.units.length && <small>{p.unit}</small>}
-                          </label>
-                          <Expression
-                            id={'input-' + p.key}
-                            label={'Value ' + p.key}
-                            value={rendered[p.key] ?? inputs[p.key] ?? ''}
-                            symbols={
-                              spec.kind.endsWith('size') ? symbols : [...symbols, ...functions, ...local]
-                            }
-                            expected={p.dimension}
-                            change={(v) => {
-                              dirty(true)
-                              written.current[p.key] = display[p.key] || ''
-                              renderValues(({ [p.key]: _, ...rest }) => rest)
-                              type({ ...inputs, [p.key]: v })
-                            }}
-                          />
-                          {!!p.units.length && (
+                      {spec.kind === 'optics.medium' && (
+                        <>
+                          <label>
+                            Refractive index model
                             <select
-                              aria-label={'Unit ' + p.key}
-                              value={display[p.key] || p.unit}
-                              onChange={async (e) => {
-                                const target_unit = e.target.value
-                                convert(true)
-                                try {
-                                  const original = inputs[p.key] || ''
-                                  const quantity = displayLiteral(
-                                    original,
-                                    written.current[p.key] || p.unit,
-                                    p.units,
-                                  )
-                                  if (!quantity && original.trim()) {
-                                    fail(
-                                      'The expression defines its own units. Edit the expression to change it.',
-                                    )
-                                    return
-                                  }
-                                  const result = quantity
-                                    ? await client.query<{ expression: string }>({
-                                        op: 'display-value',
-                                        base,
-                                        ...quantity,
-                                        target_unit,
-                                      })
-                                    : { expression: '' }
-                                  fail('')
-                                  renderValues((old) => ({
-                                    ...old,
-                                    [p.key]: String(
-                                      result.expression === '' ? '' : Number(result.expression),
-                                    ),
-                                  }))
-                                  units((old) => ({ ...old, [p.key]: target_unit }))
-                                } catch (e) {
-                                  issue(e)
-                                } finally {
-                                  convert(false)
-                                }
+                              value={lib}
+                              onChange={(e) => {
+                                source(e.target.value)
+                                dirty(true)
                               }}
                             >
-                              {p.units.map((u) => (
-                                <option key={u}>{u}</option>
+                              <option value="">User expression</option>
+                              {Object.keys(info.indices || {}).map((name) => (
+                                <option key={name}>{name}</option>
                               ))}
-                            </select>
-                          )}
-                          {spec.kind === 'material' && (
-                            <small>
-                              {baseline(lib)[p.key] ? (
-                                inputs[p.key] === baseline(lib)[p.key] ? (
-                                  row?.source?.library === lib ? (
-                                    'Project snapshot'
-                                  ) : (
-                                    'Library value'
-                                  )
-                                ) : (
-                                  <>
-                                    {inputs[p.key]?.trim() ? 'Project override' : 'Will revert on Apply'} ·{' '}
-                                    <button
-                                      type="button"
-                                      onClick={() => {
-                                        dirty(true)
-                                        type({ ...inputs, [p.key]: baseline(lib)[p.key] })
-                                      }}
-                                    >
-                                      Restore {baseline(lib)[p.key]} {p.unit}
-                                    </button>
-                                  </>
-                                )
-                              ) : inputs[p.key]?.trim() ? (
-                                'Custom value'
-                              ) : info.required.includes(p.key) ? (
-                                'Missing · required'
-                              ) : (
-                                'Optional'
+                              {row?.dispersion && !info.indices?.[row.dispersion.name] && (
+                                <option>{row.dispersion.name}</option>
                               )}
-                            </small>
+                            </select>
+                          </label>
+                          {indexData && (
+                            <p>
+                              {indexData.wavelength && indexData.wavelength.join('–') + ' nm · '}
+                              {indexData.provenance}
+                            </p>
                           )}
-                        </div>
-                      ))}
+                        </>
+                      )}
+                      {spec.fields
+                        .filter((p) => !(spec.kind === 'optics.medium' && lib && p.key === 'n'))
+                        .map((p) => (
+                          <div key={p.key} className="cadField">
+                            <label htmlFor={'input-' + p.key}>
+                              {p.label} {!p.units.length && <small>{p.unit}</small>}
+                            </label>
+                            <Expression
+                              id={'input-' + p.key}
+                              label={'Value ' + p.key}
+                              value={rendered[p.key] ?? inputs[p.key] ?? ''}
+                              symbols={
+                                spec.kind.endsWith('size') ? symbols : [...symbols, ...functions, ...local]
+                              }
+                              expected={p.dimension}
+                              change={(v) => {
+                                dirty(true)
+                                written.current[p.key] = display[p.key] || ''
+                                renderValues(({ [p.key]: _, ...rest }) => rest)
+                                type({ ...inputs, [p.key]: v })
+                              }}
+                            />
+                            {!!p.units.length && (
+                              <select
+                                aria-label={'Unit ' + p.key}
+                                value={display[p.key] || p.unit}
+                                onChange={async (e) => {
+                                  const target_unit = e.target.value
+                                  convert(true)
+                                  try {
+                                    const original = inputs[p.key] || ''
+                                    const quantity = displayLiteral(
+                                      original,
+                                      written.current[p.key] || p.unit,
+                                      p.units,
+                                    )
+                                    if (!quantity && original.trim()) {
+                                      fail(
+                                        'The expression defines its own units. Edit the expression to change it.',
+                                      )
+                                      return
+                                    }
+                                    const result = quantity
+                                      ? await client.query<{ expression: string }>({
+                                          op: 'display-value',
+                                          base,
+                                          ...quantity,
+                                          target_unit,
+                                        })
+                                      : { expression: '' }
+                                    fail('')
+                                    renderValues((old) => ({
+                                      ...old,
+                                      [p.key]: String(
+                                        result.expression === '' ? '' : Number(result.expression),
+                                      ),
+                                    }))
+                                    units((old) => ({ ...old, [p.key]: target_unit }))
+                                  } catch (e) {
+                                    issue(e)
+                                  } finally {
+                                    convert(false)
+                                  }
+                                }}
+                              >
+                                {p.units.map((u) => (
+                                  <option key={u}>{u}</option>
+                                ))}
+                              </select>
+                            )}
+                            {spec.kind === 'material' && (
+                              <small>
+                                {baseline(lib)[p.key] ? (
+                                  inputs[p.key] === baseline(lib)[p.key] ? (
+                                    row?.source?.library === lib ? (
+                                      'Project snapshot'
+                                    ) : (
+                                      'Library value'
+                                    )
+                                  ) : (
+                                    <>
+                                      {inputs[p.key]?.trim() ? 'Project override' : 'Will revert on Apply'}{' '}
+                                      ·{' '}
+                                      <button
+                                        type="button"
+                                        onClick={() => {
+                                          dirty(true)
+                                          type({ ...inputs, [p.key]: baseline(lib)[p.key] })
+                                        }}
+                                      >
+                                        Restore {baseline(lib)[p.key]} {p.unit}
+                                      </button>
+                                    </>
+                                  )
+                                ) : inputs[p.key]?.trim() ? (
+                                  'Custom value'
+                                ) : info.required.includes(p.key) ? (
+                                  'Missing · required'
+                                ) : (
+                                  'Optional'
+                                )}
+                              </small>
+                            )}
+                          </div>
+                        ))}
                     </fieldset>
                   </>
                 )}

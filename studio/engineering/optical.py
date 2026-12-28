@@ -96,7 +96,22 @@ def check_coating(node, total):
         raise Error("invalid-optical-scatter", reason=str(exc)) from exc
 
 
-def issues(comp, study, scope):
+def set_index(node, name):
+    from studio.core.optical_library import OPTICAL_LIBRARY
+    saved = node.meta.get("dispersion")
+    if name is None:
+        node.meta.pop("dispersion", None)
+        node.props["provenance"] = ""
+    elif not saved or saved["name"] != name:
+        require(name in OPTICAL_LIBRARY, "unsupported-library")
+        record = OPTICAL_LIBRARY[name]
+        node.props.update(n=record["n"], provenance=record["provenance"])
+        node.meta["dispersion"] = dict(name=name, provenance=record["provenance"],
+                                       wavelength=record["range_nm"], digest=digest(record["n"]))
+
+
+def issues(model, study, scope):
+    comp = model.component
     ph = comp.child("physics.optics")
     if len(scope["entities"]["domain"]) != 1:
         yield "Use a single homogeneous optical domain."
@@ -104,6 +119,17 @@ def issues(comp, study, scope):
         yield "Create a Ray Tracing study."
     if not ph.child("optics.medium").meta.get("configured"):
         yield "Set the optical medium under Ray Optics."
+    medium = ph.child("optics.medium")
+    if study and medium.meta.get("dispersion"):
+        from studio.core.optics import spectral
+        data = medium.meta["dispersion"]
+        require(data["digest"] == digest(medium.get("n")), "optical-index-mismatch")
+        values = ray_optics._Values(model)
+        wavelengths, _, _ = ray_optics.study_spectrum(values, ray_optics.raytrace_step(study))
+        try:
+            spectral(values.spectral(medium.get("n"), data["name"]), wavelengths, data["name"])
+        except ValueError as exc:
+            yield str(exc)
     files = [n for n in ph.children if n.kind == "optics.raysrc"]
     if len({n.meta["rays"]["exterior"] for n in files}) > 1:
         yield "Choose the same exterior medium for all ray tables."
