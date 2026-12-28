@@ -1,7 +1,7 @@
 """Final topology is projected without writing, and committed with the first edit."""
 import pytest
 
-from experiments.p3b2.test_science import Author
+from experiments.p3b2.test_science import Author, run_job
 from studio.engineering.contracts import Error, uid
 from studio.engineering.service import Service
 
@@ -94,3 +94,41 @@ def test_named_replacement_and_topology(tmp_path):
         a.call("undo", base=a.base, key=uid())
         a.refresh()
         assert temperature()["review"]["entities"] == [2]
+
+
+def test_deleted_neighbour_renumbers_only_unchanged_solid(tmp_path):
+    project = tmp_path / "renumber"
+    with Service.blank(project) as service:
+        a = Author(service)
+        a.interface("ht")
+        first = a.insert("block")
+        a.insert("block", x="3[m]")
+        build = a.build()["build"]
+        a.edit("selection", name="Heater", build=build, level="boundary", numbers=[7, 12])
+        a.prepare()
+        removed = a.assign("material", [1], library="Aluminum")
+        kept = a.assign("material", [2], library="Copper")
+        hot = a.assign("ht.temperature", named="Heater", T0="310[K]")
+        a.edit("delete", node=first)
+        a.prepare()
+    with Service(project) as service:
+        a = Author(service)
+        view = a.science()
+        rows = {r["node"]: r for r in view["rows"]}
+        assert rows[removed]["review"]["entities"] == [1]
+        assert not rows[removed]["selection"]["entities"]
+        assert rows[kept]["selection"]["entities"] == [1]
+        assert not rows[kept]["review"]
+        assert rows[hot]["selection"]["entities"] == [1, 6]
+        assert rows[hot]["assignment"]["named"] == "Heater"
+        assert sorted(view["named"]["Heater"]["numbers"]) == [1, 6]
+        a.edit("remove-input", node=removed)
+        a.interface("stationary")
+        a.shape = a.science()
+        a.size("0.35[m]")
+        view = a.science()
+        assert not view["diagnostics"], view["diagnostics"]
+        mesh = run_job(a, "generate-mesh", component=view["component"])
+        job = run_job(a, "compute", study=view["study"], mesh=mesh["run"])
+        for value in job["result"]["values"].values():
+            assert value == pytest.approx(310, abs=1e-6)

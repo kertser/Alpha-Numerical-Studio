@@ -29644,14 +29644,14 @@
    },
    "state": "Partially qualified",
    "ui": "Build all > Review assignments > Pick > Apply input",
-   "scientific": "experiments/p3d/reassign.py",
+   "scientific": "experiments/p3d/reassign.py and experiments/p3d/test_handoff.py",
    "interaction": "web/qualify-reassign.mjs",
    "implementation": [
     "studio/engineering/science.py",
     "studio/engineering/modeling.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Single 3D component, explicit and saved named sets. Changed connected solids require review."
+   "limitation": "Single 3D component. Exact intact connected solids may renumber. Changed or ambiguous solids require review."
   },
   "register:V1": {
    "r0": {

@@ -193,32 +193,43 @@ def current(state, model):
 
 
 def unchanged_entities(previous, groups, scene):
-    """Keep only entire, identically numbered and owned connected components."""
+    """Map an intact connected solid even when another solid changed its numbering."""
     if (previous["source"]["project"] != scene["project"] or previous["kernel"] != scene["kernel"]
             or previous["source"]["component"] != scene["component"]):
-        return set()
+        return {}
     levels = ("domain", "boundary", "edge", "point")
-    adjacent = {}
-    changed = set()
-    for index, level in enumerate(levels):
-        for item in groups[level]:
-            number = item["number"]
-            key = (level, number)
-            adjacent[key] = []
-            if index:
-                adjacent[key].extend((levels[index-1], i) for i in item["up"])
-            if index + 1 < len(levels):
-                adjacent[key].extend((levels[index+1], i) for i in item["down"])
-            old = previous["entities"][level]
-            if number > len(old) or old[number-1] != item:
-                changed.add(key)
+
+    def inventory(entities):
+        unique, neighbors = {}, {}
+        for index, level in enumerate(levels):
+            for item in entities[level]:
+                key = (level, item["number"])
+                # Exclude only the ordinals. Preserve owners, absolute geometry,
+                # relative signatures and measures. Never choose between twins.
+                identity = (level, digest({k: v for k, v in item.items() if k not in ("number", "up", "down")}))
+                unique[identity] = None if identity in unique else key
+                neighbors[key] = []
+                if index:
+                    neighbors[key].extend((levels[index-1], i) for i in item["up"])
+                if index+1 < len(levels):
+                    neighbors[key].extend((levels[index+1], i) for i in item["down"])
+        return unique, neighbors
+
+    old, adjacent = inventory(previous["entities"])
+    new, current = inventory(groups)
+    mapping = {k: new[identity] for identity, k in old.items() if k and new.get(identity)}
+    changed = adjacent.keys() - mapping.keys()
+    for key, target in mapping.items():
+        links = adjacent[key]
+        if any(k not in mapping for k in links) or sorted(mapping[k] for k in links) != sorted(current[target]):
+            changed.add(key)
     queue = list(changed)
     while queue:
         for neighbor in adjacent[queue.pop()]:
             if neighbor not in changed:
                 queue.append(neighbor)
                 changed.add(neighbor)
-    return adjacent.keys() - changed
+    return {k: target[1] for k, target in mapping.items() if k not in changed}
 
 
 def invalidate(node):
@@ -280,12 +291,16 @@ def prepare(state, model, scene):
                 continue
             group = n.meta["assignment"].get("named")
             target = named.get(group)
-            if (n.selection.entities and all((n.selection.level, i) in unchanged for i in n.selection.entities)
-                    and (not group or (target and target["level"] == n.selection.level
-                                       and sorted(target["numbers"]) == n.selection.entities))):
-                n.meta["assignment"]["source"] = modeling.source(scene)
-            else:
+            level = n.selection.level
+            numbers = sorted(unchanged[level, i] for i in n.selection.entities if (level, i) in unchanged)
+            if (not numbers or len(numbers) != len(n.selection.entities)
+                    or group and (not target or target["level"] != level or sorted(target["numbers"]) != numbers)):
                 invalidate(n)
+                continue
+            selected = [groups[level][i-1] for i in numbers]
+            n.selection.entities = numbers
+            n.selection.sig = {str(x["number"]): x["signature"] for x in selected}
+            n.meta["assignment"].update(source=modeling.source(scene), membership=digest(selected))
     state["science"] = dict(version=VERSION, source=modeling.source(scene), prefix=scene["prefix"],
                             entities=groups, inventory=topology, named=named, kernel=scene["kernel"])
     return model.component

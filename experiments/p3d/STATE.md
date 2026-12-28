@@ -355,3 +355,22 @@ node web/qualify-authoring.mjs "$(mktemp -d)/freq" freq
 
 Next handle renumbering of disconnected solids and named assignments
 after a topology deletion, then structural time response.
+
+## P3D.1 renumbering after 74acee5
+
+register:S3 retains assignments on intact connected solids across ordinal
+changes only with exact geometry, owners and one-to-one adjacency at all
+levels. Named mappings must independently agree. Deleting block one of two
+previously cleared the other material. The new regression retained Copper
+from domain 2 on 1 and both named faces from 7/12 on 1/6 after reopen.
+The removed material still needed review. Removing it and solving produced
+310 K within 1e-6 K. All four handoff cases passed across split runs. The
+rendered resize replay above passed again, including the 4e-7 m solve.
+Changed connected solids and splits still require graphical review.
+Multi-component topology remains open.
+
+```sh
+python -m pytest -qs experiments/p3d/test_handoff.py
+```
+
+Next restore node:study.time structural response using Bossak integration.

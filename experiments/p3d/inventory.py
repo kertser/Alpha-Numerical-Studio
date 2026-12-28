@@ -91,8 +91,8 @@ def inventory(main, extended, baseline):
     ledger["rows"]["register:S3"].update(
         state="Partially qualified", ui="Build all > Review assignments > Pick > Apply input",
         implementation=["studio/engineering/science.py", "studio/engineering/modeling.py", "web/src/Science.tsx"],
-        interaction="web/qualify-reassign.mjs", scientific="experiments/p3d/reassign.py",
-        limitation="Single 3D component, explicit and saved named sets. Changed connected solids require review.")
+        interaction="web/qualify-reassign.mjs", scientific="experiments/p3d/reassign.py and experiments/p3d/test_handoff.py",
+        limitation="Single 3D component. Exact intact connected solids may renumber. Changed or ambiguous solids require review.")
     for name, title, control in [
         ("solid.bload", "Boundary Load", "bar_controls"),
         ("solid.disp", "Prescribed Displacement", "bar_controls"),
