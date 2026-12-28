@@ -9,7 +9,7 @@ buckling, harmonic response, species and flow. All are bounded workflows.
 
 [Ledger](ledger.json) contains source pins, limitations and remaining IDs.
 List them with `python -c 'import json; print(*[(k,v["state"]) for k,v in json.load(open("experiments/p3d/ledger.json"))["rows"].items()])'`.
-205 partial and 577 pending entries include discovery leads. Function-level
+206 partial and 576 pending entries include discovery leads. Function-level
 coverage remains incomplete. Physical Windows and GPU acceptance, packaging
 and full remote regression remain open.
 
@@ -261,5 +261,22 @@ python -m pytest -qs tests/test_openfoam.py -k 'poiseuille_profile_and_pressure_
 node web/qualify-authoring.mjs "$(mktemp -d)/channel" openfoam
 ```
 
-Next expose OpenFOAM k-epsilon and k-omega SST and graded distributions
-using tests/test_openfoam_turbulence.py as the reference.
+## Foundation 13 RANS on the graded planar channel
+
+The supervised 200 × 20 runs reproduced both original controls at Re 39993.
+With expansion 1.2, k–ε gave Cf 0.00473 from both pressure and wall shear,
+u+ 14.922 vs 14.813 and y+ 44.3. SST gave 0.00473 and 0.00474,
+u+ 14.794 vs 14.816 and y+ 44.36. Both pass Dean 0.00516 within 12%,
+wall agreement within 5%, log law within 8% and wall range 30–300.
+Both Chromium replays reached native turbulence statistics at r9
+([SST](sst.png)). Serial Linux only. General edge controls remain pending.
+Five contracts/inventory tests, 50 web tests and the production build passed.
+
+```sh
+python -m pytest -qs tests/test_openfoam_turbulence.py -k ras_channel
+python -m pytest -qs experiments/p3d/test_foam.py -k rans
+for case in sst foam-ke; do node web/qualify-authoring.mjs "$(mktemp -d)/channel" "$case"; done
+```
+
+Next qualify graphical repair after a block splits and the former load
+boundary becomes an interior interface.

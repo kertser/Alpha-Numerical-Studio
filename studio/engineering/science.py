@@ -853,12 +853,19 @@ def apply(state, model, change, lookup):
         require(model.component.get("sdim") == "2D" and model.component.child("physics.spf")
                 and study.child("study.stationary"), "planar-flow-required")
         if change.backend == "openfoam":
-            require(change.cell_size_m is not None, "cell-size-required")
+            require((change.cell_size_m is None) != (change.distribution is None), "choose-one-block-sizing")
+            if change.distribution:
+                grid = change.distribution
+                require(grid.nx * grid.ny <= 100000, "block-mesh-limit")
+                require(grid.expansion_y == 1 or (grid.ny >= 4 and grid.ny % 2 == 0), "even-y-distribution-required")
             ph = model.component.child("physics.spf")
             require(not turbulent(model.component) and not ph.get("stokes"), "laminar-flow-required")
             study.meta["block_size_m"] = change.cell_size_m
+            study.meta["foam_options"] = change.model_dump(exclude={"op", "study", "backend"})
         else:
-            require(change.cell_size_m is None, "unsupported-cell-size")
+            require(change.cell_size_m is None and change.turbulence is None and change.distribution is None,
+                    "unsupported-openfoam-settings")
+            study.meta.pop("foam_options", None)
             study.meta.pop("block_size_m", None)
         study.props["backend"] = change.backend
         return study
@@ -1587,7 +1594,8 @@ def inspect(state, model, db):
     try:
         if foam_study(model):
             from . import foam
-            view.update(foam=model.studies()[0].meta["block_size_m"], mesh=None,
+            study_meta = model.studies()[0].meta
+            view.update(foam=study_meta.get("foam_options", dict(cell_size_m=study_meta["block_size_m"])), mesh=None,
                         mesh_issue="OpenFOAM builds its own block mesh during the solve.")
             view["solver"] = foam.profile()
         elif route == "optics":

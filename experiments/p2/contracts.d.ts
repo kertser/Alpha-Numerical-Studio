@@ -477,8 +477,14 @@ export type Formulation = "laminar" | "stokes" | "k_epsilon";
 export type Op36 = "configure-flow";
 export type Backend = "elmer" | "openfoam";
 export type CellSizeM = number | null;
+export type ExpansionY = number;
+export type Nx = number;
+export type Ny = number;
 export type Op37 = "flow-backend";
 export type Study2 = string;
+export type Closure = "k_epsilon" | "k_omega_sst";
+export type Intensity = number;
+export type LengthM = number | null;
 export type Bdf = "1" | "2";
 export type Interval = string;
 export type Op38 = "configure-time";
@@ -1268,8 +1274,20 @@ export interface ConfigureFlow {
 export interface FlowBackend {
   backend: Backend;
   cell_size_m?: CellSizeM;
+  distribution?: BlockDistribution | null;
   op: Op37;
   study: Study2;
+  turbulence?: FoamTurbulence | null;
+}
+export interface BlockDistribution {
+  expansion_y: ExpansionY;
+  nx: Nx;
+  ny: Ny;
+}
+export interface FoamTurbulence {
+  closure: Closure;
+  intensity: Intensity;
+  length_m?: LengthM;
 }
 export interface TimeSettings {
   bdf: Bdf;

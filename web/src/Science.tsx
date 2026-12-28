@@ -1,3 +1,4 @@
+import { FlowSettings, type FoamSettings } from './FlowBackend'
 import { Coating, coatingInput, type FinishDraft } from './Coating'
 import { OpticalStudy, OpticalReport, type TraceSettings, type TraceReport } from './OpticalStudy'
 import { displayLiteral } from './numbers'
@@ -86,7 +87,7 @@ export type Info = {
   optical?: TraceSettings
   route?: string
   kinematics?: ConfigureSolid['kinematics']
-  foam?: number
+  foam?: FoamSettings
   flow?: 'laminar' | 'stokes' | 'k_epsilon'
   particle?: Release
   symbols: SymbolRow[]
@@ -145,7 +146,14 @@ export type Job = {
   result?: Dataset & {
     series?: (Dataset & { source: FieldSource; values: Record<string, number> })[]
     capacitance_F?: number
-    foam?: { cells: number; iterations: number; max_speed_m_s: number; pressure_Pa: number[] }
+    foam?: {
+      closure?: string
+      turbulence?: Record<string, number[]>
+      cells: number
+      iterations: number
+      max_speed_m_s: number
+      pressure_Pa: number[]
+    }
     optical?: TraceReport
     energy_J_per_m?: number
     circuit?: Array<{
@@ -1829,54 +1837,19 @@ export function Science({
                   info.flow &&
                   info.study &&
                   (info.flow === 'laminar' ? (
-                    <form
+                    <FlowSettings
                       key={base}
-                      className="scienceFields"
-                      onChange={() => dirty(true)}
-                      onSubmit={(event) => {
-                        event.preventDefault()
-                        const data = new FormData(event.currentTarget)
-                        void commit({
-                          op: 'flow-backend',
-                          study: info.study!,
-                          backend: 'openfoam',
-                          cell_size_m: Number(data.get('spacing')),
-                        })
-                      }}
-                    >
-                      <fieldset disabled={locked || !!running}>
-                        <legend>Finite volume · OpenFOAM Foundation 13</legend>
-                        <p>
-                          Stationary laminar flow in one axis-aligned rectangular domain. Uses independent
-                          cells. Gmsh settings apply to Elmer only.
-                        </p>
-                        <label>
-                          Maximum cell size (m)
-                          <input
-                            name="spacing"
-                            defaultValue={info.foam}
-                            type="number"
-                            step="any"
-                            required
-                            min="1e-12"
-                            max="1e6"
-                          />
-                        </label>
-                        <button type="submit">{info.foam ? 'Apply cell size' : 'Use OpenFOAM'}</button>
-                        {info.foam && (
-                          <button
-                            type="button"
-                            onClick={() =>
-                              commit({ op: 'flow-backend', study: info.study!, backend: 'elmer' })
-                            }
-                          >
-                            Use Elmer
-                          </button>
-                        )}
-                      </fieldset>
-                    </form>
+                      settings={info.foam}
+                      study={info.study}
+                      locked={locked || !!running}
+                      dirty={dirty}
+                      commit={commit}
+                    />
                   ) : (
-                    <p>OpenFOAM currently requires laminar Navier–Stokes flow.</p>
+                    <p>
+                      To configure OpenFOAM, select Laminar in Physics first. OpenFOAM uses its own
+                      turbulence inputs.
+                    </p>
                   ))}
                 {info.optical && info.study && (
                   <OpticalStudy
@@ -2059,11 +2032,15 @@ export function Science({
                     )}
                     {info.flow && (
                       <p>
-                        {info.flow === 'k_epsilon'
-                          ? 'Elmer KESolver · stationary RANS k–ε · wall functions · relaxation 0.75 · up to 2500 iterations · default coupling tolerance 1e−5'
-                          : info.flow === 'stokes'
-                            ? 'Stokes · inertia neglected'
-                            : 'Laminar Navier–Stokes'}
+                        {info.foam?.turbulence
+                          ? info.foam.turbulence.closure === 'k_epsilon'
+                            ? 'OpenFOAM RANS k–ε'
+                            : 'OpenFOAM RANS k–ω SST'
+                          : info.flow === 'k_epsilon'
+                            ? 'Elmer KESolver · stationary RANS k–ε · wall functions · relaxation 0.75 · up to 2500 iterations · default coupling tolerance 1e−5'
+                            : info.flow === 'stokes'
+                              ? 'Stokes · inertia neglected'
+                              : 'Laminar Navier–Stokes'}
                       </p>
                     )}
                     {info.study && info.flow && !planar && (
@@ -2237,6 +2214,24 @@ export function Science({
                         <h4>
                           OpenFOAM · {result.foam.cells} cells · {result.foam.iterations} iterations
                         </h4>
+                        {result.foam.closure && (
+                          <p>{result.foam.closure === 'k_epsilon' ? 'RANS k–ε' : 'RANS k–ω SST'}</p>
+                        )}
+                        {Object.entries(result.foam.turbulence || {}).map(([key, limits]) => (
+                          <p key={key}>
+                            {
+                              (
+                                {
+                                  k_m2_s2: 'Kinetic energy (m²/s²)',
+                                  nut_m2_s: 'Turbulent viscosity (m²/s)',
+                                  epsilon_m2_s3: 'Dissipation (m²/s³)',
+                                  omega_per_s: 'Specific dissipation (1/s)',
+                                } as Record<string, string>
+                              )[key]
+                            }{' '}
+                            · {limits.map((v) => v.toPrecision(5)).join(' to ')}
+                          </p>
+                        ))}
                         <p>Maximum cell speed {result.foam.max_speed_m_s.toPrecision(7)} m/s</p>
                         <p>
                           Cell pressure {result.foam.pressure_Pa.map((v) => v.toPrecision(6)).join(' to ')}{' '}

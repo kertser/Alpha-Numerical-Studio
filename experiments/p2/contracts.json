@@ -497,6 +497,43 @@
       "title": "Axes",
       "type": "object"
     },
+    "BlockDistribution": {
+      "additionalProperties": false,
+      "properties": {
+        "expansion_y": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "number"
+            }
+          ],
+          "ge": 1,
+          "le": 100,
+          "title": "Expansion Y"
+        },
+        "nx": {
+          "maximum": 10000,
+          "minimum": 2,
+          "title": "Nx",
+          "type": "integer"
+        },
+        "ny": {
+          "maximum": 10000,
+          "minimum": 2,
+          "title": "Ny",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "nx",
+        "ny",
+        "expansion_y"
+      ],
+      "title": "BlockDistribution",
+      "type": "object"
+    },
     "BuildActivity": {
       "additionalProperties": false,
       "properties": {
@@ -3113,6 +3150,17 @@
           "default": null,
           "title": "Cell Size M"
         },
+        "distribution": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/BlockDistribution"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
         "op": {
           "const": "flow-backend",
           "title": "Op",
@@ -3122,6 +3170,17 @@
           "pattern": "^[a-f0-9]{32}$",
           "title": "Study",
           "type": "string"
+        },
+        "turbulence": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/FoamTurbulence"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
         }
       },
       "required": [
@@ -3130,6 +3189,59 @@
         "backend"
       ],
       "title": "FlowBackend",
+      "type": "object"
+    },
+    "FoamTurbulence": {
+      "additionalProperties": false,
+      "properties": {
+        "closure": {
+          "enum": [
+            "k_epsilon",
+            "k_omega_sst"
+          ],
+          "title": "Closure",
+          "type": "string"
+        },
+        "intensity": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "number"
+            }
+          ],
+          "gt": 0,
+          "le": 1,
+          "title": "Intensity"
+        },
+        "length_m": {
+          "anyOf": [
+            {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "number"
+                }
+              ],
+              "gt": 0,
+              "le": 1000000.0
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Length M"
+        }
+      },
+      "required": [
+        "closure",
+        "intensity"
+      ],
+      "title": "FoamTurbulence",
       "type": "object"
     },
     "ForgetSelection": {

@@ -73,7 +73,24 @@ def prepare(model, state):
     mesh = model.component.child("mesh")
     mesh.props["sequence"] = "user"
     size = mesh.child("mesh.size") or model.create("mesh.size", mesh, index=0)
-    size.props.update(mode="custom", scope="entire", hmax=str(study.meta["block_size_m"])+"[m]", hnarrow="0")
+    options = study.meta.get("foam_options", {})
+    ras = options.get("turbulence")
+    if ras:
+        model.component.child("physics.spf").props.update(
+            turbulence_model=ras["closure"], turb_intensity=str(ras["intensity"]),
+            turb_length="" if ras["length_m"] is None else str(ras["length_m"])+"[m]")
+    grid = options.get("distribution")
+    if grid:
+        edges = scope["entities"]["boundary"]
+        require(len(edges) == 4, "rectangular-distribution-required")
+        for axis, n, ratio in ((0, grid["nx"], 1), (1, grid["ny"], grid["expansion_y"])):
+            aligned = [edge for edge in edges if edge["bounds"][axis+3] > edge["bounds"][axis]]
+            require(len(aligned) == 2, "rectangular-distribution-required")
+            node = model.create("mesh.distribution", mesh, n=n, ratio=str(ratio), symmetric=ratio != 1)
+            node.selection.entities = [aligned[0]["number"]]
+        size.enabled = False
+    else:
+        size.props.update(mode="custom", scope="entire", hmax=str(study.meta["block_size_m"])+"[m]", hnarrow="0")
 
     def verify_geometry(geo):
         groups = {level: [entity(geo, state["ids"], level, i) for i in geo.numbers[level]]
@@ -104,7 +121,17 @@ def measure(model, intent, work, folder, count):
     velocity = _read_field(str(last/"U"), 3, count)
     pressure = _read_field(str(last/"p"), 1, count)
     require(np.isfinite(velocity).all() and np.isfinite(pressure).all(), "invalid-foam-fields")
-    np.savez_compressed(path/"cells.npz", centres_m=pm.cell_centres, velocity_m_s=velocity,
+    turbulence = model.component.child("physics.spf").get("turbulence_model")
+    extra = {}
+    if turbulence != "laminar":
+        names = {"k": "k_m2_s2", "nut": "nut_m2_s"}
+        names.update({"epsilon": "epsilon_m2_s3"} if turbulence == "k_epsilon" else {"omega": "omega_per_s"})
+        for field, key in names.items():
+            values = _read_field(str(last/field), 1, count)
+            require(np.isfinite(values).all() and np.all(values >= 0), "invalid-turbulence-field")
+            extra[key] = values
+        report.update(closure=turbulence, turbulence={k:[float(v.min()),float(v.max())] for k,v in extra.items()})
+    np.savez_compressed(path/"cells.npz", **extra, centres_m=pm.cell_centres, velocity_m_s=velocity,
                         kinematic_pressure_m2_s2=pressure, pressure_Pa=pressure*report["rho"],
                         points_m=pm.points, hexahedra=pm.hexes)
     report.update(cell_hash=digest((path/"cells.npz").read_bytes()), time_directory=last.name,

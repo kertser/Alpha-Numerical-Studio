@@ -13150,10 +13150,16 @@
      ]
     ]
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "Study > OpenFOAM > Specify cell counts",
+   "scientific": "experiments/p3d/test_foam.py",
+   "interaction": "web/qualify-authoring.mjs PROJECT sst",
+   "implementation": [
+    "studio/engineering/foam.py",
+    "studio/core/backends/openfoam/blocks.py",
+    "web/src/FlowBackend.tsx"
+   ],
+   "limitation": "Single rectangular planar block. Uniform X, uniform or symmetric graded Y. General edge distribution pending."
   },
   "node:mesh.bl": {
    "main": {
@@ -17896,7 +17902,7 @@
     "studio/engineering/fields.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Stationary planar Elmer Poiseuille and k-epsilon channel only. OpenFOAM laminar evidence under file:app/core/backends/openfoam/runner.py. Axisymmetric pending."
+   "limitation": "Stationary planar Elmer Poiseuille and k-epsilon channel only. OpenFOAM laminar and RANS evidence under file:app/core/backends/openfoam/runner.py. Axisymmetric pending."
   },
   "node:spf.init": {
    "main": {
@@ -18001,7 +18007,7 @@
     "studio/engineering/fields.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Stationary planar Elmer Poiseuille and k-epsilon channel only. OpenFOAM laminar evidence under file:app/core/backends/openfoam/runner.py. Axisymmetric pending."
+   "limitation": "Stationary planar Elmer Poiseuille and k-epsilon channel only. OpenFOAM laminar and RANS evidence under file:app/core/backends/openfoam/runner.py. Axisymmetric pending."
   },
   "node:spf.wall": {
    "main": {
@@ -18058,7 +18064,7 @@
     "studio/engineering/fields.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Stationary Elmer 3D Stokes column and axis-aligned plug flow. See STATE.md. Stationary planar Elmer Poiseuille and k-epsilon channel only. OpenFOAM laminar evidence under file:app/core/backends/openfoam/runner.py. Axisymmetric pending."
+   "limitation": "Stationary Elmer 3D Stokes column and axis-aligned plug flow. See STATE.md. Stationary planar Elmer Poiseuille and k-epsilon channel only. OpenFOAM laminar and RANS evidence under file:app/core/backends/openfoam/runner.py. Axisymmetric pending."
   },
   "node:spf.inlet": {
    "main": {
@@ -18227,7 +18233,7 @@
     "studio/engineering/fields.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Stationary Elmer 3D Stokes column and axis-aligned plug flow. See STATE.md. Stationary planar Elmer Poiseuille and k-epsilon channel only. OpenFOAM laminar evidence under file:app/core/backends/openfoam/runner.py. Axisymmetric pending."
+   "limitation": "Stationary Elmer 3D Stokes column and axis-aligned plug flow. See STATE.md. Stationary planar Elmer Poiseuille and k-epsilon channel only. OpenFOAM laminar and RANS evidence under file:app/core/backends/openfoam/runner.py. Axisymmetric pending."
   },
   "node:spf.outlet": {
    "main": {
@@ -18284,7 +18290,7 @@
     "studio/engineering/fields.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Stationary Elmer 3D Stokes column and axis-aligned plug flow. See STATE.md. Stationary planar Elmer Poiseuille and k-epsilon channel only. OpenFOAM laminar evidence under file:app/core/backends/openfoam/runner.py. Axisymmetric pending."
+   "limitation": "Stationary Elmer 3D Stokes column and axis-aligned plug flow. See STATE.md. Stationary planar Elmer Poiseuille and k-epsilon channel only. OpenFOAM laminar and RANS evidence under file:app/core/backends/openfoam/runner.py. Axisymmetric pending."
   },
   "node:spf.symmetry": {
    "main": {
@@ -18689,7 +18695,7 @@
     "studio/engineering/fields.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Stationary Elmer 3D Stokes column and axis-aligned plug flow. See STATE.md. Also 3D transient species decay and laminar plug-flow controls. Stationary planar Elmer Poiseuille and k-epsilon channel only. OpenFOAM laminar evidence under file:app/core/backends/openfoam/runner.py. Axisymmetric pending."
+   "limitation": "Stationary Elmer 3D Stokes column and axis-aligned plug flow. See STATE.md. Also 3D transient species decay and laminar plug-flow controls. Stationary planar Elmer Poiseuille and k-epsilon channel only. OpenFOAM laminar and RANS evidence under file:app/core/backends/openfoam/runner.py. Axisymmetric pending."
   },
   "node:acpr.pam": {
    "main": {
@@ -22188,7 +22194,7 @@
     "studio/engineering/fields.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Stationary planar Elmer Poiseuille and k-epsilon channel only. OpenFOAM laminar evidence under file:app/core/backends/openfoam/runner.py. Axisymmetric pending."
+   "limitation": "Stationary planar Elmer Poiseuille and k-epsilon channel only. OpenFOAM laminar and RANS evidence under file:app/core/backends/openfoam/runner.py. Axisymmetric pending."
   },
   "feature:spf.init": {
    "main": {
@@ -22218,7 +22224,7 @@
     "studio/engineering/fields.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Stationary planar Elmer Poiseuille and k-epsilon channel only. OpenFOAM laminar evidence under file:app/core/backends/openfoam/runner.py. Axisymmetric pending."
+   "limitation": "Stationary planar Elmer Poiseuille and k-epsilon channel only. OpenFOAM laminar and RANS evidence under file:app/core/backends/openfoam/runner.py. Axisymmetric pending."
   },
   "feature:spf.wall": {
    "main": {
@@ -22248,7 +22254,7 @@
     "studio/engineering/fields.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Stationary Elmer 3D Stokes column and axis-aligned plug flow. See STATE.md. Stationary planar Elmer Poiseuille and k-epsilon channel only. OpenFOAM laminar evidence under file:app/core/backends/openfoam/runner.py. Axisymmetric pending."
+   "limitation": "Stationary Elmer 3D Stokes column and axis-aligned plug flow. See STATE.md. Stationary planar Elmer Poiseuille and k-epsilon channel only. OpenFOAM laminar and RANS evidence under file:app/core/backends/openfoam/runner.py. Axisymmetric pending."
   },
   "feature:spf.inlet": {
    "main": {
@@ -22278,7 +22284,7 @@
     "studio/engineering/fields.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Stationary Elmer 3D Stokes column and axis-aligned plug flow. See STATE.md. Stationary planar Elmer Poiseuille and k-epsilon channel only. OpenFOAM laminar evidence under file:app/core/backends/openfoam/runner.py. Axisymmetric pending."
+   "limitation": "Stationary Elmer 3D Stokes column and axis-aligned plug flow. See STATE.md. Stationary planar Elmer Poiseuille and k-epsilon channel only. OpenFOAM laminar and RANS evidence under file:app/core/backends/openfoam/runner.py. Axisymmetric pending."
   },
   "feature:spf.outlet": {
    "main": {
@@ -22308,7 +22314,7 @@
     "studio/engineering/fields.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Stationary Elmer 3D Stokes column and axis-aligned plug flow. See STATE.md. Stationary planar Elmer Poiseuille and k-epsilon channel only. OpenFOAM laminar evidence under file:app/core/backends/openfoam/runner.py. Axisymmetric pending."
+   "limitation": "Stationary Elmer 3D Stokes column and axis-aligned plug flow. See STATE.md. Stationary planar Elmer Poiseuille and k-epsilon channel only. OpenFOAM laminar and RANS evidence under file:app/core/backends/openfoam/runner.py. Axisymmetric pending."
   },
   "feature:spf.symmetry": {
    "main": {
@@ -23336,15 +23342,16 @@
    "state": "Partially qualified",
    "ui": "Stationary planar flow > Study > Use OpenFOAM",
    "scientific": "experiments/p3d/test_foam.py",
-   "interaction": "web/qualify-authoring.mjs PROJECT openfoam",
+   "interaction": "web/qualify-authoring.mjs PROJECT openfoam, sst, foam-ke",
    "implementation": [
     "studio/core/backends/openfoam/blocks.py",
     "studio/engineering/foam.py",
     "studio/engineering/worker.py",
+    "web/src/FlowBackend.tsx",
     "web/src/Science.tsx",
     "web/src/Dataset.tsx"
    ],
-   "limitation": "Foundation 13 on Linux, serial laminar rectangular channel. Independent blockMesh, native cell archive and reconstructed nodal display. Other dialects unqualified."
+   "limitation": "Foundation 13 on Linux, serial rectangular channel with laminar, k-epsilon and k-omega SST. Independent blockMesh, native cell archive and reconstructed nodal display. Other dialects unqualified."
   },
   "file:app/core/backends/openfoam/case.py": {
    "main": {
@@ -23359,15 +23366,16 @@
    "state": "Partially qualified",
    "ui": "Stationary planar flow > Study > Use OpenFOAM",
    "scientific": "experiments/p3d/test_foam.py",
-   "interaction": "web/qualify-authoring.mjs PROJECT openfoam",
+   "interaction": "web/qualify-authoring.mjs PROJECT openfoam, sst, foam-ke",
    "implementation": [
     "studio/core/backends/openfoam/case.py",
     "studio/engineering/foam.py",
     "studio/engineering/worker.py",
+    "web/src/FlowBackend.tsx",
     "web/src/Science.tsx",
     "web/src/Dataset.tsx"
    ],
-   "limitation": "Foundation 13 on Linux, serial laminar rectangular channel. Independent blockMesh, native cell archive and reconstructed nodal display. Other dialects unqualified."
+   "limitation": "Foundation 13 on Linux, serial rectangular channel with laminar, k-epsilon and k-omega SST. Independent blockMesh, native cell archive and reconstructed nodal display. Other dialects unqualified."
   },
   "file:app/core/backends/openfoam/convert.py": {
    "main": {
@@ -23382,15 +23390,16 @@
    "state": "Partially qualified",
    "ui": "Stationary planar flow > Study > Use OpenFOAM",
    "scientific": "experiments/p3d/test_foam.py",
-   "interaction": "web/qualify-authoring.mjs PROJECT openfoam",
+   "interaction": "web/qualify-authoring.mjs PROJECT openfoam, sst, foam-ke",
    "implementation": [
     "studio/core/backends/openfoam/convert.py",
     "studio/engineering/foam.py",
     "studio/engineering/worker.py",
+    "web/src/FlowBackend.tsx",
     "web/src/Science.tsx",
     "web/src/Dataset.tsx"
    ],
-   "limitation": "Foundation 13 on Linux, serial laminar rectangular channel. Independent blockMesh, native cell archive and reconstructed nodal display. Other dialects unqualified."
+   "limitation": "Foundation 13 on Linux, serial rectangular channel with laminar, k-epsilon and k-omega SST. Independent blockMesh, native cell archive and reconstructed nodal display. Other dialects unqualified."
   },
   "file:app/core/backends/openfoam/dicts.py": {
    "main": {
@@ -23405,15 +23414,16 @@
    "state": "Partially qualified",
    "ui": "Stationary planar flow > Study > Use OpenFOAM",
    "scientific": "experiments/p3d/test_foam.py",
-   "interaction": "web/qualify-authoring.mjs PROJECT openfoam",
+   "interaction": "web/qualify-authoring.mjs PROJECT openfoam, sst, foam-ke",
    "implementation": [
     "studio/core/backends/openfoam/dicts.py",
     "studio/engineering/foam.py",
     "studio/engineering/worker.py",
+    "web/src/FlowBackend.tsx",
     "web/src/Science.tsx",
     "web/src/Dataset.tsx"
    ],
-   "limitation": "Foundation 13 on Linux, serial laminar rectangular channel. Independent blockMesh, native cell archive and reconstructed nodal display. Other dialects unqualified."
+   "limitation": "Foundation 13 on Linux, serial rectangular channel with laminar, k-epsilon and k-omega SST. Independent blockMesh, native cell archive and reconstructed nodal display. Other dialects unqualified."
   },
   "file:app/core/backends/openfoam/install.py": {
    "main": {
@@ -23428,15 +23438,16 @@
    "state": "Partially qualified",
    "ui": "Stationary planar flow > Study > Use OpenFOAM",
    "scientific": "experiments/p3d/test_foam.py",
-   "interaction": "web/qualify-authoring.mjs PROJECT openfoam",
+   "interaction": "web/qualify-authoring.mjs PROJECT openfoam, sst, foam-ke",
    "implementation": [
     "studio/core/backends/openfoam/install.py",
     "studio/engineering/foam.py",
     "studio/engineering/worker.py",
+    "web/src/FlowBackend.tsx",
     "web/src/Science.tsx",
     "web/src/Dataset.tsx"
    ],
-   "limitation": "Foundation 13 on Linux, serial laminar rectangular channel. Independent blockMesh, native cell archive and reconstructed nodal display. Other dialects unqualified."
+   "limitation": "Foundation 13 on Linux, serial rectangular channel with laminar, k-epsilon and k-omega SST. Independent blockMesh, native cell archive and reconstructed nodal display. Other dialects unqualified."
   },
   "file:app/core/backends/openfoam/polymesh.py": {
    "main": {
@@ -23451,15 +23462,16 @@
    "state": "Partially qualified",
    "ui": "Stationary planar flow > Study > Use OpenFOAM",
    "scientific": "experiments/p3d/test_foam.py",
-   "interaction": "web/qualify-authoring.mjs PROJECT openfoam",
+   "interaction": "web/qualify-authoring.mjs PROJECT openfoam, sst, foam-ke",
    "implementation": [
     "studio/core/backends/openfoam/polymesh.py",
     "studio/engineering/foam.py",
     "studio/engineering/worker.py",
+    "web/src/FlowBackend.tsx",
     "web/src/Science.tsx",
     "web/src/Dataset.tsx"
    ],
-   "limitation": "Foundation 13 on Linux, serial laminar rectangular channel. Independent blockMesh, native cell archive and reconstructed nodal display. Other dialects unqualified."
+   "limitation": "Foundation 13 on Linux, serial rectangular channel with laminar, k-epsilon and k-omega SST. Independent blockMesh, native cell archive and reconstructed nodal display. Other dialects unqualified."
   },
   "file:app/core/backends/openfoam/runner.py": {
    "main": {
@@ -23474,15 +23486,16 @@
    "state": "Partially qualified",
    "ui": "Stationary planar flow > Study > Use OpenFOAM",
    "scientific": "experiments/p3d/test_foam.py",
-   "interaction": "web/qualify-authoring.mjs PROJECT openfoam",
+   "interaction": "web/qualify-authoring.mjs PROJECT openfoam, sst, foam-ke",
    "implementation": [
     "studio/core/backends/openfoam/runner.py",
     "studio/engineering/foam.py",
     "studio/engineering/worker.py",
+    "web/src/FlowBackend.tsx",
     "web/src/Science.tsx",
     "web/src/Dataset.tsx"
    ],
-   "limitation": "Foundation 13 on Linux, serial laminar rectangular channel. Independent blockMesh, native cell archive and reconstructed nodal display. Other dialects unqualified."
+   "limitation": "Foundation 13 on Linux, serial rectangular channel with laminar, k-epsilon and k-omega SST. Independent blockMesh, native cell archive and reconstructed nodal display. Other dialects unqualified."
   },
   "file:app/core/builder.py": {
    "main": {
@@ -28819,15 +28832,16 @@
    "state": "Partially qualified",
    "ui": "Stationary planar flow > Study > Use OpenFOAM",
    "scientific": "experiments/p3d/test_foam.py",
-   "interaction": "web/qualify-authoring.mjs PROJECT openfoam",
+   "interaction": "web/qualify-authoring.mjs PROJECT openfoam, sst, foam-ke",
    "implementation": [
     "studio/core/backends/openfoam/dialect.py",
     "studio/engineering/foam.py",
     "studio/engineering/worker.py",
+    "web/src/FlowBackend.tsx",
     "web/src/Science.tsx",
     "web/src/Dataset.tsx"
    ],
-   "limitation": "Foundation 13 on Linux, serial laminar rectangular channel. Independent blockMesh, native cell archive and reconstructed nodal display. Other dialects unqualified."
+   "limitation": "Foundation 13 on Linux, serial rectangular channel with laminar, k-epsilon and k-omega SST. Independent blockMesh, native cell archive and reconstructed nodal display. Other dialects unqualified."
   },
   "file:app/core/backends/pdae/__init__.py": {
    "extended": {

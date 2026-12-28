@@ -40,7 +40,8 @@ try {
   const massive = physics === 'massive'
   const circuit = massive || ac || rl || physics === 'circuit'
   const magnet = circuit || skin || physics === 'mf'
-  const foam = physics === 'openfoam'
+  const ras = physics === 'sst' || physics === 'foam-ke'
+  const foam = ras || physics === 'openfoam'
   const ke = physics === 'k-epsilon' || foam
   const planar = ke || magnet || plate || patch || physics === 'duct2d'
   const acoustic = physics === 'duct2d' || physics === 'acpr'
@@ -99,19 +100,21 @@ try {
   await page.locator('[data-tag=geom1]').click()
   await page.locator(planar ? '[data-kind="geom.rectangle"]' : '[data-kind="geom.block"]').click()
   for (const [k, v] of Object.entries({
-    w: ke
-      ? '100[mm]'
-      : cell
-        ? '2[um]'
-        : ions
-          ? '1[mm]'
-          : acoustic
-            ? '1[m]'
-            : electrode
-              ? '200[um]'
-              : buoyancy
-                ? '10[mm]'
-                : '40[mm]',
+    w: ras
+      ? '800[mm]'
+      : ke
+        ? '100[mm]'
+        : cell
+          ? '2[um]'
+          : ions
+            ? '1[mm]'
+            : acoustic
+              ? '1[m]'
+              : electrode
+                ? '200[um]'
+                : buoyancy
+                  ? '10[mm]'
+                  : '40[mm]',
     d: cell ? '2[um]' : ions ? '40[um]' : acoustic ? '50[mm]' : electrode ? '100[um]' : '10[mm]',
     h: cell
       ? '2[um]'
@@ -390,7 +393,11 @@ try {
     for (const [kind, id, fields] of [
       ...(foam
         ? [
-            ['spf.inlet', '1', { U0: '0.001[m/s]' }],
+            [
+              'spf.inlet',
+              '1',
+              { U0: ras ? String((40000 * 1.002e-3) / 998.2 / 0.01) + '[m/s]' : '0.001[m/s]' },
+            ],
             ['spf.outlet', '4', { p0: '0[Pa]' }],
           ]
         : ke
@@ -538,7 +545,15 @@ try {
     }
     if (foam) {
       await page.locator('[data-tag=std1]').first().click()
-      await panel.getByLabel('Maximum cell size (m)').fill('0.0005')
+      if (ras) {
+        await panel
+          .getByLabel('OpenFOAM flow model')
+          .selectOption(physics === 'sst' ? 'k_omega_sst' : 'k_epsilon')
+        await panel.getByLabel('Specify cell counts').check()
+        await panel.getByLabel('X cells').fill('200')
+        await panel.getByLabel('Y cells').fill('20')
+        await panel.getByLabel('Y expansion ratio').fill('1.2')
+      } else await panel.getByLabel('Maximum cell size (m)').fill('0.0005')
       await button('Use OpenFOAM').click()
       await saved()
     } else {
@@ -694,6 +709,11 @@ try {
         .getByLabel('OpenFOAM cell results')
         .getByText(/4000 cells/)
         .waitFor()
+      if (ras)
+        await panel
+          .getByText(physics === 'sst' ? /Specific dissipation/ : /Dissipation \(m/)
+          .first()
+          .waitFor()
     } else if (ke) {
       for (const [field, unit] of [
         ['kinetic_energy', 'm^2/s^2'],

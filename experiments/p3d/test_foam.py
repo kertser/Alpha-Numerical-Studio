@@ -101,3 +101,40 @@ def test_cancel_and_reject_unsupported(tmp_path):
                 break
             time.sleep(.1)
         assert row["status"] == "cancelled" and row["stop_requested"] and "result" not in row
+
+
+@pytest.mark.parametrize("closure", ["k_epsilon", "k_omega_sst"])
+def test_rans(tmp_path, closure):
+    from tests import test_openfoam_turbulence as control
+    from studio.engineering.foam import installation
+    path = tmp_path/closure
+    with Service.blank(path) as service:
+        a = Author(service)
+        a.edit("component", dimension="2D")
+        a.interface("spf")
+        a.insert("rectangle", w="800[mm]", h="10[mm]")
+        a.prepare()
+        a.interface("stationary")
+        a.assign("material", [1], library="Water, liquid")
+        water = a.science()["materials"]["Water, liquid"]
+        nu = float(water["mu"])/float(water["rho"])
+        speed = control.RE_B*nu/control.H
+        a.assign("spf.inlet", [1], U0=f"{speed}[m/s]")
+        a.assign("spf.outlet", [4], p0="0[Pa]")
+        study = a.science()["study"]
+        grid = dict(nx=control.NX, ny=control.NY, expansion_y=control.GROW)
+        settings = dict(study=study, backend="openfoam", turbulence=dict(closure=closure, intensity=.05))
+        with pytest.raises(Error, match="even-y-distribution-required"):
+            a.edit("flow-backend", distribution=grid | dict(ny=19), **settings)
+        a.edit("flow-backend", distribution=grid, **settings)
+        job = run_job(a, "solve-foam", study=study)
+        report = job["result"]["foam"]
+        assert report["cells"] == control.NX*control.NY and report["closure"] == closure
+        assert report["turbulence"]["k_m2_s2"][1] > 0
+        folder = path/job["attempt"]/"std1"/"sol_0_0"
+        result = control.measure_channel(installation()[0], str(folder), closure, nu)
+        control.assert_channel_friction(closure, result)
+        control.assert_first_cell(closure, result)
+        control.assert_wall_range(closure, result)
+    with Service(path) as service:
+        assert Author(service).science()["foam"]["distribution"] == grid

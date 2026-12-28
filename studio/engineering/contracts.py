@@ -363,7 +363,21 @@ class ConfigureSolid(Record):
     kinematics: Literal["small-strain", "finite-deformation", "plane-stress", "plane-strain"]
 
 
+class BlockDistribution(Record):
+    nx: Annotated[int, Field(ge=2, le=10000)]
+    ny: Annotated[int, Field(ge=2, le=10000)]
+    expansion_y: Annotated[int | float, Field(ge=1, le=100)]
+
+
+class FoamTurbulence(Record):
+    closure: Literal["k_epsilon", "k_omega_sst"]
+    intensity: Annotated[int | float, Field(gt=0, le=1)]
+    length_m: Annotated[int | float, Field(gt=0, le=1e6)] | None = None
+
+
 class FlowBackend(Record):
+    distribution: BlockDistribution | None = None
+    turbulence: FoamTurbulence | None = None
     op: Literal["flow-backend"]
     study: Id
     backend: Literal["elmer", "openfoam"]
