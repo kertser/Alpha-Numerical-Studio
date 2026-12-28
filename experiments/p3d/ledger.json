@@ -2683,10 +2683,16 @@
      ]
     ]
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "New model > Axisymmetric component",
+   "scientific": "experiments/p3b1/test_model.py and experiments/p3d/test_electrical.py",
+   "interaction": "web/qualify-authoring.mjs PROJECT coaxial",
+   "implementation": [
+    "studio/engineering/modeling.py",
+    "studio/engineering/science.py",
+    "web/src/CadStudio.tsx"
+   ],
+   "limitation": "Single scientific component. Axisymmetric stationary electrostatics and electric currents only."
   },
   "node:definitions": {
    "main": {
@@ -14364,7 +14370,7 @@
     "web/src/Science.tsx",
     "web/src/CadStudio.tsx"
    ],
-   "limitation": "Stationary single-domain 3D bar only. Separate GUI and solver controls. See experiments/p3d/STATE.md."
+   "limitation": "Stationary 3D bar. See experiments/p3d/STATE.md."
   },
   "node:solid.free": {
    "main": {
@@ -14391,7 +14397,7 @@
     "web/src/Science.tsx",
     "web/src/CadStudio.tsx"
    ],
-   "limitation": "Stationary single-domain 3D bar only. Separate GUI and solver controls. See experiments/p3d/STATE.md."
+   "limitation": "Stationary 3D bar. See experiments/p3d/STATE.md."
   },
   "node:solid.fixed": {
    "main": {
@@ -15847,15 +15853,15 @@
    },
    "state": "Partially qualified",
    "ui": "Physics > Electrostatics",
-   "scientific": "experiments/p3d/test_electrical.py::test_potential[es]",
-   "interaction": "web/qualify-authoring.mjs PROJECT es",
+   "scientific": "experiments/p3d/test_electrical.py",
+   "interaction": "web/qualify-authoring.mjs PROJECT es or coaxial",
    "implementation": [
     "studio/core/physics.py",
     "studio/engineering/science.py",
     "studio/engineering/native.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Stationary 3D parallel plates, single domain. Only one grounded 1 V terminal case for ES."
+   "limitation": "Stationary 3D parallel plates and axisymmetric annulus. Single domain. ES has one unit terminal and ground."
   },
   "node:es.infinity": {
    "main": {
@@ -15896,15 +15902,15 @@
    },
    "state": "Partially qualified",
    "ui": "Physics > Electrostatics",
-   "scientific": "experiments/p3d/test_electrical.py::test_potential[es]",
-   "interaction": "web/qualify-authoring.mjs PROJECT es",
+   "scientific": "experiments/p3d/test_electrical.py",
+   "interaction": "web/qualify-authoring.mjs PROJECT es or coaxial",
    "implementation": [
     "studio/core/physics.py",
     "studio/engineering/science.py",
     "studio/engineering/native.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Stationary 3D parallel plates, single domain. Only one grounded 1 V terminal case for ES."
+   "limitation": "Stationary 3D parallel plates and axisymmetric annulus. Single domain. ES has one unit terminal and ground."
   },
   "node:es.pot": {
    "main": {
@@ -16107,15 +16113,15 @@
    },
    "state": "Partially qualified",
    "ui": "Physics > Electrostatics",
-   "scientific": "experiments/p3d/test_electrical.py::test_potential[es]",
-   "interaction": "web/qualify-authoring.mjs PROJECT es",
+   "scientific": "experiments/p3d/test_electrical.py",
+   "interaction": "web/qualify-authoring.mjs PROJECT es or coaxial",
    "implementation": [
     "studio/core/physics.py",
     "studio/engineering/science.py",
     "studio/engineering/native.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Stationary 3D parallel plates, single domain. Only one grounded 1 V terminal case for ES."
+   "limitation": "Stationary 3D parallel plates and axisymmetric annulus. Single domain. ES has one unit terminal and ground."
   },
   "node:ec.cc": {
    "main": {
@@ -16240,15 +16246,15 @@
    },
    "state": "Partially qualified",
    "ui": "Physics > Electric Currents",
-   "scientific": "experiments/p3d/test_electrical.py::test_potential[ec]",
-   "interaction": "web/qualify-authoring.mjs PROJECT ec",
+   "scientific": "experiments/p3d/test_electrical.py",
+   "interaction": "web/qualify-authoring.mjs PROJECT ec or annular-current",
    "implementation": [
     "studio/core/physics.py",
     "studio/engineering/science.py",
     "studio/engineering/native.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Stationary 3D parallel plates, single domain. Only one grounded 1 V terminal case for ES."
+   "limitation": "Stationary 3D parallel plates and axisymmetric annulus. Single domain. ES has one unit terminal and ground."
   },
   "node:ec.pot": {
    "main": {
@@ -16283,15 +16289,15 @@
    },
    "state": "Partially qualified",
    "ui": "Physics > Electric Currents",
-   "scientific": "experiments/p3d/test_electrical.py::test_potential[ec]",
-   "interaction": "web/qualify-authoring.mjs PROJECT ec",
+   "scientific": "experiments/p3d/test_electrical.py",
+   "interaction": "web/qualify-authoring.mjs PROJECT ec or annular-current",
    "implementation": [
     "studio/core/physics.py",
     "studio/engineering/science.py",
     "studio/engineering/native.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Stationary 3D parallel plates, single domain. Only one grounded 1 V terminal case for ES."
+   "limitation": "Stationary 3D parallel plates and axisymmetric annulus. Single domain. ES has one unit terminal and ground."
   },
   "node:ec.ncd": {
    "main": {
@@ -16422,15 +16428,15 @@
    },
    "state": "Partially qualified",
    "ui": "Physics > Electric Currents",
-   "scientific": "experiments/p3d/test_electrical.py::test_potential[ec]",
-   "interaction": "web/qualify-authoring.mjs PROJECT ec",
+   "scientific": "experiments/p3d/test_electrical.py",
+   "interaction": "web/qualify-authoring.mjs PROJECT ec or annular-current",
    "implementation": [
     "studio/core/physics.py",
     "studio/engineering/science.py",
     "studio/engineering/native.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Stationary 3D parallel plates, single domain. Only one grounded 1 V terminal case for ES."
+   "limitation": "Stationary 3D parallel plates and axisymmetric annulus. Single domain. ES has one unit terminal and ground."
   },
   "node:cd.elyte": {
    "main": {
@@ -20813,7 +20819,7 @@
     "web/src/Science.tsx",
     "web/src/CadStudio.tsx"
    ],
-   "limitation": "Stationary single-domain 3D bar only. Separate GUI and solver controls. See experiments/p3d/STATE.md."
+   "limitation": "Stationary 3D bar. See experiments/p3d/STATE.md."
   },
   "feature:solid.free": {
    "main": {
@@ -20840,7 +20846,7 @@
     "web/src/Science.tsx",
     "web/src/CadStudio.tsx"
    ],
-   "limitation": "Stationary single-domain 3D bar only. Separate GUI and solver controls. See experiments/p3d/STATE.md."
+   "limitation": "Stationary 3D bar. See experiments/p3d/STATE.md."
   },
   "feature:solid.fixed": {
    "main": {
@@ -21365,15 +21371,15 @@
    },
    "state": "Partially qualified",
    "ui": "Physics > Electrostatics",
-   "scientific": "experiments/p3d/test_electrical.py::test_potential[es]",
-   "interaction": "web/qualify-authoring.mjs PROJECT es",
+   "scientific": "experiments/p3d/test_electrical.py",
+   "interaction": "web/qualify-authoring.mjs PROJECT es or coaxial",
    "implementation": [
     "studio/core/physics.py",
     "studio/engineering/science.py",
     "studio/engineering/native.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Stationary 3D parallel plates, single domain. Only one grounded 1 V terminal case for ES."
+   "limitation": "Stationary 3D parallel plates and axisymmetric annulus. Single domain. ES has one unit terminal and ground."
   },
   "feature:es.infinity": {
    "main": {
@@ -21414,15 +21420,15 @@
    },
    "state": "Partially qualified",
    "ui": "Physics > Electrostatics",
-   "scientific": "experiments/p3d/test_electrical.py::test_potential[es]",
-   "interaction": "web/qualify-authoring.mjs PROJECT es",
+   "scientific": "experiments/p3d/test_electrical.py",
+   "interaction": "web/qualify-authoring.mjs PROJECT es or coaxial",
    "implementation": [
     "studio/core/physics.py",
     "studio/engineering/science.py",
     "studio/engineering/native.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Stationary 3D parallel plates, single domain. Only one grounded 1 V terminal case for ES."
+   "limitation": "Stationary 3D parallel plates and axisymmetric annulus. Single domain. ES has one unit terminal and ground."
   },
   "feature:es.pot": {
    "main": {
@@ -21568,15 +21574,15 @@
    },
    "state": "Partially qualified",
    "ui": "Physics > Electric Currents",
-   "scientific": "experiments/p3d/test_electrical.py::test_potential[ec]",
-   "interaction": "web/qualify-authoring.mjs PROJECT ec",
+   "scientific": "experiments/p3d/test_electrical.py",
+   "interaction": "web/qualify-authoring.mjs PROJECT ec or annular-current",
    "implementation": [
     "studio/core/physics.py",
     "studio/engineering/science.py",
     "studio/engineering/native.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Stationary 3D parallel plates, single domain. Only one grounded 1 V terminal case for ES."
+   "limitation": "Stationary 3D parallel plates and axisymmetric annulus. Single domain. ES has one unit terminal and ground."
   },
   "feature:ec.pot": {
    "main": {
@@ -21596,15 +21602,15 @@
    },
    "state": "Partially qualified",
    "ui": "Physics > Electric Currents",
-   "scientific": "experiments/p3d/test_electrical.py::test_potential[ec]",
-   "interaction": "web/qualify-authoring.mjs PROJECT ec",
+   "scientific": "experiments/p3d/test_electrical.py",
+   "interaction": "web/qualify-authoring.mjs PROJECT ec or annular-current",
    "implementation": [
     "studio/core/physics.py",
     "studio/engineering/science.py",
     "studio/engineering/native.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Stationary 3D parallel plates, single domain. Only one grounded 1 V terminal case for ES."
+   "limitation": "Stationary 3D parallel plates and axisymmetric annulus. Single domain. ES has one unit terminal and ground."
   },
   "feature:ec.ncd": {
    "main": {

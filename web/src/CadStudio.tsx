@@ -1253,12 +1253,12 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
   const blank = (
     <div className="pad">
       <h3>New model</h3>
-      <p>Start with Physics to create a 3D model, or choose a Cartesian component and draw its geometry.</p>
+      <p>Start with Physics to create a 3D model, or choose a component and draw its geometry.</p>
       <div className="row dimensionChoices">
-        {(['2D', '3D'] as const).map((d) => (
+        {(['2D', '2Daxi', '3D'] as const).map((d) => (
           <button key={d} className="primary" onClick={() => commit({ op: 'component', dimension: d })}>
             <Plus />
-            {d} component
+            {d === '2Daxi' ? 'Axisymmetric' : d} component
           </button>
         ))}
       </div>

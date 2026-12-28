@@ -4,7 +4,8 @@ import { existsSync } from 'node:fs'
 import { start, localPage } from './launch.mjs'
 
 const root = process.argv[2]
-const physics = process.argv[3] || 'solid'
+const axial = ['coaxial', 'annular-current'].includes(process.argv[3])
+const physics = axial ? (process.argv[3] === 'coaxial' ? 'es' : 'ec') : process.argv[3] || 'solid'
 if (!root || existsSync(root)) throw Error('Use an unused directory')
 const browser = await chromium.launch({
   chromiumSandbox: true,
@@ -43,7 +44,7 @@ try {
   const ras = physics === 'sst' || physics === 'foam-ke'
   const foam = ras || physics === 'openfoam'
   const ke = physics === 'k-epsilon' || foam
-  const planar = ke || magnet || plate || patch || physics === 'duct2d'
+  const planar = axial || ke || magnet || plate || patch || physics === 'duct2d'
   const acoustic = physics === 'duct2d' || physics === 'acpr'
   const controlled = physics === 'current'
   const electrode = controlled || physics === 'cd'
@@ -71,9 +72,9 @@ try {
   if (magnet) await menu('Physics', 'add-mf')
   else if (plate) await menu('Physics', 'add-plate')
   else if (planar) {
-    await button('2D component').click()
+    await button(axial ? 'Axisymmetric component' : '2D component').click()
     await saved()
-    await menu('Physics', ke ? 'add-spf' : patch ? 'add-solid' : 'add-acpr')
+    await menu('Physics', axial ? 'add-' + physics : ke ? 'add-spf' : patch ? 'add-solid' : 'add-acpr')
   } else if (ions) await menu('Physics', 'add-cd')
   else if (controlled) await findPhysics('Butler', 'add-cd')
   else
@@ -100,21 +101,24 @@ try {
   await page.locator('[data-tag=geom1]').click()
   await page.locator(planar ? '[data-kind="geom.rectangle"]' : '[data-kind="geom.block"]').click()
   for (const [k, v] of Object.entries({
-    w: ras
-      ? '800[mm]'
-      : ke
-        ? '100[mm]'
-        : cell
-          ? '2[um]'
-          : ions
-            ? '1[mm]'
-            : acoustic
-              ? '1[m]'
-              : electrode
-                ? '200[um]'
-                : buoyancy
-                  ? '10[mm]'
-                  : '40[mm]',
+    ...(axial ? { x: '10[mm]' } : {}),
+    w: axial
+      ? '10[mm]'
+      : ras
+        ? '800[mm]'
+        : ke
+          ? '100[mm]'
+          : cell
+            ? '2[um]'
+            : ions
+              ? '1[mm]'
+              : acoustic
+                ? '1[m]'
+                : electrode
+                  ? '200[um]'
+                  : buoyancy
+                    ? '10[mm]'
+                    : '40[mm]',
     d: cell ? '2[um]' : ions ? '40[um]' : acoustic ? '50[mm]' : electrode ? '100[um]' : '10[mm]',
     h: cell
       ? '2[um]'
@@ -374,7 +378,7 @@ try {
                                 ]
                               : [
                                   [physics + '.ground', '1', {}],
-                                  [electrostatic ? 'es.terminal' : 'ec.pot', '6', {}],
+                                  [electrostatic ? 'es.terminal' : 'ec.pot', axial ? '4' : '6', {}],
                                 ]
     if (transport)
       assignments.push(
@@ -426,7 +430,15 @@ try {
                 : cell
                   ? reaction
                   : assignments),
-      ['mesh.size', '', ke ? { hmax: '1.5[mm]', hmin: '0.3[mm]', hcurve: '0.3' } : {}],
+      [
+        'mesh.size',
+        '',
+        axial
+          ? { hmax: '0.5[mm]', hmin: '0.25[mm]', hcurve: '0.2' }
+          : ke
+            ? { hmax: '1.5[mm]', hmin: '0.3[mm]', hcurve: '0.3' }
+            : {},
+      ],
     ]) {
       if (foam && kind === 'mesh.size') continue
       if (controlled && kind === 'cd.es') await findPhysics('Total current', 'input-cd.es')
@@ -600,7 +612,10 @@ try {
       if (!Number.isFinite(potential) || Math.abs(potential - 0.111637135714583) > 1e-6) throw Error(text)
     } else if (electrode) await panel.getByText(/current into electrolyte 1.908938e-6 A/).waitFor()
     if (cell) await panel.getByText(/current into electrolyte 7.619048e-8 A/).waitFor()
-    if (electrostatic) await panel.getByText(/Terminal capacitance · 8.854188e-14 F/).waitFor()
+    if (axial && electrostatic) {
+      await panel.getByText(/Full revolution/).waitFor()
+      await panel.getByText('Terminal capacitance · 3.210429e-12 F').waitFor()
+    } else if (electrostatic) await panel.getByText(/Terminal capacitance · 8.854188e-14 F/).waitFor()
     await view.click()
     await page
       .locator('.legend')

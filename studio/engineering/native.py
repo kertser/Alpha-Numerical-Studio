@@ -321,7 +321,14 @@ def measure(folder, model, mesh, intent, work, cancel=lambda: False):
             matrix = sol.capacitance_matrix
             require(matrix is not None and matrix.shape == (1, 1) and np.isfinite(matrix).all()
                     and matrix[0, 0] > 0, "missing-capacitance")
+            # StatElecSolver integrates the meridian per radian. Keep the
+            # original matrix in the archive and identify both quantities.
+            axisymmetric = model.component.get("sdim") == "2Daxi"
+            require(bool(sol.meta.get("axi")) == axisymmetric, "coordinate-system-mismatch")
             extra["capacitance_F"] = float(matrix[0, 0])
+            if axisymmetric:
+                extra["capacitance_F_per_rad"] = extra["capacitance_F"]
+                extra["capacitance_F"] *= 2*np.pi
     if route == "mf" and not step:
         energy = sol.scalar("mf.W_mag", 0)
         require(energy is not None and np.isfinite(energy) and energy >= 0, "magnetic-energy-unavailable")

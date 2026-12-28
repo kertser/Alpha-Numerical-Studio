@@ -183,7 +183,7 @@ export type Name = string;
  * @maxItems 64
  */
 export type Rows = Parameter[];
-export type Dimension = "2D" | "3D";
+export type Dimension = "2D" | "2Daxi" | "3D";
 export type Op17 = "component";
 export type Label = string;
 export type Node4 = string;
@@ -801,7 +801,7 @@ export type Revision9 = number;
 export type ModelHash = string;
 export type Component3 = string | null;
 export type Construction = string | null;
-export type Dimension1 = ("2D" | "3D") | null;
+export type Dimension1 = ("2D" | "2Daxi" | "3D") | null;
 export type Editable = boolean;
 export type Enabled = boolean;
 export type Kind7 = string;

@@ -111,6 +111,12 @@ def inventory(main, extended, baseline):
             scientific="experiments/p3d/test_features.py::test_"+control,
             interaction="web/qualify-authoring.mjs" if name == "solid.bload" else None,
             limitation="Stationary 3D bar only. See STATE.md for combinations and GUI coverage.")
+    ledger["rows"]["node:component"].update(
+        state="Partially qualified", ui="New model > Axisymmetric component",
+        implementation=["studio/engineering/modeling.py", "studio/engineering/science.py", "web/src/CadStudio.tsx"],
+        scientific="experiments/p3b1/test_model.py and experiments/p3d/test_electrical.py",
+        interaction="web/qualify-authoring.mjs PROJECT coaxial",
+        limitation="Single scientific component. Axisymmetric stationary electrostatics and electric currents only.")
     for pid, names in {"es": ("physics.es", "es.ground", "es.terminal"),
                        "ec": ("physics.ec", "ec.ground", "ec.pot")}.items():
         for name in names:
@@ -118,9 +124,9 @@ def inventory(main, extended, baseline):
                 state="Partially qualified", ui="Physics > "+("Electrostatics" if pid == "es" else "Electric Currents"),
                 implementation=["studio/core/physics.py", "studio/engineering/science.py", "studio/engineering/native.py",
                                 "web/src/Science.tsx"],
-                scientific="experiments/p3d/test_electrical.py::test_potential["+pid+"]",
-                interaction="web/qualify-authoring.mjs PROJECT "+pid,
-                limitation="Stationary 3D parallel plates, single domain. Only one grounded 1 V terminal case for ES.")
+                scientific="experiments/p3d/test_electrical.py",
+                interaction="web/qualify-authoring.mjs PROJECT "+pid+" or "+("coaxial" if pid == "es" else "annular-current"),
+                limitation="Stationary 3D parallel plates and axisymmetric annulus. Single domain. ES has one unit terminal and ground.")
     for name in ("physics.spf", "spf.gravity", "spf.vf", "spf.wall", "spf.symmetry", "spf.inlet", "spf.outlet"):
         ledger["rows"]["node:"+name].update(
             state="Partially qualified", ui="Physics > Laminar Flow",

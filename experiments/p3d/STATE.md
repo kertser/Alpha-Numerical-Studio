@@ -9,7 +9,7 @@ buckling, harmonic response, species and flow. All are bounded workflows.
 
 [Ledger](ledger.json) contains source pins, limitations and remaining IDs.
 List them with `python -c 'import json; print(*[(k,v["state"]) for k,v in json.load(open("experiments/p3d/ledger.json"))["rows"].items()])'`.
-206 partial and 576 pending entries include discovery leads. Function-level
+207 partial and 575 pending entries include discovery leads. Function-level
 coverage remains incomplete. Physical Windows and GPU acceptance, packaging
 and full remote regression remain open.
 
@@ -302,5 +302,22 @@ node web/qualify-reassign.mjs "$out/bar" "$out" split
 python -m experiments.p3d.reassign solve-split "$out/bar"
 ```
 
-Next enable axisymmetric components with restricted formulation selection,
-negative radius validation and revolved scientific controls.
+## Axisymmetric electrical sections
+
+The component selector supports radius X and axial position Y for single-domain
+stationary Electrostatics and Electric Currents. Negative radius blocks
+preflight. The 10–20 mm annulus (height 10 mm, 1 V) reproduced the
+logarithmic voltage within 1.236e-6 V for both interfaces. The reopened
+[capacitor](coaxial.png) preserved the native 5.109557e-13 F/rad matrix.
+Full-revolution capacitance 3.210429456e-12 F vs 3.210429434e-12 F at
+relative permittivity 4. Cartesian plate control remained 8.854188e-14 F.
+Both Chromium cases reached potential maps. Seven electrical and plane
+elasticity tests, five contract/inventory and 50 web tests passed.
+
+```sh
+python -m pytest -qs experiments/p3d/test_electrical.py experiments/p3d/test_planar.py
+for case in coaxial annular-current; do node web/qualify-authoring.mjs "$(mktemp -d)/annulus" "$case"; done
+```
+
+Next reproduce the axisymmetric iron core and copper coil, including
+revolved magnetic energy and the legacy current work comparison.

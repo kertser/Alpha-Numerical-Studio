@@ -220,6 +220,10 @@ def solution_archive(blob, source):
         timed = source.get("quantity", {}).get("study") in ("time", "freq")
         require(1 <= len(frames) <= (64 if timed else 1)
                 and sum(archive.getinfo(f).file_size for f in frames) <= 128 << 20, "field-mismatch")
+        matrix = prefix+"cmatrix.dat"
+        if matrix in archive.namelist():
+            require(archive.getinfo(matrix).file_size <= 65536, "scene-limit")
+            (folder / "cmatrix.dat").write_bytes(archive.read(matrix))
         for name in [prefix+"mesh.npz", prefix+"meta.json", *frames]:
             require(archive.getinfo(name).file_size <= 64 << 20, "scene-limit")
             (folder / name[len(prefix):]).write_bytes(archive.read(name))

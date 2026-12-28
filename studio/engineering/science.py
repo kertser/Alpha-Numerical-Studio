@@ -322,7 +322,7 @@ def planar_feature(kind):
 
 
 def supported(model):
-    require(len(model.components()) == 1 and model.component.get("sdim") in ("2D", "3D"), "single-component-required")
+    require(len(model.components()) == 1 and model.component.get("sdim") in ("2D", "2Daxi", "3D"), "single-component-required")
     geom = model.component.child("geometry")
     require(not any(n.kind == "geom.import" for n in geom.walk()), "import-meshing-unavailable")
     require(not any(n.kind in ("geom.chamfer3d", "geom.fillet3d") and n.get("edges")
@@ -582,9 +582,15 @@ def material_keys(model):
     return MATERIAL if "ec" in interfaces else MATERIAL[:3]
 
 
+AXISYMMETRIC = ("ec", "es")
+
+
 def add_interface(model, kind):
     active = [n.kind[8:] for n in builder.physics_nodes(model)]
-    if model.component.get("sdim") == "2D":
+    if model.component.get("sdim") == "2Daxi":
+        require((not active and kind in AXISYMMETRIC) or (active and kind == "stationary"),
+                "unsupported-axisymmetric-interface")
+    elif model.component.get("sdim") == "2D":
         require((kind == "cir" and active == ["mf"]) or kind in PLANAR or (kind == "freq" and active in (["acpr"], ["mf"]))
                 or (kind in ("freq", "time") and active == ["mf", "cir"])
                 or (kind == "stationary" and active in (["spf"], ["solid"], ["plate"], ["mf"], ["mf", "cir"]))
@@ -675,9 +681,9 @@ def assign(state, model, scope, change, node):
     require(change.coating is None or (kind == "optics.finish" and change.variant == "coating"),
             "unsupported-coating")
     require((kind == "optics.raysrc") == (change.rays is not None), "ray-table-required")
-    if model.component.get("sdim") == "2D":
+    if model.component.get("sdim") in ("2D", "2Daxi"):
         require(planar_feature(kind) and not change.algorithm and change.target_level != "edge", "unsupported-planar-feature")
-    spec = descriptor(kind, change.variant, planar=model.component.get("sdim") == "2D", circuit=bool(model.component.child("physics.cir")), ke=turbulent(model.component))
+    spec = descriptor(kind, change.variant, planar=model.component.get("sdim") in ("2D", "2Daxi"), circuit=bool(model.component.child("physics.cir")), ke=turbulent(model.component))
     require(kind == "local.size" or change.target_level is None, "unsupported-level")
     require(kind == "mesh.size" or change.algorithm is None, "unsupported-algorithm")
     if kind == "local.size":
@@ -728,7 +734,7 @@ def assign(state, model, scope, change, node):
                 mesh.props["algo3"] = change.algorithm
         node = node or model.create("mesh.size", mesh, index=0 if kind == "mesh.size" else None)
         node.props.update(mode="custom", scope=spec["level"] if selected else "entire", **fields)
-        family = "mesh.ftri" if comp.get("sdim") == "2D" else "mesh.ftet"
+        family = "mesh.ftri" if comp.get("sdim") in ("2D", "2Daxi") else "mesh.ftet"
         if not mesh.child(family):
             model.create(family, mesh)
     elif kind in ("mp.te", "mp.nitf"):
@@ -843,7 +849,7 @@ def apply(state, model, change, lookup):
                     "review-solid-materials-before-flow")
         if not model.components() and change.kind in INTERFACES:
             builder.add_component(model, "2D" if change.kind in PLANAR_ONLY else "3D")
-        require(len(model.components()) == 1 and model.component.get("sdim") in ("2D", "3D"),
+        require(len(model.components()) == 1 and model.component.get("sdim") in ("2D", "2Daxi", "3D"),
                 "single-component-required")
         return add_interface(model, change.kind)
     if change.op == "configure-optics":
@@ -989,7 +995,7 @@ def evaluate(model):
             continue
         kind = kind_of(n)
         values = {}
-        for p in descriptor(kind, variant_of(n), planar=model.component.get("sdim") == "2D", circuit=bool(model.component.child("physics.cir")), ke=turbulent(model.component))["fields"]:
+        for p in descriptor(kind, variant_of(n), planar=model.component.get("sdim") in ("2D", "2Daxi"), circuit=bool(model.component.child("physics.cir")), ke=turbulent(model.component))["fields"]:
             k = p["key"]
             if k not in expressions(n):
                 continue
@@ -1138,6 +1144,8 @@ def issues(state, model):
     scope = current(state, model)
     comp = model.component
     problems = []
+    if comp.get("sdim") == "2Daxi" and any(d["bounds"][0] < 0 for d in scope["entities"]["domain"]):
+        problems.append("Radius cannot be negative. Move the entire geometry to X ≥ 0.")
     if comp.child("physics.optics"):
         from . import optical
         for n in comp.walk():
@@ -1509,7 +1517,7 @@ def physics_catalogue(available=tuple(k for k in INTERFACES if k != "cir"), *, a
         # The established Joule route has its own qualification and domain scope.
         route = None if kind == "ec" and "ht" in active else formulations.ROUTES.get(kind)
         yield dict(kind=kind, category=categories.get(entry.category, entry.category), title=entry.name,
-                   dimensions=["2D"] if kind in (*PLANAR_ONLY, "cir") else ["2D", "3D"] if kind in PLANAR else ["3D"] if kind in INTERFACES else entry.dims,
+                   dimensions=["2D axisymmetric", "3D"] if kind in AXISYMMETRIC else ["2D"] if kind in (*PLANAR_ONLY, "cir") else ["2D", "3D"] if kind in PLANAR else ["3D"] if kind in INTERFACES else entry.dims,
                    studies=["raytrace"] if kind == "optics" else ["stationary", "freq", "time"] if kind == "cir" or kind == "mf" and "cir" in active else ["stationary", "freq"] if kind == "mf" else ["stationary","eigen"] if kind == "plate" else ["stationary"] if planar and kind in ("solid", "spf") else ["freq"] if kind == "acpr" else ["stationary"] if kind in available and len(set(active) | {kind}) > 1 else
                    ["stationary", "time"] if kind in ("ht", "tds", "pde", "spf") else ["stationary", "eigen", "freq", "time"] if kind == "solid" else ["stationary"] if kind in INTERFACES else entry.studies,
                    backend="Native CPU" if kind == "optics" else "Elmer" if kind in INTERFACES else None,
@@ -1553,8 +1561,9 @@ def inspect(state, model, db):
         route = "optics"
         if model.studies():
             view["optical"] = model.studies()[0].child("study.raytrace").meta["optical"]
-    planar = comp and comp.get("sdim") == "2D"
-    available = PLANAR if planar else tuple(k for k in INTERFACES if k != "cir" and (not comp or k not in PLANAR_ONLY))
+    axial = comp and comp.get("sdim") == "2Daxi"
+    planar = comp and comp.get("sdim") in ("2D", "2Daxi")
+    available = AXISYMMETRIC if axial else PLANAR if planar else tuple(k for k in INTERFACES if k != "cir" and (not comp or k not in PLANAR_ONLY))
     timed = model.studies()[0].child("study.time") if model.studies() else None
     modal = model.studies()[0].child("study.eigen") if model.studies() else None
     harmonic = model.studies()[0].child("study.freq") if model.studies() else None
@@ -1583,6 +1592,13 @@ def inspect(state, model, db):
     presets = FLUIDS if "spf" in interfaces or "acpr" in interfaces else MAGNETIC if "mf" in interfaces else LIBRARY
     view.update(catalogue=list(catalogue(presets)), physics=list(physics_catalogue(available, active=interfaces, planar=planar)), formulations=formulations.registry(planar), route=route,
                 particle=model.studies()[0].meta.get("particle") if model.studies() else None)
+    if axial:
+        for key in AXISYMMETRIC:
+            view["formulations"][key].update(dimension=2, element="triangle6",
+                                             restriction="Single axisymmetric domain. X is radius, Y is axial position.")
+        for entry in view["physics"]:
+            if entry["kind"] in AXISYMMETRIC:
+                entry["description"] = "Stationary axisymmetric model. X is radius and Y is axial position."
     create = [dict(kind=k, title=node_type("physics."+k).title) for k in available if k not in interfaces]
     if coupling_for(interfaces) and not comp.child("multiphysics"):
         key = coupling_for(interfaces)
@@ -1608,7 +1624,7 @@ def inspect(state, model, db):
     if not comp:
         for option in create:
             option["title"] += " · new 2D component" if option["kind"] in PLANAR_ONLY else " · new 3D component"
-    elif len(model.components()) != 1 or comp.get("sdim") not in ("2D", "3D"):
+    elif len(model.components()) != 1 or comp.get("sdim") not in ("2D", "2Daxi", "3D"):
         create = []
     view.update(interfaces=create, rows=[], assignments=[], defaults={
         ids[n.tag]: dict(label="Fluid heat transport" if n.kind == "ht.solid" and "spf" in interfaces else n.label, description=(

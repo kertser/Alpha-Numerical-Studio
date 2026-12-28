@@ -204,7 +204,7 @@ class Parameters(Record):
 
 class Component(Record):
     op: Literal["component"]
-    dimension: Literal["2D", "3D"]
+    dimension: Literal["2D", "2Daxi", "3D"]
 
 
 class Rename(Record):
@@ -849,7 +849,7 @@ class CadNode(Record):
     transferable: bool
     construction: Hash | None
     component: Id | None
-    dimension: Literal["2D", "3D"] | None
+    dimension: Literal["2D", "2Daxi", "3D"] | None
     unit: str | None
     support: CadSupport | None
 

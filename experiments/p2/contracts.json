@@ -1318,6 +1318,7 @@
             {
               "enum": [
                 "2D",
+                "2Daxi",
                 "3D"
               ],
               "type": "string"
@@ -2051,6 +2052,7 @@
         "dimension": {
           "enum": [
             "2D",
+            "2Daxi",
             "3D"
           ],
           "title": "Dimension",

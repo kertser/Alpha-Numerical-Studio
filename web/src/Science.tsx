@@ -146,6 +146,7 @@ export type Job = {
   result?: Dataset & {
     series?: (Dataset & { source: FieldSource; values: Record<string, number> })[]
     capacitance_F?: number
+    capacitance_F_per_rad?: number
     foam?: {
       closure?: string
       turbulence?: Record<string, number[]>
@@ -345,7 +346,8 @@ export function Science({
       : info.route === 'spf'
         ? 'Gmsh · linear triangles'
         : 'Gmsh · quadratic triangles'
-  const planar = dimensions[0] === '2D'
+  const axial = dimensions[0] === '2Daxi'
+  const planar = axial || dimensions[0] === '2D'
   const [algorithm, setAlgorithm] = useState(info.algorithm)
   const allowedIds = (spec: Spec) =>
     spec.kind === 'local.size'
@@ -785,6 +787,7 @@ export function Science({
             )}
           </>
         )}
+        {axial && <p>Axisymmetric section · X is radius, Y is axial position. Use X ≥ 0.</p>}
         {area === 'Physics' && info.kinematics && !form && (!condition || saved?.kind === 'solid.lemm') && (
           <>
             <label className="cadField">
@@ -2351,6 +2354,11 @@ export function Science({
                             Magnetic energy per unit depth · {result.energy_J_per_m.toExponential(6)} J/m
                           </p>
                         )}
+                        {result.capacitance_F_per_rad !== undefined && (
+                          <p>
+                            Full revolution · 2π × {result.capacitance_F_per_rad.toExponential(6)} F/rad
+                          </p>
+                        )}
                         {result.capacitance_F !== undefined && (
                           <p>Terminal capacitance · {result.capacitance_F.toExponential(6)} F</p>
                         )}
@@ -2433,7 +2441,13 @@ export function Science({
                         >
                           Export table CSV
                         </button>
-                        <h4>{planar ? 'Planar field' : '3D field and 2D solution cuts'}</h4>
+                        <h4>
+                          {axial
+                            ? 'Meridional field'
+                            : planar
+                              ? 'Planar field'
+                              : '3D field and 2D solution cuts'}
+                        </h4>
                       </>
                     )}
                     {!result.optical && (

@@ -49,3 +49,50 @@ def test_potential(tmp_path, kind):
             assert np.isfinite(voltage).all() and error < 1e-6
         if kind == "es":
             assert result["capacitance_F"] == pytest.approx(8.8541878128e-12*4*1e-4/.04, rel=1e-5, abs=0)
+
+
+@pytest.mark.parametrize("kind", ["es", "ec"])
+def test_coaxial(tmp_path, kind):
+    from studio.engineering.fields import solution_archive
+    import pyvista as pv
+    path = tmp_path/kind
+    with Service.blank(path) as service:
+        a = Author(service)
+        a.edit("component", dimension="2Daxi")
+        with pytest.raises(Error, match="unsupported-axisymmetric-interface"):
+            a.interface("solid")
+        a.interface(kind)
+        a.insert("rectangle", x="10[mm]", w="10[mm]", h="10[mm]")
+        a.prepare()
+        a.interface("stationary")
+        a.size("0.5[mm]")
+        a.assign("material", [1], **(dict(epsr="4") if kind == "es" else dict(sigma="2[S/m]")))
+        a.assign(kind+".ground", [1])
+        a.assign("es.terminal" if kind == "es" else "ec.pot", [4], V0="1[V]")
+        info = a.science()
+        assert not info["diagnostics"], info["diagnostics"]
+        mesh = run_job(a, "generate-mesh", component=info["component"])
+        job = run_job(a, "compute", study=info["study"], mesh=mesh["run"])
+    with Service(path) as service:
+        result = Author(service).call("run", run=job["run"])["result"]
+        source = result["source"]
+        with solution_archive(service.artifact(dict(version=1, project=service.project,
+                                                   run=job["run"], artifact=source["artifact"])), source) as sol:
+            v = pv.read(sol.frames[0].file).point_data["potential ConstraintMode1" if kind == "es" else "potential"]
+            err = abs(v-np.log(sol.topo.nodes[:,0]*sol.scale/.01)/np.log(2)).max()
+            expected = 2*np.pi*8.8541878128e-12*4*.01/np.log(2)
+            print(kind, err, result.get("capacitance_F"), expected)
+            assert sol.meta["axi"] and err < 1e-5
+            if kind == "es":
+                assert result["capacitance_F_per_rad"] == sol.capacitance_matrix[0, 0]
+                assert result["capacitance_F"] == pytest.approx(expected, rel=1e-5, abs=0)
+
+
+def test_negative_radius(tmp_path):
+    with Service.blank(tmp_path/"invalid") as service:
+        a = Author(service)
+        a.edit("component", dimension="2Daxi")
+        a.interface("ec")
+        a.insert("rectangle", x="-1[mm]", w="10[mm]", h="10[mm]")
+        a.prepare()
+        assert "Radius cannot be negative" in str(a.science()["diagnostics"])
