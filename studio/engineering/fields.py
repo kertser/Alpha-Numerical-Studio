@@ -16,7 +16,7 @@ from .contracts import Error, NativeField, digest, require
 XYZ = ["x", "y", "z"]
 # Elmer publishes the unit terminal solution under a distinct VTU array name.
 ARRAY_NAMES = {"terminal_potential": "potential ConstraintMode1"}
-POINT = {"phil": ("cd.phil", "V", []), "u": ("pde.u", "1", []), "concentration": ("c", "mol/m^3", []),
+POINT = {"acoustic_phasor": ("acpr.absp", "Pa", ["Real", "Imaginary"]), "phil": ("cd.phil", "V", []), "u": ("pde.u", "1", []), "concentration": ("c", "mol/m^3", []),
          "displacement_phasor": ("solid.dispAmp", "m", ["Re x", "Re y", "Re z", "Im x", "Im y", "Im z"]),
          "mode_shape": ("solid.u_vec", "a.u.", XYZ), "terminal_potential": ("V", "V", []), "temperature": ("T", "K", []), "potential": ("V", "V", []),
          "velocity": ("spf.u_vec", "m/s", XYZ), "pressure": ("p", "Pa", []),
@@ -60,7 +60,16 @@ def field_record(sol, name, component, frame=0, *, with_array=False):
     require(modal == (sol.kind == "study.eigen") and observed == ("m" if modal else unit),
             "field-mismatch")
     layout = "native"
-    if name == "displacement_phasor":
+    if name == "acoustic_phasor":
+        # ResultOutputSolver can publish the two pressure components separately.
+        # Solution.arrays normalizes those and packed vectors to the same node order.
+        wave = sol.arrays(frame).get("pressure wave")
+        require(sol.kind == "study.freq" and wave is not None, "field-mismatch")
+        require(wave.ndim == 2 and (wave.shape[1] == 2 or
+                wave.shape[1] == 3 and np.all(wave[:, 2] == 0)), "field-mismatch")
+        array = wave[:, :2]
+        layout = "Elmer pressure wave"
+    elif name == "displacement_phasor":
         parts = ("displacement", "displacement im")
         # Solution normalizes version-specific HarmonicMode1 suffixes.
         arrays = sol.arrays(frame)
@@ -195,6 +204,8 @@ def nodal_columns(record, values, xyz):
         derived["Maximum principal stress"] = principal[:, 2]
         derived["Intermediate principal stress"] = principal[:, 1]
         derived["Minimum principal stress"] = principal[:, 0]
+    elif record["name"] == "acoustic_phasor":
+        derived["Magnitude"] = np.hypot(values[:, 0], values[:, 1])
     elif record["name"] == "displacement_phasor":
         derived["Magnitude"] = np.hypot.reduce(values, axis=1)
         for i, axis in enumerate(XYZ):

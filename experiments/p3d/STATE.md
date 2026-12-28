@@ -9,7 +9,7 @@ buckling, harmonic response, species and flow. All are bounded workflows.
 
 [Ledger](ledger.json) contains source pins, limitations and remaining IDs.
 List them with `python -c 'import json; print(*[(k,v["state"]) for k,v in json.load(open("experiments/p3d/ledger.json"))["rows"].items()])'`.
-91 partial and 691 pending entries include discovery leads. Function-level
+104 partial and 678 pending entries include discovery leads. Function-level
 coverage remains incomplete. Physical Windows and GPU acceptance, packaging
 and full remote regression remain open.
 
@@ -156,4 +156,20 @@ Search now indexes shared features and formulation choices. Couplings require
 their actual parent interfaces. The [browser replay](current-search.png)
 searched Butler from blank and Total current after material assignment,
 opened the editor and solved the 4 µA control. Use the current replay above.
-Next integrate frequency-domain pressure acoustics with the duct control.
+
+## Frequency-domain pressure acoustics
+
+The [duct replay](acpr.png) solved a 3D air column and inspected the
+second frequency. For the soft outlet the original 2D 100 Hz benchmark
+gave 1.60×10⁻⁶ Pa maximum error. The 3D extrusion gave 1.56×10⁻⁶ Pa
+at 100 Hz and 2.54×10⁻⁵ Pa at 200 Hz vs 0.02 Pa allowed. Plane-wave
+radiation and matched impedance each gave errors below 1.5×10⁻⁵ Pa
+against complex travelling waves. Reopened results include real and
+imaginary pressure and amplitude. One fluid domain, real excitations.
+
+```sh
+python -m pytest -qs tests/test_pipeline.py::test_acoustic_duct experiments/p3d/test_acoustics.py
+node web/qualify-authoring.mjs "$(mktemp -d)/acpr" acpr
+```
+
+Next verify normal acceleration and restore sound pressure levels.

@@ -170,11 +170,11 @@ def measure(folder, model, mesh, intent, work, cancel=lambda: False):
         data, extra["volume_method"] = heat_values(sol, values)
     quantity = evidence.FIELD
     if step:
-        names = ("mode_shape",) if modal else ("displacement_phasor",) if harmonic else names
+        names = ("mode_shape",) if modal else ("displacement_phasor",) if harmonic and route == "solid" else names
         if route == "spf":
             names = ("pressure", "velocity")
         primary = names[0]
-        field_name = {"mode_shape": "mode_norm", "displacement": "displacement_norm",
+        field_name = {"acoustic_phasor": "pressure_amplitude", "mode_shape": "mode_norm", "displacement": "displacement_norm",
                       "displacement_phasor": "displacement_amplitude", "temperature": "T"}.get(primary, primary)
         selected = len(sol.frames)-1 if timed else 0
         extra["series"] = []

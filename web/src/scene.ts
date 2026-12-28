@@ -35,9 +35,10 @@ type HarmonicQuantity = Omit<Source['quantity'], 'study' | 'frame' | 'field' | '
   study: 'freq'
   frequency_Hz: number
   frame: number
-  field: 'displacement_amplitude' | 'nodal'
-  unit: 'm'
-}
+} & (
+    | { field: 'displacement_amplitude' | 'nodal'; unit: 'm' }
+    | { field: 'pressure_amplitude' | 'nodal'; unit: 'Pa' }
+  )
 type ModalQuantity = Omit<Source['quantity'], 'study' | 'frame' | 'field' | 'unit'> & {
   study: 'eigen'
   frame: number
@@ -83,6 +84,7 @@ export function fieldTitle(source?: FieldSource | null) {
       : e.field === e.name
         ? e.name
         : e.field + ' · ' + e.name
+  if (source?.quantity.field === 'pressure_amplitude') return 'Acoustic pressure amplitude'
   if (source?.quantity.field === 'displacement_amplitude') return 'Displacement amplitude'
   if (source?.quantity.field === 'mode_norm') return 'Mode shape magnitude'
   if (source?.quantity.field === 'terminal_potential') return 'Unit terminal potential'
@@ -297,6 +299,7 @@ export async function readScene(raw: ArrayBuffer, expected: Layer) {
             'concentration:mol/m^3',
             'displacement_norm:m',
             'mode_norm:a.u.',
+            'pressure_amplitude:Pa',
             'displacement_amplitude:m',
           ].includes(s.quantity.field + ':' + s.quantity.unit)) ||
       s.quantity.frame !== expected.source.quantity.frame ||
@@ -309,7 +312,7 @@ export async function readScene(raw: ArrayBuffer, expected: Layer) {
           !Number.isInteger(s.quantity.frame) ||
           s.quantity.frame < 0 ||
           s.quantity.frame >= 32 ||
-          s.quantity.unit !== 'm'
+          !['m', 'Pa'].includes(s.quantity.unit)
         : s.quantity.study === 'eigen'
           ? expected.source.quantity.study !== 'eigen' ||
             s.quantity.mode !== expected.source.quantity.mode ||

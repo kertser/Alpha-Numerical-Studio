@@ -183,7 +183,7 @@ export type Context = {
 }
 export function areaOf(kind: string) {
   if (/^(materials?)(\.|$)/.test(kind)) return 'Materials'
-  if (/^(physics|ec|es|ht|spf|solid|tds|pde|cd|mp|multiphysics)(\.|$)/.test(kind)) return 'Physics'
+  if (/^(physics|ec|es|ht|spf|solid|tds|pde|cd|acpr|mp|multiphysics)(\.|$)/.test(kind)) return 'Physics'
   if (/^(mesh|local)(\.|$)/.test(kind)) return 'Mesh'
   if (/^(studies|study|solver)(\.|$)/.test(kind)) return 'Study'
   if (/^(results?|dataset|plot)(\.|$)/.test(kind)) return 'Results'
@@ -1579,8 +1579,10 @@ export function Science({
                         />
                       </label>
                       <p>
-                        One positive frequency per line, up to 32. Boundary loads are real amplitudes. Add
-                        Rayleigh damping under Solid Mechanics.
+                        One positive frequency per line, up to 32.{' '}
+                        {info.route === 'acpr'
+                          ? 'Pressure and acceleration use real amplitudes. The response includes phase.'
+                          : 'Boundary loads are real amplitudes. Add Rayleigh damping under Solid Mechanics.'}
                       </p>
                       <button type="submit">Apply frequencies</button>
                     </fieldset>
@@ -1715,7 +1717,9 @@ export function Science({
                         <summary>Solver configuration</summary>
                         <small>
                           {info.frequency
-                            ? 'Direct complex solve · UMFPACK'
+                            ? info.route === 'acpr'
+                              ? 'Elmer Helmholtz solver'
+                              : 'Direct complex solve · UMFPACK'
                             : info.eigen
                               ? 'Direct linear solver · eigenvalue tolerance 10⁻⁹ · smallest magnitude about shift'
                               : 'Quadratic tetrahedra · Elmer · ' +
@@ -2005,7 +2009,9 @@ export function Science({
                                       : result.source.quantity.study === 'eigen'
                                         ? 'View mode shape'
                                         : result.source.quantity.study === 'freq'
-                                          ? 'View displacement amplitude'
+                                          ? result.source.quantity.field === 'pressure_amplitude'
+                                            ? 'View acoustic pressure amplitude'
+                                            : 'View displacement amplitude'
                                           : 'View displacement magnitude'
                         : 'Inspect mesh quality'}
                     </button>

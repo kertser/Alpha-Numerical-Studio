@@ -353,8 +353,12 @@ export function DatasetView({
       {data.fields?.map((field) => (
         <details key={field.name} open>
           <summary>
-            {field.name === 'displacement_phasor' ? 'Displacement phasor' : field.name} · {field.unit} ·{' '}
-            {field.association}
+            {field.name === 'acoustic_phasor'
+              ? 'Acoustic pressure phasor'
+              : field.name === 'displacement_phasor'
+                ? 'Displacement phasor'
+                : field.name}{' '}
+            · {field.unit} · {field.association}
           </summary>
           {Object.entries(data.statistics![field.name]).map(([component, r]) => (
             <div

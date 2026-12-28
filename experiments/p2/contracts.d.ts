@@ -235,7 +235,8 @@ export type Kind1 =
   | "es"
   | "tds"
   | "pde"
-  | "cd";
+  | "cd"
+  | "acpr";
 export type Op28 = "interface";
 export type Algorithm = ("1" | "4" | "10") | null;
 export type Build3 = string;
@@ -256,6 +257,11 @@ export type Kind2 =
   | "ec.init"
   | "mesh.size"
   | "local.size"
+  | "acpr.pressure"
+  | "acpr.soft"
+  | "acpr.nacc"
+  | "acpr.imp"
+  | "acpr.pwr"
   | "cd.es"
   | "cd.pot"
   | "cd.init"
@@ -371,7 +377,7 @@ export type Build4 = string;
 export type Op32 = "wizard";
 export type Physics = "heat" | "joule";
 export type Stationary = boolean;
-export type Interface1 = "ht" | "ec" | "spf" | "solid" | "es" | "tds" | "pde" | "cd";
+export type Interface1 = "ht" | "ec" | "spf" | "solid" | "es" | "tds" | "pde" | "cd" | "acpr";
 export type Iterations = number;
 export type Limit = number;
 export type Linear = "auto" | "direct" | "iterative";

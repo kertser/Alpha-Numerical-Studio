@@ -287,7 +287,7 @@ class DisplayValue(Base):
 
 class Interface(Record):
     op: Literal["interface"]
-    kind: Literal["ht", "ec", "mp.jh", "mp.te", "mp.nitf", "stationary", "time", "eigen", "freq", "spf", "solid", "es", "tds", "pde", "cd"]
+    kind: Literal["ht", "ec", "mp.jh", "mp.te", "mp.nitf", "stationary", "time", "eigen", "freq", "spf", "solid", "es", "tds", "pde", "cd", "acpr"]
 
 
 class FrequencySettings(Record):
@@ -334,7 +334,7 @@ class ConfigureFlow(Record):
 class ConfigureSolver(Record):
     op: Literal["configure-solver"]
     study: Id
-    interface: Literal["ht", "ec", "spf", "solid", "es", "tds", "pde", "cd"]
+    interface: Literal["ht", "ec", "spf", "solid", "es", "tds", "pde", "cd", "acpr"]
     linear: Literal["auto", "direct", "iterative"] = "auto"
     method: Literal["BiCGStabl", "GMRES"] = "BiCGStabl"
     tolerance: float = Field(default=1e-10, ge=1e-14, le=1e-10)
@@ -356,6 +356,7 @@ class Assignment(Record):
     op: Literal["assign"]
     kind: Literal["material", "mp.te", "mp.nitf", "ht.temperature", "ht.heatflux", "ec.pot", "ec.ground",
                   "ht.init", "ec.init", "mesh.size", "local.size",
+                  "acpr.pressure", "acpr.soft", "acpr.nacc", "acpr.imp", "acpr.pwr",
                   "cd.es", "cd.pot", "cd.init", "cd.ncd", "cd.sym", "cd.source",
                   "pde.cfeq", "pde.init", "pde.dir", "pde.flux",
                   "tds.tp", "tds.init", "tds.conc", "tds.flux", "tds.reac", "tds.sym", "tds.outflow",

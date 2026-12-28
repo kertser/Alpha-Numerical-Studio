@@ -15,7 +15,7 @@ from .contracts import Error, decode, digest, encode, require
 MATERIAL = ("k", "rho", "Cp", "sigma")
 # These additional native properties may be captured in the project snapshot.
 # They do not extend the active solver route or its required inputs.
-SUPPLEMENTARY = ("E", "nu", "alpha", "eps", "epsr", "mur", "mu")
+SUPPLEMENTARY = ("E", "nu", "alpha", "eps", "epsr", "mur", "mu", "c")
 COUPLINGS = ("mp.jh", "mp.te", "mp.nitf")
 PROPS = {"mp.nitf": (), "mp.te": ("Tref",), "spf.inlet": ("U0",), "spf.outlet": ("p0",), "solid.fixed": (), "solid.bload": ("Fx", "Fy", "Fz"),
          "material": MATERIAL + SUPPLEMENTARY, "ht.temperature": ("T0",), "ht.heatflux": ("h", "Text"),
@@ -24,7 +24,8 @@ PROPS = {"mp.nitf": (), "mp.te": ("Tref",), "spf.inlet": ("U0",), "spf.outlet": 
 DOMAIN = ("cd.source", "tds.reac", "solid.damp", "spf.gravity", "spf.vf", "es.scharge", "solid.bodyload", "solid.gravity", "solid.rotframe", "ht.source")
 PDE_UNITS = {"c": "m^2/s", "a": "1/s", "f": "1/s", "da": "1", "bx": "m/s", "by": "m/s",
              "bz": "m/s", "g": "m/s", "q": "m/s", "r": "1", "u0": "1"}
-PROPS.update({"cd.es": ("phis", "Eeq"), "cd.pot": ("phil0",), "cd.init": ("phil0",),
+PROPS.update({"acpr.pressure": ("p0",), "acpr.soft": (), "acpr.nacc": ("an",), "acpr.imp": ("Z",),
+              "acpr.pwr": (), "cd.es": ("phis", "Eeq"), "cd.pot": ("phil0",), "cd.init": ("phil0",),
               "cd.ncd": ("in",), "cd.sym": (), "cd.source": ("Ql",),
               "pde.cfeq": ("c", "a", "f", "da", "bx", "by", "bz"), "pde.init": ("u0",),
               "pde.dir": ("r",), "pde.flux": ("g", "q"),
@@ -80,7 +81,7 @@ def variant_of(node):
 
 
 INITIAL = ("cd.init", "pde.init", "tds.init", "spf.init", "ht.init", "ec.init", "es.init")
-BOUNDARY = ("cd.pot", "cd.ncd", "cd.sym", "cd.es", "pde.dir", "pde.flux", "tds.conc", "tds.flux", "tds.sym", "tds.outflow", "spf.wall", "spf.open", "spf.symmetry", "es.ground", "es.pot", "es.terminal", "es.scd", "ec.ncd", "solid.roller", "solid.symmetry", "solid.spring", "solid.disp", "ht.radiation", "ht.symmetry",
+BOUNDARY = ("acpr.pressure", "acpr.soft", "acpr.nacc", "acpr.imp", "acpr.pwr", "cd.pot", "cd.ncd", "cd.sym", "cd.es", "pde.dir", "pde.flux", "tds.conc", "tds.flux", "tds.sym", "tds.outflow", "spf.wall", "spf.open", "spf.symmetry", "es.ground", "es.pot", "es.terminal", "es.scd", "ec.ncd", "solid.roller", "solid.symmetry", "solid.spring", "solid.disp", "ht.radiation", "ht.symmetry",
             "spf.inlet", "spf.outlet", "solid.fixed", "solid.bload", "ht.temperature", "ht.heatflux", "ec.pot", "ec.ground")
 # Reviewed constant solid snapshots. A material with three numeric properties can
 # also be a fluid or have zero conductivity. Do not infer eligibility from syntax.
@@ -358,8 +359,9 @@ def prepare(state, model, scene):
 
 def sync_frequencies(model):
     step = model.studies()[0].child("study.freq")
-    require(formulations.route(model) == "solid", "unsupported-combination")
-    require(not model.component.child("physics.solid").get("nlgeom"), "stationary-required")
+    route = formulations.route(model)
+    require(route in ("solid", "acpr"), "unsupported-combination")
+    require(route == "acpr" or not model.component.child("physics.solid").get("nlgeom"), "stationary-required")
     frequencies = step.meta.get("frequencies", ["500[Hz]"])
     env = modeling.parameters(model)
     hz = [definitions.scalar(declared(f, "Hz"), env, "Hz", "frequency")[0] for f in frequencies]
@@ -426,6 +428,7 @@ def add_interface(model, kind):
     active = [n.kind[8:] for n in builder.physics_nodes(model)]
     if kind in ("stationary", "time", "eigen", "freq"):
         require(not model.studies(), "duplicate-study")
+        require("acpr" not in active or kind == "freq", "frequency-study-required")
         require(len(active) < 2 or kind == "stationary", "stationary-required")
         return builder.add_study(model, kind)
     if kind in COUPLINGS:
@@ -435,6 +438,7 @@ def add_interface(model, kind):
         if kind in PROPS:
             node.meta["configured"] = True
         return node
+    require(kind != "acpr" or not model.studies(), "frequency-study-required")
     require(not model.component.child("physics."+kind), "duplicate-interface")
     if active:
         require(coupling_for(active + [kind]), "unsupported-combination")
@@ -508,7 +512,7 @@ def assign(state, model, scope, change, node):
     if kind == "material":
         flow = comp.child("physics.spf") is not None
         require(flow or "mu" not in fields, "unsupported-field", field="mu")
-        presets = FLUIDS if flow else LIBRARY
+        presets = FLUIDS if flow or comp.child("physics.acpr") else LIBRARY
         name = change.library
         same = node is not None and name and node.meta.get("source", {}).get("library") == name
         require(name is None or same or name in presets, "unsupported-library")
@@ -735,7 +739,7 @@ def evaluate(model):
                 require(-1 < val < .5, "range", field=k)
             elif k == "eps":
                 require(0 <= val <= 1, "range", field=k)
-            elif k not in ("Iset", "phis", "Eeq", "phil0", "Ql", "in", "N0", "R0", "V0", "alpha", "Fx", "Fy", "Fz", "p0", "Ftx", "Fty", "Ftz", "p",
+            elif k not in ("an", "Iset", "phis", "Eeq", "phil0", "Ql", "in", "N0", "R0", "V0", "alpha", "Fx", "Fy", "Fz", "p0", "Ftx", "Fty", "Ftz", "p",
                             "ux", "uy", "uz", "gx", "gy", "gz", "omega", "x0", "y0", "q0", "Q0", "Jn", "rs", "rv"):
                 require(val > 0, "nonpositive", field=k)
             values[k] = dict(si=val, unit=p["unit"], dependencies=sorted(units.free_symbols(expr)))
@@ -828,7 +832,7 @@ def issues(state, model):
     harmonic = model.studies() and model.studies()[0].child("study.freq")
     transient = model.studies() and model.studies()[0].child("study.time")
     if not model.studies():
-        problems.append("Create a stationary study")
+        problems.append("Create a frequency-domain study" if route == "acpr" else "Create a stationary study")
     elif len(model.studies()) != 1 or model.studies()[0].get("backend") != "elmer" or [
             n.kind for n in model.studies()[0].children] not in (["study.freq"], ["study.freq", "study.solvers"], ["study.eigen"], ["study.eigen", "study.solvers"], ["study.stationary"], ["study.stationary", "study.solvers"], ["study.time"], ["study.time", "study.solvers"]):
         problems.append("Incompatible study or backend")
@@ -889,6 +893,11 @@ def issues(state, model):
                     problems.append("Apply a nonzero boundary load for prestress or buckling.")
         elif not expansion and not kinds.intersection(("solid.bload", "solid.disp", *DOMAIN)):
             problems.append("Set a structural load or prescribed displacement")
+    elif route == "acpr":
+        if model.studies() and not harmonic:
+            problems.append("Pressure acoustics requires a frequency-domain study.")
+        if not kinds.intersection(("acpr.pressure", "acpr.nacc")):
+            problems.append("Set a pressure or normal acceleration on an exterior face.")
     elif route == "cd":
         if not kinds.intersection(("cd.pot", "cd.es")):
             problems.append("Set an electrolyte potential or a potential-controlled electrode.")
@@ -975,6 +984,7 @@ def issues(state, model):
 # The roadmap augments native discovery. Non-admitted rows never supply an action.
 # Default conditions are owned by their interface. Only explicit assignments override them.
 NATURAL = {
+    "acpr.hard": "Rigid wall with zero normal acceleration on unassigned faces.",
     "cd.ins": "Zero electrolyte current through unassigned faces.",
     "pde.zf": "Zero normal diffusive flux outside explicit boundary conditions.",
     "tds.nf": "Zero normal diffusive flux on exterior faces without an explicit condition.",
@@ -985,6 +995,7 @@ NATURAL = {
     "ec.ins": "Zero normal current outside potential and ground faces.",
 }
 CONSTITUTIVE = {
+    "acpr.pam": "Helmholtz pressure waves use sound speed and density from the assigned fluid.",
     "cd.elyte": "Electrolyte charge conservation uses the assigned electrical conductivity.",
     "solid.lemm": "Isotropic small-strain elasticity uses Young’s modulus and Poisson’s ratio from each domain material.",
     "spf.fp": "Incompressible laminar flow uses density and dynamic viscosity from the domain material.",
@@ -1030,7 +1041,7 @@ def physics_catalogue(available=INTERFACES, *, active=()):
         route = None if kind == "ec" and "ht" in active else formulations.ROUTES.get(kind)
         yield dict(kind=kind, category=categories.get(entry.category, entry.category), title=entry.name,
                    dimensions=["3D"] if kind in INTERFACES else entry.dims,
-                   studies=["stationary"] if kind in available and len(set(active) | {kind}) > 1 else
+                   studies=["freq"] if kind == "acpr" else ["stationary"] if kind in available and len(set(active) | {kind}) > 1 else
                    ["stationary", "time"] if kind in ("ht", "tds", "pde", "spf") else ["stationary", "eigen", "freq", "time"] if kind == "solid" else ["stationary"] if kind in INTERFACES else entry.studies,
                    backend="Elmer" if kind in INTERFACES else None,
                    features=list(feature_index(kind)) if kind in INTERFACES else [],
@@ -1089,7 +1100,7 @@ def inspect(state, model, db):
         available = tuple(interfaces)
         if not (finite or harmonic or timed or modal):
             available += tuple(k for k in INTERFACES if k not in interfaces and coupling_for(interfaces + [k]))
-    presets = FLUIDS if "spf" in interfaces else LIBRARY
+    presets = FLUIDS if "spf" in interfaces or "acpr" in interfaces else LIBRARY
     view.update(catalogue=list(catalogue(presets)), physics=list(physics_catalogue(available, active=interfaces)), formulations=formulations.registry(), route=route,
                 particle=model.studies()[0].meta.get("particle") if model.studies() else None)
     create = [dict(kind=k, title=node_type("physics."+k).title) for k in available if k not in interfaces]
@@ -1097,7 +1108,10 @@ def inspect(state, model, db):
         key = coupling_for(interfaces)
         create.append(dict(kind=key, title="Joule heating" if key == "mp.jh" else node_type(key).title))
     if comp and not model.studies():
-        create.append(dict(kind="stationary", title="Stationary study"))
+        if route == "acpr":
+            create.append(dict(kind="freq", title="Frequency Domain"))
+        else:
+            create.append(dict(kind="stationary", title="Stationary study"))
         if interfaces == ["solid"] and not finite:
             create.append(dict(kind="freq", title="Frequency Domain"))
             create.append(dict(kind="eigen", title="Eigenfrequency"))
@@ -1142,11 +1156,14 @@ def inspect(state, model, db):
     if "spf" not in interfaces:
         material = next(s for s in specs if s["kind"] == "material")
         material["fields"] = [p for p in material["fields"] if p["key"] != "mu"]
+    if "acpr" not in interfaces:
+        material = next(s for s in specs if s["kind"] == "material")
+        material["fields"] = [p for p in material["fields"] if p["key"] != "c"]
     facts = evaluate(model)
     exterior = [e["number"] for e in scope["entities"]["boundary"] if len(e["up"]) == 1]
     rows = []
     for n in model.root.walk():
-        if n.kind not in (*definitions.KINDS, *PROPS, *COUPLINGS, "physics.ht", "physics.ec", "physics.spf", "physics.solid", "physics.es", "physics.tds", "physics.pde", "physics.cd",
+        if n.kind not in (*definitions.KINDS, *PROPS, *COUPLINGS, "physics.ht", "physics.ec", "physics.spf", "physics.solid", "physics.es", "physics.tds", "physics.pde", "physics.cd", "physics.acpr",
                           *DEFAULTS, "study.stationary", "study.time", "study.eigen", "study.freq"):
             continue
         assignment = n.meta.get("assignment")

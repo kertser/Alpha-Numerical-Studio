@@ -69,6 +69,10 @@ import type { CadNode, CadKind } from '../../experiments/p2/contracts'
 
 const art: Record<string, LucideIcon> = {
   ...cadIcons,
+  'physics.acpr': Gauge,
+  'acpr.pressure': Gauge,
+  'acpr.hard': Shield,
+  'acpr.nacc': ArrowRightToLine,
   'physics.cd': FlaskConical,
   'cd.elyte': FlaskConical,
   'cd.es': Gauge,

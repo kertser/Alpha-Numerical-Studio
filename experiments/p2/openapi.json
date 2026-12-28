@@ -94,6 +94,11 @@
               "ec.init",
               "mesh.size",
               "local.size",
+              "acpr.pressure",
+              "acpr.soft",
+              "acpr.nacc",
+              "acpr.imp",
+              "acpr.pwr",
               "cd.es",
               "cd.pot",
               "cd.init",
@@ -2075,7 +2080,8 @@
               "es",
               "tds",
               "pde",
-              "cd"
+              "cd",
+              "acpr"
             ],
             "title": "Interface",
             "type": "string"
@@ -3212,7 +3218,8 @@
               "es",
               "tds",
               "pde",
-              "cd"
+              "cd",
+              "acpr"
             ],
             "title": "Kind",
             "type": "string"
