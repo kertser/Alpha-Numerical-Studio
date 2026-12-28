@@ -12,6 +12,7 @@ import type {
   Assignment,
   CadBuild,
   Change,
+  ConfigureSolid,
   Definition,
   Interface,
   Release,
@@ -75,7 +76,7 @@ export type Info = {
     seconds: number
   }
   route?: string
-  kinematics?: 'small-strain' | 'finite-deformation'
+  kinematics?: ConfigureSolid['kinematics']
   flow?: 'laminar' | 'stokes'
   particle?: Release
   symbols: SymbolRow[]
@@ -734,13 +735,21 @@ export function Science({
                 onChange={(e) =>
                   commit({
                     op: 'configure-solid',
-                    kinematics:
-                      e.target.value === 'finite-deformation' ? 'finite-deformation' : 'small-strain',
+                    kinematics: e.target.value as ConfigureSolid['kinematics'],
                   })
                 }
               >
-                <option value="small-strain">Small strain</option>
-                <option value="finite-deformation">Finite deformation · Saint Venant–Kirchhoff</option>
+                {planar ? (
+                  <>
+                    <option value="plane-strain">Plane strain · εzz = 0</option>
+                    <option value="plane-stress">Plane stress · σzz = 0</option>
+                  </>
+                ) : (
+                  <>
+                    <option value="small-strain">Small strain</option>
+                    <option value="finite-deformation">Finite deformation · Saint Venant–Kirchhoff</option>
+                  </>
+                )}
               </select>
             </label>
             {(info.eigen || info.frequency || info.time) && (
@@ -1757,7 +1766,9 @@ export function Science({
                               : 'Direct complex solve · UMFPACK'
                             : info.eigen
                               ? 'Direct linear solver · eigenvalue tolerance 10⁻⁹ · smallest magnitude about shift'
-                              : 'Quadratic tetrahedra · Elmer · ' +
+                              : (planar
+                                  ? 'Quadratic triangles · Elmer · '
+                                  : 'Quadratic tetrahedra · Elmer · ') +
                                 info.settings?.map((s) => s.title).join(' + ')}
                         </small>
                         {info.settings?.map((s) => (

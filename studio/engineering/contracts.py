@@ -323,7 +323,7 @@ class DynamicsSettings(OutputGrid):
 
 class ConfigureSolid(Record):
     op: Literal["configure-solid"]
-    kinematics: Literal["small-strain", "finite-deformation"]
+    kinematics: Literal["small-strain", "finite-deformation", "plane-stress", "plane-strain"]
 
 
 class ConfigureFlow(Record):

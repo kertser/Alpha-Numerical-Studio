@@ -2058,7 +2058,9 @@
           "kinematics": {
             "enum": [
               "small-strain",
-              "finite-deformation"
+              "finite-deformation",
+              "plane-stress",
+              "plane-strain"
             ],
             "title": "Kinematics",
             "type": "string"

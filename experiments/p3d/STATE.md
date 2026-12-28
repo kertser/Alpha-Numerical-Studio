@@ -9,7 +9,7 @@ buckling, harmonic response, species and flow. All are bounded workflows.
 
 [Ledger](ledger.json) contains source pins, limitations and remaining IDs.
 List them with `python -c 'import json; print(*[(k,v["state"]) for k,v in json.load(open("experiments/p3d/ledger.json"))["rows"].items()])'`.
-113 partial and 669 pending entries include discovery leads. Function-level
+116 partial and 666 pending entries include discovery leads. Function-level
 coverage remains incomplete. Physical Windows and GPU acceptance, packaging
 and full remote regression remain open.
 
@@ -252,4 +252,19 @@ python -m pytest -qs experiments/p3d/test_acoustics.py tests/test_pipeline.py::t
 node web/qualify-authoring.mjs "$(mktemp -d)/duct" duct2d
 ```
 
-Next verify plane strain and plane stress, including out-of-plane stress in invariants.
+## Plane stress and plane strain
+
+Two blank-project replays set orthogonal prescribed displacements, applied
+1 MPa traction and checked the x displacement and von Mises extrema.
+[Plane stress](plane-stress.png) gave 0.2000 µm and 1 MPa. [Plane strain](plane-strain.png)
+gave 0.1875 µm and 0.901388 MPa including the native 0.25 MPa transverse
+normal stress. Reopened solutions also passed lateral contraction checks.
+Single-domain stationary small strain only. P3C's incompatible-pair check
+now uses direct fluid–structure coupling since thermal coupling is supported.
+
+```sh
+python -m pytest -q experiments/p3d/test_planar.py experiments/p3c/test_routes.py experiments/p3d/test_nodal.py
+for mode in plane-stress plane-strain; do node web/qualify-authoring.mjs "$(mktemp -d)/patch" "$mode"; done
+```
+
+Next verify Reissner–Mindlin plates with linear elements and mixed units.

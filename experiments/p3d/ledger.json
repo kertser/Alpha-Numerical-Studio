@@ -14256,14 +14256,15 @@
    },
    "state": "Partially qualified",
    "ui": "Solid Mechanics > Linear Elastic Material",
-   "scientific": "experiments/p3d/test_stretch.py and experiments/p3c/test_routes.py::test_stationary[solid]",
-   "interaction": "web/qualify-authoring.mjs PROJECT stretch or solid",
+   "scientific": "experiments/p3d/test_stretch.py and experiments/p3c/test_routes.py::test_stationary[solid] experiments/p3d/test_planar.py",
+   "interaction": "web/qualify-authoring.mjs PROJECT stretch or solid web/qualify-authoring.mjs PROJECT plane-stress or plane-strain",
    "implementation": [
+    "studio/core/physics.py",
     "studio/engineering/science.py",
-    "web/src/Science.tsx",
-    "web/src/CadStudio.tsx"
+    "studio/engineering/fields.py",
+    "web/src/Science.tsx"
    ],
-   "limitation": "Single-domain 3D bar. Stationary Saint Venant–Kirchhoff stretch, no load continuation. Modal controls in node:study.eigen."
+   "limitation": "Single-domain 3D bar. Stationary Saint Venant–Kirchhoff stretch, no load continuation. Modal controls in node:study.eigen. Planar stationary patch with prescribed components and edge traction. No planar dynamics."
   },
   "node:solid.init": {
    "main": {
@@ -14478,14 +14479,15 @@
    },
    "state": "Partially qualified",
    "ui": "Physics > Prescribed Displacement",
-   "scientific": "experiments/p3d/test_features.py::test_bar_controls",
-   "interaction": null,
+   "scientific": "experiments/p3d/test_features.py::test_bar_controls experiments/p3d/test_planar.py",
+   "interaction": "web/qualify-authoring.mjs PROJECT plane-stress or plane-strain",
    "implementation": [
     "studio/core/physics.py",
     "studio/engineering/science.py",
+    "studio/engineering/fields.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Stationary 3D bar only. See STATE.md for combinations and GUI coverage."
+   "limitation": "Stationary 3D bar. See STATE.md for combinations and GUI coverage. Planar stationary patch with prescribed components and edge traction. No planar dynamics."
   },
   "node:solid.roller": {
    "main": {
@@ -14658,14 +14660,15 @@
    },
    "state": "Partially qualified",
    "ui": "Physics > Boundary Load",
-   "scientific": "experiments/p3d/test_features.py::test_bar_controls",
-   "interaction": "web/qualify-authoring.mjs",
+   "scientific": "experiments/p3d/test_features.py::test_bar_controls experiments/p3d/test_planar.py",
+   "interaction": "web/qualify-authoring.mjs web/qualify-authoring.mjs PROJECT plane-stress or plane-strain",
    "implementation": [
     "studio/core/physics.py",
     "studio/engineering/science.py",
+    "studio/engineering/fields.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Stationary 3D bar only. See STATE.md for combinations and GUI coverage."
+   "limitation": "Stationary 3D bar. See STATE.md for combinations and GUI coverage. Planar stationary patch with prescribed components and edge traction. No planar dynamics."
   },
   "node:solid.spring": {
    "main": {
@@ -15164,14 +15167,15 @@
    },
    "state": "Partially qualified",
    "ui": "Physics > Solid Mechanics",
-   "scientific": "experiments/p3d/test_stretch.py and experiments/p3c/test_routes.py::test_stationary[solid]",
-   "interaction": "web/qualify-authoring.mjs PROJECT stretch or solid",
+   "scientific": "experiments/p3d/test_stretch.py and experiments/p3c/test_routes.py::test_stationary[solid] experiments/p3d/test_planar.py",
+   "interaction": "web/qualify-authoring.mjs PROJECT stretch or solid web/qualify-authoring.mjs PROJECT plane-stress or plane-strain",
    "implementation": [
+    "studio/core/physics.py",
     "studio/engineering/science.py",
-    "web/src/Science.tsx",
-    "web/src/CadStudio.tsx"
+    "studio/engineering/fields.py",
+    "web/src/Science.tsx"
    ],
-   "limitation": "Single-domain 3D bar. Stationary Saint Venant–Kirchhoff stretch, no load continuation. Modal controls in node:study.eigen."
+   "limitation": "Single-domain 3D bar. Stationary Saint Venant–Kirchhoff stretch, no load continuation. Modal controls in node:study.eigen. Planar stationary patch with prescribed components and edge traction. No planar dynamics."
   },
   "node:plate.lemm": {
    "main": {
@@ -20518,10 +20522,17 @@
     "section": "material",
     "source": "studio/core/physics.py:267"
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "Physics > Solid Mechanics > solid.lemm",
+   "scientific": "experiments/p3d/test_planar.py",
+   "interaction": "web/qualify-authoring.mjs PROJECT plane-stress or plane-strain",
+   "implementation": [
+    "studio/core/physics.py",
+    "studio/engineering/science.py",
+    "studio/engineering/fields.py",
+    "web/src/Science.tsx"
+   ],
+   "limitation": "Planar stationary patch with prescribed components and edge traction. No planar dynamics."
   },
   "feature:solid.init": {
    "main": {
@@ -20602,10 +20613,17 @@
     "section": "bc",
     "source": "studio/core/physics.py:285"
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "Physics > Solid Mechanics > solid.disp",
+   "scientific": "experiments/p3d/test_planar.py",
+   "interaction": "web/qualify-authoring.mjs PROJECT plane-stress or plane-strain",
+   "implementation": [
+    "studio/core/physics.py",
+    "studio/engineering/science.py",
+    "studio/engineering/fields.py",
+    "web/src/Science.tsx"
+   ],
+   "limitation": "Planar stationary patch with prescribed components and edge traction. No planar dynamics."
   },
   "feature:solid.roller": {
    "main": {
@@ -20665,10 +20683,17 @@
     "section": "bc",
     "source": "studio/core/physics.py:308"
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "Physics > Solid Mechanics > solid.bload",
+   "scientific": "experiments/p3d/test_planar.py",
+   "interaction": "web/qualify-authoring.mjs PROJECT plane-stress or plane-strain",
+   "implementation": [
+    "studio/core/physics.py",
+    "studio/engineering/science.py",
+    "studio/engineering/fields.py",
+    "web/src/Science.tsx"
+   ],
+   "limitation": "Planar stationary patch with prescribed components and edge traction. No planar dynamics."
   },
   "feature:solid.spring": {
    "main": {

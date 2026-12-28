@@ -260,6 +260,14 @@ def inventory(main, extended, baseline):
         if name in {"physics.acpr", "acpr.pam", "acpr.pressure", "acpr.soft", "acpr.hard"}:
             row.update(interaction=row["interaction"]+" or duct2d",
                        limitation=row["limitation"]+" Also planar quadratic duct with sound-soft termination.")
+        if name in {"physics.solid", "solid.lemm", "solid.disp", "solid.bload"}:
+            row.update(state="Partially qualified", ui=row.get("ui") or "Physics > Solid Mechanics > "+name,
+                       implementation=["studio/core/physics.py", "studio/engineering/science.py",
+                                       "studio/engineering/fields.py", "web/src/Science.tsx"],
+                       scientific=((row.get("scientific") or "")+" experiments/p3d/test_planar.py").strip(),
+                       interaction=((row.get("interaction") or "")+" web/qualify-authoring.mjs PROJECT plane-stress or plane-strain").strip(),
+                       limitation=((row.get("limitation") or "").replace("3D bar only", "3D bar")+
+                                   " Planar stationary patch with prescribed components and edge traction. No planar dynamics.").strip())
     ledger["rows"]["node:mesh.ftri"].update(state="Partially qualified",
         ui="2D component > Mesh > Global size",
         implementation=["studio/core/meshing.py", "studio/engineering/native.py", "web/scene.py", "web/projections.py"],

@@ -31,8 +31,9 @@ try {
       .getByText('r' + ++rev + ' saved', { exact: false })
       .waitFor()
   }
-  const planar = physics === 'duct2d'
-  const acoustic = planar || physics === 'acpr'
+  const patch = physics === 'plane-stress' || physics === 'plane-strain'
+  const planar = patch || physics === 'duct2d'
+  const acoustic = physics === 'duct2d' || physics === 'acpr'
   const controlled = physics === 'current'
   const electrode = controlled || physics === 'cd'
   const buoyancy = physics === 'buoyancy'
@@ -59,7 +60,7 @@ try {
   if (planar) {
     await button('2D component').click()
     await saved()
-    await menu('Physics', 'add-acpr')
+    await menu('Physics', patch ? 'add-solid' : 'add-acpr')
   } else if (ions) await menu('Physics', 'add-cd')
   else if (controlled) await findPhysics('Butler', 'add-cd')
   else
@@ -150,6 +151,7 @@ try {
     species ||
     dynamic ||
     harmonic ||
+    patch ||
     finite ||
     modal ||
     ['duct2d', 'acpr', 'current', 'cd', 'es', 'ec', 'spf', 'ht'].includes(physics)
@@ -192,7 +194,8 @@ try {
                             : electrostatic
                               ? { epsr: '4' }
                               : { sigma: electrode ? '20[S/m]' : '2[S/m]' }
-    for (const [k, v] of Object.entries(material))
+    const elastic = { E: '200[GPa]', nu: '0.25', rho: '7850' }
+    for (const [k, v] of Object.entries(patch ? elastic : material))
       await panel.getByLabel('Value ' + k, { exact: true }).fill(v)
     await button('Apply input').click()
     await saved()
@@ -208,6 +211,20 @@ try {
       await page.locator('[data-tag=lemm1]').click()
       await panel.getByText(/Saint Venant–Kirchhoff elasticity uses/).waitFor()
     }
+    if (patch) {
+      await page.locator('[data-tag=lemm1]').click()
+      const formulation = panel.getByLabel('Structural kinematics')
+      if ((await formulation.inputValue()) !== 'plane-strain') throw Error('Incorrect planar default')
+      if (physics === 'plane-stress') {
+        await formulation.selectOption(physics)
+        await saved()
+      }
+    }
+    const supports = [
+      ['solid.disp', '1', { ux: '0' }],
+      ['solid.disp', '2', { uy: '0' }],
+      ['solid.bload', '4', { Fx: '1[MPa]', Fy: '0' }],
+    ]
     const bulk = '665.7120454728689[mol/m^3]'
     const reaction = [
       ['cd.pot', '6', { phil0: '0[V]' }],
@@ -322,7 +339,10 @@ try {
         ['ht.source', '1', { Q0: '1e5[W/m^3]' }],
         ['ht.heatflux', '6', { q0: '1000[W/m^2]' }],
       )
-    for (const [kind, id, fields] of [...(cell ? reaction : assignments), ['mesh.size', '', {}]]) {
+    for (const [kind, id, fields] of [
+      ...(patch ? supports : cell ? reaction : assignments),
+      ['mesh.size', '', {}],
+    ]) {
       if (controlled && kind === 'cd.es') await findPhysics('Total current', 'input-cd.es')
       else await menu(kind === 'mesh.size' ? 'Mesh' : 'Physics', 'input-' + kind)
       if (kind === 'cd.es')
@@ -339,7 +359,8 @@ try {
         await panel.getByLabel('Value hmin', { exact: true }).fill('25[um]')
         await panel.getByLabel('Value hmax', { exact: true }).fill('50[um]')
       }
-      if (kind === 'solid.disp') await panel.getByLabel('Feature formulation').selectOption('xyz')
+      if (kind === 'solid.disp')
+        await panel.getByLabel('Feature formulation').selectOption(patch ? (id === '1' ? 'x' : 'y') : 'xyz')
       if (kind === 'ht.heatflux') await panel.getByLabel('Feature formulation').selectOption('general')
       if (kind === 'tds.tp')
         await panel
@@ -425,7 +446,7 @@ try {
               ? 'View concentration'
               : harmonic
                 ? 'View displacement amplitude'
-                : finite || dynamic
+                : patch || finite || dynamic
                   ? 'View displacement magnitude'
                   : modal
                     ? 'View mode shape'
@@ -456,7 +477,7 @@ try {
             ? '1'
             : species || transport || ions
               ? 'mol/m^3'
-              : dynamic || harmonic || finite
+              : patch || dynamic || harmonic || finite
                 ? 'm'
                 : modal
                   ? 'a.u.'
@@ -544,6 +565,22 @@ try {
         .waitFor()
       await panel.getByText('Probe node', { exact: true }).first().click()
       await panel.getByText(/Node 0 · x_m/).waitFor()
+    }
+    if (patch) {
+      const displacement = panel.getByLabel('displacement extrema')
+      await displacement.getByText('Locate extrema').click()
+      await displacement.getByLabel('Quantity').selectOption('x')
+      await displacement
+        .getByText(physics === 'plane-stress' ? /Maximum · 2.000000e-7 m/ : /Maximum · 1.875000e-7 m/)
+        .waitFor()
+      const stress = panel.getByLabel('stress extrema')
+      await stress.getByText('Locate extrema').click()
+      await stress.getByLabel('Quantity').selectOption('von Mises stress')
+      await stress
+        .getByText(physics === 'plane-stress' ? /Maximum · 1000000 Pa/ : /Maximum · 901387.8 Pa/)
+        .waitFor()
+      await stress.getByText('Plot quantity').click()
+      await page.locator('.legend').getByText('Pa', { exact: true }).waitFor()
     }
     if (finite) {
       await panel

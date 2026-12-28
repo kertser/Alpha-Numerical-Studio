@@ -11,8 +11,9 @@ def test_stationary(tmp_path, kind):
     with Service.blank(folder) as service:
         a = Author(service)
         a.interface(kind)
+        # Heat now couples to both routes. A direct fluid–structure pair is still unsupported.
         with pytest.raises(Error, match="unsupported-combination"):
-            a.interface("ht")
+            a.interface("spf" if kind == "solid" else "solid")
         a.insert("block", w="0.04[m]", d="0.01[m]", h="0.01[m]")
         a.prepare()
         def end(x):

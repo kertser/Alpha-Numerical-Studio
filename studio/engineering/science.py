@@ -153,11 +153,15 @@ def catalogue(presets=None):
                    assignable=name in presets)
 
 
-def descriptor(kind, variant=None):
+def descriptor(kind, variant=None, *, planar=False):
     level = "boundary" if kind in BOUNDARY else "domain" if kind in ("material", "local.size", *DOMAIN) else None
     nt = node_type("mesh.size" if kind == "local.size" else kind)
     fields = []
     options = VARIANTS.get(kind, {})
+    if planar and kind == "solid.disp":
+        options = {key: options[key] for key in ("x", "y", "xy")}
+    if planar and kind == "solid.bload":
+        options = {"force": ("Fx", "Fy"), "pressure": ("p",)}
     require(variant is None or variant in options, "unsupported-variant")
     selected = variant or next(iter(options), None)
     for k in options.get(selected, PROPS[kind]):
@@ -224,12 +228,17 @@ def descriptor(kind, variant=None):
             if kind == "spf.inlet":
                 labels.update(nt.prop("spec").choices)
         result.update(variant=selected, variants=[
-            dict(key=key, label=labels[key], fields=descriptor(kind, key)["fields"]) for key in options])
+            dict(key=key, label=labels[key], fields=descriptor(kind, key, planar=planar)["fields"]) for key in options])
     return result
 
 
-PLANAR = ("acpr",)
+PLANAR = ("acpr", "solid")
+PLANAR_SOLID = ("solid.fixed", "solid.disp", "solid.bload", "solid.symmetry", "solid.roller")
 SPHERICAL = ("acpr.efc", "acpr.swr")
+
+
+def planar_feature(kind):
+    return kind not in SPHERICAL and (not kind.startswith("solid.") or kind in PLANAR_SOLID)
 
 
 def supported(model):
@@ -449,7 +458,7 @@ def material_keys(model):
 def add_interface(model, kind):
     active = [n.kind[8:] for n in builder.physics_nodes(model)]
     if model.component.get("sdim") == "2D":
-        require(kind in PLANAR or (kind == "freq" and active == ["acpr"]), "unsupported-planar-interface")
+        require(kind in PLANAR or (kind == "freq" and active == ["acpr"]) or (kind == "stationary" and active == ["solid"]), "unsupported-planar-interface")
     if kind in ("stationary", "time", "eigen", "freq"):
         require(not model.studies(), "duplicate-study")
         require("acpr" not in active or kind == "freq", "frequency-study-required")
@@ -516,8 +525,8 @@ def material_snapshot(node):
 def assign(state, model, scope, change, node):
     kind, fields = change.kind, change.fields
     if model.component.get("sdim") == "2D":
-        require(kind not in SPHERICAL and not change.algorithm and change.target_level != "edge", "unsupported-planar-feature")
-    spec = descriptor(kind, change.variant)
+        require(planar_feature(kind) and not change.algorithm and change.target_level != "edge", "unsupported-planar-feature")
+    spec = descriptor(kind, change.variant, planar=model.component.get("sdim") == "2D")
     require(kind == "local.size" or change.target_level is None, "unsupported-level")
     require(kind == "mesh.size" or change.algorithm is None, "unsupported-algorithm")
     if kind == "local.size":
@@ -691,6 +700,10 @@ def apply(state, model, change, lookup):
     if change.op == "configure-solid":
         require(model.components() and formulations.route(model) == "solid", "solid-interface-required")
         ph = model.component.child("physics.solid")
+        planar = model.component.get("sdim") == "2D"
+        require(planar == change.kinematics.startswith("plane-"), "unsupported-kinematics")
+        if planar:
+            ph.props["plane"] = change.kinematics.removeprefix("plane-")
         ph.props["nlgeom"] = change.kinematics == "finite-deformation"
         return ph
     if change.op == "configure-flow":
@@ -746,6 +759,8 @@ def expressions(node):
     if node.kind == "material":
         return {k: node.get("values")[k] for k in node.meta["source"]["overrides"]}
     kind = kind_of(node)
+    if kind == "solid.bload" and node.ancestor("component").get("sdim") == "2D":
+        return {p["key"]: node.get(p["key"]) for p in descriptor(kind, variant_of(node), planar=True)["fields"]}
     return {k: node.get(k) for k in VARIANTS.get(kind, {}).get(variant_of(node), PROPS.get(kind, ()))}
 
 
@@ -756,7 +771,7 @@ def evaluate(model):
             continue
         kind = kind_of(n)
         values = {}
-        for p in descriptor(kind, variant_of(n))["fields"]:
+        for p in descriptor(kind, variant_of(n), planar=model.component.get("sdim") == "2D")["fields"]:
             k = p["key"]
             if k not in expressions(n):
                 continue
@@ -944,7 +959,25 @@ def issues(state, model):
             problems.append("Rayleigh damping requires a time-dependent or frequency-domain study.")
         if (harmonic or transient) and ("solid.bload" not in kinds or kinds - {"material", "solid.damp", "solid.fixed", "solid.bload"}):
             problems.append("Use fixed constraints and boundary loads with optional Rayleigh damping for dynamic response.")
-        if "solid.fixed" not in kinds and not any(n.kind == "solid.disp" and variant_of(n) == "xyz"
+        if comp.get("sdim") == "2D" and "solid.fixed" not in kinds:
+            # A prescribed x displacement over an edge spanning y fixes rotation,
+            # as does a prescribed y displacement on an edge spanning x.
+            axes = set()
+            locked = False
+            for condition in comp.child("physics.solid").children:
+                if condition.kind != "solid.disp" or not condition.meta.get("assignment"):
+                    continue
+                for axis in variant_of(condition):
+                    axes.add(axis)
+                    i = 1 if axis == "x" else 0
+                    for face in condition.selection.entities:
+                        edge = scope["entities"]["boundary"][face-1]
+                        points = [scope["entities"]["point"][j-1]["bounds"] for j in edge["down"]]
+                        locations = {(p[i]+p[i+3])/2 for p in points}
+                        locked |= len(locations) > 1 or variant_of(condition) == "xy"
+            if axes != {"x", "y"} or not locked:
+                problems.append("Fix an edge or prescribe x and y displacements that also prevent rotation.")
+        elif "solid.fixed" not in kinds and not any(n.kind == "solid.disp" and variant_of(n) == "xyz"
                                                 and n.meta.get("assignment") for n in comp.walk()):
             problems.append("Set a fixed constraint or prescribe all displacement components on a face")
         if modal:
@@ -1134,16 +1167,18 @@ ROADMAP = (
 )
 
 
-def feature_index(interface):
+def feature_index(interface, planar=False):
     """Search the same editor titles and formulation choices exposed by assign."""
     for key in PROPS:
+        if planar and not planar_feature(key):
+            continue
         if key.startswith(interface+".") or key == interface:
-            spec = descriptor(key)
+            spec = descriptor(key, planar=planar)
             yield dict(kind=key, title=spec["title"],
                        options=list(dict.fromkeys(v["label"] for v in spec.get("variants", []))))
 
 
-def physics_catalogue(available=INTERFACES, *, active=()):
+def physics_catalogue(available=INTERFACES, *, active=(), planar=False):
     categories = {"AC/DC": "Electrical and Electromagnetic Fields", "Optics": "Optics and Radiation",
                   "Mathematics": "Mathematical Models and PDEs"}
     for kind, entry in physics.PHYSICS.items():
@@ -1151,12 +1186,13 @@ def physics_catalogue(available=INTERFACES, *, active=()):
         route = None if kind == "ec" and "ht" in active else formulations.ROUTES.get(kind)
         yield dict(kind=kind, category=categories.get(entry.category, entry.category), title=entry.name,
                    dimensions=["2D", "3D"] if kind in PLANAR else ["3D"] if kind in INTERFACES else entry.dims,
-                   studies=["freq"] if kind == "acpr" else ["stationary"] if kind in available and len(set(active) | {kind}) > 1 else
+                   studies=["stationary"] if planar and kind == "solid" else ["freq"] if kind == "acpr" else ["stationary"] if kind in available and len(set(active) | {kind}) > 1 else
                    ["stationary", "time"] if kind in ("ht", "tds", "pde", "spf") else ["stationary", "eigen", "freq", "time"] if kind == "solid" else ["stationary"] if kind in INTERFACES else entry.studies,
                    backend="Elmer" if kind in INTERFACES else None,
-                   features=list(feature_index(kind)) if kind in INTERFACES else [],
+                   features=list(feature_index(kind, planar)) if kind in INTERFACES else [],
                    formulation=route.formulation if route else None,
-                   description=route.restriction if route else entry.description, admitted=kind in available,
+                   description=("Stationary plane strain or plane stress. In-plane traction or pressure." if planar and kind == "solid"
+                                else route.restriction if route else entry.description), admitted=kind in available,
                    status="Experimental" if route and kind in available else "Available" if kind in available else "Incompatible" if kind in INTERFACES else "Legacy / migration required")
     for key in COUPLINGS:
         needs = physics.COUPLINGS[key]["requires"]
@@ -1206,13 +1242,14 @@ def inspect(state, model, db):
         view["flow"] = "stokes" if comp.child("physics.spf").get("stokes") else "laminar"
     finite = route == "solid" and comp.child("physics.solid").get("nlgeom")
     if route == "solid":
-        view["kinematics"] = "finite-deformation" if finite else "small-strain"
+        view["kinematics"] = ("plane-"+comp.child("physics.solid").get("plane", "strain") if planar else
+                              "finite-deformation" if finite else "small-strain")
     if interfaces:
         available = tuple(interfaces)
-        if not (finite or harmonic or timed or modal):
+        if not (planar or finite or harmonic or timed or modal):
             available += tuple(k for k in INTERFACES if k not in interfaces and compatible(interfaces + [k]))
     presets = FLUIDS if "spf" in interfaces or "acpr" in interfaces else LIBRARY
-    view.update(catalogue=list(catalogue(presets)), physics=list(physics_catalogue(available, active=interfaces)), formulations=formulations.registry(), route=route,
+    view.update(catalogue=list(catalogue(presets)), physics=list(physics_catalogue(available, active=interfaces, planar=planar)), formulations=formulations.registry(), route=route,
                 particle=model.studies()[0].meta.get("particle") if model.studies() else None)
     create = [dict(kind=k, title=node_type("physics."+k).title) for k in available if k not in interfaces]
     if coupling_for(interfaces) and not comp.child("multiphysics"):
@@ -1223,10 +1260,10 @@ def inspect(state, model, db):
             create.append(dict(kind="freq", title="Frequency Domain"))
         else:
             create.append(dict(kind="stationary", title="Stationary study"))
-        if interfaces == ["solid"] and not finite:
+        if interfaces == ["solid"] and not finite and not planar:
             create.append(dict(kind="freq", title="Frequency Domain"))
             create.append(dict(kind="eigen", title="Eigenfrequency"))
-        if interfaces in (["ht"], ["tds"], ["pde"], ["spf"]) or interfaces == ["solid"] and not finite:
+        if interfaces in (["ht"], ["tds"], ["pde"], ["spf"]) or interfaces == ["solid"] and not finite and not planar:
             create.append(dict(kind="time", title="Time Dependent"))
     if not comp:
         for option in create:
@@ -1262,11 +1299,11 @@ def inspect(state, model, db):
     except Error:
         view["solver"] = None
     coupling = coupling_for(interfaces) if comp.child("multiphysics") else None
-    specs = [descriptor(k) for k in PROPS
+    specs = [descriptor(k, planar=planar) for k in PROPS
              if (k == coupling or k.split(".")[0] in (*interfaces, "mesh", "local", "material"))
              and (k != "tds.esc" or "cd" in interfaces)]
     if planar:
-        specs = [item for item in specs if item["kind"] not in SPHERICAL]
+        specs = [item for item in specs if planar_feature(item["kind"])]
         next(item for item in specs if item["kind"] == "mesh.size")["title"] = "Free triangles · quadratic"
     for item in specs:
         if item["kind"] == "tds.tp":

@@ -26,7 +26,7 @@ POINT = {"sound_level": ("acpr.Lp", "dB", []), "acoustic_phasor": ("acpr.absp", 
 
 def validate(record, array, count):
     alias, unit, components = POINT[record["name"]]
-    if record.get("layout") == "Elmer plane stress components":
+    if record.get("layout") in ("Elmer plane stress components", "Elmer planar stress components"):
         require(record["name"] == "stress" and record["dimension"] == 2, "field-mismatch")
         components = components[:4]
     shape = (count, len(components)) if components else (count,)
@@ -86,7 +86,7 @@ def field_record(sol, name, component, frame=0, *, with_array=False):
         # ResultOutputSolve publishes separate arrays. Do not fabricate absent shear components.
         if sol.sdim == 2:
             components = components[:4]
-            layout = "Elmer plane stress components"
+            layout = "Elmer planar stress components"
         names = ["stress_"+component for component in components]
         require(all(key in grid.point_data for key in names), "field-mismatch")
         array = np.column_stack([grid.point_data[key] for key in names])
@@ -200,8 +200,14 @@ def nodal_columns(record, values, xyz):
     if record["name"] == "sound_level":
         derived["Sound pressure level"] = columns.pop("sound_level")
     elif record["name"] == "stress":
-        require(record["dimension"] == 3 and names == POINT["stress"][2], "field-mismatch")
-        xx, yy, zz, xy, yz, xz = values.T
+        if record["dimension"] == 2:
+            require(names == POINT["stress"][2][:4], "field-mismatch")
+            xx, yy, zz, xy = values.T
+            # Cartesian planar kinematics imply zero transverse shear.
+            yz = xz = np.zeros_like(xx)
+        else:
+            require(record["dimension"] == 3 and names == POINT["stress"][2], "field-mismatch")
+            xx, yy, zz, xy, yz, xz = values.T
         # Cartesian physical shear stresses. Evaluate before taking spatial extrema.
         tensors = np.stack((xx, xy, xz, xy, yy, yz, xz, yz, zz), axis=1).reshape(-1, 3, 3)
         principal = np.linalg.eigvalsh(tensors)
