@@ -591,6 +591,10 @@ def apply(state, model, change, lookup):
         study = model.studies()[0]
         if change.release:
             require(change.release.duration/change.release.step <= 2000, "step-limit")
+            if getattr(change.release, "mode", None) == "inlet":
+                total = change.release.count * change.release.pulses
+                require(total <= 64 and change.release.duration/change.release.step <= 8192//total,
+                        "release-budget")
             study.meta["particle"] = change.release.model_dump()
         else:
             study.meta.pop("particle", None)
@@ -831,6 +835,12 @@ def issues(state, model):
             problems.append("Set an inlet or a domain force")
         if not kinds.intersection(("spf.outlet", "spf.open")):
             problems.append("Set an outlet or open boundary")
+        release = model.studies()[0].meta.get("particle") if model.studies() else None
+        if release and release.get("mode") == "inlet":
+            if "spf.inlet" not in kinds:
+                problems.append("Assign at least one inlet for the selected particle release.")
+            if transient and (release["pulses"]-1)*release["period"] >= (transient.meta["outputs"]-1)*transient.meta["seconds"]:
+                problems.append("Save velocity frames beyond the final injection pulse.")
         if transient and model.studies()[0].meta.get("particle") and transient.meta["outputs"] < 2:
             problems.append("Save at least two velocity frames for particle tracing.")
         if model.studies() and model.studies()[0].meta.get("particle") and "spf.outlet" not in kinds:

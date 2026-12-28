@@ -177,6 +177,17 @@ def inventory(main, extended, baseline):
                    limitation=row["limitation"]+" Also 3D transient species decay and laminar plug-flow controls.")
         if key != "node:physics.spf":
             row["interaction"] = (row["interaction"] or "web/qualify-authoring.mjs PROJECT")+" or decay"
+    for key in ("node:results.particles", "node:particle.outlet"):
+        ledger["rows"][key].update(state="Partially qualified",
+            ui="Study > Passive particle > All assigned inlets",
+            implementation=["studio/core/particles.py", "studio/engineering/fields.py",
+                            "web/src/Dataset.tsx", "web/src/ParticleResults.tsx"],
+            interaction="web/qualify-authoring.mjs PROJECT pulse",
+            scientific="experiments/p3d/test_release.py and experiments/p3d/test_transport_time.py",
+            limitation="Fixed 3D CFD. Point or up to 64 inlet parcels, assigned outlets. No independent particle wall selection or optical exposure.")
+    for key in ("node:spf.inlet", "node:spf.outlet"):
+        ledger["rows"][key].update(interaction="web/qualify-authoring.mjs PROJECT pulse",
+            scientific="experiments/p3d/test_flow.py and experiments/p3d/test_release.py")
     return ledger
 
 

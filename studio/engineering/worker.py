@@ -197,7 +197,11 @@ def perform(root, run, fds):
             except StudyNotConverged as exc:
                 solution = exc.folder
             progress["phase"] = phase = "evaluating"
-            result, blob = (native.measure if prepared else evidence.measure)(solution, model, mesh, intent, folder)
+            if prepared:
+                result, blob = native.measure(solution, model, mesh, intent, folder,
+                                              cancel=lambda: lost.is_set() or runner._stop.is_set())
+            else:
+                result, blob = evidence.measure(solution, model, mesh, intent, folder)
         if prepared:
             require(intent["implementation"] == jobs.implementation(), "runtime-changed")
         if finish():

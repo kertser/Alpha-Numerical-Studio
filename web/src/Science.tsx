@@ -14,7 +14,7 @@ import type {
   Change,
   Definition,
   Interface,
-  ParticleRelease,
+  Release,
 } from '../../experiments/p2/contracts'
 import { type Client, download, explain, type Row } from './api'
 import { ParticleSetup, DatasetView, type Dataset } from './Dataset'
@@ -77,7 +77,7 @@ export type Info = {
   route?: string
   kinematics?: 'small-strain' | 'finite-deformation'
   flow?: 'laminar' | 'stokes'
-  particle?: ParticleRelease | null
+  particle?: Release
   symbols: SymbolRow[]
   required: string[]
   catalogue: NativeCard[]
@@ -1674,6 +1674,7 @@ export function Science({
                     {info.study && info.route === 'spf' && (
                       <ParticleSetup
                         start={info.time?.seconds}
+                        dirty={dirty}
                         key={base}
                         release={info.particle}
                         commit={commit}
@@ -1798,9 +1799,11 @@ export function Science({
                   <div role="alert">
                     {Object.entries(job.failure).map(([k, v]) => (
                       <p key={k}>
-                        {v === 'empty-mode'
-                          ? 'Elmer returned missing or zero mode shapes. Check the load direction and supports before solving again.'
-                          : k + ' · ' + String(v)}
+                        {v === 'invalid-injection'
+                          ? 'Check the seed point or choose an inlet with positive inward flow.'
+                          : v === 'empty-mode'
+                            ? 'Elmer returned missing or zero mode shapes. Check the load direction and supports before solving again.'
+                            : k + ' · ' + String(v)}
                       </p>
                     ))}
                   </div>

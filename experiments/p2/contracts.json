@@ -2131,9 +2131,13 @@
               "$ref": "#/$defs/ParticleRelease"
             },
             {
+              "$ref": "#/$defs/InletRelease"
+            },
+            {
               "type": "null"
             }
-          ]
+          ],
+          "title": "Release"
         }
       },
       "required": [
@@ -2997,6 +3001,98 @@
         "revision"
       ],
       "title": "History",
+      "type": "object"
+    },
+    "InletRelease": {
+      "additionalProperties": false,
+      "properties": {
+        "count": {
+          "maximum": 64,
+          "minimum": 1,
+          "title": "Count",
+          "type": "integer"
+        },
+        "distribution": {
+          "enum": [
+            "flux",
+            "uniform"
+          ],
+          "title": "Distribution",
+          "type": "string"
+        },
+        "duration": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "integer"
+            }
+          ],
+          "gt": 0,
+          "le": 1000000.0,
+          "title": "Duration"
+        },
+        "integrate_pressure": {
+          "default": false,
+          "title": "Integrate Pressure",
+          "type": "boolean"
+        },
+        "mode": {
+          "const": "inlet",
+          "title": "Mode",
+          "type": "string"
+        },
+        "period": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "integer"
+            }
+          ],
+          "ge": 1e-09,
+          "le": 1000000.0,
+          "title": "Period"
+        },
+        "pulses": {
+          "maximum": 8,
+          "minimum": 1,
+          "title": "Pulses",
+          "type": "integer"
+        },
+        "seed": {
+          "maximum": 2147483647,
+          "minimum": 0,
+          "title": "Seed",
+          "type": "integer"
+        },
+        "step": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "integer"
+            }
+          ],
+          "ge": 1e-09,
+          "le": 1000000.0,
+          "title": "Step"
+        }
+      },
+      "required": [
+        "mode",
+        "distribution",
+        "count",
+        "pulses",
+        "period",
+        "seed",
+        "duration",
+        "step"
+      ],
+      "title": "InletRelease",
       "type": "object"
     },
     "Insert": {

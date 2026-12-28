@@ -1397,12 +1397,18 @@ def _spf_inlet_turbulence(n, ctx, normal_speed=None):
             "Kinetic Dissipation": ctx.value(f"{KE_CONSTANTS['KE Cmu'] ** 0.75!r}*({k})^1.5/({length})")}
 
 
+def _spf_pressure(n, ctx):
+    # FlowSolve's External Pressure is the outward normal traction. The
+    # engineering pressure p0 is compressive, so traction = -p0 n.
+    return ctx.value(f"-({n.get('p0', '0')})")
+
+
 def _spf_inlet(n, ctx, d=None):
     normal_speed = (_spf_rate_speed(n, ctx) if n.get("type") in INLET_RATE_UNITS else
                     n.get("U0", "0") if n.get("spec", "normal") == "normal" else None)
     turb = _spf_inlet_turbulence(n, ctx, normal_speed) if _spf_turbulent(n) else {}
     if n.get("type", "velocity") == "pressure":
-        return {"External Pressure": ctx.value(n.get("p0")), **turb}
+        return {"External Pressure": _spf_pressure(n, ctx), **turb}
     if normal_speed is not None:
         out = {"Normal-Tangential Velocity": True, "Velocity 1": ctx.value(f"-({normal_speed})")}
         for i in range(1, ctx.sdim):
@@ -1443,7 +1449,7 @@ feature("spf.inlet", "Inlet", "inl", "flow_inlet", "boundary", "bc", _spf_inlet,
                     tip="k-epsilon model: the speed U that the turbulence intensity refers to at a pressure inlet")],
         equation=r"$\mathbf{u} = -U_0\mathbf{n}$")
 def _spf_outlet(n, ctx, d=None):
-    out = {"External Pressure": ctx.value(n.get("p0"))} if str(n.get("p0", "0")).strip() not in ("0", "0[Pa]") else {}
+    out = {"External Pressure": _spf_pressure(n, ctx)} if str(n.get("p0", "0")).strip() not in ("0", "0[Pa]") else {}
     if n.get("normal", False):
         # the flow leaves along the normal: the tangential velocity components vanish
         out["Normal-Tangential Velocity"] = True

@@ -1,25 +1,31 @@
+import { ParticleResults, type Tracking } from './ParticleResults'
 import type { FieldSource } from './scene'
 import { useState } from 'react'
-import type { Change, ParticleRelease } from '../../experiments/p2/contracts'
+import type { Change, Release } from '../../experiments/p2/contracts'
 import { download, explain, type Client } from './api'
 
 export function ParticleSetup({
   start,
+  dirty,
   release,
   commit,
   locked,
 }: {
   start?: number
-  release?: ParticleRelease | null
+  release?: Release
+  dirty: (v: boolean) => void
   commit: (change: Change) => Promise<void>
   locked: boolean
 }) {
   const [error, setError] = useState('')
+  const saved = release && 'mode' in release ? release : undefined
+  const point = release && 'x' in release ? release : undefined
+  const [inlet, setInlet] = useState(!!saved)
   return (
     <details>
       <summary>Passive particle · {release ? 'enabled' : 'off'}</summary>
       <p>
-        Choose a point inside the fluid. Recheck after geometry changes.{' '}
+        Recheck injection locations after geometry changes.{' '}
         {start === undefined
           ? 'One-way tracing uses the stationary velocity field.'
           : 'Injection starts at the first saved velocity frame (' +
@@ -27,12 +33,33 @@ export function ParticleSetup({
             ' s). Tracing ends no later than the last saved frame.'}
       </p>
       <form
+        onChange={() => dirty(true)}
         onSubmit={(e) => {
           e.preventDefault()
           const data = new FormData(e.currentTarget)
           const value = (name: string) => Number(data.get(name))
           if (value('duration') / value('step') > 2000) return setError('Use at most 2000 nominal steps.')
+          const total = value('count') * value('pulses')
+          if (inlet && (total > 64 || value('duration') / value('step') > Math.floor(8192 / total)))
+            return setError(
+              'Use up to 64 particles and 8192 nominal steps in total. Reduce the release count or tracking duration.',
+            )
           setError('')
+          if (inlet)
+            return void commit({
+              op: 'configure-trace',
+              release: {
+                mode: 'inlet',
+                distribution: data.get('distribution') === 'flux' ? 'flux' : 'uniform',
+                count: value('count'),
+                pulses: value('pulses'),
+                period: value('period'),
+                seed: value('seed'),
+                duration: value('duration'),
+                step: value('step'),
+                integrate_pressure: data.has('pressure'),
+              },
+            })
           void commit({
             op: 'configure-trace',
             release: {
@@ -45,12 +72,68 @@ export function ParticleSetup({
           })
         }}
       >
-        {(['x', 'y', 'z', 'duration', 'step'] as const).map((k) => (
-          <label className="cadField" key={k}>
-            {k} ({k.length === 1 ? 'm' : 's'})
-            <input required type="number" name={k} step="any" defaultValue={release?.[k]} />
+        <fieldset disabled={locked}>
+          <label className="cadField">
+            Release from
+            <select
+              aria-label="Release from"
+              value={inlet ? 'inlet' : 'point'}
+              onChange={(e) => setInlet(e.target.value === 'inlet')}
+            >
+              <option value="point">Point in fluid</option>
+              <option value="inlet">All assigned inlets</option>
+            </select>
           </label>
-        ))}
+          {inlet ? (
+            <>
+              <label className="cadField">
+                Sampling
+                <select name="distribution" defaultValue={saved?.distribution || 'flux'}>
+                  <option value="flux">Inward flux</option>
+                  <option value="uniform">Uniform area</option>
+                </select>
+              </label>
+              {(
+                [
+                  ['count', 'Particles per pulse', 8, 1, 64],
+                  ['pulses', 'Pulses', 1, 1, 8],
+                  ['period', 'Pulse interval (s)', 1, 1e-9, 1e6],
+                  ['seed', 'Random seed', 0, 0, 2147483647],
+                ] as const
+              ).map(([k, label, v, min, max]) => (
+                <label key={k} className="cadField">
+                  {label}
+                  <input
+                    required
+                    type="number"
+                    name={k}
+                    min={min}
+                    max={max}
+                    step={k === 'period' ? 'any' : 1}
+                    defaultValue={saved?.[k] ?? v}
+                  />
+                </label>
+              ))}
+              <label>
+                <input type="checkbox" name="pressure" defaultChecked={saved?.integrate_pressure} />
+                Integrate pressure over time
+              </label>
+            </>
+          ) : (
+            (['x', 'y', 'z'] as const).map((k) => (
+              <label className="cadField" key={k}>
+                {k} (m)
+                <input type="number" required name={k} step="any" defaultValue={point?.[k]} />
+              </label>
+            ))
+          )}
+          {(['duration', 'step'] as const).map((k) => (
+            <label className="cadField" key={k}>
+              {k === 'duration' ? 'Tracking duration' : 'Maximum step'} (s)
+              <input required type="number" name={k} step="any" defaultValue={release?.[k]} />
+            </label>
+          ))}
+        </fieldset>
         {error && <p role="alert">{error}</p>}
         <button disabled={locked}>Save release</button>
         {release && (
@@ -79,11 +162,7 @@ export type Dataset = {
     components: string[]
   }[]
   statistics?: Record<string, Record<string, Range>>
-  trajectory?: {
-    summary: { termination_status: string; residence_time: number }
-    time_s: number[]
-    position_m: number[][]
-  }
+  trajectory?: Tracking
 }
 type Field = NonNullable<Dataset['fields']>[number]
 type Address = { client: Client; run: string; artifact: string; revision: number }
@@ -267,9 +346,6 @@ export function DatasetView({
   revision,
   plot,
 }: Address & Plot & { data: Dataset }) {
-  const track = data.trajectory
-  const [index, select] = useState(0)
-  const n = Math.min(index, (track?.time_s.length || 1) - 1)
   if (!data.statistics) return null
   return (
     <>
@@ -296,41 +372,7 @@ export function DatasetView({
           <Locations {...{ client, run, artifact, revision, field, plot }} />
         </details>
       ))}
-      {track && (
-        <section>
-          <h4>Particle 1 · {track.summary.termination_status}</h4>
-          <p>Tracked time {track.summary.residence_time.toPrecision(6)} s</p>
-          <label>
-            History · {track.time_s[n].toPrecision(6)} s
-            <input
-              type="range"
-              min="0"
-              max={track.time_s.length - 1}
-              value={n}
-              onChange={(e) => select(Number(e.target.value))}
-            />
-          </label>
-          <p>XYZ (m) · {track.position_m[n].map((x) => x.toPrecision(5)).join(', ')}</p>
-          <button
-            onClick={() =>
-              download(
-                new Blob(
-                  [
-                    [
-                      'time_s,x_m,y_m,z_m',
-                      ...track.time_s.map((t, i) => [t, ...track.position_m[i]].join(',')),
-                    ].join('\n'),
-                  ],
-                  { type: 'text/csv' },
-                ),
-                run + '-particle.csv',
-              )
-            }
-          >
-            Export trajectory
-          </button>
-        </section>
-      )}
+      {data.trajectory && <ParticleResults data={data.trajectory} run={run} />}
       <button
         onClick={() =>
           download(new Blob([JSON.stringify(data)], { type: 'application/json' }), run + '-dataset.json')

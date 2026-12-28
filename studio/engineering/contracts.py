@@ -499,9 +499,21 @@ class ParticleRelease(Record):
     step: float | int = Field(ge=1e-9, le=1e6)
 
 
+class InletRelease(Record):
+    mode: Literal["inlet"]
+    distribution: Literal["flux", "uniform"]
+    count: int = Field(ge=1, le=64)
+    pulses: int = Field(ge=1, le=8)
+    period: float | int = Field(ge=1e-9, le=1e6)
+    seed: int = Field(ge=0, le=2147483647)
+    duration: float | int = Field(gt=0, le=1e6)
+    step: float | int = Field(ge=1e-9, le=1e6)
+    integrate_pressure: bool = False
+
+
 class ConfigureTrace(Record):
     op: Literal["configure-trace"]
-    release: ParticleRelease | None
+    release: ParticleRelease | InletRelease | None
 
 
 class Compute(Write):

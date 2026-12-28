@@ -65,3 +65,21 @@ def test_inlets(tmp_path):
         info = Author(service).science()
         assert info["flow"] == "stokes"
         assert next(r for r in info["rows"] if r["node"] == inlet)["variant"] == "volume_rate"
+
+
+@pytest.mark.parametrize("pressure", [-2., 3.])
+def test_equal_pressures(tmp_path, pressure):
+    with Service.blank(tmp_path/"reference") as service:
+        a = Author(service)
+        column(a)
+        outlet = next(r for r in a.science()["rows"] if r["kind"] == "spf.outlet")
+        p = f"{pressure}[Pa]"
+        a.assign("spf.outlet", [6], node=outlet["node"], p0=p)
+        a.edit("assign", kind="spf.inlet", variant="pressure", fields={"p0": p},
+               numbers=[1], build=a.shape["build"])
+        mesh = run_job(a, "generate-mesh", component=a.science()["component"])
+        stats = solve(a, mesh["run"])["statistics"]
+        for key in ("minimum", "maximum"):
+            assert stats["pressure"]["pressure"][key] == pytest.approx(pressure, abs=1e-7)
+            for axis in "xyz":
+                assert stats["velocity"][axis][key] == pytest.approx(0, abs=1e-9)

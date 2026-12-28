@@ -11,7 +11,7 @@ import zipfile
 
 import numpy as np
 
-from .contracts import NativeField, digest, require
+from .contracts import Error, NativeField, digest, require
 
 XYZ = ["x", "y", "z"]
 # Elmer publishes the unit terminal solution under a distinct VTU array name.
@@ -102,19 +102,51 @@ def summary(array, record):
             for name, values in zip(columns, array.reshape(len(array), -1).T, strict=True)}
 
 
-def trace(sol, model, release):
+def trace(sol, model, release, cancel=lambda: False):
     from studio.core import particles
-    field = particles.MeshField.from_solution(sol)
+    from studio.core.study_runner import StudyCancelled
+    scalars = {"pressure": "p"} if release.get("integrate_pressure") else {}
+    field = particles.MeshField.from_solution(sol, scalars=scalars)
     start = float(field.times[0]) if field.times is not None else 0.
-    seed = particles.make_release(field, count=1, start=start, point=tuple(release[k] for k in "xyz"))
-    outlets = tuple(i for bc in model.component.child("physics.spf").children
-                    if bc.kind == "spf.outlet" for i in bc.selection.entities)
+    conditions = model.component.child("physics.spf").children
+
+    def boundaries(kind):
+        return tuple(sorted(i for bc in conditions if bc.kind == kind and bc.meta.get("assignment")
+                            for i in bc.selection.entities))
+
+    inlet = release.get("mode") == "inlet"
+    try:
+        if inlet:
+            seed = particles.make_release(field, mode="boundary", count=release["count"], start=start,
+                    boundaries=boundaries("spf.inlet"), seed=release["seed"], distribution=release["distribution"],
+                    duration=(release["pulses"]-1)*release["period"], frequency=1/release["period"])
+            require(len(seed.positions) == release["count"]*release["pulses"], "release-schedule")
+        else:
+            seed = particles.make_release(field, count=1, start=start, point=tuple(release[k] for k in "xyz"))
+    except ValueError as exc:
+        raise Error("invalid-injection") from exc
     settings = particles.TrackingSettings(max_time=release["duration"], max_step=release["step"],
-                                          max_steps=4096, outlets=outlets)
-    track, = particles.trace(field, seed, settings).trajectories
-    return dict(version=1, association="particle", frame="Cartesian", release=release,
-                method="passive RK3(2)", summary=track.summary(), time_s=track.time.tolist(),
-                position_m=track.position.tolist())
+                                          max_steps=min(4096, 16384//len(seed.positions)),
+                                          outlets=boundaries("spf.outlet"))
+    result = particles.trace(field, seed, settings, cancel=cancel)
+    if cancel() or any(p.status == "cancelled" for p in result.trajectories):
+        raise StudyCancelled()
+
+    def history(track):
+        row = dict(summary=track.summary(), time_s=track.time.tolist(),
+                   position_m=track.position.tolist(), velocity_m_s=track.velocity.tolist())
+        if scalars:
+            row["pressure_integral_Pa_s"] = track.integrals["pressure"].tolist()
+        return row
+
+    data = dict(version=1, association="particle", frame="Cartesian", release=release,
+                method="passive RK3(2)", rtd=result.statistics(), hydraulic=result.metadata["hydraulic_residence"])
+    if not inlet:
+        return dict(data, **history(result.trajectories[0]))
+    return dict(data, tracks=[history(p) for p in result.trajectories],
+                injection=seed.metadata, step_limit=settings.max_steps,
+                pressure_statistics=result.statistics(integral="pressure") if scalars else None)
+
 
 @contextmanager
 def solution_archive(blob, source):

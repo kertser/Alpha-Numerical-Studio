@@ -31,6 +31,7 @@ try {
       .getByText('r' + ++rev + ' saved', { exact: false })
       .waitFor()
   }
+  const pulse = physics === 'pulse'
   const decay = physics === 'decay'
   const dynamic = physics === 'dynamics'
   const harmonic = physics === 'freq'
@@ -39,7 +40,7 @@ try {
   const modal = physics === 'eigen' || loaded
   await menu(
     'Physics',
-    'add-' + (decay ? 'tds' : dynamic || harmonic || modal || finite ? 'solid' : physics),
+    'add-' + (pulse ? 'spf' : decay ? 'tds' : dynamic || harmonic || modal || finite ? 'solid' : physics),
   )
   await saved()
   await page.locator('[data-tag=geom1]').click()
@@ -57,11 +58,19 @@ try {
     if ((await panel.getByLabel('Native targets').inputValue()) !== '1') throw Error('Expected sole domain')
   }
   const library = page.getByRole('dialog', { name: 'Material Library' })
-  if (species || dynamic || harmonic || finite || modal || ['es', 'ec', 'spf', 'ht'].includes(physics)) {
+  if (
+    pulse ||
+    species ||
+    dynamic ||
+    harmonic ||
+    finite ||
+    modal ||
+    ['es', 'ec', 'spf', 'ht'].includes(physics)
+  ) {
     if (species) await panel.getByLabel('Feature formulation').selectOption('galerkin')
     else await library.getByLabel('Close material library').click()
     const electrostatic = physics === 'es'
-    const flow = physics === 'spf'
+    const flow = pulse || physics === 'spf'
     const transient = physics === 'ht'
     const material = species
       ? { D: '1e-6[m^2/s]', ux: '0', uy: '0', uz: '0' }
@@ -123,17 +132,24 @@ try {
                     ['ht.init', '', { T0: '300[K]' }],
                     ['ht.source', '1', { Q0: '2e6[W/m^3]' }],
                   ]
-                : flow
+                : pulse
                   ? [
-                      ['spf.gravity', '1', { gx: '-9.81[m/s^2]', gy: '0', gz: '0' }],
+                      ['spf.inlet', '1', { U0: '0.001[m/s]' }],
                       ['spf.outlet', '6', { p0: '1[Pa]' }],
+                      ['spf.wall', '2,3,4,5', {}],
                     ]
-                  : [
-                      [physics + '.ground', '1', {}],
-                      [electrostatic ? 'es.terminal' : 'ec.pot', '6', {}],
-                    ]
+                  : flow
+                    ? [
+                        ['spf.gravity', '1', { gx: '-9.81[m/s^2]', gy: '0', gz: '0' }],
+                        ['spf.outlet', '6', { p0: '1[Pa]' }],
+                      ]
+                    : [
+                        [physics + '.ground', '1', {}],
+                        [electrostatic ? 'es.terminal' : 'ec.pot', '6', {}],
+                      ]
     for (const [kind, id, fields] of [...assignments, ['mesh.size', '', {}]]) {
       await menu(kind === 'mesh.size' ? 'Mesh' : 'Physics', 'input-' + kind)
+      if (kind === 'spf.wall') await panel.getByLabel('Feature formulation').selectOption('slip')
       if (id) await panel.getByLabel('Native targets').fill(id)
       for (const [k, v] of Object.entries(fields))
         await panel.getByLabel('Value ' + k, { exact: true }).fill(v)
@@ -151,6 +167,23 @@ try {
             : 'add-stationary',
     )
     await saved()
+    if (pulse) {
+      await page.locator('[data-tag=std1]').first().click()
+      await panel.getByText('Passive particle · off', { exact: true }).click()
+      await panel.getByLabel('Release from').selectOption('inlet')
+      for (const [name, v] of Object.entries({
+        count: '6',
+        pulses: '2',
+        period: '5',
+        seed: '42',
+        duration: '45',
+        step: '0.5',
+      }))
+        await panel.locator('input[name="' + name + '"]').fill(v)
+      await panel.getByLabel('Integrate pressure over time').check()
+      await button('Save release').click()
+      await saved()
+    }
     if (harmonic) {
       await page.locator('[data-tag=std1]').first().click()
       await panel.getByLabel('Frequencies (Hz)').fill('1[Hz]\n1[kHz]')
@@ -224,6 +257,16 @@ try {
         },
       )
       .waitFor({ timeout: 60000 })
+    if (pulse) {
+      const results = panel.getByLabel('Particle analysis')
+      await results.getByText(/12 released · 100% recovered/).waitFor()
+      await results.getByText(/Outlet mean 40 s/).waitFor()
+      await results.getByText(/Nominal V.Q · 40 s/).waitFor()
+      await results.getByLabel('Trajectory', { exact: true }).selectOption('11')
+      await results.getByText('Particle 12 · outlet').waitFor()
+      await results.getByText('History · 5.00000 s').waitFor()
+      await results.scrollIntoViewIfNeeded()
+    }
     if (species) {
       if (decay) {
         await panel.getByLabel('Output time').selectOption('0')
@@ -316,6 +359,7 @@ try {
       ['mesh.size', '', { hmax: '2[mm]', hmin: '1[mm]' }],
     ]) {
       await menu(kind.startsWith('mesh') ? 'Mesh' : 'Physics', 'input-' + kind)
+      if (kind === 'spf.wall') await panel.getByLabel('Feature formulation').selectOption('slip')
       if (id) await panel.getByLabel('Native targets').fill(id)
       for (const [k, v] of Object.entries(values))
         await panel.getByLabel('Value ' + k, { exact: true }).fill(v)

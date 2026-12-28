@@ -112,7 +112,7 @@ def heat_values(sol, values):
     return data, method
 
 
-def measure(folder, model, mesh, intent, work):
+def measure(folder, model, mesh, intent, work, cancel=lambda: False):
     from studio.core import builder
     route = formulations.route(model)
     path = Path(folder)
@@ -198,7 +198,7 @@ def measure(folder, model, mesh, intent, work):
                     and matrix[0, 0] > 0, "missing-capacitance")
             extra["capacitance_F"] = float(matrix[0, 0])
     if route == "spf" and (release := model.studies()[0].meta.get("particle")):
-        extra["trajectory"] = fields.trace(sol, model, release)
+        extra["trajectory"] = fields.trace(sol, model, release, cancel)
     source = {k: intent[k] for k in ("project", "revision", "study", "run", "attempt", "input_hash")}
     source.update(mesh_hash=digest((path/"mesh.npz").read_bytes()), quantity=quantity,
                   field_hash=digest(values.astype("<f8").tobytes()))

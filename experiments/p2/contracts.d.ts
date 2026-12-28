@@ -340,11 +340,21 @@ export type Op33 = "configure-solver";
 export type Study1 = string;
 export type Tolerance = number;
 export type Op34 = "configure-trace";
+export type Release = ParticleRelease | InletRelease | null;
 export type Duration = number;
 export type Step = number;
 export type X1 = number;
 export type Y1 = number;
 export type Z = number;
+export type Count = number;
+export type Distribution = "flux" | "uniform";
+export type Duration1 = number;
+export type IntegratePressure = boolean;
+export type Mode1 = "inlet";
+export type Period = number;
+export type Pulses = number;
+export type Seed = number;
+export type Step1 = number;
 export type Kinematics = "small-strain" | "finite-deformation";
 export type Op35 = "configure-solid";
 export type Formulation = "laminar" | "stokes";
@@ -453,7 +463,7 @@ export type Op49 = "science";
 export type Project22 = string;
 export type Version21 = 1;
 export type Base15 = number;
-export type Count = number;
+export type Count1 = number;
 export type End = string;
 export type Node14 = string;
 export type Op50 = "sample";
@@ -498,7 +508,7 @@ export type Project28 = string;
 export type Version27 = 1;
 export type Artifact1 = string;
 export type Checksum1 = string;
-export type Count1 = number;
+export type Count2 = number;
 export type Field2 = string;
 export type Frame1 = number | null;
 export type Mesh1 = string;
@@ -594,7 +604,7 @@ export type Dtype = "float64";
 export type Field6 = "T";
 export type Frame5 = 0;
 export type Selection = "all domains";
-export type Step1 = 0;
+export type Step2 = 0;
 export type Study7 = "stationary";
 export type Unit = "K";
 export type Revision8 = number;
@@ -722,7 +732,7 @@ export type Alias = string;
 export type Association2 = "point" | "cell" | "face" | "integration-point" | "particle" | "quadrature" | "global";
 export type FrequencyHz = number | null;
 export type LoadFactor = number | null;
-export type Mode1 = number | null;
+export type Mode2 = number | null;
 export type Phase = string | null;
 export type Species = string | null;
 export type TimeS = number | null;
@@ -1043,7 +1053,7 @@ export interface ConfigureSolver {
 }
 export interface ConfigureTrace {
   op: Op34;
-  release: ParticleRelease | null;
+  release: Release;
 }
 export interface ParticleRelease {
   duration: Duration;
@@ -1051,6 +1061,17 @@ export interface ParticleRelease {
   x: X1;
   y: Y1;
   z: Z;
+}
+export interface InletRelease {
+  count: Count;
+  distribution: Distribution;
+  duration: Duration1;
+  integrate_pressure?: IntegratePressure;
+  mode: Mode1;
+  period: Period;
+  pulses: Pulses;
+  seed: Seed;
+  step: Step1;
 }
 export interface ConfigureSolid {
   kinematics: Kinematics;
@@ -1180,7 +1201,7 @@ export interface Science {
 }
 export interface SampleFunction {
   base: Base15;
-  count: Count;
+  count: Count1;
   end: End;
   node: Node14;
   op: Op50;
@@ -1244,7 +1265,7 @@ export interface Properties {
 export interface NativeSamples {
   artifact: Artifact1;
   checksum: Checksum1;
-  count: Count1;
+  count: Count2;
   field: Field2;
   frame?: Frame1;
   mesh: Mesh1;
@@ -1396,7 +1417,7 @@ export interface Quantity {
   field: Field6;
   frame: Frame5;
   selection: Selection;
-  step: Step1;
+  step: Step2;
   study: Study7;
   unit: Unit;
 }
@@ -1648,7 +1669,7 @@ export interface NativeField {
 export interface Axes {
   frequency_Hz?: FrequencyHz;
   load_factor?: LoadFactor;
-  mode?: Mode1;
+  mode?: Mode2;
   phase?: Phase;
   species?: Species;
   time_s?: TimeS;

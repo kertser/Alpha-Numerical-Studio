@@ -708,6 +708,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
       ![
         'define',
         'assign',
+        'configure-trace',
         'configure-solver',
         'configure-time',
         'configure-dynamics',
