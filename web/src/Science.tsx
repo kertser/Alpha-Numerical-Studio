@@ -1,3 +1,4 @@
+import { OpticalStudy, OpticalReport, type TraceSettings, type TraceReport } from './OpticalStudy'
 import { displayLiteral } from './numbers'
 import { PhysicsCatalogue } from './Catalogues'
 import { Monitor, SolverPanel, type Settings, type Progress } from './SolverPanel'
@@ -75,6 +76,7 @@ export type Info = {
     sine_frequency?: string | null
     seconds: number
   }
+  optical?: TraceSettings
   route?: string
   kinematics?: ConfigureSolid['kinematics']
   flow?: 'laminar' | 'stokes'
@@ -134,6 +136,7 @@ export type Job = {
   result?: Dataset & {
     series?: (Dataset & { source: FieldSource; values: Record<string, number> })[]
     capacitance_F?: number
+    optical?: TraceReport
     energy_J_per_m?: number
     circuit?: Array<{
       tag: string
@@ -198,7 +201,7 @@ export type Context = {
 }
 export function areaOf(kind: string) {
   if (/^(materials?)(\.|$)/.test(kind)) return 'Materials'
-  if (/^(physics|ec|es|ht|spf|solid|tds|pde|cd|acpr|plate|mf|cir|mp|multiphysics)(\.|$)/.test(kind))
+  if (/^(physics|ec|es|ht|spf|solid|tds|pde|cd|acpr|plate|mf|cir|optics|mp|multiphysics)(\.|$)/.test(kind))
     return 'Physics'
   if (/^(mesh|local)(\.|$)/.test(kind)) return 'Mesh'
   if (/^(studies|study|solver)(\.|$)/.test(kind)) return 'Study'
@@ -916,6 +919,21 @@ export function Science({
                     </select>
                   </label>
                 )}
+                {spec?.kind === 'optics.medium' && (
+                  <p>
+                    Homogeneous medium. Set absorption by wavelength in the Ray Tracing study. Zero
+                    anisotropy gives isotropic scattering.
+                  </p>
+                )}
+                {spec?.kind === 'optics.surfsrc' && (
+                  <p>
+                    Emit inward along the surface normal. Total radiant flux is shared across the selected
+                    faces by area.
+                  </p>
+                )}
+                {spec?.kind === 'optics.detector' && (
+                  <p>Measure escaped radiant power without changing the surface.</p>
+                )}
                 {spec?.kind === 'mf.coil' && (
                   <p>
                     {spec.variant === 'massive'
@@ -1614,22 +1632,36 @@ export function Science({
             {info.ready && area !== 'Results' && (
               <>
                 <h3>
-                  {area === 'Mesh'
-                    ? planar
-                      ? triangleLabel
-                      : 'Gmsh · quadratic tetrahedra'
-                    : info.frequency
-                      ? 'Frequency domain · Elmer'
-                      : info.eigen
-                        ? info.eigen.analysis === 'buckling'
-                          ? 'Linear buckling · Elmer'
-                          : info.eigen.analysis === 'prestress'
-                            ? 'Prestressed eigenfrequency · Elmer'
-                            : 'Eigenfrequency · Elmer'
-                        : info.time
-                          ? 'Time dependent · Elmer'
-                          : 'Stationary · Elmer'}
+                  {info.route === 'optics'
+                    ? area === 'Mesh'
+                      ? 'Independent optical mesh'
+                      : 'Ray Tracing · native CPU'
+                    : area === 'Mesh'
+                      ? planar
+                        ? triangleLabel
+                        : 'Gmsh · quadratic tetrahedra'
+                      : info.frequency
+                        ? 'Frequency domain · Elmer'
+                        : info.eigen
+                          ? info.eigen.analysis === 'buckling'
+                            ? 'Linear buckling · Elmer'
+                            : info.eigen.analysis === 'prestress'
+                              ? 'Prestressed eigenfrequency · Elmer'
+                              : 'Eigenfrequency · Elmer'
+                          : info.time
+                            ? 'Time dependent · Elmer'
+                            : 'Stationary · Elmer'}
                 </h3>
+                {info.optical && info.study && (
+                  <OpticalStudy
+                    key={base}
+                    settings={info.optical}
+                    study={info.study}
+                    locked={locked || !!running}
+                    dirty={dirty}
+                    commit={commit}
+                  />
+                )}
                 {area === 'Study' && info.eigen && info.study && (
                   <ModeSettings
                     plate={info.route === 'plate'}
@@ -1788,7 +1820,10 @@ export function Science({
                   <>
                     <small>
                       {info.solver
-                        ? info.solver.profile + ' · serial · ' + info.solver.openmp_threads + ' threads'
+                        ? info.solver.profile +
+                          (info.route === 'optics' ? ' · ' : ' · serial · ') +
+                          info.solver.openmp_threads +
+                          ' threads'
                         : 'Solver unavailable'}
                     </small>
                     {info.kinematics === 'finite-deformation' && (
@@ -1809,7 +1844,7 @@ export function Science({
                         locked={locked}
                       />
                     )}
-                    {info.study && (
+                    {info.study && info.route !== 'optics' && (
                       <details
                         open={
                           context.input === 'solver' ||
@@ -1859,7 +1894,13 @@ export function Science({
                       <>
                         {actions
                           .filter((a) =>
-                            ['add-stationary', 'add-time', 'add-eigen', 'add-freq'].includes(a.id),
+                            [
+                              'add-stationary',
+                              'add-time',
+                              'add-eigen',
+                              'add-freq',
+                              'add-raytrace',
+                            ].includes(a.id),
                           )
                           .map((a) => (
                             <ActionButton key={a.id} action={a} />
@@ -1890,8 +1931,12 @@ export function Science({
                           </p>
                         )
                       })}
-                    {!info.mesh && <ActionButton action={actions.find((a) => a.id === 'mesh')!} />}
-                    {!info.diagnostics.length && info.mesh && info.solver && <p>Ready for submission</p>}
+                    {info.route !== 'optics' && !info.mesh && (
+                      <ActionButton action={actions.find((a) => a.id === 'mesh')!} />
+                    )}
+                    {!info.diagnostics.length && (info.mesh || info.optical) && info.solver && (
+                      <p>Ready for submission</p>
+                    )}
                   </>
                 )}
                 <div className="row">
@@ -1955,6 +2000,7 @@ export function Science({
                     <p>
                       {result.mesh.nodes} nodes · {result.mesh.elements} elements
                     </p>
+                    {result.optical && <OpticalReport report={result.optical} />}
                     {series && (
                       <label className="cadField">
                         {result.source?.quantity.study === 'eigen'
@@ -2127,37 +2173,39 @@ export function Science({
                         <h4>{planar ? 'Planar field' : '3D field and 2D solution cuts'}</h4>
                       </>
                     )}
-                    <button className="primary" onClick={() => layer()}>
-                      {result.source
-                        ? result.source.quantity.field === 'flux_density'
-                          ? 'View magnetic flux density'
-                          : result.source.quantity.field === 'deflection'
-                            ? 'View plate deflection'
-                            : result.source.quantity.field === 'phil'
-                              ? 'View electrolyte potential'
-                              : result.source.quantity.field === 'u'
-                                ? 'View dependent variable u'
-                                : result.source.quantity.field === 'concentration'
-                                  ? 'View concentration'
-                                  : result.source.quantity.field === 'T'
-                                    ? 'View temperature'
-                                    : result.source.quantity.field === 'pressure'
-                                      ? 'View pressure'
-                                      : result.source.quantity.field === 'potential'
-                                        ? 'View electric potential'
-                                        : result.source.quantity.field === 'terminal_potential'
-                                          ? 'View unit terminal potential'
-                                          : result.source.quantity.study === 'eigen'
-                                            ? 'View mode shape'
-                                            : result.source.quantity.study === 'freq'
-                                              ? result.source.quantity.field === 'pressure_amplitude'
-                                                ? 'View acoustic pressure amplitude'
-                                                : result.source.quantity.field === 'az_amplitude'
-                                                  ? 'View magnetic potential amplitude'
-                                                  : 'View displacement amplitude'
-                                              : 'View displacement magnitude'
-                        : 'Inspect mesh quality'}
-                    </button>
+                    {!result.optical && (
+                      <button className="primary" onClick={() => layer()}>
+                        {result.source
+                          ? result.source.quantity.field === 'flux_density'
+                            ? 'View magnetic flux density'
+                            : result.source.quantity.field === 'deflection'
+                              ? 'View plate deflection'
+                              : result.source.quantity.field === 'phil'
+                                ? 'View electrolyte potential'
+                                : result.source.quantity.field === 'u'
+                                  ? 'View dependent variable u'
+                                  : result.source.quantity.field === 'concentration'
+                                    ? 'View concentration'
+                                    : result.source.quantity.field === 'T'
+                                      ? 'View temperature'
+                                      : result.source.quantity.field === 'pressure'
+                                        ? 'View pressure'
+                                        : result.source.quantity.field === 'potential'
+                                          ? 'View electric potential'
+                                          : result.source.quantity.field === 'terminal_potential'
+                                            ? 'View unit terminal potential'
+                                            : result.source.quantity.study === 'eigen'
+                                              ? 'View mode shape'
+                                              : result.source.quantity.study === 'freq'
+                                                ? result.source.quantity.field === 'pressure_amplitude'
+                                                  ? 'View acoustic pressure amplitude'
+                                                  : result.source.quantity.field === 'az_amplitude'
+                                                    ? 'View magnetic potential amplitude'
+                                                    : 'View displacement amplitude'
+                                                : 'View displacement magnitude'
+                          : 'Inspect mesh quality'}
+                      </button>
+                    )}
                     {result.worst && (
                       <details>
                         <summary>Lowest minSICN · {format(result.worst[0].quality)}</summary>
@@ -2179,12 +2227,16 @@ export function Science({
                         client
                           .original(run, result.source?.artifact || result.artifact!)
                           .then((blob) =>
-                            download(blob, run + (result.source ? '.esm' : '-' + result.artifact + '.npz')),
+                            download(
+                              blob,
+                              run +
+                                (result.source || result.optical ? '.esm' : '-' + result.artifact + '.npz'),
+                            ),
                           )
                           .catch(issue)
                       }
                     >
-                      {result.source ? 'Download native model' : 'Export mesh · NPZ'}
+                      {result.source || result.optical ? 'Download native model' : 'Export mesh · NPZ'}
                     </button>
                     <details>
                       <summary>Advanced details · scientific provenance</summary>

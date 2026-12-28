@@ -25,7 +25,8 @@ PROPS = {"mp.nitf": (), "mp.te": ("Tref",), "spf.inlet": ("U0",), "spf.outlet": 
 DOMAIN = ("cir.vsource", "cir.isource", "mf.ecd", "mf.coil", "plate.load", "cd.source", "tds.reac", "solid.damp", "spf.gravity", "spf.vf", "es.scharge", "solid.bodyload", "solid.gravity", "solid.rotframe", "ht.source")
 PDE_UNITS = {"c": "m^2/s", "a": "1/s", "f": "1/s", "da": "1", "bx": "m/s", "by": "m/s",
              "bz": "m/s", "g": "m/s", "q": "m/s", "r": "1", "u0": "1"}
-PROPS.update({"cir.vsource": ("V0",), "cir.isource": ("I0",), "cir.resistor": ("R",),
+PROPS.update({"optics.medium": ("n", "scattering", "g"), "optics.surfsrc": ("power",), "optics.detector": (),
+              "cir.vsource": ("V0",), "cir.isource": ("I0",), "cir.resistor": ("R",),
               "mf.ecd": ("Jz",), "mf.coil": ("N", "I", "cross_section"), "mf.pot": ("A0",), "mf.pmc": (),
               "plate.lemm": ("h",), "plate.load": ("q",), "plate.simple": (), "plate.clamped": (),
               "plate.disp": ("w0",), "acpr.pressure": ("p0",), "acpr.soft": (), "acpr.nacc": ("an",), "acpr.imp": ("Z",),
@@ -93,7 +94,7 @@ def variant_of(node):
 
 
 INITIAL = ("cd.init", "pde.init", "tds.init", "spf.init", "ht.init", "ec.init", "es.init")
-BOUNDARY = ("mf.pot", "mf.pmc", "plate.clamped", "plate.simple", "plate.disp", "acpr.swr", "acpr.efc", "acpr.pressure", "acpr.soft", "acpr.nacc", "acpr.imp", "acpr.pwr", "cd.pot", "cd.ncd", "cd.sym", "cd.es", "pde.dir", "pde.flux", "tds.esc", "tds.conc", "tds.flux", "tds.sym", "tds.outflow", "spf.wall", "spf.open", "spf.symmetry", "es.ground", "es.pot", "es.terminal", "es.scd", "ec.ncd", "solid.roller", "solid.symmetry", "solid.spring", "solid.disp", "ht.radiation", "ht.symmetry",
+BOUNDARY = ("optics.surfsrc", "optics.detector", "mf.pot", "mf.pmc", "plate.clamped", "plate.simple", "plate.disp", "acpr.swr", "acpr.efc", "acpr.pressure", "acpr.soft", "acpr.nacc", "acpr.imp", "acpr.pwr", "cd.pot", "cd.ncd", "cd.sym", "cd.es", "pde.dir", "pde.flux", "tds.esc", "tds.conc", "tds.flux", "tds.sym", "tds.outflow", "spf.wall", "spf.open", "spf.symmetry", "es.ground", "es.pot", "es.terminal", "es.scd", "ec.ncd", "solid.roller", "solid.symmetry", "solid.spring", "solid.disp", "ht.radiation", "ht.symmetry",
             "spf.inlet", "spf.outlet", "solid.fixed", "solid.bload", "ht.temperature", "ht.heatflux", "ec.pot", "ec.ground")
 # Reviewed constant solid snapshots. A material with three numeric properties can
 # also be a fluid or have zero conductivity. Do not infer eligibility from syntax.
@@ -205,6 +206,8 @@ def descriptor(kind, variant=None, *, planar=False, circuit=False):
         interface = physics.PHYSICS[kind.split(".")[0]].name
         group = interface + (" · boundary conditions" if kind in BOUNDARY else
                              " · domain sources" if kind in DOMAIN else " · initial values")
+    if kind.startswith("optics."):
+        group = "Ray Optics · medium and surfaces"
     if kind.startswith("cir."):
         group = "Electrical Circuit · series loop"
     if kind == "acpr.efc":
@@ -465,6 +468,8 @@ def compatible(interfaces):
 
 
 def material_keys(model):
+    if model.component.child("physics.optics"):
+        return ()
     route = formulations.route(model)
     interfaces = [n.kind[8:] for n in builder.physics_nodes(model)]
     if route:
@@ -487,6 +492,15 @@ def add_interface(model, kind):
                 or (kind == "eigen" and active == ["plate"]), "unsupported-planar-interface")
     else:
         require(kind not in (*PLANAR_ONLY, "cir"), "planar-component-required")
+    if kind == "raytrace":
+        from . import optical
+        require(active == ["optics"] and not model.studies(), "ray-optics-required")
+        study = builder.add_study(model, kind)
+        optical.configure(study.child("study.raytrace"), optical.OpticalParameters(
+            packets=8000, batches=8, seed=1, threads=2, mesh_size=5,
+            grid=[10, 10, 10], lines=[dict(wavelength_nm=550, weight=1, absorption_per_m=0)]))
+        return study
+    require("optics" not in active and (kind != "optics" or not model.studies()), "separate-optical-study")
     if kind in ("stationary", "time", "eigen", "freq"):
         require(not model.studies(), "duplicate-study")
         require("acpr" not in active or kind == "freq", "frequency-study-required")
@@ -623,7 +637,7 @@ def assign(state, model, scope, change, node):
     else:
         ph = comp.child("physics."+kind.split(".")[0])
         require(ph, "missing-interface")
-        if kind in INITIAL or kind in ("plate.lemm", "tds.tp", "pde.cfeq"):
+        if kind in INITIAL or kind in ("optics.medium", "plate.lemm", "tds.tp", "pde.cfeq"):
             node = ph.child(kind)
         else:
             node = node or builder.add_feature(model, ph, kind)
@@ -707,6 +721,13 @@ def apply(state, model, change, lookup):
         require(len(model.components()) == 1 and model.component.get("sdim") in ("2D", "3D"),
                 "single-component-required")
         return add_interface(model, change.kind)
+    if change.op == "configure-optics":
+        from . import optical
+        require(model.studies() and state["ids"][model.studies()[0].tag] == change.study, "missing-study")
+        step = model.studies()[0].child("study.raytrace")
+        require(step is not None, "ray-optics-required")
+        optical.configure(step, change)
+        return step
     if change.op == "configure-frequency":
         require(model.studies() and state["ids"][model.studies()[0].tag] == change.study, "missing-study")
         step = model.studies()[0].child("study.freq")
@@ -837,6 +858,10 @@ def evaluate(model):
                 require(0 <= val <= 1, "range", field=k)
             elif kind == "material" and k == "sigma" and model.component.child("physics.mf"):
                 require(val >= 0, "range", field=k)
+            elif kind == "optics.medium" and k == "scattering":
+                require(val >= 0, "range", field=k)
+            elif kind == "optics.medium" and k == "g":
+                require(-1 < val < 1, "range", field=k)
             elif kind == "mf.coil" and k == "N":
                 require(val != 0 and float(val).is_integer(), "invalid-turn-count")
             elif k not in ("I0", "Jz", "I", "A0", "w0", "thx0", "thy0", "q", "px", "py", "pz", "z0", "an", "Iset", "phis", "Eeq", "phil0", "Ql", "in", "N0", "R0", "V0", "alpha", "Fx", "Fy", "Fz", "p0", "Ftx", "Fty", "Ftz", "p",
@@ -936,6 +961,16 @@ def issues(state, model):
     scope = current(state, model)
     comp = model.component
     problems = []
+    if comp.child("physics.optics"):
+        from . import optical
+        for n in comp.walk():
+            if n.meta.get("review"):
+                problems.append(f"Reassign {n.label} after geometry change")
+            if n.meta.get("assignment"):
+                sel = n.selection
+                items = scope["entities"][sel.level]
+                require(n.meta["assignment"]["membership"] == digest([items[i-1] for i in sel.entities]), "stale-selection")
+        return problems + list(optical.issues(comp, next(iter(model.studies()), None), scope))
     h, e = comp.child("physics.ht"), comp.child("physics.ec")
     route = formulations.route(model)
     expansion = h and comp.child("physics.solid")
@@ -1244,7 +1279,7 @@ DEFAULTS = {
     "solid.init": "Zero initial displacement in all three directions. The stationary study solves equilibrium without a displacement history.",
 }
 
-INTERFACES = ("ht", *formulations.ROUTES, "cir")
+INTERFACES = ("ht", *formulations.ROUTES, "cir", "optics")
 ROADMAP = (
     ("Particle Tracking", "Particle trajectories", "Legacy / migration required", "Lagrangian trajectories through flow fields."),
     ("Fluid Flow", "Turbulence", "Planned", "RANS closures, wall treatment and near-wall resolution."),
@@ -1279,14 +1314,14 @@ def physics_catalogue(available=tuple(k for k in INTERFACES if k != "cir"), *, a
         route = None if kind == "ec" and "ht" in active else formulations.ROUTES.get(kind)
         yield dict(kind=kind, category=categories.get(entry.category, entry.category), title=entry.name,
                    dimensions=["2D"] if kind in (*PLANAR_ONLY, "cir") else ["2D", "3D"] if kind in PLANAR else ["3D"] if kind in INTERFACES else entry.dims,
-                   studies=["stationary", "freq", "time"] if kind == "cir" or kind == "mf" and "cir" in active else ["stationary", "freq"] if kind == "mf" else ["stationary","eigen"] if kind == "plate" else ["stationary"] if planar and kind == "solid" else ["freq"] if kind == "acpr" else ["stationary"] if kind in available and len(set(active) | {kind}) > 1 else
+                   studies=["raytrace"] if kind == "optics" else ["stationary", "freq", "time"] if kind == "cir" or kind == "mf" and "cir" in active else ["stationary", "freq"] if kind == "mf" else ["stationary","eigen"] if kind == "plate" else ["stationary"] if planar and kind == "solid" else ["freq"] if kind == "acpr" else ["stationary"] if kind in available and len(set(active) | {kind}) > 1 else
                    ["stationary", "time"] if kind in ("ht", "tds", "pde", "spf") else ["stationary", "eigen", "freq", "time"] if kind == "solid" else ["stationary"] if kind in INTERFACES else entry.studies,
-                   backend="Elmer" if kind in INTERFACES else None,
+                   backend="Native CPU" if kind == "optics" else "Elmer" if kind in INTERFACES else None,
                    features=list(feature_index(kind, planar)) if kind in INTERFACES else [],
                    formulation=route.formulation if route else None,
-                   description=("Series loop with one stranded coil or a massive conductor under DC voltage. Sources use zero phase in frequency studies. Add Magnetic Fields first, then Electrical Circuit before assigning the coil." if kind == "cir" else "Stationary plane strain or plane stress. In-plane traction or pressure." if planar and kind == "solid"
+                   description=("One homogeneous 3D domain. Normal surface sources, discrete spectral lines, escaped-power detectors and an independent linear mesh." if kind=="optics" else "Series loop with one stranded coil or a massive conductor under DC voltage. Sources use zero phase in frequency studies. Add Magnetic Fields first, then Electrical Circuit before assigning the coil." if kind == "cir" else "Stationary plane strain or plane stress. In-plane traction or pressure." if planar and kind == "solid"
                                 else route.restriction if route else entry.description), admitted=kind in available,
-                   status="Experimental" if (route or kind == "cir") and kind in available else "Available" if kind in available else "Incompatible" if kind in INTERFACES else "Legacy / migration required")
+                   status="Experimental" if (route or kind in ("cir", "optics")) and kind in available else "Available" if kind in available else "Incompatible" if kind in INTERFACES else "Legacy / migration required")
     for key in COUPLINGS:
         needs = physics.COUPLINGS[key]["requires"]
         admitted = key == coupling_for(active)
@@ -1316,6 +1351,10 @@ def inspect(state, model, db):
     comp = model.component if model.components() else None
     interfaces = [n.kind[8:] for n in builder.physics_nodes(model)] if comp else []
     route = formulations.route(model) if comp else None
+    if interfaces == ["optics"]:
+        route = "optics"
+        if model.studies():
+            view["optical"] = model.studies()[0].child("study.raytrace").meta["optical"]
     planar = comp and comp.get("sdim") == "2D"
     available = PLANAR if planar else tuple(k for k in INTERFACES if k != "cir" and (not comp or k not in PLANAR_ONLY))
     timed = model.studies()[0].child("study.time") if model.studies() else None
@@ -1351,7 +1390,9 @@ def inspect(state, model, db):
         key = coupling_for(interfaces)
         create.append(dict(kind=key, title="Joule heating" if key == "mp.jh" else node_type(key).title))
     if comp and not model.studies() and (interfaces or not planar):
-        if route == "acpr":
+        if route == "optics":
+            create.append(dict(kind="raytrace", title="Ray Tracing"))
+        elif route == "acpr":
             create.append(dict(kind="freq", title="Frequency Domain"))
         else:
             create.append(dict(kind="stationary", title="Stationary study"))
@@ -1396,13 +1437,20 @@ def inspect(state, model, db):
                 view["mesh"] = row["run"]
                 break
     try:
-        _, view["solver"] = jobs.binding()
-    except Error:
+        if route == "optics":
+            from . import optical
+            view["solver"] = dict(optical.profile(), openmp_threads=view.get("optical", {}).get("threads", 2))
+            view["mesh_issue"] = "Ray Tracing builds an independent optical mesh."
+        else:
+            _, view["solver"] = jobs.binding()
+    except (Error, OSError, RuntimeError):
         view["solver"] = None
     coupling = coupling_for(interfaces) if comp.child("multiphysics") else None
     specs = [descriptor(k, planar=planar, circuit="cir" in interfaces) for k in PROPS
              if (k == coupling or k.split(".")[0] in (*interfaces, "mesh", "local", "material"))
              and (k != "tds.esc" or "cd" in interfaces)]
+    if route == "optics":
+        specs = [item for item in specs if item["kind"].startswith("optics.")]
     if planar:
         specs = [item for item in specs if planar_feature(item["kind"])]
         next(item for item in specs if item["kind"] == "mesh.size")["title"] = "Free triangles · linear" if route == "plate" else "Free triangles · quadratic"
@@ -1418,7 +1466,7 @@ def inspect(state, model, db):
     exterior = [e["number"] for e in scope["entities"]["boundary"] if len(e["up"]) == 1]
     rows = []
     for n in model.root.walk():
-        if n.kind not in (*definitions.KINDS, *PROPS, *COUPLINGS, "physics.ht", "physics.ec", "physics.spf", "physics.solid", "physics.es", "physics.tds", "physics.pde", "physics.cd", "physics.acpr", "physics.plate", "physics.mf", "physics.cir",
+        if n.kind not in (*definitions.KINDS, *PROPS, *COUPLINGS, "physics.ht", "physics.ec", "physics.spf", "physics.solid", "physics.es", "physics.tds", "physics.pde", "physics.cd", "physics.acpr", "physics.plate", "physics.mf", "physics.cir", "physics.optics", "study.raytrace",
                           *DEFAULTS, "study.stationary", "study.time", "study.eigen", "study.freq"):
             continue
         assignment = n.meta.get("assignment")
@@ -1440,7 +1488,7 @@ def inspect(state, model, db):
     configs = model.studies()[0].child("study.solvers") if model.studies() else None
     view["settings"] = []
     for ph in ([] if modal or harmonic else builder.physics_nodes(model)):
-        if ph.kind == "physics.cir":
+        if ph.kind in ("physics.cir", "physics.optics"):
             continue
         cfg = next((c for c in configs.children if c.get("physics") == ph.tag), None) if configs else None
         settings = cfg.props if cfg else {}

@@ -29,6 +29,17 @@ def mesh_row(db, run, key):
 
 
 def reservation(db, cmd, model, state):
+    if cmd.op == "trace-rays":
+        from . import optical
+        require(model.component.child("physics.optics") and model.studies()
+                and cmd.study == state["ids"][model.studies()[0].tag], "ray-optics-required")
+        issues = science.issues(state, model)
+        require(not issues, "incomplete-model", diagnostics=issues)
+        step = model.studies()[0].child("study.raytrace")
+        return dict(op="solve", study=cmd.study, profile=optical.profile(), policy="independent optical mesh",
+                    inputs=science.evaluate(model), optical=step.meta["optical"],
+                    topology=science.current(state, model)["inventory"])
+    require(not model.component.child("physics.optics"), "independent-optical-mesh")
     common = inputs(model, state)
     if cmd.op == "generate-mesh":
         require(cmd.component == common["component"], "wrong-component")

@@ -27283,10 +27283,18 @@
      ]
     ]
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "Physics > Ray Optics, Study > Ray Tracing",
+   "scientific": "experiments/p3d/test_optical.py",
+   "interaction": "web/qualify-optics.mjs PROJECT",
+   "implementation": [
+    "studio/core/optics.py",
+    "studio/core/ray_optics.py",
+    "studio/engineering/optical.py",
+    "studio/engineering/worker.py",
+    "web/src/OpticalStudy.tsx"
+   ],
+   "limitation": "One homogeneous 3D medium. Two CPU threads, inward normal source, exact spectral lines, escaped power and independent fluence grid. No optical viewport yet."
   },
   "node:optics.surfsrc": {
    "extended": {
@@ -27405,10 +27413,18 @@
      ]
     ]
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "Physics > Ray Optics, Study > Ray Tracing",
+   "scientific": "experiments/p3d/test_optical.py",
+   "interaction": "web/qualify-optics.mjs PROJECT",
+   "implementation": [
+    "studio/core/optics.py",
+    "studio/core/ray_optics.py",
+    "studio/engineering/optical.py",
+    "studio/engineering/worker.py",
+    "web/src/OpticalStudy.tsx"
+   ],
+   "limitation": "One homogeneous 3D medium. Two CPU threads, inward normal source, exact spectral lines, escaped power and independent fluence grid. No optical viewport yet."
   },
   "node:optics.regsrc": {
    "extended": {
@@ -27773,10 +27789,18 @@
      ]
     ]
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "Physics > Ray Optics, Study > Ray Tracing",
+   "scientific": "experiments/p3d/test_optical.py",
+   "interaction": "web/qualify-optics.mjs PROJECT",
+   "implementation": [
+    "studio/core/optics.py",
+    "studio/core/ray_optics.py",
+    "studio/engineering/optical.py",
+    "studio/engineering/worker.py",
+    "web/src/OpticalStudy.tsx"
+   ],
+   "limitation": "One homogeneous 3D medium. Two CPU threads, inward normal source, exact spectral lines, escaped power and independent fluence grid. No optical viewport yet."
   },
   "node:physics.optics": {
    "extended": {
@@ -27829,10 +27853,18 @@
     ],
     "variables": {}
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "Physics > Ray Optics, Study > Ray Tracing",
+   "scientific": "experiments/p3d/test_optical.py",
+   "interaction": "web/qualify-optics.mjs PROJECT",
+   "implementation": [
+    "studio/core/optics.py",
+    "studio/core/ray_optics.py",
+    "studio/engineering/optical.py",
+    "studio/engineering/worker.py",
+    "web/src/OpticalStudy.tsx"
+   ],
+   "limitation": "One homogeneous 3D medium. Two CPU threads, inward normal source, exact spectral lines, escaped power and independent fluence grid. No optical viewport yet."
   },
   "node:study.raytrace": {
    "extended": {
@@ -28071,10 +28103,18 @@
      ]
     ]
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "Physics > Ray Optics, Study > Ray Tracing",
+   "scientific": "experiments/p3d/test_optical.py",
+   "interaction": "web/qualify-optics.mjs PROJECT",
+   "implementation": [
+    "studio/core/optics.py",
+    "studio/core/ray_optics.py",
+    "studio/engineering/optical.py",
+    "studio/engineering/worker.py",
+    "web/src/OpticalStudy.tsx"
+   ],
+   "limitation": "One homogeneous 3D medium. Two CPU threads, inward normal source, exact spectral lines, escaped power and independent fluence grid. No optical viewport yet."
   },
   "node:dset.optical": {
    "extended": {
@@ -28494,10 +28534,18 @@
     "section": "none",
     "source": "studio/core/ray_optics.py:48"
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "Physics > Ray Optics, Study > Ray Tracing",
+   "scientific": "experiments/p3d/test_optical.py",
+   "interaction": "web/qualify-optics.mjs PROJECT",
+   "implementation": [
+    "studio/core/optics.py",
+    "studio/core/ray_optics.py",
+    "studio/engineering/optical.py",
+    "studio/engineering/worker.py",
+    "web/src/OpticalStudy.tsx"
+   ],
+   "limitation": "One homogeneous 3D medium. Two CPU threads, inward normal source, exact spectral lines, escaped power and independent fluence grid. No optical viewport yet."
   },
   "feature:optics.surfsrc": {
    "extended": {
@@ -28510,10 +28558,18 @@
     "section": "none",
     "source": "studio/core/ray_optics.py:48"
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "Physics > Ray Optics, Study > Ray Tracing",
+   "scientific": "experiments/p3d/test_optical.py",
+   "interaction": "web/qualify-optics.mjs PROJECT",
+   "implementation": [
+    "studio/core/optics.py",
+    "studio/core/ray_optics.py",
+    "studio/engineering/optical.py",
+    "studio/engineering/worker.py",
+    "web/src/OpticalStudy.tsx"
+   ],
+   "limitation": "One homogeneous 3D medium. Two CPU threads, inward normal source, exact spectral lines, escaped power and independent fluence grid. No optical viewport yet."
   },
   "feature:optics.regsrc": {
    "extended": {
@@ -28574,10 +28630,18 @@
     "section": "none",
     "source": "studio/core/ray_optics.py:48"
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "Physics > Ray Optics, Study > Ray Tracing",
+   "scientific": "experiments/p3d/test_optical.py",
+   "interaction": "web/qualify-optics.mjs PROJECT",
+   "implementation": [
+    "studio/core/optics.py",
+    "studio/core/ray_optics.py",
+    "studio/engineering/optical.py",
+    "studio/engineering/worker.py",
+    "web/src/OpticalStudy.tsx"
+   ],
+   "limitation": "One homogeneous 3D medium. Two CPU threads, inward normal source, exact spectral lines, escaped power and independent fluence grid. No optical viewport yet."
   },
   "file:app/core/backends/openfoam/dialect.py": {
    "extended": {

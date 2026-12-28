@@ -202,7 +202,7 @@ class Service(Workspace):
                     if isinstance(cmd, (contracts.PlotHistory, contracts.SavePlot)) and state.get("science"):
                         from .plots import execute
                         reply = execute(db, cmd)
-                    elif isinstance(cmd, (contracts.MeshAsset, contracts.Compute)) and state.get("science"):
+                    elif isinstance(cmd, (contracts.MeshAsset, contracts.TraceRays, contracts.Compute)) and state.get("science"):
                         reply, launch = jobs.reserve(self.root, db, cmd, state, stack)
                     elif cmd.op in ("undo", "events") or cmd.op in ("run", "stop", "evaluate", "evidence") and db.execute(
                             "SELECT 1 FROM jobs WHERE run=?", (cmd.run,)).fetchone():
@@ -214,7 +214,7 @@ class Service(Workspace):
                     require(principal == "owner", "forbidden")
                     reply = science.display_value(cmd)
                 elif isinstance(cmd, (contracts.ModelPreview, contracts.ModelCommit, contracts.Library, contracts.CadEvaluate, contracts.Upload,
-                                        contracts.MeshAsset, contracts.Compute, contracts.Science, contracts.SampleFunction)):
+                                        contracts.MeshAsset, contracts.TraceRays, contracts.Compute, contracts.Science, contracts.SampleFunction)):
                     raise Error("unsupported-capability")
                 elif isinstance(cmd, contracts.Submit):
                     reply, launch = jobs.reserve(self.root, db, cmd, state, stack)

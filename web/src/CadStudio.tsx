@@ -572,7 +572,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
     if (target) {
       const area = areaOf(target.kind)
       const family = target.kind.match(
-        /^(?:physics\.)?(ec|es|ht|spf|solid|tds|pde|cd|acpr|plate|mf|cir)(?:\.|$)/,
+        /^(?:physics\.)?(ec|es|ht|spf|solid|tds|pde|cd|acpr|plate|mf|cir|optics)(?:\.|$)/,
       )?.[1]
       openScience(area ? { area, node: id, family } : undefined)
       if (!area || ['Materials', 'Physics', 'Mesh'].includes(area)) showAsset(undefined)
@@ -716,6 +716,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
         'configure-dynamics',
         'configure-eigen',
         'configure-frequency',
+        'configure-optics',
       ].includes(change?.op || '') &&
       !resolveDraft()
     )
@@ -749,6 +750,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
           'configure-dynamics',
           'configure-eigen',
           'configure-frequency',
+          'configure-optics',
         ].includes(change.op)
           ? info?.pending_build
           : undefined
@@ -827,6 +829,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
           'configure-dynamics',
           'configure-eigen',
           'configure-frequency',
+          'configure-optics',
         ].includes(change.op)
       if (change?.op === 'clear-mesh') {
         showAsset(undefined)
@@ -1445,7 +1448,9 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
       }
       const response = await client.query<{ run: string }>(
         op === 'compute'
-          ? { op, base: revision, key, mesh: info.mesh!, study: info.study! }
+          ? info.route === 'optics'
+            ? { op: 'trace-rays', base: revision, key, study: info.study! }
+            : { op, base: revision, key, mesh: info.mesh!, study: info.study! }
           : op === 'stop'
             ? { op, run: running!.run, key }
             : { op, base: revision, key, component: info.component },
@@ -1472,7 +1477,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
   const area = areaOf(subject.kind)
   const inputRow = info?.rows?.find((r) => r.node === subject.node)
   const family = subject.kind.match(
-    /^(?:physics\.)?(ec|es|ht|spf|solid|tds|pde|cd|acpr|plate|mf|cir)(?:\.|$)/,
+    /^(?:physics\.)?(ec|es|ht|spf|solid|tds|pde|cd|acpr|plate|mf|cir|optics)(?:\.|$)/,
   )?.[1]
   const inputs: Action[] = (info?.assignments || []).map((s) => ({
     id: 'input-' + s.kind,
@@ -1620,9 +1625,11 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
               : i.kind === 'stationary'
                 ? 'Create stationary study'
                 : 'Add ' + i.title,
-      group: ['stationary', 'time', 'eigen', 'freq'].includes(i.kind) ? 'Study' : 'Physics',
+      group: ['stationary', 'time', 'eigen', 'freq', 'raytrace'].includes(i.kind) ? 'Study' : 'Physics',
       Icon: symbol(
-        ['stationary', 'time', 'eigen', 'freq'].includes(i.kind) ? 'study' : 'physics.' + i.kind,
+        ['stationary', 'time', 'eigen', 'freq', 'raytrace'].includes(i.kind)
+          ? 'study'
+          : 'physics.' + i.kind,
       ),
       off: locked,
       run: () => {
@@ -1772,11 +1779,24 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
       title: 'Solve',
       group: 'Study',
       Icon: Play,
-      off: gate || !info?.mesh || !info.solver || !!info.diagnostics.length,
+      off:
+        gate ||
+        !info ||
+        (info.route !== 'optics' && !info.mesh) ||
+        !info.solver ||
+        !!info.diagnostics.length,
       hint:
         why ||
         info?.diagnostics[0] ||
-        (!info?.mesh ? 'Generate a matching mesh' : !info.solver ? 'Elmer unavailable' : 'F9'),
+        (info?.route === 'optics'
+          ? info.solver
+            ? 'Trace rays on the independent optical mesh'
+            : 'Native optical backend unavailable'
+          : !info?.mesh
+            ? 'Generate a matching mesh'
+            : !info.solver
+              ? 'Elmer unavailable'
+              : 'F9'),
       run: () => submit('compute'),
     },
     {
@@ -2350,7 +2370,8 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
             if (
               info.interfaces.some(
                 (i) =>
-                  !['stationary', 'time', 'eigen', 'freq'].includes(i.kind) && a.id === 'add-' + i.kind,
+                  !['stationary', 'time', 'eigen', 'freq', 'raytrace'].includes(i.kind) &&
+                  a.id === 'add-' + i.kind,
               )
             )
               return info.targets.domain.length === picked.length

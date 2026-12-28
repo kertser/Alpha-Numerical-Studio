@@ -287,7 +287,28 @@ class DisplayValue(Base):
 
 class Interface(Record):
     op: Literal["interface"]
-    kind: Literal["ht", "ec", "mp.jh", "mp.te", "mp.nitf", "stationary", "time", "eigen", "freq", "spf", "solid", "es", "tds", "pde", "cd", "acpr", "plate", "mf", "cir"]
+    kind: Literal["ht", "ec", "mp.jh", "mp.te", "mp.nitf", "stationary", "time", "eigen", "freq", "spf", "solid", "es", "tds", "pde", "cd", "acpr", "plate", "mf", "cir", "optics", "raytrace"]
+
+
+class OpticalLine(Record):
+    wavelength_nm: Annotated[int | float, Field(gt=0, le=100000)]
+    weight: Annotated[int | float, Field(gt=0, le=1e9)]
+    absorption_per_m: Annotated[int | float, Field(ge=0, le=1e9)]
+
+
+class OpticalParameters(Record):
+    lines: Annotated[list[OpticalLine], Field(min_length=1, max_length=16)]
+    packets: Annotated[int, Field(ge=100, le=1000000)]
+    batches: Annotated[int, Field(ge=2, le=64)]
+    seed: Annotated[int, Field(ge=1, le=2147483647)]
+    threads: Literal[1, 2]
+    mesh_size: Annotated[int, Field(ge=1, le=9)]
+    grid: Annotated[list[Annotated[int, Field(ge=1, le=128)]], Field(min_length=3, max_length=3)]
+
+
+class OpticalSettings(OpticalParameters):
+    op: Literal["configure-optics"]
+    study: Id
 
 
 class FrequencySettings(Record):
@@ -356,6 +377,7 @@ class Assignment(Record):
     op: Literal["assign"]
     kind: Literal["material", "mp.te", "mp.nitf", "ht.temperature", "ht.heatflux", "ec.pot", "ec.ground",
                   "ht.init", "ec.init", "mesh.size", "local.size",
+                  "optics.medium", "optics.surfsrc", "optics.detector",
                   "mf.ecd", "mf.coil", "mf.pot", "mf.pmc", "cir.resistor", "cir.vsource", "cir.isource",
                   "plate.lemm", "plate.load", "plate.simple", "plate.clamped", "plate.disp",
                   "acpr.pressure", "acpr.soft", "acpr.nacc", "acpr.imp", "acpr.pwr", "acpr.swr", "acpr.efc",
@@ -523,6 +545,11 @@ class ConfigureTrace(Record):
     release: ParticleRelease | InletRelease | None
 
 
+class TraceRays(Write):
+    op: Literal["trace-rays"]
+    study: Id
+
+
 class Compute(Write):
     op: Literal["compute"]
     study: Id
@@ -530,7 +557,7 @@ class Compute(Write):
 
 
 CadChange = Annotated[Union[Parameters, Component, Rename, Sequence, DeleteFeatures, Reorder, Transfer, Insert, Configure,
-                            NamedSelection, ForgetSelection, Prepare, Interface, Assignment, RemoveInput, Definition, Wizard, ConfigureSolver, ConfigureTrace, ConfigureSolid, ConfigureFlow, TimeSettings, DynamicsSettings, EigenSettings, FrequencySettings], Field(discriminator="op")]
+                            NamedSelection, ForgetSelection, Prepare, Interface, Assignment, RemoveInput, Definition, Wizard, ConfigureSolver, ConfigureTrace, ConfigureSolid, ConfigureFlow, TimeSettings, DynamicsSettings, EigenSettings, FrequencySettings, OpticalSettings], Field(discriminator="op")]
 
 
 class ModelPreview(Base):
@@ -597,7 +624,7 @@ class Upload(Base):
 COMMAND = TypeAdapter(Annotated[Union[History, Snapshot, Read, Describe, Preview, Commit, Undo,
                                       Decide, Submit, Stop, Query, Evaluate, Events, ModelPreview,
                                       ModelCommit, Library, CadEvaluate, Construct, CancelBuild, BuildActivity, Upload,
-                                      Science, SampleFunction, MeshAsset, Compute, DisplayValue, PersonalLibrary, SaveMaterials, NativeSamples, NodalStatistics, PlotHistory, SavePlot],
+                                      Science, SampleFunction, MeshAsset, Compute, TraceRays, DisplayValue, PersonalLibrary, SaveMaterials, NativeSamples, NodalStatistics, PlotHistory, SavePlot],
                                 Field(discriminator="op")])
 
 

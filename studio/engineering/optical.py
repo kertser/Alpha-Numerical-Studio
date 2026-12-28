@@ -1,0 +1,94 @@
+"""Supervised native Ray Optics. Keep spectral conversion in the legacy adapter."""
+import json
+import math
+from pathlib import Path
+import sys
+
+import numpy as np
+
+from studio.core import optical_native, project, ray_optics
+from studio.core.study_runner import StudyCancelled
+from .contracts import OpticalParameters, digest, require
+
+
+def profile():
+    source = Path(optical_native.__file__).with_name("optical_kernel.cpp")
+    packaged = getattr(sys, "frozen", False)
+    binary = optical_native.library_path() if packaged else source
+    return dict(solver="optical", profile="Native CPU optical transport",
+                binary=digest(binary.read_bytes()), processes=1,
+                compiler=None if packaged else digest(optical_native.compiler_path().read_bytes()))
+
+
+def configure(step, settings: OpticalParameters):
+    wavelengths = [line.wavelength_nm for line in settings.lines]
+    require(wavelengths == sorted(set(wavelengths)), "increasing-wavelengths-required")
+    require(math.prod(settings.grid) <= 65536 and settings.packets >= settings.batches
+            and settings.packets % settings.batches == 0, "invalid-optical-budget")
+    step.meta["optical"] = settings.model_dump(exclude={"study", "op"})
+    step.props.update(wavelengths=" ".join(map(str, wavelengths)), packets=settings.packets,
+                      batches=settings.batches, seed=settings.seed, threads=settings.threads,
+                      mesh_size=settings.mesh_size, mesh="preset", grid="fit", grid_by="counts",
+                      memory_mode="manual", memory_limit_mb=512, grid_counts=" ".join(map(str, settings.grid)))
+
+
+def issues(comp, study, scope):
+    ph = comp.child("physics.optics")
+    if len(scope["entities"]["domain"]) != 1:
+        yield "Use a single homogeneous optical domain."
+    if not study or not study.child("study.raytrace"):
+        yield "Create a Ray Tracing study."
+    if not ph.child("optics.medium").meta.get("configured"):
+        yield "Set the optical medium under Ray Optics."
+    if not any(n.kind == "optics.surfsrc" and n.meta.get("assignment") for n in ph.children):
+        yield "Assign a surface source to an exterior face."
+    external = {item["number"] for item in scope["entities"]["boundary"] if len(item["up"]) == 1}
+    for node in ph.children:
+        if node.meta.get("assignment") and not set(node.selection.entities) <= external:
+            yield "Use exterior faces for optical sources and detectors."
+
+
+def bind(model, inputs):
+    step = ray_optics.raytrace_step(model.studies()[0])
+    lines = step.meta["optical"]["lines"]
+    ph = model.component.child("physics.optics")
+    for node in ph.children:
+        if node.kind == "optics.medium":
+            node.props.update(src="user", absorption=json.dumps([[r["wavelength_nm"], r["absorption_per_m"]]
+                              for r in lines]) if len(lines)>1 else str(lines[0]["absorption_per_m"]))
+        if node.kind == "optics.surfsrc":
+            node.props.update(angular="normal", spectrum=json.dumps([[r["wavelength_nm"], r["weight"]]
+                              for r in lines]) if len(lines)>1 else "1")
+        for key, fact in inputs.get(node.tag, {}).items():
+            node.props[key] = format(fact["si"], ".17g")
+
+
+def measure(model, intent, work, folder):
+    meta = json.loads((Path(folder)/"meta.json").read_text())
+    if meta.get("cancelled"):
+        raise StudyCancelled()
+    require(meta["state"] == "production", "incomplete-optical-trace")
+    result = ray_optics.load_result(model, str(work), model.studies()[0])
+    result.validate_physical()
+    balance = result.energy_balance()
+    require(result.diagnostics()["transport_resolved"] and balance["emitted_W"] > 0 and
+            abs(balance["closure_W"]) < 1e-9*balance["emitted_W"], "optical-balance")
+    detectors = []
+    for item in result.metadata["case"]["metadata"]["detectors"]:
+        reading = result.detector(item["boundaries"], item["response"],
+                                  measurement=item["measurement"], axis=item["axis"])
+        detectors.append(dict(label=item["label"], **reading))
+    mean, error = result.grid_values("fluence_rate")
+    require(np.isfinite(mean).all() and np.isfinite(error).all(), "invalid-fluence")
+    archive = work/"result.esm"
+    project.save(model, str(archive), str(work))
+    blob = archive.read_bytes()
+    mesh = result.mesh
+    optical = dict(balance=balance, detectors=detectors, wavelengths_nm=list(map(float, result.wavelengths_nm)),
+                   emitted_W=result.balances[:, :, 0].mean(axis=0).tolist(),
+                   fluence_W_m2=dict(minimum=float(mean.min()), maximum=float(mean.max()),
+                                     max_standard_error=float(error.max())),
+                   kernel=digest(optical_native.library_path().read_bytes()),
+                   mesh_hash=digest(mesh.points.tobytes()+mesh.tetrahedra.tobytes()))
+    return dict(artifact=digest(blob), optical=optical,
+                mesh=dict(nodes=len(mesh.points), elements=len(mesh.tetrahedra), order=1)), blob

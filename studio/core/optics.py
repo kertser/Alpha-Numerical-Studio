@@ -1001,6 +1001,10 @@ def _launch(case, band, batch):
 
 
 
+class NoCompleteBatch(ValueError):
+    """Cancellation before a statistically usable optical result exists."""
+
+
 @protect_simulation
 def solve(case: Case, *, cancel=lambda: False, progress=lambda done, total: None,
           preparation=lambda message: None):
@@ -1060,7 +1064,7 @@ def solve(case: Case, *, cancel=lambda: False, progress=lambda done, total: None
         complete += len(batches)
         progress(complete, s.batches)
     if not complete:
-        raise ValueError("Optical calculation cancelled before any complete batch; no field was produced.")
+        raise NoCompleteBatch("Optical calculation cancelled before any complete batch; no field was produced.")
     metadata = {"schema": 1, "case": case.description(), "case_sha256": case.digest(),
                 "completed_batches": complete, "requested_batches": s.batches,
                 "display_ray_band": display_band, "active_bands": active.tolist(), "cancelled": complete != s.batches, "seconds": time.perf_counter() - started,

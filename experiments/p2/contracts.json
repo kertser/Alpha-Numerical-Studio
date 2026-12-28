@@ -93,6 +93,9 @@
             "ec.init",
             "mesh.size",
             "local.size",
+            "optics.medium",
+            "optics.surfsrc",
+            "optics.detector",
             "mf.ecd",
             "mf.coil",
             "mf.pot",
@@ -1726,6 +1729,7 @@
           "snapshot": "#/$defs/Snapshot",
           "solve": "#/$defs/Submit",
           "stop": "#/$defs/Stop",
+          "trace-rays": "#/$defs/TraceRays",
           "undo": "#/$defs/Undo",
           "upload": "#/$defs/Upload"
         },
@@ -1806,6 +1810,9 @@
         },
         {
           "$ref": "#/$defs/Compute"
+        },
+        {
+          "$ref": "#/$defs/TraceRays"
         },
         {
           "$ref": "#/$defs/DisplayValue"
@@ -3254,7 +3261,9 @@
             "acpr",
             "plate",
             "mf",
-            "cir"
+            "cir",
+            "optics",
+            "raytrace"
           ],
           "title": "Kind",
           "type": "string"
@@ -3628,6 +3637,7 @@
               "configure-eigen": "#/$defs/EigenSettings",
               "configure-flow": "#/$defs/ConfigureFlow",
               "configure-frequency": "#/$defs/FrequencySettings",
+              "configure-optics": "#/$defs/OpticalSettings",
               "configure-solid": "#/$defs/ConfigureSolid",
               "configure-solver": "#/$defs/ConfigureSolver",
               "configure-time": "#/$defs/TimeSettings",
@@ -3729,6 +3739,9 @@
             },
             {
               "$ref": "#/$defs/FrequencySettings"
+            },
+            {
+              "$ref": "#/$defs/OpticalSettings"
             }
           ],
           "title": "Change"
@@ -3804,6 +3817,7 @@
               "configure-eigen": "#/$defs/EigenSettings",
               "configure-flow": "#/$defs/ConfigureFlow",
               "configure-frequency": "#/$defs/FrequencySettings",
+              "configure-optics": "#/$defs/OpticalSettings",
               "configure-solid": "#/$defs/ConfigureSolid",
               "configure-solver": "#/$defs/ConfigureSolver",
               "configure-time": "#/$defs/TimeSettings",
@@ -3905,6 +3919,9 @@
             },
             {
               "$ref": "#/$defs/FrequencySettings"
+            },
+            {
+              "$ref": "#/$defs/OpticalSettings"
             }
           ],
           "title": "Change"
@@ -4315,6 +4332,137 @@
         "op"
       ],
       "title": "NodalStatistics",
+      "type": "object"
+    },
+    "OpticalLine": {
+      "additionalProperties": false,
+      "properties": {
+        "absorption_per_m": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "number"
+            }
+          ],
+          "ge": 0,
+          "le": 1000000000.0,
+          "title": "Absorption Per M"
+        },
+        "wavelength_nm": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "number"
+            }
+          ],
+          "gt": 0,
+          "le": 100000,
+          "title": "Wavelength Nm"
+        },
+        "weight": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "number"
+            }
+          ],
+          "gt": 0,
+          "le": 1000000000.0,
+          "title": "Weight"
+        }
+      },
+      "required": [
+        "wavelength_nm",
+        "weight",
+        "absorption_per_m"
+      ],
+      "title": "OpticalLine",
+      "type": "object"
+    },
+    "OpticalSettings": {
+      "additionalProperties": false,
+      "properties": {
+        "batches": {
+          "maximum": 64,
+          "minimum": 2,
+          "title": "Batches",
+          "type": "integer"
+        },
+        "grid": {
+          "items": {
+            "maximum": 128,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "maxItems": 3,
+          "minItems": 3,
+          "title": "Grid",
+          "type": "array"
+        },
+        "lines": {
+          "items": {
+            "$ref": "#/$defs/OpticalLine"
+          },
+          "maxItems": 16,
+          "minItems": 1,
+          "title": "Lines",
+          "type": "array"
+        },
+        "mesh_size": {
+          "maximum": 9,
+          "minimum": 1,
+          "title": "Mesh Size",
+          "type": "integer"
+        },
+        "op": {
+          "const": "configure-optics",
+          "title": "Op",
+          "type": "string"
+        },
+        "packets": {
+          "maximum": 1000000,
+          "minimum": 100,
+          "title": "Packets",
+          "type": "integer"
+        },
+        "seed": {
+          "maximum": 2147483647,
+          "minimum": 1,
+          "title": "Seed",
+          "type": "integer"
+        },
+        "study": {
+          "pattern": "^[a-f0-9]{32}$",
+          "title": "Study",
+          "type": "string"
+        },
+        "threads": {
+          "enum": [
+            1,
+            2
+          ],
+          "title": "Threads",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "lines",
+        "packets",
+        "batches",
+        "seed",
+        "threads",
+        "mesh_size",
+        "grid",
+        "op",
+        "study"
+      ],
+      "title": "OpticalSettings",
       "type": "object"
     },
     "Parameter": {
@@ -5793,6 +5941,52 @@
         "bdf"
       ],
       "title": "TimeSettings",
+      "type": "object"
+    },
+    "TraceRays": {
+      "additionalProperties": false,
+      "properties": {
+        "base": {
+          "maximum": 9007199254740991,
+          "minimum": 1,
+          "title": "Base",
+          "type": "integer"
+        },
+        "key": {
+          "pattern": "^[a-zA-Z0-9_.-]{1,64}$",
+          "title": "Key",
+          "type": "string"
+        },
+        "op": {
+          "const": "trace-rays",
+          "title": "Op",
+          "type": "string"
+        },
+        "project": {
+          "pattern": "^[a-f0-9]{32}$",
+          "title": "Project",
+          "type": "string"
+        },
+        "study": {
+          "pattern": "^[a-f0-9]{32}$",
+          "title": "Study",
+          "type": "string"
+        },
+        "version": {
+          "const": 1,
+          "title": "Version",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "version",
+        "project",
+        "base",
+        "key",
+        "op",
+        "study"
+      ],
+      "title": "TraceRays",
       "type": "object"
     },
     "Transfer": {

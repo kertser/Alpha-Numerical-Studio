@@ -1,0 +1,87 @@
+// Native CPU two-line optical benchmark from an empty project.
+import { chromium } from 'playwright'
+import { existsSync } from 'node:fs'
+import { start, localPage } from './launch.mjs'
+
+const root = process.argv[2]
+if (!root || existsSync(root)) throw Error('Use an unused directory')
+const browser = await chromium.launch({
+  chromiumSandbox: true,
+  headless: true,
+  args: ['--use-angle=swiftshader'],
+})
+const host = await start([root, '--cad'])
+let page
+try {
+  page = await localPage(browser, host, { software: true, viewport: { width: 1440, height: 900 } })
+  page.setDefaultTimeout(15000)
+  page.on('pageerror', (e) => console.error(e.message))
+  await page.goto(host.origin)
+  const panel = page.locator('.scientificInputs')
+  const button = (name) => page.getByRole('button', { name, exact: true }).first()
+  const menu = async (group, command) => {
+    await page.locator('[data-main="' + group + '"]').click()
+    await page.locator('.commandMenu [data-command="' + command + '"]').click()
+  }
+  let rev = 1
+  const saved = async () => {
+    await page
+      .locator('footer')
+      .getByText('r' + ++rev + ' saved', { exact: false })
+      .waitFor()
+  }
+  await menu('Physics', 'add-optics')
+  await saved()
+  await page.locator('[data-tag=geom1]').click()
+  await page.locator('[data-kind="geom.block"]').click()
+  for (const k of ['w', 'h', 'd']) await page.locator('#cad-' + k).fill(k === 'w' ? '100[mm]' : '20[mm]')
+  await button('Add feature').click()
+  await saved()
+  await button('Build all · F8').click()
+  await page
+    .locator('.caption')
+    .filter({ hasText: 'r' + rev + ' ' })
+    .waitFor({ timeout: 90000 })
+  for (const [kind, id, fields] of [
+    ['medium', '', { n: '1', scattering: '0[1/m]', g: '0' }],
+    ['surfsrc', '1', { power: '1000[mW]' }],
+    ['detector', '6', {}],
+  ]) {
+    await menu('Physics', 'input-optics.' + kind)
+    if (id) await panel.getByLabel('Native targets').fill(id)
+    for (const [k, v] of Object.entries(fields))
+      await panel.getByLabel('Value ' + k, { exact: true }).fill(v)
+    await button('Apply input').click()
+    await saved()
+  }
+  await menu('Study', 'add-raytrace')
+  await saved()
+  await page.locator('[data-tag=std1]').first().click()
+  await button('Add spectral line').click()
+  for (const [key, value] of Object.entries({
+    wave0: 450,
+    weight0: 0.6,
+    abs0: 10,
+    wave1: 650,
+    weight1: 0.4,
+    abs1: 0,
+    y: 1,
+    z: 1,
+  }))
+    await panel.locator('input[name="' + key + '"]').fill(String(value))
+  await button('Apply ray settings').click()
+  await saved()
+  await panel.getByText('Solve', { exact: true }).click()
+  const report = panel.getByLabel('Optical power balance')
+  await report.getByText(/escaped power · 0.62072767 W/).waitFor({ timeout: 90000 })
+  await report.getByText(/Absorbed in medium · 0.37927233 W/).waitFor()
+  await report.scrollIntoViewIfNeeded()
+  await page.screenshot({ path: root + '.png' })
+  console.log('Solved optical slab', rev)
+} catch (error) {
+  if (page) console.error((await page.locator('body').innerText()).slice(-850))
+  throw error
+} finally {
+  await browser.close()
+  host.close()
+}

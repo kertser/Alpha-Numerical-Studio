@@ -13,6 +13,7 @@ from pathlib import Path
 import psutil
 
 from studio.core import meshing
+from studio.core.optics import NoCompleteBatch
 from studio.core.study_runner import (
     StudyCancelled,
     StudyNotConverged,
@@ -61,7 +62,7 @@ def publish(root, intent, result, blob):
         _, state = load(db, row["rev"])
         require(intent["input_hash"] == digest(state), "fenced")
         stopping = jobs.stop_requested(db, run)
-        if stopping and row["op"] == "mesh":
+        if stopping and (row["op"] == "mesh" or "optical" in intent):
             raise StudyCancelled()
         db.execute("UPDATE jobs SET result=?,seal=?,artifact=? WHERE run=?",
                    (encode(result), digest([row["intent"], result, digest(blob)]), blob, run))
@@ -144,13 +145,20 @@ def perform(root, run, fds):
         require(intent["implementation"] == jobs.implementation(), "runtime-changed")
         model = domain.model_at(state)
         prepared = state.get("science")
-        if not prepared or intent["op"] == "solve":
+        tracing = prepared and "optical" in intent
+        if tracing:
+            from . import optical, science
+            require(intent["profile"] == optical.profile(), "profile-changed")
+            require(not science.issues(state, model) and intent["inputs"] == science.evaluate(model)
+                    and intent["topology"] == science.current(state, model)["inventory"], "input-mismatch")
+            inst, mesh = None, None
+        elif not prepared or intent["op"] == "solve":
             inst, profile = jobs.binding()
             require(intent["profile"] == profile, "profile-changed")
-        if prepared:
+        if prepared and not tracing:
             from . import native
             mesh = native.build(root, model, state, intent)
-        else:
+        elif not prepared:
             require(intent["protocol"] == evidence.PROTOCOL and domain.inputs(model) == intent["inputs"],
                     "input-mismatch")
             mesh = meshing.build_mesh(model, inst=inst)
@@ -169,10 +177,12 @@ def perform(root, run, fds):
                     if kind == "conv":
                         progress.update(iteration=int(payload[-1]), equation=str(payload[1])[:80])
                     return
-                if kind in ("log", "warning", "error_line"):
+                if tracing and kind == "progress":
+                    progress.update(fraction=float(payload[0]), message=str(payload[1])[:160])
+                if kind in ("log", "message", "warning", "error_line"):
                     line = str(payload).strip()[:240]
                     if line:
-                        key = "log" if kind == "log" else "warnings"
+                        key = "log" if kind in ("log", "message") else "warnings"
                         progress[key] = progress.get(key, [])[-39:] + [line]
                 if kind == "conv":
                     _, equation, category, value, iteration = payload
@@ -182,7 +192,9 @@ def perform(root, run, fds):
                     progress["iteration"] = int(payload[-1])
                     progress["equation"] = str(payload[1])[:80]
 
-            if prepared:
+            if tracing:
+                optical.bind(model, intent["inputs"])
+            elif prepared:
                 from .science import bind_constants
                 bind_constants(model, intent["inputs"])
                 native.validate_radiation(model, mesh, intent["inputs"])
@@ -196,10 +208,18 @@ def perform(root, run, fds):
                 paths = runner.run()
                 require(len(paths) == 1, "missing-output")
                 solution = paths[0]
+            except NoCompleteBatch as exc:
+                if tracing and runner._stop.is_set():
+                    raise StudyCancelled() from exc
+                raise
             except StudyNotConverged as exc:
                 solution = exc.folder
             progress["phase"] = phase = "evaluating"
-            if prepared:
+            if tracing:
+                if runner._stop.is_set():
+                    raise StudyCancelled()
+                result, blob = optical.measure(model, intent, folder, solution)
+            elif prepared:
                 result, blob = native.measure(solution, model, mesh, intent, folder,
                                               cancel=lambda: lost.is_set() or runner._stop.is_set())
             else:
