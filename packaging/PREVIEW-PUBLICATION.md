@@ -62,7 +62,7 @@ The publisher creates a versioned bootstrap prerelease and advances the signed P
 
 ## Refresh the published metadata
 
-Dispatch a refresh every four days and allow time for reviewer approval before the seven-day timestamp expires. This can renew metadata for the same build after its CI artifacts expire. The publisher authenticates the currently published timestamp, snapshot and targets, checks that GitHub still serves the exact signed assets, and uploads fresh targets, snapshot and timestamp metadata. Timestamp replacement happens last. The same signing environment and approval apply.
+The daily check queues a reviewer-gated refresh once three days remain on the seven-day timestamp. The Actions run warns when two days remain, including while a refresh waits for approval. A reviewer can also dispatch a refresh manually. This can renew metadata for the same build after its CI artifacts expire. The publisher authenticates the currently published timestamp, snapshot and targets, checks that GitHub still serves the exact signed assets, and uploads fresh targets, snapshot and timestamp metadata. Timestamp replacement happens last. The same signing environment and approval apply.
 
 ```bash
 gh workflow run preview-publish.yml --repo kertser/Alpha-Numerical-Studio --ref main \

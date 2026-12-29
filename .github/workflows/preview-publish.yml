@@ -1,6 +1,9 @@
 name: Publish signed Preview
 
 on:
+  schedule:
+    # Evaluate renewal daily so the cadence also holds across month boundaries.
+    - cron: '17 7 * * *'
   workflow_dispatch:
     inputs:
       operation:
@@ -22,25 +25,44 @@ permissions:
   contents: read
   pull-requests: read
 
-concurrency:
-  group: signed-preview-publication
-  cancel-in-progress: false
+env:
+  OPERATION: ${{ inputs.operation || 'refresh' }}
 
 jobs:
   verify:
     if: github.repository == 'kertser/Alpha-Numerical-Studio' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
+    outputs:
+      should_sign: ${{ steps.admit.outputs.should_sign }}
     steps:
       - name: Check publication inputs and exact qualifying runs
+        id: admit
         env:
           GH_TOKEN: ${{ github.token }}
-          OPERATION: ${{ inputs.operation }}
           BUILD_ID: ${{ inputs.package_run }}
           REVISION: ${{ inputs.revision }}
         run: |
           set -euo pipefail
           if [[ "$OPERATION" == refresh ]]; then
             [[ -z "$BUILD_ID" && -z "$REVISION" ]]
+            if [[ "$GITHUB_EVENT_NAME" == schedule ]]; then
+              gh release download studio-updates-preview --repo "$GITHUB_REPOSITORY" \
+                --pattern tuf-metadata_stimestamp.json --output "$RUNNER_TEMP/timestamp.json"
+              expires=$(jq -er '.signed.expires | select(test("^[0-9-]+T[0-9:]+Z$"))' "$RUNNER_TEMP/timestamp.json")
+              left=$(( $(date -u -d "$expires" '+%s') - $(date -u '+%s') ))
+              if (( left <= 2 * 86400 )); then
+                echo "::warning::Preview timestamp expires $expires. Review the pending Preview renewal."
+                echo "Preview timestamp expires **$expires**. Check pending approval for the Preview renewal." >> "$GITHUB_STEP_SUMMARY"
+              fi
+              if (( left > 3 * 86400 )); then exit; fi
+              queued=$(gh api --paginate "repos/$GITHUB_REPOSITORY/actions/workflows/preview-publish.yml/runs?event=schedule&per_page=100" |
+                jq -rs --argjson me "$GITHUB_RUN_ID" '
+                  any(.[] | .workflow_runs[]; .id != $me and
+                    (.status == "waiting" or .status == "pending" or .status == "in_progress"))
+                ')
+              if [[ "$queued" == true ]]; then exit; fi
+            fi
+            echo 'should_sign=true' >> "$GITHUB_OUTPUT"
             exit
           fi
           [[ "$OPERATION" == publish && "$BUILD_ID" =~ ^[0-9]+$ && "$REVISION" =~ ^[a-f0-9]{40}$ ]]
@@ -56,9 +78,14 @@ jobs:
             jq -e --arg sha "$REVISION" '
               any(.workflow_runs[]; .head_sha == $sha and .conclusion == "success" and
                 any(.pull_requests[]; .number == 23))'
+          echo 'should_sign=true' >> "$GITHUB_OUTPUT"
 
   sign:
     needs: verify
+    if: needs.verify.outputs.should_sign == 'true'
+    concurrency:
+      group: signed-preview-publication
+      cancel-in-progress: false
     runs-on: ubuntu-24.04
     environment: preview-signing
     permissions:
@@ -97,14 +124,12 @@ jobs:
       - name: Read the existing Preview channel
         env:
           GH_TOKEN: ${{ github.token }}
-          OPERATION: ${{ inputs.operation }}
         run: |
           bash packaging/publish-preview.sh read "$RUNNER_TEMP/preview"
       - name: Sign the approved package set or renew its metadata
         env:
           PREVIEW_ROOT: ${{ vars.STUDIO_PREVIEW_TUF_ROOT }}
           PREVIEW_SIGNING_KEYS: ${{ secrets.STUDIO_PREVIEW_SIGNING_KEYS }}
-          OPERATION: ${{ inputs.operation }}
           REVISION: ${{ inputs.revision }}
         run: |
           set -euo pipefail
@@ -126,7 +151,6 @@ jobs:
       - name: Publish versioned assets and advance the timestamp
         env:
           GH_TOKEN: ${{ github.token }}
-          OPERATION: ${{ inputs.operation }}
           REVISION: ${{ inputs.revision }}
         run: |
           bash packaging/publish-preview.sh write "$RUNNER_TEMP/preview"
