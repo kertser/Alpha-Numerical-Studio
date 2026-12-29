@@ -44,7 +44,7 @@ export function Workbench({
         {workspace}
       </div>
       {children}
-      <footer aria-live="polite" className={state}>
+      <footer aria-live="polite" className={`status-bar${state ? ' ' + state : ''}`}>
         {statusBar}
       </footer>
     </div>

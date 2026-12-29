@@ -39,6 +39,8 @@ export type Row = {
   rev: number
   op: 'mesh' | 'solve' | 'dose'
   status: string
+  requested?: number | null
+  operation?: string | null
   sweep?: { index: number; parameters: Record<string, string> }
   convergence?: string | null
   repairable?: boolean

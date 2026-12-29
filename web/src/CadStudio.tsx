@@ -1,4 +1,4 @@
-import { EngineeringDialog, PropertyEditor, PropertyHeader } from './EngineeringForm'
+import { EngineeringField, PropertyEditor, PropertyHeader } from './EngineeringForm'
 import { projectCommands, identityAction } from './CadCommands'
 import { useMemo, useEffect, useRef, useState } from 'react'
 import {
@@ -3162,6 +3162,28 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
                       .filter((p) => p.section === section)
                       .map((p) => {
                         const value = fields[p.key] ?? p.value
+                        if (p.editor === 'expr') {
+                          const unit = p.unit === 'LEN' ? geom?.unit : p.unit === 'deg' ? '°' : p.unit
+                          return (
+                            <EngineeringField key={p.key} title={p.help}
+                              label={unit && unit !== '1' ? `${p.label} (${unit})` : p.label}>
+                              <Expression
+                                id={'cad-' + p.key}
+                                label={p.label}
+                                value={String(value)}
+                                change={(v) => edit(p.key, v)}
+                                expected={p.dimension}
+                                symbols={[...snap.parameters, ...(info?.symbols || [])]}
+                                quantity={evaluation?.data?.quantities[p.key]}
+                                error={evalErrors?.[p.key]}
+                                define={(name) => {
+                                  edit(p.key, String(value))
+                                  openSheet(name)
+                                }}
+                              />
+                            </EngineeringField>
+                          )
+                        }
                         return (
                           <div
                             key={p.key}
@@ -3339,21 +3361,6 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
                                   </button>
                                 )}
                               </>
-                            ) : p.editor === 'expr' ? (
-                              <Expression
-                                id={'cad-' + p.key}
-                                label={p.label}
-                                value={String(value)}
-                                change={(v) => edit(p.key, v)}
-                                expected={p.dimension}
-                                symbols={[...snap.parameters, ...(info?.symbols || [])]}
-                                quantity={evaluation?.data?.quantities[p.key]}
-                                error={evalErrors?.[p.key]}
-                                define={(name) => {
-                                  edit(p.key, String(value))
-                                  openSheet(name)
-                                }}
-                              />
                             ) : (
                               <input
                                 id={'cad-' + p.key}
@@ -4392,37 +4399,66 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
       }
     >
       {closing && (
-        <ReviewDialog title="Close project?" cancel={() => askClose(false)}>
+        <ReviewDialog title="Close project?" cancel={() => askClose(false)}
+          actions={(
+            <>
+              <button onClick={() => askClose(false)}>Keep editing</button>
+              <button className="danger" onClick={() => closeProject(pendingAction)}>
+                Close and return to launcher
+              </button>
+            </>
+          )}
+        >
           {discardable && <p>Unapplied model edits will be discarded. Saved revisions remain available.</p>}
           {hasFlowDraft && <p>OpenFOAM solver drafts will be available in Study when you reopen the project.</p>}
           {running && <p>The active attempt continues. Reopen this project to check its status.</p>}
-          <div className="row">
-            <button onClick={() => askClose(false)}>Keep editing</button>
-            <button className="danger" onClick={() => closeProject(pendingAction)}>
-              Close and return to launcher
-            </button>
-          </div>
         </ReviewDialog>
       )}
       {discard && (
-        <ReviewDialog title="Revision changed" cancel={() => askDiscard(false)}>
+        <ReviewDialog title="Revision changed" cancel={() => askDiscard(false)}
+          actions={(
+            <>
+              <button onClick={() => askDiscard(false)}>Cancel</button>
+              <button
+                className="danger"
+                onClick={() => {
+                  askDiscard(false)
+                  void refresh(undefined, false, true).catch(issue)
+                }}
+              >
+                Discard and reload
+              </button>
+            </>
+          )}
+        >
           <p>Discard unapplied fields and reload the latest saved revision?</p>
-          <div className="row">
-            <button onClick={() => askDiscard(false)}>Cancel</button>
-            <button
-              className="danger"
-              onClick={() => {
-                askDiscard(false)
-                void refresh(undefined, false, true).catch(issue)
-              }}
-            >
-              Discard and reload
-            </button>
-          </div>
         </ReviewDialog>
       )}
       {relocate && (
-        <ReviewDialog title="Move or copy definition" cancel={() => transferFeature(undefined)}>
+        <ReviewDialog title="Move or copy definition" cancel={() => transferFeature(undefined)}
+          actions={(
+            <>
+              <button onClick={() => transferFeature(undefined)}>Cancel</button>
+              {(['copy', 'move'] as const).map((mode) => (
+                <button
+                  key={mode}
+                  className={mode === 'copy' ? 'primary' : ''}
+                  disabled={
+                    locked ||
+                    byId(destination)?.dimension !== relocate.dimension ||
+                    byId(destination)?.unit !== byId(relocate.parent!)?.unit
+                  }
+                  onClick={() => {
+                    transferFeature(undefined)
+                    void commit({ op: 'transfer', node: relocate.node, destination, mode })
+                  }}
+                >
+                  {mode === 'copy' ? 'Copy definition' : 'Move definition'}
+                </button>
+              ))}
+            </>
+          )}
+        >
           <p>
             <b>
               {relocate.label} · {relocate.tag}
@@ -4454,26 +4490,6 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
             Move retains the feature ID and requires independent inputs. Copy creates a new ID without
             assignments.
           </p>
-          <div className="row">
-            <button onClick={() => transferFeature(undefined)}>Cancel</button>
-            {(['copy', 'move'] as const).map((mode) => (
-              <button
-                key={mode}
-                className={mode === 'copy' ? 'primary' : ''}
-                disabled={
-                  locked ||
-                  byId(destination)?.dimension !== relocate.dimension ||
-                  byId(destination)?.unit !== byId(relocate.parent!)?.unit
-                }
-                onClick={() => {
-                  transferFeature(undefined)
-                  void commit({ op: 'transfer', node: relocate.node, destination, mode })
-                }}
-              >
-                {mode === 'copy' ? 'Copy definition' : 'Move definition'}
-              </button>
-            ))}
-          </div>
         </ReviewDialog>
       )}
       {deleting && (
@@ -4495,26 +4511,23 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
         />
       )}
       {removal && (
-        <EngineeringDialog
-          ref={(d) => {
-            if (d && !d.open) d.showModal()
-          }}
-          onCancel={() => removeInput(undefined)}
+        <ReviewDialog title={`Remove ${removal.label}?`} cancel={() => removeInput(undefined)}
+          actions={(
+            <>
+              <button onClick={() => removeInput(undefined)}>Cancel</button>
+              <button className="danger" disabled={locked || removal.revision !== base}
+                onClick={() => {
+                  removeInput(undefined)
+                  void commit({ op: 'remove-input', node: removal.node })
+                }}>
+                Confirm removal
+              </button>
+            </>
+          )}
         >
-          <h3>Remove {removal.label}?</h3>
           {!!removal.effects?.length && <ul>{removal.effects.map((effect) => <li key={effect}>{effect}</li>)}</ul>}
           <p>Previous revisions and results remain available.</p>
-          <button onClick={() => removeInput(undefined)}>Cancel</button>
-          <button
-            disabled={locked || removal.revision !== base}
-            onClick={() => {
-              removeInput(undefined)
-              void commit({ op: 'remove-input', node: removal.node })
-            }}
-          >
-            Confirm removal
-          </button>
-        </EngineeringDialog>
+        </ReviewDialog>
       )}
       {physicsPicker && info && (
         <PhysicsPicker
@@ -4618,6 +4631,8 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
                 compare={compareJob}
                 run={run}
                 select={inspectRun}
+                displayedRun={asset?.run}
+                displayedSource={asset?.source}
                 autoPlotRun={scientific.area === 'Study' && !unapplied && !asset?.source ? autoPlotRun : ''}
                 solveIssue={solveIssue}
                 sweepCase={(index) => submit('solve-sweep-case', index)}

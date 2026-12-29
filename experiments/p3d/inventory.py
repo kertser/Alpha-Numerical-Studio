@@ -81,7 +81,7 @@ def record_completion_work(rows):
         implementation=["web/projections.py", "web/scene.py", "web/src/PlotControls.tsx"],
         scientific="tests/test_mesh_quality_inspector.py",
         interaction="experiments/p3d/completion-review/mesh.png",
-        limitation="Native Gmsh minSICN, count/share and log histogram, extrema and percentiles, range isolation and tetrahedral sections. Additional metrics, OpenFOAM quality and synchronized before/after comparison are open.")
+        limitation="Native Gmsh minSICN, count/share and log histogram, extrema and percentiles, range isolation and tetrahedral sections. OpenFOAM non-orthogonality and skewness, spatial isolation and synchronized before/after comparison are open.")
     rows["register:L3"].update(
         state="Partially qualified", ui="Results > Plot quantity > Shape",
         implementation=["studio/engineering/fields.py", "web/scene.py", "web/src/PlotControls.tsx"],
@@ -101,7 +101,9 @@ def record_completion_work(rows):
     row["implementation"] += ["studio/engineering/foam.py", "web/src/FlowBackend.tsx", "web/src/PhysicsPicker.tsx"]
     row["scientific"] += " and experiments/p3d/test_foam.py::test_physics_rans_survives_study_settings_and_reopen"
     row["interaction"] += " and web/qualify-authoring.mjs PROJECT sst"
-    row["limitation"] += " Foundation RANS is authored in Physics with legacy Study migration on edit. Standalone physics only. Delete and disable/enable do not support coupled or duplicate instances."
+    row["limitation"] += (" Foundation RANS is authored in Physics with legacy Study migration on edit. "
+                          "Explicit stationary coupling dependencies participate in interface lifecycle. "
+                          "Implicit pairs and duplicate interface instances remain open.")
     rows["register:H3"].update(
         state="Partially qualified", ui="Manager > Updates",
         implementation=["tools/review_updates.py", "tools/development.py", "tools/dev_manager.py"],
@@ -125,7 +127,9 @@ def record_workbench_backlog(rows):
         interaction="experiments/p3d/design-review/line-profile.png",
         limitation="Coordinate probes and straight profiles over archived nodal fields with native interpolation and CSV. "
                    "Viewport-click probes, face and integration-point sources and managed probe objects are open.")
-    rows["register:M3"]["limitation"] += " Corner edge ratio adds range, median, P95 and undefined count."
+    rows["register:M3"]["limitation"] += (" Corner edge ratio adds range, median, P95 and undefined count. "
+        "OpenFOAM archives add cell measure range, native edge ratio and worst cell location. "
+        "Planar values omit the extrusion thickness.")
     rows["file:tools/dev_manager.py"].update(
         ui="Projects, Jobs, Tutorials, Connections, Solvers, Updates and Settings",
         implementation=["tools/dev_manager.py", "tools/dev_host.py", "studio/engineering/jobs.py",

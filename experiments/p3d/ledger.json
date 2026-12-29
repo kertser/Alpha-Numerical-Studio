@@ -18873,7 +18873,7 @@
     "web/src/FlowBackend.tsx",
     "web/src/PhysicsPicker.tsx"
    ],
-   "limitation": "Stationary Elmer 3D Stokes column and axis-aligned plug flow. See STATE.md. Also planar, radial and 3D transient species decay and 3D laminar plug-flow controls. Stationary planar Elmer Poiseuille and k-epsilon channel only. OpenFOAM laminar and RANS evidence under file:app/core/backends/openfoam/runner.py. Axisymmetric pending. Foundation RANS is authored in Physics with legacy Study migration on edit. Standalone physics only. Delete and disable/enable do not support coupled or duplicate instances."
+   "limitation": "Stationary Elmer 3D Stokes column and axis-aligned plug flow. See STATE.md. Also planar, radial and 3D transient species decay and 3D laminar plug-flow controls. Stationary planar Elmer Poiseuille and k-epsilon channel only. OpenFOAM laminar and RANS evidence under file:app/core/backends/openfoam/runner.py. Axisymmetric pending. Foundation RANS is authored in Physics with legacy Study migration on edit. Explicit stationary coupling dependencies participate in interface lifecycle. Implicit pairs and duplicate interface instances remain open."
   },
   "node:acpr.pam": {
    "main": {
@@ -31611,7 +31611,7 @@
     "web/scene.py",
     "web/src/PlotControls.tsx"
    ],
-   "limitation": "Native Gmsh minSICN, count/share and log histogram, extrema and percentiles, range isolation and tetrahedral sections. Additional metrics, OpenFOAM quality and synchronized before/after comparison are open. Corner edge ratio adds range, median, P95 and undefined count."
+   "limitation": "Native Gmsh minSICN, count/share and log histogram, extrema and percentiles, range isolation and tetrahedral sections. OpenFOAM non-orthogonality and skewness, spatial isolation and synchronized before/after comparison are open. Corner edge ratio adds range, median, P95 and undefined count. OpenFOAM archives add cell measure range, native edge ratio and worst cell location. Planar values omit the extrusion thickness."
   },
   "register:M4": {
    "r0": {

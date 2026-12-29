@@ -86,6 +86,7 @@ export type SymbolRow = { name: string; descr?: string } & { unit?: string; si?:
 type InputProps = {
   id: string
   label: string
+  'aria-describedby'?: string
   value: string
   change: (v: string) => void
   symbols: SymbolRow[]
@@ -98,6 +99,7 @@ type InputProps = {
 export function Expression({
   id,
   label,
+  'aria-describedby': describedBy,
   value,
   change,
   symbols,
@@ -162,6 +164,7 @@ export function Expression({
         autoComplete="off"
         spellCheck={false}
         aria-label={label}
+        aria-describedby={describedBy}
         id={id}
         ref={input}
         value={value}

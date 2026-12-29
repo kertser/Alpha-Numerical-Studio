@@ -1,5 +1,5 @@
 import { JobControls, jobStatus, type Supervision } from './JobControls'
-import { EngineeringField, PropertyEditor, PropertyFacts, PropertyHeader } from './EngineeringForm'
+import { EngineeringField, PropertyEditor, PropertyFacts, PropertyHeader, PropertyLinks, PropertySection } from './EngineeringForm'
 import { InletTurbulenceEditor, inletDraft, inletInput } from './InletTurbulence'
 import { CellEvaluation } from './CellEvaluation'
 import type { ResultView } from './resultView'
@@ -21,7 +21,7 @@ import {
   type Settings,
   type Progress,
 } from './SolverPanel'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 
 import { MaterialLibrary } from './MaterialLibrary'
 import { editable, overrides, type Choice, type NativeCard } from './materials'
@@ -42,7 +42,7 @@ import type {
 } from '../../experiments/p2/contracts'
 import { type Client, download, explain, type Row } from './api'
 import { ParticleSetup, DatasetView, type Dataset } from './Dataset'
-import { modeLabel, type FieldSource, type Camera, type Layer, type Style, type ParticlePath } from './scene'
+import { fieldTitle, modeLabel, type FieldSource, type Camera, type Layer, type Style, type ParticlePath } from './scene'
 import { combine, parseIds } from './selection'
 import { initialStyle, Viewport } from './Viewport'
 
@@ -301,6 +301,8 @@ type Props = {
   compare: (job: Job) => void
   run: string
   select: (run: string) => void
+  displayedRun?: string | null
+  displayedSource?: FieldSource | null
   problem: string
   cancel: () => void
   dirty: (value: boolean) => void
@@ -344,6 +346,46 @@ export type Context = {
   family?: string
   node?: string
   field?: string
+}
+
+const archiveDate = new Intl.DateTimeFormat(undefined, { dateStyle: 'short', timeStyle: 'medium' })
+
+function ArchivePicker({ rows, run, base, select, job, results }: {
+  rows: Row[]
+  run: string
+  base: number
+  select: (id: string) => void
+  job?: Job
+  results: boolean
+}) {
+  if (!rows.length) return null
+  const selected = rows.find((row) => row.run === run)
+  const selectedDate = selected?.requested && new Date(selected.requested * 1000)
+  const stamp = selectedDate && Number.isFinite(selectedDate.getTime()) ? archiveDate.format(selectedDate) : ''
+  const formatted = rows.map((r) => {
+    const name = r.sweep ? `Sweep case ${r.sweep.index + 1}` :
+      r.op === 'dose' ? 'Particle radiant exposure' : r.op === 'mesh' ? 'Mesh' :
+        r.operation === 'trace-rays' ? 'Ray trace' : 'Solution'
+    const status = job?.run === r.run ? job.supervision?.state ?? job.status : r.status
+    return `${name} · r${r.rev}${r.rev !== base ? ' · Historical' : ''} · ${r.convergence || jobStatus(status)}`
+  })
+  const repeats = new Map<string, number>()
+  for (const caption of formatted) repeats.set(caption, (repeats.get(caption) || 0) + 1)
+  return (
+    <div className="engineering-form">
+      <EngineeringField label={results ? 'Dataset' : 'Attempt'} detail={stamp && <small>{stamp}</small>}>
+        <select value={run} onChange={(event) => select(event.target.value)}>
+          {rows.map((r, index) => {
+            const caption = formatted[index]
+            const duplicate = (repeats.get(caption) ?? 0) > 1
+            return <option value={r.run} key={r.run}>
+              {duplicate ? `Attempt ${rows.length - index} · ${caption}` : caption}
+            </option>
+          })}
+        </select>
+      </EngineeringField>
+    </div>
+  )
 }
 export function solverDestination(info: Info) {
   return info.foam
@@ -470,8 +512,10 @@ export function Science({
   reviewed,
   prior,
   compare,
-  run,
+  run: attemptedRun,
   select,
+  displayedRun,
+  displayedSource,
   dirty,
   cancel,
   problem,
@@ -510,6 +554,7 @@ export function Science({
   const [error, fail] = useState('')
 
   const [job, setJob] = useState<Job>()
+  const [archiveError, setArchiveError] = useState('')
 
   const [form, edit] = useState<{ spec: Spec; node?: string }>()
   useEffect(() => {
@@ -559,6 +604,13 @@ export function Science({
   const [plot, draw] = useState<Plot>()
   const [range, bounds] = useState(['0', '1'])
   const area = context.area
+  const inResults = area === 'Results'
+  const archived = inResults ? info.runs.filter((r) => r.status === 'completed' && r.op !== 'mesh') : info.runs
+  const run = inResults && !archived.some((r) => r.run === attemptedRun)
+    ? (archived.find((r) => r.rev === base) ?? archived[0])?.run || ''
+    : attemptedRun
+  const resultAnchor = useId()
+  const openedDataset = useRef('')
   const condition = context.node && info.defaults[context.node]
   const saved = info.rows?.find((r) => r.node === context.node)
   const live = scene?.final && scene.revision === base
@@ -756,24 +808,25 @@ export function Science({
   const running = info.runs.find((r) => active(r.status))
   useEffect(() => {
     if (!run) return
-    let live = true,
-      timer = 0
+    const request = new AbortController()
+    let timer = 0
+    setArchiveError('')
     const poll = async () => {
       try {
-        const j = await client.query<Job>({ op: 'run', run })
-        if (!live) return
+        const j = await client.query<Job>({ op: 'run', run }, request.signal)
+        if (request.signal.aborted) return
         setJob(j)
         if (active(j.status)) timer = window.setTimeout(poll, 850)
       } catch (e) {
-        if (live) issue(e)
+        if (!request.signal.aborted) setArchiveError(explain(e))
       }
     }
     void poll()
     return () => {
-      live = false
+      request.abort()
       clearTimeout(timer)
     }
-  }, [run, running?.run])
+  }, [client, run, running?.run])
   function save() {
     if (!info) return
     fail('')
@@ -966,6 +1019,10 @@ export function Science({
         : series.length - 1
     : 0
   const result = series ? { ...raw!, ...series[frame] } : raw
+  const showingDefaultField = displayedRun === run && !!displayedSource && !!result?.source &&
+    displayedSource.field_hash === result.source.field_hash &&
+    displayedSource.quantity.field === result.source.quantity.field &&
+    displayedSource.quantity.frame === result.source.quantity.frame && !displayedSource.evaluation
   useEffect(() => {
     if (!autoPlotRun || job?.run !== autoPlotRun || job.status !== 'completed' || !result?.source) return
     autoPlot({
@@ -988,6 +1045,44 @@ export function Science({
       worst,
     })
   }
+  useEffect(() => {
+    if (!inResults || !result || openedDataset.current === run) return
+    openedDataset.current = run
+    if (displayedRun === run) return
+    if (result.source) layer()
+    else if (displayedRun) show(undefined)
+  }, [inResults, result?.source, result?.artifact, run, displayedRun])
+  const resultLinks: [string, string][] = []
+  if (result) {
+    if (result.statistics) resultLinks.push([resultAnchor + '-fields', 'Fields & probes'])
+    if (result.foam || result.values) resultLinks.push([resultAnchor + '-values', 'Derived values'])
+    if (result.optical || result.dose) resultLinks.push([resultAnchor + '-reports', 'Reports'])
+    resultLinks.push([resultAnchor + '-export', 'Export'])
+  }
+  const frames = series && job && (
+    <div className="engineering-form">
+      <EngineeringField label={result?.source?.quantity.study === 'eigen' ? 'Mode' :
+        result?.source?.quantity.study === 'freq' ? 'Frequency' : 'Output time'}
+        hint={result?.source?.quantity.study === 'eigen' ? 'Mode shape amplitude is arbitrary.' : undefined}>
+        <select aria-label={result?.source?.quantity.study === 'eigen' ? 'Eigenmode' :
+          result?.source?.quantity.study === 'freq' ? 'Frequency' : 'Output time'}
+          value={frame} onChange={(event) => {
+            const index = Number(event.target.value)
+            const source = series[index].source
+            selectFrame({ run, frame: index })
+            show({ project: client.project, revision: job.revision, run, artifact: source.artifact, source })
+          }}>
+          {series.map(({ source }, index) => (
+            <option key={source.field_hash + '/' + index} value={index}>
+              {source.quantity.study === 'time' ? Number(source.quantity.time_s.toPrecision(10)) + ' s' :
+                source.quantity.study === 'eigen' ? modeLabel(source.quantity) :
+                  source.quantity.study === 'freq' ? Number(source.quantity.frequency_Hz.toPrecision(10)) + ' Hz' : index}
+            </option>
+          ))}
+        </select>
+      </EngineeringField>
+    </div>
+  )
   return (
     <PropertyEditor
       className="scientificInputs"
@@ -1014,7 +1109,7 @@ export function Science({
             dirty(true)
         }}
       >
-        {info.ready && info.rows.some((r) => r.review) && (
+        {info.ready && !inResults && info.rows.some((r) => r.review) && (
           <section aria-label="Assignment review" className="warning">
             <strong>Assignments to review</strong>
             {info.rows
@@ -1831,7 +1926,7 @@ export function Science({
                         )}
                       </>
                     )}
-                    <fieldset className="scienceFields" disabled={converting}>
+                    <fieldset className="engineering-form" disabled={converting}>
                       {spec.kind === 'solid.bload' && spec.variant !== 'pressure' && (
                         <div className="loadFrame">
                           <strong>Global coordinates</strong>
@@ -1888,10 +1983,97 @@ export function Science({
                       {spec.fields
                         .filter((p) => !(spec.kind === 'optics.medium' && lib && p.key === 'n'))
                         .map((p) => (
-                          <div key={p.key} className="cadField">
-                            <label htmlFor={'input-' + p.key}>
-                              {p.label} {!p.units.length && <small>{p.unit}</small>}
-                            </label>
+                          <EngineeringField
+                            key={p.key}
+                            label={p.units.length || !p.unit || p.unit === '1' ? p.label : `${p.label} (${p.unit})`}
+                            addon={p.units.length > 0 && (
+                                <select
+                                  aria-label={'Unit ' + p.key}
+                                  value={display[p.key] || p.unit}
+                                  onChange={async (e) => {
+                                    const target_unit = e.target.value
+                                    convert(true)
+                                    try {
+                                      const original = inputs[p.key] || ''
+                                      const quantity = displayLiteral(
+                                        original,
+                                        written.current[p.key] || p.unit,
+                                        p.units,
+                                      )
+                                      if (!quantity && original.trim()) {
+                                        fail(
+                                          'The expression defines its own units. Edit the expression to change it.',
+                                        )
+                                        return
+                                      }
+                                      const result = quantity
+                                        ? await client.query<{ expression: string }>({
+                                            op: 'display-value',
+                                            base,
+                                            ...quantity,
+                                            target_unit,
+                                          })
+                                        : { expression: '' }
+                                      fail('')
+                                      renderValues((old) => ({
+                                        ...old,
+                                        [p.key]: String(
+                                          result.expression === '' ? '' : Number(result.expression),
+                                        ),
+                                      }))
+                                      units((old) => ({ ...old, [p.key]: target_unit }))
+                                    } catch (e) {
+                                      issue(e)
+                                    } finally {
+                                      convert(false)
+                                    }
+                                  }}
+                                >
+                                  {p.units.map((u) => (
+                                    <option key={u}>{u}</option>
+                                  ))}
+                                </select>
+                            )}
+                            detail={spec.kind === 'material' && (
+                              <>
+                                <small>
+                                  {baseline(lib)[p.key] ? (
+                                    inputs[p.key] === baseline(lib)[p.key] ? (
+                                      row?.source?.library === lib ? (
+                                        'Project snapshot'
+                                      ) : (
+                                        'Library value'
+                                      )
+                                    ) : (
+                                      <>
+                                        {inputs[p.key]?.trim() ? 'Project override' : 'Will revert on Apply'}{' '}
+                                        ·{' '}
+                                        <button
+                                          type="button"
+                                          onClick={() => {
+                                            dirty(true)
+                                            type({ ...inputs, [p.key]: baseline(lib)[p.key] })
+                                          }}
+                                        >
+                                          Restore {baseline(lib)[p.key]} {p.unit}
+                                        </button>
+                                      </>
+                                    )
+                                  ) : inputs[p.key]?.trim() ? (
+                                    'Custom value'
+                                  ) : info.required.includes(p.key) ? (
+                                    'Missing · required'
+                                  ) : (
+                                    'Optional'
+                                  )}
+                                </small>
+                                {p.key === 'k' && info.interfaces.some((item) => item.kind === 'ht') && (
+                                  <small>For temperature-dependent conductivity, enter a table function such as wallK(T).
+                                    Define its axes in kelvin and W/(m·K) under Definitions.</small>
+                                )}
+                              </>
+                            )}
+                          >
                             <Expression
                               id={'input-' + p.key}
                               label={'Value ' + p.key}
@@ -1916,92 +2098,7 @@ export function Science({
                                 type({ ...inputs, [p.key]: v })
                               }}
                             />
-                            {!!p.units.length && (
-                              <select
-                                aria-label={'Unit ' + p.key}
-                                value={display[p.key] || p.unit}
-                                onChange={async (e) => {
-                                  const target_unit = e.target.value
-                                  convert(true)
-                                  try {
-                                    const original = inputs[p.key] || ''
-                                    const quantity = displayLiteral(
-                                      original,
-                                      written.current[p.key] || p.unit,
-                                      p.units,
-                                    )
-                                    if (!quantity && original.trim()) {
-                                      fail(
-                                        'The expression defines its own units. Edit the expression to change it.',
-                                      )
-                                      return
-                                    }
-                                    const result = quantity
-                                      ? await client.query<{ expression: string }>({
-                                          op: 'display-value',
-                                          base,
-                                          ...quantity,
-                                          target_unit,
-                                        })
-                                      : { expression: '' }
-                                    fail('')
-                                    renderValues((old) => ({
-                                      ...old,
-                                      [p.key]: String(
-                                        result.expression === '' ? '' : Number(result.expression),
-                                      ),
-                                    }))
-                                    units((old) => ({ ...old, [p.key]: target_unit }))
-                                  } catch (e) {
-                                    issue(e)
-                                  } finally {
-                                    convert(false)
-                                  }
-                                }}
-                              >
-                                {p.units.map((u) => (
-                                  <option key={u}>{u}</option>
-                                ))}
-                              </select>
-                            )}
-                            {spec.kind === 'material' && (
-                              <small>
-                                {baseline(lib)[p.key] ? (
-                                  inputs[p.key] === baseline(lib)[p.key] ? (
-                                    row?.source?.library === lib ? (
-                                      'Project snapshot'
-                                    ) : (
-                                      'Library value'
-                                    )
-                                  ) : (
-                                    <>
-                                      {inputs[p.key]?.trim() ? 'Project override' : 'Will revert on Apply'}{' '}
-                                      ·{' '}
-                                      <button
-                                        type="button"
-                                        onClick={() => {
-                                          dirty(true)
-                                          type({ ...inputs, [p.key]: baseline(lib)[p.key] })
-                                        }}
-                                      >
-                                        Restore {baseline(lib)[p.key]} {p.unit}
-                                      </button>
-                                    </>
-                                  )
-                                ) : inputs[p.key]?.trim() ? (
-                                  'Custom value'
-                                ) : info.required.includes(p.key) ? (
-                                  'Missing · required'
-                                ) : (
-                                  'Optional'
-                                )}
-                              </small>
-                            )}
-                            {spec.kind === 'material' && p.key === 'k' && info.interfaces.some((item) => item.kind === 'ht') && (
-                              <small>For temperature-dependent conductivity, enter a table function such as wallK(T).
-                                Define its axes in kelvin and W/(m·K) under Definitions.</small>
-                            )}
-                          </div>
+                          </EngineeringField>
                         ))}
                     </fieldset>
                   </>
@@ -2214,6 +2311,18 @@ export function Science({
         )}
         {(['Study', 'Results'].includes(area) || (area === 'Mesh' && !form)) && (
           <>
+            {inResults && (
+              <PropertySection title="Source">
+                <ArchivePicker rows={archived} run={run} base={base} select={select} job={job} results />
+                {!archived.length && <p>Completed solutions, ray traces and particle reports appear here.</p>}
+                {!!run && job?.run !== run && !archiveError && <p role="status">Opening dataset…</p>}
+                {frames}
+                {result?.source && !showingDefaultField && <button className="primary" onClick={() => layer()}>
+                  Plot {fieldTitle(result.source)}
+                </button>}
+                {!!resultLinks.length && <PropertyLinks label="Result tools" links={resultLinks} />}
+              </PropertySection>
+            )}
             {info.ready && area !== 'Results' && (
               <>
                 <h3>
@@ -2645,36 +2754,22 @@ export function Science({
                 </div>
               </>
             )}
-            {area === 'Results' && !planar && !!info.runs.length && (
+            {inResults && !planar && (info.route === 'spf' || info.route === 'optics' ||
+              result?.trajectory || result?.optical || result?.dose) && !!archived.length && (
               <DoseSetup client={client} selection={doseSelection} choose={chooseDose}
                 refresh={info.runs[0].run + info.runs[0].status} locked={locked || !!running}
                 submit={calculateDose}
                 configureOptics={info.route === 'spf' ? () => void commit({ op: 'add-ray-analysis' }) : undefined} />
             )}
-            {!!info.runs.length && (
-              <>
-                <h4>Datasets · attempts by revision</h4>
-                <select
-                  aria-label="Attempt"
-                  value={run}
-                  onChange={(e) => select(e.target.value)}
-                >
-                  {info.runs.map((r) => (
-                    <option value={r.run} key={r.run}>
-                      {r.sweep ? 'Sweep case ' + (r.sweep.index + 1) : r.op === 'dose' ? 'Particle radiant exposure' : r.op} · r{r.rev} ·{' '}
-                      {r.convergence || (job?.run === r.run ? job.supervision?.state ?? job.status : r.status)}
-                    </option>
-                  ))}
-                </select>
-              </>
-            )}
+            {!inResults && <ArchivePicker rows={archived} run={run} base={base} select={select} job={job} results={false} />}
+            {archiveError && <p role="alert">{archiveError}</p>}
             {job && job.run === run && (
               <>
-                <p>
+                {!inResults && <p>
                   {job.revision !== base ? 'Historical · ' : ''}
                   {jobStatus(job.supervision?.state ?? job.status)} {active(job.status) && job.progress?.phase}{' '}
                   {active(job.status) && job.progress?.iteration}
-                </p>
+                </p>}
                 {job.intent.sweep && (
                   <dl className="sweepValues">
                     {Object.entries(job.intent.sweep.parameters).map(([name, value]) => (
@@ -2725,7 +2820,7 @@ export function Science({
                       {result.mesh.nodes} nodes · {result.mesh.elements} elements
                     </p>
                     {result.foam && (
-                      <section aria-label="OpenFOAM cell results">
+                      <PropertySection title="OpenFOAM cell results" id={resultAnchor + '-values'}>
                         <h4>
                           OpenFOAM {result.foam.version} · {result.foam.cells} cells ·{' '}
                           {result.foam.iterations} {series ? 'time steps' : 'iterations'}
@@ -2761,65 +2856,28 @@ export function Science({
                           velocities and kinematic pressures.
                         </p>
                         {result.source && (
-                          <CellEvaluation key={result.source.run} client={client} source={result.source} />
+                          <CellEvaluation key={result.source.run} client={client} source={result.source}
+                            qualityOnly={area === 'Mesh'} />
                         )}
                         {result.foam.flow_balance && result.foam.flow_balance.boundaries.length > 0 && (
                           <FlowBalance key={job.run} report={result.foam.flow_balance} transient={!!series}
                             run={job.run} revision={job.revision} artifact={result.source!.artifact} />
                         )}
-                      </section>
+                      </PropertySection>
                     )}
-                    {result.optical && <OpticalReport report={result.optical} />}
-                    {result.dose && <ParticleDoseReport key={run} client={client} artifact={result.artifact!} report={result.dose} run={run} open={select} />}
+                    {(result.optical || result.dose) && (
+                      <PropertySection title="Reports" id={resultAnchor + '-reports'}>
+                        {result.optical && <OpticalReport report={result.optical} />}
+                        {result.dose && <ParticleDoseReport key={run} client={client} artifact={result.artifact!} report={result.dose} run={run} open={select} />}
+                      </PropertySection>
+                    )}
                     {result.conductivity?.map((law) => (
                       <p key={law.material}>
                         {law.material} · conductivity evaluated over {law.interval_K.map(format).join('–')} K.
                         Table range {law.valid_interval_K.map(format).join('–')} K.
                       </p>
                     ))}
-                    {series && (
-                      <label className="cadField">
-                        {result.source?.quantity.study === 'eigen'
-                          ? 'Mode (arbitrary amplitude)'
-                          : result.source?.quantity.study === 'freq'
-                            ? 'Frequency'
-                            : 'Output time'}
-                        <select
-                          aria-label={
-                            result.source?.quantity.study === 'eigen'
-                              ? 'Eigenmode'
-                              : result.source?.quantity.study === 'freq'
-                                ? 'Frequency'
-                                : 'Output time'
-                          }
-                          value={frame}
-                          onChange={(e) => {
-                            const index = Number(e.target.value)
-                            const source = series[index].source
-                            selectFrame({ run, frame: index })
-                            show({
-                              project: client.project,
-                              revision: job.revision,
-                              run,
-                              artifact: source.artifact,
-                              source,
-                            })
-                          }}
-                        >
-                          {series.map(({ source }, i) => (
-                            <option key={i} value={i}>
-                              {source.quantity.study === 'time'
-                                ? Number(source.quantity.time_s.toPrecision(10)) + ' s'
-                                : source.quantity.study === 'eigen'
-                                  ? modeLabel(source.quantity)
-                                  : source.quantity.study === 'freq'
-                                    ? Number(source.quantity.frequency_Hz.toPrecision(10)) + ' Hz'
-                                    : i}
-                            </option>
-                          ))}
-                        </select>
-                      </label>
-                    )}
+                    {!inResults && frames}
                     {series?.[frame].electrode_motion?.map((m) => (
                       <p key={m.label}>
                         {m.label} · current per depth {m.current_A_per_m.toPrecision(7)} A/m · maximum
@@ -2952,35 +3010,38 @@ export function Science({
                         {result.capacitance_F !== undefined && (
                           <p>Terminal capacitance · {result.capacitance_F.toExponential(6)} F</p>
                         )}
-                        <DatasetView
-                          key={run + '/' + frame}
-                          plot={(source) =>
-                            show({
+                        <PropertySection title="Fields & probes" id={resultAnchor + '-fields'}>
+                          <DatasetView
+                            workbench={inResults}
+                            key={run + '/' + frame}
+                            plot={(source) =>
+                              show({
+                                project: client.project,
+                                revision: job.revision,
+                                run,
+                                artifact: source.artifact,
+                                source,
+                              })
+                            }
+                            data={result}
+                            run={run}
+                            client={client}
+                            artifact={result.source!.artifact}
+                            revision={job.revision}
+                            particlePath={particlePath}
+                            previewPath={(path) => previewPath(path, {
                               project: client.project,
                               revision: job.revision,
                               run,
-                              artifact: source.artifact,
-                              source,
-                            })
-                          }
-                          data={result}
-                          run={run}
-                          client={client}
-                          artifact={result.source!.artifact}
-                          revision={job.revision}
-                          particlePath={particlePath}
-                          previewPath={(path) => previewPath(path, {
-                            project: client.project,
-                            revision: job.revision,
-                            run,
-                            artifact: result.source!.artifact,
-                            source: result.source!,
-                          })}
-                        />
+                              artifact: result.source!.artifact,
+                              source: result.source!,
+                            })}
+                          />
+                        </PropertySection>
                       </>
                     )}
                     {result.values && (
-                      <>
+                      <PropertySection title="Derived values" id={result.foam ? undefined : resultAnchor + '-values'}>
                         <b>{result.convergence}</b>
                         <p>
                           Verification {result.verification} · physical validation{' '}
@@ -3047,10 +3108,10 @@ export function Science({
                               ? 'Planar field'
                               : '3D field and 2D solution cuts'}
                         </h4>
-                      </>
+                      </PropertySection>
                     )}
-                    {!result.optical && !result.dose &&
-                      (result.source || area === 'Results' || (area === 'Mesh' && run !== info.mesh)) && (
+                    {!inResults && !result.optical && !result.dose &&
+                      (result.source || (area === 'Mesh' && run !== info.mesh)) && (
                       <button className="primary" onClick={() => layer()}>
                         {result.source
                           ? result.source.quantity.field === 'flux_density'
@@ -3119,26 +3180,28 @@ export function Science({
                         <pre>{result.deck}</pre>
                       </details>
                     )}
-                    <button
-                      onClick={() =>
-                        client
-                          .original(run, result.source?.artifact || result.artifact!)
-                          .then((blob) =>
-                            download(
-                              blob,
-                              run +
-                                (result.source || result.optical ? '.esm' : '-' + result.artifact + '.npz'),
-                            ),
-                          )
-                          .catch(issue)
-                      }
-                    >
-                      {result.dose ? 'Export spectral exposure · NPZ' : result.source || result.optical ? 'Download native model' : 'Export mesh · NPZ'}
-                    </button>
-                    <details>
-                      <summary>Advanced details · scientific provenance</summary>
-                      <pre>{JSON.stringify(job, null, 2)}</pre>
-                    </details>
+                    <PropertySection title="Export dataset" id={resultAnchor + '-export'}>
+                      <button
+                        onClick={() =>
+                          client
+                            .original(run, result.source?.artifact || result.artifact!)
+                            .then((blob) =>
+                              download(
+                                blob,
+                                run +
+                                  (result.source || result.optical ? '.esm' : '-' + result.artifact + '.npz'),
+                              ),
+                            )
+                            .catch(issue)
+                        }
+                      >
+                        {result.dose ? 'Export spectral exposure · NPZ' : result.source || result.optical ? 'Download native model' : 'Export mesh · NPZ'}
+                      </button>
+                      <details>
+                        <summary>Advanced details · scientific provenance</summary>
+                        <pre>{JSON.stringify(job, null, 2)}</pre>
+                      </details>
+                    </PropertySection>
                   </>
                 )}
               </>

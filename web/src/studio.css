@@ -115,7 +115,7 @@ pre {
 .top,
 .file,
 .brand,
-footer,
+.status-bar,
 .toolbar,
 .viewfoot,
 .panelbar,
@@ -771,7 +771,7 @@ th {
   top: -2px;
   transform: translateX(-5px);
 }
-footer {
+.status-bar {
   background: var(--footer);
   padding: 0 13px;
   color: #e8f0f6;
@@ -781,7 +781,7 @@ footer {
   white-space: nowrap;
   overflow: auto;
 }
-footer button {
+.status-bar button {
   font-size: inherit;
   min-height: 24px;
   padding: 2px 5px;
@@ -908,7 +908,7 @@ dialog > input,
   .brand img {
     width: 25px;
   }
-  footer {
+  .status-bar {
     gap: 3px;
   }
   .stage .axes {
@@ -1079,7 +1079,7 @@ summary {
   margin-inline-start: var(--gap);
 }
 .top :focus-visible,
-footer :focus-visible {
+.status-bar :focus-visible {
   outline-color: #a2f4e7;
 }
 [aria-invalid='true'] {
@@ -1089,7 +1089,7 @@ footer :focus-visible {
 progress {
   accent-color: var(--teal);
 }
-footer {
+.status-bar {
   flex-wrap: wrap;
   white-space: normal;
   row-gap: 2px;

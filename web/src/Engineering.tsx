@@ -1,5 +1,5 @@
 import { EngineeringDialog } from './EngineeringForm'
-import { useRef, useState, useEffect } from 'react'
+import { useRef, useState, useEffect, useId } from 'react'
 import { AlertTriangle, LoaderCircle, Trash2, X } from 'lucide-react'
 import type { CadNode, CadSnapshot } from '../../experiments/p2/contracts'
 
@@ -62,7 +62,21 @@ export function DeleteFeature({
       </ul>
     )
     return (
-      <ReviewDialog title={blocked ? 'Selection is in use' : 'Delete selected features?'} cancel={cancel}>
+      <ReviewDialog
+        title={blocked ? 'Selection is in use' : 'Delete selected features?'}
+        cancel={cancel}
+        actions={
+          <>
+            <button onClick={cancel}>Cancel</button>
+            {!blocked && (
+              <button className="danger" onClick={remove}>
+                <Trash2 />
+                Delete {nodes.length} features
+              </button>
+            )}
+          </>
+        }
+      >
         <p>
           {nodes.length} definitions in r{snapshot.revision} · one undoable revision
         </p>
@@ -89,15 +103,6 @@ export function DeleteFeature({
           <p>Review named references after rebuilding · {sets.map(([name]) => name).join(', ')}</p>
         )}
         <p>Rebuild to refresh bodies and domains. Original import assets remain in project history.</p>
-        <div className="row">
-          <button onClick={cancel}>Cancel</button>
-          {!blocked && (
-            <button className="danger" onClick={remove}>
-              <Trash2 />
-              Delete {nodes.length} features
-            </button>
-          )}
-        </div>
       </ReviewDialog>
     )
   }
@@ -108,7 +113,21 @@ export function DeleteFeature({
     )
     const blocked = !!(features.length || named.length || consumers.length)
     return (
-      <ReviewDialog title={blocked ? 'Component is in use' : 'Delete empty component?'} cancel={cancel}>
+      <ReviewDialog
+        title={blocked ? 'Component is in use' : 'Delete empty component?'}
+        cancel={cancel}
+        actions={
+          <>
+            <button onClick={cancel}>Cancel</button>
+            {!blocked && (
+              <button className="danger" onClick={remove}>
+                <Trash2 />
+                Delete component
+              </button>
+            )}
+          </>
+        }
+      >
         <p>
           <b>{node.label}</b> · {node.tag} · r{snapshot.revision}
         </p>
@@ -135,20 +154,25 @@ export function DeleteFeature({
             their identities.
           </p>
         )}
-        <div className="row">
-          <button onClick={cancel}>Cancel</button>
-          {!blocked && (
-            <button className="danger" onClick={remove}>
-              <Trash2 />
-              Delete component
-            </button>
-          )}
-        </div>
       </ReviewDialog>
     )
   }
   return (
-    <ReviewDialog title={consumers.length ? 'Feature is in use' : 'Delete feature?'} cancel={cancel}>
+    <ReviewDialog
+      title={consumers.length ? 'Feature is in use' : 'Delete feature?'}
+      cancel={cancel}
+      actions={
+        <>
+          <button onClick={cancel}>Cancel</button>
+          {!consumers.length && (
+            <button className="danger" onClick={remove}>
+              <Trash2 />
+              Delete feature
+            </button>
+          )}
+        </>
+      }
+    >
       <p>
         <b>{node.label}</b> · {node.tag} · r{snapshot.revision}
       </p>
@@ -184,15 +208,6 @@ export function DeleteFeature({
       <p className="hint">
         To change the view only, use Hide. To cut a body, use a geometry operation such as Difference.
       </p>
-      <div className="row">
-        <button onClick={cancel}>Cancel</button>
-        {!consumers.length && (
-          <button className="danger" onClick={remove}>
-            <Trash2 />
-            Delete feature
-          </button>
-        )}
-      </div>
     </ReviewDialog>
   )
 }
@@ -200,18 +215,21 @@ export function DeleteFeature({
 export function ReviewDialog({
   title,
   cancel,
+  actions,
   children,
 }: {
   title: string
   cancel: () => void
+  actions: React.ReactNode
   children: React.ReactNode
 }) {
   const dialog = useRef<HTMLDialogElement>(null)
+  const heading = useId()
   useEffect(() => {
     const d = dialog.current!
     const previous = document.activeElement
     d.showModal()
-    d.querySelector('button')?.focus()
+    d.querySelector<HTMLButtonElement>('footer button:enabled')?.focus()
     return () => {
       d.close()
       if (previous instanceof HTMLElement && previous.isConnected) previous.focus()
@@ -220,7 +238,7 @@ export function ReviewDialog({
   return (
     <EngineeringDialog
       className="engineeringDialog"
-      aria-labelledby="reviewTitle"
+      aria-labelledby={heading}
       ref={dialog}
       onCancel={(e) => {
         e.preventDefault()
@@ -228,13 +246,14 @@ export function ReviewDialog({
       }}
     >
       <header>
-        <AlertTriangle />
-        <h2 id="reviewTitle">{title}</h2>
+        <AlertTriangle aria-hidden="true" />
+        <h2 id={heading}>{title}</h2>
         <button aria-label="Close confirmation" onClick={cancel}>
           <X />
         </button>
       </header>
-      {children}
+      <div className="review-content">{children}</div>
+      <footer className="engineering-actions">{actions}</footer>
     </EngineeringDialog>
   )
 }

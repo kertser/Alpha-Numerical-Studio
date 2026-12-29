@@ -2,7 +2,7 @@ import { EngineeringField } from './EngineeringForm'
 import { SpatialProbe } from './SpatialProbe'
 import { ParticleResults, type Tracking } from './ParticleResults'
 import type { FieldSource, ParticlePath } from './scene'
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { Change, Release } from '../../experiments/p2/contracts'
 import { download, explain, type Client } from './api'
 
@@ -217,7 +217,12 @@ function Locations({ field, client, run, artifact, revision, plot }: Address & P
   const [selected, select] = useState('')
   const [busy, wait] = useState(false)
   const [failure, fail] = useState('')
+  const request = useRef<AbortController>(null)
+  useEffect(() => () => request.current?.abort(), [])
   async function evaluate() {
+    request.current?.abort()
+    const controller = new AbortController()
+    request.current = controller
     wait(true)
     fail('')
     try {
@@ -230,13 +235,14 @@ function Locations({ field, client, run, artifact, revision, plot }: Address & P
         frame: field.axes ? field.frame : undefined,
         checksum: field.hash,
         mesh: field.mesh,
-      })
+      }, controller.signal)
+      if (controller.signal.aborted) return
       report(Object.fromEntries(result.quantities.map((name) => [name, result.statistics[name]])))
       select(result.quantities[0])
     } catch (e) {
-      fail(explain(e))
+      if (!controller.signal.aborted) fail(explain(e))
     } finally {
-      wait(false)
+      if (!controller.signal.aborted) wait(false)
     }
   }
   const metric = statistics?.[selected]
@@ -407,6 +413,17 @@ function fieldLabel(name: string) {
   return fieldLabels[name] ?? name
 }
 
+const commonFieldNames: Record<string, string> = {
+  T: 'Temperature',
+  velocity: 'Velocity',
+  pressure: 'Static pressure',
+  potential: 'Potential',
+  concentration: 'Concentration',
+  stress: 'Stress',
+  displacement: 'Displacement',
+  flux_density: 'Magnetic flux density',
+}
+
 export function DatasetView({
   data,
   run,
@@ -416,14 +433,22 @@ export function DatasetView({
   plot,
   particlePath,
   previewPath,
-}: Address & Plot & { data: Dataset; particlePath?: ParticlePath; previewPath?: (path?: ParticlePath) => void }) {
+  workbench = false,
+}: Address & Plot & { data: Dataset; particlePath?: ParticlePath; previewPath?: (path?: ParticlePath) => void; workbench?: boolean }) {
   const [query, search] = useState('')
+  const [selected, choose] = useState('')
+  const nameOf = (field: Field) => (workbench && commonFieldNames[field.name]) || fieldLabel(field.name)
   const terms = query.trim().toLowerCase().split(/\s+/)
   const fields = data.fields?.filter((field) => {
-    const text = [fieldLabel(field.name), field.name, field.unit, field.layout, ...field.components]
+    const text = [nameOf(field), field.name, field.unit, field.association, field.layout, ...field.components]
       .join(' ').toLowerCase()
     return terms.every((term) => text.includes(term))
   })
+  const active = fields?.find((f) => f.name === selected) || fields?.[0]
+  const representation = (field: Field) => [nameOf(field),
+    (field.layout === 'Elmer domain potential' || field.layout === 'Derived electrolyte domain heating') &&
+      `Domain ${field.regions?.join(', ')}`,
+    field.unit, field.association].filter(Boolean).join(' · ')
   if (!data.statistics) return null
   return (
     <>
@@ -434,31 +459,32 @@ export function DatasetView({
             ? 'Pressure fields'
             : 'Native fields'}
       </h4>
-      {(data.fields?.length ?? 0) > 2 && (
+      {(workbench || (data.fields?.length ?? 0) > 2) && (
         <div className="engineering-form">
           <EngineeringField label="Find a field">
-            <input type="search" value={query} onChange={(e) => search(e.target.value)} placeholder="Name, unit or component" />
+            <input type="search" value={query} onChange={(e) => search(e.target.value)} placeholder="Name, unit or component…" />
           </EngineeringField>
+          {workbench && active && (
+            <EngineeringField label="Field">
+              <select value={active.name} onChange={(event) => choose(event.target.value)}>
+                {fields?.map((field) => <option key={field.name} value={field.name}>{representation(field)}</option>)}
+              </select>
+            </EngineeringField>
+          )}
         </div>
       )}
       {query.trim() && !fields?.length && <p role="status">No matching fields in this dataset.</p>}
-      {fields?.map((field) => (
+      {(workbench ? active ? [active] : [] : fields)?.map((field) => (
         <details key={field.name} open>
-          <summary>
-            {fieldLabel(field.name)}{' '}
-            {(field.layout === 'Elmer domain potential' ||
-              field.layout === 'Derived electrolyte domain heating') && (
-              <>· Domain {field.regions?.join(', ')} </>
-            )}
-            · {field.unit} · {field.association}
-          </summary>
+          <summary>{representation(field)}</summary>
+          {workbench && field.layout && <small>{field.layout}</small>}
           {field.name === 'flux_density' && (
             <p>Nodal magnitude. Material interfaces may average values from adjacent domains.</p>
           )}
           {field.name === 'sound_level' && (
             <p>Derived at nodes · RMS relative to 20 µPa. Values below 10⁻³⁰ Pa use that floor.</p>
           )}
-          {Object.entries(data.statistics![field.name]).map(([component, r]) => (
+          {Object.entries(data.statistics?.[field.name] ?? {}).map(([component, r]) => (
             <div
               className="inputRow"
               key={component}

@@ -27,31 +27,86 @@ export function PropertyHeader({
   )
 }
 
+export function PropertySection({
+  id,
+  title,
+  children,
+}: {
+  id?: string
+  title: string
+  children: ReactNode
+}) {
+  const heading = useId()
+  return (
+    <section id={id} aria-labelledby={heading} className="property-group" tabIndex={id ? -1 : undefined}>
+      <h3 id={heading}>{title}</h3>
+      {children}
+    </section>
+  )
+}
+
+export function PropertyLinks({ label, links }: { label: string; links: [string, string][] }) {
+  return (
+    <nav className="property-links" aria-label={label}>
+      {links.map(([id, name]) => (
+        <a
+          key={id}
+          href={'#' + id}
+          onClick={(event) => {
+            if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return
+            const section = document.getElementById(id)
+            if (!section) return
+            event.preventDefault()
+            section.focus({ preventScroll: true })
+            section.scrollIntoView({ block: 'start' })
+          }}
+        >
+          {name}
+        </a>
+      ))}
+    </nav>
+  )
+}
+
 export function EngineeringField({
   label,
   hint,
+  title,
+  addon,
+  detail,
   children,
 }: {
   label: string
   hint?: string
+  title?: string
+  addon?: ReactNode
+  detail?: ReactNode
   children: ReactElement<{ id?: string; 'aria-describedby'?: string }>
 }) {
   const fieldId = useId()
   const id = children.props.id || fieldId
   const hintId = hint ? fieldId + '-hint' : undefined
+  const control = cloneElement(children, {
+    id,
+    'aria-describedby': [children.props['aria-describedby'], hintId].filter(Boolean).join(' ') || undefined,
+  })
   return (
-    <div className="engineering-field">
+    <div className="engineering-field" title={title}>
       <label className="engineering-label" htmlFor={id}>
         {label}
       </label>
-      <span className="engineering-control">
-        {cloneElement(children, {
-          id,
-          'aria-describedby':
-            [children.props['aria-describedby'], hintId].filter(Boolean).join(' ') || undefined,
-        })}
+      <div className="engineering-control">
+        {addon ? (
+          <div className="engineering-input-group">
+            {control}
+            {addon}
+          </div>
+        ) : (
+          control
+        )}
         {hint && <small id={hintId}>{hint}</small>}
-      </span>
+        {detail}
+      </div>
     </div>
   )
 }

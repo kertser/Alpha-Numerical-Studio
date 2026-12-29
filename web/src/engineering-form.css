@@ -33,6 +33,38 @@
 .property-header button {
   justify-self: start;
 }
+.property-group {
+  border-block-start: 1px solid var(--line);
+  margin-block: var(--space-3);
+  padding-block-start: var(--gap);
+  scroll-margin: var(--gap);
+  overflow-wrap: anywhere;
+}
+.property-group h3 {
+  color: var(--heading);
+  font-size: var(--body);
+  margin: 0 0 var(--gap);
+}
+.property-links {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--gap-sm) var(--gap);
+  padding-block: var(--gap-sm);
+}
+.property-links a {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: 28px;
+  padding-inline: 6px;
+  color: var(--blue);
+  text-decoration: none;
+  border-radius: var(--radius-sm);
+}
+.property-links a:is(:hover, :focus-visible) {
+  background: var(--hover);
+  text-decoration: underline;
+}
 .engineering-actions {
   display: flex;
   align-items: center;
@@ -79,6 +111,15 @@ fieldset.engineering-form > legend {
   min-width: 0;
   gap: 4px;
 }
+.engineering-input-group {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(58px, 34%);
+  gap: var(--gap-sm);
+  align-items: start;
+}
+.engineering-input-group > * {
+  min-inline-size: 0;
+}
 .engineering-control :is(input, select, textarea) {
   box-sizing: border-box;
   width: 100%;
@@ -96,6 +137,17 @@ fieldset.engineering-form > legend {
 }
 .engineering-control small {
   overflow-wrap: anywhere;
+}
+.engineering-control .formula input {
+  padding-inline-end: 32px;
+  font-family: 'Cascadia Mono', Consolas, monospace;
+}
+.engineering-control .formula .fx {
+  border: 0;
+  background: transparent;
+}
+.engineering-control .formula .fx:is(:hover, :focus-visible) {
+  background: var(--hover);
 }
 .property-facts {
   display: grid;

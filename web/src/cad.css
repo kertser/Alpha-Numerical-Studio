@@ -958,26 +958,32 @@
 }
 .engineeringDialog {
   color: var(--ink);
-  width: min(420px, 92vw);
-  padding: 22px;
+  background: var(--paper);
+  width: min(480px, calc(100vw - 24px));
+  max-block-size: min(640px, 92dvh);
+  padding: 0;
   border: 1px solid var(--line);
   border-radius: 10px;
-  box-shadow: 0 16px 48px #0f283247;
+  box-shadow: var(--shadow-dialog);
+  overflow: hidden;
   overflow-wrap: anywhere;
 }
-.engineeringDialog::backdrop {
-  background: #14294255;
+.engineeringDialog[open] {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
 }
 .engineeringDialog header {
   display: flex;
   align-items: center;
   gap: 10px;
-  margin-bottom: 18px;
+  padding: var(--space-3) var(--space-4);
+  border-block-end: 1px solid var(--line);
 }
 .engineeringDialog header > svg {
   width: 21px;
   height: 21px;
   color: #ae5229;
+  flex: 0 0 21px;
 }
 .engineeringDialog header button {
   margin-left: auto;
@@ -991,9 +997,17 @@
   padding: 10px 0 16px;
   border-bottom: 1px solid var(--line);
 }
-.engineeringDialog .row {
+.engineeringDialog .review-content {
+  min-block-size: 0;
+  padding: var(--gap) var(--space-4);
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.engineeringDialog footer {
   justify-content: flex-end;
-  gap: 10px;
+  background: var(--light);
+  padding: var(--space-3) var(--space-4);
+  border-block-start: 1px solid var(--line);
 }
 .engineeringDialog .danger {
   background: #aa392d;

@@ -23,11 +23,11 @@ inventory. Local AI_GUIDELINES remain the owner acceptance specification.
 |---|---|---|---|
 | Critical | Persistent execution, Stop, Force terminate and recovery (DS07) | Linux supervisor, attempt and deployment leases, owner authorization in Manager and Workbench | Durable Stop deadline and verified-owner force requests. The disposable mesh replay closes the project, stops its tree including a detached child, preserves an independent job and retries the same revision. Physical Windows/SSH and MPI acceptance and durable admission for remaining expensive operations are open. |
 | Critical | Permanent deletion and integrity after interruption | Verified project identity and revision, writer and attempt locks, sealed completed results | Interrupted and terminated attempts are eligible terminal states. Active or unknown attempts, incomplete archive records, held or replaced leases, invalid completed evidence and unsafe files block purge. Reproduce the mixed history in a disposable project and display distinct outcomes in Manager. |
-| Critical | Preview approval and coordinated update (A02, DS09) | Protected main workflow, exact PR #23 head and package artifacts, owner-only environment approval | GitHub requires `kertser` as the sole reviewer for `preview-signing` and restricts it to main. PR #30 introduced automatic initiation after Source and Packages success. A failed Source run triggered the workflow and skipped signing. Concurrent Windows staging locks byte zero without an initialization write. Reuse offline, staged activation and rollback evidence. |
-| High | Global Studio Design System (DS01–DS06, DS08–DS12) | Shared Web components, equivalent native Manager controls, Chromium and Windows review | Shared tokens, dialog and property layout, compact navigation, and engineering forms are used in this workbench increment. Finish migration and visual audit of all editor instances, docking, reports and advanced modes. Compare real before/after captures and obtain owner acceptance. |
-| High | Physics, lifecycle, defaults and Multiphysics (A06, A07, A09) | Native routes, model scope and inheritance, reversible edits and consistent SI units | Foundation RANS inlet overrides and resolved hydraulic lengths are implemented. Finish coupled lifecycle and mapping, interface/default coverage and applicable axisymmetric turbulence. |
-| High | Mesh quality (A08, DS06) | Native mesh, geometry and entity identity | minSICN filtering, sections, corner edge ratio and statistics. Finish additional native metrics, OpenFOAM quality, comparisons and sizing/rebuild transition checks. |
-| High | Results, visualization and engineering analysis (A10–A17, DS08) | Sealed data, unit-safe analysis, study output settings and VTK.wasm | Reuse archived deformation, transient, particle and optical evidence. Coordinate probes, line profiles, field search, selected boundary pressure comparisons and native cell-derived values use saved data. Finish study output plans, catalogue associations, scientific plot types, comparisons, reports and export. |
+| Critical | Preview approval and coordinated update (A02, DS09) | Protected main workflow, exact PR #23 head and package artifacts, owner-only environment approval | The owner published `f246014` and confirmed updating through Manager. The workflow started automatically after Source and Packages passed again for `e7efe36` and requested the same owner approval. Physical Windows/SSH, coordinated rollback and deferral acceptance remain open. |
+| High | Global Studio Design System (DS01–DS06, DS08–DS12) | Shared Web components, equivalent native Manager controls, Chromium and Windows review | Shared dimensioned fields now cover CAD expressions and scientific assignments. Deletion, transfer, close and force-termination dialogs share the same labeled review surface and fixed action area. Finish migration and visual audit of all editor instances, docking, reports and advanced modes. Compare real before/after captures and obtain owner acceptance. |
+| High | Physics, lifecycle, defaults and Multiphysics (A06, A07, A09) | Native routes, model scope and inheritance, reversible edits and consistent SI units | Foundation RANS inlet overrides and resolved hydraulic lengths are implemented. Explicit stationary couplings and their interfaces support disable, enable, removal with dependent settings and Undo. Finish implicit coupling mappings, interface/default coverage and applicable axisymmetric turbulence. |
+| High | Mesh quality (A08, DS06) | Native mesh, geometry and entity identity | minSICN filtering, sections and corner edge ratios on Gmsh meshes. OpenFOAM reports the native cell measure and edge ratio distribution with the worst cell’s identity and location. Finish OpenFOAM native non-orthogonality and skewness, spatial isolation, comparisons and sizing/rebuild transitions. |
+| High | Results, visualization and engineering analysis (A10–A17, DS08) | Sealed data, unit-safe analysis, study output settings and VTK.wasm | Results opens a saved solution with dataset and frame controls, searchable field selection, probes, calculated quantities and exports. Finish study output plans, catalogue associations, scientific plot types, comparisons, persisted report definitions and additional exports. |
 | High | Remaining scientific parity and owner acceptance | Outstanding capability ledger entries and physical Windows → SSH/Linux and GPU equipment | Implement the outstanding native paths. Verify new numerical routes against analytical or established benchmarks. Review T01–T52/A01–A17, DS01–DS12 and paired packages. Keep PR #23 open and draft for the owner. |
 
 Later evidence in the same archive covers power and species coupling,
@@ -66,6 +66,19 @@ electrodes, planar electrical fields and Joule heating.
   clamp after an unrelated parameter edit and restored the exact IDs with
   Undo after reopening. Redo preserved the independent stationary step.
   Chromium used Delete and confirmed the listed effects. [Physics removal](completion-review/lifecycle.png)
+- A07/DS03. Removing Electric Currents from the saved Joule Heating pair
+  removes its settings and the dependent coupling. The stationary step and
+  Heat Transfer remain available. Undo restores the original IDs and revision
+  hash. Disabling the interface or coupling blocks solve until it is enabled
+  or the model is changed. [Coupled physics removal](design-review/multiphysics-removal.png)
+- A08. The sealed 4,000-cell OpenFOAM SST mesh has an in-plane edge ratio of
+  7.3153–8.7784 and a median of 8.0140. The cell area range is
+  1.82265–2.18719 × 10⁻⁶ m². Browser inspection located cell 3809 from the
+  original archive. [OpenFOAM mesh quality](design-review/openfoam-mesh-quality.png)
+- A10/DS08. Results opened the archived bar when entering the Results tree,
+  searched for displacement, plotted the X component and navigated to the
+  coordinate probe and archive export. No solver request was made.
+  [Results before](design-review/results-before.png) · [Results after](design-review/results-after.png)
 - A12/A13. Grouped scalar expressions use the final archived OpenFOAM cell
   arrays and original geometry. The 4,000-cell SST result gave a
   measure-weighted mean speed of 4.015215 m/s and mean static plus dynamic
