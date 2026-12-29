@@ -59,6 +59,69 @@ TUTORIALS = {
         "Solve and probe Concentration. Keep concentrations on separate end faces.",
         "diffusion",
     ),
+    "current": Tutorial(
+        "Conduction in a bar", "Electric Currents", "Stationary", 8,
+        "Drive a 1 V difference across a 40 mm bar with 1000 S/m conductivity.",
+        "Potential is linear. The current density is 25,000 A/m² and the end current is 2.5 A.",
+        "Inspect Electric Potential and Ground. Build mesh, Solve and open Electric Potential in Results.",
+        "current",
+    ),
+    "column": Tutorial(
+        "Hydrostatic column", "Single-Phase Flow", "Stationary", 8,
+        "Balance gravity against pressure in a stationary 40 mm column.",
+        "Pressure rises by 392.4 Pa from the outlet towards the closed end.",
+        "Inspect Gravity and the outlet pressure reference. Build mesh, Solve and compare Pressure extrema.",
+        "column",
+    ),
+    "duct": Tutorial(
+        "Acoustic duct", "Pressure Acoustics", "Frequency domain", 10,
+        "Drive a rigid-walled 1 m duct at 100 Hz with a 1 Pa inlet and a pressure-release outlet.",
+        "Pressure magnitude reaches 1 Pa at the driven edge and falls to 0 Pa at the open end.",
+        "Inspect Pressure and Sound Soft Boundary. Build mesh, Solve and open Acoustic Pressure.",
+        "duct",
+    ),
+    "plate": Tutorial(
+        "Clamped plate", "Plate Mechanics", "Stationary", 10,
+        "Load a 1 m square aluminum plate with 1 kPa across its 10 mm thickness.",
+        "Peak displacement is approximately 0.197 mm, with zero displacement at the clamped edges.",
+        "Inspect Plate Thickness and Distributed Load. Build mesh, Solve and open Deflection.",
+        "plate",
+    ),
+    "scalar": Tutorial(
+        "Scalar diffusion", "Coefficient Form PDE", "Stationary", 8,
+        "Combine diffusion with a zero value at one end and a Robin flux at the other.",
+        "The dimensionless field increases from zero to one along the 40 mm slab.",
+        "Check the diffusion coefficient and both boundary conditions. Build mesh, Solve and open the scalar field.",
+        "scalar",
+    ),
+    "electrolyte": Tutorial(
+        "Electrolyte conduction", "Current Distribution", "Stationary", 8,
+        "Apply 50 mV across a 1 mm electrolyte with 1 S/m conductivity.",
+        "The electrolyte potential is linear and the current density magnitude is 50 A/m².",
+        "Inspect the two electrolyte potentials and material conductivity. Build mesh, Solve and compare potential extrema.",
+        "electrolyte",
+    ),
+    "coil": Tutorial(
+        "Stranded coil", "Magnetic Fields", "Stationary", 10,
+        "Excite a 100-turn winding with 5 A through a 1 cm² effective cross-section.",
+        "The winding current density is 5 MA/m² and the stored magnetic energy is positive.",
+        "Inspect the Coil assignment. Build mesh, Solve and open Magnetic Flux Density in Results.",
+        "coil",
+    ),
+    "circuit": Tutorial(
+        "Voltage-driven winding", "Electrical Circuit and Magnetic Fields", "Stationary", 12,
+        "Drive a magnetic winding with a 1 V source and a 10 Ω series resistor.",
+        "The loop current is approximately 96 mA. The winding and resistor drops sum to 1 V.",
+        "Inspect the source, winding and resistor. Build mesh, Solve and review the circuit branch values.",
+        "circuit",
+    ),
+    "spectrum": Tutorial(
+        "Absorbing optical slab", "Ray Optics", "Ray tracing", 10,
+        "Trace 450 and 650 nm light through a 100 mm slab with absorption at 450 nm.",
+        "The detector collects approximately 0.621 W and the slab absorbs approximately 0.379 W.",
+        "Inspect the light source, detector and spectral weights. Solve and compare the detector spectrum and energy balance.",
+        "spectrum",
+    ),
 }
 
 
@@ -75,15 +138,40 @@ def author(service, key):
         preview = call("model-preview", **request)
         return call("model-commit", key=uid(), plan=preview["plan"], **request)["focus"]
 
-    length = {"wall": .1, "capacitor": .04, "axial": .03, "diffusion": .04}[key]
-    geom = edit("component", dimension="3D")
-    edit("insert", parent=geom, kind="geom.block",
-         fields={"w": f"{length}[m]", "d": "10[mm]", "h": "10[mm]"})
+    recipes = {
+        "wall": ("ht", .1, .01, .01),
+        "capacitor": ("es", .04, .01, .01),
+        "axial": ("solid", .03, .01, .01),
+        "diffusion": ("tds", .04, .01, .01),
+        "current": ("ec", .04, .01, .01),
+        "column": ("spf", .04, .01, .01),
+        "duct": ("acpr", 1., .05, None),
+        "plate": ("plate", 1., 1., None),
+        "scalar": ("pde", .04, .01, .01),
+        "electrolyte": ("cd", .001, .00004, .00004),
+        "coil": ("mf", .1, .05, None),
+        "circuit": ("mf", .2, .2, None),
+        "spectrum": ("optics", .1, .02, .02),
+    }
+    interface, length, width, depth = recipes[key]
+    geom = edit("component", dimension="3D" if depth else "2D")
+    if depth:
+        edit("insert", parent=geom, kind="geom.block",
+             fields={"w": f"{length}[m]", "d": f"{width}[m]", "h": f"{depth}[m]"})
+    else:
+        rectangle = edit("insert", parent=geom, kind="geom.rectangle",
+                         fields={"w": f"{length}[m]", "h": f"{width}[m]"})
+        if key == "circuit":
+            conductor = edit("insert", parent=geom, kind="geom.rectangle",
+                             fields={"x": "90[mm]", "y": "90[mm]", "w": "20[mm]", "h": "20[mm]"})
+            edit("insert", parent=geom, kind="geom.union", fields={"input": [rectangle, conductor]})
     build = call("construct", target=geom, base=call("snapshot")["revision"], attempt=uid())
     edit("prepare", build=build["build"])
-    interface = {"wall": "ht", "capacitor": "es", "axial": "solid", "diffusion": "tds"}[key]
     edit("interface", kind=interface)
-    edit("interface", kind="stationary")
+    if key == "circuit":
+        edit("interface", kind="cir")
+    edit("interface", kind={"spectrum": "raytrace", "duct": "freq"}.get(key, "stationary"))
+    study = call("science", base=call("snapshot")["revision"])["study"]
 
     def ends(x):
         return [item["number"] for item in build["entities"]["boundary"]
@@ -92,8 +180,9 @@ def author(service, key):
     left, right = ends(0), ends(length)
     require(len(left) == len(right) == 1, "tutorial-topology")
 
-    def assign(kind, numbers, variant=None, **fields):
-        return edit("assign", kind=kind, build=build["build"], numbers=numbers, fields=fields, variant=variant)
+    def assign(kind, numbers, variant=None, library=None, **fields):
+        return edit("assign", kind=kind, build=build["build"], numbers=numbers,
+                    fields=fields, variant=variant, library=library)
 
     if key == "wall":
         assign("material", [1], k="10", rho="1000", Cp="800")
@@ -107,10 +196,59 @@ def author(service, key):
         assign("material", [1], E="100[GPa]", nu="0", rho="7800")
         assign("solid.fixed", left)
         assign("solid.bload", right, "force", Fx="1[MPa]", Fy="0", Fz="0")
-    else:
+    elif key == "diffusion":
         assign("tds.tp", [], D="1e-9[m^2/s]", ux="0", uy="0", uz="0")
         assign("tds.conc", left, c0="100[mol/m^3]")
         assign("tds.conc", right, c0="200[mol/m^3]")
-    assign("mesh.size", [], hmax="4[mm]", hmin="2[mm]", hcurve="0.2")
+    elif key == "current":
+        assign("material", [1], sigma="1000[S/m]")
+        assign("ec.pot", left, V0="1[V]")
+        assign("ec.ground", right)
+    elif key == "column":
+        edit("configure-flow", formulation="stokes")
+        assign("material", [1], rho="1000", mu="0.01")
+        assign("spf.outlet", right, p0="1[Pa]")
+        assign("spf.gravity", [1], gx="-9.81[m/s^2]", gy="0", gz="0")
+    elif key == "duct":
+        assign("material", [1], library="Air")
+        assign("acpr.pressure", left, p0="1[Pa]")
+        assign("acpr.soft", right)
+        edit("configure-frequency", study=study, frequencies=["100[Hz]"])
+    elif key == "plate":
+        assign("material", [1], E="70[GPa]", nu="0.3", rho="2700")
+        assign("plate.lemm", [], h="10[mm]")
+        assign("plate.clamped", [edge["number"] for edge in build["entities"]["boundary"]])
+        assign("plate.load", [1], q="1[kPa]")
+    elif key == "scalar":
+        assign("pde.cfeq", [], c="1e-3[m^2/s]", a="0", f="0", da="1", bx="0", by="0", bz="0")
+        assign("pde.dir", left, r="0")
+        assign("pde.flux", right, g="0.035[m/s]", q="0.01[m/s]")
+    elif key == "electrolyte":
+        assign("material", [1], sigma="1[S/m]")
+        assign("cd.pot", left, phil0="0")
+        assign("cd.pot", right, phil0="0.05[V]")
+    elif key == "coil":
+        assign("material", [1], library="Copper")
+        assign("mf.coil", [1], N="100", I="5[A]", cross_section="1[cm^2]")
+    elif key == "circuit":
+        inner, outer = sorted(build["entities"]["domain"], key=lambda domain: domain["measure"])
+        target = [inner["number"]]
+        assign("material", target, library="Copper")
+        assign("material", [outer["number"]], library="Air")
+        assign("mf.coil", target, N="100", cross_section="4[cm^2]")
+        assign("cir.resistor", [], R="10[ohm]")
+        assign("cir.vsource", target, V0="1[V]")
+    elif key == "spectrum":
+        assign("optics.medium", [], n="1", scattering="0[1/m]", g="0")
+        assign("optics.surfsrc", left, power="1[W]")
+        assign("optics.detector", right)
+        edit("configure-optics", study=study, packets=8000, batches=8, seed=1, threads=2,
+             mesh_size=5, grid=[10, 1, 1], lines=[
+                 dict(wavelength_nm=450, weight=.6, absorption_per_m=10),
+                 dict(wavelength_nm=650, weight=.4, absorption_per_m=0),
+             ])
+    if key != "spectrum":
+        mesh = {"duct": .03, "plate": .025, "electrolyte": 16e-6, "coil": .005, "circuit": .005}.get(key, .004)
+        assign("mesh.size", [], hmax=f"{mesh}[m]", hmin=f"{mesh/2}[m]", hcurve="0.2")
     info = call("science", base=call("snapshot")["revision"])
     require(not info["diagnostics"], "tutorial-preflight", diagnostics=info["diagnostics"])
