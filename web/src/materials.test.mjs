@@ -4,6 +4,8 @@ import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import {
   asChoice,
+  cryogenicCards,
+  opticalCard,
   customCard,
   engineeringCards,
   importDrafts,
@@ -30,8 +32,6 @@ test('pinned engineering sources, distinct IDs, bounded finite data and referenc
   for (const c of cards) {
     assert.ok(c.citation && c.grade && c.conditions)
     for (const x of Object.values(c.properties)) assert.ok(Number.isFinite(+x) && +x > 0)
-    if (c.kind === 'reference') assert.throws(() => asChoice(c, inputs))
-    else assert.equal(asChoice(c, inputs).custom.acknowledged, false)
   }
   const limestone = cards.find((c) => c.grade === '18_11')
   assert.deepEqual(missing(limestone, ['rho', 'k', 'Cp', 'sigma']), ['sigma'])
@@ -45,6 +45,45 @@ test('pinned engineering sources, distinct IDs, bounded finite data and referenc
     1087,
   )
 })
+test('reference assignment admits only applicable physical properties and retains provenance', () => {
+  const water = cards.find((c) => c.id === 'fluid:7732-18-5')
+  const choice = asChoice(water, inputs.filter((p) => p.key === 'rho'))
+  assert.deepEqual(choice.properties, { rho: water.properties.rho })
+  assert.equal(choice.library, '')
+  assert.equal(choice.custom.acknowledged, false)
+  assert.match(choice.custom.conditions, /293.15 K.*101325 Pa.*liquid/)
+  assert.throws(() => asChoice(water, inputs.filter((p) => p.key === 'epsr')), /no properties supported/)
+
+  const optical = opticalCard({ name: 'Optical extinction', properties: { k: '0.04' } })
+  assert.throws(() => asChoice(optical, inputs), /no properties supported/)
+})
+
+test('NIST 316 allows drafts and explicitly evaluated constants within each fit range', () => {
+  const stainless = cryogenicCards(JSON.parse(read('./nist-cryogenic.json'))).find(
+    (c) => c.id === 'nist:ss-316',
+  )
+  const draft = asChoice(stainless, inputs)
+  assert.deepEqual(draft.properties, {})
+  assert.match(draft.custom.citation, /trc.nist.gov/)
+  assert.deepEqual(missing({ ...stainless, properties: draft.properties }, ['rho', 'k']), ['rho', 'k'])
+
+  const choice = asChoice(stainless, inputs, 293.15, ['k', 'Cp', 'E'])
+  assert.match(choice.custom.conditions, /293.15 K/)
+  assert.ok(Number(choice.properties.k) > 14 && Number(choice.properties.k) < 17)
+  assert.ok(Number(choice.properties.Cp) > 450 && Number(choice.properties.Cp) < 520)
+  assert.ok(Number(choice.properties.E) > 180e9 && Number(choice.properties.E) < 220e9)
+  assert.equal(choice.properties.rho, undefined)
+
+  assert.doesNotThrow(() => asChoice(stainless, inputs, 300, ['k']))
+  assert.throws(() => asChoice(stainless, inputs, 300, ['E']), /294 K/)
+  assert.throws(() => asChoice(stainless, inputs, 301, ['k']), /300 K/)
+  assert.throws(() => asChoice(stainless, inputs, NaN, ['k']), /Choose a temperature/)
+  assert.throws(
+    () => asChoice(stainless, [{ key: 'k', label: 'Conductivity', unit: 'S/m' }], 293),
+    /no properties supported/,
+  )
+})
+
 test('resolved preset fields produce only edited overrides', () => {
   const base = { k: '238', rho: '2700', E: '70e9', nu: '0.33', alpha: '23e-6' }
   const properties = Object.fromEntries(

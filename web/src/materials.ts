@@ -132,7 +132,7 @@ export function engineeringCards(data: typeof import('./engineering.json')): Car
       conditions: '293.15 K · 101325 Pa · ' + r.phase.replace('_', ' '),
       kind: 'reference',
       status: 'Reference',
-      note: 'Calculated fluid properties. Outside the stationary solid model.',
+      note: 'Calculated fluid properties at the stated temperature, pressure and phase.',
     })
   for (const r of data.crystals)
     cards.push({
@@ -233,8 +233,16 @@ export function missing(card: Card, required: string[]) {
   return required.filter((k) => !card.properties[k] || (k !== 'nu' && Number(card.properties[k]) <= 0))
 }
 
+function fitScale(fit: TemperatureFit, field: Property) {
+  const unit = fit.unit.replaceAll('·', '*')
+  if (unit === field.unit) return 1
+  if (unit === 'GPa' && field.unit === 'Pa') return 1e9
+}
+
 export function applicableFits(card: Card, fields: Property[]) {
-  return (card.temperatureFits || []).filter((fit) => fields.some((field) => field.key === fit.key))
+  return (card.temperatureFits || []).filter((fit) =>
+    fields.some((field) => field.key === fit.key && fitScale(fit, field) !== undefined),
+  )
 }
 
 export function asChoice(
@@ -251,7 +259,7 @@ export function asChoice(
     throw Error('This dataset has no properties supported by this material editor.')
   if (temperature !== undefined) {
     for (const field of fields) {
-      const candidates = fits.filter((fit) => fit.key === field.key)
+      const candidates = fits.filter((fit) => fit.key === field.key && fitScale(fit, field) !== undefined)
       if (!candidates.length) continue
       // At a shared endpoint use the fit for the interval beginning there.
       const fit = candidates.findLast((entry) => {
@@ -264,8 +272,9 @@ export function asChoice(
           field.label + ' is available from ' + ranges + ' K. Choose a temperature in that range.',
         )
       }
-      const raw = evaluateFit(fit, temperature)
-      const value = fit.unit === 'GPa' && field.unit === 'Pa' ? raw * 1e9 : raw
+      const value = evaluateFit(fit, temperature) * fitScale(fit, field)!
+      if (!Number.isFinite(value) || value <= 0)
+        throw Error(field.label + ' has no valid constant at this temperature.')
       properties[field.key] = String(value)
     }
   }
