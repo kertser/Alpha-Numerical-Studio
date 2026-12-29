@@ -1891,6 +1891,7 @@
           "evaluate": "#/$defs/Evaluate",
           "events": "#/$defs/Events",
           "evidence": "#/$defs/Query",
+          "exposure-history": "#/$defs/ExposureHistory",
           "generate-mesh": "#/$defs/MeshAsset",
           "geometry": "#/$defs/Read",
           "library": "#/$defs/Library",
@@ -2013,6 +2014,9 @@
         },
         {
           "$ref": "#/$defs/ParticleDose"
+        },
+        {
+          "$ref": "#/$defs/ExposureHistory"
         },
         {
           "$ref": "#/$defs/SolveFoam"
@@ -3375,6 +3379,66 @@
         "block"
       ],
       "title": "Evidence",
+      "type": "object"
+    },
+    "ExposureHistory": {
+      "additionalProperties": false,
+      "properties": {
+        "artifact": {
+          "pattern": "^[a-f0-9]{64}$",
+          "title": "Artifact",
+          "type": "string"
+        },
+        "band": {
+          "anyOf": [
+            {
+              "exclusiveMaximum": 16,
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Band"
+        },
+        "op": {
+          "const": "exposure-history",
+          "title": "Op",
+          "type": "string"
+        },
+        "particle": {
+          "exclusiveMaximum": 64,
+          "minimum": 0,
+          "title": "Particle",
+          "type": "integer"
+        },
+        "project": {
+          "pattern": "^[a-f0-9]{32}$",
+          "title": "Project",
+          "type": "string"
+        },
+        "run": {
+          "pattern": "^[a-f0-9]{32}$",
+          "title": "Run",
+          "type": "string"
+        },
+        "version": {
+          "const": 1,
+          "title": "Version",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "version",
+        "project",
+        "op",
+        "run",
+        "artifact",
+        "particle"
+      ],
+      "title": "ExposureHistory",
       "type": "object"
     },
     "FlowBackend": {

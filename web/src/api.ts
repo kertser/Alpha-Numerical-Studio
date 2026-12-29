@@ -139,6 +139,8 @@ export function explain(e: unknown) {
     return 'Choose completed particle trajectories and a completed ray trace from this project.'
   if (p?.error === 'particle-exposure-failed')
     return 'Exposure could not be integrated. Check that the recorded paths overlap the optical domain.'
+  if (p?.error === 'exposure-history-unavailable')
+    return 'The selected analysis does not contain a stored exposure history.'
   if (p?.error === 'internal-boundary-required')
     return 'Select the shared edge between electrode and electrolyte.'
   if (p?.error === 'outside-field-domain')

@@ -194,6 +194,10 @@ class Service(Workspace):
             require(principal == "owner" and cmd.project == self.project, "forbidden")
             with self.tx(False) as db:
                 return candidates(db)
+        if isinstance(cmd, contracts.ExposureHistory):
+            from .dose import history
+            require(principal == "owner" and cmd.project == self.project, "forbidden")
+            return history(cmd, self.artifact(dict(version=1, project=self.project, run=cmd.run, artifact=cmd.artifact)))
         if isinstance(cmd, contracts.SweepReview):
             require(principal == "owner" and cmd.project == self.project, "forbidden")
             with self.tx(False) as db:

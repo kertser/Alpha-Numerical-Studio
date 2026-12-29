@@ -78,3 +78,9 @@ def test_foundation_14_particles_to_spectral_dose(tmp_path):
         blob = service.artifact(dict(version=1, project=service.project, run=job["run"], artifact=result["artifact"]))
         archive = DoseResult.load(io.BytesIO(blob))
         np.testing.assert_allclose(archive.values()[0], report["all_bands"]["exposure_J_m2"])
+        history = a.call("exposure-history", run=job["run"], artifact=result["artifact"], particle=2, band=0)
+        assert history["coverage"] == "complete"
+        assert history["samples_J_m2"][0] == 0
+        assert history["samples_J_m2"][-1] == pytest.approx(report["spectrum"][0]["exposure_J_m2"][2])
+        assert history["covered_s"] == pytest.approx(history["elapsed_s"])
+        assert np.all(np.diff(history["samples_J_m2"]) >= 0)

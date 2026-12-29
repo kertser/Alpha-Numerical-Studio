@@ -303,6 +303,9 @@ times the measured residence time within the benchmark tolerance. Results stores
 both input run identities, optical coverage, band-resolved exposure and optical
 batch uncertainty. The imported STEP duct was evaluated on independently
 prepared flow and optical tetrahedra in two project revisions.
+The sealed dose result also stores cumulative per-band histories at the
+original tracking times. Chromium opened the archived 254 nm trace for an
+individual particle and displayed its 83 samples in the chart and table.
 These checks ran on Linux. [Workbench pressure field](foundation14.png).
 The [guided electrostatics setup](guided-capacitor.png) was exercised in
 Chromium at 1366×768. The split-beam replay followed the Study preflight

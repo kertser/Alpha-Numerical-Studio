@@ -2705,7 +2705,7 @@ export function Science({
                       </section>
                     )}
                     {result.optical && <OpticalReport report={result.optical} />}
-                    {result.dose && <ParticleDoseReport key={run} report={result.dose} run={run} open={select} />}
+                    {result.dose && <ParticleDoseReport key={run} client={client} artifact={result.artifact!} report={result.dose} run={run} open={select} />}
                     {result.conductivity?.map((law) => (
                       <p key={law.material}>
                         {law.material} · conductivity evaluated over {law.interval_K.map(format).join('–')} K.

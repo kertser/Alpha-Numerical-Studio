@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { download, explain, type Client } from './api'
+import { SpectrumChart } from './OpticalSamples'
 
 type Source = { run: string; rev: number; kind: 'flow' | 'optical'; topology: string }
 export type DoseSelection = { flow: string; optical: string }
@@ -18,6 +19,7 @@ type Band = {
 export type DoseReport = {
   inputs: Record<'flow' | 'optical', { run: string; revision: number }>
   all_bands: Band
+  history?: boolean
   spectrum: (Band & { wavelength_nm: number })[]
   band_edges_nm: number[] | null
   observations: {
@@ -97,7 +99,54 @@ export function DoseSetup({ client, refresh, selection, choose, locked, submit, 
 const value = (n: number | null) => n === null ? '—' : Number(n.toPrecision(6)).toString()
 const coverageLabels = { complete: 'Complete', lower_bound: 'Partial · lower bound', undefined: 'Outside optical field' }
 
-export function ParticleDoseReport({ report, run, open }: { report: DoseReport; run: string; open: (run: string) => void }) {
+type ExposureTrack = { elapsed_s: number[]; covered_s: number[]; samples_J_m2: number[]; coverage: keyof typeof coverageLabels }
+
+function ExposureHistory({ client, run, artifact, particles, band }: {
+  client: Client; run: string; artifact: string; particles: number[]; band: number | null
+}) {
+  const [open, setOpen] = useState(false)
+  const [particle, select] = useState(particles[0])
+  const [data, show] = useState<ExposureTrack>()
+  const [issue, setIssue] = useState('')
+  useEffect(() => {
+    if (!open) return
+    let live = true
+    show(undefined)
+    setIssue('')
+    void client.query<ExposureTrack>({ op: 'exposure-history', run, artifact, particle, band }).then(
+      (track) => { if (live) show(track) },
+      (error) => { if (live) setIssue(explain(error)) },
+    )
+    return () => { live = false }
+  }, [client, open, run, artifact, particle, band])
+  return (
+    <details open={open} onToggle={(e) => setOpen(e.currentTarget.open)}>
+      <summary>Exposure history</summary>
+      <label>
+        Particle history
+        <select value={particle} onChange={(e) => select(Number(e.target.value))}>
+          {particles.map((id) => <option key={id} value={id}>Particle {id + 1}</option>)}
+        </select>
+      </label>
+      {issue && <p role="alert">{issue}</p>}
+      {open && !issue && !data && <p role="status">Loading history…</p>}
+      {data && (
+        <>
+          <p>{coverageLabels[data.coverage]} · {value(data.covered_s.at(-1) ?? 0)} s inside the optical field.</p>
+          {data.coverage !== 'undefined' && data.elapsed_s.length > 1 && (
+            <SpectrumChart key={`${particle}/${band}`} samples={{ columns: ['Radiant exposure'], rows: data.elapsed_s.map((elapsed, i) => [elapsed, data.samples_J_m2[i]]) }}
+              unit="s" property={{ label: 'Accumulated radiant exposure', unit: 'J/m²' }} ariaLabel="Accumulated radiant exposure over time"
+              fileName={`${run}-particle-${particle + 1}-exposure-history.csv`} sampleLabel="Saved trajectory samples" />
+          )}
+        </>
+      )}
+    </details>
+  )
+}
+
+export function ParticleDoseReport({ client, artifact, report, run, open }: {
+  client: Client; artifact: string; report: DoseReport; run: string; open: (run: string) => void
+}) {
   const [selected, select] = useState('all')
   const band = selected === 'all' ? report.all_bands : report.spectrum[Number(selected)]
   const obs = report.observations
@@ -154,6 +203,10 @@ export function ParticleDoseReport({ report, run, open }: { report: DoseReport; 
           ))}</tbody>
         </table>
       </details>
+      {report.history && (
+        <ExposureHistory client={client} run={run} artifact={artifact} particles={obs.particle_id}
+          band={selected === 'all' ? null : Number(selected)} />
+      )}
       <button onClick={() => download(new Blob([
         'particle,termination,coverage,residence_s,covered_s,weight,exposure_J_m2,optical_se_J_m2\n',
         rows.map((row) => row.join(',')).join('\n'),

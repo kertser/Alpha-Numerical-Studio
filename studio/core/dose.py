@@ -179,6 +179,7 @@ class DoseResult:
     metadata: dict
     batches: np.ndarray  # [independent optical batch, spectral band, observation]
     observations: dict[str, np.ndarray]
+    history: dict[str, np.ndarray] | None = None
 
     @property
     def wavelengths_nm(self):
@@ -265,7 +266,8 @@ class DoseResult:
         try:
             with temporary.open("wb") as output:
                 np.savez_compressed(output, metadata=np.array(json.dumps(self.metadata, allow_nan=False)),
-                                    batches=self.batches, **self.observations)
+                                    batches=self.batches, **self.observations,
+                                    **{f"history_{key}": value for key, value in (self.history or {}).items()})
             os.replace(temporary, path)
         finally:
             temporary.unlink(missing_ok=True)
@@ -277,12 +279,21 @@ class DoseResult:
             if metadata.get("schema") != 1 or metadata.get("algorithm") != algorithm:
                 raise ValueError("Unsupported dose or response data format.")
             batches = archive["batches"]
-            observations = {key: archive[key] for key in archive.files if key not in ("batches", "metadata")}
+            observations = {key: archive[key] for key in archive.files
+                            if key not in ("batches", "metadata") and not key.startswith("history_")}
+            history = {key.removeprefix("history_"): archive[key] for key in archive.files
+                       if key.startswith("history_")}
         if (batches.ndim != 3 or not all(batches.shape)
                 or batches.shape[1] != len(metadata["wavelengths_nm"]) or "weight" not in observations
                 or any(a.shape != (batches.shape[2],) for a in observations.values())):
             raise ValueError("Stored dose batches and observation metadata are inconsistent.")
-        return cls(metadata, batches, observations)
+        if history:
+            offsets, elapsed, covered, exposure = (history[key] for key in ("offsets", "elapsed_s", "covered_s", "exposure_J_m2"))
+            if (offsets.dtype.kind not in "iu" or offsets.shape != (batches.shape[2]+1,) or offsets[0] != 0
+                    or not np.all(np.diff(offsets) > 0) or elapsed.shape != (offsets[-1],)
+                    or covered.shape != elapsed.shape or exposure.shape != (len(elapsed), batches.shape[1])):
+                raise ValueError("Saved exposure histories have inconsistent axes.")
+        return cls(metadata, batches, observations, history or None)
 
     def export(self, filename, **statistics):
         """NPZ keeps all batches/bands in SI. JSON and CSV use the selected display unit."""
@@ -313,7 +324,7 @@ class DoseResult:
 
 
 def analyse(optical, request: DoseRequest, *, trajectories=None, sources=None, cancel=None, progress=None,
-            memory_limit_mib=None):
+            memory_limit_mib=None, record_history=False):
     """Derive direct SI optical dose; an Event can cancel without publishing a result."""
     from dataclasses import asdict
     from .resources import memory_budget
@@ -371,10 +382,14 @@ def analyse(optical, request: DoseRequest, *, trajectories=None, sources=None, c
     budget = memory_budget(manual_mib=memory_limit_mib)
     # Include one working copy for the integrated report or archive operation.
     size = 2 * math.prod(raw.shape[:2]) * count * 8
+    history = None
+    if record_history and request.mode == "lagrangian":
+        samples = sum(len(p.time) for p in particles)
+        size += 8 * (raw.shape[1] * raw.shape[2] + 2 * samples * (raw.shape[1] + 2))
     if size > budget.limit_mib * 2**20:
         raise ValueError(f"Dose batches require about {size/2**20:.1f} MiB with {budget.limit_mib} MiB available.")
     if request.mode == "lagrangian":
-        batches, observations = _particle_dose(mesh, raw, particles, cancel, progress)
+        batches, observations, history = _particle_dose(mesh, raw, particles, cancel, progress, record_history)
     else:
         batches = raw[..., ids] * (request.duration_s / measure[ids])
         observations = dict(index=ids, entity=labels[ids], weight=measure[ids])
@@ -403,16 +418,18 @@ def analyse(optical, request: DoseRequest, *, trajectories=None, sources=None, c
                     evaluation_grid=case.get("evaluation_grid") if request.representation == "voxels" else None,
                     uncertainty="Optical batch standard error with joint spatial and spectral contributions. "
                                 "Excludes particle sampling, trajectory, CFD, and optical discretization errors.")
-    return DoseResult(metadata, batches, observations)
+    return DoseResult(metadata, batches, observations, history)
 
 
-def _particle_dose(mesh, raw, particles, cancel, progress):
+def _particle_dose(mesh, raw, particles, cancel, progress, record_history):
     weights = np.array([p.statistical_weight for p in particles], dtype=float)
     if not np.isfinite(weights).all() or np.any(weights < 0) or not 0 < weights.sum() < np.inf:
         raise ValueError("Saved particle weights must be finite, nonnegative and have a positive total.")
     if len({p.particle_id for p in particles}) != len(particles):
         raise ValueError("Saved trajectories must have unique particle identifiers.")
     batches = np.full((*raw.shape[:2], len(particles)), np.nan)
+    mean_fluence = raw.mean(axis=0) / mesh.volumes if record_history else None
+    offsets, elapsed_history, coverage_history, exposure_history = [0], [], [], []
     coverage, seconds = [], []
     for i, p in enumerate(particles):
         if cancel.is_set():
@@ -425,18 +442,24 @@ def _particle_dose(mesh, raw, particles, cancel, progress):
             raise ValueError(f"Particle {p.particle_id} has an invalid trajectory.")
         cell_seconds = {}
         complete = True
+        if record_history:
+            exposure = np.zeros((len(times), raw.shape[1]))
+            covered = np.zeros(len(times))
         for j, duration in enumerate(dt):
             if j % 256 == 0 and cancel.is_set():
                 raise InterruptedError("Dose analysis cancelled.")
-            if not duration:
-                continue
             try:
-                cells = chord_weights(mesh, points[j], points[j+1], duration, partial=True)
+                cells = chord_weights(mesh, points[j], points[j+1], duration, partial=True) if duration else {}
             except ValueError as exc:
                 raise ValueError(f"Particle {p.particle_id}, segment {j+1}: {exc}") from exc
             complete &= math.isclose(sum(cells.values()), duration, rel_tol=1e-12)
             for cell, value in cells.items():
                 cell_seconds[cell] = cell_seconds.get(cell, 0.) + value
+            if record_history:
+                covered[j+1] = covered[j] + sum(cells.values())
+                exposure[j+1] = exposure[j]
+                for cell, value in cells.items():
+                    exposure[j+1] += mean_fluence[:, cell] * value
         known = sum(cell_seconds.values())
         seconds.append(known)
         if complete or known > 0:
@@ -445,6 +468,12 @@ def _particle_dose(mesh, raw, particles, cancel, progress):
             for cell, time in cell_seconds.items():
                 batches[..., i] += raw[..., cell] * (time / mesh.volumes[cell])
         coverage.append("complete" if complete else "lower_bound" if known > 0 else "undefined")
+        if record_history:
+            elapsed = times-times[0]
+            offsets.append(offsets[-1] + len(times))
+            elapsed_history.append(elapsed)
+            coverage_history.append(np.minimum(covered, elapsed))
+            exposure_history.append(exposure)
         if progress is not None:
             progress(i+1, len(particles))
     observations = dict(particle_id=[p.particle_id for p in particles], weight=weights,
@@ -452,7 +481,13 @@ def _particle_dose(mesh, raw, particles, cancel, progress):
                                                                           for p in particles],
                         residence_s=[p.residence_time for p in particles], path_length_m=[p.path_length[-1] for p in particles],
                         coverage=coverage, covered_s=seconds)
-    return batches, {k: np.asarray(v) for k, v in observations.items()}
+    history = None
+    if record_history:
+        history = dict(offsets=np.asarray(offsets), elapsed_s=np.concatenate(elapsed_history),
+                       covered_s=np.concatenate(coverage_history), exposure_J_m2=np.concatenate(exposure_history))
+        if not np.isfinite(history["exposure_J_m2"]).all():
+            raise ValueError("Exposure histories exceeded their numerical range.")
+    return batches, {k: np.asarray(v) for k, v in observations.items()}, history
 
 
 def load_saved_trajectories(filename):

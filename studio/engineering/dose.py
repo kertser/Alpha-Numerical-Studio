@@ -5,7 +5,7 @@ import zipfile
 import numpy as np
 
 from studio.core.optics import OpticalResult
-from studio.core.dose import DoseRequest, analyse
+from studio.core.dose import DoseRequest, DoseResult, analyse
 from studio.core.particles import TraceResult, Trajectory
 from studio.core.study_runner import StudyCancelled
 from . import jobs
@@ -89,7 +89,7 @@ def run(root, intent, folder, cancel, progress):
     optical.validate_physical()
     try:
         dose = analyse(optical, DoseRequest(), trajectories=trajectories(flow_data), sources=identities,
-                       cancel=cancel, progress=progress, memory_limit_mib=128)
+                       cancel=cancel, progress=progress, memory_limit_mib=128, record_history=True)
     except InterruptedError as exc:
         raise StudyCancelled() from exc
     except ValueError as exc:
@@ -101,8 +101,29 @@ def run(root, intent, folder, cancel, progress):
     spectrum = [dict(wavelength_nm=float(wavelength), **distribute(dose, i))
                 for i, wavelength in enumerate(dose.wavelengths_nm)]
     observations = {key: values.tolist() for key, values in dose.observations.items()}
-    dose_report = dict(inputs=identities, unit="J/m^2", method=dose.metadata["algorithm"],
+    dose_report = dict(inputs=identities, unit="J/m^2", method=dose.metadata["algorithm"], history=True,
                        spectral_weighting=dose.metadata["spectral_weighting"], band_edges_nm=dose.metadata["band_edges_nm"],
                        all_bands=all_bands, spectrum=spectrum, observations=observations, residence=flow_data["rtd"])
     mesh = dict(nodes=len(optical.mesh.points), elements=len(optical.mesh.tetrahedra))
     return dict(artifact=digest(blob), dose=dose_report, mesh=mesh), blob
+
+
+def history(command, blob):
+    try:
+        result = DoseResult.load(io.BytesIO(blob))
+    except (KeyError, TypeError, ValueError, OSError) as exc:
+        raise Error("exposure-history-unavailable") from exc
+    series = result.history
+    require(series and "particle_id" in result.observations, "exposure-history-unavailable")
+    track = np.flatnonzero(result.observations["particle_id"] == command.particle)
+    require(len(track) == 1, "missing-particle")
+    i = track.item()
+    first, end = series["offsets"][i:i+2]
+    exposure = series["exposure_J_m2"][first:end]
+    band = command.band
+    require(band is None or band < exposure.shape[1], "missing-wavelength-band")
+    exposure = exposure.sum(axis=1) if band is None else exposure[:, band]
+    elapsed = series["elapsed_s"][first:end]
+    covered = series["covered_s"][first:end]
+    return dict(elapsed_s=elapsed.tolist(), covered_s=covered.tolist(), samples_J_m2=exposure.tolist(),
+                coverage=result.observations["coverage"][i], particle=command.particle, band=band)

@@ -40,13 +40,19 @@ export function SpectrumChart({
   property,
   comparison,
   seriesName,
+  ariaLabel,
+  fileName,
+  sampleLabel,
 }: {
   samples: Samples
-  unit: 'nm' | 'µm' | 'K'
+  unit: 'nm' | 'µm' | 'K' | 's'
   modeled?: boolean
   property?: { label: string; unit: string }
   comparison?: { name: string; rows: number[][] }
   seriesName?: string
+  ariaLabel?: string
+  fileName?: string
+  sampleLabel?: string
 }) {
   const [column, choose] = useState(1)
   const [cursor, select] = useState(0)
@@ -94,7 +100,7 @@ export function SpectrumChart({
       points: visible.map((r, i) => px(r[0]).toFixed(3) + ',' + py(y[i]).toFixed(3)).join(' '),
     }
   }, [rows, first, count, column, logAxis, comparison, zoom])
-  const axis = unit === 'K' ? 'Temperature' : 'Wavelength'
+  const axis = unit === 'K' ? 'Temperature' : unit === 's' ? 'Elapsed time' : 'Wavelength'
   const title = property ? property.label + ' (' + property.unit + ')' : label(columns[column - 1])
   const headings = [axis + ' (' + unit + ')', ...(property ? [title] : columns.map(label))]
   const tableRows = compareTable && comparison ? plot.compare : plot.visible
@@ -110,15 +116,15 @@ export function SpectrumChart({
       : [headings.join(','), ...rows.map((r) => r.join(','))]
     download(
       new Blob([data.join('\n')], { type: 'text/csv' }),
-      property
+      fileName || (property
         ? 'temperature-fit-samples.csv'
         : modeled
           ? 'dispersion-fit-samples.csv'
-          : 'spectral-source-data.csv',
+          : 'spectral-source-data.csv'),
     )
   }
   return (
-    <section className="mlSpectrum" aria-label={property ? 'Temperature fit samples' : 'Optical samples'}>
+    <section className="mlSpectrum" aria-label={ariaLabel ?? (property ? 'Temperature fit samples' : 'Optical samples')}>
       <div className="mlSpectrumTools">
         {columns.length > 1 ? (
           <select
@@ -322,11 +328,11 @@ export function SpectrumChart({
         </label>
       )}
       <small>
-        {property
+        {sampleLabel ?? (property
           ? 'Sampled published fit'
           : modeled
             ? 'Sampled dispersion fit'
-            : 'Source samples connected in order'}{' '}
+            : 'Source samples connected in order')}{' '}
         · {rows.length} points
       </small>
     </section>
