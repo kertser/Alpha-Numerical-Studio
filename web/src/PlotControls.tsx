@@ -20,11 +20,15 @@ export function PlotControls({
   manifest,
   style,
   update,
+  highlightQuality,
+  geometry,
 }: {
   client: Client
   layer: Layer
   manifest?: Manifest
   style: Scale
+  highlightQuality: (range?: Layer['qualityBins']) => void
+  geometry: () => void
   update: (options: {
     cut?: Cut
     metric?: Metric
@@ -299,17 +303,20 @@ export function PlotControls({
           <div className="row wrap">
             <ChartColumn size={16} />
             <b>Mesh display</b>
+            <button type="button" onClick={geometry}>
+              Geometry
+            </button>
             <select
               aria-label="Mesh display"
               value={layer.metric || ''}
               onChange={(e) => update({ metric: (e.target.value || undefined) as Metric | undefined })}
             >
-              <option value="">Uniform</option>
+              <option value="">Elements</option>
               {Object.entries(metricNames)
                 .filter(([key]) => !planar || key !== 'boundary')
                 .map(([id, name]) => (
                   <option key={id} value={id}>
-                    {name}
+                    {id === 'quality' ? 'Quality · minSICN' : name}
                   </option>
                 ))}
             </select>
@@ -342,8 +349,8 @@ export function PlotControls({
                 onPointerLeave={() => {
                   anchor.current = null
                   setRange(undefined)
+                  highlightQuality()
                 }}
-
               >
                 {m.histogram.map((count, i) => {
                   const label =
@@ -370,7 +377,14 @@ export function PlotControls({
                       }}
                       onPointerEnter={() => {
                         if (anchor.current !== null) setRange([anchor.current, i])
+                        highlightQuality(
+                          anchor.current === null
+                            ? [i, i]
+                            : [Math.min(anchor.current, i), Math.max(anchor.current, i)],
+                        )
                       }}
+                      onFocus={() => highlightQuality([i, i])}
+                      onBlur={() => highlightQuality()}
                       onPointerUp={() => {
                         const start = anchor.current
                         anchor.current = null

@@ -345,6 +345,7 @@ function display(next: Style, selected: number[]) {
     (style?.mode !== next.mode ||
       style?.palette !== next.palette ||
       style?.centerK !== next.centerK ||
+      String(style?.qualityFocus) !== String(next.qualityFocus) ||
       String(style?.limits) !== String(next.limits))
   ) {
     const { dataMin, dataMax } = scalar
@@ -358,10 +359,13 @@ function display(next: Style, selected: number[]) {
     const { minimum, maximum } = scene.m.metric === 'quality' ? { minimum: 0, maximum: 12 } : scalar
     main.mapper.setScalarRange(minimum, maximum)
     main.lut.setTableRange([minimum, maximum])
+    const range = next.qualityFocus
     setTable(
       main.lut,
       scene.m.metric === 'quality'
-        ? qualityStops
+        ? qualityStops.map((stop, category) =>
+            range && (category < range[0] || category > range[1]) ? { ...stop, color: '#c8d1d9' } : stop,
+          )
         : transfer(next.palette, next.centerK, minimum, maximum).stops,
     )
   }

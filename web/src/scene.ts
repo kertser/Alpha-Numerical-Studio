@@ -198,6 +198,7 @@ export type Style = {
   symbolDensity?: number
   symbolScale?: number
   symbolSizing?: 'uniform' | 'magnitude'
+  qualityFocus?: [number, number]
   symbolsThrough?: boolean
   highlight?: 'face' | 'curve' | 'point'
   visible: boolean

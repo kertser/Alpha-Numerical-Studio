@@ -3060,6 +3060,7 @@ export function AssetView({
 }) {
   const camera = useRef<Camera | undefined>(restore?.camera),
     epoch = useRef(0)
+  const wholeMeshPose = useRef<Camera | undefined>(undefined)
   const [style, setStyle] = useState<Style>({
     ...initialStyle,
     mode: layer.source ? 'Temperature' : 'Mesh',
@@ -3083,7 +3084,18 @@ export function AssetView({
         layer={display}
         manifest={manifest}
         style={style}
+        geometry={close}
+        highlightQuality={(qualityFocus) => {
+          if (display.metric === 'quality') setStyle((current) => ({ ...current, qualityFocus }))
+        }}
         update={({ scale, ...options }) => {
+          if (options.qualityBins) {
+            if (!display.qualityBins) wholeMeshPose.current = camera.current
+            camera.current = undefined
+          } else if (display.qualityBins) {
+            camera.current = wholeMeshPose.current
+            wholeMeshPose.current = undefined
+          }
           project({ ...layer, ...options })
           report(undefined)
           choose([])

@@ -147,6 +147,7 @@ class View implements Renderer {
       this.style.symbolDensity === style.symbolDensity &&
       this.style.symbolScale === style.symbolScale &&
       this.style.symbolSizing === style.symbolSizing &&
+      String(this.style.qualityFocus) === String(style.qualityFocus) &&
       this.style.symbolsThrough === style.symbolsThrough &&
       this.style.mode === style.mode &&
       this.style.palette === style.palette &&
