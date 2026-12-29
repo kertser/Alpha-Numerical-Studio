@@ -765,7 +765,7 @@ def _cd_backend(ph, ctx=None):
     b = ph.get("backend", "auto")
     if b != "auto":
         return b
-    robin = any(f.enabled and f.kind == "cd.es" and f.get("kin", "bv") != "primary" for f in ph.children)
+    robin = any(f.enabled and f.kind == "cd.es" and (f.get("kin", "bv") != "primary" or f.get("film_on")) for f in ph.children)
     if ph.get("dist", "secondary") == "primary":
         robin = False
     if not robin:
@@ -838,21 +838,66 @@ feature("cd.ncd", "Electrolyte Current Density", "ecd", "feature_boundary", "bou
 
 
 def _cd_es(n, ctx, d=None):
+    from . import units
     ph = n.parent
     back = _cd_backend(ph)
     kin = "primary" if ph.get("dist", "secondary") == "primary" else n.get("kin", "bv")
-    if kin == "primary":
+    film_on = bool(n.get("film_on"))
+    rfilm = str(n.get("Rfilm", "0[ohm*m^2]") or "0").strip()
+    if kin == "primary" and not film_on:
         return {"phil": ctx.value(f"({cd_phis(n)})-({n.get('Eeq', '0[V]')})")}
     if back == "statcurrent":
         from .sif import SifError
-        raise SifError(f"{n.label}: electrode kinetics need the HeatSolve or ModelPDE back end")
+        raise SifError(f"{n.label}: electrode kinetics or film resistance need the HeatSolve or ModelPDE back end")
+    keys = ("Heat Transfer Coefficient", "External Temperature") if back == "heat" else ("Robin Coefficient", "External Field")
+    if kin == "primary" and film_on:
+        return {keys[0]: ctx.value(f"1/({rfilm})"), keys[1]: ctx.value(f"({cd_phis(n)})-({n.get('Eeq', '0[V]')})")}
     i, di = cd_kinetics(n)
     eta = cd_eta(n)
+    if kin == "linear":
+        h0 = sub_eta(di, eta)
+        h = f"(({h0})/(1+({rfilm})*({h0})))" if film_on else h0
+        ext = f"({cd_phis(n)})-({n.get('Eeq', '0[V]')})"
+        return {keys[0]: ctx.value(h), keys[1]: ctx.value(ext)}
+    if film_on:
+        fn_name = f"_rfilm_{n.tag}"
+        g_expr = ctx._inline_funcs(ctx._expand(i))
+        extra_syms = [s for s in sorted(units.free_symbols(sub_eta(g_expr, "__u__")))
+                      if s not in ctx.params and s not in units.CONSTANTS and s != "__u__" and s in ctx.fields]
+        fmap = {"__u__": "__u__"}
+        arg_names = ["_eta", "_Rf"]
+        for idx, sym in enumerate(extra_syms):
+            aname = f"_a{idx}"
+            fmap[sym] = aname
+            arg_names.append(aname)
+        _vars_g, matc_g = units.to_matc(sub_eta(g_expr, "__u__"), ctx.params, fmap)
+        if len(_vars_g) == 1:
+            matc_g_sub = re.sub(r"\btx\b", _vars_g[0], matc_g)
+        else:
+            matc_g_sub = re.sub(r"\btx\((\d+)\)", lambda m: _vars_g[int(m.group(1))], matc_g)
+        matc_g_sub = matc_g_sub.replace("__u__", "_u")
+        args_sig = ", ".join(arg_names)
+        matc_fn = (
+            f"$ function {fn_name}({args_sig}) {{ "
+            f"_lo = _eta - 0.1; _hi = _eta + 0.1; _st = 0.2; _j = 0; "
+            f"_u = _lo; _flo = _lo + _Rf*({matc_g_sub}) - _eta; "
+            f"while ((_flo > 0) * (_j < 12)) {{ _lo = _lo - _st; _st = _st * 2; _u = _lo; _flo = _lo + _Rf*({matc_g_sub}) - _eta; _j = _j + 1; }}; "
+            f"_st = 0.2; _j = 0; _u = _hi; _fhi = _hi + _Rf*({matc_g_sub}) - _eta; "
+            f"while ((_fhi < 0) * (_j < 12)) {{ _hi = _hi + _st; _st = _st * 2; _u = _hi; _fhi = _hi + _Rf*({matc_g_sub}) - _eta; _j = _j + 1; }}; "
+            f"_k = 0; while (_k < 50) {{ _u = 0.5*(_lo + _hi); _fm = _u + _Rf*({matc_g_sub}) - _eta; "
+            f"if (_fm > 0) {{ _hi = _u; }} else {{ _lo = _u; }}; _k = _k + 1; }}; "
+            f"_{fn_name} = 0.5*(_lo + _hi); }}"
+        )
+        ctx.matc_defs[fn_name] = matc_fn
+        call_args = ", ".join([eta, f"({rfilm})"] + extra_syms)
+        u_eff = f"{fn_name}({call_args})"
+        gp = sub_eta(di, u_eff)
+        h = f"(({gp})/(1+({rfilm})*({gp})))"
+        i_tot = f"((({eta})-({u_eff}))/({rfilm}))"
+        ext = f"phil+({i_tot})/({h})"
+        return {keys[0]: ctx.value(h), keys[1]: ctx.value(ext)}
     h = sub_eta(di, eta)
     ext = f"phil+({sub_eta(i, eta)})/({h})"
-    if kin == "linear":                       # constant Robin: h = 1/R_ct, external potential phis - Eeq
-        ext = f"({cd_phis(n)})-({n.get('Eeq', '0[V]')})"
-    keys = ("Heat Transfer Coefficient", "External Temperature") if back == "heat" else ("Robin Coefficient", "External Field")
     return {keys[0]: ctx.value(h), keys[1]: ctx.value(ext)}
 
 
@@ -889,6 +934,12 @@ feature("cd.es", "Electrode Surface", "es", "feature_boundary", "boundary", "bc"
                         "function of tabulated polarization data: pol(eta)"),
                Prop("T", "Temperature:", default="298.15[K]", unit="K", section="Electrode Kinetics", symbol="T",
                     visible=lambda p: p.get("kin", "bv") in ("bv", "linear", "lim")),
+               Prop("film_on", "Include film resistance", "bool", False, section="Film Resistance",
+                    tip="Adds an ohmic potential drop R_film * i_tot across a passive, salt or viscous surface film: "
+                        "eta_eff = phis_ext - Eeq - phil - R_film * i_tot"),
+               Prop("Rfilm", "Film resistance:", default="1e-4[ohm*m^2]", unit="ohm*m^2", section="Film Resistance",
+                    symbol="R_film", visible=lambda p: bool(p.get("film_on")),
+                    tip="Specific resistance of the surface film (ohm*m^2, i.e. thickness / film conductivity)"),
                Prop("M", "Molar mass (dissolving metal):", default="55.845[g/mol]", unit="kg/mol", section="Dissolution",
                     symbol="M", tip="Used by the dissolution-rate result variable cd.es<n>.vdis = M i / (n F rho)"),
                Prop("nel", "Number of participating electrons:", default="2", unit="1", section="Dissolution", symbol="n"),

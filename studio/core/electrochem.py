@@ -38,6 +38,11 @@ def electrode_results(model, sol, params=None):
             gl[f"cd.{t}.Itot"] = ("phil loads", bnds, factor)
             eta = cd_eta(f)
             var[f"cd.{t}.eta"] = eta
+            if f.get("film_on"):
+                drop = f"(({f.get('Rfilm')})*cd.iloc)"
+                var[f"cd.{t}.dphi_film"] = drop
+                eta = f"(({eta})-({drop}))"
+                var[f"cd.{t}.eta_eff"] = eta
             if ph.get("dist", "secondary") != "primary" and f.get("kin", "bv") != "primary":
                 i, _di = cd_kinetics(f)
                 var[f"cd.{t}.iloc"] = "(" + sub_eta(i, eta) + ")"

@@ -10,6 +10,7 @@ const spring = scenario === 'spring'
 const forced = scenario === 'advected-heat'
 const radiation = scenario === 'radiation'
 const sectionHeat = ['radial-heat', 'plane-heat'].includes(scenario)
+const film = scenario === 'film'
 const ech = scenario === 'ech'
 const winding = scenario === 'winding'
 const axial = [
@@ -22,6 +23,7 @@ const axial = [
 ].includes(scenario)
 const physics =
   {
+    film: 'cd',
     ech: 'cd',
     spring: 'solid',
     rotation: 'plane-stress',
@@ -426,7 +428,11 @@ try {
                   'cd.es',
                   '1',
                   {
-                    ...(controlled ? { Iset: '4e-6[A]', phis: '0[V]' } : { phis: '0.1[V]' }),
+                    ...(film
+                      ? { phis: '.25[V]', Rfilm: '2e-5[ohm*m^2]' }
+                      : controlled
+                        ? { Iset: '4e-6[A]', phis: '0[V]' }
+                        : { phis: '0.1[V]' }),
                     Eeq: '0[V]',
                     aa: '0.5',
                     ac: '0.5',
@@ -581,7 +587,7 @@ try {
       if (kind === 'cd.es')
         await panel
           .getByLabel('Feature formulation')
-          .selectOption(ech ? 'bv' : controlled ? 'current_bv' : 'linear')
+          .selectOption(film ? 'film_bv' : ech ? 'bv' : controlled ? 'current_bv' : 'linear')
       if (ions && kind === 'mesh.size') {
         await panel.getByLabel('Value hmin', { exact: true }).fill(cell ? '0.25[um]' : '8[um]')
         await panel.getByLabel('Value hmax', { exact: true }).fill(cell ? '0.5[um]' : '16[um]')
@@ -747,6 +753,9 @@ try {
       const text = await panel.getByText(/solved potential/).innerText()
       const potential = Number(text.match(/solved potential ([0-9.]+) V/)?.[1])
       if (!Number.isFinite(potential) || Math.abs(potential - 0.111637135714583) > 1e-6) throw Error(text)
+    } else if (film) {
+      await panel.getByText(/current into electrolyte 2.007449e-5 A/).waitFor()
+      await panel.getByText(/film drop 0.0401490/).waitFor()
     } else if (ech) {
       await panel.getByText('306.3633 K', { exact: true }).waitFor()
       await panel.getByText(/6.3424e\+5 … 6.3424e\+5/).waitFor()

@@ -363,6 +363,13 @@ def measure(folder, model, mesh, intent, work, cancel=lambda: False):
                     control = CurrentControl(model, model.component, model.studies()[0].child("study.stationary"), {})
                     require(control.node is surface and control.update(current), "current-target-mismatch")
                     entry.update(target_A=control.target, solved_V=params[control.param])
+                if surface.get("film_on"):
+                    mask = sol.boundary_lumped(surface.selection.entities) > 0
+                    require(mask.any(), "field-mismatch")
+                    for key in ("dphi_film", "eta_eff"):
+                        field = sol.evaluate(f"cd.{surface.tag}.{key}", 0)[mask]
+                        require(np.isfinite(field).all(), "field-mismatch")
+                        entry[key+"_V"] = [float(field.min()), float(field.max())]
                 extra["electrodes"].append(entry)
     if "spf" in physics and (release := model.studies()[0].meta.get("particle")):
         extra["trajectory"] = fields.trace(sol, model, release, cancel)

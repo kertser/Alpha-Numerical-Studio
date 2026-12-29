@@ -102,3 +102,42 @@ def test_current_source(tmp_path):
         length = .0002
         assert field["minimum"] == pytest.approx(0, abs=1e-10)
         assert field["maximum"] == pytest.approx((100*length + 1e5*length**2/2)/20, rel=1e-8)
+
+
+@pytest.mark.parametrize("kin", ["primary", "linear", "bv"])
+def test_film(tmp_path, kin):
+    """Original extended strip. Surface film adds series resistance to L/sigma."""
+    from studio.engineering.contracts import Error
+    path = tmp_path/"film"
+    with Service.blank(path) as service:
+        a = Author(service)
+        a.edit("component", dimension="2D")
+        a.interface("cd")
+        a.insert("rectangle", w="100[um]", h="200[um]")
+        a.prepare()
+        a.interface("stationary")
+        a.assign("material", [1], sigma="20[S/m]")
+        a.assign("cd.pot", [3], phil0="0")
+        fields = dict(phis=".25[V]", Eeq="0")
+        if kin != "primary":
+            fields.update(i0="50[A/m^2]", aa=".5", ac=".5", T="298.15[K]")
+        for value in ("0", "-1[ohm*m^2]", "1[ohm]"):
+            with pytest.raises(Error):
+                a.edit("assign", kind="cd.es", variant="film_"+kin, numbers=[2],
+                       build=a.shape["build"], fields=dict(fields, Rfilm=value))
+        a.edit("assign", kind="cd.es", variant="film_"+kin, numbers=[2],
+               build=a.shape["build"], fields=dict(fields, Rfilm="2e-5[ohm*m^2]"))
+        a.size("20[um]")
+    with Service(path) as service:
+        a = Author(service)
+        view = a.science()
+        assert not view["diagnostics"], view["diagnostics"]
+        mesh = run_job(a, "generate-mesh", component=view["component"])
+        result = run_job(a, "compute", study=view["study"], mesh=mesh["run"])["result"]
+        expected = exact_current(KINETICS[kin], .25, .0002+20*2e-5, 20)
+        measured = result["electrodes"][0]["current_A"]/1e-4
+        print(kin, expected, measured, flush=True)
+        assert measured == pytest.approx(expected, rel=1e-7)
+        entry = result["electrodes"][0]
+        assert entry["dphi_film_V"] == pytest.approx([expected*2e-5]*2, rel=1e-6)
+        assert entry["eta_eff_V"] == pytest.approx([.25-expected*3e-5]*2, rel=1e-6, abs=1e-10)

@@ -187,6 +187,7 @@ class SifContext:
         self._seen_components: set[tuple] = set()
         self._current_physics: Node | None = None
         self.active = self._active_physics()
+        self.matc_defs: dict[str, str] = {}
         self.fields = self._fields()
         self.funcs, self.interp = self._functions()
         self.variables = self._variables()
@@ -315,7 +316,7 @@ class SifContext:
         # inline analytic functions
         s = self._inline_funcs(s)
         try:
-            r = units.to_matc(s, self.params, self.fields)
+            r = units.to_matc(s, self.params, self.fields, self.matc_defs)
         except units.ExprError as exc:
             raise SifError(f"{exc}") from exc
         if isinstance(r, float):
@@ -1185,6 +1186,8 @@ def build_sif(model: Model, study: Node, step: Node, geo, n_nodes: int = 0, over
     if hasattr(ctx, "circuit_matc_defs") and ctx.circuit_matc_defs:
         for line in ctx.circuit_matc_defs:
             w(line)
+    for line in ctx.matc_defs.values():
+        w(line)
     w("Header\n  Mesh DB \".\" \"mesh\"\n  Include Path \"\"\n  Results Directory \"results\"\nEnd\n")
     w("Simulation")
     for k, v in sim.items():

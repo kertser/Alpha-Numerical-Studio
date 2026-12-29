@@ -83,6 +83,9 @@ VARIANTS = {
 VARIANTS["cd.es"].update({"current_"+key: ("Iset", *keys) for key, keys in VARIANTS["cd.es"].items()})
 
 
+VARIANTS["cd.es"].update({"film_"+key: (*VARIANTS["cd.es"][key], "Rfilm") for key in ("primary", "linear", "bv")})
+
+
 def variant_of(node):
     if node.kind == "optics.regsrc":
         return node.get("angular")
@@ -93,6 +96,8 @@ def variant_of(node):
     if node.kind == "optics.detector":
         return node.get("measurement")
     if node.kind == "cd.es":
+        if node.get("film_on"):
+            return "film_"+node.get("kin")
         return ("current_" if node.get("control") == "current" else "") + node.get("kin", "bv")
     if node.kind == "mp.ech":
         return "activation" if node.get("bnd_heat", True) else "electrolyte"
@@ -297,7 +302,8 @@ def descriptor(kind, variant=None, *, planar=False, circuit=False, ke=False):
         elif kind == "cd.es":
             kinetics = dict(physics.CD_KINETICS)
             labels = {key: ("Total current" if key.startswith("current_") else "Potential") +
-                      " · " + kinetics[key.removeprefix("current_")] for key in options}
+                      " · " + kinetics[key.removeprefix("current_").removeprefix("film_")] +
+                      (" · resistive film" if key.startswith("film_") else "") for key in options}
         elif kind == "tds.esc":
             labels = dict(faraday="Faraday flux", nernst="Faraday flux · linearized Nernst feedback")
         elif kind == "mp.ech":
@@ -806,7 +812,7 @@ def assign(state, model, scope, change, node):
                 node.props["finish"] = choice
                 optical.set_coating(node, change.coating)
             elif kind == "cd.es":
-                node.props.update(kin=choice.removeprefix("current_"),
+                node.props.update(kin=choice.removeprefix("current_").removeprefix("film_"), film_on=choice.startswith("film_"),
                                   control="current" if choice.startswith("current_") else "potential")
             elif kind == "tds.tp":
                 if change.variant or not node.meta.get("configured"):
@@ -1392,6 +1398,8 @@ def issues(state, model):
             problems.append("Set an electrolyte potential or a potential-controlled electrode.")
         surfaces = [n for n in comp.walk() if n.kind == "cd.es" and n.meta.get("assignment")]
         controls = [n for n in surfaces if n.get("control") == "current"]
+        if any(n.get("film_on") for n in surfaces) and (heating or comp.child("physics.tds")):
+            problems.append("Use resistive films with standalone current distribution only.")
         if controls and heating:
             problems.append("Use potential-controlled electrodes for electrochemical heating.")
         if heating and "ht.source" in kinds:

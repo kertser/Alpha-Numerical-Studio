@@ -451,4 +451,19 @@ python -m pytest -qs experiments/p3d/test_ech.py experiments/p3d/test_electrodes
 node web/qualify-authoring.mjs "$(mktemp -d)/cell" ech
 ```
 
-Next restore primary, linear and Butler–Volmer electrode films.
+### Electrode film resistance
+
+All five extended test_electrode_features controls passed in the reference.
+Studio reproduced the three 0.25 V film currents (8333.33333, 459.68424,
+2007.44898 A/m²) after reopening. Current tolerance 1e-7, drop and effective
+overpotential 1e-6. Nonpositive and dimensionally invalid resistance rejected.
+[3D browser](film.png) verified 20.07449 µA and 0.0401490 V. Standalone
+potential control only. Thirteen heating and electrode checks passed before
+film migration. Five schema and ledger checks and 50 web tests passed.
+
+```sh
+python -m pytest -qs experiments/p3d/test_electrodes.py -k film
+node web/qualify-authoring.mjs "$(mktemp -d)/cell" film
+```
+
+Next restore competing reactions on electrode surfaces (cd.er).

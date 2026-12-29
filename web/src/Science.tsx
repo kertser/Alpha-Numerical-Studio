@@ -167,7 +167,15 @@ export type Job = {
       imag_voltage_V?: number
       loss_W?: number
     }>
-    electrodes?: { tag: string; label: string; current_A: number; solved_V?: number; target_A?: number }[]
+    electrodes?: {
+      tag: string
+      label: string
+      current_A: number
+      dphi_film_V?: number[]
+      eta_eff_V?: number[]
+      solved_V?: number
+      target_A?: number
+    }[]
     monitor?: Progress
     source?: FieldSource
     artifact?: string
@@ -2326,6 +2334,16 @@ export function Science({
                           <p key={electrode.tag}>
                             {electrode.label} · current into electrolyte{' '}
                             {electrode.current_A.toExponential(6)} A
+                            {electrode.dphi_film_V && electrode.eta_eff_V && (
+                              <>
+                                {' '}
+                                · film drop {electrode.dphi_film_V
+                                  .map((v) => v.toPrecision(6))
+                                  .join(' … ')}{' '}
+                                V · effective overpotential{' '}
+                                {electrode.eta_eff_V.map((v) => v.toPrecision(6)).join(' … ')} V
+                              </>
+                            )}
                             {electrode.solved_V !== undefined && electrode.target_A !== undefined && (
                               <>
                                 {' '}
