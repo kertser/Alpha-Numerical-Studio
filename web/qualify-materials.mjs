@@ -59,7 +59,7 @@ try {
   await click('Build all · F8')
   await page.locator('.caption').filter({ hasText: 'r3 ' }).waitFor({ timeout: 120000 })
   await (await command('@Project', 'wizard')).click()
-  await panel.getByLabel('Physics route').selectOption('heat')
+  await panel.getByLabel('Physics route').selectOption('ht')
   await commit('Create model settings')
   await tree('std1').click()
   await panel.getByText('Preflight', { exact: true }).waitFor()

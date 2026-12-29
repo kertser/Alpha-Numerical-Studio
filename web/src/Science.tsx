@@ -2,6 +2,7 @@ import type { ResultView } from './resultView'
 import { boundaryGlyph, type BoundaryDraft } from './physicsSymbols'
 import { FlowSettings, type FoamSettings } from './FlowBackend'
 import { SweepPanel, type Sweep, type SweepDraft } from './SweepPanel'
+import { ModelWizard, type GuidedDimension } from './ModelWizard'
 import { Coating, coatingInput, type FinishDraft } from './Coating'
 import { OpticalStudy, OpticalReport, type TraceSettings, type TraceReport } from './OpticalStudy'
 import { displayLiteral } from './numbers'
@@ -86,6 +87,7 @@ type Input = {
   evaluated?: Record<string, unknown>
 }
 export type Info = {
+  guided?: GuidedDimension[]
   sweep?: Sweep
   frequency?: string[]
   eigen?: { analysis: 'modal' | 'prestress' | 'buckling'; modes: number; shift: string }
@@ -131,6 +133,15 @@ export type Info = {
   topology: string
   runs: Row[]
   diagnostics: string[]
+  issue_refs?: Record<string, {
+    code: string
+    component: string
+    study?: string | null
+    node?: string | null
+    field?: string | null
+    command?: string | null
+    selection?: { level: Target; entities: number[] } | null
+  }>
   mesh?: string
   mesh_issue?: string
   solver?: { profile: string; binary: string; openmp_threads: number }
@@ -251,7 +262,7 @@ type Props = {
   context: Context
   parameters: SymbolRow[]
   actions: Action[]
-  navigate: (id: string) => void
+  navigate: (id: string, field?: string) => void
   pick: (level: Target, ids: number[]) => void
   reviewed: boolean
   prior?: Job
@@ -286,6 +297,7 @@ export type Context = {
   input?: string
   family?: string
   node?: string
+  field?: string
 }
 export function solverDestination(info: Info) {
   return info.foam
@@ -431,8 +443,6 @@ export function Science({
   controlSweep,
 }: Props) {
   const [converting, convert] = useState(false)
-  const [preset, setup] = useState<'heat' | 'joule'>('heat')
-  const [study, stationary] = useState(true)
   const written = useRef<Record<string, string>>({})
   const [rendered, renderValues] = useState<Record<string, string>>({})
   const [display, units] = useState<Record<string, string>>({})
@@ -441,6 +451,12 @@ export function Science({
   const [job, setJob] = useState<Job>()
 
   const [form, edit] = useState<{ spec: Spec; node?: string }>()
+  useEffect(() => {
+    if (!context.field || !form?.node || context.node !== form.node) return
+    const control = document.getElementById('input-' + context.field)
+    control?.focus({ preventScroll: true })
+    control?.scrollIntoView({ block: 'nearest' })
+  }, [context.field, context.node, form?.node])
   const mapped = info.rows?.some((row) => row.kind === 'mesh.mapped')
   const triangleLabel = mapped
     ? 'Gmsh · mapped quadratic quadrilaterals'
@@ -958,54 +974,8 @@ export function Science({
           </>
         )}
         {area === 'Model Wizard' && (
-          <>
-            <h3>Stationary solid model</h3>
-            <p>
-              Choose Physics now, or use this guided setup after building one 3D component. Review domains
-              and faces before making assignments.
-            </p>
-            <label className="cadField">
-              Physics
-              <select
-                aria-label="Physics route"
-                value={preset}
-                onChange={(e) => setup(e.target.value as 'heat' | 'joule')}
-              >
-                <option value="heat">Heat Transfer in Solids</option>
-                <option value="joule">Electric Currents + Heat Transfer</option>
-              </select>
-            </label>
-            <label>
-              <input type="checkbox" checked={study} onChange={(e) => stationary(e.target.checked)} />{' '}
-              Include stationary study
-            </label>
-            <p>
-              Review ·{' '}
-              {preset === 'joule' ? 'Currents, heat and Joule heating coupling' : 'Heat conduction'}
-              {study ? ' · Stationary Elmer' : ''}. Materials, constraints and mesh remain to be assigned.
-            </p>
-            {!dimensions.length ? (
-              <button disabled={locked} onClick={() => commit({ op: 'component', dimension: '3D' })}>
-                Add 3D component
-              </button>
-            ) : dimensions.length !== 1 || dimensions[0] !== '3D' ? (
-              <p className="warning">This route requires exactly one 3D component.</p>
-            ) : live ? (
-              <button
-                className="primary"
-                disabled={locked}
-                onClick={() =>
-                  commit({ op: 'wizard', physics: preset, stationary: study, build: scene.build })
-                }
-              >
-                Create model settings
-              </button>
-            ) : (
-              <button disabled={locked} onClick={build}>
-                Build final geometry
-              </button>
-            )}
-          </>
+          <ModelWizard catalogue={info.guided || []} physics={info.physics} geometry={live ? scene.build : undefined}
+            component={dimensions.length > 0} disabled={locked} apply={commit} />
         )}
         {axial && <p>Axisymmetric section · X is radius, Y is axial position. Use X ≥ 0.</p>}
         {area === 'Physics' && info.kinematics && !form && (!condition || saved?.kind === 'solid.lemm') && (
@@ -1623,6 +1593,7 @@ export function Science({
                                   : 'Exterior edges'
                                 : 'Exterior faces'}
                           <input
+                            id="input-selection"
                             aria-label="Native targets"
                             disabled={!!named}
                             value={named ? info.named[named]?.numbers.join(', ') : numbers}
@@ -2569,24 +2540,15 @@ export function Science({
                           ))}
                       </>
                     )}
-                    {info.diagnostics
-                      .filter((v) => v !== 'Create a stationary study')
-                      .map((v, i) => {
-                        const target = info.rows.find((r) => r.review && v.includes(r.label))
-                        const action = actions.find(
-                          (a) =>
-                            a.id ===
-                            (v.startsWith('Domain')
-                              ? 'library'
-                              : v.includes('stationary')
-                                ? 'add-stationary'
-                                : 'physics'),
-                        )
+                    {info.diagnostics.map((v, i) => {
+                        const ref = info.issue_refs?.[i]
+                        const target = ref?.node
+                        const action = ref?.command && actions.find((a) => a.id === ref.command)
                         return (
                           <p className="warning" key={i}>
                             {v}{' '}
                             {target ? (
-                              <button onClick={() => navigate(target.node)}>Review {target.label}</button>
+                              <button onClick={() => navigate(target, ref.field || undefined)}>Fix</button>
                             ) : (
                               action && <ActionButton action={action} />
                             )}

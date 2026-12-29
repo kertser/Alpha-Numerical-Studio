@@ -278,6 +278,15 @@ class Wizard(Record):
     stationary: bool
 
 
+class GuidedModel(Record):
+    op: Literal["guided-model"]
+    dimension: Literal["2D", "2Daxi", "3D"]
+    interfaces: list[Literal["ht", "ec", "spf", "solid", "es", "tds", "pde", "cd", "acpr", "plate",
+                             "mf", "cir", "optics"]] = Field(default_factory=list, max_length=13)
+    study: Literal["stationary", "time", "eigen", "freq", "raytrace"] | None = None
+    build: Hash | None = None
+
+
 class DisplayValue(Base):
     op: Literal["display-value"]
     expression: Expression
@@ -667,7 +676,7 @@ class ControlSweep(Write):
 
 
 CadChange = Annotated[Union[Parameters, Component, Rename, Sequence, DeleteFeatures, Reorder, Transfer, Insert, Configure,
-                            NamedSelection, ForgetSelection, Prepare, Interface, Assignment, RemoveInput, Definition, Wizard, ConfigureCoupling, ConfigureSolver, ConfigureTrace, ConfigureSolid, ConfigureFlow, FlowBackend, TimeSettings, MotionSettings, DynamicsSettings, EigenSettings, FrequencySettings, OpticalSettings, ConfigureSweep], Field(discriminator="op")]
+                            NamedSelection, ForgetSelection, Prepare, Interface, Assignment, RemoveInput, Definition, Wizard, GuidedModel, ConfigureCoupling, ConfigureSolver, ConfigureTrace, ConfigureSolid, ConfigureFlow, FlowBackend, TimeSettings, MotionSettings, DynamicsSettings, EigenSettings, FrequencySettings, OpticalSettings, ConfigureSweep], Field(discriminator="op")]
 
 
 class ModelPreview(Base):

@@ -211,6 +211,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
   const [boundaryDraft, setBoundaryDraft] = useState<BoundaryDraft>()
   const [inputError, inputProblem] = useState('')
   const [sending, send] = useState(false)
+  const navigationTick = useRef(0)
   const [tick, reload] = useState(0)
   const pending = useRef(false)
   const uploadController = useRef<AbortController | null>(null)
@@ -626,20 +627,21 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
     setActive(p)
     if (layout.max !== p) change((l) => show(l, p), false)
   }
-  function go(id: string, fresh?: CadNode) {
+  function go(id: string, fresh?: CadNode, field?: string) {
     if (byId(id)?.kind === 'params') {
       openSheet()
       return false
     }
     if (!fresh && dirty && scientific?.node === id) return true
     if (!fresh && !resolveDraft()) return false
+    navigationTick.current++
     const target = fresh || byId(id)
     if (target) {
       const area = areaOf(target.kind)
       const family = target.kind.match(
         /^(?:physics\.)?(ec|es|ht|spf|solid|tds|pde|cd|acpr|plate|mf|cir|optics)(?:\.|$)/,
       )?.[1]
-      openScience(area ? { area, node: id, family } : undefined)
+      openScience(area ? { area, node: id, family, field } : undefined)
       if (!area || ['Materials', 'Physics', 'Mesh'].includes(area)) showAsset(undefined)
     }
     chooseNodes([])
@@ -1332,7 +1334,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
   const blank = (
     <div className="pad">
       <h3>New model</h3>
-      <p>Start with Physics to create a 3D model, or choose a component and draw its geometry.</p>
+      <p>Add a component to draw or import geometry.</p>
       <div className="row dimensionChoices">
         {(['2D', '2Daxi', '3D'] as const).map((d) => (
           <button key={d} className="primary" onClick={() => commit({ op: 'component', dimension: d })}>
@@ -1491,21 +1493,18 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
     const sameSolver =
       context.input === 'solver' && scientific?.input === 'solver' && scientific.node === context.node
     if (!sameSolver && !resolveDraft()) return false
-    const anchor = snap.nodes.find(
-      (n) =>
-        n.kind ===
-        (
-          {
-            Physics: context.input ? 'physics.' + context.input.split('.')[0] : 'component',
-            Mesh: 'mesh',
-            Materials: 'materials',
-            Study: 'study',
-            Results: 'results',
-            Definitions: 'global',
-            Project: 'root',
-          } as Record<string, string>
-        )[context.area],
-    )
+    navigationTick.current++
+    const component = info?.component || geom?.component
+    const anchorKind = context.area === 'Mesh' ? 'mesh' : 'materials'
+    const anchor =
+      (context.node ? byId(context.node) : undefined) ||
+      (context.area === 'Study' && info?.study ? byId(info.study) :
+        context.area === 'Physics' && component ? byId(component) :
+        context.area === 'Mesh' || context.area === 'Materials'
+          ? snap.nodes.find((n) => n.parent === component && n.kind === anchorKind)
+          : snap.nodes.find((n) => n.kind ===
+              (context.area === 'Results' ? 'results' : context.area === 'Definitions' ? 'global' :
+                context.area === 'Project' ? 'root' : undefined)))
     if (anchor) {
       select(anchor.node)
       reveal(anchor.node)
@@ -1562,6 +1561,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
     )
       return false
     pending.current = true
+    let navigation = navigationTick.current
     send(true)
     try {
       const key = uid()
@@ -1569,6 +1569,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
       if (op !== 'stop' && info.pending_build) {
         revision = (await saveChange({ op: 'prepare', build: info.pending_build })).revision
         await refresh(undefined, true)
+        if (navigationTick.current === navigation + 1) navigation++
       }
       const response = await client.query<{ run: string }>(
         op === 'compute'
@@ -1583,8 +1584,10 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
               ? { op, base: revision, key, case: index!, study: info.study! }
               : { op, base: revision, key, component: info.component },
       )
-      selectRun(response.run)
-      if (op === 'compute') setAutoPlotRun(response.run)
+      if (op !== 'stop' && navigationTick.current === navigation) {
+        selectRun(response.run)
+        if (op === 'compute') setAutoPlotRun(response.run)
+      }
       if (op === 'solve-sweep-case') {
         const refreshed = await client.query<Info>({ op: 'science', base: revision })
         if (latest.current === revision) publish({ base: revision, info: refreshed })
@@ -1771,7 +1774,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
       group: 'Project',
       Icon: SquareFunction,
       off: locked || snap.nodes.some((n) => n.kind.startsWith('physics.') || n.kind === 'study'),
-      hint: 'Guided setup for a built 3D component. Physics can also be added directly.',
+      hint: 'Choose dimension, physics and study.',
       run: () => route({ area: 'Model Wizard' }),
     },
     ...(!info?.ready
@@ -1931,9 +1934,10 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
       run: async () => {
         if (!info?.mesh || !route({ area: 'Mesh' })) return
         selectRun(info.mesh)
+        const navigation = navigationTick.current
         try {
           const j = await client.query<Job>({ op: 'run', run: info.mesh })
-          if (j.result?.artifact)
+          if (j.result?.artifact && navigation === navigationTick.current && base === latest.current)
             showAsset({
               project: client.project,
               revision: j.revision,
@@ -3695,7 +3699,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
         {!geometries.length ? (
           <>
             <h2>Start a model</h2>
-            {blank}
+            {scientific?.area !== 'Model Wizard' && blank}
           </>
         ) : !geom ? (
           <>
@@ -4444,7 +4448,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
                 }}
                 parameters={snap.parameters}
                 actions={actions}
-                navigate={go}
+                navigate={(id, field) => go(id, undefined, field)}
                 pick={set}
                 reviewed={reviewed}
                 prior={prior}

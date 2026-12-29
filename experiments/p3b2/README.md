@@ -47,12 +47,13 @@ creates under the managed root. Close the workbench before switching projects.
 
 ## Optional Model Wizard
 
-Start in a blank project. Under **Project → Model Wizard**, add a 3D component if
-needed. Construct the solid first. Run F8 and review the final inventory. Reopen the
-wizard, choose heat or coupled currents and heat, review the stationary option and
-choose **Create model settings**. This replaces the separate preparation and
-interface steps below. Skip study creation if already included. Apply commits a
-revision. Ctrl+Z restores the preceding model state through another revision.
+Start in a blank project and open **Project → Model Wizard**. Choose 3D,
+2D planar or 2D axisymmetric. Choose an available physics interface or coupled
+route and a compatible study. **Create model settings** saves the selection
+as one revision. Draw or import the geometry next. To start with geometry,
+add just the component, build the geometry with F8 and return to the wizard.
+The wizard picks up the current component and built geometry. Use Ctrl+Z to
+restore the preceding model state.
 
 ## A · Heat conduction
 

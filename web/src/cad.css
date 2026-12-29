@@ -1551,6 +1551,17 @@
   border: 0;
   min-width: 0;
 }
+.modelWizard fieldset {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-inline-size: 0;
+}
+.modelWizard select {
+  width: 100%;
+}
 .scientificInputs .scienceFields .cadField {
   grid-template-columns: minmax(0, 1fr) auto;
   gap: 4px;

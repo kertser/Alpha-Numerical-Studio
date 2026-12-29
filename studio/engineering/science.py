@@ -1093,6 +1093,26 @@ def apply(state, model, change, lookup):
         if change.stationary:
             add_interface(model, "stationary")
         return model.component.child("materials")
+    if change.op == "guided-model":
+        require(not model.studies() and not builder.physics_nodes(model), "existing-study-or-physics")
+        options = guided_options(change.dimension)
+        choice = next((item for item in options if item["interfaces"] == change.interfaces), None)
+        require(choice and (change.study is None or change.study in choice["studies"]), "incompatible-guided-model")
+        if model.components():
+            require(len(model.components()) == 1 and model.component.get("sdim") == change.dimension,
+                    "incompatible-dimension")
+        else:
+            require(not change.build, "missing-component")
+            builder.add_component(model, change.dimension)
+        if change.build:
+            prepare(state, model, lookup(change.build))
+        for kind in change.interfaces:
+            insert_interface(model, kind)
+        if coupling := choice["coupling"]:
+            add_interface(model, coupling)
+        if change.study:
+            add_interface(model, change.study)
+        return model.component.child("materials" if change.build and change.interfaces else "geometry")
     if change.op == "prepare":
         return prepare(state, model, lookup(change.build))
     if change.op == "interface":
@@ -1515,17 +1535,29 @@ def negative_radius(bounds):
     return bounds[0] < -32*math.ulp(max(map(abs, bounds)))
 
 
-def issues(state, model):
+def issues(state, model, refs=None):
     scope = current(state, model)
     comp = model.component
     problems = []
+    study = next(iter(model.studies()), None)
+
+    def issue(text, code, *, node=None, field=None, command=None, selection=None):
+        if refs is not None:
+            ids = state["ids"]
+            refs[str(len(problems))] = dict(code=code, severity="error", component=ids[comp.tag],
+                                          study=ids[study.tag] if study else None,
+                                          node=ids[node.tag] if node else None,
+                                          field=field, command=command, selection=selection)
+        problems.append(text)
+
     if comp.get("sdim") == "2Daxi" and any(negative_radius(d["bounds"]) for d in scope["entities"]["domain"]):
         problems.append("Radius cannot be negative. Move the entire geometry to X ≥ 0.")
     if comp.child("physics.optics"):
         from . import optical
         for n in comp.walk():
             if n.meta.get("review"):
-                problems.append(f"Reassign {n.label} after geometry change")
+                issue(f"Reassign {n.label} after geometry change", "assignment-review",
+                      node=n, field="selection", selection=n.meta["review"])
             if n.meta.get("assignment"):
                 sel = n.selection
                 items = scope["entities"][sel.level]
@@ -1558,14 +1590,15 @@ def issues(state, model):
         if configs and any(c.get("physics") == h.tag and c.get("nl_maxit") == 1 for c in configs.children):
             problems.append("Surface radiation needs nonlinear iterations. Set the heat solver limit to automatic or at least two.")
     if not h and not route:
-        problems.append("Add heat transfer in solids")
+        issue("Add heat transfer in solids", "missing-physics", command="add-physics-picker")
     if e and h and not comp.child("multiphysics"):
         problems.append("Add Joule heating to couple currents to heat")
     modal = model.studies() and model.studies()[0].child("study.eigen")
     harmonic = model.studies() and model.studies()[0].child("study.freq")
     transient = model.studies() and model.studies()[0].child("study.time")
     if not model.studies():
-        problems.append("Create a frequency-domain study" if route == "acpr" else "Create a stationary study")
+        issue("Create a frequency-domain study" if route == "acpr" else "Create a stationary study",
+              "missing-study", command="add-freq" if route == "acpr" else "add-stationary")
     elif foam_study(model) and flow and len(model.studies()) == 1:
         from . import foam
         problems.extend(foam.issues(model))
@@ -1577,7 +1610,8 @@ def issues(state, model):
     constrained = {k: set() for k in INTERFACES}
     for n in comp.walk():
         if n.meta.get("review"):
-            problems.append(f"Reassign {n.label} after geometry change")
+            issue(f"Reassign {n.label} after geometry change", "assignment-review",
+                  node=n, field="selection", selection=n.meta["review"])
         if not n.meta.get("assignment"):
             continue
         sel = n.selection
@@ -1592,8 +1626,10 @@ def issues(state, model):
         for number in sel.entities:
             key = (n.kind if n.kind in ("solid.damp", "ht.fluid") else n.kind.split(".")[0], number, sel.level)
             if key in seen:
-                problems.append(f"Conflict on {sel.level} {number} between {seen[key]} and {n.label}")
-            seen[key] = n.label
+                issue(f"Conflict on {sel.level} {number} between {seen[key].label} and {n.label}",
+                      "assignment-conflict", node=n, field="selection",
+                      selection=dict(level=sel.level, entities=[number]))
+            seen[key] = n
             if n.kind == "material":
                 assigned[number] = n
             elif n.kind in BOUNDARY and n.kind not in ("ec.ncd", "es.scd", "dg.pnmv") and (not n.kind.startswith("ht.") or n.kind == "ht.temperature"
@@ -1605,7 +1641,10 @@ def issues(state, model):
         i = item["number"]
         missing = [k for k in required if i not in assigned or not assigned[i].get("values").get(k)]
         if missing:
-            problems.append(f"Domain {i} needs {', '.join(missing)}")
+            node = assigned.get(i)
+            issue(f"Domain {i} needs {', '.join(missing)}", "missing-material-property", node=node,
+                  field=missing[0], command=None if node else "library",
+                  selection=dict(level="domain", entities=[i]))
     for group in connected_domains(scope):
         if h and not transient and group.isdisjoint(constrained["ht"]):
             problems.append(f"Set temperature, convective cooling or radiation with positive emissivity on connected domains {sorted(group)}")
@@ -1999,6 +2038,55 @@ def interface_dimensions(kind):
     return dimensions
 
 
+GUIDED_DIMENSIONS = {"3D": "3D", "2D": "2D planar", "2Daxi": "2D axisymmetric"}
+STUDY_TITLES = {"stationary": "Stationary study", "time": "Time Dependent", "freq": "Frequency Domain",
+                "eigen": "Eigenfrequency", "raytrace": "Ray Tracing"}
+
+
+def study_options(interfaces, dimension, finite=False):
+    active = frozenset(interfaces)
+    if active == {"optics"}:
+        return ["raytrace"]
+    if active == {"acpr"}:
+        return ["freq"]
+    options = ["stationary"]
+    if (active in ({"ht"}, {"pde"}, {"tds"}, {"spf"}, {"mf", "cir"})
+            or active == {"cd"} and dimension == "2D"
+            or active == {"solid"} and dimension == "3D" and not finite):
+        options.append("time")
+    if dimension != "2Daxi" and active in ({"mf"}, {"mf", "cir"}) or (
+            active == {"solid"} and dimension == "3D" and not finite):
+        options.append("freq")
+    if active == {"plate"} or active == {"solid"} and dimension == "3D" and not finite:
+        options.append("eigen")
+    return options
+
+
+@lru_cache(maxsize=len(GUIDED_DIMENSIONS))
+def guided_options(dimension):
+    # The same admission functions used by Add Physics decide which routes
+    # appear. Test both orders for a coupling with required prerequisites.
+    require(dimension in GUIDED_DIMENSIONS, "incompatible-dimension")
+    options = [dict(interfaces=[], studies=[], coupling=None)]
+    groups = [(kind,) for kind in INTERFACES]
+    groups += [pair for pair in combinations(INTERFACES, 2) if compatible(pair)]
+    for group in groups:
+        orders = (group, group[::-1]) if len(group) > 1 else (group,)
+        for order in orders:
+            model = builder.new_model(dimension, study=None)
+            try:
+                for kind in order:
+                    insert_interface(model, kind)
+                coupling = coupling_for(group)
+                if coupling:
+                    add_interface(model, coupling)
+            except Error:
+                continue
+            options.append(dict(interfaces=list(order), studies=study_options(group, dimension), coupling=coupling))
+            break
+    return options
+
+
 def physics_catalogue(available=tuple(k for k in INTERFACES if k != "cir"), *, active=(), planar=False):
     categories = {"AC/DC": "Electrical and Electromagnetic Fields", "Optics": "Optics and Radiation",
                   "Mathematics": "Mathematical Models and PDEs"}
@@ -2059,6 +2147,9 @@ def inspect(state, model, db):
             if case:
                 row.update(sweep=decode(case["sweep"]), convergence=case["convergence"])
     interfaces = [n.kind[8:] for n in builder.physics_nodes(model)] if comp else []
+    if not interfaces and not model.studies() and len(model.components()) <= 1:
+        view["guided"] = [dict(dimension=d, title=label, options=guided_options(d))
+                          for d, label in GUIDED_DIMENSIONS.items() if not comp or comp.get("sdim") == d]
     route = formulations.route(model) if comp else None
     if interfaces == ["optics"]:
         route = "optics"
@@ -2131,24 +2222,8 @@ def inspect(state, model, db):
         key = coupling_for(interfaces)
         create.append(dict(kind=key, title="Joule heating" if key == "mp.jh" else node_type(key).title))
     if comp and not model.studies() and (interfaces or not planar):
-        if route == "optics":
-            create.append(dict(kind="raytrace", title="Ray Tracing"))
-        elif route == "acpr":
-            create.append(dict(kind="freq", title="Frequency Domain"))
-        else:
-            create.append(dict(kind="stationary", title="Stationary study"))
-        if interfaces == ["mf", "cir"]:
-            create.append(dict(kind="time", title="Time Dependent"))
-        if not axial and interfaces in (["mf"], ["mf", "cir"]):
-            create.append(dict(kind="freq", title="Frequency Domain"))
-        if interfaces == ["plate"]:
-            create.append(dict(kind="eigen", title="Eigenfrequency"))
-        if interfaces == ["solid"] and not finite and not planar:
-            create.append(dict(kind="freq", title="Frequency Domain"))
-            create.append(dict(kind="eigen", title="Eigenfrequency"))
-        if (interfaces in (["ht"], ["pde"], ["tds"], ["spf"]) or (planar and interfaces == ["cd"])
-                or not planar and interfaces == ["solid"] and not finite):
-            create.append(dict(kind="time", title="Time Dependent"))
+        create.extend(dict(kind=kind, title=STUDY_TITLES[kind])
+                      for kind in study_options(interfaces, comp.get("sdim"), finite))
     if not comp:
         for option in create:
             option["title"] += " · new 2D component" if option["kind"] in PLANAR_ONLY else " · new 3D component"
@@ -2290,13 +2365,15 @@ def inspect(state, model, db):
                                      nonlinear=float(settings.get("nl_tol",1e-7)), limit=int(settings.get("nl_maxit",0))))
     bounds = [item["bounds"] for item in scope["entities"]["domain"]]
     extent = max(max(b[i+3] for b in bounds) - min(b[i] for b in bounds) for i in range(3))
+    issue_refs = {}
+    diagnostics = issues(state, model, issue_refs)
     view.update(ready=True, extent=extent, topology=scope["source"]["topology"], component=ids[comp.tag], build=scope["source"]["build"],
                 named={name: group for name, group in scope["named"].items()
                        if digest(state["selections"].get(name)) == group["origin"]},
                 domains=[e["number"] for e in scope["entities"]["domain"]],
                 targets={k: [e["number"] for e in rows_] for k, rows_ in scope["entities"].items()},
                 algorithm=comp.child("mesh").get("algo3", "1"), exterior=exterior,
-                interfaces=create, assignments=specs, rows=rows, diagnostics=issues(state, model),
+                interfaces=create, assignments=specs, rows=rows, diagnostics=diagnostics, issue_refs=issue_refs,
                 required=list(material_keys(model)),
                 materials=presets, study=ids[model.studies()[0].tag] if model.studies() else None)
     return view

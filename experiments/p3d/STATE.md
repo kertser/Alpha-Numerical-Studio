@@ -279,8 +279,8 @@ files, tests and registry entries. A row count is not a workflow count.
 | Exposure | Bounded static exposure | Full CFD, optics and dose handoff |
 | Multiphysics | Qualified Joule heating, thermal expansion, nonisothermal flow, flow-to-species and electrochemical routes | General sequencing, multi-interface authoring and remaining couplings |
 | Sweeps | Paired and Cartesian plans, per-case remeshing, archived results and supervised queue | Interactive case reassignment and comparison |
-| Workspace | Existing geometry, mesh, results, history and tutorials. Shared Solve eligibility and historical run selection during background progress | Full T01–T52 acceptance and physical Windows/GPU review |
-| Deployment | Existing versioned Manager/service slots and offline review package workflow | Automatic authenticated GitHub discovery and coordinated client/service activation |
+| Workspace | Guided setup using shared physics and study admission. Shared Solve eligibility, targeted assignment issues and historical run selection during background progress | Full T01–T52 acceptance and physical Windows/GPU review |
+| Deployment | Existing versioned slots. Matching service checksum embedded in each Manager build, with checks on both hosts. GitHub transport for the established TUF updater | Signed preview publication, automatic coordinated Manager and service upgrade, and Windows-to-Linux acceptance |
 
 Foundation 14 was checked against the installed Foundation tutorial and
 module layout. The 4,000-cell stationary channel converged in 104 iterations,
@@ -289,6 +289,17 @@ The k–ε channel measured skin friction 0.00473 from both pressure drop and
 wall shear. The transient channel reopened at 1, 2 and 3 s after 15 time
 steps, with centreline speeds of 0.001234, 0.001347 and 0.001408 m/s.
 These checks ran on Linux. [Workbench pressure field](foundation14.png).
+
+The GitHub transport passed an isolated signed-asset test, including rejection
+of a modified payload and a fresh download. Its TUF reader looks for
+`studio-updates-preview` (or the corresponding stable or development channel)
+in the selected repository. Matching service bootstrap uses a build-specific
+`studio-preview-<full commit>` asset or the offline service archive. The Manager
+authenticates those service bytes against its embedded build metadata. The
+review package workflow builds the three matching downloads and their manifest.
+Live review distribution requires approved publication and provisioned preview
+trust. Ordinary offline service installation from the matching Manager no
+longer requires a checksum entry.
 
 ```sh
 python -m pytest -q experiments/p3d/test_foam.py experiments/p3d/test_sweep.py

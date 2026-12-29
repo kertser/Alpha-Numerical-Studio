@@ -3531,6 +3531,86 @@
       "title": "FrequencySettings",
       "type": "object"
     },
+    "GuidedModel": {
+      "additionalProperties": false,
+      "properties": {
+        "build": {
+          "anyOf": [
+            {
+              "pattern": "^[a-f0-9]{64}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Build"
+        },
+        "dimension": {
+          "enum": [
+            "2D",
+            "2Daxi",
+            "3D"
+          ],
+          "title": "Dimension",
+          "type": "string"
+        },
+        "interfaces": {
+          "items": {
+            "enum": [
+              "ht",
+              "ec",
+              "spf",
+              "solid",
+              "es",
+              "tds",
+              "pde",
+              "cd",
+              "acpr",
+              "plate",
+              "mf",
+              "cir",
+              "optics"
+            ],
+            "type": "string"
+          },
+          "maxItems": 13,
+          "title": "Interfaces",
+          "type": "array"
+        },
+        "op": {
+          "const": "guided-model",
+          "title": "Op",
+          "type": "string"
+        },
+        "study": {
+          "anyOf": [
+            {
+              "enum": [
+                "stationary",
+                "time",
+                "eigen",
+                "freq",
+                "raytrace"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Study"
+        }
+      },
+      "required": [
+        "op",
+        "dimension"
+      ],
+      "title": "GuidedModel",
+      "type": "object"
+    },
     "History": {
       "additionalProperties": false,
       "properties": {
@@ -4180,6 +4260,7 @@
               "enable": "#/$defs/Sequence",
               "flow-backend": "#/$defs/FlowBackend",
               "forget": "#/$defs/ForgetSelection",
+              "guided-model": "#/$defs/GuidedModel",
               "insert": "#/$defs/Insert",
               "interface": "#/$defs/Interface",
               "later": "#/$defs/Sequence",
@@ -4245,6 +4326,9 @@
             },
             {
               "$ref": "#/$defs/Wizard"
+            },
+            {
+              "$ref": "#/$defs/GuidedModel"
             },
             {
               "$ref": "#/$defs/ConfigureCoupling"
@@ -4425,6 +4509,7 @@
               "enable": "#/$defs/Sequence",
               "flow-backend": "#/$defs/FlowBackend",
               "forget": "#/$defs/ForgetSelection",
+              "guided-model": "#/$defs/GuidedModel",
               "insert": "#/$defs/Insert",
               "interface": "#/$defs/Interface",
               "later": "#/$defs/Sequence",
@@ -4490,6 +4575,9 @@
             },
             {
               "$ref": "#/$defs/Wizard"
+            },
+            {
+              "$ref": "#/$defs/GuidedModel"
             },
             {
               "$ref": "#/$defs/ConfigureCoupling"

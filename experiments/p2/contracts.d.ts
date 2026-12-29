@@ -168,6 +168,7 @@ export type Change =
   | RemoveInput
   | Definition
   | Wizard
+  | GuidedModel
   | ConfigureCoupling
   | ConfigureSolver
   | ConfigureTrace
@@ -514,10 +515,20 @@ export type Build4 = string;
 export type Op32 = "wizard";
 export type Physics = "heat" | "joule";
 export type Stationary = boolean;
+export type Build5 = string | null;
+export type Dimension1 = "2D" | "2Daxi" | "3D";
+/**
+ * @maxItems 13
+ */
+export type Interfaces = (
+  "ht" | "ec" | "spf" | "solid" | "es" | "tds" | "pde" | "cd" | "acpr" | "plate" | "mf" | "cir" | "optics"
+)[];
+export type Op33 = "guided-model";
+export type Study1 = ("stationary" | "time" | "eigen" | "freq" | "raytrace") | null;
 export type Iterations = number;
-export type Op33 = "configure-coupling";
+export type Op34 = "configure-coupling";
 export type Relaxation = number;
-export type Study1 = string;
+export type Study2 = string;
 export type Tolerance = number;
 export type Interface1 = "ht" | "ec" | "spf" | "solid" | "es" | "tds" | "pde" | "cd" | "acpr" | "plate" | "mf";
 export type Iterations1 = number;
@@ -525,10 +536,10 @@ export type Limit = number;
 export type Linear = "auto" | "direct" | "iterative";
 export type Method1 = "BiCGStabl" | "GMRES";
 export type Nonlinear = number;
-export type Op34 = "configure-solver";
-export type Study2 = string;
+export type Op35 = "configure-solver";
+export type Study3 = string;
 export type Tolerance1 = number;
-export type Op35 = "configure-trace";
+export type Op36 = "configure-trace";
 export type Release = ParticleRelease | InletRelease | null;
 export type Duration = number;
 export type Step = number;
@@ -545,51 +556,51 @@ export type Pulses = number;
 export type Seed = number;
 export type Step1 = number;
 export type Kinematics = "small-strain" | "finite-deformation" | "plane-stress" | "plane-strain";
-export type Op36 = "configure-solid";
+export type Op37 = "configure-solid";
 export type Formulation = "laminar" | "stokes" | "k_epsilon";
-export type Op37 = "configure-flow";
+export type Op38 = "configure-flow";
 export type Backend = "elmer" | "openfoam";
 export type CellSizeM = number | null;
 export type ExpansionY = number;
 export type Nx = number;
 export type Ny = number;
-export type Op38 = "flow-backend";
-export type Study3 = string;
+export type Op39 = "flow-backend";
+export type Study4 = string;
 export type Closure = "k_epsilon" | "k_omega_sst";
 export type Intensity = number;
 export type LengthM = number | null;
 export type Version13 = ("13" | "14") | null;
 export type Bdf = "1" | "2";
 export type Interval = string;
-export type Op39 = "configure-time";
+export type Op40 = "configure-time";
 export type Outputs = number;
-export type Study4 = string;
+export type Study5 = string;
 export type Substeps = number;
 export type Cfl = number;
 export type Integrator = "heun" | "euler";
 export type Interval1 = string;
-export type Op40 = "configure-motion";
+export type Op41 = "configure-motion";
 export type Outputs1 = number;
-export type Study5 = string;
+export type Study6 = string;
 export type Substeps1 = number;
 export type Interval2 = string;
-export type Op41 = "configure-dynamics";
+export type Op42 = "configure-dynamics";
 export type Outputs2 = number;
 export type SineFrequency = string | null;
-export type Study6 = string;
+export type Study7 = string;
 export type Substeps2 = number;
 export type Analysis = "modal" | "prestress" | "buckling";
 export type Modes = number;
-export type Op42 = "configure-eigen";
+export type Op43 = "configure-eigen";
 export type Shift = string;
-export type Study7 = string;
+export type Study8 = string;
 /**
  * @minItems 1
  * @maxItems 32
  */
 export type Frequencies = [string, ...string[]];
-export type Op43 = "configure-frequency";
-export type Study8 = string;
+export type Op44 = "configure-frequency";
+export type Study9 = string;
 export type Batches = number;
 export type DurationS = number;
 export type Quantity = "fluence" | "absorbed_volume" | "incident" | "absorbed_surface";
@@ -613,10 +624,10 @@ export type AbsorptionPerM = number | number;
 export type WavelengthNm = number | number;
 export type Weight = number | number;
 export type MeshSize = number;
-export type Op44 = "configure-optics";
+export type Op45 = "configure-optics";
 export type Packets = number;
 export type Seed1 = number;
-export type Study9 = string;
+export type Study10 = string;
 export type Threads = 1 | 2;
 export type Name5 = string;
 /**
@@ -629,10 +640,10 @@ export type Values = [string, ...string[]];
  */
 export type Axes = SweepAxis[];
 export type Mode2 = "paired" | "cartesian";
-export type Op45 = "configure-sweep";
-export type Study10 = string;
+export type Op46 = "configure-sweep";
+export type Study11 = string;
 export type FinalBuild = string | null;
-export type Op46 = "model-preview";
+export type Op47 = "model-preview";
 export type Project14 = string;
 export type Version14 = 1;
 export type Base8 = number;
@@ -654,6 +665,7 @@ export type Change1 =
   | RemoveInput
   | Definition
   | Wizard
+  | GuidedModel
   | ConfigureCoupling
   | ConfigureSolver
   | ConfigureTrace
@@ -669,42 +681,42 @@ export type Change1 =
   | ConfigureSweep;
 export type FinalBuild1 = string | null;
 export type Key5 = string;
-export type Op47 = "model-commit";
+export type Op48 = "model-commit";
 export type Plan2 = string;
 export type Project15 = string;
 export type Version15 = 1;
 export type Base9 = number;
 export type Direction = "undo" | "redo";
 export type Key6 = string;
-export type Op48 = "model-history";
+export type Op49 = "model-history";
 export type Project16 = string;
 export type Version16 = 1;
 export type Base10 = number;
 export type Kind4 = string | null;
 export type Node12 = string;
-export type Op49 = "library";
+export type Op50 = "library";
 export type Project17 = string;
 export type Version17 = 1;
 export type Base11 = number;
 export type Kind5 = string | null;
 export type Node13 = string;
-export type Op50 = "cad-evaluate";
+export type Op51 = "cad-evaluate";
 export type Project18 = string;
 export type Rows1 = Parameter[] | null;
 export type Version18 = 1;
 export type Attempt = string;
 export type Base12 = number;
-export type Op51 = "construct";
+export type Op52 = "construct";
 export type Project19 = string;
 export type Target = string;
 export type Version19 = 1;
 export type Attempt1 = string;
-export type Op52 = "cancel-build";
+export type Op53 = "cancel-build";
 export type Project20 = string;
 export type Version20 = 1;
 export type Attempt2 = string;
 export type Base13 = number;
-export type Op53 = "build-activity";
+export type Op54 = "build-activity";
 export type Project21 = string;
 export type Version21 = 1;
 export type Base14 = number;
@@ -713,69 +725,69 @@ export type Chunk = string;
 export type Final = boolean;
 export type Format = "step" | "stp" | "iges" | "igs" | "brep";
 export type Offset = number;
-export type Op54 = "upload";
+export type Op55 = "upload";
 export type Project22 = string;
 export type Version22 = 1;
 export type Base15 = number;
 export type FinalBuild2 = string | null;
-export type Op55 = "science";
+export type Op56 = "science";
 export type Project23 = string;
 export type Version23 = 1;
 export type Base16 = number;
 export type Count1 = number;
 export type End = string;
 export type Node14 = string;
-export type Op56 = "sample";
+export type Op57 = "sample";
 export type Project24 = string;
 export type Start = string;
 export type Version24 = 1;
 export type Base17 = number;
 export type Component2 = string;
 export type Key7 = string;
-export type Op57 = "generate-mesh";
+export type Op58 = "generate-mesh";
 export type Project25 = string;
 export type Version25 = 1;
 export type Base18 = number;
 export type Key8 = string;
 export type Mesh = string;
-export type Op58 = "compute";
+export type Op59 = "compute";
 export type Project26 = string;
-export type Study11 = string;
+export type Study12 = string;
 export type Version26 = 1;
 export type Base19 = number;
 export type Key9 = string;
-export type Op59 = "trace-rays";
+export type Op60 = "trace-rays";
 export type Project27 = string;
-export type Study12 = string;
+export type Study13 = string;
 export type Version27 = 1;
 export type Base20 = number;
 export type Key10 = string;
-export type Op60 = "solve-foam";
+export type Op61 = "solve-foam";
 export type Project28 = string;
-export type Study13 = string;
+export type Study14 = string;
 export type Version28 = 1;
 export type Base21 = number;
 export type Case = number;
 export type Key11 = string;
-export type Op61 = "solve-sweep-case";
+export type Op62 = "solve-sweep-case";
 export type Project29 = string;
-export type Study14 = string;
+export type Study15 = string;
 export type Version29 = 1;
 export type Action = "run" | "pause" | "resume" | "cancel";
 export type Base22 = number;
 export type Key12 = string;
-export type Op62 = "control-sweep";
+export type Op63 = "control-sweep";
 export type Project30 = string;
-export type Study15 = string;
+export type Study16 = string;
 export type Version30 = 1;
 export type Base23 = number;
 export type Expression2 = string;
-export type Op63 = "display-value";
+export type Op64 = "display-value";
 export type Project31 = string;
 export type SourceUnit = string;
 export type TargetUnit = string;
 export type Version31 = 1;
-export type Op64 = "personal-materials";
+export type Op65 = "personal-materials";
 export type Project32 = string;
 export type Revision2 = number | null;
 export type Version32 = 1;
@@ -787,7 +799,7 @@ export type Name6 = string;
  * @maxItems 500
  */
 export type Cards = PersonalCard[];
-export type Op65 = "save-materials";
+export type Op66 = "save-materials";
 export type Previous = number;
 export type Project33 = string;
 export type Version33 = 1;
@@ -797,7 +809,7 @@ export type Count2 = number;
 export type Field2 = string;
 export type Frame1 = number | null;
 export type Mesh1 = string;
-export type Op66 = "native-samples";
+export type Op67 = "native-samples";
 export type Project34 = string;
 export type Revision3 = number;
 export type Run3 = string;
@@ -808,7 +820,7 @@ export type Checksum2 = string;
 export type Field3 = string;
 export type Frame2 = number | null;
 export type Mesh2 = string;
-export type Op67 = "nodal-statistics";
+export type Op68 = "nodal-statistics";
 export type Project35 = string;
 export type Revision4 = number;
 export type Run4 = string;
@@ -821,7 +833,7 @@ export type Field4 = string;
 export type Frame3 = number | null;
 export type Mesh3 = string;
 export type Name7 = string;
-export type Op68 = "plot-history";
+export type Op69 = "plot-history";
 export type Project36 = string;
 export type Revision5 = number;
 export type Run5 = string;
@@ -845,7 +857,7 @@ export type Frame4 = number | null;
 export type Key13 = string;
 export type Mesh4 = string;
 export type Name8 = string;
-export type Op69 = "save-plot";
+export type Op70 = "save-plot";
 export type Previous1 = number;
 export type Project37 = string;
 export type Revision6 = number;
@@ -890,11 +902,11 @@ export type Field6 = "T";
 export type Frame5 = 0;
 export type Selection = "all domains";
 export type Step2 = 0;
-export type Study16 = "stationary";
+export type Study17 = "stationary";
 export type Unit = "K";
 export type Revision8 = number;
 export type Run8 = string;
-export type Study17 = string;
+export type Study18 = string;
 export type Status = "draft";
 export type Columns = ("width_mm" | "volume_mean" | "nodal_mean" | "maximum" | "minimum")[];
 export type Precision = number;
@@ -920,7 +932,7 @@ export type Revision9 = number;
 export type ModelHash = string;
 export type Component3 = string | null;
 export type Construction = string | null;
-export type Dimension1 = ("2D" | "2Daxi" | "3D") | null;
+export type Dimension2 = ("2D" | "2Daxi" | "3D") | null;
 export type Editable = boolean;
 export type Enabled = boolean;
 export type Kind7 = string;
@@ -937,7 +949,7 @@ export type Up = number[];
 export type Entities = CadEntity[];
 export type Level2 = "object" | "domain" | "boundary" | "edge" | "point";
 export type Prefix = string;
-export type Build5 = string;
+export type Build6 = string;
 export type Component4 = string;
 export type Project42 = string;
 export type Revision10 = number;
@@ -959,9 +971,9 @@ export type Project43 = string;
 export type Revision11 = number;
 export type Entities1 = CadEntity[];
 export type Level3 = "object" | "domain" | "boundary" | "edge" | "point";
-export type Build6 = string;
+export type Build7 = string;
 export type Component5 = string;
-export type Dimension2 = 2 | 3;
+export type Dimension3 = 2 | 3;
 export type Final1 = boolean;
 export type Asset = string;
 export type Bodies = number;
@@ -994,7 +1006,7 @@ export type Unit4 = string;
 export type Id1 = string;
 export type Label2 = string;
 export type Choices2 = CadOption[];
-export type Dimension3 = string;
+export type Dimension4 = string;
 export type Editor = string;
 export type Help = string;
 export type Key14 = string;
@@ -1026,7 +1038,7 @@ export type TimeS = number | null;
 export type Component6 = string;
 export type Components1 = string[];
 export type Coordinates = string;
-export type Dimension4 = 2 | 3;
+export type Dimension5 = 2 | 3;
 export type Dtype1 = "float64" | "complex128";
 export type Frame6 = number;
 export type Hash1 = string;
@@ -1035,7 +1047,7 @@ export type Mesh6 = string;
 export type Name10 = string;
 export type Native = string;
 export type Regions = number[];
-export type Study18 = string;
+export type Study19 = string;
 export type TransferFrom = string | null;
 export type Unit7 = string;
 export type Version40 = 1;
@@ -1182,7 +1194,7 @@ export interface ModelPreview {
   base: Base7;
   change: Change;
   final_build?: FinalBuild;
-  op: Op46;
+  op: Op47;
   project: Project14;
   version: Version14;
 }
@@ -1351,11 +1363,18 @@ export interface Wizard {
   physics: Physics;
   stationary: Stationary;
 }
+export interface GuidedModel {
+  build?: Build5;
+  dimension: Dimension1;
+  interfaces?: Interfaces;
+  op: Op33;
+  study?: Study1;
+}
 export interface ConfigureCoupling {
   iterations: Iterations;
-  op: Op33;
+  op: Op34;
   relaxation: Relaxation;
-  study: Study1;
+  study: Study2;
   tolerance: Tolerance;
 }
 export interface ConfigureSolver {
@@ -1365,12 +1384,12 @@ export interface ConfigureSolver {
   linear?: Linear;
   method?: Method1;
   nonlinear?: Nonlinear;
-  op: Op34;
-  study: Study2;
+  op: Op35;
+  study: Study3;
   tolerance?: Tolerance1;
 }
 export interface ConfigureTrace {
-  op: Op35;
+  op: Op36;
   release: Release;
 }
 export interface ParticleRelease {
@@ -1393,18 +1412,18 @@ export interface InletRelease {
 }
 export interface ConfigureSolid {
   kinematics: Kinematics;
-  op: Op36;
+  op: Op37;
 }
 export interface ConfigureFlow {
   formulation: Formulation;
-  op: Op37;
+  op: Op38;
 }
 export interface FlowBackend {
   backend: Backend;
   cell_size_m?: CellSizeM;
   distribution?: BlockDistribution | null;
-  op: Op38;
-  study: Study3;
+  op: Op39;
+  study: Study4;
   turbulence?: FoamTurbulence | null;
   version?: Version13;
 }
@@ -1421,39 +1440,39 @@ export interface FoamTurbulence {
 export interface TimeSettings {
   bdf: Bdf;
   interval: Interval;
-  op: Op39;
+  op: Op40;
   outputs: Outputs;
-  study: Study4;
+  study: Study5;
   substeps: Substeps;
 }
 export interface MotionSettings {
   cfl: Cfl;
   integrator: Integrator;
   interval: Interval1;
-  op: Op40;
+  op: Op41;
   outputs: Outputs1;
-  study: Study5;
+  study: Study6;
   substeps: Substeps1;
 }
 export interface DynamicsSettings {
   interval: Interval2;
-  op: Op41;
+  op: Op42;
   outputs: Outputs2;
   sine_frequency?: SineFrequency;
-  study: Study6;
+  study: Study7;
   substeps: Substeps2;
 }
 export interface EigenSettings {
   analysis?: Analysis;
   modes: Modes;
-  op: Op42;
+  op: Op43;
   shift: Shift;
-  study: Study7;
+  study: Study8;
 }
 export interface FrequencySettings {
   frequencies: Frequencies;
-  op: Op43;
-  study: Study8;
+  op: Op44;
+  study: Study9;
 }
 export interface OpticalSettings {
   batches: Batches;
@@ -1462,10 +1481,10 @@ export interface OpticalSettings {
   interval?: SpectralInterval | null;
   lines: Lines;
   mesh_size: MeshSize;
-  op: Op44;
+  op: Op45;
   packets: Packets;
   seed: Seed1;
-  study: Study9;
+  study: Study10;
   threads: Threads;
 }
 export interface StaticExposure {
@@ -1488,8 +1507,8 @@ export interface OpticalLine {
 export interface ConfigureSweep {
   axes: Axes;
   mode: Mode2;
-  op: Op45;
-  study: Study10;
+  op: Op46;
+  study: Study11;
 }
 export interface SweepAxis {
   name: Name5;
@@ -1500,7 +1519,7 @@ export interface ModelCommit {
   change: Change1;
   final_build?: FinalBuild1;
   key: Key5;
-  op: Op47;
+  op: Op48;
   plan: Plan2;
   project: Project15;
   version: Version15;
@@ -1509,7 +1528,7 @@ export interface ModelHistory {
   base: Base9;
   direction: Direction;
   key: Key6;
-  op: Op48;
+  op: Op49;
   project: Project16;
   version: Version16;
 }
@@ -1518,7 +1537,7 @@ export interface Library1 {
   choices?: Choices;
   kind?: Kind4;
   node: Node12;
-  op: Op49;
+  op: Op50;
   project: Project17;
   version: Version17;
 }
@@ -1535,7 +1554,7 @@ export interface CadEvaluate {
   expressions?: Expressions;
   kind?: Kind5;
   node: Node13;
-  op: Op50;
+  op: Op51;
   project: Project18;
   rows?: Rows1;
   version: Version18;
@@ -1557,21 +1576,21 @@ export interface Expressions {
 export interface Construct {
   attempt: Attempt;
   base: Base12;
-  op: Op51;
+  op: Op52;
   project: Project19;
   target: Target;
   version: Version19;
 }
 export interface CancelBuild {
   attempt: Attempt1;
-  op: Op52;
+  op: Op53;
   project: Project20;
   version: Version20;
 }
 export interface BuildActivity {
   attempt: Attempt2;
   base: Base13;
-  op: Op53;
+  op: Op54;
   project: Project21;
   version: Version21;
 }
@@ -1582,14 +1601,14 @@ export interface Upload {
   final: Final;
   format: Format;
   offset: Offset;
-  op: Op54;
+  op: Op55;
   project: Project22;
   version: Version22;
 }
 export interface Science {
   base: Base15;
   final_build?: FinalBuild2;
-  op: Op55;
+  op: Op56;
   project: Project23;
   version: Version23;
 }
@@ -1598,7 +1617,7 @@ export interface SampleFunction {
   count: Count1;
   end: End;
   node: Node14;
-  op: Op56;
+  op: Op57;
   project: Project24;
   start: Start;
   version: Version24;
@@ -1607,7 +1626,7 @@ export interface MeshAsset {
   base: Base17;
   component: Component2;
   key: Key7;
-  op: Op57;
+  op: Op58;
   project: Project25;
   version: Version25;
 }
@@ -1615,63 +1634,63 @@ export interface Compute {
   base: Base18;
   key: Key8;
   mesh: Mesh;
-  op: Op58;
+  op: Op59;
   project: Project26;
-  study: Study11;
+  study: Study12;
   version: Version26;
 }
 export interface TraceRays {
   base: Base19;
   key: Key9;
-  op: Op59;
+  op: Op60;
   project: Project27;
-  study: Study12;
+  study: Study13;
   version: Version27;
 }
 export interface SolveFoam {
   base: Base20;
   key: Key10;
-  op: Op60;
+  op: Op61;
   project: Project28;
-  study: Study13;
+  study: Study14;
   version: Version28;
 }
 export interface SolveSweepCase {
   base: Base21;
   case: Case;
   key: Key11;
-  op: Op61;
+  op: Op62;
   project: Project29;
-  study: Study14;
+  study: Study15;
   version: Version29;
 }
 export interface ControlSweep {
   action: Action;
   base: Base22;
   key: Key12;
-  op: Op62;
+  op: Op63;
   project: Project30;
-  study: Study15;
+  study: Study16;
   version: Version30;
 }
 export interface DisplayValue {
   base: Base23;
   expression: Expression2;
-  op: Op63;
+  op: Op64;
   project: Project31;
   source_unit: SourceUnit;
   target_unit: TargetUnit;
   version: Version31;
 }
 export interface PersonalLibrary {
-  op: Op64;
+  op: Op65;
   project: Project32;
   revision?: Revision2;
   version: Version32;
 }
 export interface SaveMaterials {
   cards: Cards;
-  op: Op65;
+  op: Op66;
   previous: Previous;
   project: Project33;
   version: Version33;
@@ -1697,7 +1716,7 @@ export interface NativeSamples {
   field: Field2;
   frame?: Frame1;
   mesh: Mesh1;
-  op: Op66;
+  op: Op67;
   project: Project34;
   revision: Revision3;
   run: Run3;
@@ -1710,7 +1729,7 @@ export interface NodalStatistics {
   field: Field3;
   frame?: Frame2;
   mesh: Mesh2;
-  op: Op67;
+  op: Op68;
   project: Project35;
   revision: Revision4;
   run: Run4;
@@ -1725,7 +1744,7 @@ export interface PlotHistory {
   frame?: Frame3;
   mesh: Mesh3;
   name: Name7;
-  op: Op68;
+  op: Op69;
   project: Project36;
   revision: Revision5;
   run: Run5;
@@ -1741,7 +1760,7 @@ export interface SavePlot {
   key: Key13;
   mesh: Mesh4;
   name: Name8;
-  op: Op69;
+  op: Op70;
   previous: Previous1;
   project: Project37;
   revision: Revision6;
@@ -1835,7 +1854,7 @@ export interface Source {
   quantity: Quantity1;
   revision: Revision8;
   run: Run8;
-  study: Study17;
+  study: Study18;
 }
 export interface Quantity1 {
   association: Association1;
@@ -1846,7 +1865,7 @@ export interface Quantity1 {
   frame: Frame5;
   selection: Selection;
   step: Step2;
-  study: Study16;
+  study: Study17;
   unit: Unit;
 }
 export interface Table1 {
@@ -1901,7 +1920,7 @@ export interface Lineage {
 export interface CadNode {
   component: Component3;
   construction: Construction;
-  dimension: Dimension1;
+  dimension: Dimension2;
   editable: Editable;
   enabled: Enabled;
   kind: Kind7;
@@ -1934,7 +1953,7 @@ export interface CadEntity {
   up: Up;
 }
 export interface CadSource {
-  build: Build5;
+  build: Build6;
   component: Component4;
   project: Project42;
   revision: Revision10;
@@ -1958,9 +1977,9 @@ export interface CadSet {
   source: CadSource;
 }
 export interface CadBuild {
-  build: Build6;
+  build: Build7;
   component: Component5;
-  dimension: Dimension2;
+  dimension: Dimension3;
   entities: Entities2;
   final: Final1;
   frames: Frames;
@@ -2031,7 +2050,7 @@ export interface CadLibrary {
 }
 export interface CadField {
   choices: Choices2;
-  dimension: Dimension3;
+  dimension: Dimension4;
   editor: Editor;
   help: Help;
   key: Key14;
@@ -2079,7 +2098,7 @@ export interface NativeField {
   component: Component6;
   components: Components1;
   coordinates: Coordinates;
-  dimension: Dimension4;
+  dimension: Dimension5;
   dtype: Dtype1;
   frame: Frame6;
   hash: Hash1;
@@ -2088,7 +2107,7 @@ export interface NativeField {
   name: Name10;
   native: Native;
   regions: Regions;
-  study: Study18;
+  study: Study19;
   transfer_from?: TransferFrom;
   unit: Unit7;
   version: Version40;

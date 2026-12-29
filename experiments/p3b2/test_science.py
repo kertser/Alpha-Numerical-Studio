@@ -62,6 +62,34 @@ def test_author(author):
     assert a.science()["diagnostics"] == ["stale-geometry"]
     a.prepare()
     assert "Reassign" in str(a.science()["diagnostics"])
+    view = a.science()
+    issue = next(
+        ref for index, ref in view["issue_refs"].items()
+        if view["diagnostics"][int(index)].startswith("Reassign") and ref["code"] == "assignment-review"
+    )
+    assert issue["node"] in {row["node"] for row in view["rows"] if row.get("review")}
+    assert issue["field"] == "selection"
+
+
+def test_guided_model_can_create_and_reopen_planar_physics_before_geometry(tmp_path):
+    path = tmp_path/"guided"
+    with Service.blank(path) as service:
+        a = Author(service)
+        catalogue = {record["dimension"]: record["options"] for record in a.science()["guided"]}
+        assert any(option["interfaces"] == ["optics"] for option in catalogue["3D"])
+        assert all(option["interfaces"] != ["optics"] for option in catalogue["2D"])
+        with pytest.raises(Error, match="incompatible-guided-model"):
+            a.edit("guided-model", dimension="2D", interfaces=["es"], study="time")
+        a.edit("guided-model", dimension="2D", interfaces=["es"], study="stationary")
+    with Service(path) as service:
+        a = Author(service)
+        assert not a.science()["ready"]
+        assert not a.science().get("guided")
+        assert {"physics.es", "study.stationary"} <= {node["kind"] for node in a.snap["nodes"]}
+        a.insert("rectangle", w="40[mm]", h="10[mm]")
+        a.prepare()
+        assert a.science()["ready"]
+        assert a.science()["formulations"]["es"]["dimension"] == 2
 
 
 def test_definitions(author):
