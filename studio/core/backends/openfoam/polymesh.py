@@ -120,12 +120,11 @@ def topology(pm: PolyMesh, L: BlockLayout):
         j = int(np.argmin(np.linalg.norm(nodes - p, axis=1)))
         point_nodes[num] = j
     m = MeshResult(sd, geo.unit, geo.scale, nodes, bulk=bulk, bnd=bnd,
-                   quality={d: np.ones(sum(len(c) for _t, c in blocks)) for d, blocks in bulk.items()},
                    point_nodes=point_nodes, geometry=geo, order=1)
     m.stats.update({"nodes": len(nodes), "elements": pm.n_cells,
                     "boundary_elements": int(sum(len(c) for v in bnd.values() for _t, c in v)),
                     "types": {"Quadrilateral" if sd == 2 else "Hexahedron": pm.n_cells}, "order": 1,
-                    "min_quality": 1.0, "avg_quality": 1.0, "mesher": "blockMesh"})
+                    "mesher": "blockMesh"})
     return m, point_map
 
 

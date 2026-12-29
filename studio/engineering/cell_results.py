@@ -21,7 +21,7 @@ CELL_DATA = "work/std1/sol_0_0/cells.npz"
 QUANTILES = (0.05, 0.5, 0.95)
 
 
-def _measures(data, centers):
+def _geometry(data, centers):
     xyz = data["points_m"]
     linear = "tetrahedra" in data
     cells = data["tetrahedra" if linear else "hexahedra"]
@@ -32,7 +32,9 @@ def _measures(data, centers):
     corners = xyz[cells]
     if linear:
         measures = np.abs(np.linalg.det(corners[:, 1:] - corners[:, :1])) / 6
-        return measures, "m^3", "Volume-weighted cell data"
+        edges = np.stack([np.hypot.reduce(corners[:, j] - corners[:, i], axis=1)
+                          for i in range(4) for j in range(i+1, 4)], axis=1)
+        return measures, "m^3", "Volume-weighted cell data", edges
     # The planar adapter stores a Cartesian extrusion. Prove every cell has
     # the eight distinct box corners before using the native in-plane measure.
     low, high = corners.min(axis=1), corners.max(axis=1)
@@ -42,7 +44,21 @@ def _measures(data, centers):
     codes = at_high @ np.array([1, 2, 4])
     require(np.logical_xor(at_low, at_high).all() and
             (np.sort(codes, axis=1) == np.arange(8)).all(), "invalid-cell-geometry")
-    return np.prod((high - low)[:, :2], axis=1), "m^2", "Area-weighted cell data per unit depth"
+    sizes = (high - low)[:, :2]
+    return np.prod(sizes, axis=1), "m^2", "Area-weighted cell data per unit depth", sizes
+
+
+def _edge_ratio(lengths, centers):
+    with np.errstate(divide="ignore", invalid="ignore", over="ignore"):
+        ratios = lengths.max(axis=1) / lengths.min(axis=1)
+    indices = np.flatnonzero(np.isfinite(ratios))
+    if not indices.size:
+        return dict(undefined=len(ratios))
+    valid = ratios[indices]
+    largest = int(indices[valid.argmax()])
+    return dict(minimum=float(valid.min()), median=float(np.median(valid)),
+                p95=float(np.percentile(valid, 95)), maximum=float(ratios[largest]),
+                worst_cell=largest, xyz_m=centers[largest].tolist(), undefined=len(ratios)-len(valid))
 
 
 def evaluate(result, blob, expressions):
@@ -59,7 +75,7 @@ def evaluate(result, blob, expressions):
         count = foam["cells"]
         require(0 < count <= 100000 and centers.shape == (count, 3)
                 and np.isfinite(centers).all(), "invalid-cell-geometry")
-        measures, measure_unit, method = _measures(data, centers)
+        measures, measure_unit, method, lengths = _geometry(data, centers)
         require(np.isfinite(measures).all() and (measures > 0).all(), "invalid-cell-geometry")
         available = {name: (data[key], unit, label) for name, (key, unit, label) in SCALARS.items() if key in data}
         velocity = data["velocity_m_s"]
@@ -94,6 +110,9 @@ def evaluate(result, blob, expressions):
     report = dict(source=result["source"], cell_hash=foam["cell_hash"], association="cell",
                   selection="all cells", measure=measure, measure_unit=measure_unit,
                   method=method, count=count, time_directory=foam["time_directory"],
+                  mesh_quality=dict(edge_ratio=_edge_ratio(lengths, centers),
+                                    measure_range=[float(measures.min()), float(measures.max())],
+                                    measure_basis="cell volume" if measure_unit == "m^3" else "in-plane cell area"),
                   quantities=[dict(symbol=k, unit=u, label=label, formula=formulas.get(k))
                               for k, (_, u, label) in available.items()],
                   quantile_method="Inverse empirical cumulative distribution weighted by native cell measure",

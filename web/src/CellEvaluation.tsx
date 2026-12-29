@@ -25,11 +25,28 @@ type Report = {
   measure_unit: string
   quantities: { symbol: string; label: string; unit: string; formula?: string | null }[]
   quantile_method?: string
+  mesh_quality?: {
+    measure_range: [number, number]
+    measure_basis: string
+    edge_ratio: {
+      minimum?: number
+      median?: number
+      p95?: number
+      maximum?: number
+      worst_cell?: number
+      xyz_m?: number[]
+      undefined: number
+    }
+  }
   rows: Row[]
 }
 
 const format = (value: number) =>
   Number(value.toPrecision(7)).toLocaleString(undefined, { maximumSignificantDigits: 7 })
+const smallMeasure = new Intl.NumberFormat(undefined, {
+  notation: 'scientific',
+  maximumSignificantDigits: 6,
+})
 
 function evaluationFacts(row: Row): [string, string][] {
   const quantity = (value: number) => `${format(value)} ${row.unit}`
@@ -44,13 +61,64 @@ function evaluationFacts(row: Row): [string, string][] {
     rows.push([`Weighted ${format(fraction * 100)}th percentile`, quantity(value)])
   }
   rows.push(['Cell-measure integral', `${format(row.integral)} ${row.integral_unit}`])
-  for (const [label, point] of [['Minimum', row.minimum], ['Maximum', row.maximum]] as const) {
-    rows.push([label, `${quantity(point.value)} · Cell ${point.cell} · (${point.xyz_m.map(format).join(', ')}) m`])
+  for (const [label, point] of [
+    ['Minimum', row.minimum],
+    ['Maximum', row.maximum],
+  ] as const) {
+    rows.push([
+      label,
+      `${quantity(point.value)} · Cell ${point.cell} · (${point.xyz_m.map(format).join(', ')}) m`,
+    ])
   }
   return rows
 }
 
-export function CellEvaluation({ client, source }: { client: Client; source: FieldSource }) {
+function CellMeshQuality({ report }: { report: Report }) {
+  if (!report.mesh_quality) return null
+  const { measure_range, measure_basis, edge_ratio } = report.mesh_quality
+  return (
+    <>
+      <p>Longest divided by shortest corner edge. Planar metrics use in-plane edges.</p>
+      <PropertyFacts
+        rows={[
+          [
+            'Cell measure',
+            `${measure_range.map((value) => (value < 1e-4 ? smallMeasure.format(value) : format(value))).join(' to ')} ${report.measure_unit.replace('^2', '²').replace('^3', '³')} · ${measure_basis}`,
+          ],
+          [
+            'Edge ratio range',
+            edge_ratio.minimum === undefined
+              ? 'Undefined'
+              : `${format(edge_ratio.minimum)} to ${format(edge_ratio.maximum!)}`,
+          ],
+          [
+            'Median / P95',
+            edge_ratio.median === undefined
+              ? ''
+              : `${format(edge_ratio.median)} / ${format(edge_ratio.p95!)}`,
+          ],
+          [
+            'Worst cell',
+            edge_ratio.xyz_m
+              ? `Cell ${edge_ratio.worst_cell} · (${edge_ratio.xyz_m.map(format).join(', ')}) m`
+              : '',
+          ],
+          ['Undefined', String(edge_ratio.undefined)],
+        ]}
+      />
+    </>
+  )
+}
+
+export function CellEvaluation({
+  client,
+  source,
+  qualityOnly = false,
+}: {
+  client: Client
+  source: FieldSource
+  qualityOnly?: boolean
+}) {
   const [open, show] = useState(false)
   const [draft, edit] = useState('speed\np')
   const [submitted, submit] = useState<string[]>([])
@@ -87,85 +155,95 @@ export function CellEvaluation({ client, source }: { client: Client; source: Fie
 
   return (
     <details open={open} onToggle={(event) => show(event.currentTarget.open)}>
-      <summary>Cell calculations</summary>
-      <form
-        className="engineering-form"
-        onSubmit={(event) => {
-          event.preventDefault()
-          const expressions = draft
-            .split('\n')
-            .map((line) => line.trim())
-            .filter(Boolean)
-          if (!expressions.length || expressions.length > 8) return fail('Enter one to eight expressions.')
-          deliver(undefined)
-          submit(expressions)
-        }}
-      >
-        <p>
-          All native cells ·{' '}
-          {source.quantity.study === 'time'
-            ? `Final saved time ${format(source.quantity.time_s)} s`
-            : 'Stationary solution'}
-        </p>
-        {!!report?.quantities.length && (
-          <EngineeringField label="Insert quantity">
-            <select
-              value=""
-              onChange={(event) =>
-                edit((text) => (text ? text + '\n' + event.target.value : event.target.value))
-              }
-            >
-              <option value="">Select a cell field…</option>
-              {report.quantities.map(({ symbol, label, unit, formula }) => (
-                <option key={symbol} value={symbol}>
-                  {label} · {symbol} ({unit}){formula && ` · ${formula}`}
-                </option>
-              ))}
-            </select>
+      <summary>{qualityOnly ? 'Native mesh quality' : 'Cell calculations'}</summary>
+      {!qualityOnly && (
+        <form
+          className="engineering-form"
+          onSubmit={(event) => {
+            event.preventDefault()
+            const expressions = draft
+              .split('\n')
+              .map((line) => line.trim())
+              .filter(Boolean)
+            if (!expressions.length || expressions.length > 8)
+              return fail('Enter one to eight expressions.')
+            deliver(undefined)
+            submit(expressions)
+          }}
+        >
+          <p>
+            All native cells ·{' '}
+            {source.quantity.study === 'time'
+              ? `Final saved time ${format(source.quantity.time_s)} s`
+              : 'Stationary solution'}
+          </p>
+          {!!report?.quantities.length && (
+            <EngineeringField label="Insert quantity">
+              <select
+                value=""
+                onChange={(event) =>
+                  edit((text) => (text ? text + '\n' + event.target.value : event.target.value))
+                }
+              >
+                <option value="">Select a cell field…</option>
+                {report.quantities.map(({ symbol, label, unit, formula }) => (
+                  <option key={symbol} value={symbol}>
+                    {label} · {symbol} ({unit}){formula && ` · ${formula}`}
+                  </option>
+                ))}
+              </select>
+            </EngineeringField>
+          )}
+          <EngineeringField label="Expressions" hint="Enter one expression per line.">
+            <textarea
+              value={draft}
+              onChange={(event) => edit(event.target.value)}
+              rows={3}
+              spellCheck={false}
+              autoComplete="off"
+            />
           </EngineeringField>
-        )}
-        <EngineeringField label="Expressions" hint="Enter one expression per line.">
-          <textarea
-            value={draft}
-            onChange={(event) => edit(event.target.value)}
-            rows={3}
-            spellCheck={false}
-            autoComplete="off"
-          />
-        </EngineeringField>
-        <button type="submit" disabled={busy}>
-          Evaluate cells
-        </button>
-      </form>
+          <button type="submit" disabled={busy}>
+            Evaluate cells
+          </button>
+        </form>
+      )}
       {busy && <p role="status">Reading native cells…</p>}
       {error && <p role="alert">{error}</p>}
-      {!!report?.rows.length && (
+      {report?.mesh_quality &&
+        (qualityOnly ? (
+          <CellMeshQuality report={report} />
+        ) : (
+          <details>
+            <summary>Cell mesh quality</summary>
+            <CellMeshQuality report={report} />
+          </details>
+        ))}
+      {!!report && (qualityOnly || !!report.rows.length) && (
         <>
-          <p>
-            {report.method} · {report.count.toLocaleString()} cells · {format(report.measure)}{' '}
-            {report.measure_unit}
-          </p>
+          {!qualityOnly && (
+            <p>
+              {report.method} · {report.count.toLocaleString()} cells · {format(report.measure)}{' '}
+              {report.measure_unit}
+            </p>
+          )}
           {report.rows.map((row, i) => (
             <details key={i} open>
               <summary>{row.expression}</summary>
-              {row.error ? (
-                <p role="alert">{row.error}</p>
-              ) : (
-                <PropertyFacts rows={evaluationFacts(row)} />
-              )}
+              {row.error ? <p role="alert">{row.error}</p> : <PropertyFacts rows={evaluationFacts(row)} />}
             </details>
           ))}
-          {report.quantile_method && <p>{report.quantile_method}.</p>}
+          {!qualityOnly && report.quantile_method && <p>{report.quantile_method}.</p>}
           <button
             type="button"
             onClick={() =>
               download(
                 new Blob([JSON.stringify(report, null, 2)], { type: 'application/json' }),
-                'cell-calculations-' + source.run + '.json',
+                (qualityOnly ? 'mesh-quality-' : 'cell-calculations-') + source.run + '.json',
               )
             }
           >
-            Export cell report
+            {qualityOnly ? 'Export mesh quality' : 'Export cell report'}
           </button>
         </>
       )}
