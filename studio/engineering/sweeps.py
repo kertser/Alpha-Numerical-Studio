@@ -4,8 +4,8 @@ from math import prod
 from contextlib import ExitStack
 
 from . import domain, modeling
-from .contracts import Error, SolveSweepCase, decode, encode, require, uid
-from .storage import ACTIVE, load, transaction
+from .contracts import Error, SolveSweepCase, decode, digest, encode, require, uid
+from .storage import ACTIVE, event, load, transaction
 
 
 def supported(model):
@@ -67,14 +67,84 @@ def prepare(state, intent):
     geom = science.supported(model)
     modeling.validate(model, None)  # CAD imports are excluded by supported().
     state["model"] = model.to_dict()
-    scene, _ = cad_worker.evaluate(
+    scene, packet = cad_worker.evaluate(
         state, dict(project=intent["project"], base=intent["revision"], target=state["ids"][geom.tag]),
     )
     science.prepare(state, model, scene)
+    scope = state["science"]
+    if repair := intent.get("case_repair"):
+        require(repair["inventory"] == scope["inventory"], "stale-case-geometry")
+        for ref, numbers in repair["selections"].items():
+            node = domain.resolve(model, state["ids"], ref)
+            require(node.meta.get("review"), "stale-case-selection")
+            selected = science.scoped_members(scope, numbers, science.kind_of(node), node.selection.level)
+            science.bind_selection(node, scope, selected)
     problems = science.issues(state, model)
-    require(not problems, "sweep-assignment-review", diagnostics=problems)
+    if problems:
+        rows = []
+        for node in model.component.walk():
+            if pending := node.meta.get("review"):
+                rows.append(dict(node=state["ids"][node.tag], label=node.label, level=node.selection.level,
+                                 kind=science.kind_of(node), retained=pending.get("retained", []),
+                                 suggested=pending.get("preview", [])))
+        repair = None
+        if rows:
+            build = {k:scene[k] for k in ("build", "project", "revision", "topology", "component", "dimension", "packet", "entities")}
+            materials = {state["ids"][node.tag]:node.selection.entities for node in model.component.child("materials").children
+                         if node.meta.get("assignment")}
+            repair = dict(inventory=scope["inventory"], build=build, rows=rows, materials=materials)
+        raise Error("sweep-assignment-review", diagnostics=problems, repair=repair, packet=packet if repair else None)
     state["model"] = model.to_dict()
     return model, native.inputs(model, state), values
+
+
+def get_repair(db, revision, study, index):
+    row = db.execute("SELECT version,body FROM sweep_repairs WHERE revision=? AND study=? AND case_index=?",
+                     (revision, study, index)).fetchone()
+    return (row[0], decode(row[1])) if row else (0, None)
+
+
+def review(db, run):
+    from . import jobs
+
+    row = jobs.get(db, run)
+    require(row["status"] == "failed" and row["op"] == "solve", "sweep-review-unavailable")
+    failure = decode(row["result"])
+    intent = decode(row["intent"])
+    details = failure.get("repair")
+    require(intent.get("sweep") and details and row["artifact"], "sweep-review-unavailable")
+    require(details["build"]["packet"] == digest(row["artifact"])
+            and row["seal"] == digest([row["intent"], failure, details["build"]["packet"]]), "integrity")
+    revision, saved = get_repair(db, row["rev"], intent["study"], intent["sweep"]["index"])
+    require(not saved or saved["inventory"] == details["inventory"], "stale-case-geometry")
+    return dict(run=run, case=intent["sweep"]["index"], study=intent["study"], version=revision,
+                saved=saved["selections"] if saved else {}, **details), row["artifact"]
+
+
+def save_repair(db, command):
+    from . import science
+
+    case, _ = review(db, command.run)
+    require(case["build"]["revision"] == command.base and case["version"] == command.previous,
+            "stale-case-repair")
+    scope = dict(source=case["build"], entities=case["build"]["entities"])
+    rows = {row["node"]:row for row in case["rows"]}
+    require(command.selections.keys() <= rows.keys(), "stale-case-selection")
+    selections = dict(case["saved"])
+    for node, numbers in command.selections.items():
+        selected = science.scoped_members(scope, numbers, rows[node]["kind"], rows[node]["level"])
+        selections[node] = [item["number"] for item in selected]
+    materials = dict(case.get("materials", {}))
+    materials.update({node:ids for node, ids in selections.items()
+                      if node in rows and rows[node]["kind"] == "material"})
+    occupied = [number for numbers in materials.values() for number in numbers]
+    require(len(set(occupied)) == len(occupied), "material-overlap")
+    revision = case["version"] + 1
+    db.execute("INSERT OR REPLACE INTO sweep_repairs VALUES(?,?,?,?,?)",
+               (command.base, case["study"], case["case"], revision,
+                encode(dict(inventory=case["inventory"], selections=selections))))
+    event(db, "sweep-repair-saved", "owner", run=command.run, case=case["case"], version=revision)
+    return dict(version=revision, case=case["case"])
 
 
 def plan(state, study_id):

@@ -40,6 +40,7 @@ class Scene(Scope):
     version: Literal[1]
     op: Literal["scene"]
     build: Hash | None = None
+    sweep_review: Id | None = None
     run: Id | None = None
     artifact: Hash | None = None
     worst: int | None = None
@@ -148,6 +149,14 @@ def render_data(service: Service, request: Scene) -> bytes:
                                and not (request.metric and request.cut and quality_section is None)), "invalid-projection")
     with service.tx(False) as db:
         _, state = load(db, request.revision)
+        if request.sweep_review:
+            from studio.engineering.sweeps import review
+            require(request.build and not request.run and not request.artifact and not projected
+                    and request.worst is None, "invalid-projection")
+            case, packet = review(db, request.sweep_review)
+            build = case["build"]
+            require(build["revision"] == request.revision and build["build"] == request.build, "stale-case-geometry")
+            return packet
         if request.build:
             require(not request.run and not request.artifact, "malformed")
             return service.cad.lookup(request.build, request.revision, binary=True)

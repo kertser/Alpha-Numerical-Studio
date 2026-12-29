@@ -41,6 +41,7 @@ export type Row = {
   status: string
   sweep?: { index: number; parameters: Record<string, string> }
   convergence?: string | null
+  repairable?: boolean
 }
 export type Snapshot = {
   capability?: string
@@ -118,6 +119,7 @@ type Extra =
   | {
       frame?: number
       op: 'scene'
+      sweep_review?: string
       revision: number
       run: string | null
       artifact: string | null
@@ -207,7 +209,7 @@ export async function connect(credential: string) {
     prefs,
     save: (view?: string, layout?: string) =>
       query({ op: 'preferences', tab, view, layout, sequence: ++sequence }),
-    scene: async ({ revision, run, artifact, build, worst, cut, metric, qualityBins, source }: Layer) =>
+    scene: async ({ revision, run, artifact, build, sweepReview, worst, cut, metric, qualityBins, source }: Layer) =>
       (
         await send({
           op: 'scene',
@@ -215,6 +217,7 @@ export async function connect(credential: string) {
           run,
           artifact,
           build,
+          sweep_review: sweepReview,
           worst,
           cut,
           metric,

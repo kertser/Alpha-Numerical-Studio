@@ -25,6 +25,9 @@ class Service(Workspace):
             with self.tx() as db:
                 # Additive v1 upgrade. Preserve pending stops from pre-hardening workspaces.
                 db.execute("CREATE TABLE IF NOT EXISTS cancellations(run TEXT PRIMARY KEY)")
+                db.execute("CREATE TABLE IF NOT EXISTS sweep_repairs("
+                           "revision INTEGER,study TEXT,case_index INTEGER,version INTEGER,body TEXT,"
+                           "PRIMARY KEY(revision,study,case_index))")
                 db.execute("INSERT OR IGNORE INTO cancellations SELECT run FROM jobs WHERE status='stopping'")
                 db.execute("CREATE TABLE IF NOT EXISTS sweep_queue("
                            "study TEXT NOT NULL, revision INTEGER NOT NULL, status TEXT NOT NULL, "
@@ -191,6 +194,10 @@ class Service(Workspace):
             require(principal == "owner" and cmd.project == self.project, "forbidden")
             with self.tx(False) as db:
                 return candidates(db)
+        if isinstance(cmd, contracts.SweepReview):
+            require(principal == "owner" and cmd.project == self.project, "forbidden")
+            with self.tx(False) as db:
+                return sweeps.review(db, cmd.run)[0]
         launch = None
         with ExitStack() as stack:
             with self.tx() as db:
@@ -221,13 +228,15 @@ class Service(Workspace):
                         reply, queued = sweeps.control(self.root, db, cmd, state, stack)
                         if queued:
                             receipt, launch = queued
+                    elif isinstance(cmd, contracts.SaveSweepRepair) and state.get("science"):
+                        reply = sweeps.save_repair(db, cmd)
                     elif cmd.op in ("undo", "events") or cmd.op in ("run", "stop", "evaluate", "evidence") and db.execute(
                             "SELECT 1 FROM jobs WHERE run=?", (cmd.run,)).fetchone():
                         reply = self._apply(db, cmd, head, state, principal)
                     else:
                         reply = modeling.execute(self, db, cmd, head, state)
                 elif isinstance(cmd, (contracts.ModelPreview, contracts.ModelCommit, contracts.ModelHistory, contracts.Library, contracts.CadEvaluate, contracts.Upload, contracts.ControlSweep,
-                                        contracts.MeshAsset, contracts.TraceRays, contracts.SolveFoam, contracts.Compute, contracts.SolveSweepCase, contracts.ParticleDose, contracts.Science, contracts.SampleFunction)):
+                                        contracts.MeshAsset, contracts.TraceRays, contracts.SolveFoam, contracts.Compute, contracts.SolveSweepCase, contracts.SaveSweepRepair, contracts.ParticleDose, contracts.Science, contracts.SampleFunction)):
                     raise Error("unsupported-capability")
                 elif isinstance(cmd, contracts.Submit):
                     reply, launch = jobs.reserve(self.root, db, cmd, state, stack)

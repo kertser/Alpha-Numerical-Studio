@@ -3,7 +3,7 @@ import time
 import pytest
 
 from experiments.p3b2.test_science import Author, run_job
-from studio.engineering.contracts import Error, uid
+from studio.engineering.contracts import Error, digest, uid
 from studio.engineering.service import Service
 from studio.engineering.storage import transaction
 from studio.engineering.sweeps import queue_state
@@ -84,4 +84,26 @@ def test_parameter_sweep_pins_cases_and_rechecks_assignments(tmp_path):
             assert row["status"] == "failed", row
             assert row["failure"]["code"] == "sweep-assignment-review"
             assert row["failure"]["diagnostics"]
+        review = a.call("sweep-review", run=runs[2])
+        build = review["build"]
+        packet = render_data(service, Scene(version=1, op="scene", project=service.project, revision=a.base,
+                                            build=build["build"], sweep_review=runs[2]))
+        assert digest(packet) == build["packet"]
+        inputs = {row["node"]: row for row in view["rows"]}
+        choices = {}
+        for row in review["rows"]:
+            if row["level"] == "domain":
+                choices[row["node"]] = [1]
+            else:
+                field = inputs[row["node"]]["fields"]["T0"]
+                x = 0 if field == "hotend" else .12
+                choices[row["node"]] = [boundary["number"] for boundary in build["entities"]["boundary"]
+                                        if abs(boundary["bounds"][0]-x) < 1e-9 and abs(boundary["bounds"][3]-x) < 1e-9]
+        saved = a.call("save-sweep-repair", base=a.base, key=uid(), run=runs[2], previous=0, selections=choices)
+        assert saved == {"case": 2, "version": 1}
+        with pytest.raises(Error, match="stale-case-repair"):
+            a.call("save-sweep-repair", base=a.base, key=uid(), run=runs[2], previous=0, selections=choices)
+        retry = run_job(a, "solve-sweep-case", study=study, case=2)
+        assert retry["result"]["values"]["volume_mean"] == pytest.approx(300., abs=1e-5)
+        assert a.call("run", run=runs[3])["status"] == "failed"
         assert a.call("snapshot")["model_hash"] == original["model_hash"]

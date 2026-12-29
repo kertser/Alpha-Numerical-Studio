@@ -2,6 +2,7 @@ import type { ResultView } from './resultView'
 import { boundaryGlyph, type BoundaryDraft } from './physicsSymbols'
 import { FlowSettings, foamClosureLabels, type FoamSettings } from './FlowBackend'
 import { SweepPanel, type Sweep, type SweepDraft } from './SweepPanel'
+import { RepairPanel, type CaseRepair } from './SweepRepair'
 import { ModelWizard, type GuidedDimension } from './ModelWizard'
 import { Coating, coatingInput, type FinishDraft } from './Coating'
 import { OpticalStudy, OpticalReport, type TraceSettings, type TraceReport } from './OpticalStudy'
@@ -289,6 +290,10 @@ type Props = {
   sweepDraft?: SweepDraft
   editSweep: (draft?: SweepDraft) => void
   controlSweep: (action: ControlSweep['action'], study: string) => Promise<void>
+  repairCase: (run: string) => void
+  caseRepair?: CaseRepair
+  editCaseRepair: (repair?: CaseRepair) => void
+  saveCaseRepair: () => void
   doseSelection: DoseSelection
   chooseDose: (selection: DoseSelection) => void
   calculateDose: (selection: DoseSelection) => Promise<boolean>
@@ -449,6 +454,10 @@ export function Science({
   sweepDraft,
   editSweep,
   controlSweep,
+  repairCase,
+  caseRepair,
+  editCaseRepair,
+  saveCaseRepair,
   doseSelection,
   chooseDose,
   calculateDose,
@@ -2518,6 +2527,8 @@ export function Science({
                             ' For Butler–Volmer kinetics, set the Current Distribution nonlinear relative tolerance to 1e-11 in Solver configuration to improve convergence.'}
                         </p>
                       )}
+                    {caseRepair && <RepairPanel repair={caseRepair} update={editCaseRepair}
+                      save={saveCaseRepair} cancel={() => editCaseRepair()} locked={locked} />}
                     {info.sweep && info.study && context.input !== 'solver' && (
                       <SweepPanel
                         plan={info.sweep}
@@ -2533,6 +2544,7 @@ export function Science({
                         run={sweepCase}
                         select={select}
                         queueCommand={controlSweep}
+                        repair={repairCase}
                       />
                     )}
                     {!info.study && (

@@ -1913,12 +1913,14 @@
             "sample": "#/components/schemas/SampleFunction",
             "save-materials": "#/components/schemas/SaveMaterials",
             "save-plot": "#/components/schemas/SavePlot",
+            "save-sweep-repair": "#/components/schemas/SaveSweepRepair",
             "science": "#/components/schemas/Science",
             "snapshot": "#/components/schemas/Snapshot",
             "solve": "#/components/schemas/Submit",
             "solve-foam": "#/components/schemas/SolveFoam",
             "solve-sweep-case": "#/components/schemas/SolveSweepCase",
             "stop": "#/components/schemas/Stop",
+            "sweep-review": "#/components/schemas/SweepReview",
             "trace-rays": "#/components/schemas/TraceRays",
             "undo": "#/components/schemas/Undo",
             "upload": "#/components/schemas/Upload"
@@ -2018,6 +2020,12 @@
           },
           {
             "$ref": "#/components/schemas/SolveSweepCase"
+          },
+          {
+            "$ref": "#/components/schemas/SweepReview"
+          },
+          {
+            "$ref": "#/components/schemas/SaveSweepRepair"
           },
           {
             "$ref": "#/components/schemas/ControlSweep"
@@ -6690,6 +6698,77 @@
         "title": "SavePlot",
         "type": "object"
       },
+      "SaveSweepRepair": {
+        "additionalProperties": false,
+        "properties": {
+          "base": {
+            "maximum": 9007199254740991,
+            "minimum": 1,
+            "title": "Base",
+            "type": "integer"
+          },
+          "key": {
+            "pattern": "^[a-zA-Z0-9_.-]{1,64}$",
+            "title": "Key",
+            "type": "string"
+          },
+          "op": {
+            "const": "save-sweep-repair",
+            "title": "Op",
+            "type": "string"
+          },
+          "previous": {
+            "minimum": 0,
+            "title": "Previous",
+            "type": "integer"
+          },
+          "project": {
+            "pattern": "^[a-f0-9]{32}$",
+            "title": "Project",
+            "type": "string"
+          },
+          "run": {
+            "pattern": "^[a-f0-9]{32}$",
+            "title": "Run",
+            "type": "string"
+          },
+          "selections": {
+            "maxProperties": 128,
+            "minProperties": 1,
+            "patternProperties": {
+              "^[a-f0-9]{32}$": {
+                "items": {
+                  "maximum": 4096,
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                "maxItems": 256,
+                "minItems": 1,
+                "type": "array"
+              }
+            },
+            "title": "Selections",
+            "type": "object"
+          },
+          "version": {
+            "const": 1,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version",
+          "project",
+          "base",
+          "key",
+          "op",
+          "run",
+          "previous",
+          "selections"
+        ],
+        "title": "SaveSweepRepair",
+        "type": "object"
+      },
       "Science": {
         "additionalProperties": false,
         "properties": {
@@ -7231,6 +7310,39 @@
           "values"
         ],
         "title": "SweepAxis",
+        "type": "object"
+      },
+      "SweepReview": {
+        "additionalProperties": false,
+        "properties": {
+          "op": {
+            "const": "sweep-review",
+            "title": "Op",
+            "type": "string"
+          },
+          "project": {
+            "pattern": "^[a-f0-9]{32}$",
+            "title": "Project",
+            "type": "string"
+          },
+          "run": {
+            "pattern": "^[a-f0-9]{32}$",
+            "title": "Run",
+            "type": "string"
+          },
+          "version": {
+            "const": 1,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version",
+          "project",
+          "op",
+          "run"
+        ],
+        "title": "SweepReview",
         "type": "object"
       },
       "Table": {

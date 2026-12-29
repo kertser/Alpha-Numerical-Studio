@@ -135,6 +135,7 @@ export type Layer = {
   qualityBins?: [number, number]
   worst?: number
   build?: string
+  sweepReview?: string
   packet?: string
   topology?: string
   component?: string

@@ -317,6 +317,16 @@ download, deferral, lost activation response and rollback.
 Managed services with the activation protocol hold their simulation and
 project locks through the Manager's atomic connection switch. Manager then
 restarts directly from the selected client slot.
+The CI-built Linux packages at `deb9f17` and `a0b7d93` also passed isolated
+loopback bootstrap, authenticated staging, live-lease deferral, launcher
+selection, reconnect and rollback. This used test signing keys and a local
+transport harness. The Windows download archive passed ZIP inspection.
+
+A sweep case that needs selection repair now retains its own graphical
+snapshot. The case editor saves explicit assignments against that snapshot,
+and the retry consumes the pinned repair. The thermal sweep confirmed a
+repaired case without changing the base model or its sibling case. Chromium
+confirmed graphical selection, a return to Study with the draft and Cancel.
 
 To enable live publication, the repository owner needs the trusted
 `preview-publish.yml` workflow and its signing script on the protected

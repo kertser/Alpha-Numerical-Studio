@@ -53,6 +53,7 @@ import { download, type Client } from './api'
 import { uploadCad } from './cadUpload'
 import type { DoseSelection } from './ParticleDose'
 import type { ParticlePath } from './scene'
+import { RepairViewport, type CaseRepair, type CaseReview } from './SweepRepair'
 import {
   Science,
   AssetView,
@@ -182,6 +183,10 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
   const [run, selectRun] = useState(restored?.layer.run || '')
   const [doseSelection, chooseDose] = useState<DoseSelection>({ flow: '', optical: '' })
   const [particlePath, showParticlePath] = useState<ParticlePath>()
+  const [caseDrafts, setCaseDrafts] = useState<Record<string, CaseRepair>>({})
+  const [caseRun, setCaseRun] = useState<string>()
+  const caseRepair = caseRun ? caseDrafts[caseRun] : undefined
+  const caseRequest = useRef(0)
   const [autoPlotRun, setAutoPlotRun] = useState('')
   function inspectRun(id: string) {
     selectRun(id)
@@ -1640,6 +1645,55 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
       pending.current = false
       send(false)
       reload((value) => value + 1)
+    }
+  }
+  async function openCaseRepair(run: string) {
+    const sequence = ++caseRequest.current
+    const navigation = navigationTick.current
+    try {
+      const review = await client.query<CaseReview>({ op: 'sweep-review', run })
+      if (sequence !== caseRequest.current || navigation !== navigationTick.current || review.build.revision !== latest.current) return
+      setCaseDrafts((drafts) => drafts[run] ? drafts : {
+        ...drafts, [run]: { review, node: review.rows[0].node, selections: {} },
+      })
+      setCaseRun(run)
+      activate('view')
+    } catch (e) {
+      if (sequence === caseRequest.current && navigation === navigationTick.current) issue(e)
+    }
+  }
+  function closeCaseRepair(run = caseRun) {
+    if (!run) return
+    setCaseDrafts((drafts) => {
+      const next = { ...drafts }
+      delete next[run]
+      return next
+    })
+    setCaseRun((current) => current === run ? undefined : current)
+  }
+  function editCaseRepair(value?: CaseRepair) {
+    if (value) setCaseDrafts((drafts) => ({ ...drafts, [value.review.run]: value }))
+    else closeCaseRepair()
+  }
+  async function saveCaseRepair() {
+    if (!caseRepair || locked || pending.current) return
+    const { review, selections } = caseRepair
+    pending.current = true
+    send(true)
+    try {
+      const picked: Record<string, [number, ...number[]]> = {}
+      for (const [node, [first, ...rest]] of Object.entries(selections)) {
+        if (first !== undefined) picked[node] = [first, ...rest]
+      }
+      await client.query({ op: 'save-sweep-repair', run: review.run, base, key: uid(), previous: review.version,
+        selections: picked,
+      })
+      closeCaseRepair(review.run)
+    } catch (e) {
+      issue(e)
+    } finally {
+      pending.current = false
+      send(false)
     }
   }
   const gate = locked || unapplied || !!running || !info?.ready
@@ -4040,7 +4094,11 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
       />
     )
   const needsReview = info?.rows?.filter((r) => r.review) || []
-  const displayLayer = asset ? (
+  const activeRepair = scientific?.area === 'Study' && caseRepair?.review.build.revision === base ? caseRepair : undefined
+  const displayLayer = activeRepair ? (
+    <RepairViewport key={activeRepair.review.run} client={client} repair={activeRepair}
+      update={editCaseRepair} close={() => closeCaseRepair()} />
+  ) : asset ? (
     <AssetView
       key={JSON.stringify([asset.run, asset.worst, asset.source?.quantity.frame, asset.source?.evaluation])}
       layer={asset}
@@ -4486,6 +4544,10 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
                 sweepDraft={sweepEditor}
                 editSweep={(value) => { if (info.study) editSweep(info.study, value) }}
                 controlSweep={controlSweep}
+                repairCase={openCaseRepair}
+                caseRepair={activeRepair}
+                editCaseRepair={editCaseRepair}
+                saveCaseRepair={saveCaseRepair}
                 doseSelection={doseSelection}
                 chooseDose={chooseDose}
                 calculateDose={calculateDose}

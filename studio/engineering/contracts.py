@@ -696,6 +696,20 @@ class SolveSweepCase(Write):
     case: Annotated[int, Field(ge=0, lt=32)]
 
 
+class SweepReview(Request):
+    op: Literal["sweep-review"]
+    run: Id
+
+
+class SaveSweepRepair(Write):
+    op: Literal["save-sweep-repair"]
+    run: Id
+    previous: Annotated[int, Field(ge=0)]
+    selections: Annotated[dict[Id, Annotated[list[Annotated[int, Field(ge=1, le=4096)]],
+                                            Field(min_length=1, max_length=256)]],
+                          Field(min_length=1, max_length=128)]
+
+
 class ControlSweep(Write):
     op: Literal["control-sweep"]
     study: Id
@@ -775,7 +789,7 @@ class Upload(Base):
 COMMAND = TypeAdapter(Annotated[Union[History, Snapshot, Read, Describe, Preview, Commit, Undo,
                                       Decide, Submit, Stop, Query, Evaluate, Events, ModelPreview,
                                       ModelCommit, ModelHistory, Library, CadEvaluate, Construct, CancelBuild, BuildActivity, Upload,
-                                      Science, SampleFunction, MeshAsset, Compute, TraceRays, DoseInputs, ParticleDose, SolveFoam, SolveSweepCase, ControlSweep, DisplayValue, PersonalLibrary, SaveMaterials, NativeSamples, NodalStatistics, PlotHistory, SavePlot],
+                                      Science, SampleFunction, MeshAsset, Compute, TraceRays, DoseInputs, ParticleDose, SolveFoam, SolveSweepCase, SweepReview, SaveSweepRepair, ControlSweep, DisplayValue, PersonalLibrary, SaveMaterials, NativeSamples, NodalStatistics, PlotHistory, SavePlot],
                                 Field(discriminator="op")])
 
 

@@ -234,6 +234,7 @@ type Props = {
   layer: Layer
   current: number
   reviewedPick?: boolean
+  eligibleIds?: number[]
   selected: number[]
   epoch: { current: number }
   onScene: (m: Manifest) => void
@@ -444,7 +445,7 @@ export function Viewport(props: Props) {
   const editable = !layer.cut && !!loaded && (layer.revision === current || !!props.reviewedPick)
   const pickable =
     editable && style.visible && style.mode !== 'Wire' && (style.highlight !== 'curve' || style.edges)
-  const ids = props.cad?.ids ?? (scene ? eligible(scene, filter) : [])
+  const ids = props.cad?.ids ?? props.eligibleIds ?? (scene ? eligible(scene, filter) : [])
   function apply(hits: number[], intent: Intent = 'replace') {
     if (!editable || !scene) return
     props.epoch.current++

@@ -172,6 +172,8 @@ def read(db, run, head, op):
         public["result"] = decode(row["result"])
     elif row["status"] == "failed":
         public["failure"] = decode(row["result"])
+        if public["failure"].pop("repair", None):
+            public["repairable"] = True
     if op == "run":
         return public
     require(row["op"] == "solve" and row["status"] == "completed", "unavailable")

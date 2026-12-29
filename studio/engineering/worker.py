@@ -297,8 +297,12 @@ def perform(root, run, fds):
             return
         reason = exc.code if isinstance(exc, Error) else type(exc).__name__
         failure = dict(phase=phase, code=reason)
+        review_packet = None
         if isinstance(exc, Error) and reason == "sweep-assignment-review":
             failure["diagnostics"] = exc.details["diagnostics"]
+            if review := exc.details.get("repair"):
+                failure["repair"] = review
+                review_packet = exc.details["packet"]
         if isinstance(exc, StudyRunError) and exc.folder:
             metadata = Path(exc.folder)/"meta.json"
             failure["diagnostics"] = exc.diagnostics
@@ -308,9 +312,10 @@ def perform(root, run, fds):
             if sys.platform.startswith("linux") and failure.get("returncode") == -signal.SIGXFSZ:
                 failure["code"] = "solver-file-limit"
         with transaction(root) as db:
-            owned(db, root, intent)
-            db.execute("UPDATE jobs SET result=? WHERE run=?", (encode(failure), run))
-            jobs.status(db, run, "failed", **failure)
+            row = owned(db, root, intent)
+            seal = digest([row["intent"], failure, digest(review_packet)]) if review_packet else None
+            db.execute("UPDATE jobs SET result=?,seal=?,artifact=? WHERE run=?", (encode(failure), seal, review_packet, run))
+            jobs.status(db, run, "failed", **{k:v for k,v in failure.items() if k != "repair"})
     finally:
         done.set()
         monitor.join()

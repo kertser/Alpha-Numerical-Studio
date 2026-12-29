@@ -48,6 +48,7 @@ export function SweepPanel({
   run,
   select,
   queueCommand,
+  repair,
 }: {
   plan: Sweep
   study: string
@@ -62,6 +63,7 @@ export function SweepPanel({
   run: (index: number) => Promise<boolean>
   select: (id: string) => void
   queueCommand: (action: ControlSweep['action'], study: string) => Promise<void>
+  repair: (run: string) => void
 }) {
   const values = editor ?? sweepDraft(plan)
   const { axes, mode } = values
@@ -189,7 +191,7 @@ export function SweepPanel({
           <ol aria-label="Sweep cases">
             {plan.cases.map((parameters, index) => {
               const attempt = current[index]
-              const status = attempt?.convergence || attempt?.status || 'Pending'
+              const status = attempt?.repairable ? 'Review selections' : attempt?.convergence || attempt?.status || 'Pending'
               return (
                 <li key={index}>
                   <div>
@@ -202,6 +204,9 @@ export function SweepPanel({
                   </div>
                   <div className="row">
                     {attempt && <button onClick={() => select(attempt.run)}>Inspect</button>}
+                    {attempt?.repairable && (
+                      <button disabled={disabled} onClick={() => repair(attempt.run)}>Repair selections</button>
+                    )}
                     {attempt?.convergence !== 'converged' && (
                       <button
                         disabled={disabled || active || queueRunning || inFlight || draft || !ready}

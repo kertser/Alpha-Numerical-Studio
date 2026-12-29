@@ -826,6 +826,10 @@ def members(state, scope, change, level):
         require(not numbers and group and group["level"] == level and
                 group["origin"] == digest(state["selections"].get(change.named)), "stale-selection")
         numbers = group["numbers"]
+    return scoped_members(scope, numbers, change.kind, level)
+
+
+def scoped_members(scope, numbers, kind, level):
     if not level:
         require(not numbers, "selection-locked")
         return []
@@ -836,10 +840,10 @@ def members(state, scope, change, level):
     signatures = [digest(item["signature"][:7]) for item in items]
     for item in selected:
         require(item["owners"] and signatures.count(digest(item["signature"][:7])) == 1, "ambiguous-selection")
-        if change.kind == "cd.ies":
+        if kind == "cd.ies":
             require(len(item["up"]) == 2, "internal-boundary-required")
         else:
-            require(change.kind in ("local.size", "mesh.distribution") or level != "boundary" or len(item["up"]) == 1, "exterior-required")
+            require(kind in ("local.size", "mesh.distribution") or level != "boundary" or len(item["up"]) == 1, "exterior-required")
     return selected
 
 
@@ -1056,14 +1060,17 @@ def assign(state, model, scope, change, node):
             sel.level = spec["level"]
         require(sel.level == spec["level"] and (not node.type.selection_locked or
                 kind == "spf.wall" and not node.meta.get("default")), "selection-locked")
-        sel.all = False
-        sel.entities = [item["number"] for item in selected]
-        sel.sig = {str(item["number"]): item["signature"] for item in selected}
-        node.meta.pop("review", None)
-        node.meta["assignment"] = dict(source=scope["source"], named=change.repair_named or change.named,
-                                       membership=digest(selected))
+        bind_selection(node, scope, selected, change.repair_named or change.named)
     node.meta["configured"] = True
     return node
+
+
+def bind_selection(node, scope, selected, named=None):
+    node.selection.all = False
+    node.selection.entities = [item["number"] for item in selected]
+    node.selection.sig = {str(item["number"]): item["signature"] for item in selected}
+    node.meta.pop("review", None)
+    node.meta["assignment"] = dict(source=scope["source"], named=named, membership=digest(selected))
 
 
 def stationary_coupling(model):
@@ -2179,13 +2186,14 @@ def inspect(state, model, db):
         view["sweep"] = dict(config, cases=sweeps.cases(config), queue=sweeps.queue_state(db))
         case_runs = {r["run"]: r for r in db.execute(
             "SELECT run,json_extract(intent,'$.sweep') AS sweep,"
-            "CASE WHEN status='completed' THEN json_extract(result,'$.convergence') END AS convergence "
+            "CASE WHEN status='completed' THEN json_extract(result,'$.convergence') END AS convergence,"
+            "status='failed' AND json_type(result,'$.repair')='object' AS repairable "
             "FROM jobs WHERE json_type(intent,'$.sweep')='object'"
         )}
         for row in runs:
             case = case_runs.get(row["run"])
             if case:
-                row.update(sweep=decode(case["sweep"]), convergence=case["convergence"])
+                row.update(sweep=decode(case["sweep"]), convergence=case["convergence"], repairable=bool(case["repairable"]))
     interfaces = [n.kind[8:] for n in builder.physics_nodes(model)] if comp else []
     if not interfaces and not model.studies() and len(model.components()) <= 1:
         view["guided"] = [dict(dimension=d, title=label, options=guided_options(d))
