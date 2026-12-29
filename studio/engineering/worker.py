@@ -231,6 +231,11 @@ def perform(root, run, fds):
 
             if tracing:
                 optical.bind(model, intent["inputs"], folder)
+                if science.has_import(model):
+                    from studio.core.ray_optics import optical_mesh_model
+                    from .cad import tetrahedral_mesh
+                    progress.update(fraction=.01, message="Meshing optical geometry")
+                    mesh = tetrahedral_mesh(root, state, optical_mesh_model(model, model.studies()[0]), fds)
             elif foam_run:
                 science.bind_constants(model, intent["inputs"])
                 cells, mesh = foam.prepare(root, model, state, fds)

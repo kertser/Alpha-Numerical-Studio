@@ -1136,8 +1136,8 @@ def apply(state, model, change, lookup):
         return insert_interface(model, change.also) if change.also else node
     if change.op == "add-ray-analysis":
         current(state, model)
-        require(model.component.get("sdim") == "3D" and formulations.route(model) == "spf"
-                and not has_import(model), "ray-analysis-requires-native-flow-geometry")
+        require(model.component.get("sdim") == "3D" and formulations.route(model) == "spf",
+                "ray-analysis-requires-3d-flow")
         for node in (*builder.physics_nodes(model), *model.studies()):
             node.parent.remove(node)
         if coupling := model.component.child("multiphysics"):
@@ -1589,9 +1589,9 @@ def issues(state, model, refs=None):
                                           field=field, command=command, selection=selection)
         problems.append(text)
 
-    if has_import(model) and not (comp.get("sdim") == "3D" and foam_study(model)):
-        issue("Use a 3D flow study with OpenFOAM Foundation 14 to mesh this CAD import.",
-              "import-meshing-requires-openfoam", node=study, field="solver")
+    if has_import(model) and not (comp.get("sdim") == "3D" and (foam_study(model) or comp.child("physics.optics"))):
+        issue("Use Ray Tracing or a 3D Foundation 14 flow study to solve on this CAD import.",
+              "import-meshing-requires-supported-study", node=study, field="solver")
 
     if comp.get("sdim") == "2Daxi" and any(negative_radius(d["bounds"]) for d in scope["entities"]["domain"]):
         problems.append("Radius cannot be negative. Move the entire geometry to X ≥ 0.")
@@ -2179,7 +2179,6 @@ def inspect(state, model, db):
                 version=VERSION, ready=False, runs=runs, diagnostics=[], mesh=None, mesh_issue=None,
                 capabilities=decode(files("studio.engineering").joinpath("ledger.json").read_bytes()))
     comp = model.component if model.components() else None
-    view["imported_geometry"] = bool(comp and has_import(model))
     from . import sweeps
     if sweeps.supported(model):
         config = model.studies()[0].meta.get("sweep", dict(mode="paired", axes=[]))

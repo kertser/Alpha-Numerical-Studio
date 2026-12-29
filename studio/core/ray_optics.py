@@ -761,9 +761,8 @@ def case_from_physics(model, study, mesh, overrides=None):
     return case
 
 
-def optical_mesh(model, study, progress=None, overrides=None):
-    """An independent linear tetrahedral mesh of the component's CAD (the model itself is never modified)."""
-    from .meshing import build_mesh
+def optical_mesh_model(model, study):
+    """Independent optical sizing and order on a private model snapshot."""
     snapshot = Model.from_dict(model.to_dict())
     step, _ph, comp = _component(snapshot, snapshot.by_tag(study.tag))
     snapshot.set_active(comp)
@@ -775,6 +774,13 @@ def optical_mesh(model, study, progress=None, overrides=None):
         mesh_node.props.update(size=str(preset), mesher="gmsh", sequence="physics")
         mesh_node.children.clear()
     mesh_node.props["order"] = "1"
+    return snapshot
+
+
+def optical_mesh(model, study, progress=None, overrides=None):
+    """An independent linear tetrahedral mesh of the component's CAD."""
+    from .meshing import build_mesh
+    snapshot = optical_mesh_model(model, study)
     prepared = build_mesh(snapshot, overrides or None, progress=progress)
     return OpticalMesh.from_studio(prepared), prepared
 
@@ -834,6 +840,8 @@ class OpticalStudy:
         opt = next((c for c in study.children if c.kind == "study.opticopt" and c.enabled), None)
         if sweep is not None and opt is not None:
             raise RuntimeError(f"{study.label}: disable either the Parametric Sweep or the Optical Optimization.")
+        if r.mesh_cache is not None and (sweep is not None or opt is not None):
+            raise RuntimeError("Use a single optical trace with a prepared CAD mesh.")
         root = Path(r.workdir) / study.tag / "optical"
         root.mkdir(parents=True, exist_ok=True)
         preview = raytrace_step(study).get("mode") == "preview"
@@ -880,8 +888,12 @@ class OpticalStudy:
         if opt is not None:
             return self._optimize(opt, folder, run_id)
         if sweep is None or not sweep.get("pname", "").strip():
-            r.emit("progress", (0.01, "Meshing optical geometry"))
-            result = self._trace(configuration(r.model, study), (0.05, 1.0), run_id)
+            mesh = None
+            if r.mesh_cache is not None:
+                mesh = (OpticalMesh.from_studio(r.mesh_cache), r.mesh_cache)
+            else:
+                r.emit("progress", (0.01, "Meshing optical geometry"))
+            result = self._trace(configuration(r.model, study, mesh=mesh), (0.05, 1.0), run_id)
             self._store(result, folder)
             return [str(folder)]
         combos = study_sweep_cases(r.model, study)

@@ -89,7 +89,6 @@ type Input = {
   evaluated?: Record<string, unknown>
 }
 export type Info = {
-  imported_geometry?: boolean
   guided?: GuidedDimension[]
   sweep?: Sweep
   frequency?: string[]
@@ -2598,7 +2597,7 @@ export function Science({
               <DoseSetup client={client} selection={doseSelection} choose={chooseDose}
                 refresh={info.runs[0].run + info.runs[0].status} locked={locked || !!running}
                 submit={calculateDose}
-                configureOptics={info.route === 'spf' && !info.imported_geometry ? () => void commit({ op: 'add-ray-analysis' }) : undefined} />
+                configureOptics={info.route === 'spf' ? () => void commit({ op: 'add-ray-analysis' }) : undefined} />
             )}
             {!!info.runs.length && (
               <>

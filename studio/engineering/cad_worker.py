@@ -315,9 +315,9 @@ def main():
         resource.setrlimit(key, (cap, cap))
     state, cmd = decode(sys.stdin.buffer.read())
     try:
-        if cmd.get("op") == "cfd-mesh":
+        if cmd.get("op") == "tetrahedral-mesh":
             # Load Python and NumPy's archive writer while imports are still unrestricted.
-            from studio.core import meshing, results
+            from studio.core import acoustics, meshing, results
             np.savez_compressed(io.BytesIO(), test=np.zeros(1))
         imports = [n.get("file") for n in domain.model_at(state).root.walk() if n.kind == "geom.import"]
         if any(name.endswith((".igs", ".iges")) for name in imports):
@@ -332,7 +332,7 @@ def main():
                 g.clear()
         if imports:
             restrict()
-        if cmd.get("op") == "cfd-mesh":
+        if cmd.get("op") == "tetrahedral-mesh":
             model = domain.model_at(state)
 
             def create_builder(model, geom, overrides):
@@ -347,7 +347,7 @@ def main():
             require(digest(groups) == state["science"]["inventory"], "stale-topology")
             require(mesh.sdim == 3 and mesh.order == 1 and len(mesh.nodes) <= 100000
                     and sum(len(c) for items in mesh.bulk.values() for _, c in items) <= 100000,
-                    "openfoam-tetra-mesh-limit")
+                    "tetrahedral-mesh-limit")
             buffer = io.BytesIO()
             results.topology_to_npz(mesh, buffer)
             info, packet_bytes = dict(inventory=digest(groups), kernel=gmsh.__version__), buffer.getvalue()

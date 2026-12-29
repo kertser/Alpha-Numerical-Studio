@@ -57,7 +57,6 @@ def reservation(db, cmd, model, state):
                                          tetrahedral=tetrahedral)[1],
                     policy="Gmsh tetrahedra checked by OpenFOAM" if tetrahedral else "OpenFOAM blockMesh",
                     inputs=science.evaluate(model), foam=True, component=state["ids"][model.component.tag], topology=science.current(state, model)["inventory"])
-    require(not science.has_import(model), "import-meshing-requires-openfoam")
     require(not science.foam_study(model), "independent-block-mesh")
     if cmd.op == "trace-rays":
         from . import optical
@@ -70,6 +69,7 @@ def reservation(db, cmd, model, state):
                     inputs=science.evaluate(model), optical=step.meta["optical"],
                     topology=science.current(state, model)["inventory"])
     require(not model.component.child("physics.optics"), "independent-optical-mesh")
+    require(not science.has_import(model), "import-meshing-requires-supported-study")
     common = inputs(model, state)
     if cmd.op == "generate-mesh":
         require(cmd.component == common["component"], "wrong-component")

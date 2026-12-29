@@ -275,10 +275,10 @@ files, tests and registry entries. A row count is not a workflow count.
 | Species and PDE | Native diffusion, advection, reactions and scalar PDE, including time-dependent routes | General species systems and coupled expressions |
 | Acoustics | Native frequency-domain pressure and selected exterior pressure evaluation | Wider formulations and complete analysis workflows |
 | Particles | Passive flow trajectories, repeated releases, history sliders, viewport path inspection, RTD and CSV export. The imported Foundation 14 duct verified outlet detection and residence time | Inertial models and broader wall interaction |
-| Optics | Native source, spectral, detector, ray and surface models in a bounded optical workspace | General optical media, optimization and complete analysis |
-| Exposure | Bounded static exposure | Full CFD, optics and dose handoff |
+| Optics | Native source, spectral, detector, ray and surface models, including single-domain imported CAD | General optical media, optimization and complete analysis |
+| Exposure | Static exposure and the native CFD, passive trajectory and spectral dose chain on matching STEP geometry | Simultaneous multi-study authoring, time-resolved optical fields and wider exposure analysis |
 | Multiphysics | Qualified Joule heating, thermal expansion, nonisothermal flow, flow-to-species and electrochemical routes | General sequencing, multi-interface authoring and remaining couplings |
-| Sweeps | Paired and Cartesian plans, per-case remeshing, archived results and supervised queue | Interactive case reassignment and comparison |
+| Sweeps | Paired and Cartesian plans, per-case remeshing, graphical case reassignment, archived results and supervised queue | Parameter-response comparison and wider sweep admission |
 | Workspace | Guided setup using shared physics and study admission. Shared Solve eligibility, targeted assignment issues and historical run selection during background progress | Full T01–T52 acceptance and physical Windows/GPU review |
 | Deployment | Versioned slots, signed Preview discovery, verified staging, recoverable pair activation and rollback | Live publication requires protected Preview signing configuration. Physical Windows-to-Linux acceptance remains open |
 
@@ -301,8 +301,8 @@ were opened in Chromium. Six native CFD trajectories crossed an unattenuated
 two-line beam at 254 and 280 nm. Each accumulated exposure agreed with 1,000 W/m²
 times the measured residence time within the benchmark tolerance. Results stores
 both input run identities, optical coverage, band-resolved exposure and optical
-batch uncertainty. This workflow uses matching geometry in two project revisions.
-The optical preparation currently requires Workbench geometry.
+batch uncertainty. The imported STEP duct was evaluated on independently
+prepared flow and optical tetrahedra in two project revisions.
 These checks ran on Linux. [Workbench pressure field](foundation14.png).
 The [guided electrostatics setup](guided-capacitor.png) was exercised in
 Chromium at 1366×768. The split-beam replay followed the Study preflight

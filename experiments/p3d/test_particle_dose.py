@@ -3,7 +3,9 @@ import io
 import numpy as np
 import pytest
 
+from experiments.p3b1.test_cad import upload
 from experiments.p3b2.test_science import Author, run_job
+from studio.core import geometry
 from studio.core.dose import DoseResult
 from studio.engineering import foam
 from studio.engineering.contracts import Error, uid
@@ -13,11 +15,17 @@ from studio.engineering.service import Service
 def test_foundation_14_particles_to_spectral_dose(tmp_path):
     if "14" not in foam.choices():
         pytest.skip("OpenFOAM Foundation 14 is not installed")
+    cad = tmp_path/"exposure-duct.step"
+    with geometry.session("Exposure Duct") as g:
+        g.option.setString("Geometry.OCCTargetUnit", "MM")
+        g.model.occ.addBox(0, 0, 0, 20, 10, 10)
+        g.model.occ.synchronize()
+        g.write(str(cad))
     project = tmp_path/"exposure"
     with Service.blank(project) as service:
         a = Author(service)
         a.edit("component", dimension="3D")
-        a.insert("block", w="20[mm]", d="10[mm]", h="10[mm]")
+        a.insert("import", file=upload(a, cad.read_bytes()))
         a.prepare()
         a.interface("spf")
         a.interface("stationary")

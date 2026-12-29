@@ -1,26 +1,20 @@
 """Supervised Foundation flow with separate native and display fields."""
-import io
 import math
 from pathlib import Path
-import struct
-import subprocess
-import sys
-import tempfile
 
 import numpy as np
 
-from studio.core import geometry, meshing, project
+from studio.core import project
 from studio.core.backends.openfoam import blocks, case
 from studio.core.backends.openfoam.convert import _read_field
 from studio.core.backends.openfoam.dialect import RANS_MODELS
 from studio.core.backends.openfoam.install import discover_openfoam, WORKBENCH_FOUNDATION
 from studio.core.backends.openfoam.polymesh import PolyMesh
-from studio.core.results import Solution, Topology
+from studio.core.results import Solution
 from studio.core.solver_manager import SolverError, SolverManager
 from studio.core.solver_runtime import foam_health
-from . import evidence, fields
-from .contracts import Error, decode, digest, encode, require
-from .storage import transaction
+from . import cad, evidence, fields
+from .contracts import Error, digest, require
 
 
 def installations(manager, config):
@@ -154,7 +148,7 @@ def prepare(root, model, state, fds):
 
     if is_tetrahedral:
         mesh.props.update(order="1", mesher="gmsh")
-        candidate = cad_mesh(root, state, model, fds)
+        candidate = cad.tetrahedral_mesh(root, state, model, fds)
         count = sum(len(conn) for rows in candidate.bulk.values() for _, conn in rows)
         require(study_processes(study) <= count <= 100000, "openfoam-tetra-mesh-limit")
         return count, candidate
@@ -173,69 +167,6 @@ def prepare(root, model, state, fds):
     require(plan.physics == "spf" and plan.nproc == study_processes(study),
             "invalid-openfoam-case")
     return count, None
-
-
-def cad_mesh(root, state, model, fds):
-    from . import cad
-
-    scope = state["science"]
-    with transaction(root, False) as db:
-        blobs = cad.assets(db, state)
-    snapshot = dict(state, model=model.to_dict())
-    with (tempfile.TemporaryDirectory() as temp, tempfile.TemporaryFile() as result,
-          tempfile.TemporaryFile() as progress):
-        for name, blob in blobs.items():
-            (Path(temp)/name).write_bytes(blob)
-        cmd = [sys.executable, "-m", "studio.engineering.cad_worker", temp,
-               str(result.fileno()), str(progress.fileno())]
-        try:
-            completed = subprocess.run(cmd, input=encode([snapshot, {"op": "cfd-mesh"}]).encode(),
-                                       pass_fds=(result.fileno(), progress.fileno(), *fds),
-                                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-                                       timeout=45, env={"OPENBLAS_NUM_THREADS": "1", "OMP_NUM_THREADS": "1",
-                                                        "PYTHONDONTWRITEBYTECODE": "1", "XDG_CACHE_HOME": temp})
-        except (OSError, subprocess.SubprocessError) as exc:
-            raise Error("openfoam-cad-mesh-interrupted") from exc
-        require(completed.returncode == 0, "openfoam-cad-mesh-interrupted")
-        result.seek(0)
-        raw = result.read((19 << 20) + 1)
-    require(4 <= len(raw) <= 19 << 20, "openfoam-tetra-mesh-limit")
-    size, = struct.unpack("<I", raw[:4])
-    require(0 < size <= 1 << 16 and len(raw) >= 4 + size, "openfoam-mesh-metadata")
-    record = decode(raw[4:4+size])
-    if "error" in record:
-        raise Error(record["error"], **record["details"])
-    require(record == {"inventory": scope["inventory"], "kernel": scope["kernel"]}, "stale-topology")
-    topo = Topology(io.BytesIO(raw[4+size:]))
-    groups = scope["entities"]
-    require(topo.sdim == 3 and topo.order == 1 and set(topo.bulk) == {1}
-            and set(topo.bnd) == {item["number"] for item in groups["boundary"]}
-            and topo.nodes.ndim == 2 and topo.nodes.shape[1] == 3 and 0 < len(topo.nodes) <= 100000
-            and np.isfinite(topo.nodes).all() and math.isfinite(topo.scale) and 0 < topo.scale,
-            "invalid-openfoam-mesh")
-    for blocks, family, width in ((topo.bulk, 4, 4), (topo.bnd, 2, 3)):
-        for entries in blocks.values():
-            require(len(entries) == 1, "invalid-openfoam-mesh")
-            kind, conn = entries[0]
-            require(kind == family and conn.ndim == 2 and conn.shape[1] == width
-                    and 0 < len(conn) <= 100000 and conn.dtype.kind in "iu"
-                    and 0 <= conn.min() <= conn.max() < len(topo.nodes), "invalid-openfoam-mesh")
-    cells = len(topo.bulk[1][0][1])
-    q = topo.quality.get(1)
-    require(q is not None and q.shape == (cells,) and np.isfinite(q).all()
-            and 0 < q.min() <= q.max() <= 1 + 8*np.finfo(float).eps,
-            "invalid-openfoam-mesh")
-    topo.quality[1] = np.minimum(q, 1.)
-    geo = geometry.GeometryResult(topo.sdim, topo.unit, topo.scale, tuple(groups["domain"][0]["bounds"]))
-    geo.numbers = {key: [item["number"] for item in rows] for key, rows in groups.items()}
-    for key, attr in (("up", "adj_up"), ("down", "adj_down"), ("measure", "measure"), ("bounds", "bbox_of")):
-        setattr(geo, attr, {level: {item["number"]: item[key] for item in rows} for level, rows in groups.items()})
-    geo.named = {name: (item["level"], item["numbers"]) for name, item in scope["named"].items()}
-    mesh = meshing.MeshResult(topo.sdim, topo.unit, topo.scale, topo.nodes, topo.bulk, topo.bnd,
-                              topo.quality, topo.point_nodes, geometry=geo, order=topo.order)
-    mesh.stats.update(nodes=len(topo.nodes), elements=cells, order=1, types={"Tetrahedron": cells},
-                      min_quality=float(q.min()), mesher="Gmsh")
-    return mesh
 
 
 def measure(model, intent, work, folder, count, cad_mesh=None, *, cancel=lambda: False):
