@@ -16,7 +16,7 @@ from experiments.p2.test_commands import Client
 from studio.core import project, study_runner, update_activity
 from studio.core.solver_storage import SolverError
 from studio.engineering import evidence, jobs, worker
-from studio.engineering.contracts import Error, digest, uid
+from studio.engineering.contracts import Error, digest, encode, uid
 from studio.engineering.service import Service
 
 
@@ -289,7 +289,12 @@ def test_worker_death_does_not_release_living_solver(c):
         progress = c.call("run", run=run)["progress"]
         if progress:
             owner = psutil.Process(progress["worker"])
-            assert owner.create_time() == progress["started"] and owner.ppid() == os.getpid()
+            with c.service.tx(False) as db:
+                identity = jobs.supervision(db, run)["identity"]
+            supervisor = owner.parent()
+            assert owner.create_time() == progress["started"]
+            assert supervisor is not None and supervisor.ppid() == os.getpid()
+            assert identity == encode(jobs.process_identity(supervisor.pid))
             children = [p for p in owner.children() if p.name() == "ElmerSolver"]
             if children:
                 break
@@ -308,6 +313,7 @@ def test_worker_death_does_not_release_living_solver(c):
             db.execute("UPDATE jobs SET heartbeat=0 WHERE run=?", (run,))
         stale = c.call("run", run=run)
         assert stale["status"] == "unknown" and stale["stop_requested"]
+        assert stale["supervision"]["owned"]
         assert submit(c) == receipt
         with pytest.raises(Error, match="busy"):
             submit(c, key="not-safe")
@@ -368,7 +374,8 @@ def test_contended_monitor(c, prolonged):
     job, solver = live_solver(c, run)
     try:
         # Keep even a very fast hosted solver alive across the lock interval.
-        # SIGKILL through the owned runner must still terminate a stopped child.
+        # The fail-closed monitor can still stop its suspended solver if it
+        # loses ownership. A normal user stop only asks for graceful exit.
         solver.suspend()
         # Hold a real WAL writer beyond the old ten-second connection timeout.
         with c.service.tx() as db:
@@ -389,6 +396,8 @@ def test_contended_monitor(c, prolonged):
             restored = wait(c, run, lambda j: j["heartbeat"] > initial, timeout=10)
             assert restored["status"] == "running" and restored["attempt"] == job["attempt"]
             c.call("stop", run=run, key="after-contention")
+            assert solver.status() == psutil.STATUS_STOPPED
+            solver.resume()
             assert wait(c, run)["status"] == "cancelled"
         assert submit(c) == receipt
     finally:

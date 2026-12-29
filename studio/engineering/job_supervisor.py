@@ -110,8 +110,10 @@ def supervise(root, run, fds, command):
                     elif outcome:
                         jobs.status(db, run, outcome["state"], **outcome["data"])
                     else:
-                        jobs.status(db, run, "cancelled" if jobs.stop_requested(db, run) else "interrupted",
-                                    returncode=worker.returncode)
+                        # Only the worker can acknowledge a cooperative stop.
+                        # A missing outcome is an interruption even when a
+                        # stop request arrived after the worker died.
+                        jobs.status(db, run, "interrupted", returncode=worker.returncode)
                     db.execute("UPDATE job_supervision SET problem=NULL WHERE run=?", (run,))
                     return
                 if record["force_at"] is not None:
