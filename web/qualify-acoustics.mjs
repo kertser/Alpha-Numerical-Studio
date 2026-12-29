@@ -15,7 +15,8 @@ try {
     ['swr', outer, 'x0', '0[m]'],
     ['efc', outer, 'px', '2[m]'],
   ]) {
-    await page.locator('[data-main="Physics"]').click()
+    await page.keyboard.press('Control+k')
+    await page.locator('.commandMenu input').fill('input-acpr.' + kind)
     await page.locator('.commandMenu [data-command="input-acpr.' + kind + '"]').click()
     await panel.getByLabel('Native targets').fill(face)
     await panel.getByLabel('Value ' + key, { exact: true }).fill(value)

@@ -1,8 +1,10 @@
 """Opt-in scientific authoring on an intact final CAD inventory."""
 from __future__ import annotations
 
+from functools import lru_cache
 from importlib.resources import files
 import math
+from itertools import combinations
 import re
 
 from studio.core import optical_library, physics, quantity_units
@@ -196,6 +198,17 @@ def display_value(cmd):
         raise Error("range") from exc
 
 
+@lru_cache(maxsize=16)
+def index_curve(specification, bounds):
+    """Sample a published built-in fit for display using the solver evaluator."""
+    import numpy as np
+    from studio.core.optics import spectral
+
+    wavelength = np.linspace(*bounds, 241)
+    index = spectral(decode(specification), wavelength, "Refractive index")
+    return np.column_stack((wavelength, index)).tolist()
+
+
 def catalogue(presets=None):
     presets = LIBRARY if presets is None else presets
     for grade in decode(files("studio.engineering").joinpath("grades.json").read_bytes()):
@@ -217,10 +230,12 @@ def catalogue(presets=None):
     families = {name: group for group, names in categories.items() for name in names}
     for name, (category, values, _, note) in materials.LIBRARY.items():
         optics = optical_library.OPTICAL_LIBRARY.get(name, {})
+        bounds = optics.get("range_nm")
+        curve = index_curve(optics["n"], tuple(bounds)) if bounds else None
         yield dict(name=name, category=families.get(name, category if category == "Electrolytes" else "Other"), note=note,
                    properties={k: f"{v} {materials.MATPROPS[k][2]}" for k, v in values.items()
                                if k in materials.MATPROPS},
-                   optical=optics.get("provenance"), dispersion=optics.get("n"), wavelength=optics.get("range_nm"),
+                   optical=optics.get("provenance"), dispersion=optics.get("n"), wavelength=bounds, indexCurve=curve,
                    assignable=name in presets)
 
 
@@ -383,6 +398,8 @@ def descriptor(kind, variant=None, *, planar=False, circuit=False, ke=False):
             labels = {key: "Prescribe "+", ".join(key.replace("th", "θ").split("_")) for key in options}
         elif kind == "solid.disp":
             labels = {key: "Prescribe "+", ".join(key) for key in options}
+        elif kind == "solid.bload":
+            labels = dict(force="Surface traction", total="Total force", pressure="Normal pressure")
         elif kind == "spf.outlet":
             labels = {"traction": "Pressure", "normal": "Pressure with normal flow"}
         elif kind == "spf.wall":
@@ -664,6 +681,8 @@ def material_keys(model):
         return ()
     route = formulations.route(model)
     interfaces = [n.kind[8:] for n in builder.physics_nodes(model)]
+    if not interfaces:
+        return ()
     if route:
         return formulations.ROUTES["spf" if "spf" in interfaces else route].material
     if "spf" in interfaces:
@@ -739,6 +758,41 @@ def add_interface(model, kind):
         if mesh.child("mesh.size"):
             mesh.props["order"] = "1"
     return builder.add_physics(model, kind)
+
+
+def insert_interface(model, kind):
+    if kind == "spf" and len(model.components()) == 1:
+        require(not any(n.kind == "material" and n.get("libname") for n in model.component.walk()),
+                "review-solid-materials-before-flow")
+    if not model.components() and kind in INTERFACES:
+        builder.add_component(model, "2D" if kind in PLANAR_ONLY else "3D")
+    require(len(model.components()) == 1 and model.component.get("sdim") in ("2D", "2Daxi", "3D"),
+            "single-component-required")
+    return add_interface(model, kind)
+
+
+def interface_pairs(model, create):
+    """Return addable ordered pairs using the same admission as the command."""
+    if builder.physics_nodes(model) or model.studies():
+        return []
+    kinds = [item["kind"] for item in create if item["kind"] in INTERFACES]
+    pairs = []
+    snapshot = None
+    for a, b in combinations(kinds, 2):
+        if not compatible([a, b]):
+            continue
+        if snapshot is None:
+            snapshot = model.to_dict()
+        for first, second in ((a, b), (b, a)):
+            candidate = type(model).from_dict(snapshot)
+            try:
+                insert_interface(candidate, first)
+                insert_interface(candidate, second)
+            except Error:
+                continue
+            pairs.append([first, second])
+            break
+    return pairs
 
 
 def members(state, scope, change, level):
@@ -1021,14 +1075,12 @@ def apply(state, model, change, lookup):
     if change.op == "prepare":
         return prepare(state, model, lookup(change.build))
     if change.op == "interface":
-        if change.kind == "spf" and model.components() and len(model.components()) == 1:
-            require(not any(n.kind == "material" and n.get("libname") for n in model.component.walk()),
-                    "review-solid-materials-before-flow")
-        if not model.components() and change.kind in INTERFACES:
-            builder.add_component(model, "2D" if change.kind in PLANAR_ONLY else "3D")
-        require(len(model.components()) == 1 and model.component.get("sdim") in ("2D", "2Daxi", "3D"),
-                "single-component-required")
-        return add_interface(model, change.kind)
+        if change.also:
+            require(change.kind in INTERFACES and change.also in INTERFACES
+                    and not builder.physics_nodes(model) and not model.studies()
+                    and compatible([change.kind, change.also]), "unsupported-combination")
+        node = insert_interface(model, change.kind)
+        return insert_interface(model, change.also) if change.also else node
     if change.op == "configure-optics":
         from . import optical
         require(model.studies() and state["ids"][model.studies()[0].tag] == change.study, "missing-study")
@@ -1926,6 +1978,7 @@ def physics_catalogue(available=tuple(k for k in INTERFACES if k != "cir"), *, a
                    ["stationary", "time"] if kind in ("ht", "tds", "pde", "spf") or planar and kind=="cd" else ["stationary", "eigen", "freq", "time"] if kind == "solid" else ["stationary"] if kind in INTERFACES else entry.studies,
                    backend="Native CPU" if kind == "optics" else "Elmer" if kind in INTERFACES else None,
                    features=list(feature_index(kind, planar)) if kind in INTERFACES else [],
+                   material=list(route.material) if route else [],
                    formulation=("Laminar, Stokes or RANS k-epsilon" if planar and kind == "spf"
                                 else route.formulation if route else None),
                    description=("Stationary planar turbulence with Elmer k-epsilon wall functions. Choose a 2D component and set Flow formulation." if kind == "spf" and planar else
@@ -2054,7 +2107,7 @@ def inspect(state, model, db):
             option["title"] += " · new 2D component" if option["kind"] in PLANAR_ONLY else " · new 3D component"
     elif len(model.components()) != 1 or comp.get("sdim") not in ("2D", "2Daxi", "3D"):
         create = []
-    view.update(interfaces=create, rows=[], assignments=[], defaults={
+    view.update(interfaces=create, interfacePairs=interface_pairs(model, create), rows=[], assignments=[], defaults={
         ids[n.tag]: dict(label="Fluid heat transport" if n.kind == "ht.solid" and "spf" in interfaces else n.label, description=(
             "Domains with a prescribed fluid velocity include convective heat transport. Remaining domains use solid conduction."
             if n.kind == "ht.solid" and comp.child("physics.ht").child("ht.fluid") else

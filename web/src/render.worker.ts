@@ -3,6 +3,7 @@ import { clippedCells, side, candidates, detailHits, boxHits, projectPoints, eli
 import { loadAsync } from '@kitware/vtk-wasm'
 import { readScene } from './scene'
 import { transfer, rgba, colorLimits } from './colors'
+import { symbolAnchors, symbolColors, symbolLines } from './physicsSymbols'
 import type { Layer, Style, Gesture, Camera, Frame } from './scene'
 
 // The upstream JS proxy resolves C++ methods at runtime. Keep it behind this worker.
@@ -186,6 +187,9 @@ function load(data: Surface) {
   }
   hiddenKey = ''
   capKey = 'reload'
+  symbolKey = anchorKey = ''
+  symbolCount = 0
+  for (const part of symbolActors.values()) part.actor.setVisibility(0)
   activeFaces = data.faces
   opaqueCount = data.tri.length
   activeTri = data.tri
@@ -360,7 +364,7 @@ function display(next: Style, selected: number[]) {
   main.prop.setLighting(!field)
   main.prop.setAmbient(0.28)
   main.prop.setDiffuse(0.73)
-  main.prop.setColor(...(scene.m.run ? [0.64, 0.75, 0.84] : [0.96, 0.61, 0.37]))
+  main.prop.setColor(...(scene.m.run ? [0.64, 0.75, 0.84] : [0.64, 0.76, 0.82]))
   main.mapper.setScalarVisibility(+field)
   main.prop.setRepresentation(next.mode === 'Wire' ? 1 : 2)
   main.prop.setEdgeVisibility(+(next.mode === 'Mesh'))
@@ -549,6 +553,94 @@ function state(): Camera {
     parallel: !!camera.getParallelProjection(),
   }
 }
+const symbolActors = new Map<string, ReturnType<typeof layer>>()
+let symbolOverlay: any
+let symbolOverlayActive = false
+let symbolCount = 0
+let symbolKey = '',
+  anchorKey = ''
+let anchors: ReturnType<typeof symbolAnchors> = new Map()
+
+function displaySymbols(pixelScale: number) {
+  if (!scene?.m.cad || !style.visible || style.plane || !style.symbols?.length) {
+    if (symbolKey) {
+      for (const a of symbolActors.values()) a.actor.setVisibility(0)
+      symbolKey = ''
+      symbolCount = 0
+    }
+    return
+  }
+  if (style.symbolsThrough && !symbolOverlay) {
+    symbolOverlay = vtk.vtkRenderer()
+    win.setNumberOfLayers(2)
+    symbolOverlay.setLayer(1)
+    symbolOverlay.setActiveCamera(camera)
+    symbolOverlay.setInteractive(false)
+    win.addRenderer(symbolOverlay)
+  }
+  if (!!style.symbolsThrough !== symbolOverlayActive) {
+    for (const item of symbolActors.values()) {
+      ;(symbolOverlayActive ? symbolOverlay : renderer).removeActor(item.actor)
+      ;(style.symbolsThrough ? symbolOverlay : renderer).addActor(item.actor)
+    }
+    symbolOverlayActive = !!style.symbolsThrough
+  }
+  const hidden = new Set(style.hidden)
+  const wanted = new Set(style.symbols.flatMap((symbol) => symbol.ids).filter((id) => !hidden.has(id)))
+  const density = style.symbolDensity || 1
+  const target = density + ':' + [...wanted].sort((a, b) => a - b).join(',')
+  if (target !== anchorKey) {
+    anchors = symbolAnchors(scene.xyz, scene.tri, scene.faces, wanted, density)
+    anchorKey = target
+  }
+  const c = state()
+  const viewScale = c.parallel
+    ? c.scale
+    : Math.hypot(...vector(c.position, c.target)) * Math.tan((c.angle * Math.PI) / 360)
+  const world = (2 * viewScale * pixelScale * (style.symbolScale || 1)) / canvas.height
+  const bucket = Math.round(Math.log(world) / Math.log(1.12))
+  const key = JSON.stringify([target, bucket, pixelScale, style.symbols])
+  if (key === symbolKey) return
+  symbolKey = key
+  symbolCount = 0
+  for (const a of symbolActors.values()) a.actor.setVisibility(0)
+  const size = 9 * Math.pow(1.12, bucket)
+  const batches = new Map<string, number[]>()
+  for (const symbol of style.symbols) {
+    const group = symbol.family + ':' + Number(symbol.selected)
+    const coords = batches.get(group) || []
+    for (const id of symbol.ids) {
+      for (const anchor of anchors.get(id) || []) {
+        symbolCount++
+        for (const [a, b] of symbolLines(symbol, id, anchor, size)) coords.push(...a, ...b)
+      }
+    }
+    batches.set(group, coords)
+  }
+  for (const [group, coords] of batches) {
+    if (!coords.length) continue
+    const [family, active] = group.split(':')
+    let actor = symbolActors.get(group)
+    if (!actor) {
+      actor = layer(false, ...symbolColors[family])
+      if (symbolOverlayActive) {
+        renderer.removeActor(actor.actor)
+        symbolOverlay.addActor(actor.actor)
+      }
+      symbolActors.set(group, actor)
+    }
+    const start = owned.length
+    const vertices = keep(vtk.vtkPoints())
+    vertices.setData(array(new Float64Array(coords), 3))
+    const lines = Int32Array.from({ length: coords.length / 3 }, (_, i) => i)
+    actor.mapper.setInputData(poly(lines, 2, vertices))
+    actor.mapper.setRelativeCoincidentTopologyLineOffsetParameters(-4, -4)
+    for (const obj of owned.splice(start).reverse()) obj.$delete()
+    actor.prop.setLineWidth((active === '1' ? 3 : 2) * pixelScale)
+    actor.actor.setVisibility(1)
+  }
+}
+
 async function update(data: any) {
   if (data.canvas) return init(data.canvas)
   if (data.lose) {
@@ -667,6 +759,7 @@ async function update(data: any) {
     self.postMessage({ picks })
     return
   }
+  displaySymbols(data.pixelScale)
   if (contextVisible || (style.visible && (activeTri.length || activeLines.length)))
     renderer.resetCameraClippingRange()
   await win.render()
@@ -705,6 +798,7 @@ async function update(data: any) {
     scalar,
     draws: ++draws,
     highlights: selection.length,
+    symbolCount,
     curveCount: scene.m.cad ? curveCount : undefined,
   }
   self.postMessage({ frame, picks, manifest: data.raw ? scene.m : undefined })

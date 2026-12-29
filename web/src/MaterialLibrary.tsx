@@ -8,6 +8,7 @@ import {
   Download,
   Eye,
   EyeOff,
+  Layers,
   FileUp,
   Pencil,
   Plus,
@@ -17,16 +18,19 @@ import {
   X,
 } from 'lucide-react'
 import { download, type Client, explain } from './api'
-import { OpticalSamples } from './OpticalSamples'
+import { OpticalSamples, SpectrumChart } from './OpticalSamples'
 import { personal as personalOptics } from './optical'
 import {
   asChoice,
   customCard,
+  cryogenicCards,
+  temperatureSamples,
   editable,
   engineeringCards,
   extra,
   importDrafts,
   missing,
+  materialCategory,
   nativeCards,
   opticalCard,
   parseDraft,
@@ -51,6 +55,7 @@ type Props = {
   snapshot?: Record<string, string>
   addCustom?: boolean
   autoOpen?: boolean
+  opticalAssignment?: boolean
   disabled: boolean
   choose: (choice: Choice, apply: boolean) => boolean
 }
@@ -162,9 +167,25 @@ function Results({
   )
 }
 
-function Details({ card, fields, required }: { card: Card; fields: Property[]; required: string[] }) {
+function Details({
+  card,
+  fields,
+  required,
+  opticalReady,
+}: {
+  card: Card
+  fields: Property[]
+  required: string[]
+  opticalReady: boolean
+}) {
   const absent = missing(card, required)
   const spectrum = card.spectrum
+  const optical = !!(spectrum || card.dispersion)
+  const [propertyGroup, showGroup] = useState(optical ? 'Optical' : 'Overview')
+  const constants = !spectrum && propertyGroup === 'Overview'
+  const [temperatureFit, selectFit] = useState(0)
+  const fit = card.temperatureFits?.[temperatureFit]
+  const tempRows = useMemo(() => fit && temperatureSamples(fit), [fit])
   return (
     <>
       <h2>{card.name}</h2>
@@ -173,15 +194,33 @@ function Details({ card, fields, required }: { card: Card; fields: Property[]; r
       </small>
       <p>{card.note}</p>
       <div className={card.kind === 'reference' || absent.length ? 'mlInfo' : 'mlOK'}>
-        {card.kind === 'reference'
-          ? 'Reference only'
-          : absent.length
-            ? 'Incomplete material'
-            : 'Required properties available'}
+        {opticalReady
+          ? 'Refractive index available for Ray Optics'
+          : card.kind === 'reference'
+            ? 'Reference only'
+            : absent.length
+              ? 'Incomplete material'
+              : required.length
+                ? 'Required properties available'
+                : 'Available for assignment'}
         {!spectrum && !!absent.length && ' · Missing ' + absent.join(', ')}
         {spectrum && ' · Optical data only'}
       </div>
-      {!spectrum && (
+      {!spectrum && optical && (
+        <div className="mlSpectrumTools">
+          {['Overview', 'Optical'].map((group) => (
+            <button
+              key={group}
+              type="button"
+              aria-pressed={propertyGroup === group}
+              onClick={() => showGroup(group)}
+            >
+              {group}
+            </button>
+          ))}
+        </div>
+      )}
+      {constants && (
         <table>
           <thead>
             <tr>
@@ -209,16 +248,40 @@ function Details({ card, fields, required }: { card: Card; fields: Property[]; r
           </tbody>
         </table>
       )}
+      {fit && tempRows && (
+        <section>
+          <label>
+            Temperature-dependent property
+            <select value={temperatureFit} onChange={(e) => selectFit(Number(e.target.value))}>
+              {card.temperatureFits?.map((f, i) => (
+                <option key={i} value={i}>
+                  {f.label} · {f.equation.join('–')} K
+                </option>
+              ))}
+            </select>
+          </label>
+          <SpectrumChart
+            key={temperatureFit}
+            samples={{ columns: [fit.key], rows: tempRows }}
+            unit="K"
+            modeled
+            property={{ label: fit.label, unit: fit.unit }}
+          />
+          <p>
+            Displayed range {tempRows[0][0]}–{tempRows.at(-1)![0]} K. Published fit error {fit.error}%.
+            Equation range {fit.equation.join('–')} K. Experimental data range {fit.measured.join('–')} K.
+          </p>
+        </section>
+      )}
       {spectrum &&
         Object.entries(spectrum.properties).map(([k, v]) => (
           <OpticalSamples key={card.id + ':' + k} title={k} text={v} />
         ))}
-      {card.dispersion && (
-        <details>
-          <summary>Native refractive index</summary>
-          <pre>{card.dispersion}</pre>
-        </details>
-      )}
+      {propertyGroup !== 'Optical' ? null : card.indexCurve ? (
+        <SpectrumChart samples={{ columns: ['n'], rows: card.indexCurve }} unit="nm" modeled />
+      ) : card.dispersion && !card.wavelength ? (
+        <p>Refractive index n · {card.dispersion}</p>
+      ) : null}
       {card.optical && (
         <p>
           {card.optical} {card.wavelength && card.wavelength.join('–') + ' nm'}
@@ -241,7 +304,15 @@ function Details({ card, fields, required }: { card: Card; fields: Property[]; r
         <dt>Conditions</dt>
         <dd>{card.conditions || 'Unspecified'}</dd>
         <dt>Source</dt>
-        <dd>{card.citation}</dd>
+        <dd>
+          {card.sourceLink ? (
+            <a href={card.sourceLink} target="_blank" rel="noreferrer">
+              {card.citation}
+            </a>
+          ) : (
+            card.citation
+          )}
+        </dd>
         {card.aliases?.length ? (
           <>
             <dt>Aliases</dt>
@@ -282,6 +353,7 @@ function Details({ card, fields, required }: { card: Card; fields: Property[]; r
 function Library({
   client,
   addCustom,
+  opticalAssignment,
   info,
   fields,
   current,
@@ -319,7 +391,7 @@ function Library({
   const [failure, report] = useState('')
   const [query, filter] = useState('')
   const [folder, open] = useState('All materials')
-  const [scope, restrict] = useState('All records')
+  const [scope, restrict] = useState(opticalAssignment ? 'Optical data' : 'All records')
   const [sort, order] = useState('Relevance')
   const [selected, inspect] = useState(current)
   const [stars, star] = useList('studio.materialStars')
@@ -327,8 +399,9 @@ function Library({
   const [hidden, hide] = useList('studio.hiddenMaterials')
   const browse = !editing
   const { required } = info
-  const route =
-    info.route === 'spf'
+  const route = !required.length
+    ? 'Material assignment'
+    : info.route === 'spf'
       ? 'Laminar flow'
       : info.route === 'solid'
         ? 'Elasticity'
@@ -342,17 +415,49 @@ function Library({
       saved.properties = snapshot
       saved.note = 'Showing the project snapshot. The current catalogue has changed.'
     }
-    const all = [...native, ...drafts.map(customCard), ...extras, ...optics]
+    const indexOnly: Card[] = opticalAssignment
+      ? Object.entries(info.indices || {})
+          .filter(([name]) => !native.some((card) => card.name === name))
+          .map(([name, index]) => ({
+            id: 'index:' + name,
+            name,
+            grade: name,
+            category: 'Optical datasets',
+            citation: index.provenance,
+            optical: index.provenance,
+            conditions: 'See source',
+            properties: {},
+            status: 'Reference',
+            kind: 'reference',
+            note: 'Optical refractive index model.',
+          }))
+      : []
+    const all = [...native, ...indexOnly, ...drafts.map(customCard), ...extras, ...optics]
     return all.map((c) => ({
       c,
       text: searchText(c, [...fields, ...extra.filter((e) => !fields.some((f) => e.key === f.key))]),
     }))
-  }, [info.catalogue, fields, drafts, extras, optics, savedSource, snapshot])
+  }, [
+    info.catalogue,
+    fields,
+    drafts,
+    extras,
+    optics,
+    savedSource,
+    snapshot,
+    opticalAssignment,
+    info.indices,
+  ])
   const groups = useMemo(() => {
-    const counts: Record<string, number> = {}
-    for (const { c } of cards)
-      if (!hidden.includes(c.id)) counts[c.category] = (counts[c.category] || 0) + 1
-    return Object.entries(counts).sort(([a], [b]) => a.localeCompare(b))
+    const counts = new Map<string, Map<string, number>>()
+    for (const { c } of cards) {
+      if (hidden.includes(c.id) || ['My materials', 'User materials'].includes(c.category)) continue
+      const [family, branch] = materialCategory(c.category)
+      const branches = counts.get(family) || new Map<string, number>()
+      branches.set(branch, (branches.get(branch) || 0) + 1)
+      counts.set(family, branches)
+    }
+    return [...counts].sort(([a], [b]) => a.localeCompare(b))
   }, [cards, hidden])
   const list = useMemo(() => {
     const words = query.trim().toLowerCase().split(/\s+/)
@@ -364,13 +469,22 @@ function Library({
             : !hidden.includes(c.id) &&
               (folder === 'All materials' ||
                 folder === c.category ||
+                materialCategory(c.category).join('/') === folder ||
+                materialCategory(c.category)[0] === folder ||
+                (folder === 'Project materials' &&
+                  (c.name === savedSource ||
+                    info.rows.some(
+                      (r) =>
+                        r.kind === 'material' &&
+                        (r.source?.library === c.name || r.source?.custom?.name === c.name),
+                    ))) ||
                 (folder === 'Favorites' && stars.includes(c.id)) ||
                 (folder === 'Recently used' && recent.includes(c.id)))) &&
           (scope === 'All records' ||
             (scope === 'Ready for route' && match(c, required)) ||
             (scope === 'Reviewed presets' && c.kind === 'preset') ||
             (scope === 'Optical data' && c.optical) ||
-            (scope === 'Thermal data' && c.properties.k) ||
+            (scope === 'Thermal data' && (c.properties.k || c.temperatureFits?.length)) ||
             (scope === 'Electrical data' && c.properties.sigma) ||
             (scope === 'Elastic data' && (c.properties.E || c.properties.bulk))) &&
           words.every((w) => text.includes(w)),
@@ -394,8 +508,17 @@ function Library({
             : 0
       return delta || a.name.localeCompare(b.name)
     })
-  }, [cards, query, folder, scope, sort, required, hidden, stars, recent])
+  }, [cards, query, folder, scope, sort, required, hidden, stars, recent, info.rows, savedSource])
   const item = list.find((c) => c.id === selected) || list[0]
+  const opticalReady = !!(
+    opticalAssignment &&
+    item &&
+    !item.spectrum &&
+    !item.refs &&
+    (item.id.startsWith('studio:') || item.id.startsWith('index:')) &&
+    Object.hasOwn(info.indices || {}, item.name)
+  )
+  const selectable = opticalAssignment ? opticalReady : item?.kind !== 'reference'
   const personal = item?.category === 'User materials'
   const custom = item?.kind === 'custom'
   const used =
@@ -403,10 +526,11 @@ function Library({
   useEffect(() => {
     modal.current?.showModal()
     search.current?.focus()
-    Promise.all([import('./engineering.json'), import('./optical.json')])
-      .then(([e, o]) => {
+    Promise.all([import('./engineering.json'), import('./optical.json'), import('./nist-cryogenic.json')])
+      .then(([e, o, n]) => {
         load([
           ...engineeringCards(e.default),
+          ...cryogenicCards(n.default),
           ...o.default.map((r) =>
             opticalCard({
               ...r,
@@ -492,7 +616,8 @@ function Library({
   }
   function use(apply: boolean) {
     try {
-      if (!choose(asChoice(item, fields), apply)) return
+      const choice = opticalAssignment ? { library: item.name, properties: {} } : asChoice(item, fields)
+      if (!choose(choice, apply)) return
       record([item.id, ...recent.filter((k) => k !== item.id)].slice(0, 20))
       close()
     } catch (e) {
@@ -526,6 +651,7 @@ function Library({
       className="materialLibrary"
       aria-label="Material Library"
       aria-busy={writing}
+      data-library-version={revision}
       onClickCapture={(e) => {
         if (writing) {
           e.preventDefault()
@@ -543,9 +669,7 @@ function Library({
       <div className="mlHeader">
         <BookOpen />
         <strong>Material Library</strong>
-        <small role="status">
-          {writing ? 'Saving personal library…' : 'Personal · server v' + (revision ?? '…')}
-        </small>
+        <small role="status">{writing ? 'Saving personal library…' : ''}</small>
         <small>{cards.length.toLocaleString('en-US')} records</small>
         <div className="mlSpacer" />
         <button disabled={!browse} onClick={() => add()}>
@@ -561,13 +685,30 @@ function Library({
           accept=".json"
           onChange={(e) => read(e.currentTarget, false)}
         />
-        <button
-          disabled={!browse || writing || revision === undefined}
-          onClick={() => file.current?.click()}
-        >
-          <FileUp />
-          Import
-        </button>
+        <details className="mlImport">
+          <summary>
+            <FileUp /> Import
+          </summary>
+          <div>
+            <button
+              disabled={!browse || writing || revision === undefined}
+              onClick={() => file.current?.click()}
+            >
+              Engineering material library
+            </button>
+            <button disabled={!browse} onClick={() => optical.current?.click()}>
+              Optical material library
+            </button>
+          </div>
+        </details>
+        <input
+          hidden
+          ref={optical}
+          aria-label="Import optical materials"
+          type="file"
+          accept=".json"
+          onChange={(e) => read(e.currentTarget, true)}
+        />
         <button
           disabled={!browse || !drafts.length}
           title="Export my materials as SI JSON"
@@ -629,46 +770,50 @@ function Library({
       </div>
       <div className="mlGrid">
         <nav aria-label="Material categories">
-          {['All materials', 'Favorites', 'Recently used', 'My materials', 'Hidden'].map((name, i) => (
+          {[
+            'All materials',
+            'Favorites',
+            'Recently used',
+            'Project materials',
+            'My materials',
+            'User materials',
+            'Hidden',
+          ].map((name, i) => (
             <button
               key={name}
               disabled={!browse}
               aria-pressed={folder === name}
               onClick={() => reset(name)}
             >
-              {[<BookOpen />, <Star />, <Clock3 />, <Pencil />, <EyeOff />][i]}
-              {name}
+              {[<BookOpen />, <Star />, <Clock3 />, <Layers />, <Pencil />, <FileUp />, <EyeOff />][i]}
+              {name === 'User materials' ? 'Optical imports' : name}
             </button>
           ))}
-          <details open>
-            <summary>Categories</summary>
-            {groups.map(
-              ([name, count]) =>
-                name !== 'My materials' && (
-                  <button
-                    key={name}
-                    disabled={!browse}
-                    aria-pressed={folder === name}
-                    onClick={() => reset(name)}
-                  >
-                    <span>{name}</span>
-                    <small>{count}</small>
-                  </button>
-                ),
-            )}
-          </details>
-          <input
-            hidden
-            ref={optical}
-            aria-label="Personal optical JSON"
-            type="file"
-            accept=".json"
-            onChange={(e) => read(e.currentTarget, true)}
-          />
-          <button disabled={!browse} onClick={() => optical.current?.click()}>
-            <FileUp />
-            Preview optical JSON
-          </button>
+          {groups.map(([family, branches]) => (
+            <details key={family}>
+              <summary>{family}</summary>
+              <button disabled={!browse} aria-pressed={folder === family} onClick={() => reset(family)}>
+                All in {family}
+              </button>
+              {[...branches]
+                .filter(([branch]) => branch)
+                .sort(([a], [b]) => a.localeCompare(b))
+                .map(([branch, count]) => {
+                  const path = family + '/' + branch
+                  return (
+                    <button
+                      key={branch}
+                      disabled={!browse}
+                      aria-pressed={folder === path}
+                      onClick={() => reset(path)}
+                    >
+                      <span>{branch}</span>
+                      <small>{count}</small>
+                    </button>
+                  )
+                })}
+            </details>
+          ))}
         </nav>
         <div className="mlStack" inert={!browse}>
           <div className="mlCount">
@@ -772,7 +917,7 @@ function Library({
                   values intact.
                 </p>
               )}
-              <Details card={item} fields={fields} required={required} />
+              <Details card={item} fields={fields} required={required} opticalReady={opticalReady} />
             </>
           ) : (
             <p>Choose another category or clear the search and filters.</p>
@@ -797,13 +942,15 @@ function Library({
           <small>
             {editing
               ? 'Save to your personal library on this server.'
-              : item?.kind === 'reference'
-                ? 'Reference only · outside this route'
-                : scopeIssue
-                  ? 'Use in Properties. ' + scopeIssue
-                  : item && !match(item, required)
-                    ? 'Use in Properties to supply ' + missing(item, required).join(', ')
-                    : 'Use loads Properties. Apply saves the assignment.'}
+              : opticalReady
+                ? 'Set absorption in the Ray Tracing study.'
+                : opticalAssignment || item?.kind === 'reference'
+                  ? 'Reference only · outside this route'
+                  : scopeIssue
+                    ? 'Use in Properties. ' + scopeIssue
+                    : item && !match(item, required)
+                      ? 'Use in Properties to supply ' + missing(item, required).join(', ')
+                      : 'Use loads Properties. Apply saves the assignment.'}
           </small>
         </span>
         <div className="mlSpacer" />
@@ -832,7 +979,7 @@ function Library({
           </>
         ) : (
           item &&
-          item.kind !== 'reference' && (
+          selectable && (
             <>
               <button
                 disabled={disabled || writing}
@@ -841,14 +988,16 @@ function Library({
               >
                 Use in Properties
               </button>
-              <button
-                className="primary"
-                disabled={writing || disabled || !!scopeIssue || !match(item, required)}
-                onClick={() => use(true)}
-              >
-                <Check />
-                Apply
-              </button>
+              {!opticalAssignment && (
+                <button
+                  className="primary"
+                  disabled={writing || disabled || !!scopeIssue || !match(item, required)}
+                  onClick={() => use(true)}
+                >
+                  <Check />
+                  Apply
+                </button>
+              )}
             </>
           )
         )}

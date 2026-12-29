@@ -60,3 +60,13 @@ The AlZn4,5Mg1F35 card lists no author. The December 2026 adaptation selects
 constant properties, converts to SI, records grade identifiers and groups cards.
 It carries no warranty. The editable data and [conversion script](experiments/p3c/grades.py)
 are supplied separately from the application code. No inherited properties were filled.
+
+### NIST cryogenic reference fits
+
+Nine material datasets retain coefficients, property units, fit and measurement
+ranges, and the source page digest. Reprinted courtesy of the National
+Institute of Standards and Technology, U.S. Department of Commerce.
+See the [Cryogenic Materials Properties Index](https://trc.nist.gov/cryogenics/materials/materialproperties.htm)
+and [NIST copyright policy](https://www.nist.gov/copyrights-disclaimers).
+The catalogue displays samples of the published fits within both ranges.
+Regenerate the normalized records with `python tools/import_nist_cryogenic.py`.

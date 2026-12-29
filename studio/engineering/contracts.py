@@ -288,6 +288,7 @@ class DisplayValue(Base):
 class Interface(Record):
     op: Literal["interface"]
     kind: Literal["ht", "ec", "mp.jh", "mp.te", "mp.nitf", "mp.ech", "stationary", "time", "eigen", "freq", "spf", "solid", "es", "tds", "pde", "cd", "acpr", "plate", "mf", "cir", "optics", "raytrace"]
+    also: Literal["ht", "ec", "mp.jh", "mp.te", "mp.nitf", "mp.ech", "stationary", "time", "eigen", "freq", "spf", "solid", "es", "tds", "pde", "cd", "acpr", "plate", "mf", "cir", "optics", "raytrace"] | None = None
 
 
 class OpticalLine(Record):

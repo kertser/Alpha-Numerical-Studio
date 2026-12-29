@@ -1,0 +1,252 @@
+import { useEffect, useRef, useState } from 'react'
+import { Search } from 'lucide-react'
+import type { Interface } from '../../experiments/p2/contracts'
+import { symbol } from './CadCommands'
+import type { Info } from './Science'
+import './physics-picker.css'
+
+type Kind = Interface['kind']
+const studyName: Record<string, string> = {
+  stationary: 'Stationary',
+  time: 'Time dependent',
+  freq: 'Frequency domain',
+  eigen: 'Eigenfrequency',
+  raytrace: 'Ray tracing',
+}
+const properties: Record<string, string> = {
+  k: 'Thermal conductivity',
+  rho: 'Density',
+  Cp: 'Heat capacity',
+  mu: 'Dynamic viscosity',
+  E: 'Young’s modulus',
+  nu: 'Poisson’s ratio',
+  sigma: 'Electrical conductivity',
+  epsr: 'Relative permittivity',
+  mur: 'Relative permeability',
+  c: 'Speed of sound',
+}
+const disciplines = [
+  'Structural Mechanics',
+  'Fluid Flow',
+  'Heat Transfer',
+  'Electrical and Electromagnetic Fields',
+  'Electrochemistry',
+  'Chemical Species Transport',
+  'Acoustics',
+  'Optics and Radiation',
+  'Mathematical Models and PDEs',
+  'Multiphysics Couplings',
+]
+const terms: Record<string, string> = {
+  ht: 'thermal conduction temperature convection',
+  spf: 'fluid CFD Stokes creeping Navier Stokes velocity laminar',
+  solid: 'structural mechanics elasticity stress strain displacement',
+  es: 'charge voltage permittivity',
+  ec: 'current voltage conduction',
+  tds: 'species diffusion concentration',
+  acpr: 'sound waves pressure Helmholtz',
+}
+
+export function PhysicsPicker({
+  info,
+  dimension,
+  couplings,
+  close,
+  add,
+}: {
+  info: Info
+  dimension?: string
+  couplings: boolean
+  close: () => void
+  add: (kind: Kind, also?: Kind) => void
+}) {
+  const dialog = useRef<HTMLDialogElement>(null)
+  const queryInput = useRef<HTMLInputElement>(null)
+  const [query, search] = useState('')
+  const [focus, setFocus] = useState('')
+  const [chosen, select] = useState<Kind[]>([])
+  const allowed = new Set(info.interfaces.filter(({ kind }) => !studyName[kind]).map(({ kind }) => kind))
+  const words = query.trim().toLowerCase().split(/\s+/)
+  const groups = new Map<string, typeof info.physics>()
+  for (const item of info.physics) {
+    if (item.kind.startsWith('mp.') !== couplings || !allowed.has(item.kind as Kind)) continue
+    const text = [
+      item.title,
+      item.category,
+      item.formulation,
+      item.description,
+      terms[item.kind],
+      ...(item.features || []).map((f) => f.title + ' ' + f.options.join(' ')),
+    ]
+      .join(' ')
+      .toLowerCase()
+    if (!words.every((word) => text.includes(word))) continue
+    groups.set(item.category, [...(groups.get(item.category) || []), item])
+  }
+  const orderedGroups = [...groups].sort(([a], [b]) => {
+    const order = (category: string) =>
+      disciplines.includes(category) ? disciplines.indexOf(category) : disciplines.length
+    return order(a) - order(b) || a.localeCompare(b)
+  })
+  const current =
+    [...groups.values()].flat().find((i) => i.kind === focus) || groups.values().next().value?.[0]
+  const pair = (k: Kind) => info.interfacePairs?.find((p) => p.includes(k) && p.includes(chosen[0]))
+  const canSelect = (k: Kind) => chosen.includes(k) || !chosen.length || (chosen.length === 1 && !!pair(k))
+  const toggle = (k: Kind) => {
+    if (chosen.includes(k)) select(chosen.filter((value) => value !== k))
+    else if (canSelect(k)) select([...chosen, k])
+  }
+  useEffect(() => {
+    const last = document.activeElement as HTMLElement
+    dialog.current?.showModal()
+    queryInput.current?.focus()
+    return () => {
+      if (last.isConnected) last.focus()
+    }
+  }, [])
+  const CurrentIcon = current
+    ? symbol(current.kind.startsWith('mp.') ? 'multiphysics' : 'physics.' + current.kind)
+    : undefined
+  return (
+    <dialog
+      ref={dialog}
+      className="physicsPicker"
+      aria-label={couplings ? 'Add Multiphysics Coupling' : 'Add Physics'}
+      onCancel={(event) => {
+        event.preventDefault()
+        close()
+      }}
+    >
+      <header>
+        <h2>{couplings ? 'Add Multiphysics Coupling' : 'Add Physics'}</h2>
+        <span>
+          {dimension || 'New component'} ·{' '}
+          {couplings ? 'Select a compatible coupling' : 'Select compatible interfaces'}
+        </span>
+      </header>
+      <div className="physicsPickerContent">
+        <nav aria-label="Available physics">
+          <label className="physicsSearch">
+            <Search />
+            <input
+              ref={queryInput}
+              type="search"
+              value={query}
+              placeholder="Search interfaces or features"
+              aria-label="Find physics"
+              onChange={(event) => search(event.target.value)}
+            />
+          </label>
+          {orderedGroups.map(([category, items]) => (
+            <details key={category} open>
+              <summary>{category}</summary>
+              {items.map((item) => {
+                const kind = item.kind as Kind
+                const Icon = symbol(kind.startsWith('mp.') ? 'multiphysics' : 'physics.' + kind)
+                return (
+                  <div className="physicsPickerRow" key={kind} data-current={kind === current?.kind}>
+                    <button
+                      type="button"
+                      data-physics={kind}
+                      onClick={() => setFocus(kind)}
+                      aria-pressed={kind === current?.kind}
+                    >
+                      <Icon />
+                      {item.title}
+                    </button>
+                    <input
+                      type="checkbox"
+                      aria-label={'Select ' + item.title}
+                      title={canSelect(kind) ? undefined : 'Unavailable with the selected interfaces'}
+                      disabled={!canSelect(kind)}
+                      checked={chosen.includes(kind)}
+                      onChange={() => {
+                        setFocus(kind)
+                        toggle(kind)
+                      }}
+                    />
+                  </div>
+                )
+              })}
+            </details>
+          ))}
+          {!groups.size && (
+            <p>
+              {query
+                ? 'No available interface matches your search.'
+                : 'No additional interfaces are available for this model.'}
+            </p>
+          )}
+        </nav>
+        <section aria-label="Formulation details">
+          {current && CurrentIcon && (
+            <>
+              <div className="physicsPickerHeading">
+                <h2>{current.title}</h2>
+                <CurrentIcon />
+              </div>
+              <p>{current.description}</p>
+              <dl>
+                <dt>Space dimension</dt>
+                <dd>{current.dimensions.join(' / ')}</dd>
+                <dt>Studies</dt>
+                <dd>{current.studies?.map((s) => studyName[s] || s).join(' / ')}</dd>
+                <dt>Solver backend</dt>
+                <dd>{current.backend}</dd>
+                {current.formulation && (
+                  <>
+                    <dt>Formulation</dt>
+                    <dd>{current.formulation}</dd>
+                  </>
+                )}
+                {!!current.material?.length && (
+                  <>
+                    <dt>Material properties</dt>
+                    <dd>{current.material.map((key) => properties[key] || key).join(', ')}</dd>
+                  </>
+                )}
+              </dl>
+              {!!current.features?.length && (
+                <details>
+                  <summary>Available features</summary>
+                  <ul>
+                    {current.features.map((feature) => (
+                      <li key={feature.kind}>{feature.title}</li>
+                    ))}
+                  </ul>
+                </details>
+              )}
+            </>
+          )}
+        </section>
+      </div>
+      <div className="physicsPickerFooter">
+        <div aria-label="Selected interfaces">
+          {chosen.map((k) => (
+            <button
+              key={k}
+              aria-label={'Remove ' + info.physics.find((i) => i.kind === k)?.title}
+              onClick={() => toggle(k)}
+            >
+              {info.physics.find((i) => i.kind === k)?.title} ×
+            </button>
+          ))}
+        </div>
+        <button onClick={close}>Cancel</button>
+        <button
+          className="primary"
+          disabled={!chosen.length}
+          onClick={() => {
+            if (chosen.length === 1) add(chosen[0])
+            else {
+              const accepted = pair(chosen[1])
+              if (accepted) add(...accepted)
+            }
+          }}
+        >
+          {couplings ? 'Add coupling' : chosen.length === 2 ? 'Add 2 interfaces' : 'Add interface'}
+        </button>
+      </div>
+    </dialog>
+  )
+}

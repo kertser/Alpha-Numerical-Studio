@@ -143,6 +143,10 @@ class View implements Renderer {
       this.style.plane === style.plane &&
       this.style.opacity === style.opacity &&
       this.style.toolFaces?.join() === style.toolFaces?.join() &&
+      this.style.symbols === style.symbols &&
+      this.style.symbolDensity === style.symbolDensity &&
+      this.style.symbolScale === style.symbolScale &&
+      this.style.symbolsThrough === style.symbolsThrough &&
       this.style.mode === style.mode &&
       this.style.palette === style.palette &&
       this.style.centerK === style.centerK &&
@@ -727,6 +731,7 @@ export function Viewport(props: Props) {
           </div>
         )}
         <canvas
+          data-symbol-count={frame?.symbolCount || 0}
           key={instance}
           ref={canvas}
           data-tool={cursorMode}

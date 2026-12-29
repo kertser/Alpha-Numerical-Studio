@@ -1209,6 +1209,7 @@ export interface Prepare {
   op: Op27;
 }
 export interface Interface {
+  also?: Kind1 | null;
   kind: Kind1;
   op: Op28;
 }

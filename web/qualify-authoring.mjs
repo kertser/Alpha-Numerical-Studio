@@ -101,8 +101,26 @@ try {
   const panel = page.locator('.scientificInputs')
   const button = (name) => page.getByRole('button', { name, exact: true }).first()
   const menu = async (group, command) => {
-    await page.locator('[data-main="' + group + '"]').click()
-    await page.locator('.commandMenu [data-command="' + command + '"]').click()
+    if (group === 'Physics' && command.startsWith('input-')) {
+      await page.keyboard.press('Control+k')
+      await page.locator('.commandMenu input').fill(command)
+    } else {
+      await page.locator('[data-main="' + group + '"]').click()
+    }
+    if (group === 'Physics' && command.startsWith('add-')) {
+      const coupling = command.startsWith('add-mp.')
+      await page
+        .locator('.commandMenu [data-command="add-' + (coupling ? 'coupling' : 'physics') + '-picker"]')
+        .click()
+      const picker = page.getByRole('dialog', {
+        name: coupling ? 'Add Multiphysics Coupling' : 'Add Physics',
+      })
+      const row = picker.locator('[data-physics="' + command.slice(4) + '"]').locator('..')
+      await row.getByRole('checkbox').check()
+      await picker
+        .getByRole('button', { name: coupling ? 'Add coupling' : 'Add interface', exact: true })
+        .click()
+    } else await page.locator('.commandMenu [data-command="' + command + '"]').click()
   }
   let rev = 1
   const saved = async () => {
@@ -1499,6 +1517,19 @@ try {
         await panel.getByLabel('Value ' + k, { exact: true }).fill(v)
       await button('Apply input').click()
       await saved()
+    }
+    if (process.env.P3D_BOUNDARIES) {
+      await page.locator('[data-tag=bndl1]').click()
+      await page.waitForFunction(() => Number(document.querySelector('canvas')?.dataset.symbolCount) >= 2)
+      await page.locator('.physics-symbol-options summary').click()
+      await page.getByLabel('Show through geometry', { exact: true }).check()
+      await page.waitForTimeout(500)
+      await page.screenshot({ path: process.env.P3D_BOUNDARIES })
+      await page.getByLabel('Show symbols', { exact: true }).uncheck()
+      await page.waitForFunction(() => Number(document.querySelector('canvas')?.dataset.symbolCount) === 0)
+      await page.getByLabel('Show symbols', { exact: true }).check()
+      await page.waitForFunction(() => Number(document.querySelector('canvas')?.dataset.symbolCount) >= 2)
+      await page.locator('.physics-symbol-options summary').click()
     }
     for (const [tag, text] of [
       ['lemm1', 'Young’s modulus'],

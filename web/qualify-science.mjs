@@ -9,7 +9,10 @@ export async function qualifyScience({ page, profile, edit, shot, click, log, ou
   const action = (name) => panel.getByRole('button', { name, exact: true })
   async function command(group, id, tag) {
     if (tag) await page.locator('[data-tag="' + tag + '"]').click({ button: 'right' })
-    else await page.locator('.mainCommands').getByText(group, { exact: true }).click()
+    else if (group === 'Physics' && id.startsWith('input-')) {
+      await page.keyboard.press('Control+k')
+      await page.locator('.commandMenu input').fill(id)
+    } else await page.locator('.mainCommands').getByText(group, { exact: true }).click()
     const option = page.locator('.commandMenu [data-command="' + id + '"]')
     await option.waitFor()
     return option

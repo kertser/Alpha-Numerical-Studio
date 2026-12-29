@@ -27,8 +27,26 @@ try {
   const panel = page.locator('.scientificInputs')
   const button = (name) => page.getByRole('button', { name, exact: true }).first()
   const menu = async (group, command) => {
-    await page.locator('[data-main="' + group + '"]').click()
-    await page.locator('.commandMenu [data-command="' + command + '"]').click()
+    if (group === 'Physics' && command.startsWith('input-')) {
+      await page.keyboard.press('Control+k')
+      await page.locator('.commandMenu input').fill(command)
+    } else {
+      await page.locator('[data-main="' + group + '"]').click()
+    }
+    if (group === 'Physics' && command.startsWith('add-')) {
+      const coupling = command.startsWith('add-mp.')
+      await page
+        .locator('.commandMenu [data-command="add-' + (coupling ? 'coupling' : 'physics') + '-picker"]')
+        .click()
+      const picker = page.getByRole('dialog', {
+        name: coupling ? 'Add Multiphysics Coupling' : 'Add Physics',
+      })
+      const row = picker.locator('[data-physics="' + command.slice(4) + '"]').locator('..')
+      await row.getByRole('checkbox').check()
+      await picker
+        .getByRole('button', { name: coupling ? 'Add coupling' : 'Add interface', exact: true })
+        .click()
+    } else await page.locator('.commandMenu [data-command="' + command + '"]').click()
   }
   let rev = 1
   const saved = async () => {
@@ -104,7 +122,11 @@ try {
   ]) {
     await menu('Physics', 'input-optics.' + kind)
     if (glass && kind === 'medium') {
-      await panel.getByLabel('Refractive index model').selectOption('N-BK7')
+      await panel.getByRole('button', { name: 'Browse material library' }).click()
+      const library = page.getByRole('dialog', { name: 'Material Library' })
+      await library.getByLabel('Search materials').fill('N-BK7')
+      await library.getByRole('button', { name: 'N-BK7', exact: true }).click()
+      await library.getByRole('button', { name: 'Use N-BK7', exact: true }).click()
       await panel
         .getByText(/SCHOTT N-BK7/)
         .first()
@@ -218,7 +240,7 @@ try {
   await page.screenshot({ path: root + '.png' })
   console.log('Solved optical slab', rev)
 } catch (error) {
-  if (page) console.error((await page.locator('body').innerText()).slice(-850))
+  if (page && !page.isClosed()) console.error((await page.locator('body').innerText()).slice(-850))
   throw error
 } finally {
   await browser.close()

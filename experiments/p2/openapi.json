@@ -3610,6 +3610,42 @@
       "Interface": {
         "additionalProperties": false,
         "properties": {
+          "also": {
+            "anyOf": [
+              {
+                "enum": [
+                  "ht",
+                  "ec",
+                  "mp.jh",
+                  "mp.te",
+                  "mp.nitf",
+                  "mp.ech",
+                  "stationary",
+                  "time",
+                  "eigen",
+                  "freq",
+                  "spf",
+                  "solid",
+                  "es",
+                  "tds",
+                  "pde",
+                  "cd",
+                  "acpr",
+                  "plate",
+                  "mf",
+                  "cir",
+                  "optics",
+                  "raytrace"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Also"
+          },
           "kind": {
             "enum": [
               "ht",

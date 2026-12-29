@@ -191,6 +191,10 @@ export type Style = {
   invisibleCurves?: number[]
   invisiblePoints?: number[]
   toolFaces?: number[]
+  symbols?: import('./physicsSymbols').PhysicsSymbol[]
+  symbolDensity?: number
+  symbolScale?: number
+  symbolsThrough?: boolean
   highlight?: 'face' | 'curve' | 'point'
   visible: boolean
   edges: boolean
@@ -232,6 +236,7 @@ export type Frame = {
   png?: Blob
   pixels: number[]
   highlights: number
+  symbolCount?: number
   curveCount?: number
   cap?: { areas: number[]; fallback: boolean }
   draws: number

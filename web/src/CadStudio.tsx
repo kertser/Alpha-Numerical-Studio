@@ -54,6 +54,8 @@ import { uploadCad } from './cadUpload'
 import { Science, AssetView, areaOf, meshReason, type Context, type Info, type Job } from './Science'
 import type { Layer } from './scene'
 import { Workbench } from './Workbench'
+import { PhysicsPicker } from './PhysicsPicker'
+import { assignedSymbols, symbolColors } from './physicsSymbols'
 import { Dock } from './Dock'
 import { initialStyle, Viewport } from './Viewport'
 import { editLayout, labels, restore, show, travel, type Layout, type Panel, type Journal } from './layout'
@@ -153,6 +155,12 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
       )
     })
   const [scientific, openScience] = useState<Context>()
+  const [hiddenSymbols, hideSymbols] = useState<string[]>([])
+  const [showSymbols, setShowSymbols] = useState(true)
+  const [symbolDensity, setSymbolDensity] = useState(5)
+  const [symbolScale, setSymbolScale] = useState(1)
+  const [symbolsThrough, setSymbolsThrough] = useState(false)
+  const [physicsPicker, pickPhysics] = useState<'interfaces' | 'couplings'>()
   const [projectionInfo, publish] = useState<{ base: number; info: Info }>()
   const [run, selectRun] = useState('')
   const [prior, compareJob] = useState<Job>()
@@ -356,6 +364,22 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
     (scene.build === info.build || live)
   )
   const assigning = reviewed && !asset
+  const symbols = useMemo(
+    () =>
+      assigning && scene?.dimension === 3 && info?.rows
+        ? assignedSymbols(
+            info.rows,
+            scientific?.node || node.node,
+            info.exterior,
+            scene.metrics.boundary || [],
+          )
+        : [],
+    [assigning, scene?.dimension, scene?.metrics, info?.rows, info?.exterior, scientific?.node, node.node],
+  )
+  const shownSymbols = useMemo(
+    () => (showSymbols ? symbols.filter((symbol) => !hiddenSymbols.includes(symbol.family)) : []),
+    [symbols, showSymbols, hiddenSymbols],
+  )
   const inspectable = live || assigning
   const locked = busy || !!attempt || sending
   const interfaces = style.mode === 'Interfaces' || style.mode === 'Wire' || style.mode === 'Mesh'
@@ -1521,6 +1545,20 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
         })
     },
   }))
+  const physicsFeatures = (group: string) =>
+    inputs.filter((action) => {
+      const spec = info?.assignments.find((entry) => 'input-' + entry.kind === action.id)
+      if (!spec || action.group !== 'Physics') return false
+      const source = /load|source|gravity|\.vf$|\.ecd$|\.ncd$|\.scd$|\.scharge$|\.efc$/.test(spec.kind)
+      return group === 'Loads and Sources'
+        ? source
+        : !source &&
+            (group === 'Boundary Conditions' ? spec.level === 'boundary' : spec.level !== 'boundary')
+    })
+  const physicsGroups = ['Domain Features', 'Boundary Conditions', 'Loads and Sources']
+  const openPhysics = (mode: 'interfaces' | 'couplings') => {
+    if (resolveDraft()) pickPhysics(mode)
+  }
   const actions: Action[] = [
     ...projectCommands(locked, returnToManager),
     ...(inputRow?.kind === 'local.size'
@@ -1628,6 +1666,31 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
         ]
       : []),
     ...inputs,
+    {
+      id: 'add-physics-picker',
+      title: 'Add Physics…',
+      group: 'Physics',
+      Icon: Plus,
+      off: locked || !info,
+      run: () => openPhysics('interfaces'),
+    },
+    {
+      id: 'add-coupling-picker',
+      title: 'Add Multiphysics Coupling…',
+      group: 'Physics',
+      Icon: Network,
+      off: locked || !info?.interfaces.some((item) => item.kind.startsWith('mp.')),
+      run: () => openPhysics('couplings'),
+    },
+    ...physicsGroups.map((group): Action => ({
+      id: 'physics-' + group.toLowerCase().replaceAll(' ', '-'),
+      group: 'Physics',
+      title: group,
+      Icon: SquareFunction,
+      off: !physicsFeatures(group).length || locked,
+      hint: why,
+      run: () => menu({ group, title: group, x: popup?.x ?? 400, y: popup?.y ?? 54 }),
+    })),
     ...(info?.interfaces || []).map((i): Action => ({
       id: 'add-' + i.kind,
       title:
@@ -1653,7 +1716,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
     })),
     {
       id: 'physics',
-      title: 'Physics catalogue',
+      title: 'Physics Settings',
       group: 'Physics',
       Icon: Thermometer,
       run: () => route({ area: 'Physics' }),
@@ -2359,6 +2422,15 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
   const menuActions = [...actions, ...creation, ...(!container ? destinationsMenu : [])]
     .filter((a) => {
       if (popup?.group === 'Identity') return identityAction(a)
+      if (popup?.group === 'Physics' && !popup.context && !popup.search)
+        return [
+          'add-physics-picker',
+          'add-coupling-picker',
+          'physics',
+          ...physicsGroups.map((group) => 'physics-' + group.toLowerCase().replaceAll(' ', '-')),
+        ].includes(a.id)
+      if (popup?.group && physicsGroups.includes(popup.group))
+        return physicsFeatures(popup.group).includes(a)
       if (popup?.context && subject.kind === 'materials')
         return ['input-material', 'library'].includes(a.id)
       if (
@@ -3563,6 +3635,10 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
           invisibleCurves,
           invisiblePoints,
           toolFaces: preview ? facesFor(operands('tools')) : undefined,
+          symbols: shownSymbols,
+          symbolDensity,
+          symbolScale,
+          symbolsThrough,
         }}
         setStyle={(next) => {
           if (next.visible !== style.visible) {
@@ -3593,58 +3669,141 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
           },
           overlay:
             !scene.local && scene.entities.boundary.length ? (
-              <Inspection
-                key={scene.component}
-                build={scene}
-                scope={scope}
-                tab={lens}
-                open={openLens}
-                bounds={bounds}
-                inspection={inspection}
-                save={saveInspection}
-                style={style}
-                apply={setStyle}
-                camera={camera}
-                send={viewAction}
-                face={normal}
-              >
-                {contexts.length > 0 && (
-                  <>
+              <>
+                {!!symbols.length && (
+                  <details className="physics-symbol-options">
+                    <summary>Physics symbols</summary>
                     <label>
-                      Pick in
-                      <select
-                        disabled={!live || locked}
-                        aria-label="Active component"
-                        value={scene.component}
-                        onChange={(e) => activateBuild(e.target.value)}
-                      >
-                        {[scene, ...contexts].map((b) => (
-                          <option key={b.component} value={b.component}>
-                            {label(b.component)} · {byId(b.component)?.tag}
-                          </option>
-                        ))}
-                      </select>
+                      <input
+                        type="checkbox"
+                        checked={showSymbols}
+                        onChange={(e) => setShowSymbols(e.target.checked)}
+                      />{' '}
+                      Show symbols
                     </label>
-                    <small>Context layers · excluded from picks</small>
-                    {contexts.map((b) => (
-                      <label key={b.component}>
-                        {label(b.component)} · {b.unit}
+                    <label>
+                      <input
+                        type="checkbox"
+                        checked={symbolsThrough}
+                        disabled={!showSymbols}
+                        onChange={(e) => setSymbolsThrough(e.target.checked)}
+                      />
+                      Show through geometry
+                    </label>
+                    {Array.from(new Set(symbols.map((symbol) => symbol.family))).map((family) => (
+                      <label key={family}>
                         <input
                           type="checkbox"
-                          checked={!muted.includes(b.component)}
-                          onChange={() =>
-                            mute(
-                              muted.includes(b.component)
-                                ? muted.filter((id) => id !== b.component)
-                                : [...muted, b.component],
+                          checked={!hiddenSymbols.includes(family)}
+                          disabled={!showSymbols}
+                          onChange={(e) =>
+                            hideSymbols(
+                              e.target.checked
+                                ? hiddenSymbols.filter((hidden) => hidden !== family)
+                                : [...hiddenSymbols, family],
                             )
                           }
-                        />
+                        />{' '}
+                        {family}
                       </label>
                     ))}
-                  </>
+                    <label>
+                      Symbols per face{' '}
+                      <input
+                        type="range"
+                        min="1"
+                        max="9"
+                        value={symbolDensity}
+                        onChange={(e) => setSymbolDensity(Number(e.target.value))}
+                      />
+                    </label>
+                    <label>
+                      Symbol size{' '}
+                      <input
+                        type="range"
+                        min=".6"
+                        max="1.8"
+                        step=".1"
+                        value={symbolScale}
+                        onChange={(e) => setSymbolScale(Number(e.target.value))}
+                      />
+                    </label>
+                    {shownSymbols.map((symbol) => (
+                      <button
+                        key={symbol.id}
+                        type="button"
+                        aria-pressed={symbol.selected}
+                        onClick={() => go(symbol.id)}
+                      >
+                        <span
+                          aria-hidden="true"
+                          style={{
+                            color:
+                              'rgb(' +
+                              symbolColors[symbol.family].map((v) => Math.round(v * 255)).join(' ') +
+                              ')',
+                          }}
+                        >
+                          ●
+                        </span>
+                        {symbol.label}
+                      </button>
+                    ))}
+                  </details>
                 )}
-              </Inspection>
+                <Inspection
+                  key={scene.component}
+                  build={scene}
+                  scope={scope}
+                  tab={lens}
+                  open={openLens}
+                  bounds={bounds}
+                  inspection={inspection}
+                  save={saveInspection}
+                  style={style}
+                  apply={setStyle}
+                  camera={camera}
+                  send={viewAction}
+                  face={normal}
+                >
+                  {contexts.length > 0 && (
+                    <>
+                      <label>
+                        Pick in
+                        <select
+                          disabled={!live || locked}
+                          aria-label="Active component"
+                          value={scene.component}
+                          onChange={(e) => activateBuild(e.target.value)}
+                        >
+                          {[scene, ...contexts].map((b) => (
+                            <option key={b.component} value={b.component}>
+                              {label(b.component)} · {byId(b.component)?.tag}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                      <small>Context layers · excluded from picks</small>
+                      {contexts.map((b) => (
+                        <label key={b.component}>
+                          {label(b.component)} · {b.unit}
+                          <input
+                            type="checkbox"
+                            checked={!muted.includes(b.component)}
+                            onChange={() =>
+                              mute(
+                                muted.includes(b.component)
+                                  ? muted.filter((id) => id !== b.component)
+                                  : [...muted, b.component],
+                              )
+                            }
+                          />
+                        </label>
+                      ))}
+                    </>
+                  )}
+                </Inspection>
+              </>
             ) : undefined,
           empty:
             contexts.every((b) => muted.includes(b.component)) &&
@@ -4063,6 +4222,18 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
             Confirm removal
           </button>
         </dialog>
+      )}
+      {physicsPicker && info && (
+        <PhysicsPicker
+          info={info}
+          couplings={physicsPicker === 'couplings'}
+          dimension={snap.nodes.find((entry) => entry.kind === 'component')?.dimension || undefined}
+          close={() => pickPhysics(undefined)}
+          add={(kind, also) => {
+            pickPhysics(undefined)
+            void commit({ op: 'interface', kind, also })
+          }}
+        />
       )}
       {popup && (
         <CommandMenu

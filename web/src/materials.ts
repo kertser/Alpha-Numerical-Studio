@@ -18,8 +18,10 @@ export type NativeCard = {
   optical?: string
   dispersion?: string
   wavelength?: number[]
+  indexCurve?: number[][] | null
   assignable: boolean
 }
+export type TemperatureFit = (typeof import('./nist-cryogenic.json'))[number]['fits'][number]
 export type Card = Draft & {
   id: string
   category: string
@@ -31,6 +33,9 @@ export type Card = Draft & {
   optical?: string
   dispersion?: string
   wavelength?: number[]
+  indexCurve?: number[][] | null
+  temperatureFits?: TemperatureFit[]
+  sourceLink?: string
   spectrum?: Reference
   refs?: Values
 }
@@ -143,6 +148,60 @@ export function engineeringCards(data: typeof import('./engineering.json')): Car
       note: 'Calculated elastic properties. Voigt–Reuss–Hill averages for the indicated structure. No thermal data.',
     })
   return cards
+}
+
+/** Taxonomy for existing source families. Imports and project views retain their own records. */
+export function materialCategory(category: string): [string, string] {
+  const split = category.split(' / ')
+  if (split[0] === 'Metals') return ['Metals and alloys', split[1]]
+  if (split[0] === 'Polymers') return ['Polymers', split[1]]
+  switch (category) {
+    case 'Glasses and ceramics':
+      return ['Glasses and ceramics', '']
+    case 'Optics · Elements':
+      return ['Optical datasets', 'Elements']
+    case 'Optics · Molecules and compounds':
+      return ['Optical datasets', 'Compounds']
+    case 'Crystals · elasticity':
+      return ['Crystals and minerals', 'Elasticity datasets']
+    case 'Natural stone':
+      return ['Construction materials', 'Natural stone']
+    case 'Liquids':
+    case 'Gases':
+    case 'Electrolytes':
+      return ['Liquids and gases', category]
+    default:
+      return [category, '']
+  }
+}
+
+export function cryogenicCards(data: typeof import('./nist-cryogenic.json')): Card[] {
+  return data.map((dataset) => ({
+    id: 'nist:' + dataset.id,
+    name: dataset.name + ' · NIST',
+    grade: dataset.name,
+    category: dataset.category,
+    aliases: dataset.aliases,
+    properties: {},
+    citation: 'NIST Cryogenic Technologies Group · Cryogenic Materials Properties',
+    sourceLink: dataset.url,
+    conditions: 'Cryogenic to room temperature · see each fit range',
+    kind: 'reference',
+    status: 'Reference',
+    note: 'Published temperature-dependent reference data.',
+    temperatureFits: dataset.fits,
+  }))
+}
+
+export function temperatureSamples(fit: TemperatureFit) {
+  const low = Math.max(fit.equation[0], fit.measured[0])
+  const high = Math.min(fit.equation[1], fit.measured[1])
+  return Array.from({ length: 161 }, (_, i) => {
+    const temperature = low + ((high - low) * i) / 160
+    const logT = Math.log10(temperature)
+    const logY = fit.coefficients.reduceRight((value, coefficient) => value * logT + coefficient, 0)
+    return [temperature, Math.pow(10, logY)]
+  })
 }
 
 export function customCard(draft: Draft): Card {

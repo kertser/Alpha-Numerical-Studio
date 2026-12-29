@@ -114,13 +114,12 @@ dialog.materialLibrary[open] {
   color: var(--icon);
 }
 .mlGrid nav details {
-  border-block: 1px solid var(--line);
-  padding-block: 9px;
+  padding-block: 2px;
 }
 .mlGrid nav summary {
   padding: 4px 9px;
   color: var(--heading);
-  margin-bottom: 6px;
+  margin-bottom: 0;
 }
 .mlGrid nav details small {
   flex-shrink: 0;
@@ -368,4 +367,57 @@ dialog.materialLibrary[open] {
   display: block;
   width: 100%;
   font-variant-numeric: tabular-nums;
+}
+
+.mlImport {
+  position: relative;
+}
+.mlImport summary {
+  display: flex;
+  gap: 5px;
+  align-items: center;
+  min-height: 30px;
+  padding: 0 8px;
+  border: 1px solid var(--stroke);
+  border-radius: 5px;
+  cursor: pointer;
+}
+.mlImport summary svg {
+  width: 15px;
+  height: 15px;
+}
+.mlImport > div {
+  position: absolute;
+  top: calc(100% + 4px);
+  right: 0;
+  z-index: 2;
+  display: grid;
+  gap: 4px;
+  padding: 6px;
+  min-width: 190px;
+  background: var(--paper);
+  border: 1px solid var(--stroke);
+  box-shadow: 0 5px 12px #14283d24;
+}
+.mlSpectrumTools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+.mlSpectrumTools select {
+  width: auto;
+  flex: 1;
+}
+.mlSpectrumTools input[type='checkbox'] {
+  display: inline;
+  width: auto;
+}
+.mlSpectrumTable {
+  max-height: 290px;
+  overflow: auto;
+}
+.mlSpectrumTools button[aria-pressed='true'] {
+  color: var(--teal);
+  background: var(--selection, #d9f0eb);
 }

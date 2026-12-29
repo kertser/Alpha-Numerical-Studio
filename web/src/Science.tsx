@@ -112,6 +112,7 @@ export type Info = {
     studies?: string[]
     formulation?: string
     backend?: string
+    material?: string[]
     description: string
     status: string
     features?: { kind: string; title: string; options: string[] }[]
@@ -129,6 +130,7 @@ export type Info = {
   component: string
   study?: string
   assignments: Spec[]
+  interfacePairs?: [Interface['kind'], Interface['kind']][]
   interfaces: { kind: Interface['kind']; title: string }[]
   coupling?: CouplingSettings
   settings?: Settings[]
@@ -709,6 +711,28 @@ export function Science({
   }
   const spec = form?.spec
   const row = info?.rows?.find((r) => r.node === (form?.node || def?.node))
+  const loadSummary = (() => {
+    if (
+      !reviewed ||
+      scene?.dimension !== 3 ||
+      !row?.assignment ||
+      row.review ||
+      row.kind !== 'solid.bload' ||
+      row.selection?.level !== 'boundary' ||
+      !row.selection.entities.length ||
+      !['force', 'total'].includes(row.variant || '')
+    )
+      return
+    const areas = row.selection.entities.map((id) => scene.entities.boundary[id - 1]?.measure)
+    if (areas.some((value) => typeof value !== 'number' || !Number.isFinite(value) || value <= 0)) return
+    const area = areas.reduce<number>((sum, value) => sum + (value || 0), 0)
+    const keys = row.variant === 'total' ? ['Ftx', 'Fty', 'Ftz'] : ['Fx', 'Fy', 'Fz']
+    const vector = keys.map((key) => {
+      const value = row.evaluated?.[key] as { si?: unknown } | undefined
+      return typeof value?.si === 'number' ? value.si * (row.variant === 'total' ? 1 : area) : NaN
+    })
+    if (vector.every(Number.isFinite)) return { area, vector }
+  })()
   const indexData = row?.dispersion?.name === lib ? row.dispersion : info?.indices?.[lib]
   function materialIssue() {
     if (spec?.kind !== 'material') return ''
@@ -1655,28 +1679,50 @@ export function Science({
                       </>
                     )}
                     <fieldset className="scienceFields" disabled={converting}>
+                      {spec.kind === 'solid.bload' && spec.variant !== 'pressure' && (
+                        <strong>Global coordinates</strong>
+                      )}
+                      {loadSummary && (
+                        <output
+                          title={'Global X, Y, Z: ' + loadSummary.vector.map(format).join(', ') + ' N'}
+                        >
+                          Applied resultant {format(Math.hypot(...loadSummary.vector))} N · Area{' '}
+                          {format(loadSummary.area * 1e6)} mm²
+                        </output>
+                      )}
                       {spec.kind === 'optics.medium' && (
                         <>
-                          <label>
-                            Refractive index model
-                            <select
-                              value={lib}
-                              onChange={(e) => {
-                                source(e.target.value)
+                          <MaterialLibrary
+                            client={client}
+                            info={info}
+                            fields={[]}
+                            current={lib ? 'studio:' + lib : ''}
+                            savedSource={lib}
+                            opticalAssignment
+                            disabled={locked || converting}
+                            domains={info.domains.join(', ')}
+                            scopeIssue=""
+                            choose={(choice) => {
+                              source(choice.library)
+                              dirty(true)
+                              return true
+                            }}
+                          />
+                          {lib && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                source('')
                                 dirty(true)
                               }}
                             >
-                              <option value="">User expression</option>
-                              {Object.keys(info.indices || {}).map((name) => (
-                                <option key={name}>{name}</option>
-                              ))}
-                              {row?.dispersion && !info.indices?.[row.dispersion.name] && (
-                                <option>{row.dispersion.name}</option>
-                              )}
-                            </select>
-                          </label>
+                              Use custom refractive index
+                            </button>
+                          )}
                           {indexData && (
                             <p>
+                              <strong>{lib}</strong>
+                              <br />
                               {indexData.wavelength && indexData.wavelength.join('–') + ' nm · '}
                               {indexData.provenance}
                             </p>
