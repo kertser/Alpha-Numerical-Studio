@@ -1528,9 +1528,13 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
     }
     return true
   }
-  async function submit(op: 'compute' | 'generate-mesh' | 'stop') {
-    if (!info || pending.current) return
-    if (op !== 'stop' && !route({ area: op === 'generate-mesh' ? 'Mesh' : 'Study' })) return
+  async function submit(op: 'compute' | 'generate-mesh' | 'stop' | 'solve-sweep-case', index?: number) {
+    if (!info || pending.current) return false
+    if (
+      (op === 'compute' || op === 'generate-mesh') &&
+      !route({ area: op === 'generate-mesh' ? 'Mesh' : 'Study' })
+    )
+      return false
     pending.current = true
     send(true)
     try {
@@ -1549,13 +1553,22 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
               : { op, base: revision, key, mesh: info.mesh!, study: info.study! }
           : op === 'stop'
             ? { op, run: running!.run, key }
-            : { op, base: revision, key, component: info.component },
+            : op === 'solve-sweep-case'
+              ? { op, base: revision, key, case: index!, study: info.study! }
+              : { op, base: revision, key, component: info.component },
       )
       selectRun(response.run)
       if (op === 'compute') setAutoPlotRun(response.run)
+      if (op === 'solve-sweep-case') {
+        const refreshed = await client.query<Info>({ op: 'science', base: revision })
+        publish({ base: revision, info: refreshed })
+      }
       reload((t) => t + 1)
+      return true
     } catch (e) {
       issue(e)
+      reload((t) => t + 1)
+      return false
     } finally {
       send(false)
       pending.current = false
@@ -4405,6 +4418,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
                 run={run}
                 select={selectRun}
                 autoPlotRun={autoPlotRun}
+                sweepCase={(index) => submit('solve-sweep-case', index)}
                 autoPlot={(layer) => {
                   if (route({ area: 'Results' })) {
                     showAsset(layer)

@@ -165,7 +165,16 @@ def perform(root, run, fds):
         elif not prepared or intent["op"] == "solve":
             inst, profile = jobs.binding()
             require(intent["profile"] == profile, "profile-changed")
-        if prepared and not tracing and not foam_run:
+        execution = intent
+        sweep = intent.get("sweep")
+        if sweep:
+            from . import native, sweeps
+            model, facts, values = sweeps.prepare(state, intent)
+            execution = dict(intent, **facts)
+            mesh = native.build(root, model, state, execution, remesh=True)
+            mesh_result, _ = evidence.mesh_record(mesh, folder)
+            execution["mesh_artifact"] = mesh_result["artifact"]
+        elif prepared and not tracing and not foam_run:
             from . import native
             mesh = native.build(root, model, state, intent)
         elif not prepared:
@@ -209,8 +218,8 @@ def perform(root, run, fds):
                 cells = foam.prepare(model, state)
             elif prepared:
                 from .science import bind_constants
-                bind_constants(model, intent["inputs"])
-                native.validate_radiation(model, mesh, intent["inputs"])
+                bind_constants(model, execution["inputs"])
+                native.validate_radiation(model, mesh, execution["inputs"])
             runner = StudyRunner(model, model.studies()[0], str(folder), inst, mesh_cache=mesh,
                                  on_event=observe, lease_fds=fds, foam=foam_install)
             with transaction(root, False) as db:
@@ -235,8 +244,13 @@ def perform(root, run, fds):
             elif foam_run:
                 result, blob = foam.measure(model, intent, folder, solution, cells)
             elif prepared:
-                result, blob = native.measure(solution, model, mesh, intent, folder,
+                result, blob = native.measure(solution, model, mesh, execution, folder,
                                               cancel=lambda: lost.is_set() or runner._stop.is_set())
+                if sweep:
+                    scope = state["science"]
+                    result["sweep"] = dict(sweep, si=values, geometry={
+                        key: scope[key] for key in ("inventory", "entities", "source")
+                    })
             else:
                 result, blob = evidence.measure(solution, model, mesh, intent, folder)
         if prepared:
@@ -262,6 +276,8 @@ def perform(root, run, fds):
             return
         reason = exc.code if isinstance(exc, Error) else type(exc).__name__
         failure = dict(phase=phase, code=reason)
+        if isinstance(exc, Error) and reason == "sweep-assignment-review":
+            failure["diagnostics"] = exc.details["diagnostics"]
         if isinstance(exc, StudyRunError) and exc.folder:
             meta = decode((Path(exc.folder)/"meta.json").read_bytes())
             failure.update(returncode=meta.get("returncode"), convergence=meta.get("status"))

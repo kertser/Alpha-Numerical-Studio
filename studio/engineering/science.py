@@ -1066,6 +1066,9 @@ def stationary_coupling(model):
 
 
 def apply(state, model, change, lookup):
+    if change.op == "configure-sweep":
+        from . import sweeps
+        return sweeps.configure(state, model, change)
     if change.op == "wizard":
         require(not model.studies() and not list(builder.physics_nodes(model)), "existing-study-or-physics")
         prepare(state, model, lookup(change.build))
@@ -2017,6 +2020,19 @@ def inspect(state, model, db):
                 version=VERSION, ready=False, runs=runs, diagnostics=[], mesh=None, mesh_issue=None,
                 capabilities=decode(files("studio.engineering").joinpath("ledger.json").read_bytes()))
     comp = model.component if model.components() else None
+    from . import sweeps
+    if sweeps.supported(model):
+        config = model.studies()[0].meta.get("sweep", dict(mode="paired", axes=[]))
+        view["sweep"] = dict(config, cases=sweeps.cases(config))
+        case_runs = {r["run"]: r for r in db.execute(
+            "SELECT run,json_extract(intent,'$.sweep') AS sweep,"
+            "CASE WHEN status='completed' THEN json_extract(result,'$.convergence') END AS convergence "
+            "FROM jobs WHERE json_type(intent,'$.sweep')='object'"
+        )}
+        for row in runs:
+            case = case_runs.get(row["run"])
+            if case:
+                row.update(sweep=decode(case["sweep"]), convergence=case["convergence"])
     interfaces = [n.kind[8:] for n in builder.physics_nodes(model)] if comp else []
     route = formulations.route(model) if comp else None
     if interfaces == ["optics"]:

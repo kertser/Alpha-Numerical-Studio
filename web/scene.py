@@ -152,6 +152,17 @@ def render_data(service: Service, request: Scene) -> bytes:
             require(not request.run and not request.artifact, "malformed")
             return service.cad.lookup(request.build, request.revision, binary=True)
     scope = state.get("science")
+    job = None
+    if request.run:
+        address = dict(version=1, project=request.project, run=request.run)
+        job = service.execute(dict(address, op="run"))
+        require(job["revision"] == request.revision and job["intent"]["input_hash"] == digest(state),
+                "stale-topology")
+        if job["intent"].get("sweep"):
+            require(scope and job["intent"]["topology"] == scope["inventory"], "stale-topology")
+            require(job["status"] == "completed", "unavailable")
+            scope = job["result"]["sweep"]["geometry"]
+            require(scope["inventory"] == digest(scope["entities"]), "stale-topology")
     if scope:
         require(request.run and request.artifact, "missing-run")
         planar = "edge" not in scope["entities"]
@@ -172,11 +183,8 @@ def render_data(service: Service, request: Scene) -> bytes:
         signatures = {str(i): digest(geo.signature("boundary", i)) for i in geo.numbers["boundary"]}
     require(not projected or scope, "unsupported-projection")
     temp = source = lines = None
-    if request.run:
-        address = dict(version=1, project=request.project, run=request.run)
-        job = service.execute(dict(address, op="run"))
-        require(job["revision"] == request.revision and job["intent"]["input_hash"] == digest(state)
-                and job["intent"]["topology"] == info["topology"], "stale-topology")
+    if job:
+        require(job["intent"].get("sweep") or job["intent"]["topology"] == info["topology"], "stale-topology")
         blob = service.artifact(dict(address, artifact=request.artifact))
         if job["intent"]["op"] == "solve":
             from studio.engineering.fields import frame_result

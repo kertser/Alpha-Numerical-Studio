@@ -33,7 +33,15 @@ export type Preview = {
   nodes_added: string[]
   nodes_removed: string[]
 }
-export type Row = { run: string; attempt: string; rev: number; op: 'mesh' | 'solve'; status: string }
+export type Row = {
+  run: string
+  attempt: string
+  rev: number
+  op: 'mesh' | 'solve'
+  status: string
+  sweep?: { index: number; parameters: Record<string, string> }
+  convergence?: string | null
+}
 export type Snapshot = {
   capability?: string
   project: string

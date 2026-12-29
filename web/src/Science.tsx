@@ -1,6 +1,7 @@
 import type { ResultView } from './resultView'
 import { boundaryGlyph, type BoundaryDraft } from './physicsSymbols'
 import { FlowSettings, type FoamSettings } from './FlowBackend'
+import { SweepPanel, type Sweep } from './SweepPanel'
 import { Coating, coatingInput, type FinishDraft } from './Coating'
 import { OpticalStudy, OpticalReport, type TraceSettings, type TraceReport } from './OpticalStudy'
 import { displayLiteral } from './numbers'
@@ -84,6 +85,7 @@ type Input = {
   evaluated?: Record<string, unknown>
 }
 export type Info = {
+  sweep?: Sweep
   frequency?: string[]
   eigen?: { analysis: 'modal' | 'prestress' | 'buckling'; modes: number; shift: string }
   time?: {
@@ -157,7 +159,7 @@ export type Job = {
   status: string
   progress?: Progress
   failure?: unknown
-  intent: { op: string }
+  intent: { op: string; sweep?: Row['sweep'] }
   result?: Dataset & {
     series?: (Dataset & {
       electrode_motion?: {
@@ -263,6 +265,7 @@ type Props = {
   previewBoundary: (draft?: BoundaryDraft) => void
   autoPlotRun?: string
   autoPlot: (layer: Layer) => void
+  sweepCase: (index: number) => Promise<boolean>
 }
 export type Context = {
   duplicate?: boolean
@@ -411,6 +414,7 @@ export function Science({
   previewBoundary,
   autoPlotRun,
   autoPlot,
+  sweepCase,
 }: Props) {
   const [converting, convert] = useState(false)
   const [preset, setup] = useState<'heat' | 'joule'>('heat')
@@ -2513,6 +2517,20 @@ export function Science({
                             ' For Butler–Volmer kinetics, set the Current Distribution nonlinear relative tolerance to 1e-11 in Solver configuration to improve convergence.'}
                         </p>
                       )}
+                    {info.sweep && info.study && context.input !== 'solver' && (
+                      <SweepPanel
+                        plan={info.sweep}
+                        study={info.study}
+                        revision={base}
+                        parameters={parameters}
+                        runs={info.runs}
+                        disabled={locked}
+                        ready={!!info.solver && info.ready && !info.pending_build}
+                        save={commit}
+                        run={sweepCase}
+                        select={select}
+                      />
+                    )}
                     {!info.study && (
                       <>
                         {actions
@@ -2582,7 +2600,8 @@ export function Science({
                 >
                   {info.runs.map((r) => (
                     <option value={r.run} key={r.run}>
-                      {r.op} · r{r.rev} · {job?.run === r.run ? job.status : r.status}
+                      {r.sweep ? 'Sweep case ' + (r.sweep.index + 1) : r.op} · r{r.rev} ·{' '}
+                      {r.convergence || (job?.run === r.run ? job.status : r.status)}
                     </option>
                   ))}
                 </select>
@@ -2595,6 +2614,16 @@ export function Science({
                   {job.status} {active(job.status) && job.progress?.phase}{' '}
                   {active(job.status) && job.progress?.iteration}
                 </p>
+                {job.intent.sweep && (
+                  <dl className="sweepValues">
+                    {Object.entries(job.intent.sweep.parameters).map(([name, value]) => (
+                      <div key={name}>
+                        <dt>{name}</dt>
+                        <dd>{value}</dd>
+                      </div>
+                    ))}
+                  </dl>
+                )}
                 {active(job.status) && <ActionButton action={actions.find((a) => a.id === 'stop')!} />}
                 {job.intent.op === 'solve' && (
                   <Monitor job={job} live={active(job.status)} expanded={context.input === 'monitor'} />
@@ -2613,7 +2642,9 @@ export function Science({
                           ? 'Check the seed point or choose an inlet with positive inward flow.'
                           : v === 'empty-mode'
                             ? 'Elmer returned missing or zero mode shapes. Check the load direction and supports before solving again.'
-                            : k + ' · ' + String(v)}
+                            : v === 'sweep-assignment-review'
+                              ? 'This geometry changed. Review the listed assignments before solving this variation.'
+                              : k + ' · ' + String(v)}
                       </p>
                     ))}
                   </div>

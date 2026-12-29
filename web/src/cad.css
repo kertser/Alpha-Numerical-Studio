@@ -1677,3 +1677,51 @@
   border-top: 1px solid var(--line);
   background: var(--paper);
 }
+
+.sweepPanel {
+  margin-block: var(--gap-md);
+}
+.sweepPanel fieldset {
+  padding: var(--gap-sm);
+  margin: var(--gap-sm) 0;
+  min-inline-size: 0;
+  border: 1px solid var(--line);
+}
+.sweepPanel .sweepAxis {
+  display: flex;
+  gap: var(--gap-sm);
+  align-items: end;
+  margin-block: var(--gap-sm);
+}
+.sweepAxis label {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+}
+.sweepAxis textarea {
+  width: 100%;
+  resize: vertical;
+}
+.sweepPanel ol {
+  padding-inline-start: 1.75rem;
+}
+.sweepPanel li {
+  padding-block: var(--gap-sm);
+  border-bottom: 1px solid var(--line);
+}
+.sweepPanel li span,
+.sweepPanel li small {
+  display: block;
+  overflow-wrap: anywhere;
+}
+.sweepValues div {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--gap-sm);
+  padding-block: var(--gap-sm);
+  border-bottom: 1px solid var(--line);
+}
+.sweepValues dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}

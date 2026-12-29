@@ -29,6 +29,17 @@ def mesh_row(db, run, key):
 
 
 def reservation(db, cmd, model, state):
+    if cmd.op == "solve-sweep-case":
+        from . import sweeps
+        require(sweeps.supported(model), "stationary-elmer-required")
+        study = model.studies()[0]
+        require(cmd.study == state["ids"][study.tag], "missing-study")
+        scope = science.current(state, model)
+        trials = sweeps.cases(study.meta.get("sweep", dict(axes=[])))
+        require(cmd.case < len(trials), "missing-sweep-case")
+        return dict(op="solve", study=cmd.study, profile=jobs.binding()[1], topology=scope["inventory"],
+                    policy="Rebuild and remesh the parameter case",
+                    sweep=dict(index=cmd.case, parameters=trials[cmd.case]))
     if cmd.op == "solve-foam":
         from . import foam
         require(science.foam_study(model) and cmd.study == state["ids"][model.studies()[0].tag], "openfoam-required")
@@ -87,13 +98,13 @@ def validate(mesh):
     return sorted(worst, key=lambda v: v["quality"])[:5]
 
 
-def build(root, model, state, intent):
+def build(root, model, state, intent, *, remesh=False):
     import gmsh
     from .cad_worker import entity
     scope = state["science"]
     require(scope["kernel"] == gmsh.__version__, "kernel-changed")
     require(all(intent[k] == v for k, v in inputs(model, state).items()), "input-mismatch")
-    if intent["op"] == "mesh":
+    if intent["op"] == "mesh" or remesh:
         mesh = meshing.build_mesh(model)
     else:
         require(not science.issues(state, model), "incomplete-model")

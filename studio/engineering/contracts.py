@@ -641,8 +641,26 @@ class Compute(Write):
     mesh: Id
 
 
+class SweepAxis(Record):
+    name: Annotated[str, Field(pattern=r"^[A-Za-z][A-Za-z0-9_]{0,31}$")]
+    values: list[Expression] = Field(min_length=1, max_length=16)
+
+
+class ConfigureSweep(Record):
+    op: Literal["configure-sweep"]
+    study: Id
+    mode: Literal["paired", "cartesian"]
+    axes: list[SweepAxis] = Field(max_length=4)
+
+
+class SolveSweepCase(Write):
+    op: Literal["solve-sweep-case"]
+    study: Id
+    case: Annotated[int, Field(ge=0, lt=32)]
+
+
 CadChange = Annotated[Union[Parameters, Component, Rename, Sequence, DeleteFeatures, Reorder, Transfer, Insert, Configure,
-                            NamedSelection, ForgetSelection, Prepare, Interface, Assignment, RemoveInput, Definition, Wizard, ConfigureCoupling, ConfigureSolver, ConfigureTrace, ConfigureSolid, ConfigureFlow, FlowBackend, TimeSettings, MotionSettings, DynamicsSettings, EigenSettings, FrequencySettings, OpticalSettings], Field(discriminator="op")]
+                            NamedSelection, ForgetSelection, Prepare, Interface, Assignment, RemoveInput, Definition, Wizard, ConfigureCoupling, ConfigureSolver, ConfigureTrace, ConfigureSolid, ConfigureFlow, FlowBackend, TimeSettings, MotionSettings, DynamicsSettings, EigenSettings, FrequencySettings, OpticalSettings, ConfigureSweep], Field(discriminator="op")]
 
 
 class ModelPreview(Base):
@@ -714,7 +732,7 @@ class Upload(Base):
 COMMAND = TypeAdapter(Annotated[Union[History, Snapshot, Read, Describe, Preview, Commit, Undo,
                                       Decide, Submit, Stop, Query, Evaluate, Events, ModelPreview,
                                       ModelCommit, ModelHistory, Library, CadEvaluate, Construct, CancelBuild, BuildActivity, Upload,
-                                      Science, SampleFunction, MeshAsset, Compute, TraceRays, SolveFoam, DisplayValue, PersonalLibrary, SaveMaterials, NativeSamples, NodalStatistics, PlotHistory, SavePlot],
+                                      Science, SampleFunction, MeshAsset, Compute, TraceRays, SolveFoam, SolveSweepCase, DisplayValue, PersonalLibrary, SaveMaterials, NativeSamples, NodalStatistics, PlotHistory, SavePlot],
                                 Field(discriminator="op")])
 
 

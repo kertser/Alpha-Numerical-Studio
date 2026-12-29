@@ -1914,6 +1914,7 @@
             "snapshot": "#/components/schemas/Snapshot",
             "solve": "#/components/schemas/Submit",
             "solve-foam": "#/components/schemas/SolveFoam",
+            "solve-sweep-case": "#/components/schemas/SolveSweepCase",
             "stop": "#/components/schemas/Stop",
             "trace-rays": "#/components/schemas/TraceRays",
             "undo": "#/components/schemas/Undo",
@@ -2005,6 +2006,9 @@
           },
           {
             "$ref": "#/components/schemas/SolveFoam"
+          },
+          {
+            "$ref": "#/components/schemas/SolveSweepCase"
           },
           {
             "$ref": "#/components/schemas/DisplayValue"
@@ -2432,6 +2436,45 @@
           "interface"
         ],
         "title": "ConfigureSolver",
+        "type": "object"
+      },
+      "ConfigureSweep": {
+        "additionalProperties": false,
+        "properties": {
+          "axes": {
+            "items": {
+              "$ref": "#/components/schemas/SweepAxis"
+            },
+            "maxItems": 4,
+            "title": "Axes",
+            "type": "array"
+          },
+          "mode": {
+            "enum": [
+              "paired",
+              "cartesian"
+            ],
+            "title": "Mode",
+            "type": "string"
+          },
+          "op": {
+            "const": "configure-sweep",
+            "title": "Op",
+            "type": "string"
+          },
+          "study": {
+            "pattern": "^[a-f0-9]{32}$",
+            "title": "Study",
+            "type": "string"
+          }
+        },
+        "required": [
+          "op",
+          "study",
+          "mode",
+          "axes"
+        ],
+        "title": "ConfigureSweep",
         "type": "object"
       },
       "ConfigureTrace": {
@@ -4049,6 +4092,7 @@
                 "configure-optics": "#/components/schemas/OpticalSettings",
                 "configure-solid": "#/components/schemas/ConfigureSolid",
                 "configure-solver": "#/components/schemas/ConfigureSolver",
+                "configure-sweep": "#/components/schemas/ConfigureSweep",
                 "configure-time": "#/components/schemas/TimeSettings",
                 "configure-trace": "#/components/schemas/ConfigureTrace",
                 "define": "#/components/schemas/Definition",
@@ -4161,6 +4205,9 @@
               },
               {
                 "$ref": "#/components/schemas/OpticalSettings"
+              },
+              {
+                "$ref": "#/components/schemas/ConfigureSweep"
               }
             ],
             "title": "Change"
@@ -4290,6 +4337,7 @@
                 "configure-optics": "#/components/schemas/OpticalSettings",
                 "configure-solid": "#/components/schemas/ConfigureSolid",
                 "configure-solver": "#/components/schemas/ConfigureSolver",
+                "configure-sweep": "#/components/schemas/ConfigureSweep",
                 "configure-time": "#/components/schemas/TimeSettings",
                 "configure-trace": "#/components/schemas/ConfigureTrace",
                 "define": "#/components/schemas/Definition",
@@ -4402,6 +4450,9 @@
               },
               {
                 "$ref": "#/components/schemas/OpticalSettings"
+              },
+              {
+                "$ref": "#/components/schemas/ConfigureSweep"
               }
             ],
             "title": "Change"
@@ -6413,6 +6464,59 @@
         "title": "SolveFoam",
         "type": "object"
       },
+      "SolveSweepCase": {
+        "additionalProperties": false,
+        "properties": {
+          "base": {
+            "maximum": 9007199254740991,
+            "minimum": 1,
+            "title": "Base",
+            "type": "integer"
+          },
+          "case": {
+            "exclusiveMaximum": 32,
+            "minimum": 0,
+            "title": "Case",
+            "type": "integer"
+          },
+          "key": {
+            "pattern": "^[a-zA-Z0-9_.-]{1,64}$",
+            "title": "Key",
+            "type": "string"
+          },
+          "op": {
+            "const": "solve-sweep-case",
+            "title": "Op",
+            "type": "string"
+          },
+          "project": {
+            "pattern": "^[a-f0-9]{32}$",
+            "title": "Project",
+            "type": "string"
+          },
+          "study": {
+            "pattern": "^[a-f0-9]{32}$",
+            "title": "Study",
+            "type": "string"
+          },
+          "version": {
+            "const": 1,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version",
+          "project",
+          "base",
+          "key",
+          "op",
+          "study",
+          "case"
+        ],
+        "title": "SolveSweepCase",
+        "type": "object"
+      },
       "Source": {
         "additionalProperties": false,
         "properties": {
@@ -6680,6 +6784,32 @@
           "study"
         ],
         "title": "Submit",
+        "type": "object"
+      },
+      "SweepAxis": {
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "pattern": "^[A-Za-z][A-Za-z0-9_]{0,31}$",
+            "title": "Name",
+            "type": "string"
+          },
+          "values": {
+            "items": {
+              "maxLength": 160,
+              "type": "string"
+            },
+            "maxItems": 16,
+            "minItems": 1,
+            "title": "Values",
+            "type": "array"
+          }
+        },
+        "required": [
+          "name",
+          "values"
+        ],
+        "title": "SweepAxis",
         "type": "object"
       },
       "Table": {
