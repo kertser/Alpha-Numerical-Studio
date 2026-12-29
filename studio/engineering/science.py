@@ -1118,7 +1118,7 @@ def stationary_coupling(model):
     if not step or comp.child("physics.tds") or turbulent(comp):
         return None
     stack = any(n.kind == "cd.ies" and n.meta.get("assignment") for n in comp.walk())
-    if not stack and not any(n.kind in COUPLINGS for n in comp.walk()):
+    if not stack and not any(n.enabled and n.kind in COUPLINGS for n in comp.walk()):
         return None
     minimum = 60 if stack else 2
     return dict(minimum=minimum, iterations=max(minimum, int(step.get("coupling", 30))),
@@ -1127,15 +1127,33 @@ def stationary_coupling(model):
 
 
 def physics_lifecycle(model, node):
-    """Describe bounded lifecycle actions on a standalone physics interface."""
-    if not (node.kind.startswith("physics.") and len(model.components()) == 1
-            and builder.physics_nodes(model) == [node] and not model.component.child("multiphysics")
-            and len(model.studies()) <= 1):
+    """Describe deletion of an interface and its explicit study dependencies."""
+    interfaces = builder.physics_nodes(model)
+    if len(model.components()) != 1 or len(model.studies()) > 1:
         return None
     study = next(iter(model.studies()), None)
     saved_step = study and study.child("study.stationary")
+    mp = model.component.child("multiphysics")
+    coupling = coupling_for([n.kind[8:] for n in interfaces])
+    if len(interfaces) > 1 and (not coupling or study and not saved_step):
+        return None
+    if mp and (not coupling or [n.kind for n in mp.children] != [coupling]):
+        return None
+    if node.kind in COUPLINGS and mp and node in mp.children:
+        effects = ["Retain both physics interfaces and their assignments."]
+        if saved_step:
+            effects.append("Clear coupled solver settings in the stationary study.")
+        effects.append("Add the coupling again before solving these interfaces.")
+        return dict(enabled=node.enabled, effects=effects)
+    if node not in interfaces:
+        return None
     children = len(node.children)
     effects = [f"Remove {children} child settings and assignments with the interface."] if children else []
+    if mp:
+        effects.append(f"Remove {mp.children[0].label} and its coupled solver settings.")
+    survivors = [n.label for n in interfaces if n is not node]
+    if survivors:
+        effects.append(f"Retain {survivors[0]} and its assignments.")
     if study and not saved_step:
         effects.append(f"Remove {study.label} and its physics-specific study settings.")
     elif saved_step:
@@ -1145,9 +1163,27 @@ def physics_lifecycle(model, node):
     return dict(effects=effects, enabled=node.enabled)
 
 
+def clear_coupling_controls(step):
+    if step:
+        for key in ("coupling", "coupling_tol", "coupling_relax"):
+            step.props.pop(key, None)
+        step.meta.pop("coupling_set", None)
+
+
+def remove_coupling(model, node):
+    require(not node.meta.get("default"), "protected-node")
+    require(physics_lifecycle(model, node) is not None, "resolve-physics-dependencies")
+    for study in model.studies():
+        clear_coupling_controls(study.child("study.stationary"))
+    model.component.remove(node.parent)
+    return model.component
+
+
 def remove_physics(model, node):
     require(physics_lifecycle(model, node) is not None, "resolve-physics-dependencies")
     component = model.component
+    mp = component.child("multiphysics")
+    paired = len(builder.physics_nodes(model)) > 1
     if model.studies():
         study = model.studies()[0]
         step = study.child("study.stationary")
@@ -1155,6 +1191,8 @@ def remove_physics(model, node):
             study.parent.remove(study)
         else:
             step.props.get("physics", {}).pop(node.tag, None)
+            if paired:
+                clear_coupling_controls(step)
             solvers = study.child("study.solvers")
             if solvers:
                 for cfg in list(solvers.children):
@@ -1164,6 +1202,8 @@ def remove_physics(model, node):
                 study.props["backend"] = "elmer"
                 for key in ("foam_options", "block_size_m", "particle"):
                     study.meta.pop(key, None)
+    if mp:
+        component.remove(mp)
     component.remove(node)
     return component
 
@@ -1379,6 +1419,8 @@ def apply(state, model, change, lookup):
         target = domain.resolve(model, state["ids"], change.node)
         if target.kind.startswith("physics."):
             return remove_physics(model, target)
+        if target.kind in COUPLINGS:
+            return remove_coupling(model, target)
     scope = current(state, model)
     ref = getattr(change, "node", None)
     node = domain.resolve(model, state["ids"], ref) if ref else None
@@ -1428,15 +1470,12 @@ def apply(state, model, change, lookup):
         return definitions.define(model, node, change)
     if change.op == "remove-input":
         require(not node.meta.get("default"), "protected-node")
-        require(node.kind in (*BOUNDARY, *DOMAIN, "cd.er", "cir.resistor", "optics.raysrc", "optics.regsrc", "material", *definitions.KINDS, *COUPLINGS)
+        require(node.kind in (*BOUNDARY, *DOMAIN, "cd.er", "cir.resistor", "optics.raysrc", "optics.regsrc", "material", *definitions.KINDS)
                 or kind_of(node) in ("local.size", "mesh.distribution", "mesh.mapped"), "protected-node")
         parent = node.parent
         parent.remove(node)
         if node.kind == "mesh.mapped" and parent.child("mesh.size"):
             model.create("mesh.ftri", parent)
-        if parent.kind == "multiphysics":
-            parent.parent.remove(parent)
-            return model.component
         return parent
     return assign(state, model, scope, change, node)
 
@@ -1739,9 +1778,11 @@ def issues(state, model, refs=None):
         problems.append(text)
 
     physics = builder.physics_nodes(model)
-    if len(physics) == 1 and not physics[0].enabled:
-        issue(f"Enable {physics[0].label} before solving.", "disabled-physics",
-              node=physics[0], command="enable")
+    mp = comp.child("multiphysics")
+    disabled = [node for node in (*physics, *(mp.children if mp else ())) if not node.enabled]
+    if disabled:
+        for node in disabled:
+            issue(f"Enable {node.label} before solving.", "disabled-physics", node=node, command="enable")
         return problems
 
     if has_import(model) and not (comp.get("sdim") == "3D" and (foam_study(model) or comp.child("physics.optics"))):
@@ -2360,7 +2401,12 @@ def physics_catalogue(available=tuple(k for k in INTERFACES if k != "cir"), *, a
 def inspect(state, model, db):
     from . import jobs
     ids = state["ids"]
-    runs = [dict(row) for row in db.execute("SELECT run,rev,op,status FROM jobs ORDER BY rowid DESC")]
+    runs = [dict(row) for row in db.execute(
+        "SELECT run,rev,op,status,"
+        "CASE WHEN json_valid(intent) THEN json_extract(intent,'$.requested') END AS requested,"
+        "CASE WHEN json_valid(intent) THEN json_extract(intent,'$.op') END AS operation "
+        "FROM jobs ORDER BY rowid DESC"
+    )]
     view = dict(symbols=modeling.expression_symbols(),
                 version=VERSION, ready=False, runs=runs, diagnostics=[], mesh=None, mesh_issue=None,
                 capabilities=decode(files("studio.engineering").joinpath("ledger.json").read_bytes()))
@@ -2381,8 +2427,9 @@ def inspect(state, model, db):
                 row.update(sweep=decode(case["sweep"]), convergence=case["convergence"], repairable=bool(case["repairable"]))
     physics_nodes = builder.physics_nodes(model) if comp else []
     interfaces = [n.kind[8:] for n in physics_nodes]
+    mp = comp.child("multiphysics") if comp else None
     view["physics_lifecycle"] = {
-        ids[node.tag]: actions for node in physics_nodes
+        ids[node.tag]: actions for node in (*physics_nodes, *(mp.children if mp else ()))
         if (actions := physics_lifecycle(model, node)) is not None
     }
     if not interfaces and not model.studies() and len(model.components()) <= 1:

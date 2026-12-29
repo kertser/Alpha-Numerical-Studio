@@ -80,6 +80,31 @@ def test_stationary_coupling_history(tmp_path):
         a.call("model-history", base=a.base, direction="redo", key=uid())
         a.refresh()
         assert a.science()["coupling"] == dict(minimum=2, **settings)
+        heat = next(n["node"] for n in a.snap["nodes"] if n["kind"] == "physics.ht")
+        currents = next(n["node"] for n in a.snap["nodes"] if n["kind"] == "physics.ec")
+        coupling_node = next(n for n in a.snap["nodes"] if n["kind"] == "mp.jh")
+        coupling = coupling_node["node"]
+        a.edit("disable", node=currents)
+        assert any("Enable Electric Currents" in message for message in a.science()["diagnostics"])
+        assert coupling in {n["node"] for n in a.snap["nodes"]}
+        a.edit("enable", node=currents)
+        before = a.snap["model_hash"]
+        assert any(coupling_node["label"] in effect for effect in a.science()["physics_lifecycle"][currents]["effects"])
+        a.edit("remove-input", node=currents)
+        nodes = {n["node"] for n in a.snap["nodes"]}
+        assert {heat, study} <= nodes and not {currents, coupling} & nodes
+        assert a.science()["coupling"] is None
+        a.call("model-history", base=a.base, direction="undo", key=uid())
+        a.refresh()
+        assert a.snap["model_hash"] == before
+        assert {heat, study, currents, coupling} <= {n["node"] for n in a.snap["nodes"]}
+        a.edit("disable", node=coupling)
+        assert a.science()["coupling"] is None
+        assert any(coupling_node["label"] in message for message in a.science()["diagnostics"])
+        a.edit("remove-input", node=coupling)
+        nodes = {n["node"] for n in a.snap["nodes"]}
+        assert {heat, currents, study} <= nodes and coupling not in nodes
+        assert any("Add Joule heating" in message for message in a.science()["diagnostics"])
 
 
 def test_standalone_physics_lifecycle_after_independent_edit(tmp_path):
