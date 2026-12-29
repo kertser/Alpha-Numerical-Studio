@@ -55,7 +55,6 @@ class SignedMirror:
         manager.trust(self.channel, self.bootstrap, digest(self.bootstrap.read_bytes()))
 
     def release(self, component, version, data, *, model="data", compat=None, expired=False, **fields):
-        self.version += 1
         folder = f"channels/{self.channel}/{component}"
         artifact = folder + "/payload"
         architecture = platform.machine().lower()
@@ -75,16 +74,19 @@ class SignedMirror:
             **fields,
         }
         payloads = {folder + "/release.json": json.dumps(manifest).encode(), artifact: data}
+        self.publish_targets(payloads, expired=expired)
+        return self.path / "targets" / artifact
+
+    def publish_targets(self, payloads, *, expired=False):
+        self.version += 1
         files = {}
         for name, content in payloads.items():
             target = self.path / "targets" / name
             target.parent.mkdir(parents=True, exist_ok=True)
-            if name == artifact:
-                if isinstance(content, Path):
-                    shutil.copyfile(content, target)
-                else:
-                    target.write_bytes(content)
-                files[name] = info
+            if isinstance(content, Path):
+                shutil.copyfile(content, target)
+                with target.open("rb") as stream:
+                    files[name] = TargetFile.from_data(name, stream, ["sha256"])
             else:
                 target.write_bytes(content)
                 files[name] = TargetFile.from_data(name, content, ["sha256"])
@@ -97,4 +99,3 @@ class SignedMirror:
                                      snapshot_meta=MetaFile.from_data(self.version, snapshot, ["sha256"])), self.key)
         for name, contents in {"targets": targets, "snapshot": snapshot, "timestamp": timestamp}.items():
             (self.metadata / f"{name}.json").write_bytes(contents)
-        return self.path / "targets" / artifact

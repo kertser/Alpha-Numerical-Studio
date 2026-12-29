@@ -1,17 +1,14 @@
 """An isolated signed Preview handoff through the product updater."""
 import hashlib
-import importlib.util
 import json
-from pathlib import Path
 import sys
 import tarfile
 
 import pytest
 from tuf.api import exceptions
 
-from studio.core.update_repository import github_asset_name
 from tools import development as dev, review_updates as updates
-from tools.verification.update_fixture import ROLES, SignedMirror
+from tools.verification.update_fixture import SignedMirror
 
 
 def build_candidate(folder, revision):
@@ -52,19 +49,15 @@ def test_signed_preview_staging_deferred_activation_recovery_and_rollback(tmp_pa
     files = build_candidate(folder, after)
     trust = SignedMirror(tmp_path/"trust", channel="preview")
     updates.enroll(dev, trust.bootstrap, hashlib.sha256(trust.bootstrap.read_bytes()).hexdigest())
-    bootstrap = Path(__file__).parents[1]/"packaging"/"sign_preview.py"
-    spec = importlib.util.spec_from_file_location("sign_preview", bootstrap)
-    publisher = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(publisher)
-    published = tmp_path/"published"
-    publisher.prepare(folder, published, after, 10, trust.bootstrap,
-                      {role: [trust.key] for role in ROLES if role != "root"})
+    targets = {updates.PREFIX + "release.json": folder/"review-set.json"}
+    for entry in files.values():
+        targets[updates.PREFIX + after + "/" + entry["name"]] = folder/entry["name"]
+    trust.publish_targets(targets)
 
-    monkeypatch.setattr(updates.tuf.GitHubAssets, "open",
-                        lambda self, path: (published/"channel"/github_asset_name(path)).open("rb"))
+    monkeypatch.setattr(updates.tuf.GitHubAssets, "open", lambda self, path: (trust.path/path).open("rb"))
     plan = updates.check(dev)
     assert plan["revision"] == after
-    path = published/"channel"/github_asset_name("targets/"+updates.PREFIX+after+"/"+files["linux-service-x64"]["name"])
+    path = trust.path/"targets"/(updates.PREFIX+after+"/"+files["linux-service-x64"]["name"])
     payload = path.read_bytes()
     path.write_bytes(b"X"+payload[1:])
     with pytest.raises(exceptions.RepositoryError):
