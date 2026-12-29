@@ -1,0 +1,132 @@
+name: Publish signed Preview
+
+on:
+  workflow_dispatch:
+    inputs:
+      operation:
+        description: Publish a qualified build or refresh the current metadata
+        type: choice
+        options:
+          - refresh
+          - publish
+        default: refresh
+      revision:
+        description: Full draft PR 23 commit SHA for publish
+        type: string
+      package_run:
+        description: Successful review package run ID for publish
+        type: string
+
+permissions:
+  actions: read
+  contents: read
+  pull-requests: read
+
+concurrency:
+  group: signed-preview-publication
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    if: github.repository == 'kertser/Alpha-Numerical-Studio' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Check publication inputs and exact qualifying runs
+        env:
+          GH_TOKEN: ${{ github.token }}
+          OPERATION: ${{ inputs.operation }}
+          BUILD_ID: ${{ inputs.package_run }}
+          REVISION: ${{ inputs.revision }}
+        run: |
+          set -euo pipefail
+          if [[ "$OPERATION" == refresh ]]; then
+            [[ -z "$BUILD_ID" && -z "$REVISION" ]]
+            exit
+          fi
+          [[ "$OPERATION" == publish && "$BUILD_ID" =~ ^[0-9]+$ && "$REVISION" =~ ^[a-f0-9]{40}$ ]]
+          gh api "repos/$GITHUB_REPOSITORY/pulls/23" |
+            jq -e --arg sha "$REVISION" --arg repo "$GITHUB_REPOSITORY" '
+              .state == "open" and .draft and .head.sha == $sha and .head.repo.full_name == $repo and
+              .head.ref == "phase3/p3d-full-workbench-parity"'
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$BUILD_ID" |
+            jq -e --arg sha "$REVISION" --arg repo "$GITHUB_REPOSITORY" '
+              .head_sha == $sha and .head_repository.full_name == $repo and .conclusion == "success" and
+              .path == ".github/workflows/manager-review.yml" and .event == "push"'
+          gh api "repos/$GITHUB_REPOSITORY/actions/workflows/source-checks.yml/runs?head_sha=$REVISION&event=pull_request" |
+            jq -e --arg sha "$REVISION" '
+              any(.workflow_runs[]; .head_sha == $sha and .conclusion == "success" and
+                any(.pull_requests[]; .number == 23))'
+
+  sign:
+    needs: verify
+    runs-on: ubuntu-24.04
+    environment: preview-signing
+    permissions:
+      actions: read
+      contents: write
+      pull-requests: read
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a309ff8b426b58ec0e2a45f0f869d46889d02405
+        with:
+          python-version: '3.12'
+      - name: Install hash-pinned publisher dependencies
+        run: |
+          python -m pip install --require-hashes --only-binary=:all: -r packaging/requirements-preview.lock
+      - name: Check approved head again and download the package set
+        if: inputs.operation == 'publish'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BUILD_ID: ${{ inputs.package_run }}
+          REVISION: ${{ inputs.revision }}
+        run: |
+          set -euo pipefail
+          [[ "$BUILD_ID" =~ ^[0-9]+$ && "$REVISION" =~ ^[a-f0-9]{40}$ ]]
+          gh api "repos/$GITHUB_REPOSITORY/pulls/23" |
+            jq -e --arg sha "$REVISION" --arg repo "$GITHUB_REPOSITORY" '
+              .state == "open" and .draft and .head.sha == $sha and .head.repo.full_name == $repo and
+              .head.ref == "phase3/p3d-full-workbench-parity"'
+          args=()
+          for name in Manager-Windows-x64 Manager-Linux-x64 Studio-Server-Linux-x64 Review-update-set; do
+            args+=(--name "$name-$REVISION")
+          done
+          gh run download "$BUILD_ID" --repo "$GITHUB_REPOSITORY" "${args[@]}" --dir "$RUNNER_TEMP/preview-build"
+      - name: Read the existing Preview channel
+        env:
+          GH_TOKEN: ${{ github.token }}
+          OPERATION: ${{ inputs.operation }}
+        run: |
+          bash packaging/publish-preview.sh read "$RUNNER_TEMP/preview"
+      - name: Sign the approved package set or renew its metadata
+        env:
+          PREVIEW_ROOT: ${{ vars.STUDIO_PREVIEW_TUF_ROOT }}
+          PREVIEW_SIGNING_KEYS: ${{ secrets.STUDIO_PREVIEW_SIGNING_KEYS }}
+          OPERATION: ${{ inputs.operation }}
+          REVISION: ${{ inputs.revision }}
+        run: |
+          set -euo pipefail
+          umask 077
+          work="$RUNNER_TEMP/preview"
+          printf '%s' "$PREVIEW_ROOT" > "$work/root.json"
+          [[ "$GITHUB_RUN_ID" =~ ^[1-9][0-9]{0,11}$ && "$GITHUB_RUN_ATTEMPT" =~ ^[1-9][0-9]{0,2}$ ]]
+          sequence=$(( GITHUB_RUN_ID * 1000 + GITHUB_RUN_ATTEMPT ))
+          flags=()
+          if [[ -d "$work/previous" ]]; then
+            flags+=(--previous "$work/previous")
+          fi
+          if [[ "$OPERATION" == publish ]]; then
+            flags+=(--packages "$RUNNER_TEMP/preview-build" --revision "$REVISION")
+          fi
+          python packaging/sign_preview.py "$work/signed" "$sequence" "$work/root.json" "${flags[@]}"
+          cp "$work/signed/channel/tuf-metadata_stimestamp.json" \
+            "$work/signed/channel/tuf-metadata_s$sequence.timestamp.json"
+      - name: Publish versioned assets and advance the timestamp
+        env:
+          GH_TOKEN: ${{ github.token }}
+          OPERATION: ${{ inputs.operation }}
+          REVISION: ${{ inputs.revision }}
+        run: |
+          bash packaging/publish-preview.sh write "$RUNNER_TEMP/preview"
