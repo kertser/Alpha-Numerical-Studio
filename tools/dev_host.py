@@ -19,6 +19,7 @@ from studio.engineering.service import Service
 from studio.engineering.ingest import LIMIT
 from studio.engineering.storage import location, transaction
 from tools.node_runtime import find_node
+from tools.tutorial_models import TUTORIALS, author as author_tutorial
 from web import runtime
 
 PROTOCOL = "p3b2-owner-v1"
@@ -132,6 +133,7 @@ def summary(path):
     return dict(name=path.name, project=view["project"], revision=view["revision"], modified=modified,
                 model=view["snapshot"].get("capability", "Busbar tutorial"),
                 title=fields["title"], draft=fields["draft"], trash=fields["trash"],
+                tutorial=fields.get("tutorial"),
                 active=active, status=last[0] if last else "")
 
 
@@ -261,10 +263,18 @@ def manage(request):
             row["bytes"] = measure(folder("projects")/row["name"])
         return rows
     name = request.get("project", "")
-    if name or op not in ("new", "example", "import"):
+    if name or op not in ("new", "example", "import", "tutorial"):
         require(NAME.fullmatch(name), "invalid-project-name")
     path = folder("projects")/name
-    if op in ("new", "example", "import"):
+    if op == "tutorial":
+        key = request.get("tutorial")
+        require(isinstance(key, str) and key in TUTORIALS, "unknown-tutorial")
+        path = fresh("Tutorial")
+        with (Service.create(path) if key == "busbar" else Service.blank(path)) as service:
+            if key != "busbar":
+                author_tutorial(service, key)
+            set_label(path, dict(project=service.project), title=TUTORIALS[key].title, draft=False, tutorial=key)
+    elif op in ("new", "example", "import"):
         if not name:
             path = fresh({"new": "Untitled", "example": "Busbar", "import": "Imported"}[op])
         require(not path.is_symlink() and not path.exists(), "project-exists")

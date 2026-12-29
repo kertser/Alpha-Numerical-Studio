@@ -27,9 +27,13 @@ def build(out):
         stage = Path(temp)
         root = stage/"manager"
         root.mkdir()
-        names = ["tools/"+name+".py" for name in ("development", "dev_manager", "node_runtime", "start_manager")]
+        names = ["tools/"+name+".py" for name in ("development", "dev_manager", "install_review_manager", "node_runtime", "start_manager", "tutorial_models")]
         names += ["LICENSE", "NOTICE.md", "web/public/identity/studio.ico", "web/public/identity/studio.svg",
                   "web/public/identity/studio-32.png"]
+        names += subprocess.check_output(
+            ["git", "ls-tree", "-r", "--name-only", revision, "web/public/tutorials"], cwd=ROOT,
+            text=True,
+        ).splitlines()
         for name in names:
             path = root/name
             path.parent.mkdir(parents=True, exist_ok=True)

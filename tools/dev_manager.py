@@ -2,13 +2,20 @@
 import argparse
 import base64
 from datetime import datetime
+from hashlib import sha256
 import json
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+import re
 import subprocess
 import sys
 import tkinter as tk
 from tkinter import filedialog, messagebox, simpledialog, ttk
+
+if __package__:
+    from .tutorial_models import TUTORIALS
+else:
+    from tutorial_models import TUTORIALS
 
 INK, MUTED, ACCENT = "#183149", "#4c667d", "#007870"
 PAPER, PANEL, LINE, SELECTED = "#ffffff", "#f1f5f8", "#d5e0e9", "#d9f0eb"
@@ -514,10 +521,13 @@ class Manager:
         self.button(row, "Repair server", lambda: self.install("Repair server"), lambda: self.profile)
         self.states()
 
-    def update_page(self, load=True):
+    def update_page(self, load=True, development=False):
+        if (self.dev.ROOT/"manager.revision").is_file() and not development:
+            self.review_updates()
+            return
         self.reset("Updates")
         self.button(self.header, "Trusted updates", self.production, right=True)
-        self.button(self.header, "Refresh", self.update_page, right=True)
+        self.button(self.header, "Refresh", lambda: self.update_page(development=development), right=True)
         label(self.body, self.workstation(), "Muted.TLabel").pack(anchor="w")
         label(self.body, "Review development versions before staging or activation.", "Muted.TLabel").pack(anchor="w")
         self.versions = table(self.body, {"Revision": 110, "Commit": 330, "Source": 125, "State": 100}, 6)
@@ -537,6 +547,62 @@ class Manager:
             self.work("Reading installed versions…", lambda: self.inspect(self.profile), self.checked,
                       failed=lambda exc: self.status.configure(text=str(exc)[:260], foreground="#9b342c"))
         self.states()
+
+    def review_updates(self):
+        self.reset("Updates")
+        self.button(self.header, "Trusted updates", self.production, right=True)
+        label(self.body, "Review client", "Strong.TLabel").pack(anchor="w", pady=(0, 4))
+        label(self.body, str(self.dev.ROOT), "Muted.TLabel", wraplength=680).pack(anchor="w")
+        label(self.body, "Workstation", "Strong.TLabel").pack(anchor="w", pady=(12, 4))
+        label(self.body, self.workstation(), "Muted.TLabel").pack(anchor="w")
+        label(self.body, "Review installer handoff", "Strong.TLabel").pack(anchor="w", pady=(18, 4))
+        label(self.body,
+              "Download the installer and its SHA256SUMS from the authenticated PR artifact. "
+              "Check the installer against that checksum before opening it.",
+              wraplength=670, justify="left").pack(anchor="w", pady=(0, 10))
+        row = bar(self.body)
+        self.button(row, "Verify installer…", self.verify_installer, primary=True)
+        self.button(row, "Developer updates", lambda: self.update_page(development=True), lambda: self.profile)
+        self.states()
+
+    def verify_installer(self):
+        if sys.platform == "win32":
+            suffix, filters = ".exe", [("Windows review installer", "Manager-*.exe")]
+        else:
+            suffix, filters = "-linux.tar.gz", [("Linux review installer", "Manager-*-linux.tar.gz")]
+        selected = filedialog.askopenfilename(parent=self.win, title="Review installer", filetypes=filters)
+        if not selected:
+            return
+        path = Path(selected)
+        if not re.fullmatch(r"Manager-[a-f0-9]{12}" + re.escape(suffix), path.name):
+            self.error(ValueError("Choose the review installer published for this platform."))
+            return
+        expected = simpledialog.askstring("Review installer", "SHA-256 from the authenticated artifact",
+                                          parent=self.win)
+        if expected is None:
+            return
+        expected = expected.strip().lower()
+        if not re.fullmatch(r"[a-f0-9]{64}", expected):
+            self.error(ValueError("Enter the 64 hexadecimal characters from SHA256SUMS."))
+            return
+
+        def digest_installer():
+            if path.is_symlink() or not path.is_file():
+                raise ValueError("Choose the downloaded installer file.")
+            digest = sha256()
+            with path.open("rb") as stream:
+                for block in iter(lambda: stream.read(1024 * 1024), b""):
+                    digest.update(block)
+            if digest.hexdigest() != expected:
+                raise ValueError("Installer checksum mismatch. Download the artifact again.")
+            return path
+
+        def ready(verified):
+            instructions = ("Run the verified installer from Downloads." if sys.platform == "win32" else
+                            "Extract the verified archive and run install-manager.sh.")
+            messagebox.showinfo("Checksum verified", f"{verified.name}\n\n{instructions}", parent=self.win)
+            self.status.configure(text="The installer matches the supplied SHA-256.")
+        self.work("Checking the installer checksum…", digest_installer, ready)
 
     def edit(self, editing):
         previous = self.profile if editing else {}
@@ -744,18 +810,69 @@ class Manager:
 
     def tutorials(self):
         self.reset("Tutorials")
-        label(self.body, "Busbar heating", "Strong.TLabel").pack(anchor="w")
-        label(self.body, "Electric Currents and Heat Transfer · Stationary · Introductory",
-              "Muted.TLabel").pack(anchor="w", pady=(4, 12))
-        label(self.body, "Inspect a copper busbar and compare the voltage drop and temperature rise "
-              "caused by resistive heating. Use volts, amperes and kelvin when reading the results.",
-              wraplength=640).pack(anchor="w", pady=(0, 12))
-        self.button(bar(self.body), "Open Busbar tutorial", lambda: self.open("example"),
-                    lambda: self.connected, primary=True)
+        label(self.header, self.workstation(), "Muted.TLabel").pack(side="right")
+        search = ttk.Entry(self.body)
+        search.pack(fill="x")
+        label(self.body, "Filter by physics, study, difficulty or duration",
+              "Muted.TLabel").pack(anchor="w", pady=(3, 0))
+        gallery = table(self.body, {"Tutorial": 190, "Physics": 230, "Study": 100,
+                                    "Difficulty": 105, "Duration": 75}, 6)
+        details = ttk.Frame(self.body)
+        details.pack(fill="x")
+        thumb = label(details, "")
+        thumb.pack(side="left", padx=(0, 12))
+        summary = label(details, "", wraplength=520, justify="left")
+        summary.pack(side="left", fill="x", expand=True, pady=(0, 12))
+        rows = []
+        controls = bar(self.body)
+
+        def key():
+            return next(iter(gallery.selection()), "")
+
+        def previous():
+            return next((row for row in rows if row.get("tutorial") == key() and not row["trash"]), None)
+
+        def selection_changed(_=None):
+            tutorial = TUTORIALS.get(key())
+            if tutorial:
+                summary.configure(text=f"{tutorial.objective}\n\n{tutorial.steps}\n\n{tutorial.expected}")
+                image = self.dev.ROOT/"web/public/tutorials"/(tutorial.image+".png")
+                thumb.image = tk.PhotoImage(file=image) if image.is_file() else None
+                thumb.configure(image=thumb.image or "")
+            else:
+                summary.configure(text="Select a tutorial to see its steps and expected results.")
+                thumb.configure(image="")
+            self.states()
+
+        def render(_=None):
+            selected = key()
+            words = search.get().lower().split()
+            gallery.delete(*gallery.get_children())
+            for tutorial_id, tutorial in TUTORIALS.items():
+                items = (tutorial.title, tutorial.physics, tutorial.study, tutorial.difficulty,
+                         f"{tutorial.minutes} min")
+                if all(word in " ".join(items).lower() for word in words):
+                    gallery.insert("", "end", iid=tutorial_id, values=items)
+            first = next(iter(gallery.get_children()), "")
+            if first:
+                gallery.selection_set(selected if gallery.exists(selected) else first)
+            selection_changed()
+
+        self.button(controls, "Start editable study", lambda: self.open("tutorial", tutorial=key()),
+                    lambda: self.connected and key(), primary=True)
+        self.button(controls, "Resume", lambda: self.open("open", previous()), lambda: previous())
+        gallery.bind("<<TreeviewSelect>>", selection_changed)
+        search.bind("<KeyRelease>", render)
+        render()
         if not self.connected:
-            label(self.body, "Connect a workstation to create a tutorial project.",
-                  "Muted.TLabel").pack(anchor="w", pady=(10, 0))
-        self.states()
+            label(controls, "Connect a workstation to open tutorials.",
+                  "Muted.TLabel").pack(side="right")
+        else:
+            profile = self.profile.copy()
+            def loaded(result):
+                rows[:] = sorted(result, key=lambda row: row.get("modified") or 0, reverse=True)
+                self.states()
+            self.work("Finding existing tutorial projects…", lambda: self.dev.invoke(profile, "projects"), loaded)
 
     def projects(self):
         self.reset("Projects")
@@ -941,7 +1058,7 @@ class Manager:
                 self.refresh(result, f"{result['title']}    ·    r{result['revision']}")
         self.work("Updating project…", lambda: self.request(action, row, **params), done)
 
-    def open(self, action="open", row=None):
+    def open(self, action="open", row=None, **params):
         if action == "open":
             row = row or self.current
             if not row or row["trash"]:
@@ -977,7 +1094,7 @@ class Manager:
 
             self.work("Workbench open. Close the project to return here.", finished, returned)
 
-        self.work("Preparing the project…", lambda: self.request(action, row), start)
+        self.work("Preparing the project…", lambda: self.request(action, row, **params), start)
 
     def closed(self, row, intent):
         if intent in ("save", "rename", "saveAs"):
