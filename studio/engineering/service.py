@@ -197,7 +197,11 @@ class Service(Workspace):
                         return decode(prior["reply"])
                 if isinstance(cmd, contracts.Base):
                     require(cmd.base == head, "stale", head=head, base=cmd.base)
-                if state.get("capability"):
+                if isinstance(cmd, contracts.DisplayValue):
+                    from . import science
+                    require(principal == "owner", "forbidden")
+                    reply = science.display_value(cmd)
+                elif state.get("capability"):
                     require(state["capability"] == "cad-v1" and principal == "owner", "forbidden")
                     if isinstance(cmd, (contracts.PlotHistory, contracts.SavePlot)) and state.get("science"):
                         from .plots import execute
@@ -209,10 +213,6 @@ class Service(Workspace):
                         reply = self._apply(db, cmd, head, state, principal)
                     else:
                         reply = modeling.execute(self, db, cmd, head, state)
-                elif isinstance(cmd, contracts.DisplayValue):
-                    from . import science
-                    require(principal == "owner", "forbidden")
-                    reply = science.display_value(cmd)
                 elif isinstance(cmd, (contracts.ModelPreview, contracts.ModelCommit, contracts.ModelHistory, contracts.Library, contracts.CadEvaluate, contracts.Upload,
                                         contracts.MeshAsset, contracts.TraceRays, contracts.SolveFoam, contracts.Compute, contracts.Science, contracts.SampleFunction)):
                     raise Error("unsupported-capability")

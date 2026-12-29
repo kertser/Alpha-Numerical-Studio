@@ -320,6 +320,7 @@ def test_owner_display_units(author):
     assert switch("0.005[m]", "m", "mm") == "0.005[m]"
     assert switch("0.005", "m", "mm") == "5"
     assert switch("20", "mV", "V") == "0.02"
+    assert switch("-1", "MPa", "N/m^2") == "-1000000"
     with pytest.raises(Error, match="dimension"):
         switch("1", "K", "m")
 

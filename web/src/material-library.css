@@ -468,3 +468,14 @@ dialog.materialLibrary[open] {
   flex-wrap: wrap;
   gap: 6px 14px;
 }
+
+.mlEvaluation {
+  margin-block: 8px 12px;
+  border: 1px solid var(--line);
+}
+.mlPropertyChoice {
+  display: inline-flex;
+  gap: 5px;
+  align-items: center;
+  margin: 5px 10px 0 0;
+}

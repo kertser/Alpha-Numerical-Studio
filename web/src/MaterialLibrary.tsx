@@ -581,6 +581,7 @@ function Library({
   }, [cards, query, folder, scope, sort, required, hidden, stars, recent, info.rows, savedSource])
   const item = list.find((c) => c.id === selected)
   const [evaluation, setEvaluation] = useState('')
+  const [evaluated, setEvaluated] = useState<string[]>()
   const [target, setTarget] = useState<number[]>()
   const [picking, setPicking] = useState(false)
   const selectedDomains = target?.filter((id) => eligible?.includes(id))
@@ -598,6 +599,9 @@ function Library({
     Object.hasOwn(info.indices || {}, item.name)
   )
   const fits = item ? applicableFits(item, fields) : []
+  const fitFields = fields.filter((field) => fits.some((fit) => fit.key === field.key))
+  const requiredFits = fitFields.filter((field) => required.includes(field.key))
+  const toEvaluate = evaluated ?? (requiredFits.length ? requiredFits : fitFields).map((field) => field.key)
   const selectable =
     !!item &&
     (opticalAssignment
@@ -636,7 +640,10 @@ function Library({
     report('')
   }
   function pick(card: Card) {
-    if (selected !== card.id) setEvaluation('')
+    if (selected !== card.id) {
+      setEvaluation('')
+      setEvaluated(undefined)
+    }
     inspect(card.id)
     report('')
   }
@@ -705,7 +712,7 @@ function Library({
     try {
       const choice = opticalAssignment
         ? { library: item.name, properties: {} }
-        : asChoice(item, fields, evaluation.trim() ? Number(evaluation) : undefined)
+        : asChoice(item, fields, evaluation.trim() ? Number(evaluation) : undefined, toEvaluate)
       if (!choose(choice, apply, apply ? selectedDomains : undefined)) return
       record([item.id, ...recent.filter((k) => k !== item.id)].slice(0, 20))
       close()
@@ -1007,20 +1014,41 @@ function Library({
                 </p>
               )}
               {!!fits.length && !opticalAssignment && (
-                <label className="mlCompare">
-                  Evaluate as constants at temperature (K)
-                  <input
-                    type="number"
-                    step="any"
-                    min="0"
-                    value={evaluation}
-                    placeholder="Leave blank to assign a draft"
-                    onChange={(e) => {
-                      setEvaluation(e.target.value)
-                      report('')
-                    }}
-                  />
-                </label>
+                <fieldset className="mlEvaluation">
+                  <legend>Evaluate for a constant-property study</legend>
+                  <label className="mlCompare">
+                    Evaluate as constants at temperature (K)
+                    <input
+                      type="number"
+                      step="any"
+                      min="0"
+                      value={evaluation}
+                      placeholder="Leave blank to assign a draft"
+                      onChange={(e) => {
+                        setEvaluation(e.target.value)
+                        report('')
+                      }}
+                    />
+                  </label>
+                  {evaluation.trim() &&
+                    fitFields.map((field) => (
+                      <label key={field.key} className="mlPropertyChoice">
+                        <input
+                          type="checkbox"
+                          checked={toEvaluate.includes(field.key)}
+                          onChange={(event) => {
+                            setEvaluated(
+                              event.target.checked
+                                ? [...toEvaluate, field.key]
+                                : toEvaluate.filter((key) => key !== field.key),
+                            )
+                            report('')
+                          }}
+                        />
+                        {field.label} ({field.unit})
+                      </label>
+                    ))}
+                </fieldset>
               )}
               <Details
                 card={item}

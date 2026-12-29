@@ -281,8 +281,8 @@ class Wizard(Record):
 class DisplayValue(Base):
     op: Literal["display-value"]
     expression: Expression
-    source_unit: Key
-    target_unit: Key
+    source_unit: Annotated[str, Field(pattern=r"^[a-zA-Z0-9_.*/^()-]{1,64}$")]
+    target_unit: Annotated[str, Field(pattern=r"^[a-zA-Z0-9_.*/^()-]{1,64}$")]
 
 
 class Interface(Record):

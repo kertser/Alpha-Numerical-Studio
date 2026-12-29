@@ -343,11 +343,7 @@ export function PlotControls({
                   anchor.current = null
                   setRange(undefined)
                 }}
-                onPointerUp={() => {
-                  if (range) isolate(...range)
-                  anchor.current = null
-                  setRange(undefined)
-                }}
+
               >
                 {m.histogram.map((count, i) => {
                   const label =
@@ -375,9 +371,13 @@ export function PlotControls({
                       onPointerEnter={() => {
                         if (anchor.current !== null) setRange([anchor.current, i])
                       }}
-                      onClick={(event) => {
-                        if (!event.detail) isolate(i, i)
+                      onPointerUp={() => {
+                        const start = anchor.current
+                        anchor.current = null
+                        setRange(undefined)
+                        if (start !== null && start !== i) isolate(start, i)
                       }}
+                      onClick={() => isolate(i, i)}
                     >
                       <span>{count}</span>
                       <i

@@ -2759,12 +2759,12 @@
             "type": "string"
           },
           "source_unit": {
-            "pattern": "^[a-zA-Z0-9_.-]{1,64}$",
+            "pattern": "^[a-zA-Z0-9_.*/^()-]{1,64}$",
             "title": "Source Unit",
             "type": "string"
           },
           "target_unit": {
-            "pattern": "^[a-zA-Z0-9_.-]{1,64}$",
+            "pattern": "^[a-zA-Z0-9_.*/^()-]{1,64}$",
             "title": "Target Unit",
             "type": "string"
           },

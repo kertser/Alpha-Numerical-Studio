@@ -45,7 +45,7 @@ class Scene(Scope):
     worst: int | None = None
     cut: Cut | None = None
     metric: Literal["quality", "size", "domain", "boundary"] | None = None
-    qualityBins: tuple[int, int] | None = None
+    qualityBins: list[int] | None = Field(default=None, min_length=2, max_length=2)
 
 
 def solution(blob, source):

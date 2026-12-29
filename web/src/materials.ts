@@ -237,11 +237,17 @@ export function applicableFits(card: Card, fields: Property[]) {
   return (card.temperatureFits || []).filter((fit) => fields.some((field) => field.key === fit.key))
 }
 
-export function asChoice(card: Card, fields: Property[], temperature?: number): Choice {
+export function asChoice(
+  card: Card,
+  fields: Property[],
+  temperature?: number,
+  evaluated?: string[],
+): Choice {
   const { name, grade, conditions, citation, kind, sourceLink } = card
   const properties = editable(card.properties, fields)
-  const fits = applicableFits(card, fields)
-  if (kind === 'reference' && !fits.length && !Object.keys(properties).length)
+  const available = applicableFits(card, fields)
+  const fits = evaluated ? available.filter((fit) => evaluated.includes(fit.key)) : available
+  if (kind === 'reference' && !available.length && !Object.keys(properties).length)
     throw Error('This dataset has no properties supported by this material editor.')
   if (temperature !== undefined) {
     for (const field of fields) {

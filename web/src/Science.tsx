@@ -862,8 +862,11 @@ export function Science({
   useEffect(() => {
     if (!autoPlotRun || job?.run !== autoPlotRun || job.status !== 'completed' || !result?.source) return
     autoPlot({
-      project: client.project, revision: job.revision, run: job.run,
-      artifact: result.source.artifact, source: result.source,
+      project: client.project,
+      revision: job.revision,
+      run: job.run,
+      artifact: result.source.artifact,
+      source: result.source,
     })
   }, [autoPlotRun, job?.status, job?.run])
 
@@ -3107,7 +3110,10 @@ export function AssetView({
         onPick={(_, hits, intent) => choose(combine(ids, hits, intent))}
         inspectOwner={owner}
         describeOwner={(id) => id.slice(0, 8)}
-        setCamera={(c) => { camera.current = c; if (display.source) setPose(c) }}
+        setCamera={(c) => {
+          camera.current = c
+          if (display.source) setPose(c)
+        }}
         style={style}
         setStyle={setStyle}
         record={!!layer.source || !!display.metric}

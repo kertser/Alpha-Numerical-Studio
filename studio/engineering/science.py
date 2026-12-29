@@ -171,7 +171,9 @@ FLUIDS = {name: materials.LIBRARY[name][1] for name in ("Water, liquid", "Air", 
 VERSION = "stationary-solid/1"
 
 
-DISPLAY = {"m": ["m", "mm", "cm", "um"], "K": ["K", "degC", "degF"], "V": ["V", "mV", "kV"]}
+DISPLAY = {"m": ["m", "mm", "cm", "um"], "K": ["K", "degC", "degF"], "V": ["V", "mV", "kV"],
+           **{pressure: [symbol for _, symbol in quantity_units.CHOICES["Pa"]]
+              for pressure in ("Pa", "N/m^2")}}
 _LITERAL = re.compile(r"([+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?)(?:\s*\[(degC|degF|°C|°F)\])?")
 
 
