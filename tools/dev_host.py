@@ -112,7 +112,8 @@ def summary(path):
         require(db.execute("SELECT location FROM project").fetchone()[0] == location(path), "unverified-copy")
         last = db.execute("SELECT status FROM jobs ORDER BY rowid DESC LIMIT 1").fetchone()
         active = any(r[0] in jobs.ACTIVE for r in db.execute("SELECT status FROM jobs"))
-    return dict(name=path.name, project=view["project"], revision=view["revision"],
+    modified = max((path/name).stat().st_mtime for name in ("project.sqlite", CATALOG) if (path/name).is_file())
+    return dict(name=path.name, project=view["project"], revision=view["revision"], modified=modified,
                 model=view["snapshot"].get("capability", "Busbar tutorial"),
                 title=fields["title"], draft=fields["draft"], trash=fields["trash"],
                 active=active, status=last[0] if last else "")

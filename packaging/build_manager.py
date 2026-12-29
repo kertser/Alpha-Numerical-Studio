@@ -28,7 +28,8 @@ def build(out):
         root = stage/"manager"
         root.mkdir()
         names = ["tools/"+name+".py" for name in ("development", "dev_manager", "node_runtime", "start_manager")]
-        names += ["LICENSE", "NOTICE.md", "web/public/identity/studio.ico", "web/public/identity/studio.svg"]
+        names += ["LICENSE", "NOTICE.md", "web/public/identity/studio.ico", "web/public/identity/studio.svg",
+                  "web/public/identity/studio-32.png"]
         for name in names:
             path = root/name
             path.parent.mkdir(parents=True, exist_ok=True)

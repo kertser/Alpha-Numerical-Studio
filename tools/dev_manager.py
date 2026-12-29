@@ -1,6 +1,8 @@
 """Tk client for an owner-managed development checkout. All host calls run off the UI thread."""
 import argparse
 import base64
+from datetime import datetime
+import json
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 import subprocess
@@ -8,8 +10,9 @@ import sys
 import tkinter as tk
 from tkinter import filedialog, messagebox, simpledialog, ttk
 
-INK, MUTED, BLUE = "#153049", "#526679", "#135ca2"
-PAPER, PANEL, LINE = "#ffffff", "#f3f6f9", "#d2dee8"
+INK, MUTED, ACCENT = "#183149", "#4c667d", "#007870"
+PAPER, PANEL, LINE, SELECTED = "#ffffff", "#f1f5f8", "#d5e0e9", "#d9f0eb"
+HEADER = "#14283d"
 
 
 def text_editing(win):
@@ -59,8 +62,14 @@ def style(win):
     theme.configure(".", background=PANEL, foreground=INK, font="TkDefaultFont")
     theme.configure("TButton", padding=(10, 7), background=PAPER, bordercolor=LINE, relief="flat")
     theme.map("TButton", background=[("active", "#e4eef8")], foreground=[("disabled", "#8292a1")])
-    theme.configure("Primary.TButton", background=BLUE, foreground=PAPER, bordercolor=BLUE)
-    theme.map("Primary.TButton", background=[("disabled", LINE), ("active", "#094986")])
+    theme.configure("Primary.TButton", background=ACCENT, foreground=PAPER, bordercolor=ACCENT)
+    theme.map("Primary.TButton", background=[("disabled", LINE), ("active", "#005e58")])
+    theme.configure("Nav.TButton", anchor="w", padding=(13, 10), background=PAPER, bordercolor=PAPER)
+    theme.configure("Active.Nav.TButton", foreground=ACCENT, background=SELECTED, bordercolor=SELECTED)
+    theme.map("Active.Nav.TButton", background=[("active", "#cbe8e3")])
+    theme.configure("Card.TFrame", background=PAPER, bordercolor=LINE, relief="solid", borderwidth=1)
+    theme.configure("Card.TLabel", background=PAPER)
+    theme.configure("CardName.TLabel", background=PAPER, font=("TkDefaultFont", 11, "bold"))
     theme.configure("Muted.TLabel", foreground=MUTED)
     theme.configure("Title.TLabel", font=("Segoe UI" if sys.platform == "win32" else "DejaVu Sans", 16, "bold"))
     theme.configure("Strong.TLabel", font=("TkDefaultFont", 10, "bold"))
@@ -69,7 +78,7 @@ def style(win):
     theme.configure("TEntry", padding=7)
     theme.configure("Treeview", rowheight=max(32, round(win.winfo_fpixels("24p"))), background=PAPER, fieldbackground=PAPER, bordercolor=LINE)
     theme.configure("Treeview.Heading", padding=7, relief="flat", background="#e6edf3")
-    theme.map("Treeview", background=[("selected", "#d9eafe")], foreground=[("selected", INK)])
+    theme.map("Treeview", background=[("selected", SELECTED)], foreground=[("selected", INK)])
 
 
 def label(parent, text, look="TLabel", **kw):
@@ -112,23 +121,73 @@ class Manager:
         self.win = win = tk.Tk()
         win.title("Alpha-Numerical Studio Manager")
         style(win)
-        win.minsize(860, 570)
-        win.geometry("990x700")
+        win.minsize(960, 570)
+        win.geometry("1220x740")
         win.protocol("WM_DELETE_WINDOW", self.close)
-        top = tk.Frame(win, bg=INK, padx=24, pady=13)
+        top = tk.Frame(win, bg=HEADER, padx=20, pady=11)
         top.pack(fill="x")
-        tk.Label(top, text="Alpha-Numerical Studio Manager", bg=INK, fg=PAPER,
+        identity = dev.ROOT/"web/public/identity/studio-32.png"
+        if identity.is_file():
+            self.logo = tk.PhotoImage(file=identity)
+            win.iconphoto(True, self.logo)
+            tk.Label(top, image=self.logo, bg=HEADER, borderwidth=0).pack(side="left", padx=(0, 10))
+        tk.Label(top, text="Alpha-Numerical Studio", bg=HEADER, fg=PAPER,
                  font=("TkDefaultFont", 12, "bold")).pack(side="left")
-        tk.Label(top, text="Channel  ·  Development", bg=INK, fg="#b6d4ee").pack(side="right")
-        self.body = ttk.Frame(win, padding=(24, 18, 24, 12))
-        self.status = label(win, "", "Muted.TLabel", padding=(24, 10), wraplength=830)
+        tk.Label(top, text="    │    Studio Manager", bg=HEADER, fg="#cbdce9").pack(side="left")
+        self.status = label(win, "", "Muted.TLabel", padding=(20, 8), wraplength=880)
         self.status.pack(side="bottom", fill="x")
         self.progress = ttk.Progressbar(win, mode="indeterminate")
+        self.main = ttk.Frame(win)
+        self.main.pack(fill="both", expand=True)
+        sidebar = tk.Frame(self.main, bg=PAPER, padx=12, pady=16, width=176)
+        sidebar.pack(side="left", fill="y")
+        sidebar.pack_propagate(False)
+        self.nav = {}
+        for title, action in (("Projects", self.projects), ("Connections", self.connections),
+                              ("Solvers", self.solvers), ("Updates", self.update_page),
+                              ("Settings", self.settings)):
+            widget = ttk.Button(sidebar, text=title, command=action, style="Nav.TButton")
+            widget.pack(fill="x", pady=2)
+            self.nav[title] = widget
+        self.body = ttk.Frame(self.main, padding=(24, 18, 24, 12))
         self.body.pack(fill="both", expand=True)
         self.busy = False
         self.info = self.profile = self.current = None
-        self.key = ""
-        self.connections()
+        self.connected = False
+        self.preferences_file = dev.PROFILES.parent/"manager-view.json"
+        self.key = self.last_connection()
+        self.load_connection()
+        self.projects()
+
+    def last_connection(self):
+        try:
+            if not self.preferences_file.is_symlink():
+                key = json.loads(self.preferences_file.read_text(encoding="utf-8"))["connection"]
+                if key in self.connection_keys():
+                    return key
+        except (OSError, ValueError, KeyError, TypeError):
+            pass
+        return next(iter(self.connection_keys()), "")
+
+    def connection_keys(self):
+        return sorted(p.stem for p in self.dev.PROFILES.glob("*.json") if not p.is_symlink())
+
+    def load_connection(self):
+        self.profile = self.info = None
+        self.history = {}
+        self.connected = False
+        if self.key:
+            try:
+                self.profile = self.dev.read_profile(self.key)
+            except (OSError, ValueError) as exc:
+                self.error(exc)
+
+    def remember_connection(self):
+        if not self.preferences_file.is_symlink():
+            try:
+                self.dev.save(self.preferences_file, {"connection": self.key})
+            except OSError:
+                pass  # Launch remains available when preferences cannot be saved.
 
     def run(self):
         self.win.mainloop()
@@ -143,7 +202,9 @@ class Manager:
     def reset(self, heading):
         for child in self.body.winfo_children():
             child.destroy()
-        self.controls = {}
+        self.controls = {name: (widget, lambda: True) for name, widget in self.nav.items()}
+        for name, widget in self.nav.items():
+            widget.configure(style="Active.Nav.TButton" if name == heading else "Nav.TButton")
         self.readonly = []
         self.header = bar(self.body, pady=(0, 16))
         label(self.header, heading, "Title.TLabel").pack(side="left")
@@ -184,13 +245,13 @@ class Manager:
         self.status.configure(text="Action stopped. "+message[:200], foreground="#9b342c")
         messagebox.showerror("Studio Manager", message[:900], parent=self.win)
 
-    def work(self, message, task, done, cancellable=False):
+    def work(self, message, task, done, cancellable=False, failed=None):
         if self.busy:
             return
         self.busy = True
         self.states()
         self.status.configure(text=message, foreground=MUTED)
-        self.progress.pack(side="bottom", fill="x", before=self.body)
+        self.progress.pack(side="bottom", fill="x", before=self.main)
         self.progress.start(12)
         cancelled = False
         def cancel():
@@ -220,7 +281,7 @@ class Manager:
                     return
                 done(job.result())
             except Exception as exc:
-                self.error(exc)
+                (failed or self.error)(exc)
 
         self.win.after(100, poll)
 
@@ -246,34 +307,43 @@ class Manager:
         self.work("Opening installed Studio update controls…", open_dialog, lambda _: None)
 
     def solvers(self):
-        def show(data):
-            win = tk.Toplevel(self.win)
-            win.title("Solver Manager")
-            win.transient(self.win)
-            win.grab_set()
-            frame = ttk.Frame(win, padding=18)
-            frame.pack()
-            label(frame, "Server installations", "Title.TLabel").pack(anchor="w")
-            for item in data["inventory"]:
-                label(frame, item).pack(anchor="w")
-            label(frame, "Elmer · "+data["active"], "Strong.TLabel").pack(anchor="w", pady=10)
-            profile = ttk.Combobox(frame, values=["auto", *data["profiles"]], state="readonly")
-            profile.set(data["active"])
-            profile.pack(fill="x")
+        self.reset("Solvers")
+        if not self.profile:
+            label(self.body, "Add a workstation connection to manage its solvers.", "Muted.TLabel").pack(anchor="w")
+            self.states()
+            return
+        self.button(self.header, "Refresh", self.solvers, right=True)
+        label(self.body, self.workstation(), "Muted.TLabel").pack(anchor="w")
+        inventory = table(self.body, {"Installation": 680}, 7)
+        row = bar(self.body)
+        profile = ttk.Combobox(row, state="readonly", width=23)
+        profile.pack(side="left", padx=(0, 12))
+        self.readonly.append(profile)
+        label(row, "Elmer profile").pack(side="left")
+        data = {}
 
-            def apply(action):
-                name = profile.get()
-                if not messagebox.askyesno("Solver Manager", action+" on this server?\n"
-                        "Install downloads the approved Elmer distribution into your personal store.",
-                        default="no", parent=win):
-                    return
-                win.destroy()
-                self.work(action+"…", lambda: self.dev.invoke(self.profile, "solvers", operation=action,
-                                                               selection=name), show)
-            row = bar(frame, pady=10)
-            for action in ["Install", "Activate", "Roll back"]:
-                ttk.Button(row, text=action, command=lambda a=action: apply(a)).pack(side="left")
-        self.work("Reading Solver Manager…", lambda: self.dev.invoke(self.profile, "solvers"), show)
+        def show(result):
+            data.update(result)
+            inventory.delete(*inventory.get_children())
+            for item in result["inventory"]:
+                inventory.insert("", "end", values=(item,))
+            profile["values"] = ["auto", *result["profiles"]]
+            profile.set(result["active"])
+            self.states()
+
+        def apply(action):
+            if action == "Install" and not messagebox.askyesno(
+                    "Install Elmer", "Download the approved Elmer distribution to this workstation?",
+                    default="no", parent=self.win):
+                return
+            name = profile.get()
+            self.work(action+"…", lambda: self.dev.invoke(self.profile, "solvers", operation=action,
+                                                           selection=name), show)
+        for action in ("Roll back", "Activate", "Install"):
+            self.button(row, action, lambda a=action: apply(a), lambda: bool(data),
+                        primary=action == "Install", right=True)
+        self.work("Reading solver installations…", lambda: self.dev.invoke(self.profile, "solvers"), show,
+                  failed=lambda exc: self.status.configure(text=str(exc)[:260], foreground="#9b342c"))
 
     def updates(self):
         def display(revision):
@@ -325,37 +395,78 @@ class Manager:
                 candidate["previous"] = {k:v for k,v in profile.items() if k != "previous"}
                 self.dev.save(self.dev.profile_path(key), candidate)
             self.work("Checking for active jobs and switching versions…", activate,
-                      lambda _: (self.connections(), self.check()))
+                      lambda _: (self.load_connection(), self.update_page()))
         self.work("Preparing dependencies and verifying installation…", stage, ready, cancellable=True)
 
+    def workstation(self):
+        if not self.profile:
+            return "No workstation selected"
+        server = self.profile["server"]
+        return f"{self.key}  ·  {server or 'Local Linux'}"
+
     def connections(self):
-        self.reset("Connections & settings")
-        if sys.platform == "win32" and not (self.dev.ROOT/"manager.revision").exists():
-            self.button(self.header, "Create shortcut", self.shortcut, right=True)
-        self.button(self.header, "Trusted updates", self.production, right=True)
-        self.button(self.header, "Solver Manager", self.solvers, lambda: self.info, right=True)
-        self.button(self.header, "Refresh", self.reload_connections, right=True)
+        self.reset("Connections")
+        self.button(self.header, "Add connection", lambda: self.edit(False), primary=True, right=True)
         row = bar(self.body)
-        self.profiles = ttk.Combobox(row, width=28, state="readonly")
+        self.profiles = ttk.Combobox(row, width=30, state="readonly", values=self.connection_keys())
         self.profiles.pack(side="left", padx=(0, 12))
         self.readonly.append(self.profiles)
-        keys = sorted(p.stem for p in self.dev.PROFILES.glob("*.json") if not p.is_symlink())
-        self.profiles["values"] = keys
-        self.profiles.set(self.key if self.key in keys else keys[0] if keys else "")
+        self.profiles.set(self.key)
         self.profiles.bind("<<ComboboxSelected>>", lambda _: self.select())
-        self.button(row, "Add connection", lambda: self.edit(False))
         self.button(row, "Edit", lambda: self.edit(True), lambda: self.profile)
         self.button(row, "Remove", self.remove, lambda: self.key)
         self.button(row, "Connect", lambda: self.check(True), lambda: self.profile, True, True)
-        self.button(row, "Check", self.check, lambda: self.profile, right=True)
-        self.address = label(self.body, "", "Strong.TLabel", wraplength=815)
-        self.address.pack(anchor="w", pady=(16, 4))
-        self.pin = label(self.body, "", "Muted.TLabel")
-        self.pin.pack(anchor="w")
-        self.diagnostics = label(self.body, "", background=PAPER, padding=14, wraplength=815, justify="left")
-        self.diagnostics.pack(fill="x", pady=16)
-        label(self.body, "Development updates", "Strong.TLabel").pack(anchor="w")
-        self.versions = table(self.body, {"Revision": 125, "Commit": 390, "Source": 135, "State": 105}, 3)
+        self.button(row, "Test connection", self.check, lambda: self.profile, right=True)
+        card = ttk.Frame(self.body, style="Card.TFrame", padding=16)
+        card.pack(fill="x", pady=16)
+        self.address = label(card, self.workstation(), "CardName.TLabel")
+        self.address.pack(anchor="w")
+        self.diagnostics = label(card, self.connection_text(), "Card.TLabel", wraplength=670, justify="left")
+        self.diagnostics.pack(anchor="w", pady=(7, 0))
+        self.states()
+
+    def connection_text(self):
+        if not self.profile:
+            return "Add a local Linux workstation or a workstation reached through verified SSH."
+        return "Available" if self.connected else "Select Connect to open this workstation’s projects."
+
+    def select(self):
+        self.key = self.profiles.get()
+        self.load_connection()
+        self.address.configure(text=self.workstation())
+        self.diagnostics.configure(text=self.connection_text())
+        self.states()
+
+    def settings(self):
+        self.reset("Settings")
+        if sys.platform == "win32" and not (self.dev.ROOT/"manager.revision").exists():
+            self.button(self.header, "Create shortcut", self.shortcut, right=True)
+        label(self.body, "Advanced", "Strong.TLabel").pack(anchor="w")
+        label(self.body, self.workstation(), "Muted.TLabel").pack(anchor="w", pady=(6, 10))
+        detail = label(self.body, "", wraplength=680, justify="left")
+        detail.pack(anchor="w")
+
+        def show(result):
+            self.info, self.history = result
+            d = self.info
+            detail.configure(text=f"Client revision  {d['client']}\nServer revision  {d['pin']}\n"
+                                  f"Server folder  {self.profile['checkout']}\n\n"
+                                  f"Client Node {d['node']} · {d['browser']}\n"
+                                  f"Server Python {d['python']} · Node {d['node_server']} · Elmer {d['elmer']}\n"
+                                  f"Interrupted deletions requiring inspection  {d.get('pending', 0)}")
+        row = bar(self.body, pady=(14, 0))
+        self.button(row, "Inspect installation", lambda: self.work("Checking installation…",
+                    lambda: self.inspect(self.profile), show), lambda: self.profile)
+        self.button(row, "Repair client", lambda: self.install("Repair client"), lambda: self.profile)
+        self.button(row, "Repair server", lambda: self.install("Repair server"), lambda: self.profile)
+        self.states()
+
+    def update_page(self, load=True):
+        self.reset("Updates")
+        self.button(self.header, "Trusted updates", self.production, right=True)
+        label(self.body, self.workstation(), "Muted.TLabel").pack(anchor="w")
+        label(self.body, "Review development versions before staging or activation.", "Muted.TLabel").pack(anchor="w")
+        self.versions = table(self.body, {"Revision": 110, "Commit": 330, "Source": 125, "State": 100}, 6)
         self.versions.bind("<<TreeviewSelect>>", lambda _: self.revision_selected())
         row = bar(self.body)
         self.button(row, "Stage", lambda: self.update("stage"), lambda: self.can_update("Available") and self.info.get("can_stage", False))
@@ -364,33 +475,12 @@ class Manager:
                     lambda: self.info and self.profile.get("previous"))
         self.button(row, "Check for updates", self.updates, lambda: self.info, right=True)
         row = bar(self.body, pady=(6, 0))
-        for choice in ["Update client", "Update server", "Update both"]:
+        for choice in ("Update client", "Update server", "Update both"):
             self.button(row, choice, lambda c=choice: self.install(c), lambda: self.info and self.versions.selection())
-        self.button(row, "Repair server", lambda: self.install("Repair server"), lambda: self.profile, right=True)
-        self.button(row, "Repair client", lambda: self.install("Repair client"), lambda: self.profile, right=True)
-        self.select()
-
-    def reload_connections(self):
-        self.connections()
-        if self.profile:
-            self.check()
-
-    def select(self):
-        self.key = self.profiles.get()
-        self.info = self.profile = None
-        self.versions.delete(*self.versions.get_children())
-        self.address.configure(text="Create a connection to a prepared Linux checkout.")
-        self.pin.configure(text="Local Linux or verified OpenSSH with key authentication")
-        self.diagnostics.configure(text="Add a profile to discover the server revision. No credentials are saved here.")
-        if self.key:
-            try:
-                profile = self.dev.read_profile(self.key)
-                self.address.configure(text=(profile["server"] or "Local Linux"))
-                self.pin.configure(text="Development version    "+self.dev.pin(profile["pin"])[:12])
-                self.diagnostics.configure(text="Check compatibility and installed revisions or connect to browse projects.")
-                self.profile = profile
-            except Exception as exc:
-                self.error(exc)
+        if self.info:
+            self.render_versions()
+        elif self.profile and load:
+            self.work("Reading installed versions…", lambda: self.inspect(self.profile), self.checked)
         self.states()
 
     def edit(self, editing):
@@ -445,6 +535,7 @@ class Manager:
                     if editing and create:
                         self.dev.profile_path(self.key).unlink()
                     self.key = new
+                    self.load_connection()
                     self.connections()
                     self.checked(result)
 
@@ -531,40 +622,44 @@ class Manager:
         if messagebox.askyesno("Remove profile", f"Remove {self.key} from this computer? Server projects will stay in place.",
                                default="no"):
             self.dev.profile_path(self.key).unlink()
+            self.key = next(iter(self.connection_keys()), "")
+            self.load_connection()
             self.connections()
 
     def inspect(self, profile):
         return self.dev.check(profile), self.dev.revisions(profile)
 
     def check(self, connect=False):
-        profile = self.profile
-        self.info = None
-        self.versions.delete(*self.versions.get_children())
-        self.diagnostics.configure(text="Connect or check again after resolving any reported problem.")
+        if connect:
+            self.projects()
+            return
+        self.diagnostics.configure(text="Testing connection…")
 
-        def done(result):
-            self.checked(result)
-            if connect:
-                self.projects()
-        self.work("Checking connection…", lambda: self.inspect(profile), done)
+        def failed(exc):
+            self.connected = False
+            self.diagnostics.configure(text="Unavailable. Check the workstation or use Settings to inspect the installation.")
+            self.status.configure(text=str(exc)[:250], foreground="#9b342c")
+
+        self.work("Checking connection…", lambda: self.inspect(self.profile), self.checked, failed=failed)
 
     def checked(self, result):
-        self.info, history = result
-        d = self.info
-        self.diagnostics.configure(text=(
-            f"Compatible    ·    Client {d['client'][:12]}    ·    Interrupted deletions requiring inspection {d.get('pending', 0)}\n"
-            f"Client    Node {d['node']}    ·    Playwright    ·    {d['browser']}\n"
-            f"Server   Python {d['python']}    ·    Node {d['node_server']}    ·    Elmer {d['elmer']}    ·    {d.get('setup', 'Check setup tools manually')}"))
+        self.info, self.history = result
+        self.connected = True
+        if self.nav["Connections"]["style"] == "Active.Nav.TButton":
+            self.diagnostics.configure(text="Available · Connection verified")
+        elif self.nav["Updates"]["style"] == "Active.Nav.TButton":
+            self.render_versions()
+        self.states()
+
+    def render_versions(self):
+        d, history = self.info, self.history
+        self.versions.delete(*self.versions.get_children())
         for i, rev in enumerate(dict.fromkeys([d["pin"], *d["installed"], d["client"], *history])):
             source = "Client checkout" if rev == d["client"] else "Server Git" if rev in history else "Candidate"
             state = "Active" if rev == d["pin"] else "Staged" if rev in d["installed"] else "Available"
             subject = history.get(rev, "Review the selected checkout")
-            if len(subject) > 48:
-                subject = subject[:47]+"…"
             self.versions.insert("", "end", iid=rev, values=(rev[:12], subject, source, state),
                                  tags=("alternate",) if i % 2 else ())
-        self.states()
-        self.status.configure(text="Connection verified. Connect to browse managed projects.", foreground=MUTED)
 
     def revision_selected(self):
         if not self.busy and self.versions.selection():
@@ -587,30 +682,42 @@ class Manager:
             self.dev.perform(args)
 
         def done(_):
-            self.connections()
-            self.check()
+            self.load_connection()
+            self.update_page()
 
         self.work(what+" "+revision[:12]+"…", apply, done)
 
     def projects(self):
-        self.reset("Project Manager")
-        self.button(self.header, "Connections", self.connections, right=True)
-        self.button(self.header, "Refresh", self.refresh, right=True)
+        self.reset("Projects")
         self.current = None
         self.rows = []
         self.last = None
-        label(self.body, f"{self.key}    ·    {self.profile['server'] or 'Local Linux'}    ·    "
-              "Development channel", "Muted.TLabel").pack(anchor="w")
-        row = bar(self.body, pady=(16, 6))
-        self.button(row, "New blank", lambda: self.open("new"), primary=True)
-        self.button(row, "Busbar example", lambda: self.open("example"))
-        self.button(row, "Import .esm", self.import_file)
+        if not self.profile:
+            card = ttk.Frame(self.body, style="Card.TFrame", padding=20)
+            card.pack(fill="x")
+            label(card, "Connect a workstation", "CardName.TLabel").pack(anchor="w")
+            label(card, "Set up local Linux or connect to a Linux workstation over SSH.",
+                  "Card.TLabel").pack(anchor="w", pady=(6, 12))
+            self.button(card, "Add connection", lambda: self.edit(False), primary=True)
+            self.states()
+            return
+        available = lambda: self.connected
+        self.button(self.header, "New blank", lambda: self.open("new"), available, primary=True, right=True)
+        self.button(self.header, "Open", self.open, lambda: available() and self.current and not self.current["trash"], right=True)
+        card = ttk.Frame(self.body, style="Card.TFrame", padding=(14, 9))
+        card.pack(fill="x")
+        self.connection_label = label(card, self.workstation(), "CardName.TLabel")
+        self.connection_label.pack(side="left")
+        self.button(card, "Switch connection", self.connections, right=True)
+        self.button(card, "Refresh", self.refresh, right=True)
+        row = bar(self.body, pady=(10, 3))
+        self.button(row, "Busbar example", lambda: self.open("example"), available)
+        self.button(row, "Import .esm", self.import_file, available)
         self.button(row, "Reconnect", lambda: self.open("open", self.current or self.last),
-                    lambda: (self.current or self.last) and not (self.current or self.last)["trash"], right=True)
-        self.button(row, "Open", self.open, lambda: self.current and not self.current["trash"], True, True)
+                    lambda: available() and (self.current or self.last) and not (self.current or self.last)["trash"], right=True)
         row = bar(self.body, pady=(8, 0))
         self.scope = ttk.Combobox(row, width=15, state="readonly", values=("Projects", "Recent", "Favorites", "Drafts", "Trash"))
-        self.scope.set("Projects")
+        self.scope.set("Recent" if self.profile.get("recent") else "Projects")
         self.scope.pack(side="left")
         self.readonly.append(self.scope)
         self.scope.bind("<<ComboboxSelected>>", lambda _: self.render())
@@ -618,8 +725,14 @@ class Manager:
         self.search = tk.StringVar()
         ttk.Entry(row, textvariable=self.search).pack(side="left", expand=True, fill="x")
         self.search.trace_add("write", lambda *_: self.render())
-        self.tree = table(self.body, {"Project": 280, "Model": 140, "Revision": 85, "Last attempt": 130,
-                                      "Storage": 105}, 4)
+        self.sort = ttk.Combobox(row, width=13, state="readonly", values=("Default order", "Name", "Last modified"))
+        self.sort.set("Default order")
+        self.sort.pack(side="left", padx=(10, 0))
+        self.sort.bind("<<ComboboxSelected>>", lambda _: self.render())
+        self.readonly.append(self.sort)
+        self.recent_cards = ttk.Frame(self.body)
+        self.recent_cards.pack(fill="x", pady=(10, 2))
+        self.tree = table(self.body, {"Project": 240, "Model": 125, "Study status": 120, "Modified": 110}, 4)
         self.tree.configure(selectmode="extended")
         self.tree.bind("<<TreeviewSelect>>", lambda _: self.select_project())
         for event in ("<Double-1>", "<Return>"):
@@ -649,16 +762,26 @@ class Manager:
     def refresh(self, focus=None, message=""):
         def display(rows):
             self.rows = rows
+            self.connected = True
+            self.remember_connection()
+            self.connection_label.configure(text=self.workstation()+"  ·  Available")
             if self.last:
                 self.last = next((r for r in rows if r["project"] == self.last["project"]), None)
             if focus:
                 self.scope.set(self.category(focus))
                 self.search.set("")
             self.render(focus)
-            self.status.configure(text=message or f"{len(rows)} managed projects including drafts and Trash.",
-                                  foreground=MUTED)
+            self.status.configure(text=message, foreground=MUTED)
 
-        self.work("Reading projects and job status…", lambda: self.dev.invoke(self.profile, "projects"), display)
+        def failed(exc):
+            self.connected = False
+            self.rows = []
+            self.render()
+            self.connection_label.configure(text=self.workstation()+"  ·  Unavailable")
+            self.status.configure(text=str(exc)[:260], foreground="#9b342c")
+
+        self.work("Reading projects and job status…", lambda: self.dev.invoke(self.profile, "projects"), display,
+                  failed=failed)
 
     @staticmethod
     def category(row):
@@ -670,7 +793,29 @@ class Manager:
         query = self.search.get().strip().casefold()
         scope = self.scope.get().lower()
         order = self.profile.get(scope, [])
-        for row in sorted(self.rows, key=lambda r: order.index(r["project"]) if r["project"] in order else len(order)):
+        for key in tuple(self.controls):
+            if key.startswith("Recent "):
+                del self.controls[key]
+        for widget in self.recent_cards.winfo_children():
+            widget.destroy()
+        by_id = {r["project"]: r for r in self.rows if not r["trash"]}
+        recent = [by_id[key] for key in self.profile.get("recent", ()) if key in by_id]
+        if scope in ("recent", "projects") and not query and self.connected:
+            for i, r in enumerate(recent[:3]):
+                card = ttk.Frame(self.recent_cards, style="Card.TFrame", padding=(12, 9))
+                card.pack(side="left", fill="both", expand=True, padx=(0, 6))
+                title = r["title"]
+                widget = ttk.Button(card, text=title if len(title) <= 24 else title[:23]+"…",
+                                    command=lambda item=r: self.open("open", item))
+                widget.pack(fill="x")
+                self.controls[f"Recent {i}"] = (widget, lambda: self.connected)
+                label(card, self.project_status(r) + "  ·  " + self.project_date(r), "Card.TLabel").pack(anchor="w", pady=(5, 0))
+        ranks = {project: i for i, project in enumerate(order)}
+        key = {
+            "Name": lambda r: r["title"].casefold(),
+            "Last modified": lambda r: -(r.get("modified") or 0),
+        }.get(self.sort.get(), lambda r: ranks.get(r["project"], len(ranks)))
+        for row in sorted(self.rows, key=key):
             if scope in ("recent", "favorites"):
                 if row["trash"] or row["project"] not in order:
                     continue
@@ -680,15 +825,14 @@ class Manager:
             if query not in " ".join([row["title"], model, row["project"], row["status"]]).casefold():
                 continue
             self.tree.insert("", "end", iid=row["project"], values=(row["title"], model,
-                             f"r{row['revision']}", row["status"] or "—", f"{row.get('bytes', 0)/1048576:.2f} MiB"),
+                             self.project_status(row), self.project_date(row)),
                              tags=("alternate",) if len(self.tree.get_children())%2 else ())
         if focus and self.tree.exists(focus["project"]):
             self.tree.selection_set(focus["project"])
             self.tree.see(focus["project"])
             self.select_project()
         self.help.configure(text={
-            "Projects": "Applied revisions are durable. Save as creates an independent copy without jobs. "
-                        "Model-only .esm interchange supports the Busbar tutorial.",
+            "Projects": "" if self.tree.get_children() else "No matching projects.",
             "Recent": "Recently opened projects on this connection.",
             "Favorites": "Use Toggle favorite to pin or unpin a project.",
             "Drafts": "Unnamed workspaces stay here until saved. Close an edited draft to save, discard or continue editing.",
@@ -696,12 +840,22 @@ class Manager:
         }[self.scope.get()])
         self.states()
 
+    @staticmethod
+    def project_status(row):
+        status = row["status"]
+        return status.replace("-", " ").capitalize() if status else "No calculation"
+
+    @staticmethod
+    def project_date(row):
+        stamp = row.get("modified")
+        return datetime.fromtimestamp(stamp).strftime("%d %b %Y") if stamp else "—"
+
     def select_project(self):
         selection = self.tree.selection()
         self.current = next((row for row in self.rows if row["project"] in selection), None) if len(selection) == 1 else None
         if self.current and not self.busy:
             row = self.current
-            self.status.configure(text=f"{row['title']}    ·    r{row['revision']}",
+            self.status.configure(text=f"{row['title']}  ·  {self.project_status(row)}",
                                   foreground=MUTED)
         self.states()
 
