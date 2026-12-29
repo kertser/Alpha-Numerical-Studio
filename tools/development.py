@@ -62,13 +62,38 @@ def transport_command(profile, command, *, bootstrap=False):
                          encoding="utf-8", errors="replace", creationflags=HIDDEN, env=env)
 
 
-def transport(profile, command, request=None, timeout=90, *, bootstrap=False, archive=None):
+def transport(profile, command, request=None, timeout=90, *, bootstrap=False, archive=None, progress=None):
     command, options = transport_command(profile, command, bootstrap=bootstrap)
     options.update(capture_output=True, timeout=timeout)
     if archive is None:
         response = subprocess.run(command, input=json.dumps(request) if request else "", **options)
-    else:
+    elif progress is None:
         response = subprocess.run(command, stdin=archive, **options)
+    else:
+        # The child's inherited file handle exposes the archive bytes it has
+        # consumed. The remote verification reply still gates activation.
+        from time import monotonic
+
+        options.pop("capture_output")
+        options.pop("timeout")
+        deadline = monotonic() + timeout
+        size = os.fstat(archive.fileno()).st_size
+        with subprocess.Popen(command, stdin=archive, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                              **options) as child:
+            try:
+                while True:
+                    try:
+                        out, err = child.communicate(timeout=min(.25, max(0, deadline - monotonic())))
+                        break
+                    except subprocess.TimeoutExpired:
+                        if monotonic() >= deadline:
+                            raise subprocess.TimeoutExpired(command[0], timeout) from None
+                        progress(min(size, os.lseek(archive.fileno(), 0, os.SEEK_CUR)), size)
+            except BaseException:
+                child.kill()
+                child.communicate()
+                raise
+            response = subprocess.CompletedProcess(command, child.returncode, out, err)
     if response.returncode:
         raise RuntimeError(response.stderr.strip()[-1600:] or "Server check failed")
     return response.stdout
@@ -320,7 +345,7 @@ def stage_review_pair(profile, path):
     return stage_review_service(profile, path, client_version(), bootstrap_service())
 
 
-def stage_review_service(profile, path, revision, service):
+def stage_review_service(profile, path, revision, service, *, progress=None):
     pin(revision)
     if path.name != service["name"]:
         raise ValueError("Choose the Linux service package that accompanies this Manager installer.")
@@ -328,6 +353,8 @@ def stage_review_service(profile, path, revision, service):
         raise ValueError("Choose a regular service package.")
     expected = service["sha256"]
     installer = (ROOT/"tools/install_review_service.py").read_text(encoding="utf-8")
+    if progress:
+        progress("Verifying Linux service package", None, None)
     with path.open("rb") as archive:
         size = os.fstat(archive.fileno()).st_size
         if size != service["bytes"]:
@@ -338,13 +365,26 @@ def stage_review_service(profile, path, revision, service):
         if checksum.hexdigest() != expected:
             raise ValueError("The service package failed verification. Download a fresh copy for this Manager build.")
         archive.seek(0)
+        transfer = None
+        if progress:
+            stage = "Sending Linux service over SSH" if profile["server"] else "Sending Linux service to local installer"
+            progress(stage, 0, size)
+
+            def transfer(done, total):
+                if done < total:
+                    progress(stage, done, total)
+                else:
+                    progress("Verifying and preparing the service on Linux", None, None)
+
         checkout = transport(profile, ["python3.12", "-I", "-B", "-c", installer,
                                       revision, str(size), expected], timeout=1800,
-                             bootstrap=True, archive=archive).strip()
+                             bootstrap=True, archive=archive, progress=transfer).strip()
     if not checkout.endswith("/.alpha-numerical-studio/review-service/slots/"+revision):
         raise RuntimeError("The workstation returned an invalid service slot.")
     candidate = {k: v for k, v in profile.items() if k not in ("client_dir", "client_pin", "previous")}
     candidate.update(checkout=checkout, pin=revision, review_service=True, review_client=revision)
+    if progress:
+        progress("Checking the prepared Linux service", None, None)
     invoke(candidate, "check")
     return candidate
 

@@ -91,7 +91,7 @@ def check(dev, *, source=tuf.GITHUB_SOURCE):
         return manifest_targets(repo, Path(work), dev.PROTOCOL)[0]
 
 
-def verified_download(repo, target, entry, cache, scratch):
+def verified_download(repo, target, entry, cache, scratch, progress=None):
     path = cache/entry["name"]
     if path.is_symlink():
         raise tuf.UpdateError("The Preview download cache was redirected.")
@@ -100,7 +100,7 @@ def verified_download(repo, target, entry, cache, scratch):
             if hashlib.file_digest(stream, "sha256").hexdigest() == entry["sha256"]:
                 return path
     fresh = scratch/entry["name"]
-    repo.download(target, fresh)
+    repo.download(target, fresh, progress=progress)
     fresh.replace(path)
     return path
 
@@ -153,7 +153,12 @@ def pending(dev, key):
         return None
 
 
-def stage(dev, key, profile, approval, *, source=tuf.GITHUB_SOURCE):
+def stage(dev, key, profile, approval, *, source=tuf.GITHUB_SOURCE, progress=None):
+    def tell(label, done=None, total=None):
+        if progress:
+            progress(label, done, total)
+
+    tell("Authenticating the Preview package set")
     root = update_root(dev)
     with FileLock(root/".deploy.lock", wait=2), tempfile.TemporaryDirectory(dir=root) as work:
         scratch = Path(work)
@@ -172,17 +177,27 @@ def stage(dev, key, profile, approval, *, source=tuf.GITHUB_SOURCE):
             cache.mkdir(mode=0o700, parents=True, exist_ok=True)
             manager_info, manager_target = packages[platform_key()]
             service_info, service_target = packages["linux-service-x64"]
-            client = verified_download(repo, manager_target, manager_info, cache, scratch)
-            server = verified_download(repo, service_target, service_info, cache, scratch)
-        if revision == dev.client_version():
-            if service_info != dev.bootstrap_service():
-                raise tuf.UpdateError("The signed service differs from this Manager’s bootstrap build.")
-        else:
+            same_client = revision == dev.client_version()
+            if same_client:
+                if service_info != dev.bootstrap_service():
+                    raise tuf.UpdateError("The signed service differs from this Manager’s bootstrap build.")
+            else:
+                tell("Checking Manager download cache")
+                client = verified_download(repo, manager_target, manager_info, cache, scratch,
+                                           lambda done, total: tell("Downloading Manager", done, total))
+            tell("Checking Linux service download cache")
+            server = verified_download(repo, service_target, service_info, cache, scratch,
+                                       lambda done, total: tell("Downloading Linux service", done, total))
+        if not same_client:
+            tell("Verifying and preparing Manager")
             stage_client(dev, client, manager_info, revision, scratch)
-        candidate = dev.stage_review_service(profile, server, revision, service_info)
+        kwargs = {"progress": progress} if progress else {}
+        candidate = dev.stage_review_service(profile, server, revision, service_info, **kwargs)
+        tell("Checking the matching Workbench")
         try:
             dev.probe(dev.client_root(candidate))
         except RuntimeError:
+            tell("Preparing the Workbench browser")
             dev.prepare_browser(candidate)
         atomic_json(pending_path(dev, key), {"before": profile, "candidate": candidate})
         return plan

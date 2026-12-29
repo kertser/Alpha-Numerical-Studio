@@ -5,6 +5,8 @@ from datetime import datetime
 import json
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from queue import Empty, SimpleQueue
+from time import monotonic
 import os
 import re
 import subprocess
@@ -275,14 +277,16 @@ class Manager:
         self.status.configure(text="Action stopped. "+message[:200], foreground="#9b342c")
         messagebox.showerror("Studio Manager", message[:900], parent=self.win)
 
-    def work(self, message, task, done, cancellable=False, failed=None):
+    def work(self, message, task, done, cancellable=False, failed=None, updates=None):
         if self.busy:
             return
         self.busy = True
         self.states()
         self.status.configure(text=message, foreground=MUTED)
+        self.progress.configure(mode="indeterminate", value=0)
         self.progress.pack(side="bottom", fill="x", before=self.main)
         self.progress.start(12)
+        phase, began, initial = None, 0., 0
         cancelled = False
         def cancel():
             nonlocal cancelled
@@ -295,6 +299,34 @@ class Manager:
         job = self.pool.submit(task)
 
         def poll():
+            nonlocal phase, began, initial
+            latest = None
+            if updates is not None and not cancelled:
+                try:
+                    while True:
+                        latest = updates.get_nowait()
+                except Empty:
+                    pass
+            if latest is not None:
+                label, done_bytes, total_bytes = latest
+                now = monotonic()
+                if phase != label:
+                    phase, began, initial = label, now, done_bytes or 0
+                if total_bytes:
+                    self.progress.stop()
+                    percent = min(100., 100 * done_bytes / total_bytes)
+                    self.progress.configure(mode="determinate", maximum=100, value=percent)
+                    size = f"{done_bytes/2**20:,.1f} of {total_bytes/2**20:,.1f} MiB"
+                    eta = ""
+                    if done_bytes > initial and now - began >= 1:
+                        seconds = (total_bytes-done_bytes) * (now-began) / (done_bytes-initial)
+                        eta = f" · about {max(1, round(seconds))} s remaining" if seconds < 120 else f" · about {round(seconds/60)} min remaining"
+                    self.status.configure(text=f"{label} · {size} · {percent:.0f}%{eta}")
+                else:
+                    if str(self.progress.cget("mode")) != "indeterminate":
+                        self.progress.configure(mode="indeterminate", value=0)
+                        self.progress.start(12)
+                    self.status.configure(text=label+"…")
             if not job.done():
                 self.win.after(100, poll)
                 return
@@ -694,9 +726,12 @@ class Manager:
                 "Manager will download and verify both packages before switching the connection.",
                 default="cancel", parent=self.win):
             return
+        progress = SimpleQueue()
         self.work("Downloading and verifying Preview packages…",
-                  lambda: updates.stage(self.dev, key, profile, plan["token"]),
-                  lambda _: self.activate_preview(updates) if self.key == key else None)
+                  lambda: updates.stage(self.dev, key, profile, plan["token"],
+                                        progress=lambda *event: progress.put(event)),
+                  lambda _: self.activate_preview(updates) if self.key == key else None,
+                  updates=progress)
 
     def activate_preview(self, updates):
         key = self.key

@@ -74,14 +74,20 @@ def test_signed_preview_staging_deferred_activation_recovery_and_rollback(tmp_pa
 
     candidate = dict(server="lab", checkout="/new", pin=after, review_client=after, review_service=True)
 
-    def transfer(profile, archive, revision, descriptor):
+    def transfer(profile, archive, revision, descriptor, *, progress=None):
         assert profile == old and revision == after
         assert descriptor == files["linux-service-x64"] and archive.read_bytes() == payload
+        if progress:
+            progress("Sending Linux service over SSH", len(payload), len(payload))
         return candidate
 
     monkeypatch.setattr(dev, "stage_review_service", transfer)
     monkeypatch.setattr(dev, "probe", lambda root: None)
-    updates.stage(dev, "Lab", old, plan["token"])
+    events = []
+    updates.stage(dev, "Lab", old, plan["token"], progress=lambda *event: events.append(event))
+    assert any(label == "Downloading Linux service" and total == len(payload) for label, _, total in events)
+    assert ("Sending Linux service over SSH", len(payload), len(payload)) in events
+    assert events[-1][0] == "Checking the matching Workbench"
     assert dev.read_profile("Lab") == old
     assert updates.pending(dev, "Lab")["candidate"] == candidate
 
