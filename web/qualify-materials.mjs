@@ -174,6 +174,11 @@ try {
   await option('Aluminium 6061-T6 · NIST').click()
   await dialog.getByRole('img', { name: /Thermal Conductivity.*temperature/ }).waitFor()
   await dialog.getByText(/Displayed range 4–300 K/).waitFor()
+  await dialog.getByLabel('Compare with').selectOption('nist:al-6063-t5:0')
+  await dialog
+    .locator('.mlSpectrumLegend')
+    .getByText(/Aluminium 6063-T5/)
+    .waitFor()
   await shot('cryogenic-fit')
   await option('Recently used').click()
   await option('Titanium beta-21S').click()

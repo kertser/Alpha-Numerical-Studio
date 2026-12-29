@@ -421,3 +421,37 @@ dialog.materialLibrary[open] {
   color: var(--teal);
   background: var(--selection, #d9f0eb);
 }
+
+.mlCompare {
+  display: grid;
+  grid-template-columns: auto minmax(140px, 1fr);
+  align-items: center;
+  gap: 8px;
+  margin: 7px 0;
+}
+.mlSpectrumLegend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px 14px;
+  margin-top: 5px;
+  font-size: var(--small);
+}
+.mlSpectrumLegend span::before {
+  content: '';
+  display: inline-block;
+  width: 14px;
+  height: 3px;
+  margin-right: 5px;
+  vertical-align: middle;
+  background: var(--teal);
+}
+.mlSpectrumLegend span + span::before {
+  background: repeating-linear-gradient(90deg, #a55719 0 4px, transparent 4px 6px);
+}
+
+@media (max-height: 800px) {
+  .cad .mlSpectrum svg {
+    width: min(100%, 51vh);
+    margin-inline: auto;
+  }
+}

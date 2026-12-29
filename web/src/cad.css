@@ -1649,3 +1649,12 @@
 .physics-symbol-options label,
 .physics-symbol-options button { display: flex; gap: 6px; align-items: center; }
 .physics-symbol-options input[type='range'] { max-width: 76px; }
+
+.scienceFields .loadFrame {
+  margin-bottom: 4px;
+}
+.scienceFields .loadResultant {
+  display: block;
+  margin-bottom: 5px;
+  color: var(--heading);
+}

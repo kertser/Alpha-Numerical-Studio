@@ -127,8 +127,7 @@ try {
       await library.getByLabel('Search materials').fill('N-BK7')
       await library.getByRole('button', { name: 'N-BK7', exact: true }).click()
       await library.getByRole('img', { name: /Refractive index/ }).waitFor()
-      if (process.env.P3D_OPTICAL_LIBRARY)
-        await page.screenshot({ path: process.env.P3D_OPTICAL_LIBRARY })
+      if (process.env.P3D_OPTICAL_LIBRARY) await page.screenshot({ path: process.env.P3D_OPTICAL_LIBRARY })
       await library.getByRole('button', { name: 'Use N-BK7', exact: true }).click()
       await panel
         .getByText(/SCHOTT N-BK7/)

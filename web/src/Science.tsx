@@ -1680,10 +1680,13 @@ export function Science({
                     )}
                     <fieldset className="scienceFields" disabled={converting}>
                       {spec.kind === 'solid.bload' && spec.variant !== 'pressure' && (
-                        <strong>Global coordinates</strong>
+                        <div className="loadFrame">
+                          <strong>Global coordinates</strong>
+                        </div>
                       )}
                       {loadSummary && (
                         <output
+                          className="loadResultant"
                           title={'Global X, Y, Z: ' + loadSummary.vector.map(format).join(', ') + ' N'}
                         >
                           Applied resultant {format(Math.hypot(...loadSummary.vector))} N · Area{' '}

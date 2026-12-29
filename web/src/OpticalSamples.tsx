@@ -38,39 +38,53 @@ export function SpectrumChart({
   unit,
   modeled = false,
   property,
+  comparison,
+  seriesName,
 }: {
   samples: Samples
   unit: 'nm' | 'µm' | 'K'
   modeled?: boolean
   property?: { label: string; unit: string }
+  comparison?: { name: string; rows: number[][] }
+  seriesName?: string
 }) {
   const [column, choose] = useState(1)
   const [cursor, select] = useState(0)
   const [zoom, setZoom] = useState(1)
   const [start, pan] = useState(0)
   const [table, showTable] = useState(false)
+  const [compareTable, showCompareTable] = useState(false)
   const [page, setPage] = useState(0)
   const [log, setLog] = useState(false)
   const { columns, rows } = samples
   const count = Math.min(rows.length, Math.max(2, Math.ceil(rows.length / zoom)))
   const first = Math.min(start, rows.length - count)
-  const tablePage = Math.min(page, Math.ceil(count / 100) - 1)
   const index = Math.max(first, Math.min(first + count - 1, cursor))
   const row = rows[index]
-  const logSupported = useMemo(() => rows.every((r) => r[column] > 0), [rows, column])
+  const logSupported = useMemo(
+    () => rows.every((r) => r[column] > 0) && (!comparison || comparison.rows.every((r) => r[column] > 0)),
+    [rows, column, comparison],
+  )
   const logAxis = log && logSupported
   const plot = useMemo(() => {
     const visible = rows.slice(first, first + count)
     const x = visible.map((r) => r[0])
     const y = visible.map((r) => (logAxis ? Math.log10(r[column]) : r[column]))
-    const left = Math.min(...x),
-      right = Math.max(...x)
-    const low = Math.min(...y),
-      high = Math.max(...y)
+    const compare = comparison?.rows.filter((r) => zoom === 1 || (x[0] <= r[0] && r[0] <= x.at(-1)!)) || []
+    const compareX = compare.map((r) => r[0])
+    const left = Math.min(...x, ...compareX),
+      right = Math.max(...x, ...compareX)
+    const compareY = compare.map((r) => (logAxis ? Math.log10(r[column]) : r[column]))
+    const low = Math.min(...y, ...compareY),
+      high = Math.max(...y, ...compareY)
     const px = (v: number) => (left === right ? 228 : 78 + (300 * (v - left)) / (right - left))
     const py = (v: number) => (high === low ? 82 : 146 - (128 * (v - low)) / (high - low))
     return {
       visible,
+      compare,
+      comparePoints: compare
+        .map((r, i) => px(r[0]).toFixed(3) + ',' + py(compareY[i]).toFixed(3))
+        .join(' '),
       left,
       right,
       low,
@@ -79,19 +93,30 @@ export function SpectrumChart({
       py,
       points: visible.map((r, i) => px(r[0]).toFixed(3) + ',' + py(y[i]).toFixed(3)).join(' '),
     }
-  }, [rows, first, count, column, logAxis])
+  }, [rows, first, count, column, logAxis, comparison, zoom])
   const axis = unit === 'K' ? 'Temperature' : 'Wavelength'
   const title = property ? property.label + ' (' + property.unit + ')' : label(columns[column - 1])
   const headings = [axis + ' (' + unit + ')', ...(property ? [title] : columns.map(label))]
-  const exportData = () =>
+  const tableRows = compareTable && comparison ? plot.compare : plot.visible
+  const tablePage = Math.max(0, Math.min(page, Math.ceil(tableRows.length / 100) - 1))
+  const exportData = () => {
+    const quote = (value: string) => '"' + value.replaceAll('"', '""') + '"'
+    const data = comparison
+      ? [
+          'Dataset,' + headings.join(','),
+          ...rows.map((r) => quote(seriesName || 'Selected material') + ',' + r.join(',')),
+          ...comparison.rows.map((r) => quote(comparison.name) + ',' + r.join(',')),
+        ]
+      : [headings.join(','), ...rows.map((r) => r.join(','))]
     download(
-      new Blob([[headings.join(','), ...rows.map((r) => r.join(','))].join('\n')], { type: 'text/csv' }),
+      new Blob([data.join('\n')], { type: 'text/csv' }),
       property
         ? 'temperature-fit-samples.csv'
         : modeled
           ? 'dispersion-fit-samples.csv'
           : 'spectral-source-data.csv',
     )
+  }
   return (
     <section className="mlSpectrum" aria-label={property ? 'Temperature fit samples' : 'Optical samples'}>
       <div className="mlSpectrumTools">
@@ -120,6 +145,27 @@ export function SpectrumChart({
           Export CSV
         </button>
       </div>
+      {comparison &&
+        (table ? (
+          <label>
+            Table dataset
+            <select
+              value={compareTable ? 'comparison' : 'selected'}
+              onChange={(e) => {
+                showCompareTable(e.target.value === 'comparison')
+                setPage(0)
+              }}
+            >
+              <option value="selected">{seriesName}</option>
+              <option value="comparison">{comparison.name}</option>
+            </select>
+          </label>
+        ) : (
+          <div className="mlSpectrumLegend">
+            <span>{seriesName}</span>
+            <span>{comparison.name}</span>
+          </div>
+        ))}
       {table ? (
         <div className="mlSpectrumTable" tabIndex={0}>
           <table>
@@ -131,7 +177,7 @@ export function SpectrumChart({
               </tr>
             </thead>
             <tbody>
-              {plot.visible.slice(tablePage * 100, (tablePage + 1) * 100).map((r, i) => (
+              {tableRows.slice(tablePage * 100, (tablePage + 1) * 100).map((r, i) => (
                 <tr key={i}>
                   {r.map((v, j) => (
                     <td key={j}>{v}</td>
@@ -181,6 +227,15 @@ export function SpectrumChart({
             {axis} ({unit})
           </text>
           <polyline points={plot.points} stroke="var(--teal)" strokeWidth="1.8" fill="none" />
+          {plot.comparePoints && (
+            <polyline
+              points={plot.comparePoints}
+              stroke="#a55719"
+              strokeWidth="1.8"
+              strokeDasharray="4 2"
+              fill="none"
+            />
+          )}
           <path d={'M' + plot.px(row[0]) + ' 18V146'} stroke="var(--muted)" />
           <circle
             cx={plot.px(row[0])}
@@ -190,17 +245,18 @@ export function SpectrumChart({
           />
         </svg>
       )}
-      {table && count > 100 && (
+      {table && tableRows.length > 100 && (
         <div className="mlSpectrumTools">
           <button type="button" disabled={tablePage === 0} onClick={() => setPage(tablePage - 1)}>
             Previous rows
           </button>
           <small>
-            Rows {tablePage * 100 + 1}–{Math.min(count, (tablePage + 1) * 100)} of {count}
+            Rows {tablePage * 100 + 1}–{Math.min(tableRows.length, (tablePage + 1) * 100)} of{' '}
+            {tableRows.length}
           </small>
           <button
             type="button"
-            disabled={(tablePage + 1) * 100 >= count}
+            disabled={(tablePage + 1) * 100 >= tableRows.length}
             onClick={() => setPage(tablePage + 1)}
           >
             Next rows

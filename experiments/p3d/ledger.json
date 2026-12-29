@@ -2383,13 +2383,15 @@
    "state": "Partially qualified",
    "ui": "Materials > Assign material > Browse material library",
    "scientific": "experiments/p3c/test_routes.py::test_stationary[solid] experiments/p3d/reassign.py and experiments/p3d/test_handoff.py::test_two_material_bar",
-   "interaction": "web/qualify-authoring.mjs and web/qualify-reassign.mjs PROJECT OUT split",
+   "interaction": "web/qualify-materials.mjs and web/qualify-reassign.mjs PROJECT OUT split",
    "implementation": [
     "studio/engineering/science.py",
     "web/src/Science.tsx",
-    "web/src/CadStudio.tsx"
+    "web/src/CadStudio.tsx",
+    "web/src/MaterialLibrary.tsx",
+    "tools/import_nist_cryogenic.py"
    ],
-   "limitation": "Stationary 3D bar. See experiments/p3d/STATE.md. Connected two-domain bars tested in stationary 3D linear elasticity only. No contact."
+   "limitation": "Hierarchical catalogue with optical and cryogenic reference fits, comparison, CSV and project snapshot assignment. Material requirements remain bounded by the implemented solver formulations."
   },
   "node:root": {
    "main": {
@@ -14031,16 +14033,17 @@
     ]
    },
    "state": "Partially qualified",
-   "ui": "Heat Transfer > Boundary conditions",
+   "ui": "Physics > Boundary Conditions or Loads and Sources > Temperature",
    "scientific": "experiments/p3d/test_transient.py::test_section_conduction and experiments/p3d/test_features.py",
-   "interaction": "web/qualify-authoring.mjs PROJECT convection",
+   "interaction": "web/qualify-authoring.mjs PROJECT convection; experiments/p3d/ux-review",
    "implementation": [
     "studio/core/physics.py",
     "studio/core/sif.py",
     "studio/engineering/science.py",
-    "web/src/Science.tsx"
+    "web/src/Science.tsx",
+    "web/src/physicsSymbols.ts"
    ],
-   "limitation": "Constant temperatures on a plane wall, annulus or 3D end faces."
+   "limitation": "Constant temperatures on a plane wall, annulus or 3D end faces. Saved 3D boundary symbols. Normal arrows are restricted to exterior planar faces. Draft and time-varying symbols remain open."
   },
   "node:ht.heatflux": {
    "main": {
@@ -14110,15 +14113,16 @@
     ]
    },
    "state": "Partially qualified",
-   "ui": "Physics > Heat Flux",
+   "ui": "Physics > Boundary Conditions or Loads and Sources > Heat Flux",
    "scientific": "experiments/p3d/test_features.py::test_source_and_flux",
-   "interaction": null,
+   "interaction": "experiments/p3d/ux-review",
    "implementation": [
     "studio/core/physics.py",
     "studio/engineering/science.py",
-    "web/src/Science.tsx"
+    "web/src/Science.tsx",
+    "web/src/physicsSymbols.ts"
    ],
-   "limitation": "Stationary 3D bar only. See STATE.md for combinations and GUI coverage."
+   "limitation": "Stationary 3D bar only. See STATE.md for combinations and GUI coverage. Saved 3D boundary symbols. Normal arrows are restricted to exterior planar faces. Draft and time-varying symbols remain open."
   },
   "node:ht.radiation": {
    "main": {
@@ -14294,14 +14298,15 @@
     }
    },
    "state": "Partially qualified",
-   "ui": "Physics > Heat Transfer",
+   "ui": "Physics > Add Physics…",
    "scientific": "experiments/p3d/test_transient.py",
-   "interaction": "web/qualify-authoring.mjs PROJECT ht, plane-heat, radial-heat",
+   "interaction": "web/qualify-authoring.mjs PROJECT ht, plane-heat, radial-heat; web/qualify-physics-picker.mjs",
    "implementation": [
     "studio/core/physics.py",
     "studio/engineering/science.py",
     "studio/engineering/native.py",
-    "web/src/Science.tsx"
+    "web/src/Science.tsx",
+    "web/src/PhysicsPicker.tsx"
    ],
    "limitation": "3D, planar and axisymmetric insulated solids with uniform initial temperature and volumetric heating."
   },
@@ -14518,15 +14523,16 @@
     "properties": []
    },
    "state": "Partially qualified",
-   "ui": "Physics > Fixed Constraint",
+   "ui": "Physics > Boundary Conditions or Loads and Sources > Fixed Constraint",
    "scientific": "experiments/p3c/test_routes.py::test_stationary[solid] experiments/p3d/reassign.py and experiments/p3d/test_handoff.py::test_two_material_bar",
-   "interaction": "web/qualify-authoring.mjs and web/qualify-reassign.mjs PROJECT OUT split",
+   "interaction": "web/qualify-authoring.mjs and web/qualify-reassign.mjs PROJECT OUT split; experiments/p3d/ux-review",
    "implementation": [
     "studio/engineering/science.py",
     "web/src/Science.tsx",
-    "web/src/CadStudio.tsx"
+    "web/src/CadStudio.tsx",
+    "web/src/physicsSymbols.ts"
    ],
-   "limitation": "Stationary 3D bar. See experiments/p3d/STATE.md. Connected two-domain bars tested in stationary 3D linear elasticity only. No contact."
+   "limitation": "Stationary 3D bar. See experiments/p3d/STATE.md. Connected two-domain bars tested in stationary 3D linear elasticity only. No contact. Saved 3D boundary symbols. Normal arrows are restricted to exterior planar faces. Draft and time-varying symbols remain open."
   },
   "node:solid.disp": {
    "main": {
@@ -14801,16 +14807,17 @@
     ]
    },
    "state": "Partially qualified",
-   "ui": "Physics > Boundary Load",
+   "ui": "Physics > Boundary Conditions or Loads and Sources > Boundary Load",
    "scientific": "experiments/p3d/test_features.py::test_bar_controls experiments/p3d/test_planar.py experiments/p3d/reassign.py and experiments/p3d/test_handoff.py::test_two_material_bar",
-   "interaction": "web/qualify-authoring.mjs web/qualify-authoring.mjs PROJECT plane-stress or plane-strain and web/qualify-reassign.mjs PROJECT OUT split",
+   "interaction": "web/qualify-authoring.mjs web/qualify-authoring.mjs PROJECT plane-stress or plane-strain and web/qualify-reassign.mjs PROJECT OUT split; experiments/p3d/ux-review",
    "implementation": [
     "studio/core/physics.py",
     "studio/engineering/science.py",
     "studio/engineering/fields.py",
-    "web/src/Science.tsx"
+    "web/src/Science.tsx",
+    "web/src/physicsSymbols.ts"
    ],
-   "limitation": "Stationary 3D bar. See STATE.md for combinations and GUI coverage. Planar stationary patch with prescribed components and edge traction. No planar dynamics. Connected two-domain bars tested in stationary 3D linear elasticity only. No contact."
+   "limitation": "Stationary 3D bar. See STATE.md for combinations and GUI coverage. Planar stationary patch with prescribed components and edge traction. No planar dynamics. Connected two-domain bars tested in stationary 3D linear elasticity only. No contact. Saved 3D boundary symbols. Normal arrows are restricted to exterior planar faces. Draft and time-varying symbols remain open."
   },
   "node:solid.spring": {
    "main": {
@@ -15320,14 +15327,15 @@
     }
    },
    "state": "Partially qualified",
-   "ui": "Physics > Solid Mechanics",
+   "ui": "Physics > Add Physics…",
    "scientific": "experiments/p3d/test_stretch.py and experiments/p3c/test_routes.py::test_stationary[solid] experiments/p3d/test_planar.py experiments/p3d/reassign.py and experiments/p3d/test_handoff.py::test_two_material_bar",
-   "interaction": "web/qualify-authoring.mjs PROJECT stretch or solid web/qualify-authoring.mjs PROJECT plane-stress or plane-strain and web/qualify-reassign.mjs PROJECT OUT split",
+   "interaction": "web/qualify-authoring.mjs PROJECT stretch or solid web/qualify-authoring.mjs PROJECT plane-stress or plane-strain and web/qualify-reassign.mjs PROJECT OUT split; web/qualify-physics-picker.mjs",
    "implementation": [
     "studio/core/physics.py",
     "studio/engineering/science.py",
     "studio/engineering/fields.py",
-    "web/src/Science.tsx"
+    "web/src/Science.tsx",
+    "web/src/PhysicsPicker.tsx"
    ],
    "limitation": "Single-domain 3D nonlinear bar. Stationary Saint Venant–Kirchhoff stretch, no load continuation. Modal controls in node:study.eigen. Planar stationary patch with prescribed components and edge traction. No planar dynamics. Connected two-domain bars tested in stationary 3D linear elasticity only. No contact."
   },
@@ -18377,18 +18385,19 @@
     ]
    },
    "state": "Partially qualified",
-   "ui": "Physics > Single-Phase Flow > Flow formulation",
+   "ui": "Physics > Boundary Conditions or Loads and Sources > Inlet",
    "scientific": "experiments/p3d/test_flow.py and experiments/p3d/test_release.py experiments/p3d/test_flow.py",
-   "interaction": "web/qualify-authoring.mjs PROJECT pulse web/qualify-authoring.mjs PROJECT k-epsilon",
+   "interaction": "web/qualify-authoring.mjs PROJECT pulse web/qualify-authoring.mjs PROJECT k-epsilon; experiments/p3d/ux-review",
    "implementation": [
     "studio/core/physics.py",
     "studio/core/sif.py",
     "studio/engineering/science.py",
     "studio/engineering/native.py",
     "studio/engineering/fields.py",
-    "web/src/Science.tsx"
+    "web/src/Science.tsx",
+    "web/src/physicsSymbols.ts"
    ],
-   "limitation": "Stationary Elmer 3D Stokes column and axis-aligned plug flow. See STATE.md. Stationary planar Elmer Poiseuille and k-epsilon channel only. OpenFOAM laminar and RANS evidence under file:app/core/backends/openfoam/runner.py. Axisymmetric pending."
+   "limitation": "Stationary Elmer 3D Stokes column and axis-aligned plug flow. See STATE.md. Stationary planar Elmer Poiseuille and k-epsilon channel only. OpenFOAM laminar and RANS evidence under file:app/core/backends/openfoam/runner.py. Axisymmetric pending. Saved 3D boundary symbols. Normal arrows are restricted to exterior planar faces. Draft and time-varying symbols remain open."
   },
   "node:spf.outlet": {
    "main": {
@@ -18434,18 +18443,19 @@
     ]
    },
    "state": "Partially qualified",
-   "ui": "Physics > Single-Phase Flow > Flow formulation",
+   "ui": "Physics > Boundary Conditions or Loads and Sources > Outlet",
    "scientific": "experiments/p3d/test_flow.py and experiments/p3d/test_release.py experiments/p3d/test_flow.py",
-   "interaction": "web/qualify-authoring.mjs PROJECT pulse web/qualify-authoring.mjs PROJECT k-epsilon",
+   "interaction": "web/qualify-authoring.mjs PROJECT pulse web/qualify-authoring.mjs PROJECT k-epsilon; experiments/p3d/ux-review",
    "implementation": [
     "studio/core/physics.py",
     "studio/core/sif.py",
     "studio/engineering/science.py",
     "studio/engineering/native.py",
     "studio/engineering/fields.py",
-    "web/src/Science.tsx"
+    "web/src/Science.tsx",
+    "web/src/physicsSymbols.ts"
    ],
-   "limitation": "Stationary Elmer 3D Stokes column and axis-aligned plug flow. See STATE.md. Stationary planar Elmer Poiseuille and k-epsilon channel only. OpenFOAM laminar and RANS evidence under file:app/core/backends/openfoam/runner.py. Axisymmetric pending."
+   "limitation": "Stationary Elmer 3D Stokes column and axis-aligned plug flow. See STATE.md. Stationary planar Elmer Poiseuille and k-epsilon channel only. OpenFOAM laminar and RANS evidence under file:app/core/backends/openfoam/runner.py. Axisymmetric pending. Saved 3D boundary symbols. Normal arrows are restricted to exterior planar faces. Draft and time-varying symbols remain open."
   },
   "node:spf.symmetry": {
    "main": {
@@ -18846,16 +18856,17 @@
     }
    },
    "state": "Partially qualified",
-   "ui": "Physics > Single-Phase Flow > Flow formulation",
+   "ui": "Physics > Add Physics…",
    "scientific": "experiments/p3d/test_flow.py and experiments/p3d/test_transport_time.py experiments/p3d/test_flow.py",
-   "interaction": "web/qualify-authoring.mjs PROJECT spf web/qualify-authoring.mjs PROJECT k-epsilon",
+   "interaction": "web/qualify-authoring.mjs PROJECT spf web/qualify-authoring.mjs PROJECT k-epsilon; web/qualify-physics-picker.mjs",
    "implementation": [
     "studio/core/physics.py",
     "studio/core/sif.py",
     "studio/engineering/science.py",
     "studio/engineering/native.py",
     "studio/engineering/fields.py",
-    "web/src/Science.tsx"
+    "web/src/Science.tsx",
+    "web/src/PhysicsPicker.tsx"
    ],
    "limitation": "Stationary Elmer 3D Stokes column and axis-aligned plug flow. See STATE.md. Also planar, radial and 3D transient species decay and 3D laminar plug-flow controls. Stationary planar Elmer Poiseuille and k-epsilon channel only. OpenFOAM laminar and RANS evidence under file:app/core/backends/openfoam/runner.py. Axisymmetric pending."
   },
@@ -20867,16 +20878,17 @@
     "source": "studio/core/physics.py:206"
    },
    "state": "Partially qualified",
-   "ui": "Heat Transfer > Boundary conditions",
+   "ui": "Physics > Boundary Conditions or Loads and Sources > Temperature",
    "scientific": "experiments/p3d/test_transient.py::test_section_conduction and experiments/p3d/test_features.py",
-   "interaction": "web/qualify-authoring.mjs PROJECT convection",
+   "interaction": "web/qualify-authoring.mjs PROJECT convection; experiments/p3d/ux-review",
    "implementation": [
     "studio/core/physics.py",
     "studio/core/sif.py",
     "studio/engineering/science.py",
-    "web/src/Science.tsx"
+    "web/src/Science.tsx",
+    "web/src/physicsSymbols.ts"
    ],
-   "limitation": "Constant temperatures on a plane wall, annulus or 3D end faces."
+   "limitation": "Constant temperatures on a plane wall, annulus or 3D end faces. Saved 3D boundary symbols. Normal arrows are restricted to exterior planar faces. Draft and time-varying symbols remain open."
   },
   "feature:ht.heatflux": {
    "main": {
@@ -20895,15 +20907,16 @@
     "source": "studio/core/physics.py:211"
    },
    "state": "Partially qualified",
-   "ui": "Physics > Heat Flux",
+   "ui": "Physics > Boundary Conditions or Loads and Sources > Heat Flux",
    "scientific": "experiments/p3d/test_features.py::test_source_and_flux",
-   "interaction": null,
+   "interaction": "experiments/p3d/ux-review",
    "implementation": [
     "studio/core/physics.py",
     "studio/engineering/science.py",
-    "web/src/Science.tsx"
+    "web/src/Science.tsx",
+    "web/src/physicsSymbols.ts"
    ],
-   "limitation": "Stationary 3D bar only. See STATE.md for combinations and GUI coverage."
+   "limitation": "Stationary 3D bar only. See STATE.md for combinations and GUI coverage. Saved 3D boundary symbols. Normal arrows are restricted to exterior planar faces. Draft and time-varying symbols remain open."
   },
   "feature:ht.radiation": {
    "main": {
@@ -21059,15 +21072,16 @@
     "source": "studio/core/physics.py:281"
    },
    "state": "Partially qualified",
-   "ui": "Physics > Fixed Constraint",
+   "ui": "Physics > Boundary Conditions or Loads and Sources > Fixed Constraint",
    "scientific": "experiments/p3c/test_routes.py::test_stationary[solid] experiments/p3d/reassign.py and experiments/p3d/test_handoff.py::test_two_material_bar",
-   "interaction": "web/qualify-authoring.mjs and web/qualify-reassign.mjs PROJECT OUT split",
+   "interaction": "web/qualify-authoring.mjs and web/qualify-reassign.mjs PROJECT OUT split; experiments/p3d/ux-review",
    "implementation": [
     "studio/engineering/science.py",
     "web/src/Science.tsx",
-    "web/src/CadStudio.tsx"
+    "web/src/CadStudio.tsx",
+    "web/src/physicsSymbols.ts"
    ],
-   "limitation": "Stationary 3D bar. See experiments/p3d/STATE.md. Connected two-domain bars tested in stationary 3D linear elasticity only. No contact."
+   "limitation": "Stationary 3D bar. See experiments/p3d/STATE.md. Connected two-domain bars tested in stationary 3D linear elasticity only. No contact. Saved 3D boundary symbols. Normal arrows are restricted to exterior planar faces. Draft and time-varying symbols remain open."
   },
   "feature:solid.disp": {
    "main": {
@@ -22520,18 +22534,19 @@
     "source": "studio/core/physics.py:1400"
    },
    "state": "Partially qualified",
-   "ui": "Physics > Single-Phase Flow > Flow formulation",
+   "ui": "Physics > Boundary Conditions or Loads and Sources > Inlet",
    "scientific": "experiments/p3d/test_flow.py and experiments/p3d/test_release.py experiments/p3d/test_flow.py",
-   "interaction": "web/qualify-authoring.mjs PROJECT pulse web/qualify-authoring.mjs PROJECT k-epsilon",
+   "interaction": "web/qualify-authoring.mjs PROJECT pulse web/qualify-authoring.mjs PROJECT k-epsilon; experiments/p3d/ux-review",
    "implementation": [
     "studio/core/physics.py",
     "studio/core/sif.py",
     "studio/engineering/science.py",
     "studio/engineering/native.py",
     "studio/engineering/fields.py",
-    "web/src/Science.tsx"
+    "web/src/Science.tsx",
+    "web/src/physicsSymbols.ts"
    ],
-   "limitation": "Stationary Elmer 3D Stokes column and axis-aligned plug flow. See STATE.md. Stationary planar Elmer Poiseuille and k-epsilon channel only. OpenFOAM laminar and RANS evidence under file:app/core/backends/openfoam/runner.py. Axisymmetric pending."
+   "limitation": "Stationary Elmer 3D Stokes column and axis-aligned plug flow. See STATE.md. Stationary planar Elmer Poiseuille and k-epsilon channel only. OpenFOAM laminar and RANS evidence under file:app/core/backends/openfoam/runner.py. Axisymmetric pending. Saved 3D boundary symbols. Normal arrows are restricted to exterior planar faces. Draft and time-varying symbols remain open."
   },
   "feature:spf.outlet": {
    "main": {
@@ -22550,18 +22565,19 @@
     "source": "studio/core/physics.py:1445"
    },
    "state": "Partially qualified",
-   "ui": "Physics > Single-Phase Flow > Flow formulation",
+   "ui": "Physics > Boundary Conditions or Loads and Sources > Outlet",
    "scientific": "experiments/p3d/test_flow.py and experiments/p3d/test_release.py experiments/p3d/test_flow.py",
-   "interaction": "web/qualify-authoring.mjs PROJECT pulse web/qualify-authoring.mjs PROJECT k-epsilon",
+   "interaction": "web/qualify-authoring.mjs PROJECT pulse web/qualify-authoring.mjs PROJECT k-epsilon; experiments/p3d/ux-review",
    "implementation": [
     "studio/core/physics.py",
     "studio/core/sif.py",
     "studio/engineering/science.py",
     "studio/engineering/native.py",
     "studio/engineering/fields.py",
-    "web/src/Science.tsx"
+    "web/src/Science.tsx",
+    "web/src/physicsSymbols.ts"
    ],
-   "limitation": "Stationary Elmer 3D Stokes column and axis-aligned plug flow. See STATE.md. Stationary planar Elmer Poiseuille and k-epsilon channel only. OpenFOAM laminar and RANS evidence under file:app/core/backends/openfoam/runner.py. Axisymmetric pending."
+   "limitation": "Stationary Elmer 3D Stokes column and axis-aligned plug flow. See STATE.md. Stationary planar Elmer Poiseuille and k-epsilon channel only. OpenFOAM laminar and RANS evidence under file:app/core/backends/openfoam/runner.py. Axisymmetric pending. Saved 3D boundary symbols. Normal arrows are restricted to exterior planar faces. Draft and time-varying symbols remain open."
   },
   "feature:spf.symmetry": {
    "main": {
@@ -29713,10 +29729,16 @@
    "baseline": {
     "source": "studio/ui/optical_library_manager.py"
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "Ray Optics > Optical medium > Browse material library",
+   "scientific": "experiments/p3d/test_optical.py",
+   "interaction": "web/qualify-optics.mjs PROJECT glass",
+   "implementation": [
+    "web/src/MaterialLibrary.tsx",
+    "web/src/OpticalSamples.tsx",
+    "studio/engineering/optical.py"
+   ],
+   "limitation": "Built-in refractive index fits can be applied. Imported optical records remain reference-only. Bulk absorption is supplied separately in the Ray Tracing study."
   },
   "file:app/ui/optical_line_profile.py": {
    "extended": {
@@ -30780,10 +30802,15 @@
    "baseline": {
     "source": "tools/dev_manager.py"
    },
-   "state": "Partial",
-   "ui": "Project-first native Manager with separate Connections, Solvers, Updates and Settings. See ux-review.",
+   "state": "Partially qualified",
+   "ui": "Projects, Connections, Solvers, Updates and Settings",
    "scientific": null,
-   "interaction": "Linux manager_smoke passed project creation, rename, copy, reopen, Trash and restore. Windows scaling, cached thumbnails and offline inventory pending."
+   "interaction": "experiments/p3b2/workflow/manager_smoke.py and experiments/p3d/ux-review",
+   "implementation": [
+    "tools/dev_manager.py",
+    "tools/dev_host.py"
+   ],
+   "limitation": "Linux project lifecycle replay. Windows runtime review, thumbnails and offline project inventory remain open."
   },
   "file:tools/development.py": {
    "baseline": {

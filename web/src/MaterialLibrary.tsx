@@ -172,11 +172,13 @@ function Details({
   fields,
   required,
   opticalReady,
+  catalogue,
 }: {
   card: Card
   fields: Property[]
   required: string[]
   opticalReady: boolean
+  catalogue: Card[]
 }) {
   const absent = missing(card, required)
   const spectrum = card.spectrum
@@ -186,11 +188,48 @@ function Details({
   const [temperatureFit, selectFit] = useState(0)
   const fit = card.temperatureFits?.[temperatureFit]
   const tempRows = useMemo(() => fit && temperatureSamples(fit), [fit])
+  const [other, compareWith] = useState('')
+  const compareOptions = useMemo(
+    () =>
+      catalogue.flatMap((candidate) => {
+        if (candidate.id === card.id) return []
+        if (fit)
+          return (candidate.temperatureFits || []).flatMap((match, i) =>
+            match.key === fit.key && match.unit === fit.unit
+              ? [
+                  {
+                    id: candidate.id + ':' + i,
+                    name: candidate.name + ' · ' + match.equation.join('–') + ' K',
+                    rows: temperatureSamples(match),
+                  },
+                ]
+              : [],
+          )
+        return card.indexCurve && candidate.indexCurve
+          ? [{ id: candidate.id, name: candidate.name, rows: candidate.indexCurve }]
+          : []
+      }),
+    [catalogue, card.id, card.indexCurve, fit],
+  )
+  const comparison = compareOptions.find((entry) => entry.id === other)
+  const compareControl = compareOptions.length ? (
+    <label className="mlCompare">
+      Compare with
+      <select value={comparison?.id || ''} onChange={(event) => compareWith(event.target.value)}>
+        <option value="">Select a material dataset</option>
+        {compareOptions.map((entry) => (
+          <option key={entry.id} value={entry.id}>
+            {entry.name}
+          </option>
+        ))}
+      </select>
+    </label>
+  ) : null
   return (
     <>
       <h2>{card.name}</h2>
       <small>
-        {card.category} · {card.status}
+        {card.category} · {opticalReady ? 'Refractive index dataset' : card.status}
       </small>
       <p>{card.note}</p>
       <div className={card.kind === 'reference' || absent.length ? 'mlInfo' : 'mlOK'}>
@@ -252,16 +291,26 @@ function Details({
         <section>
           <label>
             Temperature-dependent property
-            <select value={temperatureFit} onChange={(e) => selectFit(Number(e.target.value))}>
+            <select
+              value={temperatureFit}
+              onChange={(e) => {
+                selectFit(Number(e.target.value))
+                compareWith('')
+              }}
+            >
               {card.temperatureFits?.map((f, i) => (
                 <option key={i} value={i}>
-                  {f.label} · {Math.max(f.equation[0], f.measured[0])}–{Math.min(f.equation[1], f.measured[1])} K
+                  {f.label} · {Math.max(f.equation[0], f.measured[0])}–
+                  {Math.min(f.equation[1], f.measured[1])} K
                 </option>
               ))}
             </select>
           </label>
+          {compareControl}
           <SpectrumChart
             key={temperatureFit}
+            comparison={comparison}
+            seriesName={card.name}
             samples={{ columns: [fit.key], rows: tempRows }}
             unit="K"
             modeled
@@ -278,7 +327,16 @@ function Details({
           <OpticalSamples key={card.id + ':' + k} title={k} text={v} />
         ))}
       {propertyGroup !== 'Optical' ? null : card.indexCurve ? (
-        <SpectrumChart samples={{ columns: ['n'], rows: card.indexCurve }} unit="nm" modeled />
+        <>
+          {compareControl}
+          <SpectrumChart
+            samples={{ columns: ['n'], rows: card.indexCurve }}
+            unit="nm"
+            modeled
+            comparison={comparison}
+            seriesName={card.name}
+          />
+        </>
       ) : card.dispersion && !card.wavelength ? (
         <p>Refractive index n · {card.dispersion}</p>
       ) : null}
@@ -399,15 +457,17 @@ function Library({
   const [hidden, hide] = useList('studio.hiddenMaterials')
   const browse = !editing
   const { required } = info
-  const route = !required.length
-    ? 'Material assignment'
-    : info.route === 'spf'
-      ? 'Laminar flow'
-      : info.route === 'solid'
-        ? 'Elasticity'
-        : required.includes('sigma')
-          ? 'Heat + currents'
-          : 'Heat transfer'
+  const route = opticalAssignment
+    ? 'Ray Optics'
+    : !required.length
+      ? 'Material assignment'
+      : info.route === 'spf'
+        ? 'Laminar flow'
+        : info.route === 'solid'
+          ? 'Elasticity'
+          : required.includes('sigma')
+            ? 'Heat + currents'
+            : 'Heat transfer'
   const cards = useMemo(() => {
     const native = nativeCards(info.catalogue, fields)
     const saved = native.find((c) => c.name === savedSource && c.kind === 'preset')
@@ -448,6 +508,10 @@ function Library({
     opticalAssignment,
     info.indices,
   ])
+  const chartCards = useMemo(
+    () => cards.map(({ c }) => c).filter((c) => c.indexCurve || c.temperatureFits?.length),
+    [cards],
+  )
   const groups = useMemo(() => {
     const counts = new Map<string, Map<string, number>>()
     for (const { c } of cards) {
@@ -917,7 +981,13 @@ function Library({
                   values intact.
                 </p>
               )}
-              <Details card={item} fields={fields} required={required} opticalReady={opticalReady} />
+              <Details
+                card={item}
+                fields={fields}
+                required={required}
+                opticalReady={opticalReady}
+                catalogue={chartCards}
+              />
             </>
           ) : (
             <p>Choose another category or clear the search and filters.</p>

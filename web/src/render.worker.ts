@@ -560,6 +560,8 @@ let symbolCount = 0
 let symbolKey = '',
   anchorKey = ''
 let anchors: ReturnType<typeof symbolAnchors> = new Map()
+let symbolStyle: Style | undefined
+let symbolModelKey = ''
 
 function displaySymbols(pixelScale: number) {
   if (!scene?.m.cad || !style.visible || style.plane || !style.symbols?.length) {
@@ -585,13 +587,17 @@ function displaySymbols(pixelScale: number) {
     }
     symbolOverlayActive = !!style.symbolsThrough
   }
-  const hidden = new Set(style.hidden)
-  const wanted = new Set(style.symbols.flatMap((symbol) => symbol.ids).filter((id) => !hidden.has(id)))
-  const density = style.symbolDensity || 1
-  const target = density + ':' + [...wanted].sort((a, b) => a - b).join(',')
-  if (target !== anchorKey) {
-    anchors = symbolAnchors(scene.xyz, scene.tri, scene.faces, wanted, density)
-    anchorKey = target
+  if (symbolStyle !== style) {
+    symbolStyle = style
+    const hidden = new Set(style.hidden)
+    const wanted = new Set(style.symbols.flatMap((symbol) => symbol.ids).filter((id) => !hidden.has(id)))
+    const density = style.symbolDensity || 1
+    const target = density + ':' + [...wanted].sort((a, b) => a - b).join(',')
+    if (target !== anchorKey) {
+      anchors = symbolAnchors(scene.xyz, scene.tri, scene.faces, wanted, density)
+      anchorKey = target
+    }
+    symbolModelKey = JSON.stringify([target, style.symbols])
   }
   const c = state()
   const viewScale = c.parallel
@@ -599,7 +605,7 @@ function displaySymbols(pixelScale: number) {
     : Math.hypot(...vector(c.position, c.target)) * Math.tan((c.angle * Math.PI) / 360)
   const world = (2 * viewScale * pixelScale * (style.symbolScale || 1)) / canvas.height
   const bucket = Math.round(Math.log(world) / Math.log(1.12))
-  const key = JSON.stringify([target, bucket, pixelScale, style.symbols])
+  const key = [symbolModelKey, bucket, pixelScale].join(':')
   if (key === symbolKey) return
   symbolKey = key
   symbolCount = 0

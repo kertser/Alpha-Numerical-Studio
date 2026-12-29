@@ -43,6 +43,38 @@ def extract(package):
     return rows
 
 
+def record_ux_amendment(rows):
+    rows["file:tools/dev_manager.py"].update(
+        state="Partially qualified", ui="Projects, Connections, Solvers, Updates and Settings",
+        implementation=["tools/dev_manager.py", "tools/dev_host.py"],
+        interaction="experiments/p3b2/workflow/manager_smoke.py and experiments/p3d/ux-review",
+        limitation="Linux project lifecycle replay. Windows runtime review, thumbnails and offline project inventory remain open.")
+    rows["node:material"].update(
+        ui="Materials > Assign material > Browse material library",
+        interaction="web/qualify-materials.mjs and web/qualify-reassign.mjs PROJECT OUT split",
+        limitation="Hierarchical catalogue with optical and cryogenic reference fits, comparison, CSV and project snapshot assignment. Material requirements remain bounded by the implemented solver formulations.")
+    rows["node:material"]["implementation"].extend(["web/src/MaterialLibrary.tsx", "tools/import_nist_cryogenic.py"])
+    rows["file:app/ui/optical_library_manager.py"].update(
+        state="Partially qualified", ui="Ray Optics > Optical medium > Browse material library",
+        implementation=["web/src/MaterialLibrary.tsx", "web/src/OpticalSamples.tsx", "studio/engineering/optical.py"],
+        scientific="experiments/p3d/test_optical.py",
+        interaction="web/qualify-optics.mjs PROJECT glass",
+        limitation="Built-in refractive index fits can be applied. Imported optical records remain reference-only. Bulk absorption is supplied separately in the Ray Tracing study.")
+    for name in ("physics.ht", "physics.spf", "physics.solid"):
+        row = rows["node:"+name]
+        row["ui"] = "Physics > Add Physics…"
+        row["implementation"].append("web/src/PhysicsPicker.tsx")
+        row["interaction"] = ((row["interaction"] or "")+"; web/qualify-physics-picker.mjs").lstrip("; ")
+    for name, feature in (("solid.fixed", "Fixed Constraint"), ("solid.bload", "Boundary Load"),
+                          ("spf.inlet", "Inlet"), ("spf.outlet", "Outlet"),
+                          ("ht.temperature", "Temperature"), ("ht.heatflux", "Heat Flux")):
+        row = rows["node:"+name]
+        row["ui"] = "Physics > Boundary Conditions or Loads and Sources > "+feature
+        row["implementation"].append("web/src/physicsSymbols.ts")
+        row["interaction"] = ((row["interaction"] or "")+"; experiments/p3d/ux-review").lstrip("; ")
+        row["limitation"] += " Saved 3D boundary symbols. Normal arrows are restricted to exterior planar faces. Draft and time-varying symbols remain open."
+
+
 def inventory(main, extended, baseline):
     ledger = dict(pins=PINS, historical={}, rows={})
     for branch, root in zip(PINS, (main, extended, baseline)):
@@ -504,6 +536,7 @@ def inventory(main, extended, baseline):
         row["scientific"] += " experiments/p3d/reassign.py and experiments/p3d/test_handoff.py::test_two_material_bar"
         row["limitation"] = row["limitation"] + (
             " Connected two-domain bars tested in stationary 3D linear elasticity only. No contact.")
+    record_ux_amendment(ledger["rows"])
     # Same legacy identifier, separate implementation and node records.
     # Keep their original source references, and share only bounded evidence.
     for name in ("ht.solid", "ht.init", "ht.insulation", "ht.source", "ht.temperature", "ht.radiation", "ht.heatflux", "ht.symmetry",

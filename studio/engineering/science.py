@@ -400,6 +400,8 @@ def descriptor(kind, variant=None, *, planar=False, circuit=False, ke=False):
             labels = {key: "Prescribe "+", ".join(key) for key in options}
         elif kind == "solid.bload":
             labels = dict(force="Surface traction", total="Total force", pressure="Normal pressure")
+        elif kind == "ht.heatflux":
+            labels = dict(convective="Convection", general="Inward heat flux")
         elif kind == "spf.outlet":
             labels = {"traction": "Pressure", "normal": "Pressure with normal flow"}
         elif kind == "spf.wall":
@@ -408,6 +410,7 @@ def descriptor(kind, variant=None, *, planar=False, circuit=False, ke=False):
             labels = dict(nt.prop("type").choices)
             if kind == "spf.inlet":
                 labels.update(nt.prop("spec").choices)
+                labels.update(normal="Normal velocity", field="Cartesian velocity")
         result.update(variant=selected, variants=[
             dict(key=key, label=labels[key], fields=descriptor(kind, key, planar=planar, circuit=circuit, ke=ke)["fields"]) for key in options])
     return result
