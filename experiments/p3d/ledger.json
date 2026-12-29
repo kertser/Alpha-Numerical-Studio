@@ -31617,7 +31617,7 @@
     "web/scene.py",
     "web/src/PlotControls.tsx"
    ],
-   "limitation": "Native Gmsh minSICN, count/share and log histogram, extrema and percentiles, range isolation and tetrahedral sections. OpenFOAM non-orthogonality and skewness, spatial isolation and synchronized before/after comparison are open. Corner edge ratio adds range, median, P95 and undefined count. OpenFOAM archives add cell measure range, native edge ratio and worst cell location. Planar values omit the extrusion thickness."
+   "limitation": "Native Gmsh minSICN, count/share and log histogram, extrema and percentiles, range isolation and tetrahedral sections. OpenFOAM non-orthogonality and skewness, spatial isolation and synchronized before/after comparison are open. Corner edge ratio adds range, median, P95 and undefined count. OpenFOAM archives add cell measure range, native edge ratio distributions, worst cell location and global checkMesh diagnostics. Planar cell measures omit the extrusion thickness. Per-face distributions remain open."
   },
   "register:M4": {
    "r0": {

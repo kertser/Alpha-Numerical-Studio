@@ -1,5 +1,6 @@
 """Calculations on sealed OpenFOAM cell fields in original cell order."""
 import io
+import math
 import zipfile
 
 import numpy as np
@@ -56,8 +57,14 @@ def _edge_ratio(lengths, centers):
         return dict(undefined=len(ratios))
     valid = ratios[indices]
     largest = int(indices[valid.argmax()])
-    return dict(minimum=float(valid.min()), median=float(np.median(valid)),
-                p95=float(np.percentile(valid, 95)), maximum=float(ratios[largest]),
+    minimum, maximum = float(valid.min()), float(ratios[largest])
+    if math.isclose(minimum, maximum, rel_tol=1e-12):
+        counts, edges = [len(valid)], [minimum, maximum]
+    else:
+        bins, limits = np.histogram(valid, bins=12, range=(minimum, maximum))
+        counts, edges = bins.tolist(), limits.tolist()
+    return dict(minimum=minimum, median=float(np.median(valid)),
+                p95=float(np.percentile(valid, 95)), maximum=maximum, histogram=dict(edges=edges, counts=counts),
                 worst_cell=largest, xyz_m=centers[largest].tolist(), undefined=len(ratios)-len(valid))
 
 
@@ -110,7 +117,8 @@ def evaluate(result, blob, expressions):
     report = dict(source=result["source"], cell_hash=foam["cell_hash"], association="cell",
                   selection="all cells", measure=measure, measure_unit=measure_unit,
                   method=method, count=count, time_directory=foam["time_directory"],
-                  mesh_quality=dict(edge_ratio=_edge_ratio(lengths, centers),
+                  mesh_quality=dict(check_mesh=foam.get("mesh_check"),
+                                    edge_ratio=_edge_ratio(lengths, centers),
                                     measure_range=[float(measures.min()), float(measures.max())],
                                     measure_basis="cell volume" if measure_unit == "m^3" else "in-plane cell area"),
                   quantities=[dict(symbol=k, unit=u, label=label, formula=formulas.get(k))

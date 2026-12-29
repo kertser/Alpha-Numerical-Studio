@@ -422,6 +422,11 @@ class FoamStudy:
                 f.write("\n".join(logs))
             msg = f"{step.label}: {command}: {fatal_message(rs_mesh) or 'mesh verification failed'}"
             raise StudyRunError(msg, "failed", folder, [msg])
+        if cad_mesh is None and r.study.meta.get("foam_inspect_mesh") and self.runtime.get("check_mesh"):
+            r.emit("progress", (job / total, "Inspecting native mesh quality"))
+            verdict = self._run("checkMesh -noFunctionObjects", case, logs, job, total, step)
+            if verdict.returncode != 0 or verdict.fatal:
+                r.emit("warning", f"{step.label}: OpenFOAM could not complete the mesh-quality inspection.")
         pm = PolyMesh(case, face_width=3, cells=cells) if cad_mesh is not None else PolyMesh(case)
         un = pm.patch("unassigned")
         if un is not None and un["nFaces"]:

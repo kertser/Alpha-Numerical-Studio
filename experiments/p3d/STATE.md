@@ -26,7 +26,7 @@ inventory. Local AI_GUIDELINES remain the owner acceptance specification.
 | Critical | Preview approval and coordinated update (A02, DS09) | Protected main workflow, exact PR #23 head and package artifacts, owner-only environment approval | The owner confirmed updating through Manager. The workflow started automatically after Source and Packages passed for `e7efe36`, and the owner published the Preview. Physical Windows/SSH, coordinated rollback and deferral acceptance remain open. |
 | High | Global Studio Design System (DS01–DS06, DS08–DS12) | Shared Web components, equivalent native Manager controls, Chromium and Windows review | Shared dimensioned fields cover CAD expressions, scientific assignments and core study inputs. Reviews share the same labeled dialog and fixed action area. Manager Projects has one contextual primary action and retains a read-only inventory when offline. Finish migration and visual audit of all editor instances, docking, reports and advanced modes. Obtain owner acceptance of real before/after captures. |
 | High | Physics, lifecycle, defaults and Multiphysics (A06, A07, A09) | Native routes, model scope and inheritance, reversible edits and consistent SI units | Foundation RANS inlets support independent hydraulic-length, viscosity-ratio and prescribed-value settings. Explicit stationary couplings and their interfaces support disable, enable, removal with dependent settings and Undo. Finish implicit coupling mappings, interface/default coverage and applicable axisymmetric turbulence. |
-| High | Mesh quality (A08, DS06) | Native mesh, geometry and entity identity | minSICN filtering, sections and corner edge ratios on Gmsh meshes. OpenFOAM reports the native cell measure and edge ratio distribution with the worst cell’s identity and location. Finish OpenFOAM native non-orthogonality and skewness, spatial isolation, comparisons and sizing/rebuild transitions. |
+| High | Mesh quality (A08, DS06) | Native mesh, geometry and entity identity | minSICN filtering, sections and corner edge ratios on Gmsh meshes. OpenFOAM reports native cell measure and the edge ratio distribution with the worst cell’s identity and coordinates. Archived checkMesh diagnostics give global non-orthogonality and skewness. Finish per-face quality distributions, spatial isolation, comparisons and sizing/rebuild transitions. |
 | High | Results, visualization and engineering analysis (A10–A17, DS08) | Sealed data, unit-safe analysis, study output settings and VTK.wasm | Saved results open with dataset and frame controls, searchable field selection and probes. Study shows the committed output schedule and retains it with the submitted job. Engineering Analysis saves reusable profiles and CFD calculations, compares compatible archived solutions at identical coordinates and exports HTML, CSV or JSON. Finish output presets, monitor settings, scientific plot types, project-level reports and field associations. |
 | High | Remaining scientific parity and owner acceptance | Outstanding capability ledger entries and physical Windows → SSH/Linux and GPU equipment | Implement the outstanding native paths. Verify new numerical routes against analytical or established benchmarks. Review T01–T52/A01–A17, DS01–DS12 and paired packages. Keep PR #23 open and draft for the owner. |
 
@@ -42,7 +42,7 @@ electrodes, planar electrical fields and Joule heating.
 |---|---|---|
 | Manager, projects, Jobs, connections, solvers, updates, settings and tutorials | Linux Tk visual audit, isolated job recovery and Trash details, catalogue refresh, offline restart and reconnect. [Review captures](design-review/) | Physical Windows and SSH/Linux, thumbnails and complete tutorial coverage |
 | Model Wizard, model tree, CAD, materials, physics and boundaries | Chromium project and form review. Physics picker, scope and material reassignments, inlet overrides, and actual authoring at narrow and regular widths. [Workbench replay](completion-review/) | Advanced forms, contextual quantitative defaults, native scope transitions and docking across the full set of editors |
-| Mesh, Study and monitors | Chromium mesh controls, native cell quality, committed output schedule and real jobs. [Mesh inspector](completion-review/mesh.png) | OpenFOAM skewness and non-orthogonality, sizing transitions and configurable monitor profiles |
+| Mesh, Study and monitors | Chromium mesh controls, native checkMesh diagnostics and edge ratio histogram, committed output schedule and real jobs. [Mesh inspector](completion-review/mesh.png) | OpenFOAM per-face metrics, sizing transitions and configurable monitor profiles |
 | Results, reports, export, and Help | Archived profiles and quantities, saved A/B analysis, deformation, contextual Help and export with provenance. [Results captures](design-review/) | Remaining result objects, scientific graphics inventory, physical GPU and owner visual acceptance |
 
 ### Completion workstream replay
@@ -62,7 +62,7 @@ electrodes, planar electrical fields and Joule heating.
   intensity was 5%. [Add Physics](completion-review/rans-picker.png) ·
   [SST result](completion-review/sst.png)
 - A09. Foundation 14 k–ω SST converged on the 4,000-cell reference channel
-  with an inlet viscosity ratio of 20. The resolved molecular viscosity was
+  with an inlet viscosity ratio of 20. The resolved molecular kinematic viscosity was
   1.003807 × 10⁻⁶ m²/s and the initial turbulent viscosity was
   2.007614 × 10⁻⁵ m²/s. This method uses the fluid's viscosity and inlet
   speed. Pressure inlets require an explicit operating speed.
@@ -82,6 +82,11 @@ electrodes, planar electrical fields and Joule heating.
   7.3153–8.7784 and a median of 8.0140. The cell area range is
   1.82265–2.18719 × 10⁻⁶ m². Browser inspection located cell 3809 from the
   original archive. [OpenFOAM mesh quality](design-review/openfoam-mesh-quality.png)
+- A08/DS06. Foundation 14 checkMesh reported 0° mean and maximum
+  non-orthogonality and maximum skewness of 1.66534 × 10⁻¹³ on the
+  4,000-cell rectangular channel. The histogram accounted for all native
+  cells. Chromium reopened this report after a model revision change.
+  [Native checker and distribution](design-review/openfoam-checkmesh.png)
 - A10/DS08. Results opened the archived bar when entering the Results tree,
   searched for displacement, plotted the X component and navigated to the
   coordinate probe and archive export. No solver request was made.

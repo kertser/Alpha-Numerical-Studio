@@ -40,6 +40,11 @@ def test_foam_channel(tmp_path, version):
         assert a.science()["foam"]["version"] == info["version"] == version
         print(info, flush=True)
         assert info["cells"] == 4000 and result["convergence"] == "converged"
+        if "checkMesh" in job["intent"]["profile"]:
+            check = info["mesh_check"]
+            assert check["status"] == "passed"
+            assert check["nonorthogonality"]["maximum_deg"] < 1e-5
+            assert check["maximum_skewness"] < 1e-8
         balance = info["flow_balance"]
         assert balance["unit"] == "m^2/s"
         # Poiseuille pressure loss plus the entrance loss of the uniform inlet.
@@ -64,6 +69,9 @@ def test_foam_channel(tmp_path, version):
         assert evaluated["association"] == "cell"
         assert evaluated["measure"] == pytest.approx(.1*.01)
         assert evaluated["measure_unit"] == "m^2"
+        assert evaluated["mesh_quality"]["check_mesh"] == info.get("mesh_check")
+        quality = evaluated["mesh_quality"]["edge_ratio"]
+        assert sum(quality["histogram"]["counts"]) + quality["undefined"] == info["cells"]
         ux, momentum, mismatch, undefined = evaluated["rows"]
         assert ux["weighted_mean"] == pytest.approx(.001, rel=.02)
         assert momentum["weighted_mean"] == pytest.approx(998.2*ux["weighted_mean"])

@@ -1,6 +1,7 @@
 """Supervised Foundation flow with separate native and display fields."""
 import math
 from pathlib import Path
+import re
 
 import numpy as np
 
@@ -86,7 +87,8 @@ def binding(version, processes=1, *, tetrahedral=False):
                           blockMesh=digest(Path(paths["mesh"]).read_bytes()),
                           module=digest(Path(paths["module"]).read_bytes()),
                           environment=digest(Path(inst.bashrc).read_bytes()),
-                          **({"checkMesh": digest(Path(health["check_mesh"]).read_bytes())} if tetrahedral else {}),
+                          **({"checkMesh": digest(Path(health["check_mesh"]).read_bytes())}
+                             if health.get("check_mesh") else {}),
                           **parallel)
     except OSError as exc:
         raise Error("openfoam-runtime-unavailable") from exc
@@ -138,6 +140,7 @@ def prepare(root, model, state, fds):
     import gmsh
     from .cad_worker import entity
     study = model.studies()[0]
+    study.meta["foam_inspect_mesh"] = True
     scope = state["science"]
     require(scope["kernel"] == gmsh.__version__, "kernel-changed")
     mesh = model.component.child("mesh")
@@ -193,6 +196,33 @@ def prepare(root, model, state, fds):
     return count, None
 
 
+def mesh_check_summary(path):
+    """Read global diagnostics from the native checker without inferring missing metrics."""
+    if not path.is_file():
+        return None
+    log = path.read_bytes()
+    body = log.decode(errors="replace")
+    if not re.search(r"^End\.?\s*\Z", body, re.MULTILINE):
+        return None
+    number = r"([+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?)"
+    angle = re.search(r"^\s*Mesh non-orthogonality Max: " + number + r" average: " + number, body, re.MULTILINE)
+    skew = re.search(r"^\s*(?:\*\*\*\s*)?Max skewness = " + number, body, re.MULTILINE)
+    verdict = re.search(r"^(Mesh OK\.|Failed \d+ mesh checks?\.)$", body, re.MULTILINE)
+    if not verdict:
+        return None
+    report = dict(method="OpenFOAM checkMesh", status="passed" if verdict[0] == "Mesh OK." else "issues",
+                  log_hash=digest(log))
+    if angle:
+        maximum, mean = map(float, angle.groups())
+        if 0 <= mean <= maximum <= 180:
+            report["nonorthogonality"] = dict(maximum_deg=maximum, mean_deg=mean)
+    if skew:
+        maximum = float(skew[1])
+        if math.isfinite(maximum) and maximum >= 0:
+            report["maximum_skewness"] = maximum
+    return report
+
+
 def measure(model, intent, work, folder, count, cad_mesh=None, *, cancel=lambda: False):
     path = Path(folder)
     sol = Solution(str(path))
@@ -241,6 +271,8 @@ def measure(model, intent, work, folder, count, cad_mesh=None, *, cancel=lambda:
     report.update(cell_hash=digest((path/"cells.npz").read_bytes()), time_directory=last.name,
                   max_speed_m_s=float(np.linalg.norm(velocity, axis=1).max()),
                   pressure_Pa=[float(fn(pressure)*report["rho"]) for fn in (np.min,np.max)])
+    if diagnostics := mesh_check_summary(root/"log.checkMesh"):
+        report["mesh_check"] = diagnostics
     conditions = report.pop("boundaries")
     if (last/"phi").is_file():
         report["flow_balance"] = boundary_flow(pm, conditions, last, pressure, sol.sdim, report["rho"])

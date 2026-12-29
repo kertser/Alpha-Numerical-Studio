@@ -6,6 +6,7 @@ import type { AnalysisDraft } from './AnalysisWorkbench'
 import type { CellReport } from './analysisReport'
 
 type Point = { value: number; cell: number; xyz_m: number[] }
+type Distribution = { edges: number[]; counts: number[] }
 type Row = {
   expression: string
   unit: string
@@ -28,6 +29,12 @@ type Report = Omit<CellReport, 'rows'> & {
   mesh_quality?: {
     measure_range: [number, number]
     measure_basis: string
+    check_mesh?: {
+      method: string
+      status: 'passed' | 'issues'
+      nonorthogonality?: { maximum_deg: number; mean_deg: number }
+      maximum_skewness?: number
+    } | null
     edge_ratio: {
       minimum?: number
       median?: number
@@ -35,6 +42,7 @@ type Report = Omit<CellReport, 'rows'> & {
       maximum?: number
       worst_cell?: number
       xyz_m?: number[]
+      histogram?: Distribution
       undefined: number
     }
   }
@@ -75,7 +83,9 @@ function evaluationFacts(row: Row): [string, string][] {
 
 function CellMeshQuality({ report }: { report: Report }) {
   if (!report.mesh_quality) return null
-  const { measure_range, measure_basis, edge_ratio } = report.mesh_quality
+  const { measure_range, measure_basis, edge_ratio, check_mesh } = report.mesh_quality
+  const angle = check_mesh?.nonorthogonality
+  const skewness = check_mesh?.maximum_skewness
   return (
     <>
       <p>Longest divided by shortest corner edge. Planar metrics use in-plane edges.</p>
@@ -106,7 +116,74 @@ function CellMeshQuality({ report }: { report: Report }) {
           ['Undefined', String(edge_ratio.undefined)],
         ]}
       />
+      {check_mesh ? (
+        <PropertyFacts rows={[
+          [check_mesh.method, check_mesh.status === 'passed' ? 'Mesh checks passed' : 'Issues reported'],
+          ['Non-orthogonality', angle ? `${format(angle.maximum_deg)}° max · ${format(angle.mean_deg)}° mean` : ''],
+          ['Maximum skewness', skewness == null ? '' : skewness > 0 && skewness < .001
+            ? smallMeasure.format(skewness) : format(skewness)],
+        ]} />
+      ) : <small>OpenFOAM checkMesh diagnostics are unavailable for this archive.</small>}
+      {edge_ratio.histogram && <EdgeRatioDistribution histogram={edge_ratio.histogram} />}
     </>
+  )
+}
+
+function EdgeRatioDistribution({ histogram }: { histogram: Distribution }) {
+  const [share, setShare] = useState(false)
+  const { edges, counts } = histogram
+  const maximum = Math.max(...counts)
+  const total = counts.reduce((sum, count) => sum + count, 0)
+  const width = 204 / counts.length
+  const axis = share ? 'Share of valid cells' : 'Cell count'
+  const amount = (count: number) => share ? format(100 * count / total) + '%' : format(count)
+  const edge = (index: number) => Number(edges[index].toPrecision(11)).toString()
+  const uniform = counts.length === 1
+  return (
+    <details>
+      <summary>Edge ratio distribution</summary>
+      <EngineeringField label="Vertical scale">
+        <select value={share ? 'share' : 'count'} onChange={(event) => setShare(event.target.value === 'share')}>
+          <option value="count">Cell count</option>
+          <option value="share">Share of valid cells</option>
+        </select>
+      </EngineeringField>
+      <figure className="profile-chart">
+        <figcaption>{axis} · {format(total)} valid cells</figcaption>
+        <svg viewBox="0 0 270 124" role="img" aria-label={`Cell edge ratio histogram. ${axis} by edge ratio.`}>
+          <path d="M54 17 V98 H258" fill="none" stroke="var(--stroke)" />
+          <text textAnchor="end" x="50" y="21" fill="var(--muted)" fontSize="11">{amount(maximum)}</text>
+          <text textAnchor="end" x="50" y="102" fill="var(--muted)" fontSize="11">0</text>
+          {counts.map((count, index) => (
+            <rect key={index} x={54 + index * width + 1} y={98 - 78 * count / maximum}
+              width={width - 2} height={78 * count / maximum} fill="var(--chart-ink)">
+              <title>{edge(index)}–{edge(index + 1)} · {amount(count)}</title>
+            </rect>
+          ))}
+          {uniform ? (
+            <text textAnchor="middle" x="156" y="115" fill="var(--muted)" fontSize="11">
+              {edges[0] !== edges[1] && '≈'}{edge(0)}
+            </text>
+          ) : (
+            <>
+              <text x="54" y="115" fill="var(--muted)" fontSize="11">{edge(0)}</text>
+              <text textAnchor="end" x="258" y="115" fill="var(--muted)" fontSize="11">{edge(counts.length)}</text>
+            </>
+          )}
+        </svg>
+      </figure>
+      <details>
+        <summary>Bin values</summary>
+        <div className="analysis-table">
+          <table>
+            <thead><tr><th scope="col">Minimum</th><th scope="col">Maximum</th><th scope="col">{axis}</th></tr></thead>
+            <tbody>{counts.map((count, index) => <tr key={index}>
+              <td>{edges[index]}</td><td>{edges[index + 1]}</td><td>{amount(count)}</td>
+            </tr>)}</tbody>
+          </table>
+        </div>
+      </details>
+    </details>
   )
 }
 
