@@ -28,8 +28,8 @@ jobs:
           npm ci --prefix web --ignore-scripts --no-audit --no-fund
           npm run build --prefix web
           mkdir -p .cache
-          curl -fsSL --retry 3 -H 'Accept: application/vnd.github.raw+json' \
-            https://api.github.com/repos/Kitware/vtk-wasm/git/blobs/3a860af0e73ed5d403d8ca9d060121c191124880 \
+          curl -fsSL --retry 3 \
+            https://raw.githubusercontent.com/Kitware/vtk-wasm/90f34fdcd7edc4802a94403fb7c9bb82e2774dd8/latest/vtk-wasm32-emscripten.tar.gz \
             -o .cache/vtk.tar.gz
           echo '26bfda47ea109e9c61036e8f02626805be971ed462ea7ad22ff502438ba1d363  .cache/vtk.tar.gz' | sha256sum --check
           python -m pip download --only-binary=:all: -r web/review-linux.txt \
