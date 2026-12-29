@@ -1,0 +1,124 @@
+name: Publish signed Preview
+
+on:
+  workflow_dispatch:
+    inputs:
+      revision:
+        description: Full commit from draft PR 23
+        required: true
+        type: string
+      package_run:
+        description: Successful Manager review package run ID
+        required: true
+        type: string
+
+permissions:
+  actions: read
+  contents: read
+  pull-requests: read
+
+concurrency:
+  group: signed-preview-publication
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    if: github.repository == 'kertser/Alpha-Numerical-Studio' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Check exact package build, source checks and review branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BUILD_ID: ${{ inputs.package_run }}
+          REVISION: ${{ inputs.revision }}
+        run: |
+          set -euo pipefail
+          [[ "$BUILD_ID" =~ ^[0-9]+$ && "$REVISION" =~ ^[0-9a-f]{40}$ ]]
+          gh api "repos/$GITHUB_REPOSITORY/pulls/23" |
+            jq -e --arg sha "$REVISION" --arg repo "$GITHUB_REPOSITORY" \
+              '.state=="open" and .draft and .head.sha==$sha and .head.repo.full_name==$repo and
+               .head.ref=="phase3/p3d-full-workbench-parity"'
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$BUILD_ID" |
+            jq -e --arg sha "$REVISION" --arg repo "$GITHUB_REPOSITORY" \
+              '.head_sha==$sha and .head_repository.full_name==$repo and .conclusion=="success" and
+               .path==".github/workflows/manager-review.yml" and .event=="push"'
+          gh api "repos/$GITHUB_REPOSITORY/actions/workflows/source-checks.yml/runs?head_sha=$REVISION&event=pull_request" |
+            jq -e --arg sha "$REVISION" '.workflow_runs | any(.head_sha==$sha and .conclusion=="success")'
+
+  sign:
+    needs: verify
+    runs-on: ubuntu-24.04
+    environment: preview-signing
+    permissions:
+      actions: read
+      contents: write
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a309ff8b426b58ec0e2a45f0f869d46889d02405
+        with:
+          python-version: '3.12'
+      - name: Install the trusted publisher dependencies
+        run: |
+          python -m pip install --only-binary=:all: 'tuf==7.0.1' \
+            'securesystemslib[crypto]==1.6.0' 'cryptography==51.0.1' \
+            'cffi==2.1.1' 'pycparser==3.12' 'urllib3==2.8.1'
+      - name: Fetch the approved CI package set
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BUILD_ID: ${{ inputs.package_run }}
+          REVISION: ${{ inputs.revision }}
+        run: |
+          set -euo pipefail
+          [[ "$BUILD_ID" =~ ^[0-9]+$ && "$REVISION" =~ ^[0-9a-f]{40}$ ]]
+          gh run download "$BUILD_ID" --repo "$GITHUB_REPOSITORY" \
+            --pattern "*-$REVISION" --dir "$RUNNER_TEMP/preview-build"
+      - name: Sign the Preview package set
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PREVIEW_ROOT: ${{ vars.STUDIO_PREVIEW_TUF_ROOT }}
+          PREVIEW_SIGNING_KEYS: ${{ secrets.STUDIO_PREVIEW_SIGNING_KEYS }}
+          REVISION: ${{ inputs.revision }}
+        run: |
+          set -euo pipefail
+          umask 077
+          printf '%s' "$PREVIEW_ROOT" > "$RUNNER_TEMP/preview-root.json"
+          previous=()
+          if gh release view studio-updates-preview --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            gh release view studio-updates-preview --repo "$GITHUB_REPOSITORY" \
+              --json isPrerelease,isDraft | jq -e '.isPrerelease and (.isDraft | not)'
+            gh release download studio-updates-preview --repo "$GITHUB_REPOSITORY" \
+              --pattern tuf-metadata_stimestamp.json --output "$RUNNER_TEMP/old-timestamp.json"
+            previous=(--previous "$RUNNER_TEMP/old-timestamp.json")
+          fi
+          PYTHONPATH="$GITHUB_WORKSPACE" python packaging/sign_preview.py "$RUNNER_TEMP/preview-build" \
+            "$RUNNER_TEMP/signed-preview" "$REVISION" "$GITHUB_RUN_ID" "$RUNNER_TEMP/preview-root.json" "${previous[@]}"
+      - name: Publish matching Preview assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REVISION: ${{ inputs.revision }}
+        run: |
+          set -euo pipefail
+          output="$RUNNER_TEMP/signed-preview"
+          tag="studio-preview-$REVISION"
+          if ! gh release view "$tag" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            gh release create "$tag" "$output"/bootstrap/Manager-* "$output"/bootstrap/Studio-Server-* \
+              "$output/bootstrap/review-set.json" \
+              --target "$REVISION" --title "Studio Preview ${REVISION:0:12}" --notes-file "$output/bootstrap/release-notes.txt" \
+              --prerelease --latest=false --repo "$GITHUB_REPOSITORY"
+          fi
+          channel=studio-updates-preview
+          timestamp="$output/channel/tuf-metadata_stimestamp.json"
+          if gh release view "$channel" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            for asset in "$output"/channel/*; do
+              [[ "$asset" == "$timestamp" ]] && continue
+              gh release upload "$channel" "$asset" --clobber --repo "$GITHUB_REPOSITORY"
+            done
+            gh release upload "$channel" "$timestamp" --clobber --repo "$GITHUB_REPOSITORY"
+          else
+            gh release create "$channel" "$output"/channel/* --target "$GITHUB_SHA" \
+              --title "Studio Preview updates" --notes "Signed Preview update channel." \
+              --prerelease --latest=false --repo "$GITHUB_REPOSITORY"
+          fi

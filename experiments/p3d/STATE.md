@@ -271,7 +271,7 @@ files, tests and registry entries. A row count is not a workflow count.
 | Electrostatics and currents | Native planar, radial and qualified 3D routes with charges, terminals and selected derived quantities | Broader terminal, interface and integration workflows |
 | Magnetics and circuits | Native planar and bounded axisymmetric fields, harmonic loss and series circuits | General networks and field-circuit scope |
 | Electrochemistry | Native kinetic, resistive-film, current-controlled and moving planar electrodes, two-domain stationary stacks and heating | Wider geometry and coupling scope |
-| Fluid flow | Elmer flow and serial planar Foundation 13/14 flow with pinned studies. Foundation 14 adds Workbench time-dependent laminar flow | Imported 3D CFD mesh, parallel Workbench editing, multiphase and additional turbulence models |
+| Fluid flow | Elmer flow and planar Foundation 13/14 with pinned studies. Workbench MPI and Foundation 14 transient output passed a two-rank channel check | Imported 3D CFD mesh, multiphase and additional turbulence models |
 | Species and PDE | Native diffusion, advection, reactions and scalar PDE, including time-dependent routes | General species systems and coupled expressions |
 | Acoustics | Native frequency-domain pressure and selected exterior pressure evaluation | Wider formulations and complete analysis workflows |
 | Particles | Passive flow trajectories and repeated releases | Inertial models, broader wall interaction and trajectory tools |
@@ -280,7 +280,7 @@ files, tests and registry entries. A row count is not a workflow count.
 | Multiphysics | Qualified Joule heating, thermal expansion, nonisothermal flow, flow-to-species and electrochemical routes | General sequencing, multi-interface authoring and remaining couplings |
 | Sweeps | Paired and Cartesian plans, per-case remeshing, archived results and supervised queue | Interactive case reassignment and comparison |
 | Workspace | Guided setup using shared physics and study admission. Shared Solve eligibility, targeted assignment issues and historical run selection during background progress | Full T01–T52 acceptance and physical Windows/GPU review |
-| Deployment | Existing versioned slots. Matching service checksum embedded in each Manager build, with checks on both hosts. GitHub transport for the established TUF updater | Signed preview publication, automatic coordinated Manager and service upgrade, and Windows-to-Linux acceptance |
+| Deployment | Versioned slots, signed Preview discovery, verified staging, recoverable pair activation and rollback | Live publication requires protected Preview signing configuration. Physical Windows-to-Linux acceptance remains open |
 
 Foundation 14 was checked against the installed Foundation tutorial and
 module layout. The 4,000-cell stationary channel converged in 104 iterations,
@@ -294,18 +294,23 @@ Chromium at 1366×768. The split-beam replay followed the Study preflight
 repair to the loaded face editor and checked keyboard focus before fixing
 the saved selections.
 
-The GitHub transport passed an isolated signed-asset test, including rejection
-of a modified payload and a fresh download. Its TUF reader looks for
-`studio-updates-preview` (or the corresponding stable or development channel)
-in the selected repository. Matching service bootstrap uses a build-specific
-`studio-preview-<full commit>` asset or the offline service archive. The Manager
-authenticates those service bytes against its embedded build metadata. The
-review package workflow builds the three matching downloads and their manifest.
-Live review distribution requires approved publication and provisioned preview
-trust. Ordinary offline service installation from the matching Manager no
-longer requires a checksum entry.
+The Preview updater consumes `studio-updates-preview`. It verifies the signed
+release set with an enrolled Preview root. One atomic connection record binds
+the Manager and service slots. Prepared packages survive a restart or an
+active-job deferral. An isolated test exercised a corrupt download, fresh
+download, deferral, lost activation response and rollback.
+
+To enable live publication, the repository owner needs the trusted
+`preview-publish.yml` workflow and its signing script on the protected
+publishing branch, a reviewer-gated `preview-signing` environment, its
+`STUDIO_PREVIEW_TUF_ROOT` public root variable and matching online targets,
+snapshot and timestamp role keys in `STUDIO_PREVIEW_SIGNING_KEYS`.
+The offline root key and production trust configuration are independent.
+The workflow requires successful source and package runs for the exact
+review head. It publishes only prerelease assets. The Manager bootstrap
+can also install its matching service from an offline package.
 
 ```sh
-python -m pytest -q experiments/p3d/test_foam.py experiments/p3d/test_sweep.py
+python -m pytest -q experiments/p3d/test_foam.py experiments/p3d/test_sweep.py tests/test_review_updates.py
 OPENFOAM_REVIEW_VERSION=14 node web/qualify-authoring.mjs "$(mktemp -d)/channel" openfoam
 ```

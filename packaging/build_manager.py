@@ -53,6 +53,18 @@ def build_service(root, out, revision):
     return bundle
 
 
+def vendor_verifier(root, *, windows=False):
+    names = {"tuf", "securesystemslib", "cryptography", "cffi", "urllib3", "pycparser"}
+    pins = [line for line in (ROOT/"web/review-linux.txt").read_text().splitlines()
+            if line.split("==", 1)[0].lower() in names]
+    if len(pins) != len(names):
+        raise ValueError("The Preview verifier requirements are incomplete.")
+    target = ["--platform", "win_amd64", "--python-version", "3.12", "--implementation", "cp", "--abi", "cp312"] if windows else []
+    subprocess.run([sys.executable, "-m", "pip", "install", "--disable-pip-version-check", "--no-deps",
+                    "--only-binary=:all:", "--no-compile", "--target", str(root/"vendor"), *target, *pins],
+                   check=True)
+
+
 
 def build(out):
     out.mkdir(parents=True, exist_ok=True)
@@ -64,7 +76,9 @@ def build(out):
         root = stage/"manager"
         root.mkdir()
         names = ["tools/"+name+".py" for name in ("development", "dev_manager", "install_review_manager",
-                 "install_review_service", "node_runtime", "start_manager", "tutorial_models")]
+                 "install_review_service", "node_runtime", "start_manager", "tutorial_models", "review_updates")]
+        names += ["studio/__init__.py", "studio/core/__init__.py", "studio/core/update_repository.py",
+                  "studio/core/solver_storage.py"]
         names += ["web/"+name+".mjs" for name in ("desktop", "icon", "launch", "remote")]
         names += ["LICENSE", "NOTICE.md", "web/public/identity/studio.ico", "web/public/identity/studio.svg",
                   "web/public/identity/studio-32.png"]
@@ -92,14 +106,18 @@ def build(out):
         binary.mkdir(parents=True)
         shutil.copy2(linux_node/"bin/node", binary/"node")
         shutil.copy2(linux_node/"LICENSE", root/"runtime/LICENSE")
+        vendor_verifier(root)
         with tarfile.open(out/f"Manager-{version}-linux.tar.gz", "w:gz") as archive:
             archive.add(root, arcname="Manager-"+version)
             archive.add(ROOT/"packaging/install-manager.sh", arcname="Manager-"+version+"/install-manager.sh")
         shutil.rmtree(root/"runtime")
+        shutil.rmtree(root/"vendor")
         for name in ("python.tar.gz", "git.zip", "node.zip"):
             shutil.unpack_archive(runtime_archive(out, name), root/"git" if name == "git.zip" else root)
         (root/"node-v22.23.0-win-x64").rename(root/"runtime")
+        vendor_verifier(root, windows=True)
         shutil.make_archive(str(stage/"runtime"), "zip", root)
+        shutil.copyfile(stage/"runtime.zip", out/f"Manager-{version}-windows-slot.zip")
         remove = stage/"remove.nsh"
         with remove.open("w") as f:
             for path in sorted(root.rglob("*"), reverse=True):

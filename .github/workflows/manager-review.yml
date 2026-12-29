@@ -54,6 +54,9 @@ jobs:
               package="Manager-${GITHUB_SHA:0:12}.exe"
             fi
             install -m 0644 "$output/$package" "$folder/$package"
+            if [[ "$platform" == windows ]]; then
+              install -m 0644 "$output/Manager-${GITHUB_SHA:0:12}-windows-slot.zip" "$folder/"
+            fi
             printf '%s\n' "$GITHUB_SHA" > "$folder/REVISION"
             (cd "$folder" && sha256sum "$package" > SHA256SUMS && sha256sum --check SHA256SUMS)
           done
@@ -75,6 +78,7 @@ jobs:
           for platform, name in (
               ("linux-manager-x64", f"Manager-{build}-linux.tar.gz"),
               ("windows-manager-x64", f"Manager-{build}.exe"),
+              ("windows-manager-slot-x64", f"Manager-{build}-windows-slot.zip"),
               ("linux-service-x64", f"Studio-Server-{build}-linux.tar.gz"),
           ):
               path = output / name

@@ -13,9 +13,9 @@ import urllib.error
 import urllib.request
 
 if __package__:
-    from .node_runtime import HIDDEN, find_node
+    from .node_runtime import HIDDEN, find_node, supported
 else:
-    from node_runtime import HIDDEN, find_node
+    from node_runtime import HIDDEN, find_node, supported
 
 ROOT = Path(__file__).resolve().parents[1]
 if (ROOT/"manager.revision").is_file() and sys.platform == "win32":
@@ -191,8 +191,19 @@ def client_root(profile):
     return root
 
 
+def node_for(root):
+    if root != ROOT and (root/"manager.revision").is_file():
+        binary = root/"runtime"/("node.exe" if sys.platform == "win32" else "bin/node")
+        version = subprocess.check_output([str(binary), "--version"], text=True, timeout=6,
+                                          creationflags=HIDDEN).strip()
+        if not supported(version):
+            raise RuntimeError("The candidate’s bundled Node runtime is incompatible.")
+        return str(binary), version
+    return find_node()
+
+
 def probe(root):
-    executable, version = find_node()
+    executable, version = node_for(root)
     script = """const {chromium} = require('playwright')
         require('fs').accessSync(chromium.executablePath())
         ;(async () => {
@@ -234,7 +245,7 @@ def stage_client(revision):
 
 def prepare_browser(profile):
     root = client_root(profile)
-    executable, _ = find_node()
+    executable, _ = node_for(root)
     command = [executable, str(root/"web/node_modules/playwright/cli.js"), "install", "chromium"]
     if not Path(command[1]).is_file():
         raise RuntimeError("The installed Manager is missing the Workbench launcher. Install the matching review client.")
@@ -267,7 +278,13 @@ def download_bootstrap_service(folder):
     checksum = sha256()
     remaining = service["bytes"]
     try:
-        stream = urllib.request.urlopen(url, timeout=30)
+        if os.environ.get("STUDIO_GITHUB_UPDATE_TOKEN"):
+            from studio.core.update_repository import GITHUB_SOURCE, GitHubAssets
+            stream = GitHubAssets(GITHUB_SOURCE, "preview", build=revision).open_asset(service["name"])
+        else:
+            stream = urllib.request.urlopen(url, timeout=30)
+    except FileNotFoundError as exc:
+        raise ValueError("This build’s service download is unavailable. Choose the matching offline service package.") from exc
     except urllib.error.HTTPError as exc:
         if exc.code == 404:
             raise ValueError("This build’s service download is unavailable. Choose the matching offline service package.") from exc
@@ -286,8 +303,11 @@ def download_bootstrap_service(folder):
 
 
 def stage_review_pair(profile, path):
-    revision = client_version()
-    service = bootstrap_service()
+    return stage_review_service(profile, path, client_version(), bootstrap_service())
+
+
+def stage_review_service(profile, path, revision, service):
+    pin(revision)
     if path.name != service["name"]:
         raise ValueError("Choose the Linux service package that accompanies this Manager installer.")
     if path.is_symlink() or not path.is_file():
@@ -408,7 +428,7 @@ def check(profile, action="check"):
 
 def launch(profile, row, managed=False):
     root = client_root(profile)
-    executable, _ = find_node()
+    executable, _ = node_for(root)
     env = dict(os.environ, PATH=str(Path(executable).parent)+os.pathsep+os.environ.get("PATH", ""))
     env.pop("STUDIO_MANAGER_TITLE", None)
     if managed:

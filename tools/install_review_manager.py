@@ -5,6 +5,7 @@ import os
 from pathlib import Path
 import re
 import shutil
+import sys
 import tempfile
 import tkinter
 
@@ -60,7 +61,7 @@ def install(data):
             with tempfile.TemporaryDirectory(prefix=".stage-", dir=slots) as directory:
                 staged = Path(directory) / revision
                 staged.mkdir(mode=0o700)
-                for item in ("tools", "web", "runtime"):
+                for item in ("tools", "web", "runtime", "vendor", "studio"):
                     if (PAYLOAD / item).is_dir():
                         shutil.copytree(PAYLOAD / item, staged / item)
                 for item in ("manager.revision", "LICENSE", "NOTICE.md"):
@@ -85,10 +86,11 @@ def install(data):
         if desktop.is_symlink() or proof.is_symlink() or (desktop.exists() and
                 (not proof.is_file() or desktop.read_bytes() != proof.read_bytes())):
             raise ValueError("The review shortcut is owned by another installation.")
+        python = shutil.which("python3.12") or sys.executable
         launch = f"""[Desktop Entry]
 Type=Application
 Name=Alpha-Numerical Studio Manager (Review)
-Exec=/usr/bin/env python3 -I -B "{active}/tools/start_manager.py"
+Exec="{python}" -I -B "{active}/tools/start_manager.py"
 Icon={active}/web/public/identity/studio.svg
 Terminal=false
 Categories=Science;Engineering;

@@ -67,12 +67,14 @@ def github_asset_name(path):
 class GitHubAssets:
     """Transport for versioned TUF metadata and payloads. Trust remains in Repository."""
 
-    def __init__(self, source, channel):
+    def __init__(self, source, channel, *, build=None):
         match = _GITHUB_REPO.fullmatch(source)
         if not match or match[1].split("/")[-1] in (".", ".."):
             raise UpdateError("Use github:owner/repository for a GitHub update source.")
         self.repo = "https://api.github.com/repos/" + match[1]
-        self.tag = "studio-updates-" + channel
+        if build is not None and not re.fullmatch(r"[0-9a-f]{40}", build):
+            raise UpdateError("A Preview bootstrap requires an exact build revision.")
+        self.tag = "studio-preview-" + build if build is not None else "studio-updates-" + channel
         self.opener = urllib.request.build_opener(_NoRedirect())
         self.assets = None
         # Read a token only for the configured product repository. Never forward
@@ -86,6 +88,11 @@ class GitHubAssets:
         return self.opener.open(urllib.request.Request(self.repo + path, headers=headers), timeout=15)
 
     def open(self, path):
+        return self.open_asset(github_asset_name(path))
+
+    def open_asset(self, name):
+        if not re.fullmatch(r"[A-Za-z0-9._-]+", name):
+            raise UpdateError("Invalid GitHub release asset name.")
         if self.assets is None:
             with self.request("/releases/tags/" + self.tag, "application/vnd.github+json") as stream:
                 raw = stream.read(2 * 1024**2 + 1)
@@ -99,9 +106,9 @@ class GitHubAssets:
                                if type(a["id"]) is int and a["id"] > 0 and a["state"] == "uploaded"}
             except (KeyError, TypeError, ValueError) as exc:
                 raise UpdateError("Invalid GitHub release index.") from exc
-        asset = self.assets.get(github_asset_name(path))
+        asset = self.assets.get(name)
         if asset is None:
-            raise FileNotFoundError(path)
+            raise FileNotFoundError(name)
         try:
             return self.request(f"/releases/assets/{asset}", "application/octet-stream")
         except urllib.error.HTTPError as exc:

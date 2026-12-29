@@ -179,10 +179,14 @@ class Manager:
         self.busy = False
         self.info = self.profile = self.current = None
         self.connected = False
+        self.preview_plan = None
+        self.preview_failure = ""
         self.preferences_file = dev.PROFILES.parent/"manager-view.json"
         self.key = self.last_connection()
         self.load_connection()
         self.projects()
+        if (self.dev.ROOT/"manager.revision").is_file():
+            self.win.after(1500, self.background_preview_check)
 
     def last_connection(self):
         try:
@@ -225,6 +229,7 @@ class Manager:
         self.win.destroy()
 
     def reset(self, heading):
+        self.page_name = heading
         for child in self.body.winfo_children():
             child.destroy()
         self.controls = {name: (widget, lambda: True) for name, widget in self.nav.items()}
@@ -585,18 +590,47 @@ class Manager:
         self.states()
 
     def review_updates(self):
+        from importlib import import_module
+        updates = None
+        try:
+            updates = import_module((__package__ + "." if __package__ else "") + "review_updates")
+            trusted = updates.enrolled(self.dev)
+        except (ImportError, OSError, RuntimeError) as exc:
+            trusted = False
+            self.preview_failure = str(exc)
         self.reset("Updates")
         self.button(self.header, "Trusted production updates", self.production, right=True)
         profile = self.profile or {}
         label(self.body, self.workstation(), "Muted.TLabel").pack(anchor="w")
         deployment = table(self.body, {"Component": 205, "Active connection": 320, "Proposed": 270},
                            2, expand=False)
-        status = ("Current review build" if profile.get("review_client") == self.dev.client_version()
-                  else "Earlier review pair" if profile.get("review_client") else "Existing connection")
-        deployment.insert("", "end", values=("Workbench client", status, "Installed Manager build"))
-        deployment.insert("", "end", values=("Linux service",
-            status if profile.get("review_service") else "Existing connection" if profile else "No workstation selected",
-            "Matching service package"))
+        preview = self.preview_plan
+        current = self.dev.client_version()
+        service = profile.get("pin", "")
+        proposed = preview["revision"][:12] if preview else "—"
+        deployment.insert("", "end", values=("Manager", current[:12], proposed))
+        deployment.insert("", "end", values=("Linux service", service[:12] or "No workstation selected", proposed))
+        already_installed = preview and preview["revision"] == current == service
+        staged = updates.pending(self.dev, self.key) if updates and self.key else None
+        if staged:
+            target = staged["candidate"]["pin"][:12]
+            label(self.body, f"Preview {target} is staged. Activation waits for active simulations to finish.",
+                  wraplength=760).pack(anchor="w", pady=(0, 8))
+        if preview:
+            label(self.body, "This connection is up to date." if already_installed else
+                  preview["notes"][:800] or f"Preview {proposed}",
+                  wraplength=760, justify="left").pack(anchor="w", pady=(0, 8))
+        if self.preview_failure:
+            label(self.body, self.preview_failure[:300], wraplength=760).pack(anchor="w", pady=(0, 8))
+        if updates:
+            update_row = bar(self.body, pady=(4, 10))
+            self.button(update_row, "Check for updates", lambda: self.check_preview(updates), lambda: trusted)
+            if not trusted:
+                self.button(update_row, "Enroll Preview trust…", lambda: self.enroll_preview(updates))
+            self.button(update_row, "Update client and server…", lambda: self.install_preview(updates),
+                        lambda: bool(profile and trusted and preview and not already_installed), primary=True)
+            if staged:
+                self.button(update_row, "Activate staged update", lambda: self.activate_preview(updates))
         label(self.body, "Install the Linux service that accompanies this Manager. "
               "Manager verifies the package before transferring it to the workstation.",
               wraplength=680, justify="left").pack(anchor="w", pady=(4, 12))
@@ -608,6 +642,75 @@ class Manager:
         self.button(row, "Roll back connection", self.rollback_review_pair,
                     lambda: bool(profile.get("previous")))
         self.states()
+
+    def enroll_preview(self, updates):
+        path = filedialog.askopenfilename(parent=self.win, title="Choose the approved Preview trust root",
+                                           filetypes=[("Signed TUF root", "*.json")])
+        if not path:
+            return
+        fingerprint = simpledialog.askstring("Preview trust", "Independently verified root SHA-256",
+                                              parent=self.win)
+        if fingerprint:
+            self.work("Verifying the Preview trust root…",
+                      lambda: updates.enroll(self.dev, Path(path), fingerprint.strip().lower()),
+                      lambda _: self.check_preview(updates))
+
+    def check_preview(self, updates):
+        def ready(plan):
+            self.preview_plan, self.preview_failure = plan, ""
+            self.review_updates()
+        self.work("Checking authenticated Preview metadata…", lambda: updates.check(self.dev), ready)
+
+    def background_preview_check(self):
+        self.win.after(20 * 60 * 1000, self.background_preview_check)
+        if self.busy:
+            return
+        try:
+            from importlib import import_module
+            updates = import_module((__package__ + "." if __package__ else "") + "review_updates")
+            if not updates.enrolled(self.dev):
+                return
+        except (ImportError, OSError, RuntimeError):
+            return
+        result = self.pool.submit(updates.check, self.dev)
+
+        def poll():
+            if not result.done():
+                self.win.after(350, poll)
+                return
+            try:
+                self.preview_plan = result.result()
+                self.preview_failure = ""
+            except Exception as exc:
+                self.preview_failure = str(exc)
+            if self.page_name == "Updates" and not self.busy:
+                self.review_updates()
+        self.win.after(350, poll)
+
+    def install_preview(self, updates):
+        key, profile, plan = self.key, self.profile.copy(), self.preview_plan
+        if not messagebox.askokcancel("Update client and server",
+                f"{self.workstation()}\nPreview {plan['revision'][:12]} · {plan['bytes']/2**20:.1f} MiB\n\n"
+                "Manager will download and verify both packages before switching the connection.",
+                default="cancel", parent=self.win):
+            return
+        self.work("Downloading and verifying Preview packages…",
+                  lambda: updates.stage(self.dev, key, profile, plan["token"]),
+                  lambda _: self.activate_preview(updates))
+
+    def activate_preview(self, updates):
+        key = self.key
+        self.remember_connection()
+
+        def done(_):
+            updates.restart(self.dev)
+            self.close()
+
+        def deferred(exc):
+            self.review_updates()
+            self.error(exc)
+        self.work("Checking workstation health and active jobs…", lambda: updates.activate(self.dev, key),
+                  done, failed=deferred)
 
     def review_pair(self, key, profile, create=False, offline=False):
         try:
@@ -663,9 +766,15 @@ class Manager:
                 "Restore the previous Workbench client and Linux service for this workstation?",
                 default="cancel", parent=self.win):
             return
+        def restored(_):
+            self.review_pair_activated(key)
+            if previous.get("review_client") and previous["review_client"] != self.dev.client_version():
+                from importlib import import_module
+                updates = import_module((__package__ + "." if __package__ else "") + "review_updates")
+                updates.restart(self.dev)
+                self.close()
         self.work("Checking the previous pair and active jobs…",
-                  lambda: self.dev.activate_review_pair(key, current, previous),
-                  lambda _: self.review_pair_activated(key))
+                  lambda: self.dev.activate_review_pair(key, current, previous), restored)
 
     def edit_review_connection(self):
         dialog = tk.Toplevel(self.win)
