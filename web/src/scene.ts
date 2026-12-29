@@ -129,7 +129,9 @@ export function fieldTitle(source?: FieldSource | null) {
       ? 'Displacement magnitude'
       : 'Temperature'
 }
+export type Deformation = { scale: number | 'auto'; phase_deg: number; outline: boolean }
 export type Layer = {
+  deformation?: Deformation
   cut?: Cut
   metric?: Metric
   qualityBins?: [number, number]
@@ -151,6 +153,9 @@ export type Manifest = Geometry &
       histogram: number[]
       minimumQuality: number | null
       maximumQuality: number | null
+      meanQuality?: number | null
+      qualityPercentiles?: number[] | null
+      zeroQuality?: number
       selectedElements: number
       smallest: number
       largest: number
@@ -160,6 +165,10 @@ export type Manifest = Geometry &
     section?: { area: number; mean: number; offset: number; minimum: number; maximum: number }
     cad?: boolean
     elementOrder?: 1 | 2
+    elementFamily?: 'quad9'
+    deformationField?: 'displacement' | 'mode_shape' | 'displacement_phasor'
+    deformationFactor?: number
+    referenceLines?: number
     surface?: 'boundary' | 'domain'
     vertices?: number
     curves?: number
@@ -283,11 +292,22 @@ export async function readScene(raw: ArrayBuffer, expected: Layer) {
     m.artifact !== expected.artifact ||
     !!s !== !!expected.source ||
     m.metric !== expected.metric ||
+    !!m.deformation !== !!expected.deformation ||
+    (m.deformation &&
+      (m.deformation.scale !== expected.deformation?.scale ||
+        m.deformation.phase_deg !== expected.deformation?.phase_deg ||
+        m.deformation.outline !== expected.deformation?.outline ||
+        !Number.isFinite(m.deformationFactor))) ||
+    (m.referenceLines !== undefined &&
+      (!m.deformation?.outline ||
+        !Number.isSafeInteger(m.referenceLines) ||
+        m.referenceLines < 1 ||
+        m.referenceLines > l)) ||
     String(m.qualityBins) !== String(expected.qualityBins) ||
     !!m.cut !== !!expected.cut ||
     (!!m.metric && (!!s || !m.run || !Object.hasOwn(metricNames, m.metric))) ||
     (m.cut &&
-      ((!s && m.metric !== 'quality') ||
+      ((!s && m.metric && m.metric !== 'quality') ||
         m.cut.position !== expected.cut?.position ||
         m.cut.normal.join() !== expected.cut?.normal.join() ||
         m.cut.contours !== expected.cut?.contours ||

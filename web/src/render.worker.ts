@@ -22,6 +22,7 @@ let scalar: Frame['scalar']
 let opaqueCount = 0
 let main: any,
   edges: any,
+  reference: any,
   mark: any,
   cutter: any,
   points: any,
@@ -78,6 +79,8 @@ async function init(target: OffscreenCanvas) {
   picker.setTolerance(0.00001)
   main = layer(true, 0.91, 0.56, 0.34)
   edges = layer(false, 0.16, 0.215, 0.29)
+  reference = layer(false, 0.44, 0.49, 0.55)
+  reference.prop.setOpacity(0.55)
   mark = layer(false, 0.04, 0.72, 0.94)
   mark.mapper.setRelativeCoincidentTopologyPolygonOffsetParameters(-3, -3)
   const lut = vtk.vtkLookupTable()
@@ -196,7 +199,8 @@ function load(data: Surface) {
   activeFaces = data.faces
   opaqueCount = data.tri.length
   activeTri = data.tri
-  activeLines = data.lines
+  const referenceLength = (data.m.referenceLines ?? 0) * 2
+  activeLines = data.lines.subarray(0, data.lines.length - referenceLength)
   activeCurves = data.curves
   points = keep(vtk.vtkPoints())
   points.setData(array(data.xyz, 3))
@@ -212,7 +216,8 @@ function load(data: Surface) {
     main.lut.setTableRange(range)
   }
   main.mapper.setInputData(skin)
-  if (data.lines.length) edges.mapper.setInputData(poly(data.lines, 2))
+  if (activeLines.length) edges.mapper.setInputData(poly(activeLines, 2))
+  if (referenceLength) reference.mapper.setInputData(poly(data.lines.subarray(activeLines.length), 2))
   selection = []
   if (cutter) cutter.actor.setVisibility(0)
   style = undefined!
@@ -382,6 +387,7 @@ function display(next: Style, selected: number[]) {
   main.prop.setEdgeVisibility(+(next.mode === 'Mesh'))
   main.prop.setEdgeColor(0.15, 0.24, 0.34)
   edges.actor.setVisibility(+(next.visible && next.edges && activeLines.length > 0))
+  reference.actor.setVisibility(+(next.visible && !!scene.m.referenceLines))
   if (visibilityChanged || style?.highlight !== next.highlight || selection.join() !== selected.join()) {
     selection = selected
     const cells: number[] = [],
@@ -576,7 +582,8 @@ let symbolStyle: Style | undefined
 let symbolModelKey = ''
 let pathLayer: ReturnType<typeof layer> | undefined
 let particleMarker: ReturnType<typeof layer> | undefined
-let pathKey = '', markerKey = ''
+let pathKey = '',
+  markerKey = ''
 
 function overlayRenderer() {
   if (!symbolOverlay) {
@@ -599,11 +606,15 @@ function displayPath(pixelScale: number) {
     return 0
   }
   const count = trajectory.points.length
-  if (!count || count > 16384 || !trajectory.points.every((p) => p.length === 3 && p.every(Number.isFinite)))
+  if (
+    !count ||
+    count > 16384 ||
+    !trajectory.points.every((p) => p.length === 3 && p.every(Number.isFinite))
+  )
     return 0
   if (!pathLayer || !particleMarker) {
-    pathLayer = layer(false, .99, .63, .15)
-    particleMarker = layer(false, 1, .98, .87)
+    pathLayer = layer(false, 0.99, 0.63, 0.15)
+    particleMarker = layer(false, 1, 0.98, 0.87)
     for (const item of [pathLayer, particleMarker]) {
       renderer.removeActor(item.actor)
       overlayRenderer().addActor(item.actor)

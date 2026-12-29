@@ -24,6 +24,9 @@ def test_quality_counts_native_cells_and_isolates_selected_hulls():
     np.testing.assert_array_equal(display, classes)
     assert sum(stats["histogram"]) == 6
     assert stats["minimumQuality"] == -.1 and stats["maximumQuality"] == 1
+    np.testing.assert_allclose(stats["qualityPercentiles"], [-.097, -.085, .05, .865, .973])
+    assert np.isclose(stats["meanQuality"], .25)
+    assert stats["zeroQuality"] == 1
     (xyz, regions, categories), stats = metrics(topo, cells, domains, "quality", (0, 1))
     assert stats["selectedElements"] == 2
     np.testing.assert_array_equal(xyz, points[:6] * .001)
@@ -58,3 +61,9 @@ def test_quality_section_counts_parent_cells_and_retains_discrete_classes():
     assert stats["selectedElements"] == 1
     np.testing.assert_array_equal(selected, np.ones(len(selected)))
     np.testing.assert_array_equal(classes, np.zeros(len(selected)))
+
+    (xyz, regions, values), stats = metrics(topo, tri, face, None, quality_section=section)
+    assert values is None
+    np.testing.assert_allclose(xyz[:, 0], .25)
+    assert stats["selectedElements"] == 2
+    np.testing.assert_array_equal(np.unique(regions), [1, 2])

@@ -142,6 +142,13 @@ def metrics(topo, tri, face, mode, quality_bins=None, quality_section=None):
                  largest=float(sizes.max()), minimumQuality=float(valid.min()) if valid.size else None,
                  maximumQuality=float(valid.max()) if valid.size else None, elements=len(q), nodes=len(p),
                  selectedElements=len(q))
+    if mode == "quality":
+        stats.update(
+            meanQuality=float(valid.mean()) if valid.size else None,
+            qualityPercentiles=(np.percentile(valid, [1, 5, 50, 95, 99]).tolist()
+                                if valid.size else None),
+            zeroQuality=int(np.count_nonzero(valid == 0)),
+        )
     if quality_section is not None:
         keep = None
         if quality_bins is not None:
@@ -149,10 +156,10 @@ def metrics(topo, tri, face, mode, quality_bins=None, quality_section=None):
             keep = (classes >= first) & (classes <= last)
         xyz, _, regions, values, section = cut(
             topo, np.zeros(len(p)), quality_section.normal, quality_section.position,
-            cell_values=classes, keep=keep,
+            cell_values=classes if mode == "quality" else np.zeros(len(cell)), keep=keep,
         )
         stats["selectedElements"] = section["nativeElements"]
-        return (xyz, regions, values.reshape(-1, 3)[:, 0]), stats
+        return (xyz, regions, values.reshape(-1, 3)[:, 0] if mode == "quality" else None), stats
     if quality_bins is not None:
         first, last = quality_bins
         keep = (classes >= first) & (classes <= last)

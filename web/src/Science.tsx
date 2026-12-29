@@ -3062,10 +3062,10 @@ export function Science({
                                                     ? 'View magnetic potential amplitude'
                                                     : 'View displacement amplitude'
                                                 : 'View displacement magnitude'
-                          : 'Inspect mesh quality'}
+                          : 'Show mesh'}
                       </button>
                     )}
-                    {result.worst && (
+                    {area === 'Mesh' && !!result.worst?.length && (
                       <details>
                         <summary>Lowest minSICN · {format(result.worst[0].quality)}</summary>
                         {result.worst.map((cell, i) => {
@@ -3246,14 +3246,18 @@ export function AssetView({
           if (display.metric === 'quality') setStyle((current) => ({ ...current, qualityFocus }))
         }}
         update={({ scale, ...options }) => {
-          if (options.qualityBins) {
-            if (!display.qualityBins) wholeMeshPose.current = camera.current
+          if (options.qualityBins && !display.qualityBins) {
+            wholeMeshPose.current = camera.current
             camera.current = undefined
-          } else if (display.qualityBins) {
+          } else if (!options.qualityBins && display.qualityBins) {
             camera.current = wholeMeshPose.current
             wholeMeshPose.current = undefined
           }
-          project({ ...layer, ...options })
+          project({
+            ...layer,
+            deformation: options.cut ? undefined : display.deformation,
+            ...options,
+          })
           report(undefined)
           choose([])
           epoch.current++

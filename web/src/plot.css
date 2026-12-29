@@ -36,34 +36,61 @@
   padding-block: 6px;
 }
 .plotControls:has(.qualityInspector) {
-  max-height: min(45%, 270px);
+  max-height: min(52%, 335px);
   scrollbar-gutter: stable;
+}
+.qualityChart {
+  --chart-height: clamp(100px, 18vh, 190px);
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 6px;
+  margin-block: 8px;
+  font-variant-numeric: tabular-nums;
+}
+.qualityTicks {
+  height: var(--chart-height);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  text-align: end;
+  font-size: 0.8rem;
 }
 .qualityBins {
   display: grid;
-  grid-template-columns: repeat(13, minmax(22px, 1fr));
-  align-items: end;
-  gap: 3px;
-  margin-block: 6px;
+  grid-template-columns: repeat(13, minmax(26px, 1fr));
+  gap: 2px;
   overflow-x: auto;
 }
 .qualityBins button {
+  position: relative;
+  height: calc(var(--chart-height) + 1.5rem);
   min-width: 0;
-  display: grid;
-  align-content: end;
-  justify-items: center;
-  gap: 3px;
-  min-height: 52px;
-  padding: 3px;
-  font-variant-numeric: tabular-nums;
+  padding: 0;
 }
 .qualityBins button[aria-pressed='true'] {
   border-color: var(--teal);
   background: var(--tint);
 }
 .qualityBins i {
-  width: min(100%, 16px);
-  border-radius: 2px;
+  display: block;
+  position: absolute;
+  bottom: 1.5rem;
+  left: 15%;
+  width: 70%;
+  max-height: var(--chart-height);
+  height: 0;
+  pointer-events: none;
+}
+.qualityBins span {
+  position: absolute;
+  inset: auto 0 0;
+  height: 1.5rem;
+  border-top: 1px solid currentColor;
+  line-height: 1.5rem;
+  font-size: 0.75rem;
+}
+.qualityInspector p {
+  margin-block: 4px;
 }
 
 .qualitySection label,

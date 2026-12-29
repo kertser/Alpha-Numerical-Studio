@@ -126,6 +126,7 @@ type Extra =
       build?: string
       worst?: number
       cut?: Layer['cut']
+      deformation?: Layer['deformation']
       metric?: Layer['metric']
       qualityBins?: Layer['qualityBins']
       evaluation?: import('./scene').Evaluation
@@ -217,7 +218,19 @@ export async function connect(credential: string) {
     prefs,
     save: (view?: string, layout?: string) =>
       query({ op: 'preferences', tab, view, layout, sequence: ++sequence }),
-    scene: async ({ revision, run, artifact, build, sweepReview, worst, cut, metric, qualityBins, source }: Layer) =>
+    scene: async ({
+      revision,
+      run,
+      artifact,
+      build,
+      sweepReview,
+      worst,
+      cut,
+      metric,
+      qualityBins,
+      deformation,
+      source,
+    }: Layer) =>
       (
         await send({
           op: 'scene',
@@ -230,6 +243,7 @@ export async function connect(credential: string) {
           cut,
           metric,
           qualityBins,
+          deformation,
           frame: source && source.quantity.study !== 'stationary' ? source.quantity.frame : undefined,
           evaluation: source?.evaluation,
         })

@@ -28,7 +28,7 @@ try {
   }
   await page.locator('[data-tag=mesh1]').click()
   await panel.getByText('Build mesh', { exact: true }).first().click()
-  await panel.getByText('Inspect mesh quality', { exact: true }).waitFor({ timeout: 90000 })
+  await panel.getByText('Show mesh', { exact: true }).waitFor({ timeout: 90000 })
   await page.locator('[data-tag=std1]').first().click()
   await panel.getByText('Solve', { exact: true }).click()
   const pressure = panel.getByText(/Exterior pressure ·/)

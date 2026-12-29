@@ -2052,16 +2052,6 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
       run: () => showAsset(undefined),
     },
     {
-      id: 'mesh-statistics',
-      title: 'Mesh statistics & quality',
-      group: 'Mesh',
-      Icon: symbol('mesh'),
-      off: !info?.mesh,
-      run: () => {
-        if (info?.mesh && route({ area: 'Mesh' })) selectRun(info.mesh)
-      },
-    },
-    {
       id: 'view-mesh',
       title: 'Show mesh',
       group: 'Mesh',

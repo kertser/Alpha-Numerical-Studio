@@ -319,6 +319,8 @@ def nodal_columns(record, values, xyz):
         derived["Maximum principal stress"] = principal[:, 2]
         derived["Intermediate principal stress"] = principal[:, 1]
         derived["Minimum principal stress"] = principal[:, 0]
+        derived["Tresca equivalent stress"] = principal[:, 2] - principal[:, 0]
+        derived["Mean normal stress (tension positive)"] = (xx + yy + zz) / 3
     elif record["name"] in ("az_phasor", "acoustic_phasor"):
         derived["Magnitude"] = np.hypot(values[:, 0], values[:, 1])
     elif record["name"] == "displacement_phasor":
@@ -387,6 +389,28 @@ def projection(cmd, result, blob, selection):
             if name == selection.name and derived == selection.derived:
                 return sol.topo, column, evaluated_source(source, record, name, column, derived)
     require(False, "field-mismatch")
+
+
+def deformed_surface(cmd, result, blob, xyz, scale, phase_deg):
+    """Project only display coordinates, using the sealed vector on the same mesh."""
+    with verified_array(cmd, result, blob) as (sol, record, values, _):
+        require(not sol.moving and sol.sdim == 3 and len(xyz) == len(values),
+                "deformation-unavailable")
+        if record["name"] == "displacement_phasor":
+            # Re(U exp(i omega t)); the selected phase is a visualization parameter.
+            phase = np.deg2rad(phase_deg)
+            values = values[:, :3] * np.cos(phase) - values[:, 3:] * np.sin(phase)
+        else:
+            require(phase_deg == 0 and record["name"] in ("displacement", "mode_shape"),
+                    "deformation-unavailable")
+        require(np.array_equal(xyz, sol.topo.nodes * sol.scale), "mesh-mismatch")
+        peak = float(np.hypot.reduce(values, axis=1).max())
+        extent = float(np.ptp(xyz, axis=0).max())
+        factor = (0.1 * extent / peak if peak else 0.) if scale == "auto" else scale
+        require(np.isfinite(factor), "invalid-deformation")
+        points = xyz + factor * values
+        require(np.isfinite(points).all(), "invalid-deformation")
+        return points, factor
 
 
 def samples(cmd, result, blob):

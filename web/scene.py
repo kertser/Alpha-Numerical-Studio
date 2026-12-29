@@ -34,9 +34,16 @@ class Evaluation(Record):
     derived: bool
 
 
+class Deformation(Record):
+    scale: Literal["auto"] | float = "auto"
+    phase_deg: float = Field(default=0, ge=-360, le=360)
+    outline: bool = False
+
+
 class Scene(Scope):
     frame: int | None = Field(default=None, ge=0, lt=64)
     evaluation: Evaluation | None = None
+    deformation: Deformation | None = None
     version: Literal[1]
     op: Literal["scene"]
     build: Hash | None = None
@@ -141,12 +148,14 @@ def render_data(service: Service, request: Scene) -> bytes:
     if request.qualityBins is not None:
         low, high = request.qualityBins
         require(request.metric == "quality" and 0 <= low <= high <= 12, "invalid-quality-range")
-    quality_section = request.cut if request.metric == "quality" else None
-    if quality_section:
-        require(not quality_section.contours and not quality_section.outline, "invalid-quality-section")
-    projected = request.cut or request.metric
+
+    if request.deformation:
+        scale = request.deformation.scale
+        require(not request.cut and (scale == "auto" or np.isfinite(scale) and scale >= 0),
+                "invalid-deformation")
+    projected = request.cut or request.metric or request.deformation
     require(not projected or (request.run and not request.build and request.worst is None
-                               and not (request.metric and request.cut and quality_section is None)), "invalid-projection")
+                               and not (request.metric and request.cut and request.metric != "quality")), "invalid-projection")
     with service.tx(False) as db:
         _, state = load(db, request.revision)
         if request.sweep_review:
@@ -191,7 +200,7 @@ def render_data(service: Service, request: Scene) -> bytes:
         owners = {str(i): state["ids"].get(geo.signature("boundary", i)[7]) for i in geo.numbers["boundary"]}
         signatures = {str(i): digest(geo.signature("boundary", i)) for i in geo.numbers["boundary"]}
     require(not projected or scope, "unsupported-projection")
-    temp = source = lines = None
+    temp = source = lines = mesh_section = deformation_field = None
     if job:
         require(job["intent"].get("sweep") or job["intent"]["topology"] == info["topology"], "stale-topology")
         blob = service.artifact(dict(address, artifact=request.artifact))
@@ -199,6 +208,12 @@ def render_data(service: Service, request: Scene) -> bytes:
             from studio.engineering.fields import frame_result
             frame = frame_result(job["result"], request.frame)
             source = frame["source"]
+            if source["quantity"].get("configuration") != "moving":
+                deformation_field = next((item for item in frame.get("fields", [])
+                                          if item["dimension"] == 3 and item["name"] in
+                                          ("displacement", "mode_shape", "displacement_phasor")), None)
+                if deformation_field:
+                    info["deformationField"] = deformation_field["name"]
             require(source["artifact"] == request.artifact and source["run"] == request.run
                     and source["attempt"] == job["attempt"], "artifact-mismatch")
             if request.evaluation or request.frame is not None:
@@ -226,8 +241,35 @@ def render_data(service: Service, request: Scene) -> bytes:
         if topo.sdim == 2:
             if {t for blocks in topo.bulk.values() for t, _ in blocks} == {10}:
                 info["elementFamily"] = "quad9"
+        if request.cut and not source:
+            require(not request.cut.contours and not request.cut.outline and topo.sdim == 3,
+                    "invalid-mesh-section")
+            mesh_section = request.cut
         if request.worst is None:
             xyz, tri, face = surface(topo)
+            if request.deformation:
+                from studio.engineering.fields import deformed_surface
+
+                require(deformation_field and source["quantity"]["selection"] == "all domains",
+                        "deformation-unavailable")
+                settings = request.deformation
+                cmd = NodalStatistics(**address, frame=request.frame, op="nodal-statistics",
+                                      revision=request.revision, artifact=request.artifact,
+                                      mesh=source["mesh_hash"], field=deformation_field["name"],
+                                      checksum=deformation_field["hash"])
+                original = xyz
+                xyz, factor = deformed_surface(cmd, job["result"], blob, xyz,
+                                               settings.scale, settings.phase_deg)
+                info["deformation"] = settings.model_dump()
+                info["deformationFactor"] = factor
+                if settings.outline and factor:
+                    wire = outline(original, tri, face)
+                    ids, inverse = np.unique(wire.ravel(), return_inverse=True)
+                    context = inverse.reshape(-1, 2) + len(xyz)
+                    info["referenceLines"] = len(context)
+                    lines = np.vstack((wire, context))
+                    xyz = np.vstack((xyz, original[ids]))
+                    temp = np.concatenate((temp, np.full(len(ids), temp.min())))
             if source and source["quantity"]["selection"] != "all domains":
                 selection = source["quantity"]["selection"]
                 require(topo.sdim == 2 and selection in {"domain "+str(i) for i in topo.bulk}, "field-mismatch")
@@ -235,7 +277,7 @@ def render_data(service: Service, request: Scene) -> bytes:
                 require(keep.any(), "field-mismatch")
                 nodes, inverse = np.unique(tri[keep].ravel(), return_inverse=True)
                 xyz, tri, face, temp = xyz[nodes], inverse.reshape(-1, 3), face[keep], temp[nodes]
-            if request.cut and quality_section is None:
+            if request.cut and mesh_section is None:
                 require(topo.sdim == 3, "volume-required")
                 require(source, "missing-solution")
                 c = request.cut
@@ -258,13 +300,13 @@ def render_data(service: Service, request: Scene) -> bytes:
 
             elif request.metric or (scope and not source):
                 require(not source, "mesh-only")
-                field, info["metrics"] = metrics(topo, tri, face, request.metric, request.qualityBins, quality_section)
-                if request.qualityBins is not None or quality_section:
+                field, info["metrics"] = metrics(topo, tri, face, request.metric, request.qualityBins, mesh_section)
+                if request.qualityBins is not None or mesh_section:
                     xyz, face, field = field
                     if request.qualityBins is not None:
                         info["qualityBins"] = request.qualityBins
-                    if quality_section:
-                        info["cut"] = quality_section.model_dump()
+                    if mesh_section:
+                        info["cut"] = mesh_section.model_dump()
                     tri = np.arange(len(xyz)).reshape(-1, 3)
                     owners = {str(int(i)): None for i in np.unique(face)}
                     signatures = {k: digest([request.artifact, k, request.qualityBins, info.get("cut")]) for k in owners}
@@ -301,7 +343,7 @@ def render_data(service: Service, request: Scene) -> bytes:
     require(len(payload) <= 16 << 20, "scene-limit")
     manifest = dict(**info, version=1, run=request.run, artifact=request.artifact, source=source,
                     points=len(xyz), triangles=len(face), lines=len(lines), owners=owners, signatures=signatures,
-                    world="m", representation=("Native minSICN section" if quality_section else
+                    world="m", representation=(("Native minSICN section" if request.metric else "Mesh section") if mesh_section else
                                                   ("tet4 cut" if info.get("elementOrder") == 1 else "Linearized tet10 cut") if request.cut else
                                                   "Cell data" if request.metric else "Cell corner hull" if request.worst is not None else
                                                   "quad9 × 8" if info.get("elementFamily") == "quad9" else

@@ -33,6 +33,7 @@ export function PlotControls({
     cut?: Cut
     metric?: Metric
     qualityBins?: Layer['qualityBins']
+    deformation?: Layer['deformation']
     scale?: Scale
   }) => void
 }) {
@@ -49,6 +50,14 @@ export function PlotControls({
   const m = manifest?.metrics
   const [range, setRange] = useState<Layer['qualityBins']>()
   const anchor = useRef<number | null>(null)
+  const rememberedBins = useRef<Layer['qualityBins']>(undefined)
+  const skipClick = useRef(false)
+  const [logCounts, setLogCounts] = useState(false)
+  const [share, setShare] = useState(false)
+  const top = Math.max(1, ...(m?.histogram || []))
+  const axisValue = (count: number) =>
+    share && m ? `${short((100 * count) / m.elements)}%` : short(count).toLocaleString()
+  const barHeight = (count: number) => 100 * (logCounts ? Math.log1p(count) / Math.log1p(top) : count / top)
   function isolate(first: number, last: number) {
     const bins: [number, number] = [Math.min(first, last), Math.max(first, last)]
     if (!m?.histogram.slice(bins[0], bins[1] + 1).some(Boolean)) return
@@ -195,6 +204,94 @@ export function PlotControls({
               </button>
             )}
           </div>
+          {!!(manifest?.deformationField || layer.deformation) && !layer.cut && (
+            <form
+              className="row wrap"
+              aria-label="Deformed shape"
+              onSubmit={(event) => {
+                event.preventDefault()
+                const data = new FormData(event.currentTarget)
+                const manual = data.get('factor')
+                const scale = data.get('mode')
+                if (scale === 'reference') {
+                  update({ deformation: undefined })
+                  return
+                }
+                if (scale === 'manual' && (manual === '' || !Number.isFinite(Number(manual)))) {
+                  notify('Enter a nonnegative deformation factor.')
+                  return
+                }
+                notify('')
+                update({
+                  deformation: {
+                    scale: scale === 'auto' ? 'auto' : scale === 'true' ? 1 : Number(manual),
+                    phase_deg: Number(data.get('phase') ?? 0),
+                    outline: data.get('outline') === 'on',
+                  },
+                })
+              }}
+            >
+              <label>
+                Shape{' '}
+                <select
+                  aria-label="Shape"
+                  name="mode"
+                  defaultValue={
+                    layer.deformation?.scale === 'auto'
+                      ? 'auto'
+                      : layer.deformation?.scale === 1 && field?.study !== 'eigen'
+                        ? 'true'
+                        : layer.deformation
+                          ? 'manual'
+                          : 'reference'
+                  }
+                >
+                  <option value="reference">Reference · 0×</option>
+                  <option value="auto">Auto · 10% of extent</option>
+                  {field?.study !== 'eigen' && <option value="true">Physical · 1×</option>}
+                  <option value="manual">Manual</option>
+                </select>
+              </label>
+              <label>
+                {field?.study === 'eigen' ? 'Mode factor' : 'Manual factor'}{' '}
+                <input
+                  type="number"
+                  name="factor"
+                  min="0"
+                  step="any"
+                  inputMode="decimal"
+                  defaultValue={typeof layer.deformation?.scale === 'number' ? layer.deformation.scale : 1}
+                />
+              </label>
+              {field?.study === 'freq' && (
+                <label>
+                  Phase (°){' '}
+                  <input
+                    type="number"
+                    name="phase"
+                    min="-360"
+                    max="360"
+                    step="any"
+                    defaultValue={layer.deformation?.phase_deg ?? 0}
+                  />
+                </label>
+              )}
+              <label>
+                <input type="checkbox" name="outline" defaultChecked={layer.deformation?.outline} />{' '}
+                Reference outline
+              </label>
+              <button type="submit">Apply shape</button>
+              {manifest && (
+                <output>
+                  {short(manifest.deformationFactor ?? 0)}×{' '}
+                  {field?.study === 'eigen' ? 'native mode normalization' : 'displacement'}
+                  {field?.study === 'freq' &&
+                    layer.deformation &&
+                    ` · ${layer.deformation.phase_deg}° · Re(U exp(iφ))`}
+                </output>
+              )}
+            </form>
+          )}
           {layer.cut && (
             <>
               <div className="row wrap">
@@ -309,7 +406,15 @@ export function PlotControls({
             <select
               aria-label="Mesh display"
               value={layer.metric || ''}
-              onChange={(e) => update({ metric: (e.target.value || undefined) as Metric | undefined })}
+              onChange={(e) => {
+                const metric = (e.target.value || undefined) as Metric | undefined
+                if (layer.metric === 'quality') rememberedBins.current = layer.qualityBins
+                update({
+                  metric,
+                  cut: !metric || metric === 'quality' ? layer.cut : undefined,
+                  qualityBins: metric === 'quality' ? rememberedBins.current : undefined,
+                })
+              }}
             >
               <option value="">Elements</option>
               {Object.entries(metricNames)
@@ -323,148 +428,213 @@ export function PlotControls({
             {m && (
               <span>
                 {m.nodes.toLocaleString()} nodes · {m.elements.toLocaleString()}{' '}
-                {planar ? (manifest?.elementOrder === 1 ? 'Tri3' : 'Tri6') : 'Tet10'} · Longest corner edge{' '}
-                {short(m.smallest)} – {short(m.largest)} m
+                {manifest?.elementFamily === 'quad9'
+                  ? 'Quad9'
+                  : planar
+                    ? manifest?.elementOrder === 1
+                      ? 'Tri3'
+                      : 'Tri6'
+                    : 'Tet10'}{' '}
+                · Longest corner edge {short(m.smallest)} – {short(m.largest)} m
               </span>
             )}
           </div>
-          {m && (
+          {m && layer.metric === 'quality' && (
             <section className="qualityInspector" aria-label="Mesh quality">
-              <span>minSICN · signed inverse condition number · dimensionless · higher is better</span>
               <div className="row wrap">
-                <span>
-                  {m.elements.toLocaleString()} native elements
-                  {m.minimumQuality === null
-                    ? ' · No valid minSICN'
-                    : ' · ' + short(m.minimumQuality) + ' to ' + short(m.maximumQuality!)}
-                </span>
-                {(layer.cut || layer.qualityBins) && (
+                <label>
+                  Vertical axis{' '}
+                  <select
+                    value={share ? 'share' : 'count'}
+                    onChange={(e) => setShare(e.target.value === 'share')}
+                  >
+                    <option value="count">Element count</option>
+                    <option value="share">Share of all elements</option>
+                  </select>
+                </label>
+                <label>
+                  <input
+                    type="checkbox"
+                    checked={logCounts}
+                    onChange={(e) => setLogCounts(e.target.checked)}
+                  />
+                  Logarithmic scale
+                </label>
+              </div>
+              <div className="qualityChart">
+                <div className="qualityTicks" aria-hidden="true">
+                  {[1, 0.75, 0.5, 0.25, 0].map((t) => (
+                    <span key={t}>{axisValue(logCounts ? Math.expm1(Math.log1p(top) * t) : top * t)}</span>
+                  ))}
+                </div>
+                <div
+                  className="qualityBins"
+                  aria-label="Quality histogram"
+                  onPointerLeave={() => {
+                    anchor.current = null
+                    setRange(undefined)
+                    highlightQuality()
+                  }}
+                >
+                  {m.histogram.map((count, i) => {
+                    const label =
+                      i === 0
+                        ? 'Inverted · [−1, 0)'
+                        : i === 11
+                          ? 'Invalid'
+                          : i === 12
+                            ? 'Missing'
+                            : `[${(i - 1) / 10}, ${i / 10}${i === 10 ? ']' : ')'}`
+                    const selection = range || layer.qualityBins
+                    const description = `${label} · ${count.toLocaleString()} elements · ${short((100 * count) / m.elements)}%`
+                    return (
+                      <button
+                        key={i}
+                        title={description}
+                        aria-label={description}
+                        aria-pressed={
+                          !!selection && i >= Math.min(...selection) && i <= Math.max(...selection)
+                        }
+                        onPointerDown={(event) => {
+                          if (event.button !== 0) return
+                          skipClick.current = false
+                          anchor.current = i
+                          setRange([i, i])
+                        }}
+                        onPointerEnter={() => {
+                          if (anchor.current !== null) setRange([anchor.current, i])
+                          highlightQuality(
+                            anchor.current === null
+                              ? [i, i]
+                              : [Math.min(anchor.current, i), Math.max(anchor.current, i)],
+                          )
+                        }}
+                        onFocus={() => highlightQuality([i, i])}
+                        onBlur={() => highlightQuality()}
+                        onPointerUp={() => {
+                          const start = anchor.current
+                          anchor.current = null
+                          setRange(undefined)
+                          if (start !== null && start !== i) {
+                            skipClick.current = true
+                            isolate(start, i)
+                          }
+                        }}
+                        onClick={(event) => {
+                          if (event.detail === 0 || !skipClick.current) {
+                            isolate(event.shiftKey ? (layer.qualityBins?.[0] ?? i) : i, i)
+                          }
+                          skipClick.current = false
+                        }}
+                      >
+                        <i
+                          style={{
+                            background: qualityColors[i],
+                            height: barHeight(count) + '%',
+                          }}
+                        />
+                        <span aria-hidden="true">
+                          {i === 0 ? '−' : i === 11 ? '×' : i === 12 ? '?' : (i - 1) / 10}
+                        </span>
+                      </button>
+                    )
+                  })}
+                </div>
+              </div>
+              <small>
+                minSICN bin lower bound → {logCounts && ' · Vertical spacing uses log(1 + count)'}
+              </small>
+              <details className="qualitySection">
+                <summary>Quality statistics</summary>
+                <span>minSICN · signed inverse condition number · dimensionless · higher is better</span>
+                <div className="row wrap">
                   <span>
-                    {m.selectedElements.toLocaleString()} {layer.cut ? 'intersected' : 'isolated'}
+                    {m.elements.toLocaleString()} native elements
+                    {m.minimumQuality === null
+                      ? ' · No valid minSICN'
+                      : ' · ' + short(m.minimumQuality) + ' to ' + short(m.maximumQuality!)}
                   </span>
+                  {!layer.cut && layer.qualityBins && (
+                    <span>{m.selectedElements.toLocaleString()} isolated</span>
+                  )}
+                  {layer.qualityBins && (
+                    <button onClick={() => update({ metric: 'quality', cut: layer.cut })}>
+                      Reset range
+                    </button>
+                  )}
+                </div>
+                {m.qualityPercentiles && m.meanQuality != null && (
+                  <p>
+                    Mean {short(m.meanQuality)} · Median {short(m.qualityPercentiles[2])} · P1 / P5 / P95 /
+                    P99{' '}
+                    {m.qualityPercentiles
+                      .filter((_, i) => i !== 2)
+                      .map(short)
+                      .join(' / ')}
+                  </p>
                 )}
-                {layer.qualityBins && (
-                  <button onClick={() => update({ metric: 'quality', cut: layer.cut })}>Reset range</button>
-                )}
+                <p>
+                  Below 0.1: {(m.histogram[0] + m.histogram[1]).toLocaleString()} · Inverted{' '}
+                  {m.histogram[0]} · Zero {m.zeroQuality ?? '—'} · Invalid {m.histogram[11]} · Missing{' '}
+                  {m.histogram[12]}
+                </p>
+                <small>
+                  Negative values indicate inverted cells. Below 0.1 warrants inspection.
+                  {layer.cut
+                    ? ' Each section facet uses its parent cell’s quality.'
+                    : layer.qualityBins
+                      ? ' Isolated cells are displayed as corner hulls.'
+                      : ' Select a bar or drag across bins to inspect cells.'}
+                </small>
+              </details>
+            </section>
+          )}
+          {!planar && (!layer.metric || layer.metric === 'quality') && (
+            <details className="qualitySection">
+              <summary>Section native cells</summary>
+              <div className="row wrap">
+                <label>
+                  Plane{' '}
+                  <select
+                    value={Object.keys(planes).find((key) => planes[key].join() === draft.normal.join())}
+                    onChange={(event) => change({ ...draft, normal: planes[event.target.value] })}
+                  >
+                    {Object.keys(planes).map((axis) => (
+                      <option key={axis}>{axis}</option>
+                    ))}
+                  </select>
+                </label>
+                <label>
+                  Position{' '}
+                  <input
+                    type="range"
+                    min="0.01"
+                    max="0.99"
+                    step="0.01"
+                    value={draft.position}
+                    onChange={(event) => change({ ...draft, position: event.target.valueAsNumber })}
+                  />
+                  <output>{Math.round(draft.position * 100)}%</output>
+                </label>
+                <button
+                  onClick={() =>
+                    update({
+                      metric: layer.metric,
+                      qualityBins: layer.qualityBins,
+                      cut: { ...draft, outline: false, contours: 0 },
+                    })
+                  }
+                >
+                  Apply section
+                </button>
                 {layer.cut && (
-                  <button onClick={() => update({ metric: 'quality', qualityBins: layer.qualityBins })}>
+                  <button onClick={() => update({ metric: layer.metric, qualityBins: layer.qualityBins })}>
                     Show full mesh
                   </button>
                 )}
+                {!!layer.cut && !!m && <output>{m.selectedElements.toLocaleString()} intersected</output>}
               </div>
-              {!planar && (
-                <details className="qualitySection">
-                  <summary>Section native cells</summary>
-                  <div className="row wrap">
-                    <label>
-                      Plane{' '}
-                      <select
-                        value={Object.keys(planes).find(
-                          (key) => planes[key].join() === draft.normal.join(),
-                        )}
-                        onChange={(event) => change({ ...draft, normal: planes[event.target.value] })}
-                      >
-                        {Object.keys(planes).map((axis) => (
-                          <option key={axis}>{axis}</option>
-                        ))}
-                      </select>
-                    </label>
-                    <label>
-                      Position{' '}
-                      <input
-                        type="range"
-                        min="0.01"
-                        max="0.99"
-                        step="0.01"
-                        value={draft.position}
-                        onChange={(event) => change({ ...draft, position: event.target.valueAsNumber })}
-                      />
-                      <output>{Math.round(draft.position * 100)}%</output>
-                    </label>
-                    <button
-                      onClick={() =>
-                        update({
-                          metric: 'quality',
-                          qualityBins: layer.qualityBins,
-                          cut: { ...draft, outline: false, contours: 0 },
-                        })
-                      }
-                    >
-                      Apply section
-                    </button>
-                  </div>
-                </details>
-              )}
-              <div
-                className="qualityBins"
-                aria-label="Quality histogram"
-                onPointerLeave={() => {
-                  anchor.current = null
-                  setRange(undefined)
-                  highlightQuality()
-                }}
-              >
-                {m.histogram.map((count, i) => {
-                  const label =
-                    i === 0
-                      ? 'Inverted · −1 to below 0'
-                      : i === 11
-                        ? 'Invalid'
-                        : i === 12
-                          ? 'Missing'
-                          : (i - 1) / 10 + ' to ' + i / 10
-                  const selection = range || layer.qualityBins
-                  return (
-                    <button
-                      key={i}
-                      title={label + ' · ' + count + ' elements'}
-                      aria-label={label + ' · ' + count + ' elements'}
-                      aria-pressed={
-                        !!selection && i >= Math.min(...selection) && i <= Math.max(...selection)
-                      }
-                      onPointerDown={(event) => {
-                        if (event.button !== 0) return
-                        anchor.current = i
-                        setRange([i, i])
-                      }}
-                      onPointerEnter={() => {
-                        if (anchor.current !== null) setRange([anchor.current, i])
-                        highlightQuality(
-                          anchor.current === null
-                            ? [i, i]
-                            : [Math.min(anchor.current, i), Math.max(anchor.current, i)],
-                        )
-                      }}
-                      onFocus={() => highlightQuality([i, i])}
-                      onBlur={() => highlightQuality()}
-                      onPointerUp={() => {
-                        const start = anchor.current
-                        anchor.current = null
-                        setRange(undefined)
-                        if (start !== null && start !== i) isolate(start, i)
-                      }}
-                      onClick={() => isolate(i, i)}
-                    >
-                      <span>{count}</span>
-                      <i
-                        style={{
-                          background: qualityColors[i],
-                          height: Math.max(2, (36 * count) / Math.max(...m.histogram)),
-                        }}
-                      />
-                    </button>
-                  )
-                })}
-              </div>
-              <small>
-                Negative values indicate inverted cells. Below 0.1 warrants inspection.
-                {layer.cut
-                  ? ' Each section facet uses its parent cell’s quality.'
-                  : layer.qualityBins
-                    ? ' Isolated cells are displayed as corner hulls.'
-                    : ' Select a bar or drag across bins to inspect cells.'}
-              </small>
-            </section>
+            </details>
           )}
         </>
       )}

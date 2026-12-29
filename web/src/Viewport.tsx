@@ -369,7 +369,17 @@ export function Viewport(props: Props) {
           samples.current = [...samples.current.slice(-39), f.ms]
           setFrame(f)
           p.setCamera(f.camera)
-          if (f.png) download(f.png, 'studio-r' + a.revision + '-' + (a.run || 'cad') + '.png')
+          if (f.png) {
+            const deformation = a.deformation
+            const factor = a.deformationFactor
+            const suffix =
+              deformation && factor !== undefined
+                ? `-scale-${Number(factor.toPrecision(6))}-phase-${deformation.phase_deg}`
+                    .replaceAll('.', '_')
+                    .replaceAll('+', '')
+                : ''
+            download(f.png, 'studio-r' + a.revision + '-' + (a.run || 'cad') + suffix + '.png')
+          }
         },
       })
     } catch (e) {
@@ -378,7 +388,13 @@ export function Viewport(props: Props) {
     return () => view.current?.dispose()
   }, [instance])
   const key =
-    JSON.stringify([layer.cut, layer.metric, layer.qualityBins, layer.source?.evaluation]) +
+    JSON.stringify([
+      layer.cut,
+      layer.metric,
+      layer.qualityBins,
+      layer.deformation,
+      layer.source?.evaluation,
+    ]) +
     (layer.build || layer.run || 'cad' + layer.revision) +
     '/' +
     (props.cad?.context.map((l) => l.build).join() || '')

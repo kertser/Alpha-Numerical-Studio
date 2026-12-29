@@ -23,6 +23,9 @@ def test_tensor_invariants_and_location():
     assert mises["maximum"] == dict(node=2, value=6., xyz_m=[.002, 0., 0.])
     assert result["Maximum principal stress"]["maximum"]["value"] == pytest.approx(6.)
     assert result["Minimum principal stress"]["minimum"]["value"] == -4
+    assert result["Tresca equivalent stress"]["maximum"]["value"] == pytest.approx(6.)
+    assert result["Mean normal stress (tension positive)"]["minimum"]["value"] == -4
+    assert result["Mean normal stress (tension positive)"]["maximum"]["value"] == 2
     shear = evaluate("stress", [[0, 0, 0, 0, 0, 2]])
     assert shear["von Mises stress"]["maximum"]["value"] == pytest.approx(2*np.sqrt(3))
     assert shear["Minimum principal stress"]["minimum"]["value"] == -2
@@ -64,6 +67,18 @@ def check_bar(project):
             if cut:
                 assert manifest["section"]["mean"] == pytest.approx(1e6, rel=1e-4)
                 assert manifest["section"]["area"] == pytest.approx(1e-4, rel=1e-6)
+        surface = render_data(service, view)
+        header_size, = struct.unpack("<I", surface[:4])
+        original = json.loads(surface[4:4+header_size])
+        reference = np.frombuffer(surface, dtype="<f8", count=3*original["points"], offset=4+header_size)
+        for scale, shift in [(0., 0.), (1., 4e-7), (5000., 2e-3), ("auto", 4e-3)]:
+            request = Scene.model_validate(dict(view.model_dump(), deformation=dict(scale=scale)))
+            packet = render_data(service, request)
+            size, = struct.unpack("<I", packet[:4])
+            manifest = json.loads(packet[4:4+size])
+            assert manifest["source"] == selected
+            xyz = np.frombuffer(packet, dtype="<f8", count=len(reference), offset=4+size)
+            assert np.max(np.abs(xyz-reference)) == pytest.approx(shift, abs=1e-12)
         for bad in (dict(checksum="0"*64), dict(derived=False), dict(name="unknown")):
             evaluation = dict(selected["evaluation"], **bad)
             with pytest.raises(Error, match="field-mismatch"):
