@@ -5,7 +5,6 @@ import os
 from pathlib import Path
 import re
 import shutil
-import sys
 import tempfile
 import tkinter
 
@@ -41,7 +40,7 @@ def install(data):
     if not re.fullmatch(r"[0-9a-f]{40}", revision):
         raise ValueError("Invalid review package revision.")
     root = data / "alpha-numerical-studio-review"
-    if any(c in str(root) + sys.executable for c in '\n\r"\\$`%'):
+    if any(c in str(root) for c in '\n\r"\\$`%'):
         raise ValueError("Use a simple absolute XDG data path for the Studio Manager shortcut.")
     slots = root / "slots"
     if root.is_symlink() or slots.is_symlink():
@@ -83,7 +82,7 @@ def install(data):
         launch = f"""[Desktop Entry]
 Type=Application
 Name=Alpha-Numerical Studio Manager (Review)
-Exec="{sys.executable}" -I -B "{active}/tools/start_manager.py"
+Exec=/usr/bin/env python3 -I -B "{active}/tools/start_manager.py"
 Icon={active}/web/public/identity/studio.svg
 Terminal=false
 Categories=Science;Engineering;

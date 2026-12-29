@@ -30,12 +30,16 @@ def inventory(manager, workstation):
             installations.append(row)
             paths.add((kind, path))
 
+    default_foam = next((row.path for row in installations if row.solver == "openfoam"
+                         and row.version == "13" and (row.capabilities or {}).get("execution") == "linux"), None)
     rows = []
     for item in installations:
         kind, path = item.solver, item.path
         selected = bindings.get(kind)
         configured = state["profiles"].get(selected, {})
         active = bool(path and configured.get("path") == path)
+        default = bool(path and not selected and
+                       (kind == "openfoam" and path == default_foam or kind == "optical"))
         available = bool(path and item.ownership != "unavailable")
         compatible = available and not item.diagnostic
         diagnostic = item.diagnostic
@@ -50,7 +54,7 @@ def inventory(manager, workstation):
             actions.append("Roll back")
         rows.append(dict(**{**asdict(item), "diagnostic": diagnostic},
                          id=identity(workstation, kind, path, item.version),
-                         workstation=workstation, active=active, available=available,
+                         workstation=workstation, active=active, default=default, available=available,
                          compatible=compatible, actions=actions, check=None, package=False))
 
     for entry in solvers.DISTRIBUTIONS:

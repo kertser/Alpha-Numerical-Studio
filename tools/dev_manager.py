@@ -6,6 +6,7 @@ from hashlib import sha256
 import json
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+import os
 import re
 import subprocess
 import sys
@@ -301,17 +302,32 @@ class Manager:
                   lambda _: self.status.configure(text="Studio Manager shortcut installed."))
 
     def production(self):
-        # Use the installed Phase 2 dialog in isolation from this checkout.
-        # No development profile, checkout path or candidate flows into TUF.
         def open_dialog():
+            if sys.platform == "win32":
+                root = Path(os.environ.get("LOCALAPPDATA", ""))/"Programs"/"Alpha-Numerical Studio"
+                marker, program = "Alpha-Numerical Studio", root/"app"/"AlphaNumericalStudio.exe"
+            else:
+                data = Path(os.environ.get("XDG_DATA_HOME") or Path.home()/".local/share")
+                root = data/"alpha-numerical-studio-appimage"
+                marker, program = "Alpha-Numerical Studio AppImage", root/"AlphaNumericalStudio.AppImage"
+            ownership = root/"alpha-package.marker"
+            if (ownership.is_file() and not ownership.is_symlink() and
+                    ownership.read_text().strip() == marker and program.is_file() and not program.is_symlink()):
+                command = [str(program)]
+                if sys.platform != "win32":
+                    command.append("--appimage-extract-and-run")
+                result = subprocess.run([*command, "--trusted-updates"], capture_output=True,
+                                        creationflags=self.dev.HIDDEN)
+                if not result.returncode:
+                    return
             command = [sys.executable, "-I", "-c",
                 "from PySide6.QtWidgets import QApplication; from studio.ui.update_manager import UpdateDialog; "
                 "app=QApplication([]); UpdateDialog().exec()"]
             result = subprocess.run(command, capture_output=True, creationflags=self.dev.HIDDEN)
             if result.returncode:
-                raise RuntimeError("Trusted updates require an installed Phase 2 Studio desktop with Qt "
-                                   "in this Python environment and an enrolled trust root.")
-        self.work("Opening installed Studio update controls…", open_dialog, lambda _: None)
+                raise RuntimeError("Open Updates from your installed Studio application's File menu. "
+                                   "If the active version cannot launch, start the baseline with --original.")
+        self.work("Opening trusted Studio update controls…", open_dialog, lambda _: None)
 
     def solvers(self):
         self.reset("Solvers")
@@ -376,7 +392,7 @@ class Manager:
                     item["version"] or (item["check"] or {}).get("version") or "—",
                     sources[item["ownership"]], "Available" if item["available"] else "Missing",
                     "Supported" if item["compatible"] else "—" if not item["available"] else "Unsupported",
-                    "Yes" if item["active"] else "—"))
+                    "Yes" if item["active"] else "Default" if item.get("default") else "—"))
                 if current and current["id"] == iid:
                     tree.selection_set(iid)
             selection_changed()
@@ -855,7 +871,7 @@ class Manager:
                     gallery.insert("", "end", iid=tutorial_id, values=items)
             first = next(iter(gallery.get_children()), "")
             if first:
-                gallery.selection_set(selected if gallery.exists(selected) else first)
+                gallery.selection_set(selected if selected and gallery.exists(selected) else first)
             selection_changed()
 
         self.button(controls, "Start editable study", lambda: self.open("tutorial", tutorial=key()),
