@@ -404,4 +404,24 @@ python -m pytest -qs experiments/p3d/test_planar.py experiments/p3d/test_feature
 for case in spring rotation; do node web/qualify-authoring.mjs "$(mktemp -d)/solid" "$case"; done
 ```
 
-Next extend scalar PDE studies to planar and axisymmetric sections.
+## Scalar PDE sections
+
+The flat wall reached the unit Robin target. On the annulus, ModelPDE
+initially returned the Cartesian prediction 0.64076282 despite the
+axisymmetric SIF. Explicitly weighting the weak form by radius gave
+1.00000000039 with maximum logarithmic profile error 2.80e-7. On a section
+including the axis, radial diffusion and axial advection balanced prescribed
+sources within 2e-14. Reaction decay matched all five times in three
+dimensions at the existing tolerance. Transient convergence is still
+reported as unknown. [Annulus](radial-pde.png) and plane replays verified
+the unit maximum. Nine PDE tests, five contracts/inventory and 50 web
+tests passed. The earlier structural and handoff suite passed all 18.
+
+```sh
+python -m pytest -qs experiments/p3d/test_pde.py
+for case in radial-pde plane-pde; do node web/qualify-authoring.mjs "$(mktemp -d)/section" "$case"; done
+```
+
+Next qualify planar and axisymmetric species transport. Isolated probes
+found maximum annulus errors 1.24e-6 with SUPG and 0.0861 with unweighted
+Galerkin. Only the latter uses ModelPDE.

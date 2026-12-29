@@ -1946,14 +1946,23 @@ define_physics(PhysicsDef(
 
 
 # =========================================================================== Coefficient Form PDE
+def _pde_weighted(ctx, value):
+    """ModelPDE assembles a Cartesian weak form even on a meridional mesh.
+
+    Multiply the domain terms and the natural boundary terms by radius.
+    The common full-turn factor cancels. Essential data and u stay unscaled.
+    """
+    return ctx.value(f"x*({value})" if ctx.axi else value)
+
+
 def _pde_eq(n, ctx, d):
-    out = {"Diffusion Coefficient": ctx.value(n.get("c")), "Reaction Coefficient": ctx.value(n.get("a")),
-           "Time Derivative Coefficient": ctx.value(n.get("da"))}
+    out = {"Diffusion Coefficient": _pde_weighted(ctx, n.get("c")), "Reaction Coefficient": _pde_weighted(ctx, n.get("a")),
+           "Time Derivative Coefficient": _pde_weighted(ctx, n.get("da"))}
     beta = [str(n.get(f"b{c}", "0")).strip() for c in "xyz"[:ctx.sdim]]
     if any(b not in ("0", "") for b in beta):
         out["Convection Coefficient"] = 1.0
         for i, b in enumerate(beta):
-            out[f"Convection Velocity {i + 1}"] = ctx.value(b or "0")
+            out[f"Convection Velocity {i + 1}"] = _pde_weighted(ctx, b or "0")
     return out
 
 
@@ -1965,7 +1974,7 @@ feature("pde.cfeq", "Coefficient Form PDE", "cfeq", "feature_domain", "domain", 
                *[Prop(f"b{c}", f"β {c}:", default="0", section="Convection Coefficient",
                       visible=SDIM3 if c == "z" else None) for c in "xyz"]],
         equation=r"$d_a\frac{\partial u}{\partial t} + \nabla\cdot(-c\nabla u) + \boldsymbol{\beta}\cdot\nabla u + a u = f$")
-FEATURES["pde.cfeq.src"] = Feature("pde.cfeq", "bodyforce", lambda n, ctx, d: {"Field Source": ctx.value(n.get("f"))})
+FEATURES["pde.cfeq.src"] = Feature("pde.cfeq", "bodyforce", lambda n, ctx, d: {"Field Source": _pde_weighted(ctx, n.get("f"))})
 feature("pde.init", "Initial Values", "init", "initial_values", "domain", "ic",
         lambda n, ctx, d: {ctx.pde_var(n): ctx.value(n.get("u0"))}, default=True,
         props=[Prop("u0", "Initial value for u:", default="0", section="Initial Values")])
@@ -1976,7 +1985,7 @@ feature("pde.dir", "Dirichlet Boundary Condition", "dir", "feature_boundary", "b
         props=[Prop("r", "Prescribed value of u:", default="0", section="Dirichlet Boundary Condition", symbol="r")],
         equation=r"$u = r$")
 feature("pde.flux", "Flux/Source", "flux", "feature_boundary", "boundary", "bc",
-        lambda n, ctx, d=None: {"Field Flux": ctx.value(n.get("g")), "Robin Coefficient": ctx.value(n.get("q")),
+        lambda n, ctx, d=None: {"Field Flux": _pde_weighted(ctx, n.get("g")), "Robin Coefficient": _pde_weighted(ctx, n.get("q")),
                                 "External Field": 0.0},
         props=[Prop("g", "Boundary flux/source g:", default="0", section="Boundary Flux/Source"),
                Prop("q", "Boundary absorption/impedance q:", default="0", section="Boundary Absorption/Impedance Term")],

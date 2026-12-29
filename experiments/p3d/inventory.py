@@ -128,7 +128,7 @@ def inventory(main, extended, baseline):
         implementation=["studio/engineering/modeling.py", "studio/engineering/science.py", "web/src/CadStudio.tsx"],
         scientific="experiments/p3b1/test_model.py and experiments/p3d/test_electrical.py",
         interaction="web/qualify-authoring.mjs PROJECT coaxial",
-        limitation="Single scientific component. Axisymmetric conduction, electrostatics, electric currents and magnetic fields with external current density.")
+        limitation="Single scientific component. Axisymmetric scalar PDE, conduction, electrostatics, electric currents and magnetic fields with external current density.")
     for pid, names in {"es": ("physics.es", "es.ground", "es.terminal"),
                        "ec": ("physics.ec", "ec.ground", "ec.pot")}.items():
         for name in names:
@@ -227,8 +227,8 @@ def inventory(main, extended, baseline):
                        implementation=["studio/core/physics.py", "studio/engineering/science.py",
                                        "studio/engineering/fields.py", "web/src/Science.tsx"],
                        scientific="experiments/p3d/test_pde.py",
-                       interaction=None if key.endswith((".init", ".src")) else "web/qualify-authoring.mjs PROJECT pde",
-                       limitation="Single dimensionless scalar, constant coefficients, one 3D domain. Stationary Robin and transient reaction controls. No nonlinear expressions.")
+                       interaction=None if key.endswith((".init", ".src")) else "web/qualify-authoring.mjs PROJECT pde, plane-pde, radial-pde",
+                       limitation="Single dimensionless scalar, constant coefficients, one domain in 3D, 2D or axisymmetry. Stationary Robin and transient reaction controls. Axisymmetric ModelPDE uses explicit radial weights. No nonlinear expressions.")
     for key, row in ledger["rows"].items():
         source_controls = {"cd.source", "cd.init", "cd.sym", "cd.ncd"}
         name = key.split(":", 1)[-1]

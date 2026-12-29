@@ -2692,7 +2692,7 @@
     "studio/engineering/science.py",
     "web/src/CadStudio.tsx"
    ],
-   "limitation": "Single scientific component. Axisymmetric conduction, electrostatics, electric currents and magnetic fields with external current density."
+   "limitation": "Single scientific component. Axisymmetric scalar PDE, conduction, electrostatics, electric currents and magnetic fields with external current density."
   },
   "node:definitions": {
    "main": {
@@ -20071,14 +20071,14 @@
    "state": "Partially qualified",
    "ui": "Physics > Coefficient Form PDE",
    "scientific": "experiments/p3d/test_pde.py",
-   "interaction": "web/qualify-authoring.mjs PROJECT pde",
+   "interaction": "web/qualify-authoring.mjs PROJECT pde, plane-pde, radial-pde",
    "implementation": [
     "studio/core/physics.py",
     "studio/engineering/science.py",
     "studio/engineering/fields.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Single dimensionless scalar, constant coefficients, one 3D domain. Stationary Robin and transient reaction controls. No nonlinear expressions."
+   "limitation": "Single dimensionless scalar, constant coefficients, one domain in 3D, 2D or axisymmetry. Stationary Robin and transient reaction controls. Axisymmetric ModelPDE uses explicit radial weights. No nonlinear expressions."
   },
   "node:pde.init": {
    "main": {
@@ -20121,7 +20121,7 @@
     "studio/engineering/fields.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Single dimensionless scalar, constant coefficients, one 3D domain. Stationary Robin and transient reaction controls. No nonlinear expressions."
+   "limitation": "Single dimensionless scalar, constant coefficients, one domain in 3D, 2D or axisymmetry. Stationary Robin and transient reaction controls. Axisymmetric ModelPDE uses explicit radial weights. No nonlinear expressions."
   },
   "node:pde.zf": {
    "main": {
@@ -20142,14 +20142,14 @@
    "state": "Partially qualified",
    "ui": "Physics > Coefficient Form PDE",
    "scientific": "experiments/p3d/test_pde.py",
-   "interaction": "web/qualify-authoring.mjs PROJECT pde",
+   "interaction": "web/qualify-authoring.mjs PROJECT pde, plane-pde, radial-pde",
    "implementation": [
     "studio/core/physics.py",
     "studio/engineering/science.py",
     "studio/engineering/fields.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Single dimensionless scalar, constant coefficients, one 3D domain. Stationary Robin and transient reaction controls. No nonlinear expressions."
+   "limitation": "Single dimensionless scalar, constant coefficients, one domain in 3D, 2D or axisymmetry. Stationary Robin and transient reaction controls. Axisymmetric ModelPDE uses explicit radial weights. No nonlinear expressions."
   },
   "node:pde.dir": {
    "main": {
@@ -20185,14 +20185,14 @@
    "state": "Partially qualified",
    "ui": "Physics > Coefficient Form PDE",
    "scientific": "experiments/p3d/test_pde.py",
-   "interaction": "web/qualify-authoring.mjs PROJECT pde",
+   "interaction": "web/qualify-authoring.mjs PROJECT pde, plane-pde, radial-pde",
    "implementation": [
     "studio/core/physics.py",
     "studio/engineering/science.py",
     "studio/engineering/fields.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Single dimensionless scalar, constant coefficients, one 3D domain. Stationary Robin and transient reaction controls. No nonlinear expressions."
+   "limitation": "Single dimensionless scalar, constant coefficients, one domain in 3D, 2D or axisymmetry. Stationary Robin and transient reaction controls. Axisymmetric ModelPDE uses explicit radial weights. No nonlinear expressions."
   },
   "node:pde.flux": {
    "main": {
@@ -20240,14 +20240,14 @@
    "state": "Partially qualified",
    "ui": "Physics > Coefficient Form PDE",
    "scientific": "experiments/p3d/test_pde.py",
-   "interaction": "web/qualify-authoring.mjs PROJECT pde",
+   "interaction": "web/qualify-authoring.mjs PROJECT pde, plane-pde, radial-pde",
    "implementation": [
     "studio/core/physics.py",
     "studio/engineering/science.py",
     "studio/engineering/fields.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Single dimensionless scalar, constant coefficients, one 3D domain. Stationary Robin and transient reaction controls. No nonlinear expressions."
+   "limitation": "Single dimensionless scalar, constant coefficients, one domain in 3D, 2D or axisymmetry. Stationary Robin and transient reaction controls. Axisymmetric ModelPDE uses explicit radial weights. No nonlinear expressions."
   },
   "node:physics.pde": {
    "main": {
@@ -20355,14 +20355,14 @@
    "state": "Partially qualified",
    "ui": "Physics > Coefficient Form PDE",
    "scientific": "experiments/p3d/test_pde.py",
-   "interaction": "web/qualify-authoring.mjs PROJECT pde",
+   "interaction": "web/qualify-authoring.mjs PROJECT pde, plane-pde, radial-pde",
    "implementation": [
     "studio/core/physics.py",
     "studio/engineering/science.py",
     "studio/engineering/fields.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Single dimensionless scalar, constant coefficients, one 3D domain. Stationary Robin and transient reaction controls. No nonlinear expressions."
+   "limitation": "Single dimensionless scalar, constant coefficients, one domain in 3D, 2D or axisymmetry. Stationary Robin and transient reaction controls. Axisymmetric ModelPDE uses explicit radial weights. No nonlinear expressions."
   },
   "node:multiphysics": {
    "main": {
@@ -23114,14 +23114,14 @@
    "state": "Partially qualified",
    "ui": "Physics > Coefficient Form PDE",
    "scientific": "experiments/p3d/test_pde.py",
-   "interaction": "web/qualify-authoring.mjs PROJECT pde",
+   "interaction": "web/qualify-authoring.mjs PROJECT pde, plane-pde, radial-pde",
    "implementation": [
     "studio/core/physics.py",
     "studio/engineering/science.py",
     "studio/engineering/fields.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Single dimensionless scalar, constant coefficients, one 3D domain. Stationary Robin and transient reaction controls. No nonlinear expressions."
+   "limitation": "Single dimensionless scalar, constant coefficients, one domain in 3D, 2D or axisymmetry. Stationary Robin and transient reaction controls. Axisymmetric ModelPDE uses explicit radial weights. No nonlinear expressions."
   },
   "feature:pde.cfeq.src": {
    "main": {
@@ -23149,7 +23149,7 @@
     "studio/engineering/fields.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Single dimensionless scalar, constant coefficients, one 3D domain. Stationary Robin and transient reaction controls. No nonlinear expressions."
+   "limitation": "Single dimensionless scalar, constant coefficients, one domain in 3D, 2D or axisymmetry. Stationary Robin and transient reaction controls. Axisymmetric ModelPDE uses explicit radial weights. No nonlinear expressions."
   },
   "feature:pde.init": {
    "main": {
@@ -23177,7 +23177,7 @@
     "studio/engineering/fields.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Single dimensionless scalar, constant coefficients, one 3D domain. Stationary Robin and transient reaction controls. No nonlinear expressions."
+   "limitation": "Single dimensionless scalar, constant coefficients, one domain in 3D, 2D or axisymmetry. Stationary Robin and transient reaction controls. Axisymmetric ModelPDE uses explicit radial weights. No nonlinear expressions."
   },
   "feature:pde.zf": {
    "main": {
@@ -23198,14 +23198,14 @@
    "state": "Partially qualified",
    "ui": "Physics > Coefficient Form PDE",
    "scientific": "experiments/p3d/test_pde.py",
-   "interaction": "web/qualify-authoring.mjs PROJECT pde",
+   "interaction": "web/qualify-authoring.mjs PROJECT pde, plane-pde, radial-pde",
    "implementation": [
     "studio/core/physics.py",
     "studio/engineering/science.py",
     "studio/engineering/fields.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Single dimensionless scalar, constant coefficients, one 3D domain. Stationary Robin and transient reaction controls. No nonlinear expressions."
+   "limitation": "Single dimensionless scalar, constant coefficients, one domain in 3D, 2D or axisymmetry. Stationary Robin and transient reaction controls. Axisymmetric ModelPDE uses explicit radial weights. No nonlinear expressions."
   },
   "feature:pde.dir": {
    "main": {
@@ -23226,14 +23226,14 @@
    "state": "Partially qualified",
    "ui": "Physics > Coefficient Form PDE",
    "scientific": "experiments/p3d/test_pde.py",
-   "interaction": "web/qualify-authoring.mjs PROJECT pde",
+   "interaction": "web/qualify-authoring.mjs PROJECT pde, plane-pde, radial-pde",
    "implementation": [
     "studio/core/physics.py",
     "studio/engineering/science.py",
     "studio/engineering/fields.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Single dimensionless scalar, constant coefficients, one 3D domain. Stationary Robin and transient reaction controls. No nonlinear expressions."
+   "limitation": "Single dimensionless scalar, constant coefficients, one domain in 3D, 2D or axisymmetry. Stationary Robin and transient reaction controls. Axisymmetric ModelPDE uses explicit radial weights. No nonlinear expressions."
   },
   "feature:pde.flux": {
    "main": {
@@ -23254,14 +23254,14 @@
    "state": "Partially qualified",
    "ui": "Physics > Coefficient Form PDE",
    "scientific": "experiments/p3d/test_pde.py",
-   "interaction": "web/qualify-authoring.mjs PROJECT pde",
+   "interaction": "web/qualify-authoring.mjs PROJECT pde, plane-pde, radial-pde",
    "implementation": [
     "studio/core/physics.py",
     "studio/engineering/science.py",
     "studio/engineering/fields.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Single dimensionless scalar, constant coefficients, one 3D domain. Stationary Robin and transient reaction controls. No nonlinear expressions."
+   "limitation": "Single dimensionless scalar, constant coefficients, one domain in 3D, 2D or axisymmetry. Stationary Robin and transient reaction controls. Axisymmetric ModelPDE uses explicit radial weights. No nonlinear expressions."
   },
   "file:app/core/__init__.py": {
    "main": {

@@ -39,7 +39,7 @@ ROUTES = {
                 "Stationary 3D electrolyte with potential-controlled electrodes and constant conductivity."),
     "pde": Route("Scalar coefficient form", (), ("pde.dir", "pde.flux"), ("u",),
                  "experiments/p3d/test_pde.py",
-                 "Dimensionless u, SI diffusion, absorption, source and convection. One 3D domain."),
+                 "Dimensionless u, SI diffusion, absorption, source and convection. One domain."),
     "tds": Route("Advection–diffusion · SUPG or Galerkin", (), ("tds.conc", "tds.flux", "tds.sym", "tds.outflow"),
                  ("concentration",), "experiments/p3d/test_species.py",
                  "One species and domain, prescribed or stationary computed velocity. First-order reactions require Galerkin."),
@@ -68,6 +68,7 @@ def route(model):
 def registry(planar=False):
     records = {key: asdict(value) for key, value in ROUTES.items()}
     if planar:
+        records["pde"].update(dimension=2, element="triangle6")
         records["spf"].update(dimension=2, element="triangle3", formulation="Laminar, Stokes or RANS k-epsilon",
                               restriction="Stationary single domain. Elmer k-epsilon uses wall functions.")
         records["acpr"].update(dimension=2, element="triangle6",

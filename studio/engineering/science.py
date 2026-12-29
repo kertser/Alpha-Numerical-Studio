@@ -209,6 +209,8 @@ def descriptor(kind, variant=None, *, planar=False, circuit=False, ke=False):
     require(variant is None or variant in options, "unsupported-variant")
     selected = variant or next(iter(options), None)
     keys = options.get(selected, PROPS[kind])
+    if planar and kind == "pde.cfeq":
+        keys = ("c", "a", "f", "da", "bx", "by")
     if planar and kind == "ht.fluid":
         keys = ("ux", "uy")
     if planar and kind.startswith("spf."):
@@ -317,7 +319,7 @@ def descriptor(kind, variant=None, *, planar=False, circuit=False, ke=False):
 
 
 PLANAR_ONLY = ("plate", "mf")
-PLANAR = ("ht", "spf", "acpr", "solid", *PLANAR_ONLY)
+PLANAR = ("pde", "ht", "spf", "acpr", "solid", *PLANAR_ONLY)
 PLANAR_SOLID = ("solid.rotframe", "solid.fixed", "solid.disp", "solid.bload", "solid.symmetry", "solid.roller")
 SPHERICAL = ("acpr.efc", "acpr.swr")
 
@@ -587,7 +589,7 @@ def material_keys(model):
     return MATERIAL if "ec" in interfaces else MATERIAL[:3]
 
 
-AXISYMMETRIC = ("ec", "es", "mf", "ht")
+AXISYMMETRIC = ("pde", "ec", "es", "mf", "ht")
 AXIAL_EXCLUDED = ("mf.coil", "mf.pot", "mf.pmc")
 
 
@@ -595,11 +597,11 @@ def add_interface(model, kind):
     active = [n.kind[8:] for n in builder.physics_nodes(model)]
     if model.component.get("sdim") == "2Daxi":
         require((not active and kind in AXISYMMETRIC) or (active and kind == "stationary")
-                or (active == ["ht"] and kind == "time"),
+                or (active in (["ht"], ["pde"]) and kind == "time"),
                 "unsupported-axisymmetric-interface")
     elif model.component.get("sdim") == "2D":
         require((kind == "cir" and active == ["mf"]) or (not active and kind in PLANAR)
-                or (active == ["ht"] and kind in ("stationary", "time")) or (kind == "freq" and active in (["acpr"], ["mf"]))
+                or (active in (["ht"], ["pde"]) and kind in ("stationary", "time")) or (kind == "freq" and active in (["acpr"], ["mf"]))
                 or (kind in ("freq", "time") and active == ["mf", "cir"])
                 or (kind == "stationary" and active in (["spf"], ["solid"], ["plate"], ["mf"], ["mf", "cir"]))
                 or (kind == "eigen" and active == ["plate"]), "unsupported-planar-interface")
@@ -998,7 +1000,7 @@ def expressions(node):
     if kind in PROPS and kind.startswith("spf.") and node.ancestor("component").get("sdim") == "2D":
         spec = descriptor(kind, variant_of(node), planar=True, ke=turbulent(node.ancestor("component")) and node.meta.get("ke_inputs"))
         return {p["key"]: node.get(p["key"]) for p in spec["fields"] if node.get(p["key"])}
-    if kind in ("solid.bload", "ht.fluid") and node.ancestor("component").get("sdim") == "2D":
+    if kind in ("solid.bload", "ht.fluid", "pde.cfeq") and node.ancestor("component").get("sdim") in ("2D", "2Daxi"):
         return {p["key"]: node.get(p["key"]) for p in descriptor(kind, variant_of(node), planar=True)["fields"]}
     return {k: node.get(k) for k in VARIANTS.get(kind, {}).get(variant_of(node), PROPS.get(kind, ()))}
 
@@ -1545,6 +1547,17 @@ def feature_index(interface, planar=False):
                        options=list(dict.fromkeys(v["label"] for v in spec.get("variants", []))))
 
 
+def interface_dimensions(kind):
+    dimensions = []
+    if kind in PLANAR or kind == "cir":
+        dimensions.append("2D")
+    if kind in AXISYMMETRIC:
+        dimensions.append("2D axisymmetric")
+    if kind not in (*PLANAR_ONLY, "cir"):
+        dimensions.append("3D")
+    return dimensions
+
+
 def physics_catalogue(available=tuple(k for k in INTERFACES if k != "cir"), *, active=(), planar=False):
     categories = {"AC/DC": "Electrical and Electromagnetic Fields", "Optics": "Optics and Radiation",
                   "Mathematics": "Mathematical Models and PDEs"}
@@ -1552,7 +1565,7 @@ def physics_catalogue(available=tuple(k for k in INTERFACES if k != "cir"), *, a
         # The established Joule route has its own qualification and domain scope.
         route = None if kind == "ec" and "ht" in active else formulations.ROUTES.get(kind)
         yield dict(kind=kind, category=categories.get(entry.category, entry.category), title=entry.name,
-                   dimensions=["2D", "2D axisymmetric", "3D"] if kind == "ht" else ["2D", "2D axisymmetric"] if kind == "mf" else ["2D axisymmetric", "3D"] if kind in AXISYMMETRIC else ["2D"] if kind in (*PLANAR_ONLY, "cir") else ["2D", "3D"] if kind in PLANAR else ["3D"] if kind in INTERFACES else entry.dims,
+                   dimensions=interface_dimensions(kind) if kind in INTERFACES else entry.dims,
                    studies=["raytrace"] if kind == "optics" else ["stationary", "freq", "time"] if kind == "cir" or kind == "mf" and "cir" in active else ["stationary", "freq"] if kind == "mf" else ["stationary","eigen"] if kind == "plate" else ["stationary"] if planar and kind in ("solid", "spf") else ["freq"] if kind == "acpr" else ["stationary"] if kind in available and len(set(active) | {kind}) > 1 else
                    ["stationary", "time"] if kind in ("ht", "tds", "pde", "spf") else ["stationary", "eigen", "freq", "time"] if kind == "solid" else ["stationary"] if kind in INTERFACES else entry.studies,
                    backend="Native CPU" if kind == "optics" else "Elmer" if kind in INTERFACES else None,
@@ -1644,6 +1657,8 @@ def inspect(state, model, db):
                              features=[f for f in entry["features"] if f["kind"] not in AXIAL_EXCLUDED])
             if entry["kind"] == "ht":
                 entry["description"] = "Solid conduction with revolved volume averages. X is radius, Y is axial position."
+            elif entry["kind"] == "pde":
+                entry["description"] = "Scalar equation on a meridional section. βx is radial and βy axial."
             elif entry["kind"] in AXISYMMETRIC:
                 entry["description"] = "Stationary axisymmetric model. X is radius and Y is axial position."
     create = [dict(kind=k, title=node_type("physics."+k).title) for k in available if k not in interfaces]
@@ -1666,7 +1681,7 @@ def inspect(state, model, db):
         if interfaces == ["solid"] and not finite and not planar:
             create.append(dict(kind="freq", title="Frequency Domain"))
             create.append(dict(kind="eigen", title="Eigenfrequency"))
-        if interfaces == ["ht"] or not planar and (interfaces in (["tds"], ["pde"], ["spf"]) or interfaces == ["solid"] and not finite):
+        if interfaces in (["ht"], ["pde"]) or not planar and (interfaces in (["tds"], ["spf"]) or interfaces == ["solid"] and not finite):
             create.append(dict(kind="time", title="Time Dependent"))
     if not comp:
         for option in create:

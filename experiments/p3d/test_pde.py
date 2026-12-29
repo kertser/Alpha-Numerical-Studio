@@ -1,24 +1,33 @@
 """Elmer ModelPDE controls for a dimensionless dependent variable."""
 import math
+import numpy as np
 import pytest
 
 from experiments.p3b2.test_science import Author, run_job
 from studio.engineering.contracts import Error
 from studio.engineering.service import Service
+from studio.engineering.fields import solution_archive
 from web.scene import Scene, render_data
 
 
 @pytest.mark.parametrize("time", [False, True])
-def test_scalar(tmp_path, time):
+@pytest.mark.parametrize("dimension", ["3D", "2D", "2Daxi"])
+def test_scalar(tmp_path, time, dimension):
     project = tmp_path/"scalar"
     with Service.blank(project) as service:
         a = Author(service)
+        a.edit("component", dimension=dimension)
         a.interface("pde")
-        a.insert("block", w="40[mm]", d="10[mm]", h="10[mm]")
+        if dimension == "3D":
+            a.insert("block", w="40[mm]", d="10[mm]", h="10[mm]")
+        else:
+            a.insert("rectangle", x="10[mm]", w="40[mm]", h="10[mm]")
         a.prepare()
         a.interface("time" if time else "stationary")
         study = a.science()["study"]
         eq = dict(c="1e-3[m^2/s]", a="1[1/s]" if time else "0", f="0", da="1", bx="0", by="0", bz="0")
+        if dimension != "3D":
+            eq.pop("bz")
         with pytest.raises(Error, match="dimension"):
             a.assign("pde.cfeq", **dict(eq, c="1[m/s]"))
         a.assign("pde.cfeq", **eq)
@@ -27,8 +36,10 @@ def test_scalar(tmp_path, time):
             a.edit("configure-time", study=study, interval="0.1[s]", outputs=5, substeps=10, bdf="2")
         else:
             a.assign("pde.dir", [1], r="0")
-            a.assign("pde.flux", [6], g="0.035[m/s]", q="0.01[m/s]")
-        a.size("5[mm]")
+            # Unit outer value. For the annulus, u = ln(r/a)/ln(b/a).
+            flux = .01+.001/(.05*math.log(5)) if dimension == "2Daxi" else .035
+            a.assign("pde.flux", [6 if dimension == "3D" else 4], g=f"{flux}[m/s]", q="0.01[m/s]")
+        a.size("0.5[mm]" if dimension == "2Daxi" and not time else "5[mm]")
         view = a.science()
         assert not view["diagnostics"], view["diagnostics"]
         mesh = run_job(a, "generate-mesh", component=view["component"])
@@ -50,7 +61,17 @@ def test_scalar(tmp_path, time):
             assert result["convergence"] == "converged"
             field = result["statistics"]["u"]["u"]
             assert field["minimum"] == pytest.approx(0, abs=1e-8)
+            print(dimension, field["maximum"])
             assert field["maximum"] == pytest.approx(1, abs=1e-7)
+            if dimension == "2Daxi":
+                source = result["source"]
+                addr = dict(version=1, project=service.project, run=job["run"], artifact=source["artifact"])
+                with solution_archive(service.artifact(addr), source) as sol:
+                    radius = sol.topo.nodes[:, 0]*sol.scale
+                    profile = sol.arrays(0)["u"]
+                    error = np.max(np.abs(profile-np.log(radius/.01)/np.log(5)))
+                    print("radial error", error)
+                    assert error < 1e-5
 
 
 def test_poisson(tmp_path):
@@ -75,3 +96,36 @@ def test_poisson(tmp_path):
         maximum = job["result"]["statistics"]["u"]["u"]["maximum"]
         print("Poisson maximum", maximum)
         assert maximum == pytest.approx(.0736713532, rel=.03)
+
+
+@pytest.mark.parametrize("axial", [True, False])
+def test_axisymmetric_source(tmp_path, axial):
+    """Constant source balances axial transport or radial diffusion through r=0."""
+    with Service.blank(tmp_path/"section") as service:
+        a = Author(service)
+        a.edit("component", dimension="2Daxi")
+        a.interface("pde")
+        a.insert("rectangle", w="10[mm]", h="10[mm]")
+        a.prepare()
+        a.interface("stationary")
+        a.assign("pde.cfeq", c="1e-4[m^2/s]", a="0", f="1[1/s]" if axial else "4[1/s]",
+                 da="0", bx="0", by="0.01[m/s]" if axial else "0")
+        if axial:
+            for value in (0, 1):
+                edge, = [b["number"] for b in a.shape["entities"]["boundary"]
+                         if max(abs(b["bounds"][j]-.01*value) for j in (1, 4)) < 1e-10]
+                a.assign("pde.dir", [edge], r=str(value))
+        else:
+            a.assign("pde.dir", [4], r="0")
+        a.size("0.5[mm]")
+        info = a.science()
+        mesh = run_job(a, "generate-mesh", component=info["component"])
+        job = run_job(a, "compute", study=info["study"], mesh=mesh["run"])
+        source = job["result"]["source"]
+        addr = dict(version=1, project=service.project, run=job["run"], artifact=source["artifact"])
+        with solution_archive(service.artifact(addr), source) as sol:
+            r, z = (sol.topo.nodes*sol.scale/.01).T[:2]
+            expected = z if axial else 1-r*r
+            error = np.max(np.abs(sol.arrays(0)["u"]-expected))
+            print("source error", error)
+            assert error < 1e-6

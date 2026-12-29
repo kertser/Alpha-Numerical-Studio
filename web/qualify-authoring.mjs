@@ -4,26 +4,28 @@ import { existsSync } from 'node:fs'
 import { start, localPage } from './launch.mjs'
 
 const root = process.argv[2]
-const rotating = process.argv[3] === 'rotation'
-const spring = process.argv[3] === 'spring'
-const forced = process.argv[3] === 'advected-heat'
-const radiation = process.argv[3] === 'radiation'
-const sectionHeat = ['radial-heat', 'plane-heat'].includes(process.argv[3])
-const winding = process.argv[3] === 'winding'
-const axial = ['coaxial', 'annular-current', 'winding', 'radial-heat'].includes(process.argv[3])
-const physics = spring
-  ? 'solid'
-  : rotating
-    ? 'plane-stress'
-    : forced || radiation || sectionHeat
-      ? 'ht'
-      : winding
-        ? 'mf'
-        : axial
-          ? process.argv[3] === 'coaxial'
-            ? 'es'
-            : 'ec'
-          : process.argv[3] || 'solid'
+const scenario = process.argv[3] || 'solid'
+const rotating = scenario === 'rotation'
+const spring = scenario === 'spring'
+const forced = scenario === 'advected-heat'
+const radiation = scenario === 'radiation'
+const sectionHeat = ['radial-heat', 'plane-heat'].includes(scenario)
+const winding = scenario === 'winding'
+const axial = ['coaxial', 'annular-current', 'winding', 'radial-heat', 'radial-pde'].includes(scenario)
+const physics =
+  {
+    spring: 'solid',
+    rotation: 'plane-stress',
+    'advected-heat': 'ht',
+    radiation: 'ht',
+    'radial-heat': 'ht',
+    'plane-heat': 'ht',
+    winding: 'mf',
+    coaxial: 'es',
+    'annular-current': 'ec',
+    'radial-pde': 'pde',
+    'plane-pde': 'pde',
+  }[scenario] || scenario
 if (!root || existsSync(root)) throw Error('Use an unused directory')
 const browser = await chromium.launch({
   chromiumSandbox: true,
@@ -62,7 +64,16 @@ try {
   const ras = physics === 'sst' || physics === 'foam-ke'
   const foam = ras || physics === 'openfoam'
   const ke = physics === 'k-epsilon' || foam
-  const planar = forced || sectionHeat || axial || ke || magnet || plate || patch || physics === 'duct2d'
+  const planar =
+    scenario === 'plane-pde' ||
+    forced ||
+    sectionHeat ||
+    axial ||
+    ke ||
+    magnet ||
+    plate ||
+    patch ||
+    physics === 'duct2d'
   const acoustic = physics === 'duct2d' || physics === 'acpr'
   const controlled = physics === 'current'
   const electrode = controlled || physics === 'cd'
@@ -94,7 +105,13 @@ try {
     await saved()
     await menu(
       'Physics',
-      forced || axial || sectionHeat ? 'add-' + physics : ke ? 'add-spf' : patch ? 'add-solid' : 'add-acpr',
+      physics === 'pde' || forced || axial || sectionHeat
+        ? 'add-' + physics
+        : ke
+          ? 'add-spf'
+          : patch
+            ? 'add-solid'
+            : 'add-acpr',
     )
   } else if (ions) await menu('Physics', 'add-cd')
   else if (controlled) await findPhysics('Butler', 'add-cd')
@@ -124,7 +141,7 @@ try {
   for (const [k, v] of Object.entries({
     ...(axial ? { x: '10[mm]' } : {}),
     w:
-      axial || sectionHeat
+      (axial && physics !== 'pde') || sectionHeat
         ? '10[mm]'
         : ras
           ? '800[mm]'
@@ -236,7 +253,15 @@ try {
           : acoustic
             ? { rho: '1.204', c: '343.2[m/s]' }
             : pde
-              ? { c: '1e-3[m^2/s]', a: '0', f: '0', da: '1', bx: '0', by: '0', bz: '0' }
+              ? {
+                  c: '1e-3[m^2/s]',
+                  a: '0',
+                  f: '0',
+                  da: '1',
+                  bx: '0',
+                  by: '0',
+                  ...(planar ? {} : { bz: '0' }),
+                }
               : convection
                 ? {
                     rho: '1000',
@@ -378,7 +403,14 @@ try {
           : pde
             ? [
                 ['pde.dir', '1', { r: '0' }],
-                ['pde.flux', '6', { g: '0.035[m/s]', q: '0.01[m/s]' }],
+                [
+                  'pde.flux',
+                  planar ? '4' : '6',
+                  {
+                    g: axial ? String(0.01 + 0.001 / (0.05 * Math.log(5))) + '[m/s]' : '0.035[m/s]',
+                    q: '0.01[m/s]',
+                  },
+                ],
               ]
             : expansion
               ? [
@@ -916,6 +948,15 @@ try {
         .waitFor()
       await panel.getByText('Probe node', { exact: true }).first().click()
       await panel.getByText(/Node 0 · x_m/).waitFor()
+    }
+    if (pde && planar) {
+      const field = panel.getByLabel('u extrema')
+      await field.getByText('Locate extrema').click()
+      const label = /Maximum · ([0-9.e+-]+) /
+      await field.getByText(label).waitFor()
+      const value = Number((await field.innerText()).match(label)?.[1])
+      if (!Number.isFinite(value) || Math.abs(value - 1) > 1e-5) throw Error(await field.innerText())
+      await field.scrollIntoViewIfNeeded()
     }
     if (forced) {
       const mean = panel.locator('.inputRow').filter({ hasText: 'volume mean' }).locator('b')
