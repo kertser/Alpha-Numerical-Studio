@@ -5,12 +5,26 @@ export type PhysicsSymbol = {
   id: string
   label: string
   family: string
-  shape: 'support' | 'roller' | 'symmetry' | 'arrow' | 'temperature' | 'ground' | 'diamond' | 'wall'
+  shape:
+    | 'support'
+    | 'roller'
+    | 'symmetry'
+    | 'arrow'
+    | 'temperature'
+    | 'ground'
+    | 'diamond'
+    | 'wall'
+    | 'potential'
+    | 'insulation'
+    | 'emitter'
   ids: number[]
   vector?: Vec3
   normals?: Record<number, Vec3>
   inward?: boolean
   selected: boolean
+  draft?: boolean
+  magnitude?: number
+  magnitudeKey?: string
 }
 export const symbolColors: Record<string, [number, number, number]> = {
   Structural: [0.76, 0.27, 0.06],
@@ -19,6 +33,13 @@ export const symbolColors: Record<string, [number, number, number]> = {
   Electrical: [0.45, 0.19, 0.66],
   Optical: [0.58, 0.36, 0.04],
   Support: [0, 0.41, 0.36],
+}
+export type BoundaryDraft = {
+  node?: string
+  kind: string
+  variant?: string | null
+  ids: number[]
+  values: Record<string, number>
 }
 type Input = Info['rows'][number]
 type SymbolShape = PhysicsSymbol['shape']
@@ -41,15 +62,41 @@ const definitions: Record<string, Definition> = {
   'ht.symmetry': ['Thermal', 'symmetry'],
   'ec.ground': ['Electrical', 'ground'],
   'es.ground': ['Electrical', 'ground'],
-  'ec.pot': ['Electrical', 'diamond'],
-  'es.pot': ['Electrical', 'diamond'],
+  'ec.pot': ['Electrical', 'potential'],
+  'es.pot': ['Electrical', 'potential'],
   'ec.ncd': ['Electrical', 'diamond'],
   'es.scd': ['Electrical', 'diamond'],
   'mf.pot': ['Electrical', 'diamond'],
   'mf.pmc': ['Electrical', 'symmetry'],
-  'optics.surfsrc': ['Optical', 'diamond'],
+  'optics.surfsrc': ['Optical', 'emitter'],
+  'ht.insulation': ['Thermal', 'insulation'],
   'optics.finish': ['Optical', 'wall'],
   'optics.detector': ['Optical', 'temperature'],
+}
+
+export function boundaryGlyph(kind: string) {
+  return Object.hasOwn(definitions, kind)
+}
+
+export function previewSymbols(draft: BoundaryDraft, exterior: number[], normals: { normal: number[] }[]) {
+  const node = draft.node || 'boundary-preview'
+  const row = {
+    node,
+    kind: draft.kind,
+    variant: draft.variant,
+    label: draft.kind,
+    default: false,
+    removable: false,
+    assignment: {},
+    selection: { level: 'boundary', entities: draft.ids, all: false },
+    fields: Object.fromEntries(Object.keys(draft.values).map((key) => [key, String(draft.values[key])])),
+    evaluated: Object.fromEntries(Object.entries(draft.values).map(([key, si]) => [key, { si }])),
+  } as Input
+  return assignedSymbols([row], node, exterior, normals).map((item) => ({
+    ...item,
+    draft: true,
+    label: item.label === draft.kind ? 'Draft preview' : item.label + ' · preview',
+  }))
 }
 
 export function assignedSymbols(
@@ -110,6 +157,9 @@ export function assignedSymbols(
         ids: row.selection.entities,
         vector,
         normals: perFace,
+        magnitudeKey: row.kind + ':' + (row.variant || ''),
+        magnitude:
+          typeof inward === 'number' ? Math.abs(inward) : vector ? Math.hypot(...vector) : undefined,
         inward: typeof inward === 'number' && inward > 0,
         selected: active === row.node,
       },
@@ -185,6 +235,45 @@ export function symbolAnchors(
       selected.push(best)
     }
     anchors.set(id, selected)
+  }
+  return anchors
+}
+
+export function edgeSymbolAnchors(
+  xyz: ArrayLike<number>,
+  lines: Int32Array,
+  edges: Int32Array,
+  wanted: Set<number>,
+  count: number,
+) {
+  const samples = new Map<number, { start: number[]; vector: number[]; length: number }[]>()
+  for (let i = 0; i < edges.length; i++) {
+    const id = edges[i]
+    if (!wanted.has(id)) continue
+    const start = [0, 1, 2].map((axis) => xyz[3 * lines[2 * i] + axis])
+    const finish = [0, 1, 2].map((axis) => xyz[3 * lines[2 * i + 1] + axis])
+    const vector = sub(finish, start)
+    const length = Math.hypot(...vector)
+    if (!length) continue
+    const segments = samples.get(id) || []
+    segments.push({ start, vector, length })
+    samples.set(id, segments)
+  }
+  const anchors = new Map<number, Anchor[]>()
+  for (const [id, segments] of samples) {
+    const length = segments.reduce((sum, segment) => sum + segment.length, 0)
+    const points: Anchor[] = []
+    let distance = 0
+    for (const segment of segments) {
+      while (points.length < count) {
+        const target = ((points.length + 0.5) * length) / count
+        if (target > distance + segment.length) break
+        const x = unit(segment.vector)
+        points.push({ point: add(segment.start, scale(x, target - distance)), x, y: [-x[1], x[0], 0] })
+      }
+      distance += segment.length
+    }
+    anchors.set(id, points)
   }
   return anchors
 }
@@ -295,6 +384,50 @@ const outlines: Record<Exclude<SymbolShape, 'arrow'>, number[][][]> = {
     [
       [-0.2, -0.51],
       [0.2, -0.51],
+    ],
+  ],
+  potential: [
+    [
+      [-0.65, 0.65],
+      [0, -0.55],
+      [0.65, 0.65],
+    ],
+    [
+      [-0.5, -0.8],
+      [0.5, -0.8],
+    ],
+  ],
+  insulation: [
+    [
+      [-0.75, 0.15],
+      [0.75, 0.15],
+    ],
+    [
+      [-0.75, -0.15],
+      [0.75, -0.15],
+    ],
+  ],
+  emitter: [
+    [
+      [-0.7, -0.65],
+      [0.7, -0.65],
+    ],
+    [
+      [0, -0.65],
+      [0, 0.65],
+    ],
+    [
+      [-0.3, 0.25],
+      [0, 0.65],
+      [0.3, 0.25],
+    ],
+    [
+      [-0.75, -0.2],
+      [-0.45, 0.45],
+    ],
+    [
+      [0.75, -0.2],
+      [0.45, 0.45],
     ],
   ],
   diamond: [

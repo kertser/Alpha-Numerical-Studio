@@ -146,6 +146,7 @@ class View implements Renderer {
       this.style.symbols === style.symbols &&
       this.style.symbolDensity === style.symbolDensity &&
       this.style.symbolScale === style.symbolScale &&
+      this.style.symbolSizing === style.symbolSizing &&
       this.style.symbolsThrough === style.symbolsThrough &&
       this.style.mode === style.mode &&
       this.style.palette === style.palette &&
@@ -374,7 +375,7 @@ export function Viewport(props: Props) {
     return () => view.current?.dispose()
   }, [instance])
   const key =
-    JSON.stringify([layer.cut, layer.metric, layer.source?.evaluation]) +
+    JSON.stringify([layer.cut, layer.metric, layer.qualityBins, layer.source?.evaluation]) +
     (layer.build || layer.run || 'cad' + layer.revision) +
     '/' +
     (props.cad?.context.map((l) => l.build).join() || '')
@@ -556,7 +557,7 @@ export function Viewport(props: Props) {
             <option value="Temperature">{layer.metric ? metricNames[layer.metric] : title}</option>
           )}
         </select>
-        {mode && values && palette && (
+        {mode && values && palette && layer.metric !== 'quality' && (
           <>
             <select
               aria-label="Color map"
@@ -991,7 +992,7 @@ export function Viewport(props: Props) {
               {props.cad?.empty && <strong>All surfaces hidden · use Show all</strong>}
               {hint && <strong className="cadHint">{hint}</strong>}
             </div>
-            {mode && values && palette && (
+            {mode && values && palette && layer.metric !== 'quality' && (
               <div className="legend">
                 <b title={palette.name}>{layer.metric ? metricNames[layer.metric] : unit}</b>
                 <div

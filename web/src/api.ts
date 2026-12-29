@@ -117,6 +117,7 @@ type Extra =
       worst?: number
       cut?: Layer['cut']
       metric?: Layer['metric']
+      qualityBins?: Layer['qualityBins']
       evaluation?: import('./scene').Evaluation
     }
 const id = () => crypto.randomUUID().replaceAll('-', '')
@@ -192,7 +193,7 @@ export async function connect(credential: string) {
     prefs,
     save: (view?: string, layout?: string) =>
       query({ op: 'preferences', tab, view, layout, sequence: ++sequence }),
-    scene: async ({ revision, run, artifact, build, worst, cut, metric, source }: Layer) =>
+    scene: async ({ revision, run, artifact, build, worst, cut, metric, qualityBins, source }: Layer) =>
       (
         await send({
           op: 'scene',
@@ -203,6 +204,7 @@ export async function connect(credential: string) {
           worst,
           cut,
           metric,
+          qualityBins,
           frame: source && source.quantity.study !== 'stationary' ? source.quantity.frame : undefined,
           evaluation: source?.evaluation,
         })

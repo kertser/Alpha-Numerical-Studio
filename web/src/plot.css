@@ -32,17 +32,31 @@
   font-variant-numeric: tabular-nums;
   padding-top: 4px;
 }
+.qualityInspector {
+  padding-block: 6px;
+}
 .qualityBins {
   display: flex;
-  align-items: flex-end;
-  gap: 2px;
-  height: 26px;
-  border-bottom: 1px solid #9babb9;
+  align-items: end;
+  flex-wrap: wrap;
+  gap: 3px;
+  margin-block: 6px;
 }
-.qualityBins span {
-  width: 12px;
-  background: #2b7c94;
+.qualityBins button {
+  min-width: 34px;
+  display: grid;
+  align-content: end;
+  justify-items: center;
+  gap: 3px;
+  min-height: 59px;
+  padding: 3px;
+  font-variant-numeric: tabular-nums;
 }
-.qualityBins span:first-child {
-  background: #cc732d;
+.qualityBins button[aria-pressed='true'] {
+  border-color: var(--teal);
+  background: var(--tint);
+}
+.qualityBins i {
+  width: 16px;
+  border-radius: 2px;
 }

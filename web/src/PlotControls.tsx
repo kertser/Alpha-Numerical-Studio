@@ -1,3 +1,4 @@
+import { qualityColors } from './colors'
 import { ProjectPlot } from './ProjectPlot'
 import { cutKey, legacyKey, saveView, readView, type Scale } from './cutView'
 import { fieldTitle, modeLabel } from './scene'
@@ -24,7 +25,12 @@ export function PlotControls({
   layer: Layer
   manifest?: Manifest
   style: Scale
-  update: (options: { cut?: Cut; metric?: Metric; scale?: Scale }) => void
+  update: (options: {
+    cut?: Cut
+    metric?: Metric
+    qualityBins?: Layer['qualityBins']
+    scale?: Scale
+  }) => void
 }) {
   const [draft, change] = useState(initial)
   const [message, notify] = useState('')
@@ -37,6 +43,13 @@ export function PlotControls({
   const picker = useRef<HTMLInputElement>(null)
   const planar = manifest?.surface === 'domain'
   const m = manifest?.metrics
+  const [range, setRange] = useState<Layer['qualityBins']>()
+  const anchor = useRef<number | null>(null)
+  function isolate(first: number, last: number) {
+    const bins: [number, number] = [Math.min(first, last), Math.max(first, last)]
+    if (!m?.histogram.slice(bins[0], bins[1] + 1).some(Boolean)) return
+    update({ metric: 'quality', qualityBins: bins })
+  }
   const s = manifest?.section
   const key = cutKey(layer)
   function restore(text: string) {
@@ -309,20 +322,81 @@ export function PlotControls({
             )}
           </div>
           {m && (
-            <div className="row wrap">
-              <span>minSICN {short(m.minimumQuality)}　0</span>
-              <div className="qualityBins" aria-label="Quality histogram">
-                {m.histogram.map((count, i) => (
-                  <span
-                    key={i}
-                    title={i / 10 + ' to ' + (i + 1) / 10 + ' · ' + count + ' elements'}
-                    style={{ height: Math.max(1, (24 * count) / Math.max(...m.histogram)) }}
-                  />
-                ))}
+            <section className="qualityInspector" aria-label="Mesh quality">
+              <span>minSICN · signed inverse condition number · dimensionless · higher is better</span>
+              <div className="row wrap">
+                <span>
+                  {m.elements.toLocaleString()} native elements
+                  {m.minimumQuality === null
+                    ? ' · No valid minSICN'
+                    : ' · ' + short(m.minimumQuality) + ' to ' + short(m.maximumQuality!)}
+                </span>
+                {layer.qualityBins && <span>{m.selectedElements.toLocaleString()} isolated</span>}
+                {layer.qualityBins && (
+                  <button onClick={() => update({ metric: 'quality' })}>Reset range</button>
+                )}
               </div>
-              1{m.minimumQuality < 0.1 && <strong>Inspect low quality cells</strong>}
-              {layer.metric && <small>Surface facets · shared faces use the lower-quality cell</small>}
-            </div>
+              <div
+                className="qualityBins"
+                aria-label="Quality histogram"
+                onPointerLeave={() => {
+                  anchor.current = null
+                  setRange(undefined)
+                }}
+                onPointerUp={() => {
+                  if (range) isolate(...range)
+                  anchor.current = null
+                  setRange(undefined)
+                }}
+              >
+                {m.histogram.map((count, i) => {
+                  const label =
+                    i === 0
+                      ? 'Inverted · −1 to below 0'
+                      : i === 11
+                        ? 'Invalid'
+                        : i === 12
+                          ? 'Missing'
+                          : (i - 1) / 10 + ' to ' + i / 10
+                  const selection = range || layer.qualityBins
+                  return (
+                    <button
+                      key={i}
+                      title={label + ' · ' + count + ' elements'}
+                      aria-label={label + ' · ' + count + ' elements'}
+                      aria-pressed={
+                        !!selection && i >= Math.min(...selection) && i <= Math.max(...selection)
+                      }
+                      onPointerDown={(event) => {
+                        if (event.button !== 0) return
+                        anchor.current = i
+                        setRange([i, i])
+                      }}
+                      onPointerEnter={() => {
+                        if (anchor.current !== null) setRange([anchor.current, i])
+                      }}
+                      onClick={(event) => {
+                        if (!event.detail) isolate(i, i)
+                      }}
+                    >
+                      <span>{count}</span>
+                      <i
+                        style={{
+                          background: qualityColors[i],
+                          height: Math.max(2, (36 * count) / Math.max(...m.histogram)),
+                        }}
+                      />
+                    </button>
+                  )
+                })}
+              </div>
+              <small>
+                Negative values indicate inverted cells. Below 0.1 warrants inspection.
+                {layer.qualityBins
+                  ? ' Isolated cells are displayed as corner hulls.'
+                  : ' Select a bar or drag across bins to inspect cells.'}
+              </small>
+            </section>
           )}
         </>
       )}

@@ -79,7 +79,39 @@ def isolines(xyz, temp, tri, count):
     return np.concatenate(vertices), np.concatenate(samples)
 
 
-def metrics(topo, tri, face, mode):
+QUALITY_EDGES = np.r_[-1., np.linspace(0., 1., 11)]
+
+
+def quality_classes(topo):
+    """One class per native cell in the same domain order as Topology._grid."""
+    values, classes = [], []
+    for region, blocks in sorted(topo.bulk.items()):
+        count = sum(len(connectivity) for _, connectivity in blocks)
+        data = topo.quality.get(region)
+        if data is None:
+            values.append(np.full(count, np.nan))
+            classes.append(np.full(count, 12))
+            continue
+        data = np.asarray(data, dtype=float)
+        if data.shape != (count,):
+            data = np.full(count, np.nan)
+        category = np.minimum(10, np.searchsorted(QUALITY_EDGES, data, side="right") - 1)
+        valid = np.isfinite(data) & (data >= -1) & (data <= 1)
+        values.append(np.where(valid, data, np.nan))
+        classes.append(np.where(valid, category, 11))
+    return np.concatenate(values), np.concatenate(classes)
+
+
+def quality_hulls(points, connectivity, planar):
+    """Display the original cell corners, including enclosed cells."""
+    width = connectivity.shape[1]
+    facets = [[0, 1, 2]] if width == 3 else (
+        [[0, 1, 2], [0, 2, 3]] if planar else
+        [[0, 2, 1], [0, 1, 3], [0, 3, 2], [1, 2, 3]])
+    return points[connectivity[:, facets]].reshape(-1, 3), len(facets)
+
+
+def metrics(topo, tri, face, mode, quality_bins=None):
     """Constant per-cell color on native boundary facets. No vertex averaging."""
     grid = topo.bulk_grid()
     planar = topo.sdim == 2
@@ -87,20 +119,32 @@ def metrics(topo, tri, face, mode):
     vtk_type, width, corners = (5, 3, 3) if linear else (22, 6, 3) if planar else (24, 10, 4)
     if planar and not linear and set(grid.celltypes) == {28}:
         vtk_type, width, corners = 28, 9, 4
-    require(set(grid.celltypes) == {vtk_type} and set(topo.bulk) == set(topo.quality), "unsupported-mesh")
+    require(set(grid.celltypes) == {vtk_type}, "unsupported-mesh")
     cell = grid.cell_connectivity.reshape(-1, width)[:, :corners]
     p = topo.nodes * topo.scale
     sizes = np.maximum.reduce([np.linalg.norm(p[cell[:,i]]-p[cell[:,j]],axis=1)
                                for i in range(cell.shape[1]) for j in range(i)])
-    q = np.asarray(grid.cell_data["quality"])
-    hist, _ = np.histogram(q, bins=10, range=(0,1))
-    stats = dict(histogram=hist.tolist(), smallest=float(sizes.min()), largest=float(sizes.max()),
-                 minimumQuality=float(q.min()), elements=len(q), nodes=len(p))
+    q, classes = quality_classes(topo)
+    valid = q[np.isfinite(q)]
+    stats = dict(histogram=np.bincount(classes, minlength=13).tolist(), smallest=float(sizes.min()),
+                 largest=float(sizes.max()), minimumQuality=float(valid.min()) if valid.size else None,
+                 maximumQuality=float(valid.max()) if valid.size else None, elements=len(q), nodes=len(p),
+                 selectedElements=len(q))
+    if quality_bins is not None:
+        first, last = quality_bins
+        keep = (classes >= first) & (classes <= last)
+        count = int(keep.sum())
+        require(count > 0 and count * (3 if corners == 3 else 6 if planar else 12) <= 250000,
+                "empty-or-oversize-quality-range")
+        stats["selectedElements"] = count
+        points, sides = quality_hulls(p, cell[keep], planar)
+        regions = np.repeat(np.asarray(grid.cell_data["dom"])[keep], sides)
+        return (points, regions, np.repeat(classes[keep], sides)), stats
     if not mode:
         return None, stats
     if planar:
         require(mode != "boundary", "volume-required")
-        values = {"quality": q, "size": sizes, "domain": np.asarray(grid.cell_data["dom"])}[mode]
+        values = {"quality": classes, "size": sizes, "domain": np.asarray(grid.cell_data["dom"])}[mode]
         require(len(tri) == len(values)*(1 if linear else 8 if vtk_type == 28 else 4), "unsupported-mesh")
         return np.repeat(values, len(tri)//len(values)), stats
     if mode == "boundary":
@@ -114,8 +158,8 @@ def metrics(topo, tri, face, mode):
     for omit in range(4):
         for i,key in enumerate(np.sort(np.delete(cell,omit,axis=1),axis=1).tolist()):
             j = wanted.get(tuple(key))
-            if j is not None and (owners[j] == -1 or q[i] < q[owners[j]]):
+            if j is not None and (owners[j] == -1 or (not np.isfinite(q[i]) or q[i] < q[owners[j]])):
                 owners[j] = i
     require((owners >= 0).all(), "missing-owner")
-    values = {"quality":q, "size":sizes, "domain":np.asarray(grid.cell_data["dom"])}[mode]
+    values = {"quality":classes, "size":sizes, "domain":np.asarray(grid.cell_data["dom"])}[mode]
     return np.repeat(values[owners],4), stats

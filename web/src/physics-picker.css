@@ -45,6 +45,11 @@
   font-weight: 600;
 }
 .physicsSearch {
+  position: sticky;
+  top: -16px;
+  z-index: 1;
+  padding-block: 10px;
+  background: var(--paper);
   display: flex;
   align-items: center;
   gap: 6px;
@@ -56,8 +61,8 @@
 }
 .physicsSearch svg,
 .physicsPickerRow svg {
-  width: 16px;
-  height: 16px;
+  width: 19px;
+  height: 19px;
   flex: 0 0 auto;
   color: var(--teal);
 }

@@ -374,6 +374,72 @@
           300.0
         ],
         "error": 2.0
+      },
+      {
+        "key": "E",
+        "label": "Young’s modulus · low temperature",
+        "unit": "GPa",
+        "coefficients": [
+          208.4729,
+          -0.1358965,
+          0.008368629,
+          -0.00013817,
+          6.83193e-07
+        ],
+        "measured": [
+          5,
+          60
+        ],
+        "equation": [
+          8,
+          50
+        ],
+        "error": 1,
+        "law": "polynomial"
+      },
+      {
+        "key": "E",
+        "label": "Young’s modulus · high temperature",
+        "unit": "GPa",
+        "coefficients": [
+          207.9488,
+          0.07394241,
+          -0.00096272,
+          2.84556e-06,
+          -3.2408e-09
+        ],
+        "measured": [
+          48,
+          294
+        ],
+        "equation": [
+          50,
+          294
+        ],
+        "error": 1,
+        "law": "polynomial"
+      },
+      {
+        "key": "strain293",
+        "label": "Relative expansion from 293 K",
+        "unit": "m/m",
+        "coefficients": [
+          -295.54,
+          -0.39811,
+          0.0092683,
+          -2.0261e-05,
+          1.7127e-08
+        ],
+        "measured": [
+          4,
+          300
+        ],
+        "equation": [
+          4,
+          300
+        ],
+        "error": 5,
+        "law": "relative-expansion"
       }
     ]
   },

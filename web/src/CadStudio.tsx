@@ -51,11 +51,20 @@ import type {
 } from '../../experiments/p2/contracts'
 import { download, type Client } from './api'
 import { uploadCad } from './cadUpload'
-import { Science, AssetView, areaOf, meshReason, type Context, type Info, type Job } from './Science'
+import {
+  Science,
+  AssetView,
+  areaOf,
+  meshReason,
+  solverDestination,
+  type Context,
+  type Info,
+  type Job,
+} from './Science'
 import type { Layer } from './scene'
 import { Workbench } from './Workbench'
 import { PhysicsPicker } from './PhysicsPicker'
-import { assignedSymbols, symbolColors } from './physicsSymbols'
+import { assignedSymbols, previewSymbols, symbolColors, type BoundaryDraft } from './physicsSymbols'
 import { Dock } from './Dock'
 import { initialStyle, Viewport } from './Viewport'
 import { editLayout, labels, restore, show, travel, type Layout, type Panel, type Journal } from './layout'
@@ -159,6 +168,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
   const [showSymbols, setShowSymbols] = useState(true)
   const [symbolDensity, setSymbolDensity] = useState(5)
   const [symbolScale, setSymbolScale] = useState(1)
+  const [symbolSizing, setSymbolSizing] = useState<'uniform' | 'magnitude'>('uniform')
   const [symbolsThrough, setSymbolsThrough] = useState(false)
   const [physicsPicker, pickPhysics] = useState<'interfaces' | 'couplings'>()
   const [projectionInfo, publish] = useState<{ base: number; info: Info }>()
@@ -187,6 +197,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
     }
   }
   const [dirty, setDirty] = useState(false)
+  const [boundaryDraft, setBoundaryDraft] = useState<BoundaryDraft>()
   const [inputError, inputProblem] = useState('')
   const [sending, send] = useState(false)
   const [tick, reload] = useState(0)
@@ -364,18 +375,27 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
     (scene.build === info.build || live)
   )
   const assigning = reviewed && !asset
-  const symbols = useMemo(
-    () =>
-      assigning && scene?.dimension === 3 && info?.rows
-        ? assignedSymbols(
-            info.rows,
-            scientific?.node || node.node,
-            info.exterior,
-            scene.metrics.boundary || [],
-          )
-        : [],
-    [assigning, scene?.dimension, scene?.metrics, info?.rows, info?.exterior, scientific?.node, node.node],
-  )
+  const symbols = useMemo(() => {
+    if (!assigning || !scene || !info?.rows) return []
+    const normals = scene.metrics.boundary || []
+    const draft = dirty ? boundaryDraft : undefined
+    const saved = assignedSymbols(
+      draft?.node ? info.rows.filter((entry) => entry.node !== draft.node) : info.rows,
+      scientific?.node || node.node,
+      info.exterior,
+      normals,
+    )
+    return draft ? [...saved, ...previewSymbols(draft, info.exterior, normals)] : saved
+  }, [
+    assigning,
+    scene?.metrics,
+    info?.rows,
+    info?.exterior,
+    scientific?.node,
+    node.node,
+    boundaryDraft,
+    dirty,
+  ])
   const shownSymbols = useMemo(
     () => (showSymbols ? symbols.filter((symbol) => !hiddenSymbols.includes(symbol.family)) : []),
     [symbols, showSymbols, hiddenSymbols],
@@ -1443,7 +1463,9 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
     run: () => go(g.node),
   }))
   function route(context: Context) {
-    if (!resolveDraft()) return false
+    const sameSolver =
+      context.input === 'solver' && scientific?.input === 'solver' && scientific.node === context.node
+    if (!sameSolver && !resolveDraft()) return false
     const anchor = snap.nodes.find(
       (n) =>
         n.kind ===
@@ -1469,6 +1491,33 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
     if (context.area !== 'Results' && context.area !== 'Study') showAsset(undefined)
     openScience(context)
     activate('inspect')
+    if (context.input === 'solver' && info) {
+      requestAnimationFrame(() => {
+        const editor = document.getElementById(solverDestination(info))
+        if (!editor) return
+        if (editor instanceof HTMLDetailsElement) {
+          editor.open = true
+          editor
+            .querySelectorAll<HTMLDetailsElement>(':scope > details[data-equation]')
+            .forEach((entry) => {
+              if (!context.node || entry.dataset.equation === context.node) entry.open = true
+            })
+        }
+        const fields = Array.from(editor.querySelectorAll<HTMLElement>('input, select')).filter(
+          (field) => field.matches(':enabled') && field.getClientRects().length > 0,
+        )
+        const target =
+          fields.find(
+            (field) =>
+              !context.node ||
+              field.closest('[data-equation]')?.getAttribute('data-equation') === context.node,
+          ) ||
+          fields[0] ||
+          editor
+        target.focus({ preventScroll: true })
+        target.scrollIntoView({ block: 'nearest' })
+      })
+    }
     return true
   }
   async function submit(op: 'compute' | 'generate-mesh' | 'stop') {
@@ -1838,8 +1887,21 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
       title: 'Configure solver',
       group: 'Study',
       Icon: Network,
-      off: !info?.study || !!running,
-      run: () => route({ area: 'Study', input: 'solver' }),
+      hint: !info?.study
+        ? 'Create a study to configure its solver'
+        : running
+          ? 'Solver settings are read-only while a job is active'
+          : undefined,
+      run: () => {
+        if (!info?.study) {
+          if (route({ area: 'Study' })) issue('Create a study to configure its solver.')
+          return
+        }
+        const node =
+          info.settings?.find((entry) => entry.node === focus)?.node ||
+          (scientific?.input === 'solver' ? scientific.node : undefined)
+        route({ area: 'Study', input: 'solver', node })
+      },
     },
     {
       id: 'monitor',
@@ -3638,6 +3700,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
           symbols: shownSymbols,
           symbolDensity,
           symbolScale,
+          symbolSizing,
           symbolsThrough,
         }}
         setStyle={(next) => {
@@ -3708,7 +3771,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
                       </label>
                     ))}
                     <label>
-                      Symbols per face{' '}
+                      {scene.dimension === 2 ? 'Symbols per edge' : 'Symbols per face'}{' '}
                       <input
                         type="range"
                         min="1"
@@ -3728,11 +3791,24 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
                         onChange={(e) => setSymbolScale(Number(e.target.value))}
                       />
                     </label>
+                    <label>
+                      Scale
+                      <select
+                        value={symbolSizing}
+                        onChange={(event) =>
+                          setSymbolSizing(event.target.value === 'magnitude' ? 'magnitude' : 'uniform')
+                        }
+                      >
+                        <option value="uniform">Uniform</option>
+                        <option value="magnitude">Relative magnitude</option>
+                      </select>
+                    </label>
                     {shownSymbols.map((symbol) => (
                       <button
                         key={symbol.id}
                         type="button"
                         aria-pressed={symbol.selected}
+                        disabled={symbol.draft}
                         onClick={() => go(symbol.id)}
                       >
                         <span
@@ -4327,6 +4403,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
                   )
                 }}
                 dirty={setDirty}
+                previewBoundary={setBoundaryDraft}
                 problem={inputError}
               />
             ) : (

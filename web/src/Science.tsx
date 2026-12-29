@@ -1,3 +1,4 @@
+import { boundaryGlyph, type BoundaryDraft } from './physicsSymbols'
 import { FlowSettings, type FoamSettings } from './FlowBackend'
 import { Coating, coatingInput, type FinishDraft } from './Coating'
 import { OpticalStudy, OpticalReport, type TraceSettings, type TraceReport } from './OpticalStudy'
@@ -258,6 +259,7 @@ type Props = {
   picked: number[]
   format: (n: number) => string
   build: () => void
+  previewBoundary: (draft?: BoundaryDraft) => void
 }
 export type Context = {
   duplicate?: boolean
@@ -269,6 +271,13 @@ export type Context = {
   input?: string
   family?: string
   node?: string
+}
+export function solverDestination(info: Info) {
+  return info.foam
+    ? 'foam-solver-settings'
+    : info.route === 'optics'
+      ? 'optical-solver-settings'
+      : 'elmer-solver-settings'
 }
 export function meshReason(issue?: string) {
   const messages: Record<string, string> = {
@@ -396,6 +405,7 @@ export function Science({
   picked,
   format,
   build,
+  previewBoundary,
 }: Props) {
   const [converting, convert] = useState(false)
   const [preset, setup] = useState<'heat' | 'joule'>('heat')
@@ -481,7 +491,7 @@ export function Science({
       unit: String(r.evaluated?.unit),
       si: Number(r.evaluated?.si),
     }))
-  function applyLibrary(choice: Choice, apply = false) {
+  function applyLibrary(choice: Choice, apply = false, target?: number[]) {
     if (
       Object.keys(overrides(inputs, baseline(lib))).length &&
       !window.confirm('Replace current material overrides?')
@@ -490,7 +500,7 @@ export function Science({
     if (!form) return false
     const fields = choice.library ? editable(baseline(choice.library), form.spec.fields) : choice.properties
     if (apply) {
-      const ids = named ? [] : parseIds(numbers, info.domains)
+      const ids = target ?? (named ? [] : parseIds(numbers, info.domains))
       void commit({
         op: 'assign',
         kind: 'material',
@@ -499,8 +509,8 @@ export function Science({
         fields: overrides(fields, baseline(choice.library)),
         custom: choice.custom,
         library: choice.library || null,
-        named: named || null,
-        repair_named: !named && repair ? saved?.review?.named : undefined,
+        named: target ? null : named || null,
+        repair_named: !named && !target && repair ? saved?.review?.named : undefined,
         numbers: ids,
       })
     } else {
@@ -711,25 +721,89 @@ export function Science({
   }
   const spec = form?.spec
   const row = info?.rows?.find((r) => r.node === (form?.node || def?.node))
+  const [boundaryDraft, setBoundaryDraft] = useState<BoundaryDraft>()
+  useEffect(() => {
+    setBoundaryDraft(undefined)
+    if (!spec || !reviewed || spec.level !== 'boundary' || !boundaryGlyph(spec.kind)) return
+    let ids: number[]
+    try {
+      ids = named ? info.named[named].numbers : numbers ? parseIds(numbers, allowedIds(spec)) : []
+    } catch {
+      return
+    }
+    if (!ids.length) return
+    let current = true
+    const timer = window.setTimeout(async () => {
+      try {
+        const entries = await Promise.all(
+          spec.fields.map(async (field) => {
+            const expression = inputs[field.key] || ''
+            const saved = row?.evaluated?.[field.key] as { si?: number } | undefined
+            if (expression === row?.fields[field.key] && typeof saved?.si === 'number')
+              return [field.key, saved.si] as const
+            const draft = displayLiteral(expression, written.current[field.key] || field.unit, [
+              field.unit,
+              ...field.units,
+            ])
+            if (!draft) throw Error('Use a constant to preview draft values.')
+            const value =
+              draft.source_unit === field.unit
+                ? draft.expression
+                : (
+                    await client.query<{ expression: string }>({
+                      op: 'display-value',
+                      base,
+                      ...draft,
+                      target_unit: field.unit,
+                    })
+                  ).expression
+            const number = Number(value)
+            if (!Number.isFinite(number)) throw Error('Invalid draft value.')
+            return [field.key, number] as const
+          }),
+        )
+        if (current)
+          setBoundaryDraft({
+            node: form?.node,
+            kind: spec.kind,
+            variant: spec.variant,
+            ids,
+            values: Object.fromEntries(entries),
+          })
+      } catch {
+        // Saved expressions remain visible while the draft cannot be evaluated.
+      }
+    }, 160)
+    return () => {
+      current = false
+      window.clearTimeout(timer)
+    }
+  }, [spec, numbers, inputs, named, reviewed, base])
+  useEffect(() => {
+    previewBoundary(boundaryDraft)
+    return () => previewBoundary(undefined)
+  }, [boundaryDraft, previewBoundary])
   const loadSummary = (() => {
+    const kind = boundaryDraft?.kind || row?.kind
+    const variant = boundaryDraft?.variant || row?.variant
+    const ids = boundaryDraft?.ids || row?.selection?.entities
     if (
       !reviewed ||
       scene?.dimension !== 3 ||
-      !row?.assignment ||
-      row.review ||
-      row.kind !== 'solid.bload' ||
-      row.selection?.level !== 'boundary' ||
-      !row.selection.entities.length ||
-      !['force', 'total'].includes(row.variant || '')
+      kind !== 'solid.bload' ||
+      !ids?.length ||
+      (!boundaryDraft && (!row?.assignment || row.review)) ||
+      !['force', 'total'].includes(variant || '')
     )
       return
-    const areas = row.selection.entities.map((id) => scene.entities.boundary[id - 1]?.measure)
+    const areas = ids.map((id) => scene.entities.boundary[id - 1]?.measure)
     if (areas.some((value) => typeof value !== 'number' || !Number.isFinite(value) || value <= 0)) return
     const area = areas.reduce<number>((sum, value) => sum + (value || 0), 0)
-    const keys = row.variant === 'total' ? ['Ftx', 'Fty', 'Ftz'] : ['Fx', 'Fy', 'Fz']
+    const keys = variant === 'total' ? ['Ftx', 'Fty', 'Ftz'] : ['Fx', 'Fy', 'Fz']
     const vector = keys.map((key) => {
-      const value = row.evaluated?.[key] as { si?: unknown } | undefined
-      return typeof value?.si === 'number' ? value.si * (row.variant === 'total' ? 1 : area) : NaN
+      const saved = row?.evaluated?.[key] as { si?: number } | undefined
+      const value = boundaryDraft?.values[key] ?? saved?.si
+      return typeof value === 'number' ? value * (variant === 'total' ? 1 : area) : NaN
     })
     if (vector.every(Number.isFinite)) return { area, vector }
   })()
@@ -1340,13 +1414,23 @@ export function Science({
                           disabled={locked || converting}
                           domains={named ? info.named[named]?.numbers.join(', ') : numbers}
                           scopeIssue={scopeIssue}
+                          eligible={info.domains.filter(
+                            (id) =>
+                              !info.rows.some(
+                                (entry) =>
+                                  entry.kind === 'material' &&
+                                  entry.node !== form?.node &&
+                                  entry.assignment &&
+                                  entry.selection?.entities.includes(id),
+                              ),
+                          )}
                           autoOpen={context.openLibrary}
                           addCustom={context.custom}
                           choose={applyLibrary}
                         />
                         {custom && (
                           <p>
-                            <b>{custom.name} · Unverified</b>
+                            <b>{custom.name}</b>
                             <br />
                             Based on {custom.citation} · {custom.grade} · {custom.conditions}
                           </p>
@@ -2082,14 +2166,16 @@ export function Science({
                   info.flow &&
                   info.study &&
                   (info.flow === 'laminar' ? (
-                    <FlowSettings
-                      key={base}
-                      settings={info.foam}
-                      study={info.study}
-                      locked={locked || !!running}
-                      dirty={dirty}
-                      commit={commit}
-                    />
+                    <div id="foam-solver-settings" tabIndex={-1}>
+                      <FlowSettings
+                        key={base}
+                        settings={info.foam}
+                        study={info.study}
+                        locked={locked || !!running}
+                        dirty={dirty}
+                        commit={commit}
+                      />
+                    </div>
                   ) : (
                     <p>
                       To configure OpenFOAM, select Laminar in Physics first. OpenFOAM uses its own
@@ -2097,14 +2183,16 @@ export function Science({
                     </p>
                   ))}
                 {info.optical && info.study && (
-                  <OpticalStudy
-                    key={base}
-                    settings={info.optical}
-                    study={info.study}
-                    locked={locked || !!running}
-                    dirty={dirty}
-                    commit={commit}
-                  />
+                  <div id="optical-solver-settings" tabIndex={-1}>
+                    <OpticalStudy
+                      key={base}
+                      settings={info.optical}
+                      study={info.study}
+                      locked={locked || !!running}
+                      dirty={dirty}
+                      commit={commit}
+                    />
+                  </div>
                 )}
                 {area === 'Study' && info.eigen && info.study && (
                   <ModeSettings
@@ -2336,8 +2424,13 @@ export function Science({
                         locked={locked}
                       />
                     )}
+                    {context.input === 'solver' && running && (
+                      <p>Solver settings are read-only while this job is active.</p>
+                    )}
                     {info.study && !info.foam && info.route !== 'optics' && (
                       <details
+                        id="elmer-solver-settings"
+                        tabIndex={-1}
                         open={
                           context.input === 'solver' ||
                           info.settings?.some((s) => !!s.node && s.node === context.node)
@@ -2375,6 +2468,7 @@ export function Science({
                         {info.settings?.map((s) => (
                           <details
                             key={s.interface}
+                            data-equation={s.node || s.interface}
                             open={info.settings?.length === 1 || (!!s.node && s.node === context.node)}
                           >
                             <summary>

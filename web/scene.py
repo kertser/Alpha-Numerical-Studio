@@ -45,6 +45,7 @@ class Scene(Scope):
     worst: int | None = None
     cut: Cut | None = None
     metric: Literal["quality", "size", "domain", "boundary"] | None = None
+    qualityBins: tuple[int, int] | None = None
 
 
 def solution(blob, source):
@@ -136,6 +137,9 @@ def render_data(service: Service, request: Scene) -> bytes:
                 and request.worst is None, "invalid-projection")
     if request.frame is not None:
         require(request.run and not request.build, "unexpected-frame")
+    if request.qualityBins is not None:
+        low, high = request.qualityBins
+        require(request.metric == "quality" and 0 <= low <= high <= 12, "invalid-quality-range")
     projected = request.cut or request.metric
     require(not projected or (request.run and not request.build and request.worst is None
                                and not (request.metric and request.cut)), "invalid-projection")
@@ -234,7 +238,14 @@ def render_data(service: Service, request: Scene) -> bytes:
 
             elif request.metric or (scope and not source):
                 require(not source, "mesh-only")
-                field, info["metrics"] = metrics(topo, tri, face, request.metric)
+                field, info["metrics"] = metrics(topo, tri, face, request.metric, request.qualityBins)
+                if request.qualityBins is not None:
+                    xyz, face, field = field
+                    info["qualityBins"] = request.qualityBins
+                    tri = np.arange(len(xyz)).reshape(-1, 3)
+                    owners = {str(int(i)): None for i in np.unique(face)}
+                    signatures = {k: digest([request.artifact, k, request.qualityBins]) for k in owners}
+                    info["terminals"] = []
                 if field is not None:
                     info["metric"] = request.metric
                     xyz = xyz[tri.ravel()]

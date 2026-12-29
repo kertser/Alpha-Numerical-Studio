@@ -65,6 +65,7 @@ export function PhysicsPicker({
   const [query, search] = useState('')
   const [focus, setFocus] = useState('')
   const [chosen, select] = useState<Kind[]>([])
+  const [collapsed, collapse] = useState<string[]>([])
   const allowed = new Set(info.interfaces.filter(({ kind }) => !studyName[kind]).map(({ kind }) => kind))
   const words = query.trim().toLowerCase().split(/\s+/)
   const groups = new Map<string, typeof info.physics>()
@@ -96,6 +97,13 @@ export function PhysicsPicker({
     if (chosen.includes(k)) select(chosen.filter((value) => value !== k))
     else if (canSelect(k)) select([...chosen, k])
   }
+  function submit() {
+    if (chosen.length === 1) add(chosen[0])
+    else if (chosen.length === 2) {
+      const accepted = pair(chosen[1])
+      if (accepted) add(accepted[0], accepted[1])
+    }
+  }
   useEffect(() => {
     const last = document.activeElement as HTMLElement
     dialog.current?.showModal()
@@ -112,6 +120,25 @@ export function PhysicsPicker({
       ref={dialog}
       className="physicsPicker"
       aria-label={couplings ? 'Add Multiphysics Coupling' : 'Add Physics'}
+      onKeyDown={(event) => {
+        if (
+          event.key === 'Enter' &&
+          (event.target === queryInput.current ||
+            (event.target as HTMLElement).matches('[data-physics], input[type=checkbox]'))
+        ) {
+          event.preventDefault()
+          submit()
+        }
+        if (!['ArrowDown', 'ArrowUp'].includes(event.key)) return
+        const keys = Array.from(
+          dialog.current?.querySelectorAll<HTMLButtonElement>('[data-physics]') || [],
+        ).filter((element) => element.getClientRects().length)
+        const index = keys.indexOf(event.target as HTMLButtonElement)
+        if (index < 0 && event.target !== queryInput.current) return
+        const next = index < 0 ? 0 : index + (event.key === 'ArrowDown' ? 1 : -1)
+        event.preventDefault()
+        keys[next]?.focus()
+      }}
       onCancel={(event) => {
         event.preventDefault()
         close()
@@ -138,8 +165,19 @@ export function PhysicsPicker({
             />
           </label>
           {orderedGroups.map(([category, items]) => (
-            <details key={category} open>
-              <summary>{category}</summary>
+            <details key={category} open={!collapsed.includes(category)}>
+              <summary
+                onClick={(event) => {
+                  event.preventDefault()
+                  collapse((previous) =>
+                    previous.includes(category)
+                      ? previous.filter((entry) => entry !== category)
+                      : [...previous, category],
+                  )
+                }}
+              >
+                {category}
+              </summary>
               {items.map((item) => {
                 const kind = item.kind as Kind
                 const Icon = symbol(kind.startsWith('mp.') ? 'multiphysics' : 'physics.' + kind)
@@ -149,6 +187,12 @@ export function PhysicsPicker({
                       type="button"
                       data-physics={kind}
                       onClick={() => setFocus(kind)}
+                      onFocus={() => setFocus(kind)}
+                      onKeyDown={(event) => {
+                        if (event.key !== ' ') return
+                        event.preventDefault()
+                        toggle(kind)
+                      }}
                       aria-pressed={kind === current?.kind}
                     >
                       <Icon />
@@ -186,6 +230,9 @@ export function PhysicsPicker({
                 <CurrentIcon />
               </div>
               <p>{current.description}</p>
+              {!canSelect(current.kind as Kind) && (
+                <p className="warning">Remove a selected interface to add {current.title}.</p>
+              )}
               <dl>
                 <dt>Space dimension</dt>
                 <dd>{current.dimensions.join(' / ')}</dd>
@@ -233,17 +280,7 @@ export function PhysicsPicker({
           ))}
         </div>
         <button onClick={close}>Cancel</button>
-        <button
-          className="primary"
-          disabled={!chosen.length}
-          onClick={() => {
-            if (chosen.length === 1) add(chosen[0])
-            else {
-              const accepted = pair(chosen[1])
-              if (accepted) add(...accepted)
-            }
-          }}
-        >
+        <button className="primary" disabled={!chosen.length} onClick={submit}>
           {couplings ? 'Add coupling' : chosen.length === 2 ? 'Add 2 interfaces' : 'Add interface'}
         </button>
       </div>

@@ -22,6 +22,7 @@ import { OpticalSamples, SpectrumChart } from './OpticalSamples'
 import { personal as personalOptics } from './optical'
 import {
   asChoice,
+  applicableFits,
   customCard,
   cryogenicCards,
   temperatureSamples,
@@ -50,6 +51,7 @@ type Props = {
   fields: Property[]
   domains: string
   scopeIssue: string
+  eligible?: number[]
   current: string
   savedSource?: string | null
   snapshot?: Record<string, string>
@@ -57,7 +59,7 @@ type Props = {
   autoOpen?: boolean
   opticalAssignment?: boolean
   disabled: boolean
-  choose: (choice: Choice, apply: boolean) => boolean
+  choose: (choice: Choice, apply: boolean, domains?: number[]) => boolean
 }
 
 const sessionLists = new Map<string, string[]>()
@@ -229,19 +231,22 @@ function Details({
     <>
       <h2>{card.name}</h2>
       <small>
-        {card.category} · {opticalReady ? 'Refractive index dataset' : card.status}
+        {card.category} ·{' '}
+        {opticalReady ? 'Refractive index dataset' : card.status.replace(' · unverified', '')}
       </small>
       <p>{card.note}</p>
       <div className={card.kind === 'reference' || absent.length ? 'mlInfo' : 'mlOK'}>
         {opticalReady
           ? 'Refractive index available for Ray Optics'
-          : card.kind === 'reference'
-            ? 'Reference only'
-            : absent.length
-              ? 'Incomplete material'
-              : required.length
-                ? 'Required properties available'
-                : 'Available for assignment'}
+          : card.temperatureFits?.length
+            ? 'Published temperature-dependent properties'
+            : card.kind === 'reference'
+              ? 'Property dataset'
+              : absent.length
+                ? 'Incomplete material'
+                : required.length
+                  ? 'Required properties available'
+                  : 'Available for assignment'}
         {card.kind !== 'reference' && !spectrum && !!absent.length && ' · Missing ' + absent.join(', ')}
         {spectrum && ' · Optical data only'}
       </div>
@@ -419,6 +424,7 @@ function Library({
   snapshot,
   domains,
   scopeIssue,
+  eligible,
   disabled,
   choose,
   close,
@@ -573,7 +579,16 @@ function Library({
       return delta || a.name.localeCompare(b.name)
     })
   }, [cards, query, folder, scope, sort, required, hidden, stars, recent, info.rows, savedSource])
-  const item = list.find((c) => c.id === selected) || list[0]
+  const item = list.find((c) => c.id === selected)
+  const [evaluation, setEvaluation] = useState('')
+  const [target, setTarget] = useState<number[]>()
+  const [picking, setPicking] = useState(false)
+  const selectedDomains = target?.filter((id) => eligible?.includes(id))
+  const selectionError = selectedDomains
+    ? selectedDomains.length
+      ? ''
+      : 'Choose at least one eligible domain.'
+    : scopeIssue
   const opticalReady = !!(
     opticalAssignment &&
     item &&
@@ -582,7 +597,14 @@ function Library({
     (item.id.startsWith('studio:') || item.id.startsWith('index:')) &&
     Object.hasOwn(info.indices || {}, item.name)
   )
-  const selectable = opticalAssignment ? opticalReady : item?.kind !== 'reference'
+  const fits = item ? applicableFits(item, fields) : []
+  const selectable =
+    !!item &&
+    (opticalAssignment
+      ? opticalReady
+      : item.kind !== 'reference' ||
+        fits.length > 0 ||
+        Object.keys(editable(item.properties, fields)).length > 0)
   const personal = item?.category === 'User materials'
   const custom = item?.kind === 'custom'
   const used =
@@ -611,10 +633,10 @@ function Library({
     filter('')
     restrict('All records')
     order('Relevance')
-    inspect('')
     report('')
   }
   function pick(card: Card) {
+    if (selected !== card.id) setEvaluation('')
     inspect(card.id)
     report('')
   }
@@ -679,9 +701,12 @@ function Library({
     }
   }
   function use(apply: boolean) {
+    if (!item || !selectable || writing || disabled) return
     try {
-      const choice = opticalAssignment ? { library: item.name, properties: {} } : asChoice(item, fields)
-      if (!choose(choice, apply)) return
+      const choice = opticalAssignment
+        ? { library: item.name, properties: {} }
+        : asChoice(item, fields, evaluation.trim() ? Number(evaluation) : undefined)
+      if (!choose(choice, apply, apply ? selectedDomains : undefined)) return
       record([item.id, ...recent.filter((k) => k !== item.id)].slice(0, 20))
       close()
     } catch (e) {
@@ -797,7 +822,7 @@ function Library({
             disabled={!browse}
             onChange={(e) => {
               filter(e.target.value)
-              inspect('')
+              report('')
             }}
           />
         </label>
@@ -981,6 +1006,22 @@ function Library({
                   values intact.
                 </p>
               )}
+              {!!fits.length && !opticalAssignment && (
+                <label className="mlCompare">
+                  Evaluate as constants at temperature (K)
+                  <input
+                    type="number"
+                    step="any"
+                    min="0"
+                    value={evaluation}
+                    placeholder="Leave blank to assign a draft"
+                    onChange={(e) => {
+                      setEvaluation(e.target.value)
+                      report('')
+                    }}
+                  />
+                </label>
+              )}
               <Details
                 card={item}
                 fields={fields}
@@ -990,7 +1031,11 @@ function Library({
               />
             </>
           ) : (
-            <p>Choose another category or clear the search and filters.</p>
+            <p>
+              {list.length
+                ? 'Select a material to see its properties.'
+                : 'Choose another category or clear the search and filters.'}
+            </p>
           )}
         </div>
       </div>
@@ -999,30 +1044,77 @@ function Library({
           {failure}
         </div>
       )}
-      {!editing && item && (custom || item.kind === 'sample') && (
-        <small className="mlAck">
-          Unverified values · Check source and conditions. Apply saves a project snapshot.
-        </small>
-      )}
       <div className="mlFooter">
         <span>
-          <b>{route}</b> · {domains && /^\d+$/.test(domains) ? 'Domain' : 'Domains'}{' '}
-          {domains || 'not selected'}
+          <b>{route}</b> · Domains {selectedDomains ? selectedDomains.join(', ') || '—' : domains || '—'}
+          {!!eligible && eligible.length > 1 && !editing && (
+            <span className="mlDomainActions">
+              <button
+                type="button"
+                aria-expanded={picking}
+                onClick={() => {
+                  if (!target)
+                    setTarget(
+                      domains
+                        .split(',')
+                        .map(Number)
+                        .filter((id) => eligible.includes(id)),
+                    )
+                  setPicking(!picking)
+                }}
+              >
+                Pick
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setTarget(eligible)
+                  setPicking(false)
+                }}
+              >
+                All eligible
+              </button>
+            </span>
+          )}
           <br />
           <small>
             {editing
               ? 'Save to your personal library on this server.'
               : opticalReady
                 ? 'Set absorption in the Ray Tracing study.'
-                : opticalAssignment || item?.kind === 'reference'
-                  ? 'Reference only · outside this route'
-                  : scopeIssue
-                    ? 'Use in Properties. ' + scopeIssue
-                    : item && !match(item, required)
-                      ? 'Use in Properties to supply ' + missing(item, required).join(', ')
-                      : 'Use loads Properties. Apply saves the assignment.'}
+                : !item
+                  ? 'Select a material.'
+                  : !selectable
+                    ? opticalAssignment
+                      ? 'Choose an index model supported by Ray Tracing.'
+                      : 'Choose a dataset with properties supported by this editor.'
+                    : selectionError ||
+                      (missing(item, required).length
+                        ? 'Incomplete assignments are saved as drafts. Complete required properties before solving.'
+                        : 'Assign saves a project snapshot.')}
           </small>
         </span>
+        {picking && (
+          <fieldset className="mlDomainList">
+            <legend>Eligible domains</legend>
+            {eligible?.map((id) => (
+              <label key={id}>
+                <input
+                  type="checkbox"
+                  checked={!!selectedDomains?.includes(id)}
+                  onChange={(event) =>
+                    setTarget(
+                      event.target.checked
+                        ? [...(selectedDomains || []), id]
+                        : selectedDomains?.filter((entry) => entry !== id),
+                    )
+                  }
+                />
+                Domain {id}
+              </label>
+            ))}
+          </fieldset>
+        )}
         <div className="mlSpacer" />
         <button
           onClick={() => {
@@ -1048,28 +1140,25 @@ function Library({
             </button>
           </>
         ) : (
-          item &&
-          selectable && (
-            <>
+          <>
+            <button
+              disabled={!selectable || disabled || writing}
+              aria-label={item ? 'Use ' + item.name : undefined}
+              onClick={() => use(false)}
+            >
+              Use in Properties
+            </button>
+            {!opticalAssignment && (
               <button
-                disabled={disabled || writing}
-                aria-label={'Use ' + item.name}
-                onClick={() => use(false)}
+                className="primary"
+                disabled={!selectable || writing || disabled || !!selectionError}
+                onClick={() => use(true)}
               >
-                Use in Properties
+                <Check />
+                Assign
               </button>
-              {!opticalAssignment && (
-                <button
-                  className="primary"
-                  disabled={writing || disabled || !!scopeIssue || !match(item, required)}
-                  onClick={() => use(true)}
-                >
-                  <Check />
-                  Apply
-                </button>
-              )}
-            </>
-          )
+            )}
+          </>
         )}
       </div>
     </dialog>

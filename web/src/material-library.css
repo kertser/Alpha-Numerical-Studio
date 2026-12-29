@@ -455,3 +455,16 @@ dialog.materialLibrary[open] {
     margin-inline: auto;
   }
 }
+
+.mlFooter .mlDomainActions {
+  display: inline-flex;
+  gap: 5px;
+  margin-inline-start: 8px;
+}
+.mlDomainList {
+  max-height: 105px;
+  overflow: auto;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+}

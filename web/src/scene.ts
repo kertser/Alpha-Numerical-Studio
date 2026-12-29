@@ -132,6 +132,7 @@ export function fieldTitle(source?: FieldSource | null) {
 export type Layer = {
   cut?: Cut
   metric?: Metric
+  qualityBins?: [number, number]
   worst?: number
   build?: string
   packet?: string
@@ -147,7 +148,9 @@ export type Manifest = Geometry &
   Layer & {
     metrics?: {
       histogram: number[]
-      minimumQuality: number
+      minimumQuality: number | null
+      maximumQuality: number | null
+      selectedElements: number
       smallest: number
       largest: number
       nodes: number
@@ -194,6 +197,7 @@ export type Style = {
   symbols?: import('./physicsSymbols').PhysicsSymbol[]
   symbolDensity?: number
   symbolScale?: number
+  symbolSizing?: 'uniform' | 'magnitude'
   symbolsThrough?: boolean
   highlight?: 'face' | 'curve' | 'point'
   visible: boolean
@@ -274,6 +278,7 @@ export async function readScene(raw: ArrayBuffer, expected: Layer) {
     m.artifact !== expected.artifact ||
     !!s !== !!expected.source ||
     m.metric !== expected.metric ||
+    String(m.qualityBins) !== String(expected.qualityBins) ||
     !!m.cut !== !!expected.cut ||
     (!!m.metric && (!!s || !m.run || !Object.hasOwn(metricNames, m.metric))) ||
     (m.cut &&

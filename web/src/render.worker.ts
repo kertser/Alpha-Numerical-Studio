@@ -2,8 +2,8 @@ import { sectionFill, type Fill } from './caps'
 import { clippedCells, side, candidates, detailHits, boxHits, projectPoints, eligible } from './selection'
 import { loadAsync } from '@kitware/vtk-wasm'
 import { readScene } from './scene'
-import { transfer, rgba, colorLimits } from './colors'
-import { symbolAnchors, symbolColors, symbolLines } from './physicsSymbols'
+import { transfer, rgba, colorLimits, qualityStops } from './colors'
+import { edgeSymbolAnchors, symbolAnchors, symbolColors, symbolLines } from './physicsSymbols'
 import type { Layer, Style, Gesture, Camera, Frame } from './scene'
 
 // The upstream JS proxy resolves C++ methods at runtime. Keep it behind this worker.
@@ -355,10 +355,15 @@ function display(next: Style, selected: number[]) {
       palette: next.palette,
       center: next.centerK,
     }
-    const { minimum, maximum } = scalar
+    const { minimum, maximum } = scene.m.metric === 'quality' ? { minimum: 0, maximum: 12 } : scalar
     main.mapper.setScalarRange(minimum, maximum)
     main.lut.setTableRange([minimum, maximum])
-    setTable(main.lut, transfer(next.palette, next.centerK, minimum, maximum).stops)
+    setTable(
+      main.lut,
+      scene.m.metric === 'quality'
+        ? qualityStops
+        : transfer(next.palette, next.centerK, minimum, maximum).stops,
+    )
   }
   main.actor.setVisibility(+(next.visible && !!opaqueCount))
   main.prop.setLighting(!field)
@@ -589,15 +594,18 @@ function displaySymbols(pixelScale: number) {
   }
   if (symbolStyle !== style) {
     symbolStyle = style
-    const hidden = new Set(style.hidden)
+    const hidden = new Set(scene.m.surface === 'domain' ? style.invisibleCurves : style.hidden)
     const wanted = new Set(style.symbols.flatMap((symbol) => symbol.ids).filter((id) => !hidden.has(id)))
     const density = style.symbolDensity || 1
     const target = density + ':' + [...wanted].sort((a, b) => a - b).join(',')
     if (target !== anchorKey) {
-      anchors = symbolAnchors(scene.xyz, scene.tri, scene.faces, wanted, density)
+      anchors =
+        scene.m.surface === 'domain' && scene.curves
+          ? edgeSymbolAnchors(scene.xyz, scene.lines, scene.curves, wanted, density)
+          : symbolAnchors(scene.xyz, scene.tri, scene.faces, wanted, density)
       anchorKey = target
     }
-    symbolModelKey = JSON.stringify([target, style.symbols])
+    symbolModelKey = JSON.stringify([target, style.symbolSizing, style.symbols])
   }
   const c = state()
   const viewScale = c.parallel
@@ -612,13 +620,23 @@ function displaySymbols(pixelScale: number) {
   for (const a of symbolActors.values()) a.actor.setVisibility(0)
   const size = 9 * Math.pow(1.12, bucket)
   const batches = new Map<string, number[]>()
+  const magnitudes = new Map<string, number>()
+  if (style.symbolSizing === 'magnitude') {
+    for (const { magnitude, magnitudeKey } of style.symbols) {
+      if (magnitudeKey && magnitude)
+        magnitudes.set(magnitudeKey, Math.max(magnitudes.get(magnitudeKey) || 0, magnitude))
+    }
+  }
   for (const symbol of style.symbols) {
     const group = symbol.family + ':' + Number(symbol.selected)
     const coords = batches.get(group) || []
+    const maximum = symbol.magnitudeKey && magnitudes.get(symbol.magnitudeKey)
+    const glyphSize =
+      maximum && symbol.magnitude ? size * Math.max(0.35, Math.sqrt(symbol.magnitude / maximum)) : size
     for (const id of symbol.ids) {
       for (const anchor of anchors.get(id) || []) {
         symbolCount++
-        for (const [a, b] of symbolLines(symbol, id, anchor, size)) coords.push(...a, ...b)
+        for (const [a, b] of symbolLines(symbol, id, anchor, glyphSize)) coords.push(...a, ...b)
       }
     }
     batches.set(group, coords)

@@ -193,14 +193,24 @@ export function cryogenicCards(data: typeof import('./nist-cryogenic.json')): Ca
   }))
 }
 
+export function temperatureRange(fit: TemperatureFit): [number, number] {
+  return [Math.max(fit.equation[0], fit.measured[0]), Math.min(fit.equation[1], fit.measured[1])]
+}
+
+function evaluateFit(fit: TemperatureFit, temperature: number) {
+  const polynomial = 'law' in fit
+  const x = polynomial ? temperature : Math.log10(temperature)
+  const value = fit.coefficients.reduceRight((sum, coefficient) => sum * x + coefficient, 0)
+  if (!polynomial) return 10 ** value
+  if (fit.law === 'relative-expansion') return (temperature < 23 ? -300.04 : value) * 1e-5
+  return value
+}
+
 export function temperatureSamples(fit: TemperatureFit) {
-  const low = Math.max(fit.equation[0], fit.measured[0])
-  const high = Math.min(fit.equation[1], fit.measured[1])
+  const [low, high] = temperatureRange(fit)
   return Array.from({ length: 161 }, (_, i) => {
     const temperature = low + ((high - low) * i) / 160
-    const logT = Math.log10(temperature)
-    const logY = fit.coefficients.reduceRight((value, coefficient) => value * logT + coefficient, 0)
-    return [temperature, Math.pow(10, logY)]
+    return [temperature, evaluateFit(fit, temperature)]
   })
 }
 
@@ -223,12 +233,48 @@ export function missing(card: Card, required: string[]) {
   return required.filter((k) => !card.properties[k] || (k !== 'nu' && Number(card.properties[k]) <= 0))
 }
 
-export function asChoice(card: Card, fields: Property[]): Choice {
-  const { name, grade, conditions, citation, kind } = card
-  if (kind === 'reference') throw Error('Reference only')
+export function applicableFits(card: Card, fields: Property[]) {
+  return (card.temperatureFits || []).filter((fit) => fields.some((field) => field.key === fit.key))
+}
+
+export function asChoice(card: Card, fields: Property[], temperature?: number): Choice {
+  const { name, grade, conditions, citation, kind, sourceLink } = card
   const properties = editable(card.properties, fields)
+  const fits = applicableFits(card, fields)
+  if (kind === 'reference' && !fits.length && !Object.keys(properties).length)
+    throw Error('This dataset has no properties supported by this material editor.')
+  if (temperature !== undefined) {
+    for (const field of fields) {
+      const candidates = fits.filter((fit) => fit.key === field.key)
+      if (!candidates.length) continue
+      // At a shared endpoint use the fit for the interval beginning there.
+      const fit = candidates.findLast((entry) => {
+        const [low, high] = temperatureRange(entry)
+        return Number.isFinite(temperature) && temperature >= low && temperature <= high
+      })
+      if (!fit) {
+        const ranges = candidates.map((entry) => temperatureRange(entry).join('–')).join(', ')
+        throw Error(
+          field.label + ' is available from ' + ranges + ' K. Choose a temperature in that range.',
+        )
+      }
+      const raw = evaluateFit(fit, temperature)
+      const value = fit.unit === 'GPa' && field.unit === 'Pa' ? raw * 1e9 : raw
+      properties[field.key] = String(value)
+    }
+  }
   if (kind === 'preset') return { library: name, properties }
-  return { library: '', properties, custom: { name, grade, conditions, citation, acknowledged: false } }
+  return {
+    library: '',
+    properties,
+    custom: {
+      name,
+      grade,
+      conditions: temperature === undefined ? conditions : 'Constants evaluated at ' + temperature + ' K',
+      citation: sourceLink ? citation + ' · ' + sourceLink : citation,
+      acknowledged: false,
+    },
+  }
 }
 
 export function overrides(values: Values, baseline: Values): Values {
