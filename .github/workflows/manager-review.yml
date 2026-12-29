@@ -67,7 +67,6 @@ jobs:
           import json
           import os
           from pathlib import Path
-          import subprocess
 
           output = Path(os.environ["RUNNER_TEMP"]) / "manager-build"
           release = Path(os.environ["RUNNER_TEMP"]) / "review-update-set"
@@ -85,7 +84,7 @@ jobs:
               with path.open("rb") as stream:
                   sha = hashlib.file_digest(stream, "sha256").hexdigest()
               packages[platform] = dict(name=name, sha256=sha, bytes=path.stat().st_size)
-          notes = subprocess.check_output(["git", "log", "-1", "--format=%B"], text=True).strip()
+          notes = Path("packaging/preview-notes.txt").read_text(encoding="utf-8").strip()
           (release / "review-set.json").write_text(json.dumps({
               "schema": 1, "channel": "preview", "revision": revision,
               "service_protocol": "p3b2-owner-v1", "workstation_python": "3.12",

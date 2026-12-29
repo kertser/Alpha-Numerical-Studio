@@ -1,0 +1,3 @@
+Manage jobs after closing a project. Studio Manager shows graceful stop, timeout, force termination, interruption and completion as distinct states. Trash can permanently delete projects with verified terminal job records and shows recovery guidance when a record is incomplete.
+
+Choose the flow formulation and turbulence model in Add Physics. Each inlet has its own turbulence settings. Results adds coordinate probes, line profiles and weighted CFD statistics from saved native cells.
