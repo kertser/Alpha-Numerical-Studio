@@ -14,7 +14,8 @@ mkdir -p "$work"
 find_release() {
   local tag=$1
   gh api --paginate "repos/$repo/releases?per_page=100" |
-    jq -s --arg tag "$tag" 'add | map(select(.tag_name == $tag))' > "$work/releases.json"
+    jq -es --arg tag "$tag" 'add | map(select(.tag_name == $tag))' > "$work/releases.json" ||
+    { echo "Could not inspect Preview releases for $tag." >&2; exit 1; }
   if jq -e 'length == 0' "$work/releases.json" >/dev/null; then
     return 1
   fi
@@ -23,11 +24,52 @@ find_release() {
     exit 1
 }
 
+resolve_release() {
+  local tag=$1 target=$2 title=$3 notes=$4 id created_id='' delay
+  if find_release "$tag"; then
+    jq -e --arg target "$target" '(.draft | not) or .target_commitish == $target' "$work/release.json" >/dev/null ||
+      { echo "Existing Preview draft targets a different commit for $tag." >&2; exit 1; }
+    return
+  fi
+  local payload
+  payload=$(jq -n --arg tag "$tag" --arg target "$target" --arg title "$title" --arg body "$notes" '
+    {tag_name:$tag, target_commitish:$target, name:$title, body:$body,
+     draft:true, prerelease:true, make_latest:"false"}')
+  if gh api --method POST "repos/$repo/releases" --input - <<< "$payload" > "$work/created.json"; then
+    created_id=$(jq -er --arg tag "$tag" --arg target "$target" '
+      select(.tag_name == $tag and .target_commitish == $target and .draft and .prerelease) |
+      .id | select(type == "number" and . > 0 and . == floor)' "$work/created.json") ||
+      { echo "Preview draft creation returned an unexpected identity for $tag." >&2; exit 1; }
+  else
+    echo "The creation response for $tag was uncertain. Checking for the draft." >&2
+  fi
+
+  # Uploads use a tag lookup. Wait for the created ID to appear in that lookup
+  # before any updates. A lost POST response is reconciled without another POST.
+  for delay in 0 1 2 4 8; do
+    if (( delay )); then sleep "$delay"; fi
+    if find_release "$tag"; then
+      id=$(jq -er '.id' "$work/release.json")
+      if [[ -n "$created_id" && "$id" != "$created_id" ]] ||
+         ! jq -e --arg target "$target" '.draft and .target_commitish == $target' "$work/release.json" >/dev/null; then
+        echo "Preview draft identity or target changed for $tag." >&2
+        exit 1
+      fi
+      return
+    fi
+  done
+  echo "Preview draft $tag (ID ${created_id:-unknown}) was not visible after five reads." >&2
+  exit 1
+}
+
+
 read_assets() {
   local id
   id=$(jq -er '.id' "$work/release.json")
   gh api --paginate "repos/$repo/releases/$id/assets?per_page=100" |
-    jq -s 'add | map({key: .name, value: {size, digest}}) | from_entries' > "$work/assets.json"
+    jq -es 'add | group_by(.name) | map(
+      if length == 1 then .[0] | {key: .name, value: {size, digest}}
+      else error("Ambiguous Preview asset name") end) | from_entries' > "$work/assets.json"
 }
 
 download() {
@@ -63,16 +105,31 @@ read_chain() {
 }
 
 upload_immutable() {
-  local tag=$1 file=$2 name checksum
+  local tag=$1 file=$2 name
   name=${file##*/}
   if jq -e --arg name "$name" 'has($name)' "$work/assets.json" >/dev/null; then
-    checksum=$(sha256sum "$file")
-    jq -e --arg name "$name" --arg digest "sha256:${checksum%% *}" '.[$name].digest == $digest' \
-      "$work/assets.json" >/dev/null ||
+    asset_matches "$file" ||
       { echo "Existing Preview asset differs: $name" >&2; exit 1; }
   else
     gh release upload "$tag" "$file" --repo "$repo"
   fi
+}
+
+asset_matches() {
+  local file=$1 checksum size
+  checksum=$(sha256sum "$file")
+  size=$(stat -c %s "$file")
+  jq -e --arg name "${file##*/}" --arg digest "sha256:${checksum%% *}" --argjson size "$size" '
+    .[$name] == {size: $size, digest: $digest}
+  ' "$work/assets.json" >/dev/null
+}
+
+
+publish_draft() {
+  local id
+  id=$(jq -er '.id' "$work/release.json")
+  gh api --method PATCH "repos/$repo/releases/$id" -F draft=false -F prerelease=true -f make_latest=false \
+    --jq '.html_url'
 }
 
 publish() {
@@ -85,11 +142,8 @@ publish() {
         .state == "open" and .draft and .head.sha == $sha and .head.repo.full_name == $repo and
         .head.ref == "phase3/p3d-full-workbench-parity"' >/dev/null
     tag="studio-preview-$REVISION"
-    if ! find_release "$tag"; then
-      gh release create "$tag" --repo "$repo" --target "$REVISION" --draft --prerelease \
-        --latest=false --title "Studio Preview ${REVISION:0:12}" --notes-file "$output/bootstrap/release-notes.txt"
-      find_release "$tag"
-    fi
+    resolve_release "$tag" "$REVISION" "Studio Preview ${REVISION:0:12}" \
+      "$(cat "$output/bootstrap/release-notes.txt")"
     new=$(jq -r '.draft' "$work/release.json")
     if [[ "$new" == true ]]; then
       jq -e --arg revision "$REVISION" '.target_commitish == $revision' "$work/release.json" >/dev/null
@@ -106,16 +160,15 @@ publish() {
       [[ "$file" == */release-notes.txt ]] || upload_immutable "$tag" "$file"
     done
     if [[ "$new" == true ]]; then
-      gh release edit "$tag" --repo "$repo" --draft=false --prerelease --latest=false
+      publish_draft
     fi
     release_target=$(gh api "repos/$repo/commits/$tag" --jq '.sha')
     [[ "$release_target" == "$REVISION" ]]
   fi
 
-  if ! find_release "$channel"; then
-    [[ "$OPERATION" == publish ]]
-    gh release create "$channel" --repo "$repo" --target "$GITHUB_SHA" --draft --prerelease \
-      --latest=false --title "Studio Preview updates" --notes "Signed Preview update channel."
+  if [[ "$OPERATION" == publish ]]; then
+    resolve_release "$channel" "$GITHUB_SHA" "Studio Preview updates" "Signed Preview update channel."
+  else
     find_release "$channel"
   fi
   jq -e '.immutable != true' "$work/release.json" >/dev/null
@@ -135,9 +188,11 @@ publish() {
       upload_immutable "$channel" "$file"
   done
   upload_immutable "$channel" "$archive_pointer"
-  gh release upload "$channel" "$output/channel/$timestamp" --clobber --repo "$repo"
+  if ! asset_matches "$output/channel/$timestamp"; then
+    gh release upload "$channel" "$output/channel/$timestamp" --clobber --repo "$repo"
+  fi
   if [[ "$new" == true ]]; then
-    gh release edit "$channel" --repo "$repo" --draft=false --prerelease --latest=false
+    publish_draft
   fi
 }
 
