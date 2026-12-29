@@ -173,6 +173,12 @@ class ForceJob(Request):
     key: Key
 
 
+class RetryJob(Write):
+    op: Literal["retry-job"]
+    run: Id
+    attempt: Id
+
+
 class Query(Request):
     op: Literal["run", "evidence"]
     run: Id
@@ -919,7 +925,7 @@ class Upload(Base):
 
 
 COMMAND = TypeAdapter(Annotated[Union[History, Snapshot, Read, Describe, Preview, Commit, Undo,
-                                      Decide, Submit, Stop, ForceJob, Query, Evaluate, Events, ModelPreview,
+                                      Decide, Submit, Stop, ForceJob, RetryJob, Query, Evaluate, Events, ModelPreview,
                                       ModelCommit, ModelHistory, Library, CadEvaluate, Construct, CancelBuild, BuildActivity, Upload,
                                       Science, SampleFunction, MeshAsset, Compute, TraceRays, DoseInputs, ParticleDose, ExposureHistory, SolveFoam, SolveSweepCase, SweepReview, SaveSweepRepair, ControlSweep, DisplayValue, PersonalLibrary, SaveMaterials, NativeSamples, NodalStatistics, SpatialSamples, CellEvaluation, PlotHistory, SavePlot,
                                       Analyses, AnalysisReferences, EvaluateAnalysis, SaveAnalysis, RemoveAnalysis],

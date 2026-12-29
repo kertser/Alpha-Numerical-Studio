@@ -2169,6 +2169,7 @@
             "propose": "#/components/schemas/Commit",
             "reject": "#/components/schemas/Decide",
             "remove-analysis": "#/components/schemas/RemoveAnalysis",
+            "retry-job": "#/components/schemas/RetryJob",
             "revision": "#/components/schemas/History",
             "run": "#/components/schemas/Query",
             "sample": "#/components/schemas/SampleFunction",
@@ -2223,6 +2224,9 @@
           },
           {
             "$ref": "#/components/schemas/ForceJob"
+          },
+          {
+            "$ref": "#/components/schemas/RetryJob"
           },
           {
             "$ref": "#/components/schemas/Query"
@@ -7313,6 +7317,58 @@
           "units"
         ],
         "title": "ReportBlock",
+        "type": "object"
+      },
+      "RetryJob": {
+        "additionalProperties": false,
+        "properties": {
+          "attempt": {
+            "pattern": "^[a-f0-9]{32}$",
+            "title": "Attempt",
+            "type": "string"
+          },
+          "base": {
+            "maximum": 9007199254740991,
+            "minimum": 1,
+            "title": "Base",
+            "type": "integer"
+          },
+          "key": {
+            "pattern": "^[a-zA-Z0-9_.-]{1,64}$",
+            "title": "Key",
+            "type": "string"
+          },
+          "op": {
+            "const": "retry-job",
+            "title": "Op",
+            "type": "string"
+          },
+          "project": {
+            "pattern": "^[a-f0-9]{32}$",
+            "title": "Project",
+            "type": "string"
+          },
+          "run": {
+            "pattern": "^[a-f0-9]{32}$",
+            "title": "Run",
+            "type": "string"
+          },
+          "version": {
+            "const": 1,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version",
+          "project",
+          "base",
+          "key",
+          "op",
+          "run",
+          "attempt"
+        ],
+        "title": "RetryJob",
         "type": "object"
       },
       "Sample": {

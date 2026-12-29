@@ -158,17 +158,21 @@ def manage_jobs(request):
             with transaction(path) as db:
                 identity = db.execute("SELECT id,location FROM project").fetchone()
                 require(identity["location"] == location(path), "unverified-copy")
-                title = catalog(path, identity["id"])["title"]
+                labels = catalog(path, identity["id"])
                 jobs.reconcile(path, db)
+                head = db.execute("SELECT max(rev) FROM revisions").fetchone()[0]
                 for row in db.execute("SELECT run,attempt,rev,op,status,intent,progress,heartbeat FROM jobs "
                                       "WHERE status IN ('queued','running','unknown','stopping') OR rowid IN "
                                       "(SELECT rowid FROM jobs ORDER BY rowid DESC LIMIT 12) ORDER BY rowid DESC"):
                     intent = decode(row["intent"])
                     progress = decode(row["progress"] or "{}")
-                    scope = dict(project=identity["id"], name=path.name, title=title, run=row["run"],
+                    scope = dict(project=identity["id"], name=path.name, title=labels["title"], run=row["run"],
                                  attempt=row["attempt"], revision=row["rev"], op=row["op"], status=row["status"],
-                                 heartbeat=row["heartbeat"], requested=intent["requested"], owner="Project owner")
-                    records.append(dict(scope, supervision=jobs.view_supervision(db, row),
+                                 heartbeat=row["heartbeat"], requested=intent["requested"], owner="Project owner",
+                                 retry_of=intent.get("retry_of"))
+                    supervision = jobs.view_supervision(db, row)
+                    supervision["can_retry"] &= not labels["trash"] and row["rev"] == head and "input_hash" in intent
+                    records.append(dict(scope, supervision=supervision,
                                         progress={key: progress[key] for key in
                                                   ("phase", "message", "fraction", "iteration", "log") if key in progress}))
         return records
@@ -178,6 +182,12 @@ def manage_jobs(request):
     path = folder("projects")/name
     require(path in inventory(), "unknown-project")
     private(path)
+    if action == "retry-job":
+        with Service(path) as service:
+            require(service.project == request.get("expected") and not catalog(path, service.project)["trash"],
+                    "project-changed")
+            return service.execute(dict(version=1, project=service.project, op=action, base=request.get("base"),
+                                        key=request.get("key"), run=request.get("run"), attempt=request.get("attempt")))
     with transaction(path) as db:
         identity = db.execute("SELECT id,location FROM project").fetchone()
         require(identity["id"] == request.get("expected") and identity["location"] == location(path), "project-changed")
@@ -437,7 +447,7 @@ def execute(request):
         from studio.core.solver_manager import SolverManager
         from tools.manager_solvers import execute as manage_solvers
         return manage_solvers(SolverManager(), request)
-    if op in ("jobs", "stop-job", "force-job", "force-project"):
+    if op in ("jobs", "stop-job", "force-job", "force-project", "retry-job"):
         # Project catalogue mutations share this lock. Running Workbenches
         # continue using normal project transactions independently.
         with FileLock(folder("projects")/".manager.lock", wait=5):

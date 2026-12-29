@@ -4648,6 +4648,10 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
                 compare={compareJob}
                 run={run}
                 select={inspectRun}
+                onRetry={unapplied ? undefined : (run) => {
+                  inspectRun(run)
+                  reload((value) => value + 1)
+                }}
                 displayedRun={asset?.run}
                 displayedSource={asset?.source}
                 autoPlotRun={scientific.area === 'Study' && !unapplied && !asset?.source ? autoPlotRun : ''}

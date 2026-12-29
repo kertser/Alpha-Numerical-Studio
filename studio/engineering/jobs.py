@@ -15,7 +15,7 @@ from studio.core.solver_storage import FileLock, SolverError
 from studio.core.update_activity import simulation_lease
 
 from . import domain, evidence
-from .contracts import Error, decode, digest, encode, require, uid
+from .contracts import Error, decode, digest, encode, parse, require, uid
 from .storage import ACTIVE, event, location, transaction
 
 
@@ -44,6 +44,7 @@ def implementation():
 STALE_SECONDS = 15
 STOP_GRACE_SECONDS = 20
 PURGEABLE_STATES = frozenset(("completed", "cancelled", "failed", "launch-failed", "interrupted", "terminated"))
+RETRYABLE_STATES = PURGEABLE_STATES - {"completed"}
 
 
 def prepare_supervision(db):
@@ -103,6 +104,7 @@ def view_supervision(db, row):
             problem = "The supervisor is present. The worker has not reported recent progress."
     return dict(state=state, stop_at=stop_at, force_at=force_at, owned=available,
                 can_force=available and force_at is None and row["status"] != "queued",
+                can_retry=state in RETRYABLE_STATES,
                 problem=problem, grace_s=STOP_GRACE_SECONDS)
 
 
@@ -189,7 +191,51 @@ def reconcile(root, db, verify=False):
             status(db, run, "quarantined")
 
 
-def reserve(root, db, command, state, stack):
+def retry(root, db, command, state, stack):
+    row = get(db, command.run)
+    require(row["attempt"] == command.attempt, "attempt-mismatch")
+    require(row["status"] in RETRYABLE_STATES, "job-not-retryable")
+    require(row["rev"] == command.base, "retry-historical-job")
+    old = decode(row["intent"])
+    require(old.get("project") == command.project and old.get("run") == command.run
+            and old.get("attempt") == command.attempt and old.get("input_hash") == digest(state),
+            "inspect-recovery")
+    lease_path = root / command.attempt / "live"
+    require(not lease_path.parent.is_symlink() and not lease_path.is_symlink()
+            and lease_path.is_file() and location(lease_path) == old.get("lease"), "lease-lost")
+    try:
+        stack.enter_context(FileLock(lease_path, wait=.5))
+    except SolverError as exc:
+        raise Error("attempt-lock-held", run=command.run) from exc
+    require(location(lease_path) == old["lease"], "lease-lost")
+    options = {}
+    if not state.get("science"):
+        op, options = row["op"], dict(study=old.get("study"))
+        require(op in ("mesh", "solve"), "job-not-retryable")
+    elif row["op"] == "mesh":
+        op, options = "generate-mesh", dict(component=old.get("component"))
+    elif row["op"] == "dose":
+        op = "particle-dose"
+        options = {kind: old.get("dose", {}).get(kind, {}).get("run") for kind in ("flow", "optical")}
+    else:
+        require(row["op"] == "solve", "job-not-retryable")
+        options["study"] = old.get("study")
+        if old.get("foam"):
+            op = "solve-foam"
+        elif "optical" in old:
+            op = "trace-rays"
+        elif "sweep" in old:
+            op = "solve-sweep-case"
+            options["case"] = old["sweep"].get("index")
+        else:
+            op = "compute"
+            options["mesh"] = old.get("mesh_run")
+    replacement = parse(dict(version=1, project=command.project, base=command.base, key=command.key,
+                             op=op, **options))
+    return reserve(root, db, replacement, state, stack, retry_of=old)
+
+
+def reserve(root, db, command, state, stack, *, retry_of=None):
     require(sys.platform == "linux", "unsupported-platform")
     model = domain.model_at(state)
     require(not any(r[0] in ACTIVE for r in db.execute("SELECT status FROM jobs")), "busy")
@@ -207,6 +253,10 @@ def reserve(root, db, command, state, stack):
         domain.remap(model, geo)
         spec = dict(study=command.study, op=command.op, profile=binding()[1], protocol=evidence.PROTOCOL,
                     inputs=facts, topology=domain.topology(geo), policy="rebuild on pinned revision")
+    if retry_of:
+        require(all(key in retry_of and retry_of[key] == value for key, value in spec.items()),
+                "retry-settings-changed")
+        spec["retry_of"] = retry_of["run"]
     run, attempt = uid(), uid()
     folder = root / attempt
     folder.mkdir(mode=0o700)
@@ -217,7 +267,8 @@ def reserve(root, db, command, state, stack):
                   requested=time.time(), **spec)
     db.execute("INSERT INTO jobs(run,attempt,rev,op,status,intent,heartbeat) VALUES (?,?,?,?,?,?,?)",
                (run, attempt, command.base, intent["op"], "queued", encode(intent), time.time()))
-    event(db, "queued", "owner", run=run, attempt=attempt, revision=command.base)
+    event(db, "queued", "owner", run=run, attempt=attempt, revision=command.base,
+          **({"retry_of": spec["retry_of"]} if retry_of else {}))
     return dict(run=run, attempt=attempt, revision=command.base), (lock.file.fileno(), lease)
 
 

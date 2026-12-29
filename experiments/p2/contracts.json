@@ -2168,6 +2168,7 @@
           "propose": "#/$defs/Commit",
           "reject": "#/$defs/Decide",
           "remove-analysis": "#/$defs/RemoveAnalysis",
+          "retry-job": "#/$defs/RetryJob",
           "revision": "#/$defs/History",
           "run": "#/$defs/Query",
           "sample": "#/$defs/SampleFunction",
@@ -2222,6 +2223,9 @@
         },
         {
           "$ref": "#/$defs/ForceJob"
+        },
+        {
+          "$ref": "#/$defs/RetryJob"
         },
         {
           "$ref": "#/$defs/Query"
@@ -7312,6 +7316,58 @@
         "units"
       ],
       "title": "ReportBlock",
+      "type": "object"
+    },
+    "RetryJob": {
+      "additionalProperties": false,
+      "properties": {
+        "attempt": {
+          "pattern": "^[a-f0-9]{32}$",
+          "title": "Attempt",
+          "type": "string"
+        },
+        "base": {
+          "maximum": 9007199254740991,
+          "minimum": 1,
+          "title": "Base",
+          "type": "integer"
+        },
+        "key": {
+          "pattern": "^[a-zA-Z0-9_.-]{1,64}$",
+          "title": "Key",
+          "type": "string"
+        },
+        "op": {
+          "const": "retry-job",
+          "title": "Op",
+          "type": "string"
+        },
+        "project": {
+          "pattern": "^[a-f0-9]{32}$",
+          "title": "Project",
+          "type": "string"
+        },
+        "run": {
+          "pattern": "^[a-f0-9]{32}$",
+          "title": "Run",
+          "type": "string"
+        },
+        "version": {
+          "const": 1,
+          "title": "Version",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "version",
+        "project",
+        "base",
+        "key",
+        "op",
+        "run",
+        "attempt"
+      ],
+      "title": "RetryJob",
       "type": "object"
     },
     "Sample": {

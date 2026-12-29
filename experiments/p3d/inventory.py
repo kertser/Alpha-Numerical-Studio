@@ -146,6 +146,7 @@ def record_workbench_backlog(rows):
         limitation="Jobs across saved workstation profiles. Durable stop and verified force termination of Linux processes, "
                    "including descendants in a separate session. Mixed terminal histories are purge-eligible with valid "
                    "integrity and leases. Early legacy attempts without a verified supervisor cannot be force-terminated. "
+                   "Retry checks the original attempt, released lease, current revision and resolved execution settings. "
                    "The persisted offline catalogue shows last known status and native CAD thumbnails. "
                    "Physical Windows/SSH and MPI acceptance and alternate catalogue layouts are open.")
 

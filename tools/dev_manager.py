@@ -18,6 +18,7 @@ import tempfile
 import time
 import tkinter as tk
 from tkinter import filedialog, messagebox, simpledialog, ttk
+from uuid import uuid4
 
 if __package__:
     from .tutorial_models import TUTORIALS
@@ -159,6 +160,10 @@ def style(win):
     theme.configure("Treeview", rowheight=max(28, round(win.winfo_fpixels("21p"))), background=PAPER, fieldbackground=PAPER, bordercolor=LINE)
     theme.configure("Treeview.Heading", padding=7, relief="flat", background="#e6edf3")
     theme.map("Treeview", background=[("selected", SELECTED)], foreground=[("selected", INK)])
+    theme.configure("TNotebook", background=PANEL, borderwidth=0)
+    theme.configure("TNotebook.Tab", background=PANEL, foreground=MUTED, padding=(12, 6))
+    theme.map("TNotebook.Tab", background=[("selected", PAPER), ("active", SELECTED)],
+              foreground=[("selected", INK)])
 
 
 def label(parent, text, look="TLabel", **kw):
@@ -260,6 +265,7 @@ class Manager:
         self.connected = False
         self.preview_plan = None
         self.cached_jobs = {}
+        self.job_retry_keys = {}
         self.project_fetch = None
         self.inventory_observed = None
         self.preview_failure = ""
@@ -1249,6 +1255,7 @@ class Manager:
     def job_page(self, project=None, stop_project=False):
         self.reset("Jobs")
         records, station_errors = self.cached_jobs, {}
+        shown_job_actions = ()
         selected_station = tk.StringVar(value="All workstations")
         stations = self.connection_keys()
         stations_box = ttk.Combobox(self.header, textvariable=selected_station,
@@ -1302,8 +1309,21 @@ class Manager:
             return bool(row and row["station"] not in offline and active(row)
                         and row["supervision"]["stop_at"] is None)
 
+        def can_retry(row):
+            return bool(row and row["station"] not in offline and row["supervision"].get("can_retry")
+                        and not any(active(other) and same_project(other, row) for other in records.values()))
+
         def show_details(_=None):
+            nonlocal shown_job_actions
             r = selected()
+            relevant = ((stop_button, force_button, project_button) if r and active(r) else
+                        (retry_button,) if r and r["supervision"].get("can_retry") else ())
+            if shown_job_actions != relevant:
+                for button in shown_job_actions:
+                    button.pack_forget()
+                for button in relevant:
+                    button.pack(side="left", padx=(0, 6))
+                shown_job_actions = relevant
             if r:
                 control = r["supervision"]
                 since = " · Stop requested " + elapsed(time.time()-control["stop_at"]) + " ago" if control["stop_at"] else ""
@@ -1314,7 +1334,8 @@ class Manager:
                         " · Process ownership could not be verified." if active(r) and control["state"] in ("unknown", "stop-timed-out") else "")
                 details.configure(text=f"{r['title']} · r{r['revision']} · {r['owner']}\n"
                                        f"{stage(r)}{percent} · Heartbeat {datetime.fromtimestamp(r['heartbeat']):%H:%M:%S}{since}\n"
-                                       f"Job {r['run']}{issue}")
+                                       f"Job {r['run']}{issue}" +
+                                       (f"\nRetry of {r['retry_of']}" if r.get("retry_of") else ""))
             else:
                 details.configure(text="Select a job to inspect its state.")
             self.states()
@@ -1398,6 +1419,11 @@ class Manager:
             if action == "stop-job":
                 if not can_stop(r):
                     return
+            elif action == "retry-job":
+                if not can_retry(r):
+                    return
+                key = self.job_retry_keys.setdefault((r["station"], r["run"]), uuid4().hex)
+                params.update(base=r["revision"], key=key)
             else:
                 affected = ([row for row in records.values() if active(row) and same_project(row, r)]
                             if action == "force-project" else [r])
@@ -1434,6 +1460,9 @@ class Manager:
                     status.configure(text=f"Request failed on {r['station']} · {exc}")
                     self.states()
                     return
+                if action == "retry-job":
+                    self.job_retry_keys.pop((r["station"], r["run"]), None)
+                    notebook.select(0)
                 fetch()
             self.win.after(125, done)
 
@@ -1474,11 +1503,17 @@ class Manager:
         self.button(self.header, "Refresh", fetch, right=True)
         self.button(self.header, "Find project", find_project,
                     lambda: bool(selected() and selected()["station"] not in offline), right=True)
-        self.button(action_bar, "Stop", lambda: submit("stop-job"), lambda: not submitting and can_stop(selected()))
-        self.button(action_bar, "Force terminate…", lambda: submit("force-job"),
-                    lambda: not submitting and can_force(selected())).configure(style="Danger.TButton")
-        self.button(action_bar, "Terminate project jobs…", lambda: submit("force-project"),
-                    lambda: not submitting and can_force(selected()))
+        stop_button = self.button(action_bar, "Stop", lambda: submit("stop-job"),
+                                  lambda: not submitting and can_stop(selected()), primary=True)
+        retry_button = self.button(action_bar, "Retry", lambda: submit("retry-job"),
+                                   lambda: not submitting and can_retry(selected()), primary=True)
+        force_button = self.button(action_bar, "Force terminate…", lambda: submit("force-job"),
+                                   lambda: not submitting and can_force(selected()))
+        force_button.configure(style="Danger.TButton")
+        project_button = self.button(action_bar, "Terminate project jobs…", lambda: submit("force-project"),
+                                     lambda: not submitting and can_force(selected()))
+        for button in (stop_button, retry_button, force_button, project_button):
+            button.pack_forget()
         self.button(action_bar, "Job log", show_log, lambda: bool(selected()), right=True)
         for tree in lists.values():
             tree.bind("<<TreeviewSelect>>", show_details)

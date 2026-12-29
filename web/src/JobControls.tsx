@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { ReviewDialog } from './Engineering'
 import { explain, type Client } from './api'
 
@@ -8,6 +8,7 @@ export type Supervision = {
   force_at: number | null
   owned: boolean
   can_force: boolean
+  can_retry?: boolean
   problem: string | null
   grace_s: number
 }
@@ -21,6 +22,36 @@ const labels: Record<string, string> = {
 
 export function jobStatus(status: string) {
   return labels[status] || status[0].toUpperCase() + status.slice(1).replaceAll('-', ' ')
+}
+
+export function RetryAttempt({ client, base, run, attempt, disabled, select }: {
+  client: Client
+  base: number
+  run: string
+  attempt: string
+  disabled: boolean
+  select: (run: string) => void
+}) {
+  const key = useRef('')
+  const [busy, wait] = useState(false)
+  const [issue, fail] = useState('')
+  return (
+    <div className="jobControls">
+      <button type="button" disabled={disabled || busy} onClick={async () => {
+        key.current ||= crypto.randomUUID()
+        wait(true)
+        fail('')
+        try {
+          const result = await client.query<{ run: string }>({ op: 'retry-job', base, run, attempt, key: key.current })
+          select(result.run)
+        } catch (error) {
+          fail(explain(error))
+          wait(false)
+        }
+      }}>{busy ? 'Retrying…' : 'Retry this revision'}</button>
+      {issue && <p role="alert">{issue}</p>}
+    </div>
+  )
 }
 
 export function JobControls({

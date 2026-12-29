@@ -140,6 +140,12 @@ export function explain(e: unknown) {
   const p = e as Problem
   if (p?.error === 'job-ownership-unverified' || p?.error === 'attempt-mismatch')
     return 'Studio could not verify this attempt. Reconnect to the workstation and refresh Jobs.'
+  if (p?.error === 'retry-settings-changed')
+    return 'The original settings or solver installation changed. Review the study before submitting a new job.'
+  if (p?.error === 'retry-historical-job')
+    return 'The current model revision changed. Open Study to submit a job for the current revision.'
+  if (p?.error === 'attempt-lock-held')
+    return 'The earlier attempt still holds its process lock. Wait for it to finish before retrying.'
   if (p?.error === 'dose-geometry-mismatch')
     return 'Choose trajectories and a ray trace calculated on the same geometry.'
   if (p?.error === 'invalid-dose-source' || p?.error === 'unavailable-dose-source')

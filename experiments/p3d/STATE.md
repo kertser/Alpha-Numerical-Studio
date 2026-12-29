@@ -21,7 +21,7 @@ inventory. Local AI_GUIDELINES remain the owner acceptance specification.
 
 | Priority | Requirement | Dependencies | Implementation and acceptance |
 |---|---|---|---|
-| Critical | Persistent execution, Stop, Force terminate and recovery (DS07) | Linux supervisor, attempt and deployment leases, owner authorization in Manager and Workbench | Durable Stop deadline and verified-owner force requests. The disposable mesh replay closes the project, stops its tree including a detached child, preserves an independent job and retries the same revision. Physical Windows/SSH and MPI acceptance and durable admission for remaining expensive operations are open. |
+| Critical | Persistent execution, Stop, Force terminate and recovery (DS07) | Linux supervisor, attempt and deployment leases, owner authorization in Manager and Workbench | Durable Stop deadline and verified-owner force requests. The disposable mesh replay closes the project, stops its tree including a detached child, preserves an independent job and retries the same revision through Manager. Retry checks the original attempt lock, model revision and resolved settings. Physical Windows/SSH and MPI acceptance and durable admission for remaining expensive operations are open. |
 | Critical | Permanent deletion and integrity after interruption | Verified project identity and revision, writer and attempt locks, sealed completed results | Interrupted and terminated attempts are eligible terminal states. Active or unknown attempts, incomplete archive records, held or replaced leases, invalid completed evidence and unsafe files block purge. Reproduce the mixed history in a disposable project and display distinct outcomes in Manager. |
 | Critical | Preview approval and coordinated update (A02, DS09) | Protected main workflow, exact PR #23 head and package artifacts, owner-only environment approval | The owner confirmed updating through Manager. The workflow started automatically after Source and Packages passed for `e7efe36`, and the owner published the Preview. Physical Windows/SSH, coordinated rollback and deferral acceptance remain open. |
 | High | Global Studio Design System (DS01–DS06, DS08–DS12) | Shared Web components, equivalent native Manager controls, Chromium and Windows review | Shared dimensioned fields cover CAD expressions, scientific assignments and core study inputs. Reviews share the same labeled dialog and fixed action area. Manager Projects has one contextual primary action and retains a read-only inventory when offline. Finish migration and visual audit of all editor instances, docking, reports and advanced modes. Obtain owner acceptance of real before/after captures. |
@@ -106,6 +106,11 @@ electrodes, planar electrical fields and Joule heating.
 - DS01/DS10. A final CAD build saved a revision-tagged preview without a
   model edit. Manager displayed the source image as a row thumbnail and
   selected preview after an offline restart. [Project thumbnails](design-review/manager-project-thumbnails.png)
+- DS07. Manager retried a disposable interrupted mesh from Jobs → History.
+  The current revision finished under a new job ID, with the original attempt
+  retained as Interrupted. The supervisor replay also refused retry while
+  the original attempt lock was held, replayed the same receipt and preserved
+  an unrelated worker. [Retry in Jobs](design-review/job-retry.png)
 - A12/A13. Grouped scalar expressions use the final archived OpenFOAM cell
   arrays and original geometry. The 4,000-cell SST result gave a
   measure-weighted mean speed of 4.015215 m/s and mean static plus dynamic

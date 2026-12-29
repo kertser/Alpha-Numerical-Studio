@@ -8,7 +8,7 @@ import time
 import psutil
 import pytest
 
-from experiments.p3b2.test_science import Author, run_job
+from experiments.p3b2.test_science import Author
 from studio.core.solver_storage import FileLock, SolverError
 from studio.engineering import jobs
 from studio.engineering.contracts import Error, encode, uid
@@ -108,12 +108,24 @@ def test_close_stuck_mesh_force_terminate_and_retry(tmp_path, monkeypatch):
             assert db.execute("SELECT count(*) FROM events WHERE kind='force-requested'").fetchone()[0] == 1
 
         monkeypatch.setattr(jobs, "dispatch", dispatch)
+        revision = view(target)["revision"]
+        retry_command = dict(target, base=revision, key=uid())
+        original_lock = projects/"Target"/target["attempt"]/"live"
+        until(lambda: supervisors[0].poll() is not None)
+        with FileLock(original_lock, wait=0):
+            with pytest.raises(Error, match="attempt-lock-held"):
+                request("retry-job", retry_command)
+        retry = request("retry-job", retry_command)
+        assert request("retry-job", retry_command) == retry
+        assert retry["run"] != target["run"] and retry["revision"] == revision
         with Service(projects/"Target") as reopened:
             author = Author(reopened)
             assert reopened.project == target["expected"]
-            retry = run_job(author, "generate-mesh", component=author.science()["component"])
+            until(lambda: author.call("run", run=retry["run"])["status"] == "completed")
+            retry = author.call("run", run=retry["run"])
+            assert retry["intent"]["retry_of"] == target["run"]
             assert retry["result"]["mesh"]["elements"] > 0
-            revision = author.base
+            assert revision == author.base
         target_path = projects/"Target"
         with transaction(target_path) as db:
             for state in ("queued", "failed"):

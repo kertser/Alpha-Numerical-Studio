@@ -1,4 +1,4 @@
-import { JobControls, jobStatus, type Supervision } from './JobControls'
+import { JobControls, RetryAttempt, jobStatus, type Supervision } from './JobControls'
 import type { AnalysisDraft } from './AnalysisWorkbench'
 import { EngineeringField, PropertyEditor, PropertyFacts, PropertyHeader, PropertyLinks, PropertySection } from './EngineeringForm'
 import { OutputSchedule, type Schedule } from './OutputSchedule'
@@ -306,6 +306,7 @@ type Props = {
   compare: (job: Job) => void
   run: string
   select: (run: string) => void
+  onRetry?: (run: string) => void
   displayedRun?: string | null
   displayedSource?: FieldSource | null
   problem: string
@@ -520,6 +521,7 @@ export function Science({
   compare,
   run: attemptedRun,
   select,
+  onRetry,
   displayedRun,
   displayedSource,
   dirty,
@@ -2801,6 +2803,10 @@ export function Science({
                     <JobControls key={job.run} client={client} project={projectTitle} run={job.run} attempt={job.attempt}
                       stage={job.progress?.phase || job.intent.op} supervision={job.supervision} disabled={locked} />
                   </>
+                )}
+                {onRetry && job.revision === base && job.supervision?.can_retry && (
+                  <RetryAttempt key={job.attempt} client={client} base={base} run={job.run}
+                    attempt={job.attempt} disabled={locked || !!running} select={onRetry} />
                 )}
                 {job.intent.op !== 'mesh' && (
                   <Monitor job={job} live={active(job.status)} expanded={context.input === 'monitor'} />

@@ -245,6 +245,9 @@ class Service(Workspace):
                     from . import science
                     require(principal == "owner", "forbidden")
                     reply = science.display_value(cmd)
+                elif isinstance(cmd, contracts.RetryJob):
+                    require(principal == "owner", "forbidden")
+                    reply, launch = jobs.retry(self.root, db, cmd, state, stack)
                 elif state.get("capability"):
                     require(state["capability"] == "cad-v1" and principal == "owner", "forbidden")
                     if isinstance(cmd, (contracts.PlotHistory, contracts.SavePlot)) and state.get("science"):
