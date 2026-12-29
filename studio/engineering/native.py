@@ -64,6 +64,8 @@ def validate(mesh):
     require((mesh.sdim, mesh.order) in ((2, 1), (2, 2), (3, 2)) and np.isfinite(mesh.nodes).all()
             and mesh.nodes.shape == (len(mesh.nodes), 3) and 0 < len(mesh.nodes) <= 250000, "invalid-mesh")
     families = ((11, 10), (9, 6)) if mesh.sdim == 3 else ((9, 6), (8, 3))
+    if mesh.sdim == 2 and mesh.order == 2 and {t for blocks in mesh.bulk.values() for t, _ in blocks} == {10}:
+        families = ((10, 9), (8, 3))
     if mesh.order == 1:
         families = ((2, 3), (1, 2))
     for (groups, level), (element, width) in zip(((mesh.bulk, "domain"), (mesh.bnd, "boundary")), families):
@@ -110,6 +112,13 @@ def build(root, model, state, intent):
     require(digest(groups) == intent["topology"], "stale-topology")
     require(mesh.order == (1 if science.linear_mesh(model.component) else 2), "element-order")
     validate(mesh)
+    if mesh.sdim == 2:
+        mapped = model.component.child("mesh").child("mesh.mapped")
+        expected = 10 if mapped else 2 if mesh.order == 1 else 9
+        require({t for blocks in mesh.bulk.values() for t, _ in blocks} == {expected}, "element-family")
+        if mapped:
+            require(sum(len(c) for blocks in mesh.bulk.values() for _, c in blocks)
+                    == science.mapped_counts(model.component, scope), "mapped-count-mismatch")
     if model.component.get("sdim") == "2Daxi":
         require(mesh.nodes[:, 0].min() >= -32*np.spacing(np.abs(mesh.nodes).max()), "negative-radius")
     require(digest(model.to_dict()) == digest(state["model"]), "input-mismatch")

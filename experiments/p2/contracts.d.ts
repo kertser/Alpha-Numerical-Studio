@@ -279,6 +279,7 @@ export type Kind2 =
   | "ec.ground"
   | "ht.init"
   | "ec.init"
+  | "mesh.mapped"
   | "mesh.distribution"
   | "mesh.size"
   | "local.size"
@@ -971,7 +972,7 @@ export type Component7 = string;
 export type Edges = string | null;
 export type Elements = number;
 export type Faces = string | null;
-export type Family = "tetrahedron" | "triangle" | "polyhedron";
+export type Family = "tetrahedron" | "triangle" | "quadrilateral" | "polyhedron";
 export type Frame7 = string;
 export type Inventory = string;
 export type Native1 = string;

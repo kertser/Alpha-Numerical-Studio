@@ -9,7 +9,7 @@ buckling, harmonic response, species and flow. All are bounded workflows.
 
 [Ledger](ledger.json) contains source pins, limitations and remaining IDs.
 List them with `python -c 'import json; print(*[(k,v["state"]) for k,v in json.load(open("experiments/p3d/ledger.json"))["rows"].items()])'`.
-229 partial and 553 pending entries include discovery leads. Function-level
+230 partial and 552 pending entries include discovery leads. Function-level
 coverage remains incomplete. Physical Windows and GPU acceptance, packaging
 and full remote regression remain open.
 
@@ -664,4 +664,24 @@ python -m pytest -q experiments/p3d/test_distribution.py experiments/p3b2/test_s
 node web/qualify-authoring.mjs "$(mktemp -d)/case" graded-plates
 ```
 
-Next restore mapped quadratic quadrilaterals for the planar diffusion layer.
+### Mapped quadrilaterals
+
+Mesh > Mapped and Distribution now reproduce extended's 40 × 24 grid on the
+wavy layer. Recession 16.0028753 µm, gap variation 2.39250 nm and log slope
+−34265.0546 per metre agree with the original at the reported precision.
+[Rendered moving concentration](mapped-layer.png) uses all nine samples
+per native element. The quality test checks histogram population and
+constant cell values on all eight display triangles, rejects mismatched
+opposite counts and switches back to a triangular mesh.
+
+One four-sided domain only. Additional mapped electrical tests passed
+for the annular capacitor and conductor and both planar and radial heaters.
+The radial temperature error was 1.026e-6 K or less. No mixed-mesh claim.
+
+```sh
+python -m pytest -qs experiments/p3d/test_distribution.py 'experiments/p3d/test_motion.py::test_wavy_species[True]'
+python -m pytest -qs experiments/p3d/test_electrical.py -k True
+node web/qualify-authoring.mjs "$(mktemp -d)/case" mapped-layer
+```
+
+Next verify prescribed charge, current density and open electrostatics.

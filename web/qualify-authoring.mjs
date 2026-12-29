@@ -17,7 +17,8 @@ const competing = scenario === 'competing'
 const film = scenario === 'film'
 const galvanostatic = scenario === 'galvanostatic'
 const moving = galvanostatic || scenario === 'motion'
-const wavy = scenario === 'levelling'
+const mapped = scenario === 'mapped-layer'
+const wavy = mapped || scenario === 'levelling'
 const layer = wavy || scenario === 'diffusion-layer'
 const openFlow = scenario === 'open-flow'
 const graded = scenario === 'graded-plates'
@@ -61,6 +62,7 @@ const physics =
     'radial-pde': 'pde',
     'plane-pde': 'pde',
     'radial-species': 'tds',
+    'mapped-layer': 'tds',
     levelling: 'tds',
     'diffusion-layer': 'tds',
     'plane-species': 'tds',
@@ -715,7 +717,7 @@ try {
                 : {},
       ],
     ]) {
-      if (foam && kind === 'mesh.size') continue
+      if ((foam || mapped) && kind === 'mesh.size') continue
       if (controlled && kind === 'cd.es')
         await findPhysics(average ? 'Average current density' : 'Total current', 'input-cd.es')
       else await menu(kind === 'mesh.size' ? 'Mesh' : 'Physics', 'input-' + kind)
@@ -784,6 +786,22 @@ try {
         await panel.getByLabel('Value ' + k, { exact: true }).fill(v)
       await button('Apply input').click()
       await saved()
+    }
+    if (mapped) {
+      await menu('Mesh', 'input-mesh.mapped')
+      await button('Apply input').click()
+      await saved()
+      for (const [edges, count] of [
+        ['1 3', '40'],
+        ['2 4', '24'],
+      ]) {
+        await menu('Mesh', 'input-mesh.distribution')
+        await panel.getByLabel('Native targets').fill(edges)
+        await panel.getByLabel('Value n', { exact: true }).fill(count)
+        await panel.getByLabel('Value ratio', { exact: true }).fill('1')
+        await button('Apply input').click()
+        await saved()
+      }
     }
     if (graded) {
       await menu('Mesh', 'input-mesh.distribution')

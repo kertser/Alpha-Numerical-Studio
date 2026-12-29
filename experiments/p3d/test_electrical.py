@@ -52,7 +52,8 @@ def test_potential(tmp_path, kind):
 
 
 @pytest.mark.parametrize("kind", ["es", "ec"])
-def test_coaxial(tmp_path, kind):
+@pytest.mark.parametrize("mapped", [False, True])
+def test_coaxial(tmp_path, kind, mapped):
     from studio.engineering.fields import solution_archive
     import pyvista as pv
     path = tmp_path/kind
@@ -65,7 +66,10 @@ def test_coaxial(tmp_path, kind):
         a.insert("rectangle", x="10[mm]", w="10[mm]", h="10[mm]")
         a.prepare()
         a.interface("stationary")
-        a.size("0.5[mm]")
+        if mapped:
+            square_grid(a)
+        else:
+            a.size("0.5[mm]")
         a.assign("material", [1], **(dict(epsr="4") if kind == "es" else dict(sigma="2[S/m]")))
         a.assign(kind+".ground", [1])
         a.assign("es.terminal" if kind == "es" else "ec.pot", [4], V0="1[V]")
@@ -98,8 +102,14 @@ def test_negative_radius(tmp_path):
         assert "Radius cannot be negative" in str(a.science()["diagnostics"])
 
 
-@pytest.mark.parametrize("dimension", ["2D", "2Daxi", "3D"])
-def test_joule_profile(tmp_path, dimension):
+def square_grid(a):
+    a.assign("mesh.mapped")
+    a.assign("mesh.distribution", [1, 2, 3, 4], n="20", ratio="1")
+
+
+@pytest.mark.parametrize("dimension,mapped", [("2D", False), ("2Daxi", False), ("3D", False),
+                                              ("2D", True), ("2Daxi", True)])
+def test_joule_profile(tmp_path, dimension, mapped):
     """For constant sigma and k, T-T0 = sigma V(1-V)/(2k) between 0 and 1 V."""
     from studio.engineering.fields import solution_archive
     path = tmp_path/"heater"
@@ -116,7 +126,10 @@ def test_joule_profile(tmp_path, dimension):
         a.prepare()
         a.interface("mp.jh")
         a.interface("stationary")
-        a.size("2.5[mm]" if dimension=="3D" else "0.5[mm]")
+        if mapped:
+            square_grid(a)
+        else:
+            a.size("2.5[mm]" if dimension == "3D" else "0.5[mm]")
         a.assign("material", [1], k="1[W/(m*K)]", Cp="1000[J/(kg*K)]", rho="1000[kg/m^3]", sigma="80[S/m]")
         a.assign("ec.ground", [1])
         a.assign("ec.pot", [end], V0="1[V]")

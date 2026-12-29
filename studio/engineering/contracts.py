@@ -446,7 +446,7 @@ class Assignment(Record):
     rays: RayTable | None = None
     op: Literal["assign"]
     kind: Literal["material", "mp.te", "mp.nitf", "mp.ech", "ht.temperature", "ht.heatflux", "ec.pot", "ec.ground",
-                  "ht.init", "ec.init", "mesh.distribution", "mesh.size", "local.size",
+                  "ht.init", "ec.init", "mesh.mapped", "mesh.distribution", "mesh.size", "local.size",
                   "optics.medium", "optics.raysrc", "optics.regsrc", "optics.surfsrc", "optics.detector", "optics.finish",
                   "mf.ecd", "mf.coil", "mf.pot", "mf.pmc", "cir.resistor", "cir.vsource", "cir.isource",
                   "plate.lemm", "plate.load", "plate.simple", "plate.clamped", "plate.disp",
@@ -1021,7 +1021,7 @@ class MeshTopology(Record):
     frame: str
     regions: list[int]
     unit: str
-    family: Literal["tetrahedron", "triangle", "polyhedron"]
+    family: Literal["tetrahedron", "triangle", "quadrilateral", "polyhedron"]
     order: int
     nodes: int
     elements: int

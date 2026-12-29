@@ -167,6 +167,7 @@
             "ec.ground",
             "ht.init",
             "ec.init",
+            "mesh.mapped",
             "mesh.distribution",
             "mesh.size",
             "local.size",
@@ -3819,6 +3820,7 @@
           "enum": [
             "tetrahedron",
             "triangle",
+            "quadrilateral",
             "polyhedron"
           ],
           "title": "Family",

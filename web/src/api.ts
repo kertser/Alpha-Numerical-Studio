@@ -133,6 +133,8 @@ export function explain(e: unknown) {
     return String(p.details?.reason || 'Check the ABg scattering parameters.')
   if (p?.error === 'invalid-ray-table')
     return 'Check the ray table. ' + (p.details?.reason || 'Each row needs seven or eight numeric columns.')
+  if (p?.error === 'remove-local-sizes')
+    return 'Remove local sizes before selecting Mapped. Use edge distributions for spacing.'
   if (p?.error === 'distribution-count') return 'Choose a whole number from 2 to 1000 elements per edge.'
   if (p?.error === 'distribution-ratio')
     return 'Set the last-to-first edge length ratio between 0.01 and 100.'

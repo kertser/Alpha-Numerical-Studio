@@ -89,6 +89,12 @@ def surface(topo):
             return topo.nodes * topo.scale, cells, np.repeat(grid.cell_data["dom"], 2)
         require(set(grid.celltypes) == {5} and topo.scale > 0, "unsupported-mesh")
         return topo.nodes * topo.scale, grid.cell_connectivity.reshape(-1, 3), np.asarray(grid.cell_data["dom"])
+    if planar and topo.order == 2 and set(grid.celltypes) == {28}:
+        from studio.core.mesh_motion import QUAD9_TRIANGLES
+        require(topo.scale > 0, "unsupported-mesh")
+        quads = grid.cell_connectivity.reshape(-1, 9)
+        cells = quads[:, QUAD9_TRIANGLES].reshape(-1, 3)
+        return topo.nodes * topo.scale, cells, np.repeat(grid.cell_data["dom"], len(QUAD9_TRIANGLES))
     require(topo.order == 2 and set(grid.celltypes) == {22} and topo.scale > 0, "unsupported-mesh")
     # Retain the three midside nodes and the source boundary on every child.
     tri = grid.cell_connectivity.reshape(-1, 6)
@@ -189,6 +195,8 @@ def render_data(service: Service, request: Scene) -> bytes:
             topo = Topology(io.BytesIO(blob))
         if topo.sdim == 2:
             info["elementOrder"] = topo.order
+            if {t for blocks in topo.bulk.values() for t, _ in blocks} == {10}:
+                info["elementFamily"] = "quad9"
         if request.worst is None:
             xyz, tri, face = surface(topo)
             if request.cut:
@@ -225,8 +233,9 @@ def render_data(service: Service, request: Scene) -> bytes:
             require(scope and not source and 0 <= request.worst < len(job["result"]["worst"]), "invalid-cell")
             cell = job["result"]["worst"][request.worst]
             # Local corner hull for inspection only. No CAD picking or BC assignment.
-            xyz = topo.nodes[cell["nodes"][:3 if topo.sdim == 2 else 4]] * topo.scale
-            tri = np.array([[0, 1, 2]]) if topo.sdim == 2 else np.array([[0, 2, 1], [0, 1, 3], [0, 3, 2], [1, 2, 3]])
+            quad = info.get("elementFamily") == "quad9"
+            xyz = topo.nodes[cell["nodes"][:3 if topo.sdim == 2 and not quad else 4]] * topo.scale
+            tri = np.array([[0, 1, 2], [0, 2, 3]]) if quad else np.array([[0, 1, 2]]) if topo.sdim == 2 else np.array([[0, 2, 1], [0, 1, 3], [0, 3, 2], [1, 2, 3]])
             face = np.arange(1, len(tri)+1)
             owners = {str(i): None for i in range(1, len(tri)+1)}
             signatures = {str(i): digest([cell, i]) for i in range(1, len(tri)+1)}
@@ -248,6 +257,7 @@ def render_data(service: Service, request: Scene) -> bytes:
                     points=len(xyz), triangles=len(face), lines=len(lines), owners=owners, signatures=signatures,
                     world="m", representation=("Linearized tet10 cut" if request.cut else
                                                   "Cell data" if request.metric else "Cell corner hull" if request.worst is not None else
+                                                  "quad9 × 8" if info.get("elementFamily") == "quad9" else
                                                   "tri3" if info.get("elementOrder") == 1 else "tri6 × 4" if request.run else "CAD tessellation"),
                     hash=digest(payload))
     header = encode(manifest).encode()

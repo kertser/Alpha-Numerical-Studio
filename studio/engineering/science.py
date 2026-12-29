@@ -96,6 +96,7 @@ VARIANTS["cd.es"]["expr"] = (*PROPS["cd.es"], "iexpr")
 VARIANTS["cd.es"].update({"film_"+key: (*VARIANTS["cd.es"][key], "Rfilm") for key in ("primary", "linear", "bv")})
 
 
+PROPS["mesh.mapped"] = ()
 PROPS["mesh.distribution"] = ("n", "ratio")
 VARIANTS["mesh.distribution"] = dict.fromkeys(("geometric", "reverse_geometric"), PROPS["mesh.distribution"])
 PROPS["dg.pnmv"] = ("vn",)
@@ -826,6 +827,15 @@ def assign(state, model, scope, change, node):
         node.meta["source"] = dict(library=name, digest=digest(source), overrides=sorted(fields))
         if change.custom is not None:
             node.meta["source"].update(custom=change.custom.model_dump(), digest=digest(fields))
+    elif kind == "mesh.mapped":
+        mesh = comp.child("mesh")
+        require(mapped_supported(comp, scope), "mapped-domain-required")
+        require(not any(kind_of(ch) == "local.size" for ch in mesh.children), "remove-local-sizes")
+        require(not mesh.child(kind) or node is mesh.child(kind), "already-mapped")
+        if mesh.child("mesh.ftri"):
+            mesh.remove(mesh.child("mesh.ftri"))
+        mesh.props.update(sequence="user", order="2")
+        node = node or model.create(kind, mesh)
     elif kind == "mesh.distribution":
         require(not foam_study(model), "gmsh-required")
         mesh = comp.child("mesh")
@@ -844,7 +854,8 @@ def assign(state, model, scope, change, node):
         node = node or model.create("mesh.size", mesh, index=0 if kind == "mesh.size" else None)
         node.props.update(mode="custom", scope=spec["level"] if selected else "entire", **fields)
         family = "mesh.ftri" if comp.get("sdim") in ("2D", "2Daxi") else "mesh.ftet"
-        if not mesh.child(family):
+        require(kind != "local.size" or not mesh.child("mesh.mapped"), "mapped-use-distribution")
+        if not mesh.child(family) and not mesh.child("mesh.mapped"):
             model.create(family, mesh)
     elif kind == "dg.pnmv":
         require(comp.get("sdim") == "2D" and [p.kind for p in builder.physics_nodes(model)] == ["physics.tds"]
@@ -1095,9 +1106,11 @@ def apply(state, model, change, lookup):
     if change.op == "remove-input":
         require(not node.meta.get("default"), "protected-node")
         require(node.kind in (*BOUNDARY, *DOMAIN, "cd.er", "cir.resistor", "optics.raysrc", "optics.regsrc", "material", *definitions.KINDS, *COUPLINGS)
-                or kind_of(node) in ("local.size", "mesh.distribution"), "protected-node")
+                or kind_of(node) in ("local.size", "mesh.distribution", "mesh.mapped"), "protected-node")
         parent = node.parent
         parent.remove(node)
+        if node.kind == "mesh.mapped" and parent.child("mesh.size"):
+            model.create("mesh.ftri", parent)
         if parent.kind == "multiphysics":
             parent.parent.remove(parent)
             return model.component
@@ -1301,10 +1314,37 @@ def bind_constants(model, facts):
                     dest[key] = format(facts[n.tag][key]["si"], ".17g")
 
 
+def mapped_supported(comp, scope):
+    edges = scope["entities"]["boundary"]
+    interfaces = {n.kind for n in comp.children if n.kind.startswith("physics.")}
+    return (comp.get("sdim") in ("2D", "2Daxi")
+            and interfaces in ({"physics.tds"}, {"physics.es"}, {"physics.ec"}, {"physics.ht"}, {"physics.ht", "physics.ec"})
+            and len(scope["entities"]["domain"]) == 1 and len(edges) == 4
+            and len(scope["entities"]["point"]) == 4 and all(len(set(e["down"])) == 2 for e in edges))
+
+
+def mapped_counts(comp, scope):
+    require(mapped_supported(comp, scope), "mapped-domain-required")
+    edges = scope["entities"]["boundary"]
+    counts = {number: n.get("n") for n in comp.child("mesh").children if n.kind == "mesh.distribution"
+              for number in n.selection.entities}
+    require(set(counts) == {e["number"] for e in edges}, "mapped-missing-counts")
+    for edge in edges:
+        opposite = [e for e in edges if set(edge["down"]).isdisjoint(e["down"])]
+        require(len(opposite) == 1 and counts[edge["number"]] == counts[opposite[0]["number"]],
+                "mapped-opposite-counts")
+    nx, ny = sorted(counts.values())[::2]
+    require((2*nx+1)*(2*ny+1) <= 250000, "mapped-node-limit")
+    return nx*ny
+
+
 def mesh_key(state, model):
     scope = current(state, model)
     mesh = model.component.child("mesh")
-    require(any(kind_of(n) == "mesh.size" for n in mesh.children), "missing-mesh-settings")
+    if mesh.child("mesh.mapped"):
+        mapped_counts(model.component, scope)
+    else:
+        require(any(kind_of(n) == "mesh.size" for n in mesh.children), "missing-mesh-settings")
     require(mesh.get("order") == ("1" if linear_mesh(model.component) else "2") and mesh.get("mesher") == "gmsh", "unsupported-mesh")
     require(not any(n.meta.get("review") for n in mesh.children), "reassignment-required")
     return digest([scope["inventory"], scope["prefix"], scope["kernel"], mesh.to_dict()])
@@ -1975,6 +2015,12 @@ def inspect(state, model, db):
     specs = [descriptor(k, planar=planar, circuit="cir" in interfaces, ke=turbulent(comp)) for k in PROPS
              if (k == coupling or k.split(".")[0] in (*interfaces, "mesh", "local", "material"))
              and (k != "tds.esc" or "cd" in interfaces)]
+    if not mapped_supported(comp, scope) and not comp.child("mesh").child("mesh.mapped"):
+        specs = [item for item in specs if item["kind"] != "mesh.mapped"]
+    if comp.child("mesh").child("mesh.mapped"):
+        specs = [item for item in specs if item["kind"] != "local.size"]
+        for key in set(interfaces).intersection(view["formulations"]):
+            view["formulations"][key]["element"] = "quadrilateral9"
     if foam_study(model):
         specs = [item for item in specs if item["kind"] != "mesh.distribution"]
     if planar and not axial and interfaces == ["tds"] and timed:
@@ -1992,7 +2038,9 @@ def inspect(state, model, db):
                 item["fields"][0]["label"] = "Azimuthal current density"
     if planar:
         specs = [item for item in specs if planar_feature(item["kind"])]
-        next(item for item in specs if item["kind"] == "mesh.size")["title"] = "Free triangles · linear" if linear_mesh(comp) else "Free triangles · quadratic"
+        next(item for item in specs if item["kind"] == "mesh.size")["title"] = (
+            "Global size" if comp.child("mesh").child("mesh.mapped") else
+            "Free triangles · linear" if linear_mesh(comp) else "Free triangles · quadratic")
     for item in specs:
         if item["kind"] == "tds.tp":
             item["variants"] = [v for v in item["variants"]
@@ -2024,7 +2072,7 @@ def inspect(state, model, db):
                          snapshot=material_snapshot(n) if n.kind == "material" else None,
                          variant=variant_of(n), fields=expressions(n), values=n.get("values") if n.kind == "material" else None,
                          evaluated=facts.get(n.tag), removable=not n.meta.get("default") and n.kind in (*BOUNDARY, *DOMAIN, "cd.er", "cir.resistor", "optics.raysrc", "optics.regsrc", "material", *definitions.KINDS,
-                                                                        *COUPLINGS) or kind_of(n) in ("local.size", "mesh.distribution")))
+                                                                        *COUPLINGS) or kind_of(n) in ("local.size", "mesh.distribution", "mesh.mapped")))
     configs = model.studies()[0].child("study.solvers") if model.studies() else None
     view["settings"] = []
     for ph in ([] if modal or harmonic else builder.physics_nodes(model)):

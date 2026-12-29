@@ -13076,7 +13076,7 @@
     "web/scene.py",
     "web/projections.py"
    ],
-   "limitation": "Free quadratic triangles and linear plate and planar flow triangles, Gmsh minSICN. Structured and mixed meshes pending."
+   "limitation": "Free quadratic triangles and linear plate and planar flow triangles, Gmsh minSICN. See mesh.mapped for structured quads. Mixed meshes pending."
   },
   "node:mesh.fquad": {
    "main": {
@@ -13115,10 +13115,19 @@
     "selection": "domain",
     "properties": []
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "Mesh > Mapped and Mesh > Distribution",
+   "scientific": "experiments/p3d/test_motion.py::test_wavy_species, experiments/p3d/test_distribution.py and experiments/p3d/test_electrical.py",
+   "interaction": "web/qualify-authoring.mjs PROJECT mapped-layer",
+   "implementation": [
+    "studio/core/meshing.py",
+    "studio/engineering/science.py",
+    "studio/engineering/native.py",
+    "web/scene.py",
+    "web/projections.py",
+    "web/src/Science.tsx"
+   ],
+   "limitation": "Single four-sided domain with matched counts. Quadratic quad9, planar species, EC/ES and heat. Axisymmetric electrical controls. No mixed or multiple domains."
   },
   "node:mesh.distribution": {
    "main": {

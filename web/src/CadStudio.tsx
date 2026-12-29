@@ -51,7 +51,7 @@ import type {
 } from '../../experiments/p2/contracts'
 import { download, type Client } from './api'
 import { uploadCad } from './cadUpload'
-import { Science, AssetView, areaOf, type Context, type Info, type Job } from './Science'
+import { Science, AssetView, areaOf, meshReason, type Context, type Info, type Job } from './Science'
 import type { Layer } from './scene'
 import { Workbench } from './Workbench'
 import { Dock } from './Dock'
@@ -1684,7 +1684,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
       group: 'Mesh',
       Icon: Grid3X3,
       off: gate || !!info?.mesh_issue,
-      hint: why || info?.mesh_issue,
+      hint: why || meshReason(info?.mesh_issue),
       run: () => submit('generate-mesh'),
     },
     {

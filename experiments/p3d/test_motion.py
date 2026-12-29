@@ -169,7 +169,8 @@ def test_diffusion_layer(tmp_path):
                 assert abs(sol.evaluate("c", i)-1000*(1-(y+offset)/50e-6)).max() < .01
 
 
-def test_wavy_species(tmp_path):
+@pytest.mark.parametrize("mapped", [False, True])
+def test_wavy_species(tmp_path, mapped):
     """Extended transport-limited levelling tolerances, using authored quadratic triangles."""
     lam, delta = 200e-6, 50e-6
     k = 2*math.pi/lam
@@ -193,7 +194,14 @@ def test_wavy_species(tmp_path):
         a.assign("tds.conc", [bottom], c0="1000[mol/m^3]")
         a.assign("tds.conc", [top], c0="0")
         a.assign("tds.sym", [f["number"] for f in faces if f["number"] not in (bottom,top)])
-        a.size("3[um]")
+        if mapped:
+            a.assign("mesh.mapped")
+            assert a.science()["mesh_issue"] == "mapped-missing-counts"
+            a.assign("mesh.distribution", [bottom, top], n="40", ratio="1")
+            a.assign("mesh.distribution", [f["number"] for f in faces if f["number"] not in (bottom,top)],
+                     n="24", ratio="1")
+        else:
+            a.size("3[um]")
         for edge, law, inputs in [(bottom,"flux_speed",dict(Vm="7.1e-6[m^3/mol]")), (top,"mean_speed",{})]:
             a.edit("assign", kind="dg.pnmv", variant=law, numbers=[edge], fields=inputs, build=a.shape["build"])
         a.edit("configure-motion", study=a.science()["study"], interval=f"{interval}[s]",

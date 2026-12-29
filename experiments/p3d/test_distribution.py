@@ -61,3 +61,39 @@ def test_distribution(tmp_path, planar):
         a.call("model-history", direction="undo", base=a.base, key=uid())
         a.refresh()
         assert a.science()["mesh"] == job["run"]
+
+
+def test_mapped_quality(tmp_path):
+    from web.scene import Scene, render_data, surface
+    from web.projections import metrics
+
+    with Service.blank(tmp_path/"mapped") as service:
+        a = Author(service)
+        a.edit("component", dimension="2D")
+        a.interface("tds")
+        a.insert("rectangle", w="40[mm]", h="10[mm]")
+        a.prepare()
+        a.size("2[mm]")
+        mapped = a.assign("mesh.mapped")
+        a.assign("mesh.distribution", [2, 3], n="20", ratio="1")
+        a.assign("mesh.distribution", [1], n="5", ratio="1")
+        right = a.assign("mesh.distribution", [4], n="6", ratio="1")
+        assert a.science()["mesh_issue"] == "mapped-opposite-counts"
+        with pytest.raises(Error, match="mapped-opposite-counts"):
+            a.call("generate-mesh", component=a.ids["comp1"], base=a.base, key=uid())
+        a.assign("mesh.distribution", [4], node=right, n="5", ratio="1")
+        job = run_job(a, "generate-mesh", component=a.ids["comp1"])
+        assert job["result"]["asset"]["family"] == "quadrilateral"
+        addr = dict(version=1, project=service.project, run=job["run"], artifact=job["result"]["artifact"])
+        topo = Topology(io.BytesIO(service.artifact(addr)))
+        xyz, tri, face = surface(topo)
+        assert len(xyz) == 41*11 and len(tri) == 800 and len(np.unique(tri)) == len(xyz)
+        quality, stats = metrics(topo, tri, face, "quality")
+        assert sum(stats["histogram"]) == 100
+        assert np.allclose(quality, np.repeat(topo.quality[1], 8))
+        for mode in ({}, {"metric":"quality"}, {"metric":"size"}, {"worst":0}):
+            assert render_data(service, Scene(**addr, op="scene", revision=a.base, **mode))
+        a.edit("remove-input", node=mapped)
+        assert not a.science()["mesh"]
+        triangles = run_job(a, "generate-mesh", component=a.ids["comp1"])
+        assert triangles["result"]["asset"]["family"] == "triangle"

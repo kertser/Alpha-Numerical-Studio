@@ -35,6 +35,10 @@ _FACETS = {   # bulk type -> corner-index tuples of its boundary facets
 }
 
 
+# Shared with the client surface projection to keep all nine native nodes.
+QUAD9_TRIANGLES = tuple(_SUB[10])
+
+
 class MeshMotionError(RuntimeError):
     pass
 

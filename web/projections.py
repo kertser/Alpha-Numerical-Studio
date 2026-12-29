@@ -1,4 +1,4 @@
-"""Bounded, read-only display operations on verified quadratic triangles and tetrahedra."""
+"""Bounded, read-only display operations on verified planar and tetrahedral meshes."""
 import numpy as np
 from studio.engineering.contracts import require
 
@@ -85,6 +85,8 @@ def metrics(topo, tri, face, mode):
     planar = topo.sdim == 2
     linear = planar and topo.order == 1
     vtk_type, width, corners = (5, 3, 3) if linear else (22, 6, 3) if planar else (24, 10, 4)
+    if planar and not linear and set(grid.celltypes) == {28}:
+        vtk_type, width, corners = 28, 9, 4
     require(set(grid.celltypes) == {vtk_type} and set(topo.bulk) == set(topo.quality), "unsupported-mesh")
     cell = grid.cell_connectivity.reshape(-1, width)[:, :corners]
     p = topo.nodes * topo.scale
@@ -99,7 +101,8 @@ def metrics(topo, tri, face, mode):
     if planar:
         require(mode != "boundary", "volume-required")
         values = {"quality": q, "size": sizes, "domain": np.asarray(grid.cell_data["dom"])}[mode]
-        return (values if linear else np.repeat(values, 4)), stats
+        require(len(tri) == len(values)*(1 if linear else 8 if vtk_type == 28 else 4), "unsupported-mesh")
+        return np.repeat(values, len(tri)//len(values)), stats
     if mode == "boundary":
         return face.astype(float), stats
     boundary = topo.boundary_grid().cell_connectivity.reshape(-1,6)[:, :3]

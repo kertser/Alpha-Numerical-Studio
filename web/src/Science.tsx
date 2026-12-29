@@ -250,6 +250,18 @@ export type Context = {
   family?: string
   node?: string
 }
+export function meshReason(issue?: string) {
+  const messages: Record<string, string> = {
+    'mapped-opposite-counts': 'Give opposite edges equal element counts.',
+    'mapped-missing-counts': 'Add a Distribution to each of the four edges.',
+    'mapped-node-limit': 'Reduce edge counts to stay within 250,000 nodes.',
+    'mapped-domain-required': 'Use one four-sided domain with compatible physics or remove Mapped.',
+    'missing-mesh-settings': 'Choose a mesh method and specify the element size or distributions.',
+    'reassignment-required': 'Review mesh selections after rebuilding the geometry.',
+  }
+  return issue && (messages[issue] || issue)
+}
+
 export function areaOf(kind: string) {
   if (/^(materials?)(\.|$)/.test(kind)) return 'Materials'
   if (
@@ -376,8 +388,10 @@ export function Science({
   const [job, setJob] = useState<Job>()
 
   const [form, edit] = useState<{ spec: Spec; node?: string }>()
-  const triangleLabel =
-    info.route === 'plate'
+  const mapped = info.rows?.some((row) => row.kind === 'mesh.mapped')
+  const triangleLabel = mapped
+    ? 'Gmsh · mapped quadratic quadrilaterals'
+    : info.route === 'plate'
       ? 'Gmsh · linear triangles · Smitc'
       : info.route === 'spf'
         ? 'Gmsh · linear triangles'
@@ -1329,6 +1343,13 @@ export function Science({
                         </small>
                       </>
                     )}
+                    {spec.kind === 'mesh.mapped' && (
+                      <p>
+                        Use mapped quadratic quadrilaterals on the four-sided domain. Add a Distribution to
+                        each edge, with matching counts on opposite edges. Edge counts control the spacing.
+                        Remove Mapped to return to triangles.
+                      </p>
+                    )}
                     {spec.kind === 'mesh.distribution' && (
                       <p>
                         Gmsh applies 2–1000 elements per selected edge. Use ratio 1 for uniform spacing or
@@ -2189,7 +2210,7 @@ export function Science({
                   </form>
                 )}
                 <p>
-                  {info.mesh_issue ||
+                  {meshReason(info.mesh_issue) ||
                     (info.mesh
                       ? 'Compatible mesh available'
                       : 'No matching mesh · check geometry and size')}
@@ -2250,9 +2271,11 @@ export function Science({
                             : info.eigen
                               ? 'Direct linear solver · eigenvalue tolerance 10⁻⁹ · smallest magnitude about shift'
                               : (planar
-                                  ? info.route === 'plate' || info.route === 'spf'
-                                    ? 'Linear triangles · Elmer · '
-                                    : 'Quadratic triangles · Elmer · '
+                                  ? mapped
+                                    ? 'Quadratic quadrilaterals · Elmer · '
+                                    : info.route === 'plate' || info.route === 'spf'
+                                      ? 'Linear triangles · Elmer · '
+                                      : 'Quadratic triangles · Elmer · '
                                   : 'Quadratic tetrahedra · Elmer · ') +
                                 info.settings?.map((s) => s.title).join(' + ')}
                         </small>

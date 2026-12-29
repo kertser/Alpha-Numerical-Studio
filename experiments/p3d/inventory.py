@@ -391,11 +391,18 @@ def inventory(main, extended, baseline):
                        interaction=None if name in {"plate.disp", "plate.free"} else
                                    "web/qualify-authoring.mjs PROJECT plate or plate-modes",
                        limitation="Single 2D domain. Linear triangles. Static clamped or simply supported square, prescribed cantilever tip and unloaded bending modes. Mapped quad authoring pending.")
+    ledger["rows"]["node:mesh.mapped"].update(
+        state="Partially qualified", ui="Mesh > Mapped and Mesh > Distribution",
+        implementation=["studio/core/meshing.py", "studio/engineering/science.py", "studio/engineering/native.py",
+                        "web/scene.py", "web/projections.py", "web/src/Science.tsx"],
+        scientific="experiments/p3d/test_motion.py::test_wavy_species, experiments/p3d/test_distribution.py and experiments/p3d/test_electrical.py",
+        interaction="web/qualify-authoring.mjs PROJECT mapped-layer",
+        limitation="Single four-sided domain with matched counts. Quadratic quad9, planar species, EC/ES and heat. Axisymmetric electrical controls. No mixed or multiple domains.")
     ledger["rows"]["node:mesh.ftri"].update(state="Partially qualified",
         ui="2D component > Mesh > Global size",
         implementation=["studio/core/meshing.py", "studio/engineering/native.py", "web/scene.py", "web/projections.py"],
         interaction="web/qualify-authoring.mjs PROJECT duct2d", scientific="experiments/p3d/test_acoustics.py",
-        limitation="Free quadratic triangles and linear plate and planar flow triangles, Gmsh minSICN. Structured and mixed meshes pending.")
+        limitation="Free quadratic triangles and linear plate and planar flow triangles, Gmsh minSICN. See mesh.mapped for structured quads. Mixed meshes pending.")
     for kind in ("physics.ht", "ht.solid", "ht.init", "ht.insulation", "ht.source"):
         ledger["rows"]["node:"+kind].update(state="Partially qualified",
             ui="Physics > Heat Transfer",
