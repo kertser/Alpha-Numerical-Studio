@@ -3412,6 +3412,17 @@
           ],
           "default": null
         },
+        "numerics": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/FoamNumerics"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
         "op": {
           "const": "flow-backend",
           "title": "Op",
@@ -3470,6 +3481,125 @@
         "backend"
       ],
       "title": "FlowBackend",
+      "type": "object"
+    },
+    "FoamNumerics": {
+      "additionalProperties": false,
+      "properties": {
+        "iterations": {
+          "anyOf": [
+            {
+              "maximum": 6000,
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Iterations"
+        },
+        "linear_iterations": {
+          "default": 1000,
+          "maximum": 4000,
+          "minimum": 1,
+          "title": "Linear Iterations",
+          "type": "integer"
+        },
+        "linear_tolerance": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "number"
+            }
+          ],
+          "default": 1e-10,
+          "ge": 1e-14,
+          "le": 0.1,
+          "title": "Linear Tolerance"
+        },
+        "nonorthogonal": {
+          "default": 0,
+          "maximum": 6,
+          "minimum": 0,
+          "title": "Nonorthogonal",
+          "type": "integer"
+        },
+        "outer_correctors": {
+          "anyOf": [
+            {
+              "maximum": 8,
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Outer Correctors"
+        },
+        "pressure_correctors": {
+          "anyOf": [
+            {
+              "maximum": 8,
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Pressure Correctors"
+        },
+        "relaxation": {
+          "anyOf": [
+            {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "number"
+                }
+              ],
+              "gt": 0,
+              "le": 1
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Relaxation"
+        },
+        "residual_tolerance": {
+          "anyOf": [
+            {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "number"
+                }
+              ],
+              "ge": 1e-14,
+              "le": 0.1
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Residual Tolerance"
+        }
+      },
+      "title": "FoamNumerics",
       "type": "object"
     },
     "FoamTurbulence": {

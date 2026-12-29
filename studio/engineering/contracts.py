@@ -395,9 +395,21 @@ class FoamTurbulence(Record):
     length_m: Annotated[int | float, Field(gt=0, le=1e6)] | None = None
 
 
+class FoamNumerics(Record):
+    linear_tolerance: Annotated[int | float, Field(ge=1e-14, le=.1)] = 1e-10
+    linear_iterations: Annotated[int, Field(ge=1, le=4000)] = 1000
+    nonorthogonal: Annotated[int, Field(ge=0, le=6)] = 0
+    residual_tolerance: Annotated[int | float, Field(ge=1e-14, le=.1)] | None = None
+    iterations: Annotated[int, Field(ge=1, le=6000)] | None = None
+    relaxation: Annotated[int | float, Field(gt=0, le=1)] | None = None
+    pressure_correctors: Annotated[int, Field(ge=1, le=8)] | None = None
+    outer_correctors: Annotated[int, Field(ge=1, le=8)] | None = None
+
+
 class FlowBackend(Record):
     distribution: BlockDistribution | None = None
     turbulence: FoamTurbulence | None = None
+    numerics: FoamNumerics | None = None
     op: Literal["flow-backend"]
     study: Id
     backend: Literal["elmer", "openfoam"]

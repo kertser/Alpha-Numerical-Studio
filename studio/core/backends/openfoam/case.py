@@ -135,6 +135,10 @@ class FoamPlan:
     maxit: int = 2000
     lin_tol: float = 1e-10
     lin_maxit: int = 1000
+    nonorthogonal: int = 0
+    pressure_correctors: int = 2
+    outer_correctors: int = 1
+    relaxation: float | None = None
     t0: float = 0.0
     dt: float = 1.0
     nsteps: int = 1
@@ -324,6 +328,17 @@ def plan_case(model: Model, study: Node, step: Node, layout: BlockLayout, overri
         P.tol = ex.const(cfg.get("nl_tol", "1e-7"), "Solver: nonlinear tolerance")
         P.lin_tol = ex.const(cfg.get("tol", "1e-10"), "Solver: linear tolerance")
         P.lin_maxit = int(cfg.get("maxit", 1000) or 1000)
+    if numerics := study.meta.get("foam_options", {}).get("numerics"):
+        P.lin_tol = numerics["linear_tolerance"]
+        P.lin_maxit = numerics["linear_iterations"]
+        P.nonorthogonal = numerics["nonorthogonal"]
+        if transient:
+            P.pressure_correctors = numerics.get("pressure_correctors") or 2
+            P.outer_correctors = numerics.get("outer_correctors") or 1
+        else:
+            P.maxit = numerics.get("iterations") or 2000
+            P.tol = numerics.get("residual_tolerance") or 1e-7
+            P.relaxation = numerics.get("relaxation")
     if transient:
         tfac = units.unit_info(step.get("tunit", "s"))[0]
         times = [t * tfac for t in parse_list(step.get("times", "range(0,0.1,1)"), ctx.params)]
@@ -441,7 +456,7 @@ def _solution(P: FoamPlan, dialect=OPENCFD) -> str:
                   f"    U\n    {{\n        solver          smoothSolver;\n        smoother        symGaussSeidel;\n"
                   f"        tolerance       {tol};\n        relTol          0.1;\n        maxIter         {mi};\n    }}\n"
                   f"{tsol}}}\n\n"
-                  f"SIMPLE\n{{\n    nNonOrthogonalCorrectors 0;\n    consistent      yes;\n    pRefCell        0;\n"
+                  f"SIMPLE\n{{\n    nNonOrthogonalCorrectors {P.nonorthogonal};\n    consistent      yes;\n    pRefCell        0;\n"
                   f"    pRefValue       0;\n    residualControl\n    {{\n        p               {P.tol:.6g};\n"
                   f"        U               {P.tol:.6g};\n{tres}}}\n}}\n\n"
                   f"relaxationFactors\n{{\n    equations\n    {{\n        U               {relax:g};\n"
@@ -455,7 +470,8 @@ def _solution(P: FoamPlan, dialect=OPENCFD) -> str:
               f"        tolerance       {tol};\n        relTol          0;\n        maxIter         {mi};\n    }}\n"
               f"    \"{upat}\"\n    {{\n        solver          smoothSolver;\n        smoother        symGaussSeidel;\n"
               f"        tolerance       {tol};\n        relTol          0;\n        maxIter         {mi};\n    }}\n}}\n\n"
-              "PIMPLE\n{\n    nOuterCorrectors 1;\n    nCorrectors     2;\n    nNonOrthogonalCorrectors 0;\n"
+              f"PIMPLE\n{{\n    nOuterCorrectors {P.outer_correctors};\n    nCorrectors     {P.pressure_correctors};\n"
+              f"    nNonOrthogonalCorrectors {P.nonorthogonal};\n"
               "    pRefCell        0;\n    pRefValue       0;\n}\n")
 
 

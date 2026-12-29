@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import type { FlowBackend } from '../../experiments/p2/contracts'
 
-export type FoamSettings = Pick<FlowBackend, 'version' | 'processes' | 'cell_size_m' | 'distribution' | 'turbulence'>
+export type FoamSettings = Pick<FlowBackend, 'version' | 'processes' | 'cell_size_m' | 'distribution' | 'turbulence' | 'numerics'>
 type FoamVersion = NonNullable<FlowBackend['version']>
 type Closure = NonNullable<FlowBackend['turbulence']>['closure']
 
@@ -38,6 +38,7 @@ export function FlowSettings({
 }) {
   const grid = settings?.distribution
   const turbulence = settings?.turbulence
+  const numerics = settings?.numerics
   const [fixed, setFixed] = useState(!!grid)
   const [version, setVersion] = useState<FoamVersion | ''>(settings?.version ?? defaultVersion ?? '')
   const [model, setModel] = useState<Closure | 'laminar'>(turbulence?.closure || 'laminar')
@@ -52,6 +53,7 @@ export function FlowSettings({
         e.preventDefault()
         const data = new FormData(e.currentTarget)
         const read = (key: string) => Number(data.get(key))
+        const optional = (key: string) => data.get(key) ? read(key) : null
         if (!modelAvailable) return fail('Select a flow model available in this Foundation version.')
         const distribution = fixed ? { nx: read('nx'), ny: read('ny'), expansion_y: read('ratio') } : null
         if (distribution) {
@@ -69,6 +71,18 @@ export function FlowSettings({
           processes: read('processes'),
           distribution,
           cell_size_m: fixed || !data.get('spacing') ? null : read('spacing'),
+          numerics: {
+            linear_tolerance: read('linearTolerance'),
+            linear_iterations: read('linearIterations'),
+            nonorthogonal: read('nonorthogonal'),
+            ...(transient
+              ? { outer_correctors: read('outerCorrectors'), pressure_correctors: read('pressureCorrectors') }
+              : {
+                  iterations: read('iterations'),
+                  residual_tolerance: read('residualTolerance'),
+                  relaxation: optional('relaxation'),
+                }),
+          },
           turbulence:
             model === 'laminar'
               ? null
@@ -187,6 +201,48 @@ export function FlowSettings({
             />
           </label>
         )}
+        <details onInvalid={(e) => { e.currentTarget.open = true }}>
+          <summary>Convergence and pressure correction</summary>
+          <label>
+            Linear residual tolerance
+            <input name="linearTolerance" type="number" required min="1e-14" max=".1" step="any" defaultValue={numerics?.linear_tolerance ?? 1e-10} />
+          </label>
+          <label>
+            Maximum linear iterations
+            <input name="linearIterations" type="number" required min="1" max="4000" defaultValue={numerics?.linear_iterations ?? 1000} />
+          </label>
+          <label>
+            Non-orthogonal corrections
+            <input name="nonorthogonal" type="number" required min="0" max="6" defaultValue={numerics?.nonorthogonal ?? 0} />
+          </label>
+          {transient ? (
+            <>
+              <label>
+                PIMPLE outer corrections per time step
+                <input name="outerCorrectors" type="number" required min="1" max="8" defaultValue={numerics?.outer_correctors ?? 1} />
+              </label>
+              <label>
+                Pressure corrections per outer iteration
+                <input name="pressureCorrectors" type="number" required min="1" max="8" defaultValue={numerics?.pressure_correctors ?? 2} />
+              </label>
+            </>
+          ) : (
+            <>
+              <label>
+                SIMPLE convergence tolerance
+                <input name="residualTolerance" type="number" required min="1e-14" max=".1" step="any" defaultValue={numerics?.residual_tolerance ?? 1e-7} />
+              </label>
+              <label>
+                Maximum SIMPLE iterations
+                <input name="iterations" type="number" required min="1" max="6000" defaultValue={numerics?.iterations ?? 2000} />
+              </label>
+              <label>
+                Equation relaxation factor
+                <input name="relaxation" type="number" min="1e-9" max="1" step="any" placeholder="Solver default" defaultValue={numerics?.relaxation ?? ''} />
+              </label>
+            </>
+          )}
+        </details>
         {issue && <p role="alert">{issue}</p>}
         <button type="submit">{settings ? 'Apply OpenFOAM settings' : 'Use OpenFOAM'}</button>
         {settings && (!transient || tetrahedral) && (

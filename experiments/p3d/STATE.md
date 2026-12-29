@@ -288,6 +288,8 @@ with a reconstructed outlet peak of 0.00149254 m/s versus 0.0015 m/s analytic.
 The k–ε channel measured skin friction 0.00473 from both pressure drop and
 wall shear. The transient channel reopened at 1, 2 and 3 s after 15 time
 steps, with centreline speeds of 0.001234, 0.001347 and 0.001408 m/s.
+The Workbench transient solver settings passed separately with custom linear
+tolerance, iteration limits, pressure corrections and non-orthogonal corrections.
 The imported 80 mm STEP duct passed Foundation 14 `checkMesh` with 9,281
 tetrahedra. The archived cell velocity passed the developed laminar-flow
 check, and the Workbench reopened both the surface and a transverse section.

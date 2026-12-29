@@ -81,7 +81,10 @@ def test_parallel_transient_channel_foundation_14(tmp_path):
         a.assign("spf.inlet", [1], U0="0.001[m/s]")
         a.assign("spf.outlet", [4], p0="0[Pa]")
         study = a.science()["study"]
-        a.edit("flow-backend", study=study, backend="openfoam", cell_size_m=.001, version="14", processes=2)
+        numerics = dict(linear_tolerance=1e-9, linear_iterations=300, nonorthogonal=1,
+                        pressure_correctors=3, outer_correctors=1)
+        a.edit("flow-backend", study=study, backend="openfoam", cell_size_m=.001, version="14", processes=2,
+               numerics=numerics)
         a.edit("configure-time", study=study, interval="1[s]", outputs=3, substeps=5, bdf="1")
         assert not a.science()["diagnostics"], a.science()["diagnostics"]
         job = run_job(a, "solve-foam", study=study)
@@ -91,6 +94,10 @@ def test_parallel_transient_channel_foundation_14(tmp_path):
         assert result["foam"]["version"] == "14"
         assert result["environment"]["processes"] == 2
         assert a.science()["foam"]["processes"] == 2
+        assert result["criteria"]["lin_tol"] == 1e-9
+        assert result["criteria"]["lin_maxit"] == 300
+        assert result["criteria"]["pressure_correctors"] == 3
+        assert result["criteria"]["nonorthogonal"] == 1
         assert result["foam"]["iterations"] == 15
         entries = result["series"]
         assert [frame["source"]["quantity"]["time_s"] for frame in entries] == [1., 2., 3.]

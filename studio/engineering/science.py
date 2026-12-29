@@ -1217,13 +1217,19 @@ def apply(state, model, change, lookup):
             require(version == "14" or not change.turbulence
                     or change.turbulence.closure in ("k_epsilon", "k_omega_sst"),
                     "turbulence-model-requires-foundation-14")
+            if settings := change.numerics:
+                unused = ((settings.residual_tolerance, settings.iterations, settings.relaxation) if timed_flow
+                          else (settings.pressure_correctors, settings.outer_correctors))
+                require(not any(value is not None for value in unused), "incompatible-flow-numerics")
             study.meta["block_size_m"] = change.cell_size_m
-            study.meta["foam_options"] = change.model_dump(exclude={"op", "study", "backend"})
-            study.meta["foam_options"]["version"] = version
+            options = change.model_dump(exclude={"op", "study", "backend"})
+            if "numerics" not in change.model_fields_set:
+                options["numerics"] = study.meta.get("foam_options", {}).get("numerics")
+            study.meta["foam_options"] = dict(options, version=version)
         else:
             require(not timed_flow or dimension == "3D", "transient-openfoam-required")
             require(change.cell_size_m is None and change.turbulence is None and change.distribution is None
-                    and change.version is None and change.processes is None,
+                    and change.version is None and change.processes is None and change.numerics is None,
                     "unsupported-openfoam-settings")
             study.meta.pop("foam_options", None)
             study.meta.pop("block_size_m", None)
@@ -2127,12 +2133,15 @@ def physics_catalogue(available=tuple(k for k in INTERFACES if k != "cir"), *, a
                    dimensions=interface_dimensions(kind) if kind in INTERFACES else entry.dims,
                    studies=["raytrace"] if kind == "optics" else ["stationary", "freq", "time"] if kind == "cir" or kind == "mf" and "cir" in active else ["stationary", "freq"] if kind == "mf" else ["stationary","eigen"] if kind == "plate" else ["stationary"] if planar and kind == "solid" else ["freq"] if kind == "acpr" else ["stationary"] if kind in available and len(set(active) | {kind}) > 1 else
                    ["stationary", "time"] if kind in ("ht", "tds", "pde", "spf") or planar and kind=="cd" else ["stationary", "eigen", "freq", "time"] if kind == "solid" else ["stationary"] if kind in INTERFACES else entry.studies,
-                   backend="Native CPU" if kind == "optics" else "Elmer / OpenFOAM Foundation" if kind == "spf" and planar else "Elmer" if kind in INTERFACES else None,
+                   backend="Native CPU" if kind == "optics" else
+                   ("Elmer / OpenFOAM Foundation" if planar else "Elmer / OpenFOAM Foundation 14") if kind == "spf"
+                   else "Elmer" if kind in INTERFACES else None,
                    features=list(feature_index(kind, planar)) if kind in INTERFACES else [],
                    material=list(route.material) if route else [],
                    formulation=("Laminar, Stokes or RANS k-epsilon" if planar and kind == "spf"
                                 else route.formulation if route else None),
-                   description=("Stationary planar flow with Elmer or OpenFOAM. Planar transient laminar flow uses OpenFOAM Foundation." if kind == "spf" and planar else
+                   description=("Stationary planar flow with Elmer or OpenFOAM. Planar transient flow uses OpenFOAM Foundation." if kind == "spf" and planar else
+                                "Incompressible 3D flow. Foundation 14 supports single-domain tetrahedral CAD meshes, stationary and time-dependent studies, and MPI." if kind == "spf" else
                                 "One homogeneous 3D domain. Surface, region or ray table sources, spectral bands, thin films, detectors and static exposure." if kind=="optics" else "Series loop with one stranded coil or a massive conductor under DC voltage. Sources use zero phase in frequency studies. Add Magnetic Fields first, then Electrical Circuit before assigning the coil." if kind == "cir" else "Stationary plane strain or plane stress. In-plane traction or pressure." if planar and kind == "solid"
                                 else route.restriction if route else entry.description), admitted=kind in available,
                    status="Experimental" if (route or kind in ("cir", "optics")) and kind in available else "Available" if kind in available else "Incompatible" if kind in INTERFACES else "Legacy / migration required")

@@ -578,7 +578,10 @@ class FoamStudy:
                          "DT": P.DT if P.physics == "ht" else None, "iterations": rs.steps,
                          "simple_converged": rs.simple_converged,
                          "continuity": max((c for _s, c in rs.continuity), default=None)},
-                "convergence": {"tol": P.tol, "maxit": P.maxit, "lin_tol": P.lin_tol, "lin_maxit": P.lin_maxit}}
+                "convergence": {"tol": P.tol, "maxit": P.maxit, "lin_tol": P.lin_tol, "lin_maxit": P.lin_maxit,
+                                "nonorthogonal": P.nonorthogonal,
+                                **({"pressure_correctors": P.pressure_correctors, "outer_correctors": P.outer_correctors}
+                                   if P.transient else {"relaxation": self.inst.dialect.steady_relaxation(P)})}}
         runtime = getattr(self, "runtime", {})
         meta["computational_environment"] = environment(
             "openfoam", ownership="host-managed", version=runtime.get("version") or self.inst.version,

@@ -568,6 +568,14 @@ export type CellSizeM = number | null;
 export type ExpansionY = number;
 export type Nx = number;
 export type Ny = number;
+export type Iterations2 = number | null;
+export type LinearIterations = number;
+export type LinearTolerance = number;
+export type Nonorthogonal = number;
+export type OuterCorrectors = number | null;
+export type PressureCorrectors = number | null;
+export type Relaxation1 = number | null;
+export type ResidualTolerance = number | null;
 export type Op40 = "flow-backend";
 export type Processes = number | null;
 export type Study4 = string;
@@ -1441,6 +1449,7 @@ export interface FlowBackend {
   backend: Backend;
   cell_size_m?: CellSizeM;
   distribution?: BlockDistribution | null;
+  numerics?: FoamNumerics | null;
   op: Op40;
   processes?: Processes;
   study: Study4;
@@ -1451,6 +1460,16 @@ export interface BlockDistribution {
   expansion_y: ExpansionY;
   nx: Nx;
   ny: Ny;
+}
+export interface FoamNumerics {
+  iterations?: Iterations2;
+  linear_iterations?: LinearIterations;
+  linear_tolerance?: LinearTolerance;
+  nonorthogonal?: Nonorthogonal;
+  outer_correctors?: OuterCorrectors;
+  pressure_correctors?: PressureCorrectors;
+  relaxation?: Relaxation1;
+  residual_tolerance?: ResidualTolerance;
 }
 export interface FoamTurbulence {
   closure: Closure;

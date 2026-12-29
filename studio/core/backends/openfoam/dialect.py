@@ -25,6 +25,8 @@ class FoamDialect:
         return plan.app
 
     def steady_relaxation(self, plan):
+        if plan.relaxation is not None:
+            return plan.relaxation
         # The Foundation SST channel oscillates at 0.9. Stronger equation
         # relaxation preserves the numerical fixed point and residual targets.
         return 0.7 if self.modular and plan.turbulence == "k_omega_sst" else 0.9
