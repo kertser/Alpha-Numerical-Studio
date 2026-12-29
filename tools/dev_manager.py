@@ -143,7 +143,7 @@ class Manager:
         sidebar.pack(side="left", fill="y")
         sidebar.pack_propagate(False)
         self.nav = {}
-        for title, action in (("Projects", self.projects), ("Connections", self.connections),
+        for title, action in (("Projects", self.projects), ("Tutorials", self.tutorials), ("Connections", self.connections),
                               ("Solvers", self.solvers), ("Updates", self.update_page),
                               ("Settings", self.settings)):
             widget = ttk.Button(sidebar, text=title, command=action, style="Nav.TButton")
@@ -314,36 +314,89 @@ class Manager:
             return
         self.button(self.header, "Refresh", self.solvers, right=True)
         label(self.body, self.workstation(), "Muted.TLabel").pack(anchor="w")
-        inventory = table(self.body, {"Installation": 680}, 7)
-        row = bar(self.body)
-        profile = ttk.Combobox(row, state="readonly", width=23)
-        profile.pack(side="left", padx=(0, 12))
-        self.readonly.append(profile)
-        label(row, "Elmer profile").pack(side="left")
-        data = {}
+        profile, workstation = self.profile.copy(), self.key
+        notebook = ttk.Notebook(self.body)
+        notebook.pack(fill="both", expand=True, pady=(10, 0))
+        tables = {}
+        for group in ("Installed solvers", "Runtimes", "Available packages"):
+            panel = ttk.Frame(notebook)
+            notebook.add(panel, text=group)
+            tables[group] = table(panel, {"Solver": 145, "Version": 90, "Source": 145,
+                                          "Availability": 100, "Compatibility": 110, "Active": 70}, 5)
+        details = label(self.body, "Select an installation or package.", wraplength=680, padding=(0, 10))
+        details.pack(fill="x")
+        actions = bar(self.body)
+        rows = {}
+        names = {"elmer": "Elmer FEM", "openfoam": "OpenFOAM", "mpi": "MPI", "optical": "Ray Tracing"}
+        sources = {"host-managed": "System", "application-managed": "Studio",
+                   "bundled-native": "Built-in", "unavailable": "—"}
 
-        def show(result):
-            data.update(result)
-            inventory.delete(*inventory.get_children())
-            for item in result["inventory"]:
-                inventory.insert("", "end", values=(item,))
-            profile["values"] = ["auto", *result["profiles"]]
-            profile.set(result["active"])
+        def selected():
+            tab = notebook.tab(notebook.select(), "text")
+            ids = tables[tab].selection()
+            return rows.get(ids[0]) if ids else None
+
+        def permits(action):
+            row = selected()
+            return row and action in row["actions"]
+
+        def selection_changed(_=None):
+            row = selected()
+            if row:
+                check = row["check"] or {}
+                status = check.get("error") or check.get("version") or check.get("status")
+                details.configure(text="\n".join(str(value) for value in (
+                    row["path"], row["diagnostic"], status) if value))
+            else:
+                details.configure(text="Select an installation or package.")
             self.states()
 
+        def show(result):
+            if self.key != workstation or not notebook.winfo_exists():
+                return
+            if result.get("workstation") != workstation:
+                raise ValueError("Update the workstation service before managing solver installations.")
+            current = selected()
+            rows.clear()
+            for tree in tables.values():
+                tree.delete(*tree.get_children())
+            for item in result["inventory"]:
+                iid = item["id"]
+                rows[iid] = item
+                tree = tables["Available packages" if item["package"] else
+                              "Runtimes" if item["solver"] == "mpi" else "Installed solvers"]
+                tree.insert("", "end", iid=iid, values=(names[item["solver"]],
+                    item["version"] or (item["check"] or {}).get("version") or "—",
+                    sources[item["ownership"]], "Available" if item["available"] else "Missing",
+                    "Supported" if item["compatible"] else "—" if not item["available"] else "Unsupported",
+                    "Yes" if item["active"] else "—"))
+                if current and current["id"] == iid:
+                    tree.selection_set(iid)
+            selection_changed()
+
         def apply(action):
+            item = selected()
+            if not item or action not in item["actions"]:
+                return
+            target = item["id"]
             if action == "Install" and not messagebox.askyesno(
-                    "Install Elmer", "Download the approved Elmer distribution to this workstation?",
+                    "Install solver",
+                    f'{names[item["solver"]]} {item["version"]}\n{self.workstation()}\n'
+                    f'{item["path"]}\nDownload {item["size"] / 2**20:.1f} MiB\n'
+                    f'Runtime requirements: {item["abi"] or "See distribution"} · {item["mpi"] or "Serial"}',
                     default="no", parent=self.win):
                 return
-            name = profile.get()
-            self.work(action+"…", lambda: self.dev.invoke(self.profile, "solvers", operation=action,
-                                                           selection=name), show)
-        for action in ("Roll back", "Activate", "Install"):
-            self.button(row, action, lambda a=action: apply(a), lambda: bool(data),
-                        primary=action == "Install", right=True)
-        self.work("Reading solver installations…", lambda: self.dev.invoke(self.profile, "solvers"), show,
-                  failed=lambda exc: self.status.configure(text=str(exc)[:260], foreground="#9b342c"))
+            self.work(action+"…", lambda: self.dev.invoke(profile, "solvers",
+                      workstation=workstation, operation=action, selection=target), show)
+
+        for action in ("Check", "Use for new studies", "Roll back", "Install"):
+            self.button(actions, action, lambda a=action: apply(a), lambda a=action: permits(a),
+                        primary=action == "Use for new studies", right=True)
+        notebook.bind("<<NotebookTabChanged>>", selection_changed)
+        for tree in tables.values():
+            tree.bind("<<TreeviewSelect>>", selection_changed)
+        self.work("Reading solver installations…",
+                  lambda: self.dev.invoke(profile, "solvers", workstation=workstation), show)
 
     def updates(self):
         def display(revision):
@@ -689,6 +742,21 @@ class Manager:
 
         self.work(what+" "+revision[:12]+"…", apply, done)
 
+    def tutorials(self):
+        self.reset("Tutorials")
+        label(self.body, "Busbar heating", "Strong.TLabel").pack(anchor="w")
+        label(self.body, "Electric Currents and Heat Transfer · Stationary · Introductory",
+              "Muted.TLabel").pack(anchor="w", pady=(4, 12))
+        label(self.body, "Inspect a copper busbar and compare the voltage drop and temperature rise "
+              "caused by resistive heating. Use volts, amperes and kelvin when reading the results.",
+              wraplength=640).pack(anchor="w", pady=(0, 12))
+        self.button(bar(self.body), "Open Busbar tutorial", lambda: self.open("example"),
+                    lambda: self.connected, primary=True)
+        if not self.connected:
+            label(self.body, "Connect a workstation to create a tutorial project.",
+                  "Muted.TLabel").pack(anchor="w", pady=(10, 0))
+        self.states()
+
     def projects(self):
         self.reset("Projects")
         self.current = None
@@ -713,7 +781,6 @@ class Manager:
         self.button(card, "Switch connection", self.connections, right=True)
         self.button(card, "Refresh", self.refresh, right=True)
         row = bar(self.body, pady=(10, 3))
-        self.button(row, "Busbar example", lambda: self.open("example"), available)
         self.button(row, "Import .esm", self.import_file, available)
         self.button(row, "Reconnect", lambda: self.open("open", self.current or self.last),
                     lambda: available() and (self.current or self.last) and not (self.current or self.last)["trash"], right=True)
