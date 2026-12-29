@@ -84,6 +84,7 @@ VARIANTS["cd.er"] = {key: VARIANTS["cd.es"][key][1:] for key in ("tafel_a", "taf
 VARIANTS["cd.es"].update({"current_"+key: ("Iset", *keys) for key, keys in VARIANTS["cd.es"].items()})
 
 
+VARIANTS["cd.es"]["bv_conc"] = (*KINETIC, "CO", "CR")
 VARIANTS["cd.es"]["expr"] = (*PROPS["cd.es"], "iexpr")
 VARIANTS["cd.es"].update({"film_"+key: (*VARIANTS["cd.es"][key], "Rfilm") for key in ("primary", "linear", "bv")})
 
@@ -1074,6 +1075,14 @@ def evaluate(model):
                 continue
             expr = expressions(n)[k]
             # The native mesh size evaluator has global parameter scope only.
+            if kind == "cd.es" and k in ("CO", "CR") and model.component.child("physics.tds") and re.search(r"\bc\b", expr):
+                require("c" not in env[0], "reserved-name", field="c")
+                trial = ({**env[0], "c": 1.}, {**env[1], "c": (units.unit_dims("mol/m^3"), False)})
+                val, _ = definitions.scalar(expr, trial, "1", k)
+                require(val > 0 and re.fullmatch(r"c\s*/\s*(?:[a-zA-Z]\w*|[0-9.eE+-]+\[mol/m\^3\])", expr.strip()),
+                        "concentration-ratio-required", field=k)
+                values[k] = dict(unit="1", variable="c", dependencies=sorted(units.free_symbols(expr)))
+                continue
             if kind == "cd.es" and k == "iexpr":
                 values[k] = kinetic_expression(model, env, expr)
                 continue
@@ -1488,9 +1497,16 @@ def issues(state, model):
                 problems.append("Use only electrode flux and fixed bulk concentration for electrode diffusion.")
             if "cd.pot" not in kinds:
                 problems.append("Set a reference electrolyte potential for electrode diffusion.")
+            for surface in comp.child("physics.cd").children:
+                if surface.kind == "cd.es" and variant_of(surface) == "bv_conc" and not any(
+                        n.kind == "tds.esc" and n.meta.get("assignment") and paired_surface(comp, n) is surface
+                        for n in ph.children):
+                    problems.append("Assign a matching Faraday flux to the concentration-dependent electrode.")
             for flux in (n for n in ph.children if n.kind == "tds.esc" and n.meta.get("assignment")):
                 surface = paired_surface(comp, flux)
-                if not surface or variant_of(surface) not in ("linear", "bv"):
+                if surface and variant_of(surface) == "bv_conc" and variant_of(flux) == "nernst":
+                    problems.append("Choose Faraday flux for concentration-dependent Butler–Volmer kinetics.")
+                if not surface or variant_of(surface) not in ("linear", "bv", "bv_conc"):
                     problems.append(f"{flux.label} requires a matching potential-controlled linear or Butler–Volmer electrode.")
         elif comp.child("physics.cd"):
             if not ph.child("tds.tp").get("mig"):

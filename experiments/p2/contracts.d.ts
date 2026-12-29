@@ -367,6 +367,7 @@ export type RepairNamed = string | null;
 export type TargetLevel = ("domain" | "boundary" | "edge" | "point") | null;
 export type Variant =
   | (
+      | "bv_conc"
       | "expr"
       | "electrolyte"
       | "activation"

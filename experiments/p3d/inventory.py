@@ -282,11 +282,11 @@ def inventory(main, extended, baseline):
                        implementation=["studio/core/physics.py", "studio/engineering/science.py",
                                        "studio/engineering/native.py", "web/src/Science.tsx"],
                        scientific="experiments/p3d/test_faraday.py",
-                       interaction="web/qualify-authoring.mjs PROJECT faraday",
-                       limitation="Stationary 3D single diffusion domain, matching potential-controlled electrode. Linear kinetics tested with and without linearized Nernst feedback. No migration or separate bulk domain.")
+                       interaction="web/qualify-authoring.mjs PROJECT faraday or concentration",
+                       limitation="Stationary 3D single diffusion domain, matching potential-controlled electrode. Linear kinetics tested with and without linearized Nernst feedback. Also concentration-dependent Butler–Volmer with a cathodic concentration ratio and Faraday feedback. No migration or separate bulk domain.")
         if name in {"physics.cd", "cd.es", "physics.tds", "tds.tp", "tds.conc"}:
             row.update(scientific=row["scientific"]+" and experiments/p3d/test_faraday.py",
-                       interaction=row["interaction"]+" or web/qualify-authoring.mjs PROJECT faraday")
+                       interaction=row["interaction"]+" or web/qualify-authoring.mjs PROJECT faraday or concentration")
         if name in {"physics.acpr", "acpr.pam", "acpr.pressure", "acpr.soft", "acpr.hard"}:
             row.update(interaction=row["interaction"]+" or duct2d",
                        limitation=row["limitation"]+" Also planar quadratic duct with sound-soft termination.")

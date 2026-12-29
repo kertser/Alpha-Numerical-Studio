@@ -497,4 +497,20 @@ node web/qualify-authoring.mjs "$(mktemp -d)/cell" polarization
 ```
 
 [Browser](polarization.png) checked 60.33970 µA.
-Next qualify concentration-dependent Butler–Volmer kinetics.
+
+### Concentration-dependent kinetics
+
+22 regression cases passed across electrode kinetics, heating, Faraday
+coupling and migration before the user-defined law and concentration work.
+The extended 0.12 V fixed strip gave 1050.414792 A/m² in Studio. A separate
+3D control with cathodic c/c_ref and Faraday transport gave 248.566922 A/m²
+and 102.576215 mol/m³, within 1e-8 relative for current and 1e-6 for the
+concentration increase. The [browser](concentration.png) also checked the
+current, extrema and probe. One species and fixed geometry only.
+
+```sh
+python -m pytest -qs experiments/p3d/test_faraday.py
+node web/qualify-authoring.mjs "$(mktemp -d)/cell" concentration
+```
+
+Next qualify average electrode current density with integrated area.

@@ -17018,7 +17018,7 @@
    "state": "Partially qualified",
    "ui": "Physics > Secondary Current Distribution",
    "scientific": "experiments/p3d/test_electrodes.py and experiments/p3d/test_faraday.py",
-   "interaction": "web/qualify-authoring.mjs PROJECT cd, current, film, competing or polarization or web/qualify-authoring.mjs PROJECT faraday",
+   "interaction": "web/qualify-authoring.mjs PROJECT cd, current, film, competing or polarization or web/qualify-authoring.mjs PROJECT faraday or concentration",
    "implementation": [
     "studio/core/physics.py",
     "studio/engineering/science.py",
@@ -17181,7 +17181,7 @@
    "state": "Partially qualified",
    "ui": "Physics > Secondary Current Distribution",
    "scientific": "experiments/p3d/test_electrodes.py and experiments/p3d/test_ions.py and experiments/p3d/test_faraday.py",
-   "interaction": "web/qualify-authoring.mjs PROJECT cd, current, film, competing or polarization or web/qualify-authoring.mjs PROJECT ions or web/qualify-authoring.mjs PROJECT faraday",
+   "interaction": "web/qualify-authoring.mjs PROJECT cd, current, film, competing or polarization or web/qualify-authoring.mjs PROJECT ions or web/qualify-authoring.mjs PROJECT faraday or concentration",
    "implementation": [
     "studio/core/physics.py",
     "studio/engineering/science.py",
@@ -19458,7 +19458,7 @@
    "state": "Partially qualified",
    "ui": "Physics > Transport of Diluted Species",
    "scientific": "experiments/p3d/test_species.py and experiments/p3d/test_ions.py and experiments/p3d/test_faraday.py",
-   "interaction": "web/qualify-authoring.mjs PROJECT tds, transport, plane-species or radial-species or web/qualify-authoring.mjs PROJECT ions or web/qualify-authoring.mjs PROJECT faraday",
+   "interaction": "web/qualify-authoring.mjs PROJECT tds, transport, plane-species or radial-species or web/qualify-authoring.mjs PROJECT ions or web/qualify-authoring.mjs PROJECT faraday or concentration",
    "implementation": [
     "studio/core/physics.py",
     "studio/engineering/science.py",
@@ -19627,7 +19627,7 @@
    "state": "Partially qualified",
    "ui": "Physics > Transport of Diluted Species",
    "scientific": "experiments/p3d/test_species.py and experiments/p3d/test_ions.py and experiments/p3d/test_faraday.py",
-   "interaction": "web/qualify-authoring.mjs PROJECT tds, transport, plane-species or radial-species or web/qualify-authoring.mjs PROJECT ions or web/qualify-authoring.mjs PROJECT faraday",
+   "interaction": "web/qualify-authoring.mjs PROJECT tds, transport, plane-species or radial-species or web/qualify-authoring.mjs PROJECT ions or web/qualify-authoring.mjs PROJECT faraday or concentration",
    "implementation": [
     "studio/core/physics.py",
     "studio/engineering/science.py",
@@ -19773,14 +19773,14 @@
    "state": "Partially qualified",
    "ui": "Physics > Transport of Diluted Species > Electrode Surface Coupling",
    "scientific": "experiments/p3d/test_faraday.py",
-   "interaction": "web/qualify-authoring.mjs PROJECT faraday",
+   "interaction": "web/qualify-authoring.mjs PROJECT faraday or concentration",
    "implementation": [
     "studio/core/physics.py",
     "studio/engineering/science.py",
     "studio/engineering/native.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Stationary 3D single diffusion domain, matching potential-controlled electrode. Linear kinetics tested with and without linearized Nernst feedback. No migration or separate bulk domain."
+   "limitation": "Stationary 3D single diffusion domain, matching potential-controlled electrode. Linear kinetics tested with and without linearized Nernst feedback. Also concentration-dependent Butler–Volmer with a cathodic concentration ratio and Faraday feedback. No migration or separate bulk domain."
   },
   "node:tds.sym": {
    "main": {
@@ -19956,7 +19956,7 @@
    "state": "Partially qualified",
    "ui": "Physics > Transport of Diluted Species",
    "scientific": "experiments/p3d/test_species.py and experiments/p3d/test_transport_time.py and experiments/p3d/test_ions.py and experiments/p3d/test_faraday.py",
-   "interaction": "web/qualify-authoring.mjs PROJECT tds, transport, plane-species or radial-species or decay or web/qualify-authoring.mjs PROJECT ions or web/qualify-authoring.mjs PROJECT faraday",
+   "interaction": "web/qualify-authoring.mjs PROJECT tds, transport, plane-species or radial-species or decay or web/qualify-authoring.mjs PROJECT ions or web/qualify-authoring.mjs PROJECT faraday or concentration",
    "implementation": [
     "studio/core/physics.py",
     "studio/engineering/science.py",
@@ -21954,7 +21954,7 @@
    "state": "Partially qualified",
    "ui": "Physics > Secondary Current Distribution",
    "scientific": "experiments/p3d/test_electrodes.py and experiments/p3d/test_faraday.py",
-   "interaction": "web/qualify-authoring.mjs PROJECT cd, current, film, competing or polarization or web/qualify-authoring.mjs PROJECT faraday",
+   "interaction": "web/qualify-authoring.mjs PROJECT cd, current, film, competing or polarization or web/qualify-authoring.mjs PROJECT faraday or concentration",
    "implementation": [
     "studio/core/physics.py",
     "studio/engineering/science.py",
@@ -22806,7 +22806,7 @@
    "state": "Partially qualified",
    "ui": "Physics > Transport of Diluted Species",
    "scientific": "experiments/p3d/test_species.py and experiments/p3d/test_ions.py and experiments/p3d/test_faraday.py",
-   "interaction": "web/qualify-authoring.mjs PROJECT tds, transport, plane-species or radial-species or web/qualify-authoring.mjs PROJECT ions or web/qualify-authoring.mjs PROJECT faraday",
+   "interaction": "web/qualify-authoring.mjs PROJECT tds, transport, plane-species or radial-species or web/qualify-authoring.mjs PROJECT ions or web/qualify-authoring.mjs PROJECT faraday or concentration",
    "implementation": [
     "studio/core/physics.py",
     "studio/engineering/science.py",
@@ -22974,7 +22974,7 @@
    "state": "Partially qualified",
    "ui": "Physics > Transport of Diluted Species",
    "scientific": "experiments/p3d/test_species.py and experiments/p3d/test_ions.py and experiments/p3d/test_faraday.py",
-   "interaction": "web/qualify-authoring.mjs PROJECT tds, transport, plane-species or radial-species or web/qualify-authoring.mjs PROJECT ions or web/qualify-authoring.mjs PROJECT faraday",
+   "interaction": "web/qualify-authoring.mjs PROJECT tds, transport, plane-species or radial-species or web/qualify-authoring.mjs PROJECT ions or web/qualify-authoring.mjs PROJECT faraday or concentration",
    "implementation": [
     "studio/core/physics.py",
     "studio/engineering/science.py",
@@ -23030,14 +23030,14 @@
    "state": "Partially qualified",
    "ui": "Physics > Transport of Diluted Species > Electrode Surface Coupling",
    "scientific": "experiments/p3d/test_faraday.py",
-   "interaction": "web/qualify-authoring.mjs PROJECT faraday",
+   "interaction": "web/qualify-authoring.mjs PROJECT faraday or concentration",
    "implementation": [
     "studio/core/physics.py",
     "studio/engineering/science.py",
     "studio/engineering/native.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Stationary 3D single diffusion domain, matching potential-controlled electrode. Linear kinetics tested with and without linearized Nernst feedback. No migration or separate bulk domain."
+   "limitation": "Stationary 3D single diffusion domain, matching potential-controlled electrode. Linear kinetics tested with and without linearized Nernst feedback. Also concentration-dependent Butler–Volmer with a cathodic concentration ratio and Faraday feedback. No migration or separate bulk domain."
   },
   "feature:tds.sym": {
    "main": {

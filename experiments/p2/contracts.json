@@ -352,6 +352,7 @@
           "anyOf": [
             {
               "enum": [
+                "bv_conc",
                 "expr",
                 "electrolyte",
                 "activation",

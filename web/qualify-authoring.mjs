@@ -10,6 +10,7 @@ const spring = scenario === 'spring'
 const forced = scenario === 'advected-heat'
 const radiation = scenario === 'radiation'
 const sectionHeat = ['radial-heat', 'plane-heat'].includes(scenario)
+const concentration = scenario === 'concentration'
 const polarization = scenario === 'polarization'
 const competing = scenario === 'competing'
 const film = scenario === 'film'
@@ -25,6 +26,7 @@ const axial = [
 ].includes(scenario)
 const physics =
   {
+    concentration: 'faraday',
     polarization: 'cd',
     competing: 'cd',
     film: 'cd',
@@ -389,18 +391,36 @@ try {
             ['solid.disp', '2', { uy: '0' }],
             ['solid.bload', '4', { Fx: '1[MPa]', Fy: '0' }],
           ]
-    const bulk = '665.7120454728689[mol/m^3]'
+    const bulk = concentration ? '100[mol/m^3]' : '665.7120454728689[mol/m^3]'
     const reaction = [
       ['cd.pot', '6', { phil0: '0[V]' }],
       [
         'cd.es',
         '1',
-        { phis: '0.02[V]', Eeq: '0', aa: '0.5', ac: '0.5', T: '298.15[K]', i0: '34256.77216199163[A/m^2]' },
+        concentration
+          ? {
+              phis: '0.04[V]',
+              Eeq: '0',
+              aa: '.5',
+              ac: '.5',
+              T: '298.15[K]',
+              i0: '50[A/m^2]',
+              CO: '2.5',
+              CR: 'c/100[mol/m^3]',
+            }
+          : {
+              phis: '0.02[V]',
+              Eeq: '0',
+              aa: '0.5',
+              ac: '0.5',
+              T: '298.15[K]',
+              i0: '34256.77216199163[A/m^2]',
+            },
       ],
       ['tds.tp', '', { D: '1e-9[m^2/s]', ux: '0', uy: '0', uz: '0' }],
       ['tds.init', '', { c0: bulk }],
       ['tds.conc', '6', { c0: bulk }],
-      ['tds.esc', '1', { nel: '2', cb: bulk }],
+      ['tds.esc', '1', concentration ? { nu: '1', nel: '2' } : { nel: '2', cb: bulk }],
     ]
     const assignments = ions
       ? [
@@ -595,15 +615,17 @@ try {
         await panel
           .getByLabel('Feature formulation')
           .selectOption(
-            polarization
-              ? 'expr'
-              : film
-                ? 'film_bv'
-                : competing || ech
-                  ? 'bv'
-                  : controlled
-                    ? 'current_bv'
-                    : 'linear',
+            concentration
+              ? 'bv_conc'
+              : polarization
+                ? 'expr'
+                : film
+                  ? 'film_bv'
+                  : competing || ech
+                    ? 'bv'
+                    : controlled
+                      ? 'current_bv'
+                      : 'linear',
           )
       if (ions && kind === 'mesh.size') {
         await panel.getByLabel('Value hmin', { exact: true }).fill(cell ? '0.25[um]' : '8[um]')
@@ -632,7 +654,8 @@ try {
         await panel
           .getByLabel('Feature formulation')
           .selectOption(cell ? 'galerkin' : ions ? 'migration' : 'flow_supg')
-      if (kind === 'tds.esc') await panel.getByLabel('Feature formulation').selectOption('nernst')
+      if (kind === 'tds.esc')
+        await panel.getByLabel('Feature formulation').selectOption(concentration ? 'faraday' : 'nernst')
       if (!ke && kind === 'spf.wall') await panel.getByLabel('Feature formulation').selectOption('slip')
       if (id) await panel.getByLabel('Native targets').fill(id)
       for (const [k, v] of Object.entries(fields))
@@ -784,7 +807,8 @@ try {
       await panel.getByText(/6.3424e\+5 … 6.3424e\+5/).waitFor()
       await panel.getByText(/current into electrolyte 1.780784e\+1 A/).waitFor()
     } else if (electrode) await panel.getByText(/current into electrolyte 1.908938e-6 A/).waitFor()
-    if (cell) await panel.getByText(/current into electrolyte 7.619048e-8 A/).waitFor()
+    if (concentration) await panel.getByText(/current into electrolyte 9.942677e-10 A/).waitFor()
+    else if (cell) await panel.getByText(/current into electrolyte 7.619048e-8 A/).waitFor()
     if (axial && electrostatic) {
       await panel.getByText(/Full revolution/).waitFor()
       await panel.getByText('Terminal capacitance · 3.210429e-12 F').waitFor()
@@ -836,13 +860,15 @@ try {
       await panel.getByText('Locate extrema').first().click()
       await panel
         .getByText(
-          cell
-            ? /Minimum · 665.7120 mol/
-            : transport
-              ? /Maximum · 1.000000 mol/
-              : decay
-                ? /Minimum · 0.95[0-9]+ mol/
-                : /Minimum · 1.000000 mol/,
+          concentration
+            ? /Maximum · 102.5762/
+            : cell
+              ? /Minimum · 665.7120 mol/
+              : transport
+                ? /Maximum · 1.000000 mol/
+                : decay
+                  ? /Minimum · 0.95[0-9]+ mol/
+                  : /Minimum · 1.000000 mol/,
         )
         .first()
         .waitFor()

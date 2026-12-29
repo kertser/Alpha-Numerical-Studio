@@ -363,24 +363,23 @@ def measure(folder, model, mesh, intent, work, cancel=lambda: False):
                     control = CurrentControl(model, model.component, model.studies()[0].child("study.stationary"), {})
                     require(control.node is surface and control.update(current), "current-target-mismatch")
                     entry.update(target_A=control.target, solved_V=params[control.param])
-                if surface.child("cd.er"):
+                if surface.child("cd.er") or surface.get("kin") == "bv_conc" or surface.get("film_on"):
                     mask = sol.boundary_lumped(surface.selection.entities) > 0
                     require(mask.any(), "field-mismatch")
                     def extrema(key):
                         field = sol.evaluate(f"cd.{surface.tag}.{key}", 0)[mask]
                         require(np.isfinite(field).all(), "field-mismatch")
                         return [float(field.min()), float(field.max())]
+                if surface.get("kin") == "bv_conc":
+                    entry["kinetic_A_m2"] = extrema("iloc")
+                if surface.child("cd.er"):
                     entry.update(main_A_m2=extrema("iloc_main"), efficiency=extrema("ceff"),
                                  dissolution_m_s=extrema("vdis"),
                                  reactions=[dict(label=r.label, tag=r.tag, current_A_m2=extrema(r.tag+".iloc"))
                                             for r in surface.children if r.kind == "cd.er" and r.enabled])
                 if surface.get("film_on"):
-                    mask = sol.boundary_lumped(surface.selection.entities) > 0
-                    require(mask.any(), "field-mismatch")
                     for key in ("dphi_film", "eta_eff"):
-                        field = sol.evaluate(f"cd.{surface.tag}.{key}", 0)[mask]
-                        require(np.isfinite(field).all(), "field-mismatch")
-                        entry[key+"_V"] = [float(field.min()), float(field.max())]
+                        entry[key+"_V"] = extrema(key)
                 extra["electrodes"].append(entry)
     if "spf" in physics and (release := model.studies()[0].meta.get("particle")):
         extra["trajectory"] = fields.trace(sol, model, release, cancel)

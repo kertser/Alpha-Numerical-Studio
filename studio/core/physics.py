@@ -688,7 +688,7 @@ F_CONST, R_CONST = 96485.33212, 8.314462618
 CD_KINETICS = [("primary", "Primary condition (thermodynamic equilibrium)"), ("bv", "Butler-Volmer"),
                ("linear", "Linearized Butler-Volmer"), ("tafel_a", "Anodic Tafel equation"),
                ("tafel_c", "Cathodic Tafel equation"), ("lim", "Butler-Volmer with limiting current"),
-               ("expr", "User defined i(eta)")]
+               ("bv_conc", "Concentration-dependent Butler–Volmer"), ("expr", "User defined i(eta)")]
 
 
 def cd_kinetics(n):
@@ -699,6 +699,9 @@ def cd_kinetics(n):
     ea, ec = f"exp({aa}*{f}*eta)", f"exp(-{ac}*{f}*eta)"
     if k == "bv":
         return f"{i0}*({ea}-{ec})", f"{i0}*({aa}*{f}*{ea}+{ac}*{f}*{ec})"
+    if k == "bv_conc":
+        co, cr = f"({n.get('CO', '1')})", f"({n.get('CR', '1')})"
+        return f"{i0}*({co}*{ea}-{cr}*{ec})", f"{i0}*({co}*{aa}*{f}*{ea}+{cr}*{ac}*{f}*{ec})"
     if k == "linear":
         return f"{i0}*({aa}+{ac})*{f}*eta", f"{i0}*({aa}+{ac})*{f}"
     if k == "tafel_a":
@@ -946,9 +949,15 @@ feature("cd.es", "Electrode Surface", "es", "feature_boundary", "boundary", "bc"
                Prop("i0", "Exchange current density:", default="1[A/m^2]", unit="A/m^2", section="Electrode Kinetics", symbol="i₀",
                     visible=lambda p: p.get("kin", "bv") not in ("primary", "expr")),
                Prop("aa", "Anodic transfer coefficient:", default="0.5", unit="1", section="Electrode Kinetics", symbol="α_a",
-                    visible=lambda p: p.get("kin", "bv") in ("bv", "linear", "lim")),
+                    visible=lambda p: p.get("kin", "bv") in ("bv", "bv_conc", "linear", "lim")),
                Prop("ac", "Cathodic transfer coefficient:", default="0.5", unit="1", section="Electrode Kinetics", symbol="α_c",
-                    visible=lambda p: p.get("kin", "bv") in ("bv", "linear", "lim")),
+                    visible=lambda p: p.get("kin", "bv") in ("bv", "bv_conc", "linear", "lim")),
+               Prop("CO", "Dimensionless anodic concentration (C_O):", default="1", unit="1", section="Electrode Kinetics",
+                    symbol="C_O", visible=lambda p: p.get("kin") == "bv_conc",
+                    tip="Dimensionless oxidizable species concentration multiplying the anodic term, e.g. c/c_ref"),
+               Prop("CR", "Dimensionless cathodic concentration (C_R):", default="1", unit="1", section="Electrode Kinetics",
+                    symbol="C_R", visible=lambda p: p.get("kin") == "bv_conc",
+                    tip="Dimensionless reducible species concentration multiplying the cathodic term, e.g. c/c_ref"),
                Prop("Aa", "Anodic Tafel slope:", default="0.118[V]", unit="V", section="Electrode Kinetics", symbol="A_a",
                     visible=lambda p: p.get("kin") == "tafel_a"),
                Prop("Ac", "Cathodic Tafel slope:", default="0.118[V]", unit="V", section="Electrode Kinetics", symbol="A_c",
@@ -960,7 +969,7 @@ feature("cd.es", "Electrode Surface", "es", "feature_boundary", "boundary", "bc"
                     tip="Any expression of the overpotential eta (V), parameters and functions, e.g. an Interpolation "
                         "function of tabulated polarization data: pol(eta)"),
                Prop("T", "Temperature:", default="298.15[K]", unit="K", section="Electrode Kinetics", symbol="T",
-                    visible=lambda p: p.get("kin", "bv") in ("bv", "linear", "lim")),
+                    visible=lambda p: p.get("kin", "bv") in ("bv", "bv_conc", "linear", "lim")),
                Prop("film_on", "Include film resistance", "bool", False, section="Film Resistance",
                     tip="Adds an ohmic potential drop R_film * i_tot across a passive, salt or viscous surface film: "
                         "eta_eff = phis_ext - Eeq - phil - R_film * i_tot"),

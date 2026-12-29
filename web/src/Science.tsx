@@ -176,6 +176,7 @@ export type Job = {
       efficiency?: number[]
       dissolution_m_s?: number[]
       main_A_m2?: number[]
+      kinetic_A_m2?: number[]
       dphi_film_V?: number[]
       eta_eff_V?: number[]
       solved_V?: number
@@ -1178,6 +1179,12 @@ export function Science({
                   <p>
                     Select the same closed sphere as Spherical Wave Radiation. Enter one observation point
                     outside it.
+                  </p>
+                )}
+                {spec?.kind === 'cd.es' && spec.variant === 'bv_conc' && (
+                  <p>
+                    Enter positive dimensionless concentrations. With Faraday flux use c/1000[mol/m^3] or c
+                    divided by a reference concentration parameter to include the transported species.
                   </p>
                 )}
                 {spec?.kind === 'cd.es' && spec.variant === 'expr' && (
@@ -2393,6 +2400,13 @@ export function Science({
                           <p key={electrode.tag}>
                             {electrode.label} · current into electrolyte{' '}
                             {electrode.current_A.toExponential(6)} A
+                            {electrode.kinetic_A_m2 && (
+                              <>
+                                {' '}
+                                · local current density{' '}
+                                {electrode.kinetic_A_m2.map((v) => v.toPrecision(6)).join(' … ')} A/m²
+                              </>
+                            )}
                             {electrode.reactions && (
                               <>
                                 <br />
