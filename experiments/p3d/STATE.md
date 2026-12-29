@@ -9,7 +9,7 @@ buckling, harmonic response, species and flow. All are bounded workflows.
 
 [Ledger](ledger.json) contains source pins, limitations and remaining IDs.
 List them with `python -c 'import json; print(*[(k,v["state"]) for k,v in json.load(open("experiments/p3d/ledger.json"))["rows"].items()])'`.
-256 partial and 526 pending entries include discovery leads. Function-level
+258 partial and 524 pending entries include discovery leads. Function-level
 coverage remains incomplete. Physical Windows and GPU acceptance, packaging
 and full remote regression remain open.
 
@@ -27,6 +27,34 @@ have separate native pages. Linux Manager replay passed with the real project
 host and Chromium. [Rendered review](ux-review/) includes Projects,
 Connections and Solvers. Cached thumbnails, offline project inventory,
 physical Windows review and packages remain open.
+
+The Workbench increment adds searchable Physics and Multiphysics dialogs,
+contextual feature menus, and a single undoable revision for supported pairs.
+Engineering and Ray Optics use the same Material Library. Nine NIST grade
+records contribute 16 temperature fits, separate from the existing optical
+datasets and aliases. The library compares published temperature and index
+curves and exports their samples. NIST fits and external optical datasets
+remain reference data. Built-in optical indices can be selected and applied.
+
+The viewport draws batched, non-pickable symbols for supported saved 3D face
+assignments. Outward planar normals and evaluated values distinguish inward
+pressure, normal inflow and inward heat flux from Cartesian traction.
+Occluded symbols have an explicit visibility option. Reviewed scope is
+required. Live draft previews, curved normal vectors, local frames,
+time-varying and volumetric symbols remain open.
+
+Built the frontend, ran 51 web tests and the targeted inventory and history
+checks. Linux browser review covered material search, assignment, comparison
+and CSV, physics pair undo/redo, structural resultant and overlay toggles,
+flow and thermal glyphs, mesh inspection, and reopening the thermal result.
+The N-BK7 reference slab completed through the unified library. Review
+packages use the existing native Manager installer workflow.
+
+Remaining priorities include complete grade and source reconciliation,
+per-assignment constitutive requirements, full symbol coverage and Manager
+thumbnails. The original parametric studies, remeshing, solver, CAD,
+multiphysics, particles, dose, Results and reporting gaps remain in the
+ledger.
 
 ### Prescribed normal mesh velocity
 
