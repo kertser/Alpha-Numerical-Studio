@@ -86,6 +86,7 @@ for prefix, target in (("current_", "Iset"), ("avg_", "iavg")):
                               for key in ("primary", "linear", "bv", "lim", "tafel_a", "tafel_c")})
 
 
+VARIANTS["cd.es"]["moving_primary"] = (*PROPS["cd.es"], "M", "nel", "rhom", "eff")
 VARIANTS["cd.es"]["bv_conc"] = (*KINETIC, "CO", "CR")
 VARIANTS["cd.es"]["expr"] = (*PROPS["cd.es"], "iexpr")
 VARIANTS["cd.es"].update({"film_"+key: (*VARIANTS["cd.es"][key], "Rfilm") for key in ("primary", "linear", "bv")})
@@ -103,6 +104,8 @@ def variant_of(node):
     if node.kind == "cd.er":
         return node.get("kin", "tafel_a")
     if node.kind == "cd.es":
+        if node.get("moving"):
+            return "moving_primary"
         if node.get("film_on"):
             return "film_"+node.get("kin")
         return {"current": "current_", "avg_current": "avg_"}.get(node.get("control"), "") + node.get("kin", "bv")
@@ -213,6 +216,8 @@ def descriptor(kind, variant=None, *, planar=False, circuit=False, ke=False):
     nt = node_type("mesh.size" if kind == "local.size" else kind)
     fields = []
     options = VARIANTS.get(kind, {})
+    if kind == "cd.es" and not planar:
+        options = {key: keys for key, keys in options.items() if key != "moving_primary"}
     if kind == "mf.coil" and not circuit:
         options = {"stranded": options["stranded"]}
     if planar and kind == "solid.disp":
@@ -314,7 +319,7 @@ def descriptor(kind, variant=None, *, planar=False, circuit=False, ke=False):
             labels = dict(physics.CD_ER_KINETICS)
         elif kind == "cd.es":
             kinetics = dict(physics.CD_KINETICS)
-            labels = {key: ("Total current" if key.startswith("current_") else "Average current density" if key.startswith("avg_") else "Potential") +
+            labels = {key: "Deforming electrode · primary" if key == "moving_primary" else ("Total current" if key.startswith("current_") else "Average current density" if key.startswith("avg_") else "Potential") +
                       " · " + kinetics[key.removeprefix("current_").removeprefix("avg_").removeprefix("film_")] +
                       (" · resistive film" if key.startswith("film_") else "") for key in options}
         elif kind == "tds.esc":
@@ -572,7 +577,9 @@ def sync_times(model):
     step = model.studies()[0].child("study.time")
     interfaces = [p.kind for p in builder.physics_nodes(model)]
     dynamic = interfaces == ["physics.solid"]
-    require(dynamic or interfaces in (["physics.mf", "physics.cir"], ["physics.ht"], ["physics.tds"], ["physics.pde"], ["physics.spf"]), "unsupported-combination")
+    motion = interfaces == ["physics.cd"]
+    require(not motion or model.component.get("sdim") == "2D", "planar-component-required")
+    require(dynamic or motion or interfaces in (["physics.mf", "physics.cir"], ["physics.ht"], ["physics.tds"], ["physics.pde"], ["physics.spf"]), "unsupported-combination")
     if dynamic:
         require(not model.component.child("physics.solid").get("nlgeom"), "stationary-required")
     interval = step.meta.get("interval", "1e-5[s]" if dynamic else "0.1[s]")
@@ -580,6 +587,9 @@ def sync_times(model):
     seconds, _ = definitions.scalar(declared(interval, "s"), modeling.parameters(model), "s", "interval")
     substeps = step.get("substeps", 1)
     require(seconds > 0 and 1 <= outputs <= 64 and outputs*substeps <= (600 if dynamic else 512), "time-range")
+    if motion:
+        require(outputs < 64 and outputs*substeps <= 128, "time-range")
+        step.meta.setdefault("motion", dict(integrator="heun", cfl=.3))
     if dynamic:
         drive = step.meta.get("sine_frequency")
         hz = None
@@ -628,7 +638,7 @@ def add_interface(model, kind):
     elif model.component.get("sdim") == "2D":
         require((set(active + [kind]) == {"ht", "cd"} and kind not in active)
                 or (set(active) == {"ht", "cd"} and kind in ("mp.ech", "stationary"))
-                or (kind == "stationary" and active == ["cd"])
+                or (kind in ("stationary", "time") and active == ["cd"])
                 or (kind == "cir" and active == ["mf"]) or (not active and kind in PLANAR)
                 or (active in (["ht"], ["pde"], ["tds"]) and kind in ("stationary", "time")) or (kind == "freq" and active in (["acpr"], ["mf"]))
                 or (kind in ("freq", "time") and active == ["mf", "cir"])
@@ -648,6 +658,8 @@ def add_interface(model, kind):
         return study
     require("optics" not in active and (kind != "optics" or not model.studies()), "separate-optical-study")
     if kind in ("stationary", "time", "eigen", "freq"):
+        if kind == "time" and active == ["cd"]:
+            require(model.component.get("sdim") == "2D", "planar-component-required")
         require(not model.studies(), "duplicate-study")
         require("acpr" not in active or kind == "freq", "frequency-study-required")
         require(len(active) < 2 or active == ["mf", "cir"] or kind == "stationary", "stationary-required")
@@ -719,6 +731,8 @@ def material_snapshot(node):
 def assign(state, model, scope, change, node):
     kind, fields = change.kind, change.fields
     require((kind == "cd.er") == bool(change.electrode), "electrode-required")
+    if change.variant == "moving_primary":
+        require(model.component.get("sdim") == "2D", "planar-component-required")
     if kind == "ht.fluid":
         require([n.kind for n in builder.physics_nodes(model)] == ["physics.ht"]
                 and model.component.get("sdim") != "2Daxi", "prescribed-heat-velocity")
@@ -834,7 +848,8 @@ def assign(state, model, scope, change, node):
                 optical.set_coating(node, change.coating)
             elif kind == "cd.es":
                 require(not node.child("cd.er") or not choice.endswith("primary"), "remove-competing-reactions")
-                node.props.update(kin=choice.removeprefix("current_").removeprefix("avg_").removeprefix("film_"), film_on=choice.startswith("film_"),
+                node.props.update(moving=choice == "moving_primary",
+                                  kin=choice.removeprefix("moving_").removeprefix("current_").removeprefix("avg_").removeprefix("film_"), film_on=choice.startswith("film_"),
                                   control="current" if choice.startswith("current_") else "avg_current" if choice.startswith("avg_") else "potential")
             elif kind == "tds.tp":
                 if change.variant or not node.meta.get("configured"):
@@ -930,7 +945,7 @@ def apply(state, model, change, lookup):
         step.meta["shift"] = change.shift
         step.props.update(neig=change.modes, analysis=change.analysis)
         return step
-    if change.op in ("configure-time", "configure-dynamics"):
+    if change.op in ("configure-time", "configure-motion", "configure-dynamics"):
         require(model.studies() and state["ids"][model.studies()[0].tag] == change.study, "missing-study")
         step = model.studies()[0].child("study.time")
         require(step is not None, "time-study-required")
@@ -938,7 +953,11 @@ def apply(state, model, change, lookup):
         dynamic = formulations.route(model) == "solid"
         require(dynamic == (change.op == "configure-dynamics"), "unsupported-combination")
         step.props["substeps"] = change.substeps
-        if dynamic:
+        motion = formulations.route(model) == "cd"
+        require(motion == (change.op == "configure-motion"), "unsupported-combination")
+        if motion:
+            step.meta["motion"] = dict(integrator=change.integrator, cfl=change.cfl)
+        elif dynamic:
             step.meta["sine_frequency"] = change.sine_frequency
         else:
             step.props["bdf"] = change.bdf
@@ -1102,7 +1121,9 @@ def evaluate(model):
                 require(val != 0 and float(val).is_integer(), "invalid-charge-number", field=k)
             elif kind == "tds.esc" and k == "nu":
                 require(val != 0, "zero-stoichiometry")
-            elif kind == "tds.esc" and k == "nel":
+            elif kind == "cd.es" and k == "eff":
+                require(0 <= val <= 1, "range", field=k)
+            elif kind in ("cd.es", "tds.esc") and k == "nel":
                 require(val > 0 and float(val).is_integer(), "invalid-electron-count")
             elif k == "nu":
                 require(-1 < val < .5, "range", field=k)
@@ -1147,6 +1168,10 @@ def bind_constants(model, facts):
     names = {f["name"] for f in facts.values() if f.get("kind") in ("func.analytic", "func.interp")}
     timed = model.studies()[0].child("study.time")
     drive = timed.meta.get("drive_Hz") if timed else None
+    if timed and "motion" in timed.meta:
+        motion = timed.meta["motion"]
+        model.create("dg.ddom", model.component.child("definitions"), integrator=motion["integrator"],
+                     cfl=str(motion["cfl"]), remesh=False)
     # The legacy solver dispatch distinguishes a literal zero reaction
     # coefficient from a first-order term before resolving units.
     for n in model.component.walk():
@@ -1455,6 +1480,14 @@ def issues(state, model):
             problems.append("Remove side reactions before coupling species flux to electrode current.")
         if any(n.get("film_on") for n in surfaces) and (heating or comp.child("physics.tds")):
             problems.append("Use resistive films with standalone current distribution only.")
+        moving = [s for s in surfaces if s.get("moving")]
+        if moving and not transient:
+            problems.append("Add a time-dependent study for electrode motion.")
+        if transient:
+            if not moving or len(moving) != len(surfaces) or "cd.pot" not in kinds:
+                problems.append("Use deforming primary electrodes and a fixed electrolyte potential for mesh motion.")
+            if controls or comp.get("sdim") != "2D" or kinds.intersection(("cd.ncd", "cd.source")):
+                problems.append("Use planar potential control without other current sources for electrode motion.")
         if controls and heating:
             problems.append("Use potential-controlled electrodes for electrochemical heating.")
         if heating and "ht.source" in kinds:
@@ -1662,7 +1695,7 @@ def physics_catalogue(available=tuple(k for k in INTERFACES if k != "cir"), *, a
         yield dict(kind=kind, category=categories.get(entry.category, entry.category), title=entry.name,
                    dimensions=interface_dimensions(kind) if kind in INTERFACES else entry.dims,
                    studies=["raytrace"] if kind == "optics" else ["stationary", "freq", "time"] if kind == "cir" or kind == "mf" and "cir" in active else ["stationary", "freq"] if kind == "mf" else ["stationary","eigen"] if kind == "plate" else ["stationary"] if planar and kind in ("solid", "spf") else ["freq"] if kind == "acpr" else ["stationary"] if kind in available and len(set(active) | {kind}) > 1 else
-                   ["stationary", "time"] if kind in ("ht", "tds", "pde", "spf") else ["stationary", "eigen", "freq", "time"] if kind == "solid" else ["stationary"] if kind in INTERFACES else entry.studies,
+                   ["stationary", "time"] if kind in ("ht", "tds", "pde", "spf") or planar and kind=="cd" else ["stationary", "eigen", "freq", "time"] if kind == "solid" else ["stationary"] if kind in INTERFACES else entry.studies,
                    backend="Native CPU" if kind == "optics" else "Elmer" if kind in INTERFACES else None,
                    features=list(feature_index(kind, planar)) if kind in INTERFACES else [],
                    formulation=("Laminar, Stokes or RANS k-epsilon" if planar and kind == "spf"
@@ -1717,6 +1750,9 @@ def inspect(state, model, db):
     if timed:
         view["time"] = dict(interval=timed.meta["interval"], outputs=timed.meta["outputs"],
                             seconds=timed.meta["seconds"], substeps=timed.get("substeps"), bdf=timed.get("bdf"))
+        if route == "cd":
+            view["time"].pop("bdf")
+            view["time"].update(timed.meta["motion"])
         if route == "solid":
             view["time"].pop("bdf")
             view["time"]["sine_frequency"] = timed.meta.get("sine_frequency")
@@ -1783,7 +1819,7 @@ def inspect(state, model, db):
         if interfaces == ["solid"] and not finite and not planar:
             create.append(dict(kind="freq", title="Frequency Domain"))
             create.append(dict(kind="eigen", title="Eigenfrequency"))
-        if interfaces in (["ht"], ["pde"], ["tds"]) or not planar and (interfaces == ["spf"] or interfaces == ["solid"] and not finite):
+        if interfaces in (["ht"], ["pde"], ["tds"]) or (planar and interfaces == ["cd"]) or not planar and (interfaces == ["spf"] or interfaces == ["solid"] and not finite):
             create.append(dict(kind="time", title="Time Dependent"))
     if not comp:
         for option in create:

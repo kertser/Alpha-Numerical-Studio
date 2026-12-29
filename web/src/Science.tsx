@@ -82,6 +82,8 @@ export type Info = {
     outputs: number
     substeps: number
     bdf?: '1' | '2'
+    integrator?: 'heun' | 'euler'
+    cfl?: number
     sine_frequency?: string | null
     seconds: number
   }
@@ -145,7 +147,11 @@ export type Job = {
   failure?: unknown
   intent: { op: string }
   result?: Dataset & {
-    series?: (Dataset & { source: FieldSource; values: Record<string, number> })[]
+    series?: (Dataset & {
+      electrode_motion?: { label: string; current_A_per_m: number; maximum_motion_m: number }[]
+      source: FieldSource
+      values: Record<string, number>
+    })[]
     capacitance_F?: number
     capacitance_F_per_rad?: number
     foam?: {
@@ -2045,7 +2051,14 @@ export function Science({
                               ...grid,
                               sine_frequency: String(data.get('drive')).trim() || null,
                             }
-                          : { op: 'configure-time', ...grid, bdf: data.get('bdf') === '1' ? '1' : '2' },
+                          : info.time?.integrator
+                            ? {
+                                op: 'configure-motion',
+                                ...grid,
+                                integrator: data.get('integrator') === 'euler' ? 'euler' : 'heun',
+                                cfl: Number(data.get('cfl')),
+                              }
+                            : { op: 'configure-time', ...grid, bdf: data.get('bdf') === '1' ? '1' : '2' },
                       )
                     }}
                   >
@@ -2062,7 +2075,7 @@ export function Science({
                           name="outputs"
                           type="number"
                           min={1}
-                          max={64}
+                          max={info.time.integrator ? 63 : 64}
                           defaultValue={info.time.outputs}
                         />
                       </label>
@@ -2093,6 +2106,32 @@ export function Science({
                             sin(2πft). Save more than two samples per cycle.
                           </small>
                         </>
+                      ) : info.time.integrator ? (
+                        <>
+                          <label>
+                            Boundary motion
+                            <select name="integrator" defaultValue={info.time.integrator}>
+                              <option value="heun">Second order · Heun</option>
+                              <option value="euler">Explicit Euler</option>
+                            </select>
+                          </label>
+                          <label>
+                            Maximum motion per step (fraction of boundary spacing)
+                            <input
+                              required
+                              type="number"
+                              name="cfl"
+                              step="any"
+                              min="0"
+                              max="0.5"
+                              defaultValue={info.time.cfl}
+                            />
+                          </label>
+                          <p>
+                            All electrolyte domains follow the moving electrode. The initial frame is saved.
+                            Adaptive stepping may subdivide the requested intervals. No remeshing.
+                          </p>
+                        </>
                       ) : (
                         <label>
                           Method
@@ -2105,8 +2144,9 @@ export function Science({
                       <p>
                         Saved interval · 0 to{' '}
                         {Number((info.time.outputs * info.time.seconds).toPrecision(10))} s · up to{' '}
-                        {info.kinematics ? 600 : 512}
-                        internal steps
+                        {info.time.integrator
+                          ? '128 requested substeps and 512 stationary solves'
+                          : (info.kinematics ? 600 : 512) + ' internal steps'}
                       </p>
                       <button type="submit">Apply time settings</button>
                     </fieldset>
@@ -2390,6 +2430,12 @@ export function Science({
                         </select>
                       </label>
                     )}
+                    {series?.[frame].electrode_motion?.map((m) => (
+                      <p key={m.label}>
+                        {m.label} · current per depth {m.current_A_per_m.toPrecision(7)} A/m · maximum
+                        motion {(m.maximum_motion_m * 1e6).toPrecision(7)} µm
+                      </p>
+                    ))}
                     {result.statistics && (
                       <>
                         {!result.values && (

@@ -353,6 +353,12 @@ class TimeSettings(OutputGrid):
     bdf: Literal["1", "2"]
 
 
+class MotionSettings(OutputGrid):
+    op: Literal["configure-motion"]
+    integrator: Literal["heun", "euler"]
+    cfl: float = Field(gt=0, le=0.5)
+
+
 class DynamicsSettings(OutputGrid):
     op: Literal["configure-dynamics"]
     sine_frequency: Expression | None = None
@@ -454,7 +460,7 @@ class Assignment(Record):
                   "solid.bodyload", "solid.gravity", "solid.rotframe", "ht.source", "ht.fluid",
                   "ht.radiation", "ht.symmetry", "ec.ncd", "es.pot", "es.ground",
                   "es.init", "es.scd", "es.scharge", "es.terminal"]
-    variant: Literal["avg_primary", "avg_linear", "avg_bv", "avg_lim", "avg_tafel_a", "avg_tafel_c", "bv_conc", "expr", "electrolyte", "activation", "mirror", "diffuse", "absorber", "coating", "absolute", "incident", "escaped", "entered",
+    variant: Literal["moving_primary", "avg_primary", "avg_linear", "avg_bv", "avg_lim", "avg_tafel_a", "avg_tafel_c", "bv_conc", "expr", "electrolyte", "activation", "mirror", "diffuse", "absorber", "coating", "absolute", "incident", "escaped", "entered",
                      "exitance", "collimated", "Lambertian", "isotropic", "stranded", "massive", "film_primary", "film_linear", "film_bv", "current_primary", "current_bv", "current_linear", "current_lim", "current_tafel_a",
                      "current_tafel_c", "primary", "bv", "linear", "lim", "tafel_a", "tafel_c", "forced", "boussinesq", "supg", "galerkin", "flow_supg", "flow_galerkin", "migration", "faraday", "nernst", "mt", "normal", "field", "mass_rate", "volume_rate", "noslip", "slip",
                      "traction", "force", "total", "pressure", "convective", "general",
@@ -627,7 +633,7 @@ class Compute(Write):
 
 
 CadChange = Annotated[Union[Parameters, Component, Rename, Sequence, DeleteFeatures, Reorder, Transfer, Insert, Configure,
-                            NamedSelection, ForgetSelection, Prepare, Interface, Assignment, RemoveInput, Definition, Wizard, ConfigureSolver, ConfigureTrace, ConfigureSolid, ConfigureFlow, FlowBackend, TimeSettings, DynamicsSettings, EigenSettings, FrequencySettings, OpticalSettings], Field(discriminator="op")]
+                            NamedSelection, ForgetSelection, Prepare, Interface, Assignment, RemoveInput, Definition, Wizard, ConfigureSolver, ConfigureTrace, ConfigureSolid, ConfigureFlow, FlowBackend, TimeSettings, MotionSettings, DynamicsSettings, EigenSettings, FrequencySettings, OpticalSettings], Field(discriminator="op")]
 
 
 class ModelPreview(Base):

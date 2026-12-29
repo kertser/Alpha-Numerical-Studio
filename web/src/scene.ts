@@ -65,13 +65,15 @@ type ModalQuantity = Omit<Source['quantity'], 'study' | 'frame' | 'field' | 'uni
   field: 'mode_norm' | 'plate_mode' | 'nodal'
   unit: 'a.u.'
 }
-type TimedQuantity = Omit<Source['quantity'], 'study' | 'frame' | 'field' | 'unit'> & {
+type TimedQuantity = Omit<Source['quantity'], 'configuration' | 'study' | 'frame' | 'field' | 'unit'> & {
   study: 'time'
   frame: number
   time_s: number
+  configuration: 'undeformed' | 'moving'
 } & (
     | { field: 'flux_density' | 'nodal'; unit: 'T' }
     | { field: 'nodal'; unit: 'Wb/m' | 'A/m^2' }
+    | { field: 'phil' | 'nodal'; unit: 'V' }
     | { field: 'u' | 'nodal'; unit: '1' }
     | { field: 'concentration' | 'nodal'; unit: 'mol/m^3' }
     | { field: 'pressure' | 'nodal'; unit: 'Pa' }
@@ -380,19 +382,23 @@ export async function readScene(raw: ArrayBuffer, expected: Layer) {
             ? expected.source.quantity.study !== 'time' ||
               s.quantity.time_s !== expected.source.quantity.time_s ||
               !Number.isFinite(s.quantity.time_s) ||
-              s.quantity.time_s <= 0 ||
+              s.quantity.time_s < 0 ||
+              (s.quantity.time_s === 0 &&
+                (s.quantity.configuration !== 'moving' || s.quantity.frame !== 0)) ||
               !Number.isInteger(s.quantity.frame) ||
               s.quantity.frame < 0 ||
               s.quantity.frame >= 64 ||
               s.quantity.unit !== expected.source.quantity.unit ||
-              !['K', 'm', 'T', 'Wb/m', 'A/m^2', 'Pa', 'm/s', 'mol/m^3', '1'].includes(s.quantity.unit)
+              !['V', 'K', 'm', 'T', 'Wb/m', 'A/m^2', 'Pa', 'm/s', 'mol/m^3', '1'].includes(s.quantity.unit)
             : s.quantity.frame !== 0 || s.quantity.study !== 'stationary') ||
       s.quantity.components !== 1 ||
       s.quantity.selection !== 'all domains' ||
       s.quantity.step !== 0 ||
       s.quantity.association !== 'point' ||
       s.quantity.dtype !== 'float64' ||
-      s.quantity.configuration !== 'undeformed')
+      s.quantity.configuration !== expected.source.quantity.configuration ||
+      (s.quantity.configuration !== 'undeformed' &&
+        !(s.quantity.study === 'time' && s.quantity.configuration === 'moving' && s.quantity.unit === 'V')))
   )
     throw Error('Field source mismatch')
   const data = raw.slice(4 + size)

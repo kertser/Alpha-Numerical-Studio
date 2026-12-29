@@ -225,8 +225,18 @@ def measure(folder, model, mesh, intent, work, cancel=lambda: False):
                     require(key not in params and isinstance(potential, (int, float)) and np.isfinite(potential),
                             "missing-electrode-potential")
                     params[key] = potential
+        moving = bool(timed and route == "cd")
+        require(sol.moving == moving, "frame-mismatch")
+        if moving:
+            require(not meta["remeshes"] and meta["solves"] == len(meta["motion_solves"])
+                    and meta["integrator"] == timed.meta["motion"]["integrator"], "frame-mismatch")
+            for index, solve in enumerate(meta["motion_solves"]):
+                log = (path/f"step_{index}_solver.log").read_text(errors="replace")
+                require(solve["returncode"] == 0 and evidence.convergence(solve, log)[0] == "converged",
+                        "motion-convergence")
+            extra["motion"] = dict(solves=meta["solves"], steps=meta["steps"], integrator=meta["integrator"])
         count = (len(harmonic.meta["hz"]) if harmonic else modal.get("neig") if modal
-                 else timed.meta["outputs"] if timed else 1)
+                 else timed.meta["outputs"] + int(moving) if timed else 1)
         require(meta["returncode"] == 0 and meta["status"] == "converged" and meta["convergence"]
                 and meta["physics"] == physics and meta["params"] == params
                 and sol.kind == (step.kind if step else "study.stationary") and meta["comp"] == model.component.tag
@@ -251,7 +261,7 @@ def measure(folder, model, mesh, intent, work, cancel=lambda: False):
             require(len(meta["freqs"]) == count and np.allclose(meta["freqs"], harmonic.meta["hz"], rtol=1e-12, atol=0)
                     and sum(Path(f.file).stat().st_size for f in sol.frames) <= 128 << 20, "frame-mismatch")
         if timed:
-            times = [timed.meta["seconds"]*(i+1) for i in range(timed.meta["outputs"])]
+            times = [timed.meta["seconds"]*(i+1-int(moving)) for i in range(count)]
             require(len(meta.get("times", [])) == len(times)
                     and np.allclose(meta["times"], times, rtol=1e-12, atol=0)
                     and sum(Path(f.file).stat().st_size for f in sol.frames) <= 128 << 20, "frame-mismatch")
@@ -287,6 +297,9 @@ def measure(folder, model, mesh, intent, work, cancel=lambda: False):
                 if point.kind == "acpr.efc":
                     require(point.tag in operators, "missing-exterior-field")
                     observers.append((point, [intent["inputs"][point.tag][k]["si"] for k in ("px", "py", "pz")]))
+        if moving:
+            from studio.core.nodes import bind_results
+            bind_results(model, sol, mesh.geometry)
         for i in range(len(sol.frames)):
             arrays = {k: fields.field_record(sol, k, intent["component"], i, with_array=True) for k in names}
             record, array = arrays[primary]
@@ -294,6 +307,19 @@ def measure(folder, model, mesh, intent, work, cancel=lambda: False):
             entry = dict(fields=[r for r, _ in arrays.values()], values=None,
                          field_hash=digest(scalar.astype("<f8").tobytes()),
                          statistics={k: fields.summary(v, r) for k, (r, v) in arrays.items()})
+            if moving:
+                entry["electrode_motion"] = []
+                for surface in model.component.child("physics.cd").children:
+                    if surface.kind != "cd.es":
+                        continue
+                    mask = sol.boundary_lumped(surface.selection.entities) > 0
+                    distances = np.linalg.norm((sol.topo.nodes[mask]-mesh.nodes[mask])*mesh.scale, axis=1)
+                    current = float(sol.evaluate(f"cd.{surface.tag}.Itot", i)[0])
+                    integral = sol.integrate("cd.iloc", i, "boundary", surface.selection.entities)
+                    require(distances.size and np.isfinite(distances).all() and np.isfinite(current)
+                            and np.isclose(integral, current, rtol=1e-9, atol=1e-14), "field-mismatch")
+                    entry["electrode_motion"].append(dict(label=surface.label, current_A_per_m=current,
+                                                maximum_motion_m=float(distances.max())))
             if primary == "temperature":
                 entry["values"], entry["volume_method"] = heat_values(sol, scalar)
             for point, coords in observers:
@@ -310,6 +336,8 @@ def measure(folder, model, mesh, intent, work, cancel=lambda: False):
             extra["series"].append(entry)
             if i == selected:
                 quantity = dict(evidence.FIELD, field=field_name, unit=record["unit"])
+                if moving:
+                    quantity["configuration"] = "moving"
                 values, descriptors, data = scalar, entry["fields"], entry["values"]
                 extra["statistics"] = entry["statistics"]
                 if "volume_method" in entry:
@@ -346,7 +374,7 @@ def measure(folder, model, mesh, intent, work, cancel=lambda: False):
         extra["energy_J" if axial else "energy_J_per_m"] = energy
         if "cir" in physics:
             extra["circuit"] = circuit_results(model, sol)
-    if "cd" in physics:
+    if "cd" in physics and not timed:
         from studio.core.nodes import bind_results
         from studio.core.physics import _cd_backend
         ph = model.component.child("physics.cd")

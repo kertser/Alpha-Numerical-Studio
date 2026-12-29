@@ -2854,10 +2854,19 @@
      ]
     ]
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "Physics > Electrode Surface > Deforming electrode and Study > Time stepping",
+   "scientific": "experiments/p3d/test_motion.py",
+   "interaction": "web/qualify-authoring.mjs PROJECT motion",
+   "implementation": [
+    "studio/core/deforming.py",
+    "studio/core/mesh_motion.py",
+    "studio/engineering/science.py",
+    "studio/engineering/fields.py",
+    "studio/engineering/native.py",
+    "web/src/Science.tsx"
+   ],
+   "limitation": "Single planar electrolyte. Primary potential control and Heun flat-anode benchmark. Moving frame coordinates retained. No remeshing."
   },
   "node:dg.pnmv": {
    "main": {
@@ -3408,15 +3417,15 @@
    },
    "state": "Partially qualified",
    "ui": "Study > Create time-dependent study",
-   "scientific": "experiments/p3d/test_transient.py and experiments/p3d/test_dynamics.py and experiments/p3d/test_transport_time.py",
-   "interaction": "web/qualify-authoring.mjs PROJECT ht or dynamics or decay",
+   "scientific": "experiments/p3d/test_transient.py and experiments/p3d/test_dynamics.py and experiments/p3d/test_transport_time.py and experiments/p3d/test_motion.py",
+   "interaction": "web/qualify-authoring.mjs PROJECT ht or dynamics or decay or web/qualify-authoring.mjs PROJECT motion",
    "implementation": [
     "studio/engineering/science.py",
     "studio/engineering/native.py",
     "studio/engineering/fields.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "3D conduction BDF or fixed solid Bossak. Uniform grid, 64 outputs. 512 BDF or 600 solid steps. Native displacement and stress. Also planar, radial and 3D transient species decay and 3D laminar plug-flow controls."
+   "limitation": "3D conduction BDF or fixed solid Bossak. Uniform grid, 64 outputs. 512 BDF or 600 solid steps. Native displacement and stress. Also planar, radial and 3D transient species decay and 3D laminar plug-flow controls. Also planar time-dependent primary electrode motion without remeshing."
   },
   "node:study.eigen": {
    "main": {
@@ -16664,15 +16673,15 @@
    },
    "state": "Partially qualified",
    "ui": "Physics > Secondary Current Distribution",
-   "scientific": "experiments/p3d/test_electrodes.py",
-   "interaction": null,
+   "scientific": "experiments/p3d/test_electrodes.py and experiments/p3d/test_motion.py",
+   "interaction": "web/qualify-authoring.mjs PROJECT motion",
    "implementation": [
     "studio/core/physics.py",
     "studio/engineering/science.py",
     "studio/engineering/native.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Stationary planar or 3D electrolyte, potential or one electrode under total or average current density control. Includes a user law i(eta) and project polarization tables with constant extrapolation. Standalone potential-controlled primary, linear and Butler–Volmer electrodes with resistive films. Competing side reactions use the parent selection."
+   "limitation": "Stationary planar or 3D electrolyte, potential or one electrode under total or average current density control. Includes a user law i(eta) and project polarization tables with constant extrapolation. Standalone potential-controlled primary, linear and Butler–Volmer electrodes with resistive films. Competing side reactions use the parent selection. Also planar time-dependent primary electrode motion without remeshing."
   },
   "node:cd.pot": {
    "main": {
@@ -16707,15 +16716,15 @@
    },
    "state": "Partially qualified",
    "ui": "Physics > Secondary Current Distribution",
-   "scientific": "experiments/p3d/test_electrodes.py and experiments/p3d/test_ions.py",
-   "interaction": "web/qualify-authoring.mjs PROJECT cd, current, average, film, competing or polarization or web/qualify-authoring.mjs PROJECT ions",
+   "scientific": "experiments/p3d/test_electrodes.py and experiments/p3d/test_motion.py and experiments/p3d/test_ions.py",
+   "interaction": "web/qualify-authoring.mjs PROJECT cd, current, average, film, competing or polarization or web/qualify-authoring.mjs PROJECT motion or web/qualify-authoring.mjs PROJECT ions",
    "implementation": [
     "studio/core/physics.py",
     "studio/engineering/science.py",
     "studio/engineering/native.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Stationary planar or 3D electrolyte, potential or one electrode under total or average current density control. Includes a user law i(eta) and project polarization tables with constant extrapolation. Standalone potential-controlled primary, linear and Butler–Volmer electrodes with resistive films. Competing side reactions use the parent selection. Nernst–Planck with prescribed potentials, paired concentration faces and one species. Migration excludes concentration feedback."
+   "limitation": "Stationary planar or 3D electrolyte, potential or one electrode under total or average current density control. Includes a user law i(eta) and project polarization tables with constant extrapolation. Standalone potential-controlled primary, linear and Butler–Volmer electrodes with resistive films. Competing side reactions use the parent selection. Also planar time-dependent primary electrode motion without remeshing. Nernst–Planck with prescribed potentials, paired concentration faces and one species. Migration excludes concentration feedback."
   },
   "node:cd.ncd": {
    "main": {
@@ -17017,15 +17026,15 @@
    },
    "state": "Partially qualified",
    "ui": "Physics > Secondary Current Distribution",
-   "scientific": "experiments/p3d/test_electrodes.py and experiments/p3d/test_faraday.py",
-   "interaction": "web/qualify-authoring.mjs PROJECT cd, current, average, film, competing or polarization or web/qualify-authoring.mjs PROJECT faraday or concentration",
+   "scientific": "experiments/p3d/test_electrodes.py and experiments/p3d/test_motion.py and experiments/p3d/test_faraday.py",
+   "interaction": "web/qualify-authoring.mjs PROJECT cd, current, average, film, competing or polarization or web/qualify-authoring.mjs PROJECT motion or web/qualify-authoring.mjs PROJECT faraday or concentration",
    "implementation": [
     "studio/core/physics.py",
     "studio/engineering/science.py",
     "studio/engineering/native.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Stationary planar or 3D electrolyte, potential or one electrode under total or average current density control. Includes a user law i(eta) and project polarization tables with constant extrapolation. Standalone potential-controlled primary, linear and Butler–Volmer electrodes with resistive films. Competing side reactions use the parent selection."
+   "limitation": "Stationary planar or 3D electrolyte, potential or one electrode under total or average current density control. Includes a user law i(eta) and project polarization tables with constant extrapolation. Standalone potential-controlled primary, linear and Butler–Volmer electrodes with resistive films. Competing side reactions use the parent selection. Also planar time-dependent primary electrode motion without remeshing."
   },
   "node:physics.cd": {
    "main": {
@@ -17180,15 +17189,15 @@
    },
    "state": "Partially qualified",
    "ui": "Physics > Secondary Current Distribution",
-   "scientific": "experiments/p3d/test_electrodes.py and experiments/p3d/test_ions.py and experiments/p3d/test_faraday.py",
-   "interaction": "web/qualify-authoring.mjs PROJECT cd, current, average, film, competing or polarization or web/qualify-authoring.mjs PROJECT ions or web/qualify-authoring.mjs PROJECT faraday or concentration",
+   "scientific": "experiments/p3d/test_electrodes.py and experiments/p3d/test_motion.py and experiments/p3d/test_ions.py and experiments/p3d/test_faraday.py",
+   "interaction": "web/qualify-authoring.mjs PROJECT cd, current, average, film, competing or polarization or web/qualify-authoring.mjs PROJECT motion or web/qualify-authoring.mjs PROJECT ions or web/qualify-authoring.mjs PROJECT faraday or concentration",
    "implementation": [
     "studio/core/physics.py",
     "studio/engineering/science.py",
     "studio/engineering/native.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Stationary planar or 3D electrolyte, potential or one electrode under total or average current density control. Includes a user law i(eta) and project polarization tables with constant extrapolation. Standalone potential-controlled primary, linear and Butler–Volmer electrodes with resistive films. Competing side reactions use the parent selection. Nernst–Planck with prescribed potentials, paired concentration faces and one species. Migration excludes concentration feedback."
+   "limitation": "Stationary planar or 3D electrolyte, potential or one electrode under total or average current density control. Includes a user law i(eta) and project polarization tables with constant extrapolation. Standalone potential-controlled primary, linear and Butler–Volmer electrodes with resistive films. Competing side reactions use the parent selection. Also planar time-dependent primary electrode motion without remeshing. Nernst–Planck with prescribed potentials, paired concentration faces and one species. Migration excludes concentration feedback."
   },
   "node:mf.al": {
    "main": {

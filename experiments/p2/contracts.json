@@ -352,6 +352,7 @@
           "anyOf": [
             {
               "enum": [
+                "moving_primary",
                 "avg_primary",
                 "avg_linear",
                 "avg_bv",
@@ -3925,6 +3926,7 @@
               "configure-eigen": "#/$defs/EigenSettings",
               "configure-flow": "#/$defs/ConfigureFlow",
               "configure-frequency": "#/$defs/FrequencySettings",
+              "configure-motion": "#/$defs/MotionSettings",
               "configure-optics": "#/$defs/OpticalSettings",
               "configure-solid": "#/$defs/ConfigureSolid",
               "configure-solver": "#/$defs/ConfigureSolver",
@@ -4022,6 +4024,9 @@
             },
             {
               "$ref": "#/$defs/TimeSettings"
+            },
+            {
+              "$ref": "#/$defs/MotionSettings"
             },
             {
               "$ref": "#/$defs/DynamicsSettings"
@@ -4109,6 +4114,7 @@
               "configure-eigen": "#/$defs/EigenSettings",
               "configure-flow": "#/$defs/ConfigureFlow",
               "configure-frequency": "#/$defs/FrequencySettings",
+              "configure-motion": "#/$defs/MotionSettings",
               "configure-optics": "#/$defs/OpticalSettings",
               "configure-solid": "#/$defs/ConfigureSolid",
               "configure-solver": "#/$defs/ConfigureSolver",
@@ -4208,6 +4214,9 @@
               "$ref": "#/$defs/TimeSettings"
             },
             {
+              "$ref": "#/$defs/MotionSettings"
+            },
+            {
               "$ref": "#/$defs/DynamicsSettings"
             },
             {
@@ -4259,6 +4268,63 @@
         "change"
       ],
       "title": "ModelPreview",
+      "type": "object"
+    },
+    "MotionSettings": {
+      "additionalProperties": false,
+      "properties": {
+        "cfl": {
+          "exclusiveMinimum": 0,
+          "maximum": 0.5,
+          "title": "Cfl",
+          "type": "number"
+        },
+        "integrator": {
+          "enum": [
+            "heun",
+            "euler"
+          ],
+          "title": "Integrator",
+          "type": "string"
+        },
+        "interval": {
+          "maxLength": 160,
+          "title": "Interval",
+          "type": "string"
+        },
+        "op": {
+          "const": "configure-motion",
+          "title": "Op",
+          "type": "string"
+        },
+        "outputs": {
+          "maximum": 64,
+          "minimum": 1,
+          "title": "Outputs",
+          "type": "integer"
+        },
+        "study": {
+          "pattern": "^[a-f0-9]{32}$",
+          "title": "Study",
+          "type": "string"
+        },
+        "substeps": {
+          "maximum": 32,
+          "minimum": 1,
+          "title": "Substeps",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "study",
+        "interval",
+        "outputs",
+        "substeps",
+        "op",
+        "integrator",
+        "cfl"
+      ],
+      "title": "MotionSettings",
       "type": "object"
     },
     "NamedSelection": {

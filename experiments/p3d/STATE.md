@@ -9,7 +9,7 @@ buckling, harmonic response, species and flow. All are bounded workflows.
 
 [Ledger](ledger.json) contains source pins, limitations and remaining IDs.
 List them with `python -c 'import json; print(*[(k,v["state"]) for k,v in json.load(open("experiments/p3d/ledger.json"))["rows"].items()])'`.
-220 partial and 562 pending entries include discovery leads. Function-level
+221 partial and 561 pending entries include discovery leads. Function-level
 coverage remains incomplete. Physical Windows and GPU acceptance, packaging
 and full remote regression remain open.
 
@@ -528,4 +528,22 @@ python -m pytest -qs experiments/p3d/test_electrodes.py -k test_current
 node web/qualify-authoring.mjs "$(mktemp -d)/cell" average
 ```
 
-Next connect the existing deforming domain runner and check flat anode recession.
+
+### Deforming electrolyte domain
+
+Extended flat-anode control passed. Studio retained the original Heun
+recession and current tolerances across six frames, read in reverse after
+reopen. Final depth 19.374393 µm against 19.374388 µm analytical. The archive
+retains moving coordinates, reaction boundaries, solver decks and logs.
+The [browser](motion.png) switched between initial and final frames.
+Planar primary potential control, one domain, fixed connectivity. Up to 63
+intervals, 128 requested substeps and 512 stationary solves including CFL
+subdivision. No automatic remesh. Five schema and inventory checks and
+50 web tests passed.
+
+```sh
+python -m pytest -qs experiments/p3d/test_motion.py
+node web/qualify-authoring.mjs "$(mktemp -d)/cell" motion
+```
+
+Next qualify galvanostatic moving electrodes and pulsed current.

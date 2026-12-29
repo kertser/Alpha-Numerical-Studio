@@ -353,6 +353,7 @@
             "anyOf": [
               {
                 "enum": [
+                  "moving_primary",
                   "avg_primary",
                   "avg_linear",
                   "avg_bv",
@@ -3926,6 +3927,7 @@
                 "configure-eigen": "#/components/schemas/EigenSettings",
                 "configure-flow": "#/components/schemas/ConfigureFlow",
                 "configure-frequency": "#/components/schemas/FrequencySettings",
+                "configure-motion": "#/components/schemas/MotionSettings",
                 "configure-optics": "#/components/schemas/OpticalSettings",
                 "configure-solid": "#/components/schemas/ConfigureSolid",
                 "configure-solver": "#/components/schemas/ConfigureSolver",
@@ -4023,6 +4025,9 @@
               },
               {
                 "$ref": "#/components/schemas/TimeSettings"
+              },
+              {
+                "$ref": "#/components/schemas/MotionSettings"
               },
               {
                 "$ref": "#/components/schemas/DynamicsSettings"
@@ -4110,6 +4115,7 @@
                 "configure-eigen": "#/components/schemas/EigenSettings",
                 "configure-flow": "#/components/schemas/ConfigureFlow",
                 "configure-frequency": "#/components/schemas/FrequencySettings",
+                "configure-motion": "#/components/schemas/MotionSettings",
                 "configure-optics": "#/components/schemas/OpticalSettings",
                 "configure-solid": "#/components/schemas/ConfigureSolid",
                 "configure-solver": "#/components/schemas/ConfigureSolver",
@@ -4209,6 +4215,9 @@
                 "$ref": "#/components/schemas/TimeSettings"
               },
               {
+                "$ref": "#/components/schemas/MotionSettings"
+              },
+              {
                 "$ref": "#/components/schemas/DynamicsSettings"
               },
               {
@@ -4260,6 +4269,63 @@
           "change"
         ],
         "title": "ModelPreview",
+        "type": "object"
+      },
+      "MotionSettings": {
+        "additionalProperties": false,
+        "properties": {
+          "cfl": {
+            "exclusiveMinimum": 0,
+            "maximum": 0.5,
+            "title": "Cfl",
+            "type": "number"
+          },
+          "integrator": {
+            "enum": [
+              "heun",
+              "euler"
+            ],
+            "title": "Integrator",
+            "type": "string"
+          },
+          "interval": {
+            "maxLength": 160,
+            "title": "Interval",
+            "type": "string"
+          },
+          "op": {
+            "const": "configure-motion",
+            "title": "Op",
+            "type": "string"
+          },
+          "outputs": {
+            "maximum": 64,
+            "minimum": 1,
+            "title": "Outputs",
+            "type": "integer"
+          },
+          "study": {
+            "pattern": "^[a-f0-9]{32}$",
+            "title": "Study",
+            "type": "string"
+          },
+          "substeps": {
+            "maximum": 32,
+            "minimum": 1,
+            "title": "Substeps",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "study",
+          "interval",
+          "outputs",
+          "substeps",
+          "op",
+          "integrator",
+          "cfl"
+        ],
+        "title": "MotionSettings",
         "type": "object"
       },
       "NamedSelection": {

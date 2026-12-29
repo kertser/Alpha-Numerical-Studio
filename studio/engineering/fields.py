@@ -58,6 +58,8 @@ def require_native_order(points, nodes, scale):
 def field_record(sol, name, component, frame=0, *, with_array=False):
     import pyvista as pv
 
+    if sol.moving:
+        require(sol.frame_index(frame) == frame, "field-mismatch")
     path = Path(sol.frames[frame].file)
     grid = pv.read(path)
     require_native_order(grid.points, sol.topo.nodes, sol.scale)
@@ -247,11 +249,16 @@ def solution_archive(blob, source):
             if key in archive.namelist():
                 require(archive.getinfo(key).file_size <= 4 << 20, "scene-limit")
                 (folder/"results"/scalar).write_bytes(archive.read(key))
-        for name in [prefix+"mesh.npz", prefix+"meta.json", *frames, *sides]:
+        moving = [prefix+"frames.npz"] if prefix+"frames.npz" in archive.namelist() else []
+        for name in [prefix+"mesh.npz", prefix+"meta.json", *moving, *frames, *sides]:
             require(archive.getinfo(name).file_size <= 64 << 20, "scene-limit")
             (folder / name[len(prefix):]).write_bytes(archive.read(name))
         require(digest((folder / "mesh.npz").read_bytes()) == source["mesh_hash"], "mesh-mismatch")
-        yield Solution(tmp)
+        sol = Solution(tmp)
+        if sol.moving:
+            sol.flux_boundaries = set(sol.meta["flux_boundaries"])
+            require(sol.flux_boundaries and sol.flux_boundaries <= set(sol.topo.bnd), "field-mismatch")
+        yield sol
 
 
 def nodal_columns(record, values, xyz):

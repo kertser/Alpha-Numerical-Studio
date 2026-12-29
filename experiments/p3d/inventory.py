@@ -239,6 +239,17 @@ def inventory(main, extended, baseline):
                        scientific="experiments/p3d/test_electrodes.py",
                        interaction=None if name in source_controls else "web/qualify-authoring.mjs PROJECT cd, current, average, film, competing or polarization",
                        limitation="Stationary planar or 3D electrolyte, potential or one electrode under total or average current density control. Includes a user law i(eta) and project polarization tables with constant extrapolation. Standalone potential-controlled primary, linear and Butler–Volmer electrodes with resistive films. Competing side reactions use the parent selection.")
+    ledger["rows"]["node:dg.ddom"].update(
+        state="Partially qualified", ui="Physics > Electrode Surface > Deforming electrode and Study > Time stepping",
+        implementation=["studio/core/deforming.py", "studio/core/mesh_motion.py", "studio/engineering/science.py",
+                        "studio/engineering/fields.py", "studio/engineering/native.py", "web/src/Science.tsx"],
+        scientific="experiments/p3d/test_motion.py", interaction="web/qualify-authoring.mjs PROJECT motion",
+        limitation="Single planar electrolyte. Primary potential control and Heun flat-anode benchmark. Moving frame coordinates retained. No remeshing.")
+    for name in ("study.time", "physics.cd", "cd.es", "cd.sym", "cd.pot"):
+        row = ledger["rows"]["node:"+name]
+        row.update(scientific=row["scientific"]+" and experiments/p3d/test_motion.py",
+                   interaction=(row["interaction"]+" or " if row["interaction"] else "")+"web/qualify-authoring.mjs PROJECT motion",
+                   limitation=row["limitation"]+" Also planar time-dependent primary electrode motion without remeshing.")
     ledger["rows"]["node:cd.er"].update(
         state="Partially qualified", ui="Physics > Electrode Reaction",
         implementation=["studio/core/physics.py", "studio/core/electrochem.py", "studio/engineering/science.py",

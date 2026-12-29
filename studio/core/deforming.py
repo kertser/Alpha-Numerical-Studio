@@ -83,6 +83,8 @@ class DeformingRun:
         self.prev_restart = None
         self.nsolves = 0
         self.diagnostics: list[str] = []
+        self.audit = []
+        self.audit_bytes = 0
 
     # ------------------------------------------------------------------ helpers
     def _selections(self):
@@ -111,6 +113,8 @@ class DeformingRun:
         if r._stop.is_set():
             from .study_runner import StudyCancelled
             raise StudyCancelled()
+        if self.step.meta.get("motion") and self.nsolves >= 512:
+            raise RuntimeError("Exceeded 512 moving mesh solves. Reduce the duration or refine the output interval.")
         self.mesh.nodes = nodes
         cont = "reuse" if self.prev_restart else "save"
         sif = build_sif(self.model, self.study, self.step, self.geo, len(nodes), self.overrides, continuation=cont,
@@ -137,6 +141,21 @@ class DeformingRun:
             self.diagnostics.extend(diagnostics)
             for d in diagnostics:
                 r.emit("warning", f"NOT CONVERGED: {d}")
+        if self.step.meta.get("motion"):
+            from .solver_runtime import elmer_environment
+            processes = rs.processes
+            if processes not in r._solver_environments:
+                r._solver_environments[processes] = elmer_environment(r.inst, processes)
+            self.environment = r._solver_environments[processes]
+            self.audit.append(dict(time_s=t, label=label, status=status, returncode=rs.returncode,
+                                   convergence=meta["convergence"]))
+            log = "\n".join(rs.lines)
+            self.audit_bytes += len(log.encode()) + len(sif.text.encode())
+            if self.audit_bytes > 64 << 20:
+                raise RuntimeError("Moving mesh solver evidence exceeds 64 MiB")
+            for filename, content in (("case.sif", sif.text), ("solver.log", log)):
+                with open(os.path.join(self.folder, f"step_{self.nsolves}_{filename}"), "w") as f:
+                    f.write(content)
         keep = os.path.join(self.folder, "restart.result")
         src = os.path.join(self.work, "mesh", "restart.result")
         if os.path.exists(src):
@@ -330,6 +349,12 @@ class DeformingRun:
                 "elapsed": time.time() - t_start, "integrator": "heun" if heun else "euler",
                 "status": "not converged" if self.diagnostics else "converged", "diagnostics": self.diagnostics,
                 "params": dict(self.model.parameters(self.overrides))}
+        if self.audit:
+            meta.update(comp=self.model.component.tag, step_index=0, motion_solves=self.audit,
+                        flux_boundaries=sorted(sol.flux_boundaries),
+                        convergence=self.audit[-1]["convergence"], returncode=self.audit[-1]["returncode"],
+                        computational_environment=self.environment)
+            shutil.copyfile(os.path.join(self.work, "case.sif"), os.path.join(self.folder, "case.sif"))
         write_solution_meta(self.folder, meta)
         with open(os.path.join(self.folder, "model.json"), "w") as f:
             f.write(self.model.to_json())

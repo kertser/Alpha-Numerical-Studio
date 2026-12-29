@@ -15,6 +15,7 @@ const concentration = scenario === 'concentration'
 const polarization = scenario === 'polarization'
 const competing = scenario === 'competing'
 const film = scenario === 'film'
+const moving = scenario === 'motion'
 const ech = scenario === 'ech'
 const winding = scenario === 'winding'
 const axial = [
@@ -32,6 +33,7 @@ const physics =
     polarization: 'cd',
     competing: 'cd',
     film: 'cd',
+    motion: 'cd',
     ech: 'cd',
     spring: 'solid',
     rotation: 'plane-stress',
@@ -86,6 +88,7 @@ try {
   const foam = ras || physics === 'openfoam'
   const ke = physics === 'k-epsilon' || foam
   const planar =
+    moving ||
     ech ||
     scenario === 'plane-pde' ||
     scenario === 'plane-species' ||
@@ -198,21 +201,25 @@ try {
       await page
         .locator('#cad-' + k)
         .fill(
-          ech
+          moving
             ? k === 'w'
-              ? '5[mm]'
-              : '10[mm]'
-            : winding
-              ? v
-              : circuit
-                ? '20[mm]'
-                : magnet
-                  ? skin || k === 'w'
-                    ? '100[mm]'
-                    : '50[mm]'
-                  : plate
-                    ? '1[m]'
-                    : v,
+              ? '200[um]'
+              : '300[um]'
+            : ech
+              ? k === 'w'
+                ? '5[mm]'
+                : '10[mm]'
+              : winding
+                ? v
+                : circuit
+                  ? '20[mm]'
+                  : magnet
+                    ? skin || k === 'w'
+                      ? '100[mm]'
+                      : '50[mm]'
+                    : plate
+                      ? '1[m]'
+                      : v,
         )
   await button('Add feature').click()
   await saved()
@@ -277,51 +284,53 @@ try {
     const electrostatic = physics === 'es'
     const flow = ke || transport || convection || pulse || physics === 'spf'
     const transient = physics === 'ht' && !radiation && !forced
-    const material = ech
-      ? { sigma: '20[S/m]', k: '0.6', rho: '1000', Cp: '4180' }
-      : ke
-        ? { rho: '998.2', mu: '1.002e-3' }
-        : cell
-          ? { sigma: '20[S/m]' }
-          : ions
-            ? { sigma: '1[S/m]' }
-            : acoustic
-              ? { rho: '1.204', c: '343.2[m/s]' }
-              : pde
-                ? {
-                    c: '1e-3[m^2/s]',
-                    a: '0',
-                    f: '0',
-                    da: '1',
-                    bx: '0',
-                    by: '0',
-                    ...(planar ? {} : { bz: '0' }),
-                  }
-                : convection
+    const material = moving
+      ? { sigma: '10[S/m]' }
+      : ech
+        ? { sigma: '20[S/m]', k: '0.6', rho: '1000', Cp: '4180' }
+        : ke
+          ? { rho: '998.2', mu: '1.002e-3' }
+          : cell
+            ? { sigma: '20[S/m]' }
+            : ions
+              ? { sigma: '1[S/m]' }
+              : acoustic
+                ? { rho: '1.204', c: '343.2[m/s]' }
+                : pde
                   ? {
-                      rho: '1000',
-                      mu: '0.01',
-                      Cp: '1000',
-                      k: '10',
-                      ...(buoyancy ? { alpha: '1e-4[1/K]' } : {}),
+                      c: '1e-3[m^2/s]',
+                      a: '0',
+                      f: '0',
+                      da: '1',
+                      bx: '0',
+                      by: '0',
+                      ...(planar ? {} : { bz: '0' }),
                     }
-                  : expansion
-                    ? { E: '200[GPa]', nu: '0.25', rho: '7850', k: '50', Cp: '480', alpha: '1e-5[1/K]' }
-                    : species
-                      ? { D: '1e-6[m^2/s]', ux: '0', uy: '0', ...(planar ? {} : { uz: '0' }) }
-                      : dynamic || harmonic
-                        ? { E: '200[GPa]', nu: '0', rho: '7850' }
-                        : finite
-                          ? { E: '1[MPa]', nu: '0', rho: '1000' }
-                          : modal
-                            ? { E: '200[GPa]', nu: '0.3', rho: '7850' }
-                            : forced || transient || radiation
-                              ? { rho: '1000', Cp: '1000', k: '10' }
-                              : flow
-                                ? { rho: '1000', mu: '0.01' }
-                                : electrostatic
-                                  ? { epsr: '4' }
-                                  : { sigma: electrode ? '20[S/m]' : '2[S/m]' }
+                  : convection
+                    ? {
+                        rho: '1000',
+                        mu: '0.01',
+                        Cp: '1000',
+                        k: '10',
+                        ...(buoyancy ? { alpha: '1e-4[1/K]' } : {}),
+                      }
+                    : expansion
+                      ? { E: '200[GPa]', nu: '0.25', rho: '7850', k: '50', Cp: '480', alpha: '1e-5[1/K]' }
+                      : species
+                        ? { D: '1e-6[m^2/s]', ux: '0', uy: '0', ...(planar ? {} : { uz: '0' }) }
+                        : dynamic || harmonic
+                          ? { E: '200[GPa]', nu: '0', rho: '7850' }
+                          : finite
+                            ? { E: '1[MPa]', nu: '0', rho: '1000' }
+                            : modal
+                              ? { E: '200[GPa]', nu: '0.3', rho: '7850' }
+                              : forced || transient || radiation
+                                ? { rho: '1000', Cp: '1000', k: '10' }
+                                : flow
+                                  ? { rho: '1000', mu: '0.01' }
+                                  : electrostatic
+                                    ? { epsr: '4' }
+                                    : { sigma: electrode ? '20[S/m]' : '2[S/m]' }
     const elastic = { E: '200[GPa]', nu: '0.25', rho: '7850' }
     for (const [k, v] of Object.entries(
       spring || rotating
@@ -437,116 +446,126 @@ try {
             ['acpr.pressure', '1', { p0: '1[Pa]' }],
             ['acpr.soft', planar ? '4' : '6', {}],
           ]
-        : ech
+        : moving
           ? [
-              ['cd.pot', '3', { phil0: '0' }],
+              ['cd.pot', '3', { phil0: '-0.05[V]' }],
+              ['cd.sym', '1 4', {}],
               [
                 'cd.es',
                 '2',
-                { phis: '2[V]', Eeq: '0', aa: '.5', ac: '.5', i0: '50[A/m^2]', T: '298.15[K]' },
+                { phis: '0', Eeq: '0', M: '55.845[g/mol]', nel: '2', rhom: '7870[kg/m^3]', eff: '1' },
               ],
-              ['ht.temperature', '2 3', { T0: '293.15[K]' }],
             ]
-          : electrode
+          : ech
             ? [
-                ['cd.pot', '6', { phil0: '0[V]' }],
+                ['cd.pot', '3', { phil0: '0' }],
                 [
                   'cd.es',
-                  '1',
-                  polarization
-                    ? { phis: '.3[V]', Eeq: '0', iexpr: '100[A/m^2]*sinh(eta/0.05[V])' }
-                    : {
-                        ...(film
-                          ? { phis: '.25[V]', Rfilm: '2e-5[ohm*m^2]' }
-                          : controlled
-                            ? average
-                              ? { iavg: '400[A/m^2]', phis: '0[V]' }
-                              : { Iset: '4e-6[A]', phis: '0[V]' }
-                            : { phis: competing ? '0.2[V]' : '0.1[V]' }),
-                        Eeq: '0[V]',
-                        aa: '0.5',
-                        ac: '0.5',
-                        i0: '50[A/m^2]',
-                        T: '298.15[K]',
-                      },
+                  '2',
+                  { phis: '2[V]', Eeq: '0', aa: '.5', ac: '.5', i0: '50[A/m^2]', T: '298.15[K]' },
                 ],
+                ['ht.temperature', '2 3', { T0: '293.15[K]' }],
               ]
-            : pde
+            : electrode
               ? [
-                  ['pde.dir', '1', { r: '0' }],
+                  ['cd.pot', '6', { phil0: '0[V]' }],
                   [
-                    'pde.flux',
-                    planar ? '4' : '6',
-                    {
-                      g: axial ? String(0.01 + 0.001 / (0.05 * Math.log(5))) + '[m/s]' : '0.035[m/s]',
-                      q: '0.01[m/s]',
-                    },
+                    'cd.es',
+                    '1',
+                    polarization
+                      ? { phis: '.3[V]', Eeq: '0', iexpr: '100[A/m^2]*sinh(eta/0.05[V])' }
+                      : {
+                          ...(film
+                            ? { phis: '.25[V]', Rfilm: '2e-5[ohm*m^2]' }
+                            : controlled
+                              ? average
+                                ? { iavg: '400[A/m^2]', phis: '0[V]' }
+                                : { Iset: '4e-6[A]', phis: '0[V]' }
+                              : { phis: competing ? '0.2[V]' : '0.1[V]' }),
+                          Eeq: '0[V]',
+                          aa: '0.5',
+                          ac: '0.5',
+                          i0: '50[A/m^2]',
+                          T: '298.15[K]',
+                        },
                   ],
                 ]
-              : expansion
+              : pde
                 ? [
-                    ['mp.te', '', { Tref: '303.15[K]' }],
-                    ['solid.disp', '1 2 3 4 5 6', { ux: '1e-6[m]', uy: '0', uz: '0' }],
-                    ['ht.temperature', '1', { T0: '313.15[K]' }],
+                    ['pde.dir', '1', { r: '0' }],
+                    [
+                      'pde.flux',
+                      planar ? '4' : '6',
+                      {
+                        g: axial ? String(0.01 + 0.001 / (0.05 * Math.log(5))) + '[m/s]' : '0.035[m/s]',
+                        q: '0.01[m/s]',
+                      },
+                    ],
                   ]
-                : decay
+                : expansion
                   ? [
-                      ['tds.init', '', { c0: '1[mol/m^3]' }],
-                      ['tds.reac', '1', { k: '1[1/s]', R0: '0' }],
+                      ['mp.te', '', { Tref: '303.15[K]' }],
+                      ['solid.disp', '1 2 3 4 5 6', { ux: '1e-6[m]', uy: '0', uz: '0' }],
+                      ['ht.temperature', '1', { T0: '313.15[K]' }],
                     ]
-                  : species
+                  : decay
                     ? [
-                        ['tds.conc', '1', { c0: '1[mol/m^3]' }],
-                        ['tds.conc', planar ? '4' : '6', { c0: '1[mol/m^3]' }],
-                        ['tds.reac', '1', { k: '0.01[1/s]', R0: '0.01[mol/(m^3*s)]' }],
+                        ['tds.init', '', { c0: '1[mol/m^3]' }],
+                        ['tds.reac', '1', { k: '1[1/s]', R0: '0' }],
                       ]
-                    : dynamic || harmonic
+                    : species
                       ? [
-                          ['solid.fixed', '1', {}],
-                          ['solid.bload', '6', { Fx: '1[MPa]' }],
-                          ['solid.damp', '1', { alpha: '10[1/s]', beta: '0.000001[s]' }],
+                          ['tds.conc', '1', { c0: '1[mol/m^3]' }],
+                          ['tds.conc', planar ? '4' : '6', { c0: '1[mol/m^3]' }],
+                          ['tds.reac', '1', { k: '0.01[1/s]', R0: '0.01[mol/(m^3*s)]' }],
                         ]
-                      : finite
+                      : dynamic || harmonic
                         ? [
                             ['solid.fixed', '1', {}],
-                            ['solid.bload', '6', { Fx: '115500[Pa]' }],
+                            ['solid.bload', '6', { Fx: '1[MPa]' }],
+                            ['solid.damp', '1', { alpha: '10[1/s]', beta: '0.000001[s]' }],
                           ]
-                        : modal
+                        : finite
                           ? [
                               ['solid.fixed', '1', {}],
-                              ...(loaded ? [['solid.bload', '6', { Fx: '-1[MPa]' }]] : []),
+                              ['solid.bload', '6', { Fx: '115500[Pa]' }],
                             ]
-                          : forced
+                          : modal
                             ? [
-                                ['ht.temperature', '1', { T0: '300[K]' }],
-                                ['ht.temperature', '4', { T0: '400[K]' }],
-                                ['ht.fluid', '1', { ux: '1[mm/s]', uy: '0' }],
+                                ['solid.fixed', '1', {}],
+                                ...(loaded ? [['solid.bload', '6', { Fx: '-1[MPa]' }]] : []),
                               ]
-                            : radiation
+                            : forced
                               ? [
-                                  ['ht.heatflux', '1', { q0: '313.28818664975[W/m^2]' }],
-                                  ['ht.radiation', '6', { eps: '0.8', Tamb: '300[K]' }],
+                                  ['ht.temperature', '1', { T0: '300[K]' }],
+                                  ['ht.temperature', '4', { T0: '400[K]' }],
+                                  ['ht.fluid', '1', { ux: '1[mm/s]', uy: '0' }],
                                 ]
-                              : transient
+                              : radiation
                                 ? [
-                                    ['ht.init', '', { T0: '300[K]' }],
-                                    ['ht.source', '1', { Q0: '2e6[W/m^3]' }],
+                                    ['ht.heatflux', '1', { q0: '313.28818664975[W/m^2]' }],
+                                    ['ht.radiation', '6', { eps: '0.8', Tamb: '300[K]' }],
                                   ]
-                                : pulse || convection || transport
+                                : transient
                                   ? [
-                                      ['spf.inlet', buoyancy ? '3' : '1', { U0: '0.001[m/s]' }],
-                                      ['spf.outlet', buoyancy ? '4' : '6', { p0: '1[Pa]' }],
-                                      ['spf.wall', buoyancy ? '1,2,5,6' : '2,3,4,5', {}],
+                                      ['ht.init', '', { T0: '300[K]' }],
+                                      ['ht.source', '1', { Q0: '2e6[W/m^3]' }],
                                     ]
-                                  : flow
+                                  : pulse || convection || transport
                                     ? [
-                                        ['spf.gravity', '1', { gx: '-9.81[m/s^2]', gy: '0', gz: '0' }],
-                                        ['spf.outlet', '6', { p0: '1[Pa]' }],
+                                        ['spf.inlet', buoyancy ? '3' : '1', { U0: '0.001[m/s]' }],
+                                        ['spf.outlet', buoyancy ? '4' : '6', { p0: '1[Pa]' }],
+                                        ['spf.wall', buoyancy ? '1,2,5,6' : '2,3,4,5', {}],
                                       ]
-                                    : [
-                                        [physics + '.ground', '1', {}],
-                                        [electrostatic ? 'es.terminal' : 'ec.pot', axial ? '4' : '6', {}],
-                                      ]
+                                    : flow
+                                      ? [
+                                          ['spf.gravity', '1', { gx: '-9.81[m/s^2]', gy: '0', gz: '0' }],
+                                          ['spf.outlet', '6', { p0: '1[Pa]' }],
+                                        ]
+                                      : [
+                                          [physics + '.ground', '1', {}],
+                                          [electrostatic ? 'es.terminal' : 'ec.pot', axial ? '4' : '6', {}],
+                                        ]
     if (transport)
       assignments.push(
         ['tds.tp', '', { D: '1e-5[m^2/s]' }],
@@ -626,13 +645,15 @@ try {
                 ? 'expr'
                 : film
                   ? 'film_bv'
-                  : competing || ech
-                    ? 'bv'
-                    : controlled
-                      ? average
-                        ? 'avg_bv'
-                        : 'current_bv'
-                      : 'linear',
+                  : moving
+                    ? 'moving_primary'
+                    : competing || ech
+                      ? 'bv'
+                      : controlled
+                        ? average
+                          ? 'avg_bv'
+                          : 'current_bv'
+                        : 'linear',
           )
       if (ions && kind === 'mesh.size') {
         await panel.getByLabel('Value hmin', { exact: true }).fill(cell ? '0.25[um]' : '8[um]')
@@ -651,8 +672,12 @@ try {
         await panel.getByLabel('Value hmin', { exact: true }).fill('15[mm]')
       }
       if (electrode && kind === 'mesh.size') {
-        await panel.getByLabel('Value hmin', { exact: true }).fill(ech ? '0.25[mm]' : '25[um]')
-        await panel.getByLabel('Value hmax', { exact: true }).fill(ech ? '0.5[mm]' : '50[um]')
+        await panel
+          .getByLabel('Value hmin', { exact: true })
+          .fill(moving ? '12.5[um]' : ech ? '0.25[mm]' : '25[um]')
+        await panel
+          .getByLabel('Value hmax', { exact: true })
+          .fill(moving ? '25[um]' : ech ? '0.5[mm]' : '50[um]')
       }
       if (kind === 'solid.disp')
         await panel.getByLabel('Feature formulation').selectOption(patch ? (id === '1' ? 'x' : 'y') : 'xyz')
@@ -676,7 +701,7 @@ try {
         ? 'add-freq'
         : modal
           ? 'add-eigen'
-          : rl || transient || dynamic || decay
+          : moving || rl || transient || dynamic || decay
             ? 'add-time'
             : 'add-stationary',
     )
@@ -733,6 +758,14 @@ try {
       await page.locator('[data-tag=std1]').first().click()
       await panel.getByLabel('Output interval').fill('50[us]')
       await panel.getByLabel('Saved steps').fill('10')
+      await button('Apply time settings').click()
+      await saved()
+    }
+    if (moving) {
+      await page.locator('[data-tag=std1]').first().click()
+      await panel.getByLabel('Output interval').fill('65.26689777357186[s]')
+      await panel.getByLabel('Saved steps').fill('5')
+      await panel.getByLabel('Substeps').fill('1')
       await button('Apply time settings').click()
       await saved()
     }
@@ -801,6 +834,8 @@ try {
       if (average && !text.includes('target 400 A/m²')) throw Error(text)
       const potential = Number(text.match(/solved potential ([0-9.]+) V/)?.[1])
       if (!Number.isFinite(potential) || Math.abs(potential - 0.111637135714583) > 1e-6) throw Error(text)
+    } else if (moving) {
+      await panel.getByText(/maximum motion 19.37439/).waitFor()
     } else if (polarization) {
       await panel.getByText(/current into electrolyte 6.033970e-5 A/).waitFor()
     } else if (competing) {
@@ -850,6 +885,14 @@ try {
       )
       .and(page.locator('b'))
       .waitFor({ timeout: 60000 })
+    if (moving) {
+      const output = panel.getByLabel('Output time')
+      await output.selectOption('0')
+      await panel.getByText(/maximum motion 0.000000/).waitFor()
+      await page.locator('.plotControls').getByText('t = 0 s', { exact: true }).waitFor()
+      await output.selectOption('5')
+      await panel.getByText(/maximum motion 19.37439/).waitFor()
+    }
     if (pulse) {
       const results = panel.getByLabel('Particle analysis')
       await results.getByText(/12 released · 100% recovered/).waitFor()
