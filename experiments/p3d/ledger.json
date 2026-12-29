@@ -2692,7 +2692,7 @@
     "studio/engineering/science.py",
     "web/src/CadStudio.tsx"
    ],
-   "limitation": "Single scientific component. Axisymmetric stationary electrostatics, electric currents and magnetic fields with external current density."
+   "limitation": "Single scientific component. Axisymmetric conduction, electrostatics, electric currents and magnetic fields with external current density."
   },
   "node:definitions": {
    "main": {
@@ -13645,14 +13645,14 @@
    "state": "Partially qualified",
    "ui": "Physics > Heat Transfer",
    "scientific": "experiments/p3d/test_transient.py",
-   "interaction": "web/qualify-authoring.mjs PROJECT ht",
+   "interaction": "web/qualify-authoring.mjs PROJECT ht, plane-heat, radial-heat",
    "implementation": [
     "studio/core/physics.py",
     "studio/engineering/science.py",
     "studio/engineering/native.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "3D insulated solid with uniform initial temperature and volumetric heating."
+   "limitation": "3D, planar and axisymmetric insulated solids with uniform initial temperature and volumetric heating."
   },
   "node:ht.fluid": {
    "main": {
@@ -13832,14 +13832,14 @@
    "state": "Partially qualified",
    "ui": "Physics > Heat Transfer",
    "scientific": "experiments/p3d/test_transient.py",
-   "interaction": "web/qualify-authoring.mjs PROJECT ht",
+   "interaction": "web/qualify-authoring.mjs PROJECT ht, plane-heat, radial-heat",
    "implementation": [
     "studio/core/physics.py",
     "studio/engineering/science.py",
     "studio/engineering/native.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "3D insulated solid with uniform initial temperature and volumetric heating."
+   "limitation": "3D, planar and axisymmetric insulated solids with uniform initial temperature and volumetric heating."
   },
   "node:ht.source": {
    "main": {
@@ -13873,15 +13873,16 @@
     ]
    },
    "state": "Partially qualified",
-   "ui": "Physics > Heat Source",
-   "scientific": "experiments/p3d/test_features.py::test_source_and_flux",
-   "interaction": null,
+   "ui": "Physics > Heat Transfer",
+   "scientific": "experiments/p3d/test_transient.py",
+   "interaction": "web/qualify-authoring.mjs PROJECT ht, plane-heat, radial-heat",
    "implementation": [
     "studio/core/physics.py",
     "studio/engineering/science.py",
+    "studio/engineering/native.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Stationary 3D bar only. See STATE.md for combinations and GUI coverage."
+   "limitation": "3D, planar and axisymmetric insulated solids with uniform initial temperature and volumetric heating."
   },
   "node:ht.insulation": {
    "main": {
@@ -13902,14 +13903,14 @@
    "state": "Partially qualified",
    "ui": "Physics > Heat Transfer",
    "scientific": "experiments/p3d/test_transient.py",
-   "interaction": "web/qualify-authoring.mjs PROJECT ht",
+   "interaction": "web/qualify-authoring.mjs PROJECT ht, plane-heat, radial-heat",
    "implementation": [
     "studio/core/physics.py",
     "studio/engineering/science.py",
     "studio/engineering/native.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "3D insulated solid with uniform initial temperature and volumetric heating."
+   "limitation": "3D, planar and axisymmetric insulated solids with uniform initial temperature and volumetric heating."
   },
   "node:ht.temperature": {
    "main": {
@@ -13942,10 +13943,17 @@
      ]
     ]
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "Heat Transfer > Boundary conditions",
+   "scientific": "experiments/p3d/test_transient.py::test_section_conduction and experiments/p3d/test_features.py",
+   "interaction": "web/qualify-authoring.mjs PROJECT convection",
+   "implementation": [
+    "studio/core/physics.py",
+    "studio/core/sif.py",
+    "studio/engineering/science.py",
+    "web/src/Science.tsx"
+   ],
+   "limitation": "Constant temperatures on a plane wall, annulus or 3D end faces."
   },
   "node:ht.heatflux": {
    "main": {
@@ -14068,10 +14076,17 @@
      ]
     ]
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "Heat Transfer > Boundary conditions",
+   "scientific": "experiments/p3d/test_features.py::test_radiative_balance",
+   "interaction": "web/qualify-authoring.mjs PROJECT radiation",
+   "implementation": [
+    "studio/core/physics.py",
+    "studio/core/sif.py",
+    "studio/engineering/science.py",
+    "web/src/Science.tsx"
+   ],
+   "limitation": "3D constant idealized surface emissivity. Stationary heat flux balance only."
   },
   "node:ht.symmetry": {
    "main": {
@@ -14194,14 +14209,14 @@
    "state": "Partially qualified",
    "ui": "Physics > Heat Transfer",
    "scientific": "experiments/p3d/test_transient.py",
-   "interaction": "web/qualify-authoring.mjs PROJECT ht",
+   "interaction": "web/qualify-authoring.mjs PROJECT ht, plane-heat, radial-heat",
    "implementation": [
     "studio/core/physics.py",
     "studio/engineering/science.py",
     "studio/engineering/native.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "3D insulated solid with uniform initial temperature and volumetric heating."
+   "limitation": "3D, planar and axisymmetric insulated solids with uniform initial temperature and volumetric heating."
   },
   "node:solid.lemm": {
    "main": {
@@ -20536,14 +20551,14 @@
    "state": "Partially qualified",
    "ui": "Physics > Heat Transfer",
    "scientific": "experiments/p3d/test_transient.py",
-   "interaction": "web/qualify-authoring.mjs PROJECT ht",
+   "interaction": "web/qualify-authoring.mjs PROJECT ht, plane-heat, radial-heat",
    "implementation": [
     "studio/core/physics.py",
     "studio/engineering/science.py",
     "studio/engineering/native.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "3D insulated solid with uniform initial temperature and volumetric heating."
+   "limitation": "3D, planar and axisymmetric insulated solids with uniform initial temperature and volumetric heating."
   },
   "feature:ht.fluid": {
    "main": {
@@ -20606,14 +20621,14 @@
    "state": "Partially qualified",
    "ui": "Physics > Heat Transfer",
    "scientific": "experiments/p3d/test_transient.py",
-   "interaction": "web/qualify-authoring.mjs PROJECT ht",
+   "interaction": "web/qualify-authoring.mjs PROJECT ht, plane-heat, radial-heat",
    "implementation": [
     "studio/core/physics.py",
     "studio/engineering/science.py",
     "studio/engineering/native.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "3D insulated solid with uniform initial temperature and volumetric heating."
+   "limitation": "3D, planar and axisymmetric insulated solids with uniform initial temperature and volumetric heating."
   },
   "feature:ht.source": {
    "main": {
@@ -20632,15 +20647,16 @@
     "source": "studio/core/physics.py:200"
    },
    "state": "Partially qualified",
-   "ui": "Physics > Heat Source",
-   "scientific": "experiments/p3d/test_features.py::test_source_and_flux",
-   "interaction": null,
+   "ui": "Physics > Heat Transfer",
+   "scientific": "experiments/p3d/test_transient.py",
+   "interaction": "web/qualify-authoring.mjs PROJECT ht, plane-heat, radial-heat",
    "implementation": [
     "studio/core/physics.py",
     "studio/engineering/science.py",
+    "studio/engineering/native.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Stationary 3D bar only. See STATE.md for combinations and GUI coverage."
+   "limitation": "3D, planar and axisymmetric insulated solids with uniform initial temperature and volumetric heating."
   },
   "feature:ht.insulation": {
    "main": {
@@ -20661,14 +20677,14 @@
    "state": "Partially qualified",
    "ui": "Physics > Heat Transfer",
    "scientific": "experiments/p3d/test_transient.py",
-   "interaction": "web/qualify-authoring.mjs PROJECT ht",
+   "interaction": "web/qualify-authoring.mjs PROJECT ht, plane-heat, radial-heat",
    "implementation": [
     "studio/core/physics.py",
     "studio/engineering/science.py",
     "studio/engineering/native.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "3D insulated solid with uniform initial temperature and volumetric heating."
+   "limitation": "3D, planar and axisymmetric insulated solids with uniform initial temperature and volumetric heating."
   },
   "feature:ht.temperature": {
    "main": {
@@ -20686,10 +20702,17 @@
     "section": "bc",
     "source": "studio/core/physics.py:206"
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "Heat Transfer > Boundary conditions",
+   "scientific": "experiments/p3d/test_transient.py::test_section_conduction and experiments/p3d/test_features.py",
+   "interaction": "web/qualify-authoring.mjs PROJECT convection",
+   "implementation": [
+    "studio/core/physics.py",
+    "studio/core/sif.py",
+    "studio/engineering/science.py",
+    "web/src/Science.tsx"
+   ],
+   "limitation": "Constant temperatures on a plane wall, annulus or 3D end faces."
   },
   "feature:ht.heatflux": {
    "main": {
@@ -20734,10 +20757,17 @@
     "section": "bc",
     "source": "studio/core/physics.py:229"
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "Heat Transfer > Boundary conditions",
+   "scientific": "experiments/p3d/test_features.py::test_radiative_balance",
+   "interaction": "web/qualify-authoring.mjs PROJECT radiation",
+   "implementation": [
+    "studio/core/physics.py",
+    "studio/core/sif.py",
+    "studio/engineering/science.py",
+    "web/src/Science.tsx"
+   ],
+   "limitation": "3D constant idealized surface emissivity. Stationary heat flux balance only."
   },
   "feature:ht.symmetry": {
    "main": {

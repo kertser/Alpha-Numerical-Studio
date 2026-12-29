@@ -127,3 +127,32 @@ def test_physics_discovery(tmp_path):
         pair = rows()
         assert pair["mp.te"]["admitted"] and not pair["mp.jh"]["admitted"]
         assert pair["solid"]["studies"] == ["stationary"]
+
+
+def test_radiative_balance(tmp_path):
+    """Constant axial flux through a plate radiating from one end."""
+    with Service.blank(tmp_path/"radiation") as service:
+        a = Author(service)
+        a.interface("ht")
+        a.insert("block", w="40[mm]", d="10[mm]", h="10[mm]")
+        a.prepare()
+        a.interface("stationary")
+        a.size("3[mm]")
+        a.assign("material", [1], k="10[W/(m*K)]", rho="7800", Cp="500")
+        q = .8*5.670374419e-8*(350**4-300**4)
+        a.edit("assign", kind="ht.heatflux", variant="general", build=a.shape["build"],
+               numbers=[1], fields={"q0":f"{q}[W/m^2]"})
+        with pytest.raises(Error, match="range"):
+            a.assign("ht.radiation", [6], eps="1.2", Tamb="300[K]")
+        radiator = a.assign("ht.radiation", [6], eps="0", Tamb="300[K]")
+        assert "positive emissivity" in str(a.science()["diagnostics"])
+        a.assign("ht.radiation", [6], node=radiator, eps="0.8", Tamb="300[K]")
+        study = a.science()["study"]
+        a.edit("configure-solver", study=study, interface="ht", limit=1)
+        assert "needs nonlinear iterations" in str(a.science()["diagnostics"])
+        a.edit("configure-solver", study=study, interface="ht", limit=0)
+        mesh = run_job(a, "generate-mesh", component=a.science()["component"])["run"]
+        result = solve(a, mesh)
+        print(q, result["values"])
+        assert result["values"]["minimum"] == pytest.approx(350, abs=1e-4)
+        assert result["values"]["maximum"] == pytest.approx(350+q*.04/10, abs=1e-4)

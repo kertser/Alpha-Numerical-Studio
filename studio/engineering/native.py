@@ -130,7 +130,10 @@ def heat_values(sol, values):
     mean = sol.topo.affine_tet10_mean(values)
     method = "affine P2 tetrahedra" if mean is not None else "VTK integration"
     if mean is None:
-        mean = sol._integrate_values(values, average=True)
+        revolved = bool(sol.meta.get("axi"))
+        mean = sol._integrate_values(values, average=True, revolved=revolved)
+        if sol.sdim == 2:
+            method = "Revolved volume · 2πr weighting" if revolved else "Planar area · uniform depth"
     data = dict(minimum=float(values.min()), maximum=float(values.max()),
                 nodal_mean=float(values.mean()), volume_mean=float(mean))
     require(np.isfinite(list(data.values())).all(), "invalid-values")
@@ -261,6 +264,7 @@ def measure(folder, model, mesh, intent, work, cancel=lambda: False):
         if "solid" in physics:
             names.extend(formulations.ROUTES["solid"].fields)
         data, extra["volume_method"] = heat_values(sol, values)
+    require(bool(meta.get("axi")) == (model.component.get("sdim") == "2Daxi"), "coordinate-system-mismatch")
     quantity = evidence.FIELD
     if step:
         names = ("plate_mode" if route == "plate" else "mode_shape",) if modal else ("displacement_phasor",) if harmonic and route == "solid" else names

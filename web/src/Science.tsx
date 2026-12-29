@@ -172,6 +172,7 @@ export type Job = {
     source?: FieldSource
     artifact?: string
     mesh: { nodes: number; elements: number; order: number }
+    volume_method?: string
     values?: Record<string, number>
     deck?: string
     convergence?: string
@@ -2393,6 +2394,7 @@ export function Science({
                           {result.physical_validation}
                         </p>
                         <h4>Derived values · temperature</h4>
+                        {result.volume_method && <p>{result.volume_method}</p>}
                         {Object.entries(result.values).map(([k, v]) => (
                           <div key={k} className="inputRow" title={String(v)}>
                             {k.replace('_', ' ')} <b>{format(v)} K</b>

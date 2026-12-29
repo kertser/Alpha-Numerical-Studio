@@ -4,15 +4,20 @@ import { existsSync } from 'node:fs'
 import { start, localPage } from './launch.mjs'
 
 const root = process.argv[2]
+const radiation = process.argv[3] === 'radiation'
+const sectionHeat = ['radial-heat', 'plane-heat'].includes(process.argv[3])
 const winding = process.argv[3] === 'winding'
-const axial = ['coaxial', 'annular-current', 'winding'].includes(process.argv[3])
-const physics = winding
-  ? 'mf'
-  : axial
-    ? process.argv[3] === 'coaxial'
-      ? 'es'
-      : 'ec'
-    : process.argv[3] || 'solid'
+const axial = ['coaxial', 'annular-current', 'winding', 'radial-heat'].includes(process.argv[3])
+const physics =
+  radiation || sectionHeat
+    ? 'ht'
+    : winding
+      ? 'mf'
+      : axial
+        ? process.argv[3] === 'coaxial'
+          ? 'es'
+          : 'ec'
+        : process.argv[3] || 'solid'
 if (!root || existsSync(root)) throw Error('Use an unused directory')
 const browser = await chromium.launch({
   chromiumSandbox: true,
@@ -51,7 +56,7 @@ try {
   const ras = physics === 'sst' || physics === 'foam-ke'
   const foam = ras || physics === 'openfoam'
   const ke = physics === 'k-epsilon' || foam
-  const planar = axial || ke || magnet || plate || patch || physics === 'duct2d'
+  const planar = sectionHeat || axial || ke || magnet || plate || patch || physics === 'duct2d'
   const acoustic = physics === 'duct2d' || physics === 'acpr'
   const controlled = physics === 'current'
   const electrode = controlled || physics === 'cd'
@@ -81,7 +86,10 @@ try {
   else if (planar) {
     await button(axial ? 'Axisymmetric component' : '2D component').click()
     await saved()
-    await menu('Physics', axial ? 'add-' + physics : ke ? 'add-spf' : patch ? 'add-solid' : 'add-acpr')
+    await menu(
+      'Physics',
+      axial || sectionHeat ? 'add-' + physics : ke ? 'add-spf' : patch ? 'add-solid' : 'add-acpr',
+    )
   } else if (ions) await menu('Physics', 'add-cd')
   else if (controlled) await findPhysics('Butler', 'add-cd')
   else
@@ -109,23 +117,24 @@ try {
   await page.locator(planar ? '[data-kind="geom.rectangle"]' : '[data-kind="geom.block"]').click()
   for (const [k, v] of Object.entries({
     ...(axial ? { x: '10[mm]' } : {}),
-    w: axial
-      ? '10[mm]'
-      : ras
-        ? '800[mm]'
-        : ke
-          ? '100[mm]'
-          : cell
-            ? '2[um]'
-            : ions
-              ? '1[mm]'
-              : acoustic
-                ? '1[m]'
-                : electrode
-                  ? '200[um]'
-                  : buoyancy
-                    ? '10[mm]'
-                    : '40[mm]',
+    w:
+      axial || sectionHeat
+        ? '10[mm]'
+        : ras
+          ? '800[mm]'
+          : ke
+            ? '100[mm]'
+            : cell
+              ? '2[um]'
+              : ions
+                ? '1[mm]'
+                : acoustic
+                  ? '1[m]'
+                  : electrode
+                    ? '200[um]'
+                    : buoyancy
+                      ? '10[mm]'
+                      : '40[mm]',
     d: cell ? '2[um]' : ions ? '40[um]' : acoustic ? '50[mm]' : electrode ? '100[um]' : '10[mm]',
     h: cell
       ? '2[um]'
@@ -210,7 +219,7 @@ try {
     else if (!pde) await library.getByLabel('Close material library').click()
     const electrostatic = physics === 'es'
     const flow = ke || transport || convection || pulse || physics === 'spf'
-    const transient = physics === 'ht'
+    const transient = physics === 'ht' && !radiation
     const material = ke
       ? { rho: '998.2', mu: '1.002e-3' }
       : cell
@@ -239,7 +248,7 @@ try {
                         ? { E: '1[MPa]', nu: '0', rho: '1000' }
                         : modal
                           ? { E: '200[GPa]', nu: '0.3', rho: '7850' }
-                          : transient
+                          : transient || radiation
                             ? { rho: '1000', Cp: '1000', k: '10' }
                             : flow
                               ? { rho: '1000', mu: '0.01' }
@@ -385,26 +394,31 @@ try {
                             ['solid.fixed', '1', {}],
                             ...(loaded ? [['solid.bload', '6', { Fx: '-1[MPa]' }]] : []),
                           ]
-                        : transient
+                        : radiation
                           ? [
-                              ['ht.init', '', { T0: '300[K]' }],
-                              ['ht.source', '1', { Q0: '2e6[W/m^3]' }],
+                              ['ht.heatflux', '1', { q0: '313.28818664975[W/m^2]' }],
+                              ['ht.radiation', '6', { eps: '0.8', Tamb: '300[K]' }],
                             ]
-                          : pulse || convection || transport
+                          : transient
                             ? [
-                                ['spf.inlet', buoyancy ? '3' : '1', { U0: '0.001[m/s]' }],
-                                ['spf.outlet', buoyancy ? '4' : '6', { p0: '1[Pa]' }],
-                                ['spf.wall', buoyancy ? '1,2,5,6' : '2,3,4,5', {}],
+                                ['ht.init', '', { T0: '300[K]' }],
+                                ['ht.source', '1', { Q0: '2e6[W/m^3]' }],
                               ]
-                            : flow
+                            : pulse || convection || transport
                               ? [
-                                  ['spf.gravity', '1', { gx: '-9.81[m/s^2]', gy: '0', gz: '0' }],
-                                  ['spf.outlet', '6', { p0: '1[Pa]' }],
+                                  ['spf.inlet', buoyancy ? '3' : '1', { U0: '0.001[m/s]' }],
+                                  ['spf.outlet', buoyancy ? '4' : '6', { p0: '1[Pa]' }],
+                                  ['spf.wall', buoyancy ? '1,2,5,6' : '2,3,4,5', {}],
                                 ]
-                              : [
-                                  [physics + '.ground', '1', {}],
-                                  [electrostatic ? 'es.terminal' : 'ec.pot', axial ? '4' : '6', {}],
-                                ]
+                              : flow
+                                ? [
+                                    ['spf.gravity', '1', { gx: '-9.81[m/s^2]', gy: '0', gz: '0' }],
+                                    ['spf.outlet', '6', { p0: '1[Pa]' }],
+                                  ]
+                                : [
+                                    [physics + '.ground', '1', {}],
+                                    [electrostatic ? 'es.terminal' : 'ec.pot', axial ? '4' : '6', {}],
+                                  ]
     if (transport)
       assignments.push(
         ['tds.tp', '', { D: '1e-5[m^2/s]' }],
@@ -621,7 +635,7 @@ try {
                       ? 'View displacement magnitude'
                       : modal
                         ? 'View mode shape'
-                        : transient || expansion || convection
+                        : radiation || transient || expansion || convection
                           ? 'View temperature'
                           : flow
                             ? 'View pressure'
@@ -659,7 +673,7 @@ try {
                   ? 'm'
                   : modal
                     ? 'a.u.'
-                    : transient || expansion || convection
+                    : radiation || transient || expansion || convection
                       ? 'K'
                       : flow
                         ? 'Pa'
@@ -865,7 +879,24 @@ try {
       await panel.getByText('Probe node', { exact: true }).first().click()
       await panel.getByText(/Node 0 · x_m/).waitFor()
     }
+    if (radiation) {
+      await panel.getByText('Locate extrema').first().click()
+      await panel
+        .getByText(/Minimum · 350.0000 K/)
+        .first()
+        .waitFor()
+      await panel
+        .getByText(/Maximum · 351.2532 K/)
+        .first()
+        .waitFor()
+    }
     if (transient) {
+      if (sectionHeat)
+        await panel
+          .getByText(axial ? 'Revolved volume · 2πr weighting' : 'Planar area · uniform depth', {
+            exact: true,
+          })
+          .waitFor()
       const output = panel.getByLabel('Output time')
       if ((await output.inputValue()) !== '9') throw Error('Expected the last thermal frame')
       await output.selectOption('0')

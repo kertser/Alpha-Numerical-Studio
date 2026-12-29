@@ -312,7 +312,7 @@ def descriptor(kind, variant=None, *, planar=False, circuit=False, ke=False):
 
 
 PLANAR_ONLY = ("plate", "mf")
-PLANAR = ("spf", "acpr", "solid", *PLANAR_ONLY)
+PLANAR = ("ht", "spf", "acpr", "solid", *PLANAR_ONLY)
 PLANAR_SOLID = ("solid.fixed", "solid.disp", "solid.bload", "solid.symmetry", "solid.roller")
 SPHERICAL = ("acpr.efc", "acpr.swr")
 
@@ -582,17 +582,19 @@ def material_keys(model):
     return MATERIAL if "ec" in interfaces else MATERIAL[:3]
 
 
-AXISYMMETRIC = ("ec", "es", "mf")
+AXISYMMETRIC = ("ec", "es", "mf", "ht")
 AXIAL_EXCLUDED = ("mf.coil", "mf.pot", "mf.pmc")
 
 
 def add_interface(model, kind):
     active = [n.kind[8:] for n in builder.physics_nodes(model)]
     if model.component.get("sdim") == "2Daxi":
-        require((not active and kind in AXISYMMETRIC) or (active and kind == "stationary"),
+        require((not active and kind in AXISYMMETRIC) or (active and kind == "stationary")
+                or (active == ["ht"] and kind == "time"),
                 "unsupported-axisymmetric-interface")
     elif model.component.get("sdim") == "2D":
-        require((kind == "cir" and active == ["mf"]) or kind in PLANAR or (kind == "freq" and active in (["acpr"], ["mf"]))
+        require((kind == "cir" and active == ["mf"]) or (not active and kind in PLANAR)
+                or (active == ["ht"] and kind in ("stationary", "time")) or (kind == "freq" and active in (["acpr"], ["mf"]))
                 or (kind in ("freq", "time") and active == ["mf", "cir"])
                 or (kind == "stationary" and active in (["spf"], ["solid"], ["plate"], ["mf"], ["mf", "cir"]))
                 or (kind == "eigen" and active == ["plate"]), "unsupported-planar-interface")
@@ -1180,6 +1182,10 @@ def issues(state, model):
                 problems.append("Use a connected solid with shared faces between domains.")
         else:
             problems.append("This formulation requires one domain")
+    if h and model.studies() and any(n.kind == "ht.radiation" and n.meta.get("assignment") for n in h.children):
+        configs = model.studies()[0].child("study.solvers")
+        if configs and any(c.get("physics") == h.tag and c.get("nl_maxit") == 1 for c in configs.children):
+            problems.append("Surface radiation needs nonlinear iterations. Set the heat solver limit to automatic or at least two.")
     if not h and not route:
         problems.append("Add heat transfer in solids")
     if e and h and not comp.child("multiphysics"):
@@ -1220,7 +1226,8 @@ def issues(state, model):
             if n.kind == "material":
                 assigned[number] = n
             elif n.kind in BOUNDARY and n.kind not in ("ec.ncd", "es.scd") and (not n.kind.startswith("ht.") or n.kind == "ht.temperature"
-                                         or n.kind == "ht.heatflux" and variant_of(n) == "convective"):
+                                         or n.kind == "ht.heatflux" and variant_of(n) == "convective"
+                                         or n.kind == "ht.radiation" and evaluate(model)[n.tag]["eps"]["si"] > 0):
                 constrained[key[0]].update(items[number-1]["up"])
     required = material_keys(model)
     for item in scope["entities"]["domain"]:
@@ -1230,7 +1237,7 @@ def issues(state, model):
             problems.append(f"Domain {i} needs {', '.join(missing)}")
     for group in connected_domains(scope):
         if h and not transient and group.isdisjoint(constrained["ht"]):
-            problems.append(f"Set temperature or convective cooling on connected domains {sorted(group)}")
+            problems.append(f"Set temperature, convective cooling or radiation with positive emissivity on connected domains {sorted(group)}")
         if e and group.isdisjoint(constrained["ec"]):
             problems.append(f"Set an electrical reference on connected domains {sorted(group)}")
     if route == "solid" or expansion:
@@ -1493,8 +1500,8 @@ DEFAULTS = {
 
 INTERFACES = ("ht", *formulations.ROUTES, "cir", "optics")
 ROADMAP = (
-    ("Particle Tracking", "Particle trajectories", "Legacy / migration required", "Lagrangian trajectories through flow fields."),
-    ("Fluid Flow", "OpenFOAM turbulence", "Legacy / migration required", "OpenFOAM k-epsilon and k-omega SST."),
+    ("Particle Tracking", "Particle trajectories", "Study settings", "Add Single-Phase Flow, then configure passive particle releases in the study."),
+    ("Fluid Flow", "OpenFOAM turbulence", "Study settings", "Create a 2D Single-Phase Flow study. Under Stationary choose OpenFOAM k-epsilon or k-omega SST."),
     ("Fluid Flow", "Multiphase Flow", "Planned", "Phase fractions and interfacial transport."),
     ("Fluid Flow", "Free Surface and Open Channel Flow", "Planned", "Gravity-driven water and air with VOF interfaces."),
     ("Geomechanics", "Porous media mechanics", "Planned", "Deformation and pore pressure."),
@@ -1525,7 +1532,7 @@ def physics_catalogue(available=tuple(k for k in INTERFACES if k != "cir"), *, a
         # The established Joule route has its own qualification and domain scope.
         route = None if kind == "ec" and "ht" in active else formulations.ROUTES.get(kind)
         yield dict(kind=kind, category=categories.get(entry.category, entry.category), title=entry.name,
-                   dimensions=["2D", "2D axisymmetric"] if kind == "mf" else ["2D axisymmetric", "3D"] if kind in AXISYMMETRIC else ["2D"] if kind in (*PLANAR_ONLY, "cir") else ["2D", "3D"] if kind in PLANAR else ["3D"] if kind in INTERFACES else entry.dims,
+                   dimensions=["2D", "2D axisymmetric", "3D"] if kind == "ht" else ["2D", "2D axisymmetric"] if kind == "mf" else ["2D axisymmetric", "3D"] if kind in AXISYMMETRIC else ["2D"] if kind in (*PLANAR_ONLY, "cir") else ["2D", "3D"] if kind in PLANAR else ["3D"] if kind in INTERFACES else entry.dims,
                    studies=["raytrace"] if kind == "optics" else ["stationary", "freq", "time"] if kind == "cir" or kind == "mf" and "cir" in active else ["stationary", "freq"] if kind == "mf" else ["stationary","eigen"] if kind == "plate" else ["stationary"] if planar and kind in ("solid", "spf") else ["freq"] if kind == "acpr" else ["stationary"] if kind in available and len(set(active) | {kind}) > 1 else
                    ["stationary", "time"] if kind in ("ht", "tds", "pde", "spf") else ["stationary", "eigen", "freq", "time"] if kind == "solid" else ["stationary"] if kind in INTERFACES else entry.studies,
                    backend="Native CPU" if kind == "optics" else "Elmer" if kind in INTERFACES else None,
@@ -1601,7 +1608,7 @@ def inspect(state, model, db):
     view.update(catalogue=list(catalogue(presets)), physics=list(physics_catalogue(available, active=interfaces, planar=planar)), formulations=formulations.registry(planar), route=route,
                 particle=model.studies()[0].meta.get("particle") if model.studies() else None)
     if axial:
-        for key in AXISYMMETRIC:
+        for key in set(AXISYMMETRIC).intersection(view["formulations"]):
             view["formulations"][key].update(dimension=2, element="triangle6",
                                              restriction="Single axisymmetric domain. X is radius, Y is axial position.")
         label = "Axisymmetric magnetic fields · azimuthal vector potential"
@@ -1610,7 +1617,9 @@ def inspect(state, model, db):
             if entry["kind"] == "mf":
                 entry.update(studies=["stationary"], formulation=label,
                              features=[f for f in entry["features"] if f["kind"] not in AXIAL_EXCLUDED])
-            if entry["kind"] in AXISYMMETRIC:
+            if entry["kind"] == "ht":
+                entry["description"] = "Solid conduction with revolved volume averages. X is radius, Y is axial position."
+            elif entry["kind"] in AXISYMMETRIC:
                 entry["description"] = "Stationary axisymmetric model. X is radius and Y is axial position."
     create = [dict(kind=k, title=node_type("physics."+k).title) for k in available if k not in interfaces]
     if coupling_for(interfaces) and not comp.child("multiphysics"):
@@ -1632,7 +1641,7 @@ def inspect(state, model, db):
         if interfaces == ["solid"] and not finite and not planar:
             create.append(dict(kind="freq", title="Frequency Domain"))
             create.append(dict(kind="eigen", title="Eigenfrequency"))
-        if not planar and (interfaces in (["ht"], ["tds"], ["pde"], ["spf"]) or interfaces == ["solid"] and not finite):
+        if interfaces == ["ht"] or not planar and (interfaces in (["tds"], ["pde"], ["spf"]) or interfaces == ["solid"] and not finite):
             create.append(dict(kind="time", title="Time Dependent"))
     if not comp:
         for option in create:

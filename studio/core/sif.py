@@ -442,14 +442,7 @@ class SifContext:
         return str(ph.get("depvar", "u")) if ph else "u"
 
     def nl_iters(self, ph: Node, default: int) -> int:
-        pd = physics_def(ph.kind)
-        inst = instance_variable(ph)
-        own = {inst[1]} if inst else {v for (v, _l, _u) in pd.depvars.values()}
-        if self.nonlinear & own:
-            return default
-        if pd.id == "spf":
-            return default
-        return 1
+        return default if self.is_nonlinear_physics(ph) else 1
 
     def is_nonlinear_physics(self, ph: Node) -> bool:
         """Return True if the physics is inherently nonlinear (own variables in nonlinear set,
@@ -458,6 +451,10 @@ class SifContext:
         inst = instance_variable(ph)
         own = {inst[1]} if inst else {v for (v, _l, _u) in pd.depvars.values()}
         if self.nonlinear & own:
+            return True
+        # Idealized radiation depends on T^4 even when every user input
+        # is constant, so expression dependency tracking alone misses it.
+        if pd.id == "ht" and any(n.enabled and n.kind == "ht.radiation" for n in ph.children):
             return True
         if pd.id == "spf":
             return True

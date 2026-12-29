@@ -7,19 +7,26 @@ from studio.engineering.service import Service
 from web.scene import Scene, render_data
 
 
-def test_adiabatic(tmp_path):
+@pytest.mark.parametrize("dimension", ["3D", "2D", "2Daxi"])
+def test_adiabatic(tmp_path, dimension):
     project = tmp_path/"adiabatic"
     with Service.blank(project) as service:
         a = Author(service)
+        a.edit("component", dimension=dimension)
         a.interface("ht")
-        a.insert("block", w="10[mm]", d="10[mm]", h="10[mm]")
+        if dimension == "3D":
+            a.insert("block", w="10[mm]", d="10[mm]", h="10[mm]")
+        else:
+            a.insert("rectangle", w="10[mm]", h="10[mm]")
         a.prepare()
         a.assign("material", [1], rho="1000", Cp="1000", k="10")
         a.assign("ht.init", T0="300[K]")
         a.assign("ht.source", [1], Q0="2e6[W/m^3]")
         a.size("4[mm]")
         a.interface("time")
-        with pytest.raises(Error, match="unsupported-combination"):
+        refusal = {"3D": "stationary-required", "2D": "unsupported-planar-interface",
+                   "2Daxi": "unsupported-axisymmetric-interface"}
+        with pytest.raises(Error, match=refusal[dimension]):
             a.interface("ec")
         study = a.science()["study"]
         settings = dict(study=study, outputs=10, substeps=2, bdf="2")
@@ -56,3 +63,30 @@ def test_adiabatic(tmp_path):
             assert stats["statistics"]["temperature"]["maximum"]["value"] == pytest.approx(300+.1*(i+1), abs=1e-6)
             packet = render_data(service, Scene(version=1, project=service.project, op="scene", frame=i, **addr))
             assert field["hash"].encode() in packet
+
+
+@pytest.mark.parametrize("dimension", ["2Daxi", "2D"])
+def test_section_conduction(tmp_path, dimension):
+    """Use the same section to distinguish a plane wall from a cylindrical wall."""
+    import math
+    project = tmp_path/dimension
+    with Service.blank(project) as service:
+        a = Author(service)
+        a.edit("component", dimension=dimension)
+        a.interface("ht")
+        a.insert("rectangle", x="10[mm]", w="10[mm]", h="10[mm]")
+        a.prepare()
+        a.assign("material", [1], rho="1000", Cp="1000", k="10")
+        a.assign("ht.temperature", [1], T0="300[K]")
+        a.assign("ht.temperature", [4], T0="400[K]")
+        a.size("0.25[mm]")
+        a.interface("stationary")
+        view = a.science()
+        assert not view["diagnostics"], view["diagnostics"]
+        mesh = run_job(a, "generate-mesh", component=view["component"])
+        job = run_job(a, "compute", study=view["study"], mesh=mesh["run"])
+    with Service(project) as service:
+        result = Author(service).call("run", run=job["run"])["result"]
+        expected = 300+100*(4/3-.5/math.log(2)) if dimension == "2Daxi" else 350
+        print(dimension, result["values"], result["volume_method"], expected)
+        assert result["values"]["volume_mean"] == pytest.approx(expected, abs=.01)

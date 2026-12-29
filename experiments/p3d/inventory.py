@@ -116,7 +116,7 @@ def inventory(main, extended, baseline):
         implementation=["studio/engineering/modeling.py", "studio/engineering/science.py", "web/src/CadStudio.tsx"],
         scientific="experiments/p3b1/test_model.py and experiments/p3d/test_electrical.py",
         interaction="web/qualify-authoring.mjs PROJECT coaxial",
-        limitation="Single scientific component. Axisymmetric stationary electrostatics, electric currents and magnetic fields with external current density.")
+        limitation="Single scientific component. Axisymmetric conduction, electrostatics, electric currents and magnetic fields with external current density.")
     for pid, names in {"es": ("physics.es", "es.ground", "es.terminal"),
                        "ec": ("physics.ec", "ec.ground", "ec.pot")}.items():
         for name in names:
@@ -332,14 +332,26 @@ def inventory(main, extended, baseline):
         implementation=["studio/core/meshing.py", "studio/engineering/native.py", "web/scene.py", "web/projections.py"],
         interaction="web/qualify-authoring.mjs PROJECT duct2d", scientific="experiments/p3d/test_acoustics.py",
         limitation="Free quadratic triangles and linear plate and planar flow triangles, Gmsh minSICN. Structured and mixed meshes pending.")
-    for kind in ("physics.ht", "ht.solid", "ht.init", "ht.insulation"):
+    for kind in ("physics.ht", "ht.solid", "ht.init", "ht.insulation", "ht.source"):
         ledger["rows"]["node:"+kind].update(state="Partially qualified",
             ui="Physics > Heat Transfer",
             implementation=["studio/core/physics.py", "studio/engineering/science.py",
                             "studio/engineering/native.py", "web/src/Science.tsx"],
             scientific="experiments/p3d/test_transient.py",
             interaction="web/qualify-authoring.mjs PROJECT ht",
-            limitation="3D insulated solid with uniform initial temperature and volumetric heating.")
+            limitation="3D, planar and axisymmetric insulated solids with uniform initial temperature and volumetric heating.")
+        ledger["rows"]["node:"+kind]["interaction"] += ", plane-heat, radial-heat"
+    for kind in ("ht.temperature", "ht.radiation"):
+        radiation = kind == "ht.radiation"
+        ledger["rows"]["node:"+kind].update(
+            state="Partially qualified", ui="Heat Transfer > Boundary conditions",
+            implementation=["studio/core/physics.py", "studio/core/sif.py",
+                            "studio/engineering/science.py", "web/src/Science.tsx"],
+            scientific=("experiments/p3d/test_features.py::test_radiative_balance" if radiation else
+                        "experiments/p3d/test_transient.py::test_section_conduction and experiments/p3d/test_features.py"),
+            interaction="web/qualify-authoring.mjs PROJECT "+("radiation" if radiation else "convection"),
+            limitation=("3D constant idealized surface emissivity. Stationary heat flux balance only." if radiation else
+                        "Constant temperatures on a plane wall, annulus or 3D end faces."))
     for name in ("physics.spf", "spf.fp", "spf.init", "spf.wall", "spf.inlet", "spf.outlet"):
         row = ledger["rows"]["node:"+name]
         row.update(state="Partially qualified", ui="Physics > Single-Phase Flow > Flow formulation",
@@ -369,7 +381,7 @@ def inventory(main, extended, baseline):
             " Connected two-domain bars tested in stationary 3D linear elasticity only. No contact.")
     # Same legacy identifier, separate implementation and node records.
     # Keep their original source references, and share only bounded evidence.
-    for name in ("ht.solid", "ht.init", "ht.insulation", "ht.source", "ht.heatflux", "ht.symmetry",
+    for name in ("ht.solid", "ht.init", "ht.insulation", "ht.source", "ht.temperature", "ht.radiation", "ht.heatflux", "ht.symmetry",
                  "solid.init", "solid.free", "solid.fixed", "solid.roller", "solid.symmetry",
                  "solid.bodyload", "solid.gravity", "es.terminal", "es.ground", "ec.ground", "ec.pot",
                  "spf.init", "spf.fp", "spf.wall", "spf.inlet", "spf.outlet", "spf.symmetry", "spf.vf", "spf.gravity"):

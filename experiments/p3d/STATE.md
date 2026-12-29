@@ -9,7 +9,7 @@ buckling, harmonic response, species and flow. All are bounded workflows.
 
 [Ledger](ledger.json) contains source pins, limitations and remaining IDs.
 List them with `python -c 'import json; print(*[(k,v["state"]) for k,v in json.load(open("experiments/p3d/ledger.json"))["rows"].items()])'`.
-207 partial and 575 pending entries include discovery leads. Function-level
+211 partial and 571 pending entries include discovery leads. Function-level
 coverage remains incomplete. Physical Windows and GPU acceptance, packaging
 and full remote regression remain open.
 
@@ -338,5 +338,27 @@ python -m pytest -qs experiments/p3d/test_magnetic.py experiments/p3d/test_elect
 node web/qualify-authoring.mjs "$(mktemp -d)/winding" winding
 ```
 
-Next verify plane and cylindrical conduction with the corresponding
-area and revolved volume measures, then transient heating.
+## Planar and axisymmetric heat and radiative balance
+
+An identical 300–400 K section gave a 350 K plane-wall mean and
+361.19923 K for the revolved annulus vs 361.19858 K analytical.
+All three dimensions reproduced the insulated 2 K/s ramp at ten outputs
+after reopen. Chromium switched to 50 ms and probed 300.1 K in both new
+sections ([annulus](radial-heat.png)). The existing 3D transient study
+rejects an added electrical interface as requiring a stationary study.
+
+[Surface radiation](radiation.png) with constant emissivity exposed an
+incorrect one-iteration solve (366.18 K reported converged). The shared
+Elmer writer now recognizes the fourth-power term. At 313.28818665 W/m²,
+ε = 0.8 and ambient 300 K the 40 mm plate now gives 350.0000 K and
+351.25315 K as predicted. Zero emissivity alone leaves the model unanchored.
+All three new browser replays, five section tests, the radiative balance,
+five contracts/inventory checks, 50 web tests and the production build passed.
+
+```sh
+python -m pytest -qs experiments/p3d/test_features.py experiments/p3d/test_transient.py
+for case in radial-heat plane-heat radiation; do node web/qualify-authoring.mjs "$(mktemp -d)/thermal" "$case"; done
+```
+
+Next expose ht.fluid prescribed velocity and verify the advective profile
+separately from the existing computed nonisothermal flow coupling.
