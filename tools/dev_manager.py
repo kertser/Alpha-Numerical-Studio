@@ -18,9 +18,9 @@ if __package__:
 else:
     from tutorial_models import TUTORIALS
 
-INK, MUTED, ACCENT = "#183149", "#4c667d", "#007870"
-PAPER, PANEL, LINE, SELECTED = "#ffffff", "#f1f5f8", "#d5e0e9", "#d9f0eb"
-HEADER = "#14283d"
+INK, MUTED, ACCENT = "#162944", "#586a80", "#006d65"
+PAPER, PANEL, LINE, SELECTED = "#ffffff", "#f4f7fb", "#c6d0de", "#dcf3ed"
+HEADER = "#14263d"
 
 
 def text_editing(win):
@@ -68,8 +68,8 @@ def style(win):
     theme = ttk.Style(win)
     theme.theme_use("clam")
     theme.configure(".", background=PANEL, foreground=INK, font="TkDefaultFont")
-    theme.configure("TButton", padding=(10, 7), background=PAPER, bordercolor=LINE, relief="flat")
-    theme.map("TButton", background=[("active", "#e4eef8")], foreground=[("disabled", "#8292a1")])
+    theme.configure("TButton", padding=(9, 5), background=PAPER, bordercolor=LINE, relief="flat")
+    theme.map("TButton", background=[("focus", SELECTED), ("active", "#e3edf6")], foreground=[("disabled", "#8292a1")])
     theme.configure("Primary.TButton", background=ACCENT, foreground=PAPER, bordercolor=ACCENT)
     theme.map("Primary.TButton", background=[("disabled", LINE), ("active", "#005e58")])
     theme.configure("Nav.TButton", anchor="w", padding=(13, 10), background=PAPER, bordercolor=PAPER)
@@ -84,7 +84,7 @@ def style(win):
     theme.configure("TCombobox", padding=6, arrowsize=14)
     theme.map("TCombobox", fieldbackground=[("readonly", PAPER)], foreground=[("readonly", INK)])
     theme.configure("TEntry", padding=7)
-    theme.configure("Treeview", rowheight=max(32, round(win.winfo_fpixels("24p"))), background=PAPER, fieldbackground=PAPER, bordercolor=LINE)
+    theme.configure("Treeview", rowheight=max(28, round(win.winfo_fpixels("21p"))), background=PAPER, fieldbackground=PAPER, bordercolor=LINE)
     theme.configure("Treeview.Heading", padding=7, relief="flat", background="#e6edf3")
     theme.map("Treeview", background=[("selected", SELECTED)], foreground=[("selected", INK)])
 
@@ -101,10 +101,22 @@ def table(parent, columns, height):
         tree.column(key, width=size, minwidth=60, anchor="w")
         tree.heading(key, text=key, anchor="w")
     tree.tag_configure("alternate", background="#f7fafd")
-    scroll = ttk.Scrollbar(frame, command=tree.yview)
-    tree.configure(yscrollcommand=scroll.set)
-    scroll.pack(side="right", fill="y")
-    tree.pack(fill="both", expand=True)
+    vertical = ttk.Scrollbar(frame, command=tree.yview)
+    horizontal = ttk.Scrollbar(frame, orient="horizontal", command=tree.xview)
+    tree.configure(yscrollcommand=vertical.set, xscrollcommand=horizontal.set)
+    frame.columnconfigure(0, weight=1)
+    frame.rowconfigure(0, weight=1)
+    tree.grid(row=0, column=0, sticky="nsew")
+    vertical.grid(row=0, column=1, sticky="ns")
+
+    def horizontal_extent(first, last):
+        horizontal.set(first, last)
+        if float(first) <= 0 and float(last) >= 1:
+            horizontal.grid_remove()
+        else:
+            horizontal.grid(row=1, column=0, sticky="ew")
+
+    tree.configure(xscrollcommand=horizontal_extent)
     return tree
 
 
@@ -129,7 +141,7 @@ class Manager:
         self.win = win = tk.Tk()
         win.title("Alpha-Numerical Studio Manager")
         style(win)
-        win.minsize(960, 570)
+        win.minsize(860, 540)
         win.geometry("1220x740")
         win.protocol("WM_DELETE_WINDOW", self.close)
         top = tk.Frame(win, bg=HEADER, padx=20, pady=11)
@@ -533,8 +545,11 @@ class Manager:
         row = bar(self.body, pady=(14, 0))
         self.button(row, "Inspect installation", lambda: self.work("Checking installation…",
                     lambda: self.inspect(self.profile), show), lambda: self.profile)
-        self.button(row, "Repair client", lambda: self.install("Repair client"), lambda: self.profile)
-        self.button(row, "Repair server", lambda: self.install("Repair server"), lambda: self.profile)
+        if (self.dev.ROOT/"manager.revision").is_file():
+            self.button(row, "Review installation and recovery", self.review_updates, lambda: self.profile)
+        else:
+            self.button(row, "Repair client", lambda: self.install("Repair client"), lambda: self.profile)
+            self.button(row, "Repair server", lambda: self.install("Repair server"), lambda: self.profile)
         self.states()
 
     def update_page(self, load=True, development=False):
@@ -566,20 +581,130 @@ class Manager:
 
     def review_updates(self):
         self.reset("Updates")
-        self.button(self.header, "Trusted updates", self.production, right=True)
-        label(self.body, "Review client", "Strong.TLabel").pack(anchor="w", pady=(0, 4))
-        label(self.body, str(self.dev.ROOT), "Muted.TLabel", wraplength=680).pack(anchor="w")
-        label(self.body, "Workstation", "Strong.TLabel").pack(anchor="w", pady=(12, 4))
+        self.button(self.header, "Trusted production updates", self.production, right=True)
+        profile = self.profile or {}
         label(self.body, self.workstation(), "Muted.TLabel").pack(anchor="w")
-        label(self.body, "Review installer handoff", "Strong.TLabel").pack(anchor="w", pady=(18, 4))
-        label(self.body,
-              "Download the installer and its SHA256SUMS from the authenticated PR artifact. "
-              "Check the installer against that checksum before opening it.",
-              wraplength=670, justify="left").pack(anchor="w", pady=(0, 10))
+        deployment = table(self.body, {"Component": 205, "Active connection": 320, "Proposed": 270}, 4)
+        status = ("Current review build" if profile.get("review_client") == self.dev.client_version()
+                  else "Earlier review pair" if profile.get("review_client") else "Existing connection")
+        deployment.insert("", "end", values=("Workbench client", status, "Installed Manager build"))
+        deployment.insert("", "end", values=("Linux service",
+            status if profile.get("review_service") else "Existing connection" if profile else "No workstation selected",
+            "Matching service package"))
+        label(self.body, "Choose the Linux service package that came with this Manager. "
+              "The current connection stays active until verification and activation succeed.",
+              wraplength=680, justify="left").pack(anchor="w", pady=(4, 12))
         row = bar(self.body)
-        self.button(row, "Verify installer…", self.verify_installer, primary=True)
-        self.button(row, "Developer updates", lambda: self.update_page(development=True), lambda: self.profile)
+        self.button(row, "Stage service package…", lambda: self.review_pair(self.key, profile),
+                    lambda: bool(profile), primary=True)
+        self.button(row, "Roll back connection", self.rollback_review_pair,
+                    lambda: bool(profile.get("previous")))
+        self.button(row, "Verify client installer…", self.verify_installer, right=True)
         self.states()
+
+    def review_pair(self, key, profile, create=False):
+        selected = filedialog.askopenfilename(parent=self.win, title="Select the Linux service package",
+                                              filetypes=[("Linux service package", "Studio-Server-*-linux.tar.gz")])
+        if not selected:
+            return
+        path = Path(selected)
+        if path.name != f"Studio-Server-{self.dev.client_version()[:12]}-linux.tar.gz":
+            self.error(ValueError("Choose the service package published with this Manager installer."))
+            return
+        expected = simpledialog.askstring("Verify service package", "SHA-256 from the authenticated review artifact",
+                                          parent=self.win)
+        if expected is None:
+            return
+        expected = expected.strip().lower()
+        size = path.stat().st_size / 1024**2
+        workstation = profile["server"] or "Local Linux"
+        if not messagebox.askokcancel("Stage review pair",
+                f"{workstation}\n{path.name} · {size:,.1f} MiB\n\n"
+                "The service will be prepared in its managed slot and checked before activation.",
+                default="cancel", parent=self.win):
+            return
+
+        def stage():
+            candidate = self.dev.stage_review_pair(profile, path, expected)
+            try:
+                self.dev.probe(self.dev.client_root(candidate))
+            except RuntimeError:
+                self.dev.prepare_browser(candidate)
+            return candidate
+
+        def ready(candidate):
+            if not messagebox.askokcancel("Activate verified pair", f"Switch {workstation} to the verified review pair?",
+                                          default="cancel", parent=self.win):
+                return
+            self.work("Checking for active jobs and switching the connection…",
+                      lambda: self.dev.activate_review_pair(key, profile, candidate, create=create),
+                      lambda _: self.review_pair_activated(key))
+
+        self.work("Verifying and transferring the service package. Preparing offline dependencies…",
+                  stage, ready, cancellable=True)
+
+    def review_pair_activated(self, key):
+        self.key = key
+        self.remember_connection()
+        self.load_connection()
+        self.projects()
+
+    def rollback_review_pair(self):
+        key, current = self.key, self.profile.copy()
+        previous = current["previous"]
+        if not messagebox.askokcancel("Roll back connection",
+                "Restore the previous Workbench client and Linux service for this workstation?",
+                default="cancel", parent=self.win):
+            return
+        self.work("Checking the previous pair and active jobs…",
+                  lambda: self.dev.activate_review_pair(key, current, previous),
+                  lambda _: self.review_pair_activated(key))
+
+    def edit_review_connection(self):
+        dialog = tk.Toplevel(self.win)
+        dialog.title("Connect a workstation")
+        dialog.transient(self.win)
+        dialog.grab_set()
+        body = ttk.Frame(dialog, padding=20)
+        body.pack(fill="both", expand=True)
+        key = entry(body, "Connection name", "")
+        host = entry(body, "SSH alias or user@host" + (" · blank for local Linux" if sys.platform == "linux" else ""), "")
+        label(body, "Verify the workstation’s SSH host key before the first connection.",
+              "Muted.TLabel").pack(anchor="w", pady=(12, 0))
+
+        def verify_host():
+            try:
+                name, fingerprint, line = self.dev.host_key(host.get().strip())
+                if messagebox.askyesno("Verify host key",
+                        f"{name}\nSHA256:{fingerprint}\n\nDoes this match the fingerprint from your administrator?",
+                        default="no", parent=dialog):
+                    self.dev.trust_new_host(name, line)
+            except (ValueError, OSError, RuntimeError, IndexError, subprocess.SubprocessError) as exc:
+                messagebox.showerror("Verify host", str(exc), parent=dialog)
+
+        def select_package():
+            try:
+                name = self.dev.name(key.get().strip())
+                if self.dev.profile_path(name).exists():
+                    raise ValueError("This connection name is already in use.")
+                target = host.get().strip()
+                if target or sys.platform != "linux":
+                    self.dev.valid(r"(?:[a-zA-Z0-9_][a-zA-Z0-9_.-]*@)?[a-zA-Z0-9][a-zA-Z0-9_.-]*",
+                                   target, "Enter a Linux workstation’s SSH alias.")
+            except ValueError as exc:
+                messagebox.showerror("Connection", str(exc), parent=dialog)
+                return
+            dialog.destroy()
+            self.review_pair(name, {"server": target}, create=True)
+
+        row = bar(body, pady=(20, 0))
+        ttk.Button(row, text="Verify host…", command=verify_host).pack(side="left")
+        ttk.Button(row, text="Existing development connection…",
+                   command=lambda: (dialog.destroy(), self.edit(False, advanced=True))).pack(side="left", padx=6)
+        ttk.Button(row, text="Choose service package…", command=select_package,
+                   style="Primary.TButton").pack(side="right")
+        dialog.bind("<Escape>", lambda _: dialog.destroy())
+        key.focus_set()
 
     def verify_installer(self):
         if sys.platform == "win32":
@@ -620,7 +745,13 @@ class Manager:
             self.status.configure(text="The installer matches the supplied SHA-256.")
         self.work("Checking the installer checksum…", digest_installer, ready)
 
-    def edit(self, editing):
+    def edit(self, editing, advanced=False):
+        if (self.dev.ROOT/"manager.revision").is_file() and not advanced:
+            if editing:
+                self.review_updates()
+            else:
+                self.edit_review_connection()
+            return
         previous = self.profile if editing else {}
         dialog = tk.Toplevel(self.win)
         dialog.title("Edit profile" if editing else "Add connection")
@@ -764,7 +895,7 @@ class Manager:
             self.connections()
 
     def inspect(self, profile):
-        return self.dev.check(profile), self.dev.revisions(profile)
+        return self.dev.check(profile), {} if profile.get("review_service") else self.dev.revisions(profile)
 
     def check(self, connect=False):
         if connect:
@@ -932,8 +1063,6 @@ class Manager:
         self.sort.pack(side="left", padx=(10, 0))
         self.sort.bind("<<ComboboxSelected>>", lambda _: self.render())
         self.readonly.append(self.sort)
-        self.recent_cards = ttk.Frame(self.body)
-        self.recent_cards.pack(fill="x", pady=(10, 2))
         self.tree = table(self.body, {"Project": 240, "Model": 125, "Study status": 120, "Modified": 110}, 4)
         self.tree.configure(selectmode="extended")
         self.tree.bind("<<TreeviewSelect>>", lambda _: self.select_project())
@@ -995,23 +1124,6 @@ class Manager:
         query = self.search.get().strip().casefold()
         scope = self.scope.get().lower()
         order = self.profile.get(scope, [])
-        for key in tuple(self.controls):
-            if key.startswith("Recent "):
-                del self.controls[key]
-        for widget in self.recent_cards.winfo_children():
-            widget.destroy()
-        by_id = {r["project"]: r for r in self.rows if not r["trash"]}
-        recent = [by_id[key] for key in self.profile.get("recent", ()) if key in by_id]
-        if scope in ("recent", "projects") and not query and self.connected:
-            for i, r in enumerate(recent[:3]):
-                card = ttk.Frame(self.recent_cards, style="Card.TFrame", padding=(12, 9))
-                card.pack(side="left", fill="both", expand=True, padx=(0, 6))
-                title = r["title"]
-                widget = ttk.Button(card, text=title if len(title) <= 24 else title[:23]+"…",
-                                    command=lambda item=r: self.open("open", item))
-                widget.pack(fill="x")
-                self.controls[f"Recent {i}"] = (widget, lambda: self.connected)
-                label(card, self.project_status(r) + "  ·  " + self.project_date(r), "Card.TLabel").pack(anchor="w", pady=(5, 0))
         ranks = {project: i for i, project in enumerate(order)}
         key = {
             "Name": lambda r: r["title"].casefold(),

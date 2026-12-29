@@ -57,8 +57,9 @@ def install(data):
             with tempfile.TemporaryDirectory(prefix=".stage-", dir=slots) as directory:
                 staged = Path(directory) / revision
                 staged.mkdir(mode=0o700)
-                for item in ("tools", "web"):
-                    shutil.copytree(PAYLOAD / item, staged / item)
+                for item in ("tools", "web", "runtime"):
+                    if (PAYLOAD / item).is_dir():
+                        shutil.copytree(PAYLOAD / item, staged / item)
                 for item in ("manager.revision", "LICENSE", "NOTICE.md"):
                     shutil.copyfile(PAYLOAD / item, staged / item)
                 check_slot(staged, revision)

@@ -14,9 +14,42 @@ RUNTIMES = {
                       "a6bc8c4658a758ec0c111b5f887f80595943fd84f28bbbaea6e7e30c7815dd26"),
     "git.zip": ("https://github.com/git-for-windows/git/releases/download/v2.53.0.windows.1/MinGit-2.53.0-64-bit.zip",
                 "82b562c918ec87b2ef5316ed79bb199e3a25719bb871a0f10294acf21ebd08cd"),
+    "node-linux.tar.xz": ("https://nodejs.org/dist/v22.23.0/node-v22.23.0-linux-x64.tar.xz",
+                          "14d7de44f235534799f8b171a4050d9a6a4bc99c87e053a25d3d54afa580aa20"),
     "node.zip": ("https://nodejs.org/dist/v22.23.0/node-v22.23.0-win-x64.zip",
                  "425a5bd68cc95e8eb16bcccd0a75081b48983fc6a26f67126bd4d6c7198231e8"),
 }
+
+
+def runtime_archive(out, name):
+    url, expected = RUNTIMES[name]
+    source = out/name
+    if not source.exists():
+        subprocess.run(["curl", "-fsSL", "--retry", "3", url, "-o", source], check=True)
+    with source.open("rb") as stream:
+        if hashlib.file_digest(stream, "sha256").hexdigest() != expected:
+            raise ValueError("Unexpected digest for " + name)
+    return source
+
+
+def build_service(root, out, revision):
+    bundle = out/f"Studio-Server-{revision[:12]}-linux.tar.gz"
+    source = root/"source.tar"
+    with source.open("wb") as stream:
+        subprocess.run(["git", "archive", revision, "studio", "tools", "web", "review-studio.sh", "LICENSE",
+                        "NOTICE.md"], cwd=ROOT, stdout=stream, check=True)
+    with tarfile.open(source) as tracked, tarfile.open(bundle, "w:gz", compresslevel=3) as archive:
+        for member in tracked:
+            # Git embeds an archive-wide revision header. The service uses its own marker.
+            member.pax_headers = {}
+            archive.addfile(member, tracked.extractfile(member) if member.isfile() else None)
+        for path in ("web/dist", ".cache/vtk.tar.gz"):
+            archive.add(ROOT/path, arcname=path)
+        archive.add(out/"wheelhouse", arcname="wheelhouse")
+        marker = root/"service.revision"
+        marker.write_text(revision+"\n", encoding="ascii")
+        archive.add(marker, arcname=marker.name)
+
 
 
 def build(out):
@@ -27,7 +60,9 @@ def build(out):
         stage = Path(temp)
         root = stage/"manager"
         root.mkdir()
-        names = ["tools/"+name+".py" for name in ("development", "dev_manager", "install_review_manager", "node_runtime", "start_manager", "tutorial_models")]
+        names = ["tools/"+name+".py" for name in ("development", "dev_manager", "install_review_manager",
+                 "install_review_service", "node_runtime", "start_manager", "tutorial_models")]
+        names += ["web/"+name+".mjs" for name in ("desktop", "icon", "launch", "remote")]
         names += ["LICENSE", "NOTICE.md", "web/public/identity/studio.ico", "web/public/identity/studio.svg",
                   "web/public/identity/studio-32.png"]
         names += subprocess.check_output(
@@ -39,16 +74,20 @@ def build(out):
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_bytes(subprocess.check_output(["git", "show", revision+":"+name], cwd=ROOT))
         (root/"manager.revision").write_text(revision)
+        for name in ("playwright", "playwright-core"):
+            shutil.copytree(ROOT/"web/node_modules"/name, root/"web/node_modules"/name)
+        shutil.unpack_archive(runtime_archive(out, "node-linux.tar.xz"), stage, "xztar")
+        linux_node = stage/"node-v22.23.0-linux-x64"
+        binary = root/"runtime/bin"
+        binary.mkdir(parents=True)
+        shutil.copy2(linux_node/"bin/node", binary/"node")
+        shutil.copy2(linux_node/"LICENSE", root/"runtime/LICENSE")
         with tarfile.open(out/f"Manager-{version}-linux.tar.gz", "w:gz") as archive:
             archive.add(root, arcname="Manager-"+version)
             archive.add(ROOT/"packaging/install-manager.sh", arcname="Manager-"+version+"/install-manager.sh")
-        for name, (url, expected) in RUNTIMES.items():
-            source = out/name
-            if not source.exists():
-                subprocess.run(["curl", "-fsSL", url, "-o", source], check=True)
-            if hashlib.sha256(source.read_bytes()).hexdigest() != expected:
-                raise ValueError("Unexpected digest for " + name)
-            shutil.unpack_archive(source, root/"git" if name == "git.zip" else root)
+        shutil.rmtree(root/"runtime")
+        for name in ("python.tar.gz", "git.zip", "node.zip"):
+            shutil.unpack_archive(runtime_archive(out, name), root/"git" if name == "git.zip" else root)
         (root/"node-v22.23.0-win-x64").rename(root/"runtime")
         shutil.make_archive(str(stage/"runtime"), "zip", root)
         remove = stage/"remove.nsh"
@@ -59,6 +98,7 @@ def build(out):
         subprocess.run(["makensis", "-V2", f"-DOUTPUT={out}/Manager-{version}.exe",
                         f"-DVERSION={version}", f"-DPAYLOAD={root}", f"-DREMOVE={remove}",
                         ROOT/"packaging/manager.nsi"], check=True)
+        build_service(stage, out, revision)
 
 
 if __name__ == "__main__":

@@ -1,5 +1,6 @@
 """Development profile selector. Local Python 3.10+ with optional Tk, Linux service over existing SSH."""
 import argparse
+from hashlib import sha256
 import json
 import os
 from pathlib import Path
@@ -37,7 +38,7 @@ def pin(value):
     return valid("[a-f0-9]{40}", value, "Choose a full lowercase commit SHA")
 
 
-def transport(profile, command, request=None, timeout=90, *, bootstrap=False):
+def transport(profile, command, request=None, timeout=90, *, bootstrap=False, archive=None):
     target = profile["server"]
     checkout = "/" if bootstrap else profile["checkout"]
     if not bootstrap:
@@ -51,10 +52,13 @@ def transport(profile, command, request=None, timeout=90, *, bootstrap=False):
                    "-o", "ControlMaster=no", target, "cd "+shlex.quote(checkout)+" && exec "+shlex.join(command)]
     elif sys.platform != "linux":
         raise ValueError("Select an SSH alias for a Linux server")
-    response = subprocess.run(command, cwd=ROOT if target else checkout, text=True, capture_output=True,
-                              encoding="utf-8", errors="replace", creationflags=HIDDEN,
-                              env={k:v for k,v in os.environ.items() if k not in ("PYTHONPATH", "PYTHONHOME")},
-                              input=json.dumps(request) if request else "", timeout=timeout)
+    env = {k: v for k, v in os.environ.items() if k not in ("PYTHONPATH", "PYTHONHOME")}
+    options = dict(cwd=ROOT if target else checkout, text=True, capture_output=True,
+                   encoding="utf-8", errors="replace", creationflags=HIDDEN, env=env, timeout=timeout)
+    if archive is None:
+        response = subprocess.run(command, input=json.dumps(request) if request else "", **options)
+    else:
+        response = subprocess.run(command, stdin=archive, **options)
     if response.returncode:
         raise RuntimeError(response.stderr.strip()[-1600:] or "Server check failed")
     return response.stdout
@@ -81,6 +85,15 @@ def revisions(profile):
 def invoke(profile, action, **params):
     request = dict(action=action, remote=bool(profile["server"]), protocol=PROTOCOL,
                    pin=pin(profile["pin"]), **params)
+    if profile.get("review_service"):
+        script = """set -eu
+root="$HOME/.alpha-numerical-studio/review-service/slots/$1"
+test "$(pwd -P)" = "$root"
+test -f .service-ready && test ! -L .service-ready
+test "$(cat .service-ready)" = "$1"
+exec .venv/bin/python -B -m tools.dev_host"""
+        return json.loads(transport(profile, ["/bin/sh", "-c", script, "studio", request["pin"]],
+                                    request, timeout=1800 if action == "solvers" else 90))
     # Check *before* launching the candidate interpreter. The host repeats both guards.
     script = """set -e
 test "$(/usr/bin/git rev-parse --verify HEAD)" = "$1" || {
@@ -130,6 +143,16 @@ def latest():
 
 
 def client_root(profile):
+    if revision := profile.get("review_client"):
+        pin(revision)
+        if ROOT.parent.name != "slots" or not (ROOT/"manager.revision").is_file():
+            raise RuntimeError("The review client must be opened from its installed shortcut.")
+        directory = ROOT.parent/(revision[:12] if sys.platform == "win32" else revision)
+        marker = directory/"manager.revision"
+        if (directory.is_symlink() or marker.is_symlink() or not marker.is_file()
+                or marker.read_text().strip() != revision):
+            raise RuntimeError("The selected review client slot is missing or incompatible.")
+        return directory
     if not profile.get("client_dir"):
         return ROOT
     root = Path(profile["client_dir"])
@@ -179,6 +202,64 @@ def stage_client(revision):
                        creationflags=HIDDEN, capture_output=True)
     probe(client_root(candidate))
     return candidate
+
+
+def prepare_browser(profile):
+    root = client_root(profile)
+    executable, _ = find_node()
+    command = [executable, str(root/"web/node_modules/playwright/cli.js"), "install", "chromium"]
+    if not Path(command[1]).is_file():
+        raise RuntimeError("The installed Manager is missing the Workbench launcher. Install the matching review client.")
+    subprocess.run(command, cwd=root/"web", check=True, timeout=900, creationflags=HIDDEN,
+                   capture_output=True)
+    return probe(root)
+
+
+def stage_review_pair(profile, path, expected):
+    revision = client_version()
+    if path.name != f"Studio-Server-{revision[:12]}-linux.tar.gz":
+        raise ValueError("Choose the Linux service package that accompanies this Manager installer.")
+    if path.is_symlink() or not path.is_file() or not re.fullmatch(r"[a-f0-9]{64}", expected):
+        raise ValueError("Choose a regular service package and enter the authenticated SHA-256.")
+    installer = (ROOT/"tools/install_review_service.py").read_text(encoding="utf-8")
+    with path.open("rb") as archive:
+        size = os.fstat(archive.fileno()).st_size
+        if not 0 < size <= 4 * 2**30:
+            raise ValueError("The service package exceeds the supported size.")
+        checksum = sha256()
+        for block in iter(lambda: archive.read(1024 * 1024), b""):
+            checksum.update(block)
+        if checksum.hexdigest() != expected:
+            raise ValueError("The service package does not match the supplied checksum.")
+        archive.seek(0)
+        checkout = transport(profile, ["python3.12", "-I", "-B", "-c", installer,
+                                      revision, str(size), expected], timeout=1800,
+                             bootstrap=True, archive=archive).strip()
+    if not checkout.endswith("/.alpha-numerical-studio/review-service/slots/"+revision):
+        raise RuntimeError("The workstation returned an invalid service slot.")
+    candidate = {k: v for k, v in profile.items() if k not in ("client_dir", "client_pin", "previous")}
+    candidate.update(checkout=checkout, pin=revision, review_service=True, review_client=revision)
+    invoke(candidate, "check")
+    return candidate
+
+
+def activate_review_pair(key, current, candidate, *, create=False):
+    file = profile_path(key)
+    if candidate["server"] != current.get("server", candidate["server"]):
+        raise ValueError("The selected package belongs to a different workstation.")
+    if (create and file.exists()) or (not create and read_profile(key) != current):
+        raise RuntimeError("The connection changed. Reopen Updates and try again.")
+    if current.get("pin"):
+        invoke(current, "activate")
+    check(candidate, "activate")
+    latest = {} if create else read_profile(key)
+    if not create and latest != current:
+        raise RuntimeError("The connection changed during verification.")
+    binding = {k: v for k, v in candidate.items() if k != "previous"}
+    binding.update(preferences(current))
+    if current.get("pin"):
+        binding["previous"] = {k: v for k, v in current.items() if k != "previous"}
+    save(file, binding, create=create)
 
 
 def locate(profile):
@@ -252,7 +333,7 @@ def check(profile, action="check"):
         raise RuntimeError("Incompatible server. Use a prepared Project Manager checkout with schema 1.")
     executable, node = probe(client_root(profile))
     node += " · reference" if node.startswith("v22.") else " · compatible, outside reference"
-    return dict(**data, client=profile.get("client_pin") or client_version(), client_protocol=PROTOCOL, node=node,
+    return dict(**data, client=profile.get("review_client") or profile.get("client_pin") or client_version(), client_protocol=PROTOCOL, node=node,
                 executable=executable, browser="Chromium installed")
 
 
@@ -265,7 +346,7 @@ def launch(profile, row, managed=False):
         env["STUDIO_MANAGER_TITLE"] = row["title"]
         env["STUDIO_CONNECTION"] = profile["server"] or "Local workstation"
     if profile["server"]:
-        command = [executable, "web/remote.mjs", profile["server"], profile["checkout"]]
+        command = [executable, str(root/"web/remote.mjs"), profile["server"], profile["checkout"]]
     else:
         command = [executable, str(root/"web/launch.mjs")]
         env.update(PYTHONPATH=profile["checkout"], ALPHA_NUMERICAL_OFFLINE="1", OPENBLAS_NUM_THREADS="1",

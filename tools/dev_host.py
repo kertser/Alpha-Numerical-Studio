@@ -18,6 +18,7 @@ from studio.engineering.contracts import require
 from studio.engineering.service import Service
 from studio.engineering.ingest import LIMIT
 from studio.engineering.storage import location, transaction
+from tools.install_review_service import slot_identity
 from tools.node_runtime import find_node
 from tools.tutorial_models import TUTORIALS, author as author_tutorial
 from web import runtime
@@ -51,6 +52,8 @@ def git(root, *args):
 
 def identity(root, expected):
     require(SHA.fullmatch(expected), "full-commit-required")
+    if slot_identity(root, expected):
+        return
     require(git(root, "rev-parse", "HEAD") == expected, "candidate-mismatch")
     require(not git(root, "status", "--porcelain", "--untracked-files=normal"), "dirty-checkout")
 
@@ -337,6 +340,7 @@ def execute(request):
     identity(ROOT, request["pin"])
     op = request["action"]
     if op == "stage":
+        require(not slot_identity(ROOT, request["pin"]), "use-a-reviewed-service-package")
         return stage(request["candidate"], request["remote"])
     if op == "solvers":
         from studio.core.solver_manager import SolverManager
@@ -355,16 +359,19 @@ def execute(request):
                 solver = jobs.binding()[1]["profile"]
             except Exception as exc:
                 solver = "Unavailable · "+str(exc)
+            managed_service = slot_identity(ROOT, request["pin"])
             try:
+                if managed_service:
+                    raise RuntimeError("Offline service package")
                 binary, node = find_node()
                 search = str(Path(binary).parent)+os.pathsep+os.environ.get("PATH", "")
                 needs = [name for name in ("npm", "python3.12", "curl") if not shutil.which(name, path=search)]
             except (RuntimeError, ValueError) as exc:
                 node, needs = str(exc), ["Node"]
-            candidates = folder("candidates")
+            candidates = ROOT.parent if managed_service else folder("candidates")
             installed = [p.name for p in candidates.iterdir() if SHA.fullmatch(p.name)
                          and not p.is_symlink() and (p/"web/dist/index.html").is_file()]
-            return dict(node_server=node, features=["project-manager-1"], pin=request["pin"],
+            return dict(node_server=node, features=["project-manager-1", *(["review-service-1"] if managed_service else [])], pin=request["pin"],
                         protocol=PROTOCOL, schema=1, python=sys.version.split()[0],
                         checkout=str(ROOT), candidate_root=str(candidates), elmer=solver,
                         pending=len(list(folder("projects").glob(".purging-*"))), installed=installed, can_stage=not needs,
