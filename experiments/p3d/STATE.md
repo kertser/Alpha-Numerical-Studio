@@ -279,7 +279,8 @@ files, tests and registry entries. A row count is not a workflow count.
 | Exposure | Static exposure and the native CFD, passive trajectory and spectral dose chain on matching STEP geometry | Simultaneous multi-study authoring, time-resolved optical fields and wider exposure analysis |
 | Multiphysics | Qualified Joule heating, thermal expansion, nonisothermal flow, flow-to-species and electrochemical routes | General sequencing, multi-interface authoring and remaining couplings |
 | Sweeps | Paired and Cartesian plans, per-case remeshing, graphical case reassignment, archived results and supervised queue | Parameter-response comparison and wider sweep admission |
-| Workspace | Guided setup using shared physics and study admission. Shared Solve eligibility, targeted assignment issues and historical run selection during background progress | Full T01–T52 acceptance and physical Windows/GPU review |
+| Materials | Shared browser, property references, curve comparison, pre-physics assignment and graphical domain picking | Complete catalogue and dataset reconciliation, constitutive requirements by domain |
+| Workspace | Guided setup using shared physics and study admission. Shared Solve eligibility, targeted assignment issues, saved solver drafts and historical plot restoration | Full T01–T52 acceptance and physical Windows/GPU review |
 | Deployment | Versioned slots, signed Preview discovery, verified staging, recoverable pair activation and rollback | Live publication requires protected Preview signing configuration. Physical Windows-to-Linux acceptance remains open |
 
 Foundation 14 was checked against the installed Foundation tutorial and
@@ -340,6 +341,12 @@ The OpenFOAM settings draft survives navigation and reopening without
 enabling Solve before the draft is applied or discarded. Chromium also
 reopened the geometry of a loaded boundary from Results and returned to
 the selected pressure plot with its manual color limits.
+The [Material Library picking panel](material-graphics.png) preserves the
+selected record, query, category, comparison and focus through graphical
+selection. Chromium used two distinct domains to check Cancel and Assign.
+The planar acoustic and Foundation 14 benchmarks also confirmed assigning
+the fluid before adding physics. Incompatible electrical conductivity
+routes to the assigned material property during preflight.
 
 The nonlinear wall tutorial links a conductivity table to the solved
 temperature. Its Elmer field matched the analytic wall profile within

@@ -52,6 +52,13 @@ type Props = {
   domains: string
   scopeIssue: string
   eligible?: number[]
+  graphical?: {
+    available: boolean
+    active: boolean
+    ids: number[]
+    begin: (ids: number[]) => void
+    end: () => void
+  }
   current: string
   savedSource?: string | null
   snapshot?: Record<string, string>
@@ -59,7 +66,7 @@ type Props = {
   autoOpen?: boolean
   opticalAssignment?: boolean
   disabled: boolean
-  choose: (choice: Choice, apply: boolean, domains?: number[]) => boolean
+  choose: (choice: Choice, apply: boolean, domains?: number[], focusField?: string) => boolean
 }
 
 const sessionLists = new Map<string, string[]>()
@@ -88,8 +95,8 @@ function useList(key: string) {
   ] as const
 }
 const toggle = (s: string[], id: string) => (s.includes(id) ? s.filter((k) => k !== id) : [...s, id])
-const match = (c: Card, required: string[]) =>
-  (required.length > 0 || c.kind !== 'reference') && !missing(c, required).length
+const match = (c: Card, required: string[], magnetic: boolean) =>
+  (required.length > 0 || c.kind !== 'reference') && !missing(c, required, magnetic).length
 const height = 56
 
 function Results({
@@ -403,12 +410,16 @@ function Library({
   domains,
   scopeIssue,
   eligible,
+  graphical,
   disabled,
   choose,
   close,
 }: Props & { close: () => void }) {
   const modal = useRef<HTMLDialogElement>(null)
   const search = useRef<HTMLInputElement>(null)
+  const launchPick = useRef<HTMLButtonElement>(null)
+  const selectionBar = useRef<HTMLDivElement>(null)
+  const libraryScroll = useRef<{ element: HTMLElement; top: number }[]>([])
   const [extras, load] = useState<Card[]>([])
   const [optics, preview] = useState<Card[]>([])
   const [drafts, update] = useState<Draft[]>([])
@@ -441,6 +452,7 @@ function Library({
   const [hidden, hide] = useList('studio.hiddenMaterials')
   const browse = !editing
   const { required } = info
+  const magnetic = info.route === 'mf'
   const route = opticalAssignment
     ? 'Ray Optics'
     : info.physics.find((entry) => entry.kind === info.route)?.title || 'Material assignment'
@@ -521,7 +533,7 @@ function Library({
                 (folder === 'Favorites' && stars.includes(c.id)) ||
                 (folder === 'Recently used' && recent.includes(c.id)))) &&
           (scope === 'All records' ||
-            (scope === 'Ready for route' && match(c, required)) ||
+            (scope === 'Ready for route' && match(c, required, magnetic)) ||
             (scope === 'Reviewed presets' && c.kind === 'preset') ||
             (scope === 'Optical data' && c.optical) ||
             (scope === 'Thermal data' && (c.properties.k || c.temperatureFits?.length)) ||
@@ -534,7 +546,7 @@ function Library({
       return (
         (c.name.toLowerCase() === query.trim().toLowerCase() ? -10 : 0) +
         (c.kind === 'preset' ? 0 : c.kind === 'custom' ? 1 : c.kind === 'sample' ? 2 : 3) +
-        (match(c, required) ? 0 : 4)
+        (match(c, required, magnetic) ? 0 : 4)
       )
     }
     return rows.sort((a, b) => {
@@ -548,13 +560,14 @@ function Library({
             : 0
       return delta || a.name.localeCompare(b.name)
     })
-  }, [cards, query, folder, scope, sort, required, hidden, stars, recent, info.rows, savedSource])
+  }, [cards, query, folder, scope, sort, required, hidden, stars, recent, info.rows, savedSource, magnetic])
   const item = list.find((c) => c.id === selected)
   const [evaluation, setEvaluation] = useState('')
   const [evaluated, setEvaluated] = useState<string[]>()
   const [target, setTarget] = useState<number[]>()
   const [picking, setPicking] = useState(false)
   const selectedDomains = target?.filter((id) => eligible?.includes(id))
+  const validGraphics = !!graphical?.ids.length && graphical.ids.every((id) => eligible?.includes(id))
   const selectionError = selectedDomains
     ? selectedDomains.length
       ? ''
@@ -598,12 +611,11 @@ function Library({
       evaluationError = (error as Error).message
     }
   }
-  const needed = assignment
-    ? missing(assignment, required).map((key) => {
-        const field = fields.find((p) => p.key === key)
-        return field ? [field.label, field.unit].filter(Boolean).join(' · ') : key
-      })
-    : []
+  const missingKeys = assignment ? missing(assignment, required, magnetic) : []
+  const needed = missingKeys.map((key) => {
+    const field = fields.find((p) => p.key === key)
+    return field ? [field.label, field.unit].filter(Boolean).join(' · ') : key
+  })
   const personal = item?.category === 'User materials'
   const custom = item?.kind === 'custom'
   const used =
@@ -644,6 +656,35 @@ function Library({
     inspect(card.id)
     report('')
   }
+  function beginGraphics() {
+    if (!graphical?.available || !modal.current) return
+    const panels = modal.current.querySelectorAll<HTMLElement>('.mlGrid nav, .mlResults, .mlBody')
+    libraryScroll.current = [...panels].map((element) => ({ element, top: element.scrollTop }))
+    const start = selectedDomains ?? domains.split(',').map(Number).filter((id) => eligible?.includes(id))
+    modal.current.close()
+    setPicking(false)
+    graphical.begin(start)
+    requestAnimationFrame(() => selectionBar.current?.focus())
+  }
+  function endGraphics(keep: boolean) {
+    if (!graphical?.active || (keep && !validGraphics)) return
+    if (keep) setTarget(graphical.ids)
+    graphical.end()
+    modal.current?.showModal()
+    for (const { element, top } of libraryScroll.current) element.scrollTop = top
+    launchPick.current?.focus({ preventScroll: true })
+  }
+  useEffect(() => {
+    if (!graphical?.active) return
+    const cancelPick = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return
+      event.preventDefault()
+      event.stopPropagation()
+      endGraphics(false)
+    }
+    window.addEventListener('keydown', cancelPick, true)
+    return () => window.removeEventListener('keydown', cancelPick, true)
+  }, [graphical])
   async function setDrafts(next: Draft[], name?: string) {
     if (revision === undefined || writing) return
     setWriting(true)
@@ -710,7 +751,7 @@ function Library({
       const choice = opticalAssignment
         ? { library: item.name, properties: {} }
         : asChoice(item, fields, evaluation.trim() ? Number(evaluation) : undefined, toEvaluate)
-      if (!choose(choice, apply, apply ? selectedDomains : undefined)) return
+      if (!choose(choice, apply, selectedDomains, apply ? undefined : missingKeys[0])) return
       record([item.id, ...recent.filter((k) => k !== item.id)].slice(0, 20))
       close()
     } catch (e) {
@@ -739,6 +780,20 @@ function Library({
     }
   }
   return (
+    <>
+    {graphical?.active && (
+      <div ref={selectionBar} tabIndex={-1} className="mlGraphicPick" role="region" aria-label="Pick material domains">
+        <strong>{item?.name || 'Material assignment'}</strong>
+        <span role="status">
+          {!graphical.ids.length ? 'Select domains in the geometry view.' :
+            validGraphics ? 'Domains ' + graphical.ids.join(', ') : 'Choose domains available for this assignment.'}
+        </span>
+        <div>
+          <button type="button" onClick={() => endGraphics(false)}>Cancel selection</button>
+          <button className="primary" type="button" disabled={disabled || !validGraphics} onClick={() => endGraphics(true)}>Done</button>
+        </div>
+      </div>
+    )}
     <dialog
       ref={modal}
       className="materialLibrary"
@@ -1090,8 +1145,12 @@ function Library({
       <div className="mlFooter">
         <span>
           <b>{route}</b> · Domains {selectedDomains ? selectedDomains.join(', ') || '—' : domains || '—'}
-          {!!eligible && eligible.length > 1 && !editing && (
+          {!!eligible?.length && !editing && (
             <span className="mlDomainActions">
+              {graphical?.available && (
+                <button type="button" ref={launchPick} disabled={disabled} onClick={beginGraphics}>Pick in graphics</button>
+              )}
+              {eligible.length > 1 && <>
               <button
                 type="button"
                 aria-expanded={picking}
@@ -1106,7 +1165,7 @@ function Library({
                   setPicking(!picking)
                 }}
               >
-                Pick
+                Domain list
               </button>
               <button
                 type="button"
@@ -1117,6 +1176,7 @@ function Library({
               >
                 All eligible
               </button>
+              </>}
             </span>
           )}
           <br />
@@ -1204,6 +1264,7 @@ function Library({
         )}
       </div>
     </dialog>
+    </>
   )
 }
 
@@ -1211,7 +1272,7 @@ export function MaterialLibrary(props: Props) {
   const [open, show] = useState(!!props.autoOpen)
   return (
     <div className="materialPicker">
-      <button onClick={() => show(true)}>
+      <button disabled={open} onClick={() => show(true)}>
         <BookOpen />
         Browse material library
       </button>

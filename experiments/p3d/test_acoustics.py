@@ -18,15 +18,19 @@ def test_duct(tmp_path, termination):
         planar = termination == "planar"
         if planar:
             a.edit("component", dimension="2D")
-            with pytest.raises(Error, match="unsupported-planar-interface"):
-                a.interface("spf")
             termination = "soft"
-        a.interface("acpr")
         if planar:
             a.insert("rectangle", w="1[m]", h="50[mm]")
         else:
             a.insert("block", w="1[m]", d="50[mm]", h="50[mm]")
         a.prepare()
+        a.assign("material", [1], library="Air")
+        assert not a.science()["required"]
+        a.interface("acpr")
+        assert set(a.science()["required"]) == {"rho", "c"}
+        if planar:
+            with pytest.raises(Error, match="unsupported-planar-interface"):
+                a.interface("spf")
         ends = sorted(a.shape["entities"]["boundary"], key=lambda v:v["bounds"][0]+v["bounds"][3])
         left, right = ends[0]["number"], ends[-1]["number"]
         if planar:
@@ -34,7 +38,6 @@ def test_duct(tmp_path, termination):
                 a.assign("acpr.swr", [left], x0="0", y0="0", z0="0")
         with pytest.raises(Error, match="unsupported-planar-interface" if planar else "frequency-study-required"):
             a.interface("stationary")
-        a.assign("material", [1], library="Air")
         if termination == "acceleration":
             a.assign("acpr.nacc", [left], an="1[m/s^2]")
         else:

@@ -20,11 +20,11 @@ def test_foam_channel(tmp_path, version):
     with Service.blank(path) as service:
         a = Author(service)
         a.edit("component", dimension="2D")
-        a.interface("spf")
         a.insert("rectangle", w="100[mm]", h="10[mm]")
         a.prepare()
-        a.interface("stationary")
         a.assign("material", [1], library="Water, liquid")
+        a.interface("spf")
+        a.interface("stationary")
         a.assign("spf.inlet", [1], U0="0.001[m/s]")
         a.assign("spf.outlet", [4], p0="0[Pa]")
         study = a.science()["study"]

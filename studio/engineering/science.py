@@ -172,6 +172,16 @@ FLUIDS = {name: materials.LIBRARY[name][1] for name in ("Water, liquid", "Air", 
 VERSION = "stationary-solid/1"
 
 
+def material_presets(interfaces):
+    if not interfaces:
+        return {**ELECTROLYTES, **MAGNETIC, **FLUIDS}
+    if "spf" in interfaces or "acpr" in interfaces:
+        return FLUIDS
+    if "mf" in interfaces:
+        return MAGNETIC
+    return ELECTROLYTES if "cd" in interfaces else LIBRARY
+
+
 DISPLAY = {"m": ["m", "mm", "cm", "um"], "K": ["K", "degC", "degF"], "V": ["V", "mV", "kV"],
            **{pressure: [symbol for _, symbol in quantity_units.CHOICES["Pa"]]
               for pressure in ("Pa", "N/m^2")}}
@@ -784,9 +794,6 @@ def add_interface(model, kind):
 
 
 def insert_interface(model, kind):
-    if kind == "spf" and len(model.components()) == 1:
-        require(not any(n.kind == "material" and n.get("libname") for n in model.component.walk()),
-                "review-solid-materials-before-flow")
     if not model.components() and kind in INTERFACES:
         builder.add_component(model, "2D" if kind in PLANAR_ONLY else "3D")
     require(len(model.components()) == 1 and model.component.get("sdim") in ("2D", "2Daxi", "3D"),
@@ -906,9 +913,10 @@ def assign(state, model, scope, change, node):
     if kind == "tds.esc":
         require(comp.child("physics.cd"), "electrolyte-interface-required")
     if kind == "material":
-        flow = comp.child("physics.spf") is not None
-        require(flow or "mu" not in fields, "unsupported-field", field="mu")
-        presets = FLUIDS if flow or comp.child("physics.acpr") else MAGNETIC if comp.child("physics.mf") else ELECTROLYTES if comp.child("physics.cd") else LIBRARY
+        interfaces = [physics.kind[8:] for physics in builder.physics_nodes(model)]
+        flow = "spf" in interfaces
+        require(not interfaces or flow or "mu" not in fields, "unsupported-field", field="mu")
+        presets = material_presets(interfaces)
         name = change.library
         same = node is not None and name and node.meta.get("source", {}).get("library") == name
         require(name is None or same or name in presets, "unsupported-library")
@@ -1413,7 +1421,7 @@ def evaluate(model):
                 require(-1 < val < .5, "range", field=k)
             elif k == "eps":
                 require(0 <= val <= 1, "range", field=k)
-            elif kind == "material" and k == "sigma" and model.component.child("physics.mf"):
+            elif kind == "material" and k == "sigma":
                 require(val >= 0, "range", field=k)
             elif kind == "optics.regsrc" and k in REGION_FIELDS:
                 pass  # signed Cartesian components
@@ -1717,14 +1725,22 @@ def issues(state, model, refs=None):
                                          or n.kind == "ht.radiation" and evaluate(model)[n.tag]["eps"]["si"] > 0):
                 constrained[key[0]].update(items[number-1]["up"])
     required = material_keys(model)
+    electrical = "sigma" in required and (e or comp.child("physics.cd"))
+    material_facts = evaluate(model) if electrical else {}
     for item in scope["entities"]["domain"]:
         i = item["number"]
-        missing = [k for k in required if i not in assigned or not assigned[i].get("values").get(k)]
+        node = assigned.get(i)
+        values = node.get("values") if node else {}
+        missing = [k for k in required if not values.get(k)]
         if missing:
-            node = assigned.get(i)
             issue(f"Domain {i} needs {', '.join(missing)}", "missing-material-property", node=node,
                   field=missing[0], command=None if node else "library",
                   selection=dict(level="domain", entities=[i]))
+        if electrical and values.get("sigma"):
+            conductivity = material_facts.get(node.tag, {}).get("sigma")
+            if (conductivity["si"] if conductivity else float(values["sigma"])) <= 0:
+                issue(f"Domain {i} requires positive electrical conductivity", "nonpositive",
+                      node=node, field="sigma", selection=dict(level="domain", entities=[i]))
     for group in connected_domains(scope):
         if h and not transient and group.isdisjoint(constrained["ht"]):
             problems.append(f"Set temperature, convective cooling or radiation with positive emissivity on connected domains {sorted(group)}")
@@ -2275,7 +2291,7 @@ def inspect(state, model, db):
                 available += ("ec",) if axial else ("ec", "cd")
         if not (planar or finite or harmonic or timed or modal or comp.child("physics.ht") and comp.child("physics.ht").child("ht.fluid")):
             available += tuple(k for k in INTERFACES if k not in interfaces and compatible(interfaces + [k]))
-    presets = FLUIDS if "spf" in interfaces or "acpr" in interfaces else MAGNETIC if "mf" in interfaces else ELECTROLYTES if "cd" in interfaces else LIBRARY
+    presets = material_presets(interfaces)
     view.update(catalogue=list(catalogue(presets)), physics=list(physics_catalogue(available, active=interfaces, planar=planar)), formulations=formulations.registry(planar), route=route,
                 particle=model.studies()[0].meta.get("particle") if model.studies() else None)
     prescribed_allowed = not axial and (not interfaces or interfaces == ["ht"])
@@ -2411,7 +2427,7 @@ def inspect(state, model, db):
             item["variants"] = [v for v in item["variants"]
                                 if ("spf" in interfaces or not v["key"].startswith("flow_"))
                                 and ("cd" in interfaces or v["key"] != "migration")]
-        if item["kind"] == "material":
+        if item["kind"] == "material" and interfaces:
             item["fields"] = [p for p in item["fields"] if ("spf" in interfaces or p["key"] != "mu")
                               and ("acpr" in interfaces or p["key"] != "c")]
     facts = evaluate(model)

@@ -461,6 +461,19 @@ dialog.materialLibrary[open] {
   gap: 5px;
   margin-inline-start: 8px;
 }
+.mlGraphicPick {
+  display: grid;
+  gap: 7px;
+  margin-block: 6px;
+  padding: 9px;
+  border: 1px solid var(--stroke);
+  background: var(--paper);
+}
+.mlGraphicPick > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
 .mlDomainList {
   max-height: 105px;
   overflow: auto;

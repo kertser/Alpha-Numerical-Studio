@@ -269,13 +269,16 @@ def test_disconnected_solids(author):
     a.insert("block")
     a.insert("block", x="2[m]")
     a.prepare()
+    air = a.assign("material", [1, 2], library="Air")
     a.interface("ht")
     a.interface("ec")
     a.interface("mp.jh")
     a.interface("stationary")
     with pytest.raises(Error, match="unsupported-library"):
         a.assign("material", [1, 2], library="Air")
-    a.assign("material", [1, 2], library="Copper")
+    assert any(issue["node"] == air and issue["field"] == "sigma"
+               for issue in a.science()["issue_refs"].values())
+    a.assign("material", [1, 2], node=air, library="Copper")
     faces = {i: [f["number"] for f in a.shape["entities"]["boundary"] if f["up"] == [i]] for i in (1, 2)}
     a.assign("ht.temperature", faces[1][:1], T0="310[K]")
     a.assign("ec.ground", faces[1][:1])

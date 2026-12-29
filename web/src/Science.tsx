@@ -274,7 +274,7 @@ type Props = {
   parameters: SymbolRow[]
   actions: Action[]
   navigate: (id: string, field?: string) => void
-  pick: (level: Target, ids: number[]) => void
+  pick: (level: Target | 'object', ids: number[]) => void
   reviewed: boolean
   prior?: Job
   compare: (job: Job) => void
@@ -284,7 +284,7 @@ type Props = {
   cancel: () => void
   dirty: (value: boolean) => void
   show: (layer?: Layer) => void
-  level: string
+  level: Target | 'object'
   picked: number[]
   format: (n: number) => string
   build: () => void
@@ -569,7 +569,7 @@ export function Science({
       unit: String(r.evaluated?.unit),
       si: Number(r.evaluated?.si),
     }))
-  function applyLibrary(choice: Choice, apply = false, target?: number[]) {
+  function applyLibrary(choice: Choice, apply = false, target?: number[], focusField?: string) {
     if (
       Object.keys(overrides(inputs, baseline(lib))).length &&
       !window.confirm('Replace current material overrides?')
@@ -596,9 +596,15 @@ export function Science({
       source(choice.library)
       origin(choice.custom)
       type(fields)
+      if (target) {
+        name('')
+        write(target.join(', '))
+        if (reviewed) pick('domain', target)
+      }
       units({})
       renderValues({})
       written.current = {}
+      if (focusField) requestAnimationFrame(() => document.getElementById('input-' + focusField)?.focus())
     }
     return true
   }
@@ -687,6 +693,7 @@ export function Science({
   }, [])
   // An inspector for a saved feature is not a live assignment tool until explicitly armed.
   const [retarget, armSelection] = useState(!!context.retarget || !!saved?.review)
+  const [materialPick, setMaterialPick] = useState<{ level: Props['level']; ids: number[] }>()
   const lastPick = useRef(picked)
   const previousBuild = useRef(scene?.build)
   useEffect(() => {
@@ -703,7 +710,7 @@ export function Science({
   useEffect(() => {
     if (lastPick.current === picked) return
     lastPick.current = picked
-    if (!reviewed || form?.spec.level !== level || named || (form.node && !retarget)) return
+    if (materialPick || !reviewed || form?.spec.level !== level || named || (form.node && !retarget)) return
     if (
       !['local.size', 'mesh.distribution'].includes(form.spec.kind) &&
       level === 'boundary' &&
@@ -1459,6 +1466,23 @@ export function Science({
                           disabled={locked || converting}
                           domains={named ? info.named[named]?.numbers.join(', ') : numbers}
                           scopeIssue={scopeIssue}
+                          graphical={{
+                            available: reviewed,
+                            active: !!materialPick,
+                            ids: level === 'domain' ? picked : [],
+                            begin: (ids) => {
+                              if (!reviewed) return
+                              setMaterialPick({ level, ids: picked })
+                              pick('domain', ids)
+                            },
+                            end: () => {
+                              if (materialPick) {
+                                lastPick.current = materialPick.ids
+                                pick(materialPick.level, materialPick.ids)
+                              }
+                              setMaterialPick(undefined)
+                            },
+                          }}
                           eligible={info.domains.filter(
                             (id) =>
                               !info.rows.some(

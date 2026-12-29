@@ -229,13 +229,14 @@ export function editable(properties: Values, fields: Property[]): Values {
   return Object.fromEntries(fields.filter((f) => properties[f.key]).map((f) => [f.key, properties[f.key]]))
 }
 
-export function missing(card: Pick<Card, 'properties'>, required: string[]) {
+export function missing(card: Pick<Card, 'properties'>, required: string[], magnetic = false) {
   return required.filter((key) => {
     const text = card.properties[key]?.trim()
     const value = Number(text)
     if (!text || !Number.isFinite(value)) return true
     if (key === 'nu') return value <= -1 || value >= 0.5
     if (key === 'eps') return value < 0 || value > 1
+    if (key === 'sigma' && magnetic) return value < 0
     return key !== 'alpha' && value <= 0
   })
 }
