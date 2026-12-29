@@ -238,7 +238,13 @@ def inventory(main, extended, baseline):
                                        "studio/engineering/native.py", "web/src/Science.tsx"],
                        scientific="experiments/p3d/test_electrodes.py",
                        interaction=None if name in source_controls else "web/qualify-authoring.mjs PROJECT cd or current (feature search)",
-                       limitation="Stationary 3D electrolyte, potential or one total-current electrode. Six kinetic controls via API. No film resistance or competing reactions.")
+                       limitation="Stationary planar or 3D electrolyte, potential or one total-current electrode. Six kinetic controls via API. No film resistance or competing reactions.")
+    ledger["rows"]["node:mp.ech"].update(
+        state="Partially qualified", ui="Physics > Electrochemical Heating",
+        implementation=["studio/core/physics.py", "studio/core/sif.py", "studio/core/results.py",
+                        "studio/engineering/science.py", "studio/engineering/fields.py", "web/src/Dataset.tsx"],
+        scientific="experiments/p3d/test_ech.py", interaction="web/qualify-authoring.mjs PROJECT ech",
+        limitation="Stationary single electrolyte with constant conductivity and potential control. Planar Butler–Volmer slab with optional activation heat. No competing volumetric source. Temperature-dependent feedback remains open.")
     ledger["rows"]["node:materials"].update(
         state="Partially qualified", ui="Materials > Material Library",
         implementation=["web/src/MaterialLibrary.tsx", "web/src/OpticalSamples.tsx", "web/src/optical.ts"],

@@ -259,6 +259,8 @@ def measure(folder, model, mesh, intent, work, cancel=lambda: False):
         sol, values = evidence.temperature(folder, model, mesh, physics)
         meta = sol.meta
         names = ["temperature", "potential"] if "ec" in physics else ["temperature"]
+        if "cd" in physics:
+            names.extend((*formulations.ROUTES["cd"].fields, "electrolyte_heat"))
         if "spf" in physics:
             names.extend(("pressure", "velocity"))
         if "solid" in physics:
@@ -344,7 +346,7 @@ def measure(folder, model, mesh, intent, work, cancel=lambda: False):
         extra["energy_J" if axial else "energy_J_per_m"] = energy
         if "cir" in physics:
             extra["circuit"] = circuit_results(model, sol)
-    if route == "cd":
+    if "cd" in physics:
         from studio.core.nodes import bind_results
         from studio.core.physics import _cd_backend
         ph = model.component.child("physics.cd")

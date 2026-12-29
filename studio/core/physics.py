@@ -737,6 +737,30 @@ def cd_eta(n):
     return f"(({cd_phis(n)})-({n.get('Eeq', '0[V]')})-phil)"
 
 
+def cd_ech_active(model) -> bool:
+    """True when an Electrochemical Heating multiphysics coupling (mp.ech) is enabled alongside cd and ht."""
+    comp = model.component
+    if comp is None:
+        return False
+    mp = comp.child("multiphysics")
+    if mp is None or not mp.enabled:
+        return False
+    has_cd = any(c.kind == "physics.cd" and c.enabled for c in comp.children)
+    has_ht = any(c.kind == "physics.ht" and c.enabled for c in comp.children)
+    return has_cd and has_ht and any(c.kind == "mp.ech" and c.enabled for c in mp.children)
+
+
+def cd_es_heat(n) -> str | None:
+    """Irreversible activation overpotential boundary heat flux q_s = sum_k i_k(eta_k) * eta_k (W/m^2) on an
+    Electrode Surface, or None for a primary (equilibrium) electrode where eta = 0."""
+    ph = n.parent
+    if ph is None or ph.get("dist", "secondary") == "primary" or n.get("kin", "bv") == "primary":
+        return None
+    i0, _di0 = cd_kinetics(n)
+    eta0 = cd_eta(n)
+    return f"(({sub_eta(i0, eta0)})*({eta0}))"
+
+
 def _cd_backend(ph, ctx=None):
     b = ph.get("backend", "auto")
     if b != "auto":
@@ -915,7 +939,7 @@ def _cd_solvers(ph, ctx):
             **projection_linsys(ctx),
             "Exec Solver": "After Timestep",        # once, on the converged (coupled) solution
             "__post__": True}
-    if tds_migration(ctx.model):                    # migrating species read grad(phil) in every coupling iteration
+    if tds_migration(ctx.model) or cd_ech_active(ctx.model):
         flux.update({"Calculate Grad": True, "Exec Solver": "Always"})
     return [s, flux]
 
@@ -2027,7 +2051,7 @@ define_physics(PhysicsDef(
 
 # =========================================================================== Multiphysics couplings
 register(NodeType("multiphysics", "Multiphysics", "mp", "multiphysics", label="Multiphysics", numbered=False,
-                  deletable=True, children=["mp.jh", "mp.te", "mp.nitf"]))
+                  deletable=True, children=["mp.ech", "mp.jh", "mp.te", "mp.nitf"]))
 
 
 def coupling(kind, title, prefix, requires, fn_by_section, description, equation, props=()):
@@ -2035,6 +2059,22 @@ def coupling(kind, title, prefix, requires, fn_by_section, description, equation
                       description=description, equation=equation))
     COUPLINGS[kind] = {"requires": requires, "sections": fn_by_section, "title": title}
 
+
+def _mp_ech_bf(n, ctx, d):
+    comps = "xyz"[:ctx.sdim]
+    terms = "+".join(f"phil_flux_{c}*dphild{c}" for c in comps)
+    return {"Volumetric Heat Source": ctx.value(f"-({terms})")}
+
+
+coupling("mp.ech", "Electrochemical Heating", "ech", ("cd", "ht"),
+         {"bodyforce": _mp_ech_bf},
+         "Electrolyte Joule heating and optional electrode overpotential boundary heating act as heat sources in "
+         "Heat Transfer.",
+         r"$Q_l = -\mathbf{i}_l\cdot\nabla\phi_l = \sigma_l|\nabla\phi_l|^2,\quad q_s = i_{loc}\,\eta$",
+         props=[Prop("bnd_heat", "Include electrode boundary heat source (i_loc · η)", "bool", True,
+                     section="Heat Source",
+                     tip="Adds irreversible activation overpotential heat flux q_s = i_loc * eta on active Electrode "
+                         "Surface boundaries (zero for primary electrodes)")])
 
 coupling("mp.jh", "Electromagnetic Heating", "emh", ("ec", "ht"),
          {"bodyforce": lambda n, ctx, d: {"Joule Heat": True}},

@@ -148,6 +148,7 @@
               "material",
               "mp.te",
               "mp.nitf",
+              "mp.ech",
               "ht.temperature",
               "ht.heatflux",
               "ec.pot",
@@ -338,6 +339,8 @@
             "anyOf": [
               {
                 "enum": [
+                  "electrolyte",
+                  "activation",
                   "mirror",
                   "diffuse",
                   "absorber",
@@ -3508,6 +3511,7 @@
               "mp.jh",
               "mp.te",
               "mp.nitf",
+              "mp.ech",
               "stationary",
               "time",
               "eigen",

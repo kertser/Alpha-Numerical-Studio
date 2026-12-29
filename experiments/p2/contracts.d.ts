@@ -230,6 +230,7 @@ export type Kind1 =
   | "mp.jh"
   | "mp.te"
   | "mp.nitf"
+  | "mp.ech"
   | "stationary"
   | "time"
   | "eigen"
@@ -268,6 +269,7 @@ export type Kind2 =
   | "material"
   | "mp.te"
   | "mp.nitf"
+  | "mp.ech"
   | "ht.temperature"
   | "ht.heatflux"
   | "ec.pot"
@@ -363,6 +365,8 @@ export type RepairNamed = string | null;
 export type TargetLevel = ("domain" | "boundary" | "edge" | "point") | null;
 export type Variant =
   | (
+      | "electrolyte"
+      | "activation"
       | "mirror"
       | "diffuse"
       | "absorber"

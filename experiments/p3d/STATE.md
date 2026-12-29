@@ -9,7 +9,7 @@ buckling, harmonic response, species and flow. All are bounded workflows.
 
 [Ledger](ledger.json) contains source pins, limitations and remaining IDs.
 List them with `python -c 'import json; print(*[(k,v["state"]) for k,v in json.load(open("experiments/p3d/ledger.json"))["rows"].items()])'`.
-218 partial and 564 pending entries include discovery leads. Function-level
+219 partial and 563 pending entries include discovery leads. Function-level
 coverage remains incomplete. Physical Windows and GPU acceptance, packaging
 and full remote regression remain open.
 
@@ -435,4 +435,20 @@ python -m pytest -qs experiments/p3d/test_species.py experiments/p3d/test_transp
 for case in radial-species plane-species; do node web/qualify-authoring.mjs "$(mktemp -d)/section" "$case"; done
 ```
 
-Next restore mp.ech and compare with the extended Butler–Volmer slab.
+### Electrochemical heating
+
+Ported the electrolyte and single-reaction activation terms from extended
+physics.py and sif.py. All seven original tests passed. Supervised planar
+slabs match the original analytical controls after reopening. At 2 V the
+peak was 306.3633 K and volumetric heating 634238 W/m³ (rounded). At 1.5 V
+with one cooled edge the peaks were 321.1895 K without activation heating
+and 329.9636 K with it. Maximum normalized temperature error below 4e-13.
+[Browser](electrochemical-heating.png) checks current, power density and
+temperature. Coupled current control and temperature feedback remain open.
+
+```sh
+python -m pytest -qs experiments/p3d/test_ech.py experiments/p3d/test_electrodes.py
+node web/qualify-authoring.mjs "$(mktemp -d)/cell" ech
+```
+
+Next restore primary, linear and Butler–Volmer electrode films.

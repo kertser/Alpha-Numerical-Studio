@@ -96,6 +96,7 @@ CATALOG = [
     ("cd.Ilx", "phil flux", 0, "Electrolyte current density, x component", "A/m^2", "scalar"),
     ("cd.Ily", "phil flux", 1, "Electrolyte current density, y component", "A/m^2", "scalar"),
     ("cd.Ilz", "phil flux", 2, "Electrolyte current density, z component", "A/m^2", "scalar"),
+    ("cd.Qjh", "phil flux", "qjh", "Electrolyte Joule heating", "W/m^3", "scalar"),
     ("cd.iloc", "phil loads", "bflux", "Local current density into the electrolyte (from the reaction)", "A/m^2", "scalar"),
     ("cd.nIl", "phil loads", "-bflux", "Normal electrolyte current density (outward)", "A/m^2", "scalar"),
     ("tds.tflux", "concentration flux", "vec", "Diffusive flux", "mol/(m^2*s)", "vector"),
@@ -690,6 +691,8 @@ class Solution:
                     continue
                 if comp == "cmag" and src + " im" not in arr:      # an amplitude needs the imaginary part
                     continue
+                if comp == "qjh" and "phil grad" not in arr:
+                    continue
                 out.append((alias, label, unit, kind))
         for name, _src, label, unit2d, unit_axi, _turn in SCALARS:       # Elmer's global results: one number
             if self.scalar(name, i) is not None:
@@ -758,6 +761,12 @@ class Solution:
             elif comp == "spl":
                 pabs = np.linalg.norm(a, axis=1) if a.ndim == 2 else np.abs(a)
                 v = 20 * np.log10(np.maximum(pabs / math.sqrt(2), 1e-30) / 20e-6)
+            elif comp == "qjh":                        # electrolyte Joule heating -(phil flux . phil grad)
+                g = arr.get("phil grad")
+                if g is not None and np.shape(g) == np.shape(a):
+                    v = -np.sum(np.atleast_2d(a.T).T * np.atleast_2d(g.T).T, axis=1)
+                else:
+                    continue
             elif comp == "wm":                         # magnetic energy density 0.5 B.H
                 b = arr.get("magnetic flux density")
                 if b is None or np.shape(b) != np.shape(a):

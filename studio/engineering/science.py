@@ -17,8 +17,8 @@ MATERIAL = ("k", "rho", "Cp", "sigma")
 # These additional native properties may be captured in the project snapshot.
 # They do not extend the active solver route or its required inputs.
 SUPPLEMENTARY = ("E", "nu", "alpha", "eps", "epsr", "mur", "mu", "c")
-COUPLINGS = ("mp.jh", "mp.te", "mp.nitf")
-PROPS = {"mp.nitf": (), "mp.te": ("Tref",), "spf.inlet": ("U0",), "spf.outlet": ("p0",), "solid.fixed": (), "solid.bload": ("Fx", "Fy", "Fz"),
+COUPLINGS = ("mp.ech", "mp.jh", "mp.te", "mp.nitf")
+PROPS = {"mp.ech": (), "mp.nitf": (), "mp.te": ("Tref",), "spf.inlet": ("U0",), "spf.outlet": ("p0",), "solid.fixed": (), "solid.bload": ("Fx", "Fy", "Fz"),
          "material": MATERIAL + SUPPLEMENTARY, "ht.temperature": ("T0",), "ht.heatflux": ("h", "Text"),
          "ec.pot": ("V0",), "ec.ground": (), "ht.init": ("T0",), "ec.init": ("V0",),
          "mesh.size": ("hmax", "hmin", "hcurve", "hgrad"), "local.size": ("hmax",)}
@@ -64,6 +64,7 @@ VARIANTS = {
     "cd.es": {"primary": PROPS["cd.es"], "linear": KINETIC, "bv": KINETIC,
               "lim": KINETIC + ("ilim",), "tafel_a": PROPS["cd.es"] + ("i0", "Aa"),
               "tafel_c": PROPS["cd.es"] + ("i0", "Ac")},
+    "mp.ech": {"activation": (), "electrolyte": ()},
     "mp.nitf": {"forced": (), "boussinesq": ("Tref",)},
     "tds.tp": {"supg": PROPS["tds.tp"], "galerkin": PROPS["tds.tp"],
                "flow_supg": ("D",), "flow_galerkin": ("D",), "migration": ("D", "z", "Tm")},
@@ -93,6 +94,8 @@ def variant_of(node):
         return node.get("measurement")
     if node.kind == "cd.es":
         return ("current_" if node.get("control") == "current" else "") + node.get("kin", "bv")
+    if node.kind == "mp.ech":
+        return "activation" if node.get("bnd_heat", True) else "electrolyte"
     if node.kind == "mp.nitf":
         return "boussinesq" if node.get("buoy") else "forced"
     if node.kind == "tds.tp":
@@ -297,6 +300,8 @@ def descriptor(kind, variant=None, *, planar=False, circuit=False, ke=False):
                       " · " + kinetics[key.removeprefix("current_")] for key in options}
         elif kind == "tds.esc":
             labels = dict(faraday="Faraday flux", nernst="Faraday flux · linearized Nernst feedback")
+        elif kind == "mp.ech":
+            labels = dict(activation="Electrolyte and electrode activation", electrolyte="Electrolyte only")
         elif kind == "mp.nitf":
             labels = dict(forced="Computed convection", boussinesq="Boussinesq buoyancy · gravity −Z")
         elif kind == "tds.tp":
@@ -321,7 +326,7 @@ def descriptor(kind, variant=None, *, planar=False, circuit=False, ke=False):
 
 
 PLANAR_ONLY = ("plate", "mf")
-PLANAR = ("tds", "pde", "ht", "spf", "acpr", "solid", *PLANAR_ONLY)
+PLANAR = ("cd", "tds", "pde", "ht", "spf", "acpr", "solid", *PLANAR_ONLY)
 PLANAR_SOLID = ("solid.rotframe", "solid.fixed", "solid.disp", "solid.bload", "solid.symmetry", "solid.roller")
 SPHERICAL = ("acpr.efc", "acpr.swr")
 
@@ -588,7 +593,7 @@ def material_keys(model):
         return MATERIAL[:3] + ("mu",) + (("alpha",) if buoy else ())
     if "solid" in interfaces:
         return MATERIAL[:3] + ("E", "nu", "alpha")
-    return MATERIAL if "ec" in interfaces else MATERIAL[:3]
+    return MATERIAL if {"ec", "cd"}.intersection(interfaces) else MATERIAL[:3]
 
 
 AXISYMMETRIC = ("tds", "pde", "ec", "es", "mf", "ht")
@@ -602,7 +607,10 @@ def add_interface(model, kind):
                 or (active in (["ht"], ["pde"], ["tds"]) and kind == "time"),
                 "unsupported-axisymmetric-interface")
     elif model.component.get("sdim") == "2D":
-        require((kind == "cir" and active == ["mf"]) or (not active and kind in PLANAR)
+        require((set(active + [kind]) == {"ht", "cd"} and kind not in active)
+                or (set(active) == {"ht", "cd"} and kind in ("mp.ech", "stationary"))
+                or (kind == "stationary" and active == ["cd"])
+                or (kind == "cir" and active == ["mf"]) or (not active and kind in PLANAR)
                 or (active in (["ht"], ["pde"], ["tds"]) and kind in ("stationary", "time")) or (kind == "freq" and active in (["acpr"], ["mf"]))
                 or (kind in ("freq", "time") and active == ["mf", "cir"])
                 or (kind == "stationary" and active in (["spf"], ["solid"], ["plate"], ["mf"], ["mf", "cir"]))
@@ -756,10 +764,13 @@ def assign(state, model, scope, change, node):
         family = "mesh.ftri" if comp.get("sdim") in ("2D", "2Daxi") else "mesh.ftet"
         if not mesh.child(family):
             model.create(family, mesh)
-    elif kind in ("mp.te", "mp.nitf"):
+    elif kind in ("mp.te", "mp.nitf", "mp.ech"):
         parent = comp.child("multiphysics")
         require(parent and parent.child(kind), "missing-coupling")
         node = parent.child(kind)
+        if kind == "mp.ech":
+            require(change.variant, "missing-variant")
+            node.props["bnd_heat"] = change.variant == "activation"
         if kind == "mp.nitf":
             require(change.variant, "missing-variant")
             node.props["buoy"] = change.variant == "boussinesq"
@@ -1182,13 +1193,16 @@ def issues(state, model):
         return problems + list(optical.issues(model, next(iter(model.studies()), None), scope))
     h, e = comp.child("physics.ht"), comp.child("physics.ec")
     route = formulations.route(model)
+    heating = h and comp.child("physics.cd")
+    if heating and not comp.child("multiphysics"):
+        problems.append("Add Electrochemical Heating to couple current distribution to heat transfer.")
     expansion = h and comp.child("physics.solid")
     if expansion and not comp.child("multiphysics"):
         problems.append("Add Thermal Expansion to couple temperature to Solid Mechanics")
     flow = comp.child("physics.spf")
     if flow and h and not comp.child("multiphysics"):
         problems.append("Add Nonisothermal Flow to convect heat with the computed velocity")
-    if route != "mf" and (route or expansion or flow) and len(scope["entities"]["domain"]) != 1:
+    if route != "mf" and (route or expansion or flow or heating) and len(scope["entities"]["domain"]) != 1:
         if (route == "solid" and not expansion and comp.get("sdim") == "3D"
                 and not comp.child("physics.solid").get("nlgeom")
                 and model.studies() and model.studies()[0].child("study.stationary")):
@@ -1373,11 +1387,20 @@ def issues(state, model):
                     problems.append(f"Move {n.label} outside the radiation sphere.")
         if not kinds.intersection(("acpr.pressure", "acpr.nacc")):
             problems.append("Set a pressure or normal acceleration on an exterior face.")
-    elif route == "cd":
+    elif route == "cd" or heating:
         if not kinds.intersection(("cd.pot", "cd.es")):
             problems.append("Set an electrolyte potential or a potential-controlled electrode.")
         surfaces = [n for n in comp.walk() if n.kind == "cd.es" and n.meta.get("assignment")]
         controls = [n for n in surfaces if n.get("control") == "current"]
+        if controls and heating:
+            problems.append("Use potential-controlled electrodes for electrochemical heating.")
+        if heating and "ht.source" in kinds:
+            problems.append("Remove the competing volumetric source before adding electrochemical heating.")
+        if heating and comp.child("multiphysics") and comp.child("multiphysics").child("mp.ech").get("bnd_heat", True):
+            electrodes = {i for n in surfaces if n.get("kin") != "primary" for i in n.selection.entities}
+            if any(electrodes.intersection(n.selection.entities) for n in h.children
+                   if n.kind in ("ht.heatflux", "ht.radiation", "ht.symmetry") and n.meta.get("assignment")):
+                problems.append("Remove the overlapping thermal condition or select electrolyte heating only.")
         if len(controls) > 1:
             problems.append("Use total current on one electrode only.")
         for n in controls:
@@ -1588,7 +1611,7 @@ def physics_catalogue(available=tuple(k for k in INTERFACES if k != "cir"), *, a
             description += " Add " + " and ".join(missing) + " first."
         yield dict(kind=key, category="Multiphysics Couplings",
                    title="Joule heating" if key == "mp.jh" else node_type(key).title,
-                   backend="Elmer", studies=["stationary"], dimensions=["3D"],
+                   backend="Elmer", studies=["stationary"], dimensions=["2D", "3D"] if key == "mp.ech" else ["3D"],
                    description=description, features=list(feature_index(key)), admitted=admitted,
                    status=("Available" if key == "mp.jh" else "Experimental") if admitted else
                           "Requires interfaces" if compatible else "Incompatible")
@@ -1637,6 +1660,11 @@ def inspect(state, model, db):
         available = tuple(interfaces)
         if not axial and interfaces == ["mf"] and not harmonic and not comp.child("physics.mf").child("mf.coil"):
             available += ("cir",)
+        if planar and not axial and interfaces in (["ht"], ["cd"]) and not timed:
+            if interfaces == ["cd"]:
+                available += ("ht",)
+            elif not comp.child("physics.ht").child("ht.fluid"):
+                available += ("cd",)
         if not (planar or finite or harmonic or timed or modal or comp.child("physics.ht") and comp.child("physics.ht").child("ht.fluid")):
             available += tuple(k for k in INTERFACES if k not in interfaces and compatible(interfaces + [k]))
     presets = FLUIDS if "spf" in interfaces or "acpr" in interfaces else MAGNETIC if "mf" in interfaces else LIBRARY

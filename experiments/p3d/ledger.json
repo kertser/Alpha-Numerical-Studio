@@ -16526,7 +16526,7 @@
     "studio/engineering/native.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Stationary 3D electrolyte, potential or one total-current electrode. Six kinetic controls via API. No film resistance or competing reactions. Nernst–Planck with prescribed potentials, paired concentration faces and one species. Migration excludes concentration feedback."
+   "limitation": "Stationary planar or 3D electrolyte, potential or one total-current electrode. Six kinetic controls via API. No film resistance or competing reactions. Nernst–Planck with prescribed potentials, paired concentration faces and one species. Migration excludes concentration feedback."
   },
   "node:cd.init": {
    "main": {
@@ -16573,7 +16573,7 @@
     "studio/engineering/native.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Stationary 3D electrolyte, potential or one total-current electrode. Six kinetic controls via API. No film resistance or competing reactions."
+   "limitation": "Stationary planar or 3D electrolyte, potential or one total-current electrode. Six kinetic controls via API. No film resistance or competing reactions."
   },
   "node:cd.source": {
    "main": {
@@ -16616,7 +16616,7 @@
     "studio/engineering/native.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Stationary 3D electrolyte, potential or one total-current electrode. Six kinetic controls via API. No film resistance or competing reactions."
+   "limitation": "Stationary planar or 3D electrolyte, potential or one total-current electrode. Six kinetic controls via API. No film resistance or competing reactions."
   },
   "node:cd.ins": {
    "main": {
@@ -16644,7 +16644,7 @@
     "studio/engineering/native.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Stationary 3D electrolyte, potential or one total-current electrode. Six kinetic controls via API. No film resistance or competing reactions."
+   "limitation": "Stationary planar or 3D electrolyte, potential or one total-current electrode. Six kinetic controls via API. No film resistance or competing reactions."
   },
   "node:cd.sym": {
    "main": {
@@ -16672,7 +16672,7 @@
     "studio/engineering/native.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Stationary 3D electrolyte, potential or one total-current electrode. Six kinetic controls via API. No film resistance or competing reactions."
+   "limitation": "Stationary planar or 3D electrolyte, potential or one total-current electrode. Six kinetic controls via API. No film resistance or competing reactions."
   },
   "node:cd.pot": {
    "main": {
@@ -16715,7 +16715,7 @@
     "studio/engineering/native.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Stationary 3D electrolyte, potential or one total-current electrode. Six kinetic controls via API. No film resistance or competing reactions. Nernst–Planck with prescribed potentials, paired concentration faces and one species. Migration excludes concentration feedback."
+   "limitation": "Stationary planar or 3D electrolyte, potential or one total-current electrode. Six kinetic controls via API. No film resistance or competing reactions. Nernst–Planck with prescribed potentials, paired concentration faces and one species. Migration excludes concentration feedback."
   },
   "node:cd.ncd": {
    "main": {
@@ -16758,7 +16758,7 @@
     "studio/engineering/native.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Stationary 3D electrolyte, potential or one total-current electrode. Six kinetic controls via API. No film resistance or competing reactions."
+   "limitation": "Stationary planar or 3D electrolyte, potential or one total-current electrode. Six kinetic controls via API. No film resistance or competing reactions."
   },
   "node:cd.es": {
    "main": {
@@ -17025,7 +17025,7 @@
     "studio/engineering/native.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Stationary 3D electrolyte, potential or one total-current electrode. Six kinetic controls via API. No film resistance or competing reactions."
+   "limitation": "Stationary planar or 3D electrolyte, potential or one total-current electrode. Six kinetic controls via API. No film resistance or competing reactions."
   },
   "node:physics.cd": {
    "main": {
@@ -17188,7 +17188,7 @@
     "studio/engineering/native.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Stationary 3D electrolyte, potential or one total-current electrode. Six kinetic controls via API. No film resistance or competing reactions. Nernst–Planck with prescribed potentials, paired concentration faces and one species. Migration excludes concentration feedback."
+   "limitation": "Stationary planar or 3D electrolyte, potential or one total-current electrode. Six kinetic controls via API. No film resistance or competing reactions. Nernst–Planck with prescribed potentials, paired concentration faces and one species. Migration excludes concentration feedback."
   },
   "node:mf.al": {
    "main": {
@@ -21737,7 +21737,7 @@
     "studio/engineering/native.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Stationary 3D electrolyte, potential or one total-current electrode. Six kinetic controls via API. No film resistance or competing reactions. Nernst–Planck with prescribed potentials, paired concentration faces and one species. Migration excludes concentration feedback."
+   "limitation": "Stationary planar or 3D electrolyte, potential or one total-current electrode. Six kinetic controls via API. No film resistance or competing reactions. Nernst–Planck with prescribed potentials, paired concentration faces and one species. Migration excludes concentration feedback."
   },
   "feature:cd.elyte.eq": {
    "main": {
@@ -21765,7 +21765,7 @@
     "studio/engineering/native.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Stationary 3D electrolyte, potential or one total-current electrode. Six kinetic controls via API. No film resistance or competing reactions."
+   "limitation": "Stationary planar or 3D electrolyte, potential or one total-current electrode. Six kinetic controls via API. No film resistance or competing reactions."
   },
   "feature:cd.init": {
    "main": {
@@ -21793,7 +21793,7 @@
     "studio/engineering/native.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Stationary 3D electrolyte, potential or one total-current electrode. Six kinetic controls via API. No film resistance or competing reactions."
+   "limitation": "Stationary planar or 3D electrolyte, potential or one total-current electrode. Six kinetic controls via API. No film resistance or competing reactions."
   },
   "feature:cd.source": {
    "main": {
@@ -21821,7 +21821,7 @@
     "studio/engineering/native.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Stationary 3D electrolyte, potential or one total-current electrode. Six kinetic controls via API. No film resistance or competing reactions."
+   "limitation": "Stationary planar or 3D electrolyte, potential or one total-current electrode. Six kinetic controls via API. No film resistance or competing reactions."
   },
   "feature:cd.ins": {
    "main": {
@@ -21849,7 +21849,7 @@
     "studio/engineering/native.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Stationary 3D electrolyte, potential or one total-current electrode. Six kinetic controls via API. No film resistance or competing reactions."
+   "limitation": "Stationary planar or 3D electrolyte, potential or one total-current electrode. Six kinetic controls via API. No film resistance or competing reactions."
   },
   "feature:cd.sym": {
    "main": {
@@ -21877,7 +21877,7 @@
     "studio/engineering/native.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Stationary 3D electrolyte, potential or one total-current electrode. Six kinetic controls via API. No film resistance or competing reactions."
+   "limitation": "Stationary planar or 3D electrolyte, potential or one total-current electrode. Six kinetic controls via API. No film resistance or competing reactions."
   },
   "feature:cd.pot": {
    "main": {
@@ -21905,7 +21905,7 @@
     "studio/engineering/native.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Stationary 3D electrolyte, potential or one total-current electrode. Six kinetic controls via API. No film resistance or competing reactions. Nernst–Planck with prescribed potentials, paired concentration faces and one species. Migration excludes concentration feedback."
+   "limitation": "Stationary planar or 3D electrolyte, potential or one total-current electrode. Six kinetic controls via API. No film resistance or competing reactions. Nernst–Planck with prescribed potentials, paired concentration faces and one species. Migration excludes concentration feedback."
   },
   "feature:cd.ncd": {
    "main": {
@@ -21933,7 +21933,7 @@
     "studio/engineering/native.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Stationary 3D electrolyte, potential or one total-current electrode. Six kinetic controls via API. No film resistance or competing reactions."
+   "limitation": "Stationary planar or 3D electrolyte, potential or one total-current electrode. Six kinetic controls via API. No film resistance or competing reactions."
   },
   "feature:cd.es": {
    "main": {
@@ -21961,7 +21961,7 @@
     "studio/engineering/native.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Stationary 3D electrolyte, potential or one total-current electrode. Six kinetic controls via API. No film resistance or competing reactions."
+   "limitation": "Stationary planar or 3D electrolyte, potential or one total-current electrode. Six kinetic controls via API. No film resistance or competing reactions."
   },
   "feature:mf.al": {
    "main": {
@@ -27402,10 +27402,19 @@
      ]
     ]
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "Physics > Electrochemical Heating",
+   "scientific": "experiments/p3d/test_ech.py",
+   "interaction": "web/qualify-authoring.mjs PROJECT ech",
+   "implementation": [
+    "studio/core/physics.py",
+    "studio/core/sif.py",
+    "studio/core/results.py",
+    "studio/engineering/science.py",
+    "studio/engineering/fields.py",
+    "web/src/Dataset.tsx"
+   ],
+   "limitation": "Stationary single electrolyte with constant conductivity and potential control. Planar Butler–Volmer slab with optional activation heat. No competing volumetric source. Temperature-dependent feedback remains open."
   },
   "node:optics.medium": {
    "extended": {

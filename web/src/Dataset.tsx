@@ -370,17 +370,19 @@ export function DatasetView({
               ? 'Sound pressure level'
               : field.name === 'az_phasor'
                 ? 'Magnetic vector potential phasor'
-                : field.name === 'eddy_loss'
-                  ? 'Cycle-averaged eddy loss density'
-                  : field.name === 'acoustic_phasor'
-                    ? 'Acoustic pressure phasor'
-                    : field.name === 'displacement_phasor'
-                      ? 'Displacement phasor'
-                      : field.name === 'kinetic_energy'
-                        ? 'Turbulent kinetic energy'
-                        : field.name === 'dissipation_rate'
-                          ? 'Turbulent dissipation rate'
-                          : field.name}{' '}
+                : field.name === 'electrolyte_heat'
+                  ? 'Electrolyte Joule heating'
+                  : field.name === 'eddy_loss'
+                    ? 'Cycle-averaged eddy loss density'
+                    : field.name === 'acoustic_phasor'
+                      ? 'Acoustic pressure phasor'
+                      : field.name === 'displacement_phasor'
+                        ? 'Displacement phasor'
+                        : field.name === 'kinetic_energy'
+                          ? 'Turbulent kinetic energy'
+                          : field.name === 'dissipation_rate'
+                            ? 'Turbulent dissipation rate'
+                            : field.name}{' '}
             · {field.unit} · {field.association}
           </summary>
           {field.name === 'flux_density' && (

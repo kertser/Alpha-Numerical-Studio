@@ -22,7 +22,7 @@ MAGNETIC = {"flux_density": ("mf.normB", "T", []), "magnetic_potential": ("mf.Az
 POINT = {**MAGNETIC, "az_phasor": ("mf.Az", "Wb/m", ["Real", "Imaginary"]),
          "eddy_loss": ("mf.Q_loss", "W/m^3", []),
          "plate_mode": ("plate.w", "a.u.", []), "deflection": ("plate.w", "m", []), "rotation_x": ("plate.thx", "rad", []),
-         "rotation_y": ("plate.thy", "rad", []), "sound_level": ("acpr.Lp", "dB", []), "acoustic_phasor": ("acpr.absp", "Pa", ["Real", "Imaginary"]), "phil": ("cd.phil", "V", []), "u": ("pde.u", "1", []), "concentration": ("c", "mol/m^3", []),
+         "rotation_y": ("plate.thy", "rad", []), "sound_level": ("acpr.Lp", "dB", []), "acoustic_phasor": ("acpr.absp", "Pa", ["Real", "Imaginary"]), "electrolyte_heat": ("cd.Qjh", "W/m^3", []), "phil": ("cd.phil", "V", []), "u": ("pde.u", "1", []), "concentration": ("c", "mol/m^3", []),
          "displacement_phasor": ("solid.dispAmp", "m", ["Re x", "Re y", "Re z", "Im x", "Im y", "Im z"]),
          "mode_shape": ("solid.u_vec", "a.u.", XYZ), "terminal_potential": ("V", "V", []), "temperature": ("T", "K", []), "potential": ("V", "V", []),
          "kinetic_energy": ("spf.k", "m^2/s^2", []), "dissipation_rate": ("spf.ep", "m^2/s^3", []),
@@ -78,7 +78,12 @@ def field_record(sol, name, component, frame=0, *, with_array=False):
     require(modal == (sol.kind == "study.eigen") and observed == ("m" if modal else unit),
             "field-mismatch")
     layout = "native"
-    if name in ("az_phasor", "eddy_loss"):
+    if name == "electrolyte_heat":
+        require(set(sol.meta["physics"]) == {"cd", "ht"} and sol.kind == "study.stationary"
+                and {"phil grad", "phil flux"} <= set(grid.point_data), "field-mismatch")
+        array = sol.evaluate(alias, frame)
+        layout = "Derived from nodal electrolyte current and potential gradient"
+    elif name in ("az_phasor", "eddy_loss"):
         require(sol.sdim == 2 and sol.kind == "study.freq" and sol.meta["physics"] in (["mf"], ["mf", "cir"]), "field-mismatch")
         if name == "az_phasor":
             raw = sol.arrays(frame)

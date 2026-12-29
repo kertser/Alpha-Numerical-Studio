@@ -163,6 +163,7 @@ const art: Record<string, LucideIcon> = {
   geometry: Boxes,
   'physics.ht': Thermometer,
   'physics.ec': Zap,
+  'mp.ech': FlaskConical,
   'mp.jh': Cable,
   global: SquareFunction,
   definitions: SquareFunction,

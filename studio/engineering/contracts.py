@@ -287,7 +287,7 @@ class DisplayValue(Base):
 
 class Interface(Record):
     op: Literal["interface"]
-    kind: Literal["ht", "ec", "mp.jh", "mp.te", "mp.nitf", "stationary", "time", "eigen", "freq", "spf", "solid", "es", "tds", "pde", "cd", "acpr", "plate", "mf", "cir", "optics", "raytrace"]
+    kind: Literal["ht", "ec", "mp.jh", "mp.te", "mp.nitf", "mp.ech", "stationary", "time", "eigen", "freq", "spf", "solid", "es", "tds", "pde", "cd", "acpr", "plate", "mf", "cir", "optics", "raytrace"]
 
 
 class OpticalLine(Record):
@@ -438,7 +438,7 @@ class Assignment(Record):
     coating: OpticalCoating | None = None
     rays: RayTable | None = None
     op: Literal["assign"]
-    kind: Literal["material", "mp.te", "mp.nitf", "ht.temperature", "ht.heatflux", "ec.pot", "ec.ground",
+    kind: Literal["material", "mp.te", "mp.nitf", "mp.ech", "ht.temperature", "ht.heatflux", "ec.pot", "ec.ground",
                   "ht.init", "ec.init", "mesh.size", "local.size",
                   "optics.medium", "optics.raysrc", "optics.regsrc", "optics.surfsrc", "optics.detector", "optics.finish",
                   "mf.ecd", "mf.coil", "mf.pot", "mf.pmc", "cir.resistor", "cir.vsource", "cir.isource",
@@ -453,7 +453,7 @@ class Assignment(Record):
                   "solid.bodyload", "solid.gravity", "solid.rotframe", "ht.source", "ht.fluid",
                   "ht.radiation", "ht.symmetry", "ec.ncd", "es.pot", "es.ground",
                   "es.init", "es.scd", "es.scharge", "es.terminal"]
-    variant: Literal["mirror", "diffuse", "absorber", "coating", "absolute", "incident", "escaped", "entered",
+    variant: Literal["electrolyte", "activation", "mirror", "diffuse", "absorber", "coating", "absolute", "incident", "escaped", "entered",
                      "exitance", "collimated", "Lambertian", "isotropic", "stranded", "massive", "current_primary", "current_bv", "current_linear", "current_lim", "current_tafel_a",
                      "current_tafel_c", "primary", "bv", "linear", "lim", "tafel_a", "tafel_c", "forced", "boussinesq", "supg", "galerkin", "flow_supg", "flow_galerkin", "migration", "faraday", "nernst", "mt", "normal", "field", "mass_rate", "volume_rate", "noslip", "slip",
                      "traction", "force", "total", "pressure", "convective", "general",

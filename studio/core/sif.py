@@ -231,6 +231,7 @@ class SifContext:
     def _fields(self):
         f = {"x": "Coordinate 1", "y": "Coordinate 2", "z": "Coordinate 3", "t": "Time",
              # derived fields other solvers provide (only written into the .sif where an expression uses them)
+             "phil_flux_x": "phil Flux 1", "phil_flux_y": "phil Flux 2", "phil_flux_z": "phil Flux 3",
              "dphildx": "phil Grad 1", "dphildy": "phil Grad 2", "dphildz": "phil Grad 3",
              "u_spf_x": "Velocity 1", "u_spf_y": "Velocity 2", "u_spf_z": "Velocity 3"}
         if self.axi:
@@ -795,6 +796,7 @@ def build_sif(model: Model, study: Node, step: Node, geo, n_nodes: int = 0, over
                         _merge(target[d], fn(f, ctx, d), owners.setdefault((sec, d), {}), ph, f"domain {d}")
     # multiphysics couplings
     mp = ctx.comp.child("multiphysics")
+    electrode_heat = False
     active_ids = {physics_def(p.kind).id for p in ctx.active}
     for c in (mp.children if mp and mp.enabled else []):
         if not c.enabled or c.kind not in COUPLINGS:
@@ -803,6 +805,8 @@ def build_sif(model: Model, study: Node, step: Node, geo, n_nodes: int = 0, over
         if not set(cp["requires"]) <= active_ids:
             ctx.warnings.append(f"{c.label} skipped: requires {', '.join(cp['requires'])} in this study step")
             continue
+        if c.kind == "mp.ech":
+            electrode_heat = c.get("bnd_heat", True)
         for d in _entities(ctx, c, "domain"):
             for sec, fn in cp["sections"].items():
                 target = {"material": mat, "bodyforce": bf, "ic": ic, "equation": eqx}[sec]
@@ -839,6 +843,18 @@ def build_sif(model: Model, study: Node, step: Node, geo, n_nodes: int = 0, over
                 if kws.get("Normal-Tangential Displacement") and ctx.step.kind in NT_UNROTATED:
                     kws = _cartesian_roller(ctx, b, kws)
                 _merge(bc[b], kws, owners.setdefault(("bc", b), {}), ph, f"boundary {b}")
+    if electrode_heat:
+        from .physics import cd_es_heat
+        active = {physics_def(p.kind).id: p for p in ctx.active}
+        ctx._current_physics = active["ht"]
+        shared = phys_bnds[active["ht"].tag] & phys_bnds[active["cd"].tag]
+        for f in _features(active["cd"], "boundary"):
+            if f.kind == "cd.es" and (expr := cd_es_heat(f)):
+                for b in _entities(ctx, f, "boundary", shared):
+                    if b in shared and "Temperature" not in bc[b]:
+                        if "Heat Flux" in bc[b]:
+                            raise ValueError(f"Heat flux already assigned on electrode {b}")
+                        bc[b]["Heat Flux"] = ctx.value(expr)
     ctx._current_physics = None
 
     # ---- identity pairs of an assembly: the field is continuous across the two sides (Elmer: the source side's
