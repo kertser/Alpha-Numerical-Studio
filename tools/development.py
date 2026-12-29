@@ -118,15 +118,39 @@ def read_profile(key):
     return json.loads(profile_path(key).read_text(encoding="utf-8"))
 
 
-def save(file, profile, create=False):
+def save(file, profile, create=False, expected=None):
     file.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
-    if create:
-        with file.open("x") as out:
-            json.dump(profile, out)
-    else:
-        with tempfile.NamedTemporaryFile("w", dir=file.parent, delete=False) as out:
-            json.dump(profile, out)
-        os.replace(out.name, file)
+    lock_path = file.with_name("." + file.name + ".lock")
+    if lock_path.is_symlink():
+        raise ValueError("Redirected profile lock.")
+    with lock_path.open("a+b") as lock:
+        if sys.platform == "win32":
+            import msvcrt
+
+            if not lock.tell():
+                lock.write(b"\0")
+                lock.flush()
+            lock.seek(0)
+            msvcrt.locking(lock.fileno(), msvcrt.LK_LOCK, 1)
+        else:
+            import fcntl
+
+            fcntl.flock(lock, fcntl.LOCK_EX)
+        if file.is_symlink() or create and file.exists():
+            raise ValueError("This profile already exists or was redirected.")
+        if expected is not None and json.loads(file.read_text(encoding="utf-8")) != expected:
+            raise RuntimeError("The connection changed during verification.")
+        with tempfile.NamedTemporaryFile("w", dir=file.parent, encoding="utf-8", delete=False) as out:
+            staged = Path(out.name)
+            try:
+                json.dump(profile, out)
+                out.flush()
+                os.fsync(out.fileno())
+                out.close()
+                os.replace(staged, file)
+            finally:
+                out.close()
+                staged.unlink(missing_ok=True)
 
 
 CHANNEL = "refs/heads/main"
@@ -252,14 +276,11 @@ def activate_review_pair(key, current, candidate, *, create=False):
     if current.get("pin"):
         invoke(current, "activate")
     check(candidate, "activate")
-    latest = {} if create else read_profile(key)
-    if not create and latest != current:
-        raise RuntimeError("The connection changed during verification.")
     binding = {k: v for k, v in candidate.items() if k != "previous"}
     binding.update(preferences(current))
     if current.get("pin"):
         binding["previous"] = {k: v for k, v in current.items() if k != "previous"}
-    save(file, binding, create=create)
+    save(file, binding, create=create, expected=None if create else current)
 
 
 def locate(profile):
