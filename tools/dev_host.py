@@ -9,6 +9,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 
 from studio.core import update_activity
 from studio.core.solver_storage import FileLock
@@ -86,13 +87,19 @@ def catalog(path, project):
     if not file.exists():
         return dict(title=path.name, draft=False, trash=False)
     require(file.is_file() and file.stat().st_size < 2048, "invalid-project-label")
-    fields = json.loads(file.read_text(encoding="utf-8"))
+    with file.open(encoding="utf-8") as source:
+        fields = json.load(source)
+        fields.setdefault("modified", os.fstat(source.fileno()).st_mtime)
     require(fields["project"] == project, "stale-project-label")
     return fields
 
 
 def set_label(path, row, **changes):
-    fields = dict(catalog(path, row["project"]), project=row["project"], **changes)
+    previous = catalog(path, row["project"])
+    fields = dict(previous, project=row["project"], **changes)
+    if "modified" not in previous or ("title" in changes and
+            (changes["title"] != previous["title"] or fields["draft"] != previous["draft"])):
+        fields["modified"] = time.time()
     with tempfile.NamedTemporaryFile("w", dir=path, delete=False, encoding="utf-8") as file:
         json.dump(fields, file)
         file.flush()
@@ -112,7 +119,16 @@ def summary(path):
         require(db.execute("SELECT location FROM project").fetchone()[0] == location(path), "unverified-copy")
         last = db.execute("SELECT status FROM jobs ORDER BY rowid DESC LIMIT 1").fetchone()
         active = any(r[0] in jobs.ACTIVE for r in db.execute("SELECT status FROM jobs"))
-    modified = max((path/name).stat().st_mtime for name in ("project.sqlite", CATALOG) if (path/name).is_file())
+        revision = db.execute("SELECT decision FROM revisions WHERE rev=?", (view["revision"],)).fetchone()
+        revised = json.loads(revision["decision"]).get("modified")
+        if revised is None:
+            # Revisions written by older workbenches only recorded a time in the activity log.
+            event = db.execute("SELECT time FROM events WHERE kind='revision' "
+                               "AND json_extract(data, '$.revision')=? ORDER BY seq DESC LIMIT 1",
+                               (view["revision"],)).fetchone()
+            revised = event["time"] if event else None
+    timestamps = (fields.get("modified"), revised)
+    modified = max((stamp for stamp in timestamps if stamp is not None), default=None)
     return dict(name=path.name, project=view["project"], revision=view["revision"], modified=modified,
                 model=view["snapshot"].get("capability", "Busbar tutorial"),
                 title=fields["title"], draft=fields["draft"], trash=fields["trash"],

@@ -1,0 +1,52 @@
+name: P3D Manager review packages
+
+on:
+  push:
+    branches: [phase3/p3d-full-workbench-parity]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  packages:
+    name: Build Linux and Windows x64 Manager installers
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+      - name: Install NSIS
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends nsis
+      - name: Build installers from the checked-out commit and record checksums
+        run: |
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          output="$RUNNER_TEMP/manager-build"
+          python3 packaging/build_manager.py "$output"
+          for platform in linux windows; do
+            folder="$RUNNER_TEMP/manager-$platform"
+            mkdir "$folder"
+            if [[ "$platform" == linux ]]; then
+              package="Manager-${GITHUB_SHA:0:12}-linux.tar.gz"
+            else
+              package="Manager-${GITHUB_SHA:0:12}.exe"
+            fi
+            install -m 0644 "$output/$package" "$folder/$package"
+            printf '%s\n' "$GITHUB_SHA" > "$folder/REVISION"
+            (cd "$folder" && sha256sum "$package" > SHA256SUMS && sha256sum --check SHA256SUMS)
+          done
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v7.0.0
+        with:
+          name: Manager-Linux-x64-${{ github.sha }}
+          path: ${{ runner.temp }}/manager-linux/
+          if-no-files-found: error
+          compression-level: 0
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v7.0.0
+        with:
+          name: Manager-Windows-x64-${{ github.sha }}
+          path: ${{ runner.temp }}/manager-windows/
+          if-no-files-found: error
+          compression-level: 0

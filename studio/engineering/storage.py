@@ -63,8 +63,10 @@ def event(db, kind, producer="worker", **data):
 
 
 def save(db, state, decision):
+    # Revision timestamps outlive the bounded activity log and WAL checkpoints.
+    record = dict(decision, modified=time.time())
     rev = db.execute("INSERT INTO revisions(state,hash,decision) VALUES(?,?,?)",
-                     (encode(state), digest(state), encode(decision))).lastrowid
+                     (encode(state), digest(state), encode(record))).lastrowid
     event(db, "revision", "owner", revision=rev)
     return rev
 
