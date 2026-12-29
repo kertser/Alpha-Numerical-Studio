@@ -28,6 +28,10 @@ try {
     await button('Review assignments (3)').waitFor({ timeout: 60000 })
     await button('Review assignments (3)').click()
     let revision = 11
+    await page.locator('[data-tag=std1]').first().click()
+    await panel.locator('p.warning').filter({ hasText: /Reassign .*load/i })
+      .getByRole('button', { name: 'Fix', exact: true }).click()
+    await page.waitForFunction(() => document.activeElement?.id === 'input-selection')
     for (const [tag, level, ids] of [
       ['mat1', 'domain', '1, 2'],
       ['fix1', 'boundary', '1'],

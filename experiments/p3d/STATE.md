@@ -289,6 +289,10 @@ The k–ε channel measured skin friction 0.00473 from both pressure drop and
 wall shear. The transient channel reopened at 1, 2 and 3 s after 15 time
 steps, with centreline speeds of 0.001234, 0.001347 and 0.001408 m/s.
 These checks ran on Linux. [Workbench pressure field](foundation14.png).
+The [guided electrostatics setup](guided-capacitor.png) was exercised in
+Chromium at 1366×768. The split-beam replay followed the Study preflight
+repair to the loaded face editor and checked keyboard focus before fixing
+the saved selections.
 
 The GitHub transport passed an isolated signed-asset test, including rejection
 of a modified payload and a fresh download. Its TUF reader looks for
