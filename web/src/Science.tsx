@@ -53,6 +53,7 @@ type Spec = {
 }
 type OpticalIndex = { provenance: string; wavelength: number[] | null }
 type Input = {
+  electrode?: string
   dispersion?: (OpticalIndex & { name: string; digest: string }) | null
   coating?: OpticalCoating | null
   rays?: RayTable | null
@@ -171,6 +172,10 @@ export type Job = {
       tag: string
       label: string
       current_A: number
+      reactions?: { tag: string; label: string; current_A_m2: number[] }[]
+      efficiency?: number[]
+      dissolution_m_s?: number[]
+      main_A_m2?: number[]
       dphi_film_V?: number[]
       eta_eff_V?: number[]
       solved_V?: number
@@ -360,6 +365,10 @@ export function Science({
         : 'Gmsh · quadratic triangles'
   const axial = dimensions[0] === '2Daxi'
   const planar = axial || dimensions[0] === '2D'
+  const [electrodeId, setElectrodeId] = useState('')
+  const surfaces = (info.rows || []).filter(
+    (r) => r.kind === 'cd.es' && r.assignment && !r.variant?.endsWith('primary'),
+  )
   const [algorithm, setAlgorithm] = useState(info.algorithm)
   const allowedIds = (spec: Spec) =>
     spec.kind === 'local.size'
@@ -454,6 +463,8 @@ export function Science({
     fail(explain(e))
   }
   function start(spec: Spec, row?: Input) {
+    if (spec.kind === 'cd.er')
+      setElectrodeId(row?.electrode || (surfaces.length === 1 ? surfaces[0].node : ''))
     const variant = spec.variants?.find((v) => v.key === row?.variant)
     if (variant) spec = { ...spec, variant: variant.key, fields: variant.fields }
     if (spec.kind === 'local.size')
@@ -603,6 +614,7 @@ export function Science({
           op: 'assign',
           kind: spec.kind,
           variant: spec.variant,
+          electrode: spec.kind === 'cd.er' ? electrodeId : undefined,
           coating:
             spec.kind === 'optics.finish' && spec.variant === 'coating' ? coatingInput(coating) : undefined,
           rays: spec.kind === 'optics.raysrc' ? rays : undefined,
@@ -661,7 +673,12 @@ export function Science({
     }
     return ''
   }
-  const scopeIssue = materialIssue()
+  const scopeIssue =
+    spec?.kind === 'cd.er' && !surfaces.some((s) => s.node === electrodeId)
+      ? surfaces.length
+        ? 'Select the electrode surface for this reaction.'
+        : 'Add or reassign an electrode surface with kinetic control first.'
+      : materialIssue()
   const incompatiblePick =
     reviewed &&
     !named &&
@@ -945,6 +962,32 @@ export function Science({
                     ×
                   </button>
                 </div>
+                {spec?.kind === 'cd.er' && (
+                  <>
+                    <label>
+                      Electrode surface
+                      <select
+                        aria-label="Parent electrode"
+                        value={electrodeId}
+                        disabled={!!form?.node}
+                        onChange={(e) => setElectrodeId(e.target.value)}
+                      >
+                        <option value="">Select a surface</option>
+                        {surfaces.map((s) => (
+                          <option key={s.node} value={s.node}>
+                            {s.label} · {s.selection?.entities.join(', ')}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <p>
+                      This side reaction shares the electrode selection and adds current without removing
+                      metal.{' '}
+                      {form?.node &&
+                        'To change the parent, remove this reaction and add it on another electrode.'}
+                    </p>
+                  </>
+                )}
                 {spec?.variants && (
                   <label className="cadField">
                     {spec.kind === 'solid.disp' ? 'Constrained components' : 'Formulation'}
@@ -2334,6 +2377,26 @@ export function Science({
                           <p key={electrode.tag}>
                             {electrode.label} · current into electrolyte{' '}
                             {electrode.current_A.toExponential(6)} A
+                            {electrode.reactions && (
+                              <>
+                                <br />
+                                Main reaction ·{' '}
+                                {electrode.main_A_m2?.map((v) => v.toPrecision(6)).join(' … ')} A/m²
+                                {electrode.reactions.map((r) => (
+                                  <span key={r.tag}>
+                                    <br />
+                                    {r.label} · {r.current_A_m2.map((v) => v.toPrecision(6)).join(' … ')}{' '}
+                                    A/m²
+                                  </span>
+                                ))}
+                                <br />
+                                Current efficiency ·{' '}
+                                {electrode.efficiency?.map((v) => (100 * v).toPrecision(6)).join(' … ')} %
+                                <br />
+                                Dissolution rate ·{' '}
+                                {electrode.dissolution_m_s?.map((v) => v.toExponential(5)).join(' … ')} m/s
+                              </>
+                            )}
                             {electrode.dphi_film_V && electrode.eta_eff_V && (
                               <>
                                 {' '}

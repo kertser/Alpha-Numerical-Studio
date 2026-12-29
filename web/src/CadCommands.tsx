@@ -92,6 +92,7 @@ const art: Record<string, LucideIcon> = {
   'physics.cd': FlaskConical,
   'cd.elyte': FlaskConical,
   'cd.es': Gauge,
+  'cd.er': FlaskConical,
   'cd.pot': Gauge,
   'cd.ncd': ArrowRightToLine,
   'cd.ins': Shield,

@@ -9,7 +9,7 @@ buckling, harmonic response, species and flow. All are bounded workflows.
 
 [Ledger](ledger.json) contains source pins, limitations and remaining IDs.
 List them with `python -c 'import json; print(*[(k,v["state"]) for k,v in json.load(open("experiments/p3d/ledger.json"))["rows"].items()])'`.
-219 partial and 563 pending entries include discovery leads. Function-level
+220 partial and 562 pending entries include discovery leads. Function-level
 coverage remains incomplete. Physical Windows and GPU acceptance, packaging
 and full remote regression remain open.
 
@@ -431,7 +431,7 @@ radius. SUPG already does so. Inward flux and mass transfer errors were below
 Both browser sections solved and probed [the balanced reaction](radial-species.png).
 
 ```sh
-python -m pytest -qs experiments/p3d/test_species.py experiments/p3d/test_transport_time.py experiments/p3d/test_migration.py
+python -m pytest -qs experiments/p3d/test_species.py experiments/p3d/test_transport_time.py tests/test_migration.py
 for case in radial-species plane-species; do node web/qualify-authoring.mjs "$(mktemp -d)/section" "$case"; done
 ```
 
@@ -466,4 +466,20 @@ python -m pytest -qs experiments/p3d/test_electrodes.py -k film
 node web/qualify-authoring.mjs "$(mktemp -d)/cell" film
 ```
 
-Next restore competing reactions on electrode surfaces (cd.er).
+### Competing electrode reactions
+
+Extended test_electrode_features uses a Butler–Volmer electrode and anodic
+Tafel side reaction. After reopening, the supervised strip reproduced
+2112.64354 A/m² total, 76.8293% current efficiency and 5.96858e-8 m/s metal
+recession. [Browser](competing.png) verified the 3D current, efficiency and
+recession rate. The reaction inherits the parent selection. Primary and
+non-electrode parents are rejected. Only the main reaction removes metal.
+This is a rate calculation on fixed geometry.
+
+```sh
+python -m pytest -qs experiments/p3d/test_electrodes.py -k competing
+node web/qualify-authoring.mjs "$(mktemp -d)/cell" competing
+```
+
+Next expose user-defined current density versus overpotential through
+the common editor and check extended tabulated polarization.

@@ -18,7 +18,7 @@ MATERIAL = ("k", "rho", "Cp", "sigma")
 # They do not extend the active solver route or its required inputs.
 SUPPLEMENTARY = ("E", "nu", "alpha", "eps", "epsr", "mur", "mu", "c")
 COUPLINGS = ("mp.ech", "mp.jh", "mp.te", "mp.nitf")
-PROPS = {"mp.ech": (), "mp.nitf": (), "mp.te": ("Tref",), "spf.inlet": ("U0",), "spf.outlet": ("p0",), "solid.fixed": (), "solid.bload": ("Fx", "Fy", "Fz"),
+PROPS = {"cd.er": (), "mp.ech": (), "mp.nitf": (), "mp.te": ("Tref",), "spf.inlet": ("U0",), "spf.outlet": ("p0",), "solid.fixed": (), "solid.bload": ("Fx", "Fy", "Fz"),
          "material": MATERIAL + SUPPLEMENTARY, "ht.temperature": ("T0",), "ht.heatflux": ("h", "Text"),
          "ec.pot": ("V0",), "ec.ground": (), "ht.init": ("T0",), "ec.init": ("V0",),
          "mesh.size": ("hmax", "hmin", "hcurve", "hgrad"), "local.size": ("hmax",)}
@@ -80,6 +80,7 @@ VARIANTS = {
 }
 
 
+VARIANTS["cd.er"] = {key: VARIANTS["cd.es"][key][1:] for key in ("tafel_a", "tafel_c", "bv", "linear", "lim")}
 VARIANTS["cd.es"].update({"current_"+key: ("Iset", *keys) for key, keys in VARIANTS["cd.es"].items()})
 
 
@@ -95,6 +96,8 @@ def variant_of(node):
         return node.get("finish")
     if node.kind == "optics.detector":
         return node.get("measurement")
+    if node.kind == "cd.er":
+        return node.get("kin", "tafel_a")
     if node.kind == "cd.es":
         if node.get("film_on"):
             return "film_"+node.get("kin")
@@ -276,6 +279,8 @@ def descriptor(kind, variant=None, *, planar=False, circuit=False, ke=False):
         group = "Ray Optics · medium and surfaces"
     if kind.startswith("cir."):
         group = "Electrical Circuit · series loop"
+    if kind == "cd.er":
+        group = "Current Distribution · electrode reactions"
     if kind == "acpr.efc":
         group = "Pressure Acoustics · exterior evaluation"
     if kind == "ht.fluid":
@@ -299,6 +304,8 @@ def descriptor(kind, variant=None, *, planar=False, circuit=False, ke=False):
             labels = dict(nt.prop("finish").choices)
         elif kind == "optics.detector":
             labels = dict(nt.prop("measurement").choices)
+        elif kind == "cd.er":
+            labels = dict(physics.CD_ER_KINETICS)
         elif kind == "cd.es":
             kinetics = dict(physics.CD_KINETICS)
             labels = {key: ("Total current" if key.startswith("current_") else "Potential") +
@@ -705,6 +712,7 @@ def material_snapshot(node):
 
 def assign(state, model, scope, change, node):
     kind, fields = change.kind, change.fields
+    require((kind == "cd.er") == bool(change.electrode), "electrode-required")
     if kind == "ht.fluid":
         require([n.kind for n in builder.physics_nodes(model)] == ["physics.ht"]
                 and model.component.get("sdim") != "2Daxi", "prescribed-heat-velocity")
@@ -770,6 +778,13 @@ def assign(state, model, scope, change, node):
         family = "mesh.ftri" if comp.get("sdim") in ("2D", "2Daxi") else "mesh.ftet"
         if not mesh.child(family):
             model.create(family, mesh)
+    elif kind == "cd.er":
+        parent = domain.resolve(model, state["ids"], change.electrode)
+        require(parent.kind == "cd.es" and parent.meta.get("assignment")
+                and parent.get("kin") != "primary" and (node is None or node.parent is parent),
+                "kinetic-electrode-required")
+        node = node or model.create("cd.er", parent)
+        node.props.update(kin=change.variant or "tafel_a", **fields)
     elif kind in ("mp.te", "mp.nitf", "mp.ech"):
         parent = comp.child("multiphysics")
         require(parent and parent.child(kind), "missing-coupling")
@@ -812,6 +827,7 @@ def assign(state, model, scope, change, node):
                 node.props["finish"] = choice
                 optical.set_coating(node, change.coating)
             elif kind == "cd.es":
+                require(not node.child("cd.er") or not choice.endswith("primary"), "remove-competing-reactions")
                 node.props.update(kin=choice.removeprefix("current_").removeprefix("film_"), film_on=choice.startswith("film_"),
                                   control="current" if choice.startswith("current_") else "potential")
             elif kind == "tds.tp":
@@ -995,7 +1011,7 @@ def apply(state, model, change, lookup):
         return definitions.define(model, node, change)
     if change.op == "remove-input":
         require(not node.meta.get("default"), "protected-node")
-        require(node.kind in (*BOUNDARY, *DOMAIN, "cir.resistor", "optics.raysrc", "optics.regsrc", "material", *definitions.KINDS, *COUPLINGS)
+        require(node.kind in (*BOUNDARY, *DOMAIN, "cd.er", "cir.resistor", "optics.raysrc", "optics.regsrc", "material", *definitions.KINDS, *COUPLINGS)
                 or kind_of(node) == "local.size", "protected-node")
         parent = node.parent
         parent.remove(node)
@@ -1398,6 +1414,8 @@ def issues(state, model):
             problems.append("Set an electrolyte potential or a potential-controlled electrode.")
         surfaces = [n for n in comp.walk() if n.kind == "cd.es" and n.meta.get("assignment")]
         controls = [n for n in surfaces if n.get("control") == "current"]
+        if any(n.child("cd.er") for n in surfaces) and comp.child("physics.tds"):
+            problems.append("Remove side reactions before coupling species flux to electrode current.")
         if any(n.get("film_on") for n in surfaces) and (heating or comp.child("physics.tds")):
             problems.append("Use resistive films with standalone current distribution only.")
         if controls and heating:
@@ -1814,7 +1832,7 @@ def inspect(state, model, db):
             explicit = {i for bc in n.parent.children if bc.kind in BOUNDARY and bc.kind != "acpr.efc" and bc.meta.get("assignment")
                         for i in bc.selection.entities}
             effective = [i for i in exterior if i not in explicit]
-        rows.append(dict(node=ids[n.tag], effective=effective, kind=kind_of(n), label=n.label, default=bool(n.meta.get("default")),
+        rows.append(dict(node=ids[n.tag], electrode=ids[n.parent.tag] if n.kind == "cd.er" else None, effective=effective, kind=kind_of(n), label=n.label, default=bool(n.meta.get("default")),
                          selection=n.selection.to_dict() if n.selection else None,
                          assignment=assignment, review=n.meta.get("review"),
                          repairable=bool(n.meta.get("review", {}).get("named") in state["selections"]
@@ -1823,7 +1841,7 @@ def inspect(state, model, db):
                          dispersion=n.meta.get("dispersion"),
                          snapshot=material_snapshot(n) if n.kind == "material" else None,
                          variant=variant_of(n), fields=expressions(n), values=n.get("values") if n.kind == "material" else None,
-                         evaluated=facts.get(n.tag), removable=not n.meta.get("default") and n.kind in (*BOUNDARY, *DOMAIN, "cir.resistor", "optics.raysrc", "optics.regsrc", "material", *definitions.KINDS,
+                         evaluated=facts.get(n.tag), removable=not n.meta.get("default") and n.kind in (*BOUNDARY, *DOMAIN, "cd.er", "cir.resistor", "optics.raysrc", "optics.regsrc", "material", *definitions.KINDS,
                                                                         *COUPLINGS) or kind_of(n) == "local.size"))
     configs = model.studies()[0].child("study.solvers") if model.studies() else None
     view["settings"] = []

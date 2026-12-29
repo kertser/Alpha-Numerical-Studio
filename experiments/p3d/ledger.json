@@ -16526,7 +16526,7 @@
     "studio/engineering/native.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Stationary planar or 3D electrolyte, potential or one total-current electrode. Six kinetic controls via API. Standalone potential-controlled primary, linear and Butler–Volmer electrodes with resistive films. No competing reactions. Nernst–Planck with prescribed potentials, paired concentration faces and one species. Migration excludes concentration feedback."
+   "limitation": "Stationary planar or 3D electrolyte, potential or one total-current electrode. Six kinetic controls via API. Standalone potential-controlled primary, linear and Butler–Volmer electrodes with resistive films. Competing side reactions use the parent selection. Nernst–Planck with prescribed potentials, paired concentration faces and one species. Migration excludes concentration feedback."
   },
   "node:cd.init": {
    "main": {
@@ -16573,7 +16573,7 @@
     "studio/engineering/native.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Stationary planar or 3D electrolyte, potential or one total-current electrode. Six kinetic controls via API. Standalone potential-controlled primary, linear and Butler–Volmer electrodes with resistive films. No competing reactions."
+   "limitation": "Stationary planar or 3D electrolyte, potential or one total-current electrode. Six kinetic controls via API. Standalone potential-controlled primary, linear and Butler–Volmer electrodes with resistive films. Competing side reactions use the parent selection."
   },
   "node:cd.source": {
    "main": {
@@ -16616,7 +16616,7 @@
     "studio/engineering/native.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Stationary planar or 3D electrolyte, potential or one total-current electrode. Six kinetic controls via API. Standalone potential-controlled primary, linear and Butler–Volmer electrodes with resistive films. No competing reactions."
+   "limitation": "Stationary planar or 3D electrolyte, potential or one total-current electrode. Six kinetic controls via API. Standalone potential-controlled primary, linear and Butler–Volmer electrodes with resistive films. Competing side reactions use the parent selection."
   },
   "node:cd.ins": {
    "main": {
@@ -16644,7 +16644,7 @@
     "studio/engineering/native.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Stationary planar or 3D electrolyte, potential or one total-current electrode. Six kinetic controls via API. Standalone potential-controlled primary, linear and Butler–Volmer electrodes with resistive films. No competing reactions."
+   "limitation": "Stationary planar or 3D electrolyte, potential or one total-current electrode. Six kinetic controls via API. Standalone potential-controlled primary, linear and Butler–Volmer electrodes with resistive films. Competing side reactions use the parent selection."
   },
   "node:cd.sym": {
    "main": {
@@ -16672,7 +16672,7 @@
     "studio/engineering/native.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Stationary planar or 3D electrolyte, potential or one total-current electrode. Six kinetic controls via API. Standalone potential-controlled primary, linear and Butler–Volmer electrodes with resistive films. No competing reactions."
+   "limitation": "Stationary planar or 3D electrolyte, potential or one total-current electrode. Six kinetic controls via API. Standalone potential-controlled primary, linear and Butler–Volmer electrodes with resistive films. Competing side reactions use the parent selection."
   },
   "node:cd.pot": {
    "main": {
@@ -16715,7 +16715,7 @@
     "studio/engineering/native.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Stationary planar or 3D electrolyte, potential or one total-current electrode. Six kinetic controls via API. Standalone potential-controlled primary, linear and Butler–Volmer electrodes with resistive films. No competing reactions. Nernst–Planck with prescribed potentials, paired concentration faces and one species. Migration excludes concentration feedback."
+   "limitation": "Stationary planar or 3D electrolyte, potential or one total-current electrode. Six kinetic controls via API. Standalone potential-controlled primary, linear and Butler–Volmer electrodes with resistive films. Competing side reactions use the parent selection. Nernst–Planck with prescribed potentials, paired concentration faces and one species. Migration excludes concentration feedback."
   },
   "node:cd.ncd": {
    "main": {
@@ -16758,7 +16758,7 @@
     "studio/engineering/native.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Stationary planar or 3D electrolyte, potential or one total-current electrode. Six kinetic controls via API. Standalone potential-controlled primary, linear and Butler–Volmer electrodes with resistive films. No competing reactions."
+   "limitation": "Stationary planar or 3D electrolyte, potential or one total-current electrode. Six kinetic controls via API. Standalone potential-controlled primary, linear and Butler–Volmer electrodes with resistive films. Competing side reactions use the parent selection."
   },
   "node:cd.es": {
    "main": {
@@ -17025,7 +17025,7 @@
     "studio/engineering/native.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Stationary planar or 3D electrolyte, potential or one total-current electrode. Six kinetic controls via API. Standalone potential-controlled primary, linear and Butler–Volmer electrodes with resistive films. No competing reactions."
+   "limitation": "Stationary planar or 3D electrolyte, potential or one total-current electrode. Six kinetic controls via API. Standalone potential-controlled primary, linear and Butler–Volmer electrodes with resistive films. Competing side reactions use the parent selection."
   },
   "node:physics.cd": {
    "main": {
@@ -17188,7 +17188,7 @@
     "studio/engineering/native.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Stationary planar or 3D electrolyte, potential or one total-current electrode. Six kinetic controls via API. Standalone potential-controlled primary, linear and Butler–Volmer electrodes with resistive films. No competing reactions. Nernst–Planck with prescribed potentials, paired concentration faces and one species. Migration excludes concentration feedback."
+   "limitation": "Stationary planar or 3D electrolyte, potential or one total-current electrode. Six kinetic controls via API. Standalone potential-controlled primary, linear and Butler–Volmer electrodes with resistive films. Competing side reactions use the parent selection. Nernst–Planck with prescribed potentials, paired concentration faces and one species. Migration excludes concentration feedback."
   },
   "node:mf.al": {
    "main": {
@@ -21737,7 +21737,7 @@
     "studio/engineering/native.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Stationary planar or 3D electrolyte, potential or one total-current electrode. Six kinetic controls via API. Standalone potential-controlled primary, linear and Butler–Volmer electrodes with resistive films. No competing reactions. Nernst–Planck with prescribed potentials, paired concentration faces and one species. Migration excludes concentration feedback."
+   "limitation": "Stationary planar or 3D electrolyte, potential or one total-current electrode. Six kinetic controls via API. Standalone potential-controlled primary, linear and Butler–Volmer electrodes with resistive films. Competing side reactions use the parent selection. Nernst–Planck with prescribed potentials, paired concentration faces and one species. Migration excludes concentration feedback."
   },
   "feature:cd.elyte.eq": {
    "main": {
@@ -21765,7 +21765,7 @@
     "studio/engineering/native.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Stationary planar or 3D electrolyte, potential or one total-current electrode. Six kinetic controls via API. Standalone potential-controlled primary, linear and Butler–Volmer electrodes with resistive films. No competing reactions."
+   "limitation": "Stationary planar or 3D electrolyte, potential or one total-current electrode. Six kinetic controls via API. Standalone potential-controlled primary, linear and Butler–Volmer electrodes with resistive films. Competing side reactions use the parent selection."
   },
   "feature:cd.init": {
    "main": {
@@ -21793,7 +21793,7 @@
     "studio/engineering/native.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Stationary planar or 3D electrolyte, potential or one total-current electrode. Six kinetic controls via API. Standalone potential-controlled primary, linear and Butler–Volmer electrodes with resistive films. No competing reactions."
+   "limitation": "Stationary planar or 3D electrolyte, potential or one total-current electrode. Six kinetic controls via API. Standalone potential-controlled primary, linear and Butler–Volmer electrodes with resistive films. Competing side reactions use the parent selection."
   },
   "feature:cd.source": {
    "main": {
@@ -21821,7 +21821,7 @@
     "studio/engineering/native.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Stationary planar or 3D electrolyte, potential or one total-current electrode. Six kinetic controls via API. Standalone potential-controlled primary, linear and Butler–Volmer electrodes with resistive films. No competing reactions."
+   "limitation": "Stationary planar or 3D electrolyte, potential or one total-current electrode. Six kinetic controls via API. Standalone potential-controlled primary, linear and Butler–Volmer electrodes with resistive films. Competing side reactions use the parent selection."
   },
   "feature:cd.ins": {
    "main": {
@@ -21849,7 +21849,7 @@
     "studio/engineering/native.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Stationary planar or 3D electrolyte, potential or one total-current electrode. Six kinetic controls via API. Standalone potential-controlled primary, linear and Butler–Volmer electrodes with resistive films. No competing reactions."
+   "limitation": "Stationary planar or 3D electrolyte, potential or one total-current electrode. Six kinetic controls via API. Standalone potential-controlled primary, linear and Butler–Volmer electrodes with resistive films. Competing side reactions use the parent selection."
   },
   "feature:cd.sym": {
    "main": {
@@ -21877,7 +21877,7 @@
     "studio/engineering/native.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Stationary planar or 3D electrolyte, potential or one total-current electrode. Six kinetic controls via API. Standalone potential-controlled primary, linear and Butler–Volmer electrodes with resistive films. No competing reactions."
+   "limitation": "Stationary planar or 3D electrolyte, potential or one total-current electrode. Six kinetic controls via API. Standalone potential-controlled primary, linear and Butler–Volmer electrodes with resistive films. Competing side reactions use the parent selection."
   },
   "feature:cd.pot": {
    "main": {
@@ -21905,7 +21905,7 @@
     "studio/engineering/native.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Stationary planar or 3D electrolyte, potential or one total-current electrode. Six kinetic controls via API. Standalone potential-controlled primary, linear and Butler–Volmer electrodes with resistive films. No competing reactions. Nernst–Planck with prescribed potentials, paired concentration faces and one species. Migration excludes concentration feedback."
+   "limitation": "Stationary planar or 3D electrolyte, potential or one total-current electrode. Six kinetic controls via API. Standalone potential-controlled primary, linear and Butler–Volmer electrodes with resistive films. Competing side reactions use the parent selection. Nernst–Planck with prescribed potentials, paired concentration faces and one species. Migration excludes concentration feedback."
   },
   "feature:cd.ncd": {
    "main": {
@@ -21933,7 +21933,7 @@
     "studio/engineering/native.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Stationary planar or 3D electrolyte, potential or one total-current electrode. Six kinetic controls via API. Standalone potential-controlled primary, linear and Butler–Volmer electrodes with resistive films. No competing reactions."
+   "limitation": "Stationary planar or 3D electrolyte, potential or one total-current electrode. Six kinetic controls via API. Standalone potential-controlled primary, linear and Butler–Volmer electrodes with resistive films. Competing side reactions use the parent selection."
   },
   "feature:cd.es": {
    "main": {
@@ -21961,7 +21961,7 @@
     "studio/engineering/native.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Stationary planar or 3D electrolyte, potential or one total-current electrode. Six kinetic controls via API. Standalone potential-controlled primary, linear and Butler–Volmer electrodes with resistive films. No competing reactions."
+   "limitation": "Stationary planar or 3D electrolyte, potential or one total-current electrode. Six kinetic controls via API. Standalone potential-controlled primary, linear and Butler–Volmer electrodes with resistive films. Competing side reactions use the parent selection."
   },
   "feature:mf.al": {
    "main": {
@@ -27263,10 +27263,18 @@
      ]
     ]
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "Physics > Electrode Reaction",
+   "scientific": "experiments/p3d/test_electrodes.py",
+   "interaction": "web/qualify-authoring.mjs PROJECT competing",
+   "implementation": [
+    "studio/core/physics.py",
+    "studio/core/electrochem.py",
+    "studio/engineering/science.py",
+    "studio/engineering/native.py",
+    "web/src/Science.tsx"
+   ],
+   "limitation": "Shares a kinetic parent selection. BV with a non-dissolving anodic Tafel reaction verified. No species feedback, moving boundary or dissolving side reaction editor."
   },
   "node:cd.epot": {
    "extended": {

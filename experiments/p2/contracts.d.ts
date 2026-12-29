@@ -265,6 +265,7 @@ export type Citation = string;
 export type Conditions = string;
 export type Grade = string;
 export type Name3 = string;
+export type Electrode = string | null;
 export type Kind2 =
   | "material"
   | "mp.te"
@@ -303,6 +304,7 @@ export type Kind2 =
   | "acpr.pwr"
   | "acpr.swr"
   | "acpr.efc"
+  | "cd.er"
   | "cd.es"
   | "cd.pot"
   | "cd.init"
@@ -1164,6 +1166,7 @@ export interface Assignment {
   build: Build3;
   coating?: OpticalCoating | null;
   custom?: MaterialOrigin | null;
+  electrode?: Electrode;
   fields?: Fields2;
   kind: Kind2;
   library?: Library;

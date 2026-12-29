@@ -435,6 +435,7 @@ class OpticalCoating(Record):
 
 
 class Assignment(Record):
+    electrode: Id | None = None
     coating: OpticalCoating | None = None
     rays: RayTable | None = None
     op: Literal["assign"]
@@ -444,7 +445,7 @@ class Assignment(Record):
                   "mf.ecd", "mf.coil", "mf.pot", "mf.pmc", "cir.resistor", "cir.vsource", "cir.isource",
                   "plate.lemm", "plate.load", "plate.simple", "plate.clamped", "plate.disp",
                   "acpr.pressure", "acpr.soft", "acpr.nacc", "acpr.imp", "acpr.pwr", "acpr.swr", "acpr.efc",
-                  "cd.es", "cd.pot", "cd.init", "cd.ncd", "cd.sym", "cd.source",
+                  "cd.er", "cd.es", "cd.pot", "cd.init", "cd.ncd", "cd.sym", "cd.source",
                   "pde.cfeq", "pde.init", "pde.dir", "pde.flux",
                   "tds.esc", "tds.tp", "tds.init", "tds.conc", "tds.flux", "tds.reac", "tds.sym", "tds.outflow",
                   "spf.inlet", "spf.outlet", "spf.init", "spf.open", "spf.symmetry",

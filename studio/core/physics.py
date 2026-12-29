@@ -106,8 +106,8 @@ def matprop_props(keys, section="Model Inputs"):
 
 
 def feature(kind, title, prefix, icon, level, section, fn=None, props=(), equation=None, default=False,
-            dims=(1, 2, 3), description=""):
-    register(NodeType(kind, title, prefix, icon, list(props), selection=level, selection_all=default,
+            dims=(1, 2, 3), description="", children=None):
+    register(NodeType(kind, title, prefix, icon, list(props), children=children, selection=level, selection_all=default,
                       selection_locked=default, deletable=not default, can_disable=not default,
                       equation=equation, dims=dims, description=description))
     FEATURES[kind] = Feature(kind, section, fn, level)
@@ -737,6 +737,28 @@ def cd_eta(n):
     return f"(({cd_phis(n)})-({n.get('Eeq', '0[V]')})-phil)"
 
 
+def cd_er_children(es_node):
+    """Enabled competing Electrode Reaction (cd.er) subnodes of an Electrode Surface."""
+    return [c for c in es_node.children if c.kind == "cd.er" and c.enabled]
+
+
+def cd_es_total_kinetics(n):
+    """Total (i_tot(eta0), di_tot/deta0) of an Electrode Surface and its enabled cd.er subnodes, expressed in
+    the primary reaction's overpotential `eta` = phis - Eeq_0 - phil."""
+    i0_expr, di0_expr = cd_kinetics(n)
+    subs = cd_er_children(n)
+    if not subs:
+        return i0_expr, di0_expr
+    eeq0 = f"({n.get('Eeq', '0[V]')})"
+    is_list, dis_list = [f"({i0_expr})"], [f"({di0_expr})"]
+    for r in subs:
+        ir, dir_ = cd_kinetics(r)
+        shift = f"(eta-({r.get('Eeq', '0[V]')})+({eeq0}))"
+        is_list.append(f"({sub_eta(ir, shift)})")
+        dis_list.append(f"({sub_eta(dir_, shift)})")
+    return "(" + "+".join(is_list) + ")", "(" + "+".join(dis_list) + ")"
+
+
 def cd_ech_active(model) -> bool:
     """True when an Electrochemical Heating multiphysics coupling (mp.ech) is enabled alongside cd and ht."""
     comp = model.component
@@ -758,7 +780,12 @@ def cd_es_heat(n) -> str | None:
         return None
     i0, _di0 = cd_kinetics(n)
     eta0 = cd_eta(n)
-    return f"(({sub_eta(i0, eta0)})*({eta0}))"
+    terms = [f"(({sub_eta(i0, eta0)})*({eta0}))"]
+    for r in cd_er_children(n):
+        ir, _dir = cd_kinetics(r)
+        etar = f"(({cd_phis(n)})-({r.get('Eeq', '0[V]')})-phil)"
+        terms.append(f"(({sub_eta(ir, etar)})*({etar}))")
+    return "(" + "+".join(terms) + ")"
 
 
 def _cd_backend(ph, ctx=None):
@@ -852,9 +879,9 @@ def _cd_es(n, ctx, d=None):
     keys = ("Heat Transfer Coefficient", "External Temperature") if back == "heat" else ("Robin Coefficient", "External Field")
     if kin == "primary" and film_on:
         return {keys[0]: ctx.value(f"1/({rfilm})"), keys[1]: ctx.value(f"({cd_phis(n)})-({n.get('Eeq', '0[V]')})")}
-    i, di = cd_kinetics(n)
+    i, di = cd_es_total_kinetics(n)
     eta = cd_eta(n)
-    if kin == "linear":
+    if kin == "linear" and not cd_er_children(n):
         h0 = sub_eta(di, eta)
         h = f"(({h0})/(1+({rfilm})*({h0})))" if film_on else h0
         ext = f"({cd_phis(n)})-({n.get('Eeq', '0[V]')})"
@@ -901,7 +928,7 @@ def _cd_es(n, ctx, d=None):
     return {keys[0]: ctx.value(h), keys[1]: ctx.value(ext)}
 
 
-feature("cd.es", "Electrode Surface", "es", "feature_boundary", "boundary", "bc", _cd_es,
+feature("cd.es", "Electrode Surface", "es", "feature_boundary", "boundary", "bc", _cd_es, children=["cd.er"],
         props=[Prop("control", "Electrode phase potential condition:", "choice", "potential",
                     choices=[("potential", "Electric potential"), ("current", "Total current")],
                     section="Electrode Phase Potential Condition",
@@ -959,10 +986,52 @@ feature("cd.es", "Electrode Surface", "es", "feature_boundary", "boundary", "bc"
 
 
 
+CD_ER_KINETICS = [item for item in CD_KINETICS if item[0] != "primary"]
+register(NodeType("cd.er", "Electrode Reaction", "er", "feature_boundary",
+                  props=[Prop("kin", "Kinetics expression type:", "choice", "tafel_a", choices=CD_ER_KINETICS,
+                              section="Electrode Kinetics"),
+                         Prop("Eeq", "Equilibrium potential:", default="1.23[V]", unit="V", section="Equilibrium Potential",
+                              symbol="E_eq"),
+                         Prop("i0", "Exchange current density:", default="1e-3[A/m^2]", unit="A/m^2",
+                              section="Electrode Kinetics", symbol="i₀",
+                              visible=lambda p: p.get("kin", "tafel_a") != "expr"),
+                         Prop("aa", "Anodic transfer coefficient:", default="0.5", unit="1", section="Electrode Kinetics",
+                              symbol="α_a", visible=lambda p: p.get("kin", "tafel_a") in ("bv", "bv_conc", "linear", "lim")),
+                         Prop("ac", "Cathodic transfer coefficient:", default="0.5", unit="1", section="Electrode Kinetics",
+                              symbol="α_c", visible=lambda p: p.get("kin", "tafel_a") in ("bv", "bv_conc", "linear", "lim")),
+                         Prop("CO", "Dimensionless anodic concentration (C_O):", default="1", unit="1",
+                              section="Electrode Kinetics", symbol="C_O", visible=lambda p: p.get("kin") == "bv_conc"),
+                         Prop("CR", "Dimensionless cathodic concentration (C_R):", default="1", unit="1",
+                              section="Electrode Kinetics", symbol="C_R", visible=lambda p: p.get("kin") == "bv_conc"),
+                         Prop("Aa", "Anodic Tafel slope:", default="0.118[V]", unit="V", section="Electrode Kinetics",
+                              symbol="A_a", visible=lambda p: p.get("kin", "tafel_a") == "tafel_a"),
+                         Prop("Ac", "Cathodic Tafel slope:", default="0.118[V]", unit="V", section="Electrode Kinetics",
+                              symbol="A_c", visible=lambda p: p.get("kin") == "tafel_c"),
+                         Prop("ilim", "Limiting current density:", default="100[A/m^2]", unit="A/m^2",
+                              section="Electrode Kinetics", symbol="i_lim", visible=lambda p: p.get("kin") == "lim"),
+                         Prop("iexpr", "Local current density i(eta):", "string", "1[A/m^2]*sinh(eta/0.05[V])",
+                              section="Electrode Kinetics", visible=lambda p: p.get("kin") == "expr"),
+                         Prop("T", "Temperature:", default="298.15[K]", unit="K", section="Electrode Kinetics",
+                              symbol="T", visible=lambda p: p.get("kin", "tafel_a") in ("bv", "bv_conc", "linear", "lim")),
+                         Prop("dissolving", "Contributes to metal dissolution / deposition", "bool", False,
+                              section="Dissolution",
+                              tip="Leave unchecked for side reactions such as oxygen or hydrogen evolution; checked "
+                                  "reactions add M i_k / (n F rho) to the electrode dissolution rate"),
+                         Prop("M", "Molar mass:", default="55.845[g/mol]", unit="kg/mol", section="Dissolution",
+                              symbol="M", visible=lambda p: bool(p.get("dissolving"))),
+                         Prop("nel", "Number of participating electrons:", default="2", unit="1", section="Dissolution",
+                              symbol="n", visible=lambda p: bool(p.get("dissolving"))),
+                         Prop("rhom", "Metal density:", default="7870[kg/m^3]", unit="kg/m^3", section="Dissolution",
+                              symbol="ρ_m", visible=lambda p: bool(p.get("dissolving")))],
+                  description="Additional competing electrode reaction on the parent Electrode Surface (e.g., oxygen "
+                              "evolution alongside metal dissolution). Its current adds to the total boundary current.",
+                  equation=r"$i_{tot} = i_0(\eta_0) + \sum_k i_k(\eta_k),\quad \eta_k = \phi_{s,ext} - E_{eq,k} - \phi_l$"))
+
+
 def _cd_solvers(ph, ctx):
     back = _cd_backend(ph)
     maxit = 1
-    if back != "statcurrent" and any(f.enabled and f.kind == "cd.es" and f.get("kin", "bv") not in ("primary", "linear")
+    if back != "statcurrent" and any(f.enabled and f.kind == "cd.es" and (cd_er_children(f) or f.get("kin", "bv") not in ("primary", "linear"))
                                      for f in ph.children):
         maxit = int(ph.get("nl_maxit", 200) or 200)
     nl = nonlin(maxit=maxit, tol=1e-10, relax=float(ph.get("nl_relax", "1") or 1) if maxit > 1 else 1.0)

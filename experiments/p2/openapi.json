@@ -132,6 +132,19 @@
             ],
             "default": null
           },
+          "electrode": {
+            "anyOf": [
+              {
+                "pattern": "^[a-f0-9]{32}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Electrode"
+          },
           "fields": {
             "default": {},
             "patternProperties": {
@@ -182,6 +195,7 @@
               "acpr.pwr",
               "acpr.swr",
               "acpr.efc",
+              "cd.er",
               "cd.es",
               "cd.pot",
               "cd.init",

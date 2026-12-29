@@ -141,3 +141,51 @@ def test_film(tmp_path, kin):
         entry = result["electrodes"][0]
         assert entry["dphi_film_V"] == pytest.approx([expected*2e-5]*2, rel=1e-6)
         assert entry["eta_eff_V"] == pytest.approx([.25-expected*3e-5]*2, rel=1e-6, abs=1e-10)
+
+
+def test_competing(tmp_path):
+    from studio.engineering.contracts import Error
+    from studio.core.physics import F_CONST
+    path = tmp_path/"competing"
+    with Service.blank(path) as service:
+        a = Author(service)
+        a.edit("component", dimension="2D")
+        a.interface("cd")
+        a.insert("rectangle", w="100[um]", h="200[um]")
+        a.prepare()
+        a.interface("stationary")
+        a.assign("material", [1], sigma="20[S/m]")
+        a.assign("cd.pot", [3], phil0="0")
+        a.edit("assign", kind="cd.es", variant="bv", numbers=[2], build=a.shape["build"],
+               fields=dict(phis=".2[V]", Eeq="0", i0="50[A/m^2]", aa=".5", ac=".5", T="298.15[K]"))
+        def row(kind):
+            return next(r for r in a.science()["rows"] if r["kind"] == kind)
+        parent = row("cd.es")["node"]
+        side = dict(kind="cd.er", variant="tafel_a", build=a.shape["build"],
+                    fields=dict(Eeq=".04[V]", i0="20[A/m^2]", Aa=".1[V]"))
+        with pytest.raises(Error, match="kinetic-electrode-required"):
+            a.edit("assign", electrode=row("cd.pot")["node"], **side)
+        a.edit("assign", electrode=parent, **side)
+        with pytest.raises(Error, match="remove-competing-reactions"):
+            a.edit("assign", node=parent, kind="cd.es", variant="primary", numbers=[2],
+                   build=a.shape["build"], fields=dict(phis=".2[V]", Eeq="0"))
+        a.size("20[um]")
+    with Service(path) as service:
+        a = Author(service)
+        assert row("cd.er")["electrode"] == parent
+        view = a.science()
+        assert not view["diagnostics"], view["diagnostics"]
+        mesh = run_job(a, "generate-mesh", component=view["component"])
+        result = run_job(a, "compute", study=view["study"], mesh=mesh["run"])["result"]
+        def side_current(eta):
+            return 20*10**((eta-.04)/.1)
+        total = exact_current(lambda eta: KINETICS["bv"](eta)+side_current(eta), .2, .0002, 20)
+        eta = .2-total*1e-5
+        main = KINETICS["bv"](eta)
+        entry = result["electrodes"][0]
+        print(total, entry)
+        assert entry["current_A"] == pytest.approx(total*1e-4, rel=1e-8)
+        assert entry["main_A_m2"] == pytest.approx([main]*2, rel=1e-7)
+        assert entry["reactions"][0]["current_A_m2"] == pytest.approx([side_current(eta)]*2, rel=1e-7)
+        assert entry["efficiency"] == pytest.approx([main/total]*2, rel=1e-7)
+        assert entry["dissolution_m_s"] == pytest.approx([.055845*main/(2*F_CONST*7870)]*2, rel=1e-7, abs=0)
