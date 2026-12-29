@@ -9,7 +9,7 @@ buckling, harmonic response, species and flow. All are bounded workflows.
 
 [Ledger](ledger.json) contains source pins, limitations and remaining IDs.
 List them with `python -c 'import json; print(*[(k,v["state"]) for k,v in json.load(open("experiments/p3d/ledger.json"))["rows"].items()])'`.
-225 partial and 557 pending entries include discovery leads. Function-level
+226 partial and 556 pending entries include discovery leads. Function-level
 coverage remains incomplete. Physical Windows and GPU acceptance, packaging
 and full remote regression remain open.
 
@@ -603,4 +603,23 @@ python -m pytest -qs experiments/p3d/test_motion.py::test_diffusion_layer
 node web/qualify-authoring.mjs "$(mktemp -d)/case" diffusion-layer
 ```
 
-Next add multi-edit undo and redo to the shared model workbench.
+### Persistent model history
+
+Edit > Undo / Redo and Ctrl Z / Ctrl Shift Z traverse model changes through
+the typed model-history command. Each step appends a revision. Reopening
+preserves the redo chain and a new edit branches without erasing old
+revisions. Existing undo clients retain the single compensation operation.
+This covers the CAD scientific workbench. Layout and plot histories remain
+independent.
+
+The diffusion-layer browser run undid both moving edges and restored both
+before meshing and solving at revision 17. The service regression checked
+reopening, stale requests, retries, branching and identity. The layer and
+species regression passed 11 cases, Web 50, contracts and inventory 5.
+
+```sh
+python -m pytest -q experiments/p3d/test_history.py
+node web/qualify-authoring.mjs "$(mktemp -d)/case" diffusion-layer
+```
+
+Next verify wavy diffusion-limited levelling against the extended benchmark.

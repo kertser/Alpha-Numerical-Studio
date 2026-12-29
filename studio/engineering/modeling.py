@@ -8,7 +8,7 @@ from studio.core import builder, deps, editing, geometry, units
 from studio.core.model import Node, node_type, space_dim
 
 from . import domain
-from .contracts import CadEvaluation, CadLibrary, CadSnapshot, Error, digest, encode, require
+from .contracts import CadEvaluation, CadLibrary, CadSnapshot, Error, decode, digest, encode, require
 from .storage import load, save
 
 # Positive admission independent of future additions to the native registry.
@@ -480,16 +480,45 @@ def snapshot(state, model):
                                  symbols=sorted(units.free_symbols(e))) for (k, e), row in zip(model.parameter_rows(), model.by_tag("param").get("table", []))])
 
 
+def history_position(db, rev):
+    """Return the original edit and next redo position, including after reopening.
+
+    Each undo links to its prior head. A redo follows that link, recovering
+    both the edit and the rest of the redo chain. A new edit starts its own
+    branch. Earlier revisions, including legacy compensations, stay readable.
+    """
+    row = db.execute("SELECT decision FROM revisions WHERE rev=?", (rev,)).fetchone()
+    require(row, "missing-revision")
+    decision = decode(row["decision"])
+    if decision.get("op") == "model-history":
+        return decision["restored"], decision["forward"]
+    return rev, None
+
+
 def execute(service, db, cmd, head, state):
     model = domain.model_at(state)
     scope = dict(project=service.project, revision=head)
+    if cmd.op == "model-history":
+        cursor, forward = history_position(db, head)
+        if cmd.direction == "undo":
+            require(cursor > 1, "nothing-to-undo")
+            target, _ = history_position(db, cursor-1)
+            forward = head
+        else:
+            require(forward is not None, "nothing-to-redo")
+            target, forward = history_position(db, forward)
+        _, restored = load(db, target)
+        require(restored.get("capability") == "cad-v1", "incompatible-revision")
+        decision = dict(op=cmd.op, direction=cmd.direction, parent=head, restored=target, forward=forward)
+        return dict(revision=save(db, restored, decision), restored=target)
     if cmd.op in ("snapshot", "revision"):
         if cmd.op == "revision":
             _, state = load(db, cmd.revision)
             model = domain.model_at(state)
             scope.update(revision=cmd.revision, historical=cmd.revision != head)
         else:
-            scope.update(lineage=service.lineage)
+            cursor, forward = history_position(db, head)
+            scope.update(lineage=service.lineage, can_undo=cursor > 1, can_redo=forward is not None)
         reply = dict(**scope, model_hash=digest(state), **snapshot(state, model))
         CadSnapshot.model_validate(reply)
         return reply

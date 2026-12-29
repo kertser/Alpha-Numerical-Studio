@@ -398,7 +398,11 @@ export async function readScene(raw: ArrayBuffer, expected: Layer) {
       s.quantity.dtype !== 'float64' ||
       s.quantity.configuration !== expected.source.quantity.configuration ||
       (s.quantity.configuration !== 'undeformed' &&
-        !(s.quantity.study === 'time' && s.quantity.configuration === 'moving' && ['V', 'mol/m^3'].includes(s.quantity.unit))))
+        !(
+          s.quantity.study === 'time' &&
+          s.quantity.configuration === 'moving' &&
+          ['V', 'mol/m^3'].includes(s.quantity.unit)
+        )))
   )
     throw Error('Field source mismatch')
   const data = raw.slice(4 + size)

@@ -838,7 +838,13 @@ try {
         await button('Apply input').click()
         await saved()
       }
+      for (const shortcut of ['Control+z', 'Control+z', 'Control+Shift+z', 'Control+y']) {
+        await page.locator('[data-tag=std1]').first().click()
+        await page.keyboard.press(shortcut)
+        await saved()
+      }
       await page.locator('[data-tag=std1]').first().click()
+      await panel.getByLabel('Boundary motion', { exact: true }).waitFor()
       await panel.getByLabel('Output interval').fill('10[s]')
       await panel.getByLabel('Saved steps').fill('2')
       await panel.getByLabel('Substeps').fill('1')

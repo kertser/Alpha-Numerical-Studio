@@ -213,7 +213,7 @@ class Service(Workspace):
                     from . import science
                     require(principal == "owner", "forbidden")
                     reply = science.display_value(cmd)
-                elif isinstance(cmd, (contracts.ModelPreview, contracts.ModelCommit, contracts.Library, contracts.CadEvaluate, contracts.Upload,
+                elif isinstance(cmd, (contracts.ModelPreview, contracts.ModelCommit, contracts.ModelHistory, contracts.Library, contracts.CadEvaluate, contracts.Upload,
                                         contracts.MeshAsset, contracts.TraceRays, contracts.SolveFoam, contracts.Compute, contracts.Science, contracts.SampleFunction)):
                     raise Error("unsupported-capability")
                 elif isinstance(cmd, contracts.Submit):

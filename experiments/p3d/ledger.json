@@ -30741,10 +30741,16 @@
      "undo"
     ]
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "Edit > Undo / Redo and Ctrl Z / Ctrl Shift Z",
+   "scientific": "experiments/p3d/test_history.py and experiments/p3d/test_motion.py::test_diffusion_layer",
+   "interaction": "web/qualify-authoring.mjs PROJECT diffusion-layer",
+   "implementation": [
+    "studio/engineering/modeling.py",
+    "studio/engineering/contracts.py",
+    "web/src/CadStudio.tsx"
+   ],
+   "limitation": "Multi-edit CAD and science history persists across reopening. New edits clear redo. Original undo API retains its single compensation semantics. Does not cover all D4 actions."
   },
   "register:D5": {
    "r0": {

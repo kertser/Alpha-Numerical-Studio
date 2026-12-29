@@ -88,6 +88,12 @@ def inventory(main, extended, baseline):
             interaction="web/qualify-routes.mjs",
             scientific="experiments/p3d/test_nodal.py",
             limitation="Stationary 3D bar and flow. Native node extrema and single linearized plane only.")
+    ledger["rows"]["register:D4"].update(
+        state="Partially qualified", ui="Edit > Undo / Redo and Ctrl Z / Ctrl Shift Z",
+        implementation=["studio/engineering/modeling.py", "studio/engineering/contracts.py", "web/src/CadStudio.tsx"],
+        interaction="web/qualify-authoring.mjs PROJECT diffusion-layer",
+        scientific="experiments/p3d/test_history.py and experiments/p3d/test_motion.py::test_diffusion_layer",
+        limitation="Multi-edit CAD and science history persists across reopening. New edits clear redo. Original undo API retains its single compensation semantics. Does not cover all D4 actions.")
     ledger["rows"]["register:S3"].update(
         state="Partially qualified", ui="Build all > Review assignments > Pick > Apply input",
         implementation=["studio/engineering/science.py", "studio/engineering/modeling.py", "web/src/Science.tsx"],

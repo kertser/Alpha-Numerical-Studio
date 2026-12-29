@@ -1589,6 +1589,16 @@
       "CadSnapshot": {
         "additionalProperties": false,
         "properties": {
+          "can_redo": {
+            "default": false,
+            "title": "Can Redo",
+            "type": "boolean"
+          },
+          "can_undo": {
+            "default": false,
+            "title": "Can Undo",
+            "type": "boolean"
+          },
           "capability": {
             "const": "cad-v1",
             "title": "Capability",
@@ -1875,6 +1885,7 @@
             "library": "#/components/schemas/Library",
             "mesh": "#/components/schemas/Submit",
             "model-commit": "#/components/schemas/ModelCommit",
+            "model-history": "#/components/schemas/ModelHistory",
             "model-preview": "#/components/schemas/ModelPreview",
             "native-samples": "#/components/schemas/NativeSamples",
             "nodal-statistics": "#/components/schemas/NodalStatistics",
@@ -1945,6 +1956,9 @@
           },
           {
             "$ref": "#/components/schemas/ModelCommit"
+          },
+          {
+            "$ref": "#/components/schemas/ModelHistory"
           },
           {
             "$ref": "#/components/schemas/Library"
@@ -4100,6 +4114,55 @@
           "plan"
         ],
         "title": "ModelCommit",
+        "type": "object"
+      },
+      "ModelHistory": {
+        "additionalProperties": false,
+        "properties": {
+          "base": {
+            "maximum": 9007199254740991,
+            "minimum": 1,
+            "title": "Base",
+            "type": "integer"
+          },
+          "direction": {
+            "enum": [
+              "undo",
+              "redo"
+            ],
+            "title": "Direction",
+            "type": "string"
+          },
+          "key": {
+            "pattern": "^[a-zA-Z0-9_.-]{1,64}$",
+            "title": "Key",
+            "type": "string"
+          },
+          "op": {
+            "const": "model-history",
+            "title": "Op",
+            "type": "string"
+          },
+          "project": {
+            "pattern": "^[a-f0-9]{32}$",
+            "title": "Project",
+            "type": "string"
+          },
+          "version": {
+            "const": 1,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version",
+          "project",
+          "base",
+          "key",
+          "op",
+          "direction"
+        ],
+        "title": "ModelHistory",
         "type": "object"
       },
       "ModelPreview": {

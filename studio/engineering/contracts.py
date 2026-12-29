@@ -642,6 +642,11 @@ class ModelPreview(Base):
     change: CadChange
 
 
+class ModelHistory(Write):
+    op: Literal["model-history"]
+    direction: Literal["undo", "redo"]
+
+
 class ModelCommit(Write):
     op: Literal["model-commit"]
     final_build: Hash | None = None
@@ -699,7 +704,7 @@ class Upload(Base):
 
 COMMAND = TypeAdapter(Annotated[Union[History, Snapshot, Read, Describe, Preview, Commit, Undo,
                                       Decide, Submit, Stop, Query, Evaluate, Events, ModelPreview,
-                                      ModelCommit, Library, CadEvaluate, Construct, CancelBuild, BuildActivity, Upload,
+                                      ModelCommit, ModelHistory, Library, CadEvaluate, Construct, CancelBuild, BuildActivity, Upload,
                                       Science, SampleFunction, MeshAsset, Compute, TraceRays, SolveFoam, DisplayValue, PersonalLibrary, SaveMaterials, NativeSamples, NodalStatistics, PlotHistory, SavePlot],
                                 Field(discriminator="op")])
 
@@ -874,6 +879,8 @@ class Lineage(Record):
 
 
 class CadSnapshot(Record):
+    can_undo: bool = False
+    can_redo: bool = False
     capability: Literal["cad-v1"]
     project: Id
     revision: Revision

@@ -704,7 +704,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
       plan: preview.plan,
     })
   }
-  async function commit(change?: Change) {
+  async function commit(change?: Change, direction: 'undo' | 'redo' = 'undo') {
     if (
       dirty &&
       ![
@@ -730,7 +730,11 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
     wait(true)
     track({
       operation: 'Model revision',
-      stage: change ? 'Validating changes' : 'Restoring previous revision',
+      stage: change
+        ? 'Validating changes'
+        : direction === 'redo'
+          ? 'Restoring edit'
+          : 'Restoring previous revision',
       started: performance.now(),
     })
     fail('')
@@ -760,7 +764,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
           : undefined
         const result = await saveChange(change, pending)
         next = result.focus
-      } else await client.query({ op: 'undo', base, key: uid() })
+      } else await client.query({ op: 'model-history', direction, base, key: uid() })
       if (change?.op === 'parameters') {
         write(undefined)
         showSheet(false)
@@ -1142,9 +1146,9 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
         e.preventDefault()
         find()
       }
-      if ((e.ctrlKey || e.metaKey) && e.key === 'z' && !editing) {
+      if ((e.ctrlKey || e.metaKey) && !e.altKey && !editing && ['z', 'y'].includes(e.key.toLowerCase())) {
         e.preventDefault()
-        invoke('undo')
+        invoke(e.shiftKey || e.key.toLowerCase() === 'y' ? 'redo' : 'undo')
       }
     }
     window.addEventListener('keydown', keys)
@@ -1891,9 +1895,18 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
       title: 'Undo',
       group: 'Edit',
       Icon: Undo2,
-      off: base === 1 || locked,
+      off: !snap.can_undo || locked,
       run: () => commit(),
-      hint: 'Ctrl Z',
+      hint: snap.can_undo ? 'Ctrl Z' : 'No earlier model edit',
+    },
+    {
+      id: 'redo',
+      title: 'Redo',
+      group: 'Edit',
+      Icon: Redo2,
+      off: !snap.can_redo || locked,
+      run: () => commit(undefined, 'redo'),
+      hint: snap.can_redo ? 'Ctrl Shift Z or Ctrl Y' : 'Undo a model edit first',
     },
     {
       id: 'edit',
@@ -2346,14 +2359,20 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
       if (popup?.context && subject.kind === 'materials')
         return ['input-material', 'library'].includes(a.id)
       if (popup?.context && inputRow && ['material', 'local.size'].includes(inputRow.kind))
-        return ['edit', 'retarget-input', 'copy-input', 'toggle-size', 'remove-science', 'undo'].includes(
-          a.id,
-        )
+        return [
+          'edit',
+          'retarget-input',
+          'copy-input',
+          'toggle-size',
+          'remove-science',
+          'undo',
+          'redo',
+        ].includes(a.id)
       if (a.id === 'stop' && !running) return false
       if (popup?.context && subject.kind === 'root' && a.id.startsWith('project-')) return true
       if (popup?.context && subject.kind === 'params') return a.id === 'params' || a.id === 'paramfile'
       if (popup?.context && area) {
-        if (area === 'Mesh' && a.id === 'undo') return true
+        if (area === 'Mesh' && ['undo', 'redo'].includes(a.id)) return true
         if (a.id === 'remove-science')
           return !!info?.rows?.some((r) => r.node === subject.node && r.removable)
         if (['expand', 'collapse', 'edit'].includes(a.id)) return true
@@ -2368,7 +2387,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
       if (a.group === 'Choose destination') return !!popup?.search || popup?.group === 'Geometry'
       if (chosen.length > 1 && a.group === 'Sequence')
         return a.id === 'delete' && chosen.includes(subject.node)
-      if (popup?.context && a.id === 'undo') return false
+      if (popup?.context && ['undo', 'redo'].includes(a.id)) return false
       if (subject.kind === 'params' && ['rename', 'uses'].includes(a.id)) return false
       if (popup?.context && !subject.component && ['selected', 'all', 'show'].includes(a.id)) return false
       if (a.id === 'cancel' && !attempt) return false
@@ -3787,9 +3806,9 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
         ambiguous assignments need a new explicit selection.
       </p>
       <p>
-        Ctrl Z creates a compensating revision. Repeat to undo that compensation. Reopen this private
-        project with the launcher to recover saved definitions and original assets. Drafts are local to this
-        tab.
+        Ctrl Z undoes model edits. Ctrl Shift Z restores them. Each step saves a revision. A new edit clears
+        redo. Reopen this private project with the launcher to recover saved definitions and original
+        assets. Drafts are local to this tab.
       </p>
     </div>
   )
@@ -3803,6 +3822,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
       tools={
         <>
           <ActionButton action={actions.find((a) => a.id === 'undo')!} />
+          <ActionButton action={actions.find((a) => a.id === 'redo')!} />
           <button
             className="createFeature"
             disabled={locked || !geometries.length}
