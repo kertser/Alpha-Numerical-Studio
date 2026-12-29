@@ -25,6 +25,13 @@ INK, MUTED, ACCENT = "#233447", "#5d6c7d", "#00746d"
 PAPER, PANEL, LINE, SELECTED = "#ffffff", "#f6f8fa", "#d7dfe6", "#e1f1ed"
 HEADER = "#162b40"
 SPACE = 8
+PROJECT_ACTION_ISSUES = {
+    "active-job": "The project has an active or unresolved job. Inspect it in Jobs before retrying.",
+    "inspect-recovery": "Studio could not verify an archived job. The project is still in Trash. Review its job history on the original workstation.",
+    "inspect-evidence": "A completed job failed its results integrity check. Preserve the project in Trash for inspection.",
+    "lease-lost": "The archived job lock is missing or has changed. The project is still in Trash.",
+    "inspect-unrecognized-files": "The project folder contains unrecognized files. Studio kept the entire project in Trash.",
+}
 
 
 def text_editing(win):
@@ -1759,7 +1766,9 @@ class Manager:
                 try:
                     focus = self.request(action, row, confirm=row["project"])
                 except Exception as exc:
-                    report.append(row["title"] + " — " + str(exc)[-360:])
+                    message = str(exc).strip()
+                    code = message.rpartition(" · ")[2]
+                    report.append(row["title"] + " — " + PROJECT_ACTION_ISSUES.get(code, message[-360:]))
                 completed.append(True)
             return report, focus
 
@@ -1772,16 +1781,31 @@ class Manager:
                 self.batch_details.destroy()
             if failures:
                 panel = self.batch_details = bar(self.body)
-                details = tk.Text(panel, wrap="word", height=5)
+                content = ttk.Frame(panel)
+                details = tk.Text(content, wrap="word", height=min(5, 2*len(failures)), font="TkDefaultFont",
+                                  padx=SPACE, pady=SPACE, bg=PAPER, fg=INK, relief="flat", borderwidth=0)
+                scroll = ttk.Scrollbar(content, orient="vertical", command=details.yview)
+                details.configure(yscrollcommand=scroll.set)
+                scroll.pack(side="right", fill="y")
+                details.pack(side="left", fill="both", expand=True)
                 details.insert("end", "\n".join(failures))
                 details.configure(state="disabled")
+
                 def toggle():
-                    if details.winfo_manager():
-                        details.pack_forget()
+                    if content.winfo_manager():
+                        content.pack_forget()
+                        disclosure.configure(text="Show details")
                     else:
-                        details.pack(fill="x")
-                ttk.Button(panel, text=summary + " · Show/hide details", command=toggle).pack(anchor="w")
-            self.refresh(focus if len(rows) == 1 and action != "purge" else None, summary)
+                        content.pack(fill="x")
+                        disclosure.configure(text="Hide details")
+
+                disclosure = ttk.Button(panel, text="Show details", command=toggle)
+                disclosure.pack(anchor="w")
+            if len(rows) == 1 and failures:
+                focus = rows[0]
+            elif len(rows) != 1 or action == "purge":
+                focus = None
+            self.refresh(focus, summary)
 
         self.work(verb+"…", apply, done)
         progress()
