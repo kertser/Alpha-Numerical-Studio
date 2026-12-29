@@ -30780,10 +30780,10 @@
    "baseline": {
     "source": "tools/dev_manager.py"
    },
-   "state": "Migration pending",
-   "ui": null,
+   "state": "Partial",
+   "ui": "Project-first native Manager with separate Connections, Solvers, Updates and Settings. See ux-review.",
    "scientific": null,
-   "interaction": null
+   "interaction": "Linux manager_smoke passed project creation, rename, copy, reopen, Trash and restore. Windows scaling, cached thumbnails and offline inventory pending."
   },
   "file:tools/development.py": {
    "baseline": {

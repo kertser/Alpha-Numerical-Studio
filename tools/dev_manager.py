@@ -44,7 +44,7 @@ def text_editing(win):
     # selection replacement, readonly state and IME handling in the class.
     def mapped(event):
         field = event.widget
-        if field.winfo_class() in ("Entry", "TEntry", "TCombobox", "Text"):
+        if isinstance(field, tk.Misc) and field.winfo_class() in ("Entry", "TEntry", "TCombobox", "Text"):
             tags = field.bindtags()
             if "ManagerEdit" not in tags:
                 field.bindtags((tags[0], "ManagerEdit", *tags[1:]))
@@ -464,6 +464,7 @@ class Manager:
     def update_page(self, load=True):
         self.reset("Updates")
         self.button(self.header, "Trusted updates", self.production, right=True)
+        self.button(self.header, "Refresh", self.update_page, right=True)
         label(self.body, self.workstation(), "Muted.TLabel").pack(anchor="w")
         label(self.body, "Review development versions before staging or activation.", "Muted.TLabel").pack(anchor="w")
         self.versions = table(self.body, {"Revision": 110, "Commit": 330, "Source": 125, "State": 100}, 6)
@@ -480,7 +481,8 @@ class Manager:
         if self.info:
             self.render_versions()
         elif self.profile and load:
-            self.work("Reading installed versions…", lambda: self.inspect(self.profile), self.checked)
+            self.work("Reading installed versions…", lambda: self.inspect(self.profile), self.checked,
+                      failed=lambda exc: self.status.configure(text=str(exc)[:260], foreground="#9b342c"))
         self.states()
 
     def edit(self, editing):

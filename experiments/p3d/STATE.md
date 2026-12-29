@@ -19,6 +19,15 @@ particle releases, electrochemistry, acoustics, planar elasticity and plates.
 The archive also includes magnetics, circuits, flow, optics, moving
 electrodes, planar electrical fields and Joule heating.
 
+### Owner UX amendment
+
+Studio Manager opens on Projects, remembers the last available workstation and
+reopens recent projects directly. Connections, Solvers, Updates and Settings
+have separate native pages. Linux Manager replay passed with the real project
+host and Chromium. [Rendered review](ux-review/) includes Projects,
+Connections and Solvers. Cached thumbnails, offline project inventory,
+physical Windows review and packages remain open.
+
 ### Prescribed normal mesh velocity
 
 Planar time-dependent species models can add Prescribed Normal Mesh
