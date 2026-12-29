@@ -14764,10 +14764,16 @@
      ]
     ]
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "Solid Mechanics > Spring Foundation",
+   "scientific": "experiments/p3d/test_features.py::test_spring_foundation",
+   "interaction": "web/qualify-authoring.mjs PROJECT spring",
+   "implementation": [
+    "studio/core/physics.py",
+    "studio/engineering/science.py",
+    "web/src/Science.tsx"
+   ],
+   "limitation": "Stationary 3D elastic bar with positive scalar stiffness per area."
   },
   "node:solid.bodyload": {
    "main": {
@@ -15004,10 +15010,16 @@
      ]
     ]
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "Solid Mechanics > Rotating Frame",
+   "scientific": "experiments/p3d/test_planar.py::test_rotating_annulus",
+   "interaction": "web/qualify-authoring.mjs PROJECT rotation",
+   "implementation": [
+    "studio/core/physics.py",
+    "studio/engineering/science.py",
+    "web/src/Science.tsx"
+   ],
+   "limitation": "Stationary plane stress. Centrifugal load about a Z-parallel axis. No gyroscopic dynamics."
   },
   "node:solid.damp": {
    "main": {
@@ -21055,10 +21067,16 @@
     "section": "bc",
     "source": "studio/core/physics.py:334"
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "Solid Mechanics > Spring Foundation",
+   "scientific": "experiments/p3d/test_features.py::test_spring_foundation",
+   "interaction": "web/qualify-authoring.mjs PROJECT spring",
+   "implementation": [
+    "studio/core/physics.py",
+    "studio/engineering/science.py",
+    "web/src/Science.tsx"
+   ],
+   "limitation": "Stationary 3D elastic bar with positive scalar stiffness per area."
   },
   "feature:solid.bodyload": {
    "main": {
@@ -21130,10 +21148,16 @@
     "section": "bodyforce",
     "source": "studio/core/physics.py:352"
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "Solid Mechanics > Rotating Frame",
+   "scientific": "experiments/p3d/test_planar.py::test_rotating_annulus",
+   "interaction": "web/qualify-authoring.mjs PROJECT rotation",
+   "implementation": [
+    "studio/core/physics.py",
+    "studio/engineering/science.py",
+    "web/src/Science.tsx"
+   ],
+   "limitation": "Stationary plane stress. Centrifugal load about a Z-parallel axis. No gyroscopic dynamics."
   },
   "feature:solid.damp": {
    "main": {

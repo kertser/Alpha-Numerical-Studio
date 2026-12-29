@@ -4,21 +4,26 @@ import { existsSync } from 'node:fs'
 import { start, localPage } from './launch.mjs'
 
 const root = process.argv[2]
+const rotating = process.argv[3] === 'rotation'
+const spring = process.argv[3] === 'spring'
 const forced = process.argv[3] === 'advected-heat'
 const radiation = process.argv[3] === 'radiation'
 const sectionHeat = ['radial-heat', 'plane-heat'].includes(process.argv[3])
 const winding = process.argv[3] === 'winding'
 const axial = ['coaxial', 'annular-current', 'winding', 'radial-heat'].includes(process.argv[3])
-const physics =
-  forced || radiation || sectionHeat
-    ? 'ht'
-    : winding
-      ? 'mf'
-      : axial
-        ? process.argv[3] === 'coaxial'
-          ? 'es'
-          : 'ec'
-        : process.argv[3] || 'solid'
+const physics = spring
+  ? 'solid'
+  : rotating
+    ? 'plane-stress'
+    : forced || radiation || sectionHeat
+      ? 'ht'
+      : winding
+        ? 'mf'
+        : axial
+          ? process.argv[3] === 'coaxial'
+            ? 'es'
+            : 'ec'
+          : process.argv[3] || 'solid'
 if (!root || existsSync(root)) throw Error('Use an unused directory')
 const browser = await chromium.launch({
   chromiumSandbox: true,
@@ -211,6 +216,7 @@ try {
     magnet ||
     plate ||
     patch ||
+    spring ||
     finite ||
     modal ||
     ke ||
@@ -258,13 +264,15 @@ try {
                                 : { sigma: electrode ? '20[S/m]' : '2[S/m]' }
     const elastic = { E: '200[GPa]', nu: '0.25', rho: '7850' }
     for (const [k, v] of Object.entries(
-      magnet
-        ? { mur: '1', sigma: '5.998e7[S/m]' }
-        : plate
-          ? { E: '70[GPa]', nu: '0.3', rho: '2700' }
-          : patch
-            ? elastic
-            : material,
+      spring || rotating
+        ? { E: spring ? '40[GPa]' : '200[GPa]', nu: '0', rho: '7850' }
+        : magnet
+          ? { mur: '1', sigma: '5.998e7[S/m]' }
+          : plate
+            ? { E: '70[GPa]', nu: '0.3', rho: '2700' }
+            : patch
+              ? elastic
+              : material,
     ))
       await panel.getByLabel('Value ' + k, { exact: true }).fill(v)
     await button('Apply input').click()
@@ -310,11 +318,21 @@ try {
       [bendingModes ? 'plate.simple' : 'plate.clamped', '1 2 3 4', {}],
       ...(bendingModes ? [] : [['plate.load', '1', { q: '1[kPa]' }]]),
     ]
-    const supports = [
-      ['solid.disp', '1', { ux: '0' }],
-      ['solid.disp', '2', { uy: '0' }],
-      ['solid.bload', '4', { Fx: '1[MPa]', Fy: '0' }],
-    ]
+    const supports = rotating
+      ? [
+          ['solid.roller', '1 2', {}],
+          ['solid.rotframe', '1', { omega: '1000[rad/s]', x0: '0', y0: '0' }],
+        ]
+      : spring
+        ? [
+            ['solid.disp', '1', { ux: '1[um]', uy: '0', uz: '0' }],
+            ['solid.spring', '6', { k: '1e12[N/m^3]' }],
+          ]
+        : [
+            ['solid.disp', '1', { ux: '0' }],
+            ['solid.disp', '2', { uy: '0' }],
+            ['solid.bload', '4', { Fx: '1[MPa]', Fy: '0' }],
+          ]
     const bulk = '665.7120454728689[mol/m^3]'
     const reaction = [
       ['cd.pot', '6', { phil0: '0[V]' }],
@@ -471,7 +489,7 @@ try {
             ? coil
             : plate
               ? midsurface
-              : patch
+              : patch || spring
                 ? supports
                 : cell
                   ? reaction
@@ -640,7 +658,7 @@ try {
                   ? 'View concentration'
                   : harmonic
                     ? 'View displacement amplitude'
-                    : patch || finite || dynamic
+                    : spring || patch || finite || dynamic
                       ? 'View displacement magnitude'
                       : modal
                         ? 'View mode shape'
@@ -678,7 +696,7 @@ try {
               ? '1'
               : species || transport || ions
                 ? 'mol/m^3'
-                : (plate && !modal) || patch || dynamic || harmonic || finite
+                : (plate && !modal) || spring || patch || dynamic || harmonic || finite
                   ? 'm'
                   : modal
                     ? 'a.u.'
@@ -839,7 +857,18 @@ try {
       await rotation.getByText(/Maximum · .* rad/).waitFor()
       await displacement.scrollIntoViewIfNeeded()
     }
-    if (patch) {
+    if (rotating || spring) {
+      const field = panel.getByLabel('displacement extrema')
+      await field.getByText('Locate extrema').click()
+      await field.getByLabel('Quantity').selectOption('x')
+      const label = spring ? /Minimum · ([0-9.e+-]+) m/ : /Maximum · ([0-9.e+-]+) m/
+      await field.getByText(label).waitFor()
+      const value = Number((await field.innerText()).match(label)?.[1])
+      const expected = spring ? 5e-7 : (7850 * 1000 ** 2 * 0.04 ** 3) / (3 * 200e9)
+      if (!Number.isFinite(value) || Math.abs(value / expected - 1) > (spring ? 1e-5 : 0.01))
+        throw Error(await field.innerText())
+      await field.scrollIntoViewIfNeeded()
+    } else if (patch) {
       const displacement = panel.getByLabel('displacement extrema')
       await displacement.getByText('Locate extrema').click()
       await displacement.getByLabel('Quantity').selectOption('x')

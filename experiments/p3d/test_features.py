@@ -156,3 +156,23 @@ def test_radiative_balance(tmp_path):
         print(q, result["values"])
         assert result["values"]["minimum"] == pytest.approx(350, abs=1e-4)
         assert result["values"]["maximum"] == pytest.approx(350+q*.04/10, abs=1e-4)
+
+
+def test_spring_foundation(tmp_path):
+    with Service.blank(tmp_path/"spring") as service:
+        a = Author(service)
+        a.interface("solid")
+        a.insert("block", w="40[mm]", d="10[mm]", h="10[mm]")
+        a.prepare()
+        a.interface("stationary")
+        a.size("3[mm]")
+        a.assign("material", [1], E="40[GPa]", nu="0", rho="7800")
+        a.edit("assign", build=a.shape["build"], kind="solid.disp", variant="xyz",
+               numbers=[1], fields=dict(ux="1[um]", uy="0", uz="0"))
+        a.assign("solid.spring", [6], k="1e12[N/m^3]")
+        mesh = run_job(a, "generate-mesh", component=a.science()["component"])["run"]
+        stats = solve(a, mesh)["statistics"]
+        print(stats["displacement"]["x"], stats["stress"]["xx"])
+        # k = E/L gives equal displacements across the bar and foundation.
+        assert stats["displacement"]["x"]["minimum"] == pytest.approx(.5e-6, rel=1e-5)
+        assert stats["stress"]["xx"]["minimum"] == pytest.approx(-5e5, rel=1e-4)

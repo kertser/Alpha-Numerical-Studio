@@ -318,7 +318,7 @@ def descriptor(kind, variant=None, *, planar=False, circuit=False, ke=False):
 
 PLANAR_ONLY = ("plate", "mf")
 PLANAR = ("ht", "spf", "acpr", "solid", *PLANAR_ONLY)
-PLANAR_SOLID = ("solid.fixed", "solid.disp", "solid.bload", "solid.symmetry", "solid.roller")
+PLANAR_SOLID = ("solid.rotframe", "solid.fixed", "solid.disp", "solid.bload", "solid.symmetry", "solid.roller")
 SPHERICAL = ("acpr.efc", "acpr.swr")
 
 
@@ -1261,7 +1261,17 @@ def issues(state, model):
             axes = set()
             locked = False
             for condition in comp.child("physics.solid").children:
-                if condition.kind != "solid.disp" or not condition.meta.get("assignment"):
+                if not condition.meta.get("assignment"):
+                    continue
+                if condition.kind in ("solid.roller", "solid.symmetry"):
+                    for face in condition.selection.entities:
+                        b = scope["entities"]["boundary"][face-1]["bounds"]
+                        for i, axis in enumerate(("x", "y")):
+                            span = b[4-i] - b[1-i]
+                            if span > 0 and abs(b[i+3]-b[i]) <= span*1e-10:
+                                axes.add(axis)
+                                locked = True
+                if condition.kind != "solid.disp":
                     continue
                 for axis in variant_of(condition):
                     axes.add(axis)

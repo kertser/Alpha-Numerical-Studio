@@ -58,3 +58,44 @@ def test_patch(tmp_path, plane):
                      mesh=field["mesh"], field="stress", checksum=field["hash"])
         stress = a.call("nodal-statistics", **query)["statistics"]
         assert stress["von Mises stress"]["maximum"]["value"] == pytest.approx(np.sqrt(1e12-zz*1e6+zz**2), abs=1)
+
+
+def test_rotating_annulus(tmp_path):
+    """Legacy quarter-annulus, including both free rims and roller cuts."""
+    from studio.engineering.fields import solution_archive
+    path = tmp_path/"rotor"
+    with Service.blank(path) as service:
+        a = Author(service)
+        a.edit("component", dimension="2D")
+        a.interface("solid")
+        a.edit("configure-solid", kinematics="plane-stress")
+        outer = a.insert("circle", r="60[mm]", sector="90[deg]")
+        bore = a.insert("circle", r="10[mm]")
+        a.insert("difference", input=[outer], tools=[bore])
+        a.prepare()
+        a.interface("stationary")
+        a.assign("material", [1], library="Structural steel")
+        for i in (0, 1):
+            edge, = [b["number"] for b in a.shape["entities"]["boundary"]
+                     if max(abs(b["bounds"][j]) for j in (i, i+3)) < 1e-9]
+            a.assign("solid.roller", [edge])
+            if not i:
+                assert "rotation" in str(a.science()["diagnostics"])
+        a.assign("solid.rotframe", [1], omega="10000[rpm]", x0="0", y0="0")
+        a.size("1.5[mm]")
+        info = a.science()
+        assert not info["diagnostics"], info["diagnostics"]
+        mesh = run_job(a, "generate-mesh", component=info["component"])
+        job = run_job(a, "compute", study=info["study"], mesh=mesh["run"])
+    with Service(path) as service:
+        source = job["result"]["source"]
+        addr = dict(version=1, project=service.project, run=job["run"], artifact=source["artifact"])
+        with solution_archive(service.artifact(addr), source) as sol:
+            r, R, nu, omega = .01, .06, .30, 10000*2*np.pi/60
+            points = np.array([[r, 0], [R, 0]])
+            stress = sol.point_eval("solid.sy", 0, points)
+            displacement = sol.point_eval("u", 0, points)[1]
+            expected = 7850*omega**2/4*((3+nu)*np.array([R**2, r**2])+(1-nu)*np.array([r**2, R**2]))
+            print(stress, expected, displacement)
+            np.testing.assert_allclose(stress, expected, rtol=.03)
+            assert displacement == pytest.approx(R*expected[1]/200e9, rel=.01)

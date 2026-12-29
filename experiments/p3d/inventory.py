@@ -111,6 +111,18 @@ def inventory(main, extended, baseline):
             scientific="experiments/p3d/test_features.py::test_"+control,
             interaction="web/qualify-authoring.mjs" if name == "solid.bload" else None,
             limitation="Stationary 3D bar only. See STATE.md for combinations and GUI coverage.")
+    for name, title, test, gui, limit in [
+        ("solid.rotframe", "Rotating Frame", "test_planar.py::test_rotating_annulus", "rotation",
+         "Stationary plane stress. Centrifugal load about a Z-parallel axis. No gyroscopic dynamics."),
+        ("solid.spring", "Spring Foundation", "test_features.py::test_spring_foundation", "spring",
+         "Stationary 3D elastic bar with positive scalar stiffness per area."),
+    ]:
+        for prefix in ("node:", "feature:"):
+            ledger["rows"][prefix+name].update(
+                state="Partially qualified", ui="Solid Mechanics > "+title,
+                implementation=["studio/core/physics.py", "studio/engineering/science.py", "web/src/Science.tsx"],
+                scientific="experiments/p3d/"+test, interaction="web/qualify-authoring.mjs PROJECT "+gui,
+                limitation=limit)
     ledger["rows"]["node:component"].update(
         state="Partially qualified", ui="New model > Axisymmetric component",
         implementation=["studio/engineering/modeling.py", "studio/engineering/science.py", "web/src/CadStudio.tsx"],

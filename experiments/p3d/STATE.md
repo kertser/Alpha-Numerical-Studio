@@ -9,7 +9,7 @@ buckling, harmonic response, species and flow. All are bounded workflows.
 
 [Ledger](ledger.json) contains source pins, limitations and remaining IDs.
 List them with `python -c 'import json; print(*[(k,v["state"]) for k,v in json.load(open("experiments/p3d/ledger.json"))["rows"].items()])'`.
-214 partial and 568 pending entries include discovery leads. Function-level
+218 partial and 564 pending entries include discovery leads. Function-level
 coverage remains incomplete. Physical Windows and GPU acceptance, packaging
 and full remote regression remain open.
 
@@ -382,5 +382,26 @@ python -m pytest -q experiments/p3d/test_nodal.py experiments/p3d/test_convectio
 node web/qualify-authoring.mjs "$(mktemp -d)/channel" advected-heat
 ```
 
-Next restore planar rotating frames with tests/test_tutorial_postprocessing.py
-test_rotating_annulus_lame and check the spring foundation response.
+## Rotating frames and spring foundations
+
+The original quarter-annulus test produced 25.540 MPa inner hoop stress
+and 1.8401 µm outer displacement. The supervised plane-stress annulus at
+10,000 rpm with orthogonal rollers produced 25.621 and 6.1344 MPa on
+the free rims vs 25.718 and 6.1335 MPa analytical, and 1.84006 µm outer
+displacement. Both passed the original 3% stress and 1% displacement limits.
+[Chromium rotation](rotation.png) covered a rectangular section with
+zero Poisson ratio, 0.83911 µm vs 0.83733 µm. [Spring](spring.png) and
+the direct study reproduced a 0.5 µm response for k = E/L = 1e12 N/m³
+and 1 µm prescribed travel. Stress was −0.5 MPa. The general SI input
+bound still excludes higher stiffnesses. Only axis-aligned independent
+roller constraints qualify here. Five contracts/inventory tests and 50
+web tests passed. The previous ordered-coordinate change also passed
+three native and historical busbar checks.
+
+```sh
+QT_QPA_PLATFORM=offscreen python -m pytest -qs tests/test_tutorial_postprocessing.py -k rotating_annulus_lame
+python -m pytest -qs experiments/p3d/test_planar.py experiments/p3d/test_features.py -k 'spring or rotating'
+for case in spring rotation; do node web/qualify-authoring.mjs "$(mktemp -d)/solid" "$case"; done
+```
+
+Next extend scalar PDE studies to planar and axisymmetric sections.
