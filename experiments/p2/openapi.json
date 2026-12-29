@@ -1884,6 +1884,7 @@
             "commit": "#/components/schemas/Commit",
             "compute": "#/components/schemas/Compute",
             "construct": "#/components/schemas/Construct",
+            "control-sweep": "#/components/schemas/ControlSweep",
             "describe": "#/components/schemas/Describe",
             "display-value": "#/components/schemas/DisplayValue",
             "draft": "#/components/schemas/Preview",
@@ -2009,6 +2010,9 @@
           },
           {
             "$ref": "#/components/schemas/SolveSweepCase"
+          },
+          {
+            "$ref": "#/components/schemas/ControlSweep"
           },
           {
             "$ref": "#/components/schemas/DisplayValue"
@@ -2551,6 +2555,63 @@
           "attempt"
         ],
         "title": "Construct",
+        "type": "object"
+      },
+      "ControlSweep": {
+        "additionalProperties": false,
+        "properties": {
+          "action": {
+            "enum": [
+              "run",
+              "pause",
+              "resume",
+              "cancel"
+            ],
+            "title": "Action",
+            "type": "string"
+          },
+          "base": {
+            "maximum": 9007199254740991,
+            "minimum": 1,
+            "title": "Base",
+            "type": "integer"
+          },
+          "key": {
+            "pattern": "^[a-zA-Z0-9_.-]{1,64}$",
+            "title": "Key",
+            "type": "string"
+          },
+          "op": {
+            "const": "control-sweep",
+            "title": "Op",
+            "type": "string"
+          },
+          "project": {
+            "pattern": "^[a-f0-9]{32}$",
+            "title": "Project",
+            "type": "string"
+          },
+          "study": {
+            "pattern": "^[a-f0-9]{32}$",
+            "title": "Study",
+            "type": "string"
+          },
+          "version": {
+            "const": 1,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version",
+          "project",
+          "base",
+          "key",
+          "op",
+          "study",
+          "action"
+        ],
+        "title": "ControlSweep",
         "type": "object"
       },
       "Copy": {
@@ -3337,6 +3398,22 @@
               }
             ],
             "default": null
+          },
+          "version": {
+            "anyOf": [
+              {
+                "enum": [
+                  "13",
+                  "14"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Version"
           }
         },
         "required": [

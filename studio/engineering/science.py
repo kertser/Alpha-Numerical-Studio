@@ -5,6 +5,7 @@ from functools import lru_cache
 from importlib.resources import files
 import math
 from itertools import combinations
+from pathlib import Path
 import re
 
 from studio.core import optical_library, physics, quantity_units
@@ -716,7 +717,7 @@ def add_interface(model, kind):
                 or (set(active) == {"ht", "ec"} and kind in ("mp.jh", "stationary"))
                 or (active in (["ec"], ["es"]) and kind == "stationary")
                 or (set(active) == {"ht", "cd"} and kind in ("mp.ech", "stationary"))
-                or (kind in ("stationary", "time") and active == ["cd"])
+                or (kind in ("stationary", "time") and active in (["cd"], ["spf"]))
                 or (kind == "cir" and active == ["mf"]) or (not active and kind in PLANAR)
                 or (active in (["ht"], ["pde"], ["tds"]) and kind in ("stationary", "time")) or (kind == "freq" and active in (["acpr"], ["mf"]))
                 or (kind in ("freq", "time") and active == ["mf", "cir"])
@@ -741,7 +742,19 @@ def add_interface(model, kind):
         require(not model.studies(), "duplicate-study")
         require("acpr" not in active or kind == "freq", "frequency-study-required")
         require(len(active) < 2 or active == ["mf", "cir"] or kind == "stationary", "stationary-required")
-        return builder.add_study(model, kind)
+        study = builder.add_study(model, kind)
+        if kind == "time" and active == ["spf"] and model.component.get("sdim") == "2D":
+            from . import foam
+            ph = model.component.child("physics.spf")
+            require(not turbulent(model.component) and not ph.get("stokes"), "laminar-flow-required")
+            try:
+                version = foam.installation()[0].version
+            except Error:
+                version = "13"
+            study.props["backend"] = "openfoam"
+            # With no sizing override the adapter uses the geometry-based defaults.
+            study.meta["foam_options"] = dict(version=version)
+        return study
     if kind in COUPLINGS:
         require(kind == coupling_for(active)
                 and not model.component.child("multiphysics"), "incompatible-coupling")
@@ -1138,21 +1151,33 @@ def apply(state, model, change, lookup):
     if change.op == "flow-backend":
         require(model.studies() and state["ids"][model.studies()[0].tag] == change.study, "missing-study")
         study = model.studies()[0]
+        timed_flow = study.child("study.time")
         require(model.component.get("sdim") == "2D" and model.component.child("physics.spf")
-                and study.child("study.stationary"), "planar-flow-required")
+                and (study.child("study.stationary") or timed_flow), "planar-flow-required")
         if change.backend == "openfoam":
+            from . import foam
+            require(not timed_flow or not change.turbulence, "transient-laminar-required")
             require(not model.component.child("mesh").child("mesh.distribution"), "remove-gmsh-distribution")
-            require((change.cell_size_m is None) != (change.distribution is None), "choose-one-block-sizing")
+            require(change.cell_size_m is None or change.distribution is None, "choose-one-block-sizing")
             if change.distribution:
                 grid = change.distribution
                 require(grid.nx * grid.ny <= 100000, "block-mesh-limit")
                 require(grid.expansion_y == 1 or (grid.ny >= 4 and grid.ny % 2 == 0), "even-y-distribution-required")
             ph = model.component.child("physics.spf")
             require(not turbulent(model.component) and not ph.get("stokes"), "laminar-flow-required")
+            if change.version:
+                version = change.version
+            elif study.get("backend") == "openfoam":
+                version = foam.study_version(study)
+            else:
+                version = foam.installation()[0].version
             study.meta["block_size_m"] = change.cell_size_m
             study.meta["foam_options"] = change.model_dump(exclude={"op", "study", "backend"})
+            study.meta["foam_options"]["version"] = version
         else:
-            require(change.cell_size_m is None and change.turbulence is None and change.distribution is None,
+            require(not timed_flow, "transient-openfoam-required")
+            require(change.cell_size_m is None and change.turbulence is None and change.distribution is None
+                    and change.version is None,
                     "unsupported-openfoam-settings")
             study.meta.pop("foam_options", None)
             study.meta.pop("block_size_m", None)
@@ -1982,14 +2007,14 @@ def physics_catalogue(available=tuple(k for k in INTERFACES if k != "cir"), *, a
         route = None if kind == "ec" and "ht" in active else formulations.ROUTES.get(kind)
         yield dict(kind=kind, category=categories.get(entry.category, entry.category), title=entry.name,
                    dimensions=interface_dimensions(kind) if kind in INTERFACES else entry.dims,
-                   studies=["raytrace"] if kind == "optics" else ["stationary", "freq", "time"] if kind == "cir" or kind == "mf" and "cir" in active else ["stationary", "freq"] if kind == "mf" else ["stationary","eigen"] if kind == "plate" else ["stationary"] if planar and kind in ("solid", "spf") else ["freq"] if kind == "acpr" else ["stationary"] if kind in available and len(set(active) | {kind}) > 1 else
+                   studies=["raytrace"] if kind == "optics" else ["stationary", "freq", "time"] if kind == "cir" or kind == "mf" and "cir" in active else ["stationary", "freq"] if kind == "mf" else ["stationary","eigen"] if kind == "plate" else ["stationary"] if planar and kind == "solid" else ["freq"] if kind == "acpr" else ["stationary"] if kind in available and len(set(active) | {kind}) > 1 else
                    ["stationary", "time"] if kind in ("ht", "tds", "pde", "spf") or planar and kind=="cd" else ["stationary", "eigen", "freq", "time"] if kind == "solid" else ["stationary"] if kind in INTERFACES else entry.studies,
-                   backend="Native CPU" if kind == "optics" else "Elmer" if kind in INTERFACES else None,
+                   backend="Native CPU" if kind == "optics" else "Elmer / OpenFOAM Foundation" if kind == "spf" and planar else "Elmer" if kind in INTERFACES else None,
                    features=list(feature_index(kind, planar)) if kind in INTERFACES else [],
                    material=list(route.material) if route else [],
                    formulation=("Laminar, Stokes or RANS k-epsilon" if planar and kind == "spf"
                                 else route.formulation if route else None),
-                   description=("Stationary planar turbulence with Elmer k-epsilon wall functions. Choose a 2D component and set Flow formulation." if kind == "spf" and planar else
+                   description=("Stationary planar flow with Elmer or OpenFOAM. Planar transient laminar flow uses OpenFOAM Foundation." if kind == "spf" and planar else
                                 "One homogeneous 3D domain. Surface, region or ray table sources, spectral bands, thin films, detectors and static exposure." if kind=="optics" else "Series loop with one stranded coil or a massive conductor under DC voltage. Sources use zero phase in frequency studies. Add Magnetic Fields first, then Electrical Circuit before assigning the coil." if kind == "cir" else "Stationary plane strain or plane stress. In-plane traction or pressure." if planar and kind == "solid"
                                 else route.restriction if route else entry.description), admitted=kind in available,
                    status="Experimental" if (route or kind in ("cir", "optics")) and kind in available else "Available" if kind in available else "Incompatible" if kind in INTERFACES else "Legacy / migration required")
@@ -2023,7 +2048,7 @@ def inspect(state, model, db):
     from . import sweeps
     if sweeps.supported(model):
         config = model.studies()[0].meta.get("sweep", dict(mode="paired", axes=[]))
-        view["sweep"] = dict(config, cases=sweeps.cases(config))
+        view["sweep"] = dict(config, cases=sweeps.cases(config), queue=sweeps.queue_state(db))
         case_runs = {r["run"]: r for r in db.execute(
             "SELECT run,json_extract(intent,'$.sweep') AS sweep,"
             "CASE WHEN status='completed' THEN json_extract(result,'$.convergence') END AS convergence "
@@ -2121,7 +2146,8 @@ def inspect(state, model, db):
         if interfaces == ["solid"] and not finite and not planar:
             create.append(dict(kind="freq", title="Frequency Domain"))
             create.append(dict(kind="eigen", title="Eigenfrequency"))
-        if interfaces in (["ht"], ["pde"], ["tds"]) or (planar and interfaces == ["cd"]) or not planar and (interfaces == ["spf"] or interfaces == ["solid"] and not finite):
+        if (interfaces in (["ht"], ["pde"], ["tds"], ["spf"]) or (planar and interfaces == ["cd"])
+                or not planar and interfaces == ["solid"] and not finite):
             create.append(dict(kind="time", title="Time Dependent"))
     if not comp:
         for option in create:
@@ -2163,10 +2189,15 @@ def inspect(state, model, db):
     try:
         if foam_study(model):
             from . import foam
-            study_meta = model.studies()[0].meta
-            view.update(foam=study_meta.get("foam_options", dict(cell_size_m=study_meta["block_size_m"])), mesh=None,
+            study = model.studies()[0]
+            study_meta = study.meta
+            version = foam.study_version(study)
+            settings = study_meta.get("foam_options", dict(cell_size_m=study_meta.get("block_size_m")))
+            view.update(foam=dict(settings, version=version), mesh=None,
                         mesh_issue="OpenFOAM builds its own block mesh during the solve.")
-            view["solver"] = foam.profile()
+            inst, label = foam.installation(version)
+            view["solver"] = dict(solver="openfoam", profile=label, version=version, openmp_threads=1,
+                                  binary=digest(Path(inst.bashrc).read_bytes()))
         elif route == "optics":
             from . import optical
             view["solver"] = dict(optical.profile(), openmp_threads=view.get("optical", {}).get("threads", 2))
@@ -2175,6 +2206,13 @@ def inspect(state, model, db):
             _, view["solver"] = jobs.binding()
     except (Error, OSError, RuntimeError):
         view["solver"] = None
+    if planar and "spf" in interfaces:
+        from . import foam
+        view["foam_versions"] = foam.choices()
+        try:
+            view["foam_default"] = foam.installation()[0].version
+        except Error:
+            pass
     coupling = coupling_for(interfaces) if comp.child("multiphysics") else None
     specs = [descriptor(k, planar=planar, circuit="cir" in interfaces, ke=turbulent(comp)) for k in PROPS
              if (k == coupling or k.split(".")[0] in (*interfaces, "mesh", "local", "material"))

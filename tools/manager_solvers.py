@@ -3,6 +3,7 @@ from dataclasses import asdict
 from hashlib import sha256
 
 from studio.core import solvers, update_activity
+from studio.core.backends.openfoam.install import WORKBENCH_FOUNDATION
 from studio.core.solver_manager import PROFILE_KINDS, Installation, SolverError
 from studio.engineering.contracts import require
 
@@ -30,8 +31,9 @@ def inventory(manager, workstation):
             installations.append(row)
             paths.add((kind, path))
 
-    default_foam = next((row.path for row in installations if row.solver == "openfoam"
-                         and row.version == "13" and (row.capabilities or {}).get("execution") == "linux"), None)
+    default_foam = next((row.path for version in WORKBENCH_FOUNDATION for row in installations
+                         if row.solver == "openfoam" and row.version == version
+                         and (row.capabilities or {}).get("execution") == "linux"), None)
     rows = []
     for item in installations:
         kind, path = item.solver, item.path
@@ -44,9 +46,11 @@ def inventory(manager, workstation):
         compatible = available and not item.diagnostic
         diagnostic = item.diagnostic
         if kind == "openfoam" and available:
-            compatible = item.version == "13" and (item.capabilities or {}).get("execution") == "linux"
+            compatible = (item.version in WORKBENCH_FOUNDATION
+                          and (item.capabilities or {}).get("execution") == "linux"
+                          and (item.capabilities or {}).get("dialect", "Foundation") == "Foundation")
             if not compatible:
-                diagnostic = "This Workbench supports Linux OpenFOAM Foundation 13 for planar flow."
+                diagnostic = "Planar OpenFOAM flow requires Foundation 13 or 14 on Linux."
         actions = ["Check"] if available else []
         if kind in PROFILE_KINDS and compatible and not active:
             actions.append("Use for new studies")

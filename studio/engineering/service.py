@@ -4,7 +4,7 @@ from __future__ import annotations
 import time
 from contextlib import ExitStack
 
-from . import cad, modeling, contracts, domain, evidence, jobs
+from . import cad, modeling, contracts, domain, evidence, jobs, sweeps
 from .contracts import Error, decode, digest, encode, require, uid
 from .storage import Workspace, event, load, save
 
@@ -26,7 +26,11 @@ class Service(Workspace):
                 # Additive v1 upgrade. Preserve pending stops from pre-hardening workspaces.
                 db.execute("CREATE TABLE IF NOT EXISTS cancellations(run TEXT PRIMARY KEY)")
                 db.execute("INSERT OR IGNORE INTO cancellations SELECT run FROM jobs WHERE status='stopping'")
+                db.execute("CREATE TABLE IF NOT EXISTS sweep_queue("
+                           "study TEXT NOT NULL, revision INTEGER NOT NULL, status TEXT NOT NULL, "
+                           "profile TEXT NOT NULL, run TEXT, reason TEXT)")
                 jobs.reconcile(self.root, db, verify=True)
+            sweeps.advance(self.root)
         except BaseException:
             self.close()
             raise
@@ -208,12 +212,16 @@ class Service(Workspace):
                         reply = execute(db, cmd)
                     elif isinstance(cmd, (contracts.MeshAsset, contracts.TraceRays, contracts.SolveFoam, contracts.Compute, contracts.SolveSweepCase)) and state.get("science"):
                         reply, launch = jobs.reserve(self.root, db, cmd, state, stack)
+                    elif isinstance(cmd, contracts.ControlSweep) and state.get("science"):
+                        reply, queued = sweeps.control(self.root, db, cmd, state, stack)
+                        if queued:
+                            receipt, launch = queued
                     elif cmd.op in ("undo", "events") or cmd.op in ("run", "stop", "evaluate", "evidence") and db.execute(
                             "SELECT 1 FROM jobs WHERE run=?", (cmd.run,)).fetchone():
                         reply = self._apply(db, cmd, head, state, principal)
                     else:
                         reply = modeling.execute(self, db, cmd, head, state)
-                elif isinstance(cmd, (contracts.ModelPreview, contracts.ModelCommit, contracts.ModelHistory, contracts.Library, contracts.CadEvaluate, contracts.Upload,
+                elif isinstance(cmd, (contracts.ModelPreview, contracts.ModelCommit, contracts.ModelHistory, contracts.Library, contracts.CadEvaluate, contracts.Upload, contracts.ControlSweep,
                                         contracts.MeshAsset, contracts.TraceRays, contracts.SolveFoam, contracts.Compute, contracts.SolveSweepCase, contracts.Science, contracts.SampleFunction)):
                     raise Error("unsupported-capability")
                 elif isinstance(cmd, contracts.Submit):
@@ -224,7 +232,7 @@ class Service(Workspace):
                 if hasattr(cmd, "key"):
                     db.execute("INSERT INTO receipts VALUES(?,?,?,?)", (*key, signature, encode(reply)))
             if launch:
-                jobs.dispatch(self.root, reply, launch)
+                jobs.dispatch(self.root, receipt if isinstance(cmd, contracts.ControlSweep) else reply, launch)
         return decode(encode(reply))
 
     def _apply(self, db, cmd, head, state, principal):

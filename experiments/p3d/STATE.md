@@ -259,8 +259,38 @@ python -m pytest -qs experiments/p3d/test_history.py experiments/p3b2/test_solve
 node web/qualify-authoring.mjs "$(mktemp -d)/case" heated-stack
 ```
 
-Next implement study.sweep starting with supervised cases that retain a fixed mesh.
-Use studio/core/study_runner.py sweep_combinations for paired and Cartesian
-lists, bounded before expansion. The worker currently accepts one output
-and fields.solution_archive fixes the path to sol_0_0. Preserve each case’s
-parameter values, artifact and field identity. The tests/test_tutorial_busbar.py width control requires remeshing each case and revalidating assignments.
+### Completion matrix
+
+States apply to the named workflow. The source ledger also indexes discovery
+files, tests and registry entries. A row count is not a workflow count.
+
+| Workflow | Executable coverage | Remaining scope |
+| --- | --- | --- |
+| Heat | Native stationary and transient conduction, prescribed advection and radiative balance | General thermal contact and temperature-dependent material authoring |
+| Structures | Native elasticity, plane stress/strain, plates, finite deformation, modes, buckling, harmonic and transient controls | General shell/beam, contact and constitutive coverage |
+| Electrostatics and currents | Native planar, radial and qualified 3D routes with charges, terminals and selected derived quantities | Broader terminal, interface and integration workflows |
+| Magnetics and circuits | Native planar and bounded axisymmetric fields, harmonic loss and series circuits | General networks and field-circuit scope |
+| Electrochemistry | Native kinetic, resistive-film, current-controlled and moving planar electrodes, two-domain stationary stacks and heating | Wider geometry and coupling scope |
+| Fluid flow | Elmer flow and serial planar Foundation 13/14 flow with pinned studies. Foundation 14 adds Workbench time-dependent laminar flow | Imported 3D CFD mesh, parallel Workbench editing, multiphase and additional turbulence models |
+| Species and PDE | Native diffusion, advection, reactions and scalar PDE, including time-dependent routes | General species systems and coupled expressions |
+| Acoustics | Native frequency-domain pressure and selected exterior pressure evaluation | Wider formulations and complete analysis workflows |
+| Particles | Passive flow trajectories and repeated releases | Inertial models, broader wall interaction and trajectory tools |
+| Optics | Native source, spectral, detector, ray and surface models in a bounded optical workspace | General optical media, optimization and complete analysis |
+| Exposure | Bounded static exposure | Full CFD, optics and dose handoff |
+| Multiphysics | Qualified Joule heating, thermal expansion, nonisothermal flow, flow-to-species and electrochemical routes | General sequencing, multi-interface authoring and remaining couplings |
+| Sweeps | Paired and Cartesian plans, per-case remeshing, archived results and supervised queue | Interactive case reassignment and comparison |
+| Workspace | Existing geometry, mesh, results, history and tutorials. Shared Solve eligibility and historical run selection during background progress | Full T01–T52 acceptance and physical Windows/GPU review |
+| Deployment | Existing versioned Manager/service slots and offline review package workflow | Automatic authenticated GitHub discovery and coordinated client/service activation |
+
+Foundation 14 was checked against the installed Foundation tutorial and
+module layout. The 4,000-cell stationary channel converged in 104 iterations,
+with a reconstructed outlet peak of 0.00149254 m/s versus 0.0015 m/s analytic.
+The k–ε channel measured skin friction 0.00473 from both pressure drop and
+wall shear. The transient channel reopened at 1, 2 and 3 s after 15 time
+steps, with centreline speeds of 0.001234, 0.001347 and 0.001408 m/s.
+These checks ran on Linux. [Workbench pressure field](foundation14.png).
+
+```sh
+python -m pytest -q experiments/p3d/test_foam.py experiments/p3d/test_sweep.py
+OPENFOAM_REVIEW_VERSION=14 node web/qualify-authoring.mjs "$(mktemp -d)/channel" openfoam
+```

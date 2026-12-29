@@ -119,6 +119,20 @@ if command -v mpirun >/dev/null; then
     printf 'ANS_MPI_VERSION=%s\\n' "$(mpirun --version 2>/dev/null | head -n 1)"
 fi
 """
+    if module := inst.workbench_module:
+        script += f"""
+printf 'ANS_ROOT=%s\\n' "$WM_PROJECT_DIR"
+printf 'ANS_MESH=%s\\n' "$(command -v blockMesh)"
+printf 'ANS_SOLVER=%s\\n' "$(command -v foamRun)"
+printf 'ANS_MODULE=%s\\n' "$FOAM_LIBBIN/{module}"
+blockMesh -help >/dev/null && foamRun -help >/dev/null &&
+    test -f "$FOAM_LIBBIN/{module}" || exit 95
+dependencies=$(ldd "$FOAM_LIBBIN/{module}") || exit 95
+if [[ "$dependencies" == *'not found'* ]]; then
+    printf '%s\\n' "$dependencies"
+    exit 95
+fi
+"""
     code, output = _run(inst.shell_argv(script), inst.env())
     values = {}
     for line in output.splitlines():
@@ -132,6 +146,19 @@ fi
     if code != 0 or "blockMesh" not in tools or not set(tools).intersection({"foamRun", "simpleFoam", "icoFoam", "laplacianFoam"}):
         health.update(status="failed", error="OpenFOAM's environment did not expose blockMesh and a supported solver. "
                       "Check that the selected project's etc/bashrc can be sourced and the binaries are installed.")
+    if module:
+        paths = {k: Path((values.get("ANS_" + k.upper()) or [""])[0]).resolve()
+                 for k in ("root", "mesh", "solver", "module")}
+        root = Path(inst.root).resolve()
+        if (health["status"] != "ok" or version != inst.version or paths["root"] != root
+                or any(not path.is_file() or not path.is_relative_to(root)
+                       for k, path in paths.items() if k != "root")):
+            missing = [line.strip() for line in output.splitlines() if "not found" in line][:5]
+            health.update(status="failed", error=f"Foundation {inst.version} requires blockMesh, foamRun and "
+                          f"{module} with working shared libraries in the selected installation."
+                          + (" " + "; ".join(missing) if missing else ""))
+        else:
+            health["executables"] = {k: str(paths[k]) for k in ("mesh", "solver", "module")}
     return health
 
 

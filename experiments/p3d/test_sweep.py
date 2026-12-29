@@ -5,6 +5,8 @@ import pytest
 from experiments.p3b2.test_science import Author, run_job
 from studio.engineering.contracts import Error, uid
 from studio.engineering.service import Service
+from studio.engineering.storage import transaction
+from studio.engineering.sweeps import queue_state
 from web.scene import Scene, render_data
 
 
@@ -33,9 +35,41 @@ def test_parameter_sweep_pins_cases_and_rechecks_assignments(tmp_path):
         view = a.science()
         assert len(view["sweep"]["cases"]) == 4
         original = a.snap
-        runs = []
+        first = run_job(a, "solve-sweep-case", study=study, case=0)
+        args = dict(base=a.base, key=uid(), study=study, action="run")
+        queued = a.call("control-sweep", **args)
+        assert a.call("control-sweep", **args) == queued
+        assert a.call("control-sweep", base=a.base, key=uid(), study=study, action="pause")["status"] == "paused"
+    deadline = time.monotonic() + 60
+    while time.monotonic() < deadline:
+        with transaction(root, False) as db:
+            status = queue_state(db)
+            if status["attempt_status"] == "completed":
+                assert db.execute("SELECT COUNT(*) FROM jobs").fetchone()[0] == 2
+                break
+        time.sleep(.2)
+    assert status["status"] == "paused" and status["attempt_status"] == "completed", status
+    with Service(root) as service:
+        a = Author(service)
+        assert a.call("control-sweep", base=a.base, key=uid(), study=study, action="resume")["status"] == "running"
+    # Both topology-changed cases must be attempted even when there is no client or host session.
+    deadline = time.monotonic() + 60
+    while time.monotonic() < deadline:
+        with transaction(root, False) as db:
+            status = queue_state(db)
+        if status["status"] == "completed":
+            break
+        time.sleep(.2)
+    assert status["status"] == "completed", status
+    with Service(root) as service:
+        a = Author(service)
+        view = a.science()
+        assert len(view["sweep"]["cases"]) == 4
+        runs = {item["sweep"]["index"]: item["run"] for item in view["runs"] if "sweep" in item}
+        assert set(runs) == {0, 1, 2, 3}
+        assert first["run"] == runs[0] and queued["run"] == runs[1]
         for case, expected in [(0, 300.), (1, 310.)]:
-            result = run_job(a, "solve-sweep-case", study=study, case=case)
+            result = a.call("run", run=runs[case])
             assert result["result"]["values"]["volume_mean"] == pytest.approx(expected, abs=1e-5)
             assert result["result"]["convergence"] == "converged"
             assert result["result"]["sweep"]["si"]["hotend"] == 2 * expected - 290
@@ -45,20 +79,9 @@ def test_parameter_sweep_pins_cases_and_rechecks_assignments(tmp_path):
                 run=result["run"], artifact=source["artifact"],
             ))
             assert scene
-            runs.append(result["run"])
-        assert runs[0] != runs[1]
-        failed = a.call("solve-sweep-case", base=a.base, key=uid(), study=study, case=2)
-        deadline = time.monotonic() + 30
-        while time.monotonic() < deadline:
-            row = a.call("run", run=failed["run"])
-            if row["status"] not in ("queued", "running"):
-                break
-            time.sleep(.2)
-        assert row["status"] == "failed", row
-        assert row["failure"]["code"] == "sweep-assignment-review"
-        assert row["failure"]["diagnostics"]
+        for case in (2, 3):
+            row = a.call("run", run=runs[case])
+            assert row["status"] == "failed", row
+            assert row["failure"]["code"] == "sweep-assignment-review"
+            assert row["failure"]["diagnostics"]
         assert a.call("snapshot")["model_hash"] == original["model_hash"]
-    with Service(root) as service:
-        a = Author(service)
-        assert len(a.science()["sweep"]["cases"]) == 4
-        assert {item["run"] for item in a.science()["runs"] if "sweep" in item} == {*runs, failed["run"]}

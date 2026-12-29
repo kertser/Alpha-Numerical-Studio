@@ -1,16 +1,23 @@
 import { useState } from 'react'
 import type { FlowBackend } from '../../experiments/p2/contracts'
 
-export type FoamSettings = Pick<FlowBackend, 'cell_size_m' | 'distribution' | 'turbulence'>
+export type FoamSettings = Pick<FlowBackend, 'version' | 'cell_size_m' | 'distribution' | 'turbulence'>
+type FoamVersion = NonNullable<FlowBackend['version']>
 
 export function FlowSettings({
   settings,
+  versions,
+  defaultVersion,
+  transient,
   study,
   locked,
   dirty,
   commit,
 }: {
   settings?: FoamSettings
+  versions: FoamVersion[]
+  defaultVersion?: FoamVersion
+  transient: boolean
   study: string
   locked: boolean
   dirty: (changed: boolean) => void
@@ -41,8 +48,9 @@ export function FlowSettings({
           op: 'flow-backend',
           study,
           backend: 'openfoam',
+          version: data.get('version') as FoamVersion,
           distribution,
-          cell_size_m: fixed ? null : read('spacing'),
+          cell_size_m: fixed || !data.get('spacing') ? null : read('spacing'),
           turbulence:
             model === 'laminar'
               ? null
@@ -55,11 +63,25 @@ export function FlowSettings({
       }}
     >
       <fieldset disabled={locked}>
-        <legend>Finite volume · OpenFOAM Foundation 13</legend>
-        <p>Stationary planar flow with independent blockMesh cells. Gmsh settings apply to Elmer only.</p>
+        <legend>Finite volume · OpenFOAM Foundation</legend>
+        <p>{transient ? 'Time-dependent laminar flow' : 'Stationary planar flow'} with a block mesh.</p>
+        <label>
+          Foundation version
+          <select name="version" required defaultValue={settings?.version ?? defaultVersion ?? ''}>
+            {!settings?.version && !defaultVersion && <option value="">Choose a version</option>}
+            {settings?.version && !versions.includes(settings.version) && (
+              <option value={settings.version}>{settings.version} · unavailable on this workstation</option>
+            )}
+            {versions.map((version) => (
+              <option key={version} value={version}>
+                {version}{version === defaultVersion ? ' · default for new studies' : ''}
+              </option>
+            ))}
+          </select>
+        </label>
         <label>
           OpenFOAM flow model
-          <select value={model} onChange={(e) => setModel(e.target.value)}>
+          <select value={model} disabled={transient} onChange={(e) => setModel(e.target.value)}>
             <option value="laminar">Laminar</option>
             <option value="k_epsilon">RANS k–ε</option>
             <option value="k_omega_sst">RANS k–ω SST</option>
@@ -131,9 +153,9 @@ export function FlowSettings({
             <input
               name="spacing"
               defaultValue={settings?.cell_size_m ?? ''}
+              placeholder="Automatic"
               type="number"
               step="any"
-              required
               min="1e-12"
               max="1e6"
             />
@@ -141,7 +163,7 @@ export function FlowSettings({
         )}
         {issue && <p role="alert">{issue}</p>}
         <button type="submit">{settings ? 'Apply OpenFOAM settings' : 'Use OpenFOAM'}</button>
-        {settings && (
+        {settings && !transient && (
           <button type="button" onClick={() => commit({ op: 'flow-backend', study, backend: 'elmer' })}>
             Use Elmer laminar flow
           </button>

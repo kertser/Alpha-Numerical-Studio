@@ -26,6 +26,7 @@ from pathlib import Path
 from .dialect import FOUNDATION, OPENCFD
 
 _NOWIN = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+WORKBENCH_FOUNDATION = ("13", "14")
 
 
 def _kill_linux_session(session: int):
@@ -64,6 +65,13 @@ class FoamInstall:
     def dialect(self):
         # Foundation uses major releases. OpenCFD uses vYYMM.
         return FOUNDATION if re.fullmatch(r"(?:1[3-9]|[2-9]\d)", self.version) else OPENCFD
+
+    @property
+    def workbench_module(self):
+        if self.kind != "linux" or self.version not in WORKBENCH_FOUNDATION:
+            return None
+        # Foundation 14's modular loader adds the Solver suffix.
+        return "libincompressibleFluidSolver.so" if self.version == "14" else "libincompressibleFluid.so"
 
     def env(self) -> dict:
         from ...elmer import _host_environ

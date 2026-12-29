@@ -1068,6 +1068,8 @@ try {
     }
     if (foam) {
       await page.locator('[data-tag=std1]').first().click()
+      if (process.env.OPENFOAM_REVIEW_VERSION)
+        await panel.getByLabel('Foundation version').selectOption(process.env.OPENFOAM_REVIEW_VERSION)
       if (ras) {
         await panel
           .getByLabel('OpenFOAM flow model')
@@ -1310,6 +1312,8 @@ try {
       await panel.getByText(/Node 0 · x_m/).waitFor()
     }
     if (foam) {
+      if (process.env.OPENFOAM_REVIEW_VERSION)
+        await panel.getByText(new RegExp('OpenFOAM ' + process.env.OPENFOAM_REVIEW_VERSION + ' · 4000 cells')).waitFor()
       await panel
         .getByLabel('OpenFOAM cell results')
         .getByText(/4000 cells/)

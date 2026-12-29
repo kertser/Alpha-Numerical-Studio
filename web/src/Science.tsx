@@ -1,7 +1,7 @@
 import type { ResultView } from './resultView'
 import { boundaryGlyph, type BoundaryDraft } from './physicsSymbols'
 import { FlowSettings, type FoamSettings } from './FlowBackend'
-import { SweepPanel, type Sweep } from './SweepPanel'
+import { SweepPanel, type Sweep, type SweepDraft } from './SweepPanel'
 import { Coating, coatingInput, type FinishDraft } from './Coating'
 import { OpticalStudy, OpticalReport, type TraceSettings, type TraceReport } from './OpticalStudy'
 import { displayLiteral } from './numbers'
@@ -22,6 +22,7 @@ import { Expression, type SymbolRow } from './Expressions'
 import { literal } from './completion'
 import { ActionButton, type Action } from './CadCommands'
 import type {
+  ControlSweep,
   Assignment,
   CadBuild,
   Change,
@@ -102,6 +103,8 @@ export type Info = {
   route?: string
   kinematics?: ConfigureSolid['kinematics']
   foam?: FoamSettings
+  foam_versions?: NonNullable<FoamSettings['version']>[]
+  foam_default?: NonNullable<FoamSettings['version']>
   flow?: 'laminar' | 'stokes' | 'k_epsilon'
   particle?: Release
   symbols: SymbolRow[]
@@ -186,6 +189,7 @@ export type Job = {
     capacitance_F_per_rad?: number
     capacitance_F_per_m?: number
     foam?: {
+      version?: string
       closure?: string
       turbulence?: Record<string, number[]>
       cells: number
@@ -265,7 +269,12 @@ type Props = {
   previewBoundary: (draft?: BoundaryDraft) => void
   autoPlotRun?: string
   autoPlot: (layer: Layer) => void
+  solveIssue?: string
   sweepCase: (index: number) => Promise<boolean>
+  sweepReady: boolean
+  sweepDraft?: SweepDraft
+  editSweep: (draft?: SweepDraft) => void
+  controlSweep: (action: ControlSweep['action'], study: string) => Promise<void>
 }
 export type Context = {
   duplicate?: boolean
@@ -414,7 +423,12 @@ export function Science({
   previewBoundary,
   autoPlotRun,
   autoPlot,
+  solveIssue,
   sweepCase,
+  sweepReady,
+  sweepDraft,
+  editSweep,
+  controlSweep,
 }: Props) {
   const [converting, convert] = useState(false)
   const [preset, setup] = useState<'heat' | 'joule'>('heat')
@@ -2162,7 +2176,7 @@ export function Science({
               <>
                 <h3>
                   {info.foam
-                    ? 'OpenFOAM 13 · blockMesh and SIMPLE'
+                    ? `OpenFOAM Foundation ${info.foam.version} · ${info.time ? 'PIMPLE' : 'SIMPLE'}`
                     : info.route === 'optics'
                       ? area === 'Mesh'
                         ? 'Independent optical mesh'
@@ -2191,6 +2205,9 @@ export function Science({
                       <FlowSettings
                         key={base}
                         settings={info.foam}
+                        versions={info.foam_versions ?? []}
+                        defaultVersion={info.foam_default}
+                        transient={!!info.time}
                         study={info.study}
                         locked={locked || !!running}
                         dirty={dirty}
@@ -2416,7 +2433,7 @@ export function Science({
                           info.solver.openmp_threads +
                           ' threads'
                         : info.foam
-                          ? 'Select OpenFOAM Foundation 13 in Solver Manager'
+                          ? 'Check the study’s OpenFOAM Foundation installation in Solver Manager'
                           : 'Solver unavailable'}
                     </small>
                     {info.kinematics === 'finite-deformation' && (
@@ -2526,10 +2543,13 @@ export function Science({
                         parameters={parameters}
                         runs={info.runs}
                         disabled={locked}
-                        ready={!!info.solver && info.ready && !info.pending_build}
+                        ready={sweepReady}
+                        editor={sweepDraft}
+                        edit={editSweep}
                         save={commit}
                         run={sweepCase}
                         select={select}
+                        queueCommand={controlSweep}
                       />
                     )}
                     {!info.study && (
@@ -2576,9 +2596,7 @@ export function Science({
                     {info.route !== 'optics' && !info.foam && !info.mesh && (
                       <ActionButton action={actions.find((a) => a.id === 'mesh')!} />
                     )}
-                    {!info.diagnostics.length &&
-                      (info.mesh || info.optical || info.foam) &&
-                      info.solver && <p>Ready for submission</p>}
+                    <p role="status">{solveIssue || 'Ready for submission'}</p>
                   </>
                 )}
                 <div className="row">
@@ -2596,7 +2614,6 @@ export function Science({
                 <select
                   aria-label="Attempt"
                   value={run}
-                  disabled={!!running}
                   onChange={(e) => select(e.target.value)}
                 >
                   {info.runs.map((r) => (
@@ -2658,7 +2675,8 @@ export function Science({
                     {result.foam && (
                       <section aria-label="OpenFOAM cell results">
                         <h4>
-                          OpenFOAM · {result.foam.cells} cells · {result.foam.iterations} iterations
+                          OpenFOAM {result.foam.version} · {result.foam.cells} cells ·{' '}
+                          {result.foam.iterations} {series ? 'time steps' : 'iterations'}
                         </h4>
                         {result.foam.closure && (
                           <p>{result.foam.closure === 'k_epsilon' ? 'RANS k–ε' : 'RANS k–ω SST'}</p>
@@ -2678,6 +2696,7 @@ export function Science({
                             · {limits.map((v) => v.toPrecision(5)).join(' to ')}
                           </p>
                         ))}
+                        {series && <p>Native cell statistics for the final saved time.</p>}
                         <p>Maximum cell speed {result.foam.max_speed_m_s.toPrecision(7)} m/s</p>
                         <p>
                           Cell pressure {result.foam.pressure_Pa.map((v) => v.toPrecision(6)).join(' to ')}{' '}

@@ -150,7 +150,7 @@ def perform(root, run, fds):
         foam_install = None
         if foam_run:
             from . import foam, science
-            foam_install, profile = foam.binding()
+            foam_install, profile = foam.binding(foam.study_version(model.studies()[0]))
             require(profile == intent["profile"], "profile-changed")
             require(science.foam_study(model) and not science.issues(state, model)
                     and intent["inputs"] == science.evaluate(model)
@@ -301,4 +301,7 @@ if __name__ == "__main__":
         soft, hard = resource.getrlimit(limit)
         cap = min(x for x in (soft, hard, bound) if x != resource.RLIM_INFINITY)
         resource.setrlimit(limit, (cap, cap))
-    perform(Path(sys.argv[1]), sys.argv[2], tuple(map(int, sys.argv[3:])))
+    root = Path(sys.argv[1])
+    perform(root, sys.argv[2], tuple(map(int, sys.argv[3:])))
+    from . import sweeps
+    sweeps.advance(root)

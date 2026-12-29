@@ -1,4 +1,4 @@
-"""Foundation 13, matching the legacy straight channel with a uniform inlet."""
+"""Native Foundation channel checks against the legacy verification cases."""
 import io
 import zipfile
 
@@ -11,7 +11,11 @@ from studio.engineering.fields import solution_archive
 from studio.engineering.service import Service
 
 
-def test_foam_channel(tmp_path):
+@pytest.mark.parametrize("version", ["13", "14"])
+def test_foam_channel(tmp_path, version):
+    from studio.engineering import foam
+    if version not in foam.choices():
+        pytest.skip(f"OpenFOAM Foundation {version} is not installed")
     path = tmp_path/"foam"
     with Service.blank(path) as service:
         a = Author(service)
@@ -24,7 +28,7 @@ def test_foam_channel(tmp_path):
         a.assign("spf.inlet", [1], U0="0.001[m/s]")
         a.assign("spf.outlet", [4], p0="0[Pa]")
         study = a.science()["study"]
-        a.edit("flow-backend", study=study, backend="openfoam", cell_size_m=.0005)
+        a.edit("flow-backend", study=study, backend="openfoam", cell_size_m=.0005, version=version)
         view = a.science()
         assert not view["diagnostics"], view["diagnostics"]
         assert view["solver"]["solver"] == "openfoam"
@@ -35,6 +39,7 @@ def test_foam_channel(tmp_path):
         a = Author(service)
         result = a.call("run", run=job["run"])["result"]
         info = result["foam"]
+        assert a.science()["foam"]["version"] == info["version"] == version
         print(info, flush=True)
         assert info["cells"] == 4000 and result["convergence"] == "converged"
         assert all("reconstruction" in f["layout"] for f in result["fields"])
@@ -57,6 +62,47 @@ def test_foam_channel(tmp_path):
             assert peak == pytest.approx(.0015, rel=.01)
         a.edit("flow-backend", study=study, backend="elmer")
         assert not a.science().get("foam")
+
+
+def test_transient_channel_foundation_14(tmp_path):
+    from studio.engineering import foam
+    from web.scene import Scene, render_data
+    if "14" not in foam.choices():
+        pytest.skip("OpenFOAM Foundation 14 is not installed")
+    path = tmp_path/"pulse"
+    with Service.blank(path) as service:
+        a = Author(service)
+        a.edit("component", dimension="2D")
+        a.interface("spf")
+        a.insert("rectangle", w="100[mm]", h="10[mm]")
+        a.prepare()
+        a.interface("time")
+        a.assign("material", [1], library="Water, liquid")
+        a.assign("spf.inlet", [1], U0="0.001[m/s]")
+        a.assign("spf.outlet", [4], p0="0[Pa]")
+        study = a.science()["study"]
+        a.edit("flow-backend", study=study, backend="openfoam", cell_size_m=.001, version="14")
+        a.edit("configure-time", study=study, interval="1[s]", outputs=3, substeps=5, bdf="1")
+        assert not a.science()["diagnostics"], a.science()["diagnostics"]
+        job = run_job(a, "solve-foam", study=study)
+    with Service(path) as service:
+        a = Author(service)
+        result = a.call("run", run=job["run"])["result"]
+        assert result["foam"]["version"] == "14"
+        assert result["foam"]["iterations"] == 15
+        entries = result["series"]
+        assert [frame["source"]["quantity"]["time_s"] for frame in entries] == [1., 2., 3.]
+        source = result["source"]
+        addr = dict(version=1, project=service.project, run=job["run"], artifact=source["artifact"])
+        blob = service.artifact(addr)
+        with solution_archive(blob, source) as sol:
+            centre = np.logical_and(np.isclose(sol.topo.nodes[:,0], .05), np.isclose(sol.topo.nodes[:,1], .005))
+            speeds = [sol.arrays(i)["velocity"][centre, 0].item() for i in range(len(entries))]
+            assert .001 < speeds[0] < speeds[1] < speeds[2] < .0015
+            print("Mid-channel centreline speeds (m/s):", speeds, flush=True)
+        for i in (2, 0):
+            scene = render_data(service, Scene(**addr, op="scene", revision=job["revision"], frame=i))
+            assert entries[i]["source"]["field_hash"].encode() in scene
 
 
 def test_cancel_and_reject_unsupported(tmp_path):
@@ -103,10 +149,14 @@ def test_cancel_and_reject_unsupported(tmp_path):
         assert row["status"] == "cancelled" and row["stop_requested"] and "result" not in row
 
 
-@pytest.mark.parametrize("closure", ["k_epsilon", "k_omega_sst"])
-def test_rans(tmp_path, closure):
+@pytest.mark.parametrize("version,closure", [
+    ("13", "k_epsilon"), ("13", "k_omega_sst"), ("14", "k_epsilon"), ("14", "k_omega_sst"),
+])
+def test_rans(tmp_path, version, closure):
     from tests import test_openfoam_turbulence as control
-    from studio.engineering.foam import installation
+    from studio.engineering import foam
+    if version not in foam.choices():
+        pytest.skip(f"OpenFOAM Foundation {version} is not installed")
     path = tmp_path/closure
     with Service.blank(path) as service:
         a = Author(service)
@@ -123,16 +173,18 @@ def test_rans(tmp_path, closure):
         a.assign("spf.outlet", [4], p0="0[Pa]")
         study = a.science()["study"]
         grid = dict(nx=control.NX, ny=control.NY, expansion_y=control.GROW)
-        settings = dict(study=study, backend="openfoam", turbulence=dict(closure=closure, intensity=.05))
+        settings = dict(study=study, backend="openfoam", version=version,
+                        turbulence=dict(closure=closure, intensity=.05))
         with pytest.raises(Error, match="even-y-distribution-required"):
             a.edit("flow-backend", distribution=grid | dict(ny=19), **settings)
         a.edit("flow-backend", distribution=grid, **settings)
         job = run_job(a, "solve-foam", study=study)
         report = job["result"]["foam"]
         assert report["cells"] == control.NX*control.NY and report["closure"] == closure
+        assert report["version"] == version
         assert report["turbulence"]["k_m2_s2"][1] > 0
         folder = path/job["attempt"]/"std1"/"sol_0_0"
-        result = control.measure_channel(installation()[0], str(folder), closure, nu)
+        result = control.measure_channel(foam.installation(version)[0], str(folder), closure, nu)
         control.assert_channel_friction(closure, result)
         control.assert_first_cell(closure, result)
         control.assert_wall_range(closure, result)

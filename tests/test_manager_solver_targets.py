@@ -14,6 +14,8 @@ def test_manager_selects_openfoam_versions_and_mpi_independently(monkeypatch):
     manager.inventory.return_value = [
         Installation("openfoam", "host-managed", "/opt/openfoam13", "13", capabilities={"execution": "linux"}),
         Installation("openfoam", "host-managed", "/opt/openfoam14", "14", capabilities={"execution": "linux"}),
+            Installation("openfoam", "host-managed", "/opt/openfoam2606", "v2606",
+                         capabilities={"execution": "linux", "dialect": "OpenCFD"}),
         Installation("mpi", "host-managed", "/usr/bin/mpiexec"),
     ]
     manager.health.return_value = {"status": "ok"}
@@ -26,14 +28,15 @@ def test_manager_selects_openfoam_versions_and_mpi_independently(monkeypatch):
         assert next(item for item in checked["inventory"] if item["id"] == row["id"])["check"] == {"status": "ok"}
         manager.health.reset_mock()
     assert inventory[0]["compatible"]
-    assert not inventory[1]["compatible"]
+    assert inventory[1]["compatible"]
+    assert not inventory[2]["compatible"]
     with pytest.raises(Error):
         manager_solvers.execute(manager, {
             "workstation": "other", "selection": inventory[0]["id"], "operation": "Check",
         })
     with pytest.raises(Error):
         manager_solvers.execute(manager, {
-            "workstation": "lab", "selection": inventory[1]["id"], "operation": "Use for new studies",
+            "workstation": "lab", "selection": inventory[2]["id"], "operation": "Use for new studies",
         })
     manager.health.assert_not_called()
     manager.activate.assert_not_called()

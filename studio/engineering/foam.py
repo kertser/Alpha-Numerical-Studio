@@ -1,69 +1,92 @@
-"""Foundation 13 planar flow. Keep OpenFOAM cell fields and the display reconstruction distinct."""
+"""Supervised Foundation flow with separate native and display fields."""
 import math
 from pathlib import Path
-import subprocess
 
 import numpy as np
 
 from studio.core import project
 from studio.core.backends.openfoam import blocks, case
 from studio.core.backends.openfoam.convert import _read_field
-from studio.core.backends.openfoam.install import discover_openfoam
+from studio.core.backends.openfoam.install import discover_openfoam, WORKBENCH_FOUNDATION
 from studio.core.backends.openfoam.polymesh import PolyMesh
 from studio.core.results import Solution
 from studio.core.solver_manager import SolverError, SolverManager
+from studio.core.solver_runtime import foam_health
 from . import evidence, fields
 from .contracts import Error, digest, require
 
 
-def default_installation():
-    return next((inst for inst in discover_openfoam()
-                 if inst.kind == "linux" and inst.version == "13"), None)
+def installations(manager, config):
+    roots = [p["path"] for p in config["profiles"].values() if p["solver"] == "openfoam"]
+    candidates = [inst for inst in discover_openfoam() if inst.workbench_module]
+    for root in roots:
+        try:
+            inst = manager.resolve("openfoam", path=root)
+        except SolverError:
+            continue
+        if inst.workbench_module and not any(p.root == inst.root for p in candidates):
+            candidates.append(inst)
+    return candidates
 
 
-def installation():
+def installation(version=None):
     manager = SolverManager()
-    selected = manager.configuration()["active"].get("openfoam")
+    config = manager.configuration()
+    selected = config["active"].get("openfoam")
+    if version is not None:
+        inst = next((p for p in installations(manager, config) if p.version == version), None)
+        require(inst, "openfoam-version-unavailable", version=version)
+        return inst, f"Foundation {version}"
     try:
-        inst = manager.resolve("openfoam", profile=selected) if selected else default_installation()
+        if selected:
+            inst = manager.resolve("openfoam", path=config["profiles"][selected]["path"])
+        else:
+            candidates = installations(manager, config)
+            inst = next((p for v in WORKBENCH_FOUNDATION for p in candidates if p.version == v), None)
     except SolverError as exc:
-        raise Error("unavailable") from exc
-    require(inst and inst.kind == "linux" and inst.version == "13", "openfoam-13-required")
-    return inst, dict(solver="openfoam", profile=selected or "Foundation 13", processes=1,
-                      openmp_threads=1, binary=digest(Path(inst.bashrc).read_bytes()))
+        raise Error("openfoam-unavailable") from exc
+    require(inst and inst.workbench_module, "openfoam-foundation-required")
+    return inst, selected or f"Foundation {inst.version}"
 
 
-def profile():
-    return installation()[1]
+def choices():
+    manager = SolverManager()
+    return sorted({p.version for p in installations(manager, manager.configuration())})
 
 
-def binding():
-    inst, record = installation()
+def study_version(study):
+    # All projects saved before this option executed exclusively on 13.
+    return study.meta.get("foam_options", {}).get("version") or "13"
+
+
+def binding(version):
+    inst, label = installation(version)
     inst = inst.snapshot()
-    script = inst.source_command() + '; printf "%s\\n" "$WM_PROJECT_VERSION"; command -v blockMesh; command -v foamRun'
+    health = foam_health(inst)
+    require(health["status"] == "ok", "openfoam-runtime-unavailable", detail=health.get("error"))
     try:
-        output = subprocess.run(inst.shell_argv(script), env=inst.env(), capture_output=True, text=True,
-                                stdin=subprocess.DEVNULL, timeout=12, check=True)
-        version, mesh, solver = output.stdout.strip().splitlines()[-3:]
-        require(version == "13" and all(Path(p).resolve().is_relative_to(Path(inst.root).resolve())
-                                        for p in (mesh, solver)), "openfoam-13-required")
-        record.update(binary=digest(Path(solver).read_bytes()), blockMesh=digest(Path(mesh).read_bytes()),
-                      environment=record["binary"], version=version)
-    except (OSError, ValueError, subprocess.SubprocessError) as exc:
-        raise Error("unavailable") from exc
-    return inst, record
+        paths = health["executables"]
+        return inst, dict(solver="openfoam", profile=label, processes=1, openmp_threads=1,
+                          version=inst.version, binary=digest(Path(paths["solver"]).read_bytes()),
+                          blockMesh=digest(Path(paths["mesh"]).read_bytes()),
+                          module=digest(Path(paths["module"]).read_bytes()),
+                          environment=digest(Path(inst.bashrc).read_bytes()))
+    except OSError as exc:
+        raise Error("openfoam-runtime-unavailable") from exc
 
 
 def issues(model):
     study = model.studies()[0]
     ph = model.component.child("physics.spf")
-    if not ph or model.component.get("sdim") != "2D" or not study.child("study.stationary"):
-        yield "Use a stationary planar flow study."
+    steps = [n.kind for n in study.children if n.enabled and n.kind != "study.solvers"]
+    if not ph or model.component.get("sdim") != "2D" or steps not in (["study.stationary"], ["study.time"]):
+        yield "Use a single stationary or time-dependent planar flow step."
         return
     if ph.get("turbulence_model") != "laminar":
         yield "Select laminar flow before choosing OpenFOAM."
-    if next((n for n in model.component.child("mesh").children if n.get("scope") in ("domain","boundary")), None):
-        yield "Remove local Gmsh sizes before using a uniform OpenFOAM block mesh."
+    if any(n.enabled and (n.kind == "mesh.distribution" or n.get("scope") in ("domain", "boundary"))
+           for n in model.component.child("mesh").children):
+        yield "Remove local Gmsh sizing or distributions before using the OpenFOAM block mesh."
     reason = case.check_model(model, study)
     if reason:
         yield reason
@@ -77,8 +100,6 @@ def prepare(model, state):
     scope = state["science"]
     require(scope["kernel"] == gmsh.__version__, "kernel-changed")
     mesh = model.component.child("mesh")
-    mesh.props["sequence"] = "user"
-    size = mesh.child("mesh.size") or model.create("mesh.size", mesh, index=0)
     options = study.meta.get("foam_options", {})
     ras = options.get("turbulence")
     if ras:
@@ -86,6 +107,11 @@ def prepare(model, state):
             turbulence_model=ras["closure"], turb_intensity=str(ras["intensity"]),
             turb_length="" if ras["length_m"] is None else str(ras["length_m"])+"[m]")
     grid = options.get("distribution")
+    spacing = study.meta.get("block_size_m")
+    mesh.props["sequence"] = "user" if grid or spacing else "physics"
+    size = mesh.child("mesh.size")
+    if size:
+        size.enabled = False
     if grid:
         edges = scope["entities"]["boundary"]
         require(len(edges) == 4, "rectangular-distribution-required")
@@ -94,9 +120,10 @@ def prepare(model, state):
             require(len(aligned) == 2, "rectangular-distribution-required")
             node = model.create("mesh.distribution", mesh, n=n, ratio=str(ratio), symmetric=ratio != 1)
             node.selection.entities = [aligned[0]["number"]]
-        size.enabled = False
-    else:
-        size.props.update(mode="custom", scope="entire", hmax=str(study.meta["block_size_m"])+"[m]", hnarrow="0")
+    elif spacing:
+        size = size or model.create("mesh.size", mesh, index=0)
+        size.enabled = True
+        size.props.update(mode="custom", scope="entire", hmax=f"{spacing}[m]", hnarrow="0")
 
     def verify_geometry(geo):
         groups = {level: [entity(geo, state["ids"], level, i) for i in geo.numbers[level]]
@@ -107,8 +134,10 @@ def prepare(model, state):
     count = sum(math.prod(layout.counts[a][index] for a, index in enumerate((i,j,k)))
                 for i,j,k,_ in layout.block_list())
     require(1 <= count <= 100000, "block-mesh-limit")
-    plan = case.plan_case(model, study, study.child("study.stationary"), layout)
-    require(plan.physics == "spf" and plan.nproc == 1 and not plan.transient, "invalid-openfoam-case")
+    step = study.child("study.time") or study.child("study.stationary")
+    plan = case.plan_case(model, study, step, layout)
+    require(plan.physics == "spf" and plan.nproc == 1 and (not plan.transient or not plan.turbulence),
+            "invalid-openfoam-case")
     return count
 
 
@@ -116,14 +145,20 @@ def measure(model, intent, work, folder, count):
     path = Path(folder)
     sol = Solution(str(path))
     meta = sol.meta
+    step = model.studies()[0].child("study.time")
+    frame_count = step.meta["outputs"] if step else 1
     require(meta["backend"] == "openfoam" and meta["status"] == "converged" and meta["returncode"] == 0
-            and meta["comp"] == model.component.tag and meta["foam"]["version"] == "13"
-            and len(sol.frames) == 1 and sol.sdim == 2 and sol.kind == "study.stationary", "evidence-mismatch")
+            and meta["comp"] == model.component.tag and meta["foam"]["family"] == "Foundation"
+            and meta["foam"]["version"] == intent["profile"]["version"]
+            and len(sol.frames) == frame_count and sol.sdim == 2
+            and sol.kind == ("study.time" if step else "study.stationary"), "evidence-mismatch")
+    require(sum(Path(frame.file).stat().st_size for frame in sol.frames) <= 128 << 20, "frame-mismatch")
     report = meta["foam"]
     root = path/"foam"
     pm = PolyMesh(str(root))
     require(pm.n_cells == report["cells"] == count, "mesh-mismatch")
-    last = max((d for d in root.iterdir() if d.is_dir() and d.name.isdigit()), key=lambda d:int(d.name))
+    last = (root / case.time_name(sol.frames[-1].value) if step else
+            max((d for d in root.iterdir() if d.is_dir() and d.name.isdigit()), key=lambda d:int(d.name)))
     velocity = _read_field(str(last/"U"), 3, count)
     pressure = _read_field(str(last/"p"), 1, count)
     require(np.isfinite(velocity).all() and np.isfinite(pressure).all(), "invalid-foam-fields")
@@ -143,18 +178,27 @@ def measure(model, intent, work, folder, count):
     report.update(cell_hash=digest((path/"cells.npz").read_bytes()), time_directory=last.name,
                   max_speed_m_s=float(np.linalg.norm(velocity, axis=1).max()),
                   pressure_Pa=[float(fn(pressure)*report["rho"]) for fn in (np.min,np.max)])
-    arrays = {k: fields.field_record(sol,k,intent["component"],with_array=True) for k in ("pressure","velocity")}
     source = {k:intent[k] for k in ("project","revision","study","run","attempt","input_hash")}
-    source.update(mesh_hash=digest((path/"mesh.npz").read_bytes()),
-                  quantity=dict(evidence.FIELD,field="pressure",unit="Pa"),
-                  field_hash=arrays["pressure"][0]["hash"])
+    source["mesh_hash"] = digest((path/"mesh.npz").read_bytes())
+    series = []
+    for i, frame in enumerate(sol.frames):
+        arrays = {k: fields.field_record(sol, k, intent["component"], i, with_array=True)
+                  for k in ("pressure", "velocity")}
+        quantity = dict(evidence.FIELD, field="pressure", unit="Pa")
+        if step:
+            require(math.isclose(frame.value, (i+1)*step.meta["seconds"], rel_tol=1e-10), "frame-mismatch")
+            quantity.update(study="time", frame=i, time_s=frame.value)
+        series.append(dict(source=dict(source, quantity=quantity, field_hash=arrays["pressure"][0]["hash"]),
+                           fields=[r for r, _ in arrays.values()], values=None,
+                           statistics={k:fields.summary(a, r) for k, (r, a) in arrays.items()}))
     archive = work/"result.esm"
     project.save(model, str(archive), str(work))
     blob = archive.read_bytes()
-    source["artifact"] = digest(blob)
-    return dict(foam=report, source=source, values=None,
+    artifact = digest(blob)
+    for entry in series:
+        entry["source"]["artifact"] = artifact
+    return dict(**series[-1], **({"series": series} if step else {}), foam=report,
                 mesh=dict(nodes=len(sol.topo.nodes), elements=count, family="quadrilateral", order=1),
-                fields=[r for r,_ in arrays.values()], statistics={k:fields.summary(a,r) for k,(r,a) in arrays.items()},
                 execution="completed", returncode=0, convergence=meta["status"], criteria=meta["convergence"],
                 diagnostics=meta["diagnostics"], environment=meta["computational_environment"], elapsed=meta["elapsed"],
                 verification="not evaluated", physical_validation="unknown"), blob

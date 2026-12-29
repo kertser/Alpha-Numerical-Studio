@@ -388,6 +388,7 @@ class FlowBackend(Record):
     op: Literal["flow-backend"]
     study: Id
     backend: Literal["elmer", "openfoam"]
+    version: Literal["13", "14"] | None = None
     cell_size_m: Annotated[int | float, Field(gt=0, le=1e6)] | None = None
 
 
@@ -659,6 +660,12 @@ class SolveSweepCase(Write):
     case: Annotated[int, Field(ge=0, lt=32)]
 
 
+class ControlSweep(Write):
+    op: Literal["control-sweep"]
+    study: Id
+    action: Literal["run", "pause", "resume", "cancel"]
+
+
 CadChange = Annotated[Union[Parameters, Component, Rename, Sequence, DeleteFeatures, Reorder, Transfer, Insert, Configure,
                             NamedSelection, ForgetSelection, Prepare, Interface, Assignment, RemoveInput, Definition, Wizard, ConfigureCoupling, ConfigureSolver, ConfigureTrace, ConfigureSolid, ConfigureFlow, FlowBackend, TimeSettings, MotionSettings, DynamicsSettings, EigenSettings, FrequencySettings, OpticalSettings, ConfigureSweep], Field(discriminator="op")]
 
@@ -732,7 +739,7 @@ class Upload(Base):
 COMMAND = TypeAdapter(Annotated[Union[History, Snapshot, Read, Describe, Preview, Commit, Undo,
                                       Decide, Submit, Stop, Query, Evaluate, Events, ModelPreview,
                                       ModelCommit, ModelHistory, Library, CadEvaluate, Construct, CancelBuild, BuildActivity, Upload,
-                                      Science, SampleFunction, MeshAsset, Compute, TraceRays, SolveFoam, SolveSweepCase, DisplayValue, PersonalLibrary, SaveMaterials, NativeSamples, NodalStatistics, PlotHistory, SavePlot],
+                                      Science, SampleFunction, MeshAsset, Compute, TraceRays, SolveFoam, SolveSweepCase, ControlSweep, DisplayValue, PersonalLibrary, SaveMaterials, NativeSamples, NodalStatistics, PlotHistory, SavePlot],
                                 Field(discriminator="op")])
 
 

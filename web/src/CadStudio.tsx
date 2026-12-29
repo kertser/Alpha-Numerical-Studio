@@ -85,7 +85,8 @@ import {
 import { boundsOf, Inspection, restoreInspection, type InspectionState } from './Inspection'
 import { composition } from './composition'
 import { ActivityStrip, ReviewDialog, DeleteFeature, type Activity } from './Engineering'
-import type { CadActivity } from '../../experiments/p2/contracts'
+import type { CadActivity, ControlSweep } from '../../experiments/p2/contracts'
+import { sweepChanged, type SweepDraft } from './SweepPanel'
 import {
   projection,
   visibilityOf,
@@ -178,6 +179,10 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
   const [projectionInfo, publish] = useState<{ base: number; info: Info }>()
   const [run, selectRun] = useState(restored?.layer.run || '')
   const [autoPlotRun, setAutoPlotRun] = useState('')
+  function inspectRun(id: string) {
+    selectRun(id)
+    setAutoPlotRun('')
+  }
   const [prior, compareJob] = useState<Job>()
   const [draftVersion, resetDraft] = useState(0)
   const [closing, askClose] = useState(false)
@@ -202,6 +207,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
     }
   }
   const [dirty, setDirty] = useState(false)
+  const [sweepEdits, setSweepEdits] = useState<Record<string, SweepDraft>>({})
   const [boundaryDraft, setBoundaryDraft] = useState<BoundaryDraft>()
   const [inputError, inputProblem] = useState('')
   const [sending, send] = useState(false)
@@ -343,8 +349,8 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
         const active = info.runs.find((r) =>
           ['running', 'queued', 'stopping', 'unknown'].includes(r.status),
         )
-        if (active) {
-          selectRun(active.run)
+        if (active || info.sweep?.queue?.status === 'running') {
+          if (active) selectRun((id) => id || active.run)
           timer = window.setTimeout(read, 1500)
         } else if (info.runs.length) selectRun((id) => id || info.runs[0].run)
       } catch (e) {
@@ -357,7 +363,17 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
       clearTimeout(timer)
     }
   }, [base, tick, client, final_build])
-  const unapplied = dirty || !!rows || Object.values(drafts).some((d) => Object.keys(d).length)
+  const sweepEditor = info?.study ? sweepEdits[info.study] : undefined
+  const pendingSweep = !!(info?.sweep && sweepEditor && sweepChanged(info.sweep, sweepEditor))
+  const unapplied = dirty || pendingSweep || !!rows || Object.values(drafts).some((d) => Object.keys(d).length)
+  function editSweep(study: string, value?: SweepDraft) {
+    setSweepEdits((old) => {
+      const next = { ...old }
+      if (value) next[study] = value
+      else delete next[study]
+      return next
+    })
+  }
   useEffect(() => {
     if (!unapplied) return
     const warn = (e: BeforeUnloadEvent) => e.preventDefault()
@@ -833,6 +849,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
       searchTree('')
       showBodies(false)
       const updated = await refresh(next, true)
+      if (change?.op === 'configure-sweep') editSweep(change.study)
       flag('')
       set(level)
       if (scene && updated && !updated.nodes.some((n) => n.node === scene.component)) {
@@ -1530,6 +1547,15 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
   }
   async function submit(op: 'compute' | 'generate-mesh' | 'stop' | 'solve-sweep-case', index?: number) {
     if (!info || pending.current) return false
+    if (op === 'compute' && solveIssue) {
+      issue(solveIssue)
+      return false
+    }
+    if (op === 'generate-mesh' && (gate || info.mesh_issue)) {
+      issue(why || meshReason(info.mesh_issue) || 'Mesh is unavailable.')
+      return false
+    }
+    if (op === 'solve-sweep-case' && (gate || !info.solver || info.pending_build)) return false
     if (
       (op === 'compute' || op === 'generate-mesh') &&
       !route({ area: op === 'generate-mesh' ? 'Mesh' : 'Study' })
@@ -1561,7 +1587,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
       if (op === 'compute') setAutoPlotRun(response.run)
       if (op === 'solve-sweep-case') {
         const refreshed = await client.query<Info>({ op: 'science', base: revision })
-        publish({ base: revision, info: refreshed })
+        if (latest.current === revision) publish({ base: revision, info: refreshed })
       }
       reload((t) => t + 1)
       return true
@@ -1574,9 +1600,24 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
       pending.current = false
     }
   }
-  const gate = locked || dirty || !!running || !info?.ready
-  const why = dirty
-    ? 'Apply the input or resolve the draft first'
+  async function controlSweep(action: ControlSweep['action'], study: string) {
+    if (pending.current || locked || (action === 'run' || action === 'resume') && (gate || !info?.solver || info.pending_build))
+      return
+    pending.current = true
+    send(true)
+    try {
+      await client.query({ op: 'control-sweep', action, study, base, key: uid() })
+    } catch (e) {
+      issue(e)
+    } finally {
+      pending.current = false
+      send(false)
+      reload((value) => value + 1)
+    }
+  }
+  const gate = locked || unapplied || !!running || !info?.ready
+  const why = unapplied
+    ? 'Apply or discard pending model edits before building or solving.'
     : !info?.ready
       ? 'Build final geometry'
       : running
@@ -1584,6 +1625,16 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
         : locked
           ? 'Busy'
           : undefined
+  const solveIssue =
+    why ||
+    info?.diagnostics[0] ||
+    (!info?.study ? 'Create a study.' :
+      !info.solver ? info.foam
+        ? 'Check the study’s OpenFOAM Foundation installation in Solver Manager.'
+        : info.route === 'optics' ? 'Native optical backend unavailable.' : 'Elmer unavailable.'
+      : info.route !== 'optics' && !info.foam && !info.mesh
+        ? 'Generate a matching mesh.'
+        : undefined)
   const area = areaOf(subject.kind)
   const inputRow = info?.rows?.find((r) => r.node === subject.node)
   const family = subject.kind.match(
@@ -1932,8 +1983,11 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
       Icon: ChartLine,
       off: !info?.runs.some((r) => r.op === 'solve'),
       run: () => {
-        if (route({ area: 'Study', input: 'monitor' }))
-          selectRun(info?.runs.find((r) => r.op === 'solve')?.run || '')
+        if (route({ area: 'Study', input: 'monitor' })) {
+          const selected = info?.runs.find((row) => row.run === run && row.op === 'solve')
+          inspectRun(selected?.run || (running?.op === 'solve' ? running.run : '') ||
+            info?.runs.find((row) => row.op === 'solve')?.run || '')
+        }
       },
     },
     {
@@ -1941,28 +1995,8 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
       title: 'Solve',
       group: 'Study',
       Icon: Play,
-      off:
-        gate ||
-        !info ||
-        (info.route !== 'optics' && !info.foam && !info.mesh) ||
-        !info.solver ||
-        !!info.diagnostics.length,
-      hint:
-        why ||
-        info?.diagnostics[0] ||
-        (info?.foam
-          ? info.solver
-            ? 'Build block mesh and solve'
-            : 'Select OpenFOAM Foundation 13 in Solver Manager'
-          : info?.route === 'optics'
-            ? info.solver
-              ? 'Trace rays on the independent optical mesh'
-              : 'Native optical backend unavailable'
-            : !info?.mesh
-              ? 'Generate a matching mesh'
-              : !info.solver
-                ? 'Elmer unavailable'
-                : 'F9'),
+      off: !!solveIssue,
+      hint: solveIssue || 'F9',
       run: () => submit('compute'),
     },
     {
@@ -4416,9 +4450,14 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
                 prior={prior}
                 compare={compareJob}
                 run={run}
-                select={selectRun}
-                autoPlotRun={autoPlotRun}
+                select={inspectRun}
+                autoPlotRun={scientific.area === 'Study' && !unapplied && !asset?.source ? autoPlotRun : ''}
+                solveIssue={solveIssue}
                 sweepCase={(index) => submit('solve-sweep-case', index)}
+                sweepDraft={sweepEditor}
+                editSweep={(value) => { if (info.study) editSweep(info.study, value) }}
+                controlSweep={controlSweep}
+                sweepReady={!unapplied && !!info.solver && info.ready && !info.pending_build}
                 autoPlot={(layer) => {
                   if (route({ area: 'Results' })) {
                     showAsset(layer)
