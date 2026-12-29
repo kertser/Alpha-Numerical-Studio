@@ -144,7 +144,17 @@ def inventory(main, extended, baseline):
                                 "web/src/Science.tsx"],
                 scientific="experiments/p3d/test_electrical.py",
                 interaction="web/qualify-authoring.mjs PROJECT "+pid+" or "+("coaxial or plane-es" if pid == "es" else "annular-current or radial-joule"),
-                limitation="Stationary planar (capacitance per depth), 3D parallel plates and axisymmetric annulus. Single domain. ES has one unit terminal and ground.")
+                limitation="Stationary planar (capacitance per depth), 3D parallel plates and axisymmetric annulus. Single domain. ES has one unit terminal with ground or a 3D spherical infinity boundary.")
+    for kind, profile in (("es.infinity", "isolated-sphere"), ("es.pot", "fixed-voltage"),
+                          ("es.scd", "surface-charge"), ("es.scharge", "space-charge"), ("ec.ncd", "inward-current")):
+        ledger["rows"]["node:"+kind].update(
+            state="Partially qualified", ui="Physics > "+("Electric Currents" if kind == "ec.ncd" else "Electrostatics"),
+            implementation=["studio/core/physics.py", "studio/engineering/science.py", "studio/engineering/native.py",
+                            "web/src/Science.tsx"],
+            scientific="experiments/p3d/test_electrical.py::"+("test_isolated_sphere" if kind == "es.infinity" else "test_prescribed_source"),
+            interaction="web/qualify-authoring.mjs PROJECT "+profile,
+            limitation=("Single 3D spherical outer surface centered on the origin. Monopole field only verified."
+                        if kind == "es.infinity" else "Stationary single planar domain, constant excitation and grounded return."))
     ledger["rows"]["node:mp.jh"].update(
         state="Partially qualified", ui="Physics > Joule heating",
         implementation=["studio/core/physics.py", "studio/engineering/science.py",
@@ -465,6 +475,7 @@ def inventory(main, extended, baseline):
     # Keep their original source references, and share only bounded evidence.
     for name in ("ht.solid", "ht.init", "ht.insulation", "ht.source", "ht.temperature", "ht.radiation", "ht.heatflux", "ht.symmetry",
                  "solid.init", "solid.free", "solid.fixed", "solid.roller", "solid.symmetry",
+                 "es.infinity", "es.pot", "es.scd", "es.scharge", "ec.ncd",
                  "solid.bodyload", "solid.gravity", "es.terminal", "es.ground", "ec.ground", "ec.pot",
                  "spf.init", "spf.fp", "spf.wall", "spf.inlet", "spf.outlet", "spf.symmetry", "spf.vf", "spf.gravity"):
         node = ledger["rows"]["node:"+name]

@@ -21,6 +21,13 @@ const mapped = scenario === 'mapped-layer'
 const wavy = mapped || scenario === 'levelling'
 const layer = wavy || scenario === 'diffusion-layer'
 const openFlow = scenario === 'open-flow'
+const isolated = scenario === 'isolated-sphere'
+const prescribed = {
+  'surface-charge': ['es.scd', '4', { rs: '8.8541878128e-10[C/m^2]' }],
+  'space-charge': ['es.scharge', '1', { rv: '4.4270939064e-8[C/m^3]' }],
+  'fixed-voltage': ['es.pot', '4', { V0: '1[V]' }],
+  'inward-current': ['ec.ncd', '4', { Jn: '50[A/m^2]' }],
+}[scenario]
 const graded = scenario === 'graded-plates'
 const planarES = graded || scenario === 'plane-es'
 const joule = scenario === 'radial-joule' || scenario === 'plane-joule'
@@ -54,6 +61,11 @@ const physics =
     winding: 'mf',
     coaxial: 'es',
     'open-flow': 'spf',
+    'isolated-sphere': 'es',
+    'surface-charge': 'es',
+    'space-charge': 'es',
+    'fixed-voltage': 'es',
+    'inward-current': 'ec',
     'graded-plates': 'es',
     'plane-es': 'es',
     'annular-current': 'ec',
@@ -107,6 +119,7 @@ try {
   const ke = physics === 'k-epsilon' || foam
   const planar =
     layer ||
+    !!prescribed ||
     planarES ||
     joule ||
     moving ||
@@ -152,7 +165,7 @@ try {
     await saved()
     await menu(
       'Physics',
-      ['es', 'cd', 'pde', 'tds'].includes(physics) || forced || axial || joule || sectionHeat
+      ['ec', 'es', 'cd', 'pde', 'tds'].includes(physics) || forced || axial || joule || sectionHeat
         ? 'add-' + physics
         : ke
           ? 'add-spf'
@@ -184,7 +197,21 @@ try {
     await saved()
   }
   await page.locator('[data-tag=geom1]').click()
-  if (wavy) {
+  if (isolated) {
+    for (const radius of ['0.2[m]', '0.1[m]']) {
+      await page.locator('[data-tag=geom1]').click()
+      await page.locator('[data-kind="geom.sphere"]').click()
+      await page.locator('#cad-r').fill(radius)
+      await button('Add feature').click()
+      await saved()
+    }
+    await page.locator('[data-tag=geom1]').click()
+    await page.locator('[data-kind="geom.difference"]').click()
+    await page.locator('.operandBox.input').getByRole('checkbox').first().check()
+    await page.locator('.operandBox.tools').getByRole('checkbox').last().check()
+    await button('Add feature').click()
+    await saved()
+  } else if (wavy) {
     for (const kind of ['paramcurve', 'polygon', 'tosolid']) {
       await page.locator('[data-tag=geom1]').click()
       await page.locator('[data-kind="geom.' + kind + '"]').click()
@@ -385,7 +412,7 @@ try {
                                   : flow
                                     ? { rho: '1000', mu: '0.01' }
                                     : electrostatic
-                                      ? { epsr: '4' }
+                                      ? { epsr: isolated ? '1' : '4' }
                                       : { sigma: electrode ? '20[S/m]' : '2[S/m]' }
     const elastic = { E: '200[GPa]', nu: '0.25', rho: '7850' }
     for (const [k, v] of Object.entries(
@@ -651,6 +678,14 @@ try {
                                                 joule ? { V0: '1[V]' } : {},
                                               ],
                                             ]
+    if (isolated)
+      assignments.splice(
+        0,
+        assignments.length,
+        ['es.terminal', '2', { V0: '1[V]' }],
+        ['es.infinity', '1', {}],
+      )
+    if (prescribed) assignments.splice(1, 1, prescribed)
     if (joule) assignments.push(['ht.temperature', '1 4', { T0: '300[K]' }])
     if (transport)
       assignments.push(
@@ -745,6 +780,11 @@ try {
                           : 'current_bv'
                         : 'linear',
           )
+      if (isolated && kind === 'mesh.size') {
+        await panel.getByLabel('Value hmin', { exact: true }).fill('12.5[mm]')
+        await panel.getByLabel('Value hmax', { exact: true }).fill('25[mm]')
+        await panel.getByLabel('Value hcurve', { exact: true }).fill('0.2')
+      }
       if (ions && kind === 'mesh.size') {
         await panel.getByLabel('Value hmin', { exact: true }).fill(cell ? '0.25[um]' : '8[um]')
         await panel.getByLabel('Value hmax', { exact: true }).fill(cell ? '0.5[um]' : '16[um]')
@@ -967,12 +1007,12 @@ try {
                             ? 'View temperature'
                             : flow
                               ? 'View pressure'
-                              : electrostatic
+                              : electrostatic && !prescribed
                                 ? 'View unit terminal potential'
                                 : 'View electric potential',
       { exact: true },
     )
-    await view.waitFor({ timeout: ke ? 240000 : 90000 })
+    await view.waitFor({ timeout: ke || isolated ? 240000 : 90000 })
     if (controlled) {
       const text = await panel.getByText(/solved potential/).innerText()
       if (average && !text.includes('target 400 A/m²')) throw Error(text)
@@ -996,7 +1036,12 @@ try {
     } else if (electrode) await panel.getByText(/current into electrolyte 1.908938e-6 A/).waitFor()
     if (concentration) await panel.getByText(/current into electrolyte 9.942677e-10 A/).waitFor()
     else if (cell) await panel.getByText(/current into electrolyte 7.619048e-8 A/).waitFor()
-    if (planarES) await panel.getByText(/Capacitance per depth · 8.854188e-12 F/).waitFor()
+    if (isolated) await panel.getByText(/Terminal capacitance · 1\.11[0-9]+e-11 F/).waitFor()
+    else if (prescribed) {
+      await panel.getByText('Locate extrema').first().click()
+      await panel.getByText('1.000000 V', { exact: true }).first().waitFor()
+    }
+    else if (planarES) await panel.getByText(/Capacitance per depth · 8.854188e-12 F/).waitFor()
     else if (axial && electrostatic) {
       await panel.getByText(/Full revolution/).waitFor()
       await panel.getByText('Terminal capacitance · 3.210429e-12 F').waitFor()

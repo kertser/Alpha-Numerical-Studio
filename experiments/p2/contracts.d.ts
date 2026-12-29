@@ -354,6 +354,7 @@ export type Kind2 =
   | "es.pot"
   | "es.ground"
   | "es.init"
+  | "es.infinity"
   | "es.scd"
   | "es.scharge"
   | "es.terminal";

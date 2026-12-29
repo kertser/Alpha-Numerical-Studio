@@ -41,7 +41,7 @@ PROPS.update({"optics.raysrc": ("scale",), "optics.regsrc": REGION, "optics.medi
               "tds.esc": ("nu", "nel"), "tds.sym": (), "tds.outflow": (), "tds.reac": ("k", "R0"), "tds.flux": ("N0",),
               "spf.init": ("ux", "uy", "uz", "p0"), "spf.wall": (), "spf.symmetry": (), "spf.open": (),
               "spf.gravity": ("gx", "gy", "gz"), "spf.vf": ("Fx", "Fy", "Fz"),
-              "es.pot": ("V0",), "es.ground": (), "es.init": ("V0",), "es.scd": ("rs",),
+              "es.infinity": (), "es.pot": ("V0",), "es.ground": (), "es.init": ("V0",), "es.scd": ("rs",),
               "es.scharge": ("rv",), "es.terminal": ("V0",), "ec.ncd": ("Jn",),
               "solid.roller": (), "solid.symmetry": (), "solid.spring": ("k",),
               "solid.damp": ("alpha", "beta"), "solid.disp": ("ux",), "solid.bodyload": ("Fx", "Fy", "Fz"),
@@ -148,7 +148,7 @@ def variant_of(node):
 
 
 INITIAL = ("cd.init", "pde.init", "tds.init", "spf.init", "ht.init", "ec.init", "es.init")
-BOUNDARY = ("dg.pnmv", "optics.finish", "optics.surfsrc", "optics.detector", "mf.pot", "mf.pmc", "plate.clamped", "plate.simple", "plate.disp", "acpr.swr", "acpr.efc", "acpr.pressure", "acpr.soft", "acpr.nacc", "acpr.imp", "acpr.pwr", "cd.pot", "cd.ncd", "cd.sym", "cd.es", "pde.dir", "pde.flux", "tds.esc", "tds.conc", "tds.flux", "tds.sym", "tds.outflow", "spf.wall", "spf.open", "spf.symmetry", "es.ground", "es.pot", "es.terminal", "es.scd", "ec.ncd", "solid.roller", "solid.symmetry", "solid.spring", "solid.disp", "ht.radiation", "ht.symmetry",
+BOUNDARY = ("dg.pnmv", "optics.finish", "optics.surfsrc", "optics.detector", "mf.pot", "mf.pmc", "plate.clamped", "plate.simple", "plate.disp", "es.infinity", "acpr.swr", "acpr.efc", "acpr.pressure", "acpr.soft", "acpr.nacc", "acpr.imp", "acpr.pwr", "cd.pot", "cd.ncd", "cd.sym", "cd.es", "pde.dir", "pde.flux", "tds.esc", "tds.conc", "tds.flux", "tds.sym", "tds.outflow", "spf.wall", "spf.open", "spf.symmetry", "es.ground", "es.pot", "es.terminal", "es.scd", "ec.ncd", "solid.roller", "solid.symmetry", "solid.spring", "solid.disp", "ht.radiation", "ht.symmetry",
             "spf.inlet", "spf.outlet", "solid.fixed", "solid.bload", "ht.temperature", "ht.heatflux", "ec.pot", "ec.ground")
 # Reviewed constant solid snapshots. A material with three numeric properties can
 # also be a fluid or have zero conductivity. Do not infer eligibility from syntax.
@@ -387,7 +387,7 @@ def descriptor(kind, variant=None, *, planar=False, circuit=False, ke=False):
 PLANAR_ONLY = ("plate", "mf")
 PLANAR = ("ec", "es", "cd", "tds", "pde", "ht", "spf", "acpr", "solid", *PLANAR_ONLY)
 PLANAR_SOLID = ("solid.rotframe", "solid.fixed", "solid.disp", "solid.bload", "solid.symmetry", "solid.roller")
-SPHERICAL = ("acpr.efc", "acpr.swr")
+SPHERICAL = ("acpr.efc", "acpr.swr", "es.infinity")
 
 
 def planar_feature(kind):
@@ -1699,14 +1699,24 @@ def issues(state, model):
                                   if n.kind == "tds.reac" and n.meta.get("assignment")):
             problems.append("Choose Galerkin in Transport Properties for a first-order reaction.")
     elif route == "es":
-        if "es.ground" not in kinds:
+        if "es.infinity" in kinds:
+            outer = [n for n in comp.walk() if n.kind == "es.infinity" and n.meta.get("assignment")]
+            if len(outer) != 1 or "es.ground" in kinds:
+                problems.append("Select the complete outer sphere as one infinity boundary without a separate ground.")
+            else:
+                boxes = [scope["entities"]["boundary"][b-1]["bounds"] for b in outer[0].selection.entities]
+                extent = [max(box[i+3] for box in boxes) for i in range(3)]
+                extent += [-min(box[i] for box in boxes) for i in range(3)]
+                if min(extent) <= 0 or min(extent) < .999*max(extent):
+                    problems.append("Electric Infinity requires an outer sphere centered at the origin.")
+        elif "es.ground" not in kinds:
             problems.append("Set a ground face")
         if not kinds.intersection(("es.pot", "es.scd", "es.scharge", "es.terminal")):
             problems.append("Set a potential, charge or capacitance terminal")
         if "es.terminal" in kinds:
             terminals = [n for n in comp.walk() if n.kind == "es.terminal" and n.meta.get("assignment")]
             if len(terminals) != 1 or kinds.intersection(("es.pot", "es.scd", "es.scharge")):
-                problems.append("Use one capacitance terminal against ground without other excitation")
+                problems.append("Use one capacitance terminal against ground or infinity without other excitation")
             elif evaluate(model)[terminals[0].tag]["V0"]["si"] != 1:
                 problems.append("Set the capacitance terminal to 1 V")
     if flow:

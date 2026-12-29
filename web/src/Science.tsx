@@ -1235,6 +1235,12 @@ export function Science({
                     their range.
                   </p>
                 )}
+                {spec?.kind === 'es.infinity' && (
+                  <p>
+                    Choose the complete outer sphere centered at the origin. This open boundary assumes a
+                    1/r potential from sources near the origin. Higher multipoles are approximate.
+                  </p>
+                )}
                 {spec?.kind === 'dg.pnmv' && (
                   <p>
                     Adding mesh motion replaces transient diffusion with a stationary solve on each new

@@ -175,3 +175,96 @@ def test_planar_capacitance(tmp_path):
         print(result["capacitance_F_per_m"])
         assert "capacitance_F" not in result
         assert result["capacitance_F_per_m"] == pytest.approx(8.8541878128e-12, rel=1e-5, abs=0)
+
+
+def test_isolated_sphere(tmp_path):
+    """The monopole Robin condition is exact on a concentric truncation surface."""
+    from studio.engineering.fields import solution_archive
+    import pyvista as pv
+    path = tmp_path/"isolated"
+    with Service.blank(path) as service:
+        a = Author(service)
+        a.interface("es")
+        outer = a.insert("sphere", r="0.2[m]")
+        inner = a.insert("sphere", r="0.1[m]")
+        a.insert("difference", input=[outer], tools=[inner])
+        a.prepare()
+        a.interface("stationary")
+        a.size("25[mm]")
+        a.assign("material", [1], epsr="1")
+        faces = sorted(a.shape["entities"]["boundary"], key=lambda b:b["measure"])
+        assert len(faces) == 2
+        a.assign("es.terminal", [faces[0]["number"]], V0="1[V]")
+        a.assign("es.infinity", [faces[1]["number"]])
+        view = a.science()
+        assert not view["diagnostics"], view["diagnostics"]
+        mesh = run_job(a, "generate-mesh", component=view["component"])
+        job = run_job(a, "compute", study=view["study"], mesh=mesh["run"])
+    with Service(path) as service:
+        result = Author(service).call("run", run=job["run"])["result"]
+        source = result["source"]
+        addr = dict(version=1, project=service.project, run=job["run"], artifact=source["artifact"])
+        with solution_archive(service.artifact(addr), source) as sol:
+            voltage = pv.read(sol.frames[0].file).point_data["potential ConstraintMode1"]
+            radius = np.linalg.norm(sol.topo.nodes*sol.scale, axis=1)
+            error = abs(voltage-.1/radius).max()
+            print(error, result["capacitance_F"], flush=True)
+            assert error < .003
+            assert result["capacitance_F"] == pytest.approx(4*np.pi*8.8541878128e-12*.1, rel=.002, abs=0)
+
+
+@pytest.mark.parametrize("feature", ["es.pot", "es.scd", "es.scharge", "ec.ncd"])
+def test_prescribed_source(tmp_path, feature):
+    """Linear or quadratic voltage on a grounded slab, including source sign."""
+    from studio.engineering.fields import solution_archive
+    path = tmp_path/"slab"
+    kind = feature.split(".")[0]
+    with Service.blank(path) as service:
+        a = Author(service)
+        a.edit("component", dimension="2D")
+        a.interface(kind)
+        a.insert("rectangle", w="40[mm]", h="10[mm]")
+        a.prepare()
+        a.interface("stationary")
+        a.size("2[mm]")
+        a.assign("material", [1], **(dict(epsr="4") if kind == "es" else dict(sigma="2[S/m]")))
+        a.assign(kind+".ground", [1])
+        fields = {"es.pot": dict(V0="1[V]"), "es.scd": dict(rs="8.8541878128e-10[C/m^2]"),
+                  "es.scharge": dict(rv="4.4270939064e-8[C/m^3]"), "ec.ncd": dict(Jn="50[A/m^2]")}
+        a.assign(feature, [1 if feature == "es.scharge" else 4], **fields[feature])
+        view = a.science()
+        assert not view["diagnostics"], view["diagnostics"]
+        mesh = run_job(a, "generate-mesh", component=view["component"])
+        job = run_job(a, "compute", study=view["study"], mesh=mesh["run"])
+    with Service(path) as service:
+        result = Author(service).call("run", run=job["run"])["result"]
+        source = result["source"]
+        addr = dict(version=1, project=service.project, run=job["run"], artifact=source["artifact"])
+        with solution_archive(service.artifact(addr), source) as sol:
+            x = sol.topo.nodes[:, 0]*sol.scale/.04
+            expected = x*(2-x) if feature == "es.scharge" else x
+            voltage = sol.arrays(0)["potential"]
+            print(feature, voltage.min(), voltage.max(), abs(voltage-expected).max(), flush=True)
+            assert abs(voltage-expected).max() < 1e-6
+
+
+def test_infinity_scope(tmp_path):
+    with Service.blank(tmp_path/"section") as service:
+        a = Author(service)
+        a.edit("component", dimension="2D")
+        a.interface("es")
+        a.insert("rectangle")
+        a.prepare()
+        assert "es.infinity" not in [s["kind"] for s in a.science()["assignments"]]
+        with pytest.raises(Error, match="unsupported-planar-feature"):
+            a.assign("es.infinity", [1])
+    with Service.blank(tmp_path/"offset") as service:
+        a = Author(service)
+        a.interface("es")
+        a.insert("sphere", x="0.1[m]", r="0.2[m]")
+        a.prepare()
+        a.interface("stationary")
+        a.assign("material", [1], epsr="1")
+        a.assign("es.scharge", [1], rv="1e-10[C/m^3]")
+        a.assign("es.infinity", [1])
+        assert "centered at the origin" in str(a.science()["diagnostics"])

@@ -15951,7 +15951,7 @@
     "studio/engineering/native.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Stationary planar (capacitance per depth), 3D parallel plates and axisymmetric annulus. Single domain. ES has one unit terminal and ground."
+   "limitation": "Stationary planar (capacitance per depth), 3D parallel plates and axisymmetric annulus. Single domain. ES has one unit terminal with ground or a 3D spherical infinity boundary."
   },
   "node:es.infinity": {
    "main": {
@@ -15969,10 +15969,17 @@
     "selection": "boundary",
     "properties": []
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "Physics > Electrostatics",
+   "scientific": "experiments/p3d/test_electrical.py::test_isolated_sphere",
+   "interaction": "web/qualify-authoring.mjs PROJECT isolated-sphere",
+   "implementation": [
+    "studio/core/physics.py",
+    "studio/engineering/science.py",
+    "studio/engineering/native.py",
+    "web/src/Science.tsx"
+   ],
+   "limitation": "Single 3D spherical outer surface centered on the origin. Monopole field only verified."
   },
   "node:es.ground": {
    "main": {
@@ -16000,7 +16007,7 @@
     "studio/engineering/native.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Stationary planar (capacitance per depth), 3D parallel plates and axisymmetric annulus. Single domain. ES has one unit terminal and ground."
+   "limitation": "Stationary planar (capacitance per depth), 3D parallel plates and axisymmetric annulus. Single domain. ES has one unit terminal with ground or a 3D spherical infinity boundary."
   },
   "node:es.pot": {
    "main": {
@@ -16033,10 +16040,17 @@
      ]
     ]
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "Physics > Electrostatics",
+   "scientific": "experiments/p3d/test_electrical.py::test_prescribed_source",
+   "interaction": "web/qualify-authoring.mjs PROJECT fixed-voltage",
+   "implementation": [
+    "studio/core/physics.py",
+    "studio/engineering/science.py",
+    "studio/engineering/native.py",
+    "web/src/Science.tsx"
+   ],
+   "limitation": "Stationary single planar domain, constant excitation and grounded return."
   },
   "node:es.scd": {
    "main": {
@@ -16069,10 +16083,17 @@
      ]
     ]
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "Physics > Electrostatics",
+   "scientific": "experiments/p3d/test_electrical.py::test_prescribed_source",
+   "interaction": "web/qualify-authoring.mjs PROJECT surface-charge",
+   "implementation": [
+    "studio/core/physics.py",
+    "studio/engineering/science.py",
+    "studio/engineering/native.py",
+    "web/src/Science.tsx"
+   ],
+   "limitation": "Stationary single planar domain, constant excitation and grounded return."
   },
   "node:es.scharge": {
    "main": {
@@ -16105,10 +16126,17 @@
      ]
     ]
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "Physics > Electrostatics",
+   "scientific": "experiments/p3d/test_electrical.py::test_prescribed_source",
+   "interaction": "web/qualify-authoring.mjs PROJECT space-charge",
+   "implementation": [
+    "studio/core/physics.py",
+    "studio/engineering/science.py",
+    "studio/engineering/native.py",
+    "web/src/Science.tsx"
+   ],
+   "limitation": "Stationary single planar domain, constant excitation and grounded return."
   },
   "node:physics.es": {
    "main": {
@@ -16211,7 +16239,7 @@
     "studio/engineering/native.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Stationary planar (capacitance per depth), 3D parallel plates and axisymmetric annulus. Single domain. ES has one unit terminal and ground."
+   "limitation": "Stationary planar (capacitance per depth), 3D parallel plates and axisymmetric annulus. Single domain. ES has one unit terminal with ground or a 3D spherical infinity boundary."
   },
   "node:ec.cc": {
    "main": {
@@ -16344,7 +16372,7 @@
     "studio/engineering/native.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Stationary planar (capacitance per depth), 3D parallel plates and axisymmetric annulus. Single domain. ES has one unit terminal and ground."
+   "limitation": "Stationary planar (capacitance per depth), 3D parallel plates and axisymmetric annulus. Single domain. ES has one unit terminal with ground or a 3D spherical infinity boundary."
   },
   "node:ec.pot": {
    "main": {
@@ -16387,7 +16415,7 @@
     "studio/engineering/native.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Stationary planar (capacitance per depth), 3D parallel plates and axisymmetric annulus. Single domain. ES has one unit terminal and ground."
+   "limitation": "Stationary planar (capacitance per depth), 3D parallel plates and axisymmetric annulus. Single domain. ES has one unit terminal with ground or a 3D spherical infinity boundary."
   },
   "node:ec.ncd": {
    "main": {
@@ -16420,10 +16448,17 @@
      ]
     ]
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "Physics > Electric Currents",
+   "scientific": "experiments/p3d/test_electrical.py::test_prescribed_source",
+   "interaction": "web/qualify-authoring.mjs PROJECT inward-current",
+   "implementation": [
+    "studio/core/physics.py",
+    "studio/engineering/science.py",
+    "studio/engineering/native.py",
+    "web/src/Science.tsx"
+   ],
+   "limitation": "Stationary single planar domain, constant excitation and grounded return."
   },
   "node:physics.ec": {
    "main": {
@@ -16526,7 +16561,7 @@
     "studio/engineering/native.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Stationary planar (capacitance per depth), 3D parallel plates and axisymmetric annulus. Single domain. ES has one unit terminal and ground."
+   "limitation": "Stationary planar (capacitance per depth), 3D parallel plates and axisymmetric annulus. Single domain. ES has one unit terminal with ground or a 3D spherical infinity boundary."
   },
   "node:cd.elyte": {
    "main": {
@@ -21526,7 +21561,7 @@
     "studio/engineering/native.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Stationary planar (capacitance per depth), 3D parallel plates and axisymmetric annulus. Single domain. ES has one unit terminal and ground."
+   "limitation": "Stationary planar (capacitance per depth), 3D parallel plates and axisymmetric annulus. Single domain. ES has one unit terminal with ground or a 3D spherical infinity boundary."
   },
   "feature:es.infinity": {
    "main": {
@@ -21544,10 +21579,17 @@
     "section": "bc",
     "source": "studio/core/physics.py:566"
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "Physics > Electrostatics",
+   "scientific": "experiments/p3d/test_electrical.py::test_isolated_sphere",
+   "interaction": "web/qualify-authoring.mjs PROJECT isolated-sphere",
+   "implementation": [
+    "studio/core/physics.py",
+    "studio/engineering/science.py",
+    "studio/engineering/native.py",
+    "web/src/Science.tsx"
+   ],
+   "limitation": "Single 3D spherical outer surface centered on the origin. Monopole field only verified."
   },
   "feature:es.ground": {
    "main": {
@@ -21575,7 +21617,7 @@
     "studio/engineering/native.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Stationary planar (capacitance per depth), 3D parallel plates and axisymmetric annulus. Single domain. ES has one unit terminal and ground."
+   "limitation": "Stationary planar (capacitance per depth), 3D parallel plates and axisymmetric annulus. Single domain. ES has one unit terminal with ground or a 3D spherical infinity boundary."
   },
   "feature:es.pot": {
    "main": {
@@ -21593,10 +21635,17 @@
     "section": "bc",
     "source": "studio/core/physics.py:600"
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "Physics > Electrostatics",
+   "scientific": "experiments/p3d/test_electrical.py::test_prescribed_source",
+   "interaction": "web/qualify-authoring.mjs PROJECT fixed-voltage",
+   "implementation": [
+    "studio/core/physics.py",
+    "studio/engineering/science.py",
+    "studio/engineering/native.py",
+    "web/src/Science.tsx"
+   ],
+   "limitation": "Stationary single planar domain, constant excitation and grounded return."
   },
   "feature:es.scd": {
    "main": {
@@ -21614,10 +21663,17 @@
     "section": "bc",
     "source": "studio/core/physics.py:604"
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "Physics > Electrostatics",
+   "scientific": "experiments/p3d/test_electrical.py::test_prescribed_source",
+   "interaction": "web/qualify-authoring.mjs PROJECT surface-charge",
+   "implementation": [
+    "studio/core/physics.py",
+    "studio/engineering/science.py",
+    "studio/engineering/native.py",
+    "web/src/Science.tsx"
+   ],
+   "limitation": "Stationary single planar domain, constant excitation and grounded return."
   },
   "feature:es.scharge": {
    "main": {
@@ -21635,10 +21691,17 @@
     "section": "bodyforce",
     "source": "studio/core/physics.py:608"
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "Physics > Electrostatics",
+   "scientific": "experiments/p3d/test_electrical.py::test_prescribed_source",
+   "interaction": "web/qualify-authoring.mjs PROJECT space-charge",
+   "implementation": [
+    "studio/core/physics.py",
+    "studio/engineering/science.py",
+    "studio/engineering/native.py",
+    "web/src/Science.tsx"
+   ],
+   "limitation": "Stationary single planar domain, constant excitation and grounded return."
   },
   "feature:ec.cc": {
    "main": {
@@ -21729,7 +21792,7 @@
     "studio/engineering/native.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Stationary planar (capacitance per depth), 3D parallel plates and axisymmetric annulus. Single domain. ES has one unit terminal and ground."
+   "limitation": "Stationary planar (capacitance per depth), 3D parallel plates and axisymmetric annulus. Single domain. ES has one unit terminal with ground or a 3D spherical infinity boundary."
   },
   "feature:ec.pot": {
    "main": {
@@ -21757,7 +21820,7 @@
     "studio/engineering/native.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Stationary planar (capacitance per depth), 3D parallel plates and axisymmetric annulus. Single domain. ES has one unit terminal and ground."
+   "limitation": "Stationary planar (capacitance per depth), 3D parallel plates and axisymmetric annulus. Single domain. ES has one unit terminal with ground or a 3D spherical infinity boundary."
   },
   "feature:ec.ncd": {
    "main": {
@@ -21775,10 +21838,17 @@
     "section": "bc",
     "source": "studio/core/physics.py:656"
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "Physics > Electric Currents",
+   "scientific": "experiments/p3d/test_electrical.py::test_prescribed_source",
+   "interaction": "web/qualify-authoring.mjs PROJECT inward-current",
+   "implementation": [
+    "studio/core/physics.py",
+    "studio/engineering/science.py",
+    "studio/engineering/native.py",
+    "web/src/Science.tsx"
+   ],
+   "limitation": "Stationary single planar domain, constant excitation and grounded return."
   },
   "feature:cd.elyte": {
    "main": {

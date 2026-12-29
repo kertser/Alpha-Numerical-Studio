@@ -151,14 +151,15 @@ def heat_values(sol, values):
 
 def validate_radiation(model, mesh, inputs):
     """Accept only a closed, concentric outer surface on the actual solver mesh."""
-    ph = model.component.child("physics.acpr")
+    ph = model.component.child("physics.acpr") or model.component.child("physics.es")
     if not ph:
         return
     xyz = mesh.nodes * mesh.scale
     for wave in ph.children:
-        if wave.kind != "acpr.swr":
+        if wave.kind not in ("acpr.swr", "es.infinity"):
             continue
-        center = np.array([inputs[wave.tag][key]["si"] for key in ("x0", "y0", "z0")])
+        center = (np.zeros(3) if wave.kind == "es.infinity" else
+                  np.array([inputs[wave.tag][key]["si"] for key in ("x0", "y0", "z0")]))
         triangles = np.vstack([mesh.bnd[b][0][1] for b in wave.selection.entities])
         distance = np.linalg.norm(xyz-center, axis=1)
         radii = distance[triangles[:, :3]]
