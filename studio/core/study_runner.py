@@ -322,18 +322,20 @@ class CurrentControl:
 
     def __init__(self, model, comp, step, overrides):
         es = [f for ph in comp.children if ph.kind == "physics.cd" and ph.enabled for f in ph.children
-              if f.kind == "cd.es" and f.enabled and f.get("control", "potential") == "current"]
+              if f.kind == "cd.es" and f.enabled and f.get("control", "potential") in ("current", "avg_current")]
         self.node = es[0] if es else None
         if self.node is None:
             return
         if len(es) > 1:
-            raise RuntimeError(f"{es[1].label}: one electrode per component can have a total current; give the "
+            raise RuntimeError(f"{es[1].label}: one electrode per component can use current control. give the "
                                "others an electric potential")
         if step.kind != "study.stationary":
-            raise RuntimeError(f"{self.node.label}: a total-current electrode needs a Stationary study step")
+            raise RuntimeError(f"{self.node.label}: a current-controlled electrode needs a Stationary study step")
         params = model.parameters({k: v for k, v in (overrides or {}).items() if not isinstance(v, dict)})
         ev = lambda e: float(np.real(units.evaluate(str(e), params)))  # noqa: E731
-        self.target = ev(self.node.get("Iset", "0[A]"))
+        self.average = self.node.get("control") == "avg_current"
+        self.unit_label = "A/m^2" if self.average else "A"
+        self.target = ev(self.node.get("iavg", "100[A/m^2]") if self.average else self.node.get("Iset", "0[A]"))
         self.phi = ev(self.node.get("phis", "0[V]"))
         self.param = f"phis_{self.node.tag}"
         self.tried: list[tuple[float, float]] = []
@@ -346,7 +348,19 @@ class CurrentControl:
         from .nodes import bind_results
         from .results import Solution
         sol = bind_results(self.model, Solution(folder), mesh.geometry)
-        return float(np.nanmean(sol.evaluate(f"cd.{self.node.tag}.Itot", sol.frame_index("last"))))
+        fi = sol.frame_index("last")
+        total = float(np.nanmean(sol.evaluate(f"cd.{self.node.tag}.Itot", fi)))
+        return self.observable(sol, fi, total)
+
+    def observable(self, sol, fi, total):
+        if not self.average:
+            return total
+        from .model import selection_entities
+        boundaries = sorted(selection_entities(self.node, sol.meta))
+        area = sol.integrate("1", fi, "boundary", boundaries, revolved=bool(sol.meta.get("axi")))
+        if not np.isfinite(area) or area <= 0:
+            raise RuntimeError(f"{self.node.label}: zero electrode area for average current density control")
+        return total / area
 
     def update(self, current: float) -> bool:
         """Record the current at the present potential; True when it is the set one, else take the next step."""
@@ -355,8 +369,8 @@ class CurrentControl:
         if abs(f) <= max(1e-6 * abs(self.target), 1e-12 * max(abs(current), 1.0)):
             return True
         if len(self.tried) >= self.MAXIT:
-            raise RuntimeError(f"{self.node.label}: the total current {self.target:.6g} A was not reached in "
-                               f"{self.MAXIT} solves (last {current:.6g} A at {self.phi:.6g} V)")
+            raise RuntimeError(f"{self.node.label}: the target {self.target:.6g} {self.unit_label} was not reached in "
+                               f"{self.MAXIT} solves (last {current:.6g} {self.unit_label} at {self.phi:.6g} V)")
         step = -self.STEP if f > 0 else self.STEP
         if len(self.tried) > 1:
             (p0, i0), (p1, i1) = self.tried[-2], self.tried[-1]
@@ -634,8 +648,8 @@ class StudyRunner:
                             if ctrl.node is None:
                                 break
                             current = ctrl.measure(folder, mesh)
-                            self.emit("message", f"{ctrl.node.label}: phis = {ctrl.phi:.6g} V gives I = {current:.6g} A "
-                                                  f"(set: {ctrl.target:.6g} A)")
+                            self.emit("message", f"{ctrl.node.label}: phis = {ctrl.phi:.6g} V gives {current:.6g} {ctrl.unit_label} "
+                                                  f"(set: {ctrl.target:.6g} {ctrl.unit_label})")
                             if ctrl.update(current):
                                 break
                         self.folders.append(folder)

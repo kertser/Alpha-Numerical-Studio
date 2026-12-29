@@ -16519,14 +16519,14 @@
    "state": "Partially qualified",
    "ui": "Physics > Secondary Current Distribution",
    "scientific": "experiments/p3d/test_electrodes.py and experiments/p3d/test_ions.py",
-   "interaction": "web/qualify-authoring.mjs PROJECT cd, current, film, competing or polarization or web/qualify-authoring.mjs PROJECT ions",
+   "interaction": "web/qualify-authoring.mjs PROJECT cd, current, average, film, competing or polarization or web/qualify-authoring.mjs PROJECT ions",
    "implementation": [
     "studio/core/physics.py",
     "studio/engineering/science.py",
     "studio/engineering/native.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Stationary planar or 3D electrolyte, potential or one total-current electrode. Includes a user law i(eta) and project polarization tables with constant extrapolation. Standalone potential-controlled primary, linear and Butler–Volmer electrodes with resistive films. Competing side reactions use the parent selection. Nernst–Planck with prescribed potentials, paired concentration faces and one species. Migration excludes concentration feedback."
+   "limitation": "Stationary planar or 3D electrolyte, potential or one electrode under total or average current density control. Includes a user law i(eta) and project polarization tables with constant extrapolation. Standalone potential-controlled primary, linear and Butler–Volmer electrodes with resistive films. Competing side reactions use the parent selection. Nernst–Planck with prescribed potentials, paired concentration faces and one species. Migration excludes concentration feedback."
   },
   "node:cd.init": {
    "main": {
@@ -16573,7 +16573,7 @@
     "studio/engineering/native.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Stationary planar or 3D electrolyte, potential or one total-current electrode. Includes a user law i(eta) and project polarization tables with constant extrapolation. Standalone potential-controlled primary, linear and Butler–Volmer electrodes with resistive films. Competing side reactions use the parent selection."
+   "limitation": "Stationary planar or 3D electrolyte, potential or one electrode under total or average current density control. Includes a user law i(eta) and project polarization tables with constant extrapolation. Standalone potential-controlled primary, linear and Butler–Volmer electrodes with resistive films. Competing side reactions use the parent selection."
   },
   "node:cd.source": {
    "main": {
@@ -16616,7 +16616,7 @@
     "studio/engineering/native.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Stationary planar or 3D electrolyte, potential or one total-current electrode. Includes a user law i(eta) and project polarization tables with constant extrapolation. Standalone potential-controlled primary, linear and Butler–Volmer electrodes with resistive films. Competing side reactions use the parent selection."
+   "limitation": "Stationary planar or 3D electrolyte, potential or one electrode under total or average current density control. Includes a user law i(eta) and project polarization tables with constant extrapolation. Standalone potential-controlled primary, linear and Butler–Volmer electrodes with resistive films. Competing side reactions use the parent selection."
   },
   "node:cd.ins": {
    "main": {
@@ -16637,14 +16637,14 @@
    "state": "Partially qualified",
    "ui": "Physics > Secondary Current Distribution",
    "scientific": "experiments/p3d/test_electrodes.py",
-   "interaction": "web/qualify-authoring.mjs PROJECT cd, current, film, competing or polarization",
+   "interaction": "web/qualify-authoring.mjs PROJECT cd, current, average, film, competing or polarization",
    "implementation": [
     "studio/core/physics.py",
     "studio/engineering/science.py",
     "studio/engineering/native.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Stationary planar or 3D electrolyte, potential or one total-current electrode. Includes a user law i(eta) and project polarization tables with constant extrapolation. Standalone potential-controlled primary, linear and Butler–Volmer electrodes with resistive films. Competing side reactions use the parent selection."
+   "limitation": "Stationary planar or 3D electrolyte, potential or one electrode under total or average current density control. Includes a user law i(eta) and project polarization tables with constant extrapolation. Standalone potential-controlled primary, linear and Butler–Volmer electrodes with resistive films. Competing side reactions use the parent selection."
   },
   "node:cd.sym": {
    "main": {
@@ -16672,7 +16672,7 @@
     "studio/engineering/native.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Stationary planar or 3D electrolyte, potential or one total-current electrode. Includes a user law i(eta) and project polarization tables with constant extrapolation. Standalone potential-controlled primary, linear and Butler–Volmer electrodes with resistive films. Competing side reactions use the parent selection."
+   "limitation": "Stationary planar or 3D electrolyte, potential or one electrode under total or average current density control. Includes a user law i(eta) and project polarization tables with constant extrapolation. Standalone potential-controlled primary, linear and Butler–Volmer electrodes with resistive films. Competing side reactions use the parent selection."
   },
   "node:cd.pot": {
    "main": {
@@ -16708,14 +16708,14 @@
    "state": "Partially qualified",
    "ui": "Physics > Secondary Current Distribution",
    "scientific": "experiments/p3d/test_electrodes.py and experiments/p3d/test_ions.py",
-   "interaction": "web/qualify-authoring.mjs PROJECT cd, current, film, competing or polarization or web/qualify-authoring.mjs PROJECT ions",
+   "interaction": "web/qualify-authoring.mjs PROJECT cd, current, average, film, competing or polarization or web/qualify-authoring.mjs PROJECT ions",
    "implementation": [
     "studio/core/physics.py",
     "studio/engineering/science.py",
     "studio/engineering/native.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Stationary planar or 3D electrolyte, potential or one total-current electrode. Includes a user law i(eta) and project polarization tables with constant extrapolation. Standalone potential-controlled primary, linear and Butler–Volmer electrodes with resistive films. Competing side reactions use the parent selection. Nernst–Planck with prescribed potentials, paired concentration faces and one species. Migration excludes concentration feedback."
+   "limitation": "Stationary planar or 3D electrolyte, potential or one electrode under total or average current density control. Includes a user law i(eta) and project polarization tables with constant extrapolation. Standalone potential-controlled primary, linear and Butler–Volmer electrodes with resistive films. Competing side reactions use the parent selection. Nernst–Planck with prescribed potentials, paired concentration faces and one species. Migration excludes concentration feedback."
   },
   "node:cd.ncd": {
    "main": {
@@ -16758,7 +16758,7 @@
     "studio/engineering/native.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Stationary planar or 3D electrolyte, potential or one total-current electrode. Includes a user law i(eta) and project polarization tables with constant extrapolation. Standalone potential-controlled primary, linear and Butler–Volmer electrodes with resistive films. Competing side reactions use the parent selection."
+   "limitation": "Stationary planar or 3D electrolyte, potential or one electrode under total or average current density control. Includes a user law i(eta) and project polarization tables with constant extrapolation. Standalone potential-controlled primary, linear and Butler–Volmer electrodes with resistive films. Competing side reactions use the parent selection."
   },
   "node:cd.es": {
    "main": {
@@ -17018,14 +17018,14 @@
    "state": "Partially qualified",
    "ui": "Physics > Secondary Current Distribution",
    "scientific": "experiments/p3d/test_electrodes.py and experiments/p3d/test_faraday.py",
-   "interaction": "web/qualify-authoring.mjs PROJECT cd, current, film, competing or polarization or web/qualify-authoring.mjs PROJECT faraday or concentration",
+   "interaction": "web/qualify-authoring.mjs PROJECT cd, current, average, film, competing or polarization or web/qualify-authoring.mjs PROJECT faraday or concentration",
    "implementation": [
     "studio/core/physics.py",
     "studio/engineering/science.py",
     "studio/engineering/native.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Stationary planar or 3D electrolyte, potential or one total-current electrode. Includes a user law i(eta) and project polarization tables with constant extrapolation. Standalone potential-controlled primary, linear and Butler–Volmer electrodes with resistive films. Competing side reactions use the parent selection."
+   "limitation": "Stationary planar or 3D electrolyte, potential or one electrode under total or average current density control. Includes a user law i(eta) and project polarization tables with constant extrapolation. Standalone potential-controlled primary, linear and Butler–Volmer electrodes with resistive films. Competing side reactions use the parent selection."
   },
   "node:physics.cd": {
    "main": {
@@ -17181,14 +17181,14 @@
    "state": "Partially qualified",
    "ui": "Physics > Secondary Current Distribution",
    "scientific": "experiments/p3d/test_electrodes.py and experiments/p3d/test_ions.py and experiments/p3d/test_faraday.py",
-   "interaction": "web/qualify-authoring.mjs PROJECT cd, current, film, competing or polarization or web/qualify-authoring.mjs PROJECT ions or web/qualify-authoring.mjs PROJECT faraday or concentration",
+   "interaction": "web/qualify-authoring.mjs PROJECT cd, current, average, film, competing or polarization or web/qualify-authoring.mjs PROJECT ions or web/qualify-authoring.mjs PROJECT faraday or concentration",
    "implementation": [
     "studio/core/physics.py",
     "studio/engineering/science.py",
     "studio/engineering/native.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Stationary planar or 3D electrolyte, potential or one total-current electrode. Includes a user law i(eta) and project polarization tables with constant extrapolation. Standalone potential-controlled primary, linear and Butler–Volmer electrodes with resistive films. Competing side reactions use the parent selection. Nernst–Planck with prescribed potentials, paired concentration faces and one species. Migration excludes concentration feedback."
+   "limitation": "Stationary planar or 3D electrolyte, potential or one electrode under total or average current density control. Includes a user law i(eta) and project polarization tables with constant extrapolation. Standalone potential-controlled primary, linear and Butler–Volmer electrodes with resistive films. Competing side reactions use the parent selection. Nernst–Planck with prescribed potentials, paired concentration faces and one species. Migration excludes concentration feedback."
   },
   "node:mf.al": {
    "main": {
@@ -21730,14 +21730,14 @@
    "state": "Partially qualified",
    "ui": "Physics > Secondary Current Distribution",
    "scientific": "experiments/p3d/test_electrodes.py and experiments/p3d/test_ions.py",
-   "interaction": "web/qualify-authoring.mjs PROJECT cd, current, film, competing or polarization or web/qualify-authoring.mjs PROJECT ions",
+   "interaction": "web/qualify-authoring.mjs PROJECT cd, current, average, film, competing or polarization or web/qualify-authoring.mjs PROJECT ions",
    "implementation": [
     "studio/core/physics.py",
     "studio/engineering/science.py",
     "studio/engineering/native.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Stationary planar or 3D electrolyte, potential or one total-current electrode. Includes a user law i(eta) and project polarization tables with constant extrapolation. Standalone potential-controlled primary, linear and Butler–Volmer electrodes with resistive films. Competing side reactions use the parent selection. Nernst–Planck with prescribed potentials, paired concentration faces and one species. Migration excludes concentration feedback."
+   "limitation": "Stationary planar or 3D electrolyte, potential or one electrode under total or average current density control. Includes a user law i(eta) and project polarization tables with constant extrapolation. Standalone potential-controlled primary, linear and Butler–Volmer electrodes with resistive films. Competing side reactions use the parent selection. Nernst–Planck with prescribed potentials, paired concentration faces and one species. Migration excludes concentration feedback."
   },
   "feature:cd.elyte.eq": {
    "main": {
@@ -21758,14 +21758,14 @@
    "state": "Partially qualified",
    "ui": "Physics > Secondary Current Distribution",
    "scientific": "experiments/p3d/test_electrodes.py",
-   "interaction": "web/qualify-authoring.mjs PROJECT cd, current, film, competing or polarization",
+   "interaction": "web/qualify-authoring.mjs PROJECT cd, current, average, film, competing or polarization",
    "implementation": [
     "studio/core/physics.py",
     "studio/engineering/science.py",
     "studio/engineering/native.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Stationary planar or 3D electrolyte, potential or one total-current electrode. Includes a user law i(eta) and project polarization tables with constant extrapolation. Standalone potential-controlled primary, linear and Butler–Volmer electrodes with resistive films. Competing side reactions use the parent selection."
+   "limitation": "Stationary planar or 3D electrolyte, potential or one electrode under total or average current density control. Includes a user law i(eta) and project polarization tables with constant extrapolation. Standalone potential-controlled primary, linear and Butler–Volmer electrodes with resistive films. Competing side reactions use the parent selection."
   },
   "feature:cd.init": {
    "main": {
@@ -21793,7 +21793,7 @@
     "studio/engineering/native.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Stationary planar or 3D electrolyte, potential or one total-current electrode. Includes a user law i(eta) and project polarization tables with constant extrapolation. Standalone potential-controlled primary, linear and Butler–Volmer electrodes with resistive films. Competing side reactions use the parent selection."
+   "limitation": "Stationary planar or 3D electrolyte, potential or one electrode under total or average current density control. Includes a user law i(eta) and project polarization tables with constant extrapolation. Standalone potential-controlled primary, linear and Butler–Volmer electrodes with resistive films. Competing side reactions use the parent selection."
   },
   "feature:cd.source": {
    "main": {
@@ -21821,7 +21821,7 @@
     "studio/engineering/native.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Stationary planar or 3D electrolyte, potential or one total-current electrode. Includes a user law i(eta) and project polarization tables with constant extrapolation. Standalone potential-controlled primary, linear and Butler–Volmer electrodes with resistive films. Competing side reactions use the parent selection."
+   "limitation": "Stationary planar or 3D electrolyte, potential or one electrode under total or average current density control. Includes a user law i(eta) and project polarization tables with constant extrapolation. Standalone potential-controlled primary, linear and Butler–Volmer electrodes with resistive films. Competing side reactions use the parent selection."
   },
   "feature:cd.ins": {
    "main": {
@@ -21842,14 +21842,14 @@
    "state": "Partially qualified",
    "ui": "Physics > Secondary Current Distribution",
    "scientific": "experiments/p3d/test_electrodes.py",
-   "interaction": "web/qualify-authoring.mjs PROJECT cd, current, film, competing or polarization",
+   "interaction": "web/qualify-authoring.mjs PROJECT cd, current, average, film, competing or polarization",
    "implementation": [
     "studio/core/physics.py",
     "studio/engineering/science.py",
     "studio/engineering/native.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Stationary planar or 3D electrolyte, potential or one total-current electrode. Includes a user law i(eta) and project polarization tables with constant extrapolation. Standalone potential-controlled primary, linear and Butler–Volmer electrodes with resistive films. Competing side reactions use the parent selection."
+   "limitation": "Stationary planar or 3D electrolyte, potential or one electrode under total or average current density control. Includes a user law i(eta) and project polarization tables with constant extrapolation. Standalone potential-controlled primary, linear and Butler–Volmer electrodes with resistive films. Competing side reactions use the parent selection."
   },
   "feature:cd.sym": {
    "main": {
@@ -21877,7 +21877,7 @@
     "studio/engineering/native.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Stationary planar or 3D electrolyte, potential or one total-current electrode. Includes a user law i(eta) and project polarization tables with constant extrapolation. Standalone potential-controlled primary, linear and Butler–Volmer electrodes with resistive films. Competing side reactions use the parent selection."
+   "limitation": "Stationary planar or 3D electrolyte, potential or one electrode under total or average current density control. Includes a user law i(eta) and project polarization tables with constant extrapolation. Standalone potential-controlled primary, linear and Butler–Volmer electrodes with resistive films. Competing side reactions use the parent selection."
   },
   "feature:cd.pot": {
    "main": {
@@ -21898,14 +21898,14 @@
    "state": "Partially qualified",
    "ui": "Physics > Secondary Current Distribution",
    "scientific": "experiments/p3d/test_electrodes.py and experiments/p3d/test_ions.py",
-   "interaction": "web/qualify-authoring.mjs PROJECT cd, current, film, competing or polarization or web/qualify-authoring.mjs PROJECT ions",
+   "interaction": "web/qualify-authoring.mjs PROJECT cd, current, average, film, competing or polarization or web/qualify-authoring.mjs PROJECT ions",
    "implementation": [
     "studio/core/physics.py",
     "studio/engineering/science.py",
     "studio/engineering/native.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Stationary planar or 3D electrolyte, potential or one total-current electrode. Includes a user law i(eta) and project polarization tables with constant extrapolation. Standalone potential-controlled primary, linear and Butler–Volmer electrodes with resistive films. Competing side reactions use the parent selection. Nernst–Planck with prescribed potentials, paired concentration faces and one species. Migration excludes concentration feedback."
+   "limitation": "Stationary planar or 3D electrolyte, potential or one electrode under total or average current density control. Includes a user law i(eta) and project polarization tables with constant extrapolation. Standalone potential-controlled primary, linear and Butler–Volmer electrodes with resistive films. Competing side reactions use the parent selection. Nernst–Planck with prescribed potentials, paired concentration faces and one species. Migration excludes concentration feedback."
   },
   "feature:cd.ncd": {
    "main": {
@@ -21933,7 +21933,7 @@
     "studio/engineering/native.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Stationary planar or 3D electrolyte, potential or one total-current electrode. Includes a user law i(eta) and project polarization tables with constant extrapolation. Standalone potential-controlled primary, linear and Butler–Volmer electrodes with resistive films. Competing side reactions use the parent selection."
+   "limitation": "Stationary planar or 3D electrolyte, potential or one electrode under total or average current density control. Includes a user law i(eta) and project polarization tables with constant extrapolation. Standalone potential-controlled primary, linear and Butler–Volmer electrodes with resistive films. Competing side reactions use the parent selection."
   },
   "feature:cd.es": {
    "main": {
@@ -21954,14 +21954,14 @@
    "state": "Partially qualified",
    "ui": "Physics > Secondary Current Distribution",
    "scientific": "experiments/p3d/test_electrodes.py and experiments/p3d/test_faraday.py",
-   "interaction": "web/qualify-authoring.mjs PROJECT cd, current, film, competing or polarization or web/qualify-authoring.mjs PROJECT faraday or concentration",
+   "interaction": "web/qualify-authoring.mjs PROJECT cd, current, average, film, competing or polarization or web/qualify-authoring.mjs PROJECT faraday or concentration",
    "implementation": [
     "studio/core/physics.py",
     "studio/engineering/science.py",
     "studio/engineering/native.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Stationary planar or 3D electrolyte, potential or one total-current electrode. Includes a user law i(eta) and project polarization tables with constant extrapolation. Standalone potential-controlled primary, linear and Butler–Volmer electrodes with resistive films. Competing side reactions use the parent selection."
+   "limitation": "Stationary planar or 3D electrolyte, potential or one electrode under total or average current density control. Includes a user law i(eta) and project polarization tables with constant extrapolation. Standalone potential-controlled primary, linear and Butler–Volmer electrodes with resistive films. Competing side reactions use the parent selection."
   },
   "feature:mf.al": {
    "main": {

@@ -513,4 +513,19 @@ python -m pytest -qs experiments/p3d/test_faraday.py
 node web/qualify-authoring.mjs "$(mktemp -d)/cell" concentration
 ```
 
-Next qualify average electrode current density with integrated area.
+
+### Average electrode current density
+
+The original average-current control passed. Studio integrates the electrode
+measure on the solved mesh and checks the achieved density again during result
+collection. 400 and −250 A/m² matched analytical potentials within 1 µV.
+[Browser](average-current.png) verified the 400 A/m² target and 0.1116372 V.
+One controlled electrode in a stationary study. Five schema and ledger checks
+and 50 web tests passed.
+
+```sh
+python -m pytest -qs experiments/p3d/test_electrodes.py -k test_current
+node web/qualify-authoring.mjs "$(mktemp -d)/cell" average
+```
+
+Next connect the existing deforming domain runner and check flat anode recession.

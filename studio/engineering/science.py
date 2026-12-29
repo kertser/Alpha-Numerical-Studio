@@ -81,7 +81,9 @@ VARIANTS = {
 
 
 VARIANTS["cd.er"] = {key: VARIANTS["cd.es"][key][1:] for key in ("tafel_a", "tafel_c", "bv", "linear", "lim")}
-VARIANTS["cd.es"].update({"current_"+key: ("Iset", *keys) for key, keys in VARIANTS["cd.es"].items()})
+for prefix, target in (("current_", "Iset"), ("avg_", "iavg")):
+    VARIANTS["cd.es"].update({prefix+key: (target, *VARIANTS["cd.es"][key])
+                              for key in ("primary", "linear", "bv", "lim", "tafel_a", "tafel_c")})
 
 
 VARIANTS["cd.es"]["bv_conc"] = (*KINETIC, "CO", "CR")
@@ -103,7 +105,7 @@ def variant_of(node):
     if node.kind == "cd.es":
         if node.get("film_on"):
             return "film_"+node.get("kin")
-        return ("current_" if node.get("control") == "current" else "") + node.get("kin", "bv")
+        return {"current": "current_", "avg_current": "avg_"}.get(node.get("control"), "") + node.get("kin", "bv")
     if node.kind == "mp.ech":
         return "activation" if node.get("bnd_heat", True) else "electrolyte"
     if node.kind == "mp.nitf":
@@ -258,7 +260,7 @@ def descriptor(kind, variant=None, *, planar=False, circuit=False, ke=False):
             label, unit, default = prop.label, prop.unit, prop.default
             if kind == "cd.es" and k == "iexpr":
                 label, unit = "Current density i(eta)", "A/m^2"
-            if kind == "cd.es" and selected.startswith("current_") and k == "phis":
+            if kind == "cd.es" and selected.startswith(("current_", "avg_")) and k == "phis":
                 label = "Initial electrode potential:"
             if kind.startswith("pde."):
                 unit = PDE_UNITS[k]
@@ -312,8 +314,8 @@ def descriptor(kind, variant=None, *, planar=False, circuit=False, ke=False):
             labels = dict(physics.CD_ER_KINETICS)
         elif kind == "cd.es":
             kinetics = dict(physics.CD_KINETICS)
-            labels = {key: ("Total current" if key.startswith("current_") else "Potential") +
-                      " · " + kinetics[key.removeprefix("current_").removeprefix("film_")] +
+            labels = {key: ("Total current" if key.startswith("current_") else "Average current density" if key.startswith("avg_") else "Potential") +
+                      " · " + kinetics[key.removeprefix("current_").removeprefix("avg_").removeprefix("film_")] +
                       (" · resistive film" if key.startswith("film_") else "") for key in options}
         elif kind == "tds.esc":
             labels = dict(faraday="Faraday flux", nernst="Faraday flux · linearized Nernst feedback")
@@ -832,8 +834,8 @@ def assign(state, model, scope, change, node):
                 optical.set_coating(node, change.coating)
             elif kind == "cd.es":
                 require(not node.child("cd.er") or not choice.endswith("primary"), "remove-competing-reactions")
-                node.props.update(kin=choice.removeprefix("current_").removeprefix("film_"), film_on=choice.startswith("film_"),
-                                  control="current" if choice.startswith("current_") else "potential")
+                node.props.update(kin=choice.removeprefix("current_").removeprefix("avg_").removeprefix("film_"), film_on=choice.startswith("film_"),
+                                  control="current" if choice.startswith("current_") else "avg_current" if choice.startswith("avg_") else "potential")
             elif kind == "tds.tp":
                 if change.variant or not node.meta.get("configured"):
                     computed = choice.startswith("flow_")
@@ -1120,7 +1122,7 @@ def evaluate(model):
                 require(-1 < val < 1, "range", field=k)
             elif kind == "mf.coil" and k == "N":
                 require(val != 0 and float(val).is_integer(), "invalid-turn-count")
-            elif k not in ("I0", "Jz", "I", "A0", "w0", "thx0", "thy0", "q", "px", "py", "pz", "z0", "an", "Iset", "phis", "Eeq", "phil0", "Ql", "in", "N0", "R0", "V0", "alpha", "Fx", "Fy", "Fz", "p0", "Ftx", "Fty", "Ftz", "p",
+            elif k not in ("I0", "Jz", "I", "A0", "w0", "thx0", "thy0", "q", "px", "py", "pz", "z0", "an", "iavg", "Iset", "phis", "Eeq", "phil0", "Ql", "in", "N0", "R0", "V0", "alpha", "Fx", "Fy", "Fz", "p0", "Ftx", "Fty", "Ftz", "p",
                             "ux", "uy", "uz", "gx", "gy", "gz", "omega", "x0", "y0", "q0", "Q0", "Jn", "rs", "rv"):
                 require(val > 0, "nonpositive", field=k)
             values[k] = dict(si=val, unit=p["unit"], dependencies=sorted(units.free_symbols(expr)))
@@ -1150,8 +1152,8 @@ def bind_constants(model, facts):
     for n in model.component.walk():
         if n.kind == "material" and model.component.child("physics.acpr") and "c" in facts[n.tag]:
             n.props["values"]["c"] = format(facts[n.tag]["c"]["si"], ".17g")
-        if n.kind == "cd.es" and n.get("control") == "current":
-            for key in ("Iset", "phis"):
+        if n.kind == "cd.es" and n.get("control") in ("current", "avg_current"):
+            for key in ("iavg" if n.get("control") == "avg_current" else "Iset", "phis"):
                 n.props[key] = format(facts[n.tag][key]["si"], ".17g")
         if n.kind.startswith("spf.") and n.meta.get("configured") and turbulent(model.component):
             for key in expressions(n):
@@ -1448,7 +1450,7 @@ def issues(state, model):
         if not kinds.intersection(("cd.pot", "cd.es")):
             problems.append("Set an electrolyte potential or a potential-controlled electrode.")
         surfaces = [n for n in comp.walk() if n.kind == "cd.es" and n.meta.get("assignment")]
-        controls = [n for n in surfaces if n.get("control") == "current"]
+        controls = [n for n in surfaces if n.get("control") in ("current", "avg_current")]
         if any(n.child("cd.er") for n in surfaces) and comp.child("physics.tds"):
             problems.append("Remove side reactions before coupling species flux to electrode current.")
         if any(n.get("film_on") for n in surfaces) and (heating or comp.child("physics.tds")):
@@ -1463,13 +1465,13 @@ def issues(state, model):
                    if n.kind in ("ht.heatflux", "ht.radiation", "ht.symmetry") and n.meta.get("assignment")):
                 problems.append("Remove the overlapping thermal condition or select electrolyte heating only.")
         if len(controls) > 1:
-            problems.append("Use total current on one electrode only.")
+            problems.append("Use current control on one electrode only.")
         for n in controls:
             if "phis_"+n.tag in model.parameters():
                 problems.append(f"Rename parameter phis_{n.tag} reserved for the solved potential.")
             if "cd.pot" not in kinds and len(surfaces) == len(controls):
                 problems.append("Set a counter electrode potential for current control.")
-            target = evaluate(model)[n.tag]["Iset"]["si"]
+            target = evaluate(model)[n.tag]["iavg" if n.get("control") == "avg_current" else "Iset"]["si"]
             if n.get("kin") == "tafel_a" and target <= 0 or n.get("kin") == "tafel_c" and target >= 0:
                 problems.append("Use positive anodic or negative cathodic current for Tafel kinetics.")
         if "cd.es" in kinds and "cd.pot" not in kinds:

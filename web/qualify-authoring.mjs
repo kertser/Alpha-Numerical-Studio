@@ -10,6 +10,7 @@ const spring = scenario === 'spring'
 const forced = scenario === 'advected-heat'
 const radiation = scenario === 'radiation'
 const sectionHeat = ['radial-heat', 'plane-heat'].includes(scenario)
+const average = scenario === 'average'
 const concentration = scenario === 'concentration'
 const polarization = scenario === 'polarization'
 const competing = scenario === 'competing'
@@ -26,6 +27,7 @@ const axial = [
 ].includes(scenario)
 const physics =
   {
+    average: 'current',
     concentration: 'faraday',
     polarization: 'cd',
     competing: 'cd',
@@ -457,7 +459,9 @@ try {
                         ...(film
                           ? { phis: '.25[V]', Rfilm: '2e-5[ohm*m^2]' }
                           : controlled
-                            ? { Iset: '4e-6[A]', phis: '0[V]' }
+                            ? average
+                              ? { iavg: '400[A/m^2]', phis: '0[V]' }
+                              : { Iset: '4e-6[A]', phis: '0[V]' }
                             : { phis: competing ? '0.2[V]' : '0.1[V]' }),
                         Eeq: '0[V]',
                         aa: '0.5',
@@ -607,7 +611,8 @@ try {
       ],
     ]) {
       if (foam && kind === 'mesh.size') continue
-      if (controlled && kind === 'cd.es') await findPhysics('Total current', 'input-cd.es')
+      if (controlled && kind === 'cd.es')
+        await findPhysics(average ? 'Average current density' : 'Total current', 'input-cd.es')
       else await menu(kind === 'mesh.size' ? 'Mesh' : 'Physics', 'input-' + kind)
       if (massive && kind === 'mf.coil')
         await panel.getByLabel('Feature formulation').selectOption('massive')
@@ -624,7 +629,9 @@ try {
                   : competing || ech
                     ? 'bv'
                     : controlled
-                      ? 'current_bv'
+                      ? average
+                        ? 'avg_bv'
+                        : 'current_bv'
                       : 'linear',
           )
       if (ions && kind === 'mesh.size') {
@@ -791,6 +798,7 @@ try {
     await view.waitFor({ timeout: ke ? 240000 : 90000 })
     if (controlled) {
       const text = await panel.getByText(/solved potential/).innerText()
+      if (average && !text.includes('target 400 A/m²')) throw Error(text)
       const potential = Number(text.match(/solved potential ([0-9.]+) V/)?.[1])
       if (!Number.isFinite(potential) || Math.abs(potential - 0.111637135714583) > 1e-6) throw Error(text)
     } else if (polarization) {

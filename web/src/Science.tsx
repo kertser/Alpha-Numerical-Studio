@@ -181,6 +181,8 @@ export type Job = {
       eta_eff_V?: number[]
       solved_V?: number
       target_A?: number
+      target_A_m2?: number
+      average_A_m2?: number
     }[]
     monitor?: Progress
     source?: FieldSource
@@ -2435,6 +2437,14 @@ export function Science({
                                   .join(' … ')}{' '}
                                 V · effective overpotential{' '}
                                 {electrode.eta_eff_V.map((v) => v.toPrecision(6)).join(' … ')} V
+                              </>
+                            )}
+                            {electrode.solved_V !== undefined && electrode.target_A_m2 !== undefined && (
+                              <>
+                                {' '}
+                                · average {electrode.average_A_m2?.toPrecision(7)} A/m² · target{' '}
+                                {electrode.target_A_m2} A/m² · solved potential{' '}
+                                {electrode.solved_V.toPrecision(7)} V
                               </>
                             )}
                             {electrode.solved_V !== undefined && electrode.target_A !== undefined && (

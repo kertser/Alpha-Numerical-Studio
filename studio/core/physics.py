@@ -733,7 +733,7 @@ def sub_eta(expr: str, by: str) -> str:
 def cd_phis(n):
     """The electrode's potential: the given one, or under current control the parameter phis_<tag> that the study
     adjusts until the electrode's total current is the requested one."""
-    return f"phis_{n.tag}" if n.get("control", "potential") == "current" else n.get("phis", "0[V]")
+    return f"phis_{n.tag}" if n.get("control", "potential") in ("current", "avg_current") else n.get("phis", "0[V]")
 
 
 def cd_eta(n):
@@ -933,7 +933,7 @@ def _cd_es(n, ctx, d=None):
 
 feature("cd.es", "Electrode Surface", "es", "feature_boundary", "boundary", "bc", _cd_es, children=["cd.er"],
         props=[Prop("control", "Electrode phase potential condition:", "choice", "potential",
-                    choices=[("potential", "Electric potential"), ("current", "Total current")],
+                    choices=[("potential", "Electric potential"), ("current", "Total current"), ("avg_current", "Average current density")],
                     section="Electrode Phase Potential Condition",
                     tip="Total current: the study adjusts the electrode's potential until the current entering the "
                         "electrolyte through it is the given one (stationary studies)"),
@@ -944,6 +944,11 @@ feature("cd.es", "Electrode Surface", "es", "feature_boundary", "boundary", "bc"
                     symbol="I_s", visible=lambda p: p.get("control") == "current",
                     tip="Into the electrolyte (anodic positive); per metre of depth in 2D, the full revolution in "
                         "2D axisymmetry, like the result cd.<tag>.Itot"),
+               Prop("iavg", "Average current density:", default="100[A/m^2]", unit="A/m^2",
+                    section="Electrode Phase Potential Condition", symbol="i_l,avg",
+                    visible=lambda p: p.get("control") == "avg_current",
+                    tip="Average inward normal current density over the electrode (anodic positive); total current "
+                        "equals i_l,avg times the current electrode area"),
                Prop("kin", "Kinetics expression type:", "choice", "bv", choices=CD_KINETICS, section="Electrode Kinetics"),
                Prop("Eeq", "Equilibrium potential:", default="0[V]", unit="V", section="Equilibrium Potential", symbol="E_eq"),
                Prop("i0", "Exchange current density:", default="1[A/m^2]", unit="A/m^2", section="Electrode Kinetics", symbol="i₀",

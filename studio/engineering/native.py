@@ -219,7 +219,7 @@ def measure(folder, model, mesh, intent, work, cancel=lambda: False):
         params = model.parameters()
         if route == "cd":
             for surface in model.component.child("physics.cd").children:
-                if surface.kind == "cd.es" and surface.get("control") == "current":
+                if surface.kind == "cd.es" and surface.get("control") in ("current", "avg_current"):
                     key = "phis_"+surface.tag
                     potential = meta["params"].get(key)
                     require(key not in params and isinstance(potential, (int, float)) and np.isfinite(potential),
@@ -358,11 +358,16 @@ def measure(folder, model, mesh, intent, work, cancel=lambda: False):
                 current = float(sol.evaluate(f"cd.{surface.tag}.Itot", 0)[0])
                 require(np.isfinite(current), "field-mismatch")
                 entry = dict(tag=surface.tag, label=surface.label, current_A=current)
-                if surface.get("control") == "current":
+                if surface.get("control") in ("current", "avg_current"):
                     from studio.core.study_runner import CurrentControl
                     control = CurrentControl(model, model.component, model.studies()[0].child("study.stationary"), {})
-                    require(control.node is surface and control.update(current), "current-target-mismatch")
-                    entry.update(target_A=control.target, solved_V=params[control.param])
+                    measured = control.observable(sol, 0, current)
+                    require(control.node is surface and control.update(measured), "current-target-mismatch")
+                    entry["solved_V"] = params[control.param]
+                    if control.average:
+                        entry.update(target_A_m2=control.target, average_A_m2=measured)
+                    else:
+                        entry["target_A"] = control.target
                 if surface.child("cd.er") or surface.get("kin") == "bv_conc" or surface.get("film_on"):
                     mask = sol.boundary_lumped(surface.selection.entities) > 0
                     require(mask.any(), "field-mismatch")

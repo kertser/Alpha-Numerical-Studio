@@ -44,7 +44,8 @@ def test_strip(tmp_path, kin):
 
 
 @pytest.mark.parametrize("density", [400., -250.])
-def test_current(tmp_path, density):
+@pytest.mark.parametrize("average", [False, True])
+def test_current(tmp_path, density, average):
     import math
     from tests.test_electrochemistry import f
     project = tmp_path/"controlled"
@@ -57,7 +58,12 @@ def test_current(tmp_path, density):
         a.assign("material", [1], sigma="20[S/m]")
         fields = dict(phis="0[V]", Eeq="0", Iset=f"{density*1e-8}[A]", aa=".5", ac=".5",
                       T="298.15[K]", i0="50[A/m^2]")
-        a.edit("assign", kind="cd.es", variant="current_bv", build=a.shape["build"], numbers=[1], fields=fields)
+        target = dict(fields)
+        if average:
+            target.pop("Iset")
+            target["iavg"] = f"{density}[A/m^2]"
+        a.edit("assign", kind="cd.es", variant="avg_bv" if average else "current_bv",
+               build=a.shape["build"], numbers=[1], fields=target)
         second = a.edit("assign", kind="cd.es", variant="current_bv", build=a.shape["build"], numbers=[6], fields=fields)
         assert "one electrode only" in str(a.science()["diagnostics"])
         a.edit("remove-input", node=second)
@@ -73,7 +79,11 @@ def test_current(tmp_path, density):
         expected = 2/f*math.asinh(density/100) + density*.0002/20
         print(expected, electrode, flush=True)
         assert result["convergence"] == "converged"
-        assert electrode["target_A"] == density*1e-8
+        if average:
+            assert electrode["target_A_m2"] == density
+            assert electrode["average_A_m2"] == pytest.approx(density, rel=1e-6)
+        else:
+            assert electrode["target_A"] == density*1e-8
         assert electrode["current_A"] == pytest.approx(density*1e-8, rel=1e-6)
         assert electrode["solved_V"] == pytest.approx(expected, abs=1e-6)
 

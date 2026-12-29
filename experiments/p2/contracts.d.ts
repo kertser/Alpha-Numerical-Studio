@@ -367,6 +367,12 @@ export type RepairNamed = string | null;
 export type TargetLevel = ("domain" | "boundary" | "edge" | "point") | null;
 export type Variant =
   | (
+      | "avg_primary"
+      | "avg_linear"
+      | "avg_bv"
+      | "avg_lim"
+      | "avg_tafel_a"
+      | "avg_tafel_c"
       | "bv_conc"
       | "expr"
       | "electrolyte"

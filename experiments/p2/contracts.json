@@ -352,6 +352,12 @@
           "anyOf": [
             {
               "enum": [
+                "avg_primary",
+                "avg_linear",
+                "avg_bv",
+                "avg_lim",
+                "avg_tafel_a",
+                "avg_tafel_c",
                 "bv_conc",
                 "expr",
                 "electrolyte",
