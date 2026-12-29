@@ -35,20 +35,25 @@
 .qualityInspector {
   padding-block: 6px;
 }
+.plotControls:has(.qualityInspector) {
+  max-height: min(45%, 270px);
+  scrollbar-gutter: stable;
+}
 .qualityBins {
-  display: flex;
+  display: grid;
+  grid-template-columns: repeat(13, minmax(22px, 1fr));
   align-items: end;
-  flex-wrap: wrap;
   gap: 3px;
   margin-block: 6px;
+  overflow-x: auto;
 }
 .qualityBins button {
-  min-width: 34px;
+  min-width: 0;
   display: grid;
   align-content: end;
   justify-items: center;
   gap: 3px;
-  min-height: 59px;
+  min-height: 52px;
   padding: 3px;
   font-variant-numeric: tabular-nums;
 }
@@ -57,7 +62,7 @@
   background: var(--tint);
 }
 .qualityBins i {
-  width: 16px;
+  width: min(100%, 16px);
   border-radius: 2px;
 }
 

@@ -536,7 +536,7 @@ export function Science({
   function issue(e: unknown) {
     fail(explain(e))
   }
-  function start(spec: Spec, row?: Input) {
+  function start(spec: Spec, row?: Input, domains?: number[]) {
     if (spec.kind === 'cd.er')
       setElectrodeId(row?.electrode || (surfaces.length === 1 ? surfaces[0].node : ''))
     const variant = spec.variants?.find((v) => v.key === row?.variant)
@@ -546,6 +546,7 @@ export function Science({
         ...spec,
         level:
           row?.selection?.level ||
+          (domains ? 'domain' : undefined) ||
           (reviewed && picked.length && level in info.targets ? (level as Target) : 'domain'),
       }
     if (spec.kind === 'optics.finish') setCoating(row?.coating || { layers: [] })
@@ -583,7 +584,7 @@ export function Science({
             (id) => !info.rows.some((r) => r.kind === 'material' && r.selection?.entities.includes(id)),
           )
         : []
-    const ids = row?.selection?.entities ?? (unassigned.length === 1 ? unassigned : selected)
+    const ids = domains ?? row?.selection?.entities ?? (unassigned.length === 1 ? unassigned : selected)
     write(ids.join(', '))
     if (spec.level && reviewed) pick(spec.level, ids)
     fail('')
@@ -2989,11 +2990,31 @@ export function Science({
                     {result.worst && (
                       <details>
                         <summary>Lowest minSICN · {format(result.worst[0].quality)}</summary>
-                        {result.worst.map((cell, i) => (
-                          <button key={i} onClick={() => layer(i)}>
-                            D{cell.region} · cell {cell.cell} · {format(cell.quality)}
-                          </button>
-                        ))}
+                        {result.worst.map((cell, i) => {
+                          const localSize =
+                            reviewed && job.revision === base && info.domains.includes(cell.region)
+                              ? info.assignments.find((spec) => spec.kind === 'local.size')
+                              : undefined
+                          return (
+                            <div className="row wrap" key={i}>
+                              <button onClick={() => layer(i)}>
+                                D{cell.region} · cell {cell.cell} · {format(cell.quality)}
+                              </button>
+                              {localSize && (
+                                <button
+                                  disabled={locked || !!running}
+                                  aria-label={'Size domain ' + cell.region + ' for cell ' + cell.cell}
+                                  onClick={() => {
+                                    show(undefined)
+                                    start(localSize, undefined, [cell.region])
+                                  }}
+                                >
+                                  Local size…
+                                </button>
+                              )}
+                            </div>
+                          )
+                        })}
                       </details>
                     )}
                     {result.deck && (
