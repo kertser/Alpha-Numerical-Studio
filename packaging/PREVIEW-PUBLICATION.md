@@ -60,6 +60,12 @@ gh workflow run preview-publish.yml --repo kertser/Alpha-Numerical-Studio --ref 
 
 The publisher creates a versioned bootstrap prerelease and advances the signed Preview channel. The owner can then distribute the public TUF root and independently verified fingerprint. In an installed Preview Manager, select **Updates → Enroll Preview trust**, provide the root JSON and fingerprint, then use **Check for updates**. The root stays the same during normal publishing and metadata refresh. GitHub requires the workflow file on the default branch for [manual dispatch](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/manually-run-a-workflow).
 
+## Review a qualified candidate
+
+A successful Source checks or P3D Manager review packages run starts the admission check on main. The check waits for both successful runs and all four exact-head artifacts. It verifies that the candidate is the current head of draft PR #23. Requests for the same revision are serialized and a candidate already advertised by the channel is skipped.
+
+Set the repository owner as the sole required reviewer under Settings → Environments → preview-signing. The verifier checks the rule before queuing a signing job. The signing job checks the recorded owner approval and revalidates the candidate before using signing credentials. If GitHub blocks the owner from reviewing a run they initiated, use a separately authorized automation identity to initiate it. Keep the existing self-review setting.
+
 ## Refresh the published metadata
 
 The daily check queues a reviewer-gated refresh once three days remain on the seven-day timestamp. The Actions run warns when two days remain, including while a refresh waits for approval. A reviewer can also dispatch a refresh manually. This can renew metadata for the same build after its CI artifacts expire. The publisher authenticates the currently published timestamp, snapshot and targets, checks that GitHub still serves the exact signed assets, and uploads fresh targets, snapshot and timestamp metadata. Timestamp replacement happens last. The same signing environment and approval apply.
