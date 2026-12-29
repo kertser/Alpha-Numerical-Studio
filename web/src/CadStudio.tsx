@@ -2956,6 +2956,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
             states={states}
             locked={locked || !!role}
             command={treeCommand}
+            removable={(id) => !!info?.physics_lifecycle?.[id] || !!info?.rows?.some((row) => row.node === id && row.removable)}
             moveNode={(node, anchor, side) => commit({ op: 'reorder', node, anchor, side })}
             choose={chooseTree}
             menu={(id, x, y) => {

@@ -580,6 +580,7 @@ export function ModelTree({
   menu,
   marks,
   command,
+  removable,
   locked,
   moveNode,
   states,
@@ -597,6 +598,7 @@ export function ModelTree({
   choose: (id: string, toggle: boolean, range: boolean, visible: string[]) => void
   menu: (id: string, x: number, y: number) => void
   command: (id: string, action: string) => void
+  removable: (id: string) => boolean
   moveNode: (node: string, anchor: string, side: 'before' | 'after') => void
   states: Map<string, string>
   visibility: Map<string, boolean>
@@ -809,7 +811,7 @@ export function ModelTree({
                   return
                 }
                 if (
-                  (n.kind === 'component' ||
+                  (removable(id) || n.kind === 'component' ||
                     (n.kind === 'mesh.size' && states.has(id)) ||
                     n.kind === 'local.size') &&
                   e.key === 'Delete'

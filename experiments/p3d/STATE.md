@@ -27,7 +27,8 @@ electrodes, planar electrical fields and Joule heating.
   cells when switching between Elements and Quality. [Mesh inspector](completion-review/mesh.png)
 - A12. The archived 40 mm bar displaced 0.400 µm at 1× and 4 mm in Auto.
   The verified von Mises field hash was identical at 0×, 1× and Auto.
-  Chromium exercised 1366×768 at 100% and a 1280×720 logical viewport at
+  Saved deformation reopened from project plot history. Chromium exercised
+  1366×768 at 100% and a 1280×720 logical viewport at
   150% with software WebGL2. [Deformed surface](completion-review/deformation.png)
 - A06/A09. The picker authored RNG k–ε before geometry in one undoable
   operation. A separate stationary planar Foundation 14 k–ω SST run
@@ -38,6 +39,7 @@ electrodes, planar electrical fields and Joule heating.
   removed with a preview of its affected settings. The replay removed the
   clamp after an unrelated parameter edit and restored the exact IDs with
   Undo after reopening. Redo preserved the independent stationary step.
+  Chromium used Delete and confirmed the listed effects. [Physics removal](completion-review/lifecycle.png)
 - A12/A13. Grouped scalar expressions use the final archived OpenFOAM cell
   arrays and original geometry. The 4,000-cell SST result gave a
   measure-weighted mean speed of 4.015215 m/s and mean static plus dynamic
@@ -398,16 +400,10 @@ temperature. Its Elmer field matched the analytic wall profile within
 0.045 K. Study preflight routes a prescribed temperature outside the
 table range to its boundary field.
 
-To enable live publication, the repository owner needs
-`.github/workflows/preview-publish.yml`, `packaging/sign_preview.py` and
-`studio/core/update_repository.py` on the protected publishing branch,
-a reviewer-gated `preview-signing` environment, its
-`STUDIO_PREVIEW_TUF_ROOT` public root variable and matching online targets,
-snapshot and timestamp role keys in `STUDIO_PREVIEW_SIGNING_KEYS`.
-The offline root key and production trust configuration are independent.
-The workflow requires successful source and package runs for the exact
-review head. It publishes only prerelease assets. The Manager bootstrap
-can also install its matching service from an offline package.
+The protected publisher is maintained on main and in draft PR #29. The
+Workbench branch uses test keys and a disposable signed mirror for its
+updater replay. The Manager bootstrap can also install its matching
+service from an offline package.
 
 ```sh
 python -m pytest -q experiments/p3d/test_foam.py experiments/p3d/test_sweep.py tests/test_review_updates.py
