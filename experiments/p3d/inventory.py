@@ -401,13 +401,22 @@ def inventory(main, extended, baseline):
                        interaction=None if name in {"plate.disp", "plate.free"} else
                                    "web/qualify-authoring.mjs PROJECT plate or plate-modes",
                        limitation="Single 2D domain. Linear triangles. Static clamped or simply supported square, prescribed cantilever tip and unloaded bending modes. Mapped quad authoring pending.")
+    for key in ("file:app/core/electrochem.py", "file:tests/test_phase2_meshing_and_kpis.py"):
+        ledger["rows"][key].update(
+            state="Partially qualified", ui="Current Distribution > Electrode Surface > Deforming average current > Results",
+            implementation=["studio/core/electrochem.py", "studio/engineering/native.py", "web/src/Science.tsx"],
+            scientific="experiments/p3d/test_motion.py::test_electropolishing and tests/test_phase2_meshing_and_kpis.py",
+            interaction="web/qualify-authoring.mjs PROJECT polishing",
+            limitation="Single planar electrolyte and graph-like electrode. Detrended line profile and current crowding. No ISO certification.")
+    for key in ("node:cd.es", "feature:cd.es", "node:dg.ddom", "node:physics.cd"):
+        ledger["rows"][key]["scientific"] += ", experiments/p3d/test_motion.py::test_electropolishing"
     ledger["rows"]["node:mesh.mapped"].update(
         state="Partially qualified", ui="Mesh > Mapped and Mesh > Distribution",
         implementation=["studio/core/meshing.py", "studio/engineering/science.py", "studio/engineering/native.py",
                         "web/scene.py", "web/projections.py", "web/src/Science.tsx"],
         scientific="experiments/p3d/test_motion.py::test_wavy_species, experiments/p3d/test_distribution.py and experiments/p3d/test_electrical.py",
         interaction="web/qualify-authoring.mjs PROJECT mapped-layer",
-        limitation="Single four-sided domain with matched counts. Quadratic quad9, planar species, EC/ES and heat. Axisymmetric electrical controls. No mixed or multiple domains.")
+        limitation="Single four-sided domain with matched counts. Quadratic quad9, planar species, moving current distribution, EC/ES and heat. Axisymmetric electrical controls. No mixed or multiple domains.")
     ledger["rows"]["node:mesh.ftri"].update(state="Partially qualified",
         ui="2D component > Mesh > Global size",
         implementation=["studio/core/meshing.py", "studio/engineering/native.py", "web/scene.py", "web/projections.py"],

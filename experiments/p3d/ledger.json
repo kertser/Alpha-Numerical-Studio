@@ -2856,7 +2856,7 @@
    },
    "state": "Partially qualified",
    "ui": "Physics > Electrode Surface > Deforming electrode and Study > Time stepping",
-   "scientific": "experiments/p3d/test_motion.py",
+   "scientific": "experiments/p3d/test_motion.py, experiments/p3d/test_motion.py::test_electropolishing",
    "interaction": "web/qualify-authoring.mjs PROJECT motion or galvanostatic",
    "implementation": [
     "studio/core/deforming.py",
@@ -13127,7 +13127,7 @@
     "web/projections.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Single four-sided domain with matched counts. Quadratic quad9, planar species, EC/ES and heat. Axisymmetric electrical controls. No mixed or multiple domains."
+   "limitation": "Single four-sided domain with matched counts. Quadratic quad9, planar species, moving current distribution, EC/ES and heat. Axisymmetric electrical controls. No mixed or multiple domains."
   },
   "node:mesh.distribution": {
    "main": {
@@ -17107,7 +17107,7 @@
    },
    "state": "Partially qualified",
    "ui": "Physics > Secondary Current Distribution",
-   "scientific": "experiments/p3d/test_electrodes.py and experiments/p3d/test_motion.py and experiments/p3d/test_faraday.py",
+   "scientific": "experiments/p3d/test_electrodes.py and experiments/p3d/test_motion.py and experiments/p3d/test_faraday.py, experiments/p3d/test_motion.py::test_electropolishing",
    "interaction": "web/qualify-authoring.mjs PROJECT cd, current, average, film, competing or polarization or web/qualify-authoring.mjs PROJECT motion or web/qualify-authoring.mjs PROJECT faraday or concentration",
    "implementation": [
     "studio/core/physics.py",
@@ -17270,7 +17270,7 @@
    },
    "state": "Partially qualified",
    "ui": "Physics > Secondary Current Distribution",
-   "scientific": "experiments/p3d/test_electrodes.py and experiments/p3d/test_motion.py and experiments/p3d/test_ions.py and experiments/p3d/test_faraday.py",
+   "scientific": "experiments/p3d/test_electrodes.py and experiments/p3d/test_motion.py and experiments/p3d/test_ions.py and experiments/p3d/test_faraday.py, experiments/p3d/test_motion.py::test_electropolishing",
    "interaction": "web/qualify-authoring.mjs PROJECT cd, current, average, film, competing or polarization or web/qualify-authoring.mjs PROJECT motion or web/qualify-authoring.mjs PROJECT ions or web/qualify-authoring.mjs PROJECT faraday or concentration",
    "implementation": [
     "studio/core/physics.py",
@@ -22092,7 +22092,7 @@
    },
    "state": "Partially qualified",
    "ui": "Physics > Secondary Current Distribution",
-   "scientific": "experiments/p3d/test_electrodes.py and experiments/p3d/test_faraday.py",
+   "scientific": "experiments/p3d/test_electrodes.py and experiments/p3d/test_faraday.py, experiments/p3d/test_motion.py::test_electropolishing",
    "interaction": "web/qualify-authoring.mjs PROJECT cd, current, average, film, competing or polarization or web/qualify-authoring.mjs PROJECT faraday or concentration",
    "implementation": [
     "studio/core/physics.py",
@@ -23805,10 +23805,16 @@
    "baseline": {
     "source": "studio/core/electrochem.py"
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "Current Distribution > Electrode Surface > Deforming average current > Results",
+   "scientific": "experiments/p3d/test_motion.py::test_electropolishing and tests/test_phase2_meshing_and_kpis.py",
+   "interaction": "web/qualify-authoring.mjs PROJECT polishing",
+   "implementation": [
+    "studio/core/electrochem.py",
+    "studio/engineering/native.py",
+    "web/src/Science.tsx"
+   ],
+   "limitation": "Single planar electrolyte and graph-like electrode. Detrended line profile and current crowding. No ISO certification."
   },
   "file:app/core/elmer.py": {
    "main": {
@@ -30260,10 +30266,16 @@
    "extended": {
     "source": "tests/test_phase2_meshing_and_kpis.py"
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "Current Distribution > Electrode Surface > Deforming average current > Results",
+   "scientific": "experiments/p3d/test_motion.py::test_electropolishing and tests/test_phase2_meshing_and_kpis.py",
+   "interaction": "web/qualify-authoring.mjs PROJECT polishing",
+   "implementation": [
+    "studio/core/electrochem.py",
+    "studio/engineering/native.py",
+    "web/src/Science.tsx"
+   ],
+   "limitation": "Single planar electrolyte and graph-like electrode. Detrended line profile and current crowding. No ISO certification."
   },
   "file:tests/test_photochemistry.py": {
    "extended": {

@@ -87,6 +87,31 @@ LIBRARY = {
     "Engine oil": ("Fluids and Gases", {"rho": "888", "k": "0.145", "Cp": "1880", "mu": "0.799", "c": "1450",
                                         "epsr": "2.2", "mur": "1", "sigma": "1e-12", "alpha": "7e-4"},
                    (190, 150, 40), "Unused SAE 30 engine oil at 20 degC."),
+    "Phosphoric-sulfuric acid (EP, typical)": ("Electrolytes", {
+        "rho": "1650", "k": "0.45", "Cp": "2000", "mu": "0.025", "sigma": "12.0", "epsr": "60", "mur": "1",
+        "alpha": "5e-4"},
+        (180, 215, 225), "Typical phosphoric-sulfuric acid electropolishing bath (~50% H3PO4 / 25% H2SO4 / 25% H2O) "
+                         "at 25 degC; constant baseline values (use an expression in T for heated baths)."),
+    "Sodium nitrate (NaNO3, 15 wt%)": ("Electrolytes", {
+        "rho": "1105", "k": "0.58", "Cp": "3600", "mu": "1.25e-3", "sigma": "11.0", "epsr": "75", "mur": "1",
+        "alpha": "3e-4"},
+        (135, 195, 235), "Aqueous 15 wt% NaNO3 neutral salt electrolyte at 20 degC (electrochemical machining/polishing)."),
+    "Sodium chloride (NaCl, 10 wt%)": ("Electrolytes", {
+        "rho": "1071", "k": "0.59", "Cp": "3700", "mu": "1.19e-3", "sigma": "12.6", "epsr": "75", "mur": "1",
+        "alpha": "3e-4"},
+        (125, 190, 235), "Aqueous 10 wt% NaCl brine electrolyte at 20 degC."),
+    "Copper sulfate bath (acidic CuSO4)": ("Electrolytes", {
+        "rho": "1140", "k": "0.56", "Cp": "3500", "mu": "1.4e-3", "sigma": "22.0", "epsr": "75", "mur": "1",
+        "alpha": "3e-4"},
+        (70, 145, 225), "Acidic copper sulfate plating bath (0.5 M CuSO4 + 1 M H2SO4) at 25 degC."),
+    "Sulfuric acid (1 M H2SO4)": ("Electrolytes", {
+        "rho": "1060", "k": "0.58", "Cp": "3800", "mu": "1.2e-3", "sigma": "36.0", "epsr": "78", "mur": "1",
+        "alpha": "3e-4"},
+        (150, 200, 230), "Aqueous 1 M H2SO4 supporting electrolyte at 20 degC."),
+    "Potassium chloride (1 M KCl)": ("Electrolytes", {
+        "rho": "1045", "k": "0.59", "Cp": "3850", "mu": "1.0e-3", "sigma": "10.2", "epsr": "78", "mur": "1",
+        "alpha": "2.5e-4"},
+        (140, 200, 240), "Aqueous 1 M KCl standard conductivity electrolyte at 20 degC."),
     "Glycerol": ("Fluids and Gases", {"rho": "1261", "k": "0.286", "Cp": "2427", "mu": "1.412", "c": "1904",
                                       "epsr": "42.5", "mur": "1", "sigma": "6.4e-6", "alpha": "5e-4"},
                  (230, 230, 200), "Glycerol at 20 degC."),

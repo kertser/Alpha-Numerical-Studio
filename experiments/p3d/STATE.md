@@ -9,7 +9,7 @@ buckling, harmonic response, species and flow. All are bounded workflows.
 
 [Ledger](ledger.json) contains source pins, limitations and remaining IDs.
 List them with `python -c 'import json; print(*[(k,v["state"]) for k,v in json.load(open("experiments/p3d/ledger.json"))["rows"].items()])'`.
-240 partial and 542 pending entries include discovery leads. Function-level
+242 partial and 540 pending entries include discovery leads. Function-level
 coverage remains incomplete. Physical Windows and GPU acceptance, packaging
 and full remote regression remain open.
 
@@ -140,5 +140,22 @@ for case in isolated-sphere surface-charge space-charge fixed-voltage inward-cur
 done
 ```
 
-Next integrate the solid electrode and profile measurements from extended
-commit 768664d. Preserve domain masks and existing current control.
+### Moving electropolishing profile
+
+Ported extended 768664d electrolyte records, example, electrode solvers,
+domain masks and profile measurements. The solid stack, terminal effect
+and heating have core controls only. The workbench supports one planar
+electrolyte with mapped quads and a single graph-like moving edge.
+Detrended roughness is a profile diagnostic, without ISO certification.
+Reopened supervised Elmer case at 0, 60, 120 and 180 s held 2000 A/m².
+Ra fell from 3.18258 to 2.10589 µm, Rz from 10 to 6.61883 µm and
+peak/mean from 1.16432 to 1.10678. Initial analytical Ra is 10/π µm.
+[Chromium capture](polishing.png). Build, 50 web and 5 contract/inventory tests passed.
+
+```sh
+python -m pytest -qs tests/test_solid_electrode.py tests/test_phase2_meshing_and_kpis.py experiments/p3d/test_motion.py::test_electropolishing
+node web/qualify-authoring.mjs "$(mktemp -d)/case" polishing
+```
+
+Next bind cd.electrode, cd.ies and terminal conditions to shared editors,
+validate the internal interface and restrict fields to their solved domains.

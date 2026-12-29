@@ -155,6 +155,15 @@ export type Job = {
         label: string
         current_A_per_m: number
         maximum_motion_m: number
+        profile?: {
+          Ra: number
+          Rq: number
+          Rz: number
+          i_avg: number
+          i_min: number
+          i_max: number
+          peak_to_mean?: number
+        }
       }[]
       source: FieldSource
       values: Record<string, number>
@@ -2499,6 +2508,20 @@ export function Science({
                       <p key={m.label}>
                         {m.label} · current per depth {m.current_A_per_m.toPrecision(7)} A/m · maximum
                         motion {(m.maximum_motion_m * 1e6).toPrecision(7)} µm
+                        {m.profile && (
+                          <span>
+                            <br />
+                            Detrended profile · Ra {(m.profile.Ra * 1e6).toPrecision(5)} µm · Rq{' '}
+                            {(m.profile.Rq * 1e6).toPrecision(5)} µm · peak to valley{' '}
+                            {(m.profile.Rz * 1e6).toPrecision(5)} µm
+                            <br />
+                            Current density · {m.profile.i_min.toPrecision(5)} to{' '}
+                            {m.profile.i_max.toPrecision(5)} A/m²
+                            {m.profile.peak_to_mean !== undefined && (
+                              <> · peak / mean {m.profile.peak_to_mean.toPrecision(5)}</>
+                            )}
+                          </span>
+                        )}
                         {m.solved_V !== undefined && (
                           <>
                             {' '}

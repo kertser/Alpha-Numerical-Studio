@@ -333,6 +333,24 @@ def measure(folder, model, mesh, intent, work, cancel=lambda: False):
                             and np.isclose(integral, current, rtol=1e-9, atol=1e-14), "field-mismatch")
                     entry["electrode_motion"].append(dict(label=surface.label, current_A_per_m=current,
                                                 maximum_motion_m=float(distances.max())))
+                    if len(surface.selection.entities) == 1:
+                        # A profile needs a single edge that is a graph over its major axis.
+                        from studio.core.electrochem import electrode_kpis
+                        points = sol.topo.nodes[mask, :2]
+                        axis = int(np.argmax(np.ptp(points, axis=0)))
+                        edges = sol.topo.bnd[surface.selection.entities[0]]
+                        projected = sol.topo.nodes[:, axis]
+                        if all(np.all((projected[c[:, 0]]-projected[c[:, 2]]) *
+                                      (projected[c[:, 1]]-projected[c[:, 2]]) < 0) for _, c in edges):
+                            span = float(np.ptp(points[:, axis]))
+                            length = sum(float(abs(projected[c[:, 0]]-projected[c[:, 1]]).sum()) for _, c in edges)
+                            if span > 0 and np.isclose(length, span, rtol=1e-10, atol=0):
+                                kpi = electrode_kpis(sol, surface.selection.entities, i, itot=current)
+                                report = {key: kpi[key] for key in ("Ra", "Rq", "Rz", "i_avg", "i_min", "i_max")}
+                                require(np.isfinite(list(report.values())).all(), "field-mismatch")
+                                if kpi["i_avg"] > 1e-30:
+                                    report["peak_to_mean"] = kpi["uniformity_ratio"]
+                                entry["electrode_motion"][-1]["profile"] = report
                     if surface is control.node:
                         control.begin_step(times[i])
                         potential = meta["frame_params"][i].get(control.param)

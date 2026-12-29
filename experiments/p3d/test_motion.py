@@ -230,3 +230,51 @@ def test_wavy_species(tmp_path, mapped):
             assert depth[-1] > 10e-6
             assert np.ptp(gap) < 2e-3*delta
             assert abs(slope/exact-1) < .01
+
+
+def test_electropolishing(tmp_path):
+    """Extended electropolishing_levelling through revisioned assignment, solve and reopen."""
+    path = tmp_path/"polish"
+    with Service.blank(path) as service:
+        a = Author(service)
+        a.edit("component", dimension="2D")
+        a.interface("cd")
+        profile = a.insert("paramcurve", xexpr="200[um]*s", yexpr="5[um]*cos(2*pi*s)", npts=61)
+        rest = a.insert("polygon", ptype="open", xs="200[um] 200[um] 0 0", ys="5[um] 300[um] 300[um] 5[um]")
+        a.insert("tosolid", input=[profile, rest])
+        a.prepare()
+        faces = a.shape["entities"]["boundary"]
+        bottom = min(faces, key=lambda f: f["bounds"][4])["number"]
+        top = max(faces, key=lambda f: f["bounds"][1])["number"]
+        sides = [f["number"] for f in faces if f["number"] not in (bottom, top)]
+        a.assign("material", [1], library="Phosphoric-sulfuric acid (EP, typical)")
+        a.assign("cd.pot", [top], phil0="0")
+        a.assign("cd.sym", sides)
+        a.edit("assign", kind="cd.es", variant="moving_avg_primary", build=a.shape["build"], numbers=[bottom],
+               fields=dict(phis=".05[V]", Eeq="0", iavg="2000[A/m^2]", M="55.845[g/mol]",
+                           nel="2", rhom="7930[kg/m^3]", eff="1"))
+        a.assign("mesh.mapped")
+        a.assign("mesh.distribution", [bottom, top], n="20", ratio="1")
+        a.assign("mesh.distribution", sides, n="16", ratio="1")
+        a.interface("time")
+        a.edit("configure-motion", study=a.science()["study"], interval="60[s]",
+               outputs=3, substeps=1, integrator="heun", cfl=.3)
+        view = a.science()
+        assert not view["diagnostics"], view["diagnostics"]
+        mesh = run_job(a, "generate-mesh", component=view["component"])
+        job = run_job(a, "compute", study=view["study"], mesh=mesh["run"])
+    with Service(path) as service:
+        result = Author(service).call("run", run=job["run"])["result"]
+        assert result["convergence"] == "converged"
+        profiles = [row["electrode_motion"][0]["profile"] for row in result["series"]]
+        assert len(profiles) == 4
+        start, end = profiles[0], profiles[-1]
+        print(start, end)
+        for row in profiles:
+            assert row["i_avg"] == pytest.approx(2000., rel=1e-4)
+        assert start["Ra"] == pytest.approx(10e-6/math.pi, rel=.03)
+        assert start["Rq"] == pytest.approx(5e-6/math.sqrt(2), rel=.03)
+        assert start["Rz"] == pytest.approx(10e-6, rel=.03)
+        assert start["peak_to_mean"] > 1.05
+        for key in ("Ra", "Rz", "peak_to_mean"):
+            assert end[key] < start[key]

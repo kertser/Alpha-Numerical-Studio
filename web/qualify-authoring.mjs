@@ -16,10 +16,11 @@ const polarization = scenario === 'polarization'
 const competing = scenario === 'competing'
 const film = scenario === 'film'
 const galvanostatic = scenario === 'galvanostatic'
-const moving = galvanostatic || scenario === 'motion'
-const mapped = scenario === 'mapped-layer'
+const polish = scenario === 'polishing'
+const moving = polish || galvanostatic || scenario === 'motion'
+const mapped = polish || scenario === 'mapped-layer'
 const wavy = mapped || scenario === 'levelling'
-const layer = wavy || scenario === 'diffusion-layer'
+const layer = (!polish && wavy) || scenario === 'diffusion-layer'
 const openFlow = scenario === 'open-flow'
 const isolated = scenario === 'isolated-sphere'
 const prescribed = {
@@ -50,6 +51,7 @@ const physics =
     competing: 'cd',
     film: 'cd',
     galvanostatic: 'cd',
+    polishing: 'cd',
     motion: 'cd',
     ech: 'cd',
     spring: 'solid',
@@ -217,12 +219,14 @@ try {
       await page.locator('[data-kind="geom.' + kind + '"]').click()
       if (kind === 'paramcurve') {
         await page.locator('#cad-xexpr').fill('200[um]*s')
-        await page.locator('#cad-yexpr').fill('1[um]*cos(2*pi*s)')
-        await page.locator('#cad-npts').fill('121')
+        await page.locator('#cad-yexpr').fill(polish ? '5[um]*cos(2*pi*s)' : '1[um]*cos(2*pi*s)')
+        await page.locator('#cad-npts').fill(polish ? '61' : '121')
       } else if (kind === 'polygon') {
         await page.locator('#cad-ptype').selectOption('open')
         await page.locator('#cad-xs').fill('200[um] 200[um] 0 0')
-        await page.locator('#cad-ys').fill('1[um] 50[um] 50[um] 1[um]')
+        await page
+          .locator('#cad-ys')
+          .fill(polish ? '5[um] 300[um] 300[um] 5[um]' : '1[um] 50[um] 50[um] 1[um]')
       } else {
         const inputs = page.locator('.cadField').filter({ hasText: 'Input objects' }).getByRole('checkbox')
         for (let i = 0; i < 2; i++) await inputs.nth(i).check()
@@ -356,7 +360,12 @@ try {
     ['duct2d', 'acpr', 'current', 'cd', 'es', 'ec', 'spf', 'ht'].includes(physics)
   ) {
     if (species) await panel.getByLabel('Feature formulation').selectOption('galerkin')
-    else if (!pde) await library.getByLabel('Close material library').click()
+    else if (polish) {
+      const bath = 'Phosphoric-sulfuric acid (EP, typical)'
+      await library.getByLabel('Search materials').fill('Phosphoric')
+      await library.getByRole('button', { name: bath, exact: true }).click()
+      await library.getByRole('button', { name: 'Use ' + bath, exact: true }).click()
+    } else if (!pde) await library.getByLabel('Close material library').click()
     const electrostatic = physics === 'es'
     const flow = ke || transport || convection || pulse || physics === 'spf'
     const transient = physics === 'ht' && !radiation && !forced
@@ -416,15 +425,17 @@ try {
                                       : { sigma: electrode ? '20[S/m]' : '2[S/m]' }
     const elastic = { E: '200[GPa]', nu: '0.25', rho: '7850' }
     for (const [k, v] of Object.entries(
-      spring || rotating
-        ? { E: spring ? '40[GPa]' : '200[GPa]', nu: '0', rho: '7850' }
-        : magnet
-          ? { mur: '1', sigma: '5.998e7[S/m]' }
-          : plate
-            ? { E: '70[GPa]', nu: '0.3', rho: '2700' }
-            : patch
-              ? elastic
-              : material,
+      polish
+        ? {}
+        : spring || rotating
+          ? { E: spring ? '40[GPa]' : '200[GPa]', nu: '0', rho: '7850' }
+          : magnet
+            ? { mur: '1', sigma: '5.998e7[S/m]' }
+            : plate
+              ? { E: '70[GPa]', nu: '0.3', rho: '2700' }
+              : patch
+                ? elastic
+                : material,
     ))
       await panel.getByLabel('Value ' + k, { exact: true }).fill(v)
     await button('Apply input').click()
@@ -531,19 +542,21 @@ try {
           ]
         : moving
           ? [
-              ['cd.pot', '3', { phil0: galvanostatic ? '0' : '-0.05[V]' }],
-              ['cd.sym', '1 4', {}],
+              ['cd.pot', '3', { phil0: polish || galvanostatic ? '0' : '-0.05[V]' }],
+              ['cd.sym', polish ? '2 4' : '1 4', {}],
               [
                 'cd.es',
-                '2',
+                polish ? '1' : '2',
                 {
-                  ...(galvanostatic
-                    ? { phis: '.03[V]', iavg: '1000[A/m^2]', i_after: '200[A/m^2]', pulse_end: '100[s]' }
-                    : { phis: '0' }),
+                  ...(polish
+                    ? { phis: '.05[V]', iavg: '2000[A/m^2]' }
+                    : galvanostatic
+                      ? { phis: '.03[V]', iavg: '1000[A/m^2]', i_after: '200[A/m^2]', pulse_end: '100[s]' }
+                      : { phis: '0' }),
                   Eeq: '0',
                   M: '55.845[g/mol]',
                   nel: '2',
-                  rhom: '7870[kg/m^3]',
+                  rhom: polish ? '7930[kg/m^3]' : '7870[kg/m^3]',
                   eff: '1',
                 },
               ],
@@ -769,9 +782,11 @@ try {
                 : film
                   ? 'film_bv'
                   : moving
-                    ? galvanostatic
-                      ? 'moving_pulse_primary'
-                      : 'moving_primary'
+                    ? polish
+                      ? 'moving_avg_primary'
+                      : galvanostatic
+                        ? 'moving_pulse_primary'
+                        : 'moving_primary'
                     : competing || ech
                       ? 'bv'
                       : controlled
@@ -832,8 +847,8 @@ try {
       await button('Apply input').click()
       await saved()
       for (const [edges, count] of [
-        ['1 3', '40'],
-        ['2 4', '24'],
+        ['1 3', polish ? '20' : '40'],
+        ['2 4', polish ? '16' : '24'],
       ]) {
         await menu('Mesh', 'input-mesh.distribution')
         await panel.getByLabel('Native targets').fill(edges)
@@ -947,8 +962,10 @@ try {
     if (moving) {
       await page.locator('[data-tag=std1]').first().click()
       if (galvanostatic) await panel.getByLabel('Boundary motion', { exact: true }).selectOption('euler')
-      await panel.getByLabel('Output interval').fill(galvanostatic ? '100[s]' : '65.26689777357186[s]')
-      await panel.getByLabel('Saved steps').fill(galvanostatic ? '2' : '5')
+      await panel
+        .getByLabel('Output interval')
+        .fill(polish ? '60[s]' : galvanostatic ? '100[s]' : '65.26689777357186[s]')
+      await panel.getByLabel('Saved steps').fill(polish ? '3' : galvanostatic ? '2' : '5')
       await panel.getByLabel('Substeps').fill('1')
       await button('Apply time settings').click()
       await saved()
@@ -1012,14 +1029,18 @@ try {
                                 : 'View electric potential',
       { exact: true },
     )
-    await view.waitFor({ timeout: ke || isolated ? 240000 : 90000 })
+    await view.waitFor({ timeout: polish || ke || isolated ? 240000 : 90000 })
     if (controlled) {
       const text = await panel.getByText(/solved potential/).innerText()
       if (average && !text.includes('target 400 A/m²')) throw Error(text)
       const potential = Number(text.match(/solved potential ([0-9.]+) V/)?.[1])
       if (!Number.isFinite(potential) || Math.abs(potential - 0.111637135714583) > 1e-6) throw Error(text)
     } else if (moving) {
-      await panel.getByText(galvanostatic ? /maximum motion 4.412650/ : /maximum motion 19.37439/).waitFor()
+      await panel
+        .getByText(
+          polish ? /target 2000 A/ : galvanostatic ? /maximum motion 4.412650/ : /maximum motion 19.37439/,
+        )
+        .waitFor()
     } else if (polarization) {
       await panel.getByText(/current into electrolyte 6.033970e-5 A/).waitFor()
     } else if (competing) {
@@ -1040,8 +1061,7 @@ try {
     else if (prescribed) {
       await panel.getByText('Locate extrema').first().click()
       await panel.getByText('1.000000 V', { exact: true }).first().waitFor()
-    }
-    else if (planarES) await panel.getByText(/Capacitance per depth · 8.854188e-12 F/).waitFor()
+    } else if (planarES) await panel.getByText(/Capacitance per depth · 8.854188e-12 F/).waitFor()
     else if (axial && electrostatic) {
       await panel.getByText(/Full revolution/).waitFor()
       await panel.getByText('Terminal capacitance · 3.210429e-12 F').waitFor()
@@ -1081,9 +1101,15 @@ try {
       await panel.getByText(/maximum motion 0.000000/).waitFor()
       await page.locator('.plotControls').getByText('t = 0 s', { exact: true }).waitFor()
       if (galvanostatic) await panel.getByText(/target 1000 A/).waitFor()
-      await output.selectOption(galvanostatic ? '2' : '5')
+      if (polish) await panel.getByText(/Detrended profile · Ra 3\.1/).waitFor()
+      await output.selectOption(polish ? '3' : galvanostatic ? '2' : '5')
+      if (polish) await panel.getByText(/peak \/ mean/).waitFor()
       if (galvanostatic) await panel.getByText(/target 200 A/).waitFor()
-      await panel.getByText(galvanostatic ? /maximum motion 4.412650/ : /maximum motion 19.37439/).waitFor()
+      await panel
+        .getByText(
+          polish ? /target 2000 A/ : galvanostatic ? /maximum motion 4.412650/ : /maximum motion 19.37439/,
+        )
+        .waitFor()
     }
     if (pulse) {
       const results = panel.getByLabel('Particle analysis')

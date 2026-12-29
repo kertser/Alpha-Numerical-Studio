@@ -155,6 +155,8 @@ BOUNDARY = ("dg.pnmv", "optics.finish", "optics.surfsrc", "optics.detector", "mf
 SOLIDS = ("Copper", "Aluminum", "Structural steel", "Stainless steel 304", "Titanium beta-21S",
           "Titanium Ti-6Al-4V", "Brass", "Silver", "Gold", "Silicon", "Silica glass", "Concrete")
 LIBRARY = {name: materials.LIBRARY[name][1] for name in SOLIDS}
+ELECTROLYTES = {**LIBRARY, **{name: values for name, (category, values, _, _) in materials.LIBRARY.items()
+                             if category == "Electrolytes"}}
 MAGNETIC = {**LIBRARY, **{name: materials.LIBRARY[name][1] for name in ("Air", "Iron (soft magnetic)")}}
 FLUIDS = {name: materials.LIBRARY[name][1] for name in ("Water, liquid", "Air", "Glycerol", "Engine oil")}
 VERSION = "stationary-solid/1"
@@ -206,9 +208,9 @@ def catalogue(presets=None):
         "Semiconductors": ("Silicon",), "Gases": ("Air",), "Composites": ("FR4 (Circuit Board)", "Concrete"),
     }
     families = {name: group for group, names in categories.items() for name in names}
-    for name, (_, values, _, note) in materials.LIBRARY.items():
+    for name, (category, values, _, note) in materials.LIBRARY.items():
         optics = optical_library.OPTICAL_LIBRARY.get(name, {})
-        yield dict(name=name, category=families.get(name, "Other"), note=note,
+        yield dict(name=name, category=families.get(name, category if category == "Electrolytes" else "Other"), note=note,
                    properties={k: f"{v} {materials.MATPROPS[k][2]}" for k, v in values.items()
                                if k in materials.MATPROPS},
                    optical=optics.get("provenance"), dispersion=optics.get("n"), wavelength=optics.get("range_nm"),
@@ -810,7 +812,7 @@ def assign(state, model, scope, change, node):
     if kind == "material":
         flow = comp.child("physics.spf") is not None
         require(flow or "mu" not in fields, "unsupported-field", field="mu")
-        presets = FLUIDS if flow or comp.child("physics.acpr") else MAGNETIC if comp.child("physics.mf") else LIBRARY
+        presets = FLUIDS if flow or comp.child("physics.acpr") else MAGNETIC if comp.child("physics.mf") else ELECTROLYTES if comp.child("physics.cd") else LIBRARY
         name = change.library
         same = node is not None and name and node.meta.get("source", {}).get("library") == name
         require(name is None or same or name in presets, "unsupported-library")
@@ -1318,7 +1320,7 @@ def mapped_supported(comp, scope):
     edges = scope["entities"]["boundary"]
     interfaces = {n.kind for n in comp.children if n.kind.startswith("physics.")}
     return (comp.get("sdim") in ("2D", "2Daxi")
-            and interfaces in ({"physics.tds"}, {"physics.es"}, {"physics.ec"}, {"physics.ht"}, {"physics.ht", "physics.ec"})
+            and interfaces in ({"physics.cd"}, {"physics.tds"}, {"physics.es"}, {"physics.ec"}, {"physics.ht"}, {"physics.ht", "physics.ec"})
             and len(scope["entities"]["domain"]) == 1 and len(edges) == 4
             and len(scope["entities"]["point"]) == 4 and all(len(set(e["down"])) == 2 for e in edges))
 
@@ -1921,7 +1923,7 @@ def inspect(state, model, db):
                 available += ("ec",) if axial else ("ec", "cd")
         if not (planar or finite or harmonic or timed or modal or comp.child("physics.ht") and comp.child("physics.ht").child("ht.fluid")):
             available += tuple(k for k in INTERFACES if k not in interfaces and compatible(interfaces + [k]))
-    presets = FLUIDS if "spf" in interfaces or "acpr" in interfaces else MAGNETIC if "mf" in interfaces else LIBRARY
+    presets = FLUIDS if "spf" in interfaces or "acpr" in interfaces else MAGNETIC if "mf" in interfaces else ELECTROLYTES if "cd" in interfaces else LIBRARY
     view.update(catalogue=list(catalogue(presets)), physics=list(physics_catalogue(available, active=interfaces, planar=planar)), formulations=formulations.registry(planar), route=route,
                 particle=model.studies()[0].meta.get("particle") if model.studies() else None)
     prescribed_allowed = not axial and (not interfaces or interfaces == ["ht"])
