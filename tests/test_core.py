@@ -9,10 +9,12 @@ import pytest
 
 from studio.core import builder as B
 from studio.core import project, units
+from studio.core.deforming import deforming_setup, output_times
 from studio.core.examples import EXAMPLES
 from studio.core.geometry import build_geometry
 from studio.core.meshing import build_mesh
 from studio.core.sif import build_sif, parse_list
+from studio.core.study_runner import CurrentControl
 
 
 # ------------------------------------------------------------------ units / expressions
@@ -126,8 +128,18 @@ def test_examples_build_and_generate_sif(key):
     m = EXAMPLES[key][1]()
     geo = build_geometry(m, display=False)
     st = m.studies()[0]
-    sif = build_sif(m, st, B.study_steps(st)[0], geo, 1000).text
+    step = B.study_steps(st)[0]
+    deforming = deforming_setup(m, step)
+    t0 = output_times(m, step)[0][0] if deforming else None
+    control = CurrentControl(m, m.component, step, None, allow_deforming=deforming is not None)
+    overrides = control.overrides(None) if control.node is not None else None
+    sif = build_sif(m, st, step, geo, 1000, overrides, quasi_static_time=t0).text
     assert "Solver 1" in sif and "Boundary Condition 1" in sif
+    if key == "electropolishing":
+        assert t0 == 0
+        assert control.average and control.target == pytest.approx(2000)
+        assert 'Simulation Type = String "Steady State"' in sif
+        assert "phil = Real 0.05" in sif
 
 
 def test_coordinates_with_units_follow_the_geometry_unit():
