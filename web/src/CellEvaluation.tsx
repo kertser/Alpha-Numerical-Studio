@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { download, explain, type Client } from './api'
+import { EngineeringField, PropertyFacts } from './EngineeringForm'
 import type { FieldSource } from './scene'
 
 type Point = { value: number; cell: number; xyz_m: number[] }
@@ -9,6 +10,8 @@ type Row = {
   integral_unit: string
   weighted_mean: number
   weighted_rms: number
+  weighted_standard_deviation?: number
+  weighted_quantiles?: { fraction: number; value: number }[]
   integral: number
   minimum: Point
   maximum: Point
@@ -20,12 +23,32 @@ type Report = {
   count: number
   measure: number
   measure_unit: string
-  quantities: { symbol: string; label: string; unit: string }[]
+  quantities: { symbol: string; label: string; unit: string; formula?: string | null }[]
+  quantile_method?: string
   rows: Row[]
 }
 
 const format = (value: number) =>
   Number(value.toPrecision(7)).toLocaleString(undefined, { maximumSignificantDigits: 7 })
+
+function evaluationFacts(row: Row): [string, string][] {
+  const quantity = (value: number) => `${format(value)} ${row.unit}`
+  const rows: [string, string][] = [
+    ['Weighted mean', quantity(row.weighted_mean)],
+    ['Weighted RMS', quantity(row.weighted_rms)],
+  ]
+  if (row.weighted_standard_deviation !== undefined) {
+    rows.push(['Weighted standard deviation', quantity(row.weighted_standard_deviation)])
+  }
+  for (const { fraction, value } of row.weighted_quantiles ?? []) {
+    rows.push([`Weighted ${format(fraction * 100)}th percentile`, quantity(value)])
+  }
+  rows.push(['Cell-measure integral', `${format(row.integral)} ${row.integral_unit}`])
+  for (const [label, point] of [['Minimum', row.minimum], ['Maximum', row.maximum]] as const) {
+    rows.push([label, `${quantity(point.value)} · Cell ${point.cell} · (${point.xyz_m.map(format).join(', ')}) m`])
+  }
+  return rows
+}
 
 export function CellEvaluation({ client, source }: { client: Client; source: FieldSource }) {
   const [open, show] = useState(false)
@@ -66,7 +89,7 @@ export function CellEvaluation({ client, source }: { client: Client; source: Fie
     <details open={open} onToggle={(event) => show(event.currentTarget.open)}>
       <summary>Cell calculations</summary>
       <form
-        className="scienceFields"
+        className="engineering-form"
         onSubmit={(event) => {
           event.preventDefault()
           const expressions = draft
@@ -85,8 +108,7 @@ export function CellEvaluation({ client, source }: { client: Client; source: Fie
             : 'Stationary solution'}
         </p>
         {!!report?.quantities.length && (
-          <label>
-            Insert quantity
+          <EngineeringField label="Insert quantity">
             <select
               value=""
               onChange={(event) =>
@@ -94,16 +116,15 @@ export function CellEvaluation({ client, source }: { client: Client; source: Fie
               }
             >
               <option value="">Select a cell field…</option>
-              {report.quantities.map(({ symbol, label, unit }) => (
+              {report.quantities.map(({ symbol, label, unit, formula }) => (
                 <option key={symbol} value={symbol}>
-                  {label} · {symbol} ({unit})
+                  {label} · {symbol} ({unit}){formula && ` · ${formula}`}
                 </option>
               ))}
             </select>
-          </label>
+          </EngineeringField>
         )}
-        <label>
-          Expressions (one per line)
+        <EngineeringField label="Expressions" hint="Enter one expression per line.">
           <textarea
             value={draft}
             onChange={(event) => edit(event.target.value)}
@@ -111,7 +132,7 @@ export function CellEvaluation({ client, source }: { client: Client; source: Fie
             spellCheck={false}
             autoComplete="off"
           />
-        </label>
+        </EngineeringField>
         <button type="submit" disabled={busy}>
           Evaluate cells
         </button>
@@ -130,40 +151,11 @@ export function CellEvaluation({ client, source }: { client: Client; source: Fie
               {row.error ? (
                 <p role="alert">{row.error}</p>
               ) : (
-                <table>
-                  <tbody>
-                    <tr>
-                      <th scope="row">Weighted mean</th>
-                      <td>
-                        {format(row.weighted_mean)} {row.unit}
-                      </td>
-                    </tr>
-                    <tr>
-                      <th scope="row">Weighted RMS</th>
-                      <td>
-                        {format(row.weighted_rms)} {row.unit}
-                      </td>
-                    </tr>
-                    <tr>
-                      <th scope="row">Integral</th>
-                      <td>
-                        {format(row.integral)} {row.integral_unit}
-                      </td>
-                    </tr>
-                    {(['minimum', 'maximum'] as const).map((key) => (
-                      <tr key={key}>
-                        <th scope="row">{key === 'minimum' ? 'Minimum' : 'Maximum'}</th>
-                        <td>
-                          {format(row[key].value)} {row.unit} · Cell {row[key].cell} · (
-                          {row[key].xyz_m.map(format).join(', ')}) m
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
+                <PropertyFacts rows={evaluationFacts(row)} />
               )}
             </details>
           ))}
+          {report.quantile_method && <p>{report.quantile_method}.</p>}
           <button
             type="button"
             onClick={() =>

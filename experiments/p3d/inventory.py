@@ -92,8 +92,11 @@ def record_completion_work(rows):
     row["ui"] += " and Results > Cell calculations"
     row["implementation"] += ["studio/engineering/cell_results.py", "web/src/CellEvaluation.tsx"]
     row["scientific"] += " and experiments/p3d/test_foam.py::test_foam_channel"
-    row["interaction"] += " and experiments/p3d/completion-review/cell-calculations.png"
-    row["limitation"] += " OpenFOAM native cells at final saved time support grouped dimension-checked scalar expressions, measure-weighted results and extremum locations. Named regions, field derivatives, native cell rendering and multi-case reports are open."
+    row["interaction"] += " and experiments/p3d/design-review/cell-statistics.png"
+    row["limitation"] += (" OpenFOAM native cells at final saved time support grouped dimension-checked scalar "
+                          "expressions, measure-weighted statistics, extremum locations, dynamic and total pressure, "
+                          "and turbulent dynamic viscosity. Named regions, field derivatives, native cell rendering "
+                          "and multi-case reports are open.")
     row = rows["node:physics.spf"]
     row["implementation"] += ["studio/engineering/foam.py", "web/src/FlowBackend.tsx", "web/src/PhysicsPicker.tsx"]
     row["scientific"] += " and experiments/p3d/test_foam.py::test_physics_rans_survives_study_settings_and_reopen"

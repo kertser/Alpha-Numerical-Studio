@@ -498,13 +498,14 @@ function adjust(g: Gesture) {
     c.orthogonalizeViewUp()
   }
   if (g.orient) {
-    if (g.orient !== 'Fit') {
+    const orient = g.orient === 'Default' ? (scene?.m.surface === 'domain' ? 'XY' : 'Iso') : g.orient
+    if (orient !== 'Fit') {
       const pos = ({ XY: [0, 0, 1], YZ: [1, 0, 0], ZX: [0, -1, 0] } as Record<string, number[]>)[
-        g.orient
+        orient
       ] || [0.95, -1.55, -0.93]
       c.setFocalPoint(0, 0, 0)
       c.setPosition(...pos)
-      c.setViewUp(...(g.orient === 'XY' ? [0, 1, 0] : [0, 0, 1]))
+      c.setViewUp(...(orient === 'XY' ? [0, 1, 0] : [0, 0, 1]))
     }
     renderer.resetCamera()
   }

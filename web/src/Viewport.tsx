@@ -419,7 +419,7 @@ export function Viewport(props: Props) {
           v = view.current!
         v.loaded = false
         v.pending = []
-        v.gesture(c ? { restore: c } : { orient: latest.current.cad?.local ? 'XY' : 'Iso', project: true })
+        v.gesture(c ? { restore: c } : { orient: latest.current.cad?.local ? 'XY' : 'Default', project: true })
         v.display(latest.current.style, latest.current.selected)
         v.load(primary.raw, layer, extra)
       })

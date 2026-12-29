@@ -18,6 +18,7 @@ SCALARS = {
     "omega": ("omega_per_s", "1/s", "Specific turbulent dissipation"),
 }
 CELL_DATA = "work/std1/sol_0_0/cells.npz"
+QUANTILES = (0.05, 0.5, 0.95)
 
 
 def _measures(data, centers):
@@ -70,11 +71,32 @@ def evaluate(result, blob, expressions):
     names = {key: value for key, (value, _, _) in available.items()}
     require(all(np.ndim(v) == 0 or np.shape(v) == (count,) for v in names.values())
             and all(np.isfinite(v).all() for v in names.values()), "field-mismatch")
+    formulas = {"q": "0.5*rho*speed^2"}
+    if "p" in available:
+        formulas["p_total"] = "p+q"
+    if "nut" in available:
+        formulas["mu_t"] = "rho*nut"
+    labels = {
+        "q": ("Pa", "Dynamic pressure"),
+        "p_total": ("Pa", "Incompressible total pressure (archived static pressure reference)"),
+        "mu_t": ("Pa*s", "Turbulent dynamic viscosity"),
+    }
+    with np.errstate(all="ignore"):
+        for key, formula in formulas.items():
+            values = units.evaluate(formula, names, float_literals=True)
+            if np.isfinite(values).all():
+                names[key] = values
+                available[key] = (values, *labels[key])
     dims = {key: units.unit_dims(unit) for key, (_, unit, _) in available.items()}
+    measure = float(measures.sum())
+    require(np.isfinite(measure) and measure > 0, "invalid-cell-geometry")
+    weights = measures / measure
     report = dict(source=result["source"], cell_hash=foam["cell_hash"], association="cell",
-                  selection="all cells", measure=float(measures.sum()), measure_unit=measure_unit,
+                  selection="all cells", measure=measure, measure_unit=measure_unit,
                   method=method, count=count, time_directory=foam["time_directory"],
-                  quantities=[dict(symbol=k, unit=u, label=label) for k, (_, u, label) in available.items()],
+                  quantities=[dict(symbol=k, unit=u, label=label, formula=formulas.get(k))
+                              for k, (_, u, label) in available.items()],
+                  quantile_method="Inverse empirical cumulative distribution weighted by native cell measure",
                   rows=[])
     for expression in expressions:
         row = dict(expression=expression)
@@ -96,14 +118,23 @@ def evaluate(result, blob, expressions):
         lo, hi = int(data.argmin()), int(data.argmax())
         magnitude = max(abs(data[lo]), abs(data[hi]))
         with np.errstate(all="ignore"):
-            average = float(np.average(data, weights=measures))
+            normalized = data / magnitude if magnitude else data
+            normalized_mean = np.average(normalized, weights=weights)
+            average = float(normalized_mean * magnitude)
             integral = average * report["measure"]
-            rms = float(np.sqrt(np.average((data / magnitude)**2, weights=measures)) * magnitude) if magnitude else 0.
-        if not np.isfinite([average, integral, rms]).all():
+            rms = float(np.sqrt(np.average(normalized**2, weights=weights)) * magnitude)
+            spread = float(np.sqrt(np.average((normalized - normalized_mean)**2, weights=weights))
+                           * magnitude)
+        if not np.isfinite([average, integral, rms, spread]).all():
             row["error"] = "The weighted result exceeds the supported numerical range."
             continue
+        ordered = np.argsort(data, kind="stable")
+        cumulative = np.cumsum(weights[ordered])
+        ranks = np.searchsorted(cumulative, np.asarray(QUANTILES) * cumulative[-1], side="left")
         row.update(unit=units.fmt_dim(dim), integral_unit=units.fmt_dim(dim * units.unit_dims(measure_unit)),
-                   weighted_mean=average, weighted_rms=rms, integral=integral,
+                   weighted_mean=average, weighted_rms=rms, weighted_standard_deviation=spread,
+                   weighted_quantiles=[dict(fraction=q, value=float(data[ordered[i]]))
+                                       for q, i in zip(QUANTILES, ranks, strict=True)], integral=integral,
                    minimum=dict(value=float(data[lo]), cell=lo, xyz_m=centers[lo].tolist()),
                    maximum=dict(value=float(data[hi]), cell=hi, xyz_m=centers[hi].tolist()))
     return report

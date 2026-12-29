@@ -27,7 +27,7 @@ inventory. Local AI_GUIDELINES remain the owner acceptance specification.
 | High | Global Studio Design System (DS01–DS06, DS08–DS12) | Shared Web components, equivalent native Manager controls, Chromium and Windows review | Shared tokens, dialog and property layout, compact navigation, and engineering forms are used in this workbench increment. Finish migration and visual audit of all editor instances, docking, reports and advanced modes. Compare real before/after captures and obtain owner acceptance. |
 | High | Physics, lifecycle, defaults and Multiphysics (A06, A07, A09) | Native routes, model scope and inheritance, reversible edits and consistent SI units | Foundation RANS inlet overrides and resolved hydraulic lengths are implemented. Finish coupled lifecycle and mapping, interface/default coverage and applicable axisymmetric turbulence. |
 | High | Mesh quality (A08, DS06) | Native mesh, geometry and entity identity | minSICN filtering, sections, corner edge ratio and statistics. Finish additional native metrics, OpenFOAM quality, comparisons and sizing/rebuild transition checks. |
-| High | Results, visualization and engineering analysis (A10–A17, DS08) | Sealed data, unit-safe analysis, study output settings and VTK.wasm | Reuse archived deformation, transient, particle and optical evidence. Coordinate probes, line profiles, field search and selected boundary pressure comparisons use saved data. Finish study output plans, catalogue associations, derived quantities, scientific plot types, comparisons, reports and export. |
+| High | Results, visualization and engineering analysis (A10–A17, DS08) | Sealed data, unit-safe analysis, study output settings and VTK.wasm | Reuse archived deformation, transient, particle and optical evidence. Coordinate probes, line profiles, field search, selected boundary pressure comparisons and native cell-derived values use saved data. Finish study output plans, catalogue associations, scientific plot types, comparisons, reports and export. |
 | High | Remaining scientific parity and owner acceptance | Outstanding capability ledger entries and physical Windows → SSH/Linux and GPU equipment | Implement the outstanding native paths. Verify new numerical routes against analytical or established benchmarks. Review T01–T52/A01–A17, DS01–DS12 and paired packages. Keep PR #23 open and draft for the owner. |
 
 Later evidence in the same archive covers power and species coupling,
@@ -35,6 +35,15 @@ particle releases, electrochemistry, acoustics, planar elasticity and plates.
 
 The archive also includes magnetics, circuits, flow, optics, moving
 electrodes, planar electrical fields and Joule heating.
+
+### GUI audit coverage
+
+| Area | Runtime evidence | Acceptance still needed |
+|---|---|---|
+| Manager, projects, Jobs, connections, solvers, updates, settings and tutorials | Linux Tk visual audit, isolated job history, Stop deadline, confirmed termination, recovery and Trash details. [Review captures](design-review/) | Physical Windows and SSH/Linux, thumbnails, offline inventory and complete tutorial coverage |
+| Model Wizard, model tree, CAD, materials, physics and boundaries | Chromium project and form review. Physics picker, scope and material reassignments, inlet overrides, and actual authoring at narrow and regular widths. [Workbench replay](completion-review/) | Advanced forms, contextual quantitative defaults, native scope transitions and docking across the full set of editors |
+| Mesh, Study and monitors | Chromium mesh controls and real mesh and solution jobs. [Mesh inspector](completion-review/mesh.png) | Native OpenFOAM quality, sizing transitions and configurable output and monitor profiles |
+| Results, reports, export, and Help | Archived profiles and quantities, deformation, compare, contextual Help and derived-value export. [Results captures](design-review/) | Shared result objects and reports, scientific graphics inventory, physical GPU and owner visual acceptance |
 
 ### Completion workstream replay
 
@@ -66,6 +75,13 @@ electrodes, planar electrical fields and Joule heating.
   original 3.5e−6 m³ measure. Chromium exported the group with provenance
   and displayed the invalid sum of pressure and speed.
   [Cell calculation](completion-review/cell-calculations.png)
+- A10/A13. The archived 4,000-cell SST channel yielded 8,137.743 Pa weighted
+  mean dynamic pressure, 11,184.335 Pa mean incompressible total pressure
+  at the archived pressure reference, and 0.0910798 Pa·s turbulent dynamic
+  viscosity. Independent array evaluation verified the weighted spread and
+  inverse weighted CDF quantiles. Chromium opened a new orthographic XY plot
+  and exported a derived report with the original run and cell hash.
+  [Native cell statistics](design-review/cell-statistics.png)
 - A02. The isolated signed update replay exercised staged download
   progress, deferral, recovery of a lost activation response and rollback.
   Local streamed transport reported the bytes consumed by the installer.

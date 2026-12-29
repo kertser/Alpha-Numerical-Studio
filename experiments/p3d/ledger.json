@@ -32410,7 +32410,7 @@
    "state": "Partially qualified",
    "ui": "Results > Native fields > Locate extrema and Results > Cell calculations",
    "scientific": "experiments/p3d/test_nodal.py and experiments/p3d/test_foam.py::test_foam_channel",
-   "interaction": "web/qualify-routes.mjs and experiments/p3d/completion-review/cell-calculations.png",
+   "interaction": "web/qualify-routes.mjs and experiments/p3d/design-review/cell-statistics.png",
    "implementation": [
     "studio/engineering/fields.py",
     "web/scene.py",
@@ -32421,7 +32421,7 @@
     "studio/engineering/cell_results.py",
     "web/src/CellEvaluation.tsx"
    ],
-   "limitation": "Stationary 3D bar and flow. Native node extrema and single linearized plane only. OpenFOAM native cells at final saved time support grouped dimension-checked scalar expressions, measure-weighted results and extremum locations. Named regions, field derivatives, native cell rendering and multi-case reports are open."
+   "limitation": "Stationary 3D bar and flow. Native node extrema and single linearized plane only. OpenFOAM native cells at final saved time support grouped dimension-checked scalar expressions, measure-weighted statistics, extremum locations, dynamic and total pressure, and turbulent dynamic viscosity. Named regions, field derivatives, native cell rendering and multi-case reports are open."
   },
   "register:L10": {
    "r0": {
