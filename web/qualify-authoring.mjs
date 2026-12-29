@@ -1128,7 +1128,8 @@ try {
                                 : 'View electric potential',
       { exact: true },
     )
-    await view.waitFor({ timeout: polish || ke || isolated ? 240000 : 90000 })
+    const dataset = panel.getByLabel('Dataset', { exact: true })
+    await view.or(dataset).first().waitFor({ timeout: polish || ke || isolated ? 240000 : 90000 })
     if (controlled) {
       const text = await panel.getByText(/solved potential/).innerText()
       if (average && !text.includes('target 400 A/m²')) throw Error(text)
@@ -1169,7 +1170,7 @@ try {
       await panel.getByText(/Full revolution/).waitFor()
       await panel.getByText('Terminal capacitance · 3.210429e-12 F').waitFor()
     } else if (electrostatic) await panel.getByText(/Terminal capacitance · 8.854188e-14 F/).waitFor()
-    await view.click()
+    if (await view.isVisible()) await view.click()
     await page
       .locator('.legend')
       .getByText(

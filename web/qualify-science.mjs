@@ -180,7 +180,9 @@ export async function qualifyScience({ page, profile, edit, shot, click, log, ou
     await shot('study-menu')
     await solve.click()
   } else await action('Solve').click()
-  await action('View temperature').waitFor({ timeout: 600000 })
+  const dataset = panel.getByRole('region', { name: 'Source', exact: true }).getByLabel('Dataset')
+  await dataset.waitFor({ timeout: 600000 })
+  assert.match(await dataset.locator('option:checked').innerText(), /Solution.*(?:Completed|converged)/i)
   if (workflow) {
     if (
       !(await panel
@@ -192,7 +194,6 @@ export async function qualifyScience({ page, profile, edit, shot, click, log, ou
     await panel.locator('.solverMonitor').first().scrollIntoViewIfNeeded()
     await shot('monitor')
   }
-  await action('View temperature').click()
   await page.locator('.legend').waitFor({ timeout: 90000 })
   log.result = await panel.innerText()
   assert.match(log.result, /converged/)
@@ -237,9 +238,12 @@ export async function qualifyScience({ page, profile, edit, shot, click, log, ou
     await cut('Cut CSV')
     log.cutBytes = (await stat(await publishDownload(await table, out))).size
     await action('Pin for comparison').click()
-    await panel.getByLabel('Attempt').selectOption({ index: 1 })
-    await action('Show mesh').waitFor()
-    await panel.getByLabel('Attempt').selectOption({ index: 0 })
+    await page.locator('[data-tag=mesh1]').click()
+    const mesh = panel.getByLabel('Attempt', { exact: true })
+    const meshOption = mesh.locator('option').filter({ hasText: /^Mesh/ }).first()
+    await mesh.selectOption(await meshOption.getAttribute('value'))
+    await page.getByRole('button', { name: 'Show mesh', exact: true }).first().click()
+    await page.getByRole('tree').getByText('Results', { exact: true }).click()
     await panel.getByText(/Δ volume mean/).waitFor()
   }
 }
@@ -285,15 +289,16 @@ export async function qualifyHistory({ page, tree, params, build, edit, shot, cl
   await action('Build mesh').click()
   await action('Show mesh').waitFor({ timeout: 120000 })
   await page.locator('.menu [data-command=solve]').click()
-  const select = panel.getByLabel('Attempt', { exact: true })
   await panel
     .getByText(/volume mean/)
     .filter({ hasText: /318\.514/ })
     .first()
     .waitFor({ timeout: 600000 })
+  await page.getByRole('tree').getByText('Results', { exact: true }).click()
+  const select = panel.getByLabel('Dataset', { exact: true })
   const next = await select.inputValue()
-  await select.selectOption({ index: 2 })
-  await panel.getByText(/Historical · completed/).waitFor()
+  const historical = select.locator('option').filter({ hasText: /Solution.*Historical/ }).first()
+  await select.selectOption(await historical.getAttribute('value'))
   await panel
     .getByText(/volume mean/)
     .filter({ hasText: /322\.750/ })
@@ -305,7 +310,6 @@ export async function qualifyHistory({ page, tree, params, build, edit, shot, cl
     .getByText(/Δ volume mean/)
     .filter({ hasText: /4\.235/ })
     .waitFor()
-  await action('View temperature').click()
   await page.locator('.legend').waitFor({ timeout: 90000 })
   log.result = await panel.innerText()
   assert.match(log.result, /converged/)
