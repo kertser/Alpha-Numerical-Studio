@@ -98,6 +98,9 @@ def view_supervision(db, row):
             state = "stop-timed-out"
         elif state == "queued" and available:
             state = "starting"
+        elif state == "unknown" and available:
+            state = "heartbeat-stale"
+            problem = "The supervisor is present. The worker has not reported recent progress."
     return dict(state=state, stop_at=stop_at, force_at=force_at, owned=available,
                 can_force=available and force_at is None and row["status"] != "queued",
                 problem=problem, grace_s=STOP_GRACE_SECONDS)

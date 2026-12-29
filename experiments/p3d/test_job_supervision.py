@@ -36,6 +36,11 @@ def blocked(root, run):
         row = jobs.get(db, run)
         jobs.status(db, run, "running")
     (root / row["attempt"] / "fixture-pids").write_text(f"{os.getpid()} {child.pid}")
+    if root.name in ("Separate", "Bracket-mesh"):
+        while child.poll() is None:
+            with transaction(root) as db:
+                db.execute("UPDATE jobs SET heartbeat=? WHERE run=?", (time.time(), run))
+            time.sleep(1)
     child.wait()
 
 

@@ -76,6 +76,8 @@ def style(win):
     theme.map("TButton", background=[("focus", SELECTED), ("active", "#e3edf6")], foreground=[("disabled", "#8292a1")])
     theme.configure("Primary.TButton", background=ACCENT, foreground=PAPER, bordercolor=ACCENT)
     theme.map("Primary.TButton", background=[("disabled", LINE), ("active", "#005e58")])
+    theme.configure("Danger.TButton", foreground="#ae3c40", background="#fff4f4", bordercolor=LINE)
+    theme.map("Danger.TButton", foreground=[("disabled", MUTED)], background=[("active", "#fce6e7")])
     theme.configure("Nav.TButton", anchor="w", padding=(13, 10), background=PAPER, bordercolor=PAPER)
     theme.configure("Active.Nav.TButton", foreground=ACCENT, background=SELECTED, bordercolor=SELECTED)
     theme.map("Active.Nav.TButton", background=[("active", "#cbe8e3")])
@@ -1406,7 +1408,7 @@ class Manager:
                     lambda: bool(selected() and selected()["station"] not in offline), right=True)
         self.button(action_bar, "Stop", lambda: submit("stop-job"), lambda: not submitting and can_stop(selected()))
         self.button(action_bar, "Force terminate…", lambda: submit("force-job"),
-                    lambda: not submitting and can_force(selected()))
+                    lambda: not submitting and can_force(selected())).configure(style="Danger.TButton")
         self.button(action_bar, "Terminate project jobs…", lambda: submit("force-project"),
                     lambda: not submitting and can_force(selected()))
         self.button(action_bar, "Job log", show_log, lambda: bool(selected()), right=True)
