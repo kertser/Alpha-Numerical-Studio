@@ -3,7 +3,14 @@ import { Coating, coatingInput, type FinishDraft } from './Coating'
 import { OpticalStudy, OpticalReport, type TraceSettings, type TraceReport } from './OpticalStudy'
 import { displayLiteral } from './numbers'
 import { PhysicsCatalogue } from './Catalogues'
-import { Monitor, SolverPanel, type Settings, type Progress } from './SolverPanel'
+import {
+  CouplingPanel,
+  type CouplingSettings,
+  Monitor,
+  SolverPanel,
+  type Settings,
+  type Progress,
+} from './SolverPanel'
 import { useEffect, useRef, useState } from 'react'
 
 import { MaterialLibrary } from './MaterialLibrary'
@@ -123,6 +130,7 @@ export type Info = {
   study?: string
   assignments: Spec[]
   interfaces: { kind: Interface['kind']; title: string }[]
+  coupling?: CouplingSettings
   settings?: Settings[]
   algorithm: NonNullable<Assignment['algorithm']>
   extent: number
@@ -2305,6 +2313,16 @@ export function Science({
                                   : 'Quadratic tetrahedra · Elmer · ') +
                                 info.settings?.map((s) => s.title).join(' + ')}
                         </small>
+                        {info.coupling && (
+                          <CouplingPanel
+                            key={base}
+                            settings={info.coupling}
+                            study={info.study}
+                            apply={commit}
+                            dirty={dirty}
+                            locked={locked || !!running}
+                          />
+                        )}
                         {info.settings?.map((s) => (
                           <details
                             key={s.interface}

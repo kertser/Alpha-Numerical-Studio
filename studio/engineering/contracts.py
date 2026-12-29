@@ -395,6 +395,14 @@ class ConfigureFlow(Record):
     formulation: Literal["laminar", "stokes", "k_epsilon"]
 
 
+class ConfigureCoupling(Record):
+    op: Literal["configure-coupling"]
+    study: Id
+    iterations: int = Field(ge=2, le=1000)
+    tolerance: float = Field(ge=1e-14, le=1e-6)
+    relaxation: Annotated[int | float, Field(gt=0, le=1)]
+
+
 class ConfigureSolver(Record):
     op: Literal["configure-solver"]
     study: Id
@@ -633,7 +641,7 @@ class Compute(Write):
 
 
 CadChange = Annotated[Union[Parameters, Component, Rename, Sequence, DeleteFeatures, Reorder, Transfer, Insert, Configure,
-                            NamedSelection, ForgetSelection, Prepare, Interface, Assignment, RemoveInput, Definition, Wizard, ConfigureSolver, ConfigureTrace, ConfigureSolid, ConfigureFlow, FlowBackend, TimeSettings, MotionSettings, DynamicsSettings, EigenSettings, FrequencySettings, OpticalSettings], Field(discriminator="op")]
+                            NamedSelection, ForgetSelection, Prepare, Interface, Assignment, RemoveInput, Definition, Wizard, ConfigureCoupling, ConfigureSolver, ConfigureTrace, ConfigureSolid, ConfigureFlow, FlowBackend, TimeSettings, MotionSettings, DynamicsSettings, EigenSettings, FrequencySettings, OpticalSettings], Field(discriminator="op")]
 
 
 class ModelPreview(Base):

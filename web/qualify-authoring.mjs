@@ -931,6 +931,13 @@ try {
     await saved()
     if (heated) {
       await menu('Study', 'solver-settings')
+      await panel.getByText(/Stationary coupling ·/).click()
+      await panel.getByLabel('Maximum coupling iterations').fill('80')
+      await panel.getByLabel('Coupling tolerance').fill('1e-9')
+      await panel.getByLabel('Coupling relaxation').fill('1')
+      await button('Apply coupling').click()
+      await saved()
+      await menu('Study', 'solver-settings')
       const cd = panel
         .locator('details')
         .filter({ has: page.locator('summary').filter({ hasText: /Current Distribution/ }) })

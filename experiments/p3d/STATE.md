@@ -9,7 +9,7 @@ buckling, harmonic response, species and flow. All are bounded workflows.
 
 [Ledger](ledger.json) contains source pins, limitations and remaining IDs.
 List them with `python -c 'import json; print(*[(k,v["state"]) for k,v in json.load(open("experiments/p3d/ledger.json"))["rows"].items()])'`.
-253 partial and 529 pending entries include discovery leads. Function-level
+256 partial and 526 pending entries include discovery leads. Function-level
 coverage remains incomplete. Physical Windows and GPU acceptance, packaging
 and full remote regression remain open.
 
@@ -201,5 +201,29 @@ python -m pytest -qs experiments/p3d/test_stack.py::test_stack_heating tests/tes
 node web/qualify-authoring.mjs "$(mktemp -d)/case" heated-stack
 ```
 
-Next restore legacy stationary coupling settings with explicit iteration,
-tolerance and damping controls in the shared study editor.
+### Stationary coupling controls
+
+Study > Configure solver > Stationary coupling uses configure-coupling.
+Outer iteration cap, relative tolerance and relaxation are independent of
+the per-interface settings. Available on stationary Elmer multiphysics
+couplings and solid electrodes. Turbulence, transient and coupled species
+retain their specialized policies. The minimum cap for solid electrodes
+is 60. Changing relaxation can destabilize a nonlinear solve. At 1.5 V the
+heated stack diverged with 0.9, while 1 converged. Use 80, 1e-9 and 1
+with the tighter 1e-11 inner tolerance above. The linear 0.5 V stack also
+converged using 90, 1e-10 and 0.8. History covers undo and redo across
+reopen. Build, 51 Web and 9 inventory, contract, history and solver tests passed.
+Chromium solved the heated stack at revision 20 and displayed electrolyte
+heating. Five native controls passed including both stacks, constrained
+thermal expansion, convection and buoyancy.
+
+```sh
+python -m pytest -qs experiments/p3d/test_history.py experiments/p3b2/test_solver_controls.py experiments/p3d/test_stack.py
+node web/qualify-authoring.mjs "$(mktemp -d)/case" heated-stack
+```
+
+Next implement study.sweep starting with supervised cases that retain a fixed mesh.
+Use studio/core/study_runner.py sweep_combinations for paired and Cartesian
+lists, bounded before expansion. The worker currently accepts one output
+and fields.solution_archive fixes the path to sol_0_0. Preserve each case’s
+parameter values, artifact and field identity. The tests/test_tutorial_busbar.py width control requires remeshing each case and revalidating assignments.

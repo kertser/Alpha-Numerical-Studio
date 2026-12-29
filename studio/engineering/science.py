@@ -989,6 +989,23 @@ def assign(state, model, scope, change, node):
     return node
 
 
+def stationary_coupling(model):
+    """Effective outer Elmer controls, distinct from each solver's inner loop."""
+    if not model.studies() or foam_study(model):
+        return None
+    step = model.studies()[0].child("study.stationary")
+    comp = model.component
+    if not step or comp.child("physics.tds") or turbulent(comp):
+        return None
+    stack = any(n.kind == "cd.ies" and n.meta.get("assignment") for n in comp.walk())
+    if not stack and not any(n.kind in COUPLINGS for n in comp.walk()):
+        return None
+    minimum = 60 if stack else 2
+    return dict(minimum=minimum, iterations=max(minimum, int(step.get("coupling", 30))),
+                tolerance=float(step.get("coupling_tol", "1e-6")) if not stack or step.meta.get("coupling_set") else 1e-9,
+                relaxation=float(step.get("coupling_relax", "1")))
+
+
 def apply(state, model, change, lookup):
     if change.op == "wizard":
         require(not model.studies() and not list(builder.physics_nodes(model)), "existing-study-or-physics")
@@ -1107,6 +1124,16 @@ def apply(state, model, change, lookup):
         else:
             study.meta.pop("particle", None)
         return study
+    if change.op == "configure-coupling":
+        require(model.studies() and state["ids"][model.studies()[0].tag] == change.study, "missing-study")
+        controls = stationary_coupling(model)
+        require(controls is not None, "stationary-coupling-required")
+        require(change.iterations >= controls["minimum"], "coupling-iteration-minimum", minimum=controls["minimum"])
+        step = model.studies()[0].child("study.stationary")
+        step.props.update(coupling=change.iterations, coupling_tol=str(change.tolerance),
+                          coupling_relax=str(change.relaxation))
+        step.meta["coupling_set"] = True
+        return step
     if change.op == "configure-solver":
         require(model.studies() and state["ids"][model.studies()[0].tag] == change.study, "missing-study")
         study = model.studies()[0]
@@ -1264,9 +1291,10 @@ def bind_constants(model, facts):
     """Resolve approved constant calls on the private worker model, after identity verification."""
     names = {f["name"] for f in facts.values() if f.get("kind") in ("func.analytic", "func.interp")}
     timed = model.studies()[0].child("study.time")
-    if any(n.kind == "cd.ies" for n in model.component.walk()):
+    if controls := stationary_coupling(model):
         step = model.studies()[0].child("study.stationary")
-        step.props["coupling_tol"] = "1e-9"
+        step.props.update(coupling=controls["iterations"], coupling_tol=str(controls["tolerance"]),
+                          coupling_relax=str(controls["relaxation"]))
     drive = timed.meta.get("drive_Hz") if timed else None
     if timed and "motion" in timed.meta:
         motion = timed.meta["motion"]
@@ -2137,6 +2165,7 @@ def inspect(state, model, db):
                          evaluated=facts.get(n.tag), removable=not n.meta.get("default") and n.kind in (*BOUNDARY, *DOMAIN, "cd.er", "cir.resistor", "optics.raysrc", "optics.regsrc", "material", *definitions.KINDS,
                                                                         *COUPLINGS) or kind_of(n) in ("local.size", "mesh.distribution", "mesh.mapped")))
     configs = model.studies()[0].child("study.solvers") if model.studies() else None
+    view["coupling"] = stationary_coupling(model)
     view["settings"] = []
     for ph in ([] if modal or harmonic else builder.physics_nodes(model)):
         if ph.kind in ("physics.cir", "physics.optics"):

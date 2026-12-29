@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import type { ConfigureSolver } from '../../experiments/p2/contracts'
+import type { ConfigureCoupling, ConfigureSolver } from '../../experiments/p2/contracts'
 import type { Job } from './Science'
 
 export type Settings = Omit<Required<ConfigureSolver>, 'op' | 'study'> & { title: string; node?: string }
@@ -12,6 +12,94 @@ export type Progress = {
   changes?: [string, string, number, number][]
   log?: string[]
   warnings?: string[]
+}
+
+export type CouplingSettings = Omit<ConfigureCoupling, 'op' | 'study'> & { minimum: number }
+
+export function CouplingPanel({
+  settings,
+  study,
+  apply,
+  dirty,
+  locked,
+}: {
+  settings: CouplingSettings
+  study: string
+  apply: (change: ConfigureCoupling) => void
+  dirty: (value: boolean) => void
+  locked: boolean
+}) {
+  return (
+    <details>
+      <summary>Stationary coupling · up to {settings.iterations} iterations</summary>
+      <form
+        onChange={() => dirty(true)}
+        onReset={() => dirty(false)}
+        onSubmit={(e) => {
+          e.preventDefault()
+          const data = new FormData(e.currentTarget)
+          apply({
+            op: 'configure-coupling',
+            study,
+            iterations: Number(data.get('iterations')),
+            tolerance: Number(data.get('tolerance')),
+            relaxation: Number(data.get('relaxation')),
+          })
+        }}
+      >
+        <fieldset className="scienceFields" disabled={locked}>
+          <small>
+            These limits apply to the outer iteration across coupled equations. Each solver has its own
+            convergence settings.
+          </small>
+          <label className="cadField">
+            Maximum coupling iterations
+            <input
+              type="number"
+              required
+              name="iterations"
+              min={settings.minimum}
+              max={1000}
+              defaultValue={settings.iterations}
+            />
+          </label>
+          <label className="cadField">
+            Coupling tolerance
+            <input
+              type="number"
+              required
+              name="tolerance"
+              step="any"
+              min={1e-14}
+              max={1e-6}
+              defaultValue={settings.tolerance}
+            />
+          </label>
+          <label className="cadField">
+            Coupling relaxation
+            <input
+              type="number"
+              required
+              name="relaxation"
+              step="any"
+              min={Number.MIN_VALUE}
+              max={1}
+              defaultValue={settings.relaxation}
+            />
+          </label>
+          <small>
+            Relaxation 1 applies the full update. Lower values can change convergence. Check the residuals.
+          </small>
+          <div className="row">
+            <button type="submit" className="primary">
+              Apply coupling
+            </button>
+            <button type="reset">Discard edits</button>
+          </div>
+        </fieldset>
+      </form>
+    </details>
+  )
 }
 
 export function SolverPanel({

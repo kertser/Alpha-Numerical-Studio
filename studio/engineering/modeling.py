@@ -336,7 +336,7 @@ def delete_features(state, model, requested):
 
 def apply(state, model, change, lookup):
     op, ids = change.op, state["ids"]
-    if op in ("wizard", "prepare", "interface", "assign", "define", "remove-input", "configure-solver", "configure-trace", "configure-solid", "configure-flow", "flow-backend", "configure-time", "configure-motion", "configure-dynamics", "configure-eigen", "configure-frequency", "configure-optics"):
+    if op in ("wizard", "prepare", "interface", "assign", "define", "remove-input", "configure-solver", "configure-coupling", "configure-trace", "configure-solid", "configure-flow", "flow-backend", "configure-time", "configure-motion", "configure-dynamics", "configure-eigen", "configure-frequency", "configure-optics"):
         from . import science
         return science.apply(state, model, change, lookup)
     if op == "component":
@@ -557,7 +557,7 @@ def execute(service, db, cmd, head, state):
         if cmd.final_build:
             from . import science
             require(change.op in ("assign", "interface", "define", "remove-input",
-                                  "configure-solver", "configure-trace", "configure-solid", "configure-flow", "flow-backend", "configure-time", "configure-motion", "configure-dynamics", "configure-eigen", "configure-frequency", "configure-optics"), "unsupported-change")
+                                  "configure-solver", "configure-coupling", "configure-trace", "configure-solid", "configure-flow", "flow-backend", "configure-time", "configure-motion", "configure-dynamics", "configure-eigen", "configure-frequency", "configure-optics"), "unsupported-change")
             science.prepare(state, model, lookup(cmd.final_build))
         node = apply(state, model, change, lookup)
         if model.studies() and model.studies()[0].child("study.time"):

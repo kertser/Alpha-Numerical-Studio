@@ -3323,10 +3323,18 @@
      ]
     ]
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "Study > Configure solver > Stationary coupling or individual physics",
+   "scientific": "experiments/p3d/test_stack.py, experiments/p3d/test_ech.py, experiments/p3d/test_history.py",
+   "interaction": "web/qualify-authoring.mjs PROJECT heated-stack",
+   "implementation": [
+    "studio/engineering/contracts.py",
+    "studio/engineering/science.py",
+    "studio/core/sif.py",
+    "web/src/SolverPanel.tsx",
+    "web/src/Science.tsx"
+   ],
+   "limitation": "Outer iteration, tolerance and relaxation on stationary Elmer coupling and internal electrodes. Separate nonlinear tolerance and iteration limits per physics. No arbitrary solver keywords, prior solution selection or general solver sequence editing."
   },
   "node:study.time": {
    "main": {
@@ -3811,10 +3819,18 @@
     "selection": null,
     "properties": []
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "Study > Configure solver > Stationary coupling or individual physics",
+   "scientific": "experiments/p3d/test_stack.py, experiments/p3d/test_ech.py, experiments/p3d/test_history.py",
+   "interaction": "web/qualify-authoring.mjs PROJECT heated-stack",
+   "implementation": [
+    "studio/engineering/contracts.py",
+    "studio/engineering/science.py",
+    "studio/core/sif.py",
+    "web/src/SolverPanel.tsx",
+    "web/src/Science.tsx"
+   ],
+   "limitation": "Outer iteration, tolerance and relaxation on stationary Elmer coupling and internal electrodes. Separate nonlinear tolerance and iteration limits per physics. No arbitrary solver keywords, prior solution selection or general solver sequence editing."
   },
   "node:study.solver": {
    "main": {
@@ -3967,10 +3983,18 @@
      ]
     ]
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "Study > Configure solver > Stationary coupling or individual physics",
+   "scientific": "experiments/p3d/test_stack.py, experiments/p3d/test_ech.py, experiments/p3d/test_history.py",
+   "interaction": "web/qualify-authoring.mjs PROJECT heated-stack",
+   "implementation": [
+    "studio/engineering/contracts.py",
+    "studio/engineering/science.py",
+    "studio/core/sif.py",
+    "web/src/SolverPanel.tsx",
+    "web/src/Science.tsx"
+   ],
+   "limitation": "Outer iteration, tolerance and relaxation on stationary Elmer coupling and internal electrodes. Separate nonlinear tolerance and iteration limits per physics. No arbitrary solver keywords, prior solution selection or general solver sequence editing."
   },
   "node:results": {
    "main": {

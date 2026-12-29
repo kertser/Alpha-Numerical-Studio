@@ -421,6 +421,14 @@ def inventory(main, extended, baseline):
             limitation="Single planar electrolyte and graph-like electrode. Detrended line profile and current crowding. No ISO certification.")
     for key in ("node:cd.es", "feature:cd.es", "node:dg.ddom", "node:physics.cd"):
         ledger["rows"][key]["scientific"] += ", experiments/p3d/test_motion.py::test_electropolishing"
+    for name in ("study.stationary", "study.solvers", "study.solver"):
+        ledger["rows"]["node:"+name].update(
+            state="Partially qualified", ui="Study > Configure solver > Stationary coupling or individual physics",
+            implementation=["studio/engineering/contracts.py", "studio/engineering/science.py",
+                            "studio/core/sif.py", "web/src/SolverPanel.tsx", "web/src/Science.tsx"],
+            scientific="experiments/p3d/test_stack.py, experiments/p3d/test_ech.py, experiments/p3d/test_history.py",
+            interaction="web/qualify-authoring.mjs PROJECT heated-stack",
+            limitation="Outer iteration, tolerance and relaxation on stationary Elmer coupling and internal electrodes. Separate nonlinear tolerance and iteration limits per physics. No arbitrary solver keywords, prior solution selection or general solver sequence editing.")
     heating = ledger["rows"]["node:mp.ech"]
     heating["scientific"] += ", experiments/p3d/test_stack.py::test_stack_heating"
     heating["interaction"] += " or heated-stack"

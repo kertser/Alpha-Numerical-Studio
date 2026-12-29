@@ -52,3 +52,31 @@ def test_model_history(tmp_path):
         move("redo", branch)
         assert not a.snap["can_redo"]
         assert a.call("revision", revision=4)["model_hash"] != a.snap["model_hash"]
+
+
+def test_stationary_coupling_history(tmp_path):
+    path = tmp_path/"outer"
+    with Service.blank(path) as service:
+        a = Author(service)
+        a.interface("ht")
+        a.insert("block", w="1[mm]", h="1[mm]", d="1[mm]")
+        a.prepare()
+        a.interface("stationary")
+        study = a.science()["study"]
+        assert a.science()["coupling"] is None
+        settings = dict(iterations=50, tolerance=1e-8, relaxation=.65)
+        with pytest.raises(Error, match="stationary-coupling-required"):
+            a.edit("configure-coupling", study=study, **settings)
+        a.interface("ec")
+        a.interface("mp.jh")
+        original = a.science()["coupling"]
+        a.edit("configure-coupling", study=study, **settings)
+        assert a.science()["coupling"] == dict(minimum=2, **settings)
+        a.call("model-history", base=a.base, direction="undo", key=uid())
+        a.refresh()
+        assert a.science()["coupling"] == original
+    with Service(path) as service:
+        a = Author(service)
+        a.call("model-history", base=a.base, direction="redo", key=uid())
+        a.refresh()
+        assert a.science()["coupling"] == dict(minimum=2, **settings)

@@ -2247,6 +2247,55 @@
       "title": "Configure",
       "type": "object"
     },
+    "ConfigureCoupling": {
+      "additionalProperties": false,
+      "properties": {
+        "iterations": {
+          "maximum": 1000,
+          "minimum": 2,
+          "title": "Iterations",
+          "type": "integer"
+        },
+        "op": {
+          "const": "configure-coupling",
+          "title": "Op",
+          "type": "string"
+        },
+        "relaxation": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "number"
+            }
+          ],
+          "gt": 0,
+          "le": 1,
+          "title": "Relaxation"
+        },
+        "study": {
+          "pattern": "^[a-f0-9]{32}$",
+          "title": "Study",
+          "type": "string"
+        },
+        "tolerance": {
+          "maximum": 1e-06,
+          "minimum": 1e-14,
+          "title": "Tolerance",
+          "type": "number"
+        }
+      },
+      "required": [
+        "op",
+        "study",
+        "iterations",
+        "tolerance",
+        "relaxation"
+      ],
+      "title": "ConfigureCoupling",
+      "type": "object"
+    },
     "ConfigureFlow": {
       "additionalProperties": false,
       "properties": {
@@ -3954,6 +4003,7 @@
               "clear-mesh": "#/$defs/Sequence",
               "component": "#/$defs/Component",
               "configure": "#/$defs/Configure",
+              "configure-coupling": "#/$defs/ConfigureCoupling",
               "configure-dynamics": "#/$defs/DynamicsSettings",
               "configure-eigen": "#/$defs/EigenSettings",
               "configure-flow": "#/$defs/ConfigureFlow",
@@ -4038,6 +4088,9 @@
             },
             {
               "$ref": "#/$defs/Wizard"
+            },
+            {
+              "$ref": "#/$defs/ConfigureCoupling"
             },
             {
               "$ref": "#/$defs/ConfigureSolver"
@@ -4191,6 +4244,7 @@
               "clear-mesh": "#/$defs/Sequence",
               "component": "#/$defs/Component",
               "configure": "#/$defs/Configure",
+              "configure-coupling": "#/$defs/ConfigureCoupling",
               "configure-dynamics": "#/$defs/DynamicsSettings",
               "configure-eigen": "#/$defs/EigenSettings",
               "configure-flow": "#/$defs/ConfigureFlow",
@@ -4275,6 +4329,9 @@
             },
             {
               "$ref": "#/$defs/Wizard"
+            },
+            {
+              "$ref": "#/$defs/ConfigureCoupling"
             },
             {
               "$ref": "#/$defs/ConfigureSolver"

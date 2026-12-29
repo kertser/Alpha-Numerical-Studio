@@ -2248,6 +2248,55 @@
         "title": "Configure",
         "type": "object"
       },
+      "ConfigureCoupling": {
+        "additionalProperties": false,
+        "properties": {
+          "iterations": {
+            "maximum": 1000,
+            "minimum": 2,
+            "title": "Iterations",
+            "type": "integer"
+          },
+          "op": {
+            "const": "configure-coupling",
+            "title": "Op",
+            "type": "string"
+          },
+          "relaxation": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "gt": 0,
+            "le": 1,
+            "title": "Relaxation"
+          },
+          "study": {
+            "pattern": "^[a-f0-9]{32}$",
+            "title": "Study",
+            "type": "string"
+          },
+          "tolerance": {
+            "maximum": 1e-06,
+            "minimum": 1e-14,
+            "title": "Tolerance",
+            "type": "number"
+          }
+        },
+        "required": [
+          "op",
+          "study",
+          "iterations",
+          "tolerance",
+          "relaxation"
+        ],
+        "title": "ConfigureCoupling",
+        "type": "object"
+      },
       "ConfigureFlow": {
         "additionalProperties": false,
         "properties": {
@@ -3955,6 +4004,7 @@
                 "clear-mesh": "#/components/schemas/Sequence",
                 "component": "#/components/schemas/Component",
                 "configure": "#/components/schemas/Configure",
+                "configure-coupling": "#/components/schemas/ConfigureCoupling",
                 "configure-dynamics": "#/components/schemas/DynamicsSettings",
                 "configure-eigen": "#/components/schemas/EigenSettings",
                 "configure-flow": "#/components/schemas/ConfigureFlow",
@@ -4039,6 +4089,9 @@
               },
               {
                 "$ref": "#/components/schemas/Wizard"
+              },
+              {
+                "$ref": "#/components/schemas/ConfigureCoupling"
               },
               {
                 "$ref": "#/components/schemas/ConfigureSolver"
@@ -4192,6 +4245,7 @@
                 "clear-mesh": "#/components/schemas/Sequence",
                 "component": "#/components/schemas/Component",
                 "configure": "#/components/schemas/Configure",
+                "configure-coupling": "#/components/schemas/ConfigureCoupling",
                 "configure-dynamics": "#/components/schemas/DynamicsSettings",
                 "configure-eigen": "#/components/schemas/EigenSettings",
                 "configure-flow": "#/components/schemas/ConfigureFlow",
@@ -4276,6 +4330,9 @@
               },
               {
                 "$ref": "#/components/schemas/Wizard"
+              },
+              {
+                "$ref": "#/components/schemas/ConfigureCoupling"
               },
               {
                 "$ref": "#/components/schemas/ConfigureSolver"

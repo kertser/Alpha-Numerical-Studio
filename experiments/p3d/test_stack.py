@@ -55,10 +55,17 @@ def test_stack(tmp_path, law, terminal):
         a.size("0.5[mm]")
         view = a.science()
         assert not view["diagnostics"], view["diagnostics"]
+        if terminal == "cd.epot" and law == "linear":
+            a.edit("configure-coupling", study=view["study"], iterations=90, tolerance=1e-10, relaxation=.8)
         mesh = run_job(a, "generate-mesh", component=view["component"])
         job = run_job(a, "compute", study=view["study"], mesh=mesh["run"])
     with Service(path) as service:
         result = Author(service).call("run", run=job["run"])["result"]
+        if terminal == "cd.epot" and law == "linear":
+            assert result["convergence"] == "converged"
+            assert "Steady State Max Iterations = Integer 90" in result["deck"]
+            assert "Steady State Convergence Tolerance = Real 1e-10" in result["deck"]
+            assert "Steady State Relaxation Factor = Real 0.8" in result["deck"]
         resistance = .001+.005/20+(.0005 if film else 0)
         voltage = 100*(resistance+1/(20*f)) if terminal == "cd.encd" else .5
         expected = voltage/(resistance+1/(20*f))
@@ -179,13 +186,19 @@ def test_stack_heating(tmp_path):
         a.size("0.5[mm]")
         view = a.science()
         assert not view["diagnostics"], view["diagnostics"]
+        assert view["coupling"] == dict(minimum=60, iterations=60, tolerance=1e-9, relaxation=1.)
+        with pytest.raises(Error, match="coupling-iteration-minimum"):
+            a.edit("configure-coupling", study=view["study"], iterations=59, tolerance=1e-9, relaxation=.9)
+        a.edit("configure-coupling", study=view["study"], iterations=80, tolerance=1e-9, relaxation=1)
         mesh = run_job(a, "generate-mesh", component=view["component"])
         job = run_job(a, "compute", study=view["study"], mesh=mesh["run"])
     with Service(path) as service:
+        assert Author(service).science()["coupling"] == dict(minimum=60, iterations=80, tolerance=1e-9, relaxation=1)
         result = Author(service).call("run", run=job["run"])["result"]
         source = result["source"]
         addr = dict(version=1, project=service.project, run=job["run"], artifact=source["artifact"])
         with solution_archive(service.artifact(addr), source) as sol:
+            assert sol.meta["convergence"]["ss_maxit"] == 80
             # Current from the series resistance and symmetric Butler–Volmer relation.
             lo, hi = 0., 1.5/.00035
             for _ in range(100):
