@@ -167,3 +167,58 @@ def test_diffusion_layer(tmp_path):
                 assert abs(y.min()+offset) < 1e-10
                 assert abs(y.max()-50e-6+offset) < 1e-10
                 assert abs(sol.evaluate("c", i)-1000*(1-(y+offset)/50e-6)).max() < .01
+
+
+def test_wavy_species(tmp_path):
+    """Extended transport-limited levelling tolerances, using authored quadratic triangles."""
+    lam, delta = 200e-6, 50e-6
+    k = 2*math.pi/lam
+    interval = 2e-6/(1e-9*1000*7.1e-6/delta)
+    path = tmp_path/"levelling"
+    with Service.blank(path) as service:
+        a = Author(service)
+        a.edit("component", dimension="2D")
+        a.interface("tds")
+        a.edit("parameters", rows=[dict(name=name, expr=value) for name, value in
+                                   (("lam","200[um]"), ("dl","50[um]"), ("a0","1[um]"))])
+        profile = a.insert("paramcurve", xexpr="lam*s", yexpr="a0*cos(2*pi*s)", npts=121)
+        rest = a.insert("polygon", ptype="open", xs="lam lam 0 0", ys="a0 dl dl a0")
+        a.insert("tosolid", input=[profile, rest])
+        a.prepare()
+        faces = a.shape["entities"]["boundary"]
+        bottom = min(faces, key=lambda f: f["bounds"][4])["number"]
+        top = max(faces, key=lambda f: f["bounds"][1])["number"]
+        a.interface("time")
+        a.assign("tds.tp", D="1e-9[m^2/s]", ux="0", uy="0")
+        a.assign("tds.conc", [bottom], c0="1000[mol/m^3]")
+        a.assign("tds.conc", [top], c0="0")
+        a.assign("tds.sym", [f["number"] for f in faces if f["number"] not in (bottom,top)])
+        a.size("3[um]")
+        for edge, law, inputs in [(bottom,"flux_speed",dict(Vm="7.1e-6[m^3/mol]")), (top,"mean_speed",{})]:
+            a.edit("assign", kind="dg.pnmv", variant=law, numbers=[edge], fields=inputs, build=a.shape["build"])
+        a.edit("configure-motion", study=a.science()["study"], interval=f"{interval}[s]",
+               outputs=8, substeps=1, integrator="heun", cfl=.3)
+        view = a.science()
+        assert not view["diagnostics"], view["diagnostics"]
+        mesh = run_job(a, "generate-mesh", component=view["component"])
+        job = run_job(a, "compute", study=view["study"], mesh=mesh["run"])
+    with Service(path) as service:
+        result = Author(service).call("run", run=job["run"])["result"]
+        source = result["source"]
+        addr = dict(version=1, project=service.project, run=job["run"], artifact=source["artifact"])
+        with solution_archive(service.artifact(addr), source) as sol:
+            amps, hb, gap = [], [], []
+            for i in range(9):
+                sol.frame_index(i)
+                points = sol.topo.nodes[sol.boundary_lumped([bottom]) > 0]*sol.scale
+                x, y = points[np.argsort(points[:, 0]), :2].T
+                amps.append(2*np.trapezoid(y*np.cos(k*x), x)/lam)
+                hb.append(-np.trapezoid(y, x)/lam)
+                gap.append(sol.topo.nodes[:, 1].max()*sol.scale+hb[-1])
+            depth = np.array(hb)-hb[0]
+            slope = np.polyfit(depth, np.log(np.abs(amps)), 1)[0]
+            exact = -k/math.tanh(k*delta)
+            print(depth[-1], np.ptp(gap), slope, exact)
+            assert depth[-1] > 10e-6
+            assert np.ptp(gap) < 2e-3*delta
+            assert abs(slope/exact-1) < .01

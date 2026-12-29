@@ -9,7 +9,7 @@ buckling, harmonic response, species and flow. All are bounded workflows.
 
 [Ledger](ledger.json) contains source pins, limitations and remaining IDs.
 List them with `python -c 'import json; print(*[(k,v["state"]) for k,v in json.load(open("experiments/p3d/ledger.json"))["rows"].items()])'`.
-226 partial and 556 pending entries include discovery leads. Function-level
+229 partial and 553 pending entries include discovery leads. Function-level
 coverage remains incomplete. Physical Windows and GPU acceptance, packaging
 and full remote regression remain open.
 
@@ -622,4 +622,30 @@ python -m pytest -q experiments/p3d/test_history.py
 node web/qualify-authoring.mjs "$(mktemp -d)/case" diffusion-layer
 ```
 
-Next verify wavy diffusion-limited levelling against the extended benchmark.
+### Transport-limited levelling
+
+The extended 963fb45 benchmark and the supervised planar solve both passed
+the original 1% slope and 0.2% layer-gap tolerances. The sinusoidal anode
+has wavelength 200 µm, amplitude 1 µm, mean gap 50 µm, and 8 Heun output
+intervals. The two meshes differ. These are independently measured results.
+
+| Run | Recession (µm) | Gap variation (nm) | Log amplitude slope (1/m) |
+| --- | ---: | ---: | ---: |
+| Extended, 40 × 24 mapped | 16.0028753 | 2.39250 | −34265.0546 |
+| Studio, 3 µm quadratic triangles | 16.0028756 | 2.39604 | −34253.5619 |
+| Linear theory | | | −34253.7715 |
+
+Convert to Solid now uses the middle of the CAD tolerance band for the
+splitting plane. The lower bound displaced planar mesh nodes by 0.1 µm
+and failed the VTU coordinate check. No field tolerance changed. The shorter
+[browser run](levelling.png) constructed the spline and polygon, converted
+them to a solid, edited motion, solved and selected initial and final fields.
+The model/history/handoff suite passed 16 tests.
+
+```sh
+(cd /tmp/p3d-ref && python -m pytest -qs tests/test_deforming.py::test_transport_limited_levelling_with_prescribed_mesh_velocity)
+python -m pytest -qs experiments/p3d/test_motion.py::test_wavy_species experiments/p3b1/test_palette.py::test_profile_conversion
+node web/qualify-authoring.mjs "$(mktemp -d)/case" levelling
+```
+
+Next restore Gmsh distribution counts and grading on selected edges.

@@ -258,14 +258,21 @@ def inventory(main, extended, baseline):
                         "studio/engineering/fields.py", "studio/engineering/native.py", "web/src/Science.tsx"],
         scientific="experiments/p3d/test_motion.py", interaction="web/qualify-authoring.mjs PROJECT motion or galvanostatic",
         limitation="Single planar electrolyte. Primary potential, constant average Butler–Volmer current density and two-level primary current pulse. Heun or Euler, switch at a saved time. Moving frame coordinates retained. No remeshing.")
+    for name in ("geom.paramcurve", "geom.polygon", "geom.tosolid"):
+        ledger["rows"]["node:"+name].update(
+            state="Partially qualified", ui="Geometry > Parametric Curve, Polygon and Convert to Solid",
+            implementation=["studio/core/geometry.py", "studio/engineering/modeling.py", "web/src/CadStudio.tsx"],
+            scientific="experiments/p3d/test_motion.py::test_wavy_species and experiments/p3b1/test_palette.py::test_profile_conversion",
+            interaction="web/qualify-authoring.mjs PROJECT levelling",
+            limitation="Single planar profile from a sinusoidal spline and open polygon. No general work plane or intersecting curves qualification.")
     for name in ("dg.pnmv", "cpl.average"):
         ledger["rows"]["node:"+name].update(
             state="Partially qualified", ui="Planar time-dependent species > Physics > Prescribed Normal Mesh Velocity",
             implementation=["studio/core/deforming.py", "studio/core/nodes.py", "studio/engineering/science.py",
                             "studio/engineering/native.py", "web/src/Science.tsx"],
-            scientific="experiments/p3d/test_motion.py::test_diffusion_layer",
-            interaction="web/qualify-authoring.mjs PROJECT diffusion-layer",
-            limitation="Quasi-static planar species. Verified flat diffusion layer. Average is bound to one dissolution selection for opposite-edge speed only. General operator authoring, curved levelling and remeshing remain open.")
+            scientific="experiments/p3d/test_motion.py::test_diffusion_layer and test_wavy_species",
+            interaction="web/qualify-authoring.mjs PROJECT diffusion-layer or levelling",
+            limitation="Quasi-static planar species. Verified flat and sinusoidal diffusion layers. Average is bound to one dissolution selection for opposite-edge speed only. General operator authoring and remeshing remain open.")
     ledger["rows"]["node:dg.ddom"]["limitation"] += " Also quasi-static planar species with prescribed normal mesh velocity."
     for name in ("study.time", "physics.cd", "cd.es", "cd.sym", "cd.pot"):
         row = ledger["rows"]["node:"+name]

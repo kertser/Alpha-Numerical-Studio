@@ -17,7 +17,8 @@ const competing = scenario === 'competing'
 const film = scenario === 'film'
 const galvanostatic = scenario === 'galvanostatic'
 const moving = galvanostatic || scenario === 'motion'
-const layer = scenario === 'diffusion-layer'
+const wavy = scenario === 'levelling'
+const layer = wavy || scenario === 'diffusion-layer'
 const openFlow = scenario === 'open-flow'
 const planarES = scenario === 'plane-es'
 const joule = scenario === 'radial-joule' || scenario === 'plane-joule'
@@ -58,6 +59,7 @@ const physics =
     'radial-pde': 'pde',
     'plane-pde': 'pde',
     'radial-species': 'tds',
+    levelling: 'tds',
     'diffusion-layer': 'tds',
     'plane-species': 'tds',
   }[scenario] || scenario
@@ -178,70 +180,91 @@ try {
     await saved()
   }
   await page.locator('[data-tag=geom1]').click()
-  await page.locator(planar ? '[data-kind="geom.rectangle"]' : '[data-kind="geom.block"]').click()
-  for (const [k, v] of Object.entries({
-    ...(axial ? { x: '10[mm]' } : {}),
-    w:
-      joule || (axial && physics !== 'pde') || sectionHeat
-        ? '10[mm]'
-        : ras
-          ? '800[mm]'
-          : ke
-            ? '100[mm]'
-            : cell
-              ? '2[um]'
-              : ions
-                ? '1[mm]'
-                : acoustic
-                  ? '1[m]'
-                  : electrode
-                    ? '200[um]'
-                    : buoyancy
-                      ? '10[mm]'
-                      : '40[mm]',
-    d: cell ? '2[um]' : ions ? '40[um]' : acoustic ? '50[mm]' : electrode ? '100[um]' : '10[mm]',
-    h: cell
-      ? '2[um]'
-      : ions
-        ? '40[um]'
-        : acoustic
-          ? '50[mm]'
-          : electrode
-            ? '100[um]'
-            : buoyancy
-              ? '40[mm]'
-              : '10[mm]',
-  }))
-    if (!planar || k !== 'd')
-      await page
-        .locator('#cad-' + k)
-        .fill(
-          layer
-            ? k === 'w'
-              ? '200[um]'
-              : '50[um]'
-            : moving
+  if (wavy) {
+    for (const kind of ['paramcurve', 'polygon', 'tosolid']) {
+      await page.locator('[data-tag=geom1]').click()
+      await page.locator('[data-kind="geom.' + kind + '"]').click()
+      if (kind === 'paramcurve') {
+        await page.locator('#cad-xexpr').fill('200[um]*s')
+        await page.locator('#cad-yexpr').fill('1[um]*cos(2*pi*s)')
+        await page.locator('#cad-npts').fill('121')
+      } else if (kind === 'polygon') {
+        await page.locator('#cad-ptype').selectOption('open')
+        await page.locator('#cad-xs').fill('200[um] 200[um] 0 0')
+        await page.locator('#cad-ys').fill('1[um] 50[um] 50[um] 1[um]')
+      } else {
+        const inputs = page.locator('.cadField').filter({ hasText: 'Input objects' }).getByRole('checkbox')
+        for (let i = 0; i < 2; i++) await inputs.nth(i).check()
+      }
+      await button('Add feature').click()
+      await saved()
+    }
+  } else {
+    await page.locator(planar ? '[data-kind="geom.rectangle"]' : '[data-kind="geom.block"]').click()
+    for (const [k, v] of Object.entries({
+      ...(axial ? { x: '10[mm]' } : {}),
+      w:
+        joule || (axial && physics !== 'pde') || sectionHeat
+          ? '10[mm]'
+          : ras
+            ? '800[mm]'
+            : ke
+              ? '100[mm]'
+              : cell
+                ? '2[um]'
+                : ions
+                  ? '1[mm]'
+                  : acoustic
+                    ? '1[m]'
+                    : electrode
+                      ? '200[um]'
+                      : buoyancy
+                        ? '10[mm]'
+                        : '40[mm]',
+      d: cell ? '2[um]' : ions ? '40[um]' : acoustic ? '50[mm]' : electrode ? '100[um]' : '10[mm]',
+      h: cell
+        ? '2[um]'
+        : ions
+          ? '40[um]'
+          : acoustic
+            ? '50[mm]'
+            : electrode
+              ? '100[um]'
+              : buoyancy
+                ? '40[mm]'
+                : '10[mm]',
+    }))
+      if (!planar || k !== 'd')
+        await page
+          .locator('#cad-' + k)
+          .fill(
+            layer
               ? k === 'w'
                 ? '200[um]'
-                : '300[um]'
-              : ech
+                : '50[um]'
+              : moving
                 ? k === 'w'
-                  ? '5[mm]'
-                  : '10[mm]'
-                : winding
-                  ? v
-                  : circuit
-                    ? '20[mm]'
-                    : magnet
-                      ? skin || k === 'w'
-                        ? '100[mm]'
-                        : '50[mm]'
-                      : plate
-                        ? '1[m]'
-                        : v,
-        )
-  await button('Add feature').click()
-  await saved()
+                  ? '200[um]'
+                  : '300[um]'
+                : ech
+                  ? k === 'w'
+                    ? '5[mm]'
+                    : '10[mm]'
+                  : winding
+                    ? v
+                    : circuit
+                      ? '20[mm]'
+                      : magnet
+                        ? skin || k === 'w'
+                          ? '100[mm]'
+                          : '50[mm]'
+                        : plate
+                          ? '1[m]'
+                          : v,
+          )
+    await button('Add feature').click()
+    await saved()
+  }
   await button('Build all · F8').click()
   await page
     .locator('.caption')
@@ -553,9 +576,9 @@ try {
                       ]
                     : layer
                       ? [
-                          ['tds.conc', '2', { c0: '1000[mol/m^3]' }],
+                          ['tds.conc', wavy ? '1' : '2', { c0: '1000[mol/m^3]' }],
                           ['tds.conc', '3', { c0: '0' }],
-                          ['tds.sym', '1 4', {}],
+                          ['tds.sym', wavy ? '2 4' : '1 4', {}],
                         ]
                       : species
                         ? [
@@ -828,13 +851,14 @@ try {
     }
     if (layer) {
       for (const [edge, law] of [
-        ['2', 'flux_speed'],
+        [wavy ? '1' : '2', 'flux_speed'],
         ['3', 'mean_speed'],
       ]) {
         await menu('Physics', 'input-dg.pnmv')
         await panel.getByLabel('Feature formulation').selectOption(law)
         await panel.getByLabel('Native targets').fill(edge)
-        if (edge === '2') await panel.getByLabel('Value Vm', { exact: true }).fill('7.1e-6[m^3/mol]')
+        if (law === 'flux_speed')
+          await panel.getByLabel('Value Vm', { exact: true }).fill('7.1e-6[m^3/mol]')
         await button('Apply input').click()
         await saved()
       }

@@ -1134,7 +1134,10 @@ class GeometryBuilder:
         lo, hi = bb[:, :3].min(axis=0), bb[:, 3:].max(axis=0)
         span = float(np.max(hi - lo)) or 1.0
         pad = 0.1 * span
-        z = float(lo[2])
+        # OCC expands bounds by its modelling tolerance. The lower bound
+        # can put the splitting surface below the input curves, leaving
+        # nonzero z coordinates in planar elements exported to Elmer.
+        z = float((lo[2] + hi[2]) / 2)
         rect = occ.addRectangle(lo[0] - pad, lo[1] - pad, z, hi[0] - lo[0] + 2 * pad, hi[1] - lo[1] + 2 * pad)
         out, _m = occ.fragment([(2, rect)], [(1, c) for c in curves])
         occ.synchronize()

@@ -2901,8 +2901,8 @@
    },
    "state": "Partially qualified",
    "ui": "Planar time-dependent species > Physics > Prescribed Normal Mesh Velocity",
-   "scientific": "experiments/p3d/test_motion.py::test_diffusion_layer",
-   "interaction": "web/qualify-authoring.mjs PROJECT diffusion-layer",
+   "scientific": "experiments/p3d/test_motion.py::test_diffusion_layer and test_wavy_species",
+   "interaction": "web/qualify-authoring.mjs PROJECT diffusion-layer or levelling",
    "implementation": [
     "studio/core/deforming.py",
     "studio/core/nodes.py",
@@ -2910,7 +2910,7 @@
     "studio/engineering/native.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Quasi-static planar species. Verified flat diffusion layer. Average is bound to one dissolution selection for opposite-edge speed only. General operator authoring, curved levelling and remeshing remain open."
+   "limitation": "Quasi-static planar species. Verified flat and sinusoidal diffusion layers. Average is bound to one dissolution selection for opposite-edge speed only. General operator authoring and remeshing remain open."
   },
   "node:cpl.average": {
    "main": {
@@ -2957,8 +2957,8 @@
    },
    "state": "Partially qualified",
    "ui": "Planar time-dependent species > Physics > Prescribed Normal Mesh Velocity",
-   "scientific": "experiments/p3d/test_motion.py::test_diffusion_layer",
-   "interaction": "web/qualify-authoring.mjs PROJECT diffusion-layer",
+   "scientific": "experiments/p3d/test_motion.py::test_diffusion_layer and test_wavy_species",
+   "interaction": "web/qualify-authoring.mjs PROJECT diffusion-layer or levelling",
    "implementation": [
     "studio/core/deforming.py",
     "studio/core/nodes.py",
@@ -2966,7 +2966,7 @@
     "studio/engineering/native.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Quasi-static planar species. Verified flat diffusion layer. Average is bound to one dissolution selection for opposite-edge speed only. General operator authoring, curved levelling and remeshing remain open."
+   "limitation": "Quasi-static planar species. Verified flat and sinusoidal diffusion layers. Average is bound to one dissolution selection for opposite-edge speed only. General operator authoring and remeshing remain open."
   },
   "node:cpl.integration": {
    "main": {
@@ -11116,10 +11116,16 @@
      ]
     ]
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "Geometry > Parametric Curve, Polygon and Convert to Solid",
+   "scientific": "experiments/p3d/test_motion.py::test_wavy_species and experiments/p3b1/test_palette.py::test_profile_conversion",
+   "interaction": "web/qualify-authoring.mjs PROJECT levelling",
+   "implementation": [
+    "studio/core/geometry.py",
+    "studio/engineering/modeling.py",
+    "web/src/CadStudio.tsx"
+   ],
+   "limitation": "Single planar profile from a sinusoidal spline and open polygon. No general work plane or intersecting curves qualification."
   },
   "node:geom.paramcurve": {
    "main": {
@@ -11224,10 +11230,16 @@
      ]
     ]
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "Geometry > Parametric Curve, Polygon and Convert to Solid",
+   "scientific": "experiments/p3d/test_motion.py::test_wavy_species and experiments/p3b1/test_palette.py::test_profile_conversion",
+   "interaction": "web/qualify-authoring.mjs PROJECT levelling",
+   "implementation": [
+    "studio/core/geometry.py",
+    "studio/engineering/modeling.py",
+    "web/src/CadStudio.tsx"
+   ],
+   "limitation": "Single planar profile from a sinusoidal spline and open polygon. No general work plane or intersecting curves qualification."
   },
   "node:geom.tosolid": {
    "main": {
@@ -11272,10 +11284,16 @@
      ]
     ]
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "Geometry > Parametric Curve, Polygon and Convert to Solid",
+   "scientific": "experiments/p3d/test_motion.py::test_wavy_species and experiments/p3b1/test_palette.py::test_profile_conversion",
+   "interaction": "web/qualify-authoring.mjs PROJECT levelling",
+   "implementation": [
+    "studio/core/geometry.py",
+    "studio/engineering/modeling.py",
+    "web/src/CadStudio.tsx"
+   ],
+   "limitation": "Single planar profile from a sinusoidal spline and open polygon. No general work plane or intersecting curves qualification."
   },
   "node:geom.boxsel": {
    "main": {
