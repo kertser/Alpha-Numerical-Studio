@@ -200,6 +200,36 @@ def test_ras_inlet_turbulence_follows_the_user_intensity_and_length_scale(tmp_pa
     P.turb_length = None                                         # default: 7 % of the channel height
     assert abs(turbulence_scales(P, _specs())["L"] - 0.07 * 0.01) < 1e-15
 
+
+def test_ras_distinguishes_wetted_edges_and_inlet_overrides():
+    from studio.core.backends.openfoam.case import inlet_hydraulic_diameter, turbulence_scales
+
+    points = np.array([[0, 0, 0], [0, .01, 0], [0, .01, .002], [0, 0, .002]])
+    faces = np.array([[0, 1, 2, 3]])
+    normal = np.array([[1., 0., 0.]])
+    wall = {(0, 3), (1, 2)}
+    diameter = inlet_hydraulic_diameter(points, faces, normal, 2, wall, set())
+    np.testing.assert_allclose(diameter, .02)
+    np.testing.assert_allclose(inlet_hydraulic_diameter(points, faces, normal, 2, {(0, 3)}, {(1, 2)}), .04)
+    assert inlet_hydraulic_diameter(points, faces, normal, 2, {(0, 3)}, set()) is None
+    walls_3d = wall | {(0, 1), (2, 3)}
+    np.testing.assert_allclose(inlet_hydraulic_diameter(points, faces, normal, 3, walls_3d, set()),
+                               4 * .01 * .002 / (2 * (.01 + .002)))
+    plan = FoamPlan("spf", "simpleFoam", False, {}, sdim=2, turbulence="k_omega_sst",
+                    turb_length_rule="hydraulic", inlet_turbulence={9: dict(method="k_omega", k=.03, dissipation=6.)})
+    first = dict(kind="inlet_normal", U=np.array([[.1, 0., 0.]]), hydraulic_diameter=diameter)
+    other = dict(kind="pressure", p=np.zeros(1))
+    specs = {1: first, 9: other}
+    scale = turbulence_scales(plan, specs)
+    np.testing.assert_allclose(scale[1]["k"], 1.5 * (.05 * .1)**2)
+    np.testing.assert_allclose(scale[9]["epsilon"], .09 * .03 * 6.)
+    np.testing.assert_allclose(scale[9]["nut"], .03 / 6.)
+    np.testing.assert_allclose(plan.resolved_turbulence[0]["length_m"], .07 * .02)
+    first["hydraulic_diameter"] *= 2
+    again = turbulence_scales(plan, specs)
+    assert len(plan.resolved_turbulence) == 2
+    np.testing.assert_allclose(again[1]["omega"], scale[1]["omega"] / 2)
+
 # --------------------------------------------------------------------- geometry / mesh
 def test_axisymmetric_component_is_refused():
     """The wedge mesh is not implemented: blockMesh emitted flat z-faces, which OpenFOAM v2606 rejects

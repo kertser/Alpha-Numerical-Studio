@@ -166,6 +166,13 @@ class Stop(Request):
     key: Key
 
 
+class ForceJob(Request):
+    op: Literal["force-job"]
+    run: Id
+    attempt: Id
+    key: Key
+
+
 class Query(Request):
     op: Literal["run", "evidence"]
     run: Id
@@ -392,6 +399,7 @@ class BlockDistribution(Record):
 
 
 class FoamTurbulence(Record):
+    length_rule: Literal["legacy", "hydraulic"] = "legacy"
     closure: Literal["k_epsilon", "k_omega_sst", "rng_k_epsilon", "realizable_k_epsilon"]
     intensity: Annotated[int | float, Field(gt=0, le=1)]
     length_m: Annotated[int | float, Field(gt=0, le=1e6)] | None = None
@@ -479,7 +487,18 @@ class OpticalCoating(Record):
     btdf: AngularScatter | None = None
 
 
+class InletTurbulence(Record):
+    method: Literal["intensity", "k_epsilon", "k_omega"]
+    length_source: Literal["inherit", "hydraulic", "manual"] = "inherit"
+    intensity: Annotated[int | float, Field(gt=0, le=1)] | None = None
+    length_m: Annotated[int | float, Field(gt=0, le=1e6)] | None = None
+    speed_m_s: Annotated[int | float, Field(gt=0, le=1e6)] | None = None
+    k: Annotated[int | float, Field(gt=0, le=1e12)] | None = None
+    dissipation: Annotated[int | float, Field(gt=0, le=1e18)] | None = None
+
+
 class Assignment(Record):
+    inlet_turbulence: InletTurbulence | None = None
     electrode: Id | None = None
     coating: OpticalCoating | None = None
     rays: RayTable | None = None
@@ -610,6 +629,17 @@ class SavePlot(PlotAddress):
 
 class NodalStatistics(FieldAddress):
     op: Literal["nodal-statistics"]
+
+
+Coordinate = Annotated[Number, Field(ge=-1e9, le=1e9)]
+Point3 = Annotated[list[Coordinate], Field(min_length=3, max_length=3)]
+
+
+class SpatialSamples(PlotAddress):
+    op: Literal["spatial-samples"]
+    start_m: Point3
+    end_m: Point3 | None = None
+    count: Annotated[int, Field(ge=2, le=256)] = 65
 
 
 class NativeSamples(FieldAddress):
@@ -825,9 +855,9 @@ class Upload(Base):
 
 
 COMMAND = TypeAdapter(Annotated[Union[History, Snapshot, Read, Describe, Preview, Commit, Undo,
-                                      Decide, Submit, Stop, Query, Evaluate, Events, ModelPreview,
+                                      Decide, Submit, Stop, ForceJob, Query, Evaluate, Events, ModelPreview,
                                       ModelCommit, ModelHistory, Library, CadEvaluate, Construct, CancelBuild, BuildActivity, Upload,
-                                      Science, SampleFunction, MeshAsset, Compute, TraceRays, DoseInputs, ParticleDose, ExposureHistory, SolveFoam, SolveSweepCase, SweepReview, SaveSweepRepair, ControlSweep, DisplayValue, PersonalLibrary, SaveMaterials, NativeSamples, NodalStatistics, CellEvaluation, PlotHistory, SavePlot],
+                                      Science, SampleFunction, MeshAsset, Compute, TraceRays, DoseInputs, ParticleDose, ExposureHistory, SolveFoam, SolveSweepCase, SweepReview, SaveSweepRepair, ControlSweep, DisplayValue, PersonalLibrary, SaveMaterials, NativeSamples, NodalStatistics, SpatialSamples, CellEvaluation, PlotHistory, SavePlot],
                                 Field(discriminator="op")])
 
 

@@ -1,3 +1,4 @@
+import { EngineeringDialog } from './EngineeringForm'
 import { useEffect, useRef, useState } from 'react'
 import { SymbolCatalogue } from './Catalogues'
 import { completion, simple } from './completion'
@@ -421,7 +422,7 @@ export function Parameters({
   }
   const status = message || local || result?.error || problem
   return (
-    <dialog
+    <EngineeringDialog
       ref={dialog}
       className="parameterSheet"
       aria-label="Global parameters"
@@ -700,6 +701,6 @@ export function Parameters({
           </button>
         </div>
       </fieldset>
-    </dialog>
+    </EngineeringDialog>
   )
 }

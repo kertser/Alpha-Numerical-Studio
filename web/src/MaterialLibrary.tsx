@@ -1,3 +1,4 @@
+import { EngineeringDialog } from './EngineeringForm'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   BookOpen,
@@ -794,7 +795,7 @@ function Library({
         </div>
       </div>
     )}
-    <dialog
+    <EngineeringDialog
       ref={modal}
       className="materialLibrary"
       aria-label="Material Library"
@@ -1263,7 +1264,7 @@ function Library({
           </>
         )}
       </div>
-    </dialog>
+    </EngineeringDialog>
     </>
   )
 }

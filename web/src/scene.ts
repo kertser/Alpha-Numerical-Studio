@@ -155,6 +155,8 @@ export type Manifest = Geometry &
       maximumQuality: number | null
       meanQuality?: number | null
       qualityPercentiles?: number[] | null
+      edgeRatio?: [number, number, number, number] | null
+      unavailableEdgeRatio?: number
       zeroQuality?: number
       selectedElements: number
       smallest: number

@@ -1,3 +1,5 @@
+import { EngineeringField } from './EngineeringForm'
+import { SpatialProbe } from './SpatialProbe'
 import { ParticleResults, type Tracking } from './ParticleResults'
 import type { FieldSource, ParticlePath } from './scene'
 import { useState } from 'react'
@@ -288,14 +290,13 @@ function Locations({ field, client, run, artifact, revision, plot }: Address & P
       {failure && <p role="alert">{failure}</p>}
       {statistics && metric && (
         <>
-          <label style={{ display: 'grid', gap: 4 }}>
-            Quantity
+          <EngineeringField label="Quantity">
             <select value={selected} onChange={(e) => select(e.target.value)}>
               {Object.keys(statistics).map((name) => (
                 <option key={name}>{name}</option>
               ))}
             </select>
-          </label>
+          </EngineeringField>
           <small>
             {field.layout?.startsWith('OpenFOAM')
               ? 'Reconstructed from cell values'
@@ -316,6 +317,11 @@ function Locations({ field, client, run, artifact, revision, plot }: Address & P
             </p>
           ))}
           <button onClick={() => plot(metric.source)}>Plot quantity</button>
+          <SpatialProbe key={selected} client={client} unit={field.unit} initial={metric.maximum.xyz_m}
+            address={{
+              run, artifact, revision, mesh: field.mesh, checksum: field.hash, field: field.name,
+              frame: field.axes ? field.frame : undefined, name: selected, derived: metric.derived,
+            }} />
           <button onClick={exportTable}>Export all extrema (CSV)</button>
         </>
       )}
@@ -384,6 +390,23 @@ function Probe({ field, client, run, artifact, revision }: Address & { field: Fi
     </form>
   )
 }
+const fieldLabels: Record<string, string> = {
+  sound_level: 'Sound pressure level',
+  az_phasor: 'Magnetic vector potential phasor',
+  electrolyte_heat: 'Electrolyte Joule heating',
+  eddy_loss: 'Cycle-averaged eddy loss density',
+  acoustic_phasor: 'Acoustic pressure phasor',
+  displacement_phasor: 'Displacement phasor',
+  kinetic_energy: 'Turbulent kinetic energy',
+  dissipation_rate: 'Turbulent dissipation rate',
+  phis: 'Electrode potential',
+  phil: 'Electrolyte potential',
+}
+
+function fieldLabel(name: string) {
+  return fieldLabels[name] ?? name
+}
+
 export function DatasetView({
   data,
   run,
@@ -394,6 +417,13 @@ export function DatasetView({
   particlePath,
   previewPath,
 }: Address & Plot & { data: Dataset; particlePath?: ParticlePath; previewPath?: (path?: ParticlePath) => void }) {
+  const [query, search] = useState('')
+  const terms = query.trim().toLowerCase().split(/\s+/)
+  const fields = data.fields?.filter((field) => {
+    const text = [fieldLabel(field.name), field.name, field.unit, field.layout, ...field.components]
+      .join(' ').toLowerCase()
+    return terms.every((term) => text.includes(term))
+  })
   if (!data.statistics) return null
   return (
     <>
@@ -404,30 +434,18 @@ export function DatasetView({
             ? 'Pressure fields'
             : 'Native fields'}
       </h4>
-      {data.fields?.map((field) => (
+      {(data.fields?.length ?? 0) > 2 && (
+        <div className="engineering-form">
+          <EngineeringField label="Find a field">
+            <input type="search" value={query} onChange={(e) => search(e.target.value)} placeholder="Name, unit or component" />
+          </EngineeringField>
+        </div>
+      )}
+      {query.trim() && !fields?.length && <p role="status">No matching fields in this dataset.</p>}
+      {fields?.map((field) => (
         <details key={field.name} open>
           <summary>
-            {field.name === 'sound_level'
-              ? 'Sound pressure level'
-              : field.name === 'az_phasor'
-                ? 'Magnetic vector potential phasor'
-                : field.name === 'electrolyte_heat'
-                  ? 'Electrolyte Joule heating'
-                  : field.name === 'eddy_loss'
-                    ? 'Cycle-averaged eddy loss density'
-                    : field.name === 'acoustic_phasor'
-                      ? 'Acoustic pressure phasor'
-                      : field.name === 'displacement_phasor'
-                        ? 'Displacement phasor'
-                        : field.name === 'kinetic_energy'
-                          ? 'Turbulent kinetic energy'
-                          : field.name === 'dissipation_rate'
-                            ? 'Turbulent dissipation rate'
-                            : field.name === 'phis'
-                              ? 'Electrode potential'
-                              : field.name === 'phil'
-                                ? 'Electrolyte potential'
-                                : field.name}{' '}
+            {fieldLabel(field.name)}{' '}
             {(field.layout === 'Elmer domain potential' ||
               field.layout === 'Derived electrolyte domain heating') && (
               <>· Domain {field.regions?.join(', ')} </>

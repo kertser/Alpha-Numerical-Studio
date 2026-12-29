@@ -1,3 +1,4 @@
+import { EngineeringDialog } from './EngineeringForm'
 import { useRef, useState, useEffect } from 'react'
 import { AlertTriangle, LoaderCircle, Trash2, X } from 'lucide-react'
 import type { CadNode, CadSnapshot } from '../../experiments/p2/contracts'
@@ -208,12 +209,16 @@ export function ReviewDialog({
   const dialog = useRef<HTMLDialogElement>(null)
   useEffect(() => {
     const d = dialog.current!
+    const previous = document.activeElement
     d.showModal()
     d.querySelector('button')?.focus()
-    return () => d.close()
+    return () => {
+      d.close()
+      if (previous instanceof HTMLElement && previous.isConnected) previous.focus()
+    }
   }, [])
   return (
-    <dialog
+    <EngineeringDialog
       className="engineeringDialog"
       aria-labelledby="reviewTitle"
       ref={dialog}
@@ -230,6 +235,6 @@ export function ReviewDialog({
         </button>
       </header>
       {children}
-    </dialog>
+    </EngineeringDialog>
   )
 }

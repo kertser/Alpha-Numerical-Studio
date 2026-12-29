@@ -3,10 +3,6 @@
   overflow: visible;
   flex-shrink: 0;
 }
-.cad .top {
-  flex-wrap: wrap;
-  padding-block: var(--gap-sm);
-}
 .cadTree {
   overflow: auto;
   padding: 10px 4px;
@@ -55,16 +51,6 @@
   width: 55px;
   height: 55px;
   color: var(--teal);
-}
-.cadTitle {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  background: var(--light);
-  border-bottom: 1px solid var(--line);
-  padding: 12px;
-  gap: 5px;
-  overflow-wrap: anywhere;
 }
 .cad .row {
   gap: 5px;
@@ -693,20 +679,6 @@
 .cad .body {
   scrollbar-gutter: auto;
 }
-.cadTitle {
-  background: var(--paper);
-  padding: 14px 15px 12px;
-  border: 0;
-  align-items: baseline;
-}
-.cadTitle strong {
-  font-size: 16px;
-  letter-spacing: -0.25px;
-}
-.cadTitle small {
-  color: #52708c;
-  overflow-wrap: anywhere;
-}
 .cadForm > .pad {
   padding: 0 14px 16px;
 }
@@ -1090,10 +1062,6 @@
   .cadField > label {
     padding: 0;
   }
-  .cadTitle {
-    padding-inline: 10px;
-    flex-wrap: wrap;
-  }
   .cadForm > .pad {
     padding-inline: 10px;
   }
@@ -1394,9 +1362,6 @@
 .cad .cadApply {
   flex-wrap: wrap;
 }
-.cad .mainCommands {
-  flex-wrap: wrap;
-}
 .cad .file {
   overflow-wrap: anywhere;
 }
@@ -1433,7 +1398,6 @@
   }
 }
 
-.scientificInputs .cadTitle,
 .scientificInputs .inputRow {
   display: flex;
   align-items: center;
@@ -1475,7 +1439,7 @@
   border-bottom: 1px solid;
 }
 .scientificInputs .cadField {
-  grid-template-columns: minmax(75px, 1fr) minmax(94px, 1.1fr);
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
 }
 .scientificInputs .cadField span {
   overflow-wrap: anywhere;
@@ -1623,17 +1587,41 @@
   background: #21696e;
   color: white;
 }
-.studio .mainCommands {
-  flex-wrap: wrap;
-}
 .studio .top .mainCommands button {
   padding: 5px 7px;
   font-size: var(--body);
 }
-.studio .top:has(.mainCommands) {
-  flex-wrap: wrap;
+.cad .top {
+  display: grid;
+  grid-template-columns: auto minmax(0, auto) minmax(0, 1fr) auto;
   flex-shrink: 0;
-  padding-block: 6px;
+  gap: var(--gap);
+}
+.cad .top .file {
+  min-width: 0;
+}
+.cad .top .file > b {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.cad .top .mainCommands {
+  overflow: auto hidden;
+  scrollbar-width: thin;
+}
+.cad .mainCommands > * {
+  flex: none;
+}
+.cad .top .discover {
+  width: auto;
+}
+@media (max-width: 1080px) {
+  .cad .top {
+    padding-block: var(--gap-sm);
+    grid-template-columns: auto minmax(0, 1fr) auto;
+  }
+  .cad .top .file {
+    display: none;
+  }
 }
 @media (min-width: 1280px) {
   .studio .top:has(.mainCommands) .discover {
@@ -1680,13 +1668,14 @@
 
 .scientificInputs .scienceApply {
   position: sticky;
-  bottom: var(--gap);
+  bottom: 0;
   z-index: 1;
   display: flex;
   flex-wrap: wrap;
   padding: 8px 0;
   border-top: 1px solid var(--line);
   background: var(--paper);
+  margin-block-end: 0;
 }
 
 .sweepPanel {

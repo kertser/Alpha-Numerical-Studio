@@ -1,3 +1,4 @@
+import { EngineeringField } from './EngineeringForm'
 import { useState } from 'react'
 import type { Change, GuidedModel } from '../../experiments/p2/contracts'
 import type { Info } from './Science'
@@ -58,7 +59,7 @@ export function ModelWizard({
   }
   return (
     <form
-      className="scienceFields modelWizard"
+      className="engineering-form modelWizard"
       onSubmit={(event) => {
         event.preventDefault()
         void apply({
@@ -71,8 +72,7 @@ export function ModelWizard({
       }}
     >
       <fieldset disabled={disabled}>
-        <label>
-          Space dimension
+        <EngineeringField label="Space dimension">
           <select
             value={current.dimension}
             disabled={component}
@@ -84,10 +84,9 @@ export function ModelWizard({
               </option>
             ))}
           </select>
-        </label>
+        </EngineeringField>
         {current.dimension === '2Daxi' && <p>Draw the meridional section with radius X ≥ 0.</p>}
-        <label>
-          Physics
+        <EngineeringField label="Physics">
           <select
             aria-label="Physics route"
             value={key(choice)}
@@ -104,11 +103,10 @@ export function ModelWizard({
               </optgroup>
             ))}
           </select>
-        </label>
+        </EngineeringField>
         {key(choice) !== selection && <p>The previous physics choice is unavailable in {current.title}.</p>}
         {choice.studies.length > 0 && (
-          <label>
-            Study type
+          <EngineeringField label="Study type">
             <select
               value={compatibleStudy}
               onChange={(event) => setStudy(event.target.value as Study | '')}
@@ -120,9 +118,9 @@ export function ModelWizard({
                 </option>
               ))}
             </select>
-          </label>
+          </EngineeringField>
         )}
-        <div className="row">
+        <div className="engineering-actions">
           <button className="primary" type="submit" disabled={component && !choice.interfaces.length}>
             Create model settings
           </button>

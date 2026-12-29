@@ -77,6 +77,7 @@ export type Descriptor = {
   parameters: { name: string; expression: string; unit: string; writable: boolean }[]
 }
 export type Run = {
+  supervision?: import('./JobControls').Supervision
   status: string
   revision: number
   stop_requested: boolean
@@ -134,6 +135,8 @@ type Extra =
 const id = () => crypto.randomUUID().replaceAll('-', '')
 export function explain(e: unknown) {
   const p = e as Problem
+  if (p?.error === 'job-ownership-unverified' || p?.error === 'attempt-mismatch')
+    return 'Studio could not verify this attempt. Reconnect to the workstation and refresh Jobs.'
   if (p?.error === 'dose-geometry-mismatch')
     return 'Choose trajectories and a ray trace calculated on the same geometry.'
   if (p?.error === 'invalid-dose-source' || p?.error === 'unavailable-dose-source')

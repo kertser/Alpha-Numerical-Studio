@@ -90,7 +90,9 @@ def physics_choice(pid: str) -> PhysicsDef:
 
 
 def flow_title(node):
-    return "Laminar Flow" if node.get("turbulence_model", "laminar") == "laminar" else "Turbulent Flow"
+    if node.meta.get("foam_turbulence") or node.get("turbulence_model", "laminar") != "laminar":
+        return "Turbulent Flow"
+    return "Stokes Flow" if node.get("stokes") else "Laminar Flow"
 
 
 def matprop_props(keys, section="Model Inputs"):

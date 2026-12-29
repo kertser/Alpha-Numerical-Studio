@@ -27,6 +27,8 @@ def test_quality_counts_native_cells_and_isolates_selected_hulls():
     np.testing.assert_allclose(stats["qualityPercentiles"], [-.097, -.085, .05, .865, .973])
     assert np.isclose(stats["meanQuality"], .25)
     assert stats["zeroQuality"] == 1
+    np.testing.assert_allclose(stats["edgeRatio"], np.full(4, np.sqrt(2)))
+    assert stats["unavailableEdgeRatio"] == 0
     (xyz, regions, categories), stats = metrics(topo, cells, domains, "quality", (0, 1))
     assert stats["selectedElements"] == 2
     np.testing.assert_array_equal(xyz, points[:6] * .001)

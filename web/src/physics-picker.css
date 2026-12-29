@@ -1,6 +1,6 @@
 .physicsPicker {
-  width: min(1100px, 95vw);
-  height: min(700px, 91vh);
+  width: min(920px, 95vw);
+  height: min(630px, 91dvh);
   max-height: 94vh;
   padding: 0;
   border: 1px solid var(--stroke);
@@ -24,7 +24,7 @@
 }
 .physicsPickerContent {
   display: grid;
-  grid-template-columns: minmax(225px, 38%) 1fr;
+  grid-template-columns: minmax(200px, 36%) minmax(0, 1fr);
   min-height: 0;
 }
 .physicsPickerContent > * {
@@ -99,15 +99,11 @@
   height: 28px;
   color: var(--teal);
 }
-.physicsPicker dl {
-  display: grid;
-  grid-template-columns: minmax(105px, 1fr) 2fr;
-  gap: 12px;
-  padding: 16px 0;
-  border-block: 1px solid var(--line);
+.physicsPickerContent .engineering-form {
+  margin-block: 12px;
 }
-.physicsPicker dd {
-  margin: 0;
+.physicsPickerContent section p {
+  line-height: 1.45;
 }
 .physicsPickerFooter {
   border-top: 1px solid var(--line);
@@ -120,5 +116,29 @@
   display: flex;
   gap: 6px;
   flex: 1;
+  min-width: 0;
   flex-wrap: wrap;
+}
+.physicsPickerFooter button {
+  flex: 0 0 auto;
+}
+.physicsPickerFooter > div button {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+@media (max-width: 640px) {
+  .physicsPickerContent {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(114px, 37%) minmax(0, 1fr);
+  }
+  .physicsPickerContent nav {
+    border-right: 0;
+    border-bottom: 1px solid var(--line);
+  }
+  .physicsPickerContent section,
+  .physicsPicker header,
+  .physicsPickerFooter {
+    padding-inline: 12px;
+  }
 }

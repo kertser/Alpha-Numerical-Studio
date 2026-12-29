@@ -27,9 +27,11 @@ class FoamDialect:
     def steady_relaxation(self, plan):
         if plan.relaxation is not None:
             return plan.relaxation
-        # The Foundation SST channel oscillates at 0.9. Stronger equation
-        # relaxation preserves the numerical fixed point and residual targets.
-        return 0.7 if self.modular and plan.turbulence == "k_omega_sst" else 0.9
+        if self.modular and plan.turbulence == "k_omega_sst":
+            # The Re=40,000 channel with hydraulic inlet lengths oscillates
+            # at 0.7. A factor of 0.48 converged at the same residual target.
+            return 0.48 if plan.turb_length_rule == "hydraulic" else 0.7
+        return 0.9
 
     def control(self, plan):
         if self.modular and plan.physics == "spf":

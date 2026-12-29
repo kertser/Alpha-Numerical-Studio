@@ -134,8 +134,10 @@ def metrics(topo, tri, face, mode, quality_bins=None, quality_section=None):
     require(set(grid.celltypes) == {vtk_type}, "unsupported-mesh")
     cell = grid.cell_connectivity.reshape(-1, width)[:, :corners]
     p = topo.nodes * topo.scale
-    sizes = np.maximum.reduce([np.linalg.norm(p[cell[:,i]]-p[cell[:,j]],axis=1)
-                               for i in range(cell.shape[1]) for j in range(i)])
+    edges = ([(0, 1), (1, 2), (2, 3), (3, 0)] if vtk_type == 28 else
+             [(i, j) for i in range(corners) for j in range(i)])
+    lengths = [np.linalg.norm(p[cell[:, i]]-p[cell[:, j]], axis=1) for i, j in edges]
+    sizes = np.maximum.reduce(lengths)
     q, classes = quality_classes(topo)
     valid = q[np.isfinite(q)]
     stats = dict(histogram=np.bincount(classes, minlength=13).tolist(), smallest=float(sizes.min()),
@@ -143,11 +145,18 @@ def metrics(topo, tri, face, mode, quality_bins=None, quality_section=None):
                  maximumQuality=float(valid.max()) if valid.size else None, elements=len(q), nodes=len(p),
                  selectedElements=len(q))
     if mode == "quality":
+        shortest = np.minimum.reduce(lengths)
+        good = (shortest > 0) & np.isfinite(sizes)
+        ratio = sizes[good] / shortest[good]
+        ratio = ratio[np.isfinite(ratio)]
         stats.update(
             meanQuality=float(valid.mean()) if valid.size else None,
             qualityPercentiles=(np.percentile(valid, [1, 5, 50, 95, 99]).tolist()
                                 if valid.size else None),
             zeroQuality=int(np.count_nonzero(valid == 0)),
+            edgeRatio=(np.r_[ratio.min(), np.percentile(ratio, [50, 95]), ratio.max()].tolist()
+                       if len(ratio) else None),
+            unavailableEdgeRatio=len(cell)-len(ratio),
         )
     if quality_section is not None:
         keep = None

@@ -157,6 +157,7 @@ export function Dock({ labels = defaults, layout: l, change, content, active, ac
                 {slot?.tabs.map((tab) => (
                   <button
                     draggable={!compact && !floating}
+                    aria-current={tab === p ? 'true' : undefined}
                     onDragStart={(e) => {
                       e.dataTransfer.setData('text/plain', tab)
                       setMoving(tab)
@@ -182,6 +183,7 @@ export function Dock({ labels = defaults, layout: l, change, content, active, ac
                     <button
                       className="window-action"
                       title={'Return ' + labels[p] + ' to previous dock'}
+                      aria-label={'Return ' + labels[p] + ' to previous dock'}
                       onClick={dockBack}
                     >
                       <PanelTopClose />

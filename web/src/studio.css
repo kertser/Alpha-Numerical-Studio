@@ -1,50 +1,3 @@
-:root {
-  color-scheme: light;
-  --body: 13px;
-  --small: 12px;
-  --micro: 11px;
-  --gap-sm: 4px;
-  --radius-sm: 4px;
-  --paper: #ffffff;
-  --workspace: #e4eaf1;
-  --header: #14263d;
-  --footer: #243850;
-  --canvas: #eaeff4;
-  --text: #202f46;
-  --focus: #087b80;
-  --stroke: #c6d0de;
-  --hover: #e3edf6;
-  --hover-text: #184b81;
-  --warning-ink: #784709;
-  --warning-bg: #fff4df;
-  --danger-ink: #9b331e;
-  --danger-bg: #fff1ec;
-  --tool-ink: #a64212;
-  --tool-bg: #fff1e7;
-  --input-ink: #006660;
-  --input-bg: #e2f6f3;
-  --icon: #405b7a;
-  --heading: #365473;
-  --separator: #c3cfdb;
-  --gap: 8px;
-  --radius: 5px;
-  font:
-    var(--body)/1.45 'Inter',
-    'Segoe UI',
-    'Noto Sans',
-    Arial,
-    sans-serif;
-  color: var(--text);
-  background: var(--workspace);
-  --ink: #162944;
-  --muted: #586a80;
-  --line: #dbe2eb;
-  --light: #f4f7fb;
-  --teal: #006d65;
-  --tint: #dcf3ed;
-  --blue: #245a9f;
-  font-variant-numeric: tabular-nums;
-}
 * {
   box-sizing: border-box;
 }
@@ -88,7 +41,7 @@ input,
 select {
   padding: 5px 8px;
   background: var(--paper);
-  border: 1px solid var(--stroke);
+  border: 1px solid var(--control-stroke);
   border-radius: var(--radius-sm);
 }
 input:focus,

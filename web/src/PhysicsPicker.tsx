@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { Search } from 'lucide-react'
 import type { ConfigureFlow, Interface } from '../../experiments/p2/contracts'
-import { FlowFormulation } from './FlowBackend'
+import { FlowFormulation, flowDetails, type Closure } from './FlowBackend'
+import { EngineeringDialog, PropertyFacts } from './EngineeringForm'
 import { symbol } from './CadCommands'
 import type { Info } from './Science'
 import './physics-picker.css'
@@ -70,6 +71,7 @@ export function PhysicsPicker({
   const [query, search] = useState('')
   const [focus, setFocus] = useState('')
   const [chosen, select] = useState<Kind[]>([])
+  const [flow, setFlow] = useState<[ConfigureFlow['formulation'], Closure]>(['laminar', 'k_epsilon'])
   const [collapsed, collapse] = useState<string[]>([])
   const allowed = new Set(info.interfaces.filter(({ kind }) => !studyName[kind]).map(({ kind }) => kind))
   const words = query.trim().toLowerCase().split(/\s+/)
@@ -123,8 +125,22 @@ export function PhysicsPicker({
   const CurrentIcon = current
     ? symbol(current.kind.startsWith('mp.') ? 'multiphysics' : 'physics.' + current.kind)
     : undefined
+  const preview = current?.kind === 'spf' && addFlow ? flowDetails(...flow, dimension === '2D') : undefined
+  const flowEditor = addFlow && (
+    <FlowFormulation
+      formId="add-flow-form"
+      value={flow[0]}
+      turbulence={{ closure: flow[1], intensity: 0.05 }}
+      versions={['14']}
+      planar={dimension === '2D'}
+      planarTransient={false}
+      locked={busy}
+      onSelection={(formulation, closure) => setFlow([formulation, closure])}
+      commit={(setting) => add('spf', undefined, setting)}
+    />
+  )
   return (
-    <dialog
+    <EngineeringDialog
       ref={dialog}
       className="physicsPicker"
       aria-label={couplings ? 'Add Multiphysics Coupling' : 'Add Physics'}
@@ -231,16 +247,11 @@ export function PhysicsPicker({
           )}
         </nav>
         <section aria-label="Formulation details">
-          {addFlow && (
-            <FlowFormulation
-              formId="add-flow-form"
-              value="laminar"
-              versions={['14']}
-              planar={dimension === '2D'}
-              planarTransient={false}
-              locked={busy}
-              commit={(flow) => add('spf', undefined, flow)}
-            />
+          {current?.kind !== 'spf' && flowEditor && (
+            <div className="physicsSelectionSettings">
+              <h3>Single-Phase Flow</h3>
+              {flowEditor}
+            </div>
           )}
           {current && CurrentIcon && (
             <>
@@ -248,30 +259,26 @@ export function PhysicsPicker({
                 <h2>{current.title}</h2>
                 <CurrentIcon />
               </div>
-              <p>{current.description}</p>
+              {current.kind === 'spf' && flowEditor}
+              <p>{preview?.description ?? current.description}</p>
               {!canSelect(current.kind as Kind) && (
                 <p className="warning">Remove a selected interface to add {current.title}.</p>
               )}
-              <dl>
-                <dt>Space dimension</dt>
-                <dd>{current.dimensions.join(' / ')}</dd>
-                <dt>Studies</dt>
-                <dd>{current.studies?.map((s) => studyName[s] || s).join(' / ')}</dd>
-                <dt>Solver backend</dt>
-                <dd>{current.backend}</dd>
-                {current.formulation && (
-                  <>
-                    <dt>Formulation</dt>
-                    <dd>{current.formulation}</dd>
-                  </>
-                )}
-                {!!current.material?.length && (
-                  <>
-                    <dt>Material properties</dt>
-                    <dd>{current.material.map((key) => properties[key] || key).join(', ')}</dd>
-                  </>
-                )}
-              </dl>
+              <PropertyFacts
+                rows={[
+                  ['Space dimension', dimension || current.dimensions.join(' / ')],
+                  [
+                    'Studies',
+                    preview?.studies ?? current.studies?.map((s) => studyName[s] || s).join(' / ') ?? '',
+                  ],
+                  ['Solver backend', preview?.backend ?? current.backend ?? ''],
+                  ['Formulation', preview ? '' : (current.formulation ?? '')],
+                  [
+                    'Material properties',
+                    current.material?.map((key) => properties[key] || key).join(', ') ?? '',
+                  ],
+                ]}
+              />
               {!!current.features?.length && (
                 <details>
                   <summary>Available features</summary>
@@ -299,11 +306,13 @@ export function PhysicsPicker({
             </button>
           ))}
         </div>
-        <button onClick={close} disabled={busy}>Cancel</button>
+        <button onClick={close} disabled={busy}>
+          Cancel
+        </button>
         <button className="primary" disabled={busy || !chosen.length} onClick={submit}>
           {couplings ? 'Add coupling' : chosen.length === 2 ? 'Add 2 interfaces' : 'Add interface'}
         </button>
       </div>
-    </dialog>
+    </EngineeringDialog>
   )
 }

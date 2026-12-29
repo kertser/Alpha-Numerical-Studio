@@ -1,0 +1,53 @@
+.spatial-probe fieldset {
+  min-inline-size: 0;
+  border: 0;
+  margin: 0;
+  padding: 0;
+}
+.spatial-probe legend {
+  color: var(--heading);
+  font-size: var(--small);
+  padding: 0;
+  margin-bottom: var(--gap);
+}
+.profile-coordinates {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--gap);
+}
+.spatial-probe .profile-coordinates {
+  margin-block: var(--gap);
+}
+.profile-coordinates label {
+  display: grid;
+  min-inline-size: 0;
+}
+.profile-coordinates input {
+  inline-size: 100%;
+  min-inline-size: 0;
+}
+.profile-chart {
+  margin: 8px 0;
+}
+.profile-chart canvas {
+  display: block;
+  width: 100%;
+  height: 160px;
+  cursor: crosshair;
+}
+.profile-value,
+.profile-table {
+  font-variant-numeric: tabular-nums;
+}
+.profile-value {
+  display: block;
+  margin: 6px 0;
+  overflow-wrap: anywhere;
+}
+.profile-table {
+  max-height: 230px;
+  overflow: auto;
+}
+.profile-table tr[aria-current='true'] {
+  background: var(--tint);
+}

@@ -155,6 +155,17 @@
           "title": "Fields",
           "type": "object"
         },
+        "inlet_turbulence": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/InletTurbulence"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
         "kind": {
           "enum": [
             "material",
@@ -1948,6 +1959,7 @@
           "events": "#/$defs/Events",
           "evidence": "#/$defs/Query",
           "exposure-history": "#/$defs/ExposureHistory",
+          "force-job": "#/$defs/ForceJob",
           "generate-mesh": "#/$defs/MeshAsset",
           "geometry": "#/$defs/Read",
           "library": "#/$defs/Library",
@@ -1975,6 +1987,7 @@
           "solve": "#/$defs/Submit",
           "solve-foam": "#/$defs/SolveFoam",
           "solve-sweep-case": "#/$defs/SolveSweepCase",
+          "spatial-samples": "#/$defs/SpatialSamples",
           "stop": "#/$defs/Stop",
           "sweep-review": "#/$defs/SweepReview",
           "trace-rays": "#/$defs/TraceRays",
@@ -2013,6 +2026,9 @@
         },
         {
           "$ref": "#/$defs/Stop"
+        },
+        {
+          "$ref": "#/$defs/ForceJob"
         },
         {
           "$ref": "#/$defs/Query"
@@ -2103,6 +2119,9 @@
         },
         {
           "$ref": "#/$defs/NodalStatistics"
+        },
+        {
+          "$ref": "#/$defs/SpatialSamples"
         },
         {
           "$ref": "#/$defs/CellEvaluation"
@@ -3841,6 +3860,15 @@
           ],
           "default": null,
           "title": "Length M"
+        },
+        "length_rule": {
+          "default": "legacy",
+          "enum": [
+            "legacy",
+            "hydraulic"
+          ],
+          "title": "Length Rule",
+          "type": "string"
         }
       },
       "required": [
@@ -3848,6 +3876,51 @@
         "intensity"
       ],
       "title": "FoamTurbulence",
+      "type": "object"
+    },
+    "ForceJob": {
+      "additionalProperties": false,
+      "properties": {
+        "attempt": {
+          "pattern": "^[a-f0-9]{32}$",
+          "title": "Attempt",
+          "type": "string"
+        },
+        "key": {
+          "pattern": "^[a-zA-Z0-9_.-]{1,64}$",
+          "title": "Key",
+          "type": "string"
+        },
+        "op": {
+          "const": "force-job",
+          "title": "Op",
+          "type": "string"
+        },
+        "project": {
+          "pattern": "^[a-f0-9]{32}$",
+          "title": "Project",
+          "type": "string"
+        },
+        "run": {
+          "pattern": "^[a-f0-9]{32}$",
+          "title": "Run",
+          "type": "string"
+        },
+        "version": {
+          "const": 1,
+          "title": "Version",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "version",
+        "project",
+        "op",
+        "run",
+        "attempt",
+        "key"
+      ],
+      "title": "ForceJob",
       "type": "object"
     },
     "ForgetSelection": {
@@ -4123,6 +4196,140 @@
         "distribution"
       ],
       "title": "InletRelease",
+      "type": "object"
+    },
+    "InletTurbulence": {
+      "additionalProperties": false,
+      "properties": {
+        "dissipation": {
+          "anyOf": [
+            {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "number"
+                }
+              ],
+              "gt": 0,
+              "le": 1e+18
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Dissipation"
+        },
+        "intensity": {
+          "anyOf": [
+            {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "number"
+                }
+              ],
+              "gt": 0,
+              "le": 1
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Intensity"
+        },
+        "k": {
+          "anyOf": [
+            {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "number"
+                }
+              ],
+              "gt": 0,
+              "le": 1000000000000.0
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "K"
+        },
+        "length_m": {
+          "anyOf": [
+            {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "number"
+                }
+              ],
+              "gt": 0,
+              "le": 1000000.0
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Length M"
+        },
+        "length_source": {
+          "default": "inherit",
+          "enum": [
+            "inherit",
+            "hydraulic",
+            "manual"
+          ],
+          "title": "Length Source",
+          "type": "string"
+        },
+        "method": {
+          "enum": [
+            "intensity",
+            "k_epsilon",
+            "k_omega"
+          ],
+          "title": "Method",
+          "type": "string"
+        },
+        "speed_m_s": {
+          "anyOf": [
+            {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "number"
+                }
+              ],
+              "gt": 0,
+              "le": 1000000.0
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Speed M S"
+        }
+      },
+      "required": [
+        "method"
+      ],
+      "title": "InletTurbulence",
       "type": "object"
     },
     "Insert": {
@@ -7460,6 +7667,148 @@
         "last"
       ],
       "title": "SpatialRelease",
+      "type": "object"
+    },
+    "SpatialSamples": {
+      "additionalProperties": false,
+      "properties": {
+        "artifact": {
+          "pattern": "^[a-f0-9]{64}$",
+          "title": "Artifact",
+          "type": "string"
+        },
+        "checksum": {
+          "pattern": "^[a-f0-9]{64}$",
+          "title": "Checksum",
+          "type": "string"
+        },
+        "count": {
+          "default": 65,
+          "maximum": 256,
+          "minimum": 2,
+          "title": "Count",
+          "type": "integer"
+        },
+        "derived": {
+          "title": "Derived",
+          "type": "boolean"
+        },
+        "end_m": {
+          "anyOf": [
+            {
+              "items": {
+                "anyOf": [
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "number"
+                  }
+                ],
+                "ge": -1000000000.0,
+                "le": 1000000000.0
+              },
+              "maxItems": 3,
+              "minItems": 3,
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "End M"
+        },
+        "field": {
+          "pattern": "^[a-zA-Z0-9_.-]{1,64}$",
+          "title": "Field",
+          "type": "string"
+        },
+        "frame": {
+          "anyOf": [
+            {
+              "exclusiveMaximum": 64,
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Frame"
+        },
+        "mesh": {
+          "pattern": "^[a-f0-9]{64}$",
+          "title": "Mesh",
+          "type": "string"
+        },
+        "name": {
+          "maxLength": 64,
+          "minLength": 1,
+          "title": "Name",
+          "type": "string"
+        },
+        "op": {
+          "const": "spatial-samples",
+          "title": "Op",
+          "type": "string"
+        },
+        "project": {
+          "pattern": "^[a-f0-9]{32}$",
+          "title": "Project",
+          "type": "string"
+        },
+        "revision": {
+          "maximum": 9007199254740991,
+          "minimum": 1,
+          "title": "Revision",
+          "type": "integer"
+        },
+        "run": {
+          "pattern": "^[a-f0-9]{32}$",
+          "title": "Run",
+          "type": "string"
+        },
+        "start_m": {
+          "items": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "ge": -1000000000.0,
+            "le": 1000000000.0
+          },
+          "maxItems": 3,
+          "minItems": 3,
+          "title": "Start M",
+          "type": "array"
+        },
+        "version": {
+          "const": 1,
+          "title": "Version",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "version",
+        "project",
+        "run",
+        "revision",
+        "artifact",
+        "mesh",
+        "field",
+        "checksum",
+        "name",
+        "derived",
+        "op",
+        "start_m"
+      ],
+      "title": "SpatialSamples",
       "type": "object"
     },
     "SpectralInterval": {

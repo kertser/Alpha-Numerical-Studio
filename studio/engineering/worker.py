@@ -41,8 +41,12 @@ def poll(root, intent, progress, runner, write):
     with transaction(root, False, timeout=.2) as db:
         row = owned(db, root, intent)
         stopping = jobs.stop_requested(db, run)
+        guard = jobs.supervision(db, run) if stopping else None
     if stopping and runner is not None:
-        runner.stop()
+        if guard and guard["identity"] and isinstance(runner, StudyRunner):
+            runner.request_stop()
+        else:
+            runner.stop()
     if not write and row["status"] != "unknown":
         return False
     with transaction(root, timeout=.2) as db:
@@ -66,7 +70,7 @@ def publish(root, intent, result, blob):
             raise StudyCancelled()
         db.execute("UPDATE jobs SET result=?,seal=?,artifact=? WHERE run=?",
                    (encode(result), digest([row["intent"], result, digest(blob)]), blob, run))
-        jobs.status(db, run, "completed", stop_race=stopping)
+        jobs.finish_worker(db, run, "completed", stop_race=stopping)
 
 
 def perform(root, run, fds):
@@ -82,7 +86,7 @@ def perform(root, run, fds):
         owned(db, root, intent)
         require(row["progress"] is None, "already-claimed")
         if jobs.stop_requested(db, run):
-            jobs.status(db, run, "cancelled")
+            jobs.finish_worker(db, run, "cancelled")
             return
         require(row["status"] == "queued", "fenced")
         _, state = load(db, row["rev"])
@@ -298,8 +302,14 @@ def perform(root, run, fds):
             with transaction(root) as db:
                 owned(db, root, intent)
                 require(jobs.stop_requested(db, run), "unexpected-cancellation")
-                jobs.status(db, run, "cancelled")
+                jobs.finish_worker(db, run, "cancelled")
             return
+        if isinstance(exc, Error) and exc.code == "cad-mesh-interrupted":
+            with transaction(root) as db:
+                owned(db, root, intent)
+                if jobs.stop_requested(db, run):
+                    jobs.finish_worker(db, run, "cancelled")
+                    return
         reason = exc.code if isinstance(exc, Error) else type(exc).__name__
         failure = dict(phase=phase, code=reason)
         review_packet = None
@@ -313,6 +323,8 @@ def perform(root, run, fds):
             actual_low, actual_high = exc.details["interval_K"]
             failure["diagnostics"] = [f'{exc.details["material"]} covers {low:g}–{high:g} K. '
                                       f'The saved temperature field spans {actual_low:g}–{actual_high:g} K.']
+        if isinstance(exc, Error) and reason == "openfoam-not-converged":
+            failure.update(exc.details)
         if isinstance(exc, StudyRunError) and exc.folder:
             metadata = Path(exc.folder)/"meta.json"
             failure["diagnostics"] = exc.diagnostics
@@ -325,7 +337,7 @@ def perform(root, run, fds):
             row = owned(db, root, intent)
             seal = digest([row["intent"], failure, digest(review_packet)]) if review_packet else None
             db.execute("UPDATE jobs SET result=?,seal=?,artifact=? WHERE run=?", (encode(failure), seal, review_packet, run))
-            jobs.status(db, run, "failed", **{k:v for k,v in failure.items() if k != "repair"})
+            jobs.finish_worker(db, run, "failed", **{k:v for k,v in failure.items() if k != "repair"})
     finally:
         done.set()
         monitor.join()
@@ -342,5 +354,3 @@ if __name__ == "__main__":
         resource.setrlimit(limit, (cap, cap))
     root = Path(sys.argv[1])
     perform(root, sys.argv[2], tuple(map(int, sys.argv[3:])))
-    from . import sweeps
-    sweeps.advance(root)

@@ -1,3 +1,4 @@
+import { EngineeringDialog } from './EngineeringForm'
 import { useState, useRef, useEffect } from 'react'
 import { X, Thermometer, Zap, Workflow, Waves, Boxes, Calculator, Atom, Sun, Compass } from 'lucide-react'
 import type { SymbolRow } from './Expressions'
@@ -107,7 +108,7 @@ export function SymbolCatalogue({
   const groups = [...new Set(items.map((s) => s.family))]
   const visible = items.filter((s) => !filter || s.family === filter)
   return (
-    <dialog
+    <EngineeringDialog
       ref={dialog}
       className="symbolExplorer"
       aria-label="Insert expression"
@@ -200,7 +201,7 @@ export function SymbolCatalogue({
           Cancel
         </button>
       </footer>
-    </dialog>
+    </EngineeringDialog>
   )
 }
 

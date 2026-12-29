@@ -33,6 +33,9 @@ class Service(Workspace):
                            "study TEXT NOT NULL, revision INTEGER NOT NULL, status TEXT NOT NULL, "
                            "profile TEXT NOT NULL, run TEXT, reason TEXT)")
                 jobs.reconcile(self.root, db, verify=True)
+                db.execute("INSERT OR IGNORE INTO job_supervision(run,stop_at) "
+                           "SELECT run,? FROM jobs WHERE status IN ('stopping','unknown') "
+                           "AND run IN (SELECT run FROM cancellations)", (time.time(),))
             sweeps.advance(self.root)
         except BaseException:
             self.close()
@@ -177,7 +180,7 @@ class Service(Workspace):
         if isinstance(cmd, (contracts.Construct, contracts.CancelBuild, contracts.BuildActivity)):
             require(principal == "owner" and cmd.project == self.project, "forbidden")
             return self.cad.run(self, cmd)
-        if isinstance(cmd, (contracts.NativeSamples, contracts.NodalStatistics, contracts.CellEvaluation)):
+        if isinstance(cmd, (contracts.NativeSamples, contracts.NodalStatistics, contracts.SpatialSamples, contracts.CellEvaluation)):
             from .fields import samples
             require(principal == "owner" and cmd.project == self.project, "forbidden")
             with self.tx(False) as db:
@@ -188,6 +191,9 @@ class Service(Workspace):
             if isinstance(cmd, contracts.CellEvaluation):
                 from .cell_results import evaluate
                 return evaluate(result, row["artifact"], cmd.expressions)
+            if isinstance(cmd, contracts.SpatialSamples):
+                from .fields import spatial_samples
+                return spatial_samples(cmd, result, row["artifact"])
             return samples(cmd, result, row["artifact"])
         if isinstance(cmd, (contracts.PersonalLibrary, contracts.SaveMaterials)):
             from .personal import library
@@ -238,7 +244,7 @@ class Service(Workspace):
                             receipt, launch = queued
                     elif isinstance(cmd, contracts.SaveSweepRepair) and state.get("science"):
                         reply = sweeps.save_repair(db, cmd)
-                    elif cmd.op in ("undo", "events") or cmd.op in ("run", "stop", "evaluate", "evidence") and db.execute(
+                    elif cmd.op in ("undo", "events") or cmd.op in ("run", "stop", "force-job", "evaluate", "evidence") and db.execute(
                             "SELECT 1 FROM jobs WHERE run=?", (cmd.run,)).fetchone():
                         reply = self._apply(db, cmd, head, state, principal)
                     else:
@@ -311,6 +317,8 @@ class Service(Workspace):
             return result
         if op == "stop":
             return jobs.stop(db, cmd.run)
+        if op == "force-job":
+            return jobs.force(db, cmd.run, cmd.attempt)
         if op == "undo":
             require(head > 1, "nothing-to-undo")
             _, previous = load(db, head-1)

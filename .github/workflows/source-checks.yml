@@ -196,7 +196,7 @@ jobs:
       - name: Check native CAD, assignment identity and isolated imports
         run: python -m pytest -q experiments/p3b1 tests/test_selection_provenance.py tests/test_step_import.py
       - name: Exercise supervised execution, recovery and scientific checks offline
-        run: python -m pytest -q experiments/p2/test_jobs.py tests/qualification/test_busbar.py --junitxml=jobs.xml
+        run: python -m pytest -q experiments/p2/test_jobs.py experiments/p3d/test_job_supervision.py tests/qualification/test_busbar.py --junitxml=jobs.xml
       - name: Verify CAD science admission, archived mesh reuse and analytical controls
         run: |
           python -m pytest -q experiments/p3b2 experiments/p3c experiments/p3d/test_sweep.py --junitxml=science.xml

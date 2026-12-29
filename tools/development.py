@@ -132,9 +132,10 @@ exec .venv/bin/python -B -m tools.dev_host "$@"
 def invoke(profile, action, **params):
     request = dict(action=action, remote=bool(profile["server"]), protocol=PROTOCOL,
                    pin=pin(profile["pin"]), **params)
+    timeout = 15 if action in ("jobs", "stop-job", "force-job", "force-project") else 90
     if profile.get("review_service"):
         return json.loads(transport(profile, managed_command(request["pin"]),
-                                    request, timeout=1800 if action == "solvers" else 90))
+                                    request, timeout=1800 if action == "solvers" else timeout))
     # Check *before* launching the candidate interpreter. The host repeats both guards.
     script = """set -e
 test "$(/usr/bin/git rev-parse --verify HEAD)" = "$1" || {
@@ -144,7 +145,7 @@ test -z "$changes" || { echo "Dirty checkout. Preserve local changes and use a c
 test -x .venv/bin/python || { echo "Missing server environment. Choose Repair server." >&2; exit 1; }
 exec .venv/bin/python -m tools.dev_host"""
     response = transport(profile, ["/bin/sh", "-c", script, "studio", request["pin"]], request,
-                         timeout=1800 if action in ("stage", "solvers") else 90)
+                         timeout=1800 if action in ("stage", "solvers") else timeout)
     return json.loads(response)
 
 

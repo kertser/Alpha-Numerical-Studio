@@ -1,3 +1,4 @@
+import { EngineeringField } from './EngineeringForm'
 import { useState } from 'react'
 import type { ConfigureFlow, FlowBackend } from '../../experiments/p2/contracts'
 
@@ -6,7 +7,7 @@ export type FoamSettings = Pick<
   'version' | 'processes' | 'cell_size_m' | 'distribution' | 'turbulence' | 'numerics'
 >
 type FoamVersion = NonNullable<FlowBackend['version']>
-type Closure = NonNullable<FlowBackend['turbulence']>['closure']
+export type Closure = NonNullable<FlowBackend['turbulence']>['closure']
 export type FlowDraft = Record<string, string>
 
 export const foamClosureLabels = {
@@ -19,6 +20,41 @@ export const foamClosureLabels = {
 const originalClosures: Closure[] = ['k_epsilon', 'k_omega_sst']
 const foundation14Closures: Closure[] = [...originalClosures, 'rng_k_epsilon', 'realizable_k_epsilon']
 
+export function flowDetails(formulation: ConfigureFlow['formulation'], closure: Closure, planar: boolean) {
+  switch (formulation) {
+    case 'stokes':
+      return {
+        description: 'Incompressible creeping flow with inertia omitted.',
+        studies: 'Stationary',
+        backend: 'Elmer',
+      }
+    case 'k_epsilon':
+      return {
+        description: 'Incompressible RANS with Elmer k–ε and Reichardt wall functions.',
+        studies: 'Stationary · planar',
+        backend: 'Elmer',
+      }
+    case 'rans':
+      return {
+        description:
+          'Incompressible turbulent flow using ' +
+          foamClosureLabels[closure] +
+          '. Configure turbulence at each inlet.',
+        studies: 'Stationary, time dependent',
+        backend:
+          !planar || ['rng_k_epsilon', 'realizable_k_epsilon'].includes(closure)
+            ? 'OpenFOAM Foundation 14'
+            : 'OpenFOAM Foundation 13 or 14',
+      }
+    default:
+      return {
+        description: 'Incompressible laminar Navier–Stokes flow.',
+        studies: 'Stationary, time dependent',
+        backend: planar ? 'Elmer (stationary) or OpenFOAM 13/14' : 'Elmer or OpenFOAM Foundation 14',
+      }
+  }
+}
+
 export function FlowFormulation({
   value,
   turbulence,
@@ -29,6 +65,7 @@ export function FlowFormulation({
   locked,
   commit,
   formId,
+  onSelection,
 }: {
   value: ConfigureFlow['formulation']
   turbulence?: FoamSettings['turbulence']
@@ -39,15 +76,17 @@ export function FlowFormulation({
   locked: boolean
   commit: (change: ConfigureFlow) => unknown
   formId?: string
+  onSelection?: (formulation: ConfigureFlow['formulation'], closure: Closure) => void
 }) {
   const [formulation, choose] = useState(value)
   const [closure, selectClosure] = useState<Closure>(turbulence?.closure ?? 'k_epsilon')
   const canUse14 = version ? version === '14' : versions.includes('14')
   const closures = canUse14 ? foundation14Closures : originalClosures
+  const details = flowDetails(formulation, closure, planar)
   return (
     <form
       id={formId}
-      className="scienceFields"
+      className="engineering-form"
       onSubmit={(event) => {
         event.preventDefault()
         if (locked || (formulation === 'rans' && !closures.includes(closure))) return
@@ -59,21 +98,24 @@ export function FlowFormulation({
             formulation === 'rans'
               ? {
                   closure,
-                  intensity: Number(data.get('intensity')) / 100,
-                  length_m: data.get('length') ? Number(data.get('length')) : null,
+                  intensity: formId ? 0.05 : Number(data.get('intensity')) / 100,
+                  length_m: !formId && data.get('length') ? Number(data.get('length')) : null,
+                  length_rule: data.get('rule') === 'legacy' ? 'legacy' : 'hydraulic',
                 }
               : null,
         })
       }}
     >
       <fieldset disabled={locked}>
-        <legend>Single-Phase Flow</legend>
-        <label>
-          Flow formulation
+        <EngineeringField label="Flow formulation">
           <select
             aria-label="Flow formulation"
             value={formulation}
-            onChange={(event) => choose(event.target.value as ConfigureFlow['formulation'])}
+            onChange={(event) => {
+              const next = event.target.value as ConfigureFlow['formulation']
+              choose(next)
+              onSelection?.(next, closure)
+            }}
           >
             <option value="laminar">Laminar · Navier–Stokes</option>
             <option value="stokes" disabled={planarTransient}>
@@ -81,75 +123,83 @@ export function FlowFormulation({
             </option>
             {planar && (
               <option value="k_epsilon" disabled={planarTransient}>
-                RANS k–ε · Elmer
+                Turbulent · Elmer k–ε
               </option>
             )}
-            <option value="rans">Turbulent Flow · RANS (OpenFOAM)</option>
+            <option value="rans">Turbulent · OpenFOAM RANS</option>
           </select>
-        </label>
-        {formulation === 'k_epsilon' && (
-          <p>
-            Set initial k and ε, inlet intensity and turbulence length, and the wall distance for every
-            no-slip edge.
-          </p>
-        )}
+        </EngineeringField>
         {formulation === 'rans' && (
-          <>
-            <label>
-              Turbulence model
-              <select
-                aria-label="Turbulence model"
-                value={closure}
-                onChange={(event) => selectClosure(event.target.value as Closure)}
-              >
-                {!closures.includes(closure) && (
-                  <option value={closure} disabled>
-                    {foamClosureLabels[closure]}
-                  </option>
-                )}
-                {closures.map((key) => (
-                  <option key={key} value={key}>
-                    {foamClosureLabels[key]}
-                  </option>
-                ))}
-              </select>
-            </label>
-            {!canUse14 && <small>RNG and realizable k–ε require Foundation 14.</small>}
-            <label>
-              Inlet turbulence intensity (%)
-              <input
-                name="intensity"
-                type="number"
-                required
-                min="1e-10"
-                max="100"
-                step="any"
-                defaultValue={100 * (turbulence?.intensity ?? 0.05)}
-              />
-            </label>
-            <label>
-              Turbulence length (m)
-              <input
-                name="length"
-                type="number"
-                min="1e-12"
-                max="1e6"
-                step="any"
-                required={!planar}
-                defaultValue={turbulence?.length_m ?? ''}
-                placeholder={planar ? 'Automatic' : undefined}
-              />
-            </label>
-            <small>
-              {planar && 'Automatic length is 7% of the inlet hydraulic length. '}Check y+ after solving
-              with wall functions.
-            </small>
-          </>
+          <EngineeringField
+            label="Turbulence model"
+            hint={!canUse14 ? 'RNG and realizable k–ε require Foundation 14.' : undefined}
+          >
+            <select
+              aria-label="Turbulence model"
+              value={closure}
+              onChange={(event) => {
+                const next = event.target.value as Closure
+                selectClosure(next)
+                onSelection?.(formulation, next)
+              }}
+            >
+              {!closures.includes(closure) && (
+                <option value={closure} disabled>
+                  {foamClosureLabels[closure]}
+                </option>
+              )}
+              {closures.map((key) => (
+                <option key={key} value={key}>
+                  {foamClosureLabels[key]}
+                </option>
+              ))}
+            </select>
+          </EngineeringField>
         )}
         {!formId && (
-          <button type="submit" disabled={formulation === 'rans' && !closures.includes(closure)}>
-            Apply formulation
-          </button>
+          <>
+            <p>{details.description}</p>
+            {formulation === 'rans' && (
+              <details className="engineering-form">
+                <summary>Inherited inlet defaults</summary>
+                <EngineeringField label="Intensity (%)">
+                  <input
+                    name="intensity"
+                    type="number"
+                    min="1e-10"
+                    max="100"
+                    step="any"
+                    required
+                    defaultValue={100 * (turbulence?.intensity ?? 0.05)}
+                  />
+                </EngineeringField>
+                <EngineeringField
+                  label="Length (m)"
+                  hint="Leave blank to resolve the length from each inlet geometry."
+                >
+                  <input
+                    name="length"
+                    type="number"
+                    min="1e-12"
+                    max="1e6"
+                    step="any"
+                    defaultValue={turbulence?.length_m ?? ''}
+                  />
+                </EngineeringField>
+                {!!turbulence && (
+                  <EngineeringField label="Automatic length">
+                    <select name="rule" defaultValue={turbulence.length_rule ?? 'legacy'}>
+                      <option value="hydraulic">0.07 × hydraulic diameter</option>
+                      <option value="legacy">Preserve original project estimate</option>
+                    </select>
+                  </EngineeringField>
+                )}
+              </details>
+            )}
+            <button type="submit" disabled={formulation === 'rans' && !closures.includes(closure)}>
+              Apply formulation
+            </button>
+          </>
         )}
       </fieldset>
     </form>
@@ -191,7 +241,7 @@ export function FlowSettings({
   const [issue, fail] = useState('')
   return (
     <form
-      className="scienceFields"
+      className="engineering-form"
       onChange={(event) => {
         const input = event.target
         if (input instanceof HTMLInputElement && input.name && input.name !== 'fixed')
@@ -252,8 +302,7 @@ export function FlowSettings({
             ? '3D flow with a Gmsh tetrahedral mesh checked by OpenFOAM.'
             : 'planar flow with a block mesh.'}
         </p>
-        <label>
-          Foundation version
+        <EngineeringField label="Foundation version">
           <select
             name="version"
             required
@@ -271,9 +320,8 @@ export function FlowSettings({
               </option>
             ))}
           </select>
-        </label>
-        <label>
-          MPI processes
+        </EngineeringField>
+        <EngineeringField label="MPI processes">
           <input
             name="processes"
             type="number"
@@ -283,7 +331,7 @@ export function FlowSettings({
             required
             defaultValue={initial('processes', settings?.processes ?? 1)}
           />
-        </label>
+        </EngineeringField>
         <p>
           {turbulence ? foamClosureLabels[turbulence.closure] : 'Laminar flow'} · Set the formulation in
           Single-Phase Flow.
@@ -302,8 +350,7 @@ export function FlowSettings({
         {fixed ? (
           <>
             <p>Use one axis-aligned rectangle. Y grading is symmetric about the centreline.</p>
-            <label>
-              X cells
+            <EngineeringField label="X cells">
               <input
                 type="number"
                 name="nx"
@@ -312,9 +359,8 @@ export function FlowSettings({
                 max="10000"
                 defaultValue={initial('nx', grid?.nx ?? '')}
               />
-            </label>
-            <label>
-              Y cells
+            </EngineeringField>
+            <EngineeringField label="Y cells">
               <input
                 type="number"
                 name="ny"
@@ -323,9 +369,8 @@ export function FlowSettings({
                 max="10000"
                 defaultValue={initial('ny', grid?.ny ?? '')}
               />
-            </label>
-            <label>
-              Y expansion ratio
+            </EngineeringField>
+            <EngineeringField label="Y expansion ratio">
               <input
                 type="number"
                 name="ratio"
@@ -335,11 +380,10 @@ export function FlowSettings({
                 step="any"
                 defaultValue={initial('ratio', grid?.expansion_y ?? 1)}
               />
-            </label>
+            </EngineeringField>
           </>
         ) : (
-          <label>
-            {tetrahedral ? 'Maximum mesh size (m)' : 'Maximum cell size (m)'}
+          <EngineeringField label={tetrahedral ? 'Maximum mesh size (m)' : 'Maximum cell size (m)'}>
             <input
               name="spacing"
               defaultValue={initial('spacing', settings?.cell_size_m ?? '')}
@@ -349,7 +393,7 @@ export function FlowSettings({
               min="1e-12"
               max="1e6"
             />
-          </label>
+          </EngineeringField>
         )}
         <details
           open={
@@ -372,8 +416,7 @@ export function FlowSettings({
           }}
         >
           <summary>Convergence and pressure correction</summary>
-          <label>
-            Linear residual tolerance
+          <EngineeringField label="Linear residual tolerance">
             <input
               name="linearTolerance"
               type="number"
@@ -383,9 +426,8 @@ export function FlowSettings({
               step="any"
               defaultValue={initial('linearTolerance', numerics?.linear_tolerance ?? 1e-10)}
             />
-          </label>
-          <label>
-            Maximum linear iterations
+          </EngineeringField>
+          <EngineeringField label="Maximum linear iterations">
             <input
               name="linearIterations"
               type="number"
@@ -394,9 +436,8 @@ export function FlowSettings({
               max="4000"
               defaultValue={initial('linearIterations', numerics?.linear_iterations ?? 1000)}
             />
-          </label>
-          <label>
-            Non-orthogonal corrections
+          </EngineeringField>
+          <EngineeringField label="Non-orthogonal corrections">
             <input
               name="nonorthogonal"
               type="number"
@@ -405,11 +446,10 @@ export function FlowSettings({
               max="6"
               defaultValue={initial('nonorthogonal', numerics?.nonorthogonal ?? 0)}
             />
-          </label>
+          </EngineeringField>
           {transient ? (
             <>
-              <label>
-                PIMPLE outer corrections per time step
+              <EngineeringField label="PIMPLE outer corrections per time step">
                 <input
                   name="outerCorrectors"
                   type="number"
@@ -418,9 +458,8 @@ export function FlowSettings({
                   max="8"
                   defaultValue={initial('outerCorrectors', numerics?.outer_correctors ?? 1)}
                 />
-              </label>
-              <label>
-                Pressure corrections per outer iteration
+              </EngineeringField>
+              <EngineeringField label="Pressure corrections per outer iteration">
                 <input
                   name="pressureCorrectors"
                   type="number"
@@ -429,12 +468,11 @@ export function FlowSettings({
                   max="8"
                   defaultValue={initial('pressureCorrectors', numerics?.pressure_correctors ?? 2)}
                 />
-              </label>
+              </EngineeringField>
             </>
           ) : (
             <>
-              <label>
-                SIMPLE convergence tolerance
+              <EngineeringField label="SIMPLE convergence tolerance">
                 <input
                   name="residualTolerance"
                   type="number"
@@ -444,9 +482,8 @@ export function FlowSettings({
                   step="any"
                   defaultValue={initial('residualTolerance', numerics?.residual_tolerance ?? 1e-7)}
                 />
-              </label>
-              <label>
-                Maximum SIMPLE iterations
+              </EngineeringField>
+              <EngineeringField label="Maximum SIMPLE iterations">
                 <input
                   name="iterations"
                   type="number"
@@ -455,9 +492,8 @@ export function FlowSettings({
                   max="6000"
                   defaultValue={initial('iterations', numerics?.iterations ?? 2000)}
                 />
-              </label>
-              <label>
-                Equation relaxation factor
+              </EngineeringField>
+              <EngineeringField label="Equation relaxation factor">
                 <input
                   name="relaxation"
                   type="number"
@@ -467,7 +503,7 @@ export function FlowSettings({
                   placeholder="Solver default"
                   defaultValue={initial('relaxation', numerics?.relaxation ?? '')}
                 />
-              </label>
+              </EngineeringField>
             </>
           )}
         </details>

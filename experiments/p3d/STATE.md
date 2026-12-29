@@ -9,9 +9,26 @@ buckling, harmonic response, species and flow. All are bounded workflows.
 
 [Ledger](ledger.json) contains source pins, limitations and remaining IDs.
 List them with `python -c 'import json; print(*[(k,v["state"]) for k,v in json.load(open("experiments/p3d/ledger.json"))["rows"].items()])'`.
-261 partial and 521 pending entries include discovery leads. Function-level
+262 partial and 520 pending entries include discovery leads. Function-level
 coverage remains incomplete. Physical Windows and GPU acceptance, packaging
 and full remote regression remain open.
+
+## Prioritized completion backlog
+
+New owner feedback updates the applicable entry, its priority and its
+acceptance evidence. The [capability ledger](ledger.json) is the feature-level
+inventory. Local AI_GUIDELINES remain the owner acceptance specification.
+
+| Priority | Requirement | Dependencies | Implementation and acceptance |
+|---|---|---|---|
+| Critical | Persistent execution, Stop, Force terminate and recovery (DS07) | Linux supervisor, attempt and deployment leases, owner authorization in Manager and Workbench | Durable Stop deadline and verified-owner force requests. The disposable mesh replay closes the project, stops its tree including a detached child, preserves an independent job and retries the same revision. Physical Windows/SSH and MPI acceptance and durable admission for remaining expensive operations are open. |
+| Critical | Permanent deletion and integrity after interruption | Verified project identity and revision, writer and attempt locks, sealed completed results | Interrupted and terminated attempts are eligible terminal states. Active or unknown attempts, held or replaced leases, invalid completed evidence and unsafe files block purge. Reproduce the mixed history in a disposable project and display distinct outcomes in Manager. |
+| Critical | Preview approval and coordinated update (A02, DS09) | Protected main workflow, exact PR #23 head and package artifacts, owner-only environment approval | Draft PR #30 contains protected automatic initiation after Source and Packages success. The owner reviewer rule is absent. Existing offline, staged activation and rollback evidence is reused. |
+| High | Global Studio Design System (DS01–DS06, DS08–DS12) | Shared Web components, equivalent native Manager controls, Chromium and Windows review | Shared tokens, dialog and property layout, compact navigation, and engineering forms are used in this workbench increment. Finish migration and visual audit of all editor instances, docking, reports and advanced modes. Compare real before/after captures and obtain owner acceptance. |
+| High | Physics, lifecycle, defaults and Multiphysics (A06, A07, A09) | Native routes, model scope and inheritance, reversible edits and consistent SI units | Foundation RANS inlet overrides and resolved hydraulic lengths are implemented. Finish coupled lifecycle and mapping, interface/default coverage and applicable axisymmetric turbulence. |
+| High | Mesh quality (A08, DS06) | Native mesh, geometry and entity identity | minSICN filtering, sections, corner edge ratio and statistics. Finish additional native metrics, OpenFOAM quality, comparisons and sizing/rebuild transition checks. |
+| High | Results, visualization and engineering analysis (A10–A17, DS08) | Sealed data, unit-safe analysis, study output settings and VTK.wasm | Reuse archived deformation, transient, particle and optical evidence. Coordinate probes, line profiles, field search and selected boundary pressure comparisons use saved data. Finish study output plans, catalogue associations, derived quantities, scientific plot types, comparisons, reports and export. |
+| High | Remaining scientific parity and owner acceptance | Outstanding capability ledger entries and physical Windows → SSH/Linux and GPU equipment | Implement the outstanding native paths. Verify new numerical routes against analytical or established benchmarks. Review T01–T52/A01–A17, DS01–DS12 and paired packages. Keep PR #23 open and draft for the owner. |
 
 Later evidence in the same archive covers power and species coupling,
 particle releases, electrochemistry, acoustics, planar elasticity and plates.
@@ -400,7 +417,8 @@ temperature. Its Elmer field matched the analytic wall profile within
 0.045 K. Study preflight routes a prescribed temperature outside the
 table range to its boundary field.
 
-The protected publisher is maintained on main and in draft PR #29. The
+The protected publisher is maintained on main. Draft PR #30 adds automatic
+initiation and approval checks. The
 Workbench branch uses test keys and a disposable signed mirror for its
 updater replay. The Manager bootstrap can also install its matching
 service from an offline package.

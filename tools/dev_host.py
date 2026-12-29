@@ -14,7 +14,7 @@ import time
 from studio.core import update_activity
 from studio.core.solver_storage import FileLock
 from studio.engineering import jobs
-from studio.engineering.contracts import require
+from studio.engineering.contracts import decode, require
 from studio.engineering.service import Service
 from studio.engineering.ingest import LIMIT
 from studio.engineering.storage import location, transaction
@@ -119,9 +119,11 @@ def set_label(path, row, **changes):
 def summary(path):
     view = Service.inspect(path)
     fields = catalog(path, view["project"])
-    with transaction(path, write=False) as db:
+    with transaction(path) as db:
         require(db.execute("SELECT location FROM project").fetchone()[0] == location(path), "unverified-copy")
-        last = db.execute("SELECT status FROM jobs ORDER BY rowid DESC LIMIT 1").fetchone()
+        jobs.reconcile(path, db)
+        last = db.execute("SELECT run,status FROM jobs ORDER BY rowid DESC LIMIT 1").fetchone()
+        status = jobs.view_supervision(db, last)["state"] if last else ""
         active = any(r[0] in jobs.ACTIVE for r in db.execute("SELECT status FROM jobs"))
         revision = db.execute("SELECT decision FROM revisions WHERE rev=?", (view["revision"],)).fetchone()
         revised = json.loads(revision["decision"]).get("modified")
@@ -137,7 +139,55 @@ def summary(path):
                 model=view["snapshot"].get("capability", "Busbar tutorial"),
                 title=fields["title"], draft=fields["draft"], trash=fields["trash"],
                 tutorial=fields.get("tutorial"),
-                active=active, status=last[0] if last else "")
+                active=active, status=status)
+
+
+def manage_jobs(request):
+    action = request["action"]
+    if action == "jobs":
+        records = []
+        for path in inventory():
+            private(path)
+            with transaction(path) as db:
+                identity = db.execute("SELECT id,location FROM project").fetchone()
+                require(identity["location"] == location(path), "unverified-copy")
+                title = catalog(path, identity["id"])["title"]
+                jobs.reconcile(path, db)
+                for row in db.execute("SELECT run,attempt,rev,op,status,intent,progress,heartbeat FROM jobs "
+                                      "WHERE status IN ('queued','running','unknown','stopping') OR rowid IN "
+                                      "(SELECT rowid FROM jobs ORDER BY rowid DESC LIMIT 12) ORDER BY rowid DESC"):
+                    intent = decode(row["intent"])
+                    progress = decode(row["progress"] or "{}")
+                    scope = dict(project=identity["id"], name=path.name, title=title, run=row["run"],
+                                 attempt=row["attempt"], revision=row["rev"], op=row["op"], status=row["status"],
+                                 heartbeat=row["heartbeat"], requested=intent["requested"], owner="Project owner")
+                    records.append(dict(scope, supervision=jobs.view_supervision(db, row),
+                                        progress={key: progress[key] for key in
+                                                  ("phase", "message", "fraction", "iteration", "log") if key in progress}))
+        return records
+
+    name = request.get("project", "")
+    require(isinstance(name, str) and NAME.fullmatch(name), "invalid-project-name")
+    path = folder("projects")/name
+    require(path in inventory(), "unknown-project")
+    private(path)
+    with transaction(path) as db:
+        identity = db.execute("SELECT id,location FROM project").fetchone()
+        require(identity["id"] == request.get("expected") and identity["location"] == location(path), "project-changed")
+        jobs.reconcile(path, db)
+        if action == "force-project":
+            active = [[row["run"], row["attempt"]] for row in db.execute(
+                "SELECT run,attempt FROM jobs WHERE status IN ('queued','running','stopping','unknown') ORDER BY run")]
+            confirmed = request.get("jobs")
+            require(active and isinstance(confirmed, list) and confirmed == active, "jobs-changed")
+            replies = [jobs.force(db, run, attempt) for run, attempt in active]
+            db.execute("UPDATE sweep_queue SET status='cancelled', reason='project-termination' "
+                       "WHERE status IN ('running','paused')")
+            return replies
+        run, attempt = request.get("run"), request.get("attempt")
+        row = jobs.get(db, run)
+        require(row["attempt"] == attempt, "attempt-mismatch")
+        return jobs.force(db, run, attempt) if action == "force-job" else jobs.stop(db, run)
 
 
 def clear(path, stack):
@@ -252,7 +302,7 @@ def purge(request):
                        "project.sqlite-shm", "project.sqlite-wal"}
             for job in db.execute("SELECT * FROM jobs"):
                 attempt = job["attempt"]
-                require(job["status"] in ("completed", "cancelled", "failed", "launch-failed")
+                require(job["status"] in jobs.PURGEABLE_STATES
                         and re.fullmatch("[a-f0-9]{32}", attempt), "inspect-recovery")
                 require(job["status"] != "completed" or jobs.valid(job), "inspect-evidence")
                 allowed.add(attempt)
@@ -372,6 +422,11 @@ def execute(request):
         from studio.core.solver_manager import SolverManager
         from tools.manager_solvers import execute as manage_solvers
         return manage_solvers(SolverManager(), request)
+    if op in ("jobs", "stop-job", "force-job", "force-project"):
+        # Project catalogue mutations share this lock. Running Workbenches
+        # continue using normal project transactions independently.
+        with FileLock(folder("projects")/".manager.lock", wait=5):
+            return manage_jobs(request)
     if op in ("check", "activate"):
         require((ROOT/"web/dist/index.html").is_file(), "build-web-first")
         runtime.assets()
@@ -394,7 +449,7 @@ def execute(request):
             candidates = ROOT.parent if managed_service else folder("candidates")
             installed = [p.name for p in candidates.iterdir() if SHA.fullmatch(p.name)
                          and not p.is_symlink() and (p/"web/dist/index.html").is_file()]
-            return dict(node_server=node, features=["project-manager-1", *(["review-service-1", "update-lease-1"] if managed_service else [])], pin=request["pin"],
+            return dict(node_server=node, features=["project-manager-1", "job-supervision-1", *(["review-service-1", "update-lease-1"] if managed_service else [])], pin=request["pin"],
                         protocol=PROTOCOL, schema=1, python=sys.version.split()[0],
                         checkout=str(ROOT), candidate_root=str(candidates), elmer=solver,
                         pending=len(list(folder("projects").glob(".purging-*"))), installed=installed, can_stage=not needs,

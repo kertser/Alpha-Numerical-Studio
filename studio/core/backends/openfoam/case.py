@@ -129,7 +129,10 @@ class FoamPlan:
     cp: float = 1.0
     turbulence: str | None = None            # key in RANS_MODELS; None for laminar flow
     turb_intensity: float = 0.05              # RANS inlet turbulence intensity I (fraction of the inflow speed)
-    turb_length: float | None = None          # RANS turbulence length scale L (m); None => 7 % of the inlet's size
+    turb_length: float | None = None          # Inherited RANS turbulence length in metres.
+    turb_length_rule: str = "legacy"
+    inlet_turbulence: dict = field(default_factory=dict)
+    resolved_turbulence: list = field(default_factory=list)
     nproc: int = 1                            # >1 => run in parallel (decomposePar / mpirun / reconstructPar)
     tol: float = 1e-7                         # SIMPLE: initial-residual tolerance
     maxit: int = 2000
@@ -223,6 +226,7 @@ def plan_case(model: Model, study: Node, step: Node, layout: BlockLayout, overri
         _fail(f"{ph.label}: unknown turbulence model '{closure}'.")
     P.turbulence = None if closure == "laminar" else closure
     if P.turbulence:
+        P.turb_length_rule = ph.get("turb_length_rule", "legacy")
         P.turb_intensity = ex.const(ph.get("turb_intensity", "0.05"), f"{ph.label}: turbulence intensity")
         if not 0 < P.turb_intensity <= 1:
             _fail(f"{ph.label}: the turbulence intensity must be a fraction in (0, 1] (it is {P.turb_intensity:g}).")
@@ -306,6 +310,8 @@ def plan_case(model: Model, study: Node, step: Node, layout: BlockLayout, overri
             _fail(f"{f.label} acts on interior boundary {b}; a condition between two domains would need a baffle, "
                   "which the OpenFOAM backend does not create.")
         P.labels[b] = f.label
+        if P.turbulence and f.kind == "spf.inlet":
+            P.inlet_turbulence[b] = f.meta.get("inlet_turbulence", {})
         if f.kind == "spf.inlet" and f.get("type") in INLET_RATE_UNITS:
             try:
                 rate = inlet_rate_value(f, ctx)
@@ -545,42 +551,127 @@ CMU = 0.09                                          # the k-epsilon / k-omega mo
 _OPEN = ("inlet_normal", "inlet_field", "pressure", "pressure_normal")
 
 
+def inlet_hydraulic_diameter(points, faces, normals, dimension, wall_edges, symmetry_edges):
+    """Return 4A/P for a connected planar opening bounded by walls or symmetry."""
+    if not len(faces) or not np.allclose(normals, normals[:1], atol=1e-8, rtol=0):
+        return None
+    xyz = points[faces]
+    relative = xyz - xyz[0, 0]
+    span = float(np.ptp(xyz, axis=(0, 1)).max())
+    if not span or np.max(np.abs(relative @ normals[0])) > 1e-8 * span:
+        return None
+    local = xyz - xyz[:, :1]
+    area = float(.5 * np.linalg.norm(np.cross(local, np.roll(local, -1, axis=1)).sum(axis=1), axis=1).sum())
+    edges = np.sort(np.stack((faces, np.roll(faces, -1, axis=1)), axis=-1).reshape(-1, 2), axis=1)
+    unique, inverse, counts = np.unique(edges, axis=0, return_inverse=True, return_counts=True)
+    if (counts > 2).any():
+        return None
+    # Each internal edge links two faces. An aggregate of disconnected openings
+    # has no single inlet length, even when all its faces share a plane.
+    owners = np.argsort(inverse, kind="stable") // faces.shape[1]
+    shared = (np.cumsum(counts) - 2)[counts == 2]
+    neighbours = [[] for _ in faces]
+    for left, right in zip(owners[shared], owners[shared + 1], strict=True):
+        neighbours[left].append(right)
+        neighbours[right].append(left)
+    reachable, queue = {0}, [0]
+    for face in queue:
+        for other in neighbours[face]:
+            if other not in reachable:
+                reachable.add(other)
+                queue.append(other)
+    if len(reachable) != len(faces):
+        return None
+    outer_edges = unique[counts == 1]
+    if dimension == 2:
+        # Native planar flow has artificial caps normal to the extrusion axis.
+        # The only physical perimeter edges span the thickness.
+        a, b = outer_edges.T
+        outer_edges = outer_edges[points[a, 2] != points[b, 2]]
+    rim = {tuple(edge) for edge in outer_edges}
+    if rim - wall_edges - symmetry_edges:
+        return None
+    wetted = np.asarray(sorted(rim & wall_edges), dtype=int).reshape(-1, 2)
+    outer = points[wetted]
+    perimeter = float(np.linalg.norm(outer[:, 0] - outer[:, 1], axis=1).sum())
+    return 4 * area / perimeter if area > 0 and perimeter > 0 else None
+
+
 def turbulence_scales(P: FoamPlan, specs: dict, speed_init: float = 0.0) -> dict:
-    """The inlet turbulence state from the user's intensity I and length scale L (OpenFOAM user-guide formulas):
-    k = 1.5 (U I)^2, epsilon = Cmu^0.75 k^1.5 / L, omega = sqrt(k) / (Cmu^0.25 L), nut = k/omega (Cmu k^2/epsilon).
-
-    U is the inflow speed; with no velocity inlet it is the largest initial speed, else the Bernoulli speed of the
-    largest pressure difference between the open boundaries.  L defaults to 7 % of the inlet's hydraulic length: the
-    channel height in 2D, 4 A / P of the (rectangular) inlet in 3D.  Returns per-patch arrays for the velocity
-    inlets ("k_in", "eps_in", "omega_in") and the reference values for everything else."""
+    """Resolve each inlet and seed the domain from the largest inlet k."""
+    P.resolved_turbulence.clear()
     vel = {b: s for b, s in specs.items() if s["kind"] in ("inlet_normal", "inlet_field")}
-    if vel:
-        uref = max(float(np.linalg.norm(s["U"], axis=1).max()) for s in vel.values())
-    elif speed_init > 0:
-        uref = speed_init
-    else:
-        pv = [float(np.mean(s["p"])) for s in specs.values() if "p" in s]
-        uref = float(np.sqrt(2 * (max(pv) - min(pv)))) if len(pv) > 1 else 0.0
-    L = P.turb_length
-    if L is None:
-        ref = vel or {b: s for b, s in specs.items() if s["kind"] in _OPEN}
-        size = []
-        for s in ref.values():
-            ext = np.sort(np.asarray(s["extent"])[:P.sdim])[::-1]          # in-plane extents, largest first
-            size.append(float(ext[0]) if P.sdim == 2 else 2 * ext[0] * ext[1] / (ext[0] + ext[1]))
-        L = 0.07 * max(size) if size and max(size) > 0 else 1.0
-    I = P.turb_intensity
-
-    def scales(u):
-        k = np.maximum(1.5 * (np.asarray(u) * I) ** 2, 1e-12)
-        return k, CMU ** 0.75 * k ** 1.5 / L, np.sqrt(k) / (CMU ** 0.25 * L)
-    k0, e0, w0 = (float(x) for x in scales(uref))
-    out = {"k": k0, "epsilon": e0, "omega": w0, "nut": CMU * k0 ** 2 / e0 if P.dissipation_field == "epsilon" else k0 / w0,
-           "L": L, "U": uref}
-    for b, s in vel.items():
-        k, e, w = scales(np.linalg.norm(s["U"], axis=1))
-        out[b] = {"k": k, "epsilon": e, "omega": w}
-    return out
+    pressure = [float(np.mean(s["p"])) for s in specs.values() if "p" in s]
+    pressure_speed = float(np.sqrt(2 * np.ptp(pressure))) if len(pressure) > 1 else 0.
+    uref = max((float(np.linalg.norm(s["U"], axis=1).max()) for s in vel.values()),
+               default=speed_init or pressure_speed)
+    inlets = {b: specs[b] for b in sorted(set(vel) | set(P.inlet_turbulence)) if b in specs}
+    if not inlets:
+        inlets = {b: s for b, s in specs.items() if s["kind"] in _OPEN}
+    if not inlets:
+        _fail("RANS initialization requires an inlet or pressure opening with a physical reference scale.")
+    resolved = {}
+    for b, spec in inlets.items():
+        override = P.inlet_turbulence.get(b, {})
+        speed = (np.linalg.norm(spec["U"], axis=1) if b in vel else
+                 np.array([override.get("speed_m_s", uref)]))
+        method = override.get("method", "intensity")
+        I = override.get("intensity", P.turb_intensity)
+        length_source = override.get("length_source", "inherit")
+        length = (None if length_source == "hydraulic" else override.get("length_m", P.turb_length))
+        diameter = spec.get("hydraulic_diameter")
+        if method == "intensity":
+            basis = "Inlet length override" if "length_m" in override else "Inherited length"
+            if length is None:
+                if P.turb_length_rule == "legacy" and length_source == "inherit":
+                    # Preserve the legacy qualified planar scale and 3D rectangular estimate.
+                    ext = np.sort(spec["extent"][:P.sdim])[::-1]
+                    size = float(ext[0])
+                    if P.sdim == 3:
+                        size = float(2 * ext[0] * ext[1] / (ext[0] + ext[1])) if size > 0 else 0.
+                    length = .07 * size
+                    basis = "Legacy inlet scale"
+                else:
+                    if diameter is None:
+                        _fail(f"{P.labels.get(b, b)}: enter a turbulence length or direct quantities. "
+                              "Automatic hydraulic diameter needs a planar internal-flow opening.")
+                    length = .07 * diameter
+                    basis = "0.07 × hydraulic diameter"
+            if not np.isfinite(length) or length <= 0:
+                _fail(f"{P.labels.get(b, b)}: the turbulence length must be positive.")
+            if b not in vel and P.turb_length_rule != "legacy" and "speed_m_s" not in override:
+                _fail(f"{P.labels.get(b, b)}: specify a reference speed or direct turbulence quantities "
+                      "for a pressure-driven inlet.")
+            k = np.maximum(1.5 * (speed * I)**2, 1e-12)
+            eps = CMU**.75 * k**1.5 / length
+            omega = eps / (CMU * k)
+        else:
+            basis = "Prescribed k and " + ("ε" if method == "k_epsilon" else "ω")
+            length, I = None, None
+            k = np.full(len(speed), override["k"])
+            if method == "k_epsilon":
+                eps = np.full(len(speed), override["dissipation"])
+                omega = eps / (CMU * k)
+            else:
+                omega = np.full(len(speed), override["dissipation"])
+                eps = CMU * k * omega
+        nut = k / omega
+        values = dict(k=k, epsilon=eps, omega=omega, nut=nut)
+        if not all(np.isfinite(a).all() and (a > 0).all() for a in values.values()):
+            _fail(f"{P.labels.get(b, b)}: the inlet turbulence values must be finite and positive.")
+        resolved[b] = values
+        P.resolved_turbulence.append(dict(boundary=b, label=P.labels.get(b), basis=basis,
+                                          intensity=I, length_m=length, hydraulic_diameter_m=diameter,
+                                          speed_m_s=[float(speed.min()), float(speed.max())] if I is not None else None,
+                                          values={name: [float(a.min()), float(a.max())]
+                                                  for name, a in values.items()}))
+    # The peak k provides a reproducible initial scale, including for pressure backflow
+    # on outlets. The imposed values for other patches are independent.
+    first = max(resolved, key=lambda b: float(resolved[b]["k"].max()))
+    initial = resolved[first]
+    scale = next(row["length_m"] for row in P.resolved_turbulence if row["boundary"] == first)
+    index = int(initial["k"].argmax())
+    return {**{key: float(vals[index]) for key, vals in initial.items()}, "L": scale, "U": uref, **resolved}
 
 
 def _turb_bc(specs: dict, ref: dict, field: str) -> str:
@@ -598,11 +689,13 @@ def _turb_bc(specs: dict, ref: dict, field: str) -> str:
         elif kind == "wall":
             body += _entry(f"bnd{b}", f"type {wall};\nvalue uniform {dicts.fmt(0.0 if field == 'nut' else v0)};")
         elif field == "nut":
-            body += _entry(f"bnd{b}", f"type calculated;\nvalue uniform {dicts.fmt(v0)};")
+            value = dicts.field_value(ref[b][field], nf) if b in ref and kind in ("inlet_normal", "inlet_field") else "uniform " + dicts.fmt(v0)
+            body += _entry(f"bnd{b}", f"type calculated;\nvalue {value};")
         elif kind in ("inlet_normal", "inlet_field"):
             body += _entry(f"bnd{b}", f"type fixedValue;\nvalue {dicts.field_value(ref[b][field], nf)};")
         elif kind in ("pressure", "pressure_normal"):
-            body += _entry(f"bnd{b}", f"type inletOutlet;\ninletValue uniform {dicts.fmt(v0)};\n"
+            opening = float(ref[b][field][0]) if b in ref else v0
+            body += _entry(f"bnd{b}", f"type inletOutlet;\ninletValue uniform {dicts.fmt(opening)};\n"
                                       f"value uniform {dicts.fmt(v0)};")
         else:                                           # slip
             body += _entry(f"bnd{b}", "type zeroGradient;")
@@ -641,6 +734,15 @@ def boundary_specs(P: FoamPlan, pm) -> dict:
             _fail(f"{P.labels[b]}: boundary {b} has no finite inlet area.")
         group_areas[group] = group_areas.get(group, 0.) + areas[b]
     depth = float(np.ptp(pm.points[:, 2])) if P.sdim == 2 and areas else 1.
+    walls, symmetry = set(), set()
+    if P.turbulence:
+        for b, (kind, _) in P.bcs.items():
+            if kind not in ("wall", "symmetry"):
+                continue
+            faces = pm.faces[pm.patch_faces(f"bnd{b}")]
+            edges = np.stack((faces, np.roll(faces, -1, axis=1)), axis=-1).reshape(-1, 2)
+            rim = walls if kind == "wall" else symmetry
+            rim.update(tuple(edge) for edge in np.sort(edges, axis=1))
     for b, (kind, ex) in P.bcs.items():
         fl = pm.patch_faces(f"bnd{b}")
         C = pm.face_centres[fl]
@@ -651,6 +753,9 @@ def boundary_specs(P: FoamPlan, pm) -> dict:
         pts = pm.points[np.unique(pm.faces[fl])]
         out[b] = {"kind": kind, "faces": fl, "normals": n, "centres": C, "values": vals, "cells": own, "delta": d,
                   "extent": np.ptp(pts, axis=0)}
+        if P.turbulence and (kind in ("inlet_normal", "inlet_field") or b in P.inlet_turbulence or kind in _OPEN):
+            out[b]["hydraulic_diameter"] = inlet_hydraulic_diameter(
+                pm.points, pm.faces[fl], n, P.sdim, walls, symmetry)
         if b in P.inlet_rates:
             group, rate = P.inlet_rates[b]
             speed = rate * depth / group_areas[group]

@@ -1,3 +1,4 @@
+import { EngineeringDialog, PropertyEditor, PropertyHeader } from './EngineeringForm'
 import { projectCommands, identityAction } from './CadCommands'
 import { useMemo, useEffect, useRef, useState } from 'react'
 import {
@@ -2124,15 +2125,14 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
     },
     {
       id: 'monitor',
-      title: 'Solver monitor',
+      title: 'Jobs and monitors',
       group: 'Study',
       Icon: ChartLine,
-      off: !info?.runs.some((r) => r.op === 'solve'),
+      off: !info?.runs.length,
       run: () => {
         if (route({ area: 'Study', input: 'monitor' })) {
-          const selected = info?.runs.find((row) => row.run === run && row.op === 'solve')
-          inspectRun(selected?.run || (running?.op === 'solve' ? running.run : '') ||
-            info?.runs.find((row) => row.op === 'solve')?.run || '')
+          const selected = info?.runs.find((row) => row.run === run)
+          inspectRun(running?.run || selected?.run || info?.runs[0]?.run || '')
         }
       },
     },
@@ -2969,19 +2969,14 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
     </div>
   )
   const inspect = (
-    <div className="cadForm">
-      <div className="cadTitle">
-        <strong>
-          {kind ? lib?.kinds.find((k) => k.kind === kind)?.title || 'New feature' : node.label}
-        </strong>
-        <small>
+    <PropertyEditor>
+      <PropertyHeader title={kind ? lib?.kinds.find((k) => k.kind === kind)?.title || 'New feature' : node.label} context={<>
           {kind ? 'Add to ' + label(node.component!) + ' / ' + node.label : node.tag} {node.dimension}{' '}
           {geom?.unit}{' '}
           {parent?.kind === 'geom.workplane' || (kind && node.kind === 'geom.workplane')
             ? '· local xw, yw'
             : ''}
-        </small>
-      </div>
+        </>} />
       {node.kind === 'root' && !!snap.nodes.find((n) => n.kind === 'component') && blank}
       <div className="pad">
         {!kind && (
@@ -3437,7 +3432,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
           </>
         )}
       </div>
-    </div>
+    </PropertyEditor>
   )
   const selection = (
     <div className="pad">
@@ -4500,7 +4495,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
         />
       )}
       {removal && (
-        <dialog
+        <EngineeringDialog
           ref={(d) => {
             if (d && !d.open) d.showModal()
           }}
@@ -4519,7 +4514,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
           >
             Confirm removal
           </button>
-        </dialog>
+        </EngineeringDialog>
       )}
       {physicsPicker && info && (
         <PhysicsPicker
@@ -4596,6 +4591,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
           inspect: scientific ? (
             info ? (
               <Science
+                projectTitle={snap.nodes[0]?.label || 'Studio project'}
                 key={base + '/' + draftVersion + JSON.stringify(scientific)}
                 info={info}
                 dimensions={geometries.map((g) => g.dimension)}

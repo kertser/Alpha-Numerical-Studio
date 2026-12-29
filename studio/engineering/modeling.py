@@ -6,6 +6,7 @@ import re
 
 from studio.core import builder, deps, editing, geometry, units
 from studio.core.model import Node, node_type, space_dim
+from studio.core.physics import flow_title
 
 from . import domain
 from .contracts import CadEvaluation, CadLibrary, CadSnapshot, Error, decode, digest, encode, require
@@ -476,8 +477,14 @@ def snapshot(state, model):
         operands = {key: [ids[t] for t in n.props[key]] for key in ("input", "tools")
                     if n.kind in FEATURES and n.props.get(key)}
         construction = prefix(model, ids, n, len(n.children)) if n.kind == "geometry" else None
+        label = n.label
+        if n.kind == "physics.spf" and label in ("Single-Phase Flow", "Laminar Flow", "Stokes Flow", "Turbulent Flow"):
+            label = flow_title(n)
+            if not n.meta.get("foam_turbulence") and len(model.studies()) == 1:
+                if model.studies()[0].meta.get("foam_options", {}).get("turbulence"):
+                    label = "Turbulent Flow"
         nodes.append(dict(operands=operands, construction=construction, transferable=transferable(n),
-                          node=ids[n.tag], tag=n.tag, label=n.label, kind=n.kind, enabled=n.enabled,
+                          node=ids[n.tag], tag=n.tag, label=label, kind=n.kind, enabled=n.enabled,
                           parent=ids[n.parent.tag] if n.parent else None, uses=sorted(set(uses)),
                           component=ids[comp.tag] if comp else None, dimension=comp.get("sdim") if comp else None,
                           editable=n.kind in FEATURES, unit=n.get("unit"), support=support))

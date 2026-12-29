@@ -178,7 +178,7 @@ export function arrange(l: Layout, r: Rect, compact?: Panel) {
     place(n.first, { ...rect, [axis]: size }, path + 'a')
     place(n.second, { ...rect, [pos]: rect[pos] + size + 6, [axis]: length - size }, path + 'b')
   }
-  const full = l.max || compact
+  const full = compact || l.max
   if (full) {
     slots.push({ rect: r, active: full, tabs: compact ? panels : [full], floating: false })
   } else {

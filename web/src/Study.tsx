@@ -1,3 +1,4 @@
+import { JobControls, jobStatus } from './JobControls'
 import { useDisplay } from './Display'
 import { rawValue, contextLabel } from './numbers'
 import { Play, Square, Hexagon, Download, ChevronRight, FlaskConical } from 'lucide-react'
@@ -15,6 +16,7 @@ import {
 
 export const live = (r: Row) => ['queued', 'running', 'unknown', 'stopping'].includes(r.status)
 type Props = {
+  client: Client
   snap: Snapshot
   pre?: Preflight
   active?: Run
@@ -28,6 +30,7 @@ type Props = {
   check: (r: Row) => void
 }
 export function Studies({
+  client,
   snap,
   pre,
   active,
@@ -85,13 +88,16 @@ export function Studies({
       </div>
       {run ? (
         <div className="live" role="status">
-          {run.op} · {run.status} · r{run.rev} · {p?.phase} {p?.equation}{' '}
+          {run.op} · {jobStatus(active?.supervision?.state ?? run.status)} · r{run.rev} · {p?.phase} {p?.equation}{' '}
           {p?.iteration && ' · iteration ' + p.iteration}{' '}
           {run.status === 'unknown' && ' · Reconcile before retry'}
         </div>
       ) : (
         reason && <div className="notice">{reason}</div>
       )}
+      {run && <JobControls key={run.run} client={client} project={snap.nodes[0]?.label || 'Studio project'}
+        run={run.run} attempt={run.attempt} stage={p?.phase || run.op} supervision={active?.supervision}
+        disabled={busy || offline} />}
       {!snap.runs.length ? (
         <div className="no-runs">
           Build a quadratic inspection mesh or solve with a fresh mesh. Each run pins its input revision.

@@ -383,12 +383,51 @@ def verified_array(cmd, result, blob):
         yield sol, record, array, source
 
 
+def selected_column(record, values, nodes, selection):
+    for name, column, derived in nodal_columns(record, values, nodes):
+        if name == selection.name and derived == selection.derived:
+            return column
+    require(False, "field-mismatch")
+
+
 def projection(cmd, result, blob, selection):
     with verified_array(cmd, result, blob) as (sol, record, values, source):
-        for name, column, derived in nodal_columns(record, values, sol.topo.nodes):
-            if name == selection.name and derived == selection.derived:
-                return sol.topo, column, evaluated_source(source, record, name, column, derived)
-    require(False, "field-mismatch")
+        column = selected_column(record, values, sol.topo.nodes, selection)
+        return sol.topo, column, evaluated_source(source, record, selection.name, column, selection.derived)
+
+
+def spatial_samples(cmd, result, blob):
+    """Interpolate a sealed nodal quantity in its original finite elements."""
+    import pyvista as pv
+
+    start = np.asarray(cmd.start_m, dtype=float)
+    if cmd.end_m is None:
+        points = start[None, :]
+        distance = np.zeros(1)
+    else:
+        delta = np.asarray(cmd.end_m, dtype=float) - start
+        length = float(np.linalg.norm(delta))
+        require(length > 0, "coincident-profile-endpoints")
+        t = np.linspace(0, 1, cmd.count)
+        points = start + t[:, None] * delta
+        distance = length * t
+
+    with verified_array(cmd, result, blob) as (sol, record, values, source):
+        col = selected_column(record, values, sol.topo.nodes, cmd)
+        grid = sol.bulk_grid().copy()
+        grid.point_data["quantity"] = col
+        if selection(record) != "all domains":
+            grid = grid.extract_cells(np.flatnonzero(np.isin(grid.cell_data["dom"], record["regions"])))
+        samples = pv.PolyData(points / sol.scale).sample(grid)
+        mask = np.asarray(samples.point_data["vtkValidPointMask"], dtype=bool)
+        numeric = np.asarray(samples.point_data["quantity"])
+        valid = mask & np.isfinite(numeric)
+        method = ("Nodal invariant interpolated on original elements" if cmd.derived else
+                  "Nodal interpolation on original elements")
+        return dict(source=evaluated_source(source, record, cmd.name, col, cmd.derived),
+                    descriptor=record, method=method, coordinates="Cartesian metres",
+                    samples=[dict(distance_m=float(d), xyz_m=p.tolist(), value=float(v) if ok else None)
+                             for d, p, v, ok in zip(distance, points, numeric, valid, strict=True)])
 
 
 def deformed_surface(cmd, result, blob, xyz, scale, phase_deg):

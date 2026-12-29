@@ -1,0 +1,168 @@
+import type { InletTurbulence, FoamTurbulence } from '../../experiments/p2/contracts'
+import { EngineeringField } from './EngineeringForm'
+
+type Method = InletTurbulence['method'] | 'inherit'
+type LengthSource = NonNullable<InletTurbulence['length_source']>
+export type InletDraft = {
+  method: Method
+  lengthSource: LengthSource
+  intensity: string
+  length: string
+  speed: string
+  k: string
+  dissipation: string
+}
+
+export function inletDraft(saved?: InletTurbulence | null): InletDraft {
+  return {
+    method: saved?.method ?? 'inherit',
+    lengthSource: saved?.length_source ?? (saved?.length_m != null ? 'manual' : 'inherit'),
+    intensity: saved?.intensity == null ? '' : String(100 * saved.intensity),
+    length: saved?.length_m == null ? '' : String(saved.length_m),
+    speed: saved?.speed_m_s == null ? '' : String(saved.speed_m_s),
+    k: saved?.k == null ? '' : String(saved.k),
+    dissipation: saved?.dissipation == null ? '' : String(saved.dissipation),
+  }
+}
+
+export function inletInput(draft: InletDraft, pressure: boolean): InletTurbulence | null {
+  const { method } = draft
+  if (method === 'inherit') return null
+  function positive(text: string, name: string, max: number) {
+    const value = Number(text)
+    if (!Number.isFinite(value) || value <= 0 || value > max)
+      throw new Error(`${name} must be greater than zero and at most ${max}.`)
+    return value
+  }
+  if (method === 'intensity')
+    return {
+      method,
+      length_source: draft.lengthSource,
+      intensity: draft.intensity.trim() ? positive(draft.intensity, 'Intensity (%)', 100) / 100 : null,
+      length_m:
+        draft.lengthSource === 'manual' ? positive(draft.length, 'Turbulence length (m)', 1e6) : null,
+      speed_m_s:
+        pressure && draft.speed.trim() ? positive(draft.speed, 'Reference speed (m/s)', 1e6) : null,
+    }
+  return {
+    method,
+    k: positive(draft.k, 'Turbulent kinetic energy', 1e12),
+    dissipation: positive(
+      draft.dissipation,
+      method === 'k_epsilon' ? 'Dissipation rate' : 'Specific dissipation',
+      1e18,
+    ),
+  }
+}
+
+export function InletTurbulenceEditor({
+  draft,
+  defaults,
+  pressure,
+  onChange,
+}: {
+  draft: InletDraft
+  defaults: FoamTurbulence
+  pressure: boolean
+  onChange: (value: InletDraft) => void
+}) {
+  const alpha = Number((100 * defaults.intensity).toPrecision(5)) + '%'
+  return (
+    <details className="engineering-form" open={draft.method !== 'inherit' || undefined}>
+      <summary>Inlet turbulence</summary>
+      <EngineeringField label="Specification">
+        <select
+          aria-label="Turbulence specification"
+          value={draft.method}
+          onChange={(event) => onChange({ ...draft, method: event.target.value as Method })}
+        >
+          <option value="inherit">Inherit physics defaults</option>
+          <option value="intensity">Intensity and length</option>
+          <option value="k_epsilon">Prescribed k and ε</option>
+          <option value="k_omega">Prescribed k and ω</option>
+        </select>
+      </EngineeringField>
+      {draft.method === 'inherit' && (
+        <p>
+          {alpha} intensity ·{' '}
+          {defaults.length_m != null
+            ? `${defaults.length_m} m`
+            : defaults.length_rule === 'hydraulic'
+              ? '0.07 × hydraulic diameter for internal flow'
+              : 'Original project length estimate'}
+        </p>
+      )}
+      {draft.method === 'inherit' && pressure && defaults.length_rule === 'hydraulic' && (
+        <p>Specify a reference speed or direct turbulence quantities for this pressure inlet.</p>
+      )}
+      {draft.method === 'intensity' && (
+        <>
+          <EngineeringField label="Intensity (%)" hint={`Inherited nominal intensity ${alpha}.`}>
+            <input
+              aria-label="Inlet intensity (%)"
+              inputMode="decimal"
+              value={draft.intensity}
+              onChange={(event) => onChange({ ...draft, intensity: event.target.value })}
+            />
+          </EngineeringField>
+          <EngineeringField
+            label="Length source"
+            hint="Use a specified length or direct quantities for external flow."
+          >
+            <select
+              value={draft.lengthSource}
+              onChange={(event) => onChange({ ...draft, lengthSource: event.target.value as LengthSource })}
+            >
+              <option value="inherit">Inherit physics length rule</option>
+              <option value="hydraulic">Internal flow · 0.07 × Dₕ</option>
+              <option value="manual">Specified length</option>
+            </select>
+          </EngineeringField>
+          {draft.lengthSource === 'manual' && (
+            <EngineeringField label="Length (m)">
+              <input
+                aria-label="Inlet turbulence length (m)"
+                inputMode="decimal"
+                value={draft.length}
+                onChange={(event) => onChange({ ...draft, length: event.target.value })}
+              />
+            </EngineeringField>
+          )}
+          {pressure && (
+            <EngineeringField
+              label="Reference speed (m/s)"
+              hint="Use the expected inlet speed at the operating point."
+            >
+              <input
+                inputMode="decimal"
+                value={draft.speed}
+                onChange={(event) => onChange({ ...draft, speed: event.target.value })}
+              />
+            </EngineeringField>
+          )}
+        </>
+      )}
+      {(draft.method === 'k_epsilon' || draft.method === 'k_omega') && (
+        <>
+          <EngineeringField label="k (m²/s²)">
+            <input
+              aria-label="Turbulent kinetic energy"
+              inputMode="decimal"
+              value={draft.k}
+              onChange={(event) => onChange({ ...draft, k: event.target.value })}
+            />
+          </EngineeringField>
+          <EngineeringField label={draft.method === 'k_epsilon' ? 'ε (m²/s³)' : 'ω (1/s)'}>
+            <input
+              aria-label="Turbulent dissipation"
+              inputMode="decimal"
+              value={draft.dissipation}
+              onChange={(event) => onChange({ ...draft, dissipation: event.target.value })}
+            />
+          </EngineeringField>
+          <p>For the other dissipation variable, the solver initialization uses ε = 0.09 k ω.</p>
+        </>
+      )}
+    </details>
+  )
+}

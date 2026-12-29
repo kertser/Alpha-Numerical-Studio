@@ -1,3 +1,4 @@
+import { EngineeringField } from './EngineeringForm'
 import { useEffect, useState } from 'react'
 import type { ConfigureCoupling, ConfigureSolver } from '../../experiments/p2/contracts'
 import type { Job } from './Science'
@@ -47,13 +48,12 @@ export function CouplingPanel({
           })
         }}
       >
-        <fieldset className="scienceFields" disabled={locked}>
+        <fieldset className="engineering-form" disabled={locked}>
           <small>
             These limits apply to the outer iteration across coupled equations. Each solver has its own
             convergence settings.
           </small>
-          <label className="cadField">
-            Maximum coupling iterations
+          <EngineeringField label="Maximum coupling iterations">
             <input
               type="number"
               required
@@ -62,9 +62,8 @@ export function CouplingPanel({
               max={1000}
               defaultValue={settings.iterations}
             />
-          </label>
-          <label className="cadField">
-            Coupling tolerance
+          </EngineeringField>
+          <EngineeringField label="Coupling tolerance">
             <input
               type="number"
               required
@@ -74,9 +73,8 @@ export function CouplingPanel({
               max={1e-6}
               defaultValue={settings.tolerance}
             />
-          </label>
-          <label className="cadField">
-            Coupling relaxation
+          </EngineeringField>
+          <EngineeringField label="Coupling relaxation">
             <input
               type="number"
               required
@@ -86,7 +84,7 @@ export function CouplingPanel({
               max={1}
               defaultValue={settings.relaxation}
             />
-          </label>
+          </EngineeringField>
           <small>
             Relaxation 1 applies the full update. Lower values can change convergence. Check the residuals.
           </small>
@@ -130,8 +128,7 @@ export function SolverPanel({
     min: number,
     max: number,
   ) => (
-    <label className="cadField">
-      {label}
+    <EngineeringField label={label}>
       <input
         type="number"
         required
@@ -141,7 +138,7 @@ export function SolverPanel({
         value={Number.isFinite(draft[key]) ? draft[key] : ''}
         onChange={(e) => change({ [key]: e.target.valueAsNumber })}
       />
-    </label>
+    </EngineeringField>
   )
   return (
     <form
@@ -157,12 +154,11 @@ export function SolverPanel({
         apply({ ...options, study, op: 'configure-solver' })
       }}
     >
-      <fieldset className="scienceFields" disabled={locked}>
+      <fieldset className="engineering-form" disabled={locked}>
         <legend>
           {draft.title} · {transient ? 'time dependent' : 'stationary'}
         </legend>
-        <label className="cadField">
-          Linear system
+        <EngineeringField label="Linear system">
           <select
             value={draft.linear}
             onChange={(e) => change({ linear: e.target.value as Settings['linear'] })}
@@ -171,7 +167,7 @@ export function SolverPanel({
             <option value="direct">Direct · UMFPACK</option>
             <option value="iterative">Iterative · ILU(1)</option>
           </select>
-        </label>
+        </EngineeringField>
         {draft.linear === 'auto' && (
           <small>
             Direct below 150,000 unknowns. Iterative controls apply above this threshold and at equality.
@@ -179,8 +175,7 @@ export function SolverPanel({
         )}
         {draft.linear !== 'direct' && (
           <>
-            <label className="cadField">
-              Krylov method
+            <EngineeringField label="Krylov method">
               <select
                 value={draft.method}
                 onChange={(e) => change({ method: e.target.value as Settings['method'] })}
@@ -188,7 +183,7 @@ export function SolverPanel({
                 <option>BiCGStabl</option>
                 <option>GMRES</option>
               </select>
-            </label>
+            </EngineeringField>
             {number('tolerance', 'Relative tolerance', 1e-14, 1e-10)}
             {number('iterations', 'Maximum iterations', 1, 10000)}
           </>
@@ -199,7 +194,7 @@ export function SolverPanel({
           {number('limit', 'Iteration limit · 0 uses interface default', 0, 1000)}
         </details>
         <small>Tolerances are dimensionless. Settings apply to {draft.title} in this study.</small>
-        <div className="row scienceApply">
+        <div className="engineering-actions scienceApply">
           <button className="primary" type="submit">
             Apply solver
           </button>

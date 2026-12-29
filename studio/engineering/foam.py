@@ -123,7 +123,7 @@ def issues(model):
     ras = turbulence_settings(ph, study)
     if requires_foundation14(dimension, ras) and study_version(study) != "14":
         yield "Select OpenFOAM Foundation 14 for this dimension and turbulence model."
-    if dimension == "3D" and ras and ras["length_m"] is None:
+    if dimension == "3D" and ras and ras.get("length_m") is None and ras.get("length_rule") != "hydraulic":
         yield "Enter the turbulence length in Single-Phase Flow."
     if dimension == "2D" and any(n.enabled and (n.kind == "mesh.distribution" or n.get("scope") in ("domain", "boundary"))
            for n in model.component.child("mesh").children):
@@ -147,7 +147,8 @@ def prepare(root, model, state, fds):
     if ras:
         model.component.child("physics.spf").props.update(
             turbulence_model=ras["closure"], turb_intensity=str(ras["intensity"]),
-            turb_length="" if ras["length_m"] is None else str(ras["length_m"])+"[m]")
+            turb_length_rule=ras.get("length_rule", "legacy"),
+            turb_length="" if ras.get("length_m") is None else str(ras["length_m"])+"[m]")
     grid = options.get("distribution")
     spacing = study.meta.get("block_size_m")
     is_tetrahedral = model.component.get("sdim") == "3D"
@@ -198,12 +199,15 @@ def measure(model, intent, work, folder, count, cad_mesh=None, *, cancel=lambda:
     meta = sol.meta
     step = model.studies()[0].child("study.time")
     frame_count = step.meta["outputs"] if step else 1
-    require(meta["backend"] == "openfoam" and meta["status"] == "converged" and meta["returncode"] == 0
+    require(meta["backend"] == "openfoam" and meta["returncode"] == 0
             and meta["comp"] == model.component.tag and meta["foam"]["family"] == "Foundation"
             and meta["foam"]["version"] == intent["profile"]["version"]
             and meta["computational_environment"]["processes"] == intent["profile"]["processes"]
             and len(sol.frames) == frame_count and sol.sdim == (3 if cad_mesh is not None else 2)
             and sol.kind == ("study.time" if step else "study.stationary"), "evidence-mismatch")
+    require(meta["status"] == "converged", "openfoam-not-converged",
+            diagnostics=meta["diagnostics"],
+            resolved_turbulence=meta["foam"].get("resolved_turbulence", []))
     require(sum(Path(frame.file).stat().st_size for frame in sol.frames) <= 128 << 20, "frame-mismatch")
     report = meta["foam"]
     root = path/"foam"

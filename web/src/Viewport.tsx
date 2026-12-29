@@ -1,3 +1,4 @@
+import { EngineeringDialog } from './EngineeringForm'
 import { fieldTitle } from './scene'
 import { metricNames } from './scene'
 import { Guide } from './Inspection'
@@ -1175,7 +1176,7 @@ function ScaleEditor({
       >
         Color limits
       </button>
-      <dialog
+      <EngineeringDialog
         ref={ref}
         aria-label="Color limits"
         className="scaleEditor"
@@ -1221,7 +1222,7 @@ function ScaleEditor({
             <button className="primary">Apply limits</button>
           </div>
         </form>
-      </dialog>
+      </EngineeringDialog>
     </>
   )
 }

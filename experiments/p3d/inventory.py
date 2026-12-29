@@ -107,6 +107,33 @@ def record_completion_work(rows):
         limitation="Verified download counts, staged Linux service transfer, service-only update when Manager matches, idle activation and pair rollback. Transfer counts describe bytes read locally by SSH, while remote success requires verification and health checks. Physical Windows/SSH acceptance is open.")
 
 
+def record_workbench_backlog(rows):
+    for key in ("node:spf.inlet", "feature:spf.inlet"):
+        row = rows[key]
+        row["implementation"] += ["web/src/InletTurbulence.tsx", "studio/core/backends/openfoam/case.py"]
+        row["scientific"] += " and tests/test_openfoam_complete.py::test_ras_distinguishes_wetted_edges_and_inlet_overrides"
+        row["limitation"] += (" Foundation RANS supports inherited, automatic wetted-perimeter hydraulic length and "
+                              "independent manual k–ε or k–ω per inlet. External or complex openings may require a "
+                              "specified scale. Axisymmetric RANS and additional methods are open.")
+    rows["register:L8"].update(
+        state="Partially qualified", ui="Results > Locate extrema > Coordinate probe or line profile",
+        implementation=["studio/engineering/fields.py", "web/src/SpatialProbe.tsx"],
+        scientific="experiments/p3d/test_nodal.py on the archived stationary 3D bar",
+        interaction="experiments/p3d/design-review/line-profile.png",
+        limitation="Coordinate probes and straight profiles over archived nodal fields with native interpolation and CSV. "
+                   "Viewport-click probes, face and integration-point sources and managed probe objects are open.")
+    rows["register:M3"]["limitation"] += " Corner edge ratio adds range, median, P95 and undefined count."
+    rows["file:tools/dev_manager.py"].update(
+        ui="Projects, Jobs, Tutorials, Connections, Solvers, Updates and Settings",
+        implementation=["tools/dev_manager.py", "tools/dev_host.py", "studio/engineering/jobs.py",
+                        "studio/engineering/job_supervisor.py"],
+        scientific="experiments/p3d/test_job_supervision.py",
+        limitation="Jobs across saved workstation profiles. Durable stop and verified force termination of Linux processes, "
+                   "including descendants in a separate session. Mixed terminal histories are purge-eligible with valid "
+                   "integrity and leases. Early legacy attempts without a verified supervisor cannot be force-terminated. "
+                   "Physical Windows/SSH and MPI acceptance, thumbnails and offline project inventory are open.")
+
+
 def inventory(main, extended, baseline):
     ledger = dict(pins=PINS, historical={}, rows={})
     for branch, root in zip(PINS, (main, extended, baseline)):
@@ -580,6 +607,7 @@ def inventory(main, extended, baseline):
         ledger["rows"]["feature:"+name].update({field: node[field] for field in
             ("state", "ui", "implementation", "scientific", "interaction", "limitation")})
     record_completion_work(ledger["rows"])
+    record_workbench_backlog(ledger["rows"])
     return ledger
 
 

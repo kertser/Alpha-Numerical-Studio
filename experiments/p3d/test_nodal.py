@@ -89,6 +89,14 @@ def check_bar(project):
             assert 0 <= row["xyz_m"][0] <= .04 + 1e-12
         with pytest.raises(Error, match="field-mismatch"):
             a.call("nodal-statistics", **dict(query, checksum="0"*64))
+        displacement, = [f for f in result["fields"] if f["name"] == "displacement"]
+        address = dict(query, field=displacement["name"], checksum=displacement["hash"],
+                       mesh=displacement["mesh"], name="x", derived=False)
+        start, end = [-.01, 0., 0.], [.05, 0., 0.]
+        profile = a.call("spatial-samples", **address, start_m=start, end_m=end, count=7)
+        assert profile["descriptor"] == displacement
+        assert profile["samples"][0]["value"] is None and profile["samples"][-1]["value"] is None
+        assert profile["samples"][3]["value"] == pytest.approx(2e-7, rel=1e-4)
         return data["statistics"]["von Mises stress"]
 
 

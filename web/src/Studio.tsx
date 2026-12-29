@@ -1,3 +1,4 @@
+import { EngineeringDialog } from './EngineeringForm'
 import { Workbench } from './Workbench'
 import { symbol, projectCommands, identityAction, CommandMenu, type Action, type Popup } from './CadCommands'
 import { DisplayControls, DisplayContext } from './Display'
@@ -918,6 +919,7 @@ export function Studio({ client, snap: initialSnap }: { client: Client; snap: Sn
           history: <History snap={snap} client={client} undo={undo} disabled={!!lock} />,
           jobs: (
             <Studies
+              client={client}
               {...{
                 snap: snapForJobs,
                 pre,
@@ -1012,7 +1014,7 @@ export function Studio({ client, snap: initialSnap }: { client: Client; snap: Sn
         }}
       />
 
-      <dialog ref={dialog} onCancel={() => open('')} onClose={() => open('')}>
+      <EngineeringDialog ref={dialog} onCancel={() => open('')} onClose={() => open('')}>
         <div className="dialog-title">
           <b>
             {modal === 'workspace'
@@ -1128,7 +1130,7 @@ export function Studio({ client, snap: initialSnap }: { client: Client; snap: Sn
             </details>
           </>
         )}
-      </dialog>
+      </EngineeringDialog>
     </Workbench>
   )
   return <DisplayContext value={format}>{workbench}</DisplayContext>

@@ -465,6 +465,16 @@ class StudyRunner:
             except Exception:
                 pass
 
+    def request_stop(self):
+        """Cooperative cancellation for the externally supervised runner."""
+        self._stop.set()
+        process = self._proc
+        if process is not None and process.poll() is None:
+            try:
+                process.terminate()
+            except ProcessLookupError:
+                pass
+
     def study_dir(self) -> str:
         return os.path.join(self.workdir, self.study.tag)
 

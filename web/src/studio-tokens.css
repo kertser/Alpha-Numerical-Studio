@@ -1,0 +1,57 @@
+:root {
+  color-scheme: light;
+  --body: 13px;
+  --title: 17px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --control-height: 32px;
+  --control-stroke: #8397a8;
+  --color-info: #226ba8;
+  --color-success: #176f52;
+  --chart-ink: #007778;
+  --scrim: #10263e73;
+  --shadow-dialog: 0 16px 55px #102a4645;
+  --small: 12px;
+  --micro: 11px;
+  --gap-sm: 4px;
+  --radius-sm: 4px;
+  --paper: #ffffff;
+  --workspace: #e9eef2;
+  --header: #162b40;
+  --footer: #162b40;
+  --canvas: #edf2f6;
+  --text: #233447;
+  --focus: #227fba;
+  --stroke: #d7dfe6;
+  --hover: #e3edf6;
+  --hover-text: #184b81;
+  --warning-ink: #784709;
+  --warning-bg: #fff4df;
+  --danger-ink: #ae3c40;
+  --danger-bg: #fff1ec;
+  --tool-ink: #a64212;
+  --tool-bg: #fff1e7;
+  --input-ink: #006660;
+  --input-bg: #e2f6f3;
+  --icon: #405b7a;
+  --heading: #365473;
+  --separator: #c3cfdb;
+  --gap: 8px;
+  --radius: 5px;
+  font:
+    var(--body)/1.45 'Inter',
+    'Segoe UI',
+    'Noto Sans',
+    Arial,
+    sans-serif;
+  color: var(--text);
+  background: var(--workspace);
+  --ink: #233447;
+  --muted: #5d6c7d;
+  --line: #dbe2eb;
+  --light: #f6f8fa;
+  --teal: #00746d;
+  --tint: #e1f1ed;
+  --blue: #245a9f;
+  font-variant-numeric: tabular-nums;
+}

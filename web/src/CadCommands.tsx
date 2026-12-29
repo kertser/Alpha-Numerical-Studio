@@ -388,7 +388,7 @@ export function MainMenus({
   return (
     <>
       <button className="file" title="Project actions" {...trigger('Identity')}>
-        {title} <span>{status}</span>
+        <b>{title}</b> <span>{status}</span>
       </button>
       <nav className="mainCommands" aria-label="Main menu">
         {[

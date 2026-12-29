@@ -12,6 +12,7 @@ import re
 import subprocess
 import sys
 import tempfile
+import time
 import tkinter as tk
 from tkinter import filedialog, messagebox, simpledialog, ttk
 
@@ -20,9 +21,10 @@ if __package__:
 else:
     from tutorial_models import TUTORIALS
 
-INK, MUTED, ACCENT = "#162944", "#586a80", "#006d65"
-PAPER, PANEL, LINE, SELECTED = "#ffffff", "#f4f7fb", "#c6d0de", "#dcf3ed"
-HEADER = "#14263d"
+INK, MUTED, ACCENT = "#233447", "#5d6c7d", "#00746d"
+PAPER, PANEL, LINE, SELECTED = "#ffffff", "#f6f8fa", "#d7dfe6", "#e1f1ed"
+HEADER = "#162b40"
+SPACE = 8
 
 
 def text_editing(win):
@@ -70,7 +72,7 @@ def style(win):
     theme = ttk.Style(win)
     theme.theme_use("clam")
     theme.configure(".", background=PANEL, foreground=INK, font="TkDefaultFont")
-    theme.configure("TButton", padding=(9, 5), background=PAPER, bordercolor=LINE, relief="flat")
+    theme.configure("TButton", padding=(SPACE, 5), background=PAPER, bordercolor=LINE, relief="flat")
     theme.map("TButton", background=[("focus", SELECTED), ("active", "#e3edf6")], foreground=[("disabled", "#8292a1")])
     theme.configure("Primary.TButton", background=ACCENT, foreground=PAPER, bordercolor=ACCENT)
     theme.map("Primary.TButton", background=[("disabled", LINE), ("active", "#005e58")])
@@ -133,6 +135,13 @@ def bar(parent, **kw):
     return frame
 
 
+def reflow_label(widget, parent, reserve=0):
+    """Keep prose readable as the Manager window and font scale change."""
+    def resize(event):
+        widget.configure(wraplength=max(140, event.width - reserve))
+    parent.bind("<Configure>", resize, add="+")
+
+
 def entry(parent, caption, initial):
     label(parent, caption, "Strong.TLabel").pack(anchor="w", pady=(12, 4))
     field = ttk.Entry(parent, width=60)
@@ -151,7 +160,7 @@ class Manager:
         win.minsize(860, 540)
         win.geometry("1220x740")
         win.protocol("WM_DELETE_WINDOW", self.close)
-        top = tk.Frame(win, bg=HEADER, padx=20, pady=11)
+        top = tk.Frame(win, bg=HEADER, padx=2*SPACE, pady=SPACE)
         top.pack(fill="x")
         identity = dev.ROOT/"web/public/identity/studio-32.png"
         if identity.is_file():
@@ -160,7 +169,7 @@ class Manager:
             tk.Label(top, image=self.logo, bg=HEADER, borderwidth=0).pack(side="left", padx=(0, 10))
         tk.Label(top, text="Alpha-Numerical Studio", bg=HEADER, fg=PAPER,
                  font=("TkDefaultFont", 12, "bold")).pack(side="left")
-        tk.Label(top, text="    │    Studio Manager", bg=HEADER, fg="#cbdce9").pack(side="left")
+        tk.Label(top, text="Studio Manager", bg=HEADER, fg="#cbdce9").pack(side="left", padx=2*SPACE)
         self.status = label(win, "", "Muted.TLabel", padding=(20, 8), wraplength=880)
         self.status.pack(side="bottom", fill="x")
         self.progress = ttk.Progressbar(win, mode="indeterminate")
@@ -170,18 +179,19 @@ class Manager:
         sidebar.pack(side="left", fill="y")
         sidebar.pack_propagate(False)
         self.nav = {}
-        for title, action in (("Projects", self.projects), ("Tutorials", self.tutorials), ("Connections", self.connections),
+        for title, action in (("Projects", self.projects), ("Jobs", self.job_page), ("Tutorials", self.tutorials), ("Connections", self.connections),
                               ("Solvers", self.solvers), ("Updates", self.update_page),
                               ("Settings", self.settings)):
             widget = ttk.Button(sidebar, text=title, command=action, style="Nav.TButton")
             widget.pack(fill="x", pady=2)
             self.nav[title] = widget
-        self.body = ttk.Frame(self.main, padding=(24, 18, 24, 12))
+        self.body = ttk.Frame(self.main, padding=(2*SPACE, 2*SPACE, 2*SPACE, SPACE))
         self.body.pack(fill="both", expand=True)
         self.busy = False
         self.info = self.profile = self.current = None
         self.connected = False
         self.preview_plan = None
+        self.cached_jobs = {}
         self.preview_failure = ""
         self.preferences_file = dev.PROFILES.parent/"manager-view.json"
         self.key = self.last_connection()
@@ -238,7 +248,7 @@ class Manager:
         for name, widget in self.nav.items():
             widget.configure(style="Active.Nav.TButton" if name == heading else "Nav.TButton")
         self.readonly = []
-        self.header = bar(self.body, pady=(0, 16))
+        self.header = bar(self.body, pady=(0, SPACE))
         label(self.header, heading, "Title.TLabel").pack(side="left")
         self.status.configure(text="", foreground=MUTED)
 
@@ -387,6 +397,7 @@ class Manager:
         self.reset("Solvers")
         if not self.profile:
             label(self.body, "Add a workstation connection to manage its solvers.", "Muted.TLabel").pack(anchor="w")
+            self.button(bar(self.body, pady=(SPACE, 0)), "Add connection", lambda: self.edit(False), primary=True)
             self.states()
             return
         self.button(self.header, "Refresh", self.solvers, right=True)
@@ -400,8 +411,9 @@ class Manager:
             notebook.add(panel, text=group)
             tables[group] = table(panel, {"Solver": 145, "Version": 90, "Source": 145,
                                           "Availability": 100, "Compatibility": 110, "Active": 70}, 5)
-        details = label(self.body, "Select an installation or package.", wraplength=680, padding=(0, 10))
+        details = label(self.body, "Select an installation or package.", padding=(0, SPACE))
         details.pack(fill="x")
+        reflow_label(details, self.body, 4*SPACE)
         actions = bar(self.body)
         rows = {}
         names = {"elmer": "Elmer FEM", "openfoam": "OpenFOAM", "mpi": "MPI", "optical": "Ray Tracing"}
@@ -571,10 +583,10 @@ class Manager:
         self.reset("Settings")
         if sys.platform == "win32" and not (self.dev.ROOT/"manager.revision").exists():
             self.button(self.header, "Create shortcut", self.shortcut, right=True)
-        label(self.body, "Advanced", "Strong.TLabel").pack(anchor="w")
-        label(self.body, self.workstation(), "Muted.TLabel").pack(anchor="w", pady=(6, 10))
-        detail = label(self.body, "", wraplength=680, justify="left")
-        detail.pack(anchor="w")
+        label(self.body, self.workstation(), "Muted.TLabel").pack(anchor="w", pady=(0, SPACE))
+        detail = label(self.body, "", justify="left")
+        detail.pack(fill="x")
+        reflow_label(detail, self.body, 4*SPACE)
 
         def show(result):
             self.info, self.history = result
@@ -631,9 +643,8 @@ class Manager:
             trusted = False
             self.preview_failure = str(exc)
         self.reset("Updates")
-        self.button(self.header, "Trusted production updates", self.production, right=True)
         profile = self.profile or {}
-        label(self.body, self.workstation(), "Muted.TLabel").pack(anchor="w")
+        label(self.body, f"Preview channel  ·  {self.workstation()}", "Muted.TLabel").pack(anchor="w")
         deployment = table(self.body, {"Component": 205, "Active connection": 320, "Proposed": 270},
                            2, expand=False)
         preview = self.preview_plan
@@ -659,20 +670,33 @@ class Manager:
             self.button(update_row, "Check for updates", lambda: self.check_preview(updates), lambda: trusted)
             if not trusted:
                 self.button(update_row, "Enroll Preview trust…", lambda: self.enroll_preview(updates))
-            self.button(update_row, "Update client and server…", lambda: self.install_preview(updates),
-                        lambda: bool(profile and trusted and preview and not already_installed), primary=True)
             if staged:
-                self.button(update_row, "Activate staged update", lambda: self.activate_preview(updates))
-        label(self.body, "Install the Linux service that accompanies this Manager. "
-              "Manager verifies the package before transferring it to the workstation.",
-              wraplength=680, justify="left").pack(anchor="w", pady=(4, 12))
-        row = bar(self.body)
-        self.button(row, "Download and install service…", lambda: self.review_pair(self.key, profile),
-                    lambda: bool(profile), primary=True)
+                self.button(update_row, "Activate staged update", lambda: self.activate_preview(updates), primary=True)
+            elif preview and not already_installed:
+                target = ("Update Linux service…" if preview["revision"] == current else
+                          "Update Studio…" if preview["revision"] == service else "Update client and server…")
+                self.button(update_row, target, lambda: self.install_preview(updates),
+                            lambda: bool(profile and trusted), primary=True)
+        maintenance = bar(self.body, pady=(SPACE, 0))
+        recovery = tk.BooleanVar()
+        recovery_panel = ttk.Frame(self.body)
+
+        def reveal():
+            if recovery.get():
+                recovery_panel.pack(fill="x", pady=(SPACE, 0))
+            else:
+                recovery_panel.pack_forget()
+
+        ttk.Checkbutton(maintenance, text="Installation and recovery", variable=recovery,
+                        command=reveal).pack(side="left")
+        row = bar(recovery_panel)
+        self.button(row, "Install matching service…", lambda: self.review_pair(self.key, profile),
+                    lambda: bool(profile))
         self.button(row, "Choose offline package…", lambda: self.review_pair(self.key, profile, offline=True),
                     lambda: bool(profile))
         self.button(row, "Roll back connection", self.rollback_review_pair,
                     lambda: bool(profile.get("previous")))
+        self.button(bar(recovery_panel, pady=(SPACE, 0)), "Production channel…", self.production)
         self.states()
 
     def enroll_preview(self, updates):
@@ -721,9 +745,9 @@ class Manager:
 
     def install_preview(self, updates):
         key, profile, plan = self.key, self.profile.copy(), self.preview_plan
-        if not messagebox.askokcancel("Update client and server",
+        if not messagebox.askokcancel("Apply Preview update",
                 f"{self.workstation()}\nPreview {plan['revision'][:12]} · {plan['bytes']/2**20:.1f} MiB\n\n"
-                "Manager will download and verify both packages before switching the connection.",
+                "Manager verifies the required packages before switching the connection.",
                 default="cancel", parent=self.win):
             return
         progress = SimpleQueue()
@@ -1082,16 +1106,21 @@ class Manager:
         search.pack(fill="x")
         label(self.body, "Filter by physics, study, difficulty or duration",
               "Muted.TLabel").pack(anchor="w", pady=(3, 0))
-        gallery = table(self.body, {"Tutorial": 190, "Physics": 230, "Study": 100,
-                                    "Difficulty": 105, "Duration": 75}, 6)
+        controls = ttk.Frame(self.body)
+        controls.pack(side="bottom", fill="x", pady=(SPACE, 0))
         details = ttk.Frame(self.body)
-        details.pack(fill="x")
+        details.pack(side="bottom", fill="x")
         thumb = label(details, "")
-        thumb.pack(side="left", padx=(0, 12))
-        summary = label(details, "", wraplength=520, justify="left")
-        summary.pack(side="left", fill="x", expand=True, pady=(0, 12))
+        thumb.pack(side="left", anchor="n", padx=(0, 12))
+        scroll = ttk.Scrollbar(details)
+        scroll.pack(side="right", fill="y")
+        summary = tk.Text(details, height=7, width=1, font="TkDefaultFont",
+                          fg=INK, bg=PAPER, bd=0, padx=SPACE, pady=SPACE, wrap="word",
+                          yscrollcommand=scroll.set)
+        summary.pack(side="left", fill="x", expand=True)
+        scroll.configure(command=summary.yview)
+        gallery = table(self.body, {"Tutorial": 370, "Physics": 250, "Duration": 75}, 6)
         rows = []
-        controls = bar(self.body)
 
         def key():
             return next(iter(gallery.selection()), "")
@@ -1102,13 +1131,19 @@ class Manager:
         def selection_changed(_=None):
             tutorial = TUTORIALS.get(key())
             if tutorial:
-                summary.configure(text=f"{tutorial.objective}\n\n{tutorial.steps}\n\n{tutorial.expected}")
+                text = (f"{tutorial.study} · {tutorial.difficulty} · {tutorial.minutes} min\n\n"
+                        f"{tutorial.objective}\n\n{tutorial.steps}\n\n{tutorial.expected}")
                 image = self.dev.ROOT/"web/public/tutorials"/(tutorial.image+".png")
                 thumb.image = tk.PhotoImage(file=image) if image.is_file() else None
                 thumb.configure(image=thumb.image or "")
             else:
-                summary.configure(text="Select a tutorial to see its steps and expected results.")
+                text = "Select a tutorial to see its steps and expected results."
                 thumb.configure(image="")
+            summary.configure(state="normal")
+            summary.delete("1.0", "end")
+            summary.insert("1.0", text)
+            summary.configure(state="disabled")
+            summary.yview_moveto(0)
             self.states()
 
         def render(_=None):
@@ -1119,7 +1154,7 @@ class Manager:
                 items = (tutorial.title, tutorial.physics, tutorial.study, tutorial.difficulty,
                          f"{tutorial.minutes} min")
                 if all(word in " ".join(items).lower() for word in words):
-                    gallery.insert("", "end", iid=tutorial_id, values=items)
+                    gallery.insert("", "end", iid=tutorial_id, values=(items[0], items[1], items[4]))
             first = next(iter(gallery.get_children()), "")
             if first:
                 gallery.selection_set(selected if selected and gallery.exists(selected) else first)
@@ -1140,6 +1175,252 @@ class Manager:
                 rows[:] = sorted(result, key=lambda row: row.get("modified") or 0, reverse=True)
                 self.states()
             self.work("Finding existing tutorial projects…", lambda: self.dev.invoke(profile, "projects"), loaded)
+
+    def job_page(self, project=None, stop_project=False):
+        self.reset("Jobs")
+        records, station_errors = self.cached_jobs, {}
+        selected_station = tk.StringVar(value="All workstations")
+        stations = self.connection_keys()
+        stations_box = ttk.Combobox(self.header, textvariable=selected_station,
+                                    values=("All workstations", *stations), state="readonly", width=20)
+        stations_box.pack(side="right")
+        status = label(self.body, "Loading jobs…", "Muted.TLabel")
+        status.pack(anchor="w", pady=(0, SPACE))
+        action_bar = ttk.Frame(self.body)
+        action_bar.pack(side="bottom", fill="x", pady=(SPACE, 0))
+        details = label(self.body, "Select a job to inspect its state.", justify="left")
+        details.pack(side="bottom", fill="x")
+        reflow_label(details, self.body, 4*SPACE)
+        notebook = ttk.Notebook(self.body)
+        notebook.pack(fill="both", expand=True)
+        lists = {}
+        for scope in ("Active jobs", "History"):
+            pane = ttk.Frame(notebook)
+            notebook.add(pane, text=scope)
+            lists[scope] = table(pane, {"Project": 190, "Workstation": 128, "Stage": 105,
+                                        "Status": 145, "Elapsed": 70, "Job ID": 100}, 5)
+        refreshing = False
+        submitting = False
+        offline = set(stations)
+        initial_stop = stop_project
+
+        def active(row):
+            return row["status"] in ("queued", "running", "stopping", "unknown")
+
+        def current_list():
+            return lists[notebook.tab(notebook.select(), "text")]
+
+        def selected():
+            return records.get(next(iter(current_list().selection()), ""))
+
+        def elapsed(seconds):
+            total = max(0, int(seconds))
+            minutes, secs = divmod(total, 60)
+            return f"{minutes}m {secs:02}s" if minutes else f"{secs}s"
+
+        def stage(row):
+            p = row["progress"]
+            return p.get("message") or p.get("phase", row["op"]).replace("-", " ").capitalize()
+
+        def same_project(row, other):
+            return other["project"] == row["project"] and other["station"] == row["station"]
+
+        def can_force(row):
+            return bool(row and row["station"] not in offline and row["supervision"]["can_force"])
+
+        def can_stop(row):
+            return bool(row and row["station"] not in offline and active(row)
+                        and row["supervision"]["stop_at"] is None)
+
+        def show_details(_=None):
+            r = selected()
+            if r:
+                control = r["supervision"]
+                since = " · Stop requested " + elapsed(time.time()-control["stop_at"]) + " ago" if control["stop_at"] else ""
+                frac = r["progress"].get("fraction")
+                percent = f" · {max(0, min(100, int(frac*100)))}%" if isinstance(frac, (int, float)) else ""
+                issue = control["problem"] or (" · Reconnect to verify the job." if r["station"] in offline else
+                        " · Stop timed out. Escalation is available." if control["state"] == "stop-timed-out" and can_force(r) else
+                        " · Process ownership could not be verified." if active(r) and control["state"] in ("unknown", "stop-timed-out") else "")
+                details.configure(text=f"{r['title']} · r{r['revision']} · {r['owner']}\n"
+                                       f"{stage(r)}{percent} · Heartbeat {datetime.fromtimestamp(r['heartbeat']):%H:%M:%S}{since}\n"
+                                       f"Job {r['run']}{issue}")
+            else:
+                details.configure(text="Select a job to inspect its state.")
+            self.states()
+
+        def render(_=None):
+            selected_ids = {name: tree.selection() for name, tree in lists.items()}
+            for tree in lists.values():
+                tree.delete(*tree.get_children())
+            for key, row in records.items():
+                if row["station"] not in stations or selected_station.get() not in ("All workstations", row["station"]):
+                    continue
+                if project and not same_project(row, project):
+                    continue
+                scope = "Active jobs" if active(row) else "History"
+                state = ("Disconnected" if row["station"] in offline and active(row) else
+                         self.job_status(row["supervision"]["state"]))
+                time_to = time.time() if active(row) else row["heartbeat"]
+                lists[scope].insert("", "end", iid=key,
+                                    values=(row["title"], row["station"], stage(row), state,
+                                            elapsed(time_to-row["requested"]), row["run"][:10]))
+            for scope, tree in lists.items():
+                previous = next((key for key in selected_ids[scope] if tree.exists(key)), None)
+                first = next(iter(tree.get_children()), None)
+                if previous or first:
+                    tree.selection_set(previous or first)
+            count = len(lists["Active jobs"].get_children())
+            caption = f"{count} active across connected workstations" if count else "No active jobs in this view"
+            if station_errors:
+                caption += " · Unavailable: " + ", ".join(sorted(station_errors))
+            status.configure(text=caption)
+            show_details()
+
+        def fetch():
+            nonlocal refreshing
+            if refreshing or submitting or not notebook.winfo_exists():
+                return
+            refreshing = True
+
+            def query():
+                def workstation_jobs(name):
+                    try:
+                        return self.dev.invoke(self.dev.read_profile(name), "jobs")
+                    except Exception as exc:
+                        return exc
+                with ThreadPoolExecutor(max_workers=4) as pool:
+                    return dict(zip(stations, pool.map(workstation_jobs, stations), strict=True))
+
+            future = self.pool.submit(query)
+
+            def checked():
+                nonlocal refreshing, initial_stop
+                if not notebook.winfo_exists():
+                    return
+                if not future.done():
+                    self.win.after(125, checked)
+                    return
+                refreshing = False
+                for name, rows in future.result().items():
+                    if isinstance(rows, Exception):
+                        station_errors[name] = str(rows)
+                        offline.add(name)
+                    else:
+                        station_errors.pop(name, None)
+                        offline.discard(name)
+                        for key in [k for k, row in records.items() if row["station"] == name]:
+                            records.pop(key)
+                        for row in rows:
+                            records[name + "/" + row["run"]] = dict(row, station=name)
+                render()
+                if initial_stop and can_stop(selected()):
+                    initial_stop = False
+                    submit("stop-job")
+            self.win.after(125, checked)
+
+        def submit(action):
+            nonlocal submitting
+            r = selected()
+            if submitting or not r:
+                return
+            params = dict(project=r["name"], expected=r["project"], run=r["run"], attempt=r["attempt"])
+            if action == "stop-job":
+                if not can_stop(r):
+                    return
+            else:
+                affected = ([row for row in records.values() if active(row) and same_project(row, r)]
+                            if action == "force-project" else [r])
+                if not affected or not all(can_force(row) for row in affected):
+                    return
+                summary = "\n".join(f"{row['run']} · {stage(row)}" for row in affected)
+                if not messagebox.askyesno("Force terminate Studio jobs",
+                        f"{r['title']} · {r['station']}\n\n{summary}\n\n"
+                        "Incomplete output will stay out of Results. Saved data and other projects are preserved.",
+                        default="no", parent=self.win):
+                    return
+                if action == "force-project":
+                    params["jobs"] = sorted([row["run"], row["attempt"]] for row in affected)
+            submitting = True
+            self.states()
+            status.configure(text="Sending request to " + r["station"] + "…")
+
+            def request():
+                return self.dev.invoke(self.dev.read_profile(r["station"]), action, **params)
+
+            future = self.pool.submit(request)
+
+            def done():
+                nonlocal submitting
+                if not notebook.winfo_exists():
+                    return
+                if not future.done():
+                    self.win.after(125, done)
+                    return
+                submitting = False
+                try:
+                    future.result()
+                except Exception as exc:
+                    status.configure(text=f"Request failed on {r['station']} · {exc}")
+                    self.states()
+                    return
+                fetch()
+            self.win.after(125, done)
+
+        def show_log():
+            r = selected()
+            panel = tk.Toplevel(self.win)
+            panel.title("Job log · " + r["title"])
+            panel.geometry("660x390")
+            text = tk.Text(panel, wrap="word", padx=SPACE, pady=SPACE)
+            text.pack(fill="both", expand=True)
+            lines = r["progress"].get("log", [])
+            cause = r["supervision"].get("problem") or station_errors.get(r["station"])
+            text.insert("end", r["run"] + "\n" + "\n".join(lines or ["No solver log was written."]))
+            if cause:
+                text.insert("end", "\n" + cause)
+            text.configure(state="disabled")
+            panel.bind("<Escape>", lambda _: panel.destroy())
+            text.focus_set()
+
+        def find_project():
+            row = selected()
+            self.key = row["station"]
+            self.load_connection()
+            self.projects()
+
+            def focus():
+                if self.page_name != "Projects" or not hasattr(self, "tree"):
+                    return
+                if self.busy:
+                    self.win.after(125, focus)
+                    return
+                project_row = next((entry for entry in self.rows if entry["project"] == row["project"]), None)
+                if project_row:
+                    self.scope.set(self.category(project_row))
+                    self.render(project_row["project"])
+            self.win.after(125, focus)
+
+        self.button(self.header, "Refresh", fetch, right=True)
+        self.button(self.header, "Find project", find_project,
+                    lambda: bool(selected() and selected()["station"] not in offline), right=True)
+        self.button(action_bar, "Stop", lambda: submit("stop-job"), lambda: not submitting and can_stop(selected()))
+        self.button(action_bar, "Force terminate…", lambda: submit("force-job"),
+                    lambda: not submitting and can_force(selected()))
+        self.button(action_bar, "Terminate project jobs…", lambda: submit("force-project"),
+                    lambda: not submitting and can_force(selected()))
+        self.button(action_bar, "Job log", show_log, lambda: bool(selected()), right=True)
+        for tree in lists.values():
+            tree.bind("<<TreeviewSelect>>", show_details)
+        notebook.bind("<<NotebookTabChanged>>", show_details)
+        stations_box.bind("<<ComboboxSelected>>", render)
+
+        def watch():
+            if notebook.winfo_exists():
+                fetch()
+                self.win.after(3000, watch)
+        render()
+        watch()
 
     def projects(self):
         self.reset("Projects")
@@ -1186,9 +1467,27 @@ class Manager:
         self.tree = table(self.body, {"Project": 240, "Model": 125, "Study status": 120, "Modified": 110}, 4)
         self.tree.configure(selectmode="extended")
         self.tree.bind("<<TreeviewSelect>>", lambda _: self.select_project())
+
+        def job_menu(event):
+            row_id = self.tree.identify_row(event.y) if event.num == 3 else self.tree.focus()
+            row = next((record for record in self.rows if record["project"] == row_id), None)
+            if not row:
+                return
+            self.tree.selection_set(row_id)
+            scope = dict(row, station=self.key)
+            commands = tk.Menu(self.tree, tearoff=False)
+            commands.add_command(label="View jobs", command=lambda: self.job_page(scope))
+            if row["active"]:
+                commands.add_command(label="Stop job", command=lambda: self.job_page(scope, stop_project=True))
+            commands.bind("<Unmap>", lambda _: self.win.after_idle(commands.destroy))
+            commands.tk_popup(event.x_root, event.y_root)
+            return "break"
+
+        self.tree.bind("<Button-3>", job_menu)
+        self.tree.bind("<Shift-F10>", job_menu)
         for event in ("<Double-1>", "<Return>"):
             self.tree.bind(event, lambda _: self.controls["Open"][0].invoke())
-        row = bar(self.body)
+        self.project_actions = row = bar(self.body)
         writable = lambda: self.current and not self.current["active"] and not self.current["trash"]
         self.button(row, "Save", lambda: self.label_project("save"), writable)
         self.button(row, "Rename", lambda: self.label_project("rename"), writable)
@@ -1196,19 +1495,31 @@ class Manager:
         self.button(row, "Export .esm", self.export_file,
                     lambda: writable() and self.current["model"] == "Busbar tutorial")
         self.button(row, "Move to Trash", self.trash, lambda: self.selected() and self.scope.get() != "Trash", right=True)
-        self.button(row, "Restore", lambda: self.batch("restore"),
-                    lambda: self.selected() and self.scope.get() == "Trash", right=True)
-        row = bar(self.body, pady=(6, 0))
+        self.project_extras = row = bar(self.body, pady=(6, 0))
         self.button(row, "Editable copy…", self.convert_tutorial,
                     lambda: writable() and self.current["model"] == "Busbar tutorial")
         self.button(row, "Toggle favorite", self.favorite, lambda: self.current and not self.current["trash"])
+        self.trash_actions = row = bar(self.body)
+        self.button(row, "Restore", lambda: self.batch("restore"), lambda: self.selected(), primary=True)
         self.button(row, "Empty Trash", lambda: self.batch("purge", True),
                     lambda: self.scope.get() == "Trash" and any(r["trash"] for r in self.rows), right=True)
         self.button(row, "Delete permanently", lambda: self.batch("purge"),
                     lambda: self.scope.get() == "Trash" and self.selected(), right=True)
-        self.help = label(self.body, "", "Muted.TLabel", wraplength=800)
+        self.help = label(self.body, "", "Muted.TLabel")
         self.help.pack(anchor="w", pady=(12, 0))
+        reflow_label(self.help, self.body, 4*SPACE)
+        self.project_tools()
         self.refresh()
+
+    def project_tools(self):
+        if self.scope.get() == "Trash":
+            self.project_actions.pack_forget()
+            self.project_extras.pack_forget()
+            self.trash_actions.pack(fill="x", before=self.help)
+        else:
+            self.trash_actions.pack_forget()
+            self.project_actions.pack(fill="x", before=self.help)
+            self.project_extras.pack(fill="x", pady=(6, 0), before=self.help)
 
     def refresh(self, focus=None, message=""):
         def display(rows):
@@ -1243,6 +1554,7 @@ class Manager:
         self.current = None
         query = self.search.get().strip().casefold()
         scope = self.scope.get().lower()
+        self.project_tools()
         order = self.profile.get(scope, [])
         ranks = {project: i for i, project in enumerate(order)}
         key = {
@@ -1275,9 +1587,13 @@ class Manager:
         self.states()
 
     @staticmethod
+    def job_status(status):
+        return {"cancelled": "Stopped", "unknown": "Ownership unconfirmed"}.get(
+            status, status.replace("-", " ").capitalize() if status else "No calculation")
+
+    @staticmethod
     def project_status(row):
-        status = row["status"]
-        return status.replace("-", " ").capitalize() if status else "No calculation"
+        return Manager.job_status(row["status"])
 
     @staticmethod
     def project_date(row):

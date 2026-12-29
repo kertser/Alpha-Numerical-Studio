@@ -1,3 +1,6 @@
+import { JobControls, jobStatus, type Supervision } from './JobControls'
+import { EngineeringField, PropertyEditor, PropertyFacts, PropertyHeader } from './EngineeringForm'
+import { InletTurbulenceEditor, inletDraft, inletInput } from './InletTurbulence'
 import { CellEvaluation } from './CellEvaluation'
 import type { ResultView } from './resultView'
 import { boundaryGlyph, type BoundaryDraft } from './physicsSymbols'
@@ -68,6 +71,7 @@ type Spec = {
 }
 type OpticalIndex = { provenance: string; wavelength: number[] | null }
 type Input = {
+  inlet_turbulence?: Assignment['inlet_turbulence']
   electrode?: string
   dispersion?: (OpticalIndex & { name: string; digest: string }) | null
   coating?: OpticalCoating | null
@@ -178,12 +182,24 @@ type FlowBalanceReport = {
   net_outward: number
   boundaries: { boundary: number; label: string | null; outward: number; pressure_Pa: number }[]
 }
+type ResolvedInlet = {
+  boundary: number
+  label?: string
+  basis: string
+  intensity: number | null
+  length_m: number | null
+  hydraulic_diameter_m: number | null
+  speed_m_s?: [number, number] | null
+  values: { k: [number, number]; epsilon: [number, number]; omega: [number, number]; nut: [number, number] }
+}
 export type Job = {
+  attempt: string
+  supervision?: Supervision
   run: string
   revision: number
   status: string
   progress?: Progress
-  failure?: unknown
+  failure?: Record<string, unknown> & { resolved_turbulence?: ResolvedInlet[] }
   intent: { op: string; sweep?: Row['sweep'] }
   result?: Dataset & {
     series?: (Dataset & {
@@ -214,6 +230,7 @@ export type Job = {
       version?: string
       closure?: keyof typeof foamClosureLabels
       turbulence?: Record<string, number[]>
+      resolved_turbulence?: ResolvedInlet[]
       cells: number
       iterations: number
       max_speed_m_s: number
@@ -266,6 +283,7 @@ export type Job = {
 }
 type Plot = { x: number[]; y: number[]; x_unit: string; y_unit: string }
 type Props = {
+  projectTitle: string
   client: Client
   base: number
   scene?: CadBuild
@@ -436,6 +454,7 @@ function ModeSettings({
 }
 export function Science({
   client,
+  projectTitle,
   base,
   scene,
   locked,
@@ -522,6 +541,7 @@ export function Science({
         : spec.level === 'domain'
           ? info.domains
           : info.exterior
+  const [inlet, setInlet] = useState(() => inletDraft())
   const [coating, setCoating] = useState<FinishDraft>({ layers: [] })
   const [rays, setRays] = useState<RayTable>({ text: '', length_unit: 'mm', exterior: 'void' })
   const [inputs, type] = useState<Record<string, string>>({})
@@ -615,6 +635,7 @@ export function Science({
     fail(explain(e))
   }
   function start(spec: Spec, row?: Input, domains?: number[]) {
+    if (spec.kind === 'spf.inlet') setInlet(inletDraft(row?.inlet_turbulence))
     if (spec.kind === 'cd.er')
       setElectrodeId(row?.electrode || (surfaces.length === 1 ? surfaces[0].node : ''))
     const variant = spec.variants?.find((v) => v.key === row?.variant)
@@ -776,6 +797,8 @@ export function Science({
           coating:
             spec.kind === 'optics.finish' && spec.variant === 'coating' ? coatingInput(coating) : undefined,
           rays: spec.kind === 'optics.raysrc' ? rays : undefined,
+          inlet_turbulence: spec.kind === 'spf.inlet' && info.flow_turbulence
+            ? inletInput(inlet, spec.variant === 'pressure') : undefined,
           ...(spec.kind === 'local.size' ? { target_level: spec.level } : {}),
           ...((spec.kind === 'mesh.size' && algorithm !== '1') ||
           (spec.kind === 'mesh.size' && info.algorithm !== '1')
@@ -966,8 +989,8 @@ export function Science({
     })
   }
   return (
-    <div
-      className="cadForm scientificInputs"
+    <PropertyEditor
+      className="scientificInputs"
       onKeyDown={(e) => {
         if (
           e.key === 'Escape' &&
@@ -981,11 +1004,9 @@ export function Science({
         }
       }}
     >
-      <div className="cadTitle">
-        <strong>{(condition && condition.label) || saved?.label || area}</strong>
+      <PropertyHeader title={(condition && condition.label) || saved?.label || area} context={`r${base}`}>
         {returnPlot && <button onClick={returnPlot}>Back to plot</button>}
-        <small>r{base}</small>
-      </div>
+      </PropertyHeader>
       <div
         className="pad"
         onChangeCapture={(e) => {
@@ -2098,7 +2119,17 @@ export function Science({
                     )}
                   </>
                 )}
+                {spec?.kind === 'spf.inlet' && info.flow_turbulence && (
+                  <InletTurbulenceEditor defaults={info.flow_turbulence} draft={inlet} pressure={spec.variant === 'pressure'}
+                    onChange={(next) => { dirty(true); setInlet(next) }} />
+                )}
                 {scopeIssue && <p role="status">{scopeIssue}</p>}
+                {row && (
+                  <details>
+                    <summary>Advanced · saved input record</summary>
+                    <pre>{JSON.stringify(row, null, 2)}</pre>
+                  </details>
+                )}
                 <div className="row scienceApply">
                   <button
                     disabled={locked || converting || incompatiblePick || !!scopeIssue}
@@ -2120,12 +2151,6 @@ export function Science({
                     </button>
                   )}
                 </div>
-                {row && (
-                  <details>
-                    <summary>Advanced · saved input record</summary>
-                    <pre>{JSON.stringify(row, null, 2)}</pre>
-                  </details>
-                )}
               </>
             ) : (
               <>
@@ -2637,7 +2662,7 @@ export function Science({
                   {info.runs.map((r) => (
                     <option value={r.run} key={r.run}>
                       {r.sweep ? 'Sweep case ' + (r.sweep.index + 1) : r.op === 'dose' ? 'Particle radiant exposure' : r.op} · r{r.rev} ·{' '}
-                      {r.convergence || (job?.run === r.run ? job.status : r.status)}
+                      {r.convergence || (job?.run === r.run ? job.supervision?.state ?? job.status : r.status)}
                     </option>
                   ))}
                 </select>
@@ -2647,7 +2672,7 @@ export function Science({
               <>
                 <p>
                   {job.revision !== base ? 'Historical · ' : ''}
-                  {job.status} {active(job.status) && job.progress?.phase}{' '}
+                  {jobStatus(job.supervision?.state ?? job.status)} {active(job.status) && job.progress?.phase}{' '}
                   {active(job.status) && job.progress?.iteration}
                 </p>
                 {job.intent.sweep && (
@@ -2660,7 +2685,13 @@ export function Science({
                     ))}
                   </dl>
                 )}
-                {active(job.status) && <ActionButton action={actions.find((a) => a.id === 'stop')!} />}
+                {active(job.status) && (
+                  <>
+                    <ActionButton action={actions.find((a) => a.id === 'stop')!} />
+                    <JobControls key={job.run} client={client} project={projectTitle} run={job.run} attempt={job.attempt}
+                      stage={job.progress?.phase || job.intent.op} supervision={job.supervision} disabled={locked} />
+                  </>
+                )}
                 {job.intent.op !== 'mesh' && (
                   <Monitor job={job} live={active(job.status)} expanded={context.input === 'monitor'} />
                 )}
@@ -2672,17 +2703,20 @@ export function Science({
                         steps or adjust mesh resolution, then check convergence again.
                       </p>
                     )}
-                    {Object.entries(job.failure).map(([k, v]) => (
+                    {Object.entries(job.failure).filter(([key]) => key !== 'resolved_turbulence').map(([k, v]) => (
                       <p key={k}>
                         {v === 'invalid-injection'
                           ? 'Check the seed point or choose an inlet with positive inward flow.'
                           : v === 'empty-mode'
                             ? 'Elmer returned missing or zero mode shapes. Check the load direction and supports before solving again.'
+                            : v === 'openfoam-not-converged'
+                              ? 'OpenFOAM did not meet the configured convergence criteria.'
                             : v === 'sweep-assignment-review'
                               ? 'This geometry changed. Review the listed assignments before solving this variation.'
                               : k + ' · ' + String(v)}
                       </p>
                     ))}
+                    <ResolvedInlets entries={job.failure.resolved_turbulence} format={format} />
                   </div>
                 )}
                 {result && (
@@ -2714,6 +2748,8 @@ export function Science({
                             · {limits.map((v) => v.toPrecision(5)).join(' to ')}
                           </p>
                         ))}
+                        <ResolvedInlets entries={result.foam.resolved_turbulence} format={format} />
+
                         {series && <p>Native cell statistics for the final saved time.</p>}
                         <p>Maximum cell speed {result.foam.max_speed_m_s.toPrecision(7)} m/s</p>
                         <p>
@@ -2728,7 +2764,8 @@ export function Science({
                           <CellEvaluation key={result.source.run} client={client} source={result.source} />
                         )}
                         {result.foam.flow_balance && result.foam.flow_balance.boundaries.length > 0 && (
-                          <FlowBalance report={result.foam.flow_balance} transient={!!series} />
+                          <FlowBalance key={job.run} report={result.foam.flow_balance} transient={!!series}
+                            run={job.run} revision={job.revision} artifact={result.source!.artifact} />
                         )}
                       </section>
                     )}
@@ -3113,7 +3150,7 @@ export function Science({
           </>
         )}
       </div>
-    </div>
+    </PropertyEditor>
   )
 }
 
@@ -3153,26 +3190,100 @@ function Graph({ plot, format }: { plot: Plot; format: Props['format'] }) {
 import { PlotControls } from './PlotControls'
 import type { Manifest } from './scene'
 
-function FlowBalance({ report, transient }: { report: FlowBalanceReport; transient: boolean }) {
+function ResolvedInlets({ entries, format }: { entries?: ResolvedInlet[]; format: Props['format'] }) {
+  if (!entries?.length) return null
+  const range = ([low, high]: [number, number]) => low === high ? format(low) : format(low) + ' – ' + format(high)
+  return (
+    <details>
+      <summary>Resolved inlet turbulence</summary>
+      {entries.map((entry) => (
+        <section key={entry.boundary} aria-label={entry.label || 'Inlet'}>
+          <h5>{entry.label || 'Inlet'} · boundary {entry.boundary}</h5>
+          <PropertyFacts rows={[
+            ['Length basis', entry.basis],
+            ['Diameter', entry.hydraulic_diameter_m == null ? '' : format(entry.hydraulic_diameter_m) + ' m'],
+            ['Length', entry.length_m == null ? '' : format(entry.length_m) + ' m'],
+            ['Intensity', entry.intensity == null ? '' : format(100 * entry.intensity) + '%'],
+            ['Speed', entry.speed_m_s ? range(entry.speed_m_s) + ' m/s' : ''],
+            ['k (m²/s²)', range(entry.values.k)],
+            ['ε (m²/s³)', range(entry.values.epsilon)],
+            ['ω (1/s)', range(entry.values.omega)],
+            ['Initial νₜ (m²/s)', range(entry.values.nut)],
+          ]} />
+          {entry.intensity != null && <small>k = 1.5(UI)² with a numerical floor of 10⁻¹² m²/s². ε = Cμ¾ k³ᐟ²/L.</small>}
+          <p className="muted">ε = Cμ k ω, Cμ = 0.09. Initial νₜ = k/ω.</p>
+        </section>
+      ))}
+    </details>
+  )
+}
+
+function FlowBalance({ report, transient, run, revision, artifact }: {
+  report: FlowBalanceReport
+  transient: boolean
+  run: string
+  revision: number
+  artifact: string
+}) {
   const unit = report.unit === 'm^2/s' ? 'm²/s' : 'm³/s'
+  const [from, chooseFrom] = useState('')
+  const [to, chooseTo] = useState('')
+  const rowName = (row: FlowBalanceReport['boundaries'][number]) =>
+    [row.label, 'Boundary ' + row.boundary].filter(Boolean).join(' · ')
+  const inlet = report.boundaries.find((row) => String(row.boundary) === from)
+  const outlet = report.boundaries.find((row) => String(row.boundary) === to)
+  const drop = inlet && outlet && inlet !== outlet ? inlet.pressure_Pa - outlet.pressure_Pa : undefined
+  function exportBalance() {
+    const columns = ['run', 'revision', 'artifact', 'boundary', 'label', 'outward_flow', 'flow_unit', 'mean_pressure_Pa']
+    const rows = report.boundaries.map((row) => [
+      run, revision, artifact, row.boundary, row.label || '', row.outward, report.unit, row.pressure_Pa,
+    ])
+    const csv = [columns, ...rows].map((row) =>
+      row.map((value) => '"' + String(value).replaceAll('"', '""') + '"').join(',')).join('\n')
+    download(new Blob([csv], { type: 'text/csv' }), run + '-boundary-flow.csv')
+  }
   return (
     <details>
       <summary>Boundary flow and pressure</summary>
       <p>{transient ? 'Final saved time. ' : ''}Positive flow leaves the domain.
         {report.unit === 'm^2/s' ? ' Planar flow is reported per unit depth.' : ''}
       </p>
-      <p>Net outward flow {report.net_outward.toPrecision(5)} {unit}</p>
-      {report.pressure_drop_Pa !== null && <p>Pressure drop {report.pressure_drop_Pa.toPrecision(5)} Pa</p>}
-      <table>
-        <thead><tr><th>Boundary</th><th>Flow ({unit})</th><th>Mean pressure (Pa)</th></tr></thead>
-        <tbody>{report.boundaries.map((row) => (
-          <tr key={row.boundary}>
-            <th scope="row">{row.label ? row.label + ' · ' : ''}Boundary {row.boundary}</th>
-            <td>{row.outward.toPrecision(5)}</td>
-            <td>{row.pressure_Pa.toPrecision(5)}</td>
-          </tr>
-        ))}</tbody>
-      </table>
+      <PropertyFacts rows={[
+        ['Net outward flow', report.net_outward.toPrecision(5) + ' ' + unit],
+        ['Flow-weighted pressure drop', report.pressure_drop_Pa === null ? '' : report.pressure_drop_Pa.toPrecision(5) + ' Pa'],
+      ]} />
+      <div className="scientificTable" tabIndex={0} role="region" aria-label="Boundary fluxes and mean pressure">
+        <table>
+          <thead><tr><th scope="col">Boundary</th><th scope="col">Flow ({unit})</th><th scope="col">Pressure (Pa)</th></tr></thead>
+          <tbody>{report.boundaries.map((row) => (
+            <tr key={row.boundary}>
+              <th scope="row" title={rowName(row)}>{row.label || 'Boundary ' + row.boundary}</th>
+              <td>{row.outward.toPrecision(5)}</td>
+              <td>{row.pressure_Pa.toPrecision(5)}</td>
+            </tr>
+          ))}</tbody>
+        </table>
+      </div>
+      {report.boundaries.length > 1 && (
+        <details className="engineering-form">
+          <summary>Compare two boundaries</summary>
+          <EngineeringField label="Pressure at">
+            <select value={from} onChange={(e) => chooseFrom(e.target.value)}>
+              <option value="">Select boundary</option>
+              {report.boundaries.map((row) => <option key={row.boundary} value={row.boundary}>{rowName(row)}</option>)}
+            </select>
+          </EngineeringField>
+          <EngineeringField label="Minus pressure at">
+            <select value={to} onChange={(e) => chooseTo(e.target.value)}>
+              <option value="">Select boundary</option>
+              {report.boundaries.map((row) => <option key={row.boundary} value={row.boundary}>{rowName(row)}</option>)}
+            </select>
+          </EngineeringField>
+          <output>{drop === undefined ? 'Choose two distinct boundaries.' : drop.toPrecision(6) + ' Pa'}</output>
+          <p className="muted">Difference of the area-weighted pressures on the selected boundaries.</p>
+        </details>
+      )}
+      <button onClick={exportBalance}>Export boundary values (CSV)</button>
     </details>
   )
 }

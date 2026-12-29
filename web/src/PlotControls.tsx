@@ -579,6 +579,13 @@ export function PlotControls({
                   {m.histogram[0]} · Zero {m.zeroQuality ?? '—'} · Invalid {m.histogram[11]} · Missing{' '}
                   {m.histogram[12]}
                 </p>
+                {m.edgeRatio && (
+                  <dl className="property-facts" title="Longest corner edge divided by the shortest corner edge">
+                    <div><dt>Corner edge ratio</dt><dd>{short(m.edgeRatio[0])} – {short(m.edgeRatio[3])}</dd></div>
+                    <div><dt>Median / P95</dt><dd>{short(m.edgeRatio[1])} / {short(m.edgeRatio[2])}</dd></div>
+                    {!!m.unavailableEdgeRatio && <div><dt>Undefined ratio</dt><dd>{m.unavailableEdgeRatio}</dd></div>}
+                  </dl>
+                )}
                 <small>
                   Negative values indicate inverted cells. Below 0.1 warrants inspection.
                   {layer.cut

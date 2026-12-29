@@ -42,6 +42,74 @@ def implementation():
 
 
 STALE_SECONDS = 15
+STOP_GRACE_SECONDS = 20
+PURGEABLE_STATES = frozenset(("completed", "cancelled", "failed", "launch-failed", "interrupted", "terminated"))
+
+
+def prepare_supervision(db):
+    db.execute("CREATE TABLE IF NOT EXISTS job_supervision (run TEXT PRIMARY KEY, "
+               "identity TEXT, stop_at REAL, force_at REAL, problem TEXT, outcome TEXT)")
+
+
+def supervision(db, run):
+    return db.execute("SELECT * FROM job_supervision WHERE run=?", (run,)).fetchone()
+
+
+def boot_id():
+    return Path("/proc/sys/kernel/random/boot_id").read_text().strip()
+
+
+def machine_id():
+    try:
+        return digest(Path("/etc/machine-id").read_bytes())
+    except OSError:
+        return None
+
+
+def process_identity(pid):
+    stat = Path(f"/proc/{pid}/stat").read_text().rsplit(")", 1)[1].split()
+    return dict(pid=pid, session=int(stat[3]), start=int(stat[19]), boot=boot_id(), machine=machine_id())
+
+
+def supervisor_alive(record):
+    if not record or not record["identity"]:
+        return False
+    try:
+        entry = decode(record["identity"])
+        current = process_identity(entry["pid"])
+        return entry == current and entry["session"] == entry["pid"]
+    except (OSError, ValueError, KeyError, IndexError):
+        return False
+
+
+def view_supervision(db, row):
+    record = supervision(db, row["run"])
+    stop_at = record["stop_at"] if record else None
+    force_at = record["force_at"] if record else None
+    problem = record["problem"] if record else None
+    state = row["status"]
+    available = state in ACTIVE and supervisor_alive(record)
+    if state in ACTIVE:
+        if force_at is not None:
+            if not available:
+                problem = "The attempt supervisor is unavailable. Reconnect to inspect the workstation."
+            state = "termination-failed" if problem else "terminating"
+        elif stop_at is not None and time.time() - stop_at >= STOP_GRACE_SECONDS:
+            state = "stop-timed-out"
+        elif state == "queued" and available:
+            state = "starting"
+    return dict(state=state, stop_at=stop_at, force_at=force_at, owned=available,
+                can_force=available and force_at is None and row["status"] != "queued",
+                problem=problem, grace_s=STOP_GRACE_SECONDS)
+
+
+def finish_worker(db, run, value, **data):
+    record = supervision(db, run)
+    if not record or not record["identity"]:
+        status(db, run, value, **data)
+    else:
+        db.execute("UPDATE job_supervision SET outcome=? WHERE run=?",
+                   (encode(dict(state=value, data=data)), run))
 
 
 def stop_requested(db, run):
@@ -81,6 +149,7 @@ def valid(row):
 
 
 def reconcile(root, db, verify=False):
+    prepare_supervision(db)
     rows = db.execute("SELECT run,attempt,status,heartbeat,intent FROM jobs").fetchall()
     for row in rows:
         run = row["run"]
@@ -95,6 +164,17 @@ def reconcile(root, db, verify=False):
                         and location(live) == stamp, "lease-lost")
                 with FileLock(live, wait=0):
                     require(location(live) == stamp, "lease-lost")
+                    guardian = supervision(db, run)
+                    if guardian and guardian["identity"]:
+                        # A supervisor that disappeared without verifying its tree
+                        # cannot certify that all its descendants have drained.
+                        previous = decode(guardian["identity"])
+                        host = machine_id()
+                        same_host_rebooted = host and host == previous.get("machine") and boot_id() != previous["boot"]
+                        if not same_host_rebooted:
+                            if row["status"] != "unknown":
+                                transition(db, run, "unknown")
+                            continue
                     status(db, run, "interrupted")
             except SolverError:
                 if row["status"] != "unknown" and time.time()-row["heartbeat"] > STALE_SECONDS:
@@ -138,7 +218,7 @@ def dispatch(root, receipt, fds):
     # The receipt and reservation committed before spawn. Never resubmit on lost acknowledgement.
     try:
         process = subprocess.Popen(
-            [sys.executable, "-m", "studio.engineering.worker", str(root), receipt["run"], *map(str, fds)],
+            [sys.executable, "-m", "studio.engineering.job_supervisor", str(root), receipt["run"], *map(str, fds)],
             start_new_session=True, pass_fds=fds, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
             stderr=subprocess.DEVNULL, env={**os.environ, "OMP_NUM_THREADS": "2", "OPENBLAS_NUM_THREADS": "1"})
     except OSError:
@@ -147,19 +227,36 @@ def dispatch(root, receipt, fds):
             require(row["attempt"] == receipt["attempt"] and row["status"] in ACTIVE, "fenced")
             status(db, receipt["run"], "launch-failed")
         return
-    # A reaper failure after spawn cannot certify launch failure.
+    # A frontend can leave while the independent supervisor holds both leases.
     threading.Thread(target=process.wait, daemon=True).start()
 
 
 def stop(db, run):
     row = get(db, run)
-    if row["status"] in ACTIVE and not stop_requested(db, run):
-        db.execute("INSERT INTO cancellations VALUES(?)", (run,))
-        if row["status"] != "unknown":
-            transition(db, run, "stopping")
-        else:
-            event(db, "stop-requested", "owner", run=run)
+    if row["status"] in ACTIVE:
+        db.execute("INSERT INTO job_supervision(run,stop_at) VALUES(?,?) "
+                   "ON CONFLICT(run) DO UPDATE SET stop_at=COALESCE(stop_at,excluded.stop_at)", (run, time.time()))
+        if db.execute("INSERT OR IGNORE INTO cancellations VALUES(?)", (run,)).rowcount:
+            if row["status"] != "unknown":
+                transition(db, run, "stopping")
+            else:
+                event(db, "stop-requested", "owner", run=run)
     return dict(run=run, status=get(db, run)["status"])
+
+
+def force(db, run, attempt):
+    row = get(db, run)
+    require(row["attempt"] == attempt, "attempt-mismatch")
+    if row["status"] not in ACTIVE:
+        return dict(run=run, status=row["status"])
+    record = supervision(db, run)
+    if record and record["force_at"] is not None:
+        return dict(run=run, status=view_supervision(db, row)["state"])
+    require(row["status"] != "queued" and supervisor_alive(record), "job-ownership-unverified")
+    stop(db, run)
+    db.execute("UPDATE job_supervision SET force_at=? WHERE run=?", (time.time(), run))
+    event(db, "force-requested", "owner", run=run, attempt=attempt)
+    return dict(run=run, status="terminating")
 
 
 def read(db, run, head, op):
@@ -167,6 +264,7 @@ def read(db, run, head, op):
     public = dict(run=run, stop_requested=stop_requested(db, run), attempt=row["attempt"], status=row["status"], revision=row["rev"],
                   historical=row["rev"] != head, intent=decode(row["intent"]),
                   progress=decode(row["progress"] or "null"), heartbeat=row["heartbeat"])
+    public["supervision"] = view_supervision(db, row)
     if row["status"] == "completed":
         require(valid(row), "integrity")
         public["result"] = decode(row["result"])

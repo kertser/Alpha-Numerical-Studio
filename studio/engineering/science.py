@@ -1057,6 +1057,29 @@ def assign(state, model, scope, change, node):
                 node.props.update({"on"+axis: axis in choice for axis in "xyz"})
             else:
                 node.props["type"] = choice
+    if "inlet_turbulence" in change.model_fields_set:
+        from . import foam
+
+        override = change.inlet_turbulence
+        require(kind == "spf.inlet", "inlet-settings-required")
+        if override is None:
+            node.meta.pop("inlet_turbulence", None)
+        else:
+            study = model.studies()[0] if foam_study(model) else None
+            require(foam.turbulence_settings(comp.child("physics.spf"), study),
+                    "openfoam-rans-required")
+            if override.method == "intensity":
+                require(override.k is None and override.dissipation is None, "invalid-inlet-turbulence")
+                require((override.length_source != "manual" or override.length_m is not None)
+                        and (override.length_source != "hydraulic" or override.length_m is None),
+                        "invalid-turbulence-length")
+                require(override.speed_m_s is None or node.get("type") == "pressure", "pressure-inlet-required")
+            else:
+                require(override.k is not None and override.dissipation is not None
+                        and override.intensity is None and override.length_m is None
+                        and override.speed_m_s is None and override.length_source == "inherit",
+                        "invalid-inlet-turbulence")
+            node.meta["inlet_turbulence"] = override.model_dump(exclude_none=True)
     if change.repair_named is not None:
         name = change.repair_named
         group = state["selections"].get(name)
@@ -1148,17 +1171,19 @@ def remove_physics(model, node):
 def configure_flow(model, change):
     require(model.components() and model.component.child("physics.spf"), "flow-interface-required")
     from . import foam
+    from ..core.physics import flow_title
     ph = model.component.child("physics.spf")
     studies = model.studies()
     require(len(studies) <= 1, "ambiguous-flow-study")
     study = studies[0] if studies else None
     dimension = model.component.get("sdim")
-    ras = change.turbulence.model_dump() if change.turbulence else None
+    ras = change.turbulence.model_dump(exclude_unset=True) if change.turbulence else None
     require((change.formulation == "rans") == bool(ras), "invalid-flow-formulation")
     if ras:
         require(dimension in ("2D", "3D") and formulations.route(model) == "spf",
                 "openfoam-single-phase-required")
-        require(dimension != "3D" or ras["length_m"] is not None, "spatial-turbulence-length-required")
+        require(dimension != "3D" or ras.get("length_m") is not None or ras.get("length_rule") == "hydraulic",
+                "spatial-turbulence-length-required")
         if study:
             require(study.child("study.stationary") or study.child("study.time"), "flow-study-required")
             version = foam.study_version(study) if foam_study(model) else foam.default_version(dimension, ras)
@@ -1182,6 +1207,8 @@ def configure_flow(model, change):
         ph.meta.pop("foam_turbulence", None)
     ph.props["turbulence_model"] = "k_epsilon" if change.formulation == "k_epsilon" else "laminar"
     ph.props["stokes"] = change.formulation == "stokes"
+    if ph.label in ("Single-Phase Flow", "Laminar Flow", "Stokes Flow", "Turbulent Flow"):
+        ph.label = flow_title(ph)
     return ph
 
 
@@ -1299,13 +1326,14 @@ def apply(state, model, change, lookup):
         from . import foam
         ph = model.component.child("physics.spf")
         if change.backend == "openfoam":
-            ras = (change.turbulence.model_dump() if change.turbulence else None) if (
+            ras = (change.turbulence.model_dump(exclude_unset=True) if change.turbulence else None) if (
                 "turbulence" in change.model_fields_set) else foam.turbulence_settings(ph, study)
             if dimension == "2D":
                 require(not model.component.child("mesh").child("mesh.distribution"), "remove-gmsh-distribution")
             else:
                 require(change.distribution is None, "block-sizing-requires-planar-flow")
-                require(ras is None or ras["length_m"] is not None, "spatial-turbulence-length-required")
+                require(ras is None or ras.get("length_m") is not None or ras.get("length_rule") == "hydraulic",
+                        "spatial-turbulence-length-required")
             require(change.cell_size_m is None or change.distribution is None, "choose-one-block-sizing")
             if change.distribution:
                 grid = change.distribution
@@ -2569,6 +2597,7 @@ def inspect(state, model, db):
                          repairable=bool(n.meta.get("review", {}).get("named") in state["selections"]
                                          and state["selections"][n.meta["review"]["named"]]["level"] == n.selection.level),
                          source=n.meta.get("source"), rays=n.meta.get("rays"), coating=n.meta.get("coating"),
+                         inlet_turbulence=n.meta.get("inlet_turbulence"),
                          dispersion=n.meta.get("dispersion"),
                          snapshot=material_snapshot(n) if n.kind == "material" else None,
                          variant=variant_of(n), fields=expressions(n), values=n.get("values") if n.kind == "material" else None,

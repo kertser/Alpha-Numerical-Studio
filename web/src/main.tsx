@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client'
 import { useEffect, useState } from 'react'
 import { connect, type Client, type Snapshot } from './api'
 import { Studio } from './Studio'
+import './studio-tokens.css'
 import './studio.css'
 
 // Cancel browser chrome independently of pointer gestures. Preserve native editing and text copy.

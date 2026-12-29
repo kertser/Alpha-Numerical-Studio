@@ -1,0 +1,140 @@
+.engineering-dialog {
+  max-inline-size: calc(100vw - 24px);
+  max-block-size: calc(100dvh - 24px);
+  overscroll-behavior: contain;
+}
+.engineering-dialog::backdrop {
+  background: var(--scrim);
+}
+.property-editor {
+  container: property-editor / inline-size;
+  min-inline-size: 0;
+}
+.property-editor :is(input, select, textarea) {
+  scroll-margin-block: var(--space-3) 44px;
+}
+.property-header {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: var(--gap-sm) var(--gap);
+  padding: var(--space-3) var(--space-4);
+  overflow-wrap: anywhere;
+}
+.property-header h2 {
+  margin: 0;
+  font-size: var(--title);
+  line-height: 1.25;
+}
+.property-header small {
+  text-align: end;
+  max-inline-size: 14ch;
+}
+.property-header button {
+  justify-self: start;
+}
+.engineering-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--gap);
+}
+.engineering-actions > button {
+  white-space: normal;
+  text-wrap: balance;
+}
+.engineering-form {
+  container: engineering-form / inline-size;
+  margin-block: var(--gap);
+  min-inline-size: 0;
+}
+.engineering-form > fieldset,
+fieldset.engineering-form {
+  margin: 0;
+  min-inline-size: 0;
+  border: 0;
+  padding: 0;
+}
+.engineering-form > fieldset > legend,
+fieldset.engineering-form > legend {
+  font-weight: 600;
+  margin-bottom: var(--gap);
+  padding: 0;
+  color: var(--heading);
+}
+.engineering-field {
+  display: grid;
+  grid-template-columns: minmax(7.25rem, 0.85fr) minmax(0, 1.35fr);
+  gap: var(--gap) var(--space-3);
+  align-items: start;
+  margin-bottom: var(--gap);
+}
+.engineering-label {
+  padding-block: 6px;
+  min-width: 0;
+  line-height: 1.3;
+}
+.engineering-control {
+  display: grid;
+  min-width: 0;
+  gap: 4px;
+}
+.engineering-control :is(input, select, textarea) {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  margin: 0;
+  min-block-size: var(--control-height);
+}
+.engineering-control select {
+  text-overflow: ellipsis;
+}
+.engineering-control input[type='checkbox'] {
+  inline-size: auto;
+  justify-self: start;
+  accent-color: var(--teal);
+}
+.engineering-control small {
+  overflow-wrap: anywhere;
+}
+.property-facts {
+  display: grid;
+  gap: 6px;
+  margin: 10px 0;
+  padding: 10px 0;
+  border-block: 1px solid var(--line);
+}
+.property-facts > div {
+  display: grid;
+  grid-template-columns: minmax(7.25rem, 1fr) minmax(0, 1.6fr);
+  gap: 10px;
+  align-items: start;
+}
+.property-facts :is(dt, dd) {
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.property-facts dt {
+  color: var(--muted);
+}
+@container engineering-form (max-width: 310px) {
+  .engineering-field {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 3px;
+  }
+  .engineering-label {
+    padding-block: 0;
+  }
+}
+@container property-editor (max-width: 300px) {
+  .cadField {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .cadField > label {
+    padding-block-start: 0;
+  }
+  .property-header small {
+    max-inline-size: 9ch;
+  }
+}
