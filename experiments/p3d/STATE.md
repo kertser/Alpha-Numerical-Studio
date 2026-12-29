@@ -312,6 +312,9 @@ release set with an enrolled Preview root. One atomic connection record binds
 the Manager and service slots. Prepared packages survive a restart or an
 active-job deferral. An isolated test exercised a corrupt download, fresh
 download, deferral, lost activation response and rollback.
+Managed services with the activation protocol hold their simulation and
+project locks through the Manager's atomic connection switch. Manager then
+restarts directly from the selected client slot.
 
 To enable live publication, the repository owner needs the trusted
 `preview-publish.yml` workflow and its signing script on the protected

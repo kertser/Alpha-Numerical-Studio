@@ -1,6 +1,6 @@
 """Owner-invoked Linux development helper. Never exposed as a browser command."""
 import base64
-from contextlib import ExitStack
+from contextlib import ExitStack, contextmanager
 import json
 import os
 from pathlib import Path
@@ -150,6 +150,32 @@ def clear(path, stack):
 
 def projects():
     return sorted((summary(p) for p in inventory()), key=lambda v: v["title"].casefold())
+
+
+@contextmanager
+def deployment_idle():
+    with ExitStack() as stack:
+        stack.enter_context(update_activity.idle_for_activation(update_activity.default_update_root()))
+        stack.enter_context(FileLock(folder("projects")/".manager.lock", wait=5))
+        for path in inventory():
+            clear(path, stack)
+        yield
+
+
+def hold_activation():
+    import select
+
+    request = json.loads(sys.stdin.buffer.readline(4096))
+    require(request["protocol"] == PROTOCOL, "protocol-mismatch")
+    identity(ROOT, request["pin"])
+    require(slot_identity(ROOT, request["pin"]), "managed-service-required")
+    require((ROOT/"web/dist/index.html").is_file(), "build-web-first")
+    runtime.assets()
+    with deployment_idle():
+        print(json.dumps(dict(pin=request["pin"], ready=True)), flush=True)
+        # Release even if an interrupted client cannot close the SSH input.
+        if select.select([sys.stdin], [], [], 40)[0]:
+            sys.stdin.read(1)
 
 
 def title(value, excluding=None):
@@ -351,10 +377,7 @@ def execute(request):
         runtime.assets()
         with ExitStack() as stack:
             if op == "activate":
-                stack.enter_context(update_activity.idle_for_activation(update_activity.default_update_root()))
-                stack.enter_context(FileLock(folder("projects")/".manager.lock", wait=5))
-                for path in inventory():
-                    clear(path, stack)
+                stack.enter_context(deployment_idle())
             try:
                 solver = jobs.binding()[1]["profile"]
             except Exception as exc:
@@ -371,7 +394,7 @@ def execute(request):
             candidates = ROOT.parent if managed_service else folder("candidates")
             installed = [p.name for p in candidates.iterdir() if SHA.fullmatch(p.name)
                          and not p.is_symlink() and (p/"web/dist/index.html").is_file()]
-            return dict(node_server=node, features=["project-manager-1", *(["review-service-1"] if managed_service else [])], pin=request["pin"],
+            return dict(node_server=node, features=["project-manager-1", *(["review-service-1", "update-lease-1"] if managed_service else [])], pin=request["pin"],
                         protocol=PROTOCOL, schema=1, python=sys.version.split()[0],
                         checkout=str(ROOT), candidate_root=str(candidates), elmer=solver,
                         pending=len(list(folder("projects").glob(".purging-*"))), installed=installed, can_stage=not needs,
@@ -383,8 +406,11 @@ def execute(request):
 if __name__ == "__main__":
     os.umask(0o077)
     try:
-        payload = sys.stdin.buffer.read(360001)
-        require(len(payload) <= 360000, "request-too-large")
-        print(json.dumps(execute(json.loads(payload))))
+        if sys.argv[1:] == ["--hold-activation"]:
+            hold_activation()
+        else:
+            payload = sys.stdin.buffer.read(360001)
+            require(len(payload) <= 360000, "request-too-large")
+            print(json.dumps(execute(json.loads(payload))))
     except Exception as exc:
         sys.exit(f"Studio development check failed · {exc}")

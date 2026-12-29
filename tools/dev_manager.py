@@ -696,15 +696,22 @@ class Manager:
             return
         self.work("Downloading and verifying Preview packages…",
                   lambda: updates.stage(self.dev, key, profile, plan["token"]),
-                  lambda _: self.activate_preview(updates))
+                  lambda _: self.activate_preview(updates) if self.key == key else None)
 
     def activate_preview(self, updates):
         key = self.key
         self.remember_connection()
 
-        def done(_):
-            updates.restart(self.dev)
-            self.close()
+        def done(slot):
+            try:
+                updates.restart(self.dev, slot)
+            except OSError as exc:
+                self.load_connection()
+                self.preview_failure = "The update was applied. Reopen Manager from its shortcut or roll back this connection."
+                self.review_updates()
+                self.error(exc)
+            else:
+                self.close()
 
         def deferred(exc):
             self.review_updates()
@@ -771,7 +778,7 @@ class Manager:
             if previous.get("review_client") and previous["review_client"] != self.dev.client_version():
                 from importlib import import_module
                 updates = import_module((__package__ + "." if __package__ else "") + "review_updates")
-                updates.restart(self.dev)
+                updates.restart(self.dev, self.dev.client_root(previous))
                 self.close()
         self.work("Checking the previous pair and active jobs…",
                   lambda: self.dev.activate_review_pair(key, current, previous), restored)

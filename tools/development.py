@@ -1,5 +1,6 @@
 """Development profile selector. Local Python 3.10+ with optional Tk, Linux service over existing SSH."""
 import argparse
+from contextlib import contextmanager, nullcontext
 from hashlib import sha256
 import json
 import os
@@ -9,6 +10,8 @@ import shlex
 import subprocess
 import sys
 import tempfile
+from queue import Empty, Queue
+from threading import Thread
 import urllib.error
 import urllib.request
 
@@ -40,7 +43,7 @@ def pin(value):
     return valid("[a-f0-9]{40}", value, "Choose a full lowercase commit SHA")
 
 
-def transport(profile, command, request=None, timeout=90, *, bootstrap=False, archive=None):
+def transport_command(profile, command, *, bootstrap=False):
     target = profile["server"]
     checkout = "/" if bootstrap else profile["checkout"]
     if not bootstrap:
@@ -55,8 +58,13 @@ def transport(profile, command, request=None, timeout=90, *, bootstrap=False, ar
     elif sys.platform != "linux":
         raise ValueError("Select an SSH alias for a Linux server")
     env = {k: v for k, v in os.environ.items() if k not in ("PYTHONPATH", "PYTHONHOME")}
-    options = dict(cwd=ROOT if target else checkout, text=True, capture_output=True,
-                   encoding="utf-8", errors="replace", creationflags=HIDDEN, env=env, timeout=timeout)
+    return command, dict(cwd=ROOT if target else checkout, text=True,
+                         encoding="utf-8", errors="replace", creationflags=HIDDEN, env=env)
+
+
+def transport(profile, command, request=None, timeout=90, *, bootstrap=False, archive=None):
+    command, options = transport_command(profile, command, bootstrap=bootstrap)
+    options.update(capture_output=True, timeout=timeout)
     if archive is None:
         response = subprocess.run(command, input=json.dumps(request) if request else "", **options)
     else:
@@ -84,17 +92,23 @@ def revisions(profile):
     return history
 
 
-def invoke(profile, action, **params):
-    request = dict(action=action, remote=bool(profile["server"]), protocol=PROTOCOL,
-                   pin=pin(profile["pin"]), **params)
-    if profile.get("review_service"):
-        script = """set -eu
+def managed_command(revision, *arguments):
+    script = """set -eu
 root="$HOME/.alpha-numerical-studio/review-service/slots/$1"
 test "$(pwd -P)" = "$root"
 test -f .service-ready && test ! -L .service-ready
 test "$(cat .service-ready)" = "$1"
-exec .venv/bin/python -B -m tools.dev_host"""
-        return json.loads(transport(profile, ["/bin/sh", "-c", script, "studio", request["pin"]],
+shift
+exec .venv/bin/python -B -m tools.dev_host "$@"
+"""
+    return ["/bin/sh", "-c", script, "studio", revision, *arguments]
+
+
+def invoke(profile, action, **params):
+    request = dict(action=action, remote=bool(profile["server"]), protocol=PROTOCOL,
+                   pin=pin(profile["pin"]), **params)
+    if profile.get("review_service"):
+        return json.loads(transport(profile, managed_command(request["pin"]),
                                     request, timeout=1800 if action == "solvers" else 90))
     # Check *before* launching the candidate interpreter. The host repeats both guards.
     script = """set -e
@@ -120,7 +134,7 @@ def read_profile(key):
     return json.loads(profile_path(key).read_text(encoding="utf-8"))
 
 
-def save(file, profile, create=False, expected=None):
+def save(file, profile, create=False, expected=None, *, immediate=False):
     file.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
     lock_path = file.with_name("." + file.name + ".lock")
     if lock_path.is_symlink():
@@ -133,11 +147,11 @@ def save(file, profile, create=False, expected=None):
                 lock.write(b"\0")
                 lock.flush()
             lock.seek(0)
-            msvcrt.locking(lock.fileno(), msvcrt.LK_LOCK, 1)
+            msvcrt.locking(lock.fileno(), msvcrt.LK_NBLCK if immediate else msvcrt.LK_LOCK, 1)
         else:
             import fcntl
 
-            fcntl.flock(lock, fcntl.LOCK_EX)
+            fcntl.flock(lock, fcntl.LOCK_EX | (fcntl.LOCK_NB if immediate else 0))
         if file.is_symlink():
             raise ValueError("Redirected profile path.")
         if create and file.exists():
@@ -343,12 +357,50 @@ def activate_review_pair(key, current, candidate, *, create=False):
         raise RuntimeError("The connection changed. Reopen Updates and try again.")
     if current.get("pin"):
         invoke(current, "activate")
-    check(candidate, "activate")
+    health = check(candidate, "activate")
     binding = {k: v for k, v in candidate.items() if k != "previous"}
     binding.update(preferences(current))
     if current.get("pin"):
         binding["previous"] = {k: v for k, v in current.items() if k != "previous"}
-    save(file, binding, create=create, expected=None if create else current)
+    guarded = isinstance(health, dict) and "update-lease-1" in health.get("features", ())
+    lease = hold_activation(candidate) if guarded else nullcontext()
+    with lease:
+        save(file, binding, create=create, expected=None if create else current, immediate=guarded)
+
+
+@contextmanager
+def hold_activation(profile):
+    revision = pin(profile["pin"])
+    cmd, options = transport_command(profile, managed_command(revision, "--hold-activation"))
+    with tempfile.TemporaryFile(mode="w+", encoding="utf-8") as errors:
+        process = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=errors, **options)
+        response = Queue(maxsize=1)
+
+        def read_ready():
+            response.put(process.stdout.readline(4096))
+
+        reader = Thread(target=read_ready, daemon=True)
+        reader.start()
+        try:
+            process.stdin.write(json.dumps(dict(protocol=PROTOCOL, pin=revision)) + "\n")
+            process.stdin.flush()
+            try:
+                ready = json.loads(response.get(timeout=90))
+            except (Empty, ValueError) as exc:
+                errors.seek(0)
+                raise RuntimeError(errors.read()[-1200:].strip() or "The workstation did not hold the activation lock.") from exc
+            if ready != {"ready": True, "pin": revision} or process.poll() is not None:
+                raise RuntimeError("The connected service changed or disconnected before activation.")
+            yield
+        finally:
+            process.stdin.close()
+            try:
+                process.wait(timeout=5)
+            except subprocess.TimeoutExpired:
+                process.kill()
+                process.wait()
+            reader.join(timeout=1)
+            process.stdout.close()
 
 
 def locate(profile):

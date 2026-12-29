@@ -1,6 +1,8 @@
 import hashlib
 import io
 import json
+from pathlib import Path
+import sys
 import tarfile
 from unittest.mock import Mock
 
@@ -8,6 +10,7 @@ import pytest
 
 from tools import development as manager
 from tools.install_review_service import checked_archive, unpack
+from studio.core.solver_storage import FileLock, SolverError
 
 
 def test_review_service_archive_rejects_truncated_and_changed_bytes(tmp_path):
@@ -85,3 +88,38 @@ def test_failed_pair_preserves_profile_and_rollback_keeps_project_preferences(tm
     restored = manager.read_profile("Lab")
     assert restored["checkout"] == "/legacy"
     assert restored["recent"] == ["newer project"]
+
+
+@pytest.mark.skipif(sys.platform != "linux", reason="Workstation service is Linux")
+def test_pair_switch_uses_a_live_workstation_activation_lock(tmp_path, monkeypatch):
+    root = tmp_path/"service"
+    (root/"web/dist").mkdir(parents=True)
+    (root/"web/dist/index.html").touch()
+    projects = tmp_path/"projects"
+    projects.mkdir()
+    activity = tmp_path/"activity"
+    profile = {"pin": "a"*40}
+    child = """
+import sys
+from pathlib import Path
+from tools import dev_host
+dev_host.ROOT = Path(sys.argv[1])
+dev_host.identity = lambda *_: None
+dev_host.slot_identity = lambda *_: True
+dev_host.runtime.assets = lambda: None
+dev_host.inventory = lambda: []
+dev_host.folder = lambda _name: Path(sys.argv[2])
+dev_host.update_activity.default_update_root = lambda: Path(sys.argv[3])
+dev_host.hold_activation()
+"""
+    def local_transport(_profile, _command):
+        return [sys.executable, "-c", child, str(root), str(projects), str(tmp_path)], {
+            "text": True, "cwd": str(Path(__file__).resolve().parents[1]),
+        }
+    monkeypatch.setattr(manager, "transport_command", local_transport)
+    with manager.hold_activation(profile):
+        with pytest.raises(SolverError):
+            with FileLock(activity/".gate", wait=0):
+                pytest.fail("The workstation released its simulation gate before the pair switch.")
+    with FileLock(activity/".gate", wait=0):
+        pass

@@ -217,8 +217,9 @@ def activate(dev, key):
         return dev.client_root(candidate)
 
 
-def restart(dev):
-    command = manager_command(dev.ROOT)
+def restart(dev, slot=None):
+    slot = slot or dev.ROOT
+    command = manager_command(slot)
     if sys.platform == "win32":
-        command[0] = str(dev.ROOT/"python/pythonw.exe")
-    subprocess.Popen(command, cwd=dev.ROOT, creationflags=dev.HIDDEN)
+        command[0] = str(slot/"python/pythonw.exe")
+    subprocess.Popen(command, cwd=slot, creationflags=dev.HIDDEN)
