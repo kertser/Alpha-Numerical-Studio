@@ -3,6 +3,13 @@ from dataclasses import dataclass
 
 from . import dicts
 
+RANS_MODELS = {
+    "k_epsilon": ("kEpsilon", "epsilon"),
+    "k_omega_sst": ("kOmegaSST", "omega"),
+    "rng_k_epsilon": ("RNGkEpsilon", "epsilon"),
+    "realizable_k_epsilon": ("realizableKE", "epsilon"),
+}
+
 
 @dataclass(frozen=True)
 class FoamDialect:
@@ -29,7 +36,7 @@ class FoamDialect:
 
     def transport(self, plan):
         """Additional dictionaries for Foundation's incompressibleFluid module."""
-        model = {"k_epsilon": "kEpsilon", "k_omega_sst": "kOmegaSST"}.get(plan.turbulence)
+        model = RANS_MODELS[plan.turbulence][0] if plan.turbulence else None
         physical = dicts.header("dictionary", "physicalProperties", "constant")
         physical += f"viscosityModel  constant;\nnu              {plan.mu / plan.rho:.15g};\n"
         momentum = dicts.header("dictionary", "momentumTransport", "constant")

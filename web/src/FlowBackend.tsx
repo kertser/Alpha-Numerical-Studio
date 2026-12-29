@@ -3,6 +3,17 @@ import type { FlowBackend } from '../../experiments/p2/contracts'
 
 export type FoamSettings = Pick<FlowBackend, 'version' | 'processes' | 'cell_size_m' | 'distribution' | 'turbulence'>
 type FoamVersion = NonNullable<FlowBackend['version']>
+type Closure = NonNullable<FlowBackend['turbulence']>['closure']
+
+export const foamClosureLabels = {
+  k_epsilon: 'RANS k–ε',
+  k_omega_sst: 'RANS k–ω SST',
+  rng_k_epsilon: 'RANS RNG k–ε',
+  realizable_k_epsilon: 'RANS realizable k–ε',
+} satisfies Record<Closure, string>
+
+const originalClosures: Closure[] = ['k_epsilon', 'k_omega_sst']
+const foundation14Closures: Closure[] = [...originalClosures, 'rng_k_epsilon', 'realizable_k_epsilon']
 
 export function FlowSettings({
   settings,
@@ -28,7 +39,10 @@ export function FlowSettings({
   const grid = settings?.distribution
   const turbulence = settings?.turbulence
   const [fixed, setFixed] = useState(!!grid)
-  const [model, setModel] = useState<string>(turbulence?.closure || 'laminar')
+  const [version, setVersion] = useState<FoamVersion | ''>(settings?.version ?? defaultVersion ?? '')
+  const [model, setModel] = useState<Closure | 'laminar'>(turbulence?.closure || 'laminar')
+  const closures = version === '14' ? foundation14Closures : originalClosures
+  const modelAvailable = model === 'laminar' || closures.includes(model)
   const [issue, fail] = useState('')
   return (
     <form
@@ -38,6 +52,7 @@ export function FlowSettings({
         e.preventDefault()
         const data = new FormData(e.currentTarget)
         const read = (key: string) => Number(data.get(key))
+        if (!modelAvailable) return fail('Select a flow model available in this Foundation version.')
         const distribution = fixed ? { nx: read('nx'), ny: read('ny'), expansion_y: read('ratio') } : null
         if (distribution) {
           if (distribution.nx * distribution.ny > 100000)
@@ -58,7 +73,7 @@ export function FlowSettings({
             model === 'laminar'
               ? null
               : {
-                  closure: model === 'k_epsilon' ? 'k_epsilon' : 'k_omega_sst',
+                  closure: model,
                   intensity: read('intensity'),
                   length_m: data.get('length') ? read('length') : null,
                 },
@@ -70,7 +85,7 @@ export function FlowSettings({
         <p>{transient ? 'Time-dependent' : 'Stationary'} {tetrahedral ? '3D flow with a Gmsh tetrahedral mesh checked by OpenFOAM.' : 'planar flow with a block mesh.'}</p>
         <label>
           Foundation version
-          <select name="version" required defaultValue={settings?.version ?? defaultVersion ?? ''}>
+          <select name="version" required value={version} onChange={(e) => setVersion(e.target.value as FoamVersion | '')}>
             {!settings?.version && !defaultVersion && <option value="">Choose a version</option>}
             {settings?.version && !versions.includes(settings.version) && (
               <option value={settings.version}>{settings.version} · unavailable on this workstation</option>
@@ -89,10 +104,12 @@ export function FlowSettings({
         </label>
         <label>
           OpenFOAM flow model
-          <select value={model} onChange={(e) => setModel(e.target.value)}>
+          <select value={model} onChange={(e) => setModel(e.target.value as Closure | 'laminar')}>
             <option value="laminar">Laminar</option>
-            <option value="k_epsilon">RANS k–ε</option>
-            <option value="k_omega_sst">RANS k–ω SST</option>
+            {model !== 'laminar' && !modelAvailable && (
+              <option value={model} disabled>{foamClosureLabels[model]} · requires Foundation 14</option>
+            )}
+            {closures.map((key) => <option key={key} value={key}>{foamClosureLabels[key]}</option>)}
           </select>
         </label>
         {model !== 'laminar' && (
@@ -124,7 +141,7 @@ export function FlowSettings({
             </label>
             <p>
               {!tetrahedral && 'Automatic length is 7% of the inlet hydraulic length. '}
-              Check wall y+ for the selected mesh. Both closures use OpenFOAM wall functions.
+              Check wall y+ for the selected mesh. These closures use OpenFOAM wall functions.
             </p>
           </>
         )}

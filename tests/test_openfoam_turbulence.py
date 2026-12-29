@@ -160,14 +160,15 @@ def test_ras_channel_friction_follows_dean(openfoam, model):
     assert_channel_friction(model, _measure(model))
 
 
-def assert_channel_friction(model, r):
-    name = "kEpsilon" if model == "k_epsilon" else "kOmegaSST"
+def assert_channel_friction(model, r, *, dean_band=DEAN_BAND):
+    name = {"k_epsilon": "kEpsilon", "k_omega_sst": "kOmegaSST", "rng_k_epsilon": "RNGkEpsilon",
+            "realizable_k_epsilon": "realizableKE"}[model]
     assert re.search(rf"(?:RASModel|Selecting RAS turbulence model)\s+{name}\b", r["log"])
     assert r["meta"]["status"] == "converged", r["meta"]["diagnostics"]
     assert r["re_b"] == pytest.approx(RE_B, rel=1e-3)                       # the flow has the intended Reynolds number
     dean = _dean(r["re_b"])
-    assert abs(r["cf_dp"] - dean) / dean < DEAN_BAND, (model, r["cf_dp"], dean)
-    assert abs(r["cf_wss"] - dean) / dean < DEAN_BAND, (model, r["cf_wss"], dean)
+    assert abs(r["cf_dp"] - dean) / dean < dean_band, (model, r["cf_dp"], dean)
+    assert abs(r["cf_wss"] - dean) / dean < dean_band, (model, r["cf_wss"], dean)
     assert abs(r["cf_wss"] - r["cf_dp"]) / r["cf_dp"] < 0.05, (model, r["cf_wss"], r["cf_dp"])
 
 

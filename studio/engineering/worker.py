@@ -246,7 +246,8 @@ def perform(root, run, fds):
                     raise StudyCancelled()
                 result, blob = optical.measure(model, intent, folder, solution, runner._stop)
             elif foam_run:
-                result, blob = foam.measure(model, intent, folder, solution, cells, mesh)
+                result, blob = foam.measure(model, intent, folder, solution, cells, mesh,
+                                            cancel=lambda: lost.is_set() or runner._stop.is_set())
             elif prepared:
                 result, blob = native.measure(solution, model, mesh, execution, folder,
                                               cancel=lambda: lost.is_set() or runner._stop.is_set())

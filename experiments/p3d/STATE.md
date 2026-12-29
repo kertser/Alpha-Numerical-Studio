@@ -271,10 +271,10 @@ files, tests and registry entries. A row count is not a workflow count.
 | Electrostatics and currents | Native planar, radial and qualified 3D routes with charges, terminals and selected derived quantities | Broader terminal, interface and integration workflows |
 | Magnetics and circuits | Native planar and bounded axisymmetric fields, harmonic loss and series circuits | General networks and field-circuit scope |
 | Electrochemistry | Native kinetic, resistive-film, current-controlled and moving planar electrodes, two-domain stationary stacks and heating | Wider geometry and coupling scope |
-| Fluid flow | Elmer flow, planar Foundation 13/14, and single-domain tetrahedral Foundation 14 CAD flow. Two-rank transient channel and imported STEP duct passed native solve and result reopening | Multidomain interfaces, multiphase and additional turbulence models |
+| Fluid flow | Elmer flow, planar Foundation 13/14, and single-domain tetrahedral Foundation 14 CAD flow. Foundation 14 RNG and realizable k–ε passed native wall-function channel checks | Multidomain interfaces, multiphase and other turbulence models |
 | Species and PDE | Native diffusion, advection, reactions and scalar PDE, including time-dependent routes | General species systems and coupled expressions |
 | Acoustics | Native frequency-domain pressure and selected exterior pressure evaluation | Wider formulations and complete analysis workflows |
-| Particles | Passive flow trajectories and repeated releases | Inertial models, broader wall interaction and trajectory tools |
+| Particles | Passive flow trajectories and repeated releases. The imported Foundation 14 duct verified outlet detection and residence time | Inertial models, broader wall interaction and trajectory tools |
 | Optics | Native source, spectral, detector, ray and surface models in a bounded optical workspace | General optical media, optimization and complete analysis |
 | Exposure | Bounded static exposure | Full CFD, optics and dose handoff |
 | Multiphysics | Qualified Joule heating, thermal expansion, nonisothermal flow, flow-to-species and electrochemical routes | General sequencing, multi-interface authoring and remaining couplings |
@@ -291,6 +291,9 @@ steps, with centreline speeds of 0.001234, 0.001347 and 0.001408 m/s.
 The imported 80 mm STEP duct passed Foundation 14 `checkMesh` with 9,281
 tetrahedra. The archived cell velocity passed the developed laminar-flow
 check, and the Workbench reopened both the surface and a transverse section.
+Its passive centreline release reached the outlet in the expected residence
+time range. For RNG and realizable k–ε, respectively, pressure-drop skin
+friction was 0.00459 and 0.00455, and native wall shear gave 0.00458 and 0.00453.
 These checks ran on Linux. [Workbench pressure field](foundation14.png).
 The [guided electrostatics setup](guided-capacitor.png) was exercised in
 Chromium at 1366×768. The split-beam replay followed the Study preflight

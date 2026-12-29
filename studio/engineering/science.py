@@ -1204,6 +1204,9 @@ def apply(state, model, change, lookup):
             else:
                 version = foam.installation()[0].version
             require(dimension == "2D" or version == "14", "spatial-flow-requires-foundation-14")
+            require(version == "14" or not change.turbulence
+                    or change.turbulence.closure in ("k_epsilon", "k_omega_sst"),
+                    "turbulence-model-requires-foundation-14")
             study.meta["block_size_m"] = change.cell_size_m
             study.meta["foam_options"] = change.model_dump(exclude={"op", "study", "backend"})
             study.meta["foam_options"]["version"] = version

@@ -1,6 +1,6 @@
 import type { ResultView } from './resultView'
 import { boundaryGlyph, type BoundaryDraft } from './physicsSymbols'
-import { FlowSettings, type FoamSettings } from './FlowBackend'
+import { FlowSettings, foamClosureLabels, type FoamSettings } from './FlowBackend'
 import { SweepPanel, type Sweep, type SweepDraft } from './SweepPanel'
 import { ModelWizard, type GuidedDimension } from './ModelWizard'
 import { Coating, coatingInput, type FinishDraft } from './Coating'
@@ -201,7 +201,7 @@ export type Job = {
     capacitance_F_per_m?: number
     foam?: {
       version?: string
-      closure?: string
+      closure?: keyof typeof foamClosureLabels
       turbulence?: Record<string, number[]>
       cells: number
       iterations: number
@@ -2414,9 +2414,7 @@ export function Science({
                     {info.flow && (
                       <p>
                         {info.foam?.turbulence
-                          ? info.foam.turbulence.closure === 'k_epsilon'
-                            ? 'OpenFOAM RANS k–ε'
-                            : 'OpenFOAM RANS k–ω SST'
+                          ? `OpenFOAM ${foamClosureLabels[info.foam.turbulence.closure]}`
                           : info.flow === 'k_epsilon'
                             ? 'Elmer KESolver · stationary RANS k–ε · wall functions · relaxation 0.75 · up to 2500 iterations · default coupling tolerance 1e−5'
                             : info.flow === 'stokes'
@@ -2642,7 +2640,7 @@ export function Science({
                           {result.foam.iterations} {series ? 'time steps' : 'iterations'}
                         </h4>
                         {result.foam.closure && (
-                          <p>{result.foam.closure === 'k_epsilon' ? 'RANS k–ε' : 'RANS k–ω SST'}</p>
+                          <p>{foamClosureLabels[result.foam.closure]}</p>
                         )}
                         {Object.entries(result.foam.turbulence || {}).map(([key, limits]) => (
                           <p key={key}>

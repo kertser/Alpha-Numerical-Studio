@@ -386,7 +386,7 @@ class BlockDistribution(Record):
 
 
 class FoamTurbulence(Record):
-    closure: Literal["k_epsilon", "k_omega_sst"]
+    closure: Literal["k_epsilon", "k_omega_sst", "rng_k_epsilon", "realizable_k_epsilon"]
     intensity: Annotated[int | float, Field(gt=0, le=1)]
     length_m: Annotated[int | float, Field(gt=0, le=1e6)] | None = None
 

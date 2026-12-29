@@ -12,6 +12,7 @@ import numpy as np
 from studio.core import geometry, meshing, project
 from studio.core.backends.openfoam import blocks, case
 from studio.core.backends.openfoam.convert import _read_field
+from studio.core.backends.openfoam.dialect import RANS_MODELS
 from studio.core.backends.openfoam.install import discover_openfoam, WORKBENCH_FOUNDATION
 from studio.core.backends.openfoam.polymesh import PolyMesh
 from studio.core.results import Solution, Topology
@@ -235,7 +236,7 @@ def cad_mesh(root, state, model, fds):
     return mesh
 
 
-def measure(model, intent, work, folder, count, cad_mesh=None):
+def measure(model, intent, work, folder, count, cad_mesh=None, *, cancel=lambda: False):
     path = Path(folder)
     sol = Solution(str(path))
     meta = sol.meta
@@ -267,7 +268,8 @@ def measure(model, intent, work, folder, count, cad_mesh=None):
     extra = {}
     if turbulence != "laminar":
         names = {"k": "k_m2_s2", "nut": "nut_m2_s"}
-        names.update({"epsilon": "epsilon_m2_s3"} if turbulence == "k_epsilon" else {"omega": "omega_per_s"})
+        dissipation = RANS_MODELS[turbulence][1]
+        names[dissipation] = "epsilon_m2_s3" if dissipation == "epsilon" else "omega_per_s"
         for field, key in names.items():
             values = _read_field(str(last/field), 1, count)
             require(np.isfinite(values).all() and np.all(values >= 0), "invalid-turbulence-field")
@@ -292,13 +294,16 @@ def measure(model, intent, work, folder, count, cad_mesh=None):
         series.append(dict(source=dict(source, quantity=quantity, field_hash=arrays["pressure"][0]["hash"]),
                            fields=[r for r, _ in arrays.values()], values=None,
                            statistics={k:fields.summary(a, r) for k, (r, a) in arrays.items()}))
+    release = model.studies()[0].meta.get("particle")
+    trajectory = fields.trace(sol, model, release, cancel) if release else None
     archive = work/"result.esm"
     project.save(model, str(archive), str(work))
     blob = archive.read_bytes()
     artifact = digest(blob)
     for entry in series:
         entry["source"]["artifact"] = artifact
-    return dict(**series[-1], **({"series": series} if step else {}), foam=report,
+    return dict(**series[-1], **({"series": series} if step else {}),
+                **({"trajectory": trajectory} if trajectory else {}), foam=report,
                 mesh=dict(nodes=len(sol.topo.nodes), elements=count,
                           family="tetrahedron" if cad_mesh is not None else "quadrilateral", order=1),
                 execution="completed", returncode=0, convergence=meta["status"], criteria=meta["convergence"],

@@ -17,7 +17,7 @@ from ...builder import explicit_step_refusal, physics_nodes, step_components, st
 from ...model import Model, Node, is_axisymmetric
 from ...physics import COUPLINGS, FEATURES, INLET_RATE_UNITS, inlet_rate_value, physics_def
 from ...sif import SifContext, SifError, _entities, _features, parse_list, time_groups
-from .dialect import OPENCFD
+from .dialect import OPENCFD, RANS_MODELS
 from . import dicts
 from .blocks import BlockLayout
 
@@ -127,7 +127,7 @@ class FoamPlan:
     mu: float = 1.0
     k: float = 1.0
     cp: float = 1.0
-    turbulence: str | None = None             # None | "k_epsilon" | "k_omega_sst" (RANS), None => laminar
+    turbulence: str | None = None            # key in RANS_MODELS; None for laminar flow
     turb_intensity: float = 0.05              # RANS inlet turbulence intensity I (fraction of the inflow speed)
     turb_length: float | None = None          # RANS turbulence length scale L (m); None => 7 % of the inlet's size
     nproc: int = 1                            # >1 => run in parallel (decomposePar / mpirun / reconstructPar)
@@ -144,6 +144,10 @@ class FoamPlan:
     labels: dict = field(default_factory=dict)      # boundary -> feature label (for messages)
     sdim: int = 2
     inlet_rates: dict = field(default_factory=dict)  # boundary -> (inlet group tag, total volumetric rate)
+
+    @property
+    def dissipation_field(self):
+        return RANS_MODELS[self.turbulence][1] if self.turbulence else None
 
     @property
     def DT(self) -> float:
@@ -210,12 +214,10 @@ def plan_case(model: Model, study: Node, step: Node, layout: BlockLayout, overri
     app = {"spf": "pimpleFoam" if transient else "simpleFoam", "ht": "laplacianFoam"}[pid]
     P = FoamPlan(pid, app, transient, dict(ctx.params), sdim=layout.sdim)
 
-    # ---- RANS turbulence (OpenFOAM RAS): kEpsilon or kOmegaSST; None => laminar
-    P.turbulence = ph.get("turbulence_model", "laminar")
-    if P.turbulence not in (None, "laminar", "k_epsilon", "k_omega_sst"):
-        _fail(f"{ph.label}: unknown turbulence model '{P.turbulence}' (laminar, k_epsilon or k_omega_sst).")
-    if P.turbulence == "laminar":
-        P.turbulence = None
+    closure = ph.get("turbulence_model", "laminar")
+    if closure not in (None, "laminar") and closure not in RANS_MODELS:
+        _fail(f"{ph.label}: unknown turbulence model '{closure}'.")
+    P.turbulence = None if closure == "laminar" else closure
     if P.turbulence:
         P.turb_intensity = ex.const(ph.get("turb_intensity", "0.05"), f"{ph.label}: turbulence intensity")
         if not 0 < P.turb_intensity <= 1:
@@ -391,7 +393,7 @@ def _schemes(P: FoamPlan) -> str:
                f"    div(phi,U)      {'bounded ' if not P.transient else ''}Gauss linearUpwind grad(U);\n"
                "    div((nuEff*dev2(T(grad(U))))) Gauss linear;\n")
         if P.turbulence:
-            tkey = "epsilon" if P.turbulence == "k_epsilon" else "omega"
+            tkey = P.dissipation_field
             # steady SIMPLE: the bounded form; transient pimpleFoam: no "bounded" (it removes div(phi) from a steady
             # equation, which a transient one does not need) and limitedLinear, as ESI's pimpleFoam RAS tutorials
             # (TJunction) use for the turbulence quantities
@@ -418,7 +420,7 @@ def _solution(P: FoamPlan, dialect=OPENCFD) -> str:
                   "SIMPLE\n{\n    nNonOrthogonalCorrectors 0;\n}\n")
     if P.app == "simpleFoam":
         relax = dialect.steady_relaxation(P)
-        tkey = "epsilon" if P.turbulence == "k_epsilon" else ("omega" if P.turbulence == "k_omega_sst" else None)
+        tkey = P.dissipation_field
         tsol = ""
         tres = ""
         trelax = ""
@@ -446,7 +448,7 @@ def _solution(P: FoamPlan, dialect=OPENCFD) -> str:
                   f"{trelax}        \".*\"            {relax:g};\n"
                   "    }\n}\n")
     # PIMPLE solves every transported field twice (name and nameFinal); the RAS fields need entries as well
-    tnames = ["U"] + (["k", "epsilon" if P.turbulence == "k_epsilon" else "omega"] if P.turbulence else [])
+    tnames = ["U"] + (["k", P.dissipation_field] if P.turbulence else [])
     upat = "(" + "|".join(f"{n}|{n}Final" for n in tnames) + ")"
     return (dicts.header("dictionary", "fvSolution", "system")
             + f"solvers\n{{\n    \"(p|pFinal)\"\n    {{\n        solver          GAMG;\n        smoother        GaussSeidel;\n"
@@ -503,11 +505,11 @@ def write_case(P: FoamPlan, layout: BlockLayout, case: str, dialect=OPENCFD, *, 
 
 
 def _turbulence_properties(P: FoamPlan) -> str:
-    """constant/turbulenceProperties: laminar or a RAS model (kEpsilon / kOmegaSST)."""
-    tm = {"k_epsilon": "kEpsilon", "k_omega_sst": "kOmegaSST"}.get(P.turbulence or "laminar", "laminar")
-    if tm == "laminar":
+    """constant/turbulenceProperties for OpenCFD releases."""
+    if not P.turbulence:
         return (dicts.header("dictionary", "turbulenceProperties", "constant")
                 + "simulationType  laminar;\n")
+    tm = RANS_MODELS[P.turbulence][0]
     return (dicts.header("dictionary", "turbulenceProperties", "constant")
             + f"simulationType  RAS;\n\nRAS\n{{\n    RASModel      {tm};\n    turbulence    on;\n    printCoeffs   on;\n}}\n")
 
@@ -557,7 +559,7 @@ def turbulence_scales(P: FoamPlan, specs: dict, speed_init: float = 0.0) -> dict
         k = np.maximum(1.5 * (np.asarray(u) * I) ** 2, 1e-12)
         return k, CMU ** 0.75 * k ** 1.5 / L, np.sqrt(k) / (CMU ** 0.25 * L)
     k0, e0, w0 = (float(x) for x in scales(uref))
-    out = {"k": k0, "epsilon": e0, "omega": w0, "nut": CMU * k0 ** 2 / e0 if P.turbulence == "k_epsilon" else k0 / w0,
+    out = {"k": k0, "epsilon": e0, "omega": w0, "nut": CMU * k0 ** 2 / e0 if P.dissipation_field == "epsilon" else k0 / w0,
            "L": L, "U": uref}
     for b, s in vel.items():
         k, e, w = scales(np.linalg.norm(s["U"], axis=1))
@@ -593,10 +595,10 @@ def _turb_bc(specs: dict, ref: dict, field: str) -> str:
 
 def _turbulence_fields(P: FoamPlan, tdir: str, n_cells: int, specs: dict, empty: str, speed_init: float = 0.0) -> None:
     """0/k, 0/epsilon|omega and 0/nut for a RAS simulation, started from the inlet turbulence state."""
-    sec, dim = {"k_epsilon": ("epsilon", "[0 2 -3 0 0 0 0]"),
-                "k_omega_sst": ("omega", "[0 0 -1 0 0 0 0]")}.get(P.turbulence, (None, None))   # omega is 1/s
+    sec = P.dissipation_field
     if sec is None:
         return
+    dim = "[0 2 -3 0 0 0 0]" if sec == "epsilon" else "[0 0 -1 0 0 0 0]"
     ref = turbulence_scales(P, specs, speed_init)
     for name, dims in (("k", "[0 2 -2 0 0 0 0]"), (sec, dim), ("nut", "[0 2 -1 0 0 0 0]")):
         text = (dicts.header("volScalarField", name, "0")

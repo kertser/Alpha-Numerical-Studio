@@ -3443,7 +3443,9 @@
         "closure": {
           "enum": [
             "k_epsilon",
-            "k_omega_sst"
+            "k_omega_sst",
+            "rng_k_epsilon",
+            "realizable_k_epsilon"
           ],
           "title": "Closure",
           "type": "string"
