@@ -1068,16 +1068,24 @@ def assign(state, model, scope, change, node):
             study = model.studies()[0] if foam_study(model) else None
             require(foam.turbulence_settings(comp.child("physics.spf"), study),
                     "openfoam-rans-required")
-            if override.method == "intensity":
+            if override.method in ("intensity", "viscosity_ratio"):
                 require(override.k is None and override.dissipation is None, "invalid-inlet-turbulence")
-                require((override.length_source != "manual" or override.length_m is not None)
-                        and (override.length_source != "hydraulic" or override.length_m is None),
-                        "invalid-turbulence-length")
-                require(override.speed_m_s is None or node.get("type") == "pressure", "pressure-inlet-required")
+                pressure = node.get("type") == "pressure"
+                require(override.speed_m_s is None or pressure, "pressure-inlet-required")
+                if override.method == "intensity":
+                    require(override.viscosity_ratio is None, "invalid-inlet-turbulence")
+                    require((override.length_source != "manual" or override.length_m is not None)
+                            and (override.length_source != "hydraulic" or override.length_m is None),
+                            "invalid-turbulence-length")
+                else:
+                    require(override.viscosity_ratio is not None and override.length_m is None
+                            and override.length_source == "inherit", "invalid-inlet-turbulence")
+                    require(not pressure or override.speed_m_s is not None, "turbulence-reference-speed-required")
             else:
                 require(override.k is not None and override.dissipation is not None
                         and override.intensity is None and override.length_m is None
-                        and override.speed_m_s is None and override.length_source == "inherit",
+                        and override.speed_m_s is None and override.length_source == "inherit"
+                        and override.viscosity_ratio is None,
                         "invalid-inlet-turbulence")
             node.meta["inlet_turbulence"] = override.model_dump(exclude_none=True)
     if change.repair_named is not None:
@@ -1862,6 +1870,13 @@ def issues(state, model, refs=None):
     elif foam_study(model) and flow and len(model.studies()) == 1:
         from . import foam
         problems.extend(foam.issues(model))
+        if foam.turbulence_settings(flow, study):
+            for inlet in flow.children:
+                override = inlet.meta.get("inlet_turbulence", {})
+                if (inlet.enabled and inlet.kind == "spf.inlet" and inlet.get("type") == "pressure"
+                        and override.get("method") == "viscosity_ratio" and override.get("speed_m_s") is None):
+                    issue(f"Enter a turbulence reference speed in {inlet.label}.", "turbulence-reference-speed-required",
+                          node=inlet, field="inlet-reference-speed")
     elif len(model.studies()) != 1 or model.studies()[0].get("backend") != "elmer" or [
             n.kind for n in model.studies()[0].children] not in (["study.freq"], ["study.freq", "study.solvers"], ["study.eigen"], ["study.eigen", "study.solvers"], ["study.stationary"], ["study.stationary", "study.solvers"], ["study.time"], ["study.time", "study.solvers"]):
         problems.append("Incompatible study or backend")

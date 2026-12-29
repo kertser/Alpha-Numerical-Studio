@@ -488,11 +488,12 @@ class OpticalCoating(Record):
 
 
 class InletTurbulence(Record):
-    method: Literal["intensity", "k_epsilon", "k_omega"]
+    method: Literal["intensity", "viscosity_ratio", "k_epsilon", "k_omega"]
     length_source: Literal["inherit", "hydraulic", "manual"] = "inherit"
     intensity: Annotated[int | float, Field(gt=0, le=1)] | None = None
     length_m: Annotated[int | float, Field(gt=0, le=1e6)] | None = None
     speed_m_s: Annotated[int | float, Field(gt=0, le=1e6)] | None = None
+    viscosity_ratio: Annotated[int | float, Field(gt=0, le=1e6)] | None = None
     k: Annotated[int | float, Field(gt=0, le=1e12)] | None = None
     dissipation: Annotated[int | float, Field(gt=0, le=1e18)] | None = None
 

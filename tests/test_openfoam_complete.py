@@ -202,7 +202,7 @@ def test_ras_inlet_turbulence_follows_the_user_intensity_and_length_scale(tmp_pa
 
 
 def test_ras_distinguishes_wetted_edges_and_inlet_overrides():
-    from studio.core.backends.openfoam.case import inlet_hydraulic_diameter, turbulence_scales
+    from studio.core.backends.openfoam.case import FoamRefusal, inlet_hydraulic_diameter, turbulence_scales
 
     points = np.array([[0, 0, 0], [0, .01, 0], [0, .01, .002], [0, 0, .002]])
     faces = np.array([[0, 1, 2, 3]])
@@ -229,6 +229,27 @@ def test_ras_distinguishes_wetted_edges_and_inlet_overrides():
     again = turbulence_scales(plan, specs)
     assert len(plan.resolved_turbulence) == 2
     np.testing.assert_allclose(again[1]["omega"], scale[1]["omega"] / 2)
+
+    plan.rho, plan.mu = 1000., 1e-3
+    plan.inlet_turbulence[1] = dict(method="viscosity_ratio", viscosity_ratio=20.)
+    first.pop("hydraulic_diameter")
+    scaled = turbulence_scales(plan, specs)
+    k = 1.5 * (.05 * .1)**2
+    nut = 20e-6
+    np.testing.assert_allclose(scaled[1]["k"], k)
+    np.testing.assert_allclose(scaled[1]["nut"], nut)
+    np.testing.assert_allclose(scaled[1]["omega"], k / nut)
+    np.testing.assert_allclose(scaled[1]["epsilon"], .09 * k**2 / nut)
+    np.testing.assert_allclose(scaled[9]["omega"], scale[9]["omega"])
+    assert plan.resolved_turbulence[0]["length_m"] is None
+    assert plan.resolved_turbulence[0]["viscosity_ratio"] == 20.
+    plan.inlet_turbulence[9] = dict(method="viscosity_ratio", viscosity_ratio=5.)
+    with pytest.raises(FoamRefusal, match="enter an operating speed"):
+        turbulence_scales(plan, specs)
+    plan.inlet_turbulence[9]["speed_m_s"] = .3
+    resolved = turbulence_scales(plan, specs)
+    np.testing.assert_allclose(resolved[9]["k"], 1.5 * (.05 * .3)**2)
+    np.testing.assert_allclose(resolved[9]["nut"], 5e-6)
 
 # --------------------------------------------------------------------- geometry / mesh
 def test_axisymmetric_component_is_refused():

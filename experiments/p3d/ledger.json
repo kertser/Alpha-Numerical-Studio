@@ -18405,7 +18405,7 @@
     "web/src/InletTurbulence.tsx",
     "studio/core/backends/openfoam/case.py"
    ],
-   "limitation": "Stationary Elmer 3D Stokes column and axis-aligned plug flow. See STATE.md. Stationary planar Elmer Poiseuille and k-epsilon channel only. OpenFOAM laminar and RANS evidence under file:app/core/backends/openfoam/runner.py. Axisymmetric pending. Saved 3D boundary symbols. Normal arrows are restricted to exterior planar faces. Draft and time-varying symbols remain open. Foundation RANS supports inherited, automatic wetted-perimeter hydraulic length and independent manual k–ε or k–ω per inlet. External or complex openings may require a specified scale. Axisymmetric RANS and additional methods are open."
+   "limitation": "Stationary Elmer 3D Stokes column and axis-aligned plug flow. See STATE.md. Stationary planar Elmer Poiseuille and k-epsilon channel only. OpenFOAM laminar and RANS evidence under file:app/core/backends/openfoam/runner.py. Axisymmetric pending. Saved 3D boundary symbols. Normal arrows are restricted to exterior planar faces. Draft and time-varying symbols remain open. Foundation RANS supports inherited or inlet-specific hydraulic lengths, viscosity ratios and prescribed k–ε or k–ω. Viscosity-ratio initialization uses the molecular viscosity and the inlet speed. Axisymmetric RANS and external-flow benchmarks remain open."
   },
   "node:spf.outlet": {
    "main": {
@@ -22559,7 +22559,7 @@
     "web/src/InletTurbulence.tsx",
     "studio/core/backends/openfoam/case.py"
    ],
-   "limitation": "Stationary Elmer 3D Stokes column and axis-aligned plug flow. See STATE.md. Stationary planar Elmer Poiseuille and k-epsilon channel only. OpenFOAM laminar and RANS evidence under file:app/core/backends/openfoam/runner.py. Axisymmetric pending. Saved 3D boundary symbols. Normal arrows are restricted to exterior planar faces. Draft and time-varying symbols remain open. Foundation RANS supports inherited, automatic wetted-perimeter hydraulic length and independent manual k–ε or k–ω per inlet. External or complex openings may require a specified scale. Axisymmetric RANS and additional methods are open."
+   "limitation": "Stationary Elmer 3D Stokes column and axis-aligned plug flow. See STATE.md. Stationary planar Elmer Poiseuille and k-epsilon channel only. OpenFOAM laminar and RANS evidence under file:app/core/backends/openfoam/runner.py. Axisymmetric pending. Saved 3D boundary symbols. Normal arrows are restricted to exterior planar faces. Draft and time-varying symbols remain open. Foundation RANS supports inherited or inlet-specific hydraulic lengths, viscosity ratios and prescribed k–ε or k–ω. Viscosity-ratio initialization uses the molecular viscosity and the inlet speed. Axisymmetric RANS and external-flow benchmarks remain open."
   },
   "feature:spf.outlet": {
    "main": {

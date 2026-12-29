@@ -609,7 +609,7 @@ def turbulence_scales(P: FoamPlan, specs: dict, speed_init: float = 0.0) -> dict
     if not inlets:
         inlets = {b: s for b, s in specs.items() if s["kind"] in _OPEN}
     if not inlets:
-        _fail("RANS initialization requires an inlet or pressure opening with a physical reference scale.")
+        raise FoamRefusal("RANS initialization requires an inlet or pressure opening with a physical reference scale.")
     resolved = {}
     for b, spec in inlets.items():
         override = P.inlet_turbulence.get(b, {})
@@ -620,7 +620,19 @@ def turbulence_scales(P: FoamPlan, specs: dict, speed_init: float = 0.0) -> dict
         length_source = override.get("length_source", "inherit")
         length = (None if length_source == "hydraulic" else override.get("length_m", P.turb_length))
         diameter = spec.get("hydraulic_diameter")
-        if method == "intensity":
+        derivation = {}
+        if method == "viscosity_ratio":
+            if b not in vel and "speed_m_s" not in override:
+                raise FoamRefusal(f"{P.labels.get(b, b)}: enter an operating speed for the viscosity-ratio specification.")
+            basis = "Intensity and turbulent viscosity ratio"
+            length = None
+            k = np.maximum(1.5 * (speed * I)**2, 1e-12)
+            ratio = override["viscosity_ratio"]
+            nu = P.mu / P.rho
+            omega = k / (ratio * nu)
+            eps = CMU * k * omega
+            derivation = dict(viscosity_ratio=ratio, molecular_nu_m2_s=nu)
+        elif method == "intensity":
             basis = "Inlet length override" if "length_m" in override else "Inherited length"
             if length is None:
                 if P.turb_length_rule == "legacy" and length_source == "inherit":
@@ -633,15 +645,15 @@ def turbulence_scales(P: FoamPlan, specs: dict, speed_init: float = 0.0) -> dict
                     basis = "Legacy inlet scale"
                 else:
                     if diameter is None:
-                        _fail(f"{P.labels.get(b, b)}: enter a turbulence length or direct quantities. "
-                              "Automatic hydraulic diameter needs a planar internal-flow opening.")
+                        raise FoamRefusal(f"{P.labels.get(b, b)}: enter a turbulence length, a viscosity ratio, "
+                                          "or direct quantities. Automatic hydraulic diameter needs a planar internal-flow opening.")
                     length = .07 * diameter
                     basis = "0.07 × hydraulic diameter"
             if not np.isfinite(length) or length <= 0:
-                _fail(f"{P.labels.get(b, b)}: the turbulence length must be positive.")
+                raise FoamRefusal(f"{P.labels.get(b, b)}: the turbulence length must be positive.")
             if b not in vel and P.turb_length_rule != "legacy" and "speed_m_s" not in override:
-                _fail(f"{P.labels.get(b, b)}: specify a reference speed or direct turbulence quantities "
-                      "for a pressure-driven inlet.")
+                raise FoamRefusal(f"{P.labels.get(b, b)}: specify a reference speed or direct turbulence quantities "
+                                  "for a pressure-driven inlet.")
             k = np.maximum(1.5 * (speed * I)**2, 1e-12)
             eps = CMU**.75 * k**1.5 / length
             omega = eps / (CMU * k)
@@ -658,13 +670,13 @@ def turbulence_scales(P: FoamPlan, specs: dict, speed_init: float = 0.0) -> dict
         nut = k / omega
         values = dict(k=k, epsilon=eps, omega=omega, nut=nut)
         if not all(np.isfinite(a).all() and (a > 0).all() for a in values.values()):
-            _fail(f"{P.labels.get(b, b)}: the inlet turbulence values must be finite and positive.")
+            raise FoamRefusal(f"{P.labels.get(b, b)}: the inlet turbulence values must be finite and positive.")
         resolved[b] = values
         P.resolved_turbulence.append(dict(boundary=b, label=P.labels.get(b), basis=basis,
                                           intensity=I, length_m=length, hydraulic_diameter_m=diameter,
                                           speed_m_s=[float(speed.min()), float(speed.max())] if I is not None else None,
                                           values={name: [float(a.min()), float(a.max())]
-                                                  for name, a in values.items()}))
+                                                  for name, a in values.items()}, **derivation))
     # The peak k provides a reproducible initial scale, including for pressure backflow
     # on outlets. The imposed values for other patches are independent.
     first = max(resolved, key=lambda b: float(resolved[b]["k"].max()))

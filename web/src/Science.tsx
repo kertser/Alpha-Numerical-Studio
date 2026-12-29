@@ -192,6 +192,8 @@ type ResolvedInlet = {
   intensity: number | null
   length_m: number | null
   hydraulic_diameter_m: number | null
+  viscosity_ratio?: number
+  molecular_nu_m2_s?: number
   speed_m_s?: [number, number] | null
   values: { k: [number, number]; epsilon: [number, number]; omega: [number, number]; nut: [number, number] }
 }
@@ -3283,18 +3285,23 @@ function ResolvedInlets({ entries, format }: { entries?: ResolvedInlet[]; format
         <section key={entry.boundary} aria-label={entry.label || 'Inlet'}>
           <h5>{entry.label || 'Inlet'} · boundary {entry.boundary}</h5>
           <PropertyFacts rows={[
-            ['Length basis', entry.basis],
-            ['Diameter', entry.hydraulic_diameter_m == null ? '' : format(entry.hydraulic_diameter_m) + ' m'],
+            ['Specification', entry.basis],
+            ['Hydraulic diameter', entry.hydraulic_diameter_m == null || entry.length_m == null
+              ? '' : format(entry.hydraulic_diameter_m) + ' m'],
             ['Length', entry.length_m == null ? '' : format(entry.length_m) + ' m'],
             ['Intensity', entry.intensity == null ? '' : format(100 * entry.intensity) + '%'],
             ['Speed', entry.speed_m_s ? range(entry.speed_m_s) + ' m/s' : ''],
+            ['Viscosity ratio', entry.viscosity_ratio == null ? '' : format(entry.viscosity_ratio)],
+            ['Molecular ν', entry.molecular_nu_m2_s == null ? '' : format(entry.molecular_nu_m2_s) + ' m²/s'],
             ['k (m²/s²)', range(entry.values.k)],
             ['ε (m²/s³)', range(entry.values.epsilon)],
             ['ω (1/s)', range(entry.values.omega)],
             ['Initial νₜ (m²/s)', range(entry.values.nut)],
           ]} />
-          {entry.intensity != null && <small>k = 1.5(UI)² with a numerical floor of 10⁻¹² m²/s². ε = Cμ¾ k³ᐟ²/L.</small>}
-          <p className="muted">ε = Cμ k ω, Cμ = 0.09. Initial νₜ = k/ω.</p>
+          {entry.intensity != null && <small>k = 1.5(UI)² with a numerical floor of 10⁻¹² m²/s².{' '}
+            {entry.viscosity_ratio == null ? 'ε = Cμ¾ k³ᐟ²/L.' : 'νₜ = (νₜ/ν)ν and ω = k/νₜ.'}</small>}
+          <p className="muted">ε = Cμ k ω, Cμ = 0.09.
+            {entry.viscosity_ratio == null && ' Initial νₜ = k/ω.'}</p>
         </section>
       ))}
     </details>

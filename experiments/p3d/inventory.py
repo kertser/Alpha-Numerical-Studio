@@ -117,9 +117,9 @@ def record_workbench_backlog(rows):
         row = rows[key]
         row["implementation"] += ["web/src/InletTurbulence.tsx", "studio/core/backends/openfoam/case.py"]
         row["scientific"] += " and tests/test_openfoam_complete.py::test_ras_distinguishes_wetted_edges_and_inlet_overrides"
-        row["limitation"] += (" Foundation RANS supports inherited, automatic wetted-perimeter hydraulic length and "
-                              "independent manual k–ε or k–ω per inlet. External or complex openings may require a "
-                              "specified scale. Axisymmetric RANS and additional methods are open.")
+        row["limitation"] += (" Foundation RANS supports inherited or inlet-specific hydraulic lengths, viscosity ratios "
+                              "and prescribed k–ε or k–ω. Viscosity-ratio initialization uses the molecular viscosity "
+                              "and the inlet speed. Axisymmetric RANS and external-flow benchmarks remain open.")
     rows["register:L8"].update(
         state="Partially qualified", ui="Results > Coordinate probe or line profile > Engineering Analysis",
         implementation=["studio/engineering/fields.py", "studio/engineering/analyses.py",

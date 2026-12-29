@@ -7,6 +7,7 @@ export type InletDraft = {
   method: Method
   lengthSource: LengthSource
   intensity: string
+  viscosityRatio: string
   length: string
   speed: string
   k: string
@@ -18,6 +19,7 @@ export function inletDraft(saved?: InletTurbulence | null): InletDraft {
     method: saved?.method ?? 'inherit',
     lengthSource: saved?.length_source ?? (saved?.length_m != null ? 'manual' : 'inherit'),
     intensity: saved?.intensity == null ? '' : String(100 * saved.intensity),
+    viscosityRatio: saved?.viscosity_ratio == null ? '' : String(saved.viscosity_ratio),
     length: saved?.length_m == null ? '' : String(saved.length_m),
     speed: saved?.speed_m_s == null ? '' : String(saved.speed_m_s),
     k: saved?.k == null ? '' : String(saved.k),
@@ -44,6 +46,13 @@ export function inletInput(draft: InletDraft, pressure: boolean): InletTurbulenc
       speed_m_s:
         pressure && draft.speed.trim() ? positive(draft.speed, 'Reference speed (m/s)', 1e6) : null,
     }
+  if (method === 'viscosity_ratio')
+    return {
+      method,
+      intensity: draft.intensity.trim() ? positive(draft.intensity, 'Intensity (%)', 100) / 100 : null,
+      viscosity_ratio: positive(draft.viscosityRatio, 'Turbulent viscosity ratio', 1e6),
+      speed_m_s: pressure ? positive(draft.speed, 'Reference speed (m/s)', 1e6) : null,
+    }
   return {
     method,
     k: positive(draft.k, 'Turbulent kinetic energy', 1e12),
@@ -67,6 +76,7 @@ export function InletTurbulenceEditor({
   onChange: (value: InletDraft) => void
 }) {
   const alpha = Number((100 * defaults.intensity).toPrecision(5)) + '%'
+  const needsSpeed = draft.method === 'intensity' || draft.method === 'viscosity_ratio'
   return (
     <details className="engineering-form" open={draft.method !== 'inherit' || undefined}>
       <summary>Inlet turbulence</summary>
@@ -78,6 +88,7 @@ export function InletTurbulenceEditor({
         >
           <option value="inherit">Inherit physics defaults</option>
           <option value="intensity">Intensity and length</option>
+          <option value="viscosity_ratio">Intensity and viscosity ratio</option>
           <option value="k_epsilon">Prescribed k and ε</option>
           <option value="k_omega">Prescribed k and ω</option>
         </select>
@@ -95,7 +106,7 @@ export function InletTurbulenceEditor({
       {draft.method === 'inherit' && pressure && defaults.length_rule === 'hydraulic' && (
         <p>Specify a reference speed or direct turbulence quantities for this pressure inlet.</p>
       )}
-      {draft.method === 'intensity' && (
+      {needsSpeed && (
         <>
           <EngineeringField label="Intensity (%)" hint={`Inherited nominal intensity ${alpha}.`}>
             <input
@@ -105,20 +116,22 @@ export function InletTurbulenceEditor({
               onChange={(event) => onChange({ ...draft, intensity: event.target.value })}
             />
           </EngineeringField>
-          <EngineeringField
-            label="Length source"
-            hint="Use a specified length or direct quantities for external flow."
-          >
-            <select
-              value={draft.lengthSource}
-              onChange={(event) => onChange({ ...draft, lengthSource: event.target.value as LengthSource })}
+          {draft.method === 'intensity' && (
+            <EngineeringField
+              label="Length source"
+              hint="Use a specified length or a different specification for external flow."
             >
-              <option value="inherit">Inherit physics length rule</option>
-              <option value="hydraulic">Internal flow · 0.07 × Dₕ</option>
-              <option value="manual">Specified length</option>
-            </select>
-          </EngineeringField>
-          {draft.lengthSource === 'manual' && (
+              <select
+                value={draft.lengthSource}
+                onChange={(event) => onChange({ ...draft, lengthSource: event.target.value as LengthSource })}
+              >
+                <option value="inherit">Inherit physics length rule</option>
+                <option value="hydraulic">Internal flow · 0.07 × Dₕ</option>
+                <option value="manual">Specified length</option>
+              </select>
+            </EngineeringField>
+          )}
+          {draft.method === 'intensity' && draft.lengthSource === 'manual' && (
             <EngineeringField label="Length (m)">
               <input
                 aria-label="Inlet turbulence length (m)"
@@ -128,13 +141,25 @@ export function InletTurbulenceEditor({
               />
             </EngineeringField>
           )}
+          {draft.method === 'viscosity_ratio' && (
+            <EngineeringField label="Viscosity ratio (νₜ/ν)" hint="Use the ratio of turbulent to molecular viscosity at the inlet.">
+              <input
+                inputMode="decimal"
+                required
+                value={draft.viscosityRatio}
+                onChange={(event) => onChange({ ...draft, viscosityRatio: event.target.value })}
+              />
+            </EngineeringField>
+          )}
           {pressure && (
             <EngineeringField
               label="Reference speed (m/s)"
               hint="Use the expected inlet speed at the operating point."
             >
               <input
+                id="input-inlet-reference-speed"
                 inputMode="decimal"
+                required={draft.method === 'viscosity_ratio'}
                 value={draft.speed}
                 onChange={(event) => onChange({ ...draft, speed: event.target.value })}
               />

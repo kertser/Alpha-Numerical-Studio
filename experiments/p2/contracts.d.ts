@@ -330,8 +330,9 @@ export type Intensity1 = number | null;
 export type K1 = number | null;
 export type LengthM1 = number | null;
 export type LengthSource = "inherit" | "hydraulic" | "manual";
-export type Method1 = "intensity" | "k_epsilon" | "k_omega";
+export type Method1 = "intensity" | "viscosity_ratio" | "k_epsilon" | "k_omega";
 export type SpeedMS = number | null;
+export type ViscosityRatio = number | null;
 export type Kind2 =
   | "material"
   | "mp.te"
@@ -1533,6 +1534,7 @@ export interface InletTurbulence {
   length_source?: LengthSource;
   method: Method1;
   speed_m_s?: SpeedMS;
+  viscosity_ratio?: ViscosityRatio;
 }
 export interface RayTable {
   exterior: Exterior;

@@ -4552,6 +4552,7 @@
         "method": {
           "enum": [
             "intensity",
+            "viscosity_ratio",
             "k_epsilon",
             "k_omega"
           ],
@@ -4578,6 +4579,27 @@
           ],
           "default": null,
           "title": "Speed M S"
+        },
+        "viscosity_ratio": {
+          "anyOf": [
+            {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "number"
+                }
+              ],
+              "gt": 0,
+              "le": 1000000.0
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Viscosity Ratio"
         }
       },
       "required": [
