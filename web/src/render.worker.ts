@@ -869,6 +869,20 @@ async function update(data: any) {
   }
   if (gl.isContextLost()) throw Error('Context lost')
   if (data.gestures.some((g: Gesture) => g.snapshot)) png = await canvas.convertToBlob()
+  let thumbnail: Blob | undefined
+  if (data.gestures.some((g: Gesture) => g.thumbnail)) {
+    const small = new OffscreenCanvas(176, 96)
+    const ctx = small.getContext('2d')
+    if (ctx) {
+      const scale = Math.min(small.width / canvas.width, small.height / canvas.height)
+      const width = canvas.width * scale
+      const height = canvas.height * scale
+      ctx.fillStyle = '#eaf0f5'
+      ctx.fillRect(0, 0, small.width, small.height)
+      ctx.drawImage(canvas, (small.width - width) / 2, (small.height - height) / 2, width, height)
+      thumbnail = await small.convertToBlob()
+    }
+  }
   const c = state(),
     origin = project(c.target)
   const axis = [0, 1, 2].map((i) =>
@@ -890,6 +904,7 @@ async function update(data: any) {
     window: windowClass,
     ms: performance.now() - start,
     png,
+    thumbnail,
     pixels: [canvas.width, canvas.height],
     cap: capState,
     scalar,

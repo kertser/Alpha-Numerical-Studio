@@ -40,7 +40,7 @@ electrodes, planar electrical fields and Joule heating.
 
 | Area | Runtime evidence | Acceptance still needed |
 |---|---|---|
-| Manager, projects, Jobs, connections, solvers, updates, settings and tutorials | Linux Tk visual audit, isolated job recovery and Trash details, catalogue refresh, offline restart and reconnect. [Review captures](design-review/) | Physical Windows and SSH/Linux, thumbnails and complete tutorial coverage |
+| Manager, projects, Jobs, connections, solvers, updates, settings and tutorials | Linux Tk visual audit, isolated job recovery and Trash details, catalogue refresh, rendered CAD thumbnails, offline restart and reconnect. [Review captures](design-review/) | Physical Windows and SSH/Linux, alternate catalogue layouts and complete tutorial coverage |
 | Model Wizard, model tree, CAD, materials, physics and boundaries | Chromium project and form review. Physics picker, scope and material reassignments, inlet overrides, and actual authoring at narrow and regular widths. [Workbench replay](completion-review/) | Advanced forms, contextual quantitative defaults, native scope transitions and docking across the full set of editors |
 | Mesh, Study and monitors | Chromium mesh controls, native checkMesh diagnostics and edge ratio histogram, committed output schedule and real jobs. [Mesh inspector](completion-review/mesh.png) | OpenFOAM per-face metrics, sizing transitions and configurable monitor profiles |
 | Results, reports, export, and Help | Archived profiles and quantities, saved A/B analysis, deformation, contextual Help and export with provenance. [Results captures](design-review/) | Remaining result objects, scientific graphics inventory, physical GPU and owner visual acceptance |
@@ -103,6 +103,9 @@ electrodes, planar electrical fields and Joule heating.
   [Earlier Projects screen](ux-review/manager-projects.png) ·
   [Projects online](design-review/manager-projects-online.png) ·
   [Projects offline](design-review/manager-projects-offline.png)
+- DS01/DS10. A final CAD build saved a revision-tagged preview without a
+  model edit. Manager displayed the source image as a row thumbnail and
+  selected preview after an offline restart. [Project thumbnails](design-review/manager-project-thumbnails.png)
 - A12/A13. Grouped scalar expressions use the final archived OpenFOAM cell
   arrays and original geometry. The 4,000-cell SST result gave a
   measure-weighted mean speed of 4.015215 m/s and mean static plus dynamic

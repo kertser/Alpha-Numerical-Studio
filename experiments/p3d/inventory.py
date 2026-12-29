@@ -140,14 +140,14 @@ def record_workbench_backlog(rows):
     rows["file:tools/dev_manager.py"].update(
         ui="Projects, Jobs, Tutorials, Connections, Solvers, Updates and Settings",
         implementation=["tools/dev_manager.py", "tools/dev_host.py", "studio/engineering/jobs.py",
-                        "studio/engineering/job_supervisor.py"],
+                        "studio/engineering/job_supervisor.py", "studio/engineering/project_preview.py"],
         scientific="experiments/p3d/test_job_supervision.py",
         interaction="experiments/p3b2/workflow/manager_smoke.py and experiments/p3d/design-review/manager-projects-offline.png",
         limitation="Jobs across saved workstation profiles. Durable stop and verified force termination of Linux processes, "
                    "including descendants in a separate session. Mixed terminal histories are purge-eligible with valid "
                    "integrity and leases. Early legacy attempts without a verified supervisor cannot be force-terminated. "
-                   "The persisted offline catalogue shows last known status and permits browsing. "
-                   "Physical Windows/SSH and MPI acceptance and project thumbnails are open.")
+                   "The persisted offline catalogue shows last known status and native CAD thumbnails. "
+                   "Physical Windows/SSH and MPI acceptance and alternate catalogue layouts are open.")
 
 
 def inventory(main, extended, baseline):

@@ -74,6 +74,11 @@ def test_gates(server):
 
 
 def test_owner_read_and_restore(server):
+    import base64
+    import io
+    from PIL import Image
+    from studio.engineering.project_preview import HEIGHT, WIDTH, read
+
     key = dict(version=1, project=server.service.project)
     auth = connect(server)
 
@@ -93,6 +98,15 @@ def test_owner_read_and_restore(server):
     assert restored["view"] == "draft" and not restored["forwarded"]
     assert ["°C", 1, 273.15] in restored["temperatures"]
     assert json.loads(call(op="preferences", tab="b"*32))["view"] is None
+    preview = io.BytesIO()
+    Image.new("RGB", (WIDTH, HEIGHT), "teal").save(preview, format="PNG")
+    thumbnail = dict(op="thumbnail", base=1, png=base64.b64encode(preview.getvalue()).decode("ascii"))
+    assert send(server, body=dict(**key, **thumbnail), **connect(server, server.service.grant(1)))[0] != 200
+    assert json.loads(call(**thumbnail))["revision"] == 1
+    stale = dict(thumbnail, base=2)
+    assert send(server, body=dict(**key, **stale), **auth)[0] != 200
+    with server.service.tx(False) as db:
+        assert read(db)["revision"] == 1
     assert snap["model_hash"] == json.loads(call(op="snapshot"))["model_hash"]
 
 

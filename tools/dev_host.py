@@ -116,7 +116,7 @@ def set_label(path, row, **changes):
         os.close(directory)
 
 
-def summary(path):
+def summary(path, *, thumbnail=False):
     view = Service.inspect(path)
     fields = catalog(path, view["project"])
     with transaction(path) as db:
@@ -133,13 +133,20 @@ def summary(path):
                                "AND json_extract(data, '$.revision')=? ORDER BY seq DESC LIMIT 1",
                                (view["revision"],)).fetchone()
             revised = event["time"] if event else None
+        if thumbnail:
+            from studio.engineering.project_preview import read
+            preview = read(db)
+            if preview and preview["revision"] > view["revision"]:
+                preview = None
+        else:
+            preview = None
     timestamps = (fields.get("modified"), revised)
     modified = max((stamp for stamp in timestamps if stamp is not None), default=None)
     return dict(name=path.name, project=view["project"], revision=view["revision"], modified=modified,
                 model=view["snapshot"].get("capability", "Busbar tutorial"),
                 title=fields["title"], draft=fields["draft"], trash=fields["trash"],
                 tutorial=fields.get("tutorial"),
-                active=active, status=status)
+                active=active, status=status, **({"thumbnail": preview} if preview else {}))
 
 
 def manage_jobs(request):
@@ -198,8 +205,8 @@ def clear(path, stack):
     return row
 
 
-def projects():
-    return sorted((summary(p) for p in inventory()), key=lambda v: v["title"].casefold())
+def projects(*, thumbnails=False):
+    return sorted((summary(p, thumbnail=thumbnails) for p in inventory()), key=lambda v: v["title"].casefold())
 
 
 @contextmanager
@@ -345,7 +352,7 @@ def manage(request):
     if op == "purge":
         return purge(request)
     if op == "projects":
-        rows = projects()
+        rows = projects(thumbnails=True)
         for row in rows:
             row["bytes"] = measure(folder("projects")/row["name"])
         return rows

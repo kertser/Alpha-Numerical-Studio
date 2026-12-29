@@ -248,6 +248,7 @@ type Props = {
   setStyle: (s: Style) => void
   record?: Evidence | boolean
   geometry: () => void
+  saveThumbnail?: boolean
 }
 export const initialStyle: Style = { visible: true, edges: true, mode: 'Surface', axes: true }
 export function Viewport(props: Props) {
@@ -273,6 +274,7 @@ export function Viewport(props: Props) {
   const [motion, cursor] = useState('')
   const [modifier, modify] = useState('')
   const wheel = useRef(0)
+  const thumbnail = useRef('')
   useEffect(() => () => clearTimeout(wheel.current), [])
   const [hint, setHint] = useState('')
   const hover = useRef(0),
@@ -381,6 +383,11 @@ export function Viewport(props: Props) {
                 : ''
             download(f.png, 'studio-r' + a.revision + '-' + (a.run || 'cad') + suffix + '.png')
           }
+          if (f.thumbnail && !a.run && a.revision === p.current && f.thumbnail.size <= 45000) {
+            void f.thumbnail.arrayBuffer().then((data) => p.client.query({
+              op: 'thumbnail', base: a.revision, png: btoa(String.fromCharCode(...new Uint8Array(data))),
+            })).catch(() => {})
+          }
         },
       })
     } catch (e) {
@@ -448,6 +455,13 @@ export function Viewport(props: Props) {
     scene.run === layer.run &&
     scene.revision === layer.revision &&
     !failure
+  const thumbnailKey = loaded && props.saveThumbnail && style.visible && !props.cad?.empty && !layer.run && layer.build
+    ? client.project + '/' + current + '/' + layer.build : ''
+  useEffect(() => {
+    if (!thumbnailKey || thumbnail.current === thumbnailKey) return
+    thumbnail.current = thumbnailKey
+    send({ thumbnail: true })
+  }, [thumbnailKey])
   useImperativeHandle(
     props.cad?.commands,
     () => (g: Gesture) => {

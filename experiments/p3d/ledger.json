@@ -30823,9 +30823,10 @@
     "tools/dev_manager.py",
     "tools/dev_host.py",
     "studio/engineering/jobs.py",
-    "studio/engineering/job_supervisor.py"
+    "studio/engineering/job_supervisor.py",
+    "studio/engineering/project_preview.py"
    ],
-   "limitation": "Jobs across saved workstation profiles. Durable stop and verified force termination of Linux processes, including descendants in a separate session. Mixed terminal histories are purge-eligible with valid integrity and leases. Early legacy attempts without a verified supervisor cannot be force-terminated. The persisted offline catalogue shows last known status and permits browsing. Physical Windows/SSH and MPI acceptance and project thumbnails are open."
+   "limitation": "Jobs across saved workstation profiles. Durable stop and verified force termination of Linux processes, including descendants in a separate session. Mixed terminal histories are purge-eligible with valid integrity and leases. Early legacy attempts without a verified supervisor cannot be force-terminated. The persisted offline catalogue shows last known status and native CAD thumbnails. Physical Windows/SSH and MPI acceptance and alternate catalogue layouts are open."
   },
   "file:tools/development.py": {
    "baseline": {

@@ -3902,6 +3902,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
         client={client}
         layer={layerOf(scene)}
         current={base}
+        saveThumbnail={live && !!scene?.final && !asset && !preview}
         reviewedPick={assigning}
         selected={
           preview ? facesFor(operands('input')) : highlighted.length ? highlighted : renderedSelection

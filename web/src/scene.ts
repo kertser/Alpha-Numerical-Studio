@@ -230,6 +230,7 @@ export type Gesture = {
   epoch?: number
   query?: import('./selection').Query
   snapshot?: boolean
+  thumbnail?: boolean
   restore?: Camera
 }
 export type Frame = {
@@ -253,6 +254,7 @@ export type Frame = {
   window: string
   ms: number
   png?: Blob
+  thumbnail?: Blob
   pixels: number[]
   highlights: number
   symbolCount?: number

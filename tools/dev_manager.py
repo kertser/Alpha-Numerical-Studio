@@ -11,6 +11,7 @@ from time import monotonic
 import os
 import math
 import re
+import struct
 import subprocess
 import sys
 import tempfile
@@ -35,7 +36,7 @@ PROJECT_ACTION_ISSUES = {
     "inspect-unrecognized-files": "The project folder contains unrecognized files. Studio kept the entire project in Trash.",
 }
 
-PROJECT_CACHE_FIELDS = ("project", "title", "model", "modified", "status", "active", "draft", "trash")
+PROJECT_CACHE_FIELDS = ("project", "title", "model", "modified", "status", "active", "draft", "trash", "thumbnail")
 
 
 def project_cache_identity(station, profile):
@@ -70,6 +71,25 @@ def read_project_catalogue(path):
             seen.add(row["project"])
         return payload
     except (OSError, TypeError, ValueError, KeyError, OverflowError):
+        return None
+
+
+def project_thumbnail(row, master):
+    thumbnail = row.get("thumbnail")
+    encoded = thumbnail.get("png") if isinstance(thumbnail, dict) else None
+    if not isinstance(encoded, str) or len(encoded) > 60000 or type(thumbnail.get("revision")) is not int:
+        return None
+    try:
+        raw = base64.b64decode(encoded, validate=True)
+        if raw[:16] != b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR" or len(raw) < 24:
+            return None
+        width, height = struct.unpack(">II", raw[16:24])
+        if not (0 < width <= 256 and 0 < height <= 160):
+            return None
+        image = tk.PhotoImage(master=master, data=encoded, format="png")
+        step = max(1, math.ceil(width/44), math.ceil(height/24))
+        return image, image.subsample(step)
+    except (ValueError, tk.TclError):
         return None
 
 
@@ -1519,6 +1539,8 @@ class Manager:
         self.sort.bind("<<ComboboxSelected>>", lambda _: self.render())
         self.readonly.append(self.sort)
         self.tree = table(self.body, {"Project": 240, "Model": 125, "Study status": 120, "Modified": 110}, 4)
+        self.project_images = {}
+        self.tree.column("#0", width=52, minwidth=52, stretch=False)
         self.tree.configure(selectmode="extended")
         self.tree.bind("<<TreeviewSelect>>", lambda _: self.select_project())
 
@@ -1555,6 +1577,16 @@ class Manager:
         self.help = label(self.body, "", "Muted.TLabel")
         self.help.pack(anchor="w", pady=(12, 0))
         reflow_label(self.help, self.body, 4*SPACE)
+        self.project_preview = ttk.Frame(self.body, style="Card.TFrame", padding=(10, 7))
+        self.project_preview_image = label(self.project_preview, "", "Card.TLabel")
+        self.project_preview_image.pack(side="left")
+        preview_text = ttk.Frame(self.project_preview, style="Card.TFrame", borderwidth=0, relief="flat")
+        preview_text.pack(side="left", padx=(12, 0))
+        self.project_preview_title = label(preview_text, "", "CardName.TLabel")
+        self.project_preview_title.pack(anchor="w")
+        reflow_label(self.project_preview_title, self.body, 216)
+        self.project_preview_caption = label(preview_text, "", "Card.TLabel")
+        self.project_preview_caption.pack(anchor="w", pady=(4, 0))
         cached = read_project_catalogue(self.project_cache())
         if cached:
             self.rows = cached["rows"]
@@ -1673,6 +1705,8 @@ class Manager:
         selected = self.tree.selection()
         self.tree.delete(*self.tree.get_children())
         self.current = None
+        inventory = {row["project"] for row in self.rows}
+        self.project_images = {key: value for key, value in self.project_images.items() if key in inventory}
         query = self.search.get().strip().casefold()
         scope = self.scope.get().lower()
         self.project_tools()
@@ -1691,9 +1725,18 @@ class Manager:
             model = "3D workspace" if row["model"] == "cad-v1" else row["model"]
             if query not in " ".join([row["title"], model, row["project"], row["status"]]).casefold():
                 continue
+            project = row["project"]
+            thumbnail, images = self.project_images.get(project, (None, None))
+            if thumbnail != row.get("thumbnail"):
+                thumbnail, images = row.get("thumbnail"), project_thumbnail(row, self.tree)
+                self.project_images[project] = thumbnail, images
             self.tree.insert("", "end", iid=row["project"], values=(row["title"], model,
                              self.project_status(row), self.project_date(row)),
+                             **({"image": images[1]} if images else {}),
                              tags=("alternate",) if len(self.tree.get_children())%2 else ())
+        visible = self.tree.get_children()
+        self.tree.configure(show="tree headings" if any(self.project_images.get(item, (None, None))[1]
+                                                        for item in visible) else "headings")
         if focus and self.tree.exists(focus["project"]):
             self.tree.selection_set(focus["project"])
             self.tree.see(focus["project"])
@@ -1733,6 +1776,15 @@ class Manager:
         self.current = next((row for row in self.rows if row["project"] in selection), None) if len(selection) == 1 else None
         action = "Restore" if self.scope.get() == "Trash" else "Open project" if selection else "New project"
         self.project_primary.configure(text=action)
+        thumbnail, images = self.project_images.get(self.current["project"] if self.current else None, (None, None))
+        if images:
+            self.project_preview_image.configure(image=images[0])
+            self.project_preview_title.configure(text=self.current["title"])
+            self.project_preview_caption.configure(text=f"Saved view · r{thumbnail['revision']}")
+            actions = self.trash_actions if self.scope.get() == "Trash" else self.project_actions
+            self.project_preview.pack(anchor="w", before=actions, pady=(0, SPACE))
+        else:
+            self.project_preview.pack_forget()
         if self.current and self.connected and not self.busy:
             row = self.current
             self.status.configure(text=f"{row['title']}  ·  {self.project_status(row)}",

@@ -114,6 +114,7 @@ type Preferences = {
 }
 type Extra =
   | { op: 'preferences'; tab: string; sequence?: number; layout?: string; view?: string }
+  | { op: 'thumbnail'; base: number; png: string }
   | { op: 'help'; base: number; node: string }
   | { op: 'export'; base: number }
   | { op: 'original-cad'; base: number; node: string }
