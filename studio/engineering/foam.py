@@ -8,6 +8,7 @@ import numpy as np
 from studio.core import project
 from studio.core.backends.openfoam import blocks, case
 from studio.core.backends.openfoam.convert import _read_field
+from studio.core.backends.openfoam.install import discover_openfoam
 from studio.core.backends.openfoam.polymesh import PolyMesh
 from studio.core.results import Solution
 from studio.core.solver_manager import SolverError, SolverManager
@@ -15,11 +16,16 @@ from . import evidence, fields
 from .contracts import Error, digest, require
 
 
+def default_installation():
+    return next((inst for inst in discover_openfoam()
+                 if inst.kind == "linux" and inst.version == "13"), None)
+
+
 def installation():
     manager = SolverManager()
     selected = manager.configuration()["active"].get("openfoam")
     try:
-        inst = manager.resolve("openfoam", profile=selected)
+        inst = manager.resolve("openfoam", profile=selected) if selected else default_installation()
     except SolverError as exc:
         raise Error("unavailable") from exc
     require(inst and inst.kind == "linux" and inst.version == "13", "openfoam-13-required")

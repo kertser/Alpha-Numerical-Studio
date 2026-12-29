@@ -20,8 +20,11 @@ def inventory(manager, workstation):
         kind, path = profile["solver"], profile["path"]
         if (kind, path) not in paths:
             try:
-                manager.resolve(kind, profile=name)
-                row = Installation(kind, "host-managed", path)
+                resolved = manager.resolve(kind, profile=name)
+                row = Installation(kind, "host-managed", path) if kind != "openfoam" else Installation(
+                    kind, "host-managed", path, resolved.version, resolved.bash,
+                    {"execution": resolved.kind, "dialect": resolved.dialect.family},
+                )
             except SolverError as exc:
                 row = Installation(kind, "unavailable", path, diagnostic=str(exc))
             installations.append(row)

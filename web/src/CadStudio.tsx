@@ -61,6 +61,7 @@ import {
   type Info,
   type Job,
 } from './Science'
+import { restoreResult, type ResultView } from './resultView'
 import type { Layer } from './scene'
 import { Workbench } from './Workbench'
 import { PhysicsPicker } from './PhysicsPicker'
@@ -140,10 +141,13 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
         muted: string[]
         mode: Style['mode']
         edges: boolean
+        result?: ResultView
       }
     }
   ).cadDisplay
   const stored = previousDisplay?.project === initial.project ? previousDisplay : undefined
+  const [restored] = useState(() => restoreResult(stored?.result, initial.project, initial.revision))
+  const [lastResult, saveResult] = useState<ResultView | undefined>(restored)
   const [views] = useState(() => ({
     current:
       stored?.views && typeof stored.views === 'object'
@@ -163,7 +167,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
         (choices.length === 1 ? choices[0].node : initial.nodes[0].node)
       )
     })
-  const [scientific, openScience] = useState<Context>()
+  const [scientific, openScience] = useState<Context | undefined>(restored && { area: 'Results' })
   const [hiddenSymbols, hideSymbols] = useState<string[]>([])
   const [showSymbols, setShowSymbols] = useState(true)
   const [symbolDensity, setSymbolDensity] = useState(5)
@@ -172,7 +176,8 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
   const [symbolsThrough, setSymbolsThrough] = useState(false)
   const [physicsPicker, pickPhysics] = useState<'interfaces' | 'couplings'>()
   const [projectionInfo, publish] = useState<{ base: number; info: Info }>()
-  const [run, selectRun] = useState('')
+  const [run, selectRun] = useState(restored?.layer.run || '')
+  const [autoPlotRun, setAutoPlotRun] = useState('')
   const [prior, compareJob] = useState<Job>()
   const [draftVersion, resetDraft] = useState(0)
   const [closing, askClose] = useState(false)
@@ -212,7 +217,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
     setDirty(false)
     return true
   }
-  const [asset, showAsset] = useState<Layer>()
+  const [asset, showAsset] = useState<Layer | undefined>(restored?.layer)
   const [active, setActive] = useState<Panel>('inspect')
   const [error, fail] = useState(''),
     [logs, log] = useState<string[]>([]),
@@ -687,6 +692,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
           muted,
           mode: style.mode,
           edges: style.edges,
+          result: asset?.source && lastResult?.layer.run === asset.run ? lastResult : undefined,
         },
       })
       const fits = new TextEncoder().encode(payload).length <= 32768
@@ -711,6 +717,8 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
     snap,
     precision,
     geom,
+    asset,
+    lastResult,
   ])
   async function refresh(next?: string, committed = false, confirmed = false) {
     const s = await client.query<CadSnapshot>({ op: 'snapshot' })
@@ -1544,6 +1552,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
             : { op, base: revision, key, component: info.component },
       )
       selectRun(response.run)
+      if (op === 'compute') setAutoPlotRun(response.run)
       reload((t) => t + 1)
     } catch (e) {
       issue(e)
@@ -3964,6 +3973,8 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
       base={base}
       client={client}
       close={() => showAsset(undefined)}
+      restore={asset === restored?.layer ? restored : undefined}
+      save={saveResult}
     />
   ) : (
     <>
@@ -4393,6 +4404,13 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
                 compare={compareJob}
                 run={run}
                 select={selectRun}
+                autoPlotRun={autoPlotRun}
+                autoPlot={(layer) => {
+                  if (route({ area: 'Results' })) {
+                    showAsset(layer)
+                    setAutoPlotRun('')
+                  }
+                }}
                 cancel={() => {
                   inputProblem('')
                   setDirty(false)

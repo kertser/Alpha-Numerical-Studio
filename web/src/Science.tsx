@@ -1,3 +1,4 @@
+import type { ResultView } from './resultView'
 import { boundaryGlyph, type BoundaryDraft } from './physicsSymbols'
 import { FlowSettings, type FoamSettings } from './FlowBackend'
 import { Coating, coatingInput, type FinishDraft } from './Coating'
@@ -260,6 +261,8 @@ type Props = {
   format: (n: number) => string
   build: () => void
   previewBoundary: (draft?: BoundaryDraft) => void
+  autoPlotRun?: string
+  autoPlot: (layer: Layer) => void
 }
 export type Context = {
   duplicate?: boolean
@@ -406,6 +409,8 @@ export function Science({
   format,
   build,
   previewBoundary,
+  autoPlotRun,
+  autoPlot,
 }: Props) {
   const [converting, convert] = useState(false)
   const [preset, setup] = useState<'heat' | 'joule'>('heat')
@@ -854,6 +859,14 @@ export function Science({
         : series.length - 1
     : 0
   const result = series ? { ...raw!, ...series[frame] } : raw
+  useEffect(() => {
+    if (!autoPlotRun || job?.run !== autoPlotRun || job.status !== 'completed' || !result?.source) return
+    autoPlot({
+      project: client.project, revision: job.revision, run: job.run,
+      artifact: result.source.artifact, source: result.source,
+    })
+  }, [autoPlotRun, job?.status, job?.run])
+
   const layer = (worst?: number) => {
     if (!result || !job) return
     show({
@@ -3031,23 +3044,35 @@ export function AssetView({
   layer,
   close,
   owner,
+  restore,
+  save,
 }: {
   client: Client
   base: number
   layer: Layer
   owner: (id: string) => void
   close: () => void
+  restore?: ResultView
+  save?: (view: ResultView) => void
 }) {
-  const camera = useRef<Camera | undefined>(undefined),
+  const camera = useRef<Camera | undefined>(restore?.camera),
     epoch = useRef(0)
   const [style, setStyle] = useState<Style>({
     ...initialStyle,
     mode: layer.source ? 'Temperature' : 'Mesh',
     edges: !layer.source,
+    ...restore?.style,
   })
   const [ids, choose] = useState<number[]>([])
   const [display, project] = useState(layer)
   const [manifest, report] = useState<Manifest>()
+  const [pose, setPose] = useState(restore?.camera)
+  const poseKey = JSON.stringify(pose)
+  useEffect(() => {
+    if (!display.source || !manifest) return
+    const { palette, limits, centerK, axes, edges } = style
+    save?.({ layer: display, camera: camera.current, style: { palette, limits, centerK, axes, edges } })
+  }, [display, manifest, style, poseKey, save])
   return (
     <>
       <PlotControls
@@ -3082,7 +3107,7 @@ export function AssetView({
         onPick={(_, hits, intent) => choose(combine(ids, hits, intent))}
         inspectOwner={owner}
         describeOwner={(id) => id.slice(0, 8)}
-        setCamera={(c) => (camera.current = c)}
+        setCamera={(c) => { camera.current = c; if (display.source) setPose(c) }}
         style={style}
         setStyle={setStyle}
         record={!!layer.source || !!display.metric}
