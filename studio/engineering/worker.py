@@ -35,17 +35,14 @@ def owned(db, root, intent):
     return row
 
 
-def poll(root, intent, progress, runner, write, *, cancel=None):
+def poll(root, intent, progress, runner, write):
     # WAL reads can see a committed stop even behind another writer.
     run = intent["run"]
     with transaction(root, False, timeout=.2) as db:
         row = owned(db, root, intent)
         stopping = jobs.stop_requested(db, run)
-    if stopping:
-        if cancel is not None:
-            cancel.set()
-        if runner is not None:
-            runner.stop()
+    if stopping and runner is not None:
+        runner.stop()
     if not write and row["status"] != "unknown":
         return False
     with transaction(root, timeout=.2) as db:
@@ -104,8 +101,7 @@ def perform(root, run, fds):
             while not done.wait(.25):
                 current = progress["phase"]
                 try:
-                    if poll(root, intent, progress, runner, current != last_phase or time.monotonic()-last >= 2,
-                            cancel=cancel):
+                    if poll(root, intent, progress, runner, current != last_phase or time.monotonic()-last >= 2):
                         last, last_phase = time.monotonic(), current
                 except sqlite3.OperationalError as exc:
                     # SQLite primary BUSY/LOCKED codes, with Python 3.10 fallback.
@@ -150,8 +146,10 @@ def perform(root, run, fds):
         require(digest(state) == intent["input_hash"], "input-mismatch")
         require(intent["implementation"] == jobs.implementation(), "runtime-changed")
         if intent["op"] == "dose":
+            from types import SimpleNamespace
             from . import dose
             progress["phase"] = phase = "evaluating"
+            runner = SimpleNamespace(stop=cancel.set, _proc=None)
 
             def exposing(count, total):
                 progress.update(fraction=count/total, message=f"Integrating exposure along trajectory {count} of {total}")
