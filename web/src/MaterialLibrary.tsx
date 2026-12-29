@@ -182,7 +182,7 @@ function Details({
   const spectrum = card.spectrum
   const optical = !!(spectrum || card.dispersion)
   const [propertyGroup, showGroup] = useState(optical ? 'Optical' : 'Overview')
-  const constants = !spectrum && propertyGroup === 'Overview'
+  const constants = !spectrum && !card.temperatureFits?.length && propertyGroup === 'Overview'
   const [temperatureFit, selectFit] = useState(0)
   const fit = card.temperatureFits?.[temperatureFit]
   const tempRows = useMemo(() => fit && temperatureSamples(fit), [fit])
@@ -203,7 +203,7 @@ function Details({
               : required.length
                 ? 'Required properties available'
                 : 'Available for assignment'}
-        {!spectrum && !!absent.length && ' · Missing ' + absent.join(', ')}
+        {card.kind !== 'reference' && !spectrum && !!absent.length && ' · Missing ' + absent.join(', ')}
         {spectrum && ' · Optical data only'}
       </div>
       {!spectrum && optical && (
@@ -255,7 +255,7 @@ function Details({
             <select value={temperatureFit} onChange={(e) => selectFit(Number(e.target.value))}>
               {card.temperatureFits?.map((f, i) => (
                 <option key={i} value={i}>
-                  {f.label} · {f.equation.join('–')} K
+                  {f.label} · {Math.max(f.equation[0], f.measured[0])}–{Math.min(f.equation[1], f.measured[1])} K
                 </option>
               ))}
             </select>
