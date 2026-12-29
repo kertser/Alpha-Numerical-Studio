@@ -37,7 +37,7 @@ export type Row = {
   run: string
   attempt: string
   rev: number
-  op: 'mesh' | 'solve'
+  op: 'mesh' | 'solve' | 'dose'
   status: string
   sweep?: { index: number; parameters: Record<string, string> }
   convergence?: string | null
@@ -131,6 +131,12 @@ type Extra =
 const id = () => crypto.randomUUID().replaceAll('-', '')
 export function explain(e: unknown) {
   const p = e as Problem
+  if (p?.error === 'dose-geometry-mismatch')
+    return 'Choose trajectories and a ray trace calculated on the same geometry.'
+  if (p?.error === 'invalid-dose-source' || p?.error === 'unavailable-dose-source')
+    return 'Choose completed particle trajectories and a completed ray trace from this project.'
+  if (p?.error === 'particle-exposure-failed')
+    return 'Exposure could not be integrated. Check that the recorded paths overlap the optical domain.'
   if (p?.error === 'internal-boundary-required')
     return 'Select the shared edge between electrode and electrolyte.'
   if (p?.error === 'outside-field-domain')

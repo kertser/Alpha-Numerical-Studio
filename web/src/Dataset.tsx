@@ -1,5 +1,5 @@
 import { ParticleResults, type Tracking } from './ParticleResults'
-import type { FieldSource } from './scene'
+import type { FieldSource, ParticlePath } from './scene'
 import { useState } from 'react'
 import type { Change, Release } from '../../experiments/p2/contracts'
 import { download, explain, type Client } from './api'
@@ -353,7 +353,9 @@ export function DatasetView({
   artifact,
   revision,
   plot,
-}: Address & Plot & { data: Dataset }) {
+  particlePath,
+  previewPath,
+}: Address & Plot & { data: Dataset; particlePath?: ParticlePath; previewPath?: (path?: ParticlePath) => void }) {
   if (!data.statistics) return null
   return (
     <>
@@ -426,7 +428,9 @@ export function DatasetView({
           <small>Kirchhoff–Helmholtz integral · exp(+iωt)</small>
         </section>
       ))}
-      {data.trajectory && <ParticleResults data={data.trajectory} run={run} />}
+      {data.trajectory && (
+        <ParticleResults data={data.trajectory} run={run} path={particlePath} preview={previewPath} />
+      )}
       <button
         onClick={() =>
           download(new Blob([JSON.stringify(data)], { type: 'application/json' }), run + '-dataset.json')

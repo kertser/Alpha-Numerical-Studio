@@ -190,6 +190,9 @@ function load(data: Surface) {
   symbolKey = anchorKey = ''
   symbolCount = 0
   for (const part of symbolActors.values()) part.actor.setVisibility(0)
+  pathLayer?.actor.setVisibility(0)
+  particleMarker?.actor.setVisibility(0)
+  pathKey = markerKey = ''
   activeFaces = data.faces
   opaqueCount = data.tri.length
   activeTri = data.tri
@@ -571,6 +574,66 @@ let symbolKey = '',
 let anchors: ReturnType<typeof symbolAnchors> = new Map()
 let symbolStyle: Style | undefined
 let symbolModelKey = ''
+let pathLayer: ReturnType<typeof layer> | undefined
+let particleMarker: ReturnType<typeof layer> | undefined
+let pathKey = '', markerKey = ''
+
+function overlayRenderer() {
+  if (!symbolOverlay) {
+    symbolOverlay = vtk.vtkRenderer()
+    win.setNumberOfLayers(2)
+    symbolOverlay.setLayer(1)
+    symbolOverlay.setActiveCamera(camera)
+    symbolOverlay.setInteractive(false)
+    win.addRenderer(symbolOverlay)
+  }
+  return symbolOverlay
+}
+
+function displayPath(pixelScale: number) {
+  const trajectory = style.particlePath
+  const valid = trajectory && scene?.m.run === trajectory.run && !scene.m.cut && style.visible
+  if (!valid) {
+    pathLayer?.actor.setVisibility(0)
+    particleMarker?.actor.setVisibility(0)
+    return 0
+  }
+  const count = trajectory.points.length
+  if (!count || count > 16384 || !trajectory.points.every((p) => p.length === 3 && p.every(Number.isFinite)))
+    return 0
+  if (!pathLayer || !particleMarker) {
+    pathLayer = layer(false, .99, .63, .15)
+    particleMarker = layer(false, 1, .98, .87)
+    for (const item of [pathLayer, particleMarker]) {
+      renderer.removeActor(item.actor)
+      overlayRenderer().addActor(item.actor)
+    }
+  }
+  const key = `${trajectory.run}/${trajectory.particle}`
+  if (key !== pathKey) {
+    pathKey = key
+    const start = owned.length
+    const coordinates = keep(vtk.vtkPoints())
+    coordinates.setData(array(new Float64Array(trajectory.points.flat()), 3))
+    const line = Int32Array.from({ length: 2 * (count - 1) }, (_, i) => (i >> 1) + (i % 2))
+    if (line.length) pathLayer.mapper.setInputData(poly(line, 2, coordinates))
+    for (const obj of owned.splice(start).reverse()) obj.$delete()
+  }
+  const sample = Math.min(count - 1, Math.max(0, trajectory.sample))
+  if (markerKey !== `${key}/${sample}`) {
+    markerKey = `${key}/${sample}`
+    const start = owned.length
+    const coordinates = keep(vtk.vtkPoints())
+    coordinates.setData(array(new Float64Array(trajectory.points[sample]), 3))
+    particleMarker.mapper.setInputData(poly(new Int32Array([0]), 1, coordinates))
+    for (const obj of owned.splice(start).reverse()) obj.$delete()
+  }
+  pathLayer.prop.setLineWidth(3 * pixelScale)
+  particleMarker.prop.setPointSize(9 * pixelScale)
+  pathLayer.actor.setVisibility(+(count > 1))
+  particleMarker.actor.setVisibility(1)
+  return count
+}
 
 function displaySymbols(pixelScale: number) {
   if (!scene?.m.cad || !style.visible || style.plane || !style.symbols?.length) {
@@ -581,14 +644,7 @@ function displaySymbols(pixelScale: number) {
     }
     return
   }
-  if (style.symbolsThrough && !symbolOverlay) {
-    symbolOverlay = vtk.vtkRenderer()
-    win.setNumberOfLayers(2)
-    symbolOverlay.setLayer(1)
-    symbolOverlay.setActiveCamera(camera)
-    symbolOverlay.setInteractive(false)
-    win.addRenderer(symbolOverlay)
-  }
+  if (style.symbolsThrough) overlayRenderer()
   if (!!style.symbolsThrough !== symbolOverlayActive) {
     for (const item of symbolActors.values()) {
       ;(symbolOverlayActive ? symbolOverlay : renderer).removeActor(item.actor)
@@ -788,6 +844,7 @@ async function update(data: any) {
     return
   }
   displaySymbols(data.pixelScale)
+  const pathPoints = displayPath(data.pixelScale)
   if (contextVisible || (style.visible && (activeTri.length || activeLines.length)))
     renderer.resetCameraClippingRange()
   await win.render()
@@ -827,6 +884,7 @@ async function update(data: any) {
     draws: ++draws,
     highlights: selection.length,
     symbolCount,
+    pathPoints,
     curveCount: scene.m.cad ? curveCount : undefined,
   }
   self.postMessage({ frame, picks, manifest: data.raw ? scene.m : undefined })

@@ -369,7 +369,7 @@ export function Studio({ client, snap: initialSnap }: { client: Client; snap: Sn
         download(await client.export(base), 'busbar-r' + base + '.esm'),
       )
   }
-  function launch(op: Row['op']) {
+  function launch(op: Exclude<Row['op'], 'dose'>) {
     if (reason) return
     activate('jobs')
     work('Reserving ' + op + '…', async () => {

@@ -149,6 +149,7 @@ class View implements Renderer {
       this.style.symbolSizing === style.symbolSizing &&
       String(this.style.qualityFocus) === String(style.qualityFocus) &&
       this.style.symbolsThrough === style.symbolsThrough &&
+      this.style.particlePath === style.particlePath &&
       this.style.mode === style.mode &&
       this.style.palette === style.palette &&
       this.style.centerK === style.centerK &&
@@ -734,6 +735,7 @@ export function Viewport(props: Props) {
         )}
         <canvas
           data-symbol-count={frame?.symbolCount || 0}
+          data-path-points={frame?.pathPoints || 0}
           key={instance}
           ref={canvas}
           data-tool={cursorMode}

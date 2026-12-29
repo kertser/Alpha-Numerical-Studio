@@ -180,6 +180,7 @@ export type Camera = {
   angle: number
   parallel: boolean
 }
+export type ParticlePath = { run: string; particle: number; points: number[][]; sample: number }
 export type Style = {
   palette?: import('./colors').Palette
   centerK?: number
@@ -200,6 +201,7 @@ export type Style = {
   symbolSizing?: 'uniform' | 'magnitude'
   qualityFocus?: [number, number]
   symbolsThrough?: boolean
+  particlePath?: ParticlePath
   highlight?: 'face' | 'curve' | 'point'
   visible: boolean
   edges: boolean
@@ -242,6 +244,7 @@ export type Frame = {
   pixels: number[]
   highlights: number
   symbolCount?: number
+  pathPoints?: number
   curveCount?: number
   cap?: { areas: number[]; fallback: boolean }
   draws: number

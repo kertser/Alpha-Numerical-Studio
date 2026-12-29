@@ -51,6 +51,8 @@ import type {
 } from '../../experiments/p2/contracts'
 import { download, type Client } from './api'
 import { uploadCad } from './cadUpload'
+import type { DoseSelection } from './ParticleDose'
+import type { ParticlePath } from './scene'
 import {
   Science,
   AssetView,
@@ -178,6 +180,8 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
   const [physicsPicker, pickPhysics] = useState<'interfaces' | 'couplings'>()
   const [projectionInfo, publish] = useState<{ base: number; info: Info }>()
   const [run, selectRun] = useState(restored?.layer.run || '')
+  const [doseSelection, chooseDose] = useState<DoseSelection>({ flow: '', optical: '' })
+  const [particlePath, showParticlePath] = useState<ParticlePath>()
   const [autoPlotRun, setAutoPlotRun] = useState('')
   function inspectRun(id: string) {
     selectRun(id)
@@ -1612,6 +1616,26 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
       await client.query({ op: 'control-sweep', action, study, base, key: uid() })
     } catch (e) {
       issue(e)
+    } finally {
+      pending.current = false
+      send(false)
+      reload((value) => value + 1)
+    }
+  }
+  async function calculateDose(sources: DoseSelection) {
+    if (pending.current || locked || running || unapplied) return false
+    const navigation = navigationTick.current
+    pending.current = true
+    send(true)
+    try {
+      const response = await client.query<{ run: string }>({
+        op: 'particle-dose', base, key: uid(), ...sources,
+      })
+      if (navigation === navigationTick.current) inspectRun(response.run)
+      return true
+    } catch (e) {
+      issue(e)
+      return false
     } finally {
       pending.current = false
       send(false)
@@ -4026,6 +4050,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
       close={() => showAsset(undefined)}
       restore={asset === restored?.layer ? restored : undefined}
       save={saveResult}
+      particlePath={particlePath?.run === asset.run ? particlePath : undefined}
     />
   ) : (
     <>
@@ -4461,6 +4486,14 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
                 sweepDraft={sweepEditor}
                 editSweep={(value) => { if (info.study) editSweep(info.study, value) }}
                 controlSweep={controlSweep}
+                doseSelection={doseSelection}
+                chooseDose={chooseDose}
+                calculateDose={calculateDose}
+                particlePath={particlePath?.run === run ? particlePath : undefined}
+                previewPath={(path, layer) => {
+                  showParticlePath(path)
+                  if (path && layer && asset?.run !== path.run) showAsset(layer)
+                }}
                 sweepReady={!unapplied && !!info.solver && info.ready && !info.pending_build}
                 autoPlot={(layer) => {
                   if (route({ area: 'Results' })) {

@@ -1127,6 +1127,16 @@ def apply(state, model, change, lookup):
                     and compatible([change.kind, change.also]), "unsupported-combination")
         node = insert_interface(model, change.kind)
         return insert_interface(model, change.also) if change.also else node
+    if change.op == "add-ray-analysis":
+        current(state, model)
+        require(model.component.get("sdim") == "3D" and formulations.route(model) == "spf"
+                and not has_import(model), "ray-analysis-requires-native-flow-geometry")
+        for node in (*builder.physics_nodes(model), *model.studies()):
+            node.parent.remove(node)
+        if coupling := model.component.child("multiphysics"):
+            coupling.parent.remove(coupling)
+        insert_interface(model, "optics")
+        return insert_interface(model, "raytrace")
     if change.op == "configure-optics":
         from . import optical
         require(model.studies() and state["ids"][model.studies()[0].tag] == change.study, "missing-study")
@@ -2153,6 +2163,7 @@ def inspect(state, model, db):
                 version=VERSION, ready=False, runs=runs, diagnostics=[], mesh=None, mesh_issue=None,
                 capabilities=decode(files("studio.engineering").joinpath("ledger.json").read_bytes()))
     comp = model.component if model.components() else None
+    view["imported_geometry"] = bool(comp and has_import(model))
     from . import sweeps
     if sweeps.supported(model):
         config = model.studies()[0].meta.get("sweep", dict(mode="paired", axes=[]))

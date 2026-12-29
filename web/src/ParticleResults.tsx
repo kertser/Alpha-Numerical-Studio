@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { download } from './api'
+import type { ParticlePath } from './scene'
 
 type Track = {
   summary: {
@@ -33,9 +34,14 @@ export type Tracking = (
   pressure_statistics?: Distribution | null
 }
 
-export function ParticleResults({ data, run }: { data: Tracking; run: string }) {
-  const [particle, pick] = useState(0)
-  const [index, select] = useState(0)
+export function ParticleResults({ data, run, path, preview }: {
+  data: Tracking
+  run: string
+  path?: ParticlePath
+  preview?: (path?: ParticlePath) => void
+}) {
+  const [particle, pick] = useState(path?.particle ?? 0)
+  const [index, select] = useState(path?.sample ?? 0)
   const tracks = 'tracks' in data ? data.tracks : [data]
   const track = tracks[particle] || tracks[0]
   const n = Math.min(index, track.time_s.length - 1)
@@ -133,8 +139,10 @@ export function ParticleResults({ data, run }: { data: Tracking; run: string }) 
             aria-label="Trajectory"
             value={particle}
             onChange={(e) => {
-              pick(Number(e.target.value))
+              const next = Number(e.target.value)
+              pick(next)
               select(0)
+              if (path) preview?.({ run, particle: next, points: tracks[next].position_m, sample: 0 })
             }}
           >
             {tracks.map((p, i) => (
@@ -149,6 +157,12 @@ export function ParticleResults({ data, run }: { data: Tracking; run: string }) 
         Particle {particle + 1} · {track.summary.termination_status}
       </h4>
       <p>Tracked time {track.summary.residence_time.toPrecision(6)} s</p>
+      {preview && (
+        <button type="button" aria-pressed={!!path}
+          onClick={() => preview(path ? undefined : { run, particle, points: track.position_m, sample: n })}>
+          {path ? 'Hide trajectory' : 'Show trajectory in graphics'}
+        </button>
+      )}
       <label>
         History · {track.time_s[n].toPrecision(6)} s
         <input
@@ -156,7 +170,11 @@ export function ParticleResults({ data, run }: { data: Tracking; run: string }) 
           min="0"
           max={track.time_s.length - 1}
           value={n}
-          onChange={(e) => select(Number(e.target.value))}
+          onChange={(e) => {
+            const sample = Number(e.target.value)
+            select(sample)
+            if (path) preview?.({ ...path, sample })
+          }}
         />
       </label>
       <p>XYZ (m) · {track.position_m[n].map(number).join(', ')}</p>

@@ -186,6 +186,11 @@ class Service(Workspace):
             from .personal import library
             require(principal == "owner" and cmd.project == self.project, "forbidden")
             return library(cmd)
+        if isinstance(cmd, contracts.DoseInputs):
+            from .dose import candidates
+            require(principal == "owner" and cmd.project == self.project, "forbidden")
+            with self.tx(False) as db:
+                return candidates(db)
         launch = None
         with ExitStack() as stack:
             with self.tx() as db:
@@ -210,7 +215,7 @@ class Service(Workspace):
                     if isinstance(cmd, (contracts.PlotHistory, contracts.SavePlot)) and state.get("science"):
                         from .plots import execute
                         reply = execute(db, cmd)
-                    elif isinstance(cmd, (contracts.MeshAsset, contracts.TraceRays, contracts.SolveFoam, contracts.Compute, contracts.SolveSweepCase)) and state.get("science"):
+                    elif isinstance(cmd, (contracts.MeshAsset, contracts.TraceRays, contracts.SolveFoam, contracts.Compute, contracts.SolveSweepCase, contracts.ParticleDose)) and state.get("science"):
                         reply, launch = jobs.reserve(self.root, db, cmd, state, stack)
                     elif isinstance(cmd, contracts.ControlSweep) and state.get("science"):
                         reply, queued = sweeps.control(self.root, db, cmd, state, stack)
@@ -222,7 +227,7 @@ class Service(Workspace):
                     else:
                         reply = modeling.execute(self, db, cmd, head, state)
                 elif isinstance(cmd, (contracts.ModelPreview, contracts.ModelCommit, contracts.ModelHistory, contracts.Library, contracts.CadEvaluate, contracts.Upload, contracts.ControlSweep,
-                                        contracts.MeshAsset, contracts.TraceRays, contracts.SolveFoam, contracts.Compute, contracts.SolveSweepCase, contracts.Science, contracts.SampleFunction)):
+                                        contracts.MeshAsset, contracts.TraceRays, contracts.SolveFoam, contracts.Compute, contracts.SolveSweepCase, contracts.ParticleDose, contracts.Science, contracts.SampleFunction)):
                     raise Error("unsupported-capability")
                 elif isinstance(cmd, contracts.Submit):
                     reply, launch = jobs.reserve(self.root, db, cmd, state, stack)

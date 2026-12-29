@@ -35,14 +35,17 @@ def owned(db, root, intent):
     return row
 
 
-def poll(root, intent, progress, runner, write):
+def poll(root, intent, progress, runner, write, *, cancel=None):
     # WAL reads can see a committed stop even behind another writer.
     run = intent["run"]
     with transaction(root, False, timeout=.2) as db:
         row = owned(db, root, intent)
         stopping = jobs.stop_requested(db, run)
-    if stopping and runner is not None:
-        runner.stop()
+    if stopping:
+        if cancel is not None:
+            cancel.set()
+        if runner is not None:
+            runner.stop()
     if not write and row["status"] != "unknown":
         return False
     with transaction(root, timeout=.2) as db:
@@ -62,7 +65,7 @@ def publish(root, intent, result, blob):
         _, state = load(db, row["rev"])
         require(intent["input_hash"] == digest(state), "fenced")
         stopping = jobs.stop_requested(db, run)
-        if stopping and (row["op"] == "mesh" or "optical" in intent or "foam" in intent):
+        if stopping and (row["op"] in ("mesh", "dose") or "optical" in intent or "foam" in intent):
             raise StudyCancelled()
         db.execute("UPDATE jobs SET result=?,seal=?,artifact=? WHERE run=?",
                    (encode(result), digest([row["intent"], result, digest(blob)]), blob, run))
@@ -92,6 +95,7 @@ def perform(root, run, fds):
     runner = None
 
     lost = threading.Event()
+    cancel = threading.Event()
 
     def supervise():
         last = time.monotonic()
@@ -100,7 +104,8 @@ def perform(root, run, fds):
             while not done.wait(.25):
                 current = progress["phase"]
                 try:
-                    if poll(root, intent, progress, runner, current != last_phase or time.monotonic()-last >= 2):
+                    if poll(root, intent, progress, runner, current != last_phase or time.monotonic()-last >= 2,
+                            cancel=cancel):
                         last, last_phase = time.monotonic(), current
                 except sqlite3.OperationalError as exc:
                     # SQLite primary BUSY/LOCKED codes, with Python 3.10 fallback.
@@ -112,6 +117,7 @@ def perform(root, run, fds):
         except BaseException:
             # Includes SystemExit. Never publish a scientific result from a blind attempt.
             lost.set()
+            cancel.set()
         finally:
             if not done.is_set():
                 lost.set()
@@ -143,6 +149,18 @@ def perform(root, run, fds):
     try:
         require(digest(state) == intent["input_hash"], "input-mismatch")
         require(intent["implementation"] == jobs.implementation(), "runtime-changed")
+        if intent["op"] == "dose":
+            from . import dose
+            progress["phase"] = phase = "evaluating"
+
+            def exposing(count, total):
+                progress.update(fraction=count/total, message=f"Integrating exposure along trajectory {count} of {total}")
+
+            result, blob = dose.run(root, intent, folder, cancel, exposing)
+            require(intent["implementation"] == jobs.implementation(), "runtime-changed")
+            if finish():
+                publish(root, intent, result, blob)
+            return
         model = domain.model_at(state)
         prepared = state.get("science")
         tracing = prepared and "optical" in intent

@@ -300,6 +300,10 @@ class Interface(Record):
     also: Literal["ht", "ec", "mp.jh", "mp.te", "mp.nitf", "mp.ech", "stationary", "time", "eigen", "freq", "spf", "solid", "es", "tds", "pde", "cd", "acpr", "plate", "mf", "cir", "optics", "raytrace"] | None = None
 
 
+class RayAnalysis(Record):
+    op: Literal["add-ray-analysis"]
+
+
 class OpticalLine(Record):
     wavelength_nm: Annotated[int | float, Field(gt=0, le=100000)]
     weight: Annotated[int | float, Field(ge=0, le=1e9)]
@@ -646,6 +650,16 @@ class TraceRays(Write):
     study: Id
 
 
+class DoseInputs(Request):
+    op: Literal["dose-inputs"]
+
+
+class ParticleDose(Write):
+    op: Literal["particle-dose"]
+    flow: Id
+    optical: Id
+
+
 class Compute(Write):
     op: Literal["compute"]
     study: Id
@@ -677,7 +691,7 @@ class ControlSweep(Write):
 
 
 CadChange = Annotated[Union[Parameters, Component, Rename, Sequence, DeleteFeatures, Reorder, Transfer, Insert, Configure,
-                            NamedSelection, ForgetSelection, Prepare, Interface, Assignment, RemoveInput, Definition, Wizard, GuidedModel, ConfigureCoupling, ConfigureSolver, ConfigureTrace, ConfigureSolid, ConfigureFlow, FlowBackend, TimeSettings, MotionSettings, DynamicsSettings, EigenSettings, FrequencySettings, OpticalSettings, ConfigureSweep], Field(discriminator="op")]
+                            NamedSelection, ForgetSelection, Prepare, Interface, Assignment, RemoveInput, Definition, Wizard, GuidedModel, RayAnalysis, ConfigureCoupling, ConfigureSolver, ConfigureTrace, ConfigureSolid, ConfigureFlow, FlowBackend, TimeSettings, MotionSettings, DynamicsSettings, EigenSettings, FrequencySettings, OpticalSettings, ConfigureSweep], Field(discriminator="op")]
 
 
 class ModelPreview(Base):
@@ -749,7 +763,7 @@ class Upload(Base):
 COMMAND = TypeAdapter(Annotated[Union[History, Snapshot, Read, Describe, Preview, Commit, Undo,
                                       Decide, Submit, Stop, Query, Evaluate, Events, ModelPreview,
                                       ModelCommit, ModelHistory, Library, CadEvaluate, Construct, CancelBuild, BuildActivity, Upload,
-                                      Science, SampleFunction, MeshAsset, Compute, TraceRays, SolveFoam, SolveSweepCase, ControlSweep, DisplayValue, PersonalLibrary, SaveMaterials, NativeSamples, NodalStatistics, PlotHistory, SavePlot],
+                                      Science, SampleFunction, MeshAsset, Compute, TraceRays, DoseInputs, ParticleDose, SolveFoam, SolveSweepCase, ControlSweep, DisplayValue, PersonalLibrary, SaveMaterials, NativeSamples, NodalStatistics, PlotHistory, SavePlot],
                                 Field(discriminator="op")])
 
 

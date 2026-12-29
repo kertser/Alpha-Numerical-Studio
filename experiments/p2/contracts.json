@@ -1886,6 +1886,7 @@
           "control-sweep": "#/$defs/ControlSweep",
           "describe": "#/$defs/Describe",
           "display-value": "#/$defs/DisplayValue",
+          "dose-inputs": "#/$defs/DoseInputs",
           "draft": "#/$defs/Preview",
           "evaluate": "#/$defs/Evaluate",
           "events": "#/$defs/Events",
@@ -1899,6 +1900,7 @@
           "model-preview": "#/$defs/ModelPreview",
           "native-samples": "#/$defs/NativeSamples",
           "nodal-statistics": "#/$defs/NodalStatistics",
+          "particle-dose": "#/$defs/ParticleDose",
           "personal-materials": "#/$defs/PersonalLibrary",
           "plot-history": "#/$defs/PlotHistory",
           "preflight": "#/$defs/Read",
@@ -2003,6 +2005,12 @@
         },
         {
           "$ref": "#/$defs/TraceRays"
+        },
+        {
+          "$ref": "#/$defs/DoseInputs"
+        },
+        {
+          "$ref": "#/$defs/ParticleDose"
         },
         {
           "$ref": "#/$defs/SolveFoam"
@@ -2887,6 +2895,33 @@
         "target_unit"
       ],
       "title": "DisplayValue",
+      "type": "object"
+    },
+    "DoseInputs": {
+      "additionalProperties": false,
+      "properties": {
+        "op": {
+          "const": "dose-inputs",
+          "title": "Op",
+          "type": "string"
+        },
+        "project": {
+          "pattern": "^[a-f0-9]{32}$",
+          "title": "Project",
+          "type": "string"
+        },
+        "version": {
+          "const": 1,
+          "title": "Version",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "version",
+        "project",
+        "op"
+      ],
+      "title": "DoseInputs",
       "type": "object"
     },
     "DynamicsSettings": {
@@ -4251,6 +4286,7 @@
         "change": {
           "discriminator": {
             "mapping": {
+              "add-ray-analysis": "#/$defs/RayAnalysis",
               "assign": "#/$defs/Assignment",
               "clear-mesh": "#/$defs/Sequence",
               "component": "#/$defs/Component",
@@ -4345,6 +4381,9 @@
             },
             {
               "$ref": "#/$defs/GuidedModel"
+            },
+            {
+              "$ref": "#/$defs/RayAnalysis"
             },
             {
               "$ref": "#/$defs/ConfigureCoupling"
@@ -4500,6 +4539,7 @@
         "change": {
           "discriminator": {
             "mapping": {
+              "add-ray-analysis": "#/$defs/RayAnalysis",
               "assign": "#/$defs/Assignment",
               "clear-mesh": "#/$defs/Sequence",
               "component": "#/$defs/Component",
@@ -4594,6 +4634,9 @@
             },
             {
               "$ref": "#/$defs/GuidedModel"
+            },
+            {
+              "$ref": "#/$defs/RayAnalysis"
             },
             {
               "$ref": "#/$defs/ConfigureCoupling"
@@ -5398,6 +5441,58 @@
       "title": "Parameters",
       "type": "object"
     },
+    "ParticleDose": {
+      "additionalProperties": false,
+      "properties": {
+        "base": {
+          "maximum": 9007199254740991,
+          "minimum": 1,
+          "title": "Base",
+          "type": "integer"
+        },
+        "flow": {
+          "pattern": "^[a-f0-9]{32}$",
+          "title": "Flow",
+          "type": "string"
+        },
+        "key": {
+          "pattern": "^[a-zA-Z0-9_.-]{1,64}$",
+          "title": "Key",
+          "type": "string"
+        },
+        "op": {
+          "const": "particle-dose",
+          "title": "Op",
+          "type": "string"
+        },
+        "optical": {
+          "pattern": "^[a-f0-9]{32}$",
+          "title": "Optical",
+          "type": "string"
+        },
+        "project": {
+          "pattern": "^[a-f0-9]{32}$",
+          "title": "Project",
+          "type": "string"
+        },
+        "version": {
+          "const": 1,
+          "title": "Version",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "version",
+        "project",
+        "base",
+        "key",
+        "op",
+        "flow",
+        "optical"
+      ],
+      "title": "ParticleDose",
+      "type": "object"
+    },
     "ParticleRelease": {
       "additionalProperties": false,
       "properties": {
@@ -5982,6 +6077,21 @@
         "run"
       ],
       "title": "Query",
+      "type": "object"
+    },
+    "RayAnalysis": {
+      "additionalProperties": false,
+      "properties": {
+        "op": {
+          "const": "add-ray-analysis",
+          "title": "Op",
+          "type": "string"
+        }
+      },
+      "required": [
+        "op"
+      ],
+      "title": "RayAnalysis",
       "type": "object"
     },
     "RayTable": {

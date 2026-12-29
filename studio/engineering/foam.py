@@ -222,8 +222,10 @@ def cad_mesh(root, state, model, fds):
                     and 0 <= conn.min() <= conn.max() < len(topo.nodes), "invalid-openfoam-mesh")
     cells = len(topo.bulk[1][0][1])
     q = topo.quality.get(1)
-    require(q is not None and q.shape == (cells,) and np.isfinite(q).all() and 0 < q.min() <= q.max() <= 1,
+    require(q is not None and q.shape == (cells,) and np.isfinite(q).all()
+            and 0 < q.min() <= q.max() <= 1 + 8*np.finfo(float).eps,
             "invalid-openfoam-mesh")
+    topo.quality[1] = np.minimum(q, 1.)
     geo = geometry.GeometryResult(topo.sdim, topo.unit, topo.scale, tuple(groups["domain"][0]["bounds"]))
     geo.numbers = {key: [item["number"] for item in rows] for key, rows in groups.items()}
     for key, attr in (("up", "adj_up"), ("down", "adj_down"), ("measure", "measure"), ("bounds", "bbox_of")):

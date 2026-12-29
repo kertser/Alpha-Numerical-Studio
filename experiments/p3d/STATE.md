@@ -274,7 +274,7 @@ files, tests and registry entries. A row count is not a workflow count.
 | Fluid flow | Elmer flow, planar Foundation 13/14, and single-domain tetrahedral Foundation 14 CAD flow. Foundation 14 RNG and realizable k–ε passed native wall-function channel checks | Multidomain interfaces, multiphase and other turbulence models |
 | Species and PDE | Native diffusion, advection, reactions and scalar PDE, including time-dependent routes | General species systems and coupled expressions |
 | Acoustics | Native frequency-domain pressure and selected exterior pressure evaluation | Wider formulations and complete analysis workflows |
-| Particles | Passive flow trajectories and repeated releases. The imported Foundation 14 duct verified outlet detection and residence time | Inertial models, broader wall interaction and trajectory tools |
+| Particles | Passive flow trajectories, repeated releases, history sliders, viewport path inspection, RTD and CSV export. The imported Foundation 14 duct verified outlet detection and residence time | Inertial models and broader wall interaction |
 | Optics | Native source, spectral, detector, ray and surface models in a bounded optical workspace | General optical media, optimization and complete analysis |
 | Exposure | Bounded static exposure | Full CFD, optics and dose handoff |
 | Multiphysics | Qualified Joule heating, thermal expansion, nonisothermal flow, flow-to-species and electrochemical routes | General sequencing, multi-interface authoring and remaining couplings |
@@ -294,6 +294,13 @@ check, and the Workbench reopened both the surface and a transverse section.
 Its passive centreline release reached the outlet in the expected residence
 time range. For RNG and realizable k–ε, respectively, pressure-drop skin
 friction was 0.00459 and 0.00455, and native wall shear gave 0.00458 and 0.00453.
+The [Foundation duct](step-duct.png) and [particle inspection](particle-exposure.png)
+were opened in Chromium. Six native CFD trajectories crossed an unattenuated
+two-line beam at 254 and 280 nm. Each accumulated exposure agreed with 1,000 W/m²
+times the measured residence time within the benchmark tolerance. Results stores
+both input run identities, optical coverage, band-resolved exposure and optical
+batch uncertainty. This workflow uses matching geometry in two project revisions.
+The optical preparation currently requires Workbench geometry.
 These checks ran on Linux. [Workbench pressure field](foundation14.png).
 The [guided electrostatics setup](guided-capacitor.png) was exercised in
 Chromium at 1366×768. The split-beam replay followed the Study preflight

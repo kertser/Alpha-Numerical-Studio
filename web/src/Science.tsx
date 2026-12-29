@@ -5,6 +5,7 @@ import { SweepPanel, type Sweep, type SweepDraft } from './SweepPanel'
 import { ModelWizard, type GuidedDimension } from './ModelWizard'
 import { Coating, coatingInput, type FinishDraft } from './Coating'
 import { OpticalStudy, OpticalReport, type TraceSettings, type TraceReport } from './OpticalStudy'
+import { DoseSetup, ParticleDoseReport, type DoseReport, type DoseSelection } from './ParticleDose'
 import { displayLiteral } from './numbers'
 import { PhysicsCatalogue } from './Catalogues'
 import {
@@ -36,7 +37,7 @@ import type {
 } from '../../experiments/p2/contracts'
 import { type Client, download, explain, type Row } from './api'
 import { ParticleSetup, DatasetView, type Dataset } from './Dataset'
-import { modeLabel, type FieldSource, type Camera, type Layer, type Style } from './scene'
+import { modeLabel, type FieldSource, type Camera, type Layer, type Style, type ParticlePath } from './scene'
 import { combine, parseIds } from './selection'
 import { initialStyle, Viewport } from './Viewport'
 
@@ -87,6 +88,7 @@ type Input = {
   evaluated?: Record<string, unknown>
 }
 export type Info = {
+  imported_geometry?: boolean
   guided?: GuidedDimension[]
   sweep?: Sweep
   frequency?: string[]
@@ -209,6 +211,7 @@ export type Job = {
       pressure_Pa: number[]
     }
     optical?: TraceReport
+    dose?: DoseReport
     energy_J?: number
     energy_J_per_m?: number
     circuit?: Array<{
@@ -286,6 +289,11 @@ type Props = {
   sweepDraft?: SweepDraft
   editSweep: (draft?: SweepDraft) => void
   controlSweep: (action: ControlSweep['action'], study: string) => Promise<void>
+  doseSelection: DoseSelection
+  chooseDose: (selection: DoseSelection) => void
+  calculateDose: (selection: DoseSelection) => Promise<boolean>
+  particlePath?: ParticlePath
+  previewPath: (path?: ParticlePath, layer?: Layer) => void
 }
 export type Context = {
   duplicate?: boolean
@@ -441,6 +449,11 @@ export function Science({
   sweepDraft,
   editSweep,
   controlSweep,
+  doseSelection,
+  chooseDose,
+  calculateDose,
+  particlePath,
+  previewPath,
 }: Props) {
   const [converting, convert] = useState(false)
   const written = useRef<Record<string, string>>({})
@@ -2569,6 +2582,12 @@ export function Science({
                 </div>
               </>
             )}
+            {area === 'Results' && !planar && !!info.runs.length && (
+              <DoseSetup client={client} selection={doseSelection} choose={chooseDose}
+                refresh={info.runs[0].run + info.runs[0].status} locked={locked || !!running}
+                submit={calculateDose}
+                configureOptics={info.route === 'spf' && !info.imported_geometry ? () => void commit({ op: 'add-ray-analysis' }) : undefined} />
+            )}
             {!!info.runs.length && (
               <>
                 <h4>Datasets · attempts by revision</h4>
@@ -2579,7 +2598,7 @@ export function Science({
                 >
                   {info.runs.map((r) => (
                     <option value={r.run} key={r.run}>
-                      {r.sweep ? 'Sweep case ' + (r.sweep.index + 1) : r.op} · r{r.rev} ·{' '}
+                      {r.sweep ? 'Sweep case ' + (r.sweep.index + 1) : r.op === 'dose' ? 'Particle radiant exposure' : r.op} · r{r.rev} ·{' '}
                       {r.convergence || (job?.run === r.run ? job.status : r.status)}
                     </option>
                   ))}
@@ -2604,7 +2623,7 @@ export function Science({
                   </dl>
                 )}
                 {active(job.status) && <ActionButton action={actions.find((a) => a.id === 'stop')!} />}
-                {job.intent.op === 'solve' && (
+                {job.intent.op !== 'mesh' && (
                   <Monitor job={job} live={active(job.status)} expanded={context.input === 'monitor'} />
                 )}
                 {job.failure != null && (
@@ -2670,6 +2689,7 @@ export function Science({
                       </section>
                     )}
                     {result.optical && <OpticalReport report={result.optical} />}
+                    {result.dose && <ParticleDoseReport key={run} report={result.dose} run={run} open={select} />}
                     {series && (
                       <label className="cadField">
                         {result.source?.quantity.study === 'eigen'
@@ -2861,6 +2881,14 @@ export function Science({
                           client={client}
                           artifact={result.source!.artifact}
                           revision={job.revision}
+                          particlePath={particlePath}
+                          previewPath={(path) => previewPath(path, {
+                            project: client.project,
+                            revision: job.revision,
+                            run,
+                            artifact: result.source!.artifact,
+                            source: result.source!,
+                          })}
                         />
                       </>
                     )}
@@ -2934,7 +2962,7 @@ export function Science({
                         </h4>
                       </>
                     )}
-                    {!result.optical && (
+                    {!result.optical && !result.dose && (
                       <button className="primary" onClick={() => layer()}>
                         {result.source
                           ? result.source.quantity.field === 'flux_density'
@@ -3017,7 +3045,7 @@ export function Science({
                           .catch(issue)
                       }
                     >
-                      {result.source || result.optical ? 'Download native model' : 'Export mesh · NPZ'}
+                      {result.dose ? 'Export spectral exposure · NPZ' : result.source || result.optical ? 'Download native model' : 'Export mesh · NPZ'}
                     </button>
                     <details>
                       <summary>Advanced details · scientific provenance</summary>
@@ -3081,6 +3109,7 @@ export function AssetView({
   owner,
   restore,
   save,
+  particlePath,
 }: {
   client: Client
   base: number
@@ -3089,6 +3118,7 @@ export function AssetView({
   close: () => void
   restore?: ResultView
   save?: (view: ResultView) => void
+  particlePath?: ParticlePath
 }) {
   const camera = useRef<Camera | undefined>(restore?.camera),
     epoch = useRef(0)
@@ -3158,7 +3188,7 @@ export function AssetView({
           camera.current = c
           if (display.source) setPose(c)
         }}
-        style={style}
+        style={{ ...style, particlePath }}
         setStyle={setStyle}
         record={!!layer.source || !!display.metric}
         geometry={close}

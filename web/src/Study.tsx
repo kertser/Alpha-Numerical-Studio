@@ -18,7 +18,7 @@ type Props = {
   snap: Snapshot
   pre?: Preflight
   active?: Run
-  launch: (op: Row['op']) => void
+  launch: (op: Exclude<Row['op'], 'dose'>) => void
   stop: () => void
   open: (row: Row) => void
   reason: string

@@ -29,6 +29,9 @@ def mesh_row(db, run, key):
 
 
 def reservation(db, cmd, model, state):
+    if cmd.op == "particle-dose":
+        from . import dose
+        return dose.reserve(db, cmd)
     if cmd.op == "solve-sweep-case":
         from . import sweeps
         require(sweeps.supported(model), "stationary-elmer-required")

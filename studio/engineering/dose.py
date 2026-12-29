@@ -1,0 +1,108 @@
+"""Physical radiant exposure from a sealed trajectory set and a sealed spectral ray trace."""
+import io
+import zipfile
+
+import numpy as np
+
+from studio.core.optics import OpticalResult
+from studio.core.dose import DoseRequest, analyse
+from studio.core.particles import TraceResult, Trajectory
+from studio.core.study_runner import StudyCancelled
+from . import jobs
+from .contracts import Error, decode, digest, require
+from .storage import transaction
+
+
+def candidates(db):
+    rows = db.execute("""SELECT run, rev,
+        COALESCE(json_extract(result,'$.sweep.geometry.inventory'), json_extract(intent,'$.topology')) AS topology,
+        CASE WHEN json_type(result,'$.trajectory') = 'object' THEN 'flow' ELSE 'optical' END AS kind
+        FROM jobs WHERE status='completed' AND op='solve'
+        AND (json_type(result,'$.trajectory') = 'object' OR json_type(result,'$.optical') = 'object')
+        ORDER BY rowid DESC""")
+    return [dict(row) for row in rows]
+
+
+def source(db, run, kind):
+    row = jobs.get(db, run)
+    require(row["op"] == "solve" and row["status"] == "completed" and jobs.valid(row), "unavailable-dose-source")
+    result, intent = decode(row["result"]), decode(row["intent"])
+    name = "trajectory" if kind == "flow" else "optical"
+    require(name in result, "invalid-dose-source", source=kind)
+    source = result.get("source", result)
+    topology = result.get("sweep", {}).get("geometry", {}).get("inventory", intent["topology"])
+    identity = dict(run=run, revision=row["rev"], study=intent["study"], attempt=row["attempt"],
+                    artifact=source["artifact"], topology=topology)
+    if kind == "flow":
+        identity["trajectories"] = digest(result[name])
+    return identity, result, row["artifact"]
+
+
+def reserve(db, cmd):
+    flow, _, _ = source(db, cmd.flow, "flow")
+    optical, _, _ = source(db, cmd.optical, "optical")
+    require(flow["topology"] == optical["topology"], "dose-geometry-mismatch")
+    return dict(op="dose", study=optical["study"], profile=None, topology=optical["topology"],
+                policy="Particle radiant exposure in a stationary optical field",
+                dose=dict(flow=flow, optical=optical))
+
+
+def trajectories(data):
+    tracks = []
+    for record in data.get("tracks", [data]):
+        summary = record["summary"]
+        positions = np.asarray(record["position_m"], dtype=float)
+        lengths = np.r_[0., np.cumsum(np.linalg.norm(np.diff(positions, axis=0), axis=1))]
+        tracks.append(Trajectory(summary["particle_id"], summary["release_time"], summary["statistical_weight"],
+                                 np.asarray(record["time_s"], dtype=float), positions,
+                                 np.asarray(record["velocity_m_s"], dtype=float), lengths, {},
+                                 summary["termination_status"], summary["termination_boundary"], summary["diagnostic"]))
+    return TraceResult(tracks, dict(release=dict(weight_interpretation="Saved release weights")))
+
+
+def distribute(result, band):
+    stats = result.statistics(band)
+    values, errors = result.values(band)
+    return dict(statistics={k: stats[k] for k in ("mean", "mean_optical_se", "minimum", "maximum", "percentiles",
+                                                 "bin_edges", "frequency", "population_weight", "denominator_weight")},
+                exposure_J_m2=[float(x) if np.isfinite(x) else None for x in values],
+                standard_error_J_m2=[float(x) if np.isfinite(x) else None for x in errors])
+
+
+def run(root, intent, folder, cancel, progress):
+    identities = intent["dose"]
+    with transaction(root, False) as db:
+        for kind in ("optical", "flow"):
+            checked, result, artifact = source(db, identities[kind]["run"], kind)
+            require(identities[kind] == checked, "dose-source-changed")
+            if kind == "optical":
+                optical_blob = artifact
+            else:
+                flow_data = result["trajectory"]
+    if cancel.is_set():
+        raise StudyCancelled()
+    with zipfile.ZipFile(io.BytesIO(optical_blob)) as archive:
+        entries = [item for item in archive.infolist()
+                   if item.filename.startswith("work/") and item.filename.endswith("/result.npz")]
+        require(len(entries) == 1 and entries[0].file_size <= 64 << 20, "invalid-optical-archive")
+        optical = OpticalResult.load(io.BytesIO(archive.read(entries[0])))
+    optical.validate_physical()
+    try:
+        dose = analyse(optical, DoseRequest(), trajectories=trajectories(flow_data), sources=identities,
+                       cancel=cancel, progress=progress, memory_limit_mib=128)
+    except InterruptedError as exc:
+        raise StudyCancelled() from exc
+    except ValueError as exc:
+        raise Error("particle-exposure-failed") from exc
+    path = folder/"particle-exposure.npz"
+    dose.save(path)
+    blob = path.read_bytes()
+    all_bands = distribute(dose, None)
+    spectrum = [dict(wavelength_nm=float(wavelength), **distribute(dose, i))
+                for i, wavelength in enumerate(dose.wavelengths_nm)]
+    observations = {key: values.tolist() for key, values in dose.observations.items()}
+    dose_report = dict(inputs=identities, unit="J/m^2", method=dose.metadata["algorithm"],
+                       spectral_weighting=dose.metadata["spectral_weighting"], band_edges_nm=dose.metadata["band_edges_nm"],
+                       all_bands=all_bands, spectrum=spectrum, observations=observations, residence=flow_data["rtd"])
+    mesh = dict(nodes=len(optical.mesh.points), elements=len(optical.mesh.tetrahedra))
+    return dict(artifact=digest(blob), dose=dose_report, mesh=mesh), blob
