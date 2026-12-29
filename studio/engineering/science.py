@@ -1176,7 +1176,6 @@ def apply(state, model, change, lookup):
                 and (study.child("study.stationary") or timed_flow), "planar-flow-required")
         if change.backend == "openfoam":
             from . import foam
-            require(not timed_flow or not change.turbulence, "transient-laminar-required")
             require(not model.component.child("mesh").child("mesh.distribution"), "remove-gmsh-distribution")
             require(change.cell_size_m is None or change.distribution is None, "choose-one-block-sizing")
             if change.distribution:
@@ -1197,7 +1196,7 @@ def apply(state, model, change, lookup):
         else:
             require(not timed_flow, "transient-openfoam-required")
             require(change.cell_size_m is None and change.turbulence is None and change.distribution is None
-                    and change.version is None,
+                    and change.version is None and change.processes is None,
                     "unsupported-openfoam-settings")
             study.meta.pop("foam_options", None)
             study.meta.pop("block_size_m", None)
@@ -2268,7 +2267,7 @@ def inspect(state, model, db):
             study_meta = study.meta
             version = foam.study_version(study)
             settings = study_meta.get("foam_options", dict(cell_size_m=study_meta.get("block_size_m")))
-            view.update(foam=dict(settings, version=version), mesh=None,
+            view.update(foam=dict(settings, version=version, processes=foam.study_processes(study)), mesh=None,
                         mesh_issue="OpenFOAM builds its own block mesh during the solve.")
             inst, label = foam.installation(version)
             view["solver"] = dict(solver="openfoam", profile=label, version=version, openmp_threads=1,

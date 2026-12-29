@@ -3382,6 +3382,20 @@
           "title": "Op",
           "type": "string"
         },
+        "processes": {
+          "anyOf": [
+            {
+              "maximum": 8,
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Processes"
+        },
         "study": {
           "pattern": "^[a-f0-9]{32}$",
           "title": "Study",

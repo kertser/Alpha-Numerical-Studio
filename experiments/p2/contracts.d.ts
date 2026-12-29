@@ -565,6 +565,7 @@ export type ExpansionY = number;
 export type Nx = number;
 export type Ny = number;
 export type Op39 = "flow-backend";
+export type Processes = number | null;
 export type Study4 = string;
 export type Closure = "k_epsilon" | "k_omega_sst";
 export type Intensity = number;
@@ -1423,6 +1424,7 @@ export interface FlowBackend {
   cell_size_m?: CellSizeM;
   distribution?: BlockDistribution | null;
   op: Op39;
+  processes?: Processes;
   study: Study4;
   turbulence?: FoamTurbulence | null;
   version?: Version13;

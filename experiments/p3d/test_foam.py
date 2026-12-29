@@ -64,7 +64,7 @@ def test_foam_channel(tmp_path, version):
         assert not a.science().get("foam")
 
 
-def test_transient_channel_foundation_14(tmp_path):
+def test_parallel_transient_channel_foundation_14(tmp_path):
     from studio.engineering import foam
     from web.scene import Scene, render_data
     if "14" not in foam.choices():
@@ -81,7 +81,7 @@ def test_transient_channel_foundation_14(tmp_path):
         a.assign("spf.inlet", [1], U0="0.001[m/s]")
         a.assign("spf.outlet", [4], p0="0[Pa]")
         study = a.science()["study"]
-        a.edit("flow-backend", study=study, backend="openfoam", cell_size_m=.001, version="14")
+        a.edit("flow-backend", study=study, backend="openfoam", cell_size_m=.001, version="14", processes=2)
         a.edit("configure-time", study=study, interval="1[s]", outputs=3, substeps=5, bdf="1")
         assert not a.science()["diagnostics"], a.science()["diagnostics"]
         job = run_job(a, "solve-foam", study=study)
@@ -89,6 +89,8 @@ def test_transient_channel_foundation_14(tmp_path):
         a = Author(service)
         result = a.call("run", run=job["run"])["result"]
         assert result["foam"]["version"] == "14"
+        assert result["environment"]["processes"] == 2
+        assert a.science()["foam"]["processes"] == 2
         assert result["foam"]["iterations"] == 15
         entries = result["series"]
         assert [frame["source"]["quantity"]["time_s"] for frame in entries] == [1., 2., 3.]

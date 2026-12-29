@@ -144,7 +144,7 @@ export type Info = {
   }>
   mesh?: string
   mesh_issue?: string
-  solver?: { profile: string; binary: string; openmp_threads: number }
+  solver?: { profile: string; binary: string; openmp_threads: number; processes?: number }
   component: string
   study?: string
   assignments: Spec[]
@@ -2400,9 +2400,9 @@ export function Science({
                     <small>
                       {info.solver
                         ? info.solver.profile +
-                          (info.route === 'optics' ? ' · ' : ' · serial · ') +
-                          info.solver.openmp_threads +
-                          ' threads'
+                          (info.foam
+                            ? ` · ${info.foam.processes ?? 1} MPI process${(info.foam.processes ?? 1) === 1 ? '' : 'es'}`
+                            : ` · ${info.solver.openmp_threads} threads`)
                         : info.foam
                           ? 'Check the study’s OpenFOAM Foundation installation in Solver Manager'
                           : 'Solver unavailable'}

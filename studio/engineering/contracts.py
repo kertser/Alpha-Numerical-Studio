@@ -398,6 +398,7 @@ class FlowBackend(Record):
     study: Id
     backend: Literal["elmer", "openfoam"]
     version: Literal["13", "14"] | None = None
+    processes: Annotated[int, Field(ge=1, le=8)] | None = None
     cell_size_m: Annotated[int | float, Field(gt=0, le=1e6)] | None = None
 
 

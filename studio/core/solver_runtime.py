@@ -125,6 +125,9 @@ printf 'ANS_ROOT=%s\\n' "$WM_PROJECT_DIR"
 printf 'ANS_MESH=%s\\n' "$(command -v blockMesh)"
 printf 'ANS_SOLVER=%s\\n' "$(command -v foamRun)"
 printf 'ANS_MODULE=%s\\n' "$FOAM_LIBBIN/{module}"
+printf 'ANS_DECOMPOSE=%s\\n' "$(command -v decomposePar)"
+printf 'ANS_RECONSTRUCT=%s\\n' "$(command -v reconstructPar)"
+printf 'ANS_MPI_LAUNCHER=%s\\n' "$(command -v mpirun)"
 blockMesh -help >/dev/null && foamRun -help >/dev/null &&
     test -f "$FOAM_LIBBIN/{module}" || exit 95
 dependencies=$(ldd "$FOAM_LIBBIN/{module}") || exit 95
@@ -159,6 +162,12 @@ fi
                           + (" " + "; ".join(missing) if missing else ""))
         else:
             health["executables"] = {k: str(paths[k]) for k in ("mesh", "solver", "module")}
+            if health["mpi_version"]:
+                mpi_bin = Path((values.get("ANS_MPI_LAUNCHER") or [""])[0]).resolve()
+                utilities = {key: Path((values.get("ANS_" + key.upper()) or [""])[0]).resolve()
+                             for key in ("decompose", "reconstruct")}
+                if mpi_bin.is_file() and all(p.is_file() and p.is_relative_to(root) for p in utilities.values()):
+                    health["parallel"] = {"mpi": str(mpi_bin), **{k: str(p) for k, p in utilities.items()}}
     return health
 
 

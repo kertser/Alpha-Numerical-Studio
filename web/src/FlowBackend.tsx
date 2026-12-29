@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import type { FlowBackend } from '../../experiments/p2/contracts'
 
-export type FoamSettings = Pick<FlowBackend, 'version' | 'cell_size_m' | 'distribution' | 'turbulence'>
+export type FoamSettings = Pick<FlowBackend, 'version' | 'processes' | 'cell_size_m' | 'distribution' | 'turbulence'>
 type FoamVersion = NonNullable<FlowBackend['version']>
 
 export function FlowSettings({
@@ -49,6 +49,7 @@ export function FlowSettings({
           study,
           backend: 'openfoam',
           version: data.get('version') as FoamVersion,
+          processes: read('processes'),
           distribution,
           cell_size_m: fixed || !data.get('spacing') ? null : read('spacing'),
           turbulence:
@@ -64,7 +65,7 @@ export function FlowSettings({
     >
       <fieldset disabled={locked}>
         <legend>Finite volume · OpenFOAM Foundation</legend>
-        <p>{transient ? 'Time-dependent laminar flow' : 'Stationary planar flow'} with a block mesh.</p>
+        <p>{transient ? 'Time-dependent planar flow' : 'Stationary planar flow'} with a block mesh.</p>
         <label>
           Foundation version
           <select name="version" required defaultValue={settings?.version ?? defaultVersion ?? ''}>
@@ -80,8 +81,13 @@ export function FlowSettings({
           </select>
         </label>
         <label>
+          MPI processes
+          <input name="processes" type="number" min="1" max="8" step="1" required
+            defaultValue={settings?.processes ?? 1} />
+        </label>
+        <label>
           OpenFOAM flow model
-          <select value={model} disabled={transient} onChange={(e) => setModel(e.target.value)}>
+          <select value={model} onChange={(e) => setModel(e.target.value)}>
             <option value="laminar">Laminar</option>
             <option value="k_epsilon">RANS k–ε</option>
             <option value="k_omega_sst">RANS k–ω SST</option>

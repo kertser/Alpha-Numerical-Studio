@@ -150,7 +150,8 @@ def perform(root, run, fds):
         foam_install = None
         if foam_run:
             from . import foam, science
-            foam_install, profile = foam.binding(foam.study_version(model.studies()[0]))
+            study = model.studies()[0]
+            foam_install, profile = foam.binding(foam.study_version(study), foam.study_processes(study))
             require(profile == intent["profile"], "profile-changed")
             require(science.foam_study(model) and not science.issues(state, model)
                     and intent["inputs"] == science.evaluate(model)

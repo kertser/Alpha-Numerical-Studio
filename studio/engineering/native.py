@@ -45,8 +45,8 @@ def reservation(db, cmd, model, state):
         require(science.foam_study(model) and cmd.study == state["ids"][model.studies()[0].tag], "openfoam-required")
         problems = science.issues(state, model)
         require(not problems, "incomplete-model", diagnostics=problems)
-        version = foam.study_version(model.studies()[0])
-        return dict(op="solve", study=cmd.study, profile=foam.binding(version)[1], policy="OpenFOAM blockMesh",
+        study = model.studies()[0]
+        return dict(op="solve", study=cmd.study, profile=foam.binding(foam.study_version(study), foam.study_processes(study))[1], policy="OpenFOAM blockMesh",
                     inputs=science.evaluate(model), foam=True, component=state["ids"][model.component.tag], topology=science.current(state, model)["inventory"])
     require(not science.foam_study(model), "independent-block-mesh")
     if cmd.op == "trace-rays":

@@ -59,18 +59,29 @@ def study_version(study):
     return study.meta.get("foam_options", {}).get("version") or "13"
 
 
-def binding(version):
+def study_processes(study):
+    return study.meta.get("foam_options", {}).get("processes") or 1
+
+
+def binding(version, processes=1):
     inst, label = installation(version)
     inst = inst.snapshot()
     health = foam_health(inst)
     require(health["status"] == "ok", "openfoam-runtime-unavailable", detail=health.get("error"))
     try:
         paths = health["executables"]
-        return inst, dict(solver="openfoam", profile=label, processes=1, openmp_threads=1,
+        parallel = {}
+        if processes > 1:
+            launchers = health.get("parallel", {})
+            require(all(launchers.get(key) for key in ("mpi", "decompose", "reconstruct")),
+                    "openfoam-mpi-unavailable",
+                    detail="Check mpirun, decomposePar and reconstructPar in the selected Foundation environment.")
+            parallel = {key: digest(Path(value).read_bytes()) for key, value in launchers.items()}
+        return inst, dict(solver="openfoam", profile=label, processes=processes, openmp_threads=1,
                           version=inst.version, binary=digest(Path(paths["solver"]).read_bytes()),
                           blockMesh=digest(Path(paths["mesh"]).read_bytes()),
                           module=digest(Path(paths["module"]).read_bytes()),
-                          environment=digest(Path(inst.bashrc).read_bytes()))
+                          environment=digest(Path(inst.bashrc).read_bytes()), **parallel)
     except OSError as exc:
         raise Error("openfoam-runtime-unavailable") from exc
 
@@ -101,6 +112,7 @@ def prepare(model, state):
     require(scope["kernel"] == gmsh.__version__, "kernel-changed")
     mesh = model.component.child("mesh")
     options = study.meta.get("foam_options", {})
+    study.props["np"] = study_processes(study)
     ras = options.get("turbulence")
     if ras:
         model.component.child("physics.spf").props.update(
@@ -133,10 +145,10 @@ def prepare(model, state):
     layout = blocks.analyse(model, verify_geometry=verify_geometry)
     count = sum(math.prod(layout.counts[a][index] for a, index in enumerate((i,j,k)))
                 for i,j,k,_ in layout.block_list())
-    require(1 <= count <= 100000, "block-mesh-limit")
+    require(study_processes(study) <= count <= 100000, "block-mesh-limit")
     step = study.child("study.time") or study.child("study.stationary")
     plan = case.plan_case(model, study, step, layout)
-    require(plan.physics == "spf" and plan.nproc == 1 and (not plan.transient or not plan.turbulence),
+    require(plan.physics == "spf" and plan.nproc == study_processes(study),
             "invalid-openfoam-case")
     return count
 
@@ -150,6 +162,7 @@ def measure(model, intent, work, folder, count):
     require(meta["backend"] == "openfoam" and meta["status"] == "converged" and meta["returncode"] == 0
             and meta["comp"] == model.component.tag and meta["foam"]["family"] == "Foundation"
             and meta["foam"]["version"] == intent["profile"]["version"]
+            and meta["computational_environment"]["processes"] == intent["profile"]["processes"]
             and len(sol.frames) == frame_count and sol.sdim == 2
             and sol.kind == ("study.time" if step else "study.stationary"), "evidence-mismatch")
     require(sum(Path(frame.file).stat().st_size for frame in sol.frames) <= 128 << 20, "frame-mismatch")
