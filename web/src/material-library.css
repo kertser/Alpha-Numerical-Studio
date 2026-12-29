@@ -479,3 +479,52 @@ dialog.materialLibrary[open] {
   align-items: center;
   margin: 5px 10px 0 0;
 }
+
+.materialLibrary {
+  overscroll-behavior: contain;
+}
+
+.materialLibrary .mlFooter {
+  align-items: center;
+  border-top: 1px solid var(--line);
+  border-bottom: 0;
+  background: var(--paper);
+}
+
+.mlFooter > div:first-child {
+  min-width: min(100%, 16rem);
+  flex: 1 1 18rem;
+  overflow-wrap: anywhere;
+  text-wrap: pretty;
+}
+
+.mlSourceChoice {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--gap-sm);
+  margin: 0 0 var(--gap);
+  font-weight: 600;
+  color: var(--heading);
+}
+
+.mlGrid > * {
+  min-width: 0;
+}
+
+.mlResults,
+.mlBody,
+.mlGrid nav {
+  overscroll-behavior: contain;
+  scroll-padding-block: var(--gap);
+}
+
+.mlDocumentTitle h2 {
+  margin-block: 4px 0;
+  font-size: 1.35rem;
+  line-height: 1.25;
+}
+
+.mlDocumentTitle p {
+  margin-top: var(--gap-sm);
+  color: var(--muted);
+}

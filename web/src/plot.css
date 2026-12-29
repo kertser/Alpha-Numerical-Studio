@@ -60,3 +60,15 @@
   width: 16px;
   border-radius: 2px;
 }
+
+.qualitySection label,
+.qualitySection output {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--gap-sm);
+}
+
+.qualitySection summary {
+  cursor: pointer;
+  font-weight: 600;
+}

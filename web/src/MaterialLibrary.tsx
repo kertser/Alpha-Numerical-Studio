@@ -88,7 +88,8 @@ function useList(key: string) {
   ] as const
 }
 const toggle = (s: string[], id: string) => (s.includes(id) ? s.filter((k) => k !== id) : [...s, id])
-const match = (c: Card, required: string[]) => c.kind !== 'reference' && !missing(c, required).length
+const match = (c: Card, required: string[]) =>
+  (required.length > 0 || c.kind !== 'reference') && !missing(c, required).length
 const height = 56
 
 function Results({
@@ -173,16 +174,13 @@ function Details({
   card,
   fields,
   required,
-  opticalReady,
   catalogue,
 }: {
   card: Card
   fields: Property[]
   required: string[]
-  opticalReady: boolean
   catalogue: Card[]
 }) {
-  const absent = missing(card, required)
   const spectrum = card.spectrum
   const optical = !!(spectrum || card.dispersion)
   const [propertyGroup, showGroup] = useState(optical ? 'Optical' : 'Overview')
@@ -229,27 +227,6 @@ function Details({
   ) : null
   return (
     <>
-      <h2>{card.name}</h2>
-      <small>
-        {card.category} ·{' '}
-        {opticalReady ? 'Refractive index dataset' : card.status.replace(' · unverified', '')}
-      </small>
-      <p>{card.note}</p>
-      <div className={card.kind === 'reference' || absent.length ? 'mlInfo' : 'mlOK'}>
-        {opticalReady
-          ? 'Refractive index available for Ray Optics'
-          : card.temperatureFits?.length
-            ? 'Published temperature-dependent properties'
-            : card.kind === 'reference'
-              ? 'Property dataset'
-              : absent.length
-                ? 'Incomplete material'
-                : required.length
-                  ? 'Required properties available'
-                  : 'Available for assignment'}
-        {card.kind !== 'reference' && !spectrum && !!absent.length && ' · Missing ' + absent.join(', ')}
-        {spectrum && ' · Optical data only'}
-      </div>
       {!spectrum && optical && (
         <div className="mlSpectrumTools">
           {['Overview', 'Optical'].map((group) => (
@@ -360,6 +337,7 @@ function Details({
           ))}
         </dl>
       )}
+      {card.note && <p>{card.note}</p>}
       <h4>Source and conditions</h4>
       <dl>
         <dt>Grade / ID</dt>
@@ -465,15 +443,7 @@ function Library({
   const { required } = info
   const route = opticalAssignment
     ? 'Ray Optics'
-    : !required.length
-      ? 'Material assignment'
-      : info.route === 'spf'
-        ? 'Laminar flow'
-        : info.route === 'solid'
-          ? 'Elasticity'
-          : required.includes('sigma')
-            ? 'Heat + currents'
-            : 'Heat transfer'
+    : info.physics.find((entry) => entry.kind === info.route)?.title || 'Material assignment'
   const cards = useMemo(() => {
     const native = nativeCards(info.catalogue, fields)
     const saved = native.find((c) => c.name === savedSource && c.kind === 'preset')
@@ -609,11 +579,37 @@ function Library({
       : item.kind !== 'reference' ||
         fits.length > 0 ||
         Object.keys(editable(item.properties, fields)).length > 0)
+  const sourceGroup =
+    item && !item.spectrum && item.kind !== 'custom'
+      ? list.filter(
+          (card) =>
+            !card.spectrum &&
+            card.kind !== 'custom' &&
+            card.grade.toLowerCase() === item.grade.toLowerCase() &&
+            card.category === item.category,
+        )
+      : []
+  let assignment: Choice | undefined
+  let evaluationError = ''
+  if (item && selectable && !opticalAssignment) {
+    try {
+      assignment = asChoice(item, fields, evaluation.trim() ? Number(evaluation) : undefined, toEvaluate)
+    } catch (error) {
+      evaluationError = (error as Error).message
+    }
+  }
+  const needed = assignment
+    ? missing(assignment, required).map((key) => {
+        const field = fields.find((p) => p.key === key)
+        return field ? [field.label, field.unit].filter(Boolean).join(' · ') : key
+      })
+    : []
   const personal = item?.category === 'User materials'
   const custom = item?.kind === 'custom'
   const used =
     custom && (current === item.id || info.rows.some((r) => r.source?.custom?.name === item.name))
   useEffect(() => {
+    const opener = document.activeElement instanceof HTMLElement ? document.activeElement : undefined
     modal.current?.showModal()
     search.current?.focus()
     Promise.all([import('./engineering.json'), import('./optical.json'), import('./nist-cryogenic.json')])
@@ -631,6 +627,7 @@ function Library({
         ])
       })
       .catch(() => report('Offline references unavailable. Check the installed build.'))
+    return () => opener?.focus()
   }, [])
   function reset(next: string) {
     open(next)
@@ -1013,6 +1010,30 @@ function Library({
                   values intact.
                 </p>
               )}
+              <header className="mlDocumentTitle">
+                <h2>{item.name}</h2>
+                <p>
+                  {item.category} · {item.status.replace(' · unverified', '')}
+                </p>
+              </header>
+              {sourceGroup.length > 1 && (
+                <label className="mlSourceChoice">
+                  Dataset for {item.grade}
+                  <select
+                    value={item.id}
+                    onChange={(event) => {
+                      const source = sourceGroup.find((card) => card.id === event.target.value)
+                      if (source) pick(source)
+                    }}
+                  >
+                    {sourceGroup.map((card) => (
+                      <option key={card.id} value={card.id}>
+                        {card.name}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              )}
               {!!fits.length && !opticalAssignment && (
                 <fieldset className="mlEvaluation">
                   <legend>Evaluate for a constant-property study</legend>
@@ -1050,13 +1071,7 @@ function Library({
                     ))}
                 </fieldset>
               )}
-              <Details
-                card={item}
-                fields={fields}
-                required={required}
-                opticalReady={opticalReady}
-                catalogue={chartCards}
-              />
+              <Details card={item} fields={fields} required={required} catalogue={chartCards} />
             </>
           ) : (
             <p>
@@ -1117,9 +1132,8 @@ function Library({
                       ? 'Choose an index model supported by Ray Tracing.'
                       : 'Choose a dataset with properties supported by this editor.'
                     : selectionError ||
-                      (missing(item, required).length
-                        ? 'Incomplete assignments are saved as drafts. Complete required properties before solving.'
-                        : 'Assign saves a project snapshot.')}
+                      evaluationError ||
+                      (needed.length ? 'Draft · missing ' + needed.join(', ') : 'Ready to assign.')}
           </small>
         </span>
         {picking && (
@@ -1170,7 +1184,7 @@ function Library({
         ) : (
           <>
             <button
-              disabled={!selectable || disabled || writing}
+              disabled={!selectable || disabled || writing || !!evaluationError}
               aria-label={item ? 'Use ' + item.name : undefined}
               onClick={() => use(false)}
             >
@@ -1179,7 +1193,7 @@ function Library({
             {!opticalAssignment && (
               <button
                 className="primary"
-                disabled={!selectable || writing || disabled || !!selectionError}
+                disabled={!selectable || writing || disabled || !!selectionError || !!evaluationError}
                 onClick={() => use(true)}
               >
                 <Check />

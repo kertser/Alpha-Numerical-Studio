@@ -7,7 +7,7 @@ SUB = np.array([[0,4,6,7],[1,4,5,8],[2,5,6,9],[3,7,8,9],
                 [4,9,5,6],[4,9,6,7],[4,9,7,8],[4,9,8,5]])
 
 
-def cut(topo, values, normal, fraction):
+def cut(topo, values, normal, fraction, *, cell_values=None, keep=None):
     grid = topo.bulk_grid()
     require(set(grid.celltypes) == {24} and topo.order == 2, "unsupported-mesh")
     xyz = topo.nodes * topo.scale
@@ -22,9 +22,12 @@ def cut(topo, values, normal, fraction):
     cells = grid.cell_connectivity.reshape(-1, 10)
     # Split each element independently. No welding across interfaces or holes.
     hit = (d[cells].min(1) <= 0) & (d[cells].max(1) > 0)
+    if keep is not None:
+        hit &= keep
+    incident = np.flatnonzero(hit)
     cells = cells[hit]
     domains = np.asarray(grid.cell_data["dom"])[hit]
-    pieces, ids, count = [], [], 0
+    pieces, ids, parents, count = [], [], [], 0
     for sub in SUB:
         tet = cells[:, sub]
         positive = d[tet] > 0
@@ -49,6 +52,8 @@ def cut(topo, values, normal, fraction):
                 require(count <= 80000, "scene-limit")
                 pieces.append(np.stack(corners, axis=1))
                 ids.append(domains[rows])
+                if cell_values is not None:
+                    parents.append(incident[rows])
     require(pieces, "empty-section")
     facets = np.concatenate(pieces)
     u, v, w = facets[:, :, :3].transpose(1, 0, 2)
@@ -57,8 +62,13 @@ def cut(topo, values, normal, fraction):
     require(good.any(), "empty-section")
     facets, area = facets[good], area[good]
     temp = facets[:, :, 3]
+    if cell_values is not None:
+        native = np.concatenate(parents)[good]
+        temp = np.repeat(cell_values[native, None], 3, axis=1)
     stats = dict(area=float(area.sum()), mean=float(np.average(temp.mean(1), weights=area)),
                  offset=float(offset), normal=normal.tolist(), minimum=float(temp.min()), maximum=float(temp.max()))
+    if cell_values is not None:
+        stats["nativeElements"] = len(np.unique(native))
     return (facets[:, :, :3].reshape(-1, 3), np.arange(len(facets)*3).reshape(-1,3),
             np.concatenate(ids)[good], temp.ravel(), stats)
 
@@ -111,7 +121,7 @@ def quality_hulls(points, connectivity, planar):
     return points[connectivity[:, facets]].reshape(-1, 3), len(facets)
 
 
-def metrics(topo, tri, face, mode, quality_bins=None):
+def metrics(topo, tri, face, mode, quality_bins=None, quality_section=None):
     """Constant per-cell color on native boundary facets. No vertex averaging."""
     grid = topo.bulk_grid()
     planar = topo.sdim == 2
@@ -130,6 +140,17 @@ def metrics(topo, tri, face, mode, quality_bins=None):
                  largest=float(sizes.max()), minimumQuality=float(valid.min()) if valid.size else None,
                  maximumQuality=float(valid.max()) if valid.size else None, elements=len(q), nodes=len(p),
                  selectedElements=len(q))
+    if quality_section is not None:
+        keep = None
+        if quality_bins is not None:
+            first, last = quality_bins
+            keep = (classes >= first) & (classes <= last)
+        xyz, _, regions, values, section = cut(
+            topo, np.zeros(len(p)), quality_section.normal, quality_section.position,
+            cell_values=classes, keep=keep,
+        )
+        stats["selectedElements"] = section["nativeElements"]
+        return (xyz, regions, values.reshape(-1, 3)[:, 0]), stats
     if quality_bins is not None:
         first, last = quality_bins
         keep = (classes >= first) & (classes <= last)

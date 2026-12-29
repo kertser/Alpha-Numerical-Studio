@@ -1150,7 +1150,51 @@ footer {
   font-size: 13px;
   white-space: normal;
 }
-.scaleEditor::backdrop { background: #112f5040; }
-.scaleEditor label { display: flex; justify-content: space-between; gap: 10px; margin-block: 6px; }
-.scaleEditor input { width: 62%; }
-.scaleEditor [role='alert'] { color: #912e1a; }
+.scaleEditor::backdrop {
+  background: #112f5040;
+}
+.scaleEditor label {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  margin-block: 6px;
+}
+.scaleEditor input {
+  width: 62%;
+}
+.scaleEditor [role='alert'] {
+  color: #912e1a;
+}
+
+/* One neutral sheet for editing, with the viewport as the working surface. */
+.studio :is(button, select, summary):focus-visible {
+  outline-offset: -2px;
+}
+
+.studio dialog {
+  overscroll-behavior: contain;
+}
+
+.studio :is(button, summary) {
+  touch-action: manipulation;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .studio :is(.commandMenu, dialog[open]) {
+    animation: surface-reveal 100ms ease-out both;
+  }
+  .studio .panelbar button {
+    transition: opacity 110ms ease-out;
+  }
+}
+
+@keyframes surface-reveal {
+  from {
+    opacity: 0.72;
+    transform: translateY(-2px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}

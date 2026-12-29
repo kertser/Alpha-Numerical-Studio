@@ -29,3 +29,32 @@ def test_quality_counts_native_cells_and_isolates_selected_hulls():
     np.testing.assert_array_equal(xyz, points[:6] * .001)
     np.testing.assert_array_equal(categories, classes[:2])
     np.testing.assert_array_equal(regions, [1, 1])
+
+
+def test_quality_section_counts_parent_cells_and_retains_discrete_classes():
+    corners = np.array([[0., 0., 0.], [1., 0., 0.], [0., 1., 0.], [0., 0., 1.]])
+    pairs = np.array([(0, 1), (1, 2), (2, 0), (0, 3), (1, 3), (2, 3)])
+    tet = np.vstack((corners, corners[pairs].mean(axis=1)))
+    points = np.vstack((tet, tet + [0, 2, 0]))
+    cells = np.arange(20).reshape(2, 10)
+    domains = np.array([1, 2])
+    topo = SimpleNamespace(
+        bulk={1: [(11, cells[:1])], 2: [(11, cells[1:])]},
+        quality={1: np.array([-.1]), 2: np.array([.85])},
+        nodes=points, scale=1., sdim=3, order=2,
+        bulk_grid=lambda: SimpleNamespace(
+            celltypes=np.full(2, 24), cell_connectivity=cells.ravel(), cell_data={"dom": domains},
+        ),
+    )
+    section = SimpleNamespace(normal=[1., 0., 0.], position=.25)
+    tri = np.empty((0, 3), dtype=int)
+    face = np.empty(0, dtype=int)
+    (xyz, regions, classes), stats = metrics(topo, tri, face, "quality", quality_section=section)
+    np.testing.assert_allclose(xyz[:, 0], .25)
+    assert stats["selectedElements"] == 2
+    assert len(regions) > 2
+    np.testing.assert_array_equal(classes, np.where(regions == 1, 0, 9))
+    (_, selected, classes), stats = metrics(topo, tri, face, "quality", (0, 0), section)
+    assert stats["selectedElements"] == 1
+    np.testing.assert_array_equal(selected, np.ones(len(selected)))
+    np.testing.assert_array_equal(classes, np.zeros(len(selected)))

@@ -283,7 +283,7 @@ export async function readScene(raw: ArrayBuffer, expected: Layer) {
     !!m.cut !== !!expected.cut ||
     (!!m.metric && (!!s || !m.run || !Object.hasOwn(metricNames, m.metric))) ||
     (m.cut &&
-      (!s ||
+      ((!s && m.metric !== 'quality') ||
         m.cut.position !== expected.cut?.position ||
         m.cut.normal.join() !== expected.cut?.normal.join() ||
         m.cut.contours !== expected.cut?.contours ||

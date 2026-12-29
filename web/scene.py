@@ -140,9 +140,12 @@ def render_data(service: Service, request: Scene) -> bytes:
     if request.qualityBins is not None:
         low, high = request.qualityBins
         require(request.metric == "quality" and 0 <= low <= high <= 12, "invalid-quality-range")
+    quality_section = request.cut if request.metric == "quality" else None
+    if quality_section:
+        require(not quality_section.contours and not quality_section.outline, "invalid-quality-section")
     projected = request.cut or request.metric
     require(not projected or (request.run and not request.build and request.worst is None
-                               and not (request.metric and request.cut)), "invalid-projection")
+                               and not (request.metric and request.cut and quality_section is None)), "invalid-projection")
     with service.tx(False) as db:
         _, state = load(db, request.revision)
         if request.build:
@@ -215,7 +218,7 @@ def render_data(service: Service, request: Scene) -> bytes:
                 require(keep.any(), "field-mismatch")
                 nodes, inverse = np.unique(tri[keep].ravel(), return_inverse=True)
                 xyz, tri, face, temp = xyz[nodes], inverse.reshape(-1, 3), face[keep], temp[nodes]
-            if request.cut:
+            if request.cut and quality_section is None:
                 require(topo.sdim == 3, "volume-required")
                 require(source, "missing-solution")
                 c = request.cut
@@ -238,13 +241,16 @@ def render_data(service: Service, request: Scene) -> bytes:
 
             elif request.metric or (scope and not source):
                 require(not source, "mesh-only")
-                field, info["metrics"] = metrics(topo, tri, face, request.metric, request.qualityBins)
-                if request.qualityBins is not None:
+                field, info["metrics"] = metrics(topo, tri, face, request.metric, request.qualityBins, quality_section)
+                if request.qualityBins is not None or quality_section:
                     xyz, face, field = field
-                    info["qualityBins"] = request.qualityBins
+                    if request.qualityBins is not None:
+                        info["qualityBins"] = request.qualityBins
+                    if quality_section:
+                        info["cut"] = quality_section.model_dump()
                     tri = np.arange(len(xyz)).reshape(-1, 3)
                     owners = {str(int(i)): None for i in np.unique(face)}
-                    signatures = {k: digest([request.artifact, k, request.qualityBins]) for k in owners}
+                    signatures = {k: digest([request.artifact, k, request.qualityBins, info.get("cut")]) for k in owners}
                     info["terminals"] = []
                 if field is not None:
                     info["metric"] = request.metric
@@ -278,7 +284,7 @@ def render_data(service: Service, request: Scene) -> bytes:
     require(len(payload) <= 16 << 20, "scene-limit")
     manifest = dict(**info, version=1, run=request.run, artifact=request.artifact, source=source,
                     points=len(xyz), triangles=len(face), lines=len(lines), owners=owners, signatures=signatures,
-                    world="m", representation=("Linearized tet10 cut" if request.cut else
+                    world="m", representation=("Native minSICN section" if quality_section else "Linearized tet10 cut" if request.cut else
                                                   "Cell data" if request.metric else "Cell corner hull" if request.worst is not None else
                                                   "quad9 × 8" if info.get("elementFamily") == "quad9" else
                                                   "tri3" if info.get("elementOrder") == 1 else "tri6 × 4" if request.run else "CAD tessellation"),

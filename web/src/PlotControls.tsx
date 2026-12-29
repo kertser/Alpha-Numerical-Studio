@@ -52,7 +52,7 @@ export function PlotControls({
   function isolate(first: number, last: number) {
     const bins: [number, number] = [Math.min(first, last), Math.max(first, last)]
     if (!m?.histogram.slice(bins[0], bins[1] + 1).some(Boolean)) return
-    update({ metric: 'quality', qualityBins: bins })
+    update({ metric: 'quality', qualityBins: bins, cut: layer.cut })
   }
   const s = manifest?.section
   const key = cutKey(layer)
@@ -338,9 +338,18 @@ export function PlotControls({
                     ? ' · No valid minSICN'
                     : ' · ' + short(m.minimumQuality) + ' to ' + short(m.maximumQuality!)}
                 </span>
-                {layer.qualityBins && <span>{m.selectedElements.toLocaleString()} isolated</span>}
+                {(layer.cut || layer.qualityBins) && (
+                  <span>
+                    {m.selectedElements.toLocaleString()} {layer.cut ? 'intersected' : 'isolated'}
+                  </span>
+                )}
                 {layer.qualityBins && (
-                  <button onClick={() => update({ metric: 'quality' })}>Reset range</button>
+                  <button onClick={() => update({ metric: 'quality', cut: layer.cut })}>Reset range</button>
+                )}
+                {layer.cut && (
+                  <button onClick={() => update({ metric: 'quality', qualityBins: layer.qualityBins })}>
+                    Show full mesh
+                  </button>
                 )}
               </div>
               <div
@@ -404,11 +413,56 @@ export function PlotControls({
                   )
                 })}
               </div>
+              {!planar && (
+                <details className="qualitySection">
+                  <summary>Section native cells</summary>
+                  <div className="row wrap">
+                    <label>
+                      Plane{' '}
+                      <select
+                        value={Object.keys(planes).find(
+                          (key) => planes[key].join() === draft.normal.join(),
+                        )}
+                        onChange={(event) => change({ ...draft, normal: planes[event.target.value] })}
+                      >
+                        {Object.keys(planes).map((axis) => (
+                          <option key={axis}>{axis}</option>
+                        ))}
+                      </select>
+                    </label>
+                    <label>
+                      Position{' '}
+                      <input
+                        type="range"
+                        min="0.01"
+                        max="0.99"
+                        step="0.01"
+                        value={draft.position}
+                        onChange={(event) => change({ ...draft, position: event.target.valueAsNumber })}
+                      />
+                      <output>{Math.round(draft.position * 100)}%</output>
+                    </label>
+                    <button
+                      onClick={() =>
+                        update({
+                          metric: 'quality',
+                          qualityBins: layer.qualityBins,
+                          cut: { ...draft, outline: false, contours: 0 },
+                        })
+                      }
+                    >
+                      Apply section
+                    </button>
+                  </div>
+                </details>
+              )}
               <small>
                 Negative values indicate inverted cells. Below 0.1 warrants inspection.
-                {layer.qualityBins
-                  ? ' Isolated cells are displayed as corner hulls.'
-                  : ' Select a bar or drag across bins to inspect cells.'}
+                {layer.cut
+                  ? ' Each section facet uses its parent cell’s quality.'
+                  : layer.qualityBins
+                    ? ' Isolated cells are displayed as corner hulls.'
+                    : ' Select a bar or drag across bins to inspect cells.'}
               </small>
             </section>
           )}
