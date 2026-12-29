@@ -648,4 +648,20 @@ python -m pytest -qs experiments/p3d/test_motion.py::test_wavy_species experimen
 node web/qualify-authoring.mjs "$(mktemp -d)/case" levelling
 ```
 
-Next restore Gmsh distribution counts and grading on selected edges.
+### Gmsh edge distributions
+
+Mesh > Distribution supports explicit and named planar boundaries or 3D
+edges. Each selected edge receives a whole count and geometric ratio.
+Reversing direction reversed the measured spacing on a 40 mm edge,
+from 2.76040 to 5.52079 mm over ten elements. Checked invalid dimensions,
+counts, overlap, deletion, undo and mesh invalidation in both dimensions.
+The [planar capacitor](graded-plates.png) with 20 graded elements on each
+long edge retained 8.854188e-12 F/m. Gmsh checks actual counts on extraction.
+Arithmetic and symmetric Gmsh grading remain open.
+
+```sh
+python -m pytest -q experiments/p3d/test_distribution.py experiments/p3b2/test_science.py::test_independent_mesh
+node web/qualify-authoring.mjs "$(mktemp -d)/case" graded-plates
+```
+
+Next restore mapped quadratic quadrilaterals for the planar diffusion layer.

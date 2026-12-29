@@ -133,6 +133,13 @@ export function explain(e: unknown) {
     return String(p.details?.reason || 'Check the ABg scattering parameters.')
   if (p?.error === 'invalid-ray-table')
     return 'Check the ray table. ' + (p.details?.reason || 'Each row needs seven or eight numeric columns.')
+  if (p?.error === 'distribution-count') return 'Choose a whole number from 2 to 1000 elements per edge.'
+  if (p?.error === 'distribution-ratio')
+    return 'Set the last-to-first edge length ratio between 0.01 and 100.'
+  if (p?.error === 'overlapping-distribution')
+    return 'An edge already has a distribution. Edit it or choose different edges.'
+  if (p?.error === 'remove-gmsh-distribution')
+    return 'Remove Gmsh edge distributions before switching to the OpenFOAM block mesh.'
   if (p?.error === 'material-overlap')
     return 'Domains already assigned. Edit the existing material or choose other domains.'
   return p?.error

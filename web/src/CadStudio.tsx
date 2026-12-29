@@ -1532,7 +1532,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
           },
         ]
       : []),
-    ...(inputRow && ['material', 'local.size'].includes(inputRow.kind)
+    ...(inputRow && ['material', 'local.size', 'mesh.distribution'].includes(inputRow.kind)
       ? [
           {
             id: 'copy-input',
@@ -2358,7 +2358,11 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
       if (popup?.group === 'Identity') return identityAction(a)
       if (popup?.context && subject.kind === 'materials')
         return ['input-material', 'library'].includes(a.id)
-      if (popup?.context && inputRow && ['material', 'local.size'].includes(inputRow.kind))
+      if (
+        popup?.context &&
+        inputRow &&
+        ['material', 'local.size', 'mesh.distribution'].includes(inputRow.kind)
+      )
         return [
           'edit',
           'retarget-input',
@@ -2394,6 +2398,8 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
       if (popup?.viewport && picked.length && !role && !measuring) {
         if (assigning && info) {
           if (a.id === 'input-local.size') return level in info.targets
+          if (a.id === 'input-mesh.distribution')
+            return level === (scene?.dimension === 2 ? 'boundary' : 'edge')
           if (level === 'domain') {
             if (a.id === 'input-material') return true
             if (info.assignments.some((s) => s.level === 'domain' && a.id === 'input-' + s.kind))

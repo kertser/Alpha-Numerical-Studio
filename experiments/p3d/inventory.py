@@ -433,10 +433,13 @@ def inventory(main, extended, baseline):
                    interaction=((row.get("interaction") or "")+" web/qualify-authoring.mjs PROJECT k-epsilon").strip(),
                    limitation=((row.get("limitation") or "")+" Stationary planar Elmer Poiseuille and k-epsilon channel only. OpenFOAM laminar and RANS evidence under file:app/core/backends/openfoam/runner.py. Axisymmetric pending.").strip())
     ledger["rows"]["node:mesh.distribution"].update(
-        state="Partially qualified", ui="Study > OpenFOAM > Specify cell counts",
+        state="Partially qualified", ui="Mesh > Distribution or Study > OpenFOAM > Specify cell counts",
         implementation=["studio/engineering/foam.py", "studio/core/backends/openfoam/blocks.py", "web/src/FlowBackend.tsx"],
-        scientific="experiments/p3d/test_foam.py", interaction="web/qualify-authoring.mjs PROJECT sst",
-        limitation="Single rectangular planar block. Uniform X, uniform or symmetric graded Y. General edge distribution pending.")
+        scientific="experiments/p3d/test_foam.py and experiments/p3d/test_distribution.py",
+        interaction="web/qualify-authoring.mjs PROJECT sst or graded-plates",
+        limitation="OpenFOAM single rectangular block, uniform X and uniform or symmetric graded Y. Gmsh 2D and 3D edges with geometric progression and reversal. No arithmetic progression.")
+    ledger["rows"]["node:mesh.distribution"]["implementation"].extend([
+        "studio/engineering/science.py", "studio/core/meshing.py", "web/src/Science.tsx"])
     for module in ("blocks", "case", "convert", "dicts", "install", "polymesh", "runner", "dialect"):
         path = f"core/backends/openfoam/{module}.py"
         ledger["rows"]["file:app/"+path].update(

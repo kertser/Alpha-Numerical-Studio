@@ -572,7 +572,10 @@ def execute(service, db, cmd, head, state):
         validate(model, db)
         if state.get("science"):
             from . import science
-            science.evaluate(model)
+            facts = science.evaluate(model)
+            for distribution in model.component.child("mesh").children:
+                if distribution.kind == "mesh.distribution":
+                    distribution.props["n"] = int(facts[distribution.tag]["n"]["si"])
         ids = state["ids"] = {n.tag: state["ids"].get(n.tag, digest([plan, n.tag])[:32]) for n in model.root.walk()}
         state["supports"] = {k: v for k, v in state["supports"].items() if k in ids.values()}
         if change.op in ("insert", "configure"):

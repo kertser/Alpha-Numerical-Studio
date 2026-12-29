@@ -167,6 +167,7 @@
             "ec.ground",
             "ht.init",
             "ec.init",
+            "mesh.distribution",
             "mesh.size",
             "local.size",
             "optics.medium",
@@ -353,6 +354,8 @@
           "anyOf": [
             {
               "enum": [
+                "geometric",
+                "reverse_geometric",
                 "normal_speed",
                 "flux_speed",
                 "mean_speed",

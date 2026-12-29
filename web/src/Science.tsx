@@ -390,7 +390,7 @@ export function Science({
   )
   const [algorithm, setAlgorithm] = useState(info.algorithm)
   const allowedIds = (spec: Spec) =>
-    spec.kind === 'local.size'
+    ['local.size', 'mesh.distribution'].includes(spec.kind)
       ? info.targets[spec.level!] || []
       : spec.level === 'domain'
         ? info.domains
@@ -580,7 +580,7 @@ export function Science({
     lastPick.current = picked
     if (!reviewed || form?.spec.level !== level || named || (form.node && !retarget)) return
     if (
-      form.spec.kind !== 'local.size' &&
+      !['local.size', 'mesh.distribution'].includes(form.spec.kind) &&
       level === 'boundary' &&
       picked.some((i) => !info.exterior.includes(i))
     ) {
@@ -703,6 +703,7 @@ export function Science({
     !named &&
     (!form?.node || retarget) &&
     spec?.kind !== 'local.size' &&
+    spec?.kind !== 'mesh.distribution' &&
     spec?.level === 'boundary' &&
     level === 'boundary' &&
     picked.some((i) => !info.exterior.includes(i))
@@ -1328,6 +1329,12 @@ export function Science({
                         </small>
                       </>
                     )}
+                    {spec.kind === 'mesh.distribution' && (
+                      <p>
+                        Gmsh applies 2–1000 elements per selected edge. Use ratio 1 for uniform spacing or
+                        0.01–100 for geometric grading. Rebuild the mesh after applying.
+                      </p>
+                    )}
                     {spec.kind === 'mesh.size' && (
                       <>
                         {planar ? (
@@ -1412,7 +1419,7 @@ export function Science({
                           </select>
                         </label>
                         <label className="cadField">
-                          {spec.kind === 'local.size'
+                          {['local.size', 'mesh.distribution'].includes(spec.kind)
                             ? targetLabels[spec.level]
                             : spec.level === 'domain'
                               ? 'Domains'
@@ -1451,7 +1458,7 @@ export function Science({
                               }}
                             >
                               All{' '}
-                              {spec.kind === 'local.size'
+                              {['local.size', 'mesh.distribution'].includes(spec.kind)
                                 ? targetLabels[spec.level].toLowerCase()
                                 : spec.level === 'domain'
                                   ? 'domains'

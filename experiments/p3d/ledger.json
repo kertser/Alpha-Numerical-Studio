@@ -13200,15 +13200,18 @@
     ]
    },
    "state": "Partially qualified",
-   "ui": "Study > OpenFOAM > Specify cell counts",
-   "scientific": "experiments/p3d/test_foam.py",
-   "interaction": "web/qualify-authoring.mjs PROJECT sst",
+   "ui": "Mesh > Distribution or Study > OpenFOAM > Specify cell counts",
+   "scientific": "experiments/p3d/test_foam.py and experiments/p3d/test_distribution.py",
+   "interaction": "web/qualify-authoring.mjs PROJECT sst or graded-plates",
    "implementation": [
     "studio/engineering/foam.py",
     "studio/core/backends/openfoam/blocks.py",
-    "web/src/FlowBackend.tsx"
+    "web/src/FlowBackend.tsx",
+    "studio/engineering/science.py",
+    "studio/core/meshing.py",
+    "web/src/Science.tsx"
    ],
-   "limitation": "Single rectangular planar block. Uniform X, uniform or symmetric graded Y. General edge distribution pending."
+   "limitation": "OpenFOAM single rectangular block, uniform X and uniform or symmetric graded Y. Gmsh 2D and 3D edges with geometric progression and reversal. No arithmetic progression."
   },
   "node:mesh.bl": {
    "main": {

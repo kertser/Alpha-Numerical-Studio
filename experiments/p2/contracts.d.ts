@@ -279,6 +279,7 @@ export type Kind2 =
   | "ec.ground"
   | "ht.init"
   | "ec.init"
+  | "mesh.distribution"
   | "mesh.size"
   | "local.size"
   | "optics.medium"
@@ -370,6 +371,8 @@ export type RepairNamed = string | null;
 export type TargetLevel = ("domain" | "boundary" | "edge" | "point") | null;
 export type Variant =
   | (
+      | "geometric"
+      | "reverse_geometric"
       | "normal_speed"
       | "flux_speed"
       | "mean_speed"

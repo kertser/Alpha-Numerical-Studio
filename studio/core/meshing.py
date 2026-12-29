@@ -424,6 +424,15 @@ class Mesher:
             if progress:
                 progress(0.8, "Extracting mesh")
             res = self._extract(geo, order)
+            for selection, count, distribution in dists:
+                if selection is None or not distribution.meta.get("configured"):
+                    continue
+                level = "edge" if sd == 3 else "boundary"
+                for number in selection.resolve(geo.numbers[level]):
+                    tag = geo.tag_of[level][number]
+                    actual = sum(len(ids) for ids in gmsh.model.mesh.getElements(1, tag)[1])
+                    if actual != count:
+                        raise GeometryError(f"Edge {number} has {actual} elements, expected {count}.")
             if bl_info:
                 res.stats["boundary_layers"] = bl_info
         res.stats["time"] = time.time() - t0

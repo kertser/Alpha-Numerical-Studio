@@ -96,11 +96,15 @@ VARIANTS["cd.es"]["expr"] = (*PROPS["cd.es"], "iexpr")
 VARIANTS["cd.es"].update({"film_"+key: (*VARIANTS["cd.es"][key], "Rfilm") for key in ("primary", "linear", "bv")})
 
 
+PROPS["mesh.distribution"] = ("n", "ratio")
+VARIANTS["mesh.distribution"] = dict.fromkeys(("geometric", "reverse_geometric"), PROPS["mesh.distribution"])
 PROPS["dg.pnmv"] = ("vn",)
 VARIANTS["dg.pnmv"] = dict(normal_speed=("vn",), flux_speed=("Vm",), mean_speed=())
 
 
 def variant_of(node):
+    if node.kind == "mesh.distribution":
+        return "reverse_geometric" if node.get("reverse") else "geometric"
     if node.kind == "dg.pnmv":
         return node.meta["speed_law"]
     if node.kind == "optics.regsrc":
@@ -225,6 +229,8 @@ def linear_mesh(comp):
 
 def descriptor(kind, variant=None, *, planar=False, circuit=False, ke=False):
     level = "boundary" if kind in BOUNDARY else "domain" if kind in ("material", "local.size", *DOMAIN) else None
+    if kind == "mesh.distribution":
+        level = "boundary" if planar else "edge"
     nt = node_type("mesh.size" if kind == "local.size" else kind)
     fields = []
     options = VARIANTS.get(kind, {})
@@ -270,6 +276,9 @@ def descriptor(kind, variant=None, *, planar=False, circuit=False, ke=False):
             label = prop.label.rstrip(":")+" · "+axis
             unit = "1" if vector == "direction" else "m"
             default = prop.default.split()["xyz".index(axis)]+f"[{unit}]"
+        elif kind == "mesh.distribution":
+            label, unit, default = (("Elements per edge:", "1", "10") if k == "n"
+                                    else ("Last / first length:", "1", "1"))
         elif kind == "dg.pnmv":
             label, unit, default = (("Outward speed:", "m/s", "0[m/s]") if k == "vn" else
                                     ("Molar volume:", "m^3/mol", "7.1e-6[m^3/mol]"))
@@ -326,7 +335,9 @@ def descriptor(kind, variant=None, *, planar=False, circuit=False, ke=False):
         group = "Solid Mechanics · material laws"
     result = dict(kind=kind, title=title.get(kind, nt.title), level=level, fields=fields, group=group)
     if options and variant is None and (kind != "mf.coil" or circuit):
-        if kind == "dg.pnmv":
+        if kind == "mesh.distribution":
+            labels = dict(geometric="Geometric · native direction", reverse_geometric="Geometric · reversed")
+        elif kind == "dg.pnmv":
             labels = dict(normal_speed="Constant outward speed", flux_speed="Dissolution · −tds.ntflux × Vm",
                           mean_speed="Opposite edge · negative mean dissolution speed")
         elif kind in ("optics.surfsrc", "optics.regsrc"):
@@ -734,7 +745,7 @@ def members(state, scope, change, level):
     signatures = [digest(item["signature"][:7]) for item in items]
     for item in selected:
         require(item["owners"] and signatures.count(digest(item["signature"][:7])) == 1, "ambiguous-selection")
-        require(change.kind == "local.size" or level != "boundary" or len(item["up"]) == 1, "exterior-required")
+        require(change.kind in ("local.size", "mesh.distribution") or level != "boundary" or len(item["up"]) == 1, "exterior-required")
     return selected
 
 
@@ -815,6 +826,14 @@ def assign(state, model, scope, change, node):
         node.meta["source"] = dict(library=name, digest=digest(source), overrides=sorted(fields))
         if change.custom is not None:
             node.meta["source"].update(custom=change.custom.model_dump(), digest=digest(fields))
+    elif kind == "mesh.distribution":
+        require(not foam_study(model), "gmsh-required")
+        mesh = comp.child("mesh")
+        require(not any(n.kind == kind and n is not node and set(n.selection.entities).intersection(
+            item["number"] for item in selected) for n in mesh.children), "overlapping-distribution")
+        node = node or model.create(kind, mesh)
+        node.meta["count_expression"] = fields["n"]
+        node.props.update(ratio=fields["ratio"], reverse=change.variant == "reverse_geometric")
     elif kind.endswith("size"):
         mesh = comp.child("mesh")
         if kind == "mesh.size":
@@ -926,7 +945,7 @@ def assign(state, model, scope, change, node):
         selection_changed(state, model, name, dict(scope["source"], prefix=scope["prefix"], entities=scope["entities"]))
     if selected:
         sel = node.selection
-        if kind == "local.size":
+        if kind in ("local.size", "mesh.distribution"):
             sel.level = spec["level"]
         require(sel.level == spec["level"] and (not node.type.selection_locked or
                 kind == "spf.wall" and not node.meta.get("default")), "selection-locked")
@@ -1015,6 +1034,7 @@ def apply(state, model, change, lookup):
         require(model.component.get("sdim") == "2D" and model.component.child("physics.spf")
                 and study.child("study.stationary"), "planar-flow-required")
         if change.backend == "openfoam":
+            require(not model.component.child("mesh").child("mesh.distribution"), "remove-gmsh-distribution")
             require((change.cell_size_m is None) != (change.distribution is None), "choose-one-block-sizing")
             if change.distribution:
                 grid = change.distribution
@@ -1075,7 +1095,7 @@ def apply(state, model, change, lookup):
     if change.op == "remove-input":
         require(not node.meta.get("default"), "protected-node")
         require(node.kind in (*BOUNDARY, *DOMAIN, "cd.er", "cir.resistor", "optics.raysrc", "optics.regsrc", "material", *definitions.KINDS, *COUPLINGS)
-                or kind_of(node) == "local.size", "protected-node")
+                or kind_of(node) in ("local.size", "mesh.distribution"), "protected-node")
         parent = node.parent
         parent.remove(node)
         if parent.kind == "multiphysics":
@@ -1089,6 +1109,8 @@ def expressions(node):
     if node.kind == "material":
         return {k: node.get("values")[k] for k in node.meta["source"]["overrides"]}
     kind = kind_of(node)
+    if kind == "mesh.distribution":
+        return dict(n=node.meta["count_expression"], ratio=node.get("ratio"))
     if kind == "optics.medium" and node.meta.get("dispersion"):
         return {k: node.get(k) for k in ("scattering", "g")}
     if kind == "optics.regsrc":
@@ -1145,9 +1167,14 @@ def evaluate(model):
             if kind == "cd.es" and k == "iexpr":
                 values[k] = kinetic_expression(model, env, expr)
                 continue
-            context = modeling.parameters(model) if kind.endswith("size") else env
+            context = modeling.parameters(model) if kind.endswith("size") or kind == "mesh.distribution" else env
             val, _ = definitions.scalar(expr, context, p["unit"], k)
-            if kind.startswith("pde."):
+            if kind == "mesh.distribution":
+                if k == "n":
+                    require(val.is_integer() and 2 <= val <= 1000, "distribution-count")
+                else:
+                    require(.01 <= val <= 100, "distribution-ratio")
+            elif kind.startswith("pde."):
                 if k == "c":
                     require(val > 0, "range", field=k)
                 if k in ("a", "da", "q"):
@@ -1379,7 +1406,7 @@ def issues(state, model):
         items = scope["entities"][sel.level]
         require(n.meta["assignment"]["membership"] == digest([items[i-1] for i in sel.entities]),
                 "stale-selection")
-        if kind_of(n) == "local.size":
+        if kind_of(n) in ("local.size", "mesh.distribution"):
             continue  # Combined by the native Gmsh minimum field.
         kinds.add(n.kind)
         if n.kind == "acpr.efc":
@@ -1948,6 +1975,8 @@ def inspect(state, model, db):
     specs = [descriptor(k, planar=planar, circuit="cir" in interfaces, ke=turbulent(comp)) for k in PROPS
              if (k == coupling or k.split(".")[0] in (*interfaces, "mesh", "local", "material"))
              and (k != "tds.esc" or "cd" in interfaces)]
+    if foam_study(model):
+        specs = [item for item in specs if item["kind"] != "mesh.distribution"]
     if planar and not axial and interfaces == ["tds"] and timed:
         specs.append(descriptor("dg.pnmv", planar=True))
     if route == "optics":
@@ -1995,7 +2024,7 @@ def inspect(state, model, db):
                          snapshot=material_snapshot(n) if n.kind == "material" else None,
                          variant=variant_of(n), fields=expressions(n), values=n.get("values") if n.kind == "material" else None,
                          evaluated=facts.get(n.tag), removable=not n.meta.get("default") and n.kind in (*BOUNDARY, *DOMAIN, "cd.er", "cir.resistor", "optics.raysrc", "optics.regsrc", "material", *definitions.KINDS,
-                                                                        *COUPLINGS) or kind_of(n) == "local.size"))
+                                                                        *COUPLINGS) or kind_of(n) in ("local.size", "mesh.distribution")))
     configs = model.studies()[0].child("study.solvers") if model.studies() else None
     view["settings"] = []
     for ph in ([] if modal or harmonic else builder.physics_nodes(model)):

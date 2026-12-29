@@ -20,7 +20,8 @@ const moving = galvanostatic || scenario === 'motion'
 const wavy = scenario === 'levelling'
 const layer = wavy || scenario === 'diffusion-layer'
 const openFlow = scenario === 'open-flow'
-const planarES = scenario === 'plane-es'
+const graded = scenario === 'graded-plates'
+const planarES = graded || scenario === 'plane-es'
 const joule = scenario === 'radial-joule' || scenario === 'plane-joule'
 const ech = scenario === 'ech'
 const winding = scenario === 'winding'
@@ -52,6 +53,7 @@ const physics =
     winding: 'mf',
     coaxial: 'es',
     'open-flow': 'spf',
+    'graded-plates': 'es',
     'plane-es': 'es',
     'annular-current': 'ec',
     'radial-joule': 'ec',
@@ -780,6 +782,15 @@ try {
       if (id) await panel.getByLabel('Native targets').fill(id)
       for (const [k, v] of Object.entries(fields))
         await panel.getByLabel('Value ' + k, { exact: true }).fill(v)
+      await button('Apply input').click()
+      await saved()
+    }
+    if (graded) {
+      await menu('Mesh', 'input-mesh.distribution')
+      await panel.getByLabel('Feature formulation').selectOption('reverse_geometric')
+      await panel.getByLabel('Native targets').fill('2 3')
+      await panel.getByLabel('Value n', { exact: true }).fill('20')
+      await panel.getByLabel('Value ratio', { exact: true }).fill('2')
       await button('Apply input').click()
       await saved()
     }
