@@ -9,6 +9,7 @@ export function FlowSettings({
   versions,
   defaultVersion,
   transient,
+  tetrahedral,
   study,
   locked,
   dirty,
@@ -18,6 +19,7 @@ export function FlowSettings({
   versions: FoamVersion[]
   defaultVersion?: FoamVersion
   transient: boolean
+  tetrahedral: boolean
   study: string
   locked: boolean
   dirty: (changed: boolean) => void
@@ -65,7 +67,7 @@ export function FlowSettings({
     >
       <fieldset disabled={locked}>
         <legend>Finite volume · OpenFOAM Foundation</legend>
-        <p>{transient ? 'Time-dependent planar flow' : 'Stationary planar flow'} with a block mesh.</p>
+        <p>{transient ? 'Time-dependent' : 'Stationary'} {tetrahedral ? '3D flow with a Gmsh tetrahedral mesh checked by OpenFOAM.' : 'planar flow with a block mesh.'}</p>
         <label>
           Foundation version
           <select name="version" required defaultValue={settings?.version ?? defaultVersion ?? ''}>
@@ -115,20 +117,21 @@ export function FlowSettings({
                 min="1e-12"
                 max="1e6"
                 step="any"
-                placeholder="Automatic"
+                required={tetrahedral}
+                placeholder={tetrahedral ? undefined : 'Automatic'}
                 defaultValue={turbulence?.length_m ?? ''}
               />
             </label>
             <p>
-              Automatic length is 7% of the inlet hydraulic length. Check wall y+ for the selected mesh.
-              Both closures use OpenFOAM wall functions.
+              {!tetrahedral && 'Automatic length is 7% of the inlet hydraulic length. '}
+              Check wall y+ for the selected mesh. Both closures use OpenFOAM wall functions.
             </p>
           </>
         )}
-        <label>
+        {!tetrahedral && <label>
           <input type="checkbox" checked={fixed} onChange={(e) => setFixed(e.target.checked)} />
           Specify cell counts
-        </label>
+        </label>}
         {fixed ? (
           <>
             <p>Use one axis-aligned rectangle. Y grading is symmetric about the centreline.</p>
@@ -155,7 +158,7 @@ export function FlowSettings({
           </>
         ) : (
           <label>
-            Maximum cell size (m)
+            {tetrahedral ? 'Maximum mesh size (m)' : 'Maximum cell size (m)'}
             <input
               name="spacing"
               defaultValue={settings?.cell_size_m ?? ''}
@@ -169,7 +172,7 @@ export function FlowSettings({
         )}
         {issue && <p role="alert">{issue}</p>}
         <button type="submit">{settings ? 'Apply OpenFOAM settings' : 'Use OpenFOAM'}</button>
-        {settings && !transient && (
+        {settings && (!transient || tetrahedral) && (
           <button type="button" onClick={() => commit({ op: 'flow-backend', study, backend: 'elmer' })}>
             Use Elmer laminar flow
           </button>

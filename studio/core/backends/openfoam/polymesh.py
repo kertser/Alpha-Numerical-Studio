@@ -1,4 +1,4 @@
-"""The blockMesh mesh read back from constant/polyMesh, and Studio's topology (mesh.npz) built from it."""
+"""Read OpenFOAM mesh connectivity and build Studio topology from a block mesh."""
 from __future__ import annotations
 
 import os
@@ -13,19 +13,24 @@ _HEX_OF_BITS = [0, 1, 3, 2, 4, 5, 7, 6]
 
 
 class PolyMesh:
-    def __init__(self, case: str):
+    def __init__(self, case: str, *, face_width=4, cells=None):
         pm = os.path.join(case, "constant", "polyMesh")
         self.points = dicts.read_list(os.path.join(pm, "points"), 3)
-        self.faces = dicts.read_faces(os.path.join(pm, "faces"))
+        self.faces = dicts.read_faces(os.path.join(pm, "faces"), face_width)
         self.owner = dicts.read_list(os.path.join(pm, "owner"), 1, np.int64)
         self.neighbour = dicts.read_list(os.path.join(pm, "neighbour"), 1, np.int64)
         self.patches = dicts.read_boundary(os.path.join(pm, "boundary"))
         self.zones = dicts.read_cell_zones(os.path.join(pm, "cellZones"))
-        self.n_cells = int(self.owner.max()) + 1 if len(self.owner) else 0
+        self.n_cells = max(int(self.owner.max(initial=-1)), int(self.neighbour.max(initial=-1))) + 1
         self.n_internal = len(self.neighbour)
         self.face_centres = self.points[self.faces].mean(axis=1)
-        self.hexes = self._hexes()
-        self.cell_centres = self.points[self.hexes].mean(axis=1)
+        if cells is None:
+            self.hexes = self._hexes()
+            cells = self.hexes
+        self.cells = cells
+        if len(cells) != self.n_cells:
+            raise ValueError("The converted cell count differs from the prepared mesh")
+        self.cell_centres = self.points[cells].mean(axis=1)
 
     def patch(self, name: str) -> dict | None:
         return next((p for p in self.patches if p["name"] == name), None)

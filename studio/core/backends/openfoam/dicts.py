@@ -82,13 +82,14 @@ def read_list(path: str, width: int = 1, dtype=float) -> np.ndarray:
     return vals.reshape(n, width) if width > 1 else vals
 
 
-def read_faces(path: str) -> np.ndarray:
-    """polyMesh/faces of an all-quadrilateral mesh: (nFaces, 4)."""
+def read_faces(path: str, width=4) -> np.ndarray:
+    """Read a polyMesh with a single face family."""
     nums = _NUM.findall(read_text(path))
     n = int(nums[0])
-    a = np.array(nums[1:1 + 5 * n], dtype=np.int64).reshape(n, 5)
-    if np.any(a[:, 0] != 4):
-        raise ValueError(f"{path}: the mesh has faces that are not quadrilaterals")
+    size = width + 1
+    a = np.array(nums[1:1 + size * n], dtype=np.int64).reshape(n, size)
+    if np.any(a[:, 0] != width):
+        raise ValueError(f"{path}: face node count differs from {width}")
     return a[:, 1:]
 
 

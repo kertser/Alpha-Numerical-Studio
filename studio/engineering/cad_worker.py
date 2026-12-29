@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import ctypes as ct
 import errno
+import io
 import os
 import resource
 import struct
@@ -314,6 +315,10 @@ def main():
         resource.setrlimit(key, (cap, cap))
     state, cmd = decode(sys.stdin.buffer.read())
     try:
+        if cmd.get("op") == "cfd-mesh":
+            # Load Python and NumPy's archive writer while imports are still unrestricted.
+            from studio.core import meshing, results
+            np.savez_compressed(io.BytesIO(), test=np.zeros(1))
         imports = [n.get("file") for n in domain.model_at(state).root.walk() if n.kind == "geom.import"]
         if any(name.endswith((".igs", ".iges")) for name in imports):
             # In a fresh 4.15.2 process, IGES can fail to set the target unit until
@@ -327,7 +332,27 @@ def main():
                 g.clear()
         if imports:
             restrict()
-        info, packet_bytes = evaluate(state, cmd)
+        if cmd.get("op") == "cfd-mesh":
+            model = domain.model_at(state)
+
+            def create_builder(model, geom, overrides):
+                gb = Builder(model, geom, overrides)
+                gb.state, gb.ids, gb.imports, gb.failed = state, state["ids"], [], None
+                return gb
+
+            mesh = meshing.Mesher(model).run(geometry_builder=create_builder)
+            geo = mesh.geometry
+            groups = {level: [entity(geo, state["ids"], level, i) for i in geo.numbers[level]]
+                      for level in state["science"]["entities"]}
+            require(digest(groups) == state["science"]["inventory"], "stale-topology")
+            require(mesh.sdim == 3 and mesh.order == 1 and len(mesh.nodes) <= 100000
+                    and sum(len(c) for items in mesh.bulk.values() for _, c in items) <= 100000,
+                    "openfoam-tetra-mesh-limit")
+            buffer = io.BytesIO()
+            results.topology_to_npz(mesh, buffer)
+            info, packet_bytes = dict(inventory=digest(groups), kernel=gmsh.__version__), buffer.getvalue()
+        else:
+            info, packet_bytes = evaluate(state, cmd)
     except Error as exc:
         info, packet_bytes = exc.payload(), b""
     header = encode(info).encode()

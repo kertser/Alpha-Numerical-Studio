@@ -2168,7 +2168,7 @@ export function Science({
                               ? 'Time dependent · Elmer'
                               : 'Stationary · Elmer'}
                 </h3>
-                {planar &&
+                {!axial &&
                   info.flow &&
                   info.study &&
                   (info.flow === 'laminar' ? (
@@ -2179,6 +2179,7 @@ export function Science({
                         versions={info.foam_versions ?? []}
                         defaultVersion={info.foam_default}
                         transient={!!info.time}
+                        tetrahedral={!planar}
                         study={info.study}
                         locked={locked || !!running}
                         dirty={dirty}

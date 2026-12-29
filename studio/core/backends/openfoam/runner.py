@@ -13,11 +13,13 @@ import shutil
 import subprocess
 import time
 from dataclasses import dataclass, field
+from types import SimpleNamespace
 
 import numpy as np
 
 from ...builder import step_components, study_steps, study_sweep
 from ...results import topology_to_npz, write_solution_meta
+from . import dicts, tetra
 from .blocks import analyse
 from .case import FoamPlan, FoamRefusal, check_model, plan_case, time_name, write_case, write_fields
 from .convert import Converter
@@ -374,6 +376,7 @@ class FoamStudy:
         if self.runtime.get("version"):
             self.inst.version = self.runtime["version"]
         r.emit("message", f"Solver backend: {self.inst.describe()}")
+        cad_mesh = r.mesh_cache if r.study.meta.get("foam_tetrahedral") else None
         for vi, combo in enumerate(combos):
             overrides = dict(combo) if combo else None
             if pname:
@@ -387,16 +390,17 @@ class FoamStudy:
                         raise StudyCancelled()
                     with r.model.scoped(comp):
                         if comp.tag not in layouts:
-                            r.emit("progress", (self.job / total, f"blockMesh {comp.label}" if len(order) > 1
-                                                else "blockMesh"))
-                            layouts[comp.tag] = analyse(r.model, overrides)
+                            mesher = "Checking CAD mesh" if cad_mesh is not None else "blockMesh"
+                            r.emit("progress", (self.job / total, mesher))
+                            layouts[comp.tag] = (SimpleNamespace(geo=cad_mesh.geometry, sdim=3)
+                                                 if cad_mesh is not None else analyse(r.model, overrides))
                         folder = os.path.join(component_dir(r.model, sdir, comp.tag), f"sol_{vi}_{si}")
                         self._solve(comp, step, si, vi, combo, pname, layouts[comp.tag], overrides, folder, total,
-                                    t_start)
+                                    t_start, cad_mesh)
         r.emit("message", f"Solution time: {time.time() - t_start:.1f} s")
         return r.folders
 
-    def _solve(self, comp, step, si, vi, combo, pname, layout, overrides, folder, total, t_start):
+    def _solve(self, comp, step, si, vi, combo, pname, layout, overrides, folder, total, t_start, cad_mesh=None):
         """One component and study step: blockMesh, fields, solver, judge, solution folder."""
         from ...study_runner import StudyNotConverged, StudyRunError
         r, job = self.r, self.job
@@ -404,15 +408,21 @@ class FoamStudy:
         case = os.path.join(folder, "foam")
         os.makedirs(case, exist_ok=True)
         P = plan_case(r.model, r.study, step, layout, overrides)
-        write_case(P, layout, case, self.inst.dialect)
+        write_case(P, layout, case, self.inst.dialect, block_mesh=cad_mesh is None)
         logs = []
-        rs_mesh = self._run("blockMesh", case, logs, job, total, step)
-        if rs_mesh.returncode != 0 or rs_mesh.fatal:
+        if cad_mesh is not None:
+            cells = tetra.write(cad_mesh, P.patch_types, case)
+            command = "checkMesh"
+        else:
+            command = "blockMesh"
+        rs_mesh = self._run(command, case, logs, job, total, step)
+        if (rs_mesh.returncode != 0 or rs_mesh.fatal
+                or cad_mesh is not None and not any(line.strip() == "Mesh OK." for line in logs)):
             with open(os.path.join(folder, "solver.log"), "w", errors="replace") as f:
                 f.write("\n".join(logs))
-            msg = f"{step.label}: blockMesh: {fatal_message(rs_mesh) or 'failed'}"
+            msg = f"{step.label}: {command}: {fatal_message(rs_mesh) or 'mesh verification failed'}"
             raise StudyRunError(msg, "failed", folder, [msg])
-        pm = PolyMesh(case)
+        pm = PolyMesh(case, face_width=3, cells=cells) if cad_mesh is not None else PolyMesh(case)
         un = pm.patch("unassigned")
         if un is not None and un["nFaces"]:
             msg = f"{step.label}: blockMesh left {un['nFaces']} boundary faces without a patch"
@@ -424,12 +434,12 @@ class FoamStudy:
                 with open(os.path.join(folder, "solver.log"), "w", errors="replace") as f:
                     f.write("\n".join(logs))
                 raise RuntimeError(f"{step.label}: decomposePar: {fatal_message(rs_dp) or 'failed'}")
-        topo, pmap = topology(pm, layout)
+        topo, pmap = (cad_mesh, np.arange(len(pm.points))) if cad_mesh is not None else topology(pm, layout)
         topo.comp_tag = comp.tag
         topology_to_npz(topo, os.path.join(folder, "mesh.npz"))
         executable = self.inst.dialect.command(P)
         solver_cmd = mpi_command(executable, P.nproc)
-        r.emit("message", f"blockMesh: {pm.n_cells} cells, {len(pm.points)} points; "
+        r.emit("message", f"{command}: {pm.n_cells} cells, {len(pm.points)} points; "
                           f"{step.label}: solving {solver_cmd} (case folder {case})")
         rs = self._run(solver_cmd, case, logs, job, total, step, P)
         if P.nproc > 1:
@@ -546,8 +556,10 @@ class FoamStudy:
         nxt = os.path.join(case, time_name(int(t) + 1))
         if rs2.returncode != 0 or rs2.fatal or not os.path.isdir(nxt):
             return None
-        from .polymesh import PolyMesh
-        n = PolyMesh(case).n_cells
+        mesh = os.path.join(case, "constant", "polyMesh")
+        up = (dicts.read_list(os.path.join(mesh, name), dtype=np.int64).max(initial=-1)
+              for name in ("owner", "neighbour"))
+        n = int(max(up)) + 1
         U0, U1 = _read_field(os.path.join(tdir, "U"), 3, n), _read_field(os.path.join(nxt, "U"), 3, n)
         p0, p1 = _read_field(os.path.join(tdir, "p"), 1, n), _read_field(os.path.join(nxt, "p"), 1, n)
         us = float(np.linalg.norm(U0, axis=1).max()) or 1e-300

@@ -151,7 +151,8 @@ def perform(root, run, fds):
         if foam_run:
             from . import foam, science
             study = model.studies()[0]
-            foam_install, profile = foam.binding(foam.study_version(study), foam.study_processes(study))
+            foam_install, profile = foam.binding(foam.study_version(study), foam.study_processes(study),
+                                                 tetrahedral=model.component.get("sdim") == "3D")
             require(profile == intent["profile"], "profile-changed")
             require(science.foam_study(model) and not science.issues(state, model)
                     and intent["inputs"] == science.evaluate(model)
@@ -216,7 +217,9 @@ def perform(root, run, fds):
                 optical.bind(model, intent["inputs"], folder)
             elif foam_run:
                 science.bind_constants(model, intent["inputs"])
-                cells = foam.prepare(model, state)
+                cells, mesh = foam.prepare(root, model, state, fds)
+                if mesh is not None:
+                    model.studies()[0].meta["foam_tetrahedral"] = True
             elif prepared:
                 from .science import bind_constants
                 bind_constants(model, execution["inputs"])
@@ -243,7 +246,7 @@ def perform(root, run, fds):
                     raise StudyCancelled()
                 result, blob = optical.measure(model, intent, folder, solution, runner._stop)
             elif foam_run:
-                result, blob = foam.measure(model, intent, folder, solution, cells)
+                result, blob = foam.measure(model, intent, folder, solution, cells, mesh)
             elif prepared:
                 result, blob = native.measure(solution, model, mesh, execution, folder,
                                               cancel=lambda: lost.is_set() or runner._stop.is_set())
@@ -280,9 +283,12 @@ def perform(root, run, fds):
         if isinstance(exc, Error) and reason == "sweep-assignment-review":
             failure["diagnostics"] = exc.details["diagnostics"]
         if isinstance(exc, StudyRunError) and exc.folder:
-            meta = decode((Path(exc.folder)/"meta.json").read_bytes())
-            failure.update(returncode=meta.get("returncode"), convergence=meta.get("status"))
-            if sys.platform.startswith("linux") and failure["returncode"] == -signal.SIGXFSZ:
+            metadata = Path(exc.folder)/"meta.json"
+            failure["diagnostics"] = exc.diagnostics
+            if metadata.is_file():
+                meta = decode(metadata.read_bytes())
+                failure.update(returncode=meta.get("returncode"), convergence=meta.get("status"))
+            if sys.platform.startswith("linux") and failure.get("returncode") == -signal.SIGXFSZ:
                 failure["code"] = "solver-file-limit"
         with transaction(root) as db:
             owned(db, root, intent)

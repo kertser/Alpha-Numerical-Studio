@@ -219,11 +219,11 @@ class Mesher:
     def _has_flow(self) -> bool:
         return any(c.kind == "physics.spf" and c.enabled for c in self.comp.children)
 
-    def run(self, progress=None) -> MeshResult:
+    def run(self, progress=None, *, geometry_builder=GeometryBuilder) -> MeshResult:
         import gmsh
         t0 = time.time()
         with session("mesh"):
-            gb = GeometryBuilder(self.model, self.geom_node, self.overrides)
+            gb = geometry_builder(self.model, self.geom_node, self.overrides)
             geo = gb.build(display=False)
             apply_named_selections(self.model, geo)    # mesh features may use them below
             sd = geo.sdim

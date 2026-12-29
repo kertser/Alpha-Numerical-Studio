@@ -46,8 +46,13 @@ def reservation(db, cmd, model, state):
         problems = science.issues(state, model)
         require(not problems, "incomplete-model", diagnostics=problems)
         study = model.studies()[0]
-        return dict(op="solve", study=cmd.study, profile=foam.binding(foam.study_version(study), foam.study_processes(study))[1], policy="OpenFOAM blockMesh",
+        tetrahedral = model.component.get("sdim") == "3D"
+        return dict(op="solve", study=cmd.study,
+                    profile=foam.binding(foam.study_version(study), foam.study_processes(study),
+                                         tetrahedral=tetrahedral)[1],
+                    policy="Gmsh tetrahedra checked by OpenFOAM" if tetrahedral else "OpenFOAM blockMesh",
                     inputs=science.evaluate(model), foam=True, component=state["ids"][model.component.tag], topology=science.current(state, model)["inventory"])
+    require(not science.has_import(model), "import-meshing-requires-openfoam")
     require(not science.foam_study(model), "independent-block-mesh")
     if cmd.op == "trace-rays":
         from . import optical

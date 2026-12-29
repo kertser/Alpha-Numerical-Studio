@@ -430,10 +430,15 @@ def planar_feature(kind):
     return kind not in SPHERICAL and (not kind.startswith("solid.") or kind in PLANAR_SOLID)
 
 
-def supported(model):
+def has_import(model):
+    return any(node.kind == "geom.import" for component in model.components()
+               for node in component.child("geometry").walk())
+
+
+def supported(model, *, allow_import=False):
     require(len(model.components()) == 1 and model.component.get("sdim") in ("2D", "2Daxi", "3D"), "single-component-required")
     geom = model.component.child("geometry")
-    require(not any(n.kind == "geom.import" for n in geom.walk()), "import-meshing-unavailable")
+    require(allow_import or not has_import(model), "import-meshing-unavailable")
     require(not any(n.kind in ("geom.chamfer3d", "geom.fillet3d") and n.get("edges")
                     or n.kind in modeling.BOOLEANS and n.get("keep") for n in geom.walk()), "unsupported-construction")
     require(geom.child("geom.finalize").get("action") != "assembly", "unsupported-assembly")
@@ -441,7 +446,7 @@ def supported(model):
 
 
 def current(state, model):
-    geom = supported(model)
+    geom = supported(model, allow_import=True)
     scope = state.get("science")
     require(scope and scope["version"] == VERSION, "prepare-required")
     require(scope["source"]["component"] == state["ids"][model.component.tag] and
@@ -554,7 +559,7 @@ def selection_changed(state, model, name, scene=None):
 
 
 def prepare(state, model, scene):
-    geom = supported(model)
+    geom = supported(model, allow_import=True)
     ids = state["ids"]
     require(scene["final"] and scene["component"] == ids[model.component.tag]
             and scene["prefix"] == modeling.prefix(model, ids, geom, len(geom.children)), "final-build-required")
@@ -1172,11 +1177,17 @@ def apply(state, model, change, lookup):
         require(model.studies() and state["ids"][model.studies()[0].tag] == change.study, "missing-study")
         study = model.studies()[0]
         timed_flow = study.child("study.time")
-        require(model.component.get("sdim") == "2D" and model.component.child("physics.spf")
-                and (study.child("study.stationary") or timed_flow), "planar-flow-required")
+        dimension = model.component.get("sdim")
+        require(dimension in ("2D", "3D") and formulations.route(model) == "spf"
+                and (study.child("study.stationary") or timed_flow), "flow-study-required")
         if change.backend == "openfoam":
             from . import foam
-            require(not model.component.child("mesh").child("mesh.distribution"), "remove-gmsh-distribution")
+            if dimension == "2D":
+                require(not model.component.child("mesh").child("mesh.distribution"), "remove-gmsh-distribution")
+            else:
+                require(change.distribution is None, "block-sizing-requires-planar-flow")
+                require(change.turbulence is None or change.turbulence.length_m is not None,
+                        "spatial-turbulence-length-required")
             require(change.cell_size_m is None or change.distribution is None, "choose-one-block-sizing")
             if change.distribution:
                 grid = change.distribution
@@ -1188,13 +1199,16 @@ def apply(state, model, change, lookup):
                 version = change.version
             elif study.get("backend") == "openfoam":
                 version = foam.study_version(study)
+            elif dimension == "3D":
+                version = "14"
             else:
                 version = foam.installation()[0].version
+            require(dimension == "2D" or version == "14", "spatial-flow-requires-foundation-14")
             study.meta["block_size_m"] = change.cell_size_m
             study.meta["foam_options"] = change.model_dump(exclude={"op", "study", "backend"})
             study.meta["foam_options"]["version"] = version
         else:
-            require(not timed_flow, "transient-openfoam-required")
+            require(not timed_flow or dimension == "3D", "transient-openfoam-required")
             require(change.cell_size_m is None and change.turbulence is None and change.distribution is None
                     and change.version is None and change.processes is None,
                     "unsupported-openfoam-settings")
@@ -1548,6 +1562,10 @@ def issues(state, model, refs=None):
                                           node=ids[node.tag] if node else None,
                                           field=field, command=command, selection=selection)
         problems.append(text)
+
+    if has_import(model) and not (comp.get("sdim") == "3D" and foam_study(model)):
+        issue("Use a 3D flow study with OpenFOAM Foundation 14 to mesh this CAD import.",
+              "import-meshing-requires-openfoam", node=study, field="solver")
 
     if comp.get("sdim") == "2Daxi" and any(negative_radius(d["bounds"]) for d in scope["entities"]["domain"]):
         problems.append("Radius cannot be negative. Move the entire geometry to X ≥ 0.")
@@ -2267,8 +2285,10 @@ def inspect(state, model, db):
             study_meta = study.meta
             version = foam.study_version(study)
             settings = study_meta.get("foam_options", dict(cell_size_m=study_meta.get("block_size_m")))
-            view.update(foam=dict(settings, version=version, processes=foam.study_processes(study)), mesh=None,
-                        mesh_issue="OpenFOAM builds its own block mesh during the solve.")
+            mesh_issue = ("The solve builds a Gmsh tetrahedral mesh and validates it with OpenFOAM."
+                          if comp.get("sdim") == "3D" else "OpenFOAM builds its block mesh during the solve.")
+            view.update(foam=dict(settings, version=version, processes=foam.study_processes(study)),
+                        mesh=None, mesh_issue=mesh_issue)
             inst, label = foam.installation(version)
             view["solver"] = dict(solver="openfoam", profile=label, version=version, openmp_threads=1,
                                   binary=digest(Path(inst.bashrc).read_bytes()))
@@ -2280,11 +2300,12 @@ def inspect(state, model, db):
             _, view["solver"] = jobs.binding()
     except (Error, OSError, RuntimeError):
         view["solver"] = None
-    if planar and "spf" in interfaces:
+    if comp.get("sdim") in ("2D", "3D") and "spf" in interfaces:
         from . import foam
-        view["foam_versions"] = foam.choices()
+        view["foam_versions"] = [version for version in foam.choices()
+                                 if comp.get("sdim") == "2D" or version == "14"]
         try:
-            view["foam_default"] = foam.installation()[0].version
+            view["foam_default"] = foam.installation("14" if comp.get("sdim") == "3D" else None)[0].version
         except Error:
             pass
     coupling = coupling_for(interfaces) if comp.child("multiphysics") else None

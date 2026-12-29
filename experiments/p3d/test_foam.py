@@ -107,6 +107,60 @@ def test_parallel_transient_channel_foundation_14(tmp_path):
             assert entries[i]["source"]["field_hash"].encode() in scene
 
 
+def test_foundation_14_imported_step_duct(tmp_path):
+    from experiments.p3b1.test_cad import upload
+    from studio.core import geometry
+    from studio.engineering import foam
+    from web.scene import Scene, render_data
+
+    if "14" not in foam.choices():
+        pytest.skip("OpenFOAM Foundation 14 is not installed")
+    cad = tmp_path/"duct.step"
+    with geometry.session("Duct") as g:
+        g.option.setString("Geometry.OCCTargetUnit", "MM")
+        g.model.occ.addCylinder(0, 0, 0, 80, 0, 0, 5)
+        g.model.occ.synchronize()
+        g.write(str(cad))
+    project = tmp_path/"duct"
+    with Service.blank(project) as service:
+        a = Author(service)
+        a.edit("component", dimension="3D")
+        a.insert("import", file=upload(a, cad.read_bytes()))
+        a.prepare()
+        a.interface("spf")
+        a.interface("stationary")
+        a.assign("material", [1], library="Water, liquid")
+        boundary = a.shape["entities"]["boundary"]
+        for x, kind, values in ((0, "spf.inlet", {"U0": ".001[m/s]"}),
+                                (.08, "spf.outlet", {"p0": "0[Pa]"})):
+            faces = [b["number"] for b in boundary if np.allclose([b["bounds"][0], b["bounds"][3]], x, atol=1e-6)]
+            assert len(faces) == 1
+            a.assign(kind, faces, **values)
+        study = a.science()["study"]
+        a.edit("flow-backend", study=study, backend="openfoam", version="14", cell_size_m=.0015)
+        assert not a.science()["diagnostics"], a.science()["diagnostics"]
+        job = run_job(a, "solve-foam", study=study)
+    with Service(project) as service:
+        result = Author(service).call("run", run=job["run"])["result"]
+        assert result["convergence"] == "converged"
+        source = result["source"]
+        addr = dict(version=1, project=service.project, run=job["run"], artifact=source["artifact"])
+        blob = service.artifact(addr)
+        with zipfile.ZipFile(io.BytesIO(blob)) as archive:
+            raw = archive.read("work/std1/sol_0_0/cells.npz")
+            with np.load(io.BytesIO(raw)) as cells:
+                velocity = cells["velocity_m_s"]
+                assert len(velocity) == result["foam"]["cells"]
+                assert velocity[:, 0].max() == pytest.approx(.002, rel=.18)
+        with solution_archive(blob, source) as sol:
+            assert sol.topo.sdim == 3 and sol.topo.bulk[1][0][0] == 4
+        scene = render_data(service, Scene(**addr, op="scene", revision=job["revision"]))
+        assert source["field_hash"].encode() in scene and b"tri3" in scene
+        cut = render_data(service, Scene(**addr, op="scene", revision=job["revision"],
+                                         cut=dict(normal=[1, 0, 0], position=.5)))
+        assert b"tet4 cut" in cut
+
+
 def test_cancel_and_reject_unsupported(tmp_path):
     import time
     from studio.engineering import jobs

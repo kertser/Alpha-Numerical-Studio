@@ -1,19 +1,25 @@
 """Supervised Foundation flow with separate native and display fields."""
+import io
 import math
 from pathlib import Path
+import struct
+import subprocess
+import sys
+import tempfile
 
 import numpy as np
 
-from studio.core import project
+from studio.core import geometry, meshing, project
 from studio.core.backends.openfoam import blocks, case
 from studio.core.backends.openfoam.convert import _read_field
 from studio.core.backends.openfoam.install import discover_openfoam, WORKBENCH_FOUNDATION
 from studio.core.backends.openfoam.polymesh import PolyMesh
-from studio.core.results import Solution
+from studio.core.results import Solution, Topology
 from studio.core.solver_manager import SolverError, SolverManager
 from studio.core.solver_runtime import foam_health
 from . import evidence, fields
-from .contracts import Error, digest, require
+from .contracts import Error, decode, digest, encode, require
+from .storage import transaction
 
 
 def installations(manager, config):
@@ -63,13 +69,16 @@ def study_processes(study):
     return study.meta.get("foam_options", {}).get("processes") or 1
 
 
-def binding(version, processes=1):
+def binding(version, processes=1, *, tetrahedral=False):
     inst, label = installation(version)
     inst = inst.snapshot()
     health = foam_health(inst)
     require(health["status"] == "ok", "openfoam-runtime-unavailable", detail=health.get("error"))
     try:
         paths = health["executables"]
+        if tetrahedral:
+            require(version == "14" and health.get("check_mesh"), "openfoam-check-mesh-unavailable",
+                    detail="Foundation 14 checkMesh is required for a CAD volume mesh.")
         parallel = {}
         if processes > 1:
             launchers = health.get("parallel", {})
@@ -81,7 +90,9 @@ def binding(version, processes=1):
                           version=inst.version, binary=digest(Path(paths["solver"]).read_bytes()),
                           blockMesh=digest(Path(paths["mesh"]).read_bytes()),
                           module=digest(Path(paths["module"]).read_bytes()),
-                          environment=digest(Path(inst.bashrc).read_bytes()), **parallel)
+                          environment=digest(Path(inst.bashrc).read_bytes()),
+                          **({"checkMesh": digest(Path(health["check_mesh"]).read_bytes())} if tetrahedral else {}),
+                          **parallel)
     except OSError as exc:
         raise Error("openfoam-runtime-unavailable") from exc
 
@@ -90,12 +101,13 @@ def issues(model):
     study = model.studies()[0]
     ph = model.component.child("physics.spf")
     steps = [n.kind for n in study.children if n.enabled and n.kind != "study.solvers"]
-    if not ph or model.component.get("sdim") != "2D" or steps not in (["study.stationary"], ["study.time"]):
-        yield "Use a single stationary or time-dependent planar flow step."
+    dimension = model.component.get("sdim")
+    if not ph or dimension not in ("2D", "3D") or steps not in (["study.stationary"], ["study.time"]):
+        yield "Use a single stationary or time-dependent flow step."
         return
     if ph.get("turbulence_model") != "laminar":
         yield "Select laminar flow before choosing OpenFOAM."
-    if any(n.enabled and (n.kind == "mesh.distribution" or n.get("scope") in ("domain", "boundary"))
+    if dimension == "2D" and any(n.enabled and (n.kind == "mesh.distribution" or n.get("scope") in ("domain", "boundary"))
            for n in model.component.child("mesh").children):
         yield "Remove local Gmsh sizing or distributions before using the OpenFOAM block mesh."
     reason = case.check_model(model, study)
@@ -103,7 +115,7 @@ def issues(model):
         yield reason
 
 
-def prepare(model, state):
+def prepare(root, model, state, fds):
     # The independently generated mesh uses the study size. Only mutate the private worker copy.
     import gmsh
     from .cad_worker import entity
@@ -120,9 +132,11 @@ def prepare(model, state):
             turb_length="" if ras["length_m"] is None else str(ras["length_m"])+"[m]")
     grid = options.get("distribution")
     spacing = study.meta.get("block_size_m")
-    mesh.props["sequence"] = "user" if grid or spacing else "physics"
+    is_tetrahedral = model.component.get("sdim") == "3D"
+    if not is_tetrahedral or spacing:
+        mesh.props["sequence"] = "user" if grid or spacing else "physics"
     size = mesh.child("mesh.size")
-    if size:
+    if size and not is_tetrahedral:
         size.enabled = False
     if grid:
         edges = scope["entities"]["boundary"]
@@ -137,6 +151,13 @@ def prepare(model, state):
         size.enabled = True
         size.props.update(mode="custom", scope="entire", hmax=f"{spacing}[m]", hnarrow="0")
 
+    if is_tetrahedral:
+        mesh.props.update(order="1", mesher="gmsh")
+        candidate = cad_mesh(root, state, model, fds)
+        count = sum(len(conn) for rows in candidate.bulk.values() for _, conn in rows)
+        require(study_processes(study) <= count <= 100000, "openfoam-tetra-mesh-limit")
+        return count, candidate
+
     def verify_geometry(geo):
         groups = {level: [entity(geo, state["ids"], level, i) for i in geo.numbers[level]]
                   for level in scope["entities"]}
@@ -150,10 +171,71 @@ def prepare(model, state):
     plan = case.plan_case(model, study, step, layout)
     require(plan.physics == "spf" and plan.nproc == study_processes(study),
             "invalid-openfoam-case")
-    return count
+    return count, None
 
 
-def measure(model, intent, work, folder, count):
+def cad_mesh(root, state, model, fds):
+    from . import cad
+
+    scope = state["science"]
+    with transaction(root, False) as db:
+        blobs = cad.assets(db, state)
+    snapshot = dict(state, model=model.to_dict())
+    with (tempfile.TemporaryDirectory() as temp, tempfile.TemporaryFile() as result,
+          tempfile.TemporaryFile() as progress):
+        for name, blob in blobs.items():
+            (Path(temp)/name).write_bytes(blob)
+        cmd = [sys.executable, "-m", "studio.engineering.cad_worker", temp,
+               str(result.fileno()), str(progress.fileno())]
+        try:
+            completed = subprocess.run(cmd, input=encode([snapshot, {"op": "cfd-mesh"}]).encode(),
+                                       pass_fds=(result.fileno(), progress.fileno(), *fds),
+                                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                                       timeout=45, env={"OPENBLAS_NUM_THREADS": "1", "OMP_NUM_THREADS": "1",
+                                                        "PYTHONDONTWRITEBYTECODE": "1", "XDG_CACHE_HOME": temp})
+        except (OSError, subprocess.SubprocessError) as exc:
+            raise Error("openfoam-cad-mesh-interrupted") from exc
+        require(completed.returncode == 0, "openfoam-cad-mesh-interrupted")
+        result.seek(0)
+        raw = result.read((19 << 20) + 1)
+    require(4 <= len(raw) <= 19 << 20, "openfoam-tetra-mesh-limit")
+    size, = struct.unpack("<I", raw[:4])
+    require(0 < size <= 1 << 16 and len(raw) >= 4 + size, "openfoam-mesh-metadata")
+    record = decode(raw[4:4+size])
+    if "error" in record:
+        raise Error(record["error"], **record["details"])
+    require(record == {"inventory": scope["inventory"], "kernel": scope["kernel"]}, "stale-topology")
+    topo = Topology(io.BytesIO(raw[4+size:]))
+    groups = scope["entities"]
+    require(topo.sdim == 3 and topo.order == 1 and set(topo.bulk) == {1}
+            and set(topo.bnd) == {item["number"] for item in groups["boundary"]}
+            and topo.nodes.ndim == 2 and topo.nodes.shape[1] == 3 and 0 < len(topo.nodes) <= 100000
+            and np.isfinite(topo.nodes).all() and math.isfinite(topo.scale) and 0 < topo.scale,
+            "invalid-openfoam-mesh")
+    for blocks, family, width in ((topo.bulk, 4, 4), (topo.bnd, 2, 3)):
+        for entries in blocks.values():
+            require(len(entries) == 1, "invalid-openfoam-mesh")
+            kind, conn = entries[0]
+            require(kind == family and conn.ndim == 2 and conn.shape[1] == width
+                    and 0 < len(conn) <= 100000 and conn.dtype.kind in "iu"
+                    and 0 <= conn.min() <= conn.max() < len(topo.nodes), "invalid-openfoam-mesh")
+    cells = len(topo.bulk[1][0][1])
+    q = topo.quality.get(1)
+    require(q is not None and q.shape == (cells,) and np.isfinite(q).all() and 0 < q.min() <= q.max() <= 1,
+            "invalid-openfoam-mesh")
+    geo = geometry.GeometryResult(topo.sdim, topo.unit, topo.scale, tuple(groups["domain"][0]["bounds"]))
+    geo.numbers = {key: [item["number"] for item in rows] for key, rows in groups.items()}
+    for key, attr in (("up", "adj_up"), ("down", "adj_down"), ("measure", "measure"), ("bounds", "bbox_of")):
+        setattr(geo, attr, {level: {item["number"]: item[key] for item in rows} for level, rows in groups.items()})
+    geo.named = {name: (item["level"], item["numbers"]) for name, item in scope["named"].items()}
+    mesh = meshing.MeshResult(topo.sdim, topo.unit, topo.scale, topo.nodes, topo.bulk, topo.bnd,
+                              topo.quality, topo.point_nodes, geometry=geo, order=topo.order)
+    mesh.stats.update(nodes=len(topo.nodes), elements=cells, order=1, types={"Tetrahedron": cells},
+                      min_quality=float(q.min()), mesher="Gmsh")
+    return mesh
+
+
+def measure(model, intent, work, folder, count, cad_mesh=None):
     path = Path(folder)
     sol = Solution(str(path))
     meta = sol.meta
@@ -163,12 +245,18 @@ def measure(model, intent, work, folder, count):
             and meta["comp"] == model.component.tag and meta["foam"]["family"] == "Foundation"
             and meta["foam"]["version"] == intent["profile"]["version"]
             and meta["computational_environment"]["processes"] == intent["profile"]["processes"]
-            and len(sol.frames) == frame_count and sol.sdim == 2
+            and len(sol.frames) == frame_count and sol.sdim == (3 if cad_mesh is not None else 2)
             and sol.kind == ("study.time" if step else "study.stationary"), "evidence-mismatch")
     require(sum(Path(frame.file).stat().st_size for frame in sol.frames) <= 128 << 20, "frame-mismatch")
     report = meta["foam"]
     root = path/"foam"
-    pm = PolyMesh(str(root))
+    if cad_mesh is None:
+        pm = PolyMesh(str(root))
+        connectivity = {"hexahedra": pm.cells}
+    else:
+        from studio.core.backends.openfoam.tetra import cells_from_mesh
+        pm = PolyMesh(str(root), face_width=3, cells=cells_from_mesh(cad_mesh)[1])
+        connectivity = {"tetrahedra": pm.cells}
     require(pm.n_cells == report["cells"] == count, "mesh-mismatch")
     last = (root / case.time_name(sol.frames[-1].value) if step else
             max((d for d in root.iterdir() if d.is_dir() and d.name.isdigit()), key=lambda d:int(d.name)))
@@ -187,7 +275,7 @@ def measure(model, intent, work, folder, count):
         report.update(closure=turbulence, turbulence={k:[float(v.min()),float(v.max())] for k,v in extra.items()})
     np.savez_compressed(path/"cells.npz", **extra, centres_m=pm.cell_centres, velocity_m_s=velocity,
                         kinematic_pressure_m2_s2=pressure, pressure_Pa=pressure*report["rho"],
-                        points_m=pm.points, hexahedra=pm.hexes)
+                        points_m=pm.points, **connectivity)
     report.update(cell_hash=digest((path/"cells.npz").read_bytes()), time_directory=last.name,
                   max_speed_m_s=float(np.linalg.norm(velocity, axis=1).max()),
                   pressure_Pa=[float(fn(pressure)*report["rho"]) for fn in (np.min,np.max)])
@@ -211,7 +299,8 @@ def measure(model, intent, work, folder, count):
     for entry in series:
         entry["source"]["artifact"] = artifact
     return dict(**series[-1], **({"series": series} if step else {}), foam=report,
-                mesh=dict(nodes=len(sol.topo.nodes), elements=count, family="quadrilateral", order=1),
+                mesh=dict(nodes=len(sol.topo.nodes), elements=count,
+                          family="tetrahedron" if cad_mesh is not None else "quadrilateral", order=1),
                 execution="completed", returncode=0, convergence=meta["status"], criteria=meta["convergence"],
                 diagnostics=meta["diagnostics"], environment=meta["computational_environment"], elapsed=meta["elapsed"],
                 verification="not evaluated", physical_validation="unknown"), blob

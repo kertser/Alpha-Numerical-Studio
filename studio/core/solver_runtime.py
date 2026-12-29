@@ -128,6 +128,7 @@ printf 'ANS_MODULE=%s\\n' "$FOAM_LIBBIN/{module}"
 printf 'ANS_DECOMPOSE=%s\\n' "$(command -v decomposePar)"
 printf 'ANS_RECONSTRUCT=%s\\n' "$(command -v reconstructPar)"
 printf 'ANS_MPI_LAUNCHER=%s\\n' "$(command -v mpirun)"
+printf 'ANS_CHECK_MESH=%s\\n' "$(command -v checkMesh)"
 blockMesh -help >/dev/null && foamRun -help >/dev/null &&
     test -f "$FOAM_LIBBIN/{module}" || exit 95
 dependencies=$(ldd "$FOAM_LIBBIN/{module}") || exit 95
@@ -162,6 +163,9 @@ fi
                           + (" " + "; ".join(missing) if missing else ""))
         else:
             health["executables"] = {k: str(paths[k]) for k in ("mesh", "solver", "module")}
+            check_mesh = Path((values.get("ANS_CHECK_MESH") or [""])[0]).resolve()
+            if check_mesh.is_file() and check_mesh.is_relative_to(root):
+                health["check_mesh"] = str(check_mesh)
             if health["mpi_version"]:
                 mpi_bin = Path((values.get("ANS_MPI_LAUNCHER") or [""])[0]).resolve()
                 utilities = {key: Path((values.get("ANS_" + key.upper()) or [""])[0]).resolve()

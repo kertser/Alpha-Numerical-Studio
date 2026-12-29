@@ -9,7 +9,9 @@ SUB = np.array([[0,4,6,7],[1,4,5,8],[2,5,6,9],[3,7,8,9],
 
 def cut(topo, values, normal, fraction, *, cell_values=None, keep=None):
     grid = topo.bulk_grid()
-    require(set(grid.celltypes) == {24} and topo.order == 2, "unsupported-mesh")
+    order = topo.order
+    require((order == 1 and set(grid.celltypes) == {10}) or
+            (order == 2 and set(grid.celltypes) == {24}), "unsupported-mesh")
     xyz = topo.nodes * topo.scale
     normal = np.array(normal, dtype=float)
     length = np.linalg.norm(normal)
@@ -19,7 +21,7 @@ def cut(topo, values, normal, fraction, *, cell_values=None, keep=None):
     offset = d.min() + fraction * np.ptp(d)
     d -= offset
     data = np.column_stack((xyz, values))
-    cells = grid.cell_connectivity.reshape(-1, 10)
+    cells = grid.cell_connectivity.reshape(-1, 4 if order == 1 else 10)
     # Split each element independently. No welding across interfaces or holes.
     hit = (d[cells].min(1) <= 0) & (d[cells].max(1) > 0)
     if keep is not None:
@@ -28,7 +30,7 @@ def cut(topo, values, normal, fraction, *, cell_values=None, keep=None):
     cells = cells[hit]
     domains = np.asarray(grid.cell_data["dom"])[hit]
     pieces, ids, parents, count = [], [], [], 0
-    for sub in SUB:
+    for sub in ([[0,1,2,3]] if order == 1 else SUB):
         tet = cells[:, sub]
         positive = d[tet] > 0
         ordered = np.take_along_axis(tet, positive.argsort(axis=1), axis=1)

@@ -271,7 +271,7 @@ files, tests and registry entries. A row count is not a workflow count.
 | Electrostatics and currents | Native planar, radial and qualified 3D routes with charges, terminals and selected derived quantities | Broader terminal, interface and integration workflows |
 | Magnetics and circuits | Native planar and bounded axisymmetric fields, harmonic loss and series circuits | General networks and field-circuit scope |
 | Electrochemistry | Native kinetic, resistive-film, current-controlled and moving planar electrodes, two-domain stationary stacks and heating | Wider geometry and coupling scope |
-| Fluid flow | Elmer flow and planar Foundation 13/14 with pinned studies. Workbench MPI and Foundation 14 transient output passed a two-rank channel check | Imported 3D CFD mesh, multiphase and additional turbulence models |
+| Fluid flow | Elmer flow, planar Foundation 13/14, and single-domain tetrahedral Foundation 14 CAD flow. Two-rank transient channel and imported STEP duct passed native solve and result reopening | Multidomain interfaces, multiphase and additional turbulence models |
 | Species and PDE | Native diffusion, advection, reactions and scalar PDE, including time-dependent routes | General species systems and coupled expressions |
 | Acoustics | Native frequency-domain pressure and selected exterior pressure evaluation | Wider formulations and complete analysis workflows |
 | Particles | Passive flow trajectories and repeated releases | Inertial models, broader wall interaction and trajectory tools |
@@ -288,6 +288,9 @@ with a reconstructed outlet peak of 0.00149254 m/s versus 0.0015 m/s analytic.
 The k–ε channel measured skin friction 0.00473 from both pressure drop and
 wall shear. The transient channel reopened at 1, 2 and 3 s after 15 time
 steps, with centreline speeds of 0.001234, 0.001347 and 0.001408 m/s.
+The imported 80 mm STEP duct passed Foundation 14 `checkMesh` with 9,281
+tetrahedra. The archived cell velocity passed the developed laminar-flow
+check, and the Workbench reopened both the surface and a transverse section.
 These checks ran on Linux. [Workbench pressure field](foundation14.png).
 The [guided electrostatics setup](guided-capacitor.png) was exercised in
 Chromium at 1366×768. The split-beam replay followed the Study preflight

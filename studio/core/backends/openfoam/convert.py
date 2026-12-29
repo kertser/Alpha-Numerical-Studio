@@ -41,7 +41,7 @@ class Converter:
         # point -> cells (all points: the wider boundary stencils reach the back plane in 2D), node -> boundary slots
         n = len(point_map)
         self.pcells = [[] for _ in range(len(pm.points))]
-        for c, row in enumerate(pm.hexes):
+        for c, row in enumerate(pm.cells):
             for p in row:
                 self.pcells[p].append(c)
         cells_of = [self.pcells[p] for p in point_map]

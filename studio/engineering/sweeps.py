@@ -12,7 +12,7 @@ def supported(model):
     from . import science
 
     studies = model.studies()
-    return bool(studies and model.components() and not science.foam_study(model)
+    return bool(studies and model.components() and not science.foam_study(model) and not science.has_import(model)
                 and studies[0].child("study.stationary"))
 
 

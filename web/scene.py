@@ -86,15 +86,15 @@ def solution(blob, source):
 def surface(topo):
     planar = topo.sdim == 2
     grid = topo.bulk_grid() if planar else topo.boundary_grid()
-    if planar and topo.order == 1:
-        if set(grid.celltypes) == {9}:
+    if topo.order == 1:
+        if planar and set(grid.celltypes) == {9}:
             # Linear planar quads from blockMesh. Split only the client display geometry.
             require(topo.scale > 0, "unsupported-mesh")
             quads = grid.cell_connectivity.reshape(-1, 4)
             cells = quads[:, [[0, 1, 2], [0, 2, 3]]].reshape(-1, 3)
             return topo.nodes * topo.scale, cells, np.repeat(grid.cell_data["dom"], 2)
         require(set(grid.celltypes) == {5} and topo.scale > 0, "unsupported-mesh")
-        return topo.nodes * topo.scale, grid.cell_connectivity.reshape(-1, 3), np.asarray(grid.cell_data["dom"])
+        return topo.nodes * topo.scale, grid.cell_connectivity.reshape(-1, 3), np.asarray(grid.cell_data["dom" if planar else "bnd"])
     if planar and topo.order == 2 and set(grid.celltypes) == {28}:
         from studio.core.mesh_motion import QUAD9_TRIANGLES
         require(topo.scale > 0, "unsupported-mesh")
@@ -213,8 +213,8 @@ def render_data(service: Service, request: Scene) -> bytes:
         else:
             require(not request.evaluation and request.frame is None, "missing-solution")
             topo = Topology(io.BytesIO(blob))
+        info["elementOrder"] = topo.order
         if topo.sdim == 2:
-            info["elementOrder"] = topo.order
             if {t for blocks in topo.bulk.values() for t, _ in blocks} == {10}:
                 info["elementFamily"] = "quad9"
         if request.worst is None:
@@ -292,7 +292,8 @@ def render_data(service: Service, request: Scene) -> bytes:
     require(len(payload) <= 16 << 20, "scene-limit")
     manifest = dict(**info, version=1, run=request.run, artifact=request.artifact, source=source,
                     points=len(xyz), triangles=len(face), lines=len(lines), owners=owners, signatures=signatures,
-                    world="m", representation=("Native minSICN section" if quality_section else "Linearized tet10 cut" if request.cut else
+                    world="m", representation=("Native minSICN section" if quality_section else
+                                                  ("tet4 cut" if info.get("elementOrder") == 1 else "Linearized tet10 cut") if request.cut else
                                                   "Cell data" if request.metric else "Cell corner hull" if request.worst is not None else
                                                   "quad9 × 8" if info.get("elementFamily") == "quad9" else
                                                   "tri3" if info.get("elementOrder") == 1 else "tri6 × 4" if request.run else "CAD tessellation"),

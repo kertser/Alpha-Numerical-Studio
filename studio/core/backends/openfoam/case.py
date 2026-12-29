@@ -469,10 +469,11 @@ def _fv_options(P: FoamPlan) -> str | None:
     return dicts.header("dictionary", "fvOptions", "system") + body
 
 
-def write_case(P: FoamPlan, layout: BlockLayout, case: str, dialect=OPENCFD):
+def write_case(P: FoamPlan, layout: BlockLayout, case: str, dialect=OPENCFD, *, block_mesh=True):
     """system/ and constant/ (the fields in 0/ need the mesh: write_fields after blockMesh)."""
     from .blocks import block_mesh_dict
-    dicts.write(os.path.join(case, "system", "blockMeshDict"), block_mesh_dict(layout, P.patch_types))
+    if block_mesh:
+        dicts.write(os.path.join(case, "system", "blockMeshDict"), block_mesh_dict(layout, P.patch_types))
     dicts.write(os.path.join(case, "system", "controlDict"), _control(P, dialect))
     dicts.write(os.path.join(case, "system", "fvSchemes"), _schemes(P))
     dicts.write(os.path.join(case, "system", "fvSolution"), _solution(P, dialect))
