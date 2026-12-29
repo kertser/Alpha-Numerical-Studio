@@ -22,7 +22,7 @@ PROPS = {"cd.er": (), "mp.ech": (), "mp.nitf": (), "mp.te": ("Tref",), "spf.inle
          "material": MATERIAL + SUPPLEMENTARY, "ht.temperature": ("T0",), "ht.heatflux": ("h", "Text"),
          "ec.pot": ("V0",), "ec.ground": (), "ht.init": ("T0",), "ec.init": ("V0",),
          "mesh.size": ("hmax", "hmin", "hcurve", "hgrad"), "local.size": ("hmax",)}
-DOMAIN = ("ht.fluid", "cir.vsource", "cir.isource", "mf.ecd", "mf.coil", "plate.load", "cd.source", "tds.reac", "solid.damp", "spf.gravity", "spf.vf", "es.scharge", "solid.bodyload", "solid.gravity", "solid.rotframe", "ht.source")
+DOMAIN = ("cd.electrode", "ht.fluid", "cir.vsource", "cir.isource", "mf.ecd", "mf.coil", "plate.load", "cd.source", "tds.reac", "solid.damp", "spf.gravity", "spf.vf", "es.scharge", "solid.bodyload", "solid.gravity", "solid.rotframe", "ht.source")
 PDE_UNITS = {"c": "m^2/s", "a": "1/s", "f": "1/s", "da": "1", "bx": "m/s", "by": "m/s",
              "bz": "m/s", "g": "m/s", "q": "m/s", "r": "1", "u0": "1"}
 REGION_VECTORS = ("position", "edge_u", "edge_v", "edge_w", "direction")
@@ -86,6 +86,11 @@ for prefix, target in (("current_", "Iset"), ("avg_", "iavg")):
                               for key in ("primary", "linear", "bv", "lim", "tafel_a", "tafel_c")})
 
 
+PROPS.update({"cd.electrode": (), "cd.epot": ("phis0",), "cd.egnd": (), "cd.encd": ("in_s",),
+              "cd.ies": KINETIC[1:]})
+VARIANTS["cd.ies"] = {key: KINETIC[1:] + (("Rfilm",) if key.startswith("film_") else ())
+                      for key in ("linear", "bv", "film_linear", "film_bv")}
+
 MOTION_FIELDS = ("M", "nel", "rhom", "eff")
 VARIANTS["cd.es"].update(moving_primary=(*PROPS["cd.es"], *MOTION_FIELDS),
                          moving_avg_primary=("iavg", *PROPS["cd.es"], *MOTION_FIELDS),
@@ -116,6 +121,8 @@ def variant_of(node):
         return node.get("finish")
     if node.kind == "optics.detector":
         return node.get("measurement")
+    if node.kind == "cd.ies":
+        return ("film_" if node.get("film_on") else "") + node.get("kin")
     if node.kind == "cd.er":
         return node.get("kin", "tafel_a")
     if node.kind == "cd.es":
@@ -148,7 +155,7 @@ def variant_of(node):
 
 
 INITIAL = ("cd.init", "pde.init", "tds.init", "spf.init", "ht.init", "ec.init", "es.init")
-BOUNDARY = ("dg.pnmv", "optics.finish", "optics.surfsrc", "optics.detector", "mf.pot", "mf.pmc", "plate.clamped", "plate.simple", "plate.disp", "es.infinity", "acpr.swr", "acpr.efc", "acpr.pressure", "acpr.soft", "acpr.nacc", "acpr.imp", "acpr.pwr", "cd.pot", "cd.ncd", "cd.sym", "cd.es", "pde.dir", "pde.flux", "tds.esc", "tds.conc", "tds.flux", "tds.sym", "tds.outflow", "spf.wall", "spf.open", "spf.symmetry", "es.ground", "es.pot", "es.terminal", "es.scd", "ec.ncd", "solid.roller", "solid.symmetry", "solid.spring", "solid.disp", "ht.radiation", "ht.symmetry",
+BOUNDARY = ("cd.ies", "cd.epot", "cd.egnd", "cd.encd", "dg.pnmv", "optics.finish", "optics.surfsrc", "optics.detector", "mf.pot", "mf.pmc", "plate.clamped", "plate.simple", "plate.disp", "es.infinity", "acpr.swr", "acpr.efc", "acpr.pressure", "acpr.soft", "acpr.nacc", "acpr.imp", "acpr.pwr", "cd.pot", "cd.ncd", "cd.sym", "cd.es", "pde.dir", "pde.flux", "tds.esc", "tds.conc", "tds.flux", "tds.sym", "tds.outflow", "spf.wall", "spf.open", "spf.symmetry", "es.ground", "es.pot", "es.terminal", "es.scd", "ec.ncd", "solid.roller", "solid.symmetry", "solid.spring", "solid.disp", "ht.radiation", "ht.symmetry",
             "spf.inlet", "spf.outlet", "solid.fixed", "solid.bload", "ht.temperature", "ht.heatflux", "ec.pot", "ec.ground")
 # Reviewed constant solid snapshots. A material with three numeric properties can
 # also be a fluid or have zero conductivity. Do not infer eligibility from syntax.
@@ -349,6 +356,9 @@ def descriptor(kind, variant=None, *, planar=False, circuit=False, ke=False):
             labels = dict(nt.prop("finish").choices)
         elif kind == "optics.detector":
             labels = dict(nt.prop("measurement").choices)
+        elif kind == "cd.ies":
+            labels = {key: dict(physics.CD_ER_KINETICS)[key.removeprefix("film_")] +
+                      (" · resistive film" if key.startswith("film_") else "") for key in options}
         elif kind == "cd.er":
             labels = dict(physics.CD_ER_KINETICS)
         elif kind == "cd.es":
@@ -386,6 +396,7 @@ def descriptor(kind, variant=None, *, planar=False, circuit=False, ke=False):
     return result
 
 
+SOLID_ELECTRODE = ("cd.electrode", "cd.ies", "cd.egnd", "cd.encd", "cd.epot")
 PLANAR_ONLY = ("plate", "mf")
 PLANAR = ("ec", "es", "cd", "tds", "pde", "ht", "spf", "acpr", "solid", *PLANAR_ONLY)
 PLANAR_SOLID = ("solid.rotframe", "solid.fixed", "solid.disp", "solid.bload", "solid.symmetry", "solid.roller")
@@ -748,7 +759,10 @@ def members(state, scope, change, level):
     signatures = [digest(item["signature"][:7]) for item in items]
     for item in selected:
         require(item["owners"] and signatures.count(digest(item["signature"][:7])) == 1, "ambiguous-selection")
-        require(change.kind in ("local.size", "mesh.distribution") or level != "boundary" or len(item["up"]) == 1, "exterior-required")
+        if change.kind == "cd.ies":
+            require(len(item["up"]) == 2, "internal-boundary-required")
+        else:
+            require(change.kind in ("local.size", "mesh.distribution") or level != "boundary" or len(item["up"]) == 1, "exterior-required")
     return selected
 
 
@@ -779,6 +793,7 @@ def assign(state, model, scope, change, node):
     if kind == "ht.fluid":
         require([n.kind for n in builder.physics_nodes(model)] == ["physics.ht"]
                 and model.component.get("sdim") != "2Daxi", "prescribed-heat-velocity")
+    require(kind not in SOLID_ELECTRODE or model.component.get("sdim") == "2D", "planar-electrode-required")
     require(not model.component.child("physics.optics") or kind.startswith("optics."), "unsupported-optical-input")
     require(change.coating is None or (kind == "optics.finish" and change.variant == "coating"),
             "unsupported-coating")
@@ -915,6 +930,8 @@ def assign(state, model, scope, change, node):
                 from . import optical
                 node.props["finish"] = choice
                 optical.set_coating(node, change.coating)
+            elif kind == "cd.ies":
+                node.props.update(kin=choice.removeprefix("film_"), film_on=choice.startswith("film_"))
             elif kind == "cd.es":
                 require(not node.child("cd.er") or not choice.endswith("primary"), "remove-competing-reactions")
                 node.meta["pulse"] = choice == "moving_pulse_primary"
@@ -1223,7 +1240,7 @@ def evaluate(model):
                 require(-1 < val < 1, "range", field=k)
             elif kind == "mf.coil" and k == "N":
                 require(val != 0 and float(val).is_integer(), "invalid-turn-count")
-            elif k not in ("vn", "I0", "Jz", "I", "A0", "w0", "thx0", "thy0", "q", "px", "py", "pz", "z0", "an", "iavg", "i_after", "Iset", "phis", "Eeq", "phil0", "Ql", "in", "N0", "R0", "V0", "alpha", "Fx", "Fy", "Fz", "p0", "Ftx", "Fty", "Ftz", "p",
+            elif k not in ("vn", "I0", "Jz", "I", "A0", "w0", "thx0", "thy0", "q", "px", "py", "pz", "z0", "an", "iavg", "i_after", "Iset", "phis", "phis0", "in_s", "Eeq", "phil0", "Ql", "in", "N0", "R0", "V0", "alpha", "Fx", "Fy", "Fz", "p0", "Ftx", "Fty", "Ftz", "p",
                             "ux", "uy", "uz", "gx", "gy", "gz", "omega", "x0", "y0", "q0", "Q0", "Jn", "rs", "rv"):
                 require(val > 0, "nonpositive", field=k)
             values[k] = dict(si=val, unit=p["unit"], dependencies=sorted(units.free_symbols(expr)))
@@ -1247,6 +1264,8 @@ def bind_constants(model, facts):
     """Resolve approved constant calls on the private worker model, after identity verification."""
     names = {f["name"] for f in facts.values() if f.get("kind") in ("func.analytic", "func.interp")}
     timed = model.studies()[0].child("study.time")
+    if any(n.kind == "cd.ies" for n in model.component.walk()):
+        model.studies()[0].child("study.stationary").props["coupling_tol"] = "1e-9"
     drive = timed.meta.get("drive_Hz") if timed else None
     if timed and "motion" in timed.meta:
         motion = timed.meta["motion"]
@@ -1410,7 +1429,10 @@ def issues(state, model):
     if flow and h and not comp.child("multiphysics"):
         problems.append("Add Nonisothermal Flow to convect heat with the computed velocity")
     if route != "mf" and (route or expansion or flow or heating) and len(scope["entities"]["domain"]) != 1:
-        if (route == "solid" and not expansion and comp.get("sdim") == "3D"
+        if route == "cd" and len(scope["entities"]["domain"]) == 2:
+            if not any(n.kind == "cd.electrode" and n.meta.get("assignment") for n in comp.walk()):
+                problems.append("Assign one domain as the solid Electrode.")
+        elif (route == "solid" and not expansion and comp.get("sdim") == "3D"
                 and not comp.child("physics.solid").get("nlgeom")
                 and model.studies() and model.studies()[0].child("study.stationary")):
             if len(list(connected_domains(scope))) != 1:
@@ -1595,6 +1617,28 @@ def issues(state, model):
         if not kinds.intersection(("acpr.pressure", "acpr.nacc")):
             problems.append("Set a pressure or normal acceleration on an exterior face.")
     elif route == "cd" or heating:
+        if kinds.intersection(SOLID_ELECTRODE):
+            electrodes = [n for n in comp.walk() if n.kind == "cd.electrode" and n.meta.get("assignment")]
+            if (len(scope["entities"]["domain"]) != 2 or comp.get("sdim") != "2D" or transient or heating
+                    or comp.child("physics.tds") or kinds.intersection(("cd.es", "cd.source"))):
+                problems.append("Use stationary planar Current Distribution alone with two domains and no external electrode surface or volume source.")
+            if len(electrodes) != 1 or len(electrodes[0].selection.entities) != 1:
+                problems.append("Select exactly one solid electrode domain.")
+            else:
+                solid_domain = electrodes[0].selection.entities[0]
+                edges = scope["entities"]["boundary"]
+                shared = {b["number"] for b in edges if len(b["up"]) == 2}
+                assigned = {i for n in comp.walk() if n.kind == "cd.ies" and n.meta.get("assignment")
+                            for i in n.selection.entities}
+                if not shared or shared != assigned:
+                    problems.append("Assign Internal Electrode Surface to all shared edges of the electrode and electrolyte.")
+                for n in comp.walk():
+                    if n.kind in ("cd.epot", "cd.egnd", "cd.encd", "cd.pot", "cd.ncd", "cd.sym") and n.meta.get("assignment"):
+                        metal = n.kind in ("cd.epot", "cd.egnd", "cd.encd")
+                        if any((solid_domain in edges[i-1]["up"]) != metal for i in n.selection.entities):
+                            problems.append(f"Move {n.label} to an exterior edge of the {'electrode' if metal else 'electrolyte'}.")
+            if not kinds.intersection(("cd.epot", "cd.egnd", "cd.encd")):
+                problems.append("Apply a potential, ground or current density to the solid electrode.")
         if not kinds.intersection(("cd.pot", "cd.es")):
             problems.append("Set an electrolyte potential or a potential-controlled electrode.")
         surfaces = [n for n in comp.walk() if n.kind == "cd.es" and n.meta.get("assignment")]
@@ -1817,7 +1861,7 @@ ROADMAP = (
 def feature_index(interface, planar=False):
     """Search the same editor titles and formulation choices exposed by assign."""
     for key in PROPS:
-        if planar and not planar_feature(key):
+        if (not planar and key in SOLID_ELECTRODE) or (planar and not planar_feature(key)):
             continue
         if key.startswith(interface+".") or key == interface:
             spec = descriptor(key, planar=planar)
@@ -2026,6 +2070,7 @@ def inspect(state, model, db):
     coupling = coupling_for(interfaces) if comp.child("multiphysics") else None
     specs = [descriptor(k, planar=planar, circuit="cir" in interfaces, ke=turbulent(comp)) for k in PROPS
              if (k == coupling or k.split(".")[0] in (*interfaces, "mesh", "local", "material"))
+             and (k not in SOLID_ELECTRODE or comp.get("sdim") == "2D")
              and (k != "tds.esc" or "cd" in interfaces)]
     if not mapped_supported(comp, scope) and not comp.child("mesh").child("mesh.mapped"):
         specs = [item for item in specs if item["kind"] != "mesh.mapped"]

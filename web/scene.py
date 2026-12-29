@@ -54,8 +54,13 @@ def solution(blob, source):
         quantity = source["quantity"]
         field = quantity["field"]
         admitted = {"flux_density": "T", "deflection": "m", "phil": "V", "u": "1", "concentration": "mol/m^3", "T": "K", "pressure": "Pa", "potential": "V", "terminal_potential": "V", "displacement_norm": "m"}
+        selection = "all domains"
+        if field == "phil" and "phil" in sol.meta.get("var_domains", {}):
+            domains = sol.meta["var_domains"]["phil"]
+            require(len(domains) == 1 and set(domains) < set(sol.topo.bulk), "field-mismatch")
+            selection = "domain "+str(domains[0])
         require(field in admitted and
-                quantity == dict(evidence.FIELD, field=field, unit=admitted[field]), "field-mismatch")
+                quantity == dict(evidence.FIELD, field=field, unit=admitted[field], selection=selection), "field-mismatch")
         if field == "flux_density":
             require(sol.meta["physics"] in (["mf"], ["mf", "cir"]) and sol.sdim == 2, "field-mismatch")
             values = sol.evaluate("mf.normB", 0)
@@ -199,6 +204,13 @@ def render_data(service: Service, request: Scene) -> bytes:
                 info["elementFamily"] = "quad9"
         if request.worst is None:
             xyz, tri, face = surface(topo)
+            if source and source["quantity"]["selection"] != "all domains":
+                selection = source["quantity"]["selection"]
+                require(topo.sdim == 2 and selection in {"domain "+str(i) for i in topo.bulk}, "field-mismatch")
+                keep = face == int(selection.split()[1])
+                require(keep.any(), "field-mismatch")
+                nodes, inverse = np.unique(tri[keep].ravel(), return_inverse=True)
+                xyz, tri, face, temp = xyz[nodes], inverse.reshape(-1, 3), face[keep], temp[nodes]
             if request.cut:
                 require(topo.sdim == 3, "volume-required")
                 require(source, "missing-solution")

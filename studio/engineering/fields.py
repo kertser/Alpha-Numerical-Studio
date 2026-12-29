@@ -22,7 +22,7 @@ MAGNETIC = {"flux_density": ("mf.normB", "T", []), "magnetic_potential": ("mf.Az
 POINT = {**MAGNETIC, "az_phasor": ("mf.Az", "Wb/m", ["Real", "Imaginary"]),
          "eddy_loss": ("mf.Q_loss", "W/m^3", []),
          "plate_mode": ("plate.w", "a.u.", []), "deflection": ("plate.w", "m", []), "rotation_x": ("plate.thx", "rad", []),
-         "rotation_y": ("plate.thy", "rad", []), "sound_level": ("acpr.Lp", "dB", []), "acoustic_phasor": ("acpr.absp", "Pa", ["Real", "Imaginary"]), "electrolyte_heat": ("cd.Qjh", "W/m^3", []), "phil": ("cd.phil", "V", []), "u": ("pde.u", "1", []), "concentration": ("c", "mol/m^3", []),
+         "rotation_y": ("plate.thy", "rad", []), "sound_level": ("acpr.Lp", "dB", []), "acoustic_phasor": ("acpr.absp", "Pa", ["Real", "Imaginary"]), "electrolyte_heat": ("cd.Qjh", "W/m^3", []), "phis": ("cd.phis", "V", []), "phil": ("cd.phil", "V", []), "u": ("pde.u", "1", []), "concentration": ("c", "mol/m^3", []),
          "displacement_phasor": ("solid.dispAmp", "m", ["Re x", "Re y", "Re z", "Im x", "Im y", "Im z"]),
          "mode_shape": ("solid.u_vec", "a.u.", XYZ), "terminal_potential": ("V", "V", []), "temperature": ("T", "K", []), "potential": ("V", "V", []),
          "kinetic_energy": ("spf.k", "m^2/s^2", []), "dissipation_rate": ("spf.ep", "m^2/s^3", []),
@@ -150,9 +150,14 @@ def field_record(sol, name, component, frame=0, *, with_array=False):
         array = np.asarray(grid.point_data[native_name])
     if sol.meta.get("backend") == "openfoam":
         layout = "OpenFOAM cell-to-node reconstruction"
+    regions = sorted(sol.topo.bulk)
+    if name in ("phil", "phis") and name in sol.meta.get("var_domains", {}):
+        regions = sol.meta["var_domains"][name]
+        require(sol.sdim == 2 and len(regions) == 1 and set(regions) < set(sol.topo.bulk), "field-mismatch")
+        layout = "Elmer domain potential"
     record = dict(version=1, dimension=sol.sdim, layout=layout, name=name, alias=alias, association="point", unit=unit,
                   components=components, dtype="float64", hash=digest(array.astype("<f8").tobytes()),
-                  component=component, regions=sorted(sol.topo.bulk), coordinates="Cartesian", frame=frame,
+                  component=component, regions=regions, coordinates="Cartesian", frame=frame,
                   study=sol.kind, native=digest(path.read_bytes()), mesh=digest((path.parent.parent/"mesh.npz").read_bytes()))
     if modal:
         require(np.any(array), "empty-mode")
@@ -167,11 +172,27 @@ def field_record(sol, name, component, frame=0, *, with_array=False):
     return (validated, array) if with_array else validated
 
 
-def summary(array, record):
+def selection(record):
+    return "domain "+str(record["regions"][0]) if record["layout"] == "Elmer domain potential" else "all domains"
+
+
+def field_nodes(sol, record):
+    if record["layout"] == "Elmer domain potential":
+        indices = np.flatnonzero(sol._node_mask("domain", record["regions"]))
+        require(len(indices) > 0, "field-mismatch")
+        return indices
+    return None
+
+
+def summary(array, record, indices=None):
     """Component extrema on complete native nodes. No display interpolation or cell averaging."""
+    if indices is not None:
+        array = array[indices]
+    def node(i):
+        return int(i if indices is None else indices[i])
     columns = record["components"] or [record["name"]]
     return {name: dict(minimum=float(values.min()), maximum=float(values.max()),
-                       min_node=int(values.argmin()), max_node=int(values.argmax()))
+                       min_node=node(values.argmin()), max_node=node(values.argmax()))
             for name, values in zip(columns, array.reshape(len(array), -1).T, strict=True)}
 
 
@@ -305,18 +326,21 @@ def nodal_columns(record, values, xyz):
 def evaluated_source(source, record, name, column, derived):
     evaluation = dict(field=record["name"], checksum=record["hash"], name=name, derived=derived)
     return dict(source, evaluation=evaluation, field_hash=digest(column.astype("<f8").tobytes()),
-                quantity=dict(source["quantity"], field="nodal", unit=record["unit"]))
+                quantity=dict(source["quantity"], field="nodal", unit=record["unit"], selection=selection(record)))
 
 
-def nodal_statistics(record, values, xyz, source=None):
+def nodal_statistics(record, values, xyz, source=None, indices=None):
     """Report first occurrence on ties. Coordinates in metres."""
     def point(column, index):
         return dict(node=int(index), value=float(column[index]), xyz_m=xyz[index].tolist())
 
     summary = {}
     for name, column, derived in nodal_columns(record, values, xyz):
-        summary[name] = dict(derived=derived, minimum=point(column, column.argmin()),
-                             maximum=point(column, column.argmax()))
+        valid = column if indices is None else column[indices]
+        lo, hi = valid.argmin(), valid.argmax()
+        if indices is not None:
+            lo, hi = indices[lo], indices[hi]
+        summary[name] = dict(derived=derived, minimum=point(column, lo), maximum=point(column, hi))
         if source is not None:
             summary[name]["source"] = evaluated_source(source, record, name, column, derived)
     return summary
@@ -358,12 +382,15 @@ def projection(cmd, result, blob, selection):
 def samples(cmd, result, blob):
     """Return exact node rows from native arrays. Never interpolate across cells."""
     with verified_array(cmd, result, blob) as (sol, record, array, source):
+        indices = field_nodes(sol, record)
         if cmd.op == "nodal-statistics":
-            statistics = nodal_statistics(record, array, sol.topo.nodes * sol.scale, source)
+            statistics = nodal_statistics(record, array, sol.topo.nodes * sol.scale, source, indices)
             return dict(version=1, source=cmd.model_dump(), descriptor=record, total=len(array),
                         quantities=list(statistics), statistics=statistics)
         end = cmd.start + cmd.count
         require(end <= len(array), "sample-range")
+        if indices is not None:
+            require(np.isin(np.arange(cmd.start, end), indices).all(), "outside-field-domain")
         xyz = sol.topo.nodes[cmd.start:end] * sol.scale
         rows = np.column_stack((xyz, array[cmd.start:end]))
         raw = rows.astype("<f8", copy=False).tobytes()

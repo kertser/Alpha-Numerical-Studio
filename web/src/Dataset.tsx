@@ -153,6 +153,7 @@ type Range = { minimum: number; maximum: number; min_node: number; max_node: num
 export type Dataset = {
   exterior?: { tag: string; label: string; point_m: number[]; pressure_Pa: [number, number] }[]
   fields?: {
+    regions?: number[]
     layout?: string
     hash: string
     mesh: string
@@ -382,8 +383,13 @@ export function DatasetView({
                           ? 'Turbulent kinetic energy'
                           : field.name === 'dissipation_rate'
                             ? 'Turbulent dissipation rate'
-                            : field.name}{' '}
-            · {field.unit} · {field.association}
+                            : field.name === 'phis'
+                              ? 'Electrode potential'
+                              : field.name === 'phil'
+                                ? 'Electrolyte potential'
+                                : field.name}{' '}
+            {field.layout === 'Elmer domain potential' && <>· Domain {field.regions?.join(', ')} </>}·{' '}
+            {field.unit} · {field.association}
           </summary>
           {field.name === 'flux_density' && (
             <p>Nodal magnitude. Material interfaces may average values from adjacent domains.</p>

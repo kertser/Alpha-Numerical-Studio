@@ -18,8 +18,9 @@ export const metricNames = {
   domain: 'Domain',
   boundary: 'Boundary',
 }
-type NativeQuantity = Omit<Source['quantity'], 'field' | 'unit'> &
-  (
+type NativeQuantity = Omit<Source['quantity'], 'field' | 'unit' | 'selection'> & {
+  selection: 'all domains' | `domain ${number}`
+} & (
     | { field: 'potential' | 'terminal_potential' | 'phil'; unit: 'V' }
     | { field: 'u'; unit: '1' }
     | { field: 'concentration'; unit: 'mol/m^3' }
@@ -28,7 +29,9 @@ type NativeQuantity = Omit<Source['quantity'], 'field' | 'unit'> &
     | { field: 'displacement_norm' | 'deflection'; unit: 'm' }
   )
 export type Evaluation = { field: string; checksum: string; name: string; derived: boolean }
-type NodalQuantity = Omit<Source['quantity'], 'field' | 'unit'> & {
+type NodalQuantity = Omit<Source['quantity'], 'field' | 'unit' | 'selection'> & {
+  selection: 'all domains' | `domain ${number}`
+} & {
   field: 'nodal'
   unit:
     | 'm'
@@ -99,6 +102,8 @@ export type FieldSource = (
 ) & { evaluation?: Evaluation }
 export function fieldTitle(source?: FieldSource | null) {
   const e = source?.evaluation
+  if (e?.field === 'phis') return 'Electrode potential'
+  if (e?.field === 'phil') return 'Electrolyte potential'
   if (e)
     return e.derived && (e.field === 'stress' || e.field === 'sound_level')
       ? e.name
@@ -392,7 +397,11 @@ export async function readScene(raw: ArrayBuffer, expected: Layer) {
               !['V', 'K', 'm', 'T', 'Wb/m', 'A/m^2', 'Pa', 'm/s', 'mol/m^3', '1'].includes(s.quantity.unit)
             : s.quantity.frame !== 0 || s.quantity.study !== 'stationary') ||
       s.quantity.components !== 1 ||
-      s.quantity.selection !== 'all domains' ||
+      s.quantity.selection !== expected.source.quantity.selection ||
+      (s.quantity.selection !== 'all domains' &&
+        (m.surface !== 'domain' ||
+          !/^domain [1-9][0-9]*$/.test(s.quantity.selection) ||
+          !['phil', 'phis'].includes(s.evaluation?.field ?? s.quantity.field))) ||
       s.quantity.step !== 0 ||
       s.quantity.association !== 'point' ||
       s.quantity.dtype !== 'float64' ||
@@ -420,6 +429,9 @@ export async function readScene(raw: ArrayBuffer, expected: Layer) {
     lines = new Int32Array(data, offset + c * 16, l * 2),
     curves = m.cad ? new Int32Array(data, offset + c * 16 + l * 8, l) : undefined
   if (
+    (s &&
+      s.quantity.selection !== 'all domains' &&
+      !faces.every((id) => s.quantity.selection === 'domain ' + id)) ||
     (curves && !curves.every((i) => i > 0 && i <= m.curves!)) ||
     !xyz.every(Number.isFinite) ||
     (temp && !temp.every(Number.isFinite)) ||

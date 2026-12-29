@@ -194,7 +194,8 @@ export type Job = {
     electrodes?: {
       tag: string
       label: string
-      current_A: number
+      current_A?: number
+      current_A_per_m?: number
       reactions?: { tag: string; label: string; current_A_m2: number[] }[]
       efficiency?: number[]
       dissolution_m_s?: number[]
@@ -413,11 +414,13 @@ export function Science({
   )
   const [algorithm, setAlgorithm] = useState(info.algorithm)
   const allowedIds = (spec: Spec) =>
-    ['local.size', 'mesh.distribution'].includes(spec.kind)
-      ? info.targets[spec.level!] || []
-      : spec.level === 'domain'
-        ? info.domains
-        : info.exterior
+    spec.kind === 'cd.ies'
+      ? info.targets.boundary.filter((id) => !info.exterior.includes(id))
+      : ['local.size', 'mesh.distribution'].includes(spec.kind)
+        ? info.targets[spec.level!] || []
+        : spec.level === 'domain'
+          ? info.domains
+          : info.exterior
   const [coating, setCoating] = useState<FinishDraft>({ layers: [] })
   const [rays, setRays] = useState<RayTable>({ text: '', length_unit: 'mm', exterior: 'void' })
   const [inputs, type] = useState<Record<string, string>>({})
@@ -605,9 +608,13 @@ export function Science({
     if (
       !['local.size', 'mesh.distribution'].includes(form.spec.kind) &&
       level === 'boundary' &&
-      picked.some((i) => !info.exterior.includes(i))
+      picked.some((i) => !allowedIds(form.spec).includes(i))
     ) {
-      fail('Only exterior faces can receive this condition.')
+      fail(
+        form.spec.kind === 'cd.ies'
+          ? 'Select the shared edge between the electrode and electrolyte.'
+          : 'Only exterior faces can receive this condition.',
+      )
       return
     }
     fail('')
@@ -729,7 +736,7 @@ export function Science({
     spec?.kind !== 'mesh.distribution' &&
     spec?.level === 'boundary' &&
     level === 'boundary' &&
-    picked.some((i) => !info.exterior.includes(i))
+    picked.some((i) => !allowedIds(spec).includes(i))
   const [sample, selectFrame] = useState<{ run: string; frame: number }>()
   const raw = job?.run === run ? job.result : undefined
   const series = raw?.series
@@ -1460,7 +1467,9 @@ export function Science({
                             : spec.level === 'domain'
                               ? 'Domains'
                               : planar
-                                ? 'Exterior edges'
+                                ? spec.kind === 'cd.ies'
+                                  ? 'Internal edges'
+                                  : 'Exterior edges'
                                 : 'Exterior faces'}
                           <input
                             aria-label="Native targets"
@@ -1498,7 +1507,9 @@ export function Science({
                                 ? targetLabels[spec.level].toLowerCase()
                                 : spec.level === 'domain'
                                   ? 'domains'
-                                  : 'exterior'}
+                                  : spec.kind === 'cd.ies'
+                                    ? 'internal'
+                                    : 'exterior'}
                             </button>
                             {reviewed ? (
                               <>
@@ -2542,7 +2553,9 @@ export function Science({
                         {result.electrodes?.map((electrode) => (
                           <p key={electrode.tag}>
                             {electrode.label} · current into electrolyte{' '}
-                            {electrode.current_A.toExponential(6)} A
+                            {electrode.current_A_per_m !== undefined
+                              ? electrode.current_A_per_m.toExponential(6) + ' A/m'
+                              : electrode.current_A!.toExponential(6) + ' A'}
                             {electrode.kinetic_A_m2 && (
                               <>
                                 {' '}

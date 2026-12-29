@@ -256,6 +256,14 @@ def measure(folder, model, mesh, intent, work, cancel=lambda: False):
         names = ["temperature"] if not route else ("terminal_potential",) if terminal else formulations.ROUTES[route].fields
         if route == "spf" and science.turbulent(model.component):
             names = (*names, "kinetic_energy", "dissipation_rate")
+        if route == "cd" and (metal := model.component.child("physics.cd").child("cd.electrode")):
+            domains = set(sol.topo.bulk)
+            solid = set(metal.selection.entities)
+            active = meta.get("var_domains", {})
+            require(len(domains) == 2 and len(solid) == 1 and solid < domains
+                    and active.get("phis") == sorted(solid) and active.get("phil") == sorted(domains-solid),
+                    "field-mismatch")
+            names = ("phil", "phis")
         if route == "cd" and "tds" in physics:
             names = (*formulations.ROUTES["tds"].fields, *names)
         if route == "tds" and "spf" in physics:
@@ -319,7 +327,7 @@ def measure(folder, model, mesh, intent, work, cancel=lambda: False):
             scalar = np.hypot.reduce(array, axis=1) if record["components"] else array
             entry = dict(fields=[r for r, _ in arrays.values()], values=None,
                          field_hash=digest(scalar.astype("<f8").tobytes()),
-                         statistics={k: fields.summary(v, r) for k, (r, v) in arrays.items()})
+                         statistics={k: fields.summary(v, r, fields.field_nodes(sol, r)) for k, (r, v) in arrays.items()})
             if moving and route == "cd":
                 entry["electrode_motion"] = []
                 for surface in model.component.child("physics.cd").children:
@@ -384,13 +392,13 @@ def measure(folder, model, mesh, intent, work, cancel=lambda: False):
     else:
         arrays = {name: fields.field_record(sol, name, intent["component"], with_array=True) for name in names}
         descriptors = [record for record, _ in arrays.values()]
-        extra["statistics"] = {k: fields.summary(v, r) for k, (r, v) in arrays.items()}
+        extra["statistics"] = {k: fields.summary(v, r, fields.field_nodes(sol, r)) for k, (r, v) in arrays.items()}
     if route and not step:
         primary = names[0] if route != "spf" else "pressure"
         record, array = arrays[primary]
         values = np.linalg.norm(array, axis=1) if primary == "displacement" else array
         quantity = dict(evidence.FIELD, field="displacement_norm" if primary == "displacement" else primary,
-                        unit=record["unit"])
+                        unit=record["unit"], selection=fields.selection(record))
         data = None
         if terminal:
             matrix = sol.capacitance_matrix
@@ -423,9 +431,12 @@ def measure(folder, model, mesh, intent, work, cancel=lambda: False):
         extra["electrolyte_backend"] = _cd_backend(ph)
         extra["electrodes"] = []
         for surface in ph.children:
-            if surface.kind == "cd.es" and surface.meta.get("assignment"):
+            if surface.kind in ("cd.es", "cd.ies") and surface.meta.get("assignment"):
                 current = float(sol.evaluate(f"cd.{surface.tag}.Itot", 0)[0])
                 require(np.isfinite(current), "field-mismatch")
+                if surface.kind == "cd.ies":
+                    extra["electrodes"].append(dict(tag=surface.tag, label=surface.label, current_A_per_m=current))
+                    continue
                 entry = dict(tag=surface.tag, label=surface.label, current_A=current)
                 if surface.get("control") in ("current", "avg_current"):
                     from studio.core.study_runner import CurrentControl

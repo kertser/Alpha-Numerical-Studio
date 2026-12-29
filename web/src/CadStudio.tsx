@@ -2415,7 +2415,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
           }
           if (
             level === 'boundary' &&
-            picked.every((i) => info.exterior.includes(i)) &&
+            picked.every((i) => info.exterior.includes(i) !== (a.id === 'input-cd.ies')) &&
             info.assignments.some((s) => s.level === 'boundary' && a.id === 'input-' + s.kind)
           )
             return true

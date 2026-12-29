@@ -9,7 +9,7 @@ buckling, harmonic response, species and flow. All are bounded workflows.
 
 [Ledger](ledger.json) contains source pins, limitations and remaining IDs.
 List them with `python -c 'import json; print(*[(k,v["state"]) for k,v in json.load(open("experiments/p3d/ledger.json"))["rows"].items()])'`.
-242 partial and 540 pending entries include discovery leads. Function-level
+253 partial and 529 pending entries include discovery leads. Function-level
 coverage remains incomplete. Physical Windows and GPU acceptance, packaging
 and full remote regression remain open.
 
@@ -157,5 +157,31 @@ python -m pytest -qs tests/test_solid_electrode.py tests/test_phase2_meshing_and
 node web/qualify-authoring.mjs "$(mktemp -d)/case" polishing
 ```
 
-Next bind cd.electrode, cd.ies and terminal conditions to shared editors,
-validate the internal interface and restrict fields to their solved domains.
+### Solid electrode stack
+
+Stationary planar two-domain Current Distribution supports an electrode,
+a shared kinetic interface and exterior solid potential, ground or inward
+current density. The phase potentials retain global node numbers, with
+domain-specific extrema, probe checks and display triangles. The solver
+uses coupling tolerance 1e-9. [Chromium capture](stack.png) covers the
+linear voltage case through both plots. Other terminal controls are API only.
+
+Reopened Elmer series currents in A/m (analytical → measured) at 0.5 V
+
+- Linear 1.9726753251 → 1.9726753250
+- Butler–Volmer 2.8989181353 → 2.8989181305
+- With 0.0005 Ω m² film 2.1564299271 → 2.1564299263
+
+The side-fed thin strip has peak error 0.006802 V at 1 V drive against
+the historical cosh solution (limit 0.025 V). Ground and imposed 100 A/m²
+passed. Wrong-side and nonshared assignments are covered. Five inventory
+and contract tests, 51 web tests and 35 legacy, motion, electrode and ion
+regressions passed.
+
+```sh
+python -m pytest -qs experiments/p3d/test_stack.py
+node web/qualify-authoring.mjs "$(mktemp -d)/case" stack
+```
+
+Next qualify two-domain electrolyte heating. The core only applies activation
+heat on cd.es, so keep cd.ies activation unsupported pending physical verification.

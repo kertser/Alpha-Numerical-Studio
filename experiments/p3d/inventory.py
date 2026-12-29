@@ -289,6 +289,17 @@ def inventory(main, extended, baseline):
         row.update(scientific=row["scientific"]+" and experiments/p3d/test_motion.py",
                    interaction=(row["interaction"]+" or " if row["interaction"] else "")+"web/qualify-authoring.mjs PROJECT motion",
                    limitation=row["limitation"]+" Also planar time-dependent primary electrode motion without remeshing.")
+    for key, row in ledger["rows"].items():
+        name = key.split(":", 1)[-1]
+        if name in {"cd.electrode", "cd.ies", "cd.epot", "cd.egnd", "cd.encd", "tests/test_solid_electrode.py"}:
+            row.update(state="Partially qualified", ui="2D > Current Distribution > Electrode and Internal Electrode Surface",
+                       implementation=["studio/core/physics.py", "studio/core/sif.py", "studio/core/results.py",
+                                       "studio/engineering/science.py", "studio/engineering/native.py",
+                                       "studio/engineering/fields.py", "web/scene.py", "web/src/Science.tsx"],
+                       scientific="experiments/p3d/test_stack.py and tests/test_solid_electrode.py",
+                       interaction=None if name in {"cd.egnd", "cd.encd"} else "web/qualify-authoring.mjs PROJECT stack",
+                       limitation="Stationary planar pair of domains with a shared interface and constant conductivities. Linear, Butler–Volmer and resistive film BV series controls. Ground and current density have API controls only. Side-fed strip verified through the API. Coupled heating remains a core control.")
+    ledger["rows"]["node:physics.cd"]["limitation"] += " See cd.ies for the stationary two-domain stack."
     ledger["rows"]["node:cd.er"].update(
         state="Partially qualified", ui="Physics > Electrode Reaction",
         implementation=["studio/core/physics.py", "studio/core/electrochem.py", "studio/engineering/science.py",

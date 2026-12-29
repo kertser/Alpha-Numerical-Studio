@@ -122,6 +122,10 @@ type Extra =
 const id = () => crypto.randomUUID().replaceAll('-', '')
 export function explain(e: unknown) {
   const p = e as Problem
+  if (p?.error === 'internal-boundary-required')
+    return 'Select the shared edge between electrode and electrolyte.'
+  if (p?.error === 'outside-field-domain')
+    return 'This node is outside the field domain. Use Locate extrema to find valid node numbers.'
   if (p?.error === 'optical-band-limit') return 'Increase the maximum band width to use at most 16 bands.'
   if (p?.error === 'optical-window-coverage')
     return 'Choose an increasing interval covered by the wavelength samples.'

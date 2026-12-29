@@ -17278,7 +17278,7 @@
     "studio/engineering/native.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Stationary planar or 3D electrolyte, potential or one electrode under total or average current density control. Includes a user law i(eta) and project polarization tables with constant extrapolation. Standalone potential-controlled primary, linear and Butler–Volmer electrodes with resistive films. Competing side reactions use the parent selection. Also planar time-dependent primary electrode motion without remeshing. Nernst–Planck with prescribed potentials, paired concentration faces and one species. Migration excludes concentration feedback."
+   "limitation": "Stationary planar or 3D electrolyte, potential or one electrode under total or average current density control. Includes a user law i(eta) and project polarization tables with constant extrapolation. Standalone potential-controlled primary, linear and Butler–Volmer electrodes with resistive films. Competing side reactions use the parent selection. Also planar time-dependent primary electrode motion without remeshing. See cd.ies for the stationary two-domain stack. Nernst–Planck with prescribed potentials, paired concentration faces and one species. Migration excludes concentration feedback."
   },
   "node:mf.al": {
    "main": {
@@ -27332,10 +27332,21 @@
      ]
     ]
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "2D > Current Distribution > Electrode and Internal Electrode Surface",
+   "scientific": "experiments/p3d/test_stack.py and tests/test_solid_electrode.py",
+   "interaction": "web/qualify-authoring.mjs PROJECT stack",
+   "implementation": [
+    "studio/core/physics.py",
+    "studio/core/sif.py",
+    "studio/core/results.py",
+    "studio/engineering/science.py",
+    "studio/engineering/native.py",
+    "studio/engineering/fields.py",
+    "web/scene.py",
+    "web/src/Science.tsx"
+   ],
+   "limitation": "Stationary planar pair of domains with a shared interface and constant conductivities. Linear, Butler–Volmer and resistive film BV series controls. Ground and current density have API controls only. Side-fed strip verified through the API. Coupled heating remains a core control."
   },
   "node:cd.er": {
    "extended": {
@@ -27432,10 +27443,21 @@
      ]
     ]
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "2D > Current Distribution > Electrode and Internal Electrode Surface",
+   "scientific": "experiments/p3d/test_stack.py and tests/test_solid_electrode.py",
+   "interaction": "web/qualify-authoring.mjs PROJECT stack",
+   "implementation": [
+    "studio/core/physics.py",
+    "studio/core/sif.py",
+    "studio/core/results.py",
+    "studio/engineering/science.py",
+    "studio/engineering/native.py",
+    "studio/engineering/fields.py",
+    "web/scene.py",
+    "web/src/Science.tsx"
+   ],
+   "limitation": "Stationary planar pair of domains with a shared interface and constant conductivities. Linear, Butler–Volmer and resistive film BV series controls. Ground and current density have API controls only. Side-fed strip verified through the API. Coupled heating remains a core control."
   },
   "node:cd.egnd": {
    "extended": {
@@ -27443,10 +27465,21 @@
     "selection": "boundary",
     "properties": []
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "2D > Current Distribution > Electrode and Internal Electrode Surface",
+   "scientific": "experiments/p3d/test_stack.py and tests/test_solid_electrode.py",
+   "interaction": null,
+   "implementation": [
+    "studio/core/physics.py",
+    "studio/core/sif.py",
+    "studio/core/results.py",
+    "studio/engineering/science.py",
+    "studio/engineering/native.py",
+    "studio/engineering/fields.py",
+    "web/scene.py",
+    "web/src/Science.tsx"
+   ],
+   "limitation": "Stationary planar pair of domains with a shared interface and constant conductivities. Linear, Butler–Volmer and resistive film BV series controls. Ground and current density have API controls only. Side-fed strip verified through the API. Coupled heating remains a core control."
   },
   "node:cd.encd": {
    "extended": {
@@ -27459,10 +27492,21 @@
      ]
     ]
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "2D > Current Distribution > Electrode and Internal Electrode Surface",
+   "scientific": "experiments/p3d/test_stack.py and tests/test_solid_electrode.py",
+   "interaction": null,
+   "implementation": [
+    "studio/core/physics.py",
+    "studio/core/sif.py",
+    "studio/core/results.py",
+    "studio/engineering/science.py",
+    "studio/engineering/native.py",
+    "studio/engineering/fields.py",
+    "web/scene.py",
+    "web/src/Science.tsx"
+   ],
+   "limitation": "Stationary planar pair of domains with a shared interface and constant conductivities. Linear, Butler–Volmer and resistive film BV series controls. Ground and current density have API controls only. Side-fed strip verified through the API. Coupled heating remains a core control."
   },
   "node:cd.ies": {
    "extended": {
@@ -27539,10 +27583,21 @@
      ]
     ]
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "2D > Current Distribution > Electrode and Internal Electrode Surface",
+   "scientific": "experiments/p3d/test_stack.py and tests/test_solid_electrode.py",
+   "interaction": "web/qualify-authoring.mjs PROJECT stack",
+   "implementation": [
+    "studio/core/physics.py",
+    "studio/core/sif.py",
+    "studio/core/results.py",
+    "studio/engineering/science.py",
+    "studio/engineering/native.py",
+    "studio/engineering/fields.py",
+    "web/scene.py",
+    "web/src/Science.tsx"
+   ],
+   "limitation": "Stationary planar pair of domains with a shared interface and constant conductivities. Linear, Butler–Volmer and resistive film BV series controls. Ground and current density have API controls only. Side-fed strip verified through the API. Coupled heating remains a core control."
   },
   "node:mp.ech": {
    "extended": {
@@ -28873,10 +28928,21 @@
     "section": "material",
     "source": "elmerstudio/core/physics.py:822"
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "2D > Current Distribution > Electrode and Internal Electrode Surface",
+   "scientific": "experiments/p3d/test_stack.py and tests/test_solid_electrode.py",
+   "interaction": "web/qualify-authoring.mjs PROJECT stack",
+   "implementation": [
+    "studio/core/physics.py",
+    "studio/core/sif.py",
+    "studio/core/results.py",
+    "studio/engineering/science.py",
+    "studio/engineering/native.py",
+    "studio/engineering/fields.py",
+    "web/scene.py",
+    "web/src/Science.tsx"
+   ],
+   "limitation": "Stationary planar pair of domains with a shared interface and constant conductivities. Linear, Butler–Volmer and resistive film BV series controls. Ground and current density have API controls only. Side-fed strip verified through the API. Coupled heating remains a core control."
   },
   "feature:cd.epot": {
    "extended": {
@@ -28884,10 +28950,21 @@
     "section": "bc",
     "source": "elmerstudio/core/physics.py:1111"
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "2D > Current Distribution > Electrode and Internal Electrode Surface",
+   "scientific": "experiments/p3d/test_stack.py and tests/test_solid_electrode.py",
+   "interaction": "web/qualify-authoring.mjs PROJECT stack",
+   "implementation": [
+    "studio/core/physics.py",
+    "studio/core/sif.py",
+    "studio/core/results.py",
+    "studio/engineering/science.py",
+    "studio/engineering/native.py",
+    "studio/engineering/fields.py",
+    "web/scene.py",
+    "web/src/Science.tsx"
+   ],
+   "limitation": "Stationary planar pair of domains with a shared interface and constant conductivities. Linear, Butler–Volmer and resistive film BV series controls. Ground and current density have API controls only. Side-fed strip verified through the API. Coupled heating remains a core control."
   },
   "feature:cd.egnd": {
    "extended": {
@@ -28895,10 +28972,21 @@
     "section": "bc",
     "source": "elmerstudio/core/physics.py:1117"
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "2D > Current Distribution > Electrode and Internal Electrode Surface",
+   "scientific": "experiments/p3d/test_stack.py and tests/test_solid_electrode.py",
+   "interaction": null,
+   "implementation": [
+    "studio/core/physics.py",
+    "studio/core/sif.py",
+    "studio/core/results.py",
+    "studio/engineering/science.py",
+    "studio/engineering/native.py",
+    "studio/engineering/fields.py",
+    "web/scene.py",
+    "web/src/Science.tsx"
+   ],
+   "limitation": "Stationary planar pair of domains with a shared interface and constant conductivities. Linear, Butler–Volmer and resistive film BV series controls. Ground and current density have API controls only. Side-fed strip verified through the API. Coupled heating remains a core control."
   },
   "feature:cd.encd": {
    "extended": {
@@ -28906,10 +28994,21 @@
     "section": "bc",
     "source": "elmerstudio/core/physics.py:1103"
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "2D > Current Distribution > Electrode and Internal Electrode Surface",
+   "scientific": "experiments/p3d/test_stack.py and tests/test_solid_electrode.py",
+   "interaction": null,
+   "implementation": [
+    "studio/core/physics.py",
+    "studio/core/sif.py",
+    "studio/core/results.py",
+    "studio/engineering/science.py",
+    "studio/engineering/native.py",
+    "studio/engineering/fields.py",
+    "web/scene.py",
+    "web/src/Science.tsx"
+   ],
+   "limitation": "Stationary planar pair of domains with a shared interface and constant conductivities. Linear, Butler–Volmer and resistive film BV series controls. Ground and current density have API controls only. Side-fed strip verified through the API. Coupled heating remains a core control."
   },
   "feature:cd.ies": {
    "extended": {
@@ -28917,10 +29016,21 @@
     "section": "bc",
     "source": "elmerstudio/core/physics.py:1127"
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "2D > Current Distribution > Electrode and Internal Electrode Surface",
+   "scientific": "experiments/p3d/test_stack.py and tests/test_solid_electrode.py",
+   "interaction": "web/qualify-authoring.mjs PROJECT stack",
+   "implementation": [
+    "studio/core/physics.py",
+    "studio/core/sif.py",
+    "studio/core/results.py",
+    "studio/engineering/science.py",
+    "studio/engineering/native.py",
+    "studio/engineering/fields.py",
+    "web/scene.py",
+    "web/src/Science.tsx"
+   ],
+   "limitation": "Stationary planar pair of domains with a shared interface and constant conductivities. Linear, Butler–Volmer and resistive film BV series controls. Ground and current density have API controls only. Side-fed strip verified through the API. Coupled heating remains a core control."
   },
   "feature:optics.medium": {
    "extended": {
@@ -30329,10 +30439,21 @@
    "extended": {
     "source": "tests/test_solid_electrode.py"
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "2D > Current Distribution > Electrode and Internal Electrode Surface",
+   "scientific": "experiments/p3d/test_stack.py and tests/test_solid_electrode.py",
+   "interaction": "web/qualify-authoring.mjs PROJECT stack",
+   "implementation": [
+    "studio/core/physics.py",
+    "studio/core/sif.py",
+    "studio/core/results.py",
+    "studio/engineering/science.py",
+    "studio/engineering/native.py",
+    "studio/engineering/fields.py",
+    "web/scene.py",
+    "web/src/Science.tsx"
+   ],
+   "limitation": "Stationary planar pair of domains with a shared interface and constant conductivities. Linear, Butler–Volmer and resistive film BV series controls. Ground and current density have API controls only. Side-fed strip verified through the API. Coupled heating remains a core control."
   },
   "file:tests/test_solvers.py": {
    "extended": {

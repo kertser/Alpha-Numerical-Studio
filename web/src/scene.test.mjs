@@ -104,3 +104,17 @@ test('closed surfaces can have triangles without any feature lines', async () =>
   await assert.rejects(readScene(packet({ triangles: 0, lines: 0 }), layer), /identity/)
   await assert.rejects(readScene(packet({ lines: -1 }), layer), /identity/)
 })
+
+test('domain potentials reject triangles outside the solved region', async () => {
+  const region = (id) => ({
+    ...ref,
+    surface: 'domain',
+    source: {
+      ...source,
+      quantity: { ...source.quantity, field: 'phil', unit: 'V', selection: 'domain ' + id },
+    },
+  })
+  await readScene(packet(region(43)), region(43))
+  await assert.rejects(readScene(packet(region(43)), region(42)), /Field source mismatch/)
+  await assert.rejects(readScene(packet(region(42)), region(42)), /connectivity/)
+})
