@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import os
 import re
+from collections.abc import Iterator
 
 import numpy as np
 
@@ -162,3 +163,27 @@ def read_internal_field(path: str, width: int) -> tuple[np.ndarray | None, float
     if len(vals) != n * width:
         raise ValueError(f"{path}: internalField has {len(vals)} of {n * width} values")
     return (vals.reshape(n, width) if width > 1 else vals), None
+
+
+def scalar_patches(path: str) -> Iterator[tuple[str, str, float | np.ndarray | None]]:
+    """Read native scalar patch conditions and optional values from an ASCII field."""
+    text = read_text(path)
+    _, found, boundary = text.partition("boundaryField")
+    if not found:
+        raise ValueError("OpenFOAM field has no boundary data")
+    for match in re.finditer(r"\b(bnd\d+)\s*\{([^{}]*)\}", boundary):
+        name, body = match.groups()
+        kind = re.search(r"\btype\s+(\w+)\s*;", body)
+        if kind is None:
+            raise ValueError(f"Patch {name} has no boundary condition")
+        uniform = re.search(r"\bvalue\s+uniform\s+(" + _NUM.pattern + r")\s*;", body)
+        listed = re.search(r"\bvalue\s+nonuniform\s+List<scalar>\s+(\d+)\s*\(([^()]*)\)\s*;", body, re.S)
+        if uniform:
+            value = float(uniform[1])
+        elif listed:
+            value = np.asarray(listed[2].split(), dtype=float)
+            if len(value) != int(listed[1]):
+                raise ValueError(f"Patch {name} has incomplete scalar values")
+        else:
+            value = None
+        yield name, kind[1], value

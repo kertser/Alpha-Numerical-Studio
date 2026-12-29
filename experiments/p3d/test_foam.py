@@ -42,6 +42,12 @@ def test_foam_channel(tmp_path, version):
         assert a.science()["foam"]["version"] == info["version"] == version
         print(info, flush=True)
         assert info["cells"] == 4000 and result["convergence"] == "converged"
+        balance = info["flow_balance"]
+        assert balance["unit"] == "m^2/s"
+        # Poiseuille pressure loss plus the entrance loss of the uniform inlet.
+        assert .012 <= balance["pressure_drop_Pa"] <= .014
+        assert abs(balance["net_outward"]) < 1e-10
+        assert [row["outward"] for row in balance["boundaries"]] == pytest.approx([-1e-5, 1e-5])
         assert all("reconstruction" in f["layout"] for f in result["fields"])
         source = result["source"]
         addr = dict(version=1, project=service.project, run=job["run"], artifact=source["artifact"])
@@ -151,6 +157,12 @@ def test_foundation_14_imported_step_duct(tmp_path):
     with Service(project) as service:
         result = Author(service).call("run", run=job["run"])["result"]
         assert result["convergence"] == "converged"
+        balance = result["foam"]["flow_balance"]
+        assert balance["unit"] == "m^3/s"
+        assert balance["pressure_drop_Pa"] == pytest.approx(.0256, rel=.35)
+        assert abs(balance["net_outward"]) < 1e-10
+        rate = np.pi * .005**2 * .001
+        assert sorted(row["outward"] for row in balance["boundaries"]) == pytest.approx([-rate, rate], rel=.03)
         trajectory = result["trajectory"]
         assert trajectory["summary"]["termination_status"] == "outlet"
         assert trajectory["rtd"]["mean"] == pytest.approx(35., rel=.15)

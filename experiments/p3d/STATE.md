@@ -298,6 +298,10 @@ check, and the Workbench reopened both the surface and a transverse section.
 Its passive centreline release reached the outlet in the expected residence
 time range. For RNG and realizable k–ε, respectively, pressure-drop skin
 friction was 0.00459 and 0.00455, and native wall shear gave 0.00458 and 0.00453.
+The imported duct's native face flux was 7.7373 × 10⁻⁸ m³/s and its mean
+pressure drop was 0.030859 Pa. The boundary flow table reopened with both
+measurements. The Foundation 13 and 14 planar channels both matched their
+prescribed flow per unit depth and closed their flux balance.
 The [Foundation duct](step-duct.png) and [particle inspection](particle-exposure.png)
 were opened in Chromium. Six native CFD trajectories crossed an unattenuated
 two-line beam at 254 and 280 nm. Each accumulated exposure agreed with 1,000 W/m²

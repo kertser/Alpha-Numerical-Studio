@@ -5,7 +5,7 @@ from pathlib import Path
 import numpy as np
 
 from studio.core import project
-from studio.core.backends.openfoam import blocks, case
+from studio.core.backends.openfoam import blocks, case, dicts
 from studio.core.backends.openfoam.convert import _read_field
 from studio.core.backends.openfoam.dialect import RANS_MODELS
 from studio.core.backends.openfoam.install import discover_openfoam, WORKBENCH_FOUNDATION
@@ -214,6 +214,9 @@ def measure(model, intent, work, folder, count, cad_mesh=None, *, cancel=lambda:
     report.update(cell_hash=digest((path/"cells.npz").read_bytes()), time_directory=last.name,
                   max_speed_m_s=float(np.linalg.norm(velocity, axis=1).max()),
                   pressure_Pa=[float(fn(pressure)*report["rho"]) for fn in (np.min,np.max)])
+    conditions = report.pop("boundaries")
+    if (last/"phi").is_file():
+        report["flow_balance"] = boundary_flow(pm, conditions, last, pressure, sol.sdim, report["rho"])
     source = {k:intent[k] for k in ("project","revision","study","run","attempt","input_hash")}
     source["mesh_hash"] = digest((path/"mesh.npz").read_bytes())
     series = []
@@ -242,3 +245,43 @@ def measure(model, intent, work, folder, count, cad_mesh=None, *, cancel=lambda:
                 execution="completed", returncode=0, convergence=meta["status"], criteria=meta["convergence"],
                 diagnostics=meta["diagnostics"], environment=meta["computational_environment"], elapsed=meta["elapsed"],
                 verification="not evaluated", physical_validation="unknown"), blob
+
+
+def boundary_flow(mesh, conditions, time, pressure, dimension, rho):
+    """Native face flux and static pressure metrics for the open boundaries."""
+    phi = {name:values for name, _, values in dicts.scalar_patches(time/"phi")}
+    pp = {name:(kind, values) for name, kind, values in dicts.scalar_patches(time/"p")}
+    # Foundation extrudes planar cases to run its 3D finite-volume solver.
+    depth = float(np.ptp(mesh.points[:, 2])) if dimension == 2 else 1.
+    rows = []
+    for condition in conditions:
+        if condition["kind"] not in ("inlet_normal", "inlet_field", "pressure", "pressure_normal"):
+            continue
+        name = f'bnd{condition["number"]}'
+        faces = mesh.patch_faces(name)
+        flux = phi.get(name)
+        require(len(faces) and flux is not None and np.size(flux) in (1, len(faces)),
+                "missing-native-boundary-flow", boundary=condition["number"])
+        flux = np.broadcast_to(flux, (len(faces),))
+        kind, p = pp.get(name, (None, None))
+        if p is None and kind == "zeroGradient":
+            p = pressure[mesh.owner[faces]]
+        require(p is not None and np.size(p) in (1, len(faces)),
+                "missing-native-boundary-pressure", boundary=condition["number"])
+        p = np.broadcast_to(p, (len(faces),))
+        nodes = mesh.points[mesh.faces[faces]]
+        nodes = nodes - nodes[:, :1]
+        area = .5*np.linalg.norm(np.cross(nodes, np.roll(nodes, -1, axis=1)).sum(axis=1), axis=1)
+        require(np.isfinite(flux).all() and np.isfinite(p).all() and np.isfinite(area).all()
+                and np.all(area > 0) and depth > 0, "invalid-native-boundary-flow")
+        rows.append(dict(boundary=condition["number"], label=condition["label"],
+                         outward=float(flux.sum()/depth), pressure_Pa=float(np.average(p, weights=area)*rho)))
+    entering = [row for row in rows if row["outward"] < 0]
+    leaving = [row for row in rows if row["outward"] > 0]
+    drop = None
+    if entering and leaving:
+        def mean(group):
+            return np.average([row["pressure_Pa"] for row in group], weights=[abs(row["outward"]) for row in group])
+        drop = float(mean(entering) - mean(leaving))
+    return dict(unit="m^2/s" if dimension == 2 else "m^3/s", boundaries=rows,
+                net_outward=float(sum(row["outward"] for row in rows)), pressure_drop_Pa=drop)

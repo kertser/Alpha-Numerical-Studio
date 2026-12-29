@@ -576,6 +576,7 @@ class FoamStudy:
                 "foam": {"app": P.app, "executable": self.inst.dialect.command(P), "family": self.inst.dialect.family, "version": self.inst.version, "launcher": self.inst.kind, "cells": pm.n_cells,
                          "rho": P.rho, "nu": P.mu / P.rho if P.physics == "spf" else None,
                          "DT": P.DT if P.physics == "ht" else None, "iterations": rs.steps,
+                         "boundaries": [dict(number=b, kind=kind, label=P.labels.get(b)) for b, (kind, _) in sorted(P.bcs.items())],
                          "simple_converged": rs.simple_converged,
                          "continuity": max((c for _s, c in rs.continuity), default=None)},
                 "convergence": {"tol": P.tol, "maxit": P.maxit, "lin_tol": P.lin_tol, "lin_maxit": P.lin_maxit,

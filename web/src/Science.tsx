@@ -169,6 +169,12 @@ function complexValue(real: number, imaginary?: number) {
   if (imaginary === undefined) return real.toPrecision(7)
   return real.toPrecision(7) + (imaginary < 0 ? ' − j' : ' + j') + Math.abs(imaginary).toPrecision(7)
 }
+type FlowBalanceReport = {
+  unit: 'm^2/s' | 'm^3/s'
+  pressure_drop_Pa: number | null
+  net_outward: number
+  boundaries: { boundary: number; label: string | null; outward: number; pressure_Pa: number }[]
+}
 export type Job = {
   run: string
   revision: number
@@ -209,6 +215,7 @@ export type Job = {
       iterations: number
       max_speed_m_s: number
       pressure_Pa: number[]
+      flow_balance?: FlowBalanceReport
     }
     optical?: TraceReport
     dose?: DoseReport
@@ -2715,6 +2722,9 @@ export function Science({
                           Plots and node probes use reconstructed values. The archive includes original cell
                           velocities and kinematic pressures.
                         </p>
+                        {result.foam.flow_balance && result.foam.flow_balance.boundaries.length > 0 && (
+                          <FlowBalance report={result.foam.flow_balance} transient={!!series} />
+                        )}
                       </section>
                     )}
                     {result.optical && <OpticalReport report={result.optical} />}
@@ -3136,6 +3146,31 @@ function Graph({ plot, format }: { plot: Plot; format: Props['format'] }) {
 
 import { PlotControls } from './PlotControls'
 import type { Manifest } from './scene'
+
+function FlowBalance({ report, transient }: { report: FlowBalanceReport; transient: boolean }) {
+  const unit = report.unit === 'm^2/s' ? 'm²/s' : 'm³/s'
+  return (
+    <details>
+      <summary>Boundary flow and pressure</summary>
+      <p>{transient ? 'Final saved time. ' : ''}Positive flow leaves the domain.
+        {report.unit === 'm^2/s' ? ' Planar flow is reported per unit depth.' : ''}
+      </p>
+      <p>Net outward flow {report.net_outward.toPrecision(5)} {unit}</p>
+      {report.pressure_drop_Pa !== null && <p>Pressure drop {report.pressure_drop_Pa.toPrecision(5)} Pa</p>}
+      <table>
+        <thead><tr><th>Boundary</th><th>Flow ({unit})</th><th>Mean pressure (Pa)</th></tr></thead>
+        <tbody>{report.boundaries.map((row) => (
+          <tr key={row.boundary}>
+            <th scope="row">{row.label ? row.label + ' · ' : ''}Boundary {row.boundary}</th>
+            <td>{row.outward.toPrecision(5)}</td>
+            <td>{row.pressure_Pa.toPrecision(5)}</td>
+          </tr>
+        ))}</tbody>
+      </table>
+    </details>
+  )
+}
+
 export function AssetView({
   client,
   base,
