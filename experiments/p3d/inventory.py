@@ -128,7 +128,7 @@ def inventory(main, extended, baseline):
         implementation=["studio/engineering/modeling.py", "studio/engineering/science.py", "web/src/CadStudio.tsx"],
         scientific="experiments/p3b1/test_model.py and experiments/p3d/test_electrical.py",
         interaction="web/qualify-authoring.mjs PROJECT coaxial",
-        limitation="Single scientific component. Axisymmetric scalar PDE, conduction, electrostatics, electric currents and magnetic fields with external current density.")
+        limitation="Single scientific component. Axisymmetric scalar PDE, species transport, conduction, electrostatics, electric currents and magnetic fields with external current density.")
     for pid, names in {"es": ("physics.es", "es.ground", "es.terminal"),
                        "ec": ("physics.ec", "ec.ground", "ec.pot")}.items():
         for name in names:
@@ -187,13 +187,13 @@ def inventory(main, extended, baseline):
                    implementation=["studio/core/physics.py", "studio/engineering/science.py",
                                    "studio/engineering/fields.py", "web/src/Science.tsx"],
                    scientific="experiments/p3d/test_species.py",
-                   interaction="web/qualify-authoring.mjs PROJECT tds or transport" if name in (
+                   interaction="web/qualify-authoring.mjs PROJECT tds, transport, plane-species or radial-species" if name in (
                        "physics.tds", "tds.tp", "tds.tp.eq", "tds.conc", "tds.reac", "tds.reac.mat") else None,
-                   limitation="Stationary 3D single species. Prescribed or stationary computed velocity. One-way plug flow verified with SUPG and Galerkin. Electrode reaction flux tested separately.")
+                   limitation="Single species in 3D, planar and axisymmetric components. Radial diffusion, inward flux and mass transfer checked with both schemes. Computed flow and migration limited to 3D. Prescribed or stationary computed velocity. One-way plug flow verified with SUPG and Galerkin. Electrode reaction flux tested separately.")
     for key in ("node:study.time", "node:physics.spf", "node:physics.tds", "node:tds.init"):
         row = ledger["rows"][key]
         row.update(scientific=row["scientific"]+" and experiments/p3d/test_transport_time.py",
-                   limitation=row["limitation"]+" Also 3D transient species decay and laminar plug-flow controls.")
+                   limitation=row["limitation"]+" Also planar, radial and 3D transient species decay and 3D laminar plug-flow controls.")
         if key != "node:physics.spf":
             row["interaction"] = (row["interaction"] or "web/qualify-authoring.mjs PROJECT")+" or decay"
     for key in ("node:results.particles", "node:particle.outlet"):

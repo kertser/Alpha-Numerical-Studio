@@ -422,6 +422,17 @@ python -m pytest -qs experiments/p3d/test_pde.py
 for case in radial-pde plane-pde; do node web/qualify-authoring.mjs "$(mktemp -d)/section" "$case"; done
 ```
 
-Next qualify planar and axisymmetric species transport. Isolated probes
-found maximum annulus errors 1.24e-6 with SUPG and 0.0861 with unweighted
-Galerkin. Only the latter uses ModelPDE.
+### Planar and axisymmetric species
+
+Elmer reproduced the logarithmic profile within 1.24e-6 with SUPG and Galerkin.
+Unweighted Galerkin missed by 0.0861. ModelPDE now weights its weak form by
+radius. SUPG already does so. Inward flux and mass transfer errors were below
+8.57e-7 and 5.06e-7. Six transient and migration regressions passed.
+Both browser sections solved and probed [the balanced reaction](radial-species.png).
+
+```sh
+python -m pytest -qs experiments/p3d/test_species.py experiments/p3d/test_transport_time.py experiments/p3d/test_migration.py
+for case in radial-species plane-species; do node web/qualify-authoring.mjs "$(mktemp -d)/section" "$case"; done
+```
+
+Next restore mp.ech and compare with the extended Butler–Volmer slab.

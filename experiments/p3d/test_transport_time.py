@@ -10,17 +10,31 @@ from web.scene import Scene, render_data
 
 @pytest.mark.parametrize("kind", ["tds", "spf"])
 def test_transport(tmp_path, kind):
+    run_transport(tmp_path, kind, "3D")
+
+
+@pytest.mark.parametrize("dimension", ["2D", "2Daxi"])
+def test_section_decay(tmp_path, dimension):
+    run_transport(tmp_path, "tds", dimension)
+
+
+def run_transport(tmp_path, kind, dimension):
     project = tmp_path/kind
     with Service.blank(project) as service:
         a = Author(service)
+        if dimension != "3D":
+            a.edit("component", dimension=dimension)
         a.interface(kind)
-        a.insert("block", w="40[mm]", d="10[mm]", h="10[mm]")
+        if dimension == "3D":
+            a.insert("block", w="40[mm]", d="10[mm]", h="10[mm]")
+        else:
+            a.insert("rectangle", w="40[mm]", h="10[mm]")
         a.prepare()
         a.interface("time")
         a.size("5[mm]")
         if kind == "tds":
             a.edit("assign", build=a.shape["build"], kind="tds.tp", variant="galerkin",
-                   fields=dict(D="1e-6", ux="0", uy="0", uz="0"))
+                   fields=dict(D="1e-6", ux="0", uy="0", **({"uz": "0"} if dimension == "3D" else {})))
             a.assign("tds.init", c0="1[mol/m^3]")
             a.assign("tds.reac", [1], k="1[1/s]", R0="0")
         else:

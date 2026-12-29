@@ -2692,7 +2692,7 @@
     "studio/engineering/science.py",
     "web/src/CadStudio.tsx"
    ],
-   "limitation": "Single scientific component. Axisymmetric scalar PDE, conduction, electrostatics, electric currents and magnetic fields with external current density."
+   "limitation": "Single scientific component. Axisymmetric scalar PDE, species transport, conduction, electrostatics, electric currents and magnetic fields with external current density."
   },
   "node:definitions": {
    "main": {
@@ -3416,7 +3416,7 @@
     "studio/engineering/fields.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "3D conduction BDF or fixed solid Bossak. Uniform grid, 64 outputs. 512 BDF or 600 solid steps. Native displacement and stress. Also 3D transient species decay and laminar plug-flow controls."
+   "limitation": "3D conduction BDF or fixed solid Bossak. Uniform grid, 64 outputs. 512 BDF or 600 solid steps. Native displacement and stress. Also planar, radial and 3D transient species decay and 3D laminar plug-flow controls."
   },
   "node:study.eigen": {
    "main": {
@@ -18736,7 +18736,7 @@
     "studio/engineering/fields.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Stationary Elmer 3D Stokes column and axis-aligned plug flow. See STATE.md. Also 3D transient species decay and laminar plug-flow controls. Stationary planar Elmer Poiseuille and k-epsilon channel only. OpenFOAM laminar and RANS evidence under file:app/core/backends/openfoam/runner.py. Axisymmetric pending."
+   "limitation": "Stationary Elmer 3D Stokes column and axis-aligned plug flow. See STATE.md. Also planar, radial and 3D transient species decay and 3D laminar plug-flow controls. Stationary planar Elmer Poiseuille and k-epsilon channel only. OpenFOAM laminar and RANS evidence under file:app/core/backends/openfoam/runner.py. Axisymmetric pending."
   },
   "node:acpr.pam": {
    "main": {
@@ -19458,14 +19458,14 @@
    "state": "Partially qualified",
    "ui": "Physics > Transport of Diluted Species",
    "scientific": "experiments/p3d/test_species.py and experiments/p3d/test_ions.py and experiments/p3d/test_faraday.py",
-   "interaction": "web/qualify-authoring.mjs PROJECT tds or transport or web/qualify-authoring.mjs PROJECT ions or web/qualify-authoring.mjs PROJECT faraday",
+   "interaction": "web/qualify-authoring.mjs PROJECT tds, transport, plane-species or radial-species or web/qualify-authoring.mjs PROJECT ions or web/qualify-authoring.mjs PROJECT faraday",
    "implementation": [
     "studio/core/physics.py",
     "studio/engineering/science.py",
     "studio/engineering/fields.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Stationary 3D single species. Prescribed or stationary computed velocity. One-way plug flow verified with SUPG and Galerkin. Electrode reaction flux tested separately. Nernst–Planck with prescribed potentials, paired concentration faces and one species. Migration excludes concentration feedback."
+   "limitation": "Single species in 3D, planar and axisymmetric components. Radial diffusion, inward flux and mass transfer checked with both schemes. Computed flow and migration limited to 3D. Prescribed or stationary computed velocity. One-way plug flow verified with SUPG and Galerkin. Electrode reaction flux tested separately. Nernst–Planck with prescribed potentials, paired concentration faces and one species. Migration excludes concentration feedback."
   },
   "node:tds.init": {
    "main": {
@@ -19508,7 +19508,7 @@
     "studio/engineering/fields.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Stationary 3D single species. Prescribed or stationary computed velocity. One-way plug flow verified with SUPG and Galerkin. Electrode reaction flux tested separately. Also 3D transient species decay and laminar plug-flow controls."
+   "limitation": "Single species in 3D, planar and axisymmetric components. Radial diffusion, inward flux and mass transfer checked with both schemes. Computed flow and migration limited to 3D. Prescribed or stationary computed velocity. One-way plug flow verified with SUPG and Galerkin. Electrode reaction flux tested separately. Also planar, radial and 3D transient species decay and 3D laminar plug-flow controls."
   },
   "node:tds.reac": {
    "main": {
@@ -19556,14 +19556,14 @@
    "state": "Partially qualified",
    "ui": "Physics > Transport of Diluted Species",
    "scientific": "experiments/p3d/test_species.py",
-   "interaction": "web/qualify-authoring.mjs PROJECT tds or transport",
+   "interaction": "web/qualify-authoring.mjs PROJECT tds, transport, plane-species or radial-species",
    "implementation": [
     "studio/core/physics.py",
     "studio/engineering/science.py",
     "studio/engineering/fields.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Stationary 3D single species. Prescribed or stationary computed velocity. One-way plug flow verified with SUPG and Galerkin. Electrode reaction flux tested separately."
+   "limitation": "Single species in 3D, planar and axisymmetric components. Radial diffusion, inward flux and mass transfer checked with both schemes. Computed flow and migration limited to 3D. Prescribed or stationary computed velocity. One-way plug flow verified with SUPG and Galerkin. Electrode reaction flux tested separately."
   },
   "node:tds.nf": {
    "main": {
@@ -19591,7 +19591,7 @@
     "studio/engineering/fields.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Stationary 3D single species. Prescribed or stationary computed velocity. One-way plug flow verified with SUPG and Galerkin. Electrode reaction flux tested separately."
+   "limitation": "Single species in 3D, planar and axisymmetric components. Radial diffusion, inward flux and mass transfer checked with both schemes. Computed flow and migration limited to 3D. Prescribed or stationary computed velocity. One-way plug flow verified with SUPG and Galerkin. Electrode reaction flux tested separately."
   },
   "node:tds.conc": {
    "main": {
@@ -19627,14 +19627,14 @@
    "state": "Partially qualified",
    "ui": "Physics > Transport of Diluted Species",
    "scientific": "experiments/p3d/test_species.py and experiments/p3d/test_ions.py and experiments/p3d/test_faraday.py",
-   "interaction": "web/qualify-authoring.mjs PROJECT tds or transport or web/qualify-authoring.mjs PROJECT ions or web/qualify-authoring.mjs PROJECT faraday",
+   "interaction": "web/qualify-authoring.mjs PROJECT tds, transport, plane-species or radial-species or web/qualify-authoring.mjs PROJECT ions or web/qualify-authoring.mjs PROJECT faraday",
    "implementation": [
     "studio/core/physics.py",
     "studio/engineering/science.py",
     "studio/engineering/fields.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Stationary 3D single species. Prescribed or stationary computed velocity. One-way plug flow verified with SUPG and Galerkin. Electrode reaction flux tested separately. Nernst–Planck with prescribed potentials, paired concentration faces and one species. Migration excludes concentration feedback."
+   "limitation": "Single species in 3D, planar and axisymmetric components. Radial diffusion, inward flux and mass transfer checked with both schemes. Computed flow and migration limited to 3D. Prescribed or stationary computed velocity. One-way plug flow verified with SUPG and Galerkin. Electrode reaction flux tested separately. Nernst–Planck with prescribed potentials, paired concentration faces and one species. Migration excludes concentration feedback."
   },
   "node:tds.flux": {
    "main": {
@@ -19713,7 +19713,7 @@
     "studio/engineering/fields.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Stationary 3D single species. Prescribed or stationary computed velocity. One-way plug flow verified with SUPG and Galerkin. Electrode reaction flux tested separately."
+   "limitation": "Single species in 3D, planar and axisymmetric components. Radial diffusion, inward flux and mass transfer checked with both schemes. Computed flow and migration limited to 3D. Prescribed or stationary computed velocity. One-way plug flow verified with SUPG and Galerkin. Electrode reaction flux tested separately."
   },
   "node:tds.esc": {
    "main": {
@@ -19808,7 +19808,7 @@
     "studio/engineering/fields.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Stationary 3D single species. Prescribed or stationary computed velocity. One-way plug flow verified with SUPG and Galerkin. Electrode reaction flux tested separately."
+   "limitation": "Single species in 3D, planar and axisymmetric components. Radial diffusion, inward flux and mass transfer checked with both schemes. Computed flow and migration limited to 3D. Prescribed or stationary computed velocity. One-way plug flow verified with SUPG and Galerkin. Electrode reaction flux tested separately."
   },
   "node:tds.outflow": {
    "main": {
@@ -19836,7 +19836,7 @@
     "studio/engineering/fields.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Stationary 3D single species. Prescribed or stationary computed velocity. One-way plug flow verified with SUPG and Galerkin. Electrode reaction flux tested separately."
+   "limitation": "Single species in 3D, planar and axisymmetric components. Radial diffusion, inward flux and mass transfer checked with both schemes. Computed flow and migration limited to 3D. Prescribed or stationary computed velocity. One-way plug flow verified with SUPG and Galerkin. Electrode reaction flux tested separately."
   },
   "node:physics.tds": {
    "main": {
@@ -19956,14 +19956,14 @@
    "state": "Partially qualified",
    "ui": "Physics > Transport of Diluted Species",
    "scientific": "experiments/p3d/test_species.py and experiments/p3d/test_transport_time.py and experiments/p3d/test_ions.py and experiments/p3d/test_faraday.py",
-   "interaction": "web/qualify-authoring.mjs PROJECT tds or transport or decay or web/qualify-authoring.mjs PROJECT ions or web/qualify-authoring.mjs PROJECT faraday",
+   "interaction": "web/qualify-authoring.mjs PROJECT tds, transport, plane-species or radial-species or decay or web/qualify-authoring.mjs PROJECT ions or web/qualify-authoring.mjs PROJECT faraday",
    "implementation": [
     "studio/core/physics.py",
     "studio/engineering/science.py",
     "studio/engineering/fields.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Stationary 3D single species. Prescribed or stationary computed velocity. One-way plug flow verified with SUPG and Galerkin. Electrode reaction flux tested separately. Also 3D transient species decay and laminar plug-flow controls. Nernst–Planck with prescribed potentials, paired concentration faces and one species. Migration excludes concentration feedback."
+   "limitation": "Single species in 3D, planar and axisymmetric components. Radial diffusion, inward flux and mass transfer checked with both schemes. Computed flow and migration limited to 3D. Prescribed or stationary computed velocity. One-way plug flow verified with SUPG and Galerkin. Electrode reaction flux tested separately. Also planar, radial and 3D transient species decay and 3D laminar plug-flow controls. Nernst–Planck with prescribed potentials, paired concentration faces and one species. Migration excludes concentration feedback."
   },
   "node:pde.cfeq": {
    "main": {
@@ -22806,14 +22806,14 @@
    "state": "Partially qualified",
    "ui": "Physics > Transport of Diluted Species",
    "scientific": "experiments/p3d/test_species.py and experiments/p3d/test_ions.py and experiments/p3d/test_faraday.py",
-   "interaction": "web/qualify-authoring.mjs PROJECT tds or transport or web/qualify-authoring.mjs PROJECT ions or web/qualify-authoring.mjs PROJECT faraday",
+   "interaction": "web/qualify-authoring.mjs PROJECT tds, transport, plane-species or radial-species or web/qualify-authoring.mjs PROJECT ions or web/qualify-authoring.mjs PROJECT faraday",
    "implementation": [
     "studio/core/physics.py",
     "studio/engineering/science.py",
     "studio/engineering/fields.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Stationary 3D single species. Prescribed or stationary computed velocity. One-way plug flow verified with SUPG and Galerkin. Electrode reaction flux tested separately. Nernst–Planck with prescribed potentials, paired concentration faces and one species. Migration excludes concentration feedback."
+   "limitation": "Single species in 3D, planar and axisymmetric components. Radial diffusion, inward flux and mass transfer checked with both schemes. Computed flow and migration limited to 3D. Prescribed or stationary computed velocity. One-way plug flow verified with SUPG and Galerkin. Electrode reaction flux tested separately. Nernst–Planck with prescribed potentials, paired concentration faces and one species. Migration excludes concentration feedback."
   },
   "feature:tds.tp.eq": {
    "main": {
@@ -22834,14 +22834,14 @@
    "state": "Partially qualified",
    "ui": "Physics > Transport of Diluted Species",
    "scientific": "experiments/p3d/test_species.py",
-   "interaction": "web/qualify-authoring.mjs PROJECT tds or transport",
+   "interaction": "web/qualify-authoring.mjs PROJECT tds, transport, plane-species or radial-species",
    "implementation": [
     "studio/core/physics.py",
     "studio/engineering/science.py",
     "studio/engineering/fields.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Stationary 3D single species. Prescribed or stationary computed velocity. One-way plug flow verified with SUPG and Galerkin. Electrode reaction flux tested separately."
+   "limitation": "Single species in 3D, planar and axisymmetric components. Radial diffusion, inward flux and mass transfer checked with both schemes. Computed flow and migration limited to 3D. Prescribed or stationary computed velocity. One-way plug flow verified with SUPG and Galerkin. Electrode reaction flux tested separately."
   },
   "feature:tds.init": {
    "main": {
@@ -22869,7 +22869,7 @@
     "studio/engineering/fields.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Stationary 3D single species. Prescribed or stationary computed velocity. One-way plug flow verified with SUPG and Galerkin. Electrode reaction flux tested separately."
+   "limitation": "Single species in 3D, planar and axisymmetric components. Radial diffusion, inward flux and mass transfer checked with both schemes. Computed flow and migration limited to 3D. Prescribed or stationary computed velocity. One-way plug flow verified with SUPG and Galerkin. Electrode reaction flux tested separately."
   },
   "feature:tds.reac": {
    "main": {
@@ -22890,14 +22890,14 @@
    "state": "Partially qualified",
    "ui": "Physics > Transport of Diluted Species",
    "scientific": "experiments/p3d/test_species.py",
-   "interaction": "web/qualify-authoring.mjs PROJECT tds or transport",
+   "interaction": "web/qualify-authoring.mjs PROJECT tds, transport, plane-species or radial-species",
    "implementation": [
     "studio/core/physics.py",
     "studio/engineering/science.py",
     "studio/engineering/fields.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Stationary 3D single species. Prescribed or stationary computed velocity. One-way plug flow verified with SUPG and Galerkin. Electrode reaction flux tested separately."
+   "limitation": "Single species in 3D, planar and axisymmetric components. Radial diffusion, inward flux and mass transfer checked with both schemes. Computed flow and migration limited to 3D. Prescribed or stationary computed velocity. One-way plug flow verified with SUPG and Galerkin. Electrode reaction flux tested separately."
   },
   "feature:tds.reac.mat": {
    "main": {
@@ -22918,14 +22918,14 @@
    "state": "Partially qualified",
    "ui": "Physics > Transport of Diluted Species",
    "scientific": "experiments/p3d/test_species.py",
-   "interaction": "web/qualify-authoring.mjs PROJECT tds or transport",
+   "interaction": "web/qualify-authoring.mjs PROJECT tds, transport, plane-species or radial-species",
    "implementation": [
     "studio/core/physics.py",
     "studio/engineering/science.py",
     "studio/engineering/fields.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Stationary 3D single species. Prescribed or stationary computed velocity. One-way plug flow verified with SUPG and Galerkin. Electrode reaction flux tested separately."
+   "limitation": "Single species in 3D, planar and axisymmetric components. Radial diffusion, inward flux and mass transfer checked with both schemes. Computed flow and migration limited to 3D. Prescribed or stationary computed velocity. One-way plug flow verified with SUPG and Galerkin. Electrode reaction flux tested separately."
   },
   "feature:tds.nf": {
    "main": {
@@ -22953,7 +22953,7 @@
     "studio/engineering/fields.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Stationary 3D single species. Prescribed or stationary computed velocity. One-way plug flow verified with SUPG and Galerkin. Electrode reaction flux tested separately."
+   "limitation": "Single species in 3D, planar and axisymmetric components. Radial diffusion, inward flux and mass transfer checked with both schemes. Computed flow and migration limited to 3D. Prescribed or stationary computed velocity. One-way plug flow verified with SUPG and Galerkin. Electrode reaction flux tested separately."
   },
   "feature:tds.conc": {
    "main": {
@@ -22974,14 +22974,14 @@
    "state": "Partially qualified",
    "ui": "Physics > Transport of Diluted Species",
    "scientific": "experiments/p3d/test_species.py and experiments/p3d/test_ions.py and experiments/p3d/test_faraday.py",
-   "interaction": "web/qualify-authoring.mjs PROJECT tds or transport or web/qualify-authoring.mjs PROJECT ions or web/qualify-authoring.mjs PROJECT faraday",
+   "interaction": "web/qualify-authoring.mjs PROJECT tds, transport, plane-species or radial-species or web/qualify-authoring.mjs PROJECT ions or web/qualify-authoring.mjs PROJECT faraday",
    "implementation": [
     "studio/core/physics.py",
     "studio/engineering/science.py",
     "studio/engineering/fields.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Stationary 3D single species. Prescribed or stationary computed velocity. One-way plug flow verified with SUPG and Galerkin. Electrode reaction flux tested separately. Nernst–Planck with prescribed potentials, paired concentration faces and one species. Migration excludes concentration feedback."
+   "limitation": "Single species in 3D, planar and axisymmetric components. Radial diffusion, inward flux and mass transfer checked with both schemes. Computed flow and migration limited to 3D. Prescribed or stationary computed velocity. One-way plug flow verified with SUPG and Galerkin. Electrode reaction flux tested separately. Nernst–Planck with prescribed potentials, paired concentration faces and one species. Migration excludes concentration feedback."
   },
   "feature:tds.flux": {
    "main": {
@@ -23009,7 +23009,7 @@
     "studio/engineering/fields.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Stationary 3D single species. Prescribed or stationary computed velocity. One-way plug flow verified with SUPG and Galerkin. Electrode reaction flux tested separately."
+   "limitation": "Single species in 3D, planar and axisymmetric components. Radial diffusion, inward flux and mass transfer checked with both schemes. Computed flow and migration limited to 3D. Prescribed or stationary computed velocity. One-way plug flow verified with SUPG and Galerkin. Electrode reaction flux tested separately."
   },
   "feature:tds.esc": {
    "main": {
@@ -23065,7 +23065,7 @@
     "studio/engineering/fields.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Stationary 3D single species. Prescribed or stationary computed velocity. One-way plug flow verified with SUPG and Galerkin. Electrode reaction flux tested separately."
+   "limitation": "Single species in 3D, planar and axisymmetric components. Radial diffusion, inward flux and mass transfer checked with both schemes. Computed flow and migration limited to 3D. Prescribed or stationary computed velocity. One-way plug flow verified with SUPG and Galerkin. Electrode reaction flux tested separately."
   },
   "feature:tds.outflow": {
    "main": {
@@ -23093,7 +23093,7 @@
     "studio/engineering/fields.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Stationary 3D single species. Prescribed or stationary computed velocity. One-way plug flow verified with SUPG and Galerkin. Electrode reaction flux tested separately."
+   "limitation": "Single species in 3D, planar and axisymmetric components. Radial diffusion, inward flux and mass transfer checked with both schemes. Computed flow and migration limited to 3D. Prescribed or stationary computed velocity. One-way plug flow verified with SUPG and Galerkin. Electrode reaction flux tested separately."
   },
   "feature:pde.cfeq": {
    "main": {

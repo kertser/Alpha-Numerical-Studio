@@ -1781,14 +1781,18 @@ def _tds_tp(n, ctx, d):
             # (the first has the name of the variable in it), so the keyword check does not report this one.
             out["Convection Field Variable"] = "Flow Solution"
         return out
-    out = {"Diffusion Coefficient": ctx.value(n.get("D")), "Time Derivative Coefficient": 1.0}
+    out = {"Diffusion Coefficient": _pde_weighted(ctx, n.get("D")),
+           "Time Derivative Coefficient": _pde_weighted(ctx, 1.0) if ctx.axi else 1.0}
+    if ctx.axi:
+        # The flux projection needs physical D, not the coefficient rD.
+        out[f"{tds_var(n.parent)} Diffusivity"] = ctx.value(n.get("D"))
     vel = _tds_velocity(n, ctx)
     if vel is None:
-        out["Convection Coefficient"] = 1.0
+        out["Convection Coefficient"] = _pde_weighted(ctx, 1.0) if ctx.axi else 1.0
         for i in range(ctx.sdim):
             out[f"Convection Velocity {i + 1}"] = f"Equals Velocity {i + 1}"
     elif vel:
-        out["Convection Coefficient"] = 1.0
+        out["Convection Coefficient"] = _pde_weighted(ctx, 1.0) if ctx.axi else 1.0
         for i, v in enumerate(vel):
             out[f"Convection Velocity {i + 1}"] = ctx.value(v)
     return out
@@ -1820,6 +1824,11 @@ def _tds_key(n, galerkin, stabilized):
     return tds_var(n.parent) + stabilized[1:] if stabilized.startswith("*") else stabilized
 
 
+def _species_coefficient(n, ctx, value):
+    # AdvectionDiffusion supplies its own radial Jacobian. ModelPDE needs it explicitly.
+    return ctx.value(value) if tds_stabilized(n.parent) else _pde_weighted(ctx, value)
+
+
 feature("tds.tp", "Transport Properties", "tp", "feature_domain", "domain", "material", _tds_tp, default=True,
         props=[Prop("usrc", "Velocity field:", "choice", "user",
                     choices=[("user", "User defined"), ("spf", "Velocity field (spf)")], section="Convection"),
@@ -1841,11 +1850,11 @@ feature("tds.init", "Initial Values", "init", "initial_values", "domain", "ic",
         lambda n, ctx, d: {tds_var(n.parent): ctx.value(n.get("c0"))}, default=True,
         props=[Prop("c0", "Concentration:", default="0", unit="mol/m^3", section="Initial Values", symbol="c")])
 feature("tds.reac", "Reactions", "reac", "feature_domain", "domain", "bodyforce",
-        lambda n, ctx, d: {_tds_key(n, "Field Source", "* Diffusion Source"): ctx.value(n.get("R0"))},
+        lambda n, ctx, d: {_tds_key(n, "Field Source", "* Diffusion Source"): _species_coefficient(n, ctx, n.get("R0"))},
         props=[Prop("k", "First-order rate constant:", default="0", unit="1/s", section="Reaction Rates", symbol="k"),
                Prop("R0", "Reaction rate (source):", default="0", unit="mol/(m^3*s)", section="Reaction Rates", symbol="R₀")],
         equation=r"$R = -k\,c + R_0$")
-FEATURES["tds.reac.mat"] = Feature("tds.reac", "material", lambda n, ctx, d: {"Reaction Coefficient": ctx.value(n.get("k", "0"))}
+FEATURES["tds.reac.mat"] = Feature("tds.reac", "material", lambda n, ctx, d: {"Reaction Coefficient": _species_coefficient(n, ctx, n.get("k", "0"))}
                                    if str(n.get("k", "0")).strip() not in ("", "0") else {})
 feature("tds.nf", "No Flux", "nflx", "default_feature", "boundary", "bc", None, default=True,
         equation=r"$-\mathbf{n}\cdot\mathbf{J} = 0$")
@@ -1854,9 +1863,9 @@ feature("tds.conc", "Concentration", "conc", "feature_boundary", "boundary", "bc
         props=[Prop("c0", "Concentration:", default="1[mol/m^3]", unit="mol/m^3", section="Concentration", symbol="c₀")],
         equation=r"$c = c_0$")
 feature("tds.flux", "Flux", "fl", "feature_boundary", "boundary", "bc",
-        lambda n, ctx, d=None: ({_tds_key(n, "Field Flux", "* Flux"): ctx.value(n.get("N0"))}
+        lambda n, ctx, d=None: ({_tds_key(n, "Field Flux", "* Flux"): _species_coefficient(n, ctx, n.get("N0"))}
                                 if n.get("type", "general") == "general"
-                                else {_tds_key(n, "Robin Coefficient", "Mass Transfer Coefficient"): ctx.value(n.get("kc")),
+                                else {_tds_key(n, "Robin Coefficient", "Mass Transfer Coefficient"): _species_coefficient(n, ctx, n.get("kc")),
                                       _tds_key(n, "External Field", "External Concentration"): ctx.value(n.get("cb"))}),
         props=[Prop("type", "Flux type:", "choice", "general",
                     choices=[("general", "General inward flux"), ("mt", "External convection (mass transfer)")], section="Inward Flux"),
@@ -1914,7 +1923,7 @@ def _tds_solvers(ph, ctx):
     s.update(ctx.solver_settings(ph, nonlin(maxit=ctx.nl_iters(ph, 20))))
     flux = {"Equation": f"Species Flux{sp}", "Procedure": ("FluxSolver", "FluxSolver"), "Calculate Flux": True,
             "Flux Variable": var,
-            "Flux Coefficient": f"{var} Diffusivity" if tds_stabilized(ph) else "Diffusion Coefficient",
+            "Flux Coefficient": f"{var} Diffusivity" if tds_stabilized(ph) or ctx.axi else "Diffusion Coefficient",
             **projection_linsys(ctx),
             "Exec Solver": "After Timestep", "__post__": True}
     return [s, flux]

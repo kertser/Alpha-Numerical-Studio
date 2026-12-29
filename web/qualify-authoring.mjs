@@ -11,7 +11,14 @@ const forced = scenario === 'advected-heat'
 const radiation = scenario === 'radiation'
 const sectionHeat = ['radial-heat', 'plane-heat'].includes(scenario)
 const winding = scenario === 'winding'
-const axial = ['coaxial', 'annular-current', 'winding', 'radial-heat', 'radial-pde'].includes(scenario)
+const axial = [
+  'coaxial',
+  'annular-current',
+  'winding',
+  'radial-heat',
+  'radial-pde',
+  'radial-species',
+].includes(scenario)
 const physics =
   {
     spring: 'solid',
@@ -25,6 +32,8 @@ const physics =
     'annular-current': 'ec',
     'radial-pde': 'pde',
     'plane-pde': 'pde',
+    'radial-species': 'tds',
+    'plane-species': 'tds',
   }[scenario] || scenario
 if (!root || existsSync(root)) throw Error('Use an unused directory')
 const browser = await chromium.launch({
@@ -66,6 +75,7 @@ try {
   const ke = physics === 'k-epsilon' || foam
   const planar =
     scenario === 'plane-pde' ||
+    scenario === 'plane-species' ||
     forced ||
     sectionHeat ||
     axial ||
@@ -105,7 +115,7 @@ try {
     await saved()
     await menu(
       'Physics',
-      physics === 'pde' || forced || axial || sectionHeat
+      ['pde', 'tds'].includes(physics) || forced || axial || sectionHeat
         ? 'add-' + physics
         : ke
           ? 'add-spf'
@@ -273,7 +283,7 @@ try {
                 : expansion
                   ? { E: '200[GPa]', nu: '0.25', rho: '7850', k: '50', Cp: '480', alpha: '1e-5[1/K]' }
                   : species
-                    ? { D: '1e-6[m^2/s]', ux: '0', uy: '0', uz: '0' }
+                    ? { D: '1e-6[m^2/s]', ux: '0', uy: '0', ...(planar ? {} : { uz: '0' }) }
                     : dynamic || harmonic
                       ? { E: '200[GPa]', nu: '0', rho: '7850' }
                       : finite
@@ -426,7 +436,7 @@ try {
                 : species
                   ? [
                       ['tds.conc', '1', { c0: '1[mol/m^3]' }],
-                      ['tds.conc', '6', { c0: '1[mol/m^3]' }],
+                      ['tds.conc', planar ? '4' : '6', { c0: '1[mol/m^3]' }],
                       ['tds.reac', '1', { k: '0.01[1/s]', R0: '0.01[mol/(m^3*s)]' }],
                     ]
                   : dynamic || harmonic

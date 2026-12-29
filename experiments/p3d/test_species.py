@@ -150,3 +150,68 @@ def test_flow_transport(tmp_path, scheme, first):
             error = np.max(abs(rows[:, 3]-(1-25*rows[:, 0])))
             print(scheme, error)
             assert error < 1e-6
+
+
+@pytest.mark.parametrize("scheme", ["supg", "galerkin"])
+@pytest.mark.parametrize("dimension", ["2D", "2Daxi"])
+def test_diffusion_section(tmp_path, dimension, scheme):
+    from studio.engineering.fields import solution_archive
+    path = tmp_path/"diffusion"
+    with Service.blank(path) as service:
+        a = Author(service)
+        a.edit("component", dimension=dimension)
+        a.interface("tds")
+        a.insert("rectangle", x="10[mm]", w="10[mm]", h="10[mm]")
+        a.prepare()
+        a.interface("stationary")
+        a.size("0.5[mm]")
+        a.edit("assign", kind="tds.tp", variant=scheme, build=a.shape["build"],
+               fields=dict(D="1e-5[m^2/s]", ux="0", uy="0"))
+        a.assign("tds.conc", [1], c0="1[mol/m^3]")
+        a.assign("tds.conc", [4], c0="0")
+        info = a.science()
+        assert not info["diagnostics"], info["diagnostics"]
+        mesh = run_job(a, "generate-mesh", component=info["component"])
+        job = run_job(a, "compute", study=info["study"], mesh=mesh["run"])
+    with Service(path) as service:
+        source = job["result"]["source"]
+        addr = dict(version=1, project=service.project, run=job["run"], artifact=source["artifact"])
+        with solution_archive(service.artifact(addr), source) as sol:
+            x = sol.topo.nodes[:, 0]*sol.scale/.01
+            expected = 1-np.log(x)/np.log(2) if dimension == "2Daxi" else 2-x
+            error = np.max(abs(sol.arrays(0)["concentration"]-expected))
+            print(dimension, scheme, error, flush=True)
+            assert error < (1e-5 if dimension == "2Daxi" else 1e-6)
+
+
+@pytest.mark.parametrize("scheme", ["supg", "galerkin"])
+def test_annular_flux(tmp_path, scheme):
+    from studio.engineering.fields import solution_archive
+    with Service.blank(tmp_path/"annulus") as service:
+        a = Author(service)
+        a.edit("component", dimension="2Daxi")
+        a.interface("tds")
+        a.insert("rectangle", x="10[mm]", w="10[mm]", h="10[mm]")
+        a.prepare()
+        a.interface("stationary")
+        a.size("0.5[mm]")
+        a.edit("assign", kind="tds.tp", variant=scheme, build=a.shape["build"],
+               fields=dict(D="1e-5[m^2/s]", ux="0", uy="0"))
+        a.assign("tds.conc", [1], c0="1[mol/m^3]")
+        info = a.science()
+        mesh = run_job(a, "generate-mesh", component=info["component"])
+        # D dc/dr = j at r=b, c=1+j*b/D*ln(r/a).
+        flux = None
+        for kind, fields, factor in [
+                ("general", dict(N0="0.0005[mol/(m^2*s)]"), 1.),
+                ("mt", dict(kc="0.0005[m/s]", cb="2[mol/m^3]"), 1/(1+np.log(2)))]:
+            flux = a.edit("assign", node=flux, build=a.shape["build"], kind="tds.flux", numbers=[4],
+                          variant=kind, fields=fields)
+            job = run_job(a, "compute", study=info["study"], mesh=mesh["run"])
+            source = job["result"]["source"]
+            addr = dict(version=1, project=service.project, run=job["run"], artifact=source["artifact"])
+            with solution_archive(service.artifact(addr), source) as sol:
+                x = sol.topo.nodes[:, 0]*sol.scale/.01
+                err = np.max(abs(sol.arrays(0)["concentration"]-(1+factor*np.log(x))))
+                print(scheme, kind, err, flush=True)
+                assert err < 1e-5
