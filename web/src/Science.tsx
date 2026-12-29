@@ -252,7 +252,9 @@ export type Context = {
 }
 export function areaOf(kind: string) {
   if (/^(materials?)(\.|$)/.test(kind)) return 'Materials'
-  if (/^(physics|ec|es|ht|spf|solid|tds|pde|cd|acpr|plate|mf|cir|optics|mp|multiphysics)(\.|$)/.test(kind))
+  if (
+    /^(physics|ec|es|ht|spf|solid|dg|tds|pde|cd|acpr|plate|mf|cir|optics|mp|multiphysics)(\.|$)/.test(kind)
+  )
     return 'Physics'
   if (/^(mesh|local)(\.|$)/.test(kind)) return 'Mesh'
   if (/^(studies|study|solver)(\.|$)/.test(kind)) return 'Study'
@@ -1216,6 +1218,13 @@ export function Science({
                     Use eta for overpotential in volts. Return A/m². A project function such as pol(eta)
                     must include zero volts. Tables accept up to 32 points and hold endpoint values outside
                     their range.
+                  </p>
+                )}
+                {spec?.kind === 'dg.pnmv' && (
+                  <p>
+                    Adding mesh motion replaces transient diffusion with a stationary solve on each new
+                    shape. Positive speed expands the domain. An opposite edge follows the mean speed of one
+                    dissolution selection with reversed sign.
                   </p>
                 )}
                 {spec?.kind === 'tds.esc' && (

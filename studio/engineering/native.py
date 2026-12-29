@@ -225,7 +225,7 @@ def measure(folder, model, mesh, intent, work, cancel=lambda: False):
                     require(key not in params and isinstance(potential, (int, float)) and np.isfinite(potential),
                             "missing-electrode-potential")
                     params[key] = potential
-        moving = bool(timed and route == "cd")
+        moving = bool(timed and "motion" in timed.meta)
         require(sol.moving == moving, "frame-mismatch")
         if moving:
             require(not meta["remeshes"] and meta["solves"] == len(meta["motion_solves"])
@@ -297,7 +297,7 @@ def measure(folder, model, mesh, intent, work, cancel=lambda: False):
                 if point.kind == "acpr.efc":
                     require(point.tag in operators, "missing-exterior-field")
                     observers.append((point, [intent["inputs"][point.tag][k]["si"] for k in ("px", "py", "pz")]))
-        if moving:
+        if moving and route == "cd":
             from studio.core.study_runner import CurrentControl
             control = CurrentControl(model, model.component, timed, {}, allow_deforming=True)
             require(len(meta["frame_params"]) == count, "frame-mismatch")
@@ -310,7 +310,7 @@ def measure(folder, model, mesh, intent, work, cancel=lambda: False):
             entry = dict(fields=[r for r, _ in arrays.values()], values=None,
                          field_hash=digest(scalar.astype("<f8").tobytes()),
                          statistics={k: fields.summary(v, r) for k, (r, v) in arrays.items()})
-            if moving:
+            if moving and route == "cd":
                 entry["electrode_motion"] = []
                 for surface in model.component.child("physics.cd").children:
                     if surface.kind != "cd.es":

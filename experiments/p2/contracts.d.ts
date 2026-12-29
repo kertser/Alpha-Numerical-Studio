@@ -316,6 +316,7 @@ export type Kind2 =
   | "pde.init"
   | "pde.dir"
   | "pde.flux"
+  | "dg.pnmv"
   | "tds.esc"
   | "tds.tp"
   | "tds.init"
@@ -368,6 +369,9 @@ export type RepairNamed = string | null;
 export type TargetLevel = ("domain" | "boundary" | "edge" | "point") | null;
 export type Variant =
   | (
+      | "normal_speed"
+      | "flux_speed"
+      | "mean_speed"
       | "moving_avg_bv"
       | "moving_avg_primary"
       | "moving_pulse_primary"

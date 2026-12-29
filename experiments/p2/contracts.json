@@ -205,6 +205,7 @@
             "pde.init",
             "pde.dir",
             "pde.flux",
+            "dg.pnmv",
             "tds.esc",
             "tds.tp",
             "tds.init",
@@ -352,6 +353,9 @@
           "anyOf": [
             {
               "enum": [
+                "normal_speed",
+                "flux_speed",
+                "mean_speed",
                 "moving_avg_bv",
                 "moving_avg_primary",
                 "moving_pulse_primary",

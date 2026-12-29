@@ -9,7 +9,7 @@ buckling, harmonic response, species and flow. All are bounded workflows.
 
 [Ledger](ledger.json) contains source pins, limitations and remaining IDs.
 List them with `python -c 'import json; print(*[(k,v["state"]) for k,v in json.load(open("experiments/p3d/ledger.json"))["rows"].items()])'`.
-223 partial and 559 pending entries include discovery leads. Function-level
+225 partial and 557 pending entries include discovery leads. Function-level
 coverage remains incomplete. Physical Windows and GPU acceptance, packaging
 and full remote regression remain open.
 
@@ -583,4 +583,24 @@ for case in plane-es radial-joule open-flow; do
 done
 ```
 
-Next connect dg.pnmv to planar species transport and verify flat-layer motion.
+### Prescribed normal mesh velocity
+
+Planar time-dependent species models can add Prescribed Normal Mesh
+Velocity to use the legacy quasi-static moving mesh solver. Supports signed
+constant speeds, dissolution driven by inward molar flux times molar
+volume, and the opposite of the mean dissolution speed on another edge.
+The average is tied to one dissolution selection. No general operator editor,
+automatic remeshing or wavy-anode qualification yet.
+
+The flat limit of tests/test_deforming.py gave recession 0, 1.42 and 2.84 µm
+at 0, 10 and 20 seconds. The 50 µm layer retained its thickness and linear
+concentration profile after reopening and reading frames out of order.
+[Chromium result](diffusion-layer.png). Electrical and open-flow checkpoint
+regression passed 25 cases. Schema, inventory and Web checks passed.
+
+```sh
+python -m pytest -qs experiments/p3d/test_motion.py::test_diffusion_layer
+node web/qualify-authoring.mjs "$(mktemp -d)/case" diffusion-layer
+```
+
+Next add multi-edit undo and redo to the shared model workbench.

@@ -96,7 +96,13 @@ VARIANTS["cd.es"]["expr"] = (*PROPS["cd.es"], "iexpr")
 VARIANTS["cd.es"].update({"film_"+key: (*VARIANTS["cd.es"][key], "Rfilm") for key in ("primary", "linear", "bv")})
 
 
+PROPS["dg.pnmv"] = ("vn",)
+VARIANTS["dg.pnmv"] = dict(normal_speed=("vn",), flux_speed=("Vm",), mean_speed=())
+
+
 def variant_of(node):
+    if node.kind == "dg.pnmv":
+        return node.meta["speed_law"]
     if node.kind == "optics.regsrc":
         return node.get("angular")
     if node.kind == "optics.surfsrc":
@@ -137,7 +143,7 @@ def variant_of(node):
 
 
 INITIAL = ("cd.init", "pde.init", "tds.init", "spf.init", "ht.init", "ec.init", "es.init")
-BOUNDARY = ("optics.finish", "optics.surfsrc", "optics.detector", "mf.pot", "mf.pmc", "plate.clamped", "plate.simple", "plate.disp", "acpr.swr", "acpr.efc", "acpr.pressure", "acpr.soft", "acpr.nacc", "acpr.imp", "acpr.pwr", "cd.pot", "cd.ncd", "cd.sym", "cd.es", "pde.dir", "pde.flux", "tds.esc", "tds.conc", "tds.flux", "tds.sym", "tds.outflow", "spf.wall", "spf.open", "spf.symmetry", "es.ground", "es.pot", "es.terminal", "es.scd", "ec.ncd", "solid.roller", "solid.symmetry", "solid.spring", "solid.disp", "ht.radiation", "ht.symmetry",
+BOUNDARY = ("dg.pnmv", "optics.finish", "optics.surfsrc", "optics.detector", "mf.pot", "mf.pmc", "plate.clamped", "plate.simple", "plate.disp", "acpr.swr", "acpr.efc", "acpr.pressure", "acpr.soft", "acpr.nacc", "acpr.imp", "acpr.pwr", "cd.pot", "cd.ncd", "cd.sym", "cd.es", "pde.dir", "pde.flux", "tds.esc", "tds.conc", "tds.flux", "tds.sym", "tds.outflow", "spf.wall", "spf.open", "spf.symmetry", "es.ground", "es.pot", "es.terminal", "es.scd", "ec.ncd", "solid.roller", "solid.symmetry", "solid.spring", "solid.disp", "ht.radiation", "ht.symmetry",
             "spf.inlet", "spf.outlet", "solid.fixed", "solid.bload", "ht.temperature", "ht.heatflux", "ec.pot", "ec.ground")
 # Reviewed constant solid snapshots. A material with three numeric properties can
 # also be a fluid or have zero conductivity. Do not infer eligibility from syntax.
@@ -264,6 +270,9 @@ def descriptor(kind, variant=None, *, planar=False, circuit=False, ke=False):
             label = prop.label.rstrip(":")+" · "+axis
             unit = "1" if vector == "direction" else "m"
             default = prop.default.split()["xyz".index(axis)]+f"[{unit}]"
+        elif kind == "dg.pnmv":
+            label, unit, default = (("Outward speed:", "m/s", "0[m/s]") if k == "vn" else
+                                    ("Molar volume:", "m^3/mol", "7.1e-6[m^3/mol]"))
         elif kind == "tds.esc" and k == "cb":
             label, unit, default = "Reference concentration:", "mol/m^3", "1[mol/m^3]"
         else:
@@ -288,7 +297,9 @@ def descriptor(kind, variant=None, *, planar=False, circuit=False, ke=False):
     title = {"mesh.size": "Free tetrahedra · quadratic",
              "local.size": "Local size", "ec.init": "Initial potential", "ht.init": "Initial temperature"}
     group = None
-    if kind in (*BOUNDARY, *INITIAL, *DOMAIN):
+    if kind == "dg.pnmv":
+        group = "Transport of Diluted Species · moving mesh"
+    elif kind in (*BOUNDARY, *INITIAL, *DOMAIN):
         interface = physics.PHYSICS[kind.split(".")[0]].name
         group = interface + (" · boundary conditions" if kind in BOUNDARY else
                              " · domain sources" if kind in DOMAIN else " · initial values")
@@ -315,7 +326,10 @@ def descriptor(kind, variant=None, *, planar=False, circuit=False, ke=False):
         group = "Solid Mechanics · material laws"
     result = dict(kind=kind, title=title.get(kind, nt.title), level=level, fields=fields, group=group)
     if options and variant is None and (kind != "mf.coil" or circuit):
-        if kind in ("optics.surfsrc", "optics.regsrc"):
+        if kind == "dg.pnmv":
+            labels = dict(normal_speed="Constant outward speed", flux_speed="Dissolution · −tds.ntflux × Vm",
+                          mean_speed="Opposite edge · negative mean dissolution speed")
+        elif kind in ("optics.surfsrc", "optics.regsrc"):
             labels = dict(nt.prop("angular").choices, exitance="Normal · radiant exitance")
         elif kind == "optics.finish":
             labels = dict(nt.prop("finish").choices)
@@ -586,7 +600,9 @@ def sync_times(model):
     step = model.studies()[0].child("study.time")
     interfaces = [p.kind for p in builder.physics_nodes(model)]
     dynamic = interfaces == ["physics.solid"]
-    motion = interfaces == ["physics.cd"]
+    motion = interfaces == ["physics.cd"] or bool(model.component.child("definitions").child("dg.pnmv"))
+    if not motion:
+        step.meta.pop("motion", None)
     require(not motion or model.component.get("sdim") == "2D", "planar-component-required")
     require(dynamic or motion or interfaces in (["physics.mf", "physics.cir"], ["physics.ht"], ["physics.tds"], ["physics.pde"], ["physics.spf"]), "unsupported-combination")
     if dynamic:
@@ -811,6 +827,14 @@ def assign(state, model, scope, change, node):
         family = "mesh.ftri" if comp.get("sdim") in ("2D", "2Daxi") else "mesh.ftet"
         if not mesh.child(family):
             model.create(family, mesh)
+    elif kind == "dg.pnmv":
+        require(comp.get("sdim") == "2D" and [p.kind for p in builder.physics_nodes(model)] == ["physics.tds"]
+                and model.studies() and model.studies()[0].child("study.time"), "planar-species-time-required")
+        node = node or model.create(kind, comp.child("definitions"))
+        node.meta["speed_law"] = change.variant or "normal_speed"
+        node.props.pop("Vm", None)
+        node.props.update(vn="0")
+        node.props.update(fields)
     elif kind == "cd.er":
         parent = domain.resolve(model, state["ids"], change.electrode)
         require(parent.kind == "cd.es" and parent.meta.get("assignment")
@@ -967,7 +991,7 @@ def apply(state, model, change, lookup):
         dynamic = formulations.route(model) == "solid"
         require(dynamic == (change.op == "configure-dynamics"), "unsupported-combination")
         step.props["substeps"] = change.substeps
-        motion = formulations.route(model) == "cd"
+        motion = "motion" in step.meta
         require(motion == (change.op == "configure-motion"), "unsupported-combination")
         if motion:
             step.meta["motion"] = dict(integrator=change.integrator, cfl=change.cfl)
@@ -1157,7 +1181,7 @@ def evaluate(model):
                 require(-1 < val < 1, "range", field=k)
             elif kind == "mf.coil" and k == "N":
                 require(val != 0 and float(val).is_integer(), "invalid-turn-count")
-            elif k not in ("I0", "Jz", "I", "A0", "w0", "thx0", "thy0", "q", "px", "py", "pz", "z0", "an", "iavg", "i_after", "Iset", "phis", "Eeq", "phil0", "Ql", "in", "N0", "R0", "V0", "alpha", "Fx", "Fy", "Fz", "p0", "Ftx", "Fty", "Ftz", "p",
+            elif k not in ("vn", "I0", "Jz", "I", "A0", "w0", "thx0", "thy0", "q", "px", "py", "pz", "z0", "an", "iavg", "i_after", "Iset", "phis", "Eeq", "phil0", "Ql", "in", "N0", "R0", "V0", "alpha", "Fx", "Fy", "Fz", "p0", "Ftx", "Fty", "Ftz", "p",
                             "ux", "uy", "uz", "gx", "gy", "gz", "omega", "x0", "y0", "q0", "Q0", "Jn", "rs", "rv"):
                 require(val > 0, "nonpositive", field=k)
             values[k] = dict(si=val, unit=p["unit"], dependencies=sorted(units.free_symbols(expr)))
@@ -1184,6 +1208,19 @@ def bind_constants(model, facts):
     drive = timed.meta.get("drive_Hz") if timed else None
     if timed and "motion" in timed.meta:
         motion = timed.meta["motion"]
+        defs = model.component.child("definitions")
+        movers = [n for n in defs.children if n.kind == "dg.pnmv"]
+        for n in movers:
+            if variant_of(n) == "normal_speed":
+                n.props["vn"] = str(facts[n.tag]["vn"]["si"])
+            elif variant_of(n) == "flux_speed":
+                n.props["vn"] = f"-tds.ntflux*{facts[n.tag]['Vm']['si']!r}"
+            else:
+                source, = [f for f in movers if variant_of(f) == "flux_speed"]
+                ave = model.create("cpl.average", defs, level="boundary")
+                ave.selection.level, ave.selection.all = "boundary", False
+                ave.selection.entities = list(source.selection.entities)
+                n.props["vn"] = f"{ave.tag}(tds.ntflux*{facts[source.tag]['Vm']['si']!r})"
         model.create("dg.ddom", model.component.child("definitions"), integrator=motion["integrator"],
                      cfl=str(motion["cfl"]), remesh=False)
     # The legacy solver dispatch distinguishes a literal zero reaction
@@ -1354,7 +1391,7 @@ def issues(state, model):
             seen[key] = n.label
             if n.kind == "material":
                 assigned[number] = n
-            elif n.kind in BOUNDARY and n.kind not in ("ec.ncd", "es.scd") and (not n.kind.startswith("ht.") or n.kind == "ht.temperature"
+            elif n.kind in BOUNDARY and n.kind not in ("ec.ncd", "es.scd", "dg.pnmv") and (not n.kind.startswith("ht.") or n.kind == "ht.temperature"
                                          or n.kind == "ht.heatflux" and variant_of(n) == "convective"
                                          or n.kind == "ht.radiation" and evaluate(model)[n.tag]["eps"]["si"] > 0):
                 constrained[key[0]].update(items[number-1]["up"])
@@ -1578,6 +1615,16 @@ def issues(state, model):
                 problems.append("Prescribe concentration on the same faces as electrolyte potential.")
         if flow and ph.child("tds.tp").get("usrc") != "spf":
             problems.append("Choose computed velocity in Transport Properties to couple Laminar Flow.")
+        movers = [n for n in comp.child("definitions").children if n.kind == "dg.pnmv"]
+        if movers:
+            sources = [f for f in movers if variant_of(f) == "flux_speed"]
+            if any(variant_of(f) == "mean_speed" for f in movers) and len(sources) != 1:
+                problems.append("Use one dissolution selection to drive the opposite edge.")
+            prescribed = {i for n in ph.children if n.kind == "tds.conc" for i in n.selection.entities}
+            if not prescribed or any(set(f.selection.entities) - prescribed for f in sources):
+                problems.append("Prescribe concentration on each dissolving edge for the stationary flux solve.")
+            if any(n.kind == "tds.init" and n.meta.get("configured") for n in ph.children):
+                problems.append("Remove initial values for quasi-static mesh motion.")
         if not transient and "tds.conc" not in kinds:
             problems.append("Set a concentration on an exterior face.")
         facts = evaluate(model)
@@ -1774,7 +1821,7 @@ def inspect(state, model, db):
     if timed:
         view["time"] = dict(interval=timed.meta["interval"], outputs=timed.meta["outputs"],
                             seconds=timed.meta["seconds"], substeps=timed.get("substeps"), bdf=timed.get("bdf"))
-        if route == "cd":
+        if "motion" in timed.meta:
             view["time"].pop("bdf")
             view["time"].update(timed.meta["motion"])
         if route == "solid":
@@ -1901,6 +1948,8 @@ def inspect(state, model, db):
     specs = [descriptor(k, planar=planar, circuit="cir" in interfaces, ke=turbulent(comp)) for k in PROPS
              if (k == coupling or k.split(".")[0] in (*interfaces, "mesh", "local", "material"))
              and (k != "tds.esc" or "cd" in interfaces)]
+    if planar and not axial and interfaces == ["tds"] and timed:
+        specs.append(descriptor("dg.pnmv", planar=True))
     if route == "optics":
         specs = [item for item in specs if item["kind"].startswith("optics.")]
         view["indices"] = {name: dict(provenance=item["provenance"], wavelength=item["range_nm"])

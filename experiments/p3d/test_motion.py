@@ -108,3 +108,62 @@ def test_galvanostatic(tmp_path, pulse):
             assert entry["current_A_per_m"] == pytest.approx(density*.0002, rel=1e-5)
             assert entry["maximum_motion_m"] == pytest.approx(h, rel=1e-3 if pulse else 2e-4, abs=1e-12)
             assert entry["solved_V"] == pytest.approx(expected, abs=1e-4)
+
+
+def test_diffusion_layer(tmp_path):
+    """Flat limit of extended transport-limited levelling, mean edge follows anode."""
+    from studio.engineering.contracts import Error, uid
+    path = tmp_path/"layer"
+    with Service.blank(path) as service:
+        a = Author(service)
+        a.edit("component", dimension="2D")
+        a.interface("tds")
+        a.insert("rectangle", w="200[um]", h="50[um]")
+        a.prepare()
+        a.interface("time")
+        a.assign("tds.tp", D="1e-9[m^2/s]", ux="0", uy="0")
+        a.assign("tds.conc", [2], c0="1000[mol/m^3]")
+        a.assign("tds.conc", [3], c0="0")
+        a.assign("tds.sym", [1, 4])
+        a.size("10[um]")
+
+        def move(edge, law, **fields):
+            a.edit("assign", kind="dg.pnmv", variant=law, numbers=[edge],
+                   fields=fields, build=a.shape["build"])
+
+        with pytest.raises(Error, match="dimension"):
+            move(2, "flux_speed", Vm="1[m/s]")
+        assert "bdf" in a.science()["time"]
+        move(3, "mean_speed")
+        a.call("undo", base=a.base, key=uid())
+        a.refresh()
+        assert "bdf" in a.science()["time"]
+        a.call("undo", base=a.base, key=uid())  # Undo the compensating revision.
+        a.refresh()
+        assert "bdf" not in a.science()["time"]
+        assert "one dissolution selection" in str(a.science()["diagnostics"])
+        source = a.assign("dg.pnmv", [2], vn="-1[um/s]")
+        assert "one dissolution selection" in str(a.science()["diagnostics"])
+        a.edit("assign", kind="dg.pnmv", variant="flux_speed", node=source, numbers=[2],
+               fields={"Vm":"7.1e-6[m^3/mol]"}, build=a.shape["build"])
+        a.edit("configure-motion", study=a.science()["study"], interval="10[s]",
+               outputs=2, substeps=1, integrator="heun", cfl=.3)
+        view = a.science()
+        assert not view["diagnostics"], view["diagnostics"]
+        mesh = run_job(a, "generate-mesh", component=view["component"])
+        job = run_job(a, "compute", study=view["study"], mesh=mesh["run"])
+    with Service(path) as service:
+        result = Author(service).call("run", run=job["run"])["result"]
+        assert result["convergence"] == "converged"
+        assert len(result["series"]) == 3
+        source = result["source"]
+        addr = dict(version=1, project=service.project, run=job["run"], artifact=source["artifact"])
+        with solution_archive(service.artifact(addr), source) as sol:
+            for i in (2, 0, 1):
+                sol.frame_index(i)
+                offset = i*10*1e-9*1000*7.1e-6/50e-6
+                y = sol.topo.nodes[:, 1]*sol.scale
+                print(i, offset, y.min(), y.max())
+                assert abs(y.min()+offset) < 1e-10
+                assert abs(y.max()-50e-6+offset) < 1e-10
+                assert abs(sol.evaluate("c", i)-1000*(1-(y+offset)/50e-6)).max() < .01

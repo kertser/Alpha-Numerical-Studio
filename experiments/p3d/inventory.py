@@ -252,6 +252,15 @@ def inventory(main, extended, baseline):
                         "studio/engineering/fields.py", "studio/engineering/native.py", "web/src/Science.tsx"],
         scientific="experiments/p3d/test_motion.py", interaction="web/qualify-authoring.mjs PROJECT motion or galvanostatic",
         limitation="Single planar electrolyte. Primary potential, constant average Butler–Volmer current density and two-level primary current pulse. Heun or Euler, switch at a saved time. Moving frame coordinates retained. No remeshing.")
+    for name in ("dg.pnmv", "cpl.average"):
+        ledger["rows"]["node:"+name].update(
+            state="Partially qualified", ui="Planar time-dependent species > Physics > Prescribed Normal Mesh Velocity",
+            implementation=["studio/core/deforming.py", "studio/core/nodes.py", "studio/engineering/science.py",
+                            "studio/engineering/native.py", "web/src/Science.tsx"],
+            scientific="experiments/p3d/test_motion.py::test_diffusion_layer",
+            interaction="web/qualify-authoring.mjs PROJECT diffusion-layer",
+            limitation="Quasi-static planar species. Verified flat diffusion layer. Average is bound to one dissolution selection for opposite-edge speed only. General operator authoring, curved levelling and remeshing remain open.")
+    ledger["rows"]["node:dg.ddom"]["limitation"] += " Also quasi-static planar species with prescribed normal mesh velocity."
     for name in ("study.time", "physics.cd", "cd.es", "cd.sym", "cd.pot"):
         row = ledger["rows"]["node:"+name]
         row.update(scientific=row["scientific"]+" and experiments/p3d/test_motion.py",
