@@ -10,6 +10,7 @@ const spring = scenario === 'spring'
 const forced = scenario === 'advected-heat'
 const radiation = scenario === 'radiation'
 const sectionHeat = ['radial-heat', 'plane-heat'].includes(scenario)
+const polarization = scenario === 'polarization'
 const competing = scenario === 'competing'
 const film = scenario === 'film'
 const ech = scenario === 'ech'
@@ -24,6 +25,7 @@ const axial = [
 ].includes(scenario)
 const physics =
   {
+    polarization: 'cd',
     competing: 'cd',
     film: 'cd',
     ech: 'cd',
@@ -429,18 +431,20 @@ try {
                 [
                   'cd.es',
                   '1',
-                  {
-                    ...(film
-                      ? { phis: '.25[V]', Rfilm: '2e-5[ohm*m^2]' }
-                      : controlled
-                        ? { Iset: '4e-6[A]', phis: '0[V]' }
-                        : { phis: competing ? '0.2[V]' : '0.1[V]' }),
-                    Eeq: '0[V]',
-                    aa: '0.5',
-                    ac: '0.5',
-                    i0: '50[A/m^2]',
-                    T: '298.15[K]',
-                  },
+                  polarization
+                    ? { phis: '.3[V]', Eeq: '0', iexpr: '100[A/m^2]*sinh(eta/0.05[V])' }
+                    : {
+                        ...(film
+                          ? { phis: '.25[V]', Rfilm: '2e-5[ohm*m^2]' }
+                          : controlled
+                            ? { Iset: '4e-6[A]', phis: '0[V]' }
+                            : { phis: competing ? '0.2[V]' : '0.1[V]' }),
+                        Eeq: '0[V]',
+                        aa: '0.5',
+                        ac: '0.5',
+                        i0: '50[A/m^2]',
+                        T: '298.15[K]',
+                      },
                 ],
               ]
             : pde
@@ -590,7 +594,17 @@ try {
       if (kind === 'cd.es')
         await panel
           .getByLabel('Feature formulation')
-          .selectOption(film ? 'film_bv' : competing || ech ? 'bv' : controlled ? 'current_bv' : 'linear')
+          .selectOption(
+            polarization
+              ? 'expr'
+              : film
+                ? 'film_bv'
+                : competing || ech
+                  ? 'bv'
+                  : controlled
+                    ? 'current_bv'
+                    : 'linear',
+          )
       if (ions && kind === 'mesh.size') {
         await panel.getByLabel('Value hmin', { exact: true }).fill(cell ? '0.25[um]' : '8[um]')
         await panel.getByLabel('Value hmax', { exact: true }).fill(cell ? '0.5[um]' : '16[um]')
@@ -756,6 +770,8 @@ try {
       const text = await panel.getByText(/solved potential/).innerText()
       const potential = Number(text.match(/solved potential ([0-9.]+) V/)?.[1])
       if (!Number.isFinite(potential) || Math.abs(potential - 0.111637135714583) > 1e-6) throw Error(text)
+    } else if (polarization) {
+      await panel.getByText(/current into electrolyte 6.033970e-5 A/).waitFor()
     } else if (competing) {
       await panel.getByText(/current into electrolyte 2.112644e-5 A/).waitFor()
       await panel.getByText(/Current efficiency · 76.8293/).waitFor()

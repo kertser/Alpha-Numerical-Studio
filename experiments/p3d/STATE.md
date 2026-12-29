@@ -481,5 +481,20 @@ python -m pytest -qs experiments/p3d/test_electrodes.py -k competing
 node web/qualify-authoring.mjs "$(mktemp -d)/cell" competing
 ```
 
-Next expose user-defined current density versus overpotential through
-the common editor and check extended tabulated polarization.
+### User-defined polarization
+
+Both original extended polarization tests passed. Studio reproduced
+1754.385965 A/m² for the five-point table and 6033.969726 A/m² for
+the analytical sinh law. The longest table input line fell from 4235
+characters (Elmer rejected it) to 225 using bounded MATC helpers.
+Tables include zero volts, hold endpoint values outside their interval
+and accept up to 32 samples. The general nested clamp syntax remains
+unavailable in the bounded engineering expression grammar.
+
+```sh
+python -m pytest -qs experiments/p3d/test_electrodes.py -k polarization
+node web/qualify-authoring.mjs "$(mktemp -d)/cell" polarization
+```
+
+[Browser](polarization.png) checked 60.33970 µA.
+Next qualify concentration-dependent Butler–Volmer kinetics.

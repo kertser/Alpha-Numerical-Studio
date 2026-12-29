@@ -353,6 +353,7 @@
             "anyOf": [
               {
                 "enum": [
+                  "expr",
                   "electrolyte",
                   "activation",
                   "mirror",

@@ -84,6 +84,7 @@ VARIANTS["cd.er"] = {key: VARIANTS["cd.es"][key][1:] for key in ("tafel_a", "taf
 VARIANTS["cd.es"].update({"current_"+key: ("Iset", *keys) for key, keys in VARIANTS["cd.es"].items()})
 
 
+VARIANTS["cd.es"]["expr"] = (*PROPS["cd.es"], "iexpr")
 VARIANTS["cd.es"].update({"film_"+key: (*VARIANTS["cd.es"][key], "Rfilm") for key in ("primary", "linear", "bv")})
 
 
@@ -254,6 +255,8 @@ def descriptor(kind, variant=None, *, planar=False, circuit=False, ke=False):
         else:
             prop = nt.prop(k)
             label, unit, default = prop.label, prop.unit, prop.default
+            if kind == "cd.es" and k == "iexpr":
+                label, unit = "Current density i(eta)", "A/m^2"
             if kind == "cd.es" and selected.startswith("current_") and k == "phis":
                 label = "Initial electrode potential:"
             if kind.startswith("pde."):
@@ -1040,6 +1043,24 @@ def expressions(node):
     return {k: node.get(k) for k in VARIANTS.get(kind, {}).get(variant_of(node), PROPS.get(kind, ()))}
 
 
+def kinetic_expression(model, env, expr):
+    """Validate a law without replacing it by a constant on the private worker."""
+    values, dims, funcs = env
+    require("eta" not in values and "eta" not in funcs, "reserved-name", field="eta")
+    calls = set(re.findall(r"\b([A-Za-z]\w*)\s*\(", expr)) & funcs.keys()
+    if calls:
+        # Keep expansion bounded when the solver inlines a table for each Newton term.
+        require(len(calls) == 1 and expr.strip() == next(iter(calls))+"(eta)", "polarization-call")
+        fn = next(n for n in model.global_defs.children if n.get("fname") in calls)
+        if fn.kind == "func.interp":
+            require(len(fn.get("table")) <= 32, "polarization-table-limit")
+    trial = ({**values, "eta": 0.}, {**dims, "eta": (units.unit_dims("V"), False)}, funcs)
+    definitions.scalar(expr, trial, "A/m^2", "iexpr")
+    symbols = units.free_symbols(expr)
+    require("eta" in symbols, "overpotential-required")
+    return dict(unit="A/m^2", variable="eta", dependencies=sorted(symbols | calls))
+
+
 def evaluate(model):
     env, facts = definitions.inspect(model)
     for n in model.component.walk():
@@ -1053,6 +1074,9 @@ def evaluate(model):
                 continue
             expr = expressions(n)[k]
             # The native mesh size evaluator has global parameter scope only.
+            if kind == "cd.es" and k == "iexpr":
+                values[k] = kinetic_expression(model, env, expr)
+                continue
             context = modeling.parameters(model) if kind.endswith("size") else env
             val, _ = definitions.scalar(expr, context, p["unit"], k)
             if kind.startswith("pde."):
@@ -1150,6 +1174,8 @@ def bind_constants(model, facts):
                 row["expr"] = format(facts[n.tag]["si"], ".17g")
         elif n.meta.get("configured") and not kind_of(n).endswith("size"):
             for key, expr in expressions(n).items():
+                if key == "iexpr":
+                    continue
                 if drive and n.kind == "solid.bload":
                     amplitude = facts[n.tag][key]["si"]
                     n.props[key] = f"({amplitude:.17g})*sin(2*pi*{drive:.17g}[Hz]*t)"

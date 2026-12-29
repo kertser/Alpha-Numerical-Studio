@@ -1180,6 +1180,13 @@ export function Science({
                     outside it.
                   </p>
                 )}
+                {spec?.kind === 'cd.es' && spec.variant === 'expr' && (
+                  <p>
+                    Use eta for overpotential in volts. Return A/m². A project function such as pol(eta)
+                    must include zero volts. Tables accept up to 32 points and hold endpoint values outside
+                    their range.
+                  </p>
+                )}
                 {spec?.kind === 'tds.esc' && (
                   <p>
                     Select exactly the faces of a potential-controlled linear or Butler–Volmer electrode.
@@ -1586,7 +1593,16 @@ export function Science({
                               label={'Value ' + p.key}
                               value={rendered[p.key] ?? inputs[p.key] ?? ''}
                               symbols={
-                                spec.kind.endsWith('size') ? symbols : [...symbols, ...functions, ...local]
+                                spec.kind.endsWith('size')
+                                  ? symbols
+                                  : [
+                                      ...symbols,
+                                      ...functions,
+                                      ...local,
+                                      ...(p.key === 'iexpr'
+                                        ? [{ name: 'eta', unit: 'V', descr: 'Electrode overpotential' }]
+                                        : []),
+                                    ]
                               }
                               expected={p.dimension}
                               change={(v) => {

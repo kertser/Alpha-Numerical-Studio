@@ -189,3 +189,44 @@ def test_competing(tmp_path):
         assert entry["reactions"][0]["current_A_m2"] == pytest.approx([side_current(eta)]*2, rel=1e-7)
         assert entry["efficiency"] == pytest.approx([main/total]*2, rel=1e-7)
         assert entry["dissolution_m_s"] == pytest.approx([.055845*main/(2*F_CONST*7870)]*2, rel=1e-7, abs=0)
+
+
+@pytest.mark.parametrize("law", ["pol(eta)", "100[A/m^2]*sinh(eta/0.05[V])"])
+def test_polarization(tmp_path, law):
+    import math
+    import numpy as np
+    from studio.engineering.contracts import Error
+    pts = [(0., 0.), (.05, 40.), (.1, 150.), (.2, 600.), (.3, 2000.)]
+    path = tmp_path/"polarization"
+    with Service.blank(path) as service:
+        a = Author(service)
+        a.edit("component", dimension="2D")
+        a.interface("cd")
+        a.insert("rectangle", w="100[um]", h="200[um]")
+        a.prepare()
+        a.interface("stationary")
+        a.assign("material", [1], sigma="20[S/m]")
+        a.assign("cd.pot", [3], phil0="0")
+        if law == "pol(eta)":
+            a.edit("define", kind="func.interp", name="pol", argument_unit="V", output_unit="A/m^2",
+                   table=[dict(x=f"{x}[V]", y=f"{y}[A/m^2]") for x, y in pts])
+        def assign(text):
+            a.edit("assign", kind="cd.es", variant="expr", numbers=[2], build=a.shape["build"],
+                   fields=dict(phis=".3[V]", Eeq="0", iexpr=text))
+        for bad in ["1[A/m^2]", "eta", "eta*1[A/m^2]", "bad(eta)"]:
+            with pytest.raises(Error):
+                assign(bad)
+        assign(law)
+        a.size("20[um]")
+    with Service(path) as service:
+        a = Author(service)
+        view = a.science()
+        assert not view["diagnostics"], view["diagnostics"]
+        mesh = run_job(a, "generate-mesh", component=view["component"])
+        result = run_job(a, "compute", study=view["study"], mesh=mesh["run"])["result"]
+        def density(eta):
+            return float(np.interp(eta, *zip(*pts))) if law == "pol(eta)" else 100*math.sinh(eta/.05)
+        expected = exact_current(density, .3, .0002, 20)
+        measured = result["electrodes"][0]["current_A"]/1e-4
+        print(law, expected, measured)
+        assert measured == pytest.approx(expected, rel=1e-6)

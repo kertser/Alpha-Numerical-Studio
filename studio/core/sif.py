@@ -365,15 +365,29 @@ class SifContext:
                 a = f"({s[start:i - 1]})"
                 xs, ys = [p[0] for p in pts], [p[1] for p in pts]
                 N = lambda v: f"({fmt_num(v)})"  # noqa: E731
+                # A kinetic law occurs repeatedly in the Newton linearization.
+                # Keep its interpolation out of Elmer's length-limited input lines.
+                kinetic = self._current_physics is not None and self._current_physics.kind == "physics.cd"
                 terms = [N(ys[0])]
                 for k in range(len(xs) - 1):
                     x0, x1 = xs[k], xs[k + 1]
                     if x1 <= x0:
                         continue
                     slope = (ys[k + 1] - ys[k]) / (x1 - x0)
+                    if kinetic:
+                        terms.append(f"{N(slope)}*(stmin(stmax(u,{N(x0)}),{N(x1)})-{N(x0)})")
+                        continue
                     lo = f"({a}*({a}>{N(x0)})+{N(x0)}*({a}<={N(x0)}))"          # max(a, x0)
                     cl = f"({lo}*({lo}<{N(x1)})+{N(x1)}*({lo}>={N(x1)}))"       # min(., x1)
                     terms.append(f"{N(slope)}*({cl}-{N(x0)})")
+                if kinetic:
+                    calls = []
+                    for j in range(0, len(terms), 8):
+                        fn = f"_pol{list(self.interp).index(name)}_{j}"
+                        code = "+".join(terms[j:j+8])
+                        self.matc_defs[fn] = f"$ function {fn}(u) {{ _{fn} = {code} }}"
+                        calls.append(f"{fn}({a})")
+                    terms = calls
                 s = s[:m.start()] + "(" + "+".join(terms) + ")" + s[i:]
                 m = pat.search(s)
         return s
