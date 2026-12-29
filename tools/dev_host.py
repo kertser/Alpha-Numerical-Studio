@@ -14,7 +14,7 @@ import time
 from studio.core import update_activity
 from studio.core.solver_storage import FileLock
 from studio.engineering import jobs
-from studio.engineering.contracts import decode, require
+from studio.engineering.contracts import Error, decode, require
 from studio.engineering.service import Service
 from studio.engineering.ingest import LIMIT
 from studio.engineering.storage import location, transaction
@@ -303,14 +303,22 @@ def purge(request):
             for job in db.execute("SELECT * FROM jobs"):
                 attempt = job["attempt"]
                 require(job["status"] in jobs.PURGEABLE_STATES
+                        and isinstance(attempt, str)
                         and re.fullmatch("[a-f0-9]{32}", attempt), "inspect-recovery")
                 require(job["status"] != "completed" or jobs.valid(job), "inspect-evidence")
                 allowed.add(attempt)
                 live = path/attempt/"live"
-                stamp = json.loads(job["intent"])["lease"]
-                require(location(live) == stamp, "lease-lost")
+                try:
+                    intent = decode(job["intent"])
+                except (Error, TypeError) as exc:
+                    raise Error("inspect-recovery") from exc
+                require(isinstance(intent, dict) and isinstance(intent.get("lease"), str), "inspect-recovery")
+                stamp = intent["lease"]
+                require(not live.parent.is_symlink() and not live.is_symlink() and live.is_file()
+                        and location(live) == stamp, "lease-lost")
                 stack.enter_context(FileLock(live, wait=0))
-                require(location(live) == stamp, "lease-lost")
+                require(not live.parent.is_symlink() and not live.is_symlink() and live.is_file()
+                        and location(live) == stamp, "lease-lost")
             require(all(entry.name in allowed and
                         (entry.is_dir() == bool(re.fullmatch("[a-f0-9]{32}", entry.name)))
                         for entry in path.iterdir()), "inspect-unrecognized-files")
