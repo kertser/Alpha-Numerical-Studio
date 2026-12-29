@@ -4,6 +4,7 @@ import type { FlowBackend } from '../../experiments/p2/contracts'
 export type FoamSettings = Pick<FlowBackend, 'version' | 'processes' | 'cell_size_m' | 'distribution' | 'turbulence' | 'numerics'>
 type FoamVersion = NonNullable<FlowBackend['version']>
 type Closure = NonNullable<FlowBackend['turbulence']>['closure']
+export type FlowDraft = Record<string, string>
 
 export const foamClosureLabels = {
   k_epsilon: 'RANS k–ε',
@@ -23,7 +24,9 @@ export function FlowSettings({
   tetrahedral,
   study,
   locked,
-  dirty,
+  draft,
+  edit,
+  conflict,
   commit,
 }: {
   settings?: FoamSettings
@@ -33,24 +36,32 @@ export function FlowSettings({
   tetrahedral: boolean
   study: string
   locked: boolean
-  dirty: (changed: boolean) => void
+  draft?: FlowDraft
+  edit: (next?: FlowDraft) => void
+  conflict: boolean
   commit: (change: FlowBackend) => unknown
 }) {
   const grid = settings?.distribution
   const turbulence = settings?.turbulence
   const numerics = settings?.numerics
-  const [fixed, setFixed] = useState(!!grid)
-  const [version, setVersion] = useState<FoamVersion | ''>(settings?.version ?? defaultVersion ?? '')
-  const [model, setModel] = useState<Closure | 'laminar'>(turbulence?.closure || 'laminar')
+  const initial = (key: string, value: string | number) => draft?.[key] ?? value
+  const fixed = draft?.fixed === undefined ? !!grid : draft.fixed === 'true'
+  const version = initial('version', settings?.version ?? defaultVersion ?? '') as FoamVersion | ''
+  const model = initial('model', turbulence?.closure || 'laminar') as Closure | 'laminar'
   const closures = version === '14' ? foundation14Closures : originalClosures
   const modelAvailable = model === 'laminar' || closures.includes(model)
   const [issue, fail] = useState('')
   return (
     <form
       className="scienceFields"
-      onChange={() => dirty(true)}
+      onChange={(event) => {
+        const input = event.target
+        if (input instanceof HTMLInputElement && input.name && input.name !== 'fixed')
+          edit({ ...draft, [input.name]: input.value })
+      }}
       onSubmit={(e) => {
         e.preventDefault()
+        if (locked || conflict) return
         const data = new FormData(e.currentTarget)
         const read = (key: string) => Number(data.get(key))
         const optional = (key: string) => data.get(key) ? read(key) : null
@@ -94,12 +105,13 @@ export function FlowSettings({
         })
       }}
     >
-      <fieldset disabled={locked}>
+      {conflict && <p role="alert">Saved solver settings changed while this draft was open. Discard the draft to load the saved settings.</p>}
+      <fieldset disabled={locked || conflict}>
         <legend>Finite volume · OpenFOAM Foundation</legend>
         <p>{transient ? 'Time-dependent' : 'Stationary'} {tetrahedral ? '3D flow with a Gmsh tetrahedral mesh checked by OpenFOAM.' : 'planar flow with a block mesh.'}</p>
         <label>
           Foundation version
-          <select name="version" required value={version} onChange={(e) => setVersion(e.target.value as FoamVersion | '')}>
+          <select name="version" required value={version} onChange={(e) => edit({ ...draft, version: e.target.value })}>
             {!settings?.version && !defaultVersion && <option value="">Choose a version</option>}
             {settings?.version && !versions.includes(settings.version) && (
               <option value={settings.version}>{settings.version} · unavailable on this workstation</option>
@@ -114,11 +126,11 @@ export function FlowSettings({
         <label>
           MPI processes
           <input name="processes" type="number" min="1" max="8" step="1" required
-            defaultValue={settings?.processes ?? 1} />
+            defaultValue={initial('processes', settings?.processes ?? 1)} />
         </label>
         <label>
           OpenFOAM flow model
-          <select value={model} onChange={(e) => setModel(e.target.value as Closure | 'laminar')}>
+          <select name="model" value={model} onChange={(e) => edit({ ...draft, model: e.target.value })}>
             <option value="laminar">Laminar</option>
             {model !== 'laminar' && !modelAvailable && (
               <option value={model} disabled>{foamClosureLabels[model]} · requires Foundation 14</option>
@@ -137,7 +149,7 @@ export function FlowSettings({
                 min="1e-12"
                 max="1"
                 step="any"
-                defaultValue={turbulence?.intensity ?? 0.05}
+                defaultValue={initial('intensity', turbulence?.intensity ?? 0.05)}
               />
             </label>
             <label>
@@ -150,7 +162,7 @@ export function FlowSettings({
                 step="any"
                 required={tetrahedral}
                 placeholder={tetrahedral ? undefined : 'Automatic'}
-                defaultValue={turbulence?.length_m ?? ''}
+                defaultValue={initial('length', turbulence?.length_m ?? '')}
               />
             </label>
             <p>
@@ -160,7 +172,7 @@ export function FlowSettings({
           </>
         )}
         {!tetrahedral && <label>
-          <input type="checkbox" checked={fixed} onChange={(e) => setFixed(e.target.checked)} />
+          <input type="checkbox" name="fixed" checked={fixed} onChange={(e) => edit({ ...draft, fixed: String(e.target.checked) })} />
           Specify cell counts
         </label>}
         {fixed ? (
@@ -168,11 +180,11 @@ export function FlowSettings({
             <p>Use one axis-aligned rectangle. Y grading is symmetric about the centreline.</p>
             <label>
               X cells
-              <input type="number" name="nx" required min="2" max="10000" defaultValue={grid?.nx} />
+              <input type="number" name="nx" required min="2" max="10000" defaultValue={initial('nx', grid?.nx ?? '')} />
             </label>
             <label>
               Y cells
-              <input type="number" name="ny" required min="2" max="10000" defaultValue={grid?.ny} />
+              <input type="number" name="ny" required min="2" max="10000" defaultValue={initial('ny', grid?.ny ?? '')} />
             </label>
             <label>
               Y expansion ratio
@@ -183,7 +195,7 @@ export function FlowSettings({
                 min="1"
                 max="100"
                 step="any"
-                defaultValue={grid?.expansion_y ?? 1}
+                defaultValue={initial('ratio', grid?.expansion_y ?? 1)}
               />
             </label>
           </>
@@ -192,7 +204,7 @@ export function FlowSettings({
             {tetrahedral ? 'Maximum mesh size (m)' : 'Maximum cell size (m)'}
             <input
               name="spacing"
-              defaultValue={settings?.cell_size_m ?? ''}
+              defaultValue={initial('spacing', settings?.cell_size_m ?? '')}
               placeholder="Automatic"
               type="number"
               step="any"
@@ -201,44 +213,46 @@ export function FlowSettings({
             />
           </label>
         )}
-        <details onInvalid={(e) => { e.currentTarget.open = true }}>
+        <details open={draft && ['linearTolerance', 'linearIterations', 'nonorthogonal', 'outerCorrectors', 'pressureCorrectors',
+          'residualTolerance', 'iterations', 'relaxation'].some((key) => key in draft) ? true : undefined}
+          onInvalid={(e) => { e.currentTarget.open = true }}>
           <summary>Convergence and pressure correction</summary>
           <label>
             Linear residual tolerance
-            <input name="linearTolerance" type="number" required min="1e-14" max=".1" step="any" defaultValue={numerics?.linear_tolerance ?? 1e-10} />
+            <input name="linearTolerance" type="number" required min="1e-14" max=".1" step="any" defaultValue={initial('linearTolerance', numerics?.linear_tolerance ?? 1e-10)} />
           </label>
           <label>
             Maximum linear iterations
-            <input name="linearIterations" type="number" required min="1" max="4000" defaultValue={numerics?.linear_iterations ?? 1000} />
+            <input name="linearIterations" type="number" required min="1" max="4000" defaultValue={initial('linearIterations', numerics?.linear_iterations ?? 1000)} />
           </label>
           <label>
             Non-orthogonal corrections
-            <input name="nonorthogonal" type="number" required min="0" max="6" defaultValue={numerics?.nonorthogonal ?? 0} />
+            <input name="nonorthogonal" type="number" required min="0" max="6" defaultValue={initial('nonorthogonal', numerics?.nonorthogonal ?? 0)} />
           </label>
           {transient ? (
             <>
               <label>
                 PIMPLE outer corrections per time step
-                <input name="outerCorrectors" type="number" required min="1" max="8" defaultValue={numerics?.outer_correctors ?? 1} />
+                <input name="outerCorrectors" type="number" required min="1" max="8" defaultValue={initial('outerCorrectors', numerics?.outer_correctors ?? 1)} />
               </label>
               <label>
                 Pressure corrections per outer iteration
-                <input name="pressureCorrectors" type="number" required min="1" max="8" defaultValue={numerics?.pressure_correctors ?? 2} />
+                <input name="pressureCorrectors" type="number" required min="1" max="8" defaultValue={initial('pressureCorrectors', numerics?.pressure_correctors ?? 2)} />
               </label>
             </>
           ) : (
             <>
               <label>
                 SIMPLE convergence tolerance
-                <input name="residualTolerance" type="number" required min="1e-14" max=".1" step="any" defaultValue={numerics?.residual_tolerance ?? 1e-7} />
+                <input name="residualTolerance" type="number" required min="1e-14" max=".1" step="any" defaultValue={initial('residualTolerance', numerics?.residual_tolerance ?? 1e-7)} />
               </label>
               <label>
                 Maximum SIMPLE iterations
-                <input name="iterations" type="number" required min="1" max="6000" defaultValue={numerics?.iterations ?? 2000} />
+                <input name="iterations" type="number" required min="1" max="6000" defaultValue={initial('iterations', numerics?.iterations ?? 2000)} />
               </label>
               <label>
                 Equation relaxation factor
-                <input name="relaxation" type="number" min="1e-9" max="1" step="any" placeholder="Solver default" defaultValue={numerics?.relaxation ?? ''} />
+                <input name="relaxation" type="number" min="1e-9" max="1" step="any" placeholder="Solver default" defaultValue={initial('relaxation', numerics?.relaxation ?? '')} />
               </label>
             </>
           )}
@@ -251,6 +265,7 @@ export function FlowSettings({
           </button>
         )}
       </fieldset>
+      {draft && <button type="button" disabled={locked} onClick={() => edit()}>Discard solver draft</button>}
     </form>
   )
 }

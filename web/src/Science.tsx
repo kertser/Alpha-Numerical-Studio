@@ -1,6 +1,6 @@
 import type { ResultView } from './resultView'
 import { boundaryGlyph, type BoundaryDraft } from './physicsSymbols'
-import { FlowSettings, foamClosureLabels, type FoamSettings } from './FlowBackend'
+import { FlowSettings, foamClosureLabels, type FoamSettings, type FlowDraft } from './FlowBackend'
 import { SweepPanel, type Sweep, type SweepDraft } from './SweepPanel'
 import { RepairPanel, type CaseRepair } from './SweepRepair'
 import { ModelWizard, type GuidedDimension } from './ModelWizard'
@@ -290,6 +290,10 @@ type Props = {
   sweepDraft?: SweepDraft
   editSweep: (draft?: SweepDraft) => void
   controlSweep: (action: ControlSweep['action'], study: string) => Promise<void>
+  flowDraft?: FlowDraft
+  flowConflict: boolean
+  flowForm: number
+  editFlow: (draft?: FlowDraft) => void
   repairCase: (run: string) => void
   caseRepair?: CaseRepair
   editCaseRepair: (repair?: CaseRepair) => void
@@ -299,6 +303,7 @@ type Props = {
   calculateDose: (selection: DoseSelection) => Promise<boolean>
   particlePath?: ParticlePath
   previewPath: (path?: ParticlePath, layer?: Layer) => void
+  returnPlot?: () => void
 }
 export type Context = {
   duplicate?: boolean
@@ -454,6 +459,10 @@ export function Science({
   sweepDraft,
   editSweep,
   controlSweep,
+  flowDraft,
+  flowConflict,
+  flowForm,
+  editFlow,
   repairCase,
   caseRepair,
   editCaseRepair,
@@ -463,6 +472,7 @@ export function Science({
   calculateDose,
   particlePath,
   previewPath,
+  returnPlot,
 }: Props) {
   const [converting, convert] = useState(false)
   const written = useRef<Record<string, string>>({})
@@ -956,6 +966,7 @@ export function Science({
     >
       <div className="cadTitle">
         <strong>{(condition && condition.label) || saved?.label || area}</strong>
+        {returnPlot && <button onClick={returnPlot}>Back to plot</button>}
         <small>r{base}</small>
       </div>
       <div
@@ -2200,7 +2211,7 @@ export function Science({
                   (info.flow === 'laminar' ? (
                     <div id="foam-solver-settings" tabIndex={-1}>
                       <FlowSettings
-                        key={base}
+                        key={base + '/' + flowForm}
                         settings={info.foam}
                         versions={info.foam_versions ?? []}
                         defaultVersion={info.foam_default}
@@ -2208,7 +2219,9 @@ export function Science({
                         tetrahedral={!planar}
                         study={info.study}
                         locked={locked || !!running}
-                        dirty={dirty}
+                        draft={flowDraft}
+                        conflict={flowConflict}
+                        edit={editFlow}
                         commit={commit}
                       />
                     </div>

@@ -54,6 +54,7 @@ import { uploadCad } from './cadUpload'
 import type { DoseSelection } from './ParticleDose'
 import type { ParticlePath } from './scene'
 import { RepairViewport, type CaseRepair, type CaseReview } from './SweepRepair'
+import type { FlowDraft } from './FlowBackend'
 import {
   Science,
   AssetView,
@@ -146,10 +147,13 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
         mode: Style['mode']
         edges: boolean
         result?: ResultView
+        showResult?: boolean
+        flowDrafts?: Record<string, { baseline: string; draft: FlowDraft }>
       }
     }
   ).cadDisplay
   const stored = previousDisplay?.project === initial.project ? previousDisplay : undefined
+  const currentPreference = useRef<string | undefined>(undefined)
   const [restored] = useState(() => restoreResult(stored?.result, initial.project, initial.revision))
   const [lastResult, saveResult] = useState<ResultView | undefined>(restored)
   const [views] = useState(() => ({
@@ -171,7 +175,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
         (choices.length === 1 ? choices[0].node : initial.nodes[0].node)
       )
     })
-  const [scientific, openScience] = useState<Context | undefined>(restored && { area: 'Results' })
+  const [scientific, openScience] = useState<Context | undefined>(restored && stored?.showResult !== false ? { area: 'Results' } : undefined)
   const [hiddenSymbols, hideSymbols] = useState<string[]>([])
   const [showSymbols, setShowSymbols] = useState(true)
   const [symbolDensity, setSymbolDensity] = useState(5)
@@ -203,20 +207,35 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
   const [pendingAction, requestAction] = useState<string>()
   function returnToManager(action?: string) {
     requestAction(action)
-    if (running || unapplied) askClose(true)
+    if (running || discardable) askClose(true)
     else closeProject(action)
   }
   function closeProject(action?: string) {
-    const managed = (window as Window & { studioCloseProject?: (action?: string) => Promise<void> })
-      .studioCloseProject
-    if (managed) void managed(action).catch(issue)
-    else {
-      window.close()
-      window.setTimeout(() => issue('Close this workbench window to release the project.'), 500)
+    async function close() {
+      if (hasFlowDraft && currentPreference.current) await client.save(undefined, currentPreference.current)
+      const managed = (window as Window & { studioCloseProject?: (action?: string) => Promise<void> }).studioCloseProject
+      if (managed) await managed(action)
+      else {
+        window.close()
+        window.setTimeout(() => issue('Close this workbench window to release the project.'), 500)
+      }
     }
+    void close().catch(issue)
   }
   const [dirty, setDirty] = useState(false)
   const [sweepEdits, setSweepEdits] = useState<Record<string, SweepDraft>>({})
+  const [flowEdits, setFlowEdits] = useState<Record<string, { baseline: string; draft: FlowDraft }>>(() => {
+    const storedDrafts = stored?.flowDrafts
+    if (!storedDrafts || typeof storedDrafts !== 'object') return {}
+    const studies = new Set(initial.nodes.filter((node) => node.kind === 'study').map((node) => node.node))
+    return Object.fromEntries(Object.entries(storedDrafts).filter(([study, entry]) =>
+      studies.has(study) && entry && typeof entry.baseline === 'string' && entry.baseline.length <= 4096 &&
+      entry.draft && typeof entry.draft === 'object' && !Array.isArray(entry.draft) &&
+      Object.entries(entry.draft).every(([key, value]) => /^[a-zA-Z][a-zA-Z0-9]{0,31}$/.test(key) &&
+        typeof value === 'string' && value.length <= 80),
+    ))
+  })
+  const [flowForm, resetFlowForm] = useState(0)
   const [boundaryDraft, setBoundaryDraft] = useState<BoundaryDraft>()
   const [inputError, inputProblem] = useState('')
   const [sending, send] = useState(false)
@@ -233,7 +252,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
     setDirty(false)
     return true
   }
-  const [asset, showAsset] = useState<Layer | undefined>(restored?.layer)
+  const [asset, showAsset] = useState<Layer | undefined>(stored?.showResult === false ? undefined : restored?.layer)
   const [active, setActive] = useState<Panel>('inspect')
   const [error, fail] = useState(''),
     [logs, log] = useState<string[]>([]),
@@ -375,7 +394,12 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
   }, [base, tick, client, final_build])
   const sweepEditor = info?.study ? sweepEdits[info.study] : undefined
   const pendingSweep = !!(info?.sweep && sweepEditor && sweepChanged(info.sweep, sweepEditor))
-  const unapplied = dirty || pendingSweep || !!rows || Object.values(drafts).some((d) => Object.keys(d).length)
+  const flowEditor = info?.study ? flowEdits[info.study] : undefined
+  const hasFlowDraft = Object.keys(flowEdits).length > 0
+  const flowBaseline = JSON.stringify([info?.foam ?? null, !!info?.time])
+  const flowConflict = !!flowEditor && flowEditor.baseline !== flowBaseline
+  const discardable = dirty || pendingSweep || !!rows || Object.values(drafts).some((d) => Object.keys(d).length)
+  const unapplied = discardable || !!flowEditor
   function editSweep(study: string, value?: SweepDraft) {
     setSweepEdits((old) => {
       const next = { ...old }
@@ -384,12 +408,24 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
       return next
     })
   }
+  function editFlow(study: string, value?: FlowDraft) {
+    setFlowEdits((old) => {
+      const next = { ...old }
+      if (value) next[study] = { baseline: old[study]?.baseline ?? flowBaseline, draft: value }
+      else delete next[study]
+      return next
+    })
+    if (!value) resetFlowForm((value) => value + 1)
+  }
   useEffect(() => {
-    if (!unapplied) return
-    const warn = (e: BeforeUnloadEvent) => e.preventDefault()
+    if (!hasFlowDraft && !discardable) return
+    const warn = (e: BeforeUnloadEvent) => {
+      if (hasFlowDraft && currentPreference.current) void client.save(undefined, currentPreference.current).catch(() => {})
+      if (discardable) e.preventDefault()
+    }
     window.addEventListener('beforeunload', warn)
     return () => window.removeEventListener('beforeunload', warn)
-  }, [unapplied])
+  }, [hasFlowDraft, client, discardable])
   const live = scene?.revision === base
   // Display the construction identity separately from revision-bound picking authority.
   const sameGeometry =
@@ -645,13 +681,19 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
     if (!fresh && !resolveDraft()) return false
     navigationTick.current++
     const target = fresh || byId(id)
+    let restoreGeometry: string | undefined
     if (target) {
       const area = areaOf(target.kind)
       const family = target.kind.match(
         /^(?:physics\.)?(ec|es|ht|spf|solid|tds|pde|cd|acpr|plate|mf|cir|optics)(?:\.|$)/,
       )?.[1]
       openScience(area ? { area, node: id, family, field } : undefined)
-      if (!area || ['Materials', 'Physics', 'Mesh'].includes(area)) showAsset(undefined)
+      if (!area || ['Materials', 'Physics', 'Mesh'].includes(area)) {
+        if (asset?.source && info?.ready && !info.pending_build && (!scene?.final || scene.topology !== info.topology)) {
+          restoreGeometry = geometries.find((entry) => entry.component === info.component)?.node
+        }
+        showAsset(undefined)
+      }
     }
     chooseNodes([])
     chooseBase([])
@@ -666,6 +708,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
     filter('')
     rename('')
     activate('inspect')
+    if (restoreGeometry) void build(restoreGeometry, base, false, snap, false, navigationTick.current)
     return true
   }
   function edit(k: string, value: Fields[string]) {
@@ -696,38 +739,43 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
     if (scene) views.current[frameKey(scene)] = capture(scene, currentMask, appearance)
   }, [scene, currentMask, appearance])
   useEffect(() => {
+    const { cadDisplay: _, ...layout } = book as typeof book & { cadDisplay?: unknown }
+    const common = {
+      ...layout,
+      display: precision,
+      inspection,
+      cad: { folded, automatic: auto, sequence: !logical },
+    }
+    const activeViews = Object.fromEntries(
+      Object.entries(views.current).filter(([k]) =>
+        snap.nodes.some((n) => n.kind === 'component' && n.node === k),
+      ),
+    )
+    const flowPreference = { project: initial.project, flowDrafts: flowEdits }
+    const payload = JSON.stringify({
+      ...common,
+      cadDisplay: {
+        ...flowPreference,
+        active: scene?.component ?? geom?.component,
+        axes: style.axes,
+        views: activeViews,
+        muted,
+        mode: style.mode,
+        edges: style.edges,
+        result: lastResult,
+        showResult: !!(asset?.source && lastResult?.layer.run === asset.run),
+      },
+    })
+    const fits = new TextEncoder().encode(payload).length <= 32768
+    const compact = JSON.stringify({ ...common, cadDisplay: flowPreference })
+    currentPreference.current = fits ? payload : new TextEncoder().encode(compact).length <= 32768
+      ? compact : JSON.stringify(common)
     const id = setTimeout(() => {
-      const { cadDisplay: _, ...layout } = book as typeof book & { cadDisplay?: unknown }
-      const common = {
-        ...layout,
-        display: precision,
-        inspection,
-        cad: { folded, automatic: auto, sequence: !logical },
-      }
-      const activeViews = Object.fromEntries(
-        Object.entries(views.current).filter(([k]) =>
-          snap.nodes.some((n) => n.kind === 'component' && n.node === k),
-        ),
-      )
-      const payload = JSON.stringify({
-        ...common,
-        cadDisplay: {
-          project: initial.project,
-          active: scene?.component ?? geom?.component,
-          axes: style.axes,
-          views: activeViews,
-          muted,
-          mode: style.mode,
-          edges: style.edges,
-          result: asset?.source && lastResult?.layer.run === asset.run ? lastResult : undefined,
-        },
-      })
-      const fits = new TextEncoder().encode(payload).length <= 32768
       if (!fits)
         note(
           'Display overrides exceed the project preference budget. They will last for this session only.',
         )
-      client.save(undefined, fits ? payload : JSON.stringify(common)).catch(issue)
+      client.save(undefined, currentPreference.current).catch(issue)
     }, 400)
     return () => clearTimeout(id)
   }, [
@@ -746,6 +794,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
     geom,
     asset,
     lastResult,
+    flowEdits,
   ])
   async function refresh(next?: string, committed = false, confirmed = false) {
     const s = await client.query<CadSnapshot>({ op: 'snapshot' })
@@ -861,6 +910,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
       showBodies(false)
       const updated = await refresh(next, true)
       if (change?.op === 'configure-sweep') editSweep(change.study)
+      if (change?.op === 'flow-backend') editFlow(change.study)
       flag('')
       set(level)
       if (scene && updated && !updated.nodes.some((n) => n.node === scene.component)) {
@@ -1001,7 +1051,8 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
     )
   }
   const spatialTargets = spatial(snap)
-  async function build(target?: string, revision = base, operand = false, model = snap, together = false) {
+  async function build(target?: string, revision = base, operand = false, model = snap, together = false,
+                       restoreNavigation?: number) {
     if (!target || attempt || busy) return
     if (!operand) disarm()
     const start = performance.now(),
@@ -1052,7 +1103,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
           throw Error('Incompatible build')
         companions.push(other)
       }
-      if (latest.current !== b.revision) return
+      if (latest.current !== b.revision || (restoreNavigation !== undefined && restoreNavigation !== navigationTick.current)) return
       const problems: string[] = []
       const restoreView = (result: Build) => {
         const saved =
@@ -1101,7 +1152,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
       for (const evaluated of [b, ...companions]) {
         for (const warning of evaluated.messages) note(label(evaluated.component) + ' · ' + warning)
       }
-      if (!operand && !layout.hidden.includes('data')) activate('data')
+      if (!operand && restoreNavigation === undefined && !layout.hidden.includes('data')) activate('data')
       note(
         'r' +
           revision +
@@ -1112,7 +1163,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
           ' ms',
       )
     } catch (e) {
-      if (latest.current === revision) {
+      if (latest.current === revision && (restoreNavigation === undefined || restoreNavigation === navigationTick.current)) {
         const problem = e as { error?: string; details?: { node?: string } }
         if (problem.error !== 'cancelled') flag(problem.details?.node || target)
         issue(e)
@@ -1553,6 +1604,12 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
     }
     return true
   }
+  function returnToPlot() {
+    if (!lastResult?.layer.run || !route({ area: 'Results' })) return
+    inspectRun(lastResult.layer.run)
+    showAsset(lastResult.layer)
+    activate('view')
+  }
   async function submit(op: 'compute' | 'generate-mesh' | 'stop' | 'solve-sweep-case', index?: number) {
     if (!info || pending.current) return false
     if (op === 'compute' && solveIssue) {
@@ -1697,7 +1754,9 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
     }
   }
   const gate = locked || unapplied || !!running || !info?.ready
-  const why = unapplied
+  const why = flowEditor
+    ? 'Apply or discard the OpenFOAM solver draft in Study.'
+    : unapplied
     ? 'Apply or discard pending model edits before building or solving.'
     : !info?.ready
       ? 'Build final geometry'
@@ -2095,6 +2154,14 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
       group: 'Results',
       Icon: ChartLine,
       run: () => route({ area: 'Results' }),
+    },
+    {
+      id: 'restore-result-view',
+      title: 'Return to inspected plot',
+      group: 'Results',
+      Icon: History,
+      off: !lastResult || !!asset,
+      run: returnToPlot,
     },
     {
       id: 'geometry-view',
@@ -4106,7 +4173,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
       base={base}
       client={client}
       close={() => showAsset(undefined)}
-      restore={asset === restored?.layer ? restored : undefined}
+      restore={asset === lastResult?.layer ? lastResult : asset === restored?.layer ? restored : undefined}
       save={saveResult}
       particlePath={particlePath?.run === asset.run ? particlePath : undefined}
     />
@@ -4323,7 +4390,8 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
     >
       {closing && (
         <ReviewDialog title="Close project?" cancel={() => askClose(false)}>
-          {unapplied && <p>Unapplied drafts will be discarded. Saved revisions remain available.</p>}
+          {discardable && <p>Unapplied model edits will be discarded. Saved revisions remain available.</p>}
+          {hasFlowDraft && <p>OpenFOAM solver drafts will be available in Study when you reopen the project.</p>}
           {running && <p>The active attempt continues. Reopen this project to check its status.</p>}
           <div className="row">
             <button onClick={() => askClose(false)}>Keep editing</button>
@@ -4543,6 +4611,10 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
                 sweepCase={(index) => submit('solve-sweep-case', index)}
                 sweepDraft={sweepEditor}
                 editSweep={(value) => { if (info.study) editSweep(info.study, value) }}
+                flowDraft={flowEditor?.draft}
+                flowConflict={flowConflict}
+                flowForm={flowForm}
+                editFlow={(value) => { if (info.study) editFlow(info.study, value) }}
                 controlSweep={controlSweep}
                 repairCase={openCaseRepair}
                 caseRepair={activeRepair}
@@ -4551,6 +4623,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
                 doseSelection={doseSelection}
                 chooseDose={chooseDose}
                 calculateDose={calculateDose}
+                returnPlot={!asset && !!lastResult && scientific.area !== 'Results' ? returnToPlot : undefined}
                 particlePath={particlePath?.run === run ? particlePath : undefined}
                 previewPath={(path, layer) => {
                   showParticlePath(path)

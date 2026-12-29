@@ -290,6 +290,8 @@ wall shear. The transient channel reopened at 1, 2 and 3 s after 15 time
 steps, with centreline speeds of 0.001234, 0.001347 and 0.001408 m/s.
 The Workbench transient solver settings passed separately with custom linear
 tolerance, iteration limits, pressure corrections and non-orthogonal corrections.
+The imported 35 mm STEP duct ran on two MPI ranks with 2,415 tetrahedra,
+and all three reconstructed transient frames reopened in the Workbench.
 The imported 80 mm STEP duct passed Foundation 14 `checkMesh` with 9,281
 tetrahedra. The archived cell velocity passed the developed laminar-flow
 check, and the Workbench reopened both the surface and a transverse section.
@@ -330,6 +332,10 @@ snapshot. The case editor saves explicit assignments against that snapshot,
 and the retry consumes the pinned repair. The thermal sweep confirmed a
 repaired case without changing the base model or its sibling case. Chromium
 confirmed graphical selection, a return to Study with the draft and Cancel.
+The OpenFOAM settings draft survives navigation and reopening without
+enabling Solve before the draft is applied or discarded. Chromium also
+reopened the geometry of a loaded boundary from Results and returned to
+the selected pressure plot with its manual color limits.
 
 The nonlinear wall tutorial links a conductivity table to the solved
 temperature. Its Elmer field matched the analytic wall profile within
