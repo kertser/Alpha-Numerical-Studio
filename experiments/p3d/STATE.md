@@ -9,7 +9,7 @@ buckling, harmonic response, species and flow. All are bounded workflows.
 
 [Ledger](ledger.json) contains source pins, limitations and remaining IDs.
 List them with `python -c 'import json; print(*[(k,v["state"]) for k,v in json.load(open("experiments/p3d/ledger.json"))["rows"].items()])'`.
-211 partial and 571 pending entries include discovery leads. Function-level
+214 partial and 568 pending entries include discovery leads. Function-level
 coverage remains incomplete. Physical Windows and GPU acceptance, packaging
 and full remote regression remain open.
 
@@ -360,5 +360,27 @@ python -m pytest -qs experiments/p3d/test_features.py experiments/p3d/test_trans
 for case in radial-heat plane-heat radiation; do node web/qualify-authoring.mjs "$(mktemp -d)/thermal" "$case"; done
 ```
 
-Next expose ht.fluid prescribed velocity and verify the advective profile
-separately from the existing computed nonisothermal flow coupling.
+## Prescribed heat advection and ordered native coordinates
+
+[Planar editor](advection.png) and 3D API runs used constant 1 mm/s
+velocity, 300 and 400 K ends and Pe 4. Means were 323.13976 K and
+323.13514 K vs 323.13426 K analytical. The two prescribed runs passed,
+along with eight nodal, computed convection, expansion and OpenFOAM
+checks. Prescribed and computed velocities are mutually exclusive.
+The preceding radiation and thermal regression passed 11 cases.
+
+A GUI solve initially failed on one native coordinate that crossed a
+rounding bin. The largest serialization error was 4.86e-17 m. Both
+readers now check the ordered arrays directly within 32 machine epsilons
+times the maximum coordinate magnitude, capped at 1e-10 of the mesh extent.
+Shifted, reordered, nonfinite and missing points fail. Five contracts
+and inventory tests, 50 web tests and the production build passed.
+
+```sh
+python -m pytest -qs experiments/p3d/test_transient.py -k prescribed
+python -m pytest -q experiments/p3d/test_nodal.py experiments/p3d/test_convection.py experiments/p3d/test_expansion.py experiments/p3d/test_foam.py -k 'not rans'
+node web/qualify-authoring.mjs "$(mktemp -d)/channel" advected-heat
+```
+
+Next restore planar rotating frames with tests/test_tutorial_postprocessing.py
+test_rotating_annulus_lame and check the spring foundation response.

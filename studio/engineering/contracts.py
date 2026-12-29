@@ -450,7 +450,7 @@ class Assignment(Record):
                   "spf.inlet", "spf.outlet", "spf.init", "spf.open", "spf.symmetry",
                   "spf.wall", "spf.gravity", "spf.vf", "solid.fixed", "solid.bload", "solid.damp",
                   "solid.roller", "solid.symmetry", "solid.spring", "solid.disp",
-                  "solid.bodyload", "solid.gravity", "solid.rotframe", "ht.source",
+                  "solid.bodyload", "solid.gravity", "solid.rotframe", "ht.source", "ht.fluid",
                   "ht.radiation", "ht.symmetry", "ec.ncd", "es.pot", "es.ground",
                   "es.init", "es.scd", "es.scharge", "es.terminal"]
     variant: Literal["mirror", "diffuse", "absorber", "coating", "absolute", "incident", "escaped", "entered",

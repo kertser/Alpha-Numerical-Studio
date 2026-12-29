@@ -338,6 +338,7 @@ export type Kind2 =
   | "solid.gravity"
   | "solid.rotframe"
   | "ht.source"
+  | "ht.fluid"
   | "ht.radiation"
   | "ht.symmetry"
   | "ec.ncd"

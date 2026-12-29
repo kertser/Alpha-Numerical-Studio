@@ -90,3 +90,42 @@ def test_section_conduction(tmp_path, dimension):
         expected = 300+100*(4/3-.5/math.log(2)) if dimension == "2Daxi" else 350
         print(dimension, result["values"], result["volume_method"], expected)
         assert result["values"]["volume_mean"] == pytest.approx(expected, abs=.01)
+
+
+@pytest.mark.parametrize("dimension", ["2D", "3D"])
+def test_prescribed_velocity(tmp_path, dimension):
+    import math
+    path = tmp_path/"advection"
+    with Service.blank(path) as service:
+        a = Author(service)
+        a.edit("component", dimension=dimension)
+        a.interface("ht")
+        if dimension == "2D":
+            a.insert("rectangle", w="40[mm]", h="5[mm]")
+        else:
+            a.insert("block", w="40[mm]", d="5[mm]", h="5[mm]")
+        a.prepare()
+        a.assign("material", [1], rho="1000", Cp="1000", k="10")
+        a.assign("ht.temperature", [1], T0="300[K]")
+        a.assign("ht.temperature", [4 if dimension == "2D" else 6], T0="400[K]")
+        other = dict(uy="0") if dimension == "2D" else dict(uy="0", uz="0")
+        with pytest.raises(Error, match="dimension"):
+            a.assign("ht.fluid", [1], ux="1[mm]", **other)
+        flow = a.assign("ht.fluid", [1], ux="2[mm/s]", **other)
+        a.assign("ht.fluid", [1], node=flow, ux="1[mm/s]", **other)
+        with pytest.raises(Error, match="prescribed-heat-velocity|unsupported-planar-interface"):
+            a.interface("spf")
+        a.size("1[mm]")
+        a.interface("stationary")
+    with Service(path) as service:
+        a = Author(service)
+        info = a.science()
+        assert not info["diagnostics"], info["diagnostics"]
+        mesh = run_job(a, "generate-mesh", component=info["component"])
+        job = run_job(a, "compute", study=info["study"], mesh=mesh["run"])
+        # Exact axial mean of exp(Pe*x/L) with fixed end temperatures.
+        pe = 1000*1000*.001*.04/10
+        expected = 300+100*(1/pe-1/math.expm1(pe))
+        measured = job["result"]["values"]["volume_mean"]
+        print(dimension, measured, expected)
+        assert measured == pytest.approx(expected, abs=.01)

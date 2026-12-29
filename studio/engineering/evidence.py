@@ -8,6 +8,7 @@ import numpy as np
 from studio.core import elmer, project
 from studio.core.results import Solution, topology_to_npz
 
+from .fields import require_native_order
 from .contracts import Evidence, digest, require
 from .domain import WIDTHS, geometry_at, inputs, topology
 
@@ -92,12 +93,10 @@ def temperature(folder, model, mesh, physics):
             and len(sol.frames) == 1 and sol.describe("T")[1] == "K", "evidence-mismatch")
     grid = pv.read(sol.frames[0].file)
     values = sol.evaluate("T", 0)
-    # Same coordinate key as Solution.arrays, but no fallback to a different point.
-    key = lambda p: np.round(p / np.ptp(mesh.nodes) * 1e9).astype(np.int64)
+    require_native_order(grid.points, mesh.nodes, mesh.scale)
     require(values.shape == (len(mesh.nodes),) and values.dtype == np.float64 and np.isfinite(values).all()
             and np.array_equal(grid.point_data.get("temperature"), values)
-            and np.array_equal(sol.topo.nodes, mesh.nodes)
-            and np.array_equal(key(grid.points / mesh.scale), key(mesh.nodes)), "field-mismatch")
+            and np.array_equal(sol.topo.nodes, mesh.nodes), "field-mismatch")
     return sol, values
 
 

@@ -22,7 +22,7 @@ PROPS = {"mp.nitf": (), "mp.te": ("Tref",), "spf.inlet": ("U0",), "spf.outlet": 
          "material": MATERIAL + SUPPLEMENTARY, "ht.temperature": ("T0",), "ht.heatflux": ("h", "Text"),
          "ec.pot": ("V0",), "ec.ground": (), "ht.init": ("T0",), "ec.init": ("V0",),
          "mesh.size": ("hmax", "hmin", "hcurve", "hgrad"), "local.size": ("hmax",)}
-DOMAIN = ("cir.vsource", "cir.isource", "mf.ecd", "mf.coil", "plate.load", "cd.source", "tds.reac", "solid.damp", "spf.gravity", "spf.vf", "es.scharge", "solid.bodyload", "solid.gravity", "solid.rotframe", "ht.source")
+DOMAIN = ("ht.fluid", "cir.vsource", "cir.isource", "mf.ecd", "mf.coil", "plate.load", "cd.source", "tds.reac", "solid.damp", "spf.gravity", "spf.vf", "es.scharge", "solid.bodyload", "solid.gravity", "solid.rotframe", "ht.source")
 PDE_UNITS = {"c": "m^2/s", "a": "1/s", "f": "1/s", "da": "1", "bx": "m/s", "by": "m/s",
              "bz": "m/s", "g": "m/s", "q": "m/s", "r": "1", "u0": "1"}
 REGION_VECTORS = ("position", "edge_u", "edge_v", "edge_w", "direction")
@@ -46,7 +46,7 @@ PROPS.update({"optics.raysrc": ("scale",), "optics.regsrc": REGION, "optics.medi
               "solid.roller": (), "solid.symmetry": (), "solid.spring": ("k",),
               "solid.damp": ("alpha", "beta"), "solid.disp": ("ux",), "solid.bodyload": ("Fx", "Fy", "Fz"),
               "solid.gravity": ("gx", "gy", "gz"), "solid.rotframe": ("omega", "x0", "y0"),
-              "ht.source": ("Q0",), "ht.radiation": ("eps", "Tamb"), "ht.symmetry": ()})
+              "ht.fluid": ("ux", "uy", "uz"), "ht.source": ("Q0",), "ht.radiation": ("eps", "Tamb"), "ht.symmetry": ()})
 # First entries preserve the original assignment command defaults.
 KINETIC = PROPS["cd.es"] + ("i0", "aa", "ac", "T")
 VARIANTS = {
@@ -209,6 +209,8 @@ def descriptor(kind, variant=None, *, planar=False, circuit=False, ke=False):
     require(variant is None or variant in options, "unsupported-variant")
     selected = variant or next(iter(options), None)
     keys = options.get(selected, PROPS[kind])
+    if planar and kind == "ht.fluid":
+        keys = ("ux", "uy")
     if planar and kind.startswith("spf."):
         keys = tuple(k for k in keys if k not in ("uz", "gz", "Fz"))
         if ke:
@@ -264,6 +266,9 @@ def descriptor(kind, variant=None, *, planar=False, circuit=False, ke=False):
         group = "Electrical Circuit · series loop"
     if kind == "acpr.efc":
         group = "Pressure Acoustics · exterior evaluation"
+    if kind == "ht.fluid":
+        title[kind] = "Fluid · prescribed velocity"
+        group = "Heat Transfer · domain equations"
     if kind == "pde.cfeq":
         group = "Coefficient Form PDE · domain equations"
     if kind == "tds.tp":
@@ -600,6 +605,8 @@ def add_interface(model, kind):
                 or (kind == "eigen" and active == ["plate"]), "unsupported-planar-interface")
     else:
         require(kind not in (*PLANAR_ONLY, "cir"), "planar-component-required")
+    if kind in INTERFACES and model.component.child("physics.ht") and model.component.child("physics.ht").child("ht.fluid"):
+        raise Error("prescribed-heat-velocity")
     if kind == "raytrace":
         from . import optical
         require(active == ["optics"] and not model.studies(), "ray-optics-required")
@@ -680,6 +687,9 @@ def material_snapshot(node):
 
 def assign(state, model, scope, change, node):
     kind, fields = change.kind, change.fields
+    if kind == "ht.fluid":
+        require([n.kind for n in builder.physics_nodes(model)] == ["physics.ht"]
+                and model.component.get("sdim") != "2Daxi", "prescribed-heat-velocity")
     require(not model.component.child("physics.optics") or kind.startswith("optics."), "unsupported-optical-input")
     require(change.coating is None or (kind == "optics.finish" and change.variant == "coating"),
             "unsupported-coating")
@@ -988,7 +998,7 @@ def expressions(node):
     if kind in PROPS and kind.startswith("spf.") and node.ancestor("component").get("sdim") == "2D":
         spec = descriptor(kind, variant_of(node), planar=True, ke=turbulent(node.ancestor("component")) and node.meta.get("ke_inputs"))
         return {p["key"]: node.get(p["key"]) for p in spec["fields"] if node.get(p["key"])}
-    if kind == "solid.bload" and node.ancestor("component").get("sdim") == "2D":
+    if kind in ("solid.bload", "ht.fluid") and node.ancestor("component").get("sdim") == "2D":
         return {p["key"]: node.get(p["key"]) for p in descriptor(kind, variant_of(node), planar=True)["fields"]}
     return {k: node.get(k) for k in VARIANTS.get(kind, {}).get(variant_of(node), PROPS.get(kind, ()))}
 
@@ -1219,7 +1229,7 @@ def issues(state, model):
         if n.kind == "acpr.efc":
             continue  # Observation surfaces do not impose a boundary condition.
         for number in sel.entities:
-            key = (n.kind if n.kind == "solid.damp" else n.kind.split(".")[0], number, sel.level)
+            key = (n.kind if n.kind in ("solid.damp", "ht.fluid") else n.kind.split(".")[0], number, sel.level)
             if key in seen:
                 problems.append(f"Conflict on {sel.level} {number} between {seen[key]} and {n.label}")
             seen[key] = n.label
@@ -1602,11 +1612,16 @@ def inspect(state, model, db):
         available = tuple(interfaces)
         if not axial and interfaces == ["mf"] and not harmonic and not comp.child("physics.mf").child("mf.coil"):
             available += ("cir",)
-        if not (planar or finite or harmonic or timed or modal):
+        if not (planar or finite or harmonic or timed or modal or comp.child("physics.ht") and comp.child("physics.ht").child("ht.fluid")):
             available += tuple(k for k in INTERFACES if k not in interfaces and compatible(interfaces + [k]))
     presets = FLUIDS if "spf" in interfaces or "acpr" in interfaces else MAGNETIC if "mf" in interfaces else LIBRARY
     view.update(catalogue=list(catalogue(presets)), physics=list(physics_catalogue(available, active=interfaces, planar=planar)), formulations=formulations.registry(planar), route=route,
                 particle=model.studies()[0].meta.get("particle") if model.studies() else None)
+    prescribed_allowed = not axial and (not interfaces or interfaces == ["ht"])
+    if not prescribed_allowed:
+        for entry in view["physics"]:
+            if entry["kind"] == "ht":
+                entry["features"] = [f for f in entry["features"] if f["kind"] != "ht.fluid"]
     if axial:
         for key in set(AXISYMMETRIC).intersection(view["formulations"]):
             view["formulations"][key].update(dimension=2, element="triangle6",
@@ -1650,6 +1665,8 @@ def inspect(state, model, db):
         create = []
     view.update(interfaces=create, rows=[], assignments=[], defaults={
         ids[n.tag]: dict(label="Fluid heat transport" if n.kind == "ht.solid" and "spf" in interfaces else n.label, description=(
+            "Domains with a prescribed fluid velocity include convective heat transport. Remaining domains use solid conduction."
+            if n.kind == "ht.solid" and comp.child("physics.ht").child("ht.fluid") else
             "The symmetry axis is natural. Other exterior edges have zero azimuthal vector potential."
             if axial and n.kind == "mf.mi" else
             "Explicitly assign all edges. No-slip walls use Reichardt wall functions and require the wall distance."
@@ -1701,6 +1718,8 @@ def inspect(state, model, db):
         specs = [item for item in specs if item["kind"].startswith("optics.")]
         view["indices"] = {name: dict(provenance=item["provenance"], wavelength=item["range_nm"])
                            for name, item in optical_library.OPTICAL_LIBRARY.items()}
+    if not prescribed_allowed:
+        specs = [item for item in specs if item["kind"] != "ht.fluid"]
     if axial:
         specs = [item for item in specs if item["kind"] not in AXIAL_EXCLUDED]
         for item in specs:

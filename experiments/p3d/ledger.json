@@ -13793,10 +13793,18 @@
      ]
     ]
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "Heat Transfer > Domain equations > Fluid · prescribed velocity",
+   "scientific": "experiments/p3d/test_transient.py::test_prescribed_velocity and experiments/p3d/test_convection.py",
+   "interaction": "web/qualify-authoring.mjs PROJECT advected-heat",
+   "implementation": [
+    "studio/core/physics.py",
+    "studio/core/sif.py",
+    "studio/engineering/science.py",
+    "web/src/CadCommands.tsx",
+    "web/src/Science.tsx"
+   ],
+   "limitation": "Uniform prescribed velocity in stationary planar and 3D thermal channels. Computed flow uses mp.nitf separately."
   },
   "node:ht.init": {
    "main": {
@@ -20576,10 +20584,18 @@
     "section": "material",
     "source": "studio/core/physics.py:172"
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "Heat Transfer > Domain equations > Fluid · prescribed velocity",
+   "scientific": "experiments/p3d/test_transient.py::test_prescribed_velocity and experiments/p3d/test_convection.py",
+   "interaction": "web/qualify-authoring.mjs PROJECT advected-heat",
+   "implementation": [
+    "studio/core/physics.py",
+    "studio/core/sif.py",
+    "studio/engineering/science.py",
+    "web/src/CadCommands.tsx",
+    "web/src/Science.tsx"
+   ],
+   "limitation": "Uniform prescribed velocity in stationary planar and 3D thermal channels. Computed flow uses mp.nitf separately."
   },
   "feature:ht.fluid.eq": {
    "main": {
@@ -20597,10 +20613,18 @@
     "section": "equation",
     "source": "studio/core/physics.py:180"
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "Heat Transfer > Domain equations > Fluid · prescribed velocity",
+   "scientific": "experiments/p3d/test_transient.py::test_prescribed_velocity and experiments/p3d/test_convection.py",
+   "interaction": "web/qualify-authoring.mjs PROJECT advected-heat",
+   "implementation": [
+    "studio/core/physics.py",
+    "studio/core/sif.py",
+    "studio/engineering/science.py",
+    "web/src/CadCommands.tsx",
+    "web/src/Science.tsx"
+   ],
+   "limitation": "Uniform prescribed velocity in stationary planar and 3D thermal channels. Computed flow uses mp.nitf separately."
   },
   "feature:ht.init": {
    "main": {

@@ -43,17 +43,24 @@ def validate(record, array, count):
             and digest(array.astype("<f8").tobytes()) == record["hash"], "field-mismatch")
 
 
+def require_native_order(points, nodes, scale):
+    """Check each native point in place, allowing only VTU serialization roundoff."""
+    require(points.shape == nodes.shape and nodes.ndim == 2 and len(nodes) and
+            np.isfinite(scale) and scale > 0 and np.isfinite(nodes).all() and
+            np.isfinite(points).all(), "field-mismatch")
+    span = np.ptp(nodes, axis=0).max()
+    # Decimal serialization can cross a rounded coordinate bin even with
+    # identical ordering. Bound absolute error by both precision and extent.
+    tolerance = min(32*np.finfo(float).eps*np.abs(nodes).max(), span*1e-10)
+    require(span > 0 and np.all(np.abs(points/scale - nodes) <= tolerance), "field-mismatch")
+
+
 def field_record(sol, name, component, frame=0, *, with_array=False):
     import pyvista as pv
 
     path = Path(sol.frames[frame].file)
     grid = pv.read(path)
-    # Same coordinate-key convention as evidence.temperature. Array length alone
-    # cannot establish point association after native reordering.
-    span = np.ptp(sol.topo.nodes)
-    require(span > 0 and np.isfinite(grid.points).all() and
-            np.array_equal(np.round(grid.points / sol.scale / span * 1e9),
-                           np.round(sol.topo.nodes / span * 1e9)), "field-mismatch")
+    require_native_order(grid.points, sol.topo.nodes, sol.scale)
     alias, unit, components = POINT[name]
     modal = name in ("mode_shape", "plate_mode")
     # Bare u in the legacy expression catalogue means x displacement.

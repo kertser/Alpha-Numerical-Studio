@@ -4,12 +4,13 @@ import { existsSync } from 'node:fs'
 import { start, localPage } from './launch.mjs'
 
 const root = process.argv[2]
+const forced = process.argv[3] === 'advected-heat'
 const radiation = process.argv[3] === 'radiation'
 const sectionHeat = ['radial-heat', 'plane-heat'].includes(process.argv[3])
 const winding = process.argv[3] === 'winding'
 const axial = ['coaxial', 'annular-current', 'winding', 'radial-heat'].includes(process.argv[3])
 const physics =
-  radiation || sectionHeat
+  forced || radiation || sectionHeat
     ? 'ht'
     : winding
       ? 'mf'
@@ -56,7 +57,7 @@ try {
   const ras = physics === 'sst' || physics === 'foam-ke'
   const foam = ras || physics === 'openfoam'
   const ke = physics === 'k-epsilon' || foam
-  const planar = sectionHeat || axial || ke || magnet || plate || patch || physics === 'duct2d'
+  const planar = forced || sectionHeat || axial || ke || magnet || plate || patch || physics === 'duct2d'
   const acoustic = physics === 'duct2d' || physics === 'acpr'
   const controlled = physics === 'current'
   const electrode = controlled || physics === 'cd'
@@ -88,7 +89,7 @@ try {
     await saved()
     await menu(
       'Physics',
-      axial || sectionHeat ? 'add-' + physics : ke ? 'add-spf' : patch ? 'add-solid' : 'add-acpr',
+      forced || axial || sectionHeat ? 'add-' + physics : ke ? 'add-spf' : patch ? 'add-solid' : 'add-acpr',
     )
   } else if (ions) await menu('Physics', 'add-cd')
   else if (controlled) await findPhysics('Butler', 'add-cd')
@@ -219,7 +220,7 @@ try {
     else if (!pde) await library.getByLabel('Close material library').click()
     const electrostatic = physics === 'es'
     const flow = ke || transport || convection || pulse || physics === 'spf'
-    const transient = physics === 'ht' && !radiation
+    const transient = physics === 'ht' && !radiation && !forced
     const material = ke
       ? { rho: '998.2', mu: '1.002e-3' }
       : cell
@@ -248,7 +249,7 @@ try {
                         ? { E: '1[MPa]', nu: '0', rho: '1000' }
                         : modal
                           ? { E: '200[GPa]', nu: '0.3', rho: '7850' }
-                          : transient || radiation
+                          : forced || transient || radiation
                             ? { rho: '1000', Cp: '1000', k: '10' }
                             : flow
                               ? { rho: '1000', mu: '0.01' }
@@ -394,31 +395,37 @@ try {
                             ['solid.fixed', '1', {}],
                             ...(loaded ? [['solid.bload', '6', { Fx: '-1[MPa]' }]] : []),
                           ]
-                        : radiation
+                        : forced
                           ? [
-                              ['ht.heatflux', '1', { q0: '313.28818664975[W/m^2]' }],
-                              ['ht.radiation', '6', { eps: '0.8', Tamb: '300[K]' }],
+                              ['ht.temperature', '1', { T0: '300[K]' }],
+                              ['ht.temperature', '4', { T0: '400[K]' }],
+                              ['ht.fluid', '1', { ux: '1[mm/s]', uy: '0' }],
                             ]
-                          : transient
+                          : radiation
                             ? [
-                                ['ht.init', '', { T0: '300[K]' }],
-                                ['ht.source', '1', { Q0: '2e6[W/m^3]' }],
+                                ['ht.heatflux', '1', { q0: '313.28818664975[W/m^2]' }],
+                                ['ht.radiation', '6', { eps: '0.8', Tamb: '300[K]' }],
                               ]
-                            : pulse || convection || transport
+                            : transient
                               ? [
-                                  ['spf.inlet', buoyancy ? '3' : '1', { U0: '0.001[m/s]' }],
-                                  ['spf.outlet', buoyancy ? '4' : '6', { p0: '1[Pa]' }],
-                                  ['spf.wall', buoyancy ? '1,2,5,6' : '2,3,4,5', {}],
+                                  ['ht.init', '', { T0: '300[K]' }],
+                                  ['ht.source', '1', { Q0: '2e6[W/m^3]' }],
                                 ]
-                              : flow
+                              : pulse || convection || transport
                                 ? [
-                                    ['spf.gravity', '1', { gx: '-9.81[m/s^2]', gy: '0', gz: '0' }],
-                                    ['spf.outlet', '6', { p0: '1[Pa]' }],
+                                    ['spf.inlet', buoyancy ? '3' : '1', { U0: '0.001[m/s]' }],
+                                    ['spf.outlet', buoyancy ? '4' : '6', { p0: '1[Pa]' }],
+                                    ['spf.wall', buoyancy ? '1,2,5,6' : '2,3,4,5', {}],
                                   ]
-                                : [
-                                    [physics + '.ground', '1', {}],
-                                    [electrostatic ? 'es.terminal' : 'ec.pot', axial ? '4' : '6', {}],
-                                  ]
+                                : flow
+                                  ? [
+                                      ['spf.gravity', '1', { gx: '-9.81[m/s^2]', gy: '0', gz: '0' }],
+                                      ['spf.outlet', '6', { p0: '1[Pa]' }],
+                                    ]
+                                  : [
+                                      [physics + '.ground', '1', {}],
+                                      [electrostatic ? 'es.terminal' : 'ec.pot', axial ? '4' : '6', {}],
+                                    ]
     if (transport)
       assignments.push(
         ['tds.tp', '', { D: '1e-5[m^2/s]' }],
@@ -472,11 +479,13 @@ try {
       [
         'mesh.size',
         '',
-        axial
-          ? { hmax: '0.5[mm]', hmin: '0.25[mm]', hcurve: '0.2' }
-          : ke
-            ? { hmax: '1.5[mm]', hmin: '0.3[mm]', hcurve: '0.3' }
-            : {},
+        forced
+          ? { hmax: '1[mm]', hmin: '0.5[mm]', hcurve: '0.2' }
+          : axial
+            ? { hmax: '0.5[mm]', hmin: '0.25[mm]', hcurve: '0.2' }
+            : ke
+              ? { hmax: '1.5[mm]', hmin: '0.3[mm]', hcurve: '0.3' }
+              : {},
       ],
     ]) {
       if (foam && kind === 'mesh.size') continue
@@ -635,7 +644,7 @@ try {
                       ? 'View displacement magnitude'
                       : modal
                         ? 'View mode shape'
-                        : radiation || transient || expansion || convection
+                        : forced || radiation || transient || expansion || convection
                           ? 'View temperature'
                           : flow
                             ? 'View pressure'
@@ -673,7 +682,7 @@ try {
                   ? 'm'
                   : modal
                     ? 'a.u.'
-                    : radiation || transient || expansion || convection
+                    : forced || radiation || transient || expansion || convection
                       ? 'K'
                       : flow
                         ? 'Pa'
@@ -878,6 +887,13 @@ try {
         .waitFor()
       await panel.getByText('Probe node', { exact: true }).first().click()
       await panel.getByText(/Node 0 · x_m/).waitFor()
+    }
+    if (forced) {
+      const mean = panel.locator('.inputRow').filter({ hasText: 'volume mean' }).locator('b')
+      await mean.waitFor()
+      const T = Number.parseFloat(await mean.innerText())
+      if (!Number.isFinite(T) || Math.abs(T - 323.13426396) > 0.01)
+        throw Error('Incorrect advective mean ' + T)
     }
     if (radiation) {
       await panel.getByText('Locate extrema').first().click()

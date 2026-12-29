@@ -81,3 +81,17 @@ if __name__ == "__main__":
     from pathlib import Path
     import sys
     print(check_bar(Path(sys.argv[1])))
+
+
+def test_native_order_at_serialization_boundary():
+    from studio.engineering.fields import require_native_order
+    mesh = np.array([[0., 0., 0.], [.5000000005, 0., 0.], [1., 0., 0.]])
+    points = mesh.copy()
+    points[1, 0] -= 2e-16
+    assert not np.array_equal(np.round(points*1e9), np.round(mesh*1e9))
+    require_native_order(points, mesh, 1)
+    shifted = mesh.copy()
+    shifted[1, 0] += 1e-11
+    for invalid in (points[::-1], shifted, points[:-1], points*np.nan):
+        with pytest.raises(Error, match="field-mismatch"):
+            require_native_order(invalid, mesh, 1)

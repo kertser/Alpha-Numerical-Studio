@@ -3,6 +3,7 @@ import pytest
 
 from experiments.p3b2.test_science import Author, run_job
 from studio.engineering.service import Service
+from studio.engineering.contracts import Error
 
 
 def test_convection(tmp_path):
@@ -18,6 +19,8 @@ def test_convection(tmp_path):
         a.assign("spf.inlet", [1], U0=".001")
         a.assign("spf.outlet", [6], p0="1[Pa]")
         a.edit("assign", kind="spf.wall", build=a.shape["build"], numbers=[2,3,4,5], variant="slip")
+        with pytest.raises(Error, match="prescribed-heat-velocity"):
+            a.assign("ht.fluid", [1], ux=".001", uy="0", uz="0")
         a.assign("ht.temperature", [1], T0="300[K]")
         # T = 300 + 100 x. Source balances advection. Conductive flux
         # enters the outlet and leaves the inlet at equal rates.

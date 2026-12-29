@@ -352,6 +352,14 @@ def inventory(main, extended, baseline):
             interaction="web/qualify-authoring.mjs PROJECT "+("radiation" if radiation else "convection"),
             limitation=("3D constant idealized surface emissivity. Stationary heat flux balance only." if radiation else
                         "Constant temperatures on a plane wall, annulus or 3D end faces."))
+    for key in ("node:ht.fluid", "feature:ht.fluid", "feature:ht.fluid.eq"):
+        ledger["rows"][key].update(
+            state="Partially qualified", ui="Heat Transfer > Domain equations > Fluid · prescribed velocity",
+            implementation=["studio/core/physics.py", "studio/core/sif.py", "studio/engineering/science.py",
+                            "web/src/CadCommands.tsx", "web/src/Science.tsx"],
+            scientific="experiments/p3d/test_transient.py::test_prescribed_velocity and experiments/p3d/test_convection.py",
+            interaction="web/qualify-authoring.mjs PROJECT advected-heat",
+            limitation="Uniform prescribed velocity in stationary planar and 3D thermal channels. Computed flow uses mp.nitf separately.")
     for name in ("physics.spf", "spf.fp", "spf.init", "spf.wall", "spf.inlet", "spf.outlet"):
         row = ledger["rows"]["node:"+name]
         row.update(state="Partially qualified", ui="Physics > Single-Phase Flow > Flow formulation",

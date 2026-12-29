@@ -234,6 +234,8 @@ function explainGeometry(code: string) {
   const messages: Record<string, string> = {
     'prepare-required': 'Build all geometry to select domains and faces.',
     'stale-geometry': 'Geometry changed. Build all to check existing assignments.',
+    'prescribed-heat-velocity':
+      'Use prescribed velocity with Heat Transfer alone in a planar or 3D model. Remove it before coupling computed flow.',
     'planar-component-required': 'Create a 2D component to model the plate midsurface.',
     'single-component-required': 'Choose a model with one Cartesian component.',
     'single-3d-component-required': 'Choose a model with one 3D component for this study.',
