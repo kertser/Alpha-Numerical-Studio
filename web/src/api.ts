@@ -141,6 +141,12 @@ export function explain(e: unknown) {
     return 'Exposure could not be integrated. Check that the recorded paths overlap the optical domain.'
   if (p?.error === 'exposure-history-unavailable')
     return 'The selected analysis does not contain a stored exposure history.'
+  if (p?.error === 'invalid-injection')
+    return 'Check that the release overlaps the fluid and that all pulses occur within the saved velocity times.'
+  if (p?.error === 'particle-release-segment')
+    return 'Enter distinct start and end points for the release line.'
+  if (p?.error === 'particle-release-box')
+    return 'Each upper coordinate of the release box must exceed its lower coordinate.'
   if (p?.error === 'internal-boundary-required')
     return 'Select the shared edge between electrode and electrolyte.'
   if (p?.error === 'outside-field-domain')

@@ -26,6 +26,15 @@ def test_flux_weighted(tmp_path):
         job = run_job(a, "compute", study=view["study"], mesh=mesh["run"])
         a.edit("configure-trace", release=dict(release, distribution="uniform", duration=1))
         short = run_job(a, "compute", study=view["study"], mesh=mesh["run"])
+        spatial_jobs = {}
+        for mode, end in (("line", [.01, .008, .008]), ("region", [.02, .008, .008])):
+            spatial = dict(release, mode=mode, distribution="uniform", count=3, delay=3,
+                           first=[.01, .002, .002], last=end)
+            with pytest.raises(Error, match="particle-release-(segment|box)"):
+                a.edit("configure-trace", release=dict(spatial, last=spatial["first"]))
+            a.edit("configure-trace", release=spatial)
+            assert a.science()["particle"]["mode"] == mode
+            spatial_jobs[mode] = run_job(a, "compute", study=view["study"], mesh=mesh["run"])["run"]
     with Service(project) as service:
         a = Author(service)
         data = a.call("run", run=job["run"])["result"]["trajectory"]
@@ -43,3 +52,12 @@ def test_flux_weighted(tmp_path):
         assert censored["rtd"]["counts"] == {"max_time": 12}
         assert censored["rtd"]["incomplete_fraction"] == 1
         assert censored["rtd"]["mean"] is None
+        for mode, run in spatial_jobs.items():
+            released = a.call("run", run=run)["result"]["trajectory"]
+            assert released["injection"]["mode"] == mode
+            assert released["rtd"]["counts"] == {"outlet": 6}
+            for i, particle in enumerate(released["tracks"]):
+                assert particle["time_s"][0] == 3 + 5*(i//3)
+                x = particle["position_m"][0][0]
+                assert .01 <= x < .02
+                assert particle["summary"]["residence_time"] == pytest.approx((.04-x)/.001, rel=1e-4)

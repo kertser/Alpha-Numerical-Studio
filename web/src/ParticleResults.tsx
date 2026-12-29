@@ -27,7 +27,7 @@ type Distribution = {
   pdf: number[]
 }
 export type Tracking = (
-  Track | { tracks: Track[]; injection: { distribution: string }; step_limit: number }
+  Track | { tracks: Track[]; injection: { distribution: string; mode?: string }; step_limit: number }
 ) & {
   hydraulic?: { time?: number; outflow?: number; volume?: number } | null
   rtd?: Distribution
@@ -67,7 +67,9 @@ export function ParticleResults({ data, run, path, preview }: {
           </p>
           {'injection' in data && (
             <small>
-              {data.injection.distribution === 'flux' ? 'Inward-flux sampling' : 'Area sampling'} · equal
+              {data.injection.distribution === 'flux' ? 'Inward-flux sampling' :
+                data.injection.mode === 'line' ? 'Line sampling' :
+                data.injection.mode === 'region' ? 'Volume sampling' : 'Area sampling'} · equal
               parcel weights · {data.step_limit} steps per particle maximum
             </small>
           )}

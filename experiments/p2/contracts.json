@@ -2517,6 +2517,9 @@
               "$ref": "#/$defs/InletRelease"
             },
             {
+              "$ref": "#/$defs/SpatialRelease"
+            },
+            {
               "type": "null"
             }
           ],
@@ -3907,6 +3910,20 @@
           "title": "Count",
           "type": "integer"
         },
+        "delay": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "integer"
+            }
+          ],
+          "default": 0,
+          "ge": 0,
+          "le": 1000000.0,
+          "title": "Delay"
+        },
         "distribution": {
           "enum": [
             "flux",
@@ -3978,14 +3995,14 @@
         }
       },
       "required": [
-        "mode",
-        "distribution",
         "count",
         "pulses",
         "period",
         "seed",
         "duration",
-        "step"
+        "step",
+        "mode",
+        "distribution"
       ],
       "title": "InletRelease",
       "type": "object"
@@ -5698,6 +5715,20 @@
     "ParticleRelease": {
       "additionalProperties": false,
       "properties": {
+        "delay": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "integer"
+            }
+          ],
+          "default": 0,
+          "ge": 0,
+          "le": 1000000.0,
+          "title": "Delay"
+        },
         "duration": {
           "anyOf": [
             {
@@ -7146,6 +7177,149 @@
         "quantity"
       ],
       "title": "Source",
+      "type": "object"
+    },
+    "SpatialRelease": {
+      "additionalProperties": false,
+      "properties": {
+        "count": {
+          "maximum": 64,
+          "minimum": 1,
+          "title": "Count",
+          "type": "integer"
+        },
+        "delay": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "integer"
+            }
+          ],
+          "default": 0,
+          "ge": 0,
+          "le": 1000000.0,
+          "title": "Delay"
+        },
+        "distribution": {
+          "enum": [
+            "uniform",
+            "random"
+          ],
+          "title": "Distribution",
+          "type": "string"
+        },
+        "duration": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "integer"
+            }
+          ],
+          "gt": 0,
+          "le": 1000000.0,
+          "title": "Duration"
+        },
+        "first": {
+          "items": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "number"
+              }
+            ]
+          },
+          "maxItems": 3,
+          "minItems": 3,
+          "title": "First",
+          "type": "array"
+        },
+        "integrate_pressure": {
+          "default": false,
+          "title": "Integrate Pressure",
+          "type": "boolean"
+        },
+        "last": {
+          "items": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "number"
+              }
+            ]
+          },
+          "maxItems": 3,
+          "minItems": 3,
+          "title": "Last",
+          "type": "array"
+        },
+        "mode": {
+          "enum": [
+            "line",
+            "region"
+          ],
+          "title": "Mode",
+          "type": "string"
+        },
+        "period": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "integer"
+            }
+          ],
+          "ge": 1e-09,
+          "le": 1000000.0,
+          "title": "Period"
+        },
+        "pulses": {
+          "maximum": 8,
+          "minimum": 1,
+          "title": "Pulses",
+          "type": "integer"
+        },
+        "seed": {
+          "maximum": 2147483647,
+          "minimum": 0,
+          "title": "Seed",
+          "type": "integer"
+        },
+        "step": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "integer"
+            }
+          ],
+          "ge": 1e-09,
+          "le": 1000000.0,
+          "title": "Step"
+        }
+      },
+      "required": [
+        "count",
+        "pulses",
+        "period",
+        "seed",
+        "duration",
+        "step",
+        "mode",
+        "distribution",
+        "first",
+        "last"
+      ],
+      "title": "SpatialRelease",
       "type": "object"
     },
     "SpectralInterval": {

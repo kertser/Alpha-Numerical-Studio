@@ -2498,6 +2498,7 @@ export function Science({
                         dirty={dirty}
                         key={base}
                         release={info.particle}
+                        focus={context.field === 'particle-release'}
                         commit={commit}
                         locked={locked}
                       />

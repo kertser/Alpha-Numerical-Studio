@@ -1267,12 +1267,17 @@ def apply(state, model, change, lookup):
         require(model.component.child("physics.spf") and model.studies(), "flow-study-required")
         study = model.studies()[0]
         if change.release:
-            require(change.release.duration/change.release.step <= 2000, "step-limit")
-            if getattr(change.release, "mode", None) == "inlet":
-                total = change.release.count * change.release.pulses
-                require(total <= 64 and change.release.duration/change.release.step <= 8192//total,
-                        "release-budget")
-            study.meta["particle"] = change.release.model_dump()
+            release = change.release.model_dump()
+            require(release["duration"]/release["step"] <= 2000, "step-limit")
+            if "mode" in release:
+                total = release["count"] * release["pulses"]
+                require(total <= 64 and release["duration"]/release["step"] <= 8192//total, "release-budget")
+            if release.get("mode") == "line":
+                require(release["first"] != release["last"], "particle-release-segment")
+            if release.get("mode") == "region":
+                require(all(start < end for start, end in zip(release["first"], release["last"], strict=True)),
+                        "particle-release-box")
+            study.meta["particle"] = release
         else:
             study.meta.pop("particle", None)
         return study
@@ -2051,11 +2056,13 @@ def issues(state, model, refs=None):
         if not kinds.intersection(("spf.outlet", "spf.open")):
             problems.append("Set an outlet or open boundary")
         release = model.studies()[0].meta.get("particle") if model.studies() else None
-        if release and release.get("mode") == "inlet":
-            if "spf.inlet" not in kinds:
+        if release:
+            if release.get("mode") == "inlet" and "spf.inlet" not in kinds:
                 problems.append("Assign at least one inlet for the selected particle release.")
-            if transient and (release["pulses"]-1)*release["period"] >= (transient.meta["outputs"]-1)*transient.meta["seconds"]:
-                problems.append("Save velocity frames beyond the final injection pulse.")
+            last_pulse = release.get("delay", 0) + (release.get("pulses", 1)-1)*release.get("period", 0)
+            if transient and transient.meta["outputs"] > 1 and last_pulse >= (transient.meta["outputs"]-1)*transient.meta["seconds"]:
+                issue("Save velocity frames beyond the final injection pulse.", "particle-release-time",
+                      node=study, field="particle-release")
         if transient and model.studies()[0].meta.get("particle") and transient.meta["outputs"] < 2:
             problems.append("Save at least two velocity frames for particle tracing.")
         if model.studies() and model.studies()[0].meta.get("particle") and "spf.outlet" not in kinds:

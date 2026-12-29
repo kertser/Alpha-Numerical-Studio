@@ -10,25 +10,31 @@ export function ParticleSetup({
   release,
   commit,
   locked,
+  focus,
 }: {
   start?: number
   release?: Release
   dirty: (v: boolean) => void
   commit: (change: Change) => Promise<void>
   locked: boolean
+  focus?: boolean
 }) {
   const [error, setError] = useState('')
   const saved = release && 'mode' in release ? release : undefined
   const point = release && 'x' in release ? release : undefined
-  const [inlet, setInlet] = useState(!!saved)
+  const space = saved && 'first' in saved ? saved : undefined
+  const [mode, setMode] = useState<'point' | 'inlet' | 'line' | 'region'>(saved?.mode || 'point')
+  const inlet = mode === 'inlet'
+  const spatial = mode === 'line' || mode === 'region'
+  const distribution = inlet ? (saved?.mode === 'inlet' ? saved.distribution : 'flux') : space?.distribution || 'uniform'
   return (
-    <details>
+    <details open={focus || undefined}>
       <summary>Passive particle · {release ? 'enabled' : 'off'}</summary>
       <p>
         Recheck injection locations after geometry changes.{' '}
         {start === undefined
           ? 'One-way tracing uses the stationary velocity field.'
-          : 'Injection starts at the first saved velocity frame (' +
+            : 'Release delay is measured from the first saved velocity frame (' +
             start +
             ' s). Tracing ends no later than the last saved frame.'}
       </p>
@@ -40,34 +46,49 @@ export function ParticleSetup({
           const value = (name: string) => Number(data.get(name))
           if (value('duration') / value('step') > 2000) return setError('Use at most 2000 nominal steps.')
           const total = value('count') * value('pulses')
-          if (inlet && (total > 64 || value('duration') / value('step') > Math.floor(8192 / total)))
+          if (mode !== 'point' && (total > 64 || value('duration') / value('step') > Math.floor(8192 / total)))
             return setError(
               'Use up to 64 particles and 8192 nominal steps in total. Reduce the release count or tracking duration.',
             )
           setError('')
+          const tracking = { duration: value('duration'), step: value('step'), delay: value('delay') }
+          const schedule = {
+            ...tracking,
+            count: value('count'),
+            pulses: value('pulses'),
+            period: value('period'),
+            seed: value('seed'),
+            integrate_pressure: data.has('pressure'),
+          }
           if (inlet)
             return void commit({
               op: 'configure-trace',
               release: {
                 mode: 'inlet',
                 distribution: data.get('distribution') === 'flux' ? 'flux' : 'uniform',
-                count: value('count'),
-                pulses: value('pulses'),
-                period: value('period'),
-                seed: value('seed'),
-                duration: value('duration'),
-                step: value('step'),
-                integrate_pressure: data.has('pressure'),
+                ...schedule,
               },
             })
+          if (spatial) {
+            const first: [number, number, number] = [value('x'), value('y'), value('z')]
+            const last: [number, number, number] = [value('xEnd'), value('yEnd'), value('zEnd')]
+            if (mode === 'line' && first.every((x, i) => x === last[i]))
+              return setError('Enter distinct start and end points for the release line.')
+            if (mode === 'region' && first.some((x, i) => x >= last[i]))
+              return setError('Each upper coordinate of the release box must exceed its lower coordinate.')
+            return void commit({
+              op: 'configure-trace',
+              release: { mode, distribution: data.get('distribution') === 'random' ? 'random' : 'uniform',
+                         first, last, ...schedule },
+            })
+          }
           void commit({
             op: 'configure-trace',
             release: {
               x: value('x'),
               y: value('y'),
               z: value('z'),
-              duration: value('duration'),
-              step: value('step'),
+              ...tracking,
             },
           })
         }}
@@ -77,20 +98,39 @@ export function ParticleSetup({
             Release from
             <select
               aria-label="Release from"
-              value={inlet ? 'inlet' : 'point'}
-              onChange={(e) => setInlet(e.target.value === 'inlet')}
+              value={mode}
+              onChange={(e) => setMode(e.target.value as typeof mode)}
             >
               <option value="point">Point in fluid</option>
               <option value="inlet">All assigned inlets</option>
+              <option value="line">Line segment</option>
+              <option value="region">Box region</option>
             </select>
           </label>
-          {inlet ? (
+          {!inlet && (
+            <>
+              {(['x', 'y', 'z'] as const).map((axis, i) => (
+                <label className="cadField" key={axis}>
+                  {spatial ? (mode === 'line' ? 'Start ' : 'Lower ') : ''}{axis} (m)
+                  <input type="number" required name={axis} step="any" defaultValue={space?.first[i] ?? point?.[axis]} />
+                </label>
+              ))}
+              {spatial && (['x', 'y', 'z'] as const).map((axis, i) => (
+                <label className="cadField" key={axis}>
+                  {mode === 'line' ? 'End ' : 'Upper '}{axis} (m)
+                  <input type="number" required name={axis + 'End'} step="any" defaultValue={space?.last[i]} />
+                </label>
+              ))}
+            </>
+          )}
+          {mode !== 'point' && (
             <>
               <label className="cadField">
                 Sampling
-                <select name="distribution" defaultValue={saved?.distribution || 'flux'}>
-                  <option value="flux">Inward flux</option>
-                  <option value="uniform">Uniform area</option>
+                <select key={mode} name="distribution" defaultValue={distribution}>
+                  {inlet && <option value="flux">Inward flux</option>}
+                  <option value="uniform">{inlet ? 'Uniform area' : 'Evenly distributed'}</option>
+                  {!inlet && <option value="random">Uniform random</option>}
                 </select>
               </label>
               {(
@@ -119,14 +159,12 @@ export function ParticleSetup({
                 Integrate pressure over time
               </label>
             </>
-          ) : (
-            (['x', 'y', 'z'] as const).map((k) => (
-              <label className="cadField" key={k}>
-                {k} (m)
-                <input type="number" required name={k} step="any" defaultValue={point?.[k]} />
-              </label>
-            ))
           )}
+          <label className="cadField">
+            Release delay (s)
+            <input id="input-particle-release" required type="number" name="delay" min="0" max="1000000" step="any"
+              defaultValue={release?.delay ?? 0} autoFocus={focus} />
+          </label>
           {(['duration', 'step'] as const).map((k) => (
             <label className="cadField" key={k}>
               {k === 'duration' ? 'Tracking duration' : 'Maximum step'} (s)

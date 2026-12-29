@@ -209,19 +209,21 @@ def trace(sol, model, release, cancel=lambda: False):
     from studio.core.study_runner import StudyCancelled
     scalars = {"pressure": "p"} if release.get("integrate_pressure") else {}
     field = particles.MeshField.from_solution(sol, scalars=scalars)
-    start = float(field.times[0]) if field.times is not None else 0.
+    start = (float(field.times[0]) if field.times is not None else 0.) + release.get("delay", 0)
     conditions = model.component.child("physics.spf").children
 
     def boundaries(kind):
         return tuple(sorted(i for bc in conditions if bc.kind == kind and bc.meta.get("assignment")
                             for i in bc.selection.entities))
 
-    inlet = release.get("mode") == "inlet"
+    mode = release.get("mode", "point")
     try:
-        if inlet:
-            seed = particles.make_release(field, mode="boundary", count=release["count"], start=start,
-                    boundaries=boundaries("spf.inlet"), seed=release["seed"], distribution=release["distribution"],
-                    duration=(release["pulses"]-1)*release["period"], frequency=1/release["period"])
+        if mode != "point":
+            geometry = (dict(boundaries=boundaries("spf.inlet")) if mode == "inlet"
+                        else dict(point=release["first"], end=release["last"]))
+            seed = particles.make_release(field, mode="boundary" if mode == "inlet" else mode, start=start,
+                    count=release["count"], seed=release["seed"], distribution=release["distribution"],
+                    duration=(release["pulses"]-1)*release["period"], frequency=1/release["period"], **geometry)
             require(len(seed.positions) == release["count"]*release["pulses"], "release-schedule")
         else:
             seed = particles.make_release(field, count=1, start=start, point=tuple(release[k] for k in "xyz"))
@@ -243,7 +245,7 @@ def trace(sol, model, release, cancel=lambda: False):
 
     data = dict(version=1, association="particle", frame="Cartesian", release=release,
                 method="passive RK3(2)", rtd=result.statistics(), hydraulic=result.metadata["hydraulic_residence"])
-    if not inlet:
+    if mode == "point":
         return dict(data, **history(result.trajectories[0]))
     return dict(data, tracks=[history(p) for p in result.trajectories],
                 injection=seed.metadata, step_limit=settings.max_steps,

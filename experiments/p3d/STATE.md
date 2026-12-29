@@ -274,7 +274,7 @@ files, tests and registry entries. A row count is not a workflow count.
 | Fluid flow | Elmer flow, planar Foundation 13/14, and single-domain tetrahedral Foundation 14 CAD flow. Foundation 14 RNG and realizable k–ε passed native wall-function channel checks | Multidomain interfaces, multiphase and other turbulence models |
 | Species and PDE | Native diffusion, advection, reactions and scalar PDE, including time-dependent routes | General species systems and coupled expressions |
 | Acoustics | Native frequency-domain pressure and selected exterior pressure evaluation | Wider formulations and complete analysis workflows |
-| Particles | Passive flow trajectories, repeated releases, history sliders, viewport path inspection, RTD and CSV export. The imported Foundation 14 duct verified outlet detection and residence time | Inertial models and broader wall interaction |
+| Particles | Passive flow trajectories, delayed inlet, line and box releases, viewport path inspection, RTD and CSV export. The imported Foundation 14 duct verified outlet detection and residence time | Inertial models and broader wall interaction |
 | Optics | Native source, spectral, detector, ray and surface models, including single-domain imported CAD | General optical media, optimization and complete analysis |
 | Exposure | Static exposure and the native CFD, passive trajectory and spectral dose chain on matching STEP geometry | Simultaneous multi-study authoring, time-resolved optical fields and wider exposure analysis |
 | Multiphysics | Qualified Joule heating, thermal expansion, nonisothermal flow, flow-to-species and electrochemical routes | General sequencing, multi-interface authoring and remaining couplings |
@@ -313,6 +313,9 @@ prepared flow and optical tetrahedra in two project revisions.
 The sealed dose result also stores cumulative per-band histories at the
 original tracking times. Chromium opened the archived 254 nm trace for an
 individual particle and displayed its 83 samples in the chart and table.
+The Elmer plug-flow benchmark also verified delayed line and volume
+releases in two pulses. Each outlet time agreed with distance divided by
+the independently solved flow speed.
 These checks ran on Linux. [Workbench pressure field](foundation14.png).
 The [guided electrostatics setup](guided-capacitor.png) was exercised in
 Chromium at 1366×768. The split-beam replay followed the Study preflight

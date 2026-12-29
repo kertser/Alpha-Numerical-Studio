@@ -633,11 +633,10 @@ class ParticleRelease(Record):
     z: float | int
     duration: float | int = Field(gt=0, le=1e6)
     step: float | int = Field(ge=1e-9, le=1e6)
+    delay: float | int = Field(default=0, ge=0, le=1e6)
 
 
-class InletRelease(Record):
-    mode: Literal["inlet"]
-    distribution: Literal["flux", "uniform"]
+class ScheduledRelease(Record):
     count: int = Field(ge=1, le=64)
     pulses: int = Field(ge=1, le=8)
     period: float | int = Field(ge=1e-9, le=1e6)
@@ -645,11 +644,24 @@ class InletRelease(Record):
     duration: float | int = Field(gt=0, le=1e6)
     step: float | int = Field(ge=1e-9, le=1e6)
     integrate_pressure: bool = False
+    delay: float | int = Field(default=0, ge=0, le=1e6)
+
+
+class InletRelease(ScheduledRelease):
+    mode: Literal["inlet"]
+    distribution: Literal["flux", "uniform"]
+
+
+class SpatialRelease(ScheduledRelease):
+    mode: Literal["line", "region"]
+    distribution: Literal["uniform", "random"]
+    first: Annotated[list[Number], Field(min_length=3, max_length=3)]
+    last: Annotated[list[Number], Field(min_length=3, max_length=3)]
 
 
 class ConfigureTrace(Record):
     op: Literal["configure-trace"]
-    release: ParticleRelease | InletRelease | None
+    release: ParticleRelease | InletRelease | SpatialRelease | None
 
 
 class SolveFoam(Write):

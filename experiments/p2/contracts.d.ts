@@ -547,13 +547,15 @@ export type Op36 = "configure-solver";
 export type Study3 = string;
 export type Tolerance1 = number;
 export type Op37 = "configure-trace";
-export type Release = ParticleRelease | InletRelease | null;
+export type Release = ParticleRelease | InletRelease | SpatialRelease | null;
+export type Delay = number;
 export type Duration = number;
 export type Step = number;
 export type X1 = number;
 export type Y1 = number;
 export type Z = number;
 export type Count = number;
+export type Delay1 = number;
 export type Distribution = "flux" | "uniform";
 export type Duration1 = number;
 export type IntegratePressure = boolean;
@@ -562,6 +564,26 @@ export type Period = number;
 export type Pulses = number;
 export type Seed = number;
 export type Step1 = number;
+export type Count1 = number;
+export type Delay2 = number;
+export type Distribution1 = "uniform" | "random";
+export type Duration2 = number;
+/**
+ * @minItems 3
+ * @maxItems 3
+ */
+export type First = [number | number, number | number, number | number];
+export type IntegratePressure1 = boolean;
+/**
+ * @minItems 3
+ * @maxItems 3
+ */
+export type Last = [number | number, number | number, number | number];
+export type Mode2 = "line" | "region";
+export type Period1 = number;
+export type Pulses1 = number;
+export type Seed1 = number;
+export type Step2 = number;
 export type Kinematics = "small-strain" | "finite-deformation" | "plane-stress" | "plane-strain";
 export type Op38 = "configure-solid";
 export type Formulation = "laminar" | "stokes" | "k_epsilon";
@@ -642,7 +664,7 @@ export type Weight = number | number;
 export type MeshSize = number;
 export type Op46 = "configure-optics";
 export type Packets = number;
-export type Seed1 = number;
+export type Seed2 = number;
 export type Study10 = string;
 export type Threads = 1 | 2;
 export type Name5 = string;
@@ -655,7 +677,7 @@ export type Values = [string, ...string[]];
  * @maxItems 4
  */
 export type Axes = SweepAxis[];
-export type Mode2 = "paired" | "cartesian";
+export type Mode3 = "paired" | "cartesian";
 export type Op47 = "configure-sweep";
 export type Study11 = string;
 export type FinalBuild = string | null;
@@ -751,7 +773,7 @@ export type Op57 = "science";
 export type Project23 = string;
 export type Version23 = 1;
 export type Base16 = number;
-export type Count1 = number;
+export type Count2 = number;
 export type End = string;
 export type Node14 = string;
 export type Op58 = "sample";
@@ -850,7 +872,7 @@ export type Project38 = string;
 export type Version38 = 1;
 export type Artifact2 = string;
 export type Checksum1 = string;
-export type Count2 = number;
+export type Count3 = number;
 export type Field2 = string;
 export type Frame1 = number | null;
 export type Mesh1 = string;
@@ -946,7 +968,7 @@ export type Dtype = "float64";
 export type Field6 = "T";
 export type Frame5 = 0;
 export type Selection = "all domains";
-export type Step2 = 0;
+export type Step3 = 0;
 export type Study17 = "stationary";
 export type Unit = "K";
 export type Revision8 = number;
@@ -1076,7 +1098,7 @@ export type Alias = string;
 export type Association2 = "point" | "cell" | "face" | "integration-point" | "particle" | "quadrature" | "global";
 export type FrequencyHz = number | null;
 export type LoadFactor = number | null;
-export type Mode3 = number | null;
+export type Mode4 = number | null;
 export type Phase = string | null;
 export type Species = string | null;
 export type TimeS = number | null;
@@ -1441,6 +1463,7 @@ export interface ConfigureTrace {
   release: Release;
 }
 export interface ParticleRelease {
+  delay?: Delay;
   duration: Duration;
   step: Step;
   x: X1;
@@ -1449,6 +1472,7 @@ export interface ParticleRelease {
 }
 export interface InletRelease {
   count: Count;
+  delay?: Delay1;
   distribution: Distribution;
   duration: Duration1;
   integrate_pressure?: IntegratePressure;
@@ -1457,6 +1481,20 @@ export interface InletRelease {
   pulses: Pulses;
   seed: Seed;
   step: Step1;
+}
+export interface SpatialRelease {
+  count: Count1;
+  delay?: Delay2;
+  distribution: Distribution1;
+  duration: Duration2;
+  first: First;
+  integrate_pressure?: IntegratePressure1;
+  last: Last;
+  mode: Mode2;
+  period: Period1;
+  pulses: Pulses1;
+  seed: Seed1;
+  step: Step2;
 }
 export interface ConfigureSolid {
   kinematics: Kinematics;
@@ -1543,7 +1581,7 @@ export interface OpticalSettings {
   mesh_size: MeshSize;
   op: Op46;
   packets: Packets;
-  seed: Seed1;
+  seed: Seed2;
   study: Study10;
   threads: Threads;
 }
@@ -1566,7 +1604,7 @@ export interface OpticalLine {
 }
 export interface ConfigureSweep {
   axes: Axes;
-  mode: Mode2;
+  mode: Mode3;
   op: Op47;
   study: Study11;
 }
@@ -1674,7 +1712,7 @@ export interface Science {
 }
 export interface SampleFunction {
   base: Base16;
-  count: Count1;
+  count: Count2;
   end: End;
   node: Node14;
   op: Op58;
@@ -1821,7 +1859,7 @@ export interface Properties {
 export interface NativeSamples {
   artifact: Artifact2;
   checksum: Checksum1;
-  count: Count2;
+  count: Count3;
   field: Field2;
   frame?: Frame1;
   mesh: Mesh1;
@@ -1973,7 +2011,7 @@ export interface Quantity1 {
   field: Field6;
   frame: Frame5;
   selection: Selection;
-  step: Step2;
+  step: Step3;
   study: Study17;
   unit: Unit;
 }
@@ -2227,7 +2265,7 @@ export interface NativeField {
 export interface Axes1 {
   frequency_Hz?: FrequencyHz;
   load_factor?: LoadFactor;
-  mode?: Mode3;
+  mode?: Mode4;
   phase?: Phase;
   species?: Species;
   time_s?: TimeS;
