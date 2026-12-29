@@ -136,8 +136,10 @@ def save(file, profile, create=False, expected=None):
             import fcntl
 
             fcntl.flock(lock, fcntl.LOCK_EX)
-        if file.is_symlink() or create and file.exists():
-            raise ValueError("This profile already exists or was redirected.")
+        if file.is_symlink():
+            raise ValueError("Redirected profile path.")
+        if create and file.exists():
+            raise FileExistsError(f"This profile already exists: {file.name}")
         if expected is not None and json.loads(file.read_text(encoding="utf-8")) != expected:
             raise RuntimeError("The connection changed during verification.")
         with tempfile.NamedTemporaryFile("w", dir=file.parent, encoding="utf-8", delete=False) as out:

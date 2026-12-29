@@ -323,8 +323,8 @@ export function PlotControls({
             {m && (
               <span>
                 {m.nodes.toLocaleString()} nodes · {m.elements.toLocaleString()}{' '}
-                {planar ? (manifest?.elementOrder === 1 ? 'Tri3' : 'Tri6') : 'Tet10'}
-                　Longest corner edge {short(m.smallest)} – {short(m.largest)} m
+                {planar ? (manifest?.elementOrder === 1 ? 'Tri3' : 'Tri6') : 'Tet10'} · Longest corner edge{' '}
+                {short(m.smallest)} – {short(m.largest)} m
               </span>
             )}
           </div>
@@ -352,6 +352,49 @@ export function PlotControls({
                   </button>
                 )}
               </div>
+              {!planar && (
+                <details className="qualitySection">
+                  <summary>Section native cells</summary>
+                  <div className="row wrap">
+                    <label>
+                      Plane{' '}
+                      <select
+                        value={Object.keys(planes).find(
+                          (key) => planes[key].join() === draft.normal.join(),
+                        )}
+                        onChange={(event) => change({ ...draft, normal: planes[event.target.value] })}
+                      >
+                        {Object.keys(planes).map((axis) => (
+                          <option key={axis}>{axis}</option>
+                        ))}
+                      </select>
+                    </label>
+                    <label>
+                      Position{' '}
+                      <input
+                        type="range"
+                        min="0.01"
+                        max="0.99"
+                        step="0.01"
+                        value={draft.position}
+                        onChange={(event) => change({ ...draft, position: event.target.valueAsNumber })}
+                      />
+                      <output>{Math.round(draft.position * 100)}%</output>
+                    </label>
+                    <button
+                      onClick={() =>
+                        update({
+                          metric: 'quality',
+                          qualityBins: layer.qualityBins,
+                          cut: { ...draft, outline: false, contours: 0 },
+                        })
+                      }
+                    >
+                      Apply section
+                    </button>
+                  </div>
+                </details>
+              )}
               <div
                 className="qualityBins"
                 aria-label="Quality histogram"
@@ -413,49 +456,6 @@ export function PlotControls({
                   )
                 })}
               </div>
-              {!planar && (
-                <details className="qualitySection">
-                  <summary>Section native cells</summary>
-                  <div className="row wrap">
-                    <label>
-                      Plane{' '}
-                      <select
-                        value={Object.keys(planes).find(
-                          (key) => planes[key].join() === draft.normal.join(),
-                        )}
-                        onChange={(event) => change({ ...draft, normal: planes[event.target.value] })}
-                      >
-                        {Object.keys(planes).map((axis) => (
-                          <option key={axis}>{axis}</option>
-                        ))}
-                      </select>
-                    </label>
-                    <label>
-                      Position{' '}
-                      <input
-                        type="range"
-                        min="0.01"
-                        max="0.99"
-                        step="0.01"
-                        value={draft.position}
-                        onChange={(event) => change({ ...draft, position: event.target.valueAsNumber })}
-                      />
-                      <output>{Math.round(draft.position * 100)}%</output>
-                    </label>
-                    <button
-                      onClick={() =>
-                        update({
-                          metric: 'quality',
-                          qualityBins: layer.qualityBins,
-                          cut: { ...draft, outline: false, contours: 0 },
-                        })
-                      }
-                    >
-                      Apply section
-                    </button>
-                  </div>
-                </details>
-              )}
               <small>
                 Negative values indicate inverted cells. Below 0.1 warrants inspection.
                 {layer.cut

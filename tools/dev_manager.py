@@ -93,9 +93,9 @@ def label(parent, text, look="TLabel", **kw):
     return ttk.Label(parent, text=text, style=look, **kw)
 
 
-def table(parent, columns, height):
+def table(parent, columns, height, *, expand=True):
     frame = ttk.Frame(parent)
-    frame.pack(fill="both", expand=True, pady=(8, 12))
+    frame.pack(fill="both" if expand else "x", expand=expand, pady=(8, 12))
     tree = ttk.Treeview(frame, columns=list(columns), show="headings", selectmode="browse", height=height)
     for key, size in columns.items():
         tree.column(key, width=size, minwidth=60, anchor="w")
@@ -103,11 +103,16 @@ def table(parent, columns, height):
     tree.tag_configure("alternate", background="#f7fafd")
     vertical = ttk.Scrollbar(frame, command=tree.yview)
     horizontal = ttk.Scrollbar(frame, orient="horizontal", command=tree.xview)
-    tree.configure(yscrollcommand=vertical.set, xscrollcommand=horizontal.set)
     frame.columnconfigure(0, weight=1)
     frame.rowconfigure(0, weight=1)
     tree.grid(row=0, column=0, sticky="nsew")
-    vertical.grid(row=0, column=1, sticky="ns")
+
+    def vertical_extent(first, last):
+        vertical.set(first, last)
+        if float(first) <= 0 and float(last) >= 1:
+            vertical.grid_remove()
+        else:
+            vertical.grid(row=0, column=1, sticky="ns")
 
     def horizontal_extent(first, last):
         horizontal.set(first, last)
@@ -116,7 +121,7 @@ def table(parent, columns, height):
         else:
             horizontal.grid(row=1, column=0, sticky="ew")
 
-    tree.configure(xscrollcommand=horizontal_extent)
+    tree.configure(xscrollcommand=horizontal_extent, yscrollcommand=vertical_extent)
     return tree
 
 
@@ -584,7 +589,8 @@ class Manager:
         self.button(self.header, "Trusted production updates", self.production, right=True)
         profile = self.profile or {}
         label(self.body, self.workstation(), "Muted.TLabel").pack(anchor="w")
-        deployment = table(self.body, {"Component": 205, "Active connection": 320, "Proposed": 270}, 4)
+        deployment = table(self.body, {"Component": 205, "Active connection": 320, "Proposed": 270},
+                           2, expand=False)
         status = ("Current review build" if profile.get("review_client") == self.dev.client_version()
                   else "Earlier review pair" if profile.get("review_client") else "Existing connection")
         deployment.insert("", "end", values=("Workbench client", status, "Installed Manager build"))
