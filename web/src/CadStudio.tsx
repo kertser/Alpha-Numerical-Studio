@@ -1,4 +1,5 @@
 import { EngineeringField, PropertyEditor, PropertyHeader } from './EngineeringForm'
+import { AnalysisWorkbench, type AnalysisDraft } from './AnalysisWorkbench'
 import { projectCommands, identityAction } from './CadCommands'
 import { useMemo, useEffect, useRef, useState } from 'react'
 import {
@@ -149,6 +150,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
         edges: boolean
         result?: ResultView
         showResult?: boolean
+        analysisVisible?: boolean
         flowDrafts?: Record<string, { baseline: string; draft: FlowDraft }>
       }
     }
@@ -199,6 +201,9 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
     setAutoPlotRun('')
   }
   const [prior, compareJob] = useState<Job>()
+  const [analysisDock, setAnalysisDock] = useState<{ visible: boolean; incoming?: AnalysisDraft } | undefined>(
+    () => stored?.analysisVisible ? { visible: true } : undefined,
+  )
   const [draftVersion, resetDraft] = useState(0)
   const [closing, askClose] = useState(false)
   const [removal, removeInput] = useState<{ node: string; label: string; revision: number; effects?: string[] }>()
@@ -674,6 +679,15 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
     setActive(p)
     if (layout.max !== p) change((l) => show(l, p), false)
   }
+  function openAnalysis(incoming?: AnalysisDraft) {
+    if (scientific?.area !== 'Results' && !route({ area: 'Results' })) return
+    setAnalysisDock((dock) => ({ visible: true, incoming: incoming ?? dock?.incoming }))
+    activate('data')
+  }
+  function openMeasurements() {
+    setAnalysisDock((dock) => dock?.visible ? { ...dock, visible: false } : dock)
+    activate('data')
+  }
   function go(id: string, fresh?: CadNode, field?: string) {
     if (byId(id)?.kind === 'params') {
       openSheet()
@@ -753,7 +767,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
         snap.nodes.some((n) => n.kind === 'component' && n.node === k),
       ),
     )
-    const flowPreference = { project: initial.project, flowDrafts: flowEdits }
+    const flowPreference = { project: initial.project, flowDrafts: flowEdits, analysisVisible: analysisDock?.visible }
     const payload = JSON.stringify({
       ...common,
       cadDisplay: {
@@ -797,6 +811,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
     asset,
     lastResult,
     flowEdits,
+    analysisDock?.visible,
   ])
   async function refresh(next?: string, committed = false, confirmed = false) {
     const s = await client.query<CadSnapshot>({ op: 'snapshot' })
@@ -1157,7 +1172,8 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
       for (const evaluated of [b, ...companions]) {
         for (const warning of evaluated.messages) note(label(evaluated.component) + ' · ' + warning)
       }
-      if (!operand && restoreNavigation === undefined && !layout.hidden.includes('data')) activate('data')
+      if (!operand && restoreNavigation === undefined && !layout.hidden.includes('data') && !analysisDock?.visible)
+        openMeasurements()
       note(
         'r' +
           revision +
@@ -2342,7 +2358,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
           },
         ]
       : []),
-    { id: 'measure', title: 'Measurements', group: 'View', Icon: Focus, run: () => activate('data') },
+    { id: 'measure', title: 'Measurements', group: 'View', Icon: Focus, run: openMeasurements },
     {
       id: 'fit',
       title: 'Fit geometry',
@@ -4594,7 +4610,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
         </div>
       )}
       <Dock
-        labels={names}
+        labels={analysisDock?.visible ? { ...names, data: 'Engineering Analysis' } : names}
         layout={layout}
         change={change}
         active={active}
@@ -4651,6 +4667,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
                 chooseDose={chooseDose}
                 calculateDose={calculateDose}
                 returnPlot={!asset && !!lastResult && scientific.area !== 'Results' ? returnToPlot : undefined}
+                onAnalyze={openAnalysis}
                 particlePath={particlePath?.run === run ? particlePath : undefined}
                 previewPath={(path, layer) => {
                   showParticlePath(path)
@@ -4684,7 +4701,14 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
           ),
           view: displayLayer,
           jobs: selection,
-          data: measurements,
+          data: (
+            <>
+              <div hidden={!!analysisDock?.visible}>{measurements}</div>
+              {analysisDock && <div className="analysis-panel" hidden={!analysisDock.visible}>
+                <AnalysisWorkbench client={client} incoming={analysisDock.incoming} />
+              </div>}
+            </>
+          ),
           messages: (
             <div className="pad messages">
               {task && <ActivityStrip task={task} detail={() => activate('messages')} />}

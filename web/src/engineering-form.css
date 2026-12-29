@@ -101,6 +101,10 @@ fieldset.engineering-form > legend {
   align-items: start;
   margin-bottom: var(--gap);
 }
+.engineering-field-stacked {
+  grid-template-columns: minmax(0, 1fr);
+  row-gap: var(--gap-sm);
+}
 .engineering-label {
   padding-block: 6px;
   min-width: 0;

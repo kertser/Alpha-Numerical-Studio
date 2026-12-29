@@ -1,0 +1,156 @@
+.analysis-workbench {
+  display: grid;
+  grid-template-columns: clamp(9rem, 18%, 14rem) minmax(0, 1fr);
+  min-inline-size: 0;
+  height: 100%;
+  background: var(--paper);
+  container-type: inline-size;
+}
+.analysis-index,
+.analysis-detail {
+  min-inline-size: 0;
+  padding: var(--space-3);
+  overflow: auto;
+  overflow-wrap: anywhere;
+}
+.analysis-index {
+  border-inline-end: 1px solid var(--line);
+  background: var(--light);
+}
+.analysis-index h3,
+.analysis-detail h3 {
+  color: var(--heading);
+  font-size: var(--body);
+  margin: 0 0 var(--gap);
+}
+.analysis-index > button {
+  display: grid;
+  width: 100%;
+  min-block-size: var(--control-height);
+  justify-items: start;
+  gap: var(--gap-sm);
+  margin-block-end: var(--gap-sm);
+  overflow-wrap: anywhere;
+  text-align: start;
+  white-space: normal;
+}
+.analysis-index > button[aria-current='true'] {
+  background: var(--tint);
+  border-color: var(--teal);
+}
+.analysis-report {
+  min-inline-size: 0;
+  border-block-start: 1px solid var(--line);
+  margin-block: var(--space-3);
+  padding-block-start: var(--space-3);
+}
+.analysis-report-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--gap);
+}
+.analysis-report-header h3 {
+  margin: 0;
+}
+.analysis-report-header .engineering-actions {
+  margin: 0;
+}
+@container (min-width: 65rem) {
+  .analysis-detail[data-report='true'] {
+    display: grid;
+    align-content: start;
+    align-items: start;
+    grid-template-columns: minmax(16rem, 0.8fr) minmax(0, 1.5fr);
+    gap: var(--space-3);
+  }
+  .analysis-detail[data-report='true'] > :not(form, .analysis-report) {
+    grid-column: 1 / -1;
+  }
+  .analysis-detail[data-report='true'] > form {
+    grid-column: 1;
+  }
+  .analysis-report {
+    border-block-start: 0;
+    border-inline-start: 1px solid var(--line);
+    margin-block: 0;
+    padding-block-start: 0;
+    padding-inline-start: var(--space-3);
+  }
+}
+.analysis-detail .profile-coordinates {
+  border: 0;
+  padding: 0;
+  margin: var(--gap) 0;
+}
+.analysis-chart-tools,
+.analysis-cursor {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--gap);
+  margin-block: var(--gap);
+}
+.analysis-chart-tools label {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--gap-sm);
+}
+.analysis-cursor input {
+  min-inline-size: 7rem;
+  flex: 1;
+  accent-color: var(--teal);
+}
+.analysis-table {
+  overflow: auto;
+  max-block-size: 16rem;
+  margin-block: var(--gap);
+  border: 1px solid var(--line);
+}
+.analysis-table table {
+  border-collapse: collapse;
+  inline-size: 100%;
+  font-variant-numeric: tabular-nums;
+}
+.analysis-table th,
+.analysis-table td {
+  padding: 4px 8px;
+  text-align: end;
+  white-space: nowrap;
+}
+.analysis-table thead th {
+  position: sticky;
+  inset-block-start: 0;
+  background: var(--light);
+  color: var(--heading);
+}
+.analysis-table tbody tr[aria-current='true'] {
+  background: var(--tint);
+}
+.analysis-table tbody th button {
+  border: 0;
+  background: transparent;
+  color: var(--blue);
+}
+.analysis-report .engineering-actions svg {
+  width: 14px;
+  height: 14px;
+}
+.analysis-workbench [role='alert'] {
+  color: var(--danger-ink);
+}
+@media (max-width: 840px) {
+  .analysis-workbench {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+  .analysis-index {
+    max-block-size: 8rem;
+    border-inline-end: 0;
+    border-block-end: 1px solid var(--line);
+  }
+}
+.analysis-panel {
+  height: 100%;
+}

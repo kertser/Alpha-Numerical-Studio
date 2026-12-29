@@ -656,6 +656,69 @@ class CellEvaluation(Request):
     expressions: Annotated[list[Expression], Field(max_length=8)] = Field(default_factory=list)
 
 
+class AnalysisRun(Record):
+    run: Id
+    revision: Revision
+    artifact: Hash
+
+
+class AnalysisField(AnalysisRun):
+    frame: Annotated[int, Field(ge=0, lt=64)] | None = None
+    mesh: Hash
+    field: Key
+    checksum: Hash
+    name: Annotated[str, Field(min_length=1, max_length=64)]
+    derived: bool
+
+
+class ProfileAnalysis(Record):
+    kind: Literal["profile"]
+    source: AnalysisField
+    reference: AnalysisField | None = None
+    start_m: Point3
+    end_m: Point3 | None = None
+    count: Annotated[int, Field(ge=2, le=256)] = 65
+
+
+class CellAnalysis(Record):
+    kind: Literal["cells"]
+    source: AnalysisRun
+    expressions: Annotated[list[Expression], Field(min_length=1, max_length=8)]
+
+
+AnalysisSpec = Annotated[ProfileAnalysis | CellAnalysis, Field(discriminator="kind")]
+
+
+class Analyses(Request):
+    op: Literal["analyses"]
+
+
+class AnalysisReferences(Request):
+    op: Literal["analysis-references"]
+    source: AnalysisField
+
+
+class EvaluateAnalysis(Request):
+    op: Literal["evaluate-analysis"]
+    spec: AnalysisSpec
+
+
+class SaveAnalysis(Request):
+    op: Literal["save-analysis"]
+    key: Id
+    analysis: Id
+    previous: Annotated[int, Field(ge=0, lt=2**53-1)]
+    title: Annotated[str, Field(min_length=1, max_length=80, pattern=r"^[^\x00-\x1f\x7f]+$")]
+    spec: AnalysisSpec
+
+
+class RemoveAnalysis(Request):
+    op: Literal["remove-analysis"]
+    key: Id
+    analysis: Id
+    previous: Revision
+
+
 class PersonalCard(Record):
     name: Annotated[str, Field(min_length=1, max_length=80, pattern=r"^[^/\\\x00-\x1f]+$")]
     grade: Annotated[str, Field(max_length=120, pattern=r"^[^\x00-\x1f]*$")]
@@ -857,7 +920,8 @@ class Upload(Base):
 COMMAND = TypeAdapter(Annotated[Union[History, Snapshot, Read, Describe, Preview, Commit, Undo,
                                       Decide, Submit, Stop, ForceJob, Query, Evaluate, Events, ModelPreview,
                                       ModelCommit, ModelHistory, Library, CadEvaluate, Construct, CancelBuild, BuildActivity, Upload,
-                                      Science, SampleFunction, MeshAsset, Compute, TraceRays, DoseInputs, ParticleDose, ExposureHistory, SolveFoam, SolveSweepCase, SweepReview, SaveSweepRepair, ControlSweep, DisplayValue, PersonalLibrary, SaveMaterials, NativeSamples, NodalStatistics, SpatialSamples, CellEvaluation, PlotHistory, SavePlot],
+                                      Science, SampleFunction, MeshAsset, Compute, TraceRays, DoseInputs, ParticleDose, ExposureHistory, SolveFoam, SolveSweepCase, SweepReview, SaveSweepRepair, ControlSweep, DisplayValue, PersonalLibrary, SaveMaterials, NativeSamples, NodalStatistics, SpatialSamples, CellEvaluation, PlotHistory, SavePlot,
+                                      Analyses, AnalysisReferences, EvaluateAnalysis, SaveAnalysis, RemoveAnalysis],
                                 Field(discriminator="op")])
 
 

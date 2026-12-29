@@ -1,3 +1,5 @@
-Manage jobs after closing a project. Studio Manager shows graceful stop, timeout, force termination, interruption and completion as distinct states. Trash can permanently delete projects with verified terminal job records and shows recovery guidance when a record is incomplete.
+Studio Manager keeps the project catalogue available during a lost connection and shows when job status was last checked. The Projects screen offers a primary action for the current selection and restores live actions after reconnecting.
 
-Choose the flow formulation and turbulence model in Add Physics. Each inlet has its own turbulence settings. Results adds coordinate probes, line profiles and weighted CFD statistics from saved native cells.
+Results opens archived solutions with a searchable field catalogue. Engineering Analysis saves coordinate probes, line profiles and OpenFOAM cell expressions, compares compatible solutions at shared locations and exports HTML reports, CSV or JSON with source provenance.
+
+Study shows the output schedule and retains it with the submitted job. The mesh inspector shows the actual archived OpenFOAM cell measure and edge ratio. Explicit stationary multiphysics couplings and their interfaces support disable, enable, removal and Undo.

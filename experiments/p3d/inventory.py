@@ -121,12 +121,19 @@ def record_workbench_backlog(rows):
                               "independent manual k–ε or k–ω per inlet. External or complex openings may require a "
                               "specified scale. Axisymmetric RANS and additional methods are open.")
     rows["register:L8"].update(
-        state="Partially qualified", ui="Results > Locate extrema > Coordinate probe or line profile",
-        implementation=["studio/engineering/fields.py", "web/src/SpatialProbe.tsx"],
-        scientific="experiments/p3d/test_nodal.py on the archived stationary 3D bar",
-        interaction="experiments/p3d/design-review/line-profile.png",
-        limitation="Coordinate probes and straight profiles over archived nodal fields with native interpolation and CSV. "
-                   "Viewport-click probes, face and integration-point sources and managed probe objects are open.")
+        state="Partially qualified", ui="Results > Coordinate probe or line profile > Engineering Analysis",
+        implementation=["studio/engineering/fields.py", "studio/engineering/analyses.py",
+                        "web/src/SpatialProbe.tsx", "web/src/AnalysisWorkbench.tsx", "web/src/ScientificChart.tsx"],
+        scientific="experiments/p3b2/test_science.py::test_native and the two archived load cases of the stationary 3D bar",
+        interaction="experiments/p3d/design-review/results-analysis.png",
+        limitation="Named coordinate probes and straight profiles use native interpolation with compatible-solution comparison. "
+                   "Viewport-click probes, face and integration-point sources remain open.")
+    rows["register:L9"]["implementation"] += ["studio/engineering/analyses.py", "web/src/analysisReport.ts"]
+    rows["register:L9"]["limitation"] += " Native cell queries can be named, reopened and reported with archive provenance."
+    for step in ("time", "freq", "eigen"):
+        row = rows["node:study."+step]
+        row["implementation"] += ["studio/engineering/science.py", "web/src/OutputSchedule.tsx"]
+        row["limitation"] += " Study shows the committed schedule and a submitted run retains its schedule."
     rows["register:M3"]["limitation"] += (" Corner edge ratio adds range, median, P95 and undefined count. "
         "OpenFOAM archives add cell measure range, native edge ratio and worst cell location. "
         "Planar values omit the extrusion thickness.")
@@ -135,10 +142,12 @@ def record_workbench_backlog(rows):
         implementation=["tools/dev_manager.py", "tools/dev_host.py", "studio/engineering/jobs.py",
                         "studio/engineering/job_supervisor.py"],
         scientific="experiments/p3d/test_job_supervision.py",
+        interaction="experiments/p3b2/workflow/manager_smoke.py and experiments/p3d/design-review/manager-projects-offline.png",
         limitation="Jobs across saved workstation profiles. Durable stop and verified force termination of Linux processes, "
                    "including descendants in a separate session. Mixed terminal histories are purge-eligible with valid "
                    "integrity and leases. Early legacy attempts without a verified supervisor cannot be force-terminated. "
-                   "Physical Windows/SSH and MPI acceptance, thumbnails and offline project inventory are open.")
+                   "The persisted offline catalogue shows last known status and permits browsing. "
+                   "Physical Windows/SSH and MPI acceptance and project thumbnails are open.")
 
 
 def inventory(main, extended, baseline):

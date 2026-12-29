@@ -23,8 +23,11 @@ class Service(Workspace):
         super().__init__(path, state, lineage, blobs)
         try:
             with self.tx() as db:
+                from .analyses import prepare as prepare_analyses
+
                 # Additive v1 upgrade. Preserve pending stops from pre-hardening workspaces.
                 db.execute("CREATE TABLE IF NOT EXISTS cancellations(run TEXT PRIMARY KEY)")
+                prepare_analyses(db)
                 db.execute("CREATE TABLE IF NOT EXISTS sweep_repairs("
                            "revision INTEGER,study TEXT,case_index INTEGER,version INTEGER,body TEXT,"
                            "PRIMARY KEY(revision,study,case_index))")
@@ -199,6 +202,17 @@ class Service(Workspace):
             from .personal import library
             require(principal == "owner" and cmd.project == self.project, "forbidden")
             return library(cmd)
+        if isinstance(cmd, (contracts.Analyses, contracts.AnalysisReferences, contracts.EvaluateAnalysis)):
+            from . import analyses
+
+            require(principal == "owner" and cmd.project == self.project, "forbidden")
+            with self.tx(False) as db:
+                if isinstance(cmd, contracts.Analyses):
+                    return analyses.listing(db)
+                if isinstance(cmd, contracts.AnalysisReferences):
+                    return analyses.references(db, cmd)
+                primary, reference = analyses.inputs(db, cmd.spec, cmd.project)
+            return analyses.evaluate(cmd.spec, cmd.project, primary, reference)
         if isinstance(cmd, contracts.DoseInputs):
             from .dose import candidates
             require(principal == "owner" and cmd.project == self.project, "forbidden")
@@ -236,6 +250,9 @@ class Service(Workspace):
                     if isinstance(cmd, (contracts.PlotHistory, contracts.SavePlot)) and state.get("science"):
                         from .plots import execute
                         reply = execute(db, cmd)
+                    elif isinstance(cmd, (contracts.SaveAnalysis, contracts.RemoveAnalysis)) and state.get("science"):
+                        from .analyses import save
+                        reply = save(db, cmd)
                     elif isinstance(cmd, (contracts.MeshAsset, contracts.TraceRays, contracts.SolveFoam, contracts.Compute, contracts.SolveSweepCase, contracts.ParticleDose)) and state.get("science"):
                         reply, launch = jobs.reserve(self.root, db, cmd, state, stack)
                     elif isinstance(cmd, contracts.ControlSweep) and state.get("science"):

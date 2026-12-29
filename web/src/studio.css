@@ -596,6 +596,7 @@ summary {
   min-height: 0;
   background: var(--canvas);
   overflow: hidden;
+  container-type: size;
 }
 .stage canvas {
   display: block;
@@ -631,6 +632,8 @@ summary {
 .caption {
   top: 14px;
   left: 16px;
+  max-inline-size: calc(100% - 5.5rem);
+  overflow-wrap: anywhere;
   color: #223852;
   text-shadow: 0 0 4px white;
 }
@@ -640,11 +643,17 @@ summary {
   font-size: var(--small);
 }
 .axes {
+  --axes-size: clamp(42px, calc(100cqh - 76px), 85px);
   left: 11px;
   bottom: 10px;
-  width: 85px;
-  height: 85px;
+  width: var(--axes-size);
+  height: var(--axes-size);
   font: bold 12px sans-serif;
+}
+@container (max-height: 105px) {
+  .axes {
+    display: none;
+  }
 }
 .gfx {
   inset: auto 8px 8px;
@@ -910,10 +919,6 @@ dialog > input,
   }
   .status-bar {
     gap: 3px;
-  }
-  .stage .axes {
-    width: 60px;
-    height: 60px;
   }
   .viewfoot {
     font-size: var(--micro);

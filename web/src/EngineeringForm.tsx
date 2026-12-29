@@ -74,6 +74,7 @@ export function EngineeringField({
   title,
   addon,
   detail,
+  stacked,
   children,
 }: {
   label: string
@@ -81,6 +82,7 @@ export function EngineeringField({
   title?: string
   addon?: ReactNode
   detail?: ReactNode
+  stacked?: boolean
   children: ReactElement<{ id?: string; 'aria-describedby'?: string }>
 }) {
   const fieldId = useId()
@@ -91,7 +93,7 @@ export function EngineeringField({
     'aria-describedby': [children.props['aria-describedby'], hintId].filter(Boolean).join(' ') || undefined,
   })
   return (
-    <div className="engineering-field" title={title}>
+    <div className={`engineering-field${stacked ? ' engineering-field-stacked' : ''}`} title={title}>
       <label className="engineering-label" htmlFor={id}>
         {label}
       </label>

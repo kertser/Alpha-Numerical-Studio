@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react'
 import { download, explain, type Client } from './api'
 import { EngineeringField, PropertyFacts } from './EngineeringForm'
 import type { FieldSource } from './scene'
+import type { AnalysisDraft } from './AnalysisWorkbench'
+import type { CellReport } from './analysisReport'
 
 type Point = { value: number; cell: number; xyz_m: number[] }
 type Row = {
@@ -17,9 +19,7 @@ type Row = {
   maximum: Point
   error?: string
 }
-type Report = {
-  source: FieldSource
-  method: string
+type Report = Omit<CellReport, 'rows'> & {
   count: number
   measure: number
   measure_unit: string
@@ -114,14 +114,17 @@ export function CellEvaluation({
   client,
   source,
   qualityOnly = false,
+  onAnalyze,
 }: {
   client: Client
   source: FieldSource
   qualityOnly?: boolean
+  onAnalyze?: (draft: AnalysisDraft) => void
 }) {
   const [open, show] = useState(false)
   const [draft, edit] = useState('speed\np')
-  const [submitted, submit] = useState<string[]>([])
+  const [submitted, submit] = useState<[] | [string, ...string[]]>([])
+  const [firstExpression, ...otherExpressions] = submitted
   const [report, deliver] = useState<Report>()
   const [error, fail] = useState('')
   const [busy, loading] = useState(false)
@@ -165,10 +168,11 @@ export function CellEvaluation({
               .split('\n')
               .map((line) => line.trim())
               .filter(Boolean)
-            if (!expressions.length || expressions.length > 8)
+          const [first, ...rest] = expressions
+          if (!first || rest.length >= 8)
               return fail('Enter one to eight expressions.')
             deliver(undefined)
-            submit(expressions)
+          submit([first, ...rest])
           }}
         >
           <p>
@@ -234,6 +238,12 @@ export function CellEvaluation({
             </details>
           ))}
           {!qualityOnly && report.quantile_method && <p>{report.quantile_method}.</p>}
+          {!qualityOnly && onAnalyze && firstExpression && <button type="button" onClick={() => onAnalyze({
+            title: 'OpenFOAM cell calculations',
+            spec: { kind: 'cells', source: { run: source.run, revision: source.revision, artifact: source.artifact },
+              expressions: [firstExpression, ...otherExpressions] },
+            report: { kind: 'cells', cells: report },
+          })}>Open in Analysis</button>}
           <button
             type="button"
             onClick={() =>

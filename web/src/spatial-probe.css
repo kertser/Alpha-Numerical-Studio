@@ -29,6 +29,18 @@
 .profile-chart {
   margin: 8px 0;
 }
+.profile-chart figcaption {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--gap-sm);
+}
+.profile-zoom {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--gap-sm);
+}
 .profile-chart canvas {
   display: block;
   width: 100%;
@@ -50,4 +62,23 @@
 }
 .profile-table tr[aria-current='true'] {
   background: var(--tint);
+}
+.profile-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--gap);
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.profile-legend li::before {
+  content: '';
+  display: inline-block;
+  width: 18px;
+  margin-inline-end: 6px;
+  vertical-align: middle;
+  border-top: 2px solid var(--chart-ink);
+}
+.profile-legend li:nth-child(2)::before {
+  border-top: 2px dashed var(--color-info);
 }

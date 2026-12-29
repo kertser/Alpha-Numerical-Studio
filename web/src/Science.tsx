@@ -1,5 +1,7 @@
 import { JobControls, jobStatus, type Supervision } from './JobControls'
+import type { AnalysisDraft } from './AnalysisWorkbench'
 import { EngineeringField, PropertyEditor, PropertyFacts, PropertyHeader, PropertyLinks, PropertySection } from './EngineeringForm'
+import { OutputSchedule, type Schedule } from './OutputSchedule'
 import { InletTurbulenceEditor, inletDraft, inletInput } from './InletTurbulence'
 import { CellEvaluation } from './CellEvaluation'
 import type { ResultView } from './resultView'
@@ -94,6 +96,7 @@ type Input = {
   evaluated?: Record<string, unknown>
 }
 export type Info = {
+  output_schedule?: Schedule | null
   physics_lifecycle?: Record<string, { enabled: boolean; effects: string[] }>
   guided?: GuidedDimension[]
   sweep?: Sweep
@@ -200,7 +203,7 @@ export type Job = {
   status: string
   progress?: Progress
   failure?: Record<string, unknown> & { resolved_turbulence?: ResolvedInlet[] }
-  intent: { op: string; sweep?: Row['sweep'] }
+  intent: { op: string; sweep?: Row['sweep']; output_schedule?: Schedule }
   result?: Dataset & {
     series?: (Dataset & {
       electrode_motion?: {
@@ -334,6 +337,7 @@ type Props = {
   particlePath?: ParticlePath
   previewPath: (path?: ParticlePath, layer?: Layer) => void
   returnPlot?: () => void
+  onAnalyze: (draft?: AnalysisDraft) => void
 }
 export type Context = {
   duplicate?: boolean
@@ -546,6 +550,7 @@ export function Science({
   particlePath,
   previewPath,
   returnPlot,
+  onAnalyze,
 }: Props) {
   const [converting, convert] = useState(false)
   const written = useRef<Record<string, string>>({})
@@ -2321,10 +2326,16 @@ export function Science({
                   Plot {fieldTitle(result.source)}
                 </button>}
                 {!!resultLinks.length && <PropertyLinks label="Result tools" links={resultLinks} />}
+                <button type="button" onClick={() => onAnalyze()}>Saved analyses</button>
               </PropertySection>
             )}
             {info.ready && area !== 'Results' && (
               <>
+                {area === 'Study' && <PropertyLinks label="Study sections" links={[
+                  ...(info.output_schedule ? [['study-output', 'Output settings'] as [string, string]] : []),
+                  ['study-preflight', 'Preflight'],
+                  ['study-jobs', 'Jobs & monitors'],
+                ]} />}
                 <h3>
                   {info.foam
                     ? `OpenFOAM Foundation ${info.foam.version} · ${info.time ? 'PIMPLE' : 'SIMPLE'}`
@@ -2385,6 +2396,11 @@ export function Science({
                     />
                   </div>
                 )}
+                {area === 'Study' && info.output_schedule && (
+                  <PropertySection id="study-output" title="Output settings">
+                    <OutputSchedule schedule={info.output_schedule} />
+                  </PropertySection>
+                )}
                 {area === 'Study' && info.eigen && info.study && (
                   <ModeSettings
                     plate={info.route === 'plate'}
@@ -2419,10 +2435,9 @@ export function Science({
                       })
                     }}
                   >
-                    <fieldset disabled={locked || !!running}>
+                    <fieldset className="engineering-form" disabled={locked || !!running}>
                       <legend>Harmonic response</legend>
-                      <label>
-                        Frequencies (Hz)
+                      <EngineeringField label="Frequencies (Hz)" hint="Enter one positive frequency per line, up to 32.">
                         <textarea
                           required
                           name="frequencies"
@@ -2430,9 +2445,8 @@ export function Science({
                           rows={4}
                           defaultValue={info.frequency.join('\n')}
                         />
-                      </label>
+                      </EngineeringField>
                       <p>
-                        One positive frequency per line, up to 32.{' '}
                         {info.route === 'mf'
                           ? info.rows.some((row) => row.kind === 'physics.cir')
                             ? 'Circuit sources use real amplitudes at zero phase. Loop quantities are complex phasors.'
@@ -2477,14 +2491,12 @@ export function Science({
                       )
                     }}
                   >
-                    <fieldset disabled={locked || !!running}>
+                    <fieldset className="engineering-form" disabled={locked || !!running}>
                       <legend>Time stepping</legend>
-                      <label>
-                        Output interval
+                      <EngineeringField label="Output interval" hint="Use a time expression, for example 0.1[s].">
                         <input required name="interval" defaultValue={info.time.interval} />
-                      </label>
-                      <label>
-                        Saved steps
+                      </EngineeringField>
+                      <EngineeringField label="Number of intervals">
                         <input
                           required
                           name="outputs"
@@ -2493,9 +2505,8 @@ export function Science({
                           max={info.time.integrator ? 63 : 64}
                           defaultValue={info.time.outputs}
                         />
-                      </label>
-                      <label>
-                        Substeps
+                      </EngineeringField>
+                      <EngineeringField label="Substeps per interval">
                         <input
                           required
                           name="substeps"
@@ -2504,7 +2515,7 @@ export function Science({
                           max={32}
                           defaultValue={info.time.substeps}
                         />
-                      </label>
+                      </EngineeringField>
                       {info.kinematics ? (
                         <>
                           <p>Bossak integration · zero initial displacement and velocity</p>
@@ -2561,8 +2572,7 @@ export function Science({
                         </label>
                       )}
                       <p>
-                        Saved interval · 0 to{' '}
-                        {Number((info.time.outputs * info.time.seconds).toPrecision(10))} s · up to{' '}
+                        Limit ·{' '}
                         {info.time.integrator
                           ? '128 requested substeps and 512 stationary solves'
                           : (info.kinematics ? 600 : 512) + ' internal steps'}
@@ -2677,7 +2687,7 @@ export function Science({
                         ))}
                       </details>
                     )}
-                    <h4>Preflight</h4>
+                    <PropertySection id="study-preflight" title="Preflight">
                     {info.rows.some((r) => r.kind === 'cd.ies') &&
                       info.settings?.some((s) => s.interface === 'ht') && (
                         <p>
@@ -2743,6 +2753,7 @@ export function Science({
                       <ActionButton action={actions.find((a) => a.id === 'mesh')!} />
                     )}
                     <p role="status">{solveIssue || 'Ready for submission'}</p>
+                    </PropertySection>
                   </>
                 )}
                 <div className="row">
@@ -2761,7 +2772,9 @@ export function Science({
                 submit={calculateDose}
                 configureOptics={info.route === 'spf' ? () => void commit({ op: 'add-ray-analysis' }) : undefined} />
             )}
-            {!inResults && <ArchivePicker rows={archived} run={run} base={base} select={select} job={job} results={false} />}
+            {!inResults && <PropertySection id={area === 'Study' ? 'study-jobs' : undefined} title="Jobs & monitors">
+              <ArchivePicker rows={archived} run={run} base={base} select={select} job={job} results={false} />
+            </PropertySection>}
             {archiveError && <p role="alert">{archiveError}</p>}
             {job && job.run === run && (
               <>
@@ -2789,6 +2802,12 @@ export function Science({
                 )}
                 {job.intent.op !== 'mesh' && (
                   <Monitor job={job} live={active(job.status)} expanded={context.input === 'monitor'} />
+                )}
+                {job.intent.output_schedule && (
+                  <details>
+                    <summary>Submitted output settings · r{job.revision}</summary>
+                    <OutputSchedule schedule={job.intent.output_schedule} />
+                  </details>
                 )}
                 {job.failure != null && (
                   <div role="alert">
@@ -2857,7 +2876,7 @@ export function Science({
                         </p>
                         {result.source && (
                           <CellEvaluation key={result.source.run} client={client} source={result.source}
-                            qualityOnly={area === 'Mesh'} />
+                            qualityOnly={area === 'Mesh'} onAnalyze={onAnalyze} />
                         )}
                         {result.foam.flow_balance && result.foam.flow_balance.boundaries.length > 0 && (
                           <FlowBalance key={job.run} report={result.foam.flow_balance} transient={!!series}
@@ -3013,6 +3032,7 @@ export function Science({
                         <PropertySection title="Fields & probes" id={resultAnchor + '-fields'}>
                           <DatasetView
                             workbench={inResults}
+                            onAnalyze={onAnalyze}
                             key={run + '/' + frame}
                             plot={(source) =>
                               show({

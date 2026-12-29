@@ -196,6 +196,10 @@ def reserve(root, db, command, state, stack):
     if state.get("science"):
         from .native import reservation
         spec = reservation(db, command, model, state)
+        if spec["op"] == "solve" and command.op != "particle-dose":
+            from .science import output_schedule
+            if schedule := output_schedule(model):
+                spec["output_schedule"] = schedule
     else:
         require(command.study == state["ids"][model.studies()[0].tag], "missing-study")
         facts = domain.inputs(model)

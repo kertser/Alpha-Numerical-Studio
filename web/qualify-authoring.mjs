@@ -1019,7 +1019,7 @@ try {
     if (rl) {
       await page.locator('[data-tag=std1]').first().click()
       await panel.getByLabel('Output interval').fill('50[us]')
-      await panel.getByLabel('Saved steps').fill('10')
+      await panel.getByLabel('Number of intervals').fill('10')
       await button('Apply time settings').click()
       await saved()
     }
@@ -1044,7 +1044,7 @@ try {
       await page.locator('[data-tag=std1]').first().click()
       await panel.getByLabel('Boundary motion', { exact: true }).waitFor()
       await panel.getByLabel('Output interval').fill('10[s]')
-      await panel.getByLabel('Saved steps').fill('2')
+      await panel.getByLabel('Number of intervals').fill('2')
       await panel.getByLabel('Substeps').fill('1')
       await button('Apply time settings').click()
       await saved()
@@ -1055,7 +1055,7 @@ try {
       await panel
         .getByLabel('Output interval')
         .fill(polish ? '60[s]' : galvanostatic ? '100[s]' : '65.26689777357186[s]')
-      await panel.getByLabel('Saved steps').fill(polish ? '3' : galvanostatic ? '2' : '5')
+      await panel.getByLabel('Number of intervals').fill(polish ? '3' : galvanostatic ? '2' : '5')
       await panel.getByLabel('Substeps').fill('1')
       await button('Apply time settings').click()
       await saved()

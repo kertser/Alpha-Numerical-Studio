@@ -1,5 +1,163 @@
 {
   "$defs": {
+    "Analyses": {
+      "additionalProperties": false,
+      "properties": {
+        "op": {
+          "const": "analyses",
+          "title": "Op",
+          "type": "string"
+        },
+        "project": {
+          "pattern": "^[a-f0-9]{32}$",
+          "title": "Project",
+          "type": "string"
+        },
+        "version": {
+          "const": 1,
+          "title": "Version",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "version",
+        "project",
+        "op"
+      ],
+      "title": "Analyses",
+      "type": "object"
+    },
+    "AnalysisField": {
+      "additionalProperties": false,
+      "properties": {
+        "artifact": {
+          "pattern": "^[a-f0-9]{64}$",
+          "title": "Artifact",
+          "type": "string"
+        },
+        "checksum": {
+          "pattern": "^[a-f0-9]{64}$",
+          "title": "Checksum",
+          "type": "string"
+        },
+        "derived": {
+          "title": "Derived",
+          "type": "boolean"
+        },
+        "field": {
+          "pattern": "^[a-zA-Z0-9_.-]{1,64}$",
+          "title": "Field",
+          "type": "string"
+        },
+        "frame": {
+          "anyOf": [
+            {
+              "exclusiveMaximum": 64,
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Frame"
+        },
+        "mesh": {
+          "pattern": "^[a-f0-9]{64}$",
+          "title": "Mesh",
+          "type": "string"
+        },
+        "name": {
+          "maxLength": 64,
+          "minLength": 1,
+          "title": "Name",
+          "type": "string"
+        },
+        "revision": {
+          "maximum": 9007199254740991,
+          "minimum": 1,
+          "title": "Revision",
+          "type": "integer"
+        },
+        "run": {
+          "pattern": "^[a-f0-9]{32}$",
+          "title": "Run",
+          "type": "string"
+        }
+      },
+      "required": [
+        "run",
+        "revision",
+        "artifact",
+        "mesh",
+        "field",
+        "checksum",
+        "name",
+        "derived"
+      ],
+      "title": "AnalysisField",
+      "type": "object"
+    },
+    "AnalysisReferences": {
+      "additionalProperties": false,
+      "properties": {
+        "op": {
+          "const": "analysis-references",
+          "title": "Op",
+          "type": "string"
+        },
+        "project": {
+          "pattern": "^[a-f0-9]{32}$",
+          "title": "Project",
+          "type": "string"
+        },
+        "source": {
+          "$ref": "#/$defs/AnalysisField"
+        },
+        "version": {
+          "const": 1,
+          "title": "Version",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "version",
+        "project",
+        "op",
+        "source"
+      ],
+      "title": "AnalysisReferences",
+      "type": "object"
+    },
+    "AnalysisRun": {
+      "additionalProperties": false,
+      "properties": {
+        "artifact": {
+          "pattern": "^[a-f0-9]{64}$",
+          "title": "Artifact",
+          "type": "string"
+        },
+        "revision": {
+          "maximum": 9007199254740991,
+          "minimum": 1,
+          "title": "Revision",
+          "type": "integer"
+        },
+        "run": {
+          "pattern": "^[a-f0-9]{32}$",
+          "title": "Run",
+          "type": "string"
+        }
+      },
+      "required": [
+        "run",
+        "revision",
+        "artifact"
+      ],
+      "title": "AnalysisRun",
+      "type": "object"
+    },
     "AngularScatter": {
       "additionalProperties": false,
       "properties": {
@@ -1815,6 +1973,36 @@
       "title": "CancelBuild",
       "type": "object"
     },
+    "CellAnalysis": {
+      "additionalProperties": false,
+      "properties": {
+        "expressions": {
+          "items": {
+            "maxLength": 160,
+            "type": "string"
+          },
+          "maxItems": 8,
+          "minItems": 1,
+          "title": "Expressions",
+          "type": "array"
+        },
+        "kind": {
+          "const": "cells",
+          "title": "Kind",
+          "type": "string"
+        },
+        "source": {
+          "$ref": "#/$defs/AnalysisRun"
+        }
+      },
+      "required": [
+        "kind",
+        "source",
+        "expressions"
+      ],
+      "title": "CellAnalysis",
+      "type": "object"
+    },
     "CellEvaluation": {
       "additionalProperties": false,
       "properties": {
@@ -1943,6 +2131,8 @@
       "discriminator": {
         "mapping": {
           "adopt": "#/$defs/Decide",
+          "analyses": "#/$defs/Analyses",
+          "analysis-references": "#/$defs/AnalysisReferences",
           "build-activity": "#/$defs/BuildActivity",
           "cad-evaluate": "#/$defs/CadEvaluate",
           "cancel-build": "#/$defs/CancelBuild",
@@ -1956,6 +2146,7 @@
           "dose-inputs": "#/$defs/DoseInputs",
           "draft": "#/$defs/Preview",
           "evaluate": "#/$defs/Evaluate",
+          "evaluate-analysis": "#/$defs/EvaluateAnalysis",
           "events": "#/$defs/Events",
           "evidence": "#/$defs/Query",
           "exposure-history": "#/$defs/ExposureHistory",
@@ -1976,9 +2167,11 @@
           "preview": "#/$defs/Preview",
           "propose": "#/$defs/Commit",
           "reject": "#/$defs/Decide",
+          "remove-analysis": "#/$defs/RemoveAnalysis",
           "revision": "#/$defs/History",
           "run": "#/$defs/Query",
           "sample": "#/$defs/SampleFunction",
+          "save-analysis": "#/$defs/SaveAnalysis",
           "save-materials": "#/$defs/SaveMaterials",
           "save-plot": "#/$defs/SavePlot",
           "save-sweep-repair": "#/$defs/SaveSweepRepair",
@@ -2131,6 +2324,21 @@
         },
         {
           "$ref": "#/$defs/SavePlot"
+        },
+        {
+          "$ref": "#/$defs/Analyses"
+        },
+        {
+          "$ref": "#/$defs/AnalysisReferences"
+        },
+        {
+          "$ref": "#/$defs/EvaluateAnalysis"
+        },
+        {
+          "$ref": "#/$defs/SaveAnalysis"
+        },
+        {
+          "$ref": "#/$defs/RemoveAnalysis"
         }
       ],
       "title": "Command"
@@ -3304,6 +3512,52 @@
         "method"
       ],
       "title": "Evaluate",
+      "type": "object"
+    },
+    "EvaluateAnalysis": {
+      "additionalProperties": false,
+      "properties": {
+        "op": {
+          "const": "evaluate-analysis",
+          "title": "Op",
+          "type": "string"
+        },
+        "project": {
+          "pattern": "^[a-f0-9]{32}$",
+          "title": "Project",
+          "type": "string"
+        },
+        "spec": {
+          "discriminator": {
+            "mapping": {
+              "cells": "#/$defs/CellAnalysis",
+              "profile": "#/$defs/ProfileAnalysis"
+            },
+            "propertyName": "kind"
+          },
+          "oneOf": [
+            {
+              "$ref": "#/$defs/ProfileAnalysis"
+            },
+            {
+              "$ref": "#/$defs/CellAnalysis"
+            }
+          ],
+          "title": "Spec"
+        },
+        "version": {
+          "const": 1,
+          "title": "Version",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "version",
+        "project",
+        "op",
+        "spec"
+      ],
+      "title": "EvaluateAnalysis",
       "type": "object"
     },
     "Event": {
@@ -6554,6 +6808,88 @@
       "title": "Preview",
       "type": "object"
     },
+    "ProfileAnalysis": {
+      "additionalProperties": false,
+      "properties": {
+        "count": {
+          "default": 65,
+          "maximum": 256,
+          "minimum": 2,
+          "title": "Count",
+          "type": "integer"
+        },
+        "end_m": {
+          "anyOf": [
+            {
+              "items": {
+                "anyOf": [
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "number"
+                  }
+                ],
+                "ge": -1000000000.0,
+                "le": 1000000000.0
+              },
+              "maxItems": 3,
+              "minItems": 3,
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "End M"
+        },
+        "kind": {
+          "const": "profile",
+          "title": "Kind",
+          "type": "string"
+        },
+        "reference": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/AnalysisField"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "source": {
+          "$ref": "#/$defs/AnalysisField"
+        },
+        "start_m": {
+          "items": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "ge": -1000000000.0,
+            "le": 1000000000.0
+          },
+          "maxItems": 3,
+          "minItems": 3,
+          "title": "Start M",
+          "type": "array"
+        }
+      },
+      "required": [
+        "kind",
+        "source",
+        "start_m"
+      ],
+      "title": "ProfileAnalysis",
+      "type": "object"
+    },
     "Quantity": {
       "additionalProperties": false,
       "properties": {
@@ -6745,6 +7081,52 @@
         "op"
       ],
       "title": "Read",
+      "type": "object"
+    },
+    "RemoveAnalysis": {
+      "additionalProperties": false,
+      "properties": {
+        "analysis": {
+          "pattern": "^[a-f0-9]{32}$",
+          "title": "Analysis",
+          "type": "string"
+        },
+        "key": {
+          "pattern": "^[a-f0-9]{32}$",
+          "title": "Key",
+          "type": "string"
+        },
+        "op": {
+          "const": "remove-analysis",
+          "title": "Op",
+          "type": "string"
+        },
+        "previous": {
+          "maximum": 9007199254740991,
+          "minimum": 1,
+          "title": "Previous",
+          "type": "integer"
+        },
+        "project": {
+          "pattern": "^[a-f0-9]{32}$",
+          "title": "Project",
+          "type": "string"
+        },
+        "version": {
+          "const": 1,
+          "title": "Version",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "version",
+        "project",
+        "op",
+        "key",
+        "analysis",
+        "previous"
+      ],
+      "title": "RemoveAnalysis",
       "type": "object"
     },
     "RemoveInput": {
@@ -6988,6 +7370,79 @@
         "count"
       ],
       "title": "SampleFunction",
+      "type": "object"
+    },
+    "SaveAnalysis": {
+      "additionalProperties": false,
+      "properties": {
+        "analysis": {
+          "pattern": "^[a-f0-9]{32}$",
+          "title": "Analysis",
+          "type": "string"
+        },
+        "key": {
+          "pattern": "^[a-f0-9]{32}$",
+          "title": "Key",
+          "type": "string"
+        },
+        "op": {
+          "const": "save-analysis",
+          "title": "Op",
+          "type": "string"
+        },
+        "previous": {
+          "exclusiveMaximum": 9007199254740991,
+          "minimum": 0,
+          "title": "Previous",
+          "type": "integer"
+        },
+        "project": {
+          "pattern": "^[a-f0-9]{32}$",
+          "title": "Project",
+          "type": "string"
+        },
+        "spec": {
+          "discriminator": {
+            "mapping": {
+              "cells": "#/$defs/CellAnalysis",
+              "profile": "#/$defs/ProfileAnalysis"
+            },
+            "propertyName": "kind"
+          },
+          "oneOf": [
+            {
+              "$ref": "#/$defs/ProfileAnalysis"
+            },
+            {
+              "$ref": "#/$defs/CellAnalysis"
+            }
+          ],
+          "title": "Spec"
+        },
+        "title": {
+          "maxLength": 80,
+          "minLength": 1,
+          "pattern": "^[^\\x00-\\x1f\\x7f]+$",
+          "title": "Title",
+          "type": "string"
+        },
+        "version": {
+          "const": 1,
+          "title": "Version",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "version",
+        "project",
+        "op",
+        "key",
+        "analysis",
+        "previous",
+        "title",
+        "spec"
+      ],
+      "title": "SaveAnalysis",
       "type": "object"
     },
     "SaveMaterials": {

@@ -2398,6 +2398,30 @@ def physics_catalogue(available=tuple(k for k in INTERFACES if k != "cir"), *, a
                    admitted=False, status=status)
 
 
+def output_schedule(model):
+    """Describe the saved outputs of the committed backend step."""
+    studies = model.studies()
+    if not studies:
+        return None
+    study = studies[0]
+    if step := study.child("study.time"):
+        interval = step.meta["seconds"]
+        count = step.meta["outputs"]
+        first = 0 if "motion" in step.meta else 1
+        return dict(kind="time", coordinates=[interval*i for i in range(first, count+1)],
+                    interval_s=interval, requested_step_s=interval/step.get("substeps", 1),
+                    adaptive=first == 0)
+    if step := study.child("study.freq"):
+        return dict(kind="frequency", coordinates=step.meta["hz"])
+    if step := study.child("study.eigen"):
+        return dict(kind="modes", count=step.get("neig"), analysis=step.get("analysis"))
+    if study.child("study.raytrace"):
+        return dict(kind="rays")
+    if study.child("study.stationary"):
+        return dict(kind="stationary", count=1)
+    return None
+
+
 def inspect(state, model, db):
     from . import jobs
     ids = state["ids"]
@@ -2461,6 +2485,7 @@ def inspect(state, model, db):
             view["time"]["sine_frequency"] = timed.meta.get("sine_frequency")
     if model.studies():
         view["study"] = ids[model.studies()[0].tag]
+        view["output_schedule"] = output_schedule(model)
     if "spf" in interfaces:
         from . import foam
         ph = comp.child("physics.spf")

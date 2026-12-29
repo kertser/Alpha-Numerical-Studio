@@ -1283,10 +1283,6 @@
   fill: #d6eeee;
   stroke: #006c66;
 }
-.cad .axes {
-  width: 90px;
-  height: 90px;
-}
 .alphaControl {
   display: inline-flex;
   align-items: center;

@@ -3449,9 +3449,11 @@
     "studio/engineering/science.py",
     "studio/engineering/native.py",
     "studio/engineering/fields.py",
-    "web/src/Science.tsx"
+    "web/src/Science.tsx",
+    "studio/engineering/science.py",
+    "web/src/OutputSchedule.tsx"
    ],
-   "limitation": "3D conduction BDF or fixed solid Bossak. Uniform grid, 64 outputs. 512 BDF or 600 solid steps. Native displacement and stress. Also planar, radial and 3D transient species decay and 3D laminar plug-flow controls. Also planar time-dependent primary electrode motion without remeshing."
+   "limitation": "3D conduction BDF or fixed solid Bossak. Uniform grid, 64 outputs. 512 BDF or 600 solid steps. Native displacement and stress. Also planar, radial and 3D transient species decay and 3D laminar plug-flow controls. Also planar time-dependent primary electrode motion without remeshing. Study shows the committed schedule and a submitted run retains its schedule."
   },
   "node:study.eigen": {
    "main": {
@@ -3529,9 +3531,11 @@
     "studio/engineering/science.py",
     "studio/engineering/native.py",
     "studio/engineering/fields.py",
-    "web/src/Science.tsx"
+    "web/src/Science.tsx",
+    "studio/engineering/science.py",
+    "web/src/OutputSchedule.tsx"
    ],
-   "limitation": "3D isotropic, fixed support, 1–12 modes. Prestress and buckling with boundary loads. Zero mode shapes rejected."
+   "limitation": "3D isotropic, fixed support, 1–12 modes. Prestress and buckling with boundary loads. Zero mode shapes rejected. Study shows the committed schedule and a submitted run retains its schedule."
   },
   "node:study.freq": {
    "main": {
@@ -3597,9 +3601,11 @@
     "studio/engineering/science.py",
     "studio/engineering/native.py",
     "studio/engineering/fields.py",
-    "web/src/Science.tsx"
+    "web/src/Science.tsx",
+    "studio/engineering/science.py",
+    "web/src/OutputSchedule.tsx"
    ],
-   "limitation": "Single-domain 3D fixed solid. Real boundary load amplitudes, 1–32 frequencies, no harmonic stress."
+   "limitation": "Single-domain 3D fixed solid. Real boundary load amplitudes, 1–32 frequencies, no harmonic stress. Study shows the committed schedule and a submitted run retains its schedule."
   },
   "node:study.explicit": {
    "main": {
@@ -30812,14 +30818,14 @@
    "state": "Partially qualified",
    "ui": "Projects, Jobs, Tutorials, Connections, Solvers, Updates and Settings",
    "scientific": "experiments/p3d/test_job_supervision.py",
-   "interaction": "experiments/p3b2/workflow/manager_smoke.py and experiments/p3d/ux-review",
+   "interaction": "experiments/p3b2/workflow/manager_smoke.py and experiments/p3d/design-review/manager-projects-offline.png",
    "implementation": [
     "tools/dev_manager.py",
     "tools/dev_host.py",
     "studio/engineering/jobs.py",
     "studio/engineering/job_supervisor.py"
    ],
-   "limitation": "Jobs across saved workstation profiles. Durable stop and verified force termination of Linux processes, including descendants in a separate session. Mixed terminal histories are purge-eligible with valid integrity and leases. Early legacy attempts without a verified supervisor cannot be force-terminated. Physical Windows/SSH and MPI acceptance, thumbnails and offline project inventory are open."
+   "limitation": "Jobs across saved workstation profiles. Durable stop and verified force termination of Linux processes, including descendants in a separate session. Mixed terminal histories are purge-eligible with valid integrity and leases. Early legacy attempts without a verified supervisor cannot be force-terminated. The persisted offline catalogue shows last known status and permits browsing. Physical Windows/SSH and MPI acceptance and project thumbnails are open."
   },
   "file:tools/development.py": {
    "baseline": {
@@ -32370,14 +32376,17 @@
     ]
    },
    "state": "Partially qualified",
-   "ui": "Results > Locate extrema > Coordinate probe or line profile",
-   "scientific": "experiments/p3d/test_nodal.py on the archived stationary 3D bar",
-   "interaction": "experiments/p3d/design-review/line-profile.png",
+   "ui": "Results > Coordinate probe or line profile > Engineering Analysis",
+   "scientific": "experiments/p3b2/test_science.py::test_native and the two archived load cases of the stationary 3D bar",
+   "interaction": "experiments/p3d/design-review/results-analysis.png",
    "implementation": [
     "studio/engineering/fields.py",
-    "web/src/SpatialProbe.tsx"
+    "studio/engineering/analyses.py",
+    "web/src/SpatialProbe.tsx",
+    "web/src/AnalysisWorkbench.tsx",
+    "web/src/ScientificChart.tsx"
    ],
-   "limitation": "Coordinate probes and straight profiles over archived nodal fields with native interpolation and CSV. Viewport-click probes, face and integration-point sources and managed probe objects are open."
+   "limitation": "Named coordinate probes and straight profiles use native interpolation with compatible-solution comparison. Viewport-click probes, face and integration-point sources remain open."
   },
   "register:L9": {
    "r0": {
@@ -32419,9 +32428,11 @@
     "web/src/ProjectPlot.tsx",
     "studio/engineering/plots.py",
     "studio/engineering/cell_results.py",
-    "web/src/CellEvaluation.tsx"
+    "web/src/CellEvaluation.tsx",
+    "studio/engineering/analyses.py",
+    "web/src/analysisReport.ts"
    ],
-   "limitation": "Stationary 3D bar and flow. Native node extrema and single linearized plane only. OpenFOAM native cells at final saved time support grouped dimension-checked scalar expressions, measure-weighted statistics, extremum locations, dynamic and total pressure, and turbulent dynamic viscosity. Named regions, field derivatives, native cell rendering and multi-case reports are open."
+   "limitation": "Stationary 3D bar and flow. Native node extrema and single linearized plane only. OpenFOAM native cells at final saved time support grouped dimension-checked scalar expressions, measure-weighted statistics, extremum locations, dynamic and total pressure, and turbulent dynamic viscosity. Named regions, field derivatives, native cell rendering and multi-case reports are open. Native cell queries can be named, reopened and reported with archive provenance."
   },
   "register:L10": {
    "r0": {

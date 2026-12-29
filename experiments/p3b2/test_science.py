@@ -134,8 +134,31 @@ def test_native(author):
     assert abs(result["values"]["volume_mean"]-300) < 1e-5
     assert result["convergence"] == "converged", result["criteria"]
     assert result["source"]["mesh_hash"] == mesh["result"]["artifact"]
+    assert solve["intent"]["output_schedule"] == view["output_schedule"] == dict(kind="stationary", count=1)
+    temperature = next(field for field in result["fields"] if field["name"] == "temperature")
+    address = dict(run=solve["run"], revision=solve["revision"], artifact=result["source"]["artifact"],
+                   mesh=temperature["mesh"], checksum=temperature["hash"],
+                   field="temperature", name="temperature", derived=False)
+    spec = dict(kind="profile", source=address, reference=address,
+                start_m=[-.03, .01, .005], end_m=[.13, .01, .005], count=5)
+    saved_args = dict(analysis=uid(), key=uid(), previous=0, title="Temperature profile", spec=spec)
+    saved = a.call("save-analysis", **saved_args)
+    assert a.call("save-analysis", **saved_args) == saved
+    with pytest.raises(Error, match="stale-analysis"):
+        a.call("save-analysis", **dict(saved_args, key=uid()))
+    assert a.call("snapshot")["revision"] == a.base
     a.size("5[mm]")
     assert a.call("run", run=solve["run"])["historical"]
+    assert a.call("analyses")["analyses"] == [saved]
+    profile = a.call("evaluate-analysis", spec=saved["spec"])
+    assert profile["coverage"] == 3
+    assert profile["comparison"][0]["difference"] is None
+    assert profile["comparison"][-1]["relative_percent"] is None
+    middle = profile["comparison"][2]
+    assert middle["a"] == pytest.approx(300)
+    assert middle["difference"] == middle["relative_percent"] == 0
+    a.call("remove-analysis", analysis=saved["analysis"], previous=saved["version"], key=uid())
+    assert a.call("analyses")["analyses"] == []
     with pytest.raises(Error, match="stale-mesh"):
         a.call("compute", base=a.base, key=uid(), study=view["study"], mesh=mesh["run"])
 

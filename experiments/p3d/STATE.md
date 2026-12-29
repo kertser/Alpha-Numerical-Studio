@@ -23,11 +23,11 @@ inventory. Local AI_GUIDELINES remain the owner acceptance specification.
 |---|---|---|---|
 | Critical | Persistent execution, Stop, Force terminate and recovery (DS07) | Linux supervisor, attempt and deployment leases, owner authorization in Manager and Workbench | Durable Stop deadline and verified-owner force requests. The disposable mesh replay closes the project, stops its tree including a detached child, preserves an independent job and retries the same revision. Physical Windows/SSH and MPI acceptance and durable admission for remaining expensive operations are open. |
 | Critical | Permanent deletion and integrity after interruption | Verified project identity and revision, writer and attempt locks, sealed completed results | Interrupted and terminated attempts are eligible terminal states. Active or unknown attempts, incomplete archive records, held or replaced leases, invalid completed evidence and unsafe files block purge. Reproduce the mixed history in a disposable project and display distinct outcomes in Manager. |
-| Critical | Preview approval and coordinated update (A02, DS09) | Protected main workflow, exact PR #23 head and package artifacts, owner-only environment approval | The owner published `f246014` and confirmed updating through Manager. The workflow started automatically after Source and Packages passed again for `e7efe36` and requested the same owner approval. Physical Windows/SSH, coordinated rollback and deferral acceptance remain open. |
-| High | Global Studio Design System (DS01–DS06, DS08–DS12) | Shared Web components, equivalent native Manager controls, Chromium and Windows review | Shared dimensioned fields now cover CAD expressions and scientific assignments. Deletion, transfer, close and force-termination dialogs share the same labeled review surface and fixed action area. Finish migration and visual audit of all editor instances, docking, reports and advanced modes. Compare real before/after captures and obtain owner acceptance. |
+| Critical | Preview approval and coordinated update (A02, DS09) | Protected main workflow, exact PR #23 head and package artifacts, owner-only environment approval | The owner confirmed updating through Manager. The workflow started automatically after Source and Packages passed for `e7efe36`, and the owner published the Preview. Physical Windows/SSH, coordinated rollback and deferral acceptance remain open. |
+| High | Global Studio Design System (DS01–DS06, DS08–DS12) | Shared Web components, equivalent native Manager controls, Chromium and Windows review | Shared dimensioned fields cover CAD expressions, scientific assignments and core study inputs. Reviews share the same labeled dialog and fixed action area. Manager Projects has one contextual primary action and retains a read-only inventory when offline. Finish migration and visual audit of all editor instances, docking, reports and advanced modes. Obtain owner acceptance of real before/after captures. |
 | High | Physics, lifecycle, defaults and Multiphysics (A06, A07, A09) | Native routes, model scope and inheritance, reversible edits and consistent SI units | Foundation RANS inlet overrides and resolved hydraulic lengths are implemented. Explicit stationary couplings and their interfaces support disable, enable, removal with dependent settings and Undo. Finish implicit coupling mappings, interface/default coverage and applicable axisymmetric turbulence. |
 | High | Mesh quality (A08, DS06) | Native mesh, geometry and entity identity | minSICN filtering, sections and corner edge ratios on Gmsh meshes. OpenFOAM reports the native cell measure and edge ratio distribution with the worst cell’s identity and location. Finish OpenFOAM native non-orthogonality and skewness, spatial isolation, comparisons and sizing/rebuild transitions. |
-| High | Results, visualization and engineering analysis (A10–A17, DS08) | Sealed data, unit-safe analysis, study output settings and VTK.wasm | Results opens a saved solution with dataset and frame controls, searchable field selection, probes, calculated quantities and exports. Finish study output plans, catalogue associations, scientific plot types, comparisons, persisted report definitions and additional exports. |
+| High | Results, visualization and engineering analysis (A10–A17, DS08) | Sealed data, unit-safe analysis, study output settings and VTK.wasm | Saved results open with dataset and frame controls, searchable field selection and probes. Study shows the committed output schedule and retains it with the submitted job. Engineering Analysis saves reusable profiles and CFD calculations, compares compatible archived solutions at identical coordinates and exports HTML, CSV or JSON. Finish output presets, monitor settings, scientific plot types, project-level reports and field associations. |
 | High | Remaining scientific parity and owner acceptance | Outstanding capability ledger entries and physical Windows → SSH/Linux and GPU equipment | Implement the outstanding native paths. Verify new numerical routes against analytical or established benchmarks. Review T01–T52/A01–A17, DS01–DS12 and paired packages. Keep PR #23 open and draft for the owner. |
 
 Later evidence in the same archive covers power and species coupling,
@@ -40,10 +40,10 @@ electrodes, planar electrical fields and Joule heating.
 
 | Area | Runtime evidence | Acceptance still needed |
 |---|---|---|
-| Manager, projects, Jobs, connections, solvers, updates, settings and tutorials | Linux Tk visual audit, isolated job history, Stop deadline, confirmed termination, recovery and Trash details. [Review captures](design-review/) | Physical Windows and SSH/Linux, thumbnails, offline inventory and complete tutorial coverage |
+| Manager, projects, Jobs, connections, solvers, updates, settings and tutorials | Linux Tk visual audit, isolated job recovery and Trash details, catalogue refresh, offline restart and reconnect. [Review captures](design-review/) | Physical Windows and SSH/Linux, thumbnails and complete tutorial coverage |
 | Model Wizard, model tree, CAD, materials, physics and boundaries | Chromium project and form review. Physics picker, scope and material reassignments, inlet overrides, and actual authoring at narrow and regular widths. [Workbench replay](completion-review/) | Advanced forms, contextual quantitative defaults, native scope transitions and docking across the full set of editors |
-| Mesh, Study and monitors | Chromium mesh controls and real mesh and solution jobs. [Mesh inspector](completion-review/mesh.png) | Native OpenFOAM quality, sizing transitions and configurable output and monitor profiles |
-| Results, reports, export, and Help | Archived profiles and quantities, deformation, compare, contextual Help and derived-value export. [Results captures](design-review/) | Shared result objects and reports, scientific graphics inventory, physical GPU and owner visual acceptance |
+| Mesh, Study and monitors | Chromium mesh controls, native cell quality, committed output schedule and real jobs. [Mesh inspector](completion-review/mesh.png) | OpenFOAM skewness and non-orthogonality, sizing transitions and configurable monitor profiles |
+| Results, reports, export, and Help | Archived profiles and quantities, saved A/B analysis, deformation, contextual Help and export with provenance. [Results captures](design-review/) | Remaining result objects, scientific graphics inventory, physical GPU and owner visual acceptance |
 
 ### Completion workstream replay
 
@@ -79,6 +79,18 @@ electrodes, planar electrical fields and Joule heating.
   searched for displacement, plotted the X component and navigated to the
   coordinate probe and archive export. No solver request was made.
   [Results before](design-review/results-before.png) · [Results after](design-review/results-after.png)
+- A10/A13/DS08. The same archived bar at two load levels yielded
+  0.200 and 0.400 µm in the centre, with 9 of 13 sample positions in common.
+  Results, captions and exports bind the exact run, frame, mesh and field.
+  Chromium compared, saved, reopened, exported and removed the analysis
+  without submitting a job. [Study output settings](design-review/study-output.png) show the current schedule beside archived jobs.
+  [Engineering Analysis](design-review/results-analysis.png)
+- DS01/DS10. The Linux Tk replay retained the selected project through loss of
+  connection and process restart. It showed the timestamped status in read-only
+  mode and enabled project actions after reconnecting.
+  [Earlier Projects screen](ux-review/manager-projects.png) ·
+  [Projects online](design-review/manager-projects-online.png) ·
+  [Projects offline](design-review/manager-projects-offline.png)
 - A12/A13. Grouped scalar expressions use the final archived OpenFOAM cell
   arrays and original geometry. The 4,000-cell SST result gave a
   measure-weighted mean speed of 4.015215 m/s and mean static plus dynamic

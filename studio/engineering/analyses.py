@@ -1,0 +1,166 @@
+"""Saved engineering queries over immutable solution archives."""
+from contextlib import suppress
+import math
+import time
+
+from . import cell_results, domain, fields, jobs
+from .contracts import (AnalysisField, CellAnalysis, Error, SaveAnalysis, SpatialSamples,
+                        decode, encode, require)
+from .storage import event, load
+
+
+def prepare(db):
+    db.execute("""CREATE TABLE IF NOT EXISTS analyses (
+        id TEXT PRIMARY KEY, version INTEGER NOT NULL, active INTEGER NOT NULL,
+        title TEXT NOT NULL, spec TEXT NOT NULL, modified REAL NOT NULL)""")
+
+
+def record(row):
+    return dict(analysis=row["id"], version=row["version"], title=row["title"],
+                spec=decode(row["spec"]), modified=row["modified"])
+
+
+def listing(db):
+    return dict(analyses=[record(row) for row in db.execute(
+        "SELECT * FROM analyses WHERE active=1 ORDER BY modified DESC,id")])
+
+
+def verified_run(db, address, project):
+    row = jobs.get(db, address.run)
+    require(row["status"] == "completed" and row["op"] == "solve" and jobs.valid(row),
+            "analysis-source-unavailable", run=address.run)
+    result = decode(row["result"])
+    source = result.get("source", {})
+    require(source.get("project") == project and source.get("artifact") == address.artifact
+            and row["rev"] == address.revision, "analysis-source-changed", run=address.run)
+    return result, row["artifact"], decode(row["intent"])
+
+
+def descriptor(result, address):
+    frame = fields.frame_result(result, address.frame)
+    source = frame["source"]
+    field = next((item for item in frame.get("fields", ()) if item["name"] == address.field), None)
+    require(field and field["hash"] == address.checksum and field["mesh"] == address.mesh == source["mesh_hash"],
+            "analysis-field-unavailable", field=address.field)
+    return source, field
+
+
+def comparison_basis(db, result, intent, address):
+    source, field = descriptor(result, address)
+    quantity = source["quantity"]
+    # Only quantities with a shared physical reference can be compared here.
+    # Pressure can depend on the run's gauge datum. Modal amplitudes are arbitrary.
+    require(field["name"] in ("temperature", "displacement", "stress", "strain", "velocity", "concentration")
+            and quantity["study"] != "eigen" and quantity["configuration"] == "undeformed"
+            and fields.selection(field) == "all domains", "analysis-comparison-basis")
+    _, state = load(db, address.revision)
+    model = domain.model_at(state)
+    component = domain.resolve(model, state["ids"], intent["component"])
+    solid = component.child("physics.solid")
+    # Compare in the same coordinate system and configuration. The native mesh
+    # identity may vary, because each field is interpolated on its own elements.
+    return (intent["study"], intent["component"], (intent.get("profile") or {}).get("solver"), component.get("sdim"),
+            (solid.get("nlgeom"), solid.get("plane")) if solid else None,
+            field["name"], field["unit"], field["association"], field.get("layout"),
+            quantity["study"], quantity.get("time_s"), quantity.get("frequency_Hz"))
+
+
+def references(db, cmd):
+    result, _, intent = verified_run(db, cmd.source, cmd.project)
+    basis = comparison_basis(db, result, intent, cmd.source)
+    found = []
+    for row in db.execute("""SELECT run,rev,result,intent FROM jobs
+        WHERE status='completed' AND op='solve' AND run<>?
+        AND json_extract(intent,'$.study')=? AND json_extract(intent,'$.component')=?
+        ORDER BY rowid DESC LIMIT 64""", (cmd.source.run, intent["study"], intent["component"])):
+        other_result, other_intent = decode(row["result"]), decode(row["intent"])
+        series = other_result.get("series") or [other_result]
+        for entry in series:
+            with suppress(Error, KeyError):
+                source = entry["source"]
+                quantity = source["quantity"]
+                if (quantity["study"], quantity.get("time_s"), quantity.get("frequency_Hz")) != basis[-3:]:
+                    continue
+                field = next((item for item in entry.get("fields", ()) if item["name"] == cmd.source.field), None)
+                if not field:
+                    continue
+                address = AnalysisField(run=row["run"], revision=row["rev"], artifact=source["artifact"],
+                                        mesh=source["mesh_hash"], field=field["name"], checksum=field["hash"],
+                                        name=cmd.source.name, derived=cmd.source.derived,
+                                        frame=quantity["frame"] if other_result.get("series") else None)
+                if comparison_basis(db, other_result, other_intent, address) == basis:
+                    found.append(dict(source=address.model_dump(exclude_none=True),
+                                      requested=other_intent.get("requested"), case=other_intent.get("sweep")))
+                    break
+    return dict(references=found)
+
+
+def inputs(db, spec, project):
+    primary = verified_run(db, spec.source, project)
+    if isinstance(spec, CellAnalysis):
+        require("cell_hash" in primary[0].get("foam", {}), "native-cell-data-unavailable")
+        require(all(expr.strip() for expr in spec.expressions), "analysis-empty-expression")
+        return primary[:2], None
+    descriptor(primary[0], spec.source)
+    require(spec.start_m != spec.end_m, "coincident-profile-endpoints")
+    if spec.reference is None:
+        return primary[:2], None
+    reference = verified_run(db, spec.reference, project)
+    require(spec.source.name == spec.reference.name and spec.source.derived == spec.reference.derived
+            and comparison_basis(db, primary[0], primary[2], spec.source) ==
+            comparison_basis(db, reference[0], reference[2], spec.reference), "analysis-comparison-basis")
+    return primary[:2], reference[:2]
+
+
+def evaluate(spec, project, primary, reference):
+    if isinstance(spec, CellAnalysis):
+        return dict(kind="cells", cells=cell_results.evaluate(*primary, spec.expressions))
+
+    def sample(address, archive):
+        query = SpatialSamples(version=1, project=project, op="spatial-samples", **address.model_dump(),
+                               start_m=spec.start_m, end_m=spec.end_m, count=spec.count)
+        return fields.spatial_samples(query, *archive)
+
+    profile = sample(spec.source, primary)
+    report = dict(kind="profile", primary=profile)
+    if reference is None:
+        return report
+    against = sample(spec.reference, reference)
+    rows = []
+    for a, b in zip(profile["samples"], against["samples"], strict=True):
+        require(a["xyz_m"] == b["xyz_m"] and a["distance_m"] == b["distance_m"], "analysis-coordinates")
+        a_value, b_value = a["value"], b["value"]
+        delta = None if a_value is None or b_value is None else b_value - a_value
+        if delta is not None and not math.isfinite(delta):
+            delta = None
+        relative = None if delta is None or a_value == 0 else 100 * (delta / abs(a_value))
+        if relative is not None and not math.isfinite(relative):
+            relative = None
+        rows.append(dict(distance_m=a["distance_m"], xyz_m=a["xyz_m"], a=a_value, b=b_value,
+                         difference=delta, relative_percent=relative))
+    return dict(report, reference=against, comparison=rows,
+                coverage=sum(row["a"] is not None and row["b"] is not None for row in rows),
+                comparison_method="B − A at shared Cartesian locations. Relative change is 100 × (B − A) / |A| where A is nonzero.")
+
+
+def save(db, cmd):
+    row = db.execute("SELECT * FROM analyses WHERE id=?", (cmd.analysis,)).fetchone()
+    version = row["version"] if row else 0
+    require(version == cmd.previous and (row is None or row["active"]), "stale-analysis", current=version)
+    if not isinstance(cmd, SaveAnalysis):
+        db.execute("UPDATE analyses SET version=?,active=0,modified=? WHERE id=?",
+                   (version+1, time.time(), cmd.analysis))
+        event(db, "analysis-removed", "owner", analysis=cmd.analysis, version=version+1)
+        return dict(analysis=cmd.analysis, version=version+1)
+    title = cmd.title.strip()
+    require(title, "analysis-title-required")
+    if row is None:
+        require(db.execute("SELECT COUNT(*) FROM analyses WHERE active=1").fetchone()[0] < 128, "analysis-limit")
+    inputs(db, cmd.spec, cmd.project)
+    spec = cmd.spec.model_dump(exclude_none=True)
+    saved = dict(analysis=cmd.analysis, version=version+1, title=title, spec=spec, modified=time.time())
+    db.execute("""INSERT INTO analyses VALUES(?,?,1,?,?,?) ON CONFLICT(id) DO UPDATE SET
+        version=excluded.version,title=excluded.title,spec=excluded.spec,modified=excluded.modified""",
+        (cmd.analysis, saved["version"], title, encode(spec), saved["modified"]))
+    event(db, "analysis-saved", "owner", analysis=cmd.analysis, version=saved["version"], run=cmd.spec.source.run)
+    return saved

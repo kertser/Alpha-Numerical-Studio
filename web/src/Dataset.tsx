@@ -5,6 +5,7 @@ import type { FieldSource, ParticlePath } from './scene'
 import { useEffect, useRef, useState } from 'react'
 import type { Change, Release } from '../../experiments/p2/contracts'
 import { download, explain, type Client } from './api'
+import type { AnalysisDraft } from './AnalysisWorkbench'
 
 export function ParticleSetup({
   start,
@@ -212,7 +213,10 @@ type Address = { client: Client; run: string; artifact: string; revision: number
 type Extremum = { node: number; value: number; xyz_m: number[] }
 type Measure = { source: FieldSource; derived: boolean; minimum: Extremum; maximum: Extremum }
 type Plot = { plot: (source: FieldSource) => void }
-function Locations({ field, client, run, artifact, revision, plot }: Address & Plot & { field: Field }) {
+function Locations({ field, client, run, artifact, revision, plot, onAnalyze }: Address & Plot & {
+  field: Field
+  onAnalyze?: (draft: AnalysisDraft) => void
+}) {
   const [statistics, report] = useState<Record<string, Measure>>()
   const [selected, select] = useState('')
   const [busy, wait] = useState(false)
@@ -323,7 +327,7 @@ function Locations({ field, client, run, artifact, revision, plot }: Address & P
             </p>
           ))}
           <button onClick={() => plot(metric.source)}>Plot quantity</button>
-          <SpatialProbe key={selected} client={client} unit={field.unit} initial={metric.maximum.xyz_m}
+          <SpatialProbe key={selected} client={client} unit={field.unit} initial={metric.maximum.xyz_m} onAnalyze={onAnalyze}
             address={{
               run, artifact, revision, mesh: field.mesh, checksum: field.hash, field: field.name,
               frame: field.axes ? field.frame : undefined, name: selected, derived: metric.derived,
@@ -434,7 +438,9 @@ export function DatasetView({
   particlePath,
   previewPath,
   workbench = false,
-}: Address & Plot & { data: Dataset; particlePath?: ParticlePath; previewPath?: (path?: ParticlePath) => void; workbench?: boolean }) {
+  onAnalyze,
+}: Address & Plot & { data: Dataset; particlePath?: ParticlePath; previewPath?: (path?: ParticlePath) => void;
+  workbench?: boolean; onAnalyze?: (draft: AnalysisDraft) => void }) {
   const [query, search] = useState('')
   const [selected, choose] = useState('')
   const nameOf = (field: Field) => (workbench && commonFieldNames[field.name]) || fieldLabel(field.name)
@@ -497,7 +503,7 @@ export function DatasetView({
             </div>
           ))}
           <Probe {...{ client, run, artifact, revision, field }} />
-          <Locations {...{ client, run, artifact, revision, field, plot }} />
+          <Locations {...{ client, run, artifact, revision, field, plot, onAnalyze }} />
         </details>
       ))}
       {data.exterior?.map(({ tag, label, point_m, pressure_Pa: [re, im] }) => (

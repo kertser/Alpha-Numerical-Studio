@@ -1,0 +1,119 @@
+import type { CellAnalysis, ProfileAnalysis } from '../../experiments/p2/contracts'
+import { download } from './api'
+import type { FieldSource } from './scene'
+import type { ProfileSample } from './ScientificChart'
+
+export type AnalysisSpec = CellAnalysis | ProfileAnalysis
+export type SavedAnalysis = { analysis: string; version: number; title: string; spec: AnalysisSpec; modified: number }
+export type Profile = { source: FieldSource; samples: ProfileSample[]; method: string; coordinates: string }
+export type ComparedSample = Pick<ProfileSample, 'distance_m' | 'xyz_m'> & {
+  a: number | null
+  b: number | null
+  difference: number | null
+  relative_percent: number | null
+}
+export type CellRow = {
+  expression: string
+  error?: string
+  unit?: string
+  weighted_mean?: number
+  weighted_rms?: number
+  weighted_standard_deviation?: number
+  integral?: number
+  integral_unit?: string
+  minimum?: { value: number; cell: number; xyz_m: number[] }
+  maximum?: { value: number; cell: number; xyz_m: number[] }
+}
+export type CellReport = {
+  source: FieldSource
+  method: string
+  association: string
+  selection: string
+  cell_hash: string
+  time_directory: string
+  rows: CellRow[]
+}
+export type AnalysisReport =
+  | { kind: 'cells'; cells: CellReport }
+  | { kind: 'profile'; primary: Profile; reference?: Profile; comparison?: ComparedSample[];
+      coverage?: number; comparison_method?: string }
+
+type Value = string | number | null | undefined
+export function resultTable(report: AnalysisReport): { headings: string[]; rows: Value[][] } {
+  if (report.kind === 'cells') {
+    return {
+      headings: ['Expression', 'Unit', 'Weighted mean', 'Weighted RMS', 'Standard deviation', 'Integral',
+        'Integral unit', 'Min', 'Min cell', 'Min X (m)', 'Min Y (m)', 'Min Z (m)',
+        'Max', 'Max cell', 'Max X (m)', 'Max Y (m)', 'Max Z (m)', 'Issue'],
+      rows: report.cells.rows.map((r) => [
+        r.expression, r.unit, r.weighted_mean, r.weighted_rms, r.weighted_standard_deviation,
+        r.integral, r.integral_unit,
+        r.minimum?.value, r.minimum?.cell, ...(r.minimum?.xyz_m || [null, null, null]),
+        r.maximum?.value, r.maximum?.cell, ...(r.maximum?.xyz_m || [null, null, null]), r.error,
+      ]),
+    }
+  }
+  const unit = report.primary.source.quantity.unit
+  const coordinates = ['Distance (m)', 'X (m)', 'Y (m)', 'Z (m)']
+  if (report.comparison) return {
+    headings: [...coordinates, `A (${unit})`, `B (${unit})`, `B − A (${unit})`, 'Relative change (%)'],
+    rows: report.comparison.map((r) => [r.distance_m, ...r.xyz_m, r.a, r.b, r.difference, r.relative_percent]),
+  }
+  return {
+    headings: [...coordinates, `Value (${unit})`],
+    rows: report.primary.samples.map((r) => [r.distance_m, ...r.xyz_m, r.value]),
+  }
+}
+
+function sources(report: AnalysisReport) {
+  return report.kind === 'cells' ? [report.cells.source] : [report.primary.source, report.reference?.source]
+}
+
+function method(report: AnalysisReport) {
+  return report.kind === 'cells' ? report.cells.method : [report.primary.method, report.comparison_method].filter(Boolean).join(' · ')
+}
+
+function csvCell(value: Value) {
+  const content = typeof value === 'string' && /^[\s]*[=+@-]/.test(value) ? "'" + value : String(value ?? '')
+  return '"' + content.replaceAll('"', '""') + '"'
+}
+
+const escape = (value: Value) => String(value ?? '—').replace(/[&<>"']/g, (c) => (
+  { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!
+))
+
+export function exportAnalysis(title: string, spec: AnalysisSpec, report: AnalysisReport,
+                               format: 'csv' | 'json' | 'html', chart?: string) {
+  const filename = title.replace(/[^\p{L}\p{N}_-]+/gu, '-').replace(/^-|-$/g, '') || 'engineering-analysis'
+  const { headings, rows } = resultTable(report)
+  const [a, b] = sources(report)
+  let content: string
+  if (format === 'json') {
+    content = JSON.stringify({ title, spec, report }, null, 2) + '\n'
+  } else if (format === 'csv') {
+    const origin = ['Method', 'Run A', 'Revision A', 'Frame A', 'Artifact A', 'Field hash A',
+      'Run B', 'Revision B', 'Frame B', 'Artifact B', 'Field hash B', 'Cell hash']
+    const values = [method(report), a?.run, a?.revision, a?.quantity.frame, a?.artifact, a?.field_hash,
+      b?.run, b?.revision, b?.quantity.frame, b?.artifact, b?.field_hash,
+      report.kind === 'cells' ? report.cells.cell_hash : null]
+    content = [[...headings, ...origin], ...rows.map((r) => [...r, ...values])]
+      .map((r) => r.map(csvCell).join(',')).join('\r\n') + '\r\n'
+  } else {
+    const provenance = [a, b].filter((s) => s !== undefined).map((s) =>
+      `<li>Run ${escape(s.run)} · Revision ${s.revision} · Frame ${s.quantity.frame}<br>` +
+      `Artifact <code>${escape(s.artifact)}</code><br>Mesh <code>${escape(s.mesh_hash)}</code><br>` +
+      `Field <code>${escape(s.field_hash)}</code></li>`).join('')
+    const figure = chart?.startsWith('data:image/png;base64,')
+      ? `<figure><img src="${escape(chart)}" alt="Profile plot in the chosen chart mode"></figure>` : ''
+    const table = `<table><thead><tr>${headings.map((h) => `<th>${escape(h)}</th>`).join('')}</tr></thead><tbody>` +
+      rows.map((r) => `<tr>${r.map((value) => `<td>${escape(value)}</td>`).join('')}</tr>`).join('') + '</tbody></table>'
+    content = `<!doctype html><html lang="en"><meta charset="utf-8"><title>${escape(title)}</title><style>
+      body{margin:2rem;color:#233447;font:14px/1.5 system-ui,sans-serif}code{overflow-wrap:anywhere}
+      table{border-collapse:collapse}td,th{padding:.35rem .5rem;border:1px solid #d7dfe6;text-align:right;font-variant-numeric:tabular-nums}
+      th,summary{background:#f6f8fa;text-align:left}img{max-width:100%;height:auto}li{margin-block:.5rem}
+      </style><h1>${escape(title)}</h1><p>${escape(method(report))}</p>${figure}${table}` +
+      `<h2>Source</h2><ul>${provenance}</ul><h2>Query</h2><pre>${escape(JSON.stringify(spec, null, 2))}</pre></html>`
+  }
+  const mime = { csv: 'text/csv', json: 'application/json', html: 'text/html' }[format]
+  download(new Blob([content], {type: mime}), `${filename}.${format}`)
+}
