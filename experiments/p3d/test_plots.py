@@ -42,13 +42,17 @@ def check_history(path):
         with pytest.raises(Error, match="stale-plot"):
             a.call("save-plot", **dict(request, key=uid()))
         assert entry["version"] == previous+1
+        shape = dict(palette="Cividis", deformation=dict(scale=5000, phase_deg=0, outline=True))
+        shape_entry = a.call("save-plot", **dict(addr, previous=entry["version"], display=shape, key=uid()))
+        assert shape_entry["version"] == entry["version"] + 1
         snapshot = a.snap
     with Service(path) as service:
         a = Author(service)
         assert a.snap["model_hash"] == snapshot["model_hash"] and a.base == snapshot["revision"]
-        latest = a.call("plot-history", **addr)["revisions"][0]
-        assert latest == dict(version=previous+1, display=display)
-        assert a.call("plot-history", **addr, before=latest["version"])["revisions"] == history
+        latest, section, *_ = a.call("plot-history", **addr)["revisions"]
+        assert latest == dict(version=previous+2, display=shape)
+        assert section == dict(version=previous+1, display=display)
+        assert a.call("plot-history", **addr, before=section["version"])["revisions"] == history[:32]
 
 
 if __name__ == "__main__":

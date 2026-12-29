@@ -1805,6 +1805,61 @@
         "title": "CancelBuild",
         "type": "object"
       },
+      "CellEvaluation": {
+        "additionalProperties": false,
+        "properties": {
+          "artifact": {
+            "pattern": "^[a-f0-9]{64}$",
+            "title": "Artifact",
+            "type": "string"
+          },
+          "expressions": {
+            "items": {
+              "maxLength": 160,
+              "type": "string"
+            },
+            "maxItems": 8,
+            "title": "Expressions",
+            "type": "array"
+          },
+          "op": {
+            "const": "cell-evaluation",
+            "title": "Op",
+            "type": "string"
+          },
+          "project": {
+            "pattern": "^[a-f0-9]{32}$",
+            "title": "Project",
+            "type": "string"
+          },
+          "revision": {
+            "maximum": 9007199254740991,
+            "minimum": 1,
+            "title": "Revision",
+            "type": "integer"
+          },
+          "run": {
+            "pattern": "^[a-f0-9]{32}$",
+            "title": "Run",
+            "type": "string"
+          },
+          "version": {
+            "const": 1,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version",
+          "project",
+          "op",
+          "run",
+          "revision",
+          "artifact"
+        ],
+        "title": "CellEvaluation",
+        "type": "object"
+      },
       "Chart": {
         "additionalProperties": false,
         "properties": {
@@ -1881,6 +1936,7 @@
             "build-activity": "#/components/schemas/BuildActivity",
             "cad-evaluate": "#/components/schemas/CadEvaluate",
             "cancel-build": "#/components/schemas/CancelBuild",
+            "cell-evaluation": "#/components/schemas/CellEvaluation",
             "commit": "#/components/schemas/Commit",
             "compute": "#/components/schemas/Compute",
             "construct": "#/components/schemas/Construct",
@@ -2048,6 +2104,9 @@
           },
           {
             "$ref": "#/components/schemas/NodalStatistics"
+          },
+          {
+            "$ref": "#/components/schemas/CellEvaluation"
           },
           {
             "$ref": "#/components/schemas/PlotHistory"
@@ -2332,7 +2391,8 @@
             "enum": [
               "laminar",
               "stokes",
-              "k_epsilon"
+              "k_epsilon",
+              "rans"
             ],
             "title": "Formulation",
             "type": "string"
@@ -2341,6 +2401,17 @@
             "const": "configure-flow",
             "title": "Op",
             "type": "string"
+          },
+          "turbulence": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FoamTurbulence"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
           }
         },
         "required": [
@@ -2793,6 +2864,53 @@
           "name"
         ],
         "title": "Definition",
+        "type": "object"
+      },
+      "Deformation": {
+        "additionalProperties": false,
+        "properties": {
+          "outline": {
+            "default": false,
+            "title": "Outline",
+            "type": "boolean"
+          },
+          "phase_deg": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "default": 0,
+            "ge": -360,
+            "le": 360,
+            "title": "Phase Deg"
+          },
+          "scale": {
+            "anyOf": [
+              {
+                "const": "auto",
+                "type": "string"
+              },
+              {
+                "anyOf": [
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "number"
+                  }
+                ],
+                "ge": 0
+              }
+            ],
+            "default": "auto",
+            "title": "Scale"
+          }
+        },
+        "title": "Deformation",
         "type": "object"
       },
       "DeleteFeatures": {
@@ -4115,6 +4233,17 @@
             ],
             "default": null,
             "title": "Also"
+          },
+          "flow": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ConfigureFlow"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
           },
           "kind": {
             "enum": [
@@ -5908,6 +6037,17 @@
             ],
             "default": null,
             "title": "Center"
+          },
+          "deformation": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Deformation"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
           },
           "limits": {
             "anyOf": [

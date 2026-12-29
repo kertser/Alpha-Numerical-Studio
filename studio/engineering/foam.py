@@ -92,6 +92,26 @@ def binding(version, processes=1, *, tetrahedral=False):
         raise Error("openfoam-runtime-unavailable") from exc
 
 
+def turbulence_settings(physics, study=None):
+    """Read authored physics and retain historical Study-only configurations."""
+    if "foam_turbulence" in physics.meta:
+        return physics.meta["foam_turbulence"]
+    return study.meta.get("foam_options", {}).get("turbulence") if study else None
+
+
+def requires_foundation14(dimension, ras):
+    return dimension == "3D" or bool(ras and ras["closure"] in ("rng_k_epsilon", "realizable_k_epsilon"))
+
+
+def default_version(dimension, ras):
+    if requires_foundation14(dimension, ras):
+        return "14"
+    try:
+        return installation()[0].version
+    except Error:
+        return "13"
+
+
 def issues(model):
     study = model.studies()[0]
     ph = model.component.child("physics.spf")
@@ -100,8 +120,11 @@ def issues(model):
     if not ph or dimension not in ("2D", "3D") or steps not in (["study.stationary"], ["study.time"]):
         yield "Use a single stationary or time-dependent flow step."
         return
-    if ph.get("turbulence_model") != "laminar":
-        yield "Select laminar flow before choosing OpenFOAM."
+    ras = turbulence_settings(ph, study)
+    if requires_foundation14(dimension, ras) and study_version(study) != "14":
+        yield "Select OpenFOAM Foundation 14 for this dimension and turbulence model."
+    if dimension == "3D" and ras and ras["length_m"] is None:
+        yield "Enter the turbulence length in Single-Phase Flow."
     if dimension == "2D" and any(n.enabled and (n.kind == "mesh.distribution" or n.get("scope") in ("domain", "boundary"))
            for n in model.component.child("mesh").children):
         yield "Remove local Gmsh sizing or distributions before using the OpenFOAM block mesh."
@@ -120,7 +143,7 @@ def prepare(root, model, state, fds):
     mesh = model.component.child("mesh")
     options = study.meta.get("foam_options", {})
     study.props["np"] = study_processes(study)
-    ras = options.get("turbulence")
+    ras = turbulence_settings(model.component.child("physics.spf"), study)
     if ras:
         model.component.child("physics.spf").props.update(
             turbulence_model=ras["closure"], turb_intensity=str(ras["intensity"]),

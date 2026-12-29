@@ -17,7 +17,7 @@ from studio.engineering.storage import load
 
 from .projections import cut, isolines, metrics
 from pydantic import Field
-from studio.engineering.contracts import Record, Key, NodalStatistics
+from studio.engineering.contracts import Record, Deformation, Key, NodalStatistics
 
 
 class Cut(Record):
@@ -32,12 +32,6 @@ class Evaluation(Record):
     checksum: Hash
     name: str = Field(min_length=1, max_length=64)
     derived: bool
-
-
-class Deformation(Record):
-    scale: Literal["auto"] | float = "auto"
-    phase_deg: float = Field(default=0, ge=-360, le=360)
-    outline: bool = False
 
 
 class Scene(Scope):
@@ -149,10 +143,7 @@ def render_data(service: Service, request: Scene) -> bytes:
         low, high = request.qualityBins
         require(request.metric == "quality" and 0 <= low <= high <= 12, "invalid-quality-range")
 
-    if request.deformation:
-        scale = request.deformation.scale
-        require(not request.cut and (scale == "auto" or np.isfinite(scale) and scale >= 0),
-                "invalid-deformation")
+    require(not (request.cut and request.deformation), "invalid-deformation")
     projected = request.cut or request.metric or request.deformation
     require(not projected or (request.run and not request.build and request.worst is None
                                and not (request.metric and request.cut and request.metric != "quality")), "invalid-projection")

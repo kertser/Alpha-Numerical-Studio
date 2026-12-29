@@ -1,7 +1,7 @@
 import { useState, useEffect, useMemo } from 'react'
 import type { PlotDisplay } from '../../experiments/p2/contracts'
 import { type Client, explain } from './api'
-import type { Cut, Layer } from './scene'
+import type { Cut, Deformation, Layer } from './scene'
 import type { Scale } from './cutView'
 
 type Entry = { version: number; display: PlotDisplay }
@@ -16,7 +16,7 @@ export function ProjectPlot({
   layer: Layer
   style: Scale
   ready: boolean
-  open: (plane: Cut | undefined, scale: Scale) => void
+  open: (plane: Cut | undefined, scale: Scale, deformation?: Deformation) => void
 }) {
   const { run, revision, artifact, source } = layer
   const mesh = source!.mesh_hash,
@@ -65,6 +65,7 @@ export function ProjectPlot({
       palette: style.palette,
       limits: style.limits,
       center: style.centerK,
+      deformation: layer.deformation,
       plane: cut
         ? {
             normal: [cut.normal[0], cut.normal[1], cut.normal[2]],
@@ -97,8 +98,18 @@ export function ProjectPlot({
     }
   }
   function restore(i: number) {
-    const { plane, palette, center, limits } = history[i].display
-    open(plane ?? undefined, { palette, centerK: center ?? undefined, limits: limits ?? undefined })
+    const { plane, deformation, palette, center, limits } = history[i].display
+    open(
+      plane ?? undefined,
+      { palette, centerK: center ?? undefined, limits: limits ?? undefined },
+      deformation
+        ? {
+            scale: deformation.scale ?? 'auto',
+            phase_deg: deformation.phase_deg ?? 0,
+            outline: deformation.outline ?? false,
+          }
+        : undefined,
+    )
     select(i)
     notify('Opened plot v' + history[i].version + '.')
   }
@@ -127,7 +138,8 @@ export function ProjectPlot({
           >
             {history.map(({ version, display }, i) => (
               <option key={version} value={i}>
-                v{version} · {display.plane ? 'Section' : 'Surface'}
+                v{version} ·{' '}
+                {display.plane ? 'Section' : display.deformation ? 'Deformed surface' : 'Surface'}
               </option>
             ))}
           </select>

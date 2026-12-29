@@ -1,6 +1,7 @@
+import { CellEvaluation } from './CellEvaluation'
 import type { ResultView } from './resultView'
 import { boundaryGlyph, type BoundaryDraft } from './physicsSymbols'
-import { FlowSettings, foamClosureLabels, type FoamSettings, type FlowDraft } from './FlowBackend'
+import { FlowFormulation, FlowSettings, foamClosureLabels, type FoamSettings, type FlowDraft } from './FlowBackend'
 import { SweepPanel, type Sweep, type SweepDraft } from './SweepPanel'
 import { RepairPanel, type CaseRepair } from './SweepRepair'
 import { ModelWizard, type GuidedDimension } from './ModelWizard'
@@ -89,6 +90,7 @@ type Input = {
   evaluated?: Record<string, unknown>
 }
 export type Info = {
+  physics_lifecycle?: Record<string, { enabled: boolean; effects: string[] }>
   guided?: GuidedDimension[]
   sweep?: Sweep
   frequency?: string[]
@@ -109,7 +111,8 @@ export type Info = {
   foam?: FoamSettings
   foam_versions?: NonNullable<FoamSettings['version']>[]
   foam_default?: NonNullable<FoamSettings['version']>
-  flow?: 'laminar' | 'stokes' | 'k_epsilon'
+  flow?: 'laminar' | 'stokes' | 'k_epsilon' | 'rans'
+  flow_turbulence?: FoamSettings['turbulence']
   particle?: Release
   symbols: SymbolRow[]
   required: string[]
@@ -1064,36 +1067,11 @@ export function Science({
             )}
           </>
         )}
-        {area === 'Physics' && info.flow && !info.foam && !form && !condition && (
-          <label className="cadField">
-            Flow formulation
-            <select
-              aria-label="Flow formulation"
-              disabled={locked}
-              value={info.flow}
-              onChange={(e) =>
-                commit({
-                  op: 'configure-flow',
-                  formulation:
-                    e.target.value === 'k_epsilon'
-                      ? 'k_epsilon'
-                      : e.target.value === 'stokes'
-                        ? 'stokes'
-                        : 'laminar',
-                })
-              }
-            >
-              <option value="laminar">Laminar · Navier–Stokes</option>
-              <option value="stokes">Stokes · neglect inertia</option>
-              {planar && <option value="k_epsilon">RANS k–ε · Elmer wall functions</option>}
-            </select>
-            {info.flow === 'k_epsilon' && (
-              <small>
-                Set initial k and ε, inlet intensity and length scale, and the distance from each no-slip
-                edge to the physical wall. Use explicit conditions on all edges.
-              </small>
-            )}
-          </label>
+        {area === 'Physics' && info.flow && !axial && !form && !condition && (
+          <FlowFormulation key={base} value={info.flow} turbulence={info.flow_turbulence}
+            versions={info.foam_versions ?? []} version={info.foam?.version ?? undefined}
+            planar={planar} planarTransient={planar && !!info.time} locked={locked || !!running}
+            commit={commit} />
         )}
         {condition && (
           <section aria-label="Default condition">
@@ -2239,7 +2217,7 @@ export function Science({
                 {!axial &&
                   info.flow &&
                   info.study &&
-                  (info.flow === 'laminar' ? (
+                  (info.flow === 'laminar' || info.flow === 'rans' ? (
                     <div id="foam-solver-settings" tabIndex={-1}>
                       <FlowSettings
                         key={base + '/' + flowForm}
@@ -2258,8 +2236,7 @@ export function Science({
                     </div>
                   ) : (
                     <p>
-                      To configure OpenFOAM, select Laminar in Physics first. OpenFOAM uses its own
-                      turbulence inputs.
+                      The selected formulation uses Elmer. Select an OpenFOAM formulation in Single-Phase Flow to configure Foundation.
                     </p>
                   ))}
                 {info.optical && info.study && (
@@ -2747,6 +2724,9 @@ export function Science({
                           Plots and node probes use reconstructed values. The archive includes original cell
                           velocities and kinematic pressures.
                         </p>
+                        {result.source && (
+                          <CellEvaluation key={result.source.run} client={client} source={result.source} />
+                        )}
                         {result.foam.flow_balance && result.foam.flow_balance.boundaries.length > 0 && (
                           <FlowBalance report={result.foam.flow_balance} transient={!!series} />
                         )}
@@ -3032,7 +3012,8 @@ export function Science({
                         </h4>
                       </>
                     )}
-                    {!result.optical && !result.dose && (
+                    {!result.optical && !result.dose &&
+                      (result.source || area === 'Results' || (area === 'Mesh' && run !== info.mesh)) && (
                       <button className="primary" onClick={() => layer()}>
                         {result.source
                           ? result.source.quantity.field === 'flux_density'

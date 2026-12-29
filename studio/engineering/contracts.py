@@ -299,6 +299,8 @@ class Interface(Record):
     kind: Literal["ht", "ec", "mp.jh", "mp.te", "mp.nitf", "mp.ech", "stationary", "time", "eigen", "freq", "spf", "solid", "es", "tds", "pde", "cd", "acpr", "plate", "mf", "cir", "optics", "raytrace"]
     also: Literal["ht", "ec", "mp.jh", "mp.te", "mp.nitf", "mp.ech", "stationary", "time", "eigen", "freq", "spf", "solid", "es", "tds", "pde", "cd", "acpr", "plate", "mf", "cir", "optics", "raytrace"] | None = None
 
+    flow: ConfigureFlow | None = None
+
 
 class RayAnalysis(Record):
     op: Literal["add-ray-analysis"]
@@ -420,7 +422,8 @@ class FlowBackend(Record):
 
 class ConfigureFlow(Record):
     op: Literal["configure-flow"]
-    formulation: Literal["laminar", "stokes", "k_epsilon"]
+    formulation: Literal["laminar", "stokes", "k_epsilon", "rans"]
+    turbulence: FoamTurbulence | None = None
 
 
 class ConfigureCoupling(Record):
@@ -574,8 +577,15 @@ class PlotPlane(Record):
     outline: bool
 
 
+class Deformation(Record):
+    scale: Literal["auto"] | Annotated[Number, Field(ge=0)] = "auto"
+    phase_deg: Annotated[Number, Field(ge=-360, le=360)] = 0
+    outline: bool = False
+
+
 class PlotDisplay(Record):
     plane: PlotPlane | None = None
+    deformation: Deformation | None = None
     palette: Literal["Viridis", "Cividis", "Classic Studio", "Blue–red"] = "Viridis"
     limits: Literal["symmetric"] | Annotated[list[Number], Field(min_length=2, max_length=2)] | None = None
     center: Number | None = None
@@ -606,6 +616,14 @@ class NativeSamples(FieldAddress):
     op: Literal["native-samples"]
     start: Annotated[int, Field(ge=0, lt=250000)]
     count: Annotated[int, Field(gt=0, le=1024)]
+
+
+class CellEvaluation(Request):
+    op: Literal["cell-evaluation"]
+    run: Id
+    revision: Revision
+    artifact: Hash
+    expressions: Annotated[list[Expression], Field(max_length=8)] = Field(default_factory=list)
 
 
 class PersonalCard(Record):
@@ -809,7 +827,7 @@ class Upload(Base):
 COMMAND = TypeAdapter(Annotated[Union[History, Snapshot, Read, Describe, Preview, Commit, Undo,
                                       Decide, Submit, Stop, Query, Evaluate, Events, ModelPreview,
                                       ModelCommit, ModelHistory, Library, CadEvaluate, Construct, CancelBuild, BuildActivity, Upload,
-                                      Science, SampleFunction, MeshAsset, Compute, TraceRays, DoseInputs, ParticleDose, ExposureHistory, SolveFoam, SolveSweepCase, SweepReview, SaveSweepRepair, ControlSweep, DisplayValue, PersonalLibrary, SaveMaterials, NativeSamples, NodalStatistics, PlotHistory, SavePlot],
+                                      Science, SampleFunction, MeshAsset, Compute, TraceRays, DoseInputs, ParticleDose, ExposureHistory, SolveFoam, SolveSweepCase, SweepReview, SaveSweepRepair, ControlSweep, DisplayValue, PersonalLibrary, SaveMaterials, NativeSamples, NodalStatistics, CellEvaluation, PlotHistory, SavePlot],
                                 Field(discriminator="op")])
 
 

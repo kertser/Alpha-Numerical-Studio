@@ -225,11 +225,20 @@ def _safe_eval(node, names: dict, funcs: dict):
     raise ExprError(f"Unsupported syntax: {ast.dump(node)[:60]}")
 
 
+class _FloatLiterals(ast.NodeTransformer):
+    def visit_Constant(self, node):
+        # Bound arithmetic to floating-point cost even for constant powers.
+        if type(node.value) is int:
+            return ast.copy_location(ast.Constant(float(node.value)), node)
+        return node
+
+
 @lru_cache(maxsize=4096)
-def _parse(expr: str):
+def _parse(expr: str, float_literals=False):
     py = preprocess(expr)
     try:
-        return ast.parse(py, mode="eval").body
+        tree = ast.parse(py, mode="eval").body
+        return _FloatLiterals().visit(tree) if float_literals else tree
     except SyntaxError as exc:
         raise ExprError(f"Syntax error in '{expr}'") from exc
 
@@ -246,11 +255,11 @@ def free_symbols(expr: str) -> set[str]:
     return out
 
 
-def evaluate(expr, names: dict | None = None, funcs: dict | None = None):
+def evaluate(expr, names: dict | None = None, funcs: dict | None = None, *, float_literals=False):
     """Evaluate *expr* (str or number) to SI. Arrays are allowed in *names*."""
     if isinstance(expr, (int, float, np.ndarray)):
         return expr
-    tree = _parse(str(expr))
+    tree = _parse(str(expr), float_literals)
     val = _safe_eval(tree, names or {}, funcs or {})
     if isinstance(val, complex) and val.imag == 0:
         val = val.real
@@ -484,7 +493,7 @@ _DIMLESS_FUNCS = {"sin", "cos", "tan", "asin", "acos", "atan", "sinh", "cosh", "
 _SAME_FUNCS = {"abs", "sign", "floor", "ceil", "round", "real", "imag", "conj"}
 
 
-def expr_dims(expr, symbol_dims: dict | None = None, funcs: dict | None = None):
+def expr_dims(expr, symbol_dims: dict | None = None, funcs: dict | None = None, *, strict_sums=False):
     """Deduce the dimension of *expr*. Returns (Dim or None when unknown, plain-number flag, warnings).
 
     *symbol_dims*: {name: Dim or None (unknown) or (Dim, pure)}; unknown names give an unknown result (no
@@ -509,15 +518,17 @@ def expr_dims(expr, symbol_dims: dict | None = None, funcs: dict | None = None):
     s = _attach_units(s, unit).replace("^", "**")
     try:
         tree = ast.parse(s, mode="eval").body
+        if strict_sums:
+            tree = _FloatLiterals().visit(tree)
     except SyntaxError as exc:
         raise ExprError(f"Syntax error in '{expr}'") from exc
 
     def same(a: _Q, b: _Q, what: str) -> _Q:
         if a.dim is None or b.dim is None:
             return _Q(None)
-        if a.pure:
+        if a.pure and not strict_sums:
             return _Q(b.dim, b.pure)
-        if b.pure or a.dim == b.dim:
+        if (b.pure and not strict_sums) or a.dim == b.dim:
             return _Q(a.dim, a.pure)
         warnings.append(f"inconsistent units in {what}: [{fmt_dim(a.dim)}] and [{fmt_dim(b.dim)}]")
         return _Q(a.dim)

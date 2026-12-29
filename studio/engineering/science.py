@@ -758,17 +758,16 @@ def add_interface(model, kind):
         require("acpr" not in active or kind == "freq", "frequency-study-required")
         require(len(active) < 2 or active == ["mf", "cir"] or kind == "stationary", "stationary-required")
         study = builder.add_study(model, kind)
-        if kind == "time" and active == ["spf"] and model.component.get("sdim") == "2D":
+        if active == ["spf"]:
             from . import foam
             ph = model.component.child("physics.spf")
-            require(not turbulent(model.component) and not ph.get("stokes"), "laminar-flow-required")
-            try:
-                version = foam.installation()[0].version
-            except Error:
-                version = "13"
-            study.props["backend"] = "openfoam"
-            # With no sizing override the adapter uses the geometry-based defaults.
-            study.meta["foam_options"] = dict(version=version)
+            dimension = model.component.get("sdim")
+            ras = foam.turbulence_settings(ph)
+            if ras or kind == "time" and dimension == "2D":
+                require(kind in ("stationary", "time") and not turbulent(model.component) and not ph.get("stokes"),
+                        "incompatible-flow-formulation")
+                study.props["backend"] = "openfoam"
+                study.meta["foam_options"] = dict(version=foam.default_version(dimension, ras))
         return study
     if kind in COUPLINGS:
         require(kind == coupling_for(active)
@@ -780,6 +779,12 @@ def add_interface(model, kind):
     require(kind != "acpr" or not model.studies(), "frequency-study-required")
     require(not model.component.child("physics."+kind), "duplicate-interface")
     if active:
+        if "spf" in active:
+            from . import foam
+            flow = model.component.child("physics.spf")
+            study = model.studies()[0] if model.studies() else None
+            require(not foam_study(model) and not foam.turbulence_settings(flow, study),
+                    "openfoam-single-phase-required")
         require(compatible(active + [kind]), "unsupported-combination")
         require(not model.studies() or model.studies()[0].child("study.stationary"), "stationary-required")
         require("solid" not in active or not model.component.child("physics.solid").get("nlgeom"),
@@ -1098,6 +1103,88 @@ def stationary_coupling(model):
                 relaxation=float(step.get("coupling_relax", "1")))
 
 
+def physics_lifecycle(model, node):
+    """Describe bounded lifecycle actions on a standalone physics interface."""
+    if not (node.kind.startswith("physics.") and len(model.components()) == 1
+            and builder.physics_nodes(model) == [node] and not model.component.child("multiphysics")
+            and len(model.studies()) <= 1):
+        return None
+    study = next(iter(model.studies()), None)
+    saved_step = study and study.child("study.stationary")
+    children = len(node.children)
+    effects = [f"Remove {children} child settings and assignments with the interface."] if children else []
+    if study and not saved_step:
+        effects.append(f"Remove {study.label} and its physics-specific study settings.")
+    elif saved_step:
+        effects.append(f"Keep the stationary step in {study.label} and clear solver settings for this interface.")
+    if saved_step and node.kind == "physics.spf" and (foam_study(model) or study.meta.get("particle")):
+        effects.append("Clear OpenFOAM and particle release settings from the stationary study.")
+    return dict(effects=effects, enabled=node.enabled)
+
+
+def remove_physics(model, node):
+    require(physics_lifecycle(model, node) is not None, "resolve-physics-dependencies")
+    component = model.component
+    if model.studies():
+        study = model.studies()[0]
+        step = study.child("study.stationary")
+        if step is None:
+            study.parent.remove(study)
+        else:
+            step.props.get("physics", {}).pop(node.tag, None)
+            solvers = study.child("study.solvers")
+            if solvers:
+                for cfg in list(solvers.children):
+                    if cfg.get("physics") == node.tag:
+                        solvers.remove(cfg)
+            if node.kind == "physics.spf":
+                study.props["backend"] = "elmer"
+                for key in ("foam_options", "block_size_m", "particle"):
+                    study.meta.pop(key, None)
+    component.remove(node)
+    return component
+
+
+def configure_flow(model, change):
+    require(model.components() and model.component.child("physics.spf"), "flow-interface-required")
+    from . import foam
+    ph = model.component.child("physics.spf")
+    studies = model.studies()
+    require(len(studies) <= 1, "ambiguous-flow-study")
+    study = studies[0] if studies else None
+    dimension = model.component.get("sdim")
+    ras = change.turbulence.model_dump() if change.turbulence else None
+    require((change.formulation == "rans") == bool(ras), "invalid-flow-formulation")
+    if ras:
+        require(dimension in ("2D", "3D") and formulations.route(model) == "spf",
+                "openfoam-single-phase-required")
+        require(dimension != "3D" or ras["length_m"] is not None, "spatial-turbulence-length-required")
+        if study:
+            require(study.child("study.stationary") or study.child("study.time"), "flow-study-required")
+            version = foam.study_version(study) if foam_study(model) else foam.default_version(dimension, ras)
+            require(version == "14" or not foam.requires_foundation14(dimension, ras),
+                    "turbulence-model-requires-foundation-14")
+            study.props["backend"] = "openfoam"
+            options = study.meta.setdefault("foam_options", {})
+            options["version"] = version
+            options.pop("turbulence", None)
+        ph.meta["foam_turbulence"] = ras
+    else:
+        if change.formulation == "k_epsilon":
+            require(dimension == "2D", "planar-component-required")
+        if foam_study(model) and change.formulation != "laminar":
+            require(not (study.child("study.time") and dimension == "2D"), "transient-openfoam-required")
+            study.props["backend"] = "elmer"
+            study.meta.pop("foam_options", None)
+            study.meta.pop("block_size_m", None)
+        if study:
+            study.meta.get("foam_options", {}).pop("turbulence", None)
+        ph.meta.pop("foam_turbulence", None)
+    ph.props["turbulence_model"] = "k_epsilon" if change.formulation == "k_epsilon" else "laminar"
+    ph.props["stokes"] = change.formulation == "stokes"
+    return ph
+
+
 def apply(state, model, change, lookup):
     if change.op == "configure-sweep":
         from . import sweeps
@@ -1140,7 +1227,11 @@ def apply(state, model, change, lookup):
             require(change.kind in INTERFACES and change.also in INTERFACES
                     and not builder.physics_nodes(model) and not model.studies()
                     and compatible([change.kind, change.also]), "unsupported-combination")
+        require(change.flow is None or change.kind == "spf" and change.also is None,
+                "flow-interface-required")
         node = insert_interface(model, change.kind)
+        if change.flow:
+            configure_flow(model, change.flow)
         return insert_interface(model, change.also) if change.also else node
     if change.op == "add-ray-analysis":
         current(state, model)
@@ -1205,44 +1296,48 @@ def apply(state, model, change, lookup):
         dimension = model.component.get("sdim")
         require(dimension in ("2D", "3D") and formulations.route(model) == "spf"
                 and (study.child("study.stationary") or timed_flow), "flow-study-required")
+        from . import foam
+        ph = model.component.child("physics.spf")
         if change.backend == "openfoam":
-            from . import foam
+            ras = (change.turbulence.model_dump() if change.turbulence else None) if (
+                "turbulence" in change.model_fields_set) else foam.turbulence_settings(ph, study)
             if dimension == "2D":
                 require(not model.component.child("mesh").child("mesh.distribution"), "remove-gmsh-distribution")
             else:
                 require(change.distribution is None, "block-sizing-requires-planar-flow")
-                require(change.turbulence is None or change.turbulence.length_m is not None,
-                        "spatial-turbulence-length-required")
+                require(ras is None or ras["length_m"] is not None, "spatial-turbulence-length-required")
             require(change.cell_size_m is None or change.distribution is None, "choose-one-block-sizing")
             if change.distribution:
                 grid = change.distribution
                 require(grid.nx * grid.ny <= 100000, "block-mesh-limit")
                 require(grid.expansion_y == 1 or (grid.ny >= 4 and grid.ny % 2 == 0), "even-y-distribution-required")
-            ph = model.component.child("physics.spf")
-            require(not turbulent(model.component) and not ph.get("stokes"), "laminar-flow-required")
+            require(not ph.get("stokes") and (not turbulent(model.component) or ras),
+                    "incompatible-flow-formulation")
             if change.version:
                 version = change.version
             elif study.get("backend") == "openfoam":
                 version = foam.study_version(study)
-            elif dimension == "3D":
-                version = "14"
             else:
-                version = foam.installation()[0].version
+                version = foam.default_version(dimension, ras)
             require(dimension == "2D" or version == "14", "spatial-flow-requires-foundation-14")
-            require(version == "14" or not change.turbulence
-                    or change.turbulence.closure in ("k_epsilon", "k_omega_sst"),
+            require(version == "14" or not foam.requires_foundation14(dimension, ras),
                     "turbulence-model-requires-foundation-14")
             if settings := change.numerics:
                 unused = ((settings.residual_tolerance, settings.iterations, settings.relaxation) if timed_flow
                           else (settings.pressure_correctors, settings.outer_correctors))
                 require(not any(value is not None for value in unused), "incompatible-flow-numerics")
             study.meta["block_size_m"] = change.cell_size_m
-            options = change.model_dump(exclude={"op", "study", "backend"})
+            options = change.model_dump(exclude={"op", "study", "backend", "turbulence"})
+            if ras or "foam_turbulence" in ph.meta or "turbulence" in change.model_fields_set:
+                ph.meta["foam_turbulence"] = ras
+            if ras:
+                ph.props.update(turbulence_model="laminar", stokes=False)
             if "numerics" not in change.model_fields_set:
                 options["numerics"] = study.meta.get("foam_options", {}).get("numerics")
             study.meta["foam_options"] = dict(options, version=version)
         else:
             require(not timed_flow or dimension == "3D", "transient-openfoam-required")
+            require(not foam.turbulence_settings(ph, study), "select-elmer-flow-formulation-first")
             require(change.cell_size_m is None and change.turbulence is None and change.distribution is None
                     and change.version is None and change.processes is None and change.numerics is None,
                     "unsupported-openfoam-settings")
@@ -1251,14 +1346,11 @@ def apply(state, model, change, lookup):
         study.props["backend"] = change.backend
         return study
     if change.op == "configure-flow":
-        require(not foam_study(model), "elmer-flow-required")
-        require(model.components() and model.component.child("physics.spf"), "flow-interface-required")
-        ph = model.component.child("physics.spf")
-        if change.formulation == "k_epsilon":
-            require(model.component.get("sdim") == "2D", "planar-component-required")
-        ph.props["turbulence_model"] = "k_epsilon" if change.formulation == "k_epsilon" else "laminar"
-        ph.props["stokes"] = change.formulation == "stokes"
-        return ph
+        return configure_flow(model, change)
+    if change.op == "remove-input":
+        target = domain.resolve(model, state["ids"], change.node)
+        if target.kind.startswith("physics."):
+            return remove_physics(model, target)
     scope = current(state, model)
     ref = getattr(change, "node", None)
     node = domain.resolve(model, state["ids"], ref) if ref else None
@@ -1617,6 +1709,12 @@ def issues(state, model, refs=None):
                                           node=ids[node.tag] if node else None,
                                           field=field, command=command, selection=selection)
         problems.append(text)
+
+    physics = builder.physics_nodes(model)
+    if len(physics) == 1 and not physics[0].enabled:
+        issue(f"Enable {physics[0].label} before solving.", "disabled-physics",
+              node=physics[0], command="enable")
+        return problems
 
     if has_import(model) and not (comp.get("sdim") == "3D" and (foam_study(model) or comp.child("physics.optics"))):
         issue("Use Ray Tracing or a 3D Foundation 14 flow study to solve on this CAD import.",
@@ -2253,7 +2351,12 @@ def inspect(state, model, db):
             case = case_runs.get(row["run"])
             if case:
                 row.update(sweep=decode(case["sweep"]), convergence=case["convergence"], repairable=bool(case["repairable"]))
-    interfaces = [n.kind[8:] for n in builder.physics_nodes(model)] if comp else []
+    physics_nodes = builder.physics_nodes(model) if comp else []
+    interfaces = [n.kind[8:] for n in physics_nodes]
+    view["physics_lifecycle"] = {
+        ids[node.tag]: actions for node in physics_nodes
+        if (actions := physics_lifecycle(model, node)) is not None
+    }
     if not interfaces and not model.studies() and len(model.components()) <= 1:
         view["guided"] = [dict(dimension=d, title=label, options=guided_options(d))
                           for d, label in GUIDED_DIMENSIONS.items() if not comp or comp.get("sdim") == d]
@@ -2281,8 +2384,28 @@ def inspect(state, model, db):
         if route == "solid":
             view["time"].pop("bdf")
             view["time"]["sine_frequency"] = timed.meta.get("sine_frequency")
+    if model.studies():
+        view["study"] = ids[model.studies()[0].tag]
     if "spf" in interfaces:
-        view["flow"] = "k_epsilon" if turbulent(comp) else "stokes" if comp.child("physics.spf").get("stokes") else "laminar"
+        from . import foam
+        ph = comp.child("physics.spf")
+        ras = foam.turbulence_settings(ph, model.studies()[0] if foam_study(model) else None)
+        view["flow"] = "rans" if ras else "k_epsilon" if turbulent(comp) else "stokes" if ph.get("stokes") else "laminar"
+        if ras:
+            view["flow_turbulence"] = ras
+        if foam_study(model):
+            study = model.studies()[0]
+            options = study.meta.get("foam_options", dict(cell_size_m=study.meta.get("block_size_m")))
+            view["foam"] = dict(options, version=foam.study_version(study),
+                                processes=foam.study_processes(study), turbulence=ras)
+    if "spf" in interfaces and comp.get("sdim") in ("2D", "3D"):
+        from . import foam
+        view["foam_versions"] = [version for version in foam.choices()
+                                 if comp.get("sdim") == "2D" or version == "14"]
+        try:
+            view["foam_default"] = foam.installation("14" if comp.get("sdim") == "3D" else None)[0].version
+        except Error:
+            pass
     finite = route == "solid" and comp.child("physics.solid").get("nlgeom")
     if route == "solid":
         view["kinematics"] = ("plane-"+comp.child("physics.solid").get("plane", "strain") if planar else
@@ -2298,6 +2421,8 @@ def inspect(state, model, db):
                 available += ("ec",) if axial else ("ec", "cd")
         if not (planar or finite or harmonic or timed or modal or comp.child("physics.ht") and comp.child("physics.ht").child("ht.fluid")):
             available += tuple(k for k in INTERFACES if k not in interfaces and compatible(interfaces + [k]))
+    if view.get("flow") == "rans" or foam_study(model):
+        available = tuple(k for k in available if k in interfaces)
     presets = material_presets(interfaces)
     view.update(catalogue=list(catalogue(presets)), physics=list(physics_catalogue(available, active=interfaces, planar=planar)), formulations=formulations.registry(planar), route=route,
                 particle=model.studies()[0].meta.get("particle") if model.studies() else None)
@@ -2371,14 +2496,10 @@ def inspect(state, model, db):
     try:
         if foam_study(model):
             from . import foam
-            study = model.studies()[0]
-            study_meta = study.meta
-            version = foam.study_version(study)
-            settings = study_meta.get("foam_options", dict(cell_size_m=study_meta.get("block_size_m")))
-            mesh_issue = ("The solve builds a Gmsh tetrahedral mesh and validates it with OpenFOAM."
-                          if comp.get("sdim") == "3D" else "OpenFOAM builds its block mesh during the solve.")
-            view.update(foam=dict(settings, version=version, processes=foam.study_processes(study)),
-                        mesh=None, mesh_issue=mesh_issue)
+            version = view["foam"]["version"]
+            view.update(mesh=None, mesh_issue=(
+                "The solve builds a Gmsh tetrahedral mesh and validates it with OpenFOAM."
+                if not planar else "OpenFOAM builds its block mesh during the solve."))
             inst, label = foam.installation(version)
             view["solver"] = dict(solver="openfoam", profile=label, version=version, openmp_threads=1,
                                   binary=digest(Path(inst.bashrc).read_bytes()))
@@ -2390,14 +2511,6 @@ def inspect(state, model, db):
             _, view["solver"] = jobs.binding()
     except (Error, OSError, RuntimeError):
         view["solver"] = None
-    if comp.get("sdim") in ("2D", "3D") and "spf" in interfaces:
-        from . import foam
-        view["foam_versions"] = [version for version in foam.choices()
-                                 if comp.get("sdim") == "2D" or version == "14"]
-        try:
-            view["foam_default"] = foam.installation("14" if comp.get("sdim") == "3D" else None)[0].version
-        except Error:
-            pass
     coupling = coupling_for(interfaces) if comp.child("multiphysics") else None
     specs = [descriptor(k, planar=planar, circuit="cir" in interfaces, ke=turbulent(comp)) for k in PROPS
              if (k == coupling or k.split(".")[0] in (*interfaces, "mesh", "local", "material"))

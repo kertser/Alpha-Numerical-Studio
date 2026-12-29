@@ -183,6 +183,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
   const [symbolSizing, setSymbolSizing] = useState<'uniform' | 'magnitude'>('uniform')
   const [symbolsThrough, setSymbolsThrough] = useState(false)
   const [physicsPicker, pickPhysics] = useState<'interfaces' | 'couplings'>()
+  const [physicsError, setPhysicsError] = useState('')
   const [projectionInfo, publish] = useState<{ base: number; info: Info }>()
   const [run, selectRun] = useState(restored?.layer.run || '')
   const [doseSelection, chooseDose] = useState<DoseSelection>({ flow: '', optical: '' })
@@ -199,7 +200,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
   const [prior, compareJob] = useState<Job>()
   const [draftVersion, resetDraft] = useState(0)
   const [closing, askClose] = useState(false)
-  const [removal, removeInput] = useState<{ node: string; label: string; revision: number }>()
+  const [removal, removeInput] = useState<{ node: string; label: string; revision: number; effects?: string[] }>()
   useEffect(() => {
     menu(undefined)
     removeInput(undefined)
@@ -832,7 +833,8 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
       plan: preview.plan,
     })
   }
-  async function commit(change?: Change, direction: 'undo' | 'redo' = 'undo') {
+  async function commit(change?: Change, direction: 'undo' | 'redo' = 'undo',
+                        completion?: (issue?: string) => void) {
     if (
       dirty &&
       ![
@@ -1025,7 +1027,9 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
           Math.round(performance.now() - start) +
           ' ms',
       )
+      completion?.()
     } catch (e) {
+      completion?.(feedback(e))
       if ((e as { error?: string })?.error === 'no-change') {
         if (change?.op === 'configure') draft((old) => ({ ...old, [key]: {} }))
         if (sheet) {
@@ -1819,7 +1823,10 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
     })
   const physicsGroups = ['Domain Features', 'Boundary Conditions', 'Loads and Sources']
   const openPhysics = (mode: 'interfaces' | 'couplings') => {
-    if (resolveDraft()) pickPhysics(mode)
+    if (resolveDraft()) {
+      setPhysicsError('')
+      pickPhysics(mode)
+    }
   }
   const actions: Action[] = [
     ...projectCommands(locked, returnToManager),
@@ -1881,6 +1888,14 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
         activate('tree')
       },
     })),
+    {
+      id: 'toggle-physics',
+      title: (subject.enabled ? 'Disable ' : 'Enable ') + subject.label,
+      group: 'Physics',
+      Icon: subject.enabled ? EyeOff : Eye,
+      off: locked,
+      run: () => void commit({ op: subject.enabled ? 'disable' : 'enable', node: subject.node }),
+    },
     {
       id: 'remove-science',
       title: inputRow?.kind === 'local.size' ? 'Delete local size' : 'Remove ' + subject.label,
@@ -2566,8 +2581,9 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
     if (cmd === 'rename') return focusField('renameFeature', n)
     if (locked) return
     if (cmd === 'delete') {
-      if (info?.rows?.some((r) => r.node === id && r.removable)) {
-        removeInput({ node: id, label: n.label, revision: base })
+      const physics = info?.physics_lifecycle?.[id]
+      if (physics || info?.rows?.some((r) => r.node === id && r.removable)) {
+        removeInput({ node: id, label: n.label, revision: base, effects: physics?.effects })
         return
       }
       askDelete(n)
@@ -2704,13 +2720,14 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
           'undo',
           'redo',
         ].includes(a.id)
+      if (a.id === 'toggle-physics') return !!popup?.context && !!info?.physics_lifecycle?.[subject.node]
       if (a.id === 'stop' && !running) return false
       if (popup?.context && subject.kind === 'root' && a.id.startsWith('project-')) return true
       if (popup?.context && subject.kind === 'params') return a.id === 'params' || a.id === 'paramfile'
       if (popup?.context && area) {
         if (area === 'Mesh' && ['undo', 'redo'].includes(a.id)) return true
         if (a.id === 'remove-science')
-          return !!info?.rows?.some((r) => r.node === subject.node && r.removable)
+          return !!info?.physics_lifecycle?.[subject.node] || !!info?.rows?.some((r) => r.node === subject.node && r.removable)
         if (['expand', 'collapse', 'edit'].includes(a.id)) return true
         if (area === 'Definitions' && a.id === 'params') return true
         if (a.group !== area) return false
@@ -4489,6 +4506,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
           onCancel={() => removeInput(undefined)}
         >
           <h3>Remove {removal.label}?</h3>
+          {!!removal.effects?.length && <ul>{removal.effects.map((effect) => <li key={effect}>{effect}</li>)}</ul>}
           <p>Previous revisions and results remain available.</p>
           <button onClick={() => removeInput(undefined)}>Cancel</button>
           <button
@@ -4507,10 +4525,17 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
           info={info}
           couplings={physicsPicker === 'couplings'}
           dimension={snap.nodes.find((entry) => entry.kind === 'component')?.dimension || undefined}
-          close={() => pickPhysics(undefined)}
-          add={(kind, also) => {
-            pickPhysics(undefined)
-            void commit({ op: 'interface', kind, also })
+          busy={locked}
+          error={physicsError}
+          close={() => {
+            if (!locked) pickPhysics(undefined)
+          }}
+          add={(kind, also, flow) => {
+            setPhysicsError('')
+            void commit({ op: 'interface', kind, also, flow }, 'undo', (problem) => {
+              if (problem) setPhysicsError(problem)
+              else pickPhysics(undefined)
+            })
           }}
         />
       )}

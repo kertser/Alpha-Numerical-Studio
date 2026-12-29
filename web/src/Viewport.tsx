@@ -401,12 +401,13 @@ export function Viewport(props: Props) {
   useEffect(() => {
     if (!ready) return
     let live = true
+    const transfer = new AbortController()
     latest.current.cad?.prepare('Transferring verified scene')
     setFailure('')
     setScene(undefined)
     manifest.current = undefined
     const fetchScene = async (l: Layer): Promise<ArrayBuffer | true> =>
-      l.packet && view.current?.resident.has(l.packet) ? true : client.scene(l)
+      l.packet && view.current?.resident.has(l.packet) ? true : client.scene(l, transfer.signal)
     Promise.all(
       [layer, ...(props.cad?.context || [])].map(async (l) => ({ layer: l, raw: await fetchScene(l) })),
     )
@@ -429,6 +430,7 @@ export function Viewport(props: Props) {
       })
     return () => {
       live = false
+      transfer.abort()
     }
   }, [ready, key])
   useEffect(() => {

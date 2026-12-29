@@ -370,6 +370,12 @@ def apply(state, model, change, lookup):
     if op == "delete-features":
         return delete_features(state, model, change.nodes)
     n = domain.resolve(model, ids, change.node)
+    if n.kind.startswith("physics.") and op in ("enable", "disable"):
+        from . import science
+
+        require(science.physics_lifecycle(model, n) is not None, "resolve-physics-dependencies")
+        n.enabled = op == "enable"
+        return n
     if op == "clear-mesh" or (n.kind == "mesh.size" and op in ("enable", "disable")):
         from . import science
         science.current(state, model)

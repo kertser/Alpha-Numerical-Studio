@@ -218,35 +218,41 @@ export async function connect(credential: string) {
     prefs,
     save: (view?: string, layout?: string) =>
       query({ op: 'preferences', tab, view, layout, sequence: ++sequence }),
-    scene: async ({
-      revision,
-      run,
-      artifact,
-      build,
-      sweepReview,
-      worst,
-      cut,
-      metric,
-      qualityBins,
-      deformation,
-      source,
-    }: Layer) =>
+    scene: async (
+      {
+        revision,
+        run,
+        artifact,
+        build,
+        sweepReview,
+        worst,
+        cut,
+        metric,
+        qualityBins,
+        deformation,
+        source,
+      }: Layer,
+      signal?: AbortSignal,
+    ) =>
       (
-        await send({
-          op: 'scene',
-          revision,
-          run,
-          artifact,
-          build,
-          sweep_review: sweepReview,
-          worst,
-          cut,
-          metric,
-          qualityBins,
-          deformation,
-          frame: source && source.quantity.study !== 'stationary' ? source.quantity.frame : undefined,
-          evaluation: source?.evaluation,
-        })
+        await send(
+          {
+            op: 'scene',
+            revision,
+            run,
+            artifact,
+            build,
+            sweep_review: sweepReview,
+            worst,
+            cut,
+            metric,
+            qualityBins,
+            deformation,
+            frame: source && source.quantity.study !== 'stationary' ? source.quantity.frame : undefined,
+            evaluation: source?.evaluation,
+          },
+          signal,
+        )
       ).arrayBuffer(),
     sendCadChunk: async (
       transfer: string,

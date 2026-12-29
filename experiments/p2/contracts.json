@@ -1804,6 +1804,61 @@
       "title": "CancelBuild",
       "type": "object"
     },
+    "CellEvaluation": {
+      "additionalProperties": false,
+      "properties": {
+        "artifact": {
+          "pattern": "^[a-f0-9]{64}$",
+          "title": "Artifact",
+          "type": "string"
+        },
+        "expressions": {
+          "items": {
+            "maxLength": 160,
+            "type": "string"
+          },
+          "maxItems": 8,
+          "title": "Expressions",
+          "type": "array"
+        },
+        "op": {
+          "const": "cell-evaluation",
+          "title": "Op",
+          "type": "string"
+        },
+        "project": {
+          "pattern": "^[a-f0-9]{32}$",
+          "title": "Project",
+          "type": "string"
+        },
+        "revision": {
+          "maximum": 9007199254740991,
+          "minimum": 1,
+          "title": "Revision",
+          "type": "integer"
+        },
+        "run": {
+          "pattern": "^[a-f0-9]{32}$",
+          "title": "Run",
+          "type": "string"
+        },
+        "version": {
+          "const": 1,
+          "title": "Version",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "version",
+        "project",
+        "op",
+        "run",
+        "revision",
+        "artifact"
+      ],
+      "title": "CellEvaluation",
+      "type": "object"
+    },
     "Chart": {
       "additionalProperties": false,
       "properties": {
@@ -1880,6 +1935,7 @@
           "build-activity": "#/$defs/BuildActivity",
           "cad-evaluate": "#/$defs/CadEvaluate",
           "cancel-build": "#/$defs/CancelBuild",
+          "cell-evaluation": "#/$defs/CellEvaluation",
           "commit": "#/$defs/Commit",
           "compute": "#/$defs/Compute",
           "construct": "#/$defs/Construct",
@@ -2047,6 +2103,9 @@
         },
         {
           "$ref": "#/$defs/NodalStatistics"
+        },
+        {
+          "$ref": "#/$defs/CellEvaluation"
         },
         {
           "$ref": "#/$defs/PlotHistory"
@@ -2331,7 +2390,8 @@
           "enum": [
             "laminar",
             "stokes",
-            "k_epsilon"
+            "k_epsilon",
+            "rans"
           ],
           "title": "Formulation",
           "type": "string"
@@ -2340,6 +2400,17 @@
           "const": "configure-flow",
           "title": "Op",
           "type": "string"
+        },
+        "turbulence": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/FoamTurbulence"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
         }
       },
       "required": [
@@ -2792,6 +2863,53 @@
         "name"
       ],
       "title": "Definition",
+      "type": "object"
+    },
+    "Deformation": {
+      "additionalProperties": false,
+      "properties": {
+        "outline": {
+          "default": false,
+          "title": "Outline",
+          "type": "boolean"
+        },
+        "phase_deg": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "number"
+            }
+          ],
+          "default": 0,
+          "ge": -360,
+          "le": 360,
+          "title": "Phase Deg"
+        },
+        "scale": {
+          "anyOf": [
+            {
+              "const": "auto",
+              "type": "string"
+            },
+            {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "number"
+                }
+              ],
+              "ge": 0
+            }
+          ],
+          "default": "auto",
+          "title": "Scale"
+        }
+      },
+      "title": "Deformation",
       "type": "object"
     },
     "DeleteFeatures": {
@@ -4114,6 +4232,17 @@
           ],
           "default": null,
           "title": "Also"
+        },
+        "flow": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ConfigureFlow"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
         },
         "kind": {
           "enum": [
@@ -5907,6 +6036,17 @@
           ],
           "default": null,
           "title": "Center"
+        },
+        "deformation": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Deformation"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
         },
         "limits": {
           "anyOf": [

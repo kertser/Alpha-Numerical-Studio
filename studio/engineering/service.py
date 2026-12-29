@@ -177,14 +177,18 @@ class Service(Workspace):
         if isinstance(cmd, (contracts.Construct, contracts.CancelBuild, contracts.BuildActivity)):
             require(principal == "owner" and cmd.project == self.project, "forbidden")
             return self.cad.run(self, cmd)
-        if isinstance(cmd, (contracts.NativeSamples, contracts.NodalStatistics)):
+        if isinstance(cmd, (contracts.NativeSamples, contracts.NodalStatistics, contracts.CellEvaluation)):
             from .fields import samples
             require(principal == "owner" and cmd.project == self.project, "forbidden")
             with self.tx(False) as db:
                 row = jobs.get(db, cmd.run)
                 require(row["status"] == "completed" and row["op"] == "solve" and jobs.valid(row), "unavailable")
                 require(row["rev"] == cmd.revision and digest(row["artifact"]) == cmd.artifact, "artifact-mismatch")
-            return samples(cmd, decode(row["result"]), row["artifact"])
+            result = decode(row["result"])
+            if isinstance(cmd, contracts.CellEvaluation):
+                from .cell_results import evaluate
+                return evaluate(result, row["artifact"], cmd.expressions)
+            return samples(cmd, result, row["artifact"])
         if isinstance(cmd, (contracts.PersonalLibrary, contracts.SaveMaterials)):
             from .personal import library
             require(principal == "owner" and cmd.project == self.project, "forbidden")

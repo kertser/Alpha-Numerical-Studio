@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Search } from 'lucide-react'
-import type { Interface } from '../../experiments/p2/contracts'
+import type { ConfigureFlow, Interface } from '../../experiments/p2/contracts'
+import { FlowFormulation } from './FlowBackend'
 import { symbol } from './CadCommands'
 import type { Info } from './Science'
 import './physics-picker.css'
@@ -39,7 +40,7 @@ const disciplines = [
 ]
 const terms: Record<string, string> = {
   ht: 'thermal conduction temperature convection',
-  spf: 'fluid CFD Stokes creeping Navier Stokes velocity laminar',
+  spf: 'fluid CFD Stokes creeping Navier Stokes velocity laminar turbulent RANS k-epsilon k-omega SST RNG realizable',
   solid: 'structural mechanics elasticity stress strain displacement',
   es: 'charge voltage permittivity',
   ec: 'current voltage conduction',
@@ -52,13 +53,17 @@ export function PhysicsPicker({
   dimension,
   couplings,
   close,
+  busy,
+  error,
   add,
 }: {
   info: Info
   dimension?: string
   couplings: boolean
   close: () => void
-  add: (kind: Kind, also?: Kind) => void
+  busy: boolean
+  error: string
+  add: (kind: Kind, also?: Kind, flow?: ConfigureFlow) => void
 }) {
   const dialog = useRef<HTMLDialogElement>(null)
   const queryInput = useRef<HTMLInputElement>(null)
@@ -97,8 +102,11 @@ export function PhysicsPicker({
     if (chosen.includes(k)) select(chosen.filter((value) => value !== k))
     else if (canSelect(k)) select([...chosen, k])
   }
+  const addFlow = chosen.length === 1 && chosen[0] === 'spf'
   function submit() {
-    if (chosen.length === 1) add(chosen[0])
+    if (busy) return
+    if (addFlow) dialog.current?.querySelector<HTMLFormElement>('#add-flow-form')?.requestSubmit()
+    else if (chosen.length === 1) add(chosen[0])
     else if (chosen.length === 2) {
       const accepted = pair(chosen[1])
       if (accepted) add(accepted[0], accepted[1])
@@ -223,6 +231,17 @@ export function PhysicsPicker({
           )}
         </nav>
         <section aria-label="Formulation details">
+          {addFlow && (
+            <FlowFormulation
+              formId="add-flow-form"
+              value="laminar"
+              versions={['14']}
+              planar={dimension === '2D'}
+              planarTransient={false}
+              locked={busy}
+              commit={(flow) => add('spf', undefined, flow)}
+            />
+          )}
           {current && CurrentIcon && (
             <>
               <div className="physicsPickerHeading">
@@ -267,6 +286,7 @@ export function PhysicsPicker({
           )}
         </section>
       </div>
+      {error && <p role="alert">{error}</p>}
       <div className="physicsPickerFooter">
         <div aria-label="Selected interfaces">
           {chosen.map((k) => (
@@ -279,8 +299,8 @@ export function PhysicsPicker({
             </button>
           ))}
         </div>
-        <button onClick={close}>Cancel</button>
-        <button className="primary" disabled={!chosen.length} onClick={submit}>
+        <button onClick={close} disabled={busy}>Cancel</button>
+        <button className="primary" disabled={busy || !chosen.length} onClick={submit}>
           {couplings ? 'Add coupling' : chosen.length === 2 ? 'Add 2 interfaces' : 'Add interface'}
         </button>
       </div>

@@ -496,7 +496,8 @@ try {
     await saved()
     if (flow && !foam) {
       await page.locator('[data-tag=spf]').click()
-      await panel.getByLabel('Flow formulation').selectOption(ke ? 'k_epsilon' : 'stokes')
+      await panel.getByLabel('Flow formulation', { exact: true }).selectOption(ke ? 'k_epsilon' : 'stokes')
+      await button('Apply formulation').click()
       await saved()
     }
     if (finite) {
@@ -1068,23 +1069,30 @@ try {
     }
     if (foam) {
       await page.locator('[data-tag=std1]').first().click()
-      if (process.env.OPENFOAM_REVIEW_VERSION)
+      if (!ras && process.env.OPENFOAM_REVIEW_VERSION)
         await panel.getByLabel('Foundation version').selectOption(process.env.OPENFOAM_REVIEW_VERSION)
       if (ras) {
+        await page.locator('[data-tag=spf]').click()
         await panel
-          .getByLabel('OpenFOAM flow model')
-          .selectOption(physics === 'sst' ? 'k_omega_sst' : 'k_epsilon')
+          .getByLabel('Flow formulation')
+          .selectOption('rans')
+        await panel.getByLabel('Turbulence model').selectOption(physics === 'sst' ? 'k_omega_sst' : 'k_epsilon')
+        await button('Apply formulation').click()
+        await saved()
+        await page.locator('[data-tag=std1]').first().click()
+        if (process.env.OPENFOAM_REVIEW_VERSION)
+          await panel.getByLabel('Foundation version').selectOption(process.env.OPENFOAM_REVIEW_VERSION)
         await panel.getByLabel('Specify cell counts').check()
         await panel.getByLabel('X cells').fill('200')
         await panel.getByLabel('Y cells').fill('20')
         await panel.getByLabel('Y expansion ratio').fill('1.2')
       } else await panel.getByLabel('Maximum cell size (m)').fill('0.0005')
-      await button('Use OpenFOAM').click()
+      await button('Save OpenFOAM configuration').click()
       await saved()
     } else {
       await page.locator('[data-tag=mesh1]').click()
       await button('Build mesh').click()
-      await panel.getByText('Inspect mesh quality', { exact: true }).waitFor({ timeout: 90000 })
+      await panel.getByText('Show mesh', { exact: true }).waitFor({ timeout: 90000 })
     }
     await page.locator('[data-tag=std1]').first().click()
     await panel.getByText('Solve', { exact: true }).click()

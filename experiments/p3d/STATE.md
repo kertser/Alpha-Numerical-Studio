@@ -9,7 +9,7 @@ buckling, harmonic response, species and flow. All are bounded workflows.
 
 [Ledger](ledger.json) contains source pins, limitations and remaining IDs.
 List them with `python -c 'import json; print(*[(k,v["state"]) for k,v in json.load(open("experiments/p3d/ledger.json"))["rows"].items()])'`.
-258 partial and 524 pending entries include discovery leads. Function-level
+261 partial and 521 pending entries include discovery leads. Function-level
 coverage remains incomplete. Physical Windows and GPU acceptance, packaging
 and full remote regression remain open.
 
@@ -18,6 +18,48 @@ particle releases, electrochemistry, acoustics, planar elasticity and plates.
 
 The archive also includes magnetics, circuits, flow, optics, moving
 electrodes, planar electrical fields and Joule heating.
+
+### Completion workstream replay
+
+- A08. Elements and Quality share one mesh view and section plane. Quality
+  uses native Gmsh minSICN, count or share, a logarithmic scale, percentiles
+  and range isolation. The 2,648-cell bar retained the same 129 intersected
+  cells when switching between Elements and Quality. [Mesh inspector](completion-review/mesh.png)
+- A12. The archived 40 mm bar displaced 0.400 µm at 1× and 4 mm in Auto.
+  The verified von Mises field hash was identical at 0×, 1× and Auto.
+  Chromium exercised 1366×768 at 100% and a 1280×720 logical viewport at
+  150% with software WebGL2. [Deformed surface](completion-review/deformation.png)
+- A06/A09. The picker authored RNG k–ε before geometry in one undoable
+  operation. A separate stationary planar Foundation 14 k–ω SST run
+  finished on 4,000 cells from the Physics setting. The nominal inlet
+  intensity was 5%. [Add Physics](completion-review/rans-picker.png) ·
+  [SST result](completion-review/sst.png)
+- A07. A standalone Solid Mechanics interface can be disabled, re-enabled or
+  removed with a preview of its affected settings. The replay removed the
+  clamp after an unrelated parameter edit and restored the exact IDs with
+  Undo after reopening. Redo preserved the independent stationary step.
+- A12/A13. Grouped scalar expressions use the final archived OpenFOAM cell
+  arrays and original geometry. The 4,000-cell SST result gave a
+  measure-weighted mean speed of 4.015215 m/s and mean static plus dynamic
+  pressure of 11,166.61 Pa using the run's pressure reference. The
+  original rectangular mesh measure was 0.008 m² per unit depth. The
+  imported tetrahedral archive also reopened and evaluated against its
+  original 3.5e−6 m³ measure. Chromium exported the group with provenance
+  and displayed the invalid sum of pressure and speed.
+  [Cell calculation](completion-review/cell-calculations.png)
+- A02. The isolated signed update replay exercised staged download
+  progress, deferral, recovery of a lost activation response and rollback.
+  Local streamed transport reported the bytes consumed by the installer.
+  Physical Windows and SSH transfer reporting still require acceptance.
+  [Separate draft Preview publisher repair](https://github.com/kertser/Alpha-Numerical-Studio/pull/29)
+
+These changes cover bounded workflows. The next Results implementation
+step is a unified quantity catalog and reusable evaluation groups across
+archived associations and cases. Study output profiles and monitors,
+native cell visualization, coordinate probes, comparisons, persistence
+of named report definitions, WebGPU and remaining scientific formulations
+are open. The ledger retains the remaining workflow and adapter limits.
+
 
 ### Owner UX amendment
 

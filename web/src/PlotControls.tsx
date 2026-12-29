@@ -208,6 +208,7 @@ export function PlotControls({
             <form
               className="row wrap"
               aria-label="Deformed shape"
+              key={JSON.stringify(layer.deformation)}
               onSubmit={(event) => {
                 event.preventDefault()
                 const data = new FormData(event.currentTarget)
@@ -384,11 +385,11 @@ export function PlotControls({
               layer={layer}
               style={style}
               ready={!!manifest && (!layer.cut || !!s)}
-              open={(plane, scale) => {
+              open={(plane, scale, deformation) => {
                 if (plane) apply(plane, scale)
                 else {
                   notify('')
-                  update({ scale })
+                  update({ scale, deformation })
                 }
               }}
             />
@@ -530,7 +531,7 @@ export function PlotControls({
                         <i
                           style={{
                             background: qualityColors[i],
-                            height: barHeight(count) + '%',
+                            height: `calc(var(--chart-height) * ${barHeight(count) / 100})`,
                           }}
                         />
                         <span aria-hidden="true">

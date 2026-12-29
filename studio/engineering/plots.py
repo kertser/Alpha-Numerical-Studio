@@ -2,11 +2,12 @@
 import math
 
 from . import fields, jobs
-from .contracts import PlotAddress, PlotHistory, decode, digest, encode, require
+from .contracts import NodalStatistics, PlotAddress, PlotHistory, decode, digest, encode, require
 from .storage import event
 
 
 def validate(display):
+    require(not (display.plane and display.deformation), "invalid-deformation")
     try:
         if display.plane:
             length = math.sqrt(sum(float(x) ** 2 for x in display.plane.normal))
@@ -39,7 +40,18 @@ def execute(db, cmd):
     row = jobs.get(db, cmd.run)
     require(row["status"] == "completed" and row["op"] == "solve" and jobs.valid(row), "unavailable")
     require(row["rev"] == cmd.revision and digest(row["artifact"]) == cmd.artifact, "artifact-mismatch")
-    fields.projection(cmd, decode(row["result"]), row["artifact"], cmd)
+    result = decode(row["result"])
+    topo, _, source = fields.projection(cmd, result, row["artifact"], cmd)
+    if deformation := cmd.display.deformation:
+        frame = fields.frame_result(result, cmd.frame)
+        vector = next((f for f in frame["fields"] if f["dimension"] == 3 and
+                       f["name"] in ("displacement", "mode_shape", "displacement_phasor")), None)
+        require(vector and source["quantity"]["selection"] == "all domains", "deformation-unavailable")
+        query = NodalStatistics(**cmd.model_dump(include=set(NodalStatistics.model_fields)
+                                                - {"op", "field", "checksum"}),
+                                op="nodal-statistics", field=vector["name"], checksum=vector["hash"])
+        fields.deformed_surface(query, result, row["artifact"], topo.nodes * topo.scale,
+                                deformation.scale, deformation.phase_deg)
     version = current + 1
     display = cmd.display.model_dump(exclude_none=True)
     db.execute("INSERT INTO plot_versions VALUES(?,?,?,?)", (plot, version, encode(address), encode(display)))

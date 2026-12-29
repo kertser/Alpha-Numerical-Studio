@@ -75,6 +75,38 @@ def record_ux_amendment(rows):
         row["limitation"] += " Saved 3D boundary symbols. Normal arrows are restricted to exterior planar faces. Draft and time-varying symbols remain open."
 
 
+def record_completion_work(rows):
+    rows["register:M3"].update(
+        state="Partially qualified", ui="Mesh > Show mesh > Elements / Quality",
+        implementation=["web/projections.py", "web/scene.py", "web/src/PlotControls.tsx"],
+        scientific="tests/test_mesh_quality_inspector.py",
+        interaction="experiments/p3d/completion-review/mesh.png",
+        limitation="Native Gmsh minSICN, count/share and log histogram, extrema and percentiles, range isolation and tetrahedral sections. Additional metrics, OpenFOAM quality and synchronized before/after comparison are open.")
+    rows["register:L3"].update(
+        state="Partially qualified", ui="Results > Plot quantity > Shape",
+        implementation=["studio/engineering/fields.py", "web/scene.py", "web/src/PlotControls.tsx"],
+        scientific="experiments/p3d/test_nodal.py on the archived stationary 3D bar",
+        interaction="experiments/p3d/completion-review/deformation.png",
+        limitation="Verified reference, 1x, manual and automatic display deformation with independent nodal color on a stationary 3D bar. Surface only. Modal and harmonic code paths require separate qualification.")
+    row = rows["register:L9"]
+    row["ui"] += " and Results > Cell calculations"
+    row["implementation"] += ["studio/engineering/cell_results.py", "web/src/CellEvaluation.tsx"]
+    row["scientific"] += " and experiments/p3d/test_foam.py::test_foam_channel"
+    row["interaction"] += " and experiments/p3d/completion-review/cell-calculations.png"
+    row["limitation"] += " OpenFOAM native cells at final saved time support grouped dimension-checked scalar expressions, measure-weighted results and extremum locations. Named regions, field derivatives, native cell rendering and multi-case reports are open."
+    row = rows["node:physics.spf"]
+    row["implementation"] += ["studio/engineering/foam.py", "web/src/FlowBackend.tsx", "web/src/PhysicsPicker.tsx"]
+    row["scientific"] += " and experiments/p3d/test_foam.py::test_physics_rans_survives_study_settings_and_reopen"
+    row["interaction"] += " and web/qualify-authoring.mjs PROJECT sst"
+    row["limitation"] += " Foundation RANS is authored in Physics with legacy Study migration on edit. Standalone physics only. Delete and disable/enable do not support coupled or duplicate instances."
+    rows["register:H3"].update(
+        state="Partially qualified", ui="Manager > Updates",
+        implementation=["tools/review_updates.py", "tools/development.py", "tools/dev_manager.py"],
+        scientific="tests/test_review_updates.py",
+        interaction="Isolated signed package replay with test transport",
+        limitation="Verified download counts, staged Linux service transfer, service-only update when Manager matches, idle activation and pair rollback. Transfer counts describe bytes read locally by SSH, while remote success requires verification and health checks. Physical Windows/SSH acceptance is open.")
+
+
 def inventory(main, extended, baseline):
     ledger = dict(pins=PINS, historical={}, rows={})
     for branch, root in zip(PINS, (main, extended, baseline)):
@@ -547,6 +579,7 @@ def inventory(main, extended, baseline):
         node = ledger["rows"]["node:"+name]
         ledger["rows"]["feature:"+name].update({field: node[field] for field in
             ("state", "ui", "implementation", "scientific", "interaction", "limitation")})
+    record_completion_work(ledger["rows"])
     return ledger
 
 

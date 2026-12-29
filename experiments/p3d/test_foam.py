@@ -32,8 +32,6 @@ def test_foam_channel(tmp_path, version):
         view = a.science()
         assert not view["diagnostics"], view["diagnostics"]
         assert view["solver"]["solver"] == "openfoam"
-        with pytest.raises(Error, match="elmer-flow-required"):
-            a.edit("configure-flow", formulation="stokes")
         job = run_job(a, "solve-foam", study=study)
     with Service(path) as service:
         a = Author(service)
@@ -61,6 +59,16 @@ def test_foam_channel(tmp_path, version):
             with np.load(io.BytesIO(raw)) as cells:
                 np.testing.assert_allclose(cells["pressure_Pa"], cells["kinematic_pressure_m2_s2"]*998.2)
                 assert cells["velocity_m_s"].shape == (4000,3)
+        evaluated = a.call("cell-evaluation", run=job["run"], revision=job["revision"],
+                           artifact=source["artifact"], expressions=["ux", "rho*ux", "p+speed", "1/0"])
+        assert evaluated["association"] == "cell"
+        assert evaluated["measure"] == pytest.approx(.1*.01)
+        assert evaluated["measure_unit"] == "m^2"
+        ux, momentum, mismatch, undefined = evaluated["rows"]
+        assert ux["weighted_mean"] == pytest.approx(.001, rel=.02)
+        assert momentum["weighted_mean"] == pytest.approx(998.2*ux["weighted_mean"])
+        assert "units" in mismatch["error"]
+        assert "error" in undefined
         with solution_archive(blob, source) as sol:
             outlet = np.isclose(sol.topo.nodes[:,0], .1, atol=1e-9)
             peak = sol.arrays(0)["velocity"][outlet,0].max()
@@ -68,6 +76,37 @@ def test_foam_channel(tmp_path, version):
             assert peak == pytest.approx(.0015, rel=.01)
         a.edit("flow-backend", study=study, backend="elmer")
         assert not a.science().get("foam")
+
+
+def test_physics_rans_survives_study_settings_and_reopen(tmp_path):
+    from studio.engineering import foam
+
+    path = tmp_path / "rans"
+    ras = dict(closure="k_omega_sst", intensity=.05, length_m=.001)
+    with Service.blank(path) as service:
+        a = Author(service)
+        a.edit("component", dimension="3D")
+        a.interface("spf")
+        a.edit("configure-flow", formulation="rans", turbulence=ras)
+        assert a.science()["flow_turbulence"] == ras
+        assert not a.science().get("study")
+        a.interface("stationary")
+        view = a.science()
+        assert view["foam"]["turbulence"] == ras and view["foam"]["version"] == "14"
+        a.edit("flow-backend", study=view["study"], backend="openfoam", version="14", processes=2)
+        assert a.science()["foam"]["turbulence"] == ras
+    with Service(path) as service:
+        a = Author(service)
+        view = a.science()
+        assert view["flow"] == "rans"
+        assert view["foam"]["turbulence"] == ras and view["foam"]["processes"] == 2
+        a.edit("configure-flow", formulation="laminar")
+        assert a.science()["foam"]["turbulence"] is None
+        a.edit("configure-flow", formulation="rans", turbulence=ras)
+        assert a.science()["foam"]["processes"] == 2
+        a.edit("configure-flow", formulation="stokes")
+        assert a.science()["flow"] == "stokes" and not a.science().get("foam")
+        assert foam.requires_foundation14("2D", dict(closure="realizable_k_epsilon"))
 
 
 def test_parallel_transient_channel_foundation_14(tmp_path):

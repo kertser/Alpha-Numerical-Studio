@@ -80,3 +80,37 @@ def test_stationary_coupling_history(tmp_path):
         a.call("model-history", base=a.base, direction="redo", key=uid())
         a.refresh()
         assert a.science()["coupling"] == dict(minimum=2, **settings)
+
+
+def test_standalone_physics_lifecycle_after_independent_edit(tmp_path):
+    path = tmp_path / "solid-physics"
+    with Service.blank(path) as service:
+        a = Author(service)
+        a.interface("solid")
+        a.insert("block", w="40[mm]", h="10[mm]", d="10[mm]")
+        a.prepare()
+        a.interface("stationary")
+        a.assign("solid.fixed", [1])
+        a.edit("parameters", rows=[dict(name="probe_offset", expr="5[mm]")])
+        a.prepare()
+        solid = next(n["node"] for n in a.snap["nodes"] if n["kind"] == "physics.solid")
+        study = a.science()["study"]
+        fixed = next(n["node"] for n in a.snap["nodes"] if n["kind"] == "solid.fixed")
+        a.edit("disable", node=solid)
+        assert not a.science()["physics_lifecycle"][solid]["enabled"]
+        assert any("Enable Solid Mechanics" in message for message in a.science()["diagnostics"])
+        a.edit("enable", node=solid)
+        prior = a.base
+        a.edit("remove-input", node=solid)
+        assert a.science()["study"] == study
+        assert not {solid, fixed} & {n["node"] for n in a.snap["nodes"]}
+    with Service(path) as service:
+        a = Author(service)
+        a.call("model-history", base=a.base, direction="undo", key=uid())
+        a.refresh()
+        assert {solid, fixed} <= {n["node"] for n in a.snap["nodes"]}
+        assert a.snap["model_hash"] == a.call("revision", revision=prior)["model_hash"]
+        a.call("model-history", base=a.base, direction="redo", key=uid())
+        a.refresh()
+        assert not {solid, fixed} & {n["node"] for n in a.snap["nodes"]}
+        assert a.science()["study"] == study
