@@ -1,5 +1,6 @@
 """Build unsigned private review installers from a committed tree. No TUF changes."""
 import hashlib
+import json
 from pathlib import Path
 import shutil
 import subprocess
@@ -49,6 +50,7 @@ def build_service(root, out, revision):
         marker = root/"service.revision"
         marker.write_text(revision+"\n", encoding="ascii")
         archive.add(marker, arcname=marker.name)
+    return bundle
 
 
 
@@ -58,6 +60,7 @@ def build(out):
     version = revision[:12]
     with tempfile.TemporaryDirectory() as temp:
         stage = Path(temp)
+        service = build_service(stage, out, revision)
         root = stage/"manager"
         root.mkdir()
         names = ["tools/"+name+".py" for name in ("development", "dev_manager", "install_review_manager",
@@ -74,6 +77,13 @@ def build(out):
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_bytes(subprocess.check_output(["git", "show", revision+":"+name], cwd=ROOT))
         (root/"manager.revision").write_text(revision)
+        with service.open("rb") as stream:
+            checksum = hashlib.file_digest(stream, "sha256").hexdigest()
+        (root/"manager.bootstrap.json").write_text(json.dumps({
+            "schema": 1, "revision": revision, "service": {
+                "name": service.name, "bytes": service.stat().st_size, "sha256": checksum,
+            },
+        }), encoding="utf-8")
         for name in ("playwright", "playwright-core"):
             shutil.copytree(ROOT/"web/node_modules"/name, root/"web/node_modules"/name)
         shutil.unpack_archive(runtime_archive(out, "node-linux.tar.xz"), stage, "xztar")
@@ -98,7 +108,6 @@ def build(out):
         subprocess.run(["makensis", "-V2", f"-DOUTPUT={out}/Manager-{version}.exe",
                         f"-DVERSION={version}", f"-DPAYLOAD={root}", f"-DREMOVE={remove}",
                         ROOT/"packaging/manager.nsi"], check=True)
-        build_service(stage, out, revision)
 
 
 if __name__ == "__main__":

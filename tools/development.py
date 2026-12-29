@@ -9,6 +9,8 @@ import shlex
 import subprocess
 import sys
 import tempfile
+import urllib.error
+import urllib.request
 
 if __package__:
     from .node_runtime import HIDDEN, find_node
@@ -241,22 +243,66 @@ def prepare_browser(profile):
     return probe(root)
 
 
-def stage_review_pair(profile, path, expected):
+def bootstrap_service():
+    revision = pin(client_version())
+    try:
+        manifest = json.loads((ROOT/"manager.bootstrap.json").read_text(encoding="utf-8"))
+        service = manifest["service"]
+        if (manifest["schema"] != 1 or manifest["revision"] != revision
+                or service["name"] != f"Studio-Server-{revision[:12]}-linux.tar.gz"
+                or type(service["bytes"]) is not int or not 0 < service["bytes"] <= 4 * 2**30
+                or not re.fullmatch(r"[a-f0-9]{64}", service["sha256"])):
+            raise ValueError("Invalid bootstrap metadata.")
+    except (OSError, ValueError, KeyError, TypeError) as exc:
+        raise ValueError("Service verification information is missing or damaged. Reinstall Manager from its trusted installer.") from exc
+    return service
+
+
+def download_bootstrap_service(folder):
+    service = bootstrap_service()
+    revision = pin(client_version())
+    url = (f"https://github.com/kertser/Alpha-Numerical-Studio/releases/download/"
+           f"studio-preview-{revision}/{service['name']}")
+    path = Path(folder) / service["name"]
+    checksum = sha256()
+    remaining = service["bytes"]
+    try:
+        stream = urllib.request.urlopen(url, timeout=30)
+    except urllib.error.HTTPError as exc:
+        if exc.code == 404:
+            raise ValueError("This build’s service download is unavailable. Choose the matching offline service package.") from exc
+        raise
+    with stream, path.open("xb") as out:
+        while remaining:
+            block = stream.read(min(remaining, 1024 * 1024))
+            if not block:
+                raise ValueError("The service download was interrupted. Retry to download a fresh copy.")
+            out.write(block)
+            remaining -= len(block)
+            checksum.update(block)
+        if stream.read(1) or checksum.hexdigest() != service["sha256"]:
+            raise ValueError("The download failed verification. Retry to download a fresh copy.")
+    return path
+
+
+def stage_review_pair(profile, path):
     revision = client_version()
-    if path.name != f"Studio-Server-{revision[:12]}-linux.tar.gz":
+    service = bootstrap_service()
+    if path.name != service["name"]:
         raise ValueError("Choose the Linux service package that accompanies this Manager installer.")
-    if path.is_symlink() or not path.is_file() or not re.fullmatch(r"[a-f0-9]{64}", expected):
-        raise ValueError("Choose a regular service package and enter the authenticated SHA-256.")
+    if path.is_symlink() or not path.is_file():
+        raise ValueError("Choose a regular service package.")
+    expected = service["sha256"]
     installer = (ROOT/"tools/install_review_service.py").read_text(encoding="utf-8")
     with path.open("rb") as archive:
         size = os.fstat(archive.fileno()).st_size
-        if not 0 < size <= 4 * 2**30:
-            raise ValueError("The service package exceeds the supported size.")
+        if size != service["bytes"]:
+            raise ValueError("The service package size differs from the installed Manager’s build metadata.")
         checksum = sha256()
         for block in iter(lambda: archive.read(1024 * 1024), b""):
             checksum.update(block)
         if checksum.hexdigest() != expected:
-            raise ValueError("The service package does not match the supplied checksum.")
+            raise ValueError("The service package failed verification. Download a fresh copy for this Manager build.")
         archive.seek(0)
         checkout = transport(profile, ["python3.12", "-I", "-B", "-c", installer,
                                       revision, str(size), expected], timeout=1800,

@@ -57,6 +57,44 @@ jobs:
             printf '%s\n' "$GITHUB_SHA" > "$folder/REVISION"
             (cd "$folder" && sha256sum "$package" > SHA256SUMS && sha256sum --check SHA256SUMS)
           done
+      - name: Record the matching review package set
+        run: |
+          python - <<'PY'
+          import hashlib
+          import json
+          import os
+          from pathlib import Path
+          import subprocess
+
+          output = Path(os.environ["RUNNER_TEMP"]) / "manager-build"
+          release = Path(os.environ["RUNNER_TEMP"]) / "review-update-set"
+          release.mkdir()
+          revision = os.environ["GITHUB_SHA"]
+          build = revision[:12]
+          packages = {}
+          for platform, name in (
+              ("linux-manager-x64", f"Manager-{build}-linux.tar.gz"),
+              ("windows-manager-x64", f"Manager-{build}.exe"),
+              ("linux-service-x64", f"Studio-Server-{build}-linux.tar.gz"),
+          ):
+              path = output / name
+              with path.open("rb") as stream:
+                  sha = hashlib.file_digest(stream, "sha256").hexdigest()
+              packages[platform] = dict(name=name, sha256=sha, bytes=path.stat().st_size)
+          notes = subprocess.check_output(["git", "log", "-1", "--format=%B"], text=True).strip()
+          (release / "review-set.json").write_text(json.dumps({
+              "schema": 1, "channel": "preview", "revision": revision,
+              "service_protocol": "p3b2-owner-v1", "workstation_python": "3.12",
+              "release_notes": notes, "packages": packages,
+          }, indent=2) + "\n", encoding="utf-8")
+          (release / "SHA256SUMS").write_text("".join(
+              f'{p["sha256"]}  {p["name"]}\n' for p in packages.values()), encoding="ascii")
+          PY
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v7.0.0
+        with:
+          name: Review-update-set-${{ github.sha }}
+          path: ${{ runner.temp }}/review-update-set/
+          if-no-files-found: error
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v7.0.0
         with:
           name: Manager-Linux-x64-${{ github.sha }}

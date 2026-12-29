@@ -1,17 +1,20 @@
 """Signed offline repositories and real, isolated payloads. All keys are ephemeral."""
 import json
+import io
 import os
 import shlex
 import subprocess
 import sys
 from pathlib import Path
 import time
+import urllib.error
 
 import pytest
 from securesystemslib.signer import CryptoSigner
 
 from studio import APP_NAME
 from studio.core.update_manager import READY, STAGING, ActiveUpdateError, UpdateManager
+from studio.core import update_repository
 from studio.core.update_repository import UpdateCancelled, UpdateError
 from tools.verification.update_fixture import SignedMirror, archive, digest
 
@@ -31,6 +34,47 @@ def deployment(tmp_path, monkeypatch):
 def stage(manager, mirror, component):
     plan = manager.plan(mirror.channel, component, mirror.path)
     return manager.stage(mirror.channel, component, mirror.path, plan.approval)
+
+
+def test_github_release_transport_uses_enrolled_trust_and_validates_assets(deployment, monkeypatch):
+    manager, mirror = deployment
+    target = mirror.release("documentation", "1.0.0", archive({"index.html": "Verified manual"}))
+    assets = {i: path for i, path in enumerate(sorted(mirror.path.rglob("*")), 1) if path.is_file()}
+    index = json.dumps({
+        "tag_name": "studio-updates-stable", "draft": False,
+        "assets": [{"id": i, "name": update_repository.github_asset_name(path.relative_to(mirror.path).as_posix()),
+                    "state": "uploaded"} for i, path in assets.items()],
+    }).encode()
+    served = "https://release-assets.githubusercontent.com/signed-object"
+    tamper = False
+    redirected = False
+
+    class Release:
+        def open(self, request, timeout):
+            nonlocal redirected
+            if request.full_url == served:
+                assert request.get_header("Authorization") is None
+                redirected = True
+                return io.BytesIO(b"x" * target.stat().st_size if tamper else target.read_bytes())
+            assert request.get_header("Authorization") == "Bearer isolated-test-token"
+            if request.full_url.endswith("/releases/tags/studio-updates-stable"):
+                return io.BytesIO(index)
+            asset = assets[int(request.full_url.rsplit("/", 1)[1])]
+            assert request.get_header("Accept") == "application/octet-stream"
+            if asset == target:
+                raise urllib.error.HTTPError(request.full_url, 302, "", {"Location": served}, None)
+            return io.BytesIO(asset.read_bytes())
+
+    monkeypatch.setenv("STUDIO_GITHUB_UPDATE_TOKEN", "isolated-test-token")
+    monkeypatch.setattr(update_repository.urllib.request, "build_opener", lambda *handlers: Release())
+    source = update_repository.GITHUB_SOURCE
+    plan = manager.plan("stable", "documentation", source)
+    tamper = True
+    with pytest.raises(UpdateError, match="hash"):
+        manager.stage("stable", "documentation", source, plan.approval)
+    tamper = False
+    assert manager.stage("stable", "documentation", source, plan.approval) == plan
+    assert redirected
 
 
 def activate(manager, mirror, plan):

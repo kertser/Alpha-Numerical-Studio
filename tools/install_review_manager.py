@@ -26,6 +26,9 @@ def atomic_text(destination, text):
 def check_slot(slot, revision):
     if slot.is_symlink() or (slot / "manager.revision").read_text().strip() != revision:
         raise ValueError("The installed version slot does not match the review package.")
+    manifest = "manager.bootstrap.json"
+    if (PAYLOAD / manifest).is_file() and (slot / manifest).read_bytes() != (PAYLOAD / manifest).read_bytes():
+        raise ValueError("The installed bootstrap metadata does not match the review package.")
     for source in sorted((PAYLOAD / "tools").glob("*.py")):
         candidate = slot / "tools" / source.name
         if candidate.is_symlink() or candidate.read_bytes() != source.read_bytes():
@@ -62,6 +65,8 @@ def install(data):
                         shutil.copytree(PAYLOAD / item, staged / item)
                 for item in ("manager.revision", "LICENSE", "NOTICE.md"):
                     shutil.copyfile(PAYLOAD / item, staged / item)
+                if (PAYLOAD / "manager.bootstrap.json").is_file():
+                    shutil.copyfile(PAYLOAD / "manager.bootstrap.json", staged / "manager.bootstrap.json")
                 check_slot(staged, revision)
                 staged.replace(slot)
         check_slot(slot, revision)

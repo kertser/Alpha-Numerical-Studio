@@ -1,5 +1,6 @@
 import hashlib
 import io
+import json
 import tarfile
 from unittest.mock import Mock
 
@@ -28,6 +29,36 @@ def test_service_payload_rejects_links(tmp_path):
     with pytest.raises(ValueError, match="Unsafe or duplicate"):
         unpack(package, tmp_path/"slot")
     assert not (tmp_path/"slot").exists()
+
+
+def test_manager_bootstrap_does_not_send_unverified_packages(tmp_path, monkeypatch):
+    revision = "a"*40
+    name = f"Studio-Server-{revision[:12]}-linux.tar.gz"
+    body = b"service package"
+    checksum = hashlib.sha256(body).hexdigest()
+    root = tmp_path/"manager"
+    root.mkdir()
+    (root/"manager.revision").write_text(revision + "\n")
+    (root/"manager.bootstrap.json").write_text(json.dumps({
+        "schema": 1, "revision": revision, "service": {"name": name, "bytes": len(body), "sha256": checksum},
+    }))
+    monkeypatch.setattr(manager, "ROOT", root)
+    (root/"tools").mkdir()
+    (root/"tools/install_review_service.py").write_text("# Installer fixture")
+    offline = tmp_path/name
+    offline.write_bytes(b"?" + body[1:])
+    transport = Mock(return_value=f"/isolated/.alpha-numerical-studio/review-service/slots/{revision}\n")
+    monkeypatch.setattr(manager, "transport", transport)
+    monkeypatch.setattr(manager, "invoke", Mock())
+    with pytest.raises(ValueError, match="failed verification"):
+        manager.stage_review_pair({"server": "test"}, offline)
+    transport.assert_not_called()
+    monkeypatch.setattr(manager.urllib.request, "urlopen", lambda url, timeout: io.BytesIO(body))
+    folder = tmp_path/"download"
+    folder.mkdir()
+    package = manager.download_bootstrap_service(folder)
+    assert manager.stage_review_pair({"server": "test"}, package)["pin"] == revision
+    assert transport.call_args.args[1][-3:] == [revision, str(len(body)), checksum]
 
 
 def test_failed_pair_preserves_profile_and_rollback_keeps_project_preferences(tmp_path, monkeypatch):

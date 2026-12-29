@@ -5,7 +5,7 @@ from PySide6.QtWidgets import (QComboBox, QDialog, QFileDialog, QFormLayout, QHB
                                QMessageBox, QPlainTextEdit, QProgressBar, QPushButton, QVBoxLayout)
 
 from ..core.update_manager import UpdateManager
-from ..core.update_repository import CHANNELS, COMPONENTS
+from ..core.update_repository import CHANNELS, COMPONENTS, GITHUB_SOURCE
 from .solver_manager import _Task
 
 
@@ -25,12 +25,15 @@ class UpdateDialog(QDialog):
         self.component = QComboBox()
         self.component.addItems(COMPONENTS)
         self.source = QLineEdit()
-        self.source.setPlaceholderText("Offline mirror directory or development HTTPS URL")
+        self.source.setPlaceholderText("Update source")
         source = QHBoxLayout()
         source.addWidget(self.source)
         browse = QPushButton("Browse…")
         browse.clicked.connect(self.browse)
         source.addWidget(browse)
+        github = QPushButton("GitHub")
+        github.clicked.connect(lambda: self.source.setText(GITHUB_SOURCE))
+        source.addWidget(github)
         fields.addRow("Channel", self.channel)
         fields.addRow("Component", self.component)
         fields.addRow("Mirror", source)
@@ -58,7 +61,7 @@ class UpdateDialog(QDialog):
         self.cancel = button("Cancel operation", self.stop)
         self.close_button = button("Close", self.reject)
         layout.addLayout(actions)
-        self.inputs = (self.channel, self.component, self.source, browse, self.enroll)
+        self.inputs = (self.channel, self.component, self.source, browse, github, self.enroll)
         self.channel.currentTextChanged.connect(self.reset)
         self.component.currentTextChanged.connect(self.reset)
         self.source.textChanged.connect(self.reset)

@@ -2,7 +2,6 @@
 import argparse
 import base64
 from datetime import datetime
-from hashlib import sha256
 import json
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -10,6 +9,7 @@ import os
 import re
 import subprocess
 import sys
+import tempfile
 import tkinter as tk
 from tkinter import filedialog, messagebox, simpledialog, ttk
 
@@ -597,41 +597,45 @@ class Manager:
         deployment.insert("", "end", values=("Linux service",
             status if profile.get("review_service") else "Existing connection" if profile else "No workstation selected",
             "Matching service package"))
-        label(self.body, "Choose the Linux service package that came with this Manager. "
-              "The current connection stays active until verification and activation succeed.",
+        label(self.body, "Install the Linux service that accompanies this Manager. "
+              "Manager verifies the package before transferring it to the workstation.",
               wraplength=680, justify="left").pack(anchor="w", pady=(4, 12))
         row = bar(self.body)
-        self.button(row, "Stage service package…", lambda: self.review_pair(self.key, profile),
+        self.button(row, "Download and install service…", lambda: self.review_pair(self.key, profile),
                     lambda: bool(profile), primary=True)
+        self.button(row, "Choose offline package…", lambda: self.review_pair(self.key, profile, offline=True),
+                    lambda: bool(profile))
         self.button(row, "Roll back connection", self.rollback_review_pair,
                     lambda: bool(profile.get("previous")))
-        self.button(row, "Verify client installer…", self.verify_installer, right=True)
         self.states()
 
-    def review_pair(self, key, profile, create=False):
-        selected = filedialog.askopenfilename(parent=self.win, title="Select the Linux service package",
-                                              filetypes=[("Linux service package", "Studio-Server-*-linux.tar.gz")])
-        if not selected:
+    def review_pair(self, key, profile, create=False, offline=False):
+        try:
+            service = self.dev.bootstrap_service()
+        except ValueError as exc:
+            self.error(exc)
             return
-        path = Path(selected)
-        if path.name != f"Studio-Server-{self.dev.client_version()[:12]}-linux.tar.gz":
-            self.error(ValueError("Choose the service package published with this Manager installer."))
-            return
-        expected = simpledialog.askstring("Verify service package", "SHA-256 from the authenticated review artifact",
-                                          parent=self.win)
-        if expected is None:
-            return
-        expected = expected.strip().lower()
-        size = path.stat().st_size / 1024**2
+        path = None
+        if offline:
+            selected = filedialog.askopenfilename(parent=self.win, title="Select the Linux service package",
+                                                  filetypes=[("Linux service package", service["name"])])
+            if not selected:
+                return
+            path = Path(selected)
+        size = service["bytes"] / 1024**2
         workstation = profile["server"] or "Local Linux"
-        if not messagebox.askokcancel("Stage review pair",
-                f"{workstation}\n{path.name} · {size:,.1f} MiB\n\n"
-                "The service will be prepared in its managed slot and checked before activation.",
+        if not messagebox.askokcancel("Install matching service",
+                f"{workstation}\n{service['name']} · {size:,.1f} MiB\n\n"
+                "Manager will verify and install this build after checking the workstation.",
                 default="cancel", parent=self.win):
             return
 
         def stage():
-            candidate = self.dev.stage_review_pair(profile, path, expected)
+            if path:
+                candidate = self.dev.stage_review_pair(profile, path)
+            else:
+                with tempfile.TemporaryDirectory(prefix="studio-service-") as folder:
+                    candidate = self.dev.stage_review_pair(profile, self.dev.download_bootstrap_service(folder))
             try:
                 self.dev.probe(self.dev.client_root(candidate))
             except RuntimeError:
@@ -639,9 +643,6 @@ class Manager:
             return candidate
 
         def ready(candidate):
-            if not messagebox.askokcancel("Activate verified pair", f"Switch {workstation} to the verified review pair?",
-                                          default="cancel", parent=self.win):
-                return
             self.work("Checking for active jobs and switching the connection…",
                       lambda: self.dev.activate_review_pair(key, profile, candidate, create=create),
                       lambda _: self.review_pair_activated(key))
@@ -688,7 +689,7 @@ class Manager:
             except (ValueError, OSError, RuntimeError, IndexError, subprocess.SubprocessError) as exc:
                 messagebox.showerror("Verify host", str(exc), parent=dialog)
 
-        def select_package():
+        def select_package(offline=False):
             try:
                 name = self.dev.name(key.get().strip())
                 if self.dev.profile_path(name).exists():
@@ -701,55 +702,17 @@ class Manager:
                 messagebox.showerror("Connection", str(exc), parent=dialog)
                 return
             dialog.destroy()
-            self.review_pair(name, {"server": target}, create=True)
+            self.review_pair(name, {"server": target}, create=True, offline=offline)
 
         row = bar(body, pady=(20, 0))
         ttk.Button(row, text="Verify host…", command=verify_host).pack(side="left")
         ttk.Button(row, text="Existing development connection…",
                    command=lambda: (dialog.destroy(), self.edit(False, advanced=True))).pack(side="left", padx=6)
-        ttk.Button(row, text="Choose service package…", command=select_package,
+        ttk.Button(row, text="Install service…", command=select_package,
                    style="Primary.TButton").pack(side="right")
+        ttk.Button(row, text="Offline package…", command=lambda: select_package(offline=True)).pack(side="right", padx=6)
         dialog.bind("<Escape>", lambda _: dialog.destroy())
         key.focus_set()
-
-    def verify_installer(self):
-        if sys.platform == "win32":
-            suffix, filters = ".exe", [("Windows review installer", "Manager-*.exe")]
-        else:
-            suffix, filters = "-linux.tar.gz", [("Linux review installer", "Manager-*-linux.tar.gz")]
-        selected = filedialog.askopenfilename(parent=self.win, title="Review installer", filetypes=filters)
-        if not selected:
-            return
-        path = Path(selected)
-        if not re.fullmatch(r"Manager-[a-f0-9]{12}" + re.escape(suffix), path.name):
-            self.error(ValueError("Choose the review installer published for this platform."))
-            return
-        expected = simpledialog.askstring("Review installer", "SHA-256 from the authenticated artifact",
-                                          parent=self.win)
-        if expected is None:
-            return
-        expected = expected.strip().lower()
-        if not re.fullmatch(r"[a-f0-9]{64}", expected):
-            self.error(ValueError("Enter the 64 hexadecimal characters from SHA256SUMS."))
-            return
-
-        def digest_installer():
-            if path.is_symlink() or not path.is_file():
-                raise ValueError("Choose the downloaded installer file.")
-            digest = sha256()
-            with path.open("rb") as stream:
-                for block in iter(lambda: stream.read(1024 * 1024), b""):
-                    digest.update(block)
-            if digest.hexdigest() != expected:
-                raise ValueError("Installer checksum mismatch. Download the artifact again.")
-            return path
-
-        def ready(verified):
-            instructions = ("Run the verified installer from Downloads." if sys.platform == "win32" else
-                            "Extract the verified archive and run install-manager.sh.")
-            messagebox.showinfo("Checksum verified", f"{verified.name}\n\n{instructions}", parent=self.win)
-            self.status.configure(text="The installer matches the supplied SHA-256.")
-        self.work("Checking the installer checksum…", digest_installer, ready)
 
     def edit(self, editing, advanced=False):
         if (self.dev.ROOT/"manager.revision").is_file() and not advanced:
