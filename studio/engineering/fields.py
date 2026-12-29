@@ -151,10 +151,18 @@ def field_record(sol, name, component, frame=0, *, with_array=False):
     if sol.meta.get("backend") == "openfoam":
         layout = "OpenFOAM cell-to-node reconstruction"
     regions = sorted(sol.topo.bulk)
-    if name in ("phil", "phis") and name in sol.meta.get("var_domains", {}):
-        regions = sol.meta["var_domains"][name]
+    variable = "phil" if name == "electrolyte_heat" else name
+    if variable in ("phil", "phis") and variable in sol.meta.get("var_domains", {}):
+        regions = sol.meta["var_domains"][variable]
         require(sol.sdim == 2 and len(regions) == 1 and set(regions) < set(sol.topo.bulk), "field-mismatch")
-        layout = "Elmer domain potential"
+        if name == "electrolyte_heat":
+            mask = sol._node_mask("domain", regions)
+            require(mask is not None and np.isnan(array[~mask]).all(), "field-mismatch")
+            # Match the native VTU padding convention. Never expose padding as samples.
+            array = np.where(mask, array, 0.)
+            layout = "Derived electrolyte domain heating"
+        else:
+            layout = "Elmer domain potential"
     record = dict(version=1, dimension=sol.sdim, layout=layout, name=name, alias=alias, association="point", unit=unit,
                   components=components, dtype="float64", hash=digest(array.astype("<f8").tobytes()),
                   component=component, regions=regions, coordinates="Cartesian", frame=frame,
@@ -173,11 +181,11 @@ def field_record(sol, name, component, frame=0, *, with_array=False):
 
 
 def selection(record):
-    return "domain "+str(record["regions"][0]) if record["layout"] == "Elmer domain potential" else "all domains"
+    return "domain "+str(record["regions"][0]) if record.get("layout") in ("Elmer domain potential", "Derived electrolyte domain heating") else "all domains"
 
 
 def field_nodes(sol, record):
-    if record["layout"] == "Elmer domain potential":
+    if record.get("layout") in ("Elmer domain potential", "Derived electrolyte domain heating"):
         indices = np.flatnonzero(sol._node_mask("domain", record["regions"]))
         require(len(indices) > 0, "field-mismatch")
         return indices
@@ -320,7 +328,7 @@ def nodal_columns(record, values, xyz):
 
     for name, column in {**derived, **columns}.items():
         require(np.isfinite(column).all(), "field-mismatch")
-        yield name, column, name in derived
+        yield name, column, name in derived or record["name"] == "electrolyte_heat"
 
 
 def evaluated_source(source, record, name, column, derived):

@@ -16,7 +16,8 @@ const polarization = scenario === 'polarization'
 const competing = scenario === 'competing'
 const film = scenario === 'film'
 const galvanostatic = scenario === 'galvanostatic'
-const stack = scenario === 'stack'
+const heated = scenario === 'heated-stack'
+const stack = heated || scenario === 'stack'
 const polish = scenario === 'polishing'
 const moving = polish || galvanostatic || scenario === 'motion'
 const mapped = polish || scenario === 'mapped-layer'
@@ -33,7 +34,7 @@ const prescribed = {
 const graded = scenario === 'graded-plates'
 const planarES = graded || scenario === 'plane-es'
 const joule = scenario === 'radial-joule' || scenario === 'plane-joule'
-const ech = scenario === 'ech'
+const ech = heated || scenario === 'ech'
 const winding = scenario === 'winding'
 const axial = [
   'coaxial',
@@ -52,6 +53,7 @@ const physics =
     competing: 'cd',
     film: 'cd',
     galvanostatic: 'cd',
+    'heated-stack': 'cd',
     stack: 'cd',
     polishing: 'cd',
     motion: 'cd',
@@ -390,7 +392,10 @@ try {
     } else if (!pde) await library.getByLabel('Close material library').click()
     if (stack) {
       await panel.getByLabel('Native targets').fill('1')
-      await panel.getByLabel('Value sigma', { exact: true }).fill('1[S/m]')
+      await panel.getByLabel('Value sigma', { exact: true }).fill(heated ? '10[S/m]' : '1[S/m]')
+      if (heated)
+        for (const [key, value] of Object.entries({ k: '1', rho: '1000', Cp: '4180' }))
+          await panel.getByLabel('Value ' + key, { exact: true }).fill(value)
       await button('Apply input').click()
       await saved()
       await menu('Materials', 'input-material')
@@ -405,7 +410,7 @@ try {
       : moving
         ? { sigma: '10[S/m]' }
         : ech
-          ? { sigma: '20[S/m]', k: '0.6', rho: '1000', Cp: '4180' }
+          ? { sigma: '20[S/m]', k: heated ? '1' : '0.6', rho: '1000', Cp: '4180' }
           : ke
             ? { rho: '998.2', mu: '1.002e-3' }
             : cell
@@ -560,8 +565,9 @@ try {
     ]
     const assignments = stack
       ? [
+          ...(heated ? [['ht.temperature', '2 5', { T0: '293.15[K]' }]] : []),
           ['cd.electrode', '1', {}],
-          ['cd.epot', '2', { phis0: '0.5[V]' }],
+          ['cd.epot', '2', { phis0: heated ? '1.5[V]' : '0.5[V]' }],
           ['cd.pot', '5', { phil0: '0' }],
           ['cd.ies', '4', { Eeq: '0', i0: '20[A/m^2]', aa: '.5', ac: '.5', T: '298.15[K]' }],
         ]
@@ -814,7 +820,8 @@ try {
       else await menu(kind === 'mesh.size' ? 'Mesh' : 'Physics', 'input-' + kind)
       if (massive && kind === 'mf.coil')
         await panel.getByLabel('Feature formulation').selectOption('massive')
-      if (kind === 'cd.ies') await panel.getByLabel('Feature formulation').selectOption('linear')
+      if (kind === 'cd.ies')
+        await panel.getByLabel('Feature formulation').selectOption(heated ? 'bv' : 'linear')
       if (kind === 'cd.es')
         await panel
           .getByLabel('Feature formulation')
@@ -922,6 +929,19 @@ try {
             : 'add-stationary',
     )
     await saved()
+    if (heated) {
+      await menu('Study', 'solver-settings')
+      const cd = panel
+        .locator('details')
+        .filter({ has: page.locator('summary').filter({ hasText: /Current Distribution/ }) })
+        .last()
+      const summary = cd.locator(':scope > summary')
+      if (!(await cd.evaluate((el) => el.open))) await summary.click()
+      await cd.getByText('Nonlinear convergence').click()
+      await cd.locator('details').getByLabel('Relative tolerance').fill('1e-11')
+      await cd.getByText('Apply solver').click()
+      await saved()
+    }
     if (pulse) {
       await page.locator('[data-tag=std1]').first().click()
       await panel.getByText('Passive particle · off', { exact: true }).click()
@@ -1094,6 +1114,8 @@ try {
     } else if (film) {
       await panel.getByText(/current into electrolyte 2.007449e-5 A/).waitFor()
       await panel.getByText(/film drop 0.0401490/).waitFor()
+    } else if (heated) {
+      await panel.getByText(/current into electrolyte 3.526342e\+1 A\/m/).waitFor()
     } else if (ech) {
       await panel.getByText('306.3633 K', { exact: true }).waitFor()
       await panel.getByText(/6.3424e\+5 … 6.3424e\+5/).waitFor()
@@ -1141,7 +1163,14 @@ try {
       )
       .and(page.locator('b'))
       .waitFor({ timeout: 60000 })
-    if (stack) {
+    if (heated) {
+      const heat = panel.getByLabel('electrolyte_heat extrema')
+      await heat.getByText('Locate extrema').click()
+      await heat.getByText(/Derived at native nodes/).waitFor()
+      await heat.getByText('Plot quantity').click()
+      await page.locator('.plotControls').getByText('Electrolyte Joule heating', { exact: true }).waitFor()
+      await page.locator('.legend').getByText('W/m^3', { exact: true }).waitFor()
+    } else if (stack) {
       const solid = panel.getByLabel('phis extrema')
       await solid.getByText('Locate extrema').click()
       await solid.getByText(/Minimum · /).waitFor()
@@ -1489,8 +1518,7 @@ try {
       await panel.getByLabel('Value ' + key, { exact: true }).waitFor()
       if ((await panel.getByLabel('Feature formulation').inputValue()) !== variant)
         throw Error('Load variant lost')
-      if (!stack && (await panel.getByLabel('Native targets').inputValue()) !== '6')
-        throw Error('Face changed')
+      if ((await panel.getByLabel('Native targets').inputValue()) !== '6') throw Error('Face changed')
     }
     if (process.env.P3D_LOAD) await page.screenshot({ path: process.env.P3D_LOAD })
     await menu('Study', 'add-stationary')

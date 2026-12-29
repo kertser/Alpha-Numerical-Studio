@@ -256,14 +256,6 @@ def measure(folder, model, mesh, intent, work, cancel=lambda: False):
         names = ["temperature"] if not route else ("terminal_potential",) if terminal else formulations.ROUTES[route].fields
         if route == "spf" and science.turbulent(model.component):
             names = (*names, "kinetic_energy", "dissipation_rate")
-        if route == "cd" and (metal := model.component.child("physics.cd").child("cd.electrode")):
-            domains = set(sol.topo.bulk)
-            solid = set(metal.selection.entities)
-            active = meta.get("var_domains", {})
-            require(len(domains) == 2 and len(solid) == 1 and solid < domains
-                    and active.get("phis") == sorted(solid) and active.get("phil") == sorted(domains-solid),
-                    "field-mismatch")
-            names = ("phil", "phis")
         if route == "cd" and "tds" in physics:
             names = (*formulations.ROUTES["tds"].fields, *names)
         if route == "tds" and "spf" in physics:
@@ -294,6 +286,14 @@ def measure(folder, model, mesh, intent, work, cancel=lambda: False):
         if "solid" in physics:
             names.extend(formulations.ROUTES["solid"].fields)
         data, extra["volume_method"] = heat_values(sol, values)
+    if "cd" in physics and (metal := model.component.child("physics.cd").child("cd.electrode")):
+        domains = set(sol.topo.bulk)
+        solid = set(metal.selection.entities)
+        active = meta.get("var_domains", {})
+        require(len(domains) == 2 and len(solid) == 1 and solid < domains
+                and active.get("phis") == sorted(solid) and active.get("phil") == sorted(domains-solid),
+                "field-mismatch")
+        names = (*names, "phis")
     require(bool(meta.get("axi")) == (model.component.get("sdim") == "2Daxi"), "coordinate-system-mismatch")
     quantity = evidence.FIELD
     if step:

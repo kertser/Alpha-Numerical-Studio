@@ -2433,6 +2433,11 @@ def coupling(kind, title, prefix, requires, fn_by_section, description, equation
 
 
 def _mp_ech_bf(n, ctx, d):
+    # The electrolyte flux is undefined in metal, including shared trace nodes
+    # when integrated from the metal side of an interface.
+    ph = ctx.model.component.child("physics.cd")
+    if _cd_has_electrode(ph) and d in _cd_electrode_domains(ph, ctx):
+        return {}
     comps = "xyz"[:ctx.sdim]
     terms = "+".join(f"phil_flux_{c}*dphild{c}" for c in comps)
     return {"Volumetric Heat Source": ctx.value(f"-({terms})")}

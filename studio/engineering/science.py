@@ -1265,7 +1265,8 @@ def bind_constants(model, facts):
     names = {f["name"] for f in facts.values() if f.get("kind") in ("func.analytic", "func.interp")}
     timed = model.studies()[0].child("study.time")
     if any(n.kind == "cd.ies" for n in model.component.walk()):
-        model.studies()[0].child("study.stationary").props["coupling_tol"] = "1e-9"
+        step = model.studies()[0].child("study.stationary")
+        step.props["coupling_tol"] = "1e-9"
     drive = timed.meta.get("drive_Hz") if timed else None
     if timed and "motion" in timed.meta:
         motion = timed.meta["motion"]
@@ -1429,7 +1430,7 @@ def issues(state, model):
     if flow and h and not comp.child("multiphysics"):
         problems.append("Add Nonisothermal Flow to convect heat with the computed velocity")
     if route != "mf" and (route or expansion or flow or heating) and len(scope["entities"]["domain"]) != 1:
-        if route == "cd" and len(scope["entities"]["domain"]) == 2:
+        if (route == "cd" or heating) and len(scope["entities"]["domain"]) == 2:
             if not any(n.kind == "cd.electrode" and n.meta.get("assignment") for n in comp.walk()):
                 problems.append("Assign one domain as the solid Electrode.")
         elif (route == "solid" and not expansion and comp.get("sdim") == "3D"
@@ -1619,9 +1620,14 @@ def issues(state, model):
     elif route == "cd" or heating:
         if kinds.intersection(SOLID_ELECTRODE):
             electrodes = [n for n in comp.walk() if n.kind == "cd.electrode" and n.meta.get("assignment")]
-            if (len(scope["entities"]["domain"]) != 2 or comp.get("sdim") != "2D" or transient or heating
+            if (len(scope["entities"]["domain"]) != 2 or comp.get("sdim") != "2D" or transient
                     or comp.child("physics.tds") or kinds.intersection(("cd.es", "cd.source"))):
-                problems.append("Use stationary planar Current Distribution alone with two domains and no external electrode surface or volume source.")
+                problems.append("Use stationary planar Current Distribution with two domains and no external electrode surface or volume source.")
+            if heating and comp.child("multiphysics"):
+                if comp.child("multiphysics").child("mp.ech").get("bnd_heat", True):
+                    problems.append("Select electrolyte heating only. Internal activation and solid losses are unsupported.")
+                if "cd.encd" in kinds or any(n.get("film_on") for n in comp.walk() if n.kind == "cd.ies"):
+                    problems.append("Use a solid voltage or ground without a film for electrolyte heating.")
             if len(electrodes) != 1 or len(electrodes[0].selection.entities) != 1:
                 problems.append("Select exactly one solid electrode domain.")
             else:
@@ -1815,7 +1821,7 @@ def issues(state, model):
 # Default conditions are owned by their interface. Only explicit assignments override them.
 NATURAL = {
     "acpr.hard": "Rigid wall with zero normal acceleration on unassigned faces.",
-    "cd.ins": "Zero electrolyte current through unassigned faces.",
+    "cd.ins": "Zero normal current on unassigned exterior boundaries of the electrolyte or solid electrode.",
     "pde.zf": "Zero normal diffusive flux outside explicit boundary conditions.",
     "tds.nf": "Zero normal diffusive flux on exterior faces without an explicit condition.",
     "solid.free": "Zero applied traction outside fixed and loaded faces.",
@@ -1826,7 +1832,7 @@ NATURAL = {
 }
 CONSTITUTIVE = {
     "acpr.pam": "Helmholtz pressure waves use sound speed and density from the assigned fluid.",
-    "cd.elyte": "Electrolyte charge conservation uses the assigned electrical conductivity.",
+    "cd.elyte": "Charge conservation uses the assigned conductivity on domains outside the solid electrode selection.",
     "solid.lemm": "Isotropic small-strain elasticity uses Young’s modulus and Poisson’s ratio from each domain material.",
     "spf.fp": "Incompressible laminar flow uses density and dynamic viscosity from the domain material.",
     "ht.solid": "Solid conduction uses the thermal conductivity of each domain material.",

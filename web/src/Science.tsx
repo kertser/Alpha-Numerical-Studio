@@ -2327,6 +2327,15 @@ export function Science({
                       </details>
                     )}
                     <h4>Preflight</h4>
+                    {info.rows.some((r) => r.kind === 'cd.ies') &&
+                      info.settings?.some((s) => s.interface === 'ht') && (
+                        <p>
+                          Only electrolyte Joule losses heat this stack. Solid losses and internal
+                          activation heat are excluded.
+                          {info.settings.some((s) => s.interface === 'cd' && s.nonlinear > 1e-11) &&
+                            ' For Butler–Volmer kinetics, set the Current Distribution nonlinear relative tolerance to 1e-11 in Solver configuration to improve convergence.'}
+                        </p>
+                      )}
                     {!info.study && (
                       <>
                         {actions

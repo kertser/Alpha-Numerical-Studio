@@ -102,6 +102,7 @@ export type FieldSource = (
 ) & { evaluation?: Evaluation }
 export function fieldTitle(source?: FieldSource | null) {
   const e = source?.evaluation
+  if (e?.field === 'electrolyte_heat') return 'Electrolyte Joule heating'
   if (e?.field === 'phis') return 'Electrode potential'
   if (e?.field === 'phil') return 'Electrolyte potential'
   if (e)
@@ -401,7 +402,7 @@ export async function readScene(raw: ArrayBuffer, expected: Layer) {
       (s.quantity.selection !== 'all domains' &&
         (m.surface !== 'domain' ||
           !/^domain [1-9][0-9]*$/.test(s.quantity.selection) ||
-          !['phil', 'phis'].includes(s.evaluation?.field ?? s.quantity.field))) ||
+          !['phil', 'phis', 'electrolyte_heat'].includes(s.evaluation?.field ?? s.quantity.field))) ||
       s.quantity.step !== 0 ||
       s.quantity.association !== 'point' ||
       s.quantity.dtype !== 'float64' ||

@@ -27346,7 +27346,7 @@
     "web/scene.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Stationary planar pair of domains with a shared interface and constant conductivities. Linear, Butler–Volmer and resistive film BV series controls. Ground and current density have API controls only. Side-fed strip verified through the API. Coupled heating remains a core control."
+   "limitation": "Stationary planar pair of domains with a shared interface and constant conductivities. Linear, Butler–Volmer and resistive film BV series controls. Ground and current density have API controls only. Side-fed strip verified through the API. See mp.ech for electrolyte heating only."
   },
   "node:cd.er": {
    "extended": {
@@ -27457,7 +27457,7 @@
     "web/scene.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Stationary planar pair of domains with a shared interface and constant conductivities. Linear, Butler–Volmer and resistive film BV series controls. Ground and current density have API controls only. Side-fed strip verified through the API. Coupled heating remains a core control."
+   "limitation": "Stationary planar pair of domains with a shared interface and constant conductivities. Linear, Butler–Volmer and resistive film BV series controls. Ground and current density have API controls only. Side-fed strip verified through the API. See mp.ech for electrolyte heating only."
   },
   "node:cd.egnd": {
    "extended": {
@@ -27479,7 +27479,7 @@
     "web/scene.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Stationary planar pair of domains with a shared interface and constant conductivities. Linear, Butler–Volmer and resistive film BV series controls. Ground and current density have API controls only. Side-fed strip verified through the API. Coupled heating remains a core control."
+   "limitation": "Stationary planar pair of domains with a shared interface and constant conductivities. Linear, Butler–Volmer and resistive film BV series controls. Ground and current density have API controls only. Side-fed strip verified through the API. See mp.ech for electrolyte heating only."
   },
   "node:cd.encd": {
    "extended": {
@@ -27506,7 +27506,7 @@
     "web/scene.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Stationary planar pair of domains with a shared interface and constant conductivities. Linear, Butler–Volmer and resistive film BV series controls. Ground and current density have API controls only. Side-fed strip verified through the API. Coupled heating remains a core control."
+   "limitation": "Stationary planar pair of domains with a shared interface and constant conductivities. Linear, Butler–Volmer and resistive film BV series controls. Ground and current density have API controls only. Side-fed strip verified through the API. See mp.ech for electrolyte heating only."
   },
   "node:cd.ies": {
    "extended": {
@@ -27597,7 +27597,7 @@
     "web/scene.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Stationary planar pair of domains with a shared interface and constant conductivities. Linear, Butler–Volmer and resistive film BV series controls. Ground and current density have API controls only. Side-fed strip verified through the API. Coupled heating remains a core control."
+   "limitation": "Stationary planar pair of domains with a shared interface and constant conductivities. Linear, Butler–Volmer and resistive film BV series controls. Ground and current density have API controls only. Side-fed strip verified through the API. See mp.ech for electrolyte heating only."
   },
   "node:mp.ech": {
    "extended": {
@@ -27612,17 +27612,20 @@
    },
    "state": "Partially qualified",
    "ui": "Physics > Electrochemical Heating",
-   "scientific": "experiments/p3d/test_ech.py",
-   "interaction": "web/qualify-authoring.mjs PROJECT ech",
+   "scientific": "experiments/p3d/test_ech.py, experiments/p3d/test_stack.py::test_stack_heating",
+   "interaction": "web/qualify-authoring.mjs PROJECT ech or heated-stack",
    "implementation": [
     "studio/core/physics.py",
     "studio/core/sif.py",
     "studio/core/results.py",
     "studio/engineering/science.py",
     "studio/engineering/fields.py",
-    "web/src/Dataset.tsx"
+    "web/src/Dataset.tsx",
+    "studio/engineering/native.py",
+    "web/scene.py",
+    "web/src/Science.tsx"
    ],
-   "limitation": "Stationary single electrolyte with constant conductivity and potential control. Planar Butler–Volmer slab with optional activation heat. No competing volumetric source. Temperature-dependent feedback remains open."
+   "limitation": "Stationary single electrolyte with constant conductivity and potential control. Planar Butler–Volmer slab with optional activation heat. No competing volumetric source. Temperature-dependent feedback remains open. Two-domain planar stack with electrolyte Joule losses only. No metal or internal activation heat. BV control uses nonlinear tolerance 1e-11."
   },
   "node:optics.medium": {
    "extended": {
@@ -28942,7 +28945,7 @@
     "web/scene.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Stationary planar pair of domains with a shared interface and constant conductivities. Linear, Butler–Volmer and resistive film BV series controls. Ground and current density have API controls only. Side-fed strip verified through the API. Coupled heating remains a core control."
+   "limitation": "Stationary planar pair of domains with a shared interface and constant conductivities. Linear, Butler–Volmer and resistive film BV series controls. Ground and current density have API controls only. Side-fed strip verified through the API. See mp.ech for electrolyte heating only."
   },
   "feature:cd.epot": {
    "extended": {
@@ -28964,7 +28967,7 @@
     "web/scene.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Stationary planar pair of domains with a shared interface and constant conductivities. Linear, Butler–Volmer and resistive film BV series controls. Ground and current density have API controls only. Side-fed strip verified through the API. Coupled heating remains a core control."
+   "limitation": "Stationary planar pair of domains with a shared interface and constant conductivities. Linear, Butler–Volmer and resistive film BV series controls. Ground and current density have API controls only. Side-fed strip verified through the API. See mp.ech for electrolyte heating only."
   },
   "feature:cd.egnd": {
    "extended": {
@@ -28986,7 +28989,7 @@
     "web/scene.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Stationary planar pair of domains with a shared interface and constant conductivities. Linear, Butler–Volmer and resistive film BV series controls. Ground and current density have API controls only. Side-fed strip verified through the API. Coupled heating remains a core control."
+   "limitation": "Stationary planar pair of domains with a shared interface and constant conductivities. Linear, Butler–Volmer and resistive film BV series controls. Ground and current density have API controls only. Side-fed strip verified through the API. See mp.ech for electrolyte heating only."
   },
   "feature:cd.encd": {
    "extended": {
@@ -29008,7 +29011,7 @@
     "web/scene.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Stationary planar pair of domains with a shared interface and constant conductivities. Linear, Butler–Volmer and resistive film BV series controls. Ground and current density have API controls only. Side-fed strip verified through the API. Coupled heating remains a core control."
+   "limitation": "Stationary planar pair of domains with a shared interface and constant conductivities. Linear, Butler–Volmer and resistive film BV series controls. Ground and current density have API controls only. Side-fed strip verified through the API. See mp.ech for electrolyte heating only."
   },
   "feature:cd.ies": {
    "extended": {
@@ -29030,7 +29033,7 @@
     "web/scene.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Stationary planar pair of domains with a shared interface and constant conductivities. Linear, Butler–Volmer and resistive film BV series controls. Ground and current density have API controls only. Side-fed strip verified through the API. Coupled heating remains a core control."
+   "limitation": "Stationary planar pair of domains with a shared interface and constant conductivities. Linear, Butler–Volmer and resistive film BV series controls. Ground and current density have API controls only. Side-fed strip verified through the API. See mp.ech for electrolyte heating only."
   },
   "feature:optics.medium": {
    "extended": {
@@ -30453,7 +30456,7 @@
     "web/scene.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Stationary planar pair of domains with a shared interface and constant conductivities. Linear, Butler–Volmer and resistive film BV series controls. Ground and current density have API controls only. Side-fed strip verified through the API. Coupled heating remains a core control."
+   "limitation": "Stationary planar pair of domains with a shared interface and constant conductivities. Linear, Butler–Volmer and resistive film BV series controls. Ground and current density have API controls only. Side-fed strip verified through the API. See mp.ech for electrolyte heating only."
   },
   "file:tests/test_solvers.py": {
    "extended": {

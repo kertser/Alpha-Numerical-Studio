@@ -183,5 +183,23 @@ python -m pytest -qs experiments/p3d/test_stack.py
 node web/qualify-authoring.mjs "$(mktemp -d)/case" stack
 ```
 
-Next qualify two-domain electrolyte heating. The core only applies activation
-heat on cd.es, so keep cd.ies activation unsupported pending physical verification.
+### Electrolyte heating across a conducting interface
+
+Two-domain stationary stack with 1.5 V, Butler–Volmer interface and 293.15 K
+at both ends. Explicitly choose electrolyte heating only and set the Current
+Distribution nonlinear relative tolerance to 1e-11. Default 1e-7 failed to
+converge in 60 outer passes. A trial at 120 diverged and was discarded.
+With the tighter inner tolerance Elmer converged in 23 outer iterations.
+Measured 35.263420318 A/m against 35.263420311 analytical. Peak 295.794528906 K
+against 295.794528905 K at mesh nodes. Relative temperature rise error
+4.26e-10 or less. No metal losses, internal activation heat, film or current
+drive in this coupled route. The heat source is confined to the electrolyte.
+[Chromium capture](heated-stack.png) includes the derived heating field.
+
+```sh
+python -m pytest -qs experiments/p3d/test_stack.py::test_stack_heating tests/test_solid_electrode.py experiments/p3d/test_ech.py
+node web/qualify-authoring.mjs "$(mktemp -d)/case" heated-stack
+```
+
+Next restore legacy stationary coupling settings with explicit iteration,
+tolerance and damping controls in the shared study editor.

@@ -388,8 +388,11 @@ export function DatasetView({
                               : field.name === 'phil'
                                 ? 'Electrolyte potential'
                                 : field.name}{' '}
-            {field.layout === 'Elmer domain potential' && <>· Domain {field.regions?.join(', ')} </>}·{' '}
-            {field.unit} · {field.association}
+            {(field.layout === 'Elmer domain potential' ||
+              field.layout === 'Derived electrolyte domain heating') && (
+              <>· Domain {field.regions?.join(', ')} </>
+            )}
+            · {field.unit} · {field.association}
           </summary>
           {field.name === 'flux_density' && (
             <p>Nodal magnitude. Material interfaces may average values from adjacent domains.</p>

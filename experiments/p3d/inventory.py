@@ -298,7 +298,7 @@ def inventory(main, extended, baseline):
                                        "studio/engineering/fields.py", "web/scene.py", "web/src/Science.tsx"],
                        scientific="experiments/p3d/test_stack.py and tests/test_solid_electrode.py",
                        interaction=None if name in {"cd.egnd", "cd.encd"} else "web/qualify-authoring.mjs PROJECT stack",
-                       limitation="Stationary planar pair of domains with a shared interface and constant conductivities. Linear, Butler–Volmer and resistive film BV series controls. Ground and current density have API controls only. Side-fed strip verified through the API. Coupled heating remains a core control.")
+                       limitation="Stationary planar pair of domains with a shared interface and constant conductivities. Linear, Butler–Volmer and resistive film BV series controls. Ground and current density have API controls only. Side-fed strip verified through the API. See mp.ech for electrolyte heating only.")
     ledger["rows"]["node:physics.cd"]["limitation"] += " See cd.ies for the stationary two-domain stack."
     ledger["rows"]["node:cd.er"].update(
         state="Partially qualified", ui="Physics > Electrode Reaction",
@@ -421,6 +421,11 @@ def inventory(main, extended, baseline):
             limitation="Single planar electrolyte and graph-like electrode. Detrended line profile and current crowding. No ISO certification.")
     for key in ("node:cd.es", "feature:cd.es", "node:dg.ddom", "node:physics.cd"):
         ledger["rows"][key]["scientific"] += ", experiments/p3d/test_motion.py::test_electropolishing"
+    heating = ledger["rows"]["node:mp.ech"]
+    heating["scientific"] += ", experiments/p3d/test_stack.py::test_stack_heating"
+    heating["interaction"] += " or heated-stack"
+    heating["limitation"] += " Two-domain planar stack with electrolyte Joule losses only. No metal or internal activation heat. BV control uses nonlinear tolerance 1e-11."
+    heating["implementation"].extend(["studio/engineering/native.py", "web/scene.py", "web/src/Science.tsx"])
     ledger["rows"]["node:mesh.mapped"].update(
         state="Partially qualified", ui="Mesh > Mapped and Mesh > Distribution",
         implementation=["studio/core/meshing.py", "studio/engineering/science.py", "studio/engineering/native.py",
