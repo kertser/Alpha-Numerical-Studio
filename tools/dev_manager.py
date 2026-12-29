@@ -2,12 +2,14 @@
 import argparse
 import base64
 from datetime import datetime
+import hashlib
 import json
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from queue import Empty, SimpleQueue
 from time import monotonic
 import os
+import math
 import re
 import subprocess
 import sys
@@ -32,6 +34,43 @@ PROJECT_ACTION_ISSUES = {
     "lease-lost": "The archived job lock is missing or has changed. The project is still in Trash.",
     "inspect-unrecognized-files": "The project folder contains unrecognized files. Studio kept the entire project in Trash.",
 }
+
+PROJECT_CACHE_FIELDS = ("project", "title", "model", "modified", "status", "active", "draft", "trash")
+
+
+def project_cache_identity(station, profile):
+    """A catalogue belongs to exactly one saved workstation configuration."""
+    scope = dict(station=station, server=profile.get("server"), checkout=profile.get("checkout"))
+    return hashlib.sha256(json.dumps(scope, sort_keys=True).encode()).hexdigest()
+
+
+def read_project_catalogue(path):
+    if path.parent.is_symlink() or path.is_symlink():
+        return None
+    try:
+        with path.open(encoding="utf-8") as source:
+            payload = json.load(source)
+        if payload["version"] != 1 or not math.isfinite(payload["observed"]):
+            return None
+        datetime.fromtimestamp(payload["observed"])
+        rows = payload["rows"]
+        if not isinstance(rows, list):
+            return None
+        seen = set()
+        for row in rows:
+            if not isinstance(row, dict) or not all(isinstance(row.get(key), str)
+                                                   for key in ("project", "title", "model", "status")):
+                return None
+            if not re.fullmatch("[a-f0-9]{32}", row["project"]) or row["project"] in seen:
+                return None
+            if any(type(row.get(key)) is not bool for key in ("active", "draft", "trash")):
+                return None
+            if row.get("modified") is not None:
+                datetime.fromtimestamp(row["modified"])
+            seen.add(row["project"])
+        return payload
+    except (OSError, TypeError, ValueError, KeyError, OverflowError):
+        return None
 
 
 def text_editing(win):
@@ -201,6 +240,8 @@ class Manager:
         self.connected = False
         self.preview_plan = None
         self.cached_jobs = {}
+        self.project_fetch = None
+        self.inventory_observed = None
         self.preview_failure = ""
         self.preferences_file = dev.PROFILES.parent/"manager-view.json"
         self.key = self.last_connection()
@@ -1401,13 +1442,13 @@ class Manager:
             def focus():
                 if self.page_name != "Projects" or not hasattr(self, "tree"):
                     return
-                if self.busy:
+                if self.busy or self.project_fetch:
                     self.win.after(125, focus)
                     return
                 project_row = next((entry for entry in self.rows if entry["project"] == row["project"]), None)
                 if project_row:
                     self.scope.set(self.category(project_row))
-                    self.render(project_row["project"])
+                    self.render(project_row)
             self.win.after(125, focus)
 
         self.button(self.header, "Refresh", fetch, right=True)
@@ -1436,6 +1477,9 @@ class Manager:
         self.current = None
         self.rows = []
         self.last = None
+        self.project_fetch = None
+        self.connected = False
+        self.inventory_observed = None
         if not self.profile:
             card = ttk.Frame(self.body, style="Card.TFrame", padding=20)
             card.pack(fill="x")
@@ -1446,18 +1490,19 @@ class Manager:
             self.states()
             return
         available = lambda: self.connected
-        self.button(self.header, "New blank", lambda: self.open("new"), available, primary=True, right=True)
-        self.button(self.header, "Open", self.open, lambda: available() and self.current and not self.current["trash"], right=True)
+        self.project_primary = self.button(self.header, "Open / New project", self.primary_project_action,
+                                           lambda: available() and (
+                                               bool(self.selected()) if self.scope.get() == "Trash"
+                                               else len(self.tree.selection()) < 2
+                                           ),
+                                           primary=True, right=True)
         card = ttk.Frame(self.body, style="Card.TFrame", padding=(14, 9))
         card.pack(fill="x")
         self.connection_label = label(card, self.workstation(), "CardName.TLabel")
-        self.connection_label.pack(side="left")
+        self.connection_label.pack(side="left", fill="x", expand=True)
         self.button(card, "Switch connection", self.connections, right=True)
-        self.button(card, "Refresh", self.refresh, right=True)
-        row = bar(self.body, pady=(10, 3))
-        self.button(row, "Import .esm", self.import_file, available)
-        self.button(row, "Reconnect", lambda: self.open("open", self.current or self.last),
-                    lambda: available() and (self.current or self.last) and not (self.current or self.last)["trash"], right=True)
+        self.refresh_projects = self.button(card, "Refresh projects", self.refresh,
+                                             lambda: self.project_fetch is None, right=True)
         row = bar(self.body, pady=(8, 0))
         self.scope = ttk.Combobox(row, width=15, state="readonly", values=("Projects", "Recent", "Favorites", "Drafts", "Trash"))
         self.scope.set("Recent" if self.profile.get("recent") else "Projects")
@@ -1480,7 +1525,7 @@ class Manager:
         def job_menu(event):
             row_id = self.tree.identify_row(event.y) if event.num == 3 else self.tree.focus()
             row = next((record for record in self.rows if record["project"] == row_id), None)
-            if not row:
+            if not row or not self.connected or self.busy:
                 return
             self.tree.selection_set(row_id)
             scope = dict(row, station=self.key)
@@ -1495,47 +1540,89 @@ class Manager:
         self.tree.bind("<Button-3>", job_menu)
         self.tree.bind("<Shift-F10>", job_menu)
         for event in ("<Double-1>", "<Return>"):
-            self.tree.bind(event, lambda _: self.controls["Open"][0].invoke())
-        self.project_actions = row = bar(self.body)
-        writable = lambda: self.current and not self.current["active"] and not self.current["trash"]
-        self.button(row, "Save", lambda: self.label_project("save"), writable)
-        self.button(row, "Rename", lambda: self.label_project("rename"), writable)
-        self.button(row, "Save as…", lambda: self.label_project("copy"), writable)
-        self.button(row, "Export .esm", self.export_file,
-                    lambda: writable() and self.current["model"] == "Busbar tutorial")
-        self.button(row, "Move to Trash", self.trash, lambda: self.selected() and self.scope.get() != "Trash", right=True)
-        self.project_extras = row = bar(self.body, pady=(6, 0))
-        self.button(row, "Editable copy…", self.convert_tutorial,
-                    lambda: writable() and self.current["model"] == "Busbar tutorial")
-        self.button(row, "Toggle favorite", self.favorite, lambda: self.current and not self.current["trash"])
+            self.tree.bind(event, lambda _: self.open() if self.current else None)
+        self.project_actions = row = bar(self.body, pady=(SPACE, 0))
+        project_actions = ttk.Menubutton(row, text="Project actions")
+        actions = tk.Menu(project_actions, tearoff=False, postcommand=lambda: self.fill_project_actions(actions))
+        project_actions.configure(menu=actions)
+        project_actions.pack(side="left")
+        self.controls["Project actions"] = project_actions, available
         self.trash_actions = row = bar(self.body)
-        self.button(row, "Restore", lambda: self.batch("restore"), lambda: self.selected(), primary=True)
         self.button(row, "Empty Trash", lambda: self.batch("purge", True),
-                    lambda: self.scope.get() == "Trash" and any(r["trash"] for r in self.rows), right=True)
+                    lambda: available() and self.scope.get() == "Trash" and any(r["trash"] for r in self.rows), right=True)
         self.button(row, "Delete permanently", lambda: self.batch("purge"),
-                    lambda: self.scope.get() == "Trash" and self.selected(), right=True)
+                    lambda: available() and self.scope.get() == "Trash" and self.selected(), right=True)
         self.help = label(self.body, "", "Muted.TLabel")
         self.help.pack(anchor="w", pady=(12, 0))
         reflow_label(self.help, self.body, 4*SPACE)
-        self.project_tools()
+        cached = read_project_catalogue(self.project_cache())
+        if cached:
+            self.rows = cached["rows"]
+            self.inventory_observed = cached["observed"]
+        self.render()
         self.refresh()
+
+    def project_cache(self):
+        target = project_cache_identity(self.key, self.profile)
+        return self.dev.PROFILES.parent/"project-catalogues"/(target + ".json")
+
+    def primary_project_action(self):
+        if self.scope.get() == "Trash":
+            self.batch("restore")
+        elif self.current and not self.current["trash"]:
+            self.open()
+        elif not self.tree.selection():
+            self.open("new")
+
+    def fill_project_actions(self, menu):
+        menu.delete(0, "end")
+        row = self.current
+        menu.add_command(label="New project", command=lambda: self.open("new"))
+        menu.add_command(label="Import .esm…", command=self.import_file)
+        if row and not row["trash"]:
+            menu.add_separator()
+            if not row["active"]:
+                menu.add_command(label="Save project…" if row["draft"] else "Rename…",
+                                 command=lambda: self.label_project("save" if row["draft"] else "rename"))
+                menu.add_command(label="Save a copy…", command=lambda: self.label_project("copy"))
+                if row["model"] == "Busbar tutorial":
+                    menu.add_command(label="Export .esm", command=self.export_file)
+                    menu.add_command(label="Editable copy…", command=self.convert_tutorial)
+            pinned = row["project"] in self.profile.get("favorites", ())
+            menu.add_command(label="Remove from Favorites" if pinned else "Add to Favorites", command=self.favorite)
+        if self.selected():
+            menu.add_command(label="Move to Trash…", command=self.trash)
 
     def project_tools(self):
         if self.scope.get() == "Trash":
             self.project_actions.pack_forget()
-            self.project_extras.pack_forget()
             self.trash_actions.pack(fill="x", before=self.help)
         else:
             self.trash_actions.pack_forget()
             self.project_actions.pack(fill="x", before=self.help)
-            self.project_extras.pack(fill="x", pady=(6, 0), before=self.help)
 
     def refresh(self, focus=None, message=""):
+        if self.busy or self.project_fetch:
+            return
+        target = self.profile
+        tree = self.tree
+        cache = self.project_cache()
+
         def display(rows):
             self.rows = rows
             self.connected = True
+            self.inventory_observed = time.time()
+            if not cache.parent.is_symlink() and not cache.is_symlink():
+                try:
+                    self.dev.save(cache, dict(version=1, observed=self.inventory_observed,
+                                             rows=[{key: row.get(key) for key in PROJECT_CACHE_FIELDS} for row in rows]),
+                                  immediate=True)
+                except (OSError, ValueError):
+                    pass  # A locked local cache must not block the live catalogue.
             self.remember_connection()
             self.connection_label.configure(text=self.workstation()+"  ·  Available")
+            self.refresh_projects.configure(text="Refresh projects")
+            tree.heading("Study status", text="Study status")
             if self.last:
                 self.last = next((r for r in rows if r["project"] == self.last["project"]), None)
             if focus:
@@ -1546,19 +1633,44 @@ class Manager:
 
         def failed(exc):
             self.connected = False
-            self.rows = []
             self.render()
-            self.connection_label.configure(text=self.workstation()+"  ·  Unavailable")
-            self.status.configure(text=str(exc)[:260], foreground="#9b342c")
+            self.connection_label.configure(text=self.workstation()+"  ·  Offline")
+            self.refresh_projects.configure(text="Reconnect")
+            tree.heading("Study status", text="Last known status")
+            self.status.configure(text="Could not reach the workstation. Choose Reconnect to try again.",
+                                  foreground="#9b342c")
 
-        self.work("Reading projects and job status…", lambda: self.dev.invoke(self.profile, "projects"), display,
-                  failed=failed)
+        future = self.pool.submit(self.dev.invoke, target, "projects")
+        self.project_fetch = future
+        if not self.connected:
+            tree.heading("Study status", text="Last known status")
+        self.status.configure(text="Reading projects and job status…", foreground=MUTED)
+        self.states()
+
+        def collect():
+            if not tree.winfo_exists() or self.project_fetch is not future:
+                return
+            if not future.done():
+                self.win.after(125, collect)
+                return
+            self.project_fetch = None
+            if self.profile is not target:
+                return
+            try:
+                rows = future.result()
+            except Exception as exc:
+                failed(exc)
+            else:
+                display(rows)
+
+        self.win.after(125, collect)
 
     @staticmethod
     def category(row):
         return "Trash" if row["trash"] else "Drafts" if row["draft"] else "Projects"
 
     def render(self, focus=None):
+        selected = self.tree.selection()
         self.tree.delete(*self.tree.get_children())
         self.current = None
         query = self.search.get().strip().casefold()
@@ -1585,15 +1697,22 @@ class Manager:
         if focus and self.tree.exists(focus["project"]):
             self.tree.selection_set(focus["project"])
             self.tree.see(focus["project"])
-            self.select_project()
-        self.help.configure(text={
+        elif saved := [item for item in selected if self.tree.exists(item)]:
+            self.tree.selection_set(*saved)
+        elif scope == "recent" and not query and (items := self.tree.get_children()):
+            self.tree.selection_set(items[0])
+        guidance = {
             "Projects": "" if self.tree.get_children() else "No matching projects.",
             "Recent": "Recently opened projects on this connection.",
-            "Favorites": "Use Toggle favorite to pin or unpin a project.",
+            "Favorites": "Use Project actions to manage Favorites.",
             "Drafts": "Unnamed workspaces stay here until saved. Close an edited draft to save, discard or continue editing.",
             "Trash": "Restore to use a project again. Up to 100 entries are retained, with no automatic deletion.",
-        }[self.scope.get()])
-        self.states()
+        }[self.scope.get()]
+        if self.inventory_observed and not self.connected:
+            stamp = datetime.fromtimestamp(self.inventory_observed).strftime("%d %b %Y, %H:%M")
+            guidance = f"Last checked {stamp}. Project changes require a connection."
+        self.help.configure(text=guidance)
+        self.select_project()
 
     @staticmethod
     def job_status(status):
@@ -1612,7 +1731,9 @@ class Manager:
     def select_project(self):
         selection = self.tree.selection()
         self.current = next((row for row in self.rows if row["project"] in selection), None) if len(selection) == 1 else None
-        if self.current and not self.busy:
+        action = "Restore" if self.scope.get() == "Trash" else "Open project" if selection else "New project"
+        self.project_primary.configure(text=action)
+        if self.current and self.connected and not self.busy:
             row = self.current
             self.status.configure(text=f"{row['title']}  ·  {self.project_status(row)}",
                                   foreground=MUTED)
@@ -1632,6 +1753,8 @@ class Manager:
         self.work("Updating project…", lambda: self.request(action, row, **params), done)
 
     def open(self, action="open", row=None, **params):
+        if not self.connected:
+            return
         if action == "open":
             row = row or self.current
             if not row or row["trash"]:
@@ -1745,6 +1868,8 @@ class Manager:
         self.render()
 
     def batch(self, action, empty=False):
+        if not self.connected:
+            return
         rows = [r for r in self.rows if r["trash"]] if empty else self.selected()
         verb = {"purge":"Permanently delete", "trash":"Move to Trash", "restore":"Restore"}[action]
         detail = "All revisions and results will be lost. This cannot be undone." if action == "purge" else ""
