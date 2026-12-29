@@ -199,7 +199,7 @@ export function SolverPanel({
           {number('limit', 'Iteration limit · 0 uses interface default', 0, 1000)}
         </details>
         <small>Tolerances are dimensionless. Settings apply to {draft.title} in this study.</small>
-        <div className="row">
+        <div className="row scienceApply">
           <button className="primary" type="submit">
             Apply solver
           </button>

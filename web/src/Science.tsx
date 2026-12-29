@@ -2063,7 +2063,7 @@ export function Science({
                   </>
                 )}
                 {scopeIssue && <p role="status">{scopeIssue}</p>}
-                <div className="row">
+                <div className="row scienceApply">
                   <button
                     disabled={locked || converting || incompatiblePick || !!scopeIssue}
                     className="primary"

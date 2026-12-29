@@ -20,6 +20,7 @@ export type PhysicsSymbol = {
   ids: number[]
   vector?: Vec3
   normals?: Record<number, Vec3>
+  outward?: Record<number, Vec3>
   inward?: boolean
   selected: boolean
   draft?: boolean
@@ -133,12 +134,19 @@ export function assignedSymbols(
             : undefined
     const inward = field && (row.evaluated?.[field] as { si?: number } | undefined)?.si
     const perFace: Record<number, Vec3> = {}
-    if (typeof inward === 'number' && Number.isFinite(inward) && inward !== 0) {
-      for (const face of row.selection.entities) {
-        const n = normals[face - 1]?.normal
-        if (outside.has(face) && n?.length === 3 && n.every(Number.isFinite) && Math.hypot(...n))
-          perFace[face] = n.map((value) => value * -Math.sign(inward)) as Vec3
-      }
+    const outward: Record<number, Vec3> = {}
+    for (const face of row.selection.entities) {
+      const normal = normals[face - 1]?.normal
+      if (
+        !outside.has(face) ||
+        normal?.length !== 3 ||
+        !normal.every(Number.isFinite) ||
+        !Math.hypot(...normal)
+      )
+        continue
+      outward[face] = normal as Vec3
+      if (typeof inward === 'number' && Number.isFinite(inward) && inward !== 0)
+        perFace[face] = normal.map((value) => value * -Math.sign(inward)) as Vec3
     }
     const label =
       row.kind === 'solid.bload'
@@ -157,6 +165,7 @@ export function assignedSymbols(
         ids: row.selection.entities,
         vector,
         normals: perFace,
+        outward,
         magnitudeKey: row.kind + ':' + (row.variant || ''),
         magnitude:
           typeof inward === 'number' ? Math.abs(inward) : vector ? Math.hypot(...vector) : undefined,
@@ -449,7 +458,10 @@ export function symbolLines(symbol: PhysicsSymbol, face: number, anchor: Anchor,
     const tangent = unit(cross(direction, Math.abs(direction[2]) < 0.9 ? [0, 0, 1] : [0, 1, 0]))
     const binormal = cross(direction, tangent)
     // Loads into an exterior face end on that face so the arrow stays visible.
-    const inward = symbol.inward && !!symbol.normals?.[face]
+    const outward = symbol.outward?.[face]
+    const inward = outward
+      ? direction.reduce((sum, value, axis) => sum + value * outward[axis], 0) < -1e-10
+      : symbol.inward && !!symbol.normals?.[face]
     const tip = inward ? point : add(point, scale(direction, size * 2.2))
     const tail = inward ? add(point, scale(direction, -size * 2.2)) : point
     const shoulder = add(tip, scale(direction, -size * 0.7))
