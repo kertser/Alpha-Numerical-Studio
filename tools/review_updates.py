@@ -13,9 +13,9 @@ import tempfile
 
 from studio.core import update_repository as tuf
 from studio.core.solver_storage import FileLock, atomic_json, extract
+from studio.core.update_repository import PREVIEW_CHANNEL as CHANNEL, PREVIEW_PREFIX as PREFIX
+from studio.core.update_repository import preview_package_names as package_names
 
-CHANNEL = "preview"
-PREFIX = "channels/preview/review-set/"
 MAX_SLOT = 1024**3
 
 
@@ -49,16 +49,6 @@ def platform_key():
     if sys.platform == "linux":
         return "linux-manager-x64"
     raise tuf.UpdateError("Preview Manager updates are available for Windows and Linux.")
-
-
-def package_names(revision):
-    build = revision[:12]
-    return {
-        "linux-manager-x64": f"Manager-{build}-linux.tar.gz",
-        "windows-manager-slot-x64": f"Manager-{build}-windows-slot.zip",
-        "windows-manager-x64": f"Manager-{build}.exe",
-        "linux-service-x64": f"Studio-Server-{build}-linux.tar.gz",
-    }
 
 
 def manifest_targets(repo, scratch, protocol):

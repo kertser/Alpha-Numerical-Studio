@@ -356,9 +356,10 @@ temperature. Its Elmer field matched the analytic wall profile within
 0.045 K. Study preflight routes a prescribed temperature outside the
 table range to its boundary field.
 
-To enable live publication, the repository owner needs the trusted
-`preview-publish.yml` workflow and its signing script on the protected
-publishing branch, a reviewer-gated `preview-signing` environment, its
+To enable live publication, the repository owner needs
+`.github/workflows/preview-publish.yml`, `packaging/sign_preview.py` and
+`studio/core/update_repository.py` on the protected publishing branch,
+a reviewer-gated `preview-signing` environment, its
 `STUDIO_PREVIEW_TUF_ROOT` public root variable and matching online targets,
 snapshot and timestamp role keys in `STUDIO_PREVIEW_SIGNING_KEYS`.
 The offline root key and production trust configuration are independent.

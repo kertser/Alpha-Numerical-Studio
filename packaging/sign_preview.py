@@ -11,8 +11,8 @@ from cryptography.hazmat.primitives.serialization import load_pem_private_key
 from securesystemslib.signer import CryptoSigner
 from tuf.api.metadata import Metadata, MetaFile, Root, Snapshot, TargetFile, Targets, Timestamp
 
-from studio.core.update_repository import github_asset_name
-from tools.review_updates import CHANNEL, PREFIX, package_names
+from studio.core.update_repository import PREVIEW_CHANNEL as CHANNEL, PREVIEW_PREFIX as PREFIX
+from studio.core.update_repository import github_asset_name, preview_package_names as package_names
 
 
 def exact_file(directory, name):

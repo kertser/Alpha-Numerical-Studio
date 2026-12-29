@@ -23,6 +23,18 @@ COMPONENTS = ("application", "solver", "documentation", "libraries")
 DIGEST = re.compile(r"[0-9a-f]{64}")
 MANIFEST_LIMIT = 256 * 1024
 TARGET_LIMIT = 4 * 2**30
+PREVIEW_CHANNEL = "preview"
+PREVIEW_PREFIX = "channels/preview/review-set/"
+
+
+def preview_package_names(revision):
+    build = revision[:12]
+    return {
+        "linux-manager-x64": f"Manager-{build}-linux.tar.gz",
+        "windows-manager-slot-x64": f"Manager-{build}-windows-slot.zip",
+        "windows-manager-x64": f"Manager-{build}.exe",
+        "linux-service-x64": f"Studio-Server-{build}-linux.tar.gz",
+    }
 
 
 class UpdateError(RuntimeError):
