@@ -86,7 +86,11 @@ for prefix, target in (("current_", "Iset"), ("avg_", "iavg")):
                               for key in ("primary", "linear", "bv", "lim", "tafel_a", "tafel_c")})
 
 
-VARIANTS["cd.es"]["moving_primary"] = (*PROPS["cd.es"], "M", "nel", "rhom", "eff")
+MOTION_FIELDS = ("M", "nel", "rhom", "eff")
+VARIANTS["cd.es"].update(moving_primary=(*PROPS["cd.es"], *MOTION_FIELDS),
+                         moving_avg_primary=("iavg", *PROPS["cd.es"], *MOTION_FIELDS),
+                         moving_avg_bv=("iavg", *KINETIC, *MOTION_FIELDS),
+                         moving_pulse_primary=("iavg", "pulse_end", "i_after", *PROPS["cd.es"], *MOTION_FIELDS))
 VARIANTS["cd.es"]["bv_conc"] = (*KINETIC, "CO", "CR")
 VARIANTS["cd.es"]["expr"] = (*PROPS["cd.es"], "iexpr")
 VARIANTS["cd.es"].update({"film_"+key: (*VARIANTS["cd.es"][key], "Rfilm") for key in ("primary", "linear", "bv")})
@@ -105,7 +109,9 @@ def variant_of(node):
         return node.get("kin", "tafel_a")
     if node.kind == "cd.es":
         if node.get("moving"):
-            return "moving_primary"
+            if node.meta.get("pulse"):
+                return "moving_pulse_primary"
+            return "moving_avg_"+node.get("kin") if node.get("control") == "avg_current" else "moving_primary"
         if node.get("film_on"):
             return "film_"+node.get("kin")
         return {"current": "current_", "avg_current": "avg_"}.get(node.get("control"), "") + node.get("kin", "bv")
@@ -217,7 +223,7 @@ def descriptor(kind, variant=None, *, planar=False, circuit=False, ke=False):
     fields = []
     options = VARIANTS.get(kind, {})
     if kind == "cd.es" and not planar:
-        options = {key: keys for key, keys in options.items() if key != "moving_primary"}
+        options = {key: keys for key, keys in options.items() if not key.startswith("moving_")}
     if kind == "mf.coil" and not circuit:
         options = {"stranded": options["stranded"]}
     if planar and kind == "solid.disp":
@@ -265,7 +271,7 @@ def descriptor(kind, variant=None, *, planar=False, circuit=False, ke=False):
             label, unit, default = prop.label, prop.unit, prop.default
             if kind == "cd.es" and k == "iexpr":
                 label, unit = "Current density i(eta)", "A/m^2"
-            if kind == "cd.es" and selected.startswith(("current_", "avg_")) and k == "phis":
+            if kind == "cd.es" and selected.startswith(("current_", "avg_", "moving_avg_", "moving_pulse_")) and k == "phis":
                 label = "Initial electrode potential:"
             if kind.startswith("pde."):
                 unit = PDE_UNITS[k]
@@ -319,7 +325,10 @@ def descriptor(kind, variant=None, *, planar=False, circuit=False, ke=False):
             labels = dict(physics.CD_ER_KINETICS)
         elif kind == "cd.es":
             kinetics = dict(physics.CD_KINETICS)
-            labels = {key: "Deforming electrode · primary" if key == "moving_primary" else ("Total current" if key.startswith("current_") else "Average current density" if key.startswith("avg_") else "Potential") +
+            motion = dict(moving_primary="Deforming electrode · primary", moving_avg_bv="Deforming · average current density · Butler–Volmer",
+                          moving_avg_primary="Deforming · average current density · primary",
+                          moving_pulse_primary="Deforming · pulsed current density · primary")
+            labels = {key: motion[key] if key in motion else ("Total current" if key.startswith("current_") else "Average current density" if key.startswith("avg_") else "Potential") +
                       " · " + kinetics[key.removeprefix("current_").removeprefix("avg_").removeprefix("film_")] +
                       (" · resistive film" if key.startswith("film_") else "") for key in options}
         elif kind == "tds.esc":
@@ -731,7 +740,7 @@ def material_snapshot(node):
 def assign(state, model, scope, change, node):
     kind, fields = change.kind, change.fields
     require((kind == "cd.er") == bool(change.electrode), "electrode-required")
-    if change.variant == "moving_primary":
+    if (change.variant or "").startswith("moving_"):
         require(model.component.get("sdim") == "2D", "planar-component-required")
     if kind == "ht.fluid":
         require([n.kind for n in builder.physics_nodes(model)] == ["physics.ht"]
@@ -848,9 +857,10 @@ def assign(state, model, scope, change, node):
                 optical.set_coating(node, change.coating)
             elif kind == "cd.es":
                 require(not node.child("cd.er") or not choice.endswith("primary"), "remove-competing-reactions")
-                node.props.update(moving=choice == "moving_primary",
-                                  kin=choice.removeprefix("moving_").removeprefix("current_").removeprefix("avg_").removeprefix("film_"), film_on=choice.startswith("film_"),
-                                  control="current" if choice.startswith("current_") else "avg_current" if choice.startswith("avg_") else "potential")
+                node.meta["pulse"] = choice == "moving_pulse_primary"
+                node.props.update(moving=choice.startswith("moving_"),
+                                  kin=choice.removeprefix("moving_").removeprefix("pulse_").removeprefix("current_").removeprefix("avg_").removeprefix("film_"), film_on=choice.startswith("film_"),
+                                  control="current" if choice.startswith("current_") else "avg_current" if choice.startswith(("avg_", "moving_avg_", "moving_pulse_")) else "potential")
             elif kind == "tds.tp":
                 if change.variant or not node.meta.get("configured"):
                     computed = choice.startswith("flow_")
@@ -1143,7 +1153,7 @@ def evaluate(model):
                 require(-1 < val < 1, "range", field=k)
             elif kind == "mf.coil" and k == "N":
                 require(val != 0 and float(val).is_integer(), "invalid-turn-count")
-            elif k not in ("I0", "Jz", "I", "A0", "w0", "thx0", "thy0", "q", "px", "py", "pz", "z0", "an", "iavg", "Iset", "phis", "Eeq", "phil0", "Ql", "in", "N0", "R0", "V0", "alpha", "Fx", "Fy", "Fz", "p0", "Ftx", "Fty", "Ftz", "p",
+            elif k not in ("I0", "Jz", "I", "A0", "w0", "thx0", "thy0", "q", "px", "py", "pz", "z0", "an", "iavg", "i_after", "Iset", "phis", "Eeq", "phil0", "Ql", "in", "N0", "R0", "V0", "alpha", "Fx", "Fy", "Fz", "p0", "Ftx", "Fty", "Ftz", "p",
                             "ux", "uy", "uz", "gx", "gy", "gz", "omega", "x0", "y0", "q0", "Q0", "Jn", "rs", "rv"):
                 require(val > 0, "nonpositive", field=k)
             values[k] = dict(si=val, unit=p["unit"], dependencies=sorted(units.free_symbols(expr)))
@@ -1180,6 +1190,9 @@ def bind_constants(model, facts):
         if n.kind == "cd.es" and n.get("control") in ("current", "avg_current"):
             for key in ("iavg" if n.get("control") == "avg_current" else "Iset", "phis"):
                 n.props[key] = format(facts[n.tag][key]["si"], ".17g")
+            if n.meta.get("pulse"):
+                switch, after = (facts[n.tag][k]["si"] for k in ("pulse_end", "i_after"))
+                n.props["iavg"] = f"({n.get('iavg')})*(t<{switch!r})+({after!r})*(t>={switch!r})"
         if n.kind.startswith("spf.") and n.meta.get("configured") and turbulent(model.component):
             for key in expressions(n):
                 n.props[key] = format(facts[n.tag][key]["si"], ".17g")
@@ -1476,6 +1489,13 @@ def issues(state, model):
             problems.append("Set an electrolyte potential or a potential-controlled electrode.")
         surfaces = [n for n in comp.walk() if n.kind == "cd.es" and n.meta.get("assignment")]
         controls = [n for n in surfaces if n.get("control") in ("current", "avg_current")]
+        if transient:
+            for n in controls:
+                if n.meta.get("pulse"):
+                    index = evaluate(model)[n.tag]["pulse_end"]["si"]/transient.meta["seconds"]
+                    if transient.meta["motion"]["integrator"] != "euler" or not (
+                            0 < round(index) < transient.meta["outputs"] and math.isclose(index, round(index), rel_tol=1e-12)):
+                        problems.append("Use explicit Euler and place the current switch on an interior output time.")
         if any(n.child("cd.er") for n in surfaces) and comp.child("physics.tds"):
             problems.append("Remove side reactions before coupling species flux to electrode current.")
         if any(n.get("film_on") for n in surfaces) and (heating or comp.child("physics.tds")):
@@ -1485,9 +1505,9 @@ def issues(state, model):
             problems.append("Add a time-dependent study for electrode motion.")
         if transient:
             if not moving or len(moving) != len(surfaces) or "cd.pot" not in kinds:
-                problems.append("Use deforming primary electrodes and a fixed electrolyte potential for mesh motion.")
-            if controls or comp.get("sdim") != "2D" or kinds.intersection(("cd.ncd", "cd.source")):
-                problems.append("Use planar potential control without other current sources for electrode motion.")
+                problems.append("Use deforming electrodes and a fixed electrolyte potential for mesh motion.")
+            if comp.get("sdim") != "2D" or kinds.intersection(("cd.ncd", "cd.source")):
+                problems.append("Use a planar electrolyte without other current sources for electrode motion.")
         if controls and heating:
             problems.append("Use potential-controlled electrodes for electrochemical heating.")
         if heating and "ht.source" in kinds:

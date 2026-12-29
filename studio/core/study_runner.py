@@ -320,26 +320,35 @@ class CurrentControl:
     (anodic positive).  One such electrode per component, in stationary studies."""
     MAXIT, STEP, MAXSTEP = 40, 0.05, 0.5
 
-    def __init__(self, model, comp, step, overrides):
+    def __init__(self, model, comp, step, overrides, *, allow_deforming=False):
         es = [f for ph in comp.children if ph.kind == "physics.cd" and ph.enabled for f in ph.children
               if f.kind == "cd.es" and f.enabled and f.get("control", "potential") in ("current", "avg_current")]
         self.node = es[0] if es else None
         if self.node is None:
             return
         if len(es) > 1:
-            raise RuntimeError(f"{es[1].label}: one electrode per component can use current control. give the "
+            raise RuntimeError(f"{es[1].label}: one electrode per component can use current control. Give the "
                                "others an electric potential")
-        if step.kind != "study.stationary":
+        if step.kind != "study.stationary" and not allow_deforming:
             raise RuntimeError(f"{self.node.label}: a current-controlled electrode needs a Stationary study step")
         params = model.parameters({k: v for k, v in (overrides or {}).items() if not isinstance(v, dict)})
         ev = lambda e: float(np.real(units.evaluate(str(e), params)))  # noqa: E731
         self.average = self.node.get("control") == "avg_current"
         self.unit_label = "A/m^2" if self.average else "A"
-        self.target = ev(self.node.get("iavg", "100[A/m^2]") if self.average else self.node.get("Iset", "0[A]"))
+        self._base_params = params
+        self._last_slope = None
         self.phi = ev(self.node.get("phis", "0[V]"))
         self.param = f"phis_{self.node.tag}"
         self.tried: list[tuple[float, float]] = []
         self.model = model
+        self.begin_step(0.)
+
+    def begin_step(self, t):
+        expr = self.node.get("iavg", "100[A/m^2]") if self.average else self.node.get("Iset", "0[A]")
+        self.target = float(np.real(units.evaluate(str(expr), {**self._base_params, "t": float(t)})))
+        if not np.isfinite(self.target):
+            raise RuntimeError("Invalid electrode current target")
+        self.tried = []
 
     def overrides(self, base):
         return {**(base or {}), self.param: self.phi}
@@ -376,7 +385,10 @@ class CurrentControl:
             (p0, i0), (p1, i1) = self.tried[-2], self.tried[-1]
             slope = (i1 - i0) / (p1 - p0) if p1 != p0 else 0.0
             if slope > 0 and np.isfinite(slope):
+                self._last_slope = slope
                 step = -f / slope
+        elif self._last_slope:
+            step = -f / self._last_slope
         self.phi += float(np.clip(step, -self.MAXSTEP, self.MAXSTEP))
         return False
 

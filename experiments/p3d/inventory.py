@@ -243,8 +243,8 @@ def inventory(main, extended, baseline):
         state="Partially qualified", ui="Physics > Electrode Surface > Deforming electrode and Study > Time stepping",
         implementation=["studio/core/deforming.py", "studio/core/mesh_motion.py", "studio/engineering/science.py",
                         "studio/engineering/fields.py", "studio/engineering/native.py", "web/src/Science.tsx"],
-        scientific="experiments/p3d/test_motion.py", interaction="web/qualify-authoring.mjs PROJECT motion",
-        limitation="Single planar electrolyte. Primary potential control and Heun flat-anode benchmark. Moving frame coordinates retained. No remeshing.")
+        scientific="experiments/p3d/test_motion.py", interaction="web/qualify-authoring.mjs PROJECT motion or galvanostatic",
+        limitation="Single planar electrolyte. Primary potential, constant average Butler–Volmer current density and two-level primary current pulse. Heun or Euler, switch at a saved time. Moving frame coordinates retained. No remeshing.")
     for name in ("study.time", "physics.cd", "cd.es", "cd.sym", "cd.pot"):
         row = ledger["rows"]["node:"+name]
         row.update(scientific=row["scientific"]+" and experiments/p3d/test_motion.py",

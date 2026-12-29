@@ -546,4 +546,20 @@ python -m pytest -qs experiments/p3d/test_motion.py
 node web/qualify-authoring.mjs "$(mktemp -d)/cell" motion
 ```
 
-Next qualify galvanostatic moving electrodes and pulsed current.
+
+### Moving electrodes under current control
+
+Both extended galvanostatic tests and both new supervised studies passed.
+Heun with Butler–Volmer kinetics and 1000 A/m² tracked 15 µm recession
+and a final potential near 0.185564 V. [Pulsed primary current](galvanostatic.png)
+at 1000 then 200 A/m² yielded 4.412650 µm after 200 s. The browser switched
+between saved targets. Potentials are restored per frame. The pulse requires
+explicit Euler and a switch on an interior output time. One controlled
+electrode, planar fixed connectivity only.
+
+```sh
+python -m pytest -qs experiments/p3d/test_motion.py
+node web/qualify-authoring.mjs "$(mktemp -d)/cell" galvanostatic
+```
+
+Next verify shared Joule heating through planar and radial sections.

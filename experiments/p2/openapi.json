@@ -353,6 +353,9 @@
             "anyOf": [
               {
                 "enum": [
+                  "moving_avg_bv",
+                  "moving_avg_primary",
+                  "moving_pulse_primary",
                   "moving_primary",
                   "avg_primary",
                   "avg_linear",

@@ -944,6 +944,8 @@ feature("cd.es", "Electrode Surface", "es", "feature_boundary", "boundary", "bc"
                     symbol="I_s", visible=lambda p: p.get("control") == "current",
                     tip="Into the electrolyte (anodic positive); per metre of depth in 2D, the full revolution in "
                         "2D axisymmetry, like the result cd.<tag>.Itot"),
+               Prop("pulse_end", "Switch time:", default="100[s]", unit="s", section="Current pulse"),
+               Prop("i_after", "Current density after switch:", default="200[A/m^2]", unit="A/m^2", section="Current pulse"),
                Prop("iavg", "Average current density:", default="100[A/m^2]", unit="A/m^2",
                     section="Electrode Phase Potential Condition", symbol="i_l,avg",
                     visible=lambda p: p.get("control") == "avg_current",

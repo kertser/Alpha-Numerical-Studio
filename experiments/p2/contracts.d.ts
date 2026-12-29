@@ -368,6 +368,9 @@ export type RepairNamed = string | null;
 export type TargetLevel = ("domain" | "boundary" | "edge" | "point") | null;
 export type Variant =
   | (
+      | "moving_avg_bv"
+      | "moving_avg_primary"
+      | "moving_pulse_primary"
       | "moving_primary"
       | "avg_primary"
       | "avg_linear"

@@ -148,7 +148,14 @@ export type Job = {
   intent: { op: string }
   result?: Dataset & {
     series?: (Dataset & {
-      electrode_motion?: { label: string; current_A_per_m: number; maximum_motion_m: number }[]
+      electrode_motion?: {
+        solved_V?: number
+        average_A_m2?: number
+        target_A_m2?: number
+        label: string
+        current_A_per_m: number
+        maximum_motion_m: number
+      }[]
       source: FieldSource
       values: Record<string, number>
     })[]
@@ -1189,6 +1196,14 @@ export function Science({
                     outside it.
                   </p>
                 )}
+                {spec?.kind === 'cd.es' && spec.variant?.startsWith('moving_') && (
+                  <p>
+                    Use a time-dependent study and a fixed electrolyte potential. Positive current removes
+                    metal. Enter a current efficiency from 0 to 1.
+                    {spec.variant === 'moving_pulse_primary' &&
+                      ' Use explicit Euler with the switch at an interior output time. The second level starts at the switch.'}
+                  </p>
+                )}
                 {spec?.kind === 'cd.es' && spec.variant === 'bv_conc' && (
                   <p>
                     Enter positive dimensionless concentrations. With Faraday flux use c/1000[mol/m^3] or c
@@ -2110,7 +2125,11 @@ export function Science({
                         <>
                           <label>
                             Boundary motion
-                            <select name="integrator" defaultValue={info.time.integrator}>
+                            <select
+                              aria-label="Boundary motion"
+                              name="integrator"
+                              defaultValue={info.time.integrator}
+                            >
                               <option value="heun">Second order · Heun</option>
                               <option value="euler">Explicit Euler</option>
                             </select>
@@ -2434,6 +2453,13 @@ export function Science({
                       <p key={m.label}>
                         {m.label} · current per depth {m.current_A_per_m.toPrecision(7)} A/m · maximum
                         motion {(m.maximum_motion_m * 1e6).toPrecision(7)} µm
+                        {m.solved_V !== undefined && (
+                          <>
+                            {' '}
+                            · average {m.average_A_m2?.toPrecision(7)} A/m² · target {m.target_A_m2} A/m² ·
+                            solved potential {m.solved_V.toPrecision(7)} V
+                          </>
+                        )}
                       </p>
                     ))}
                     {result.statistics && (

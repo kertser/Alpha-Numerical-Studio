@@ -1081,7 +1081,9 @@ class Solution:
         """*expr* on the nodes.  *side*: a domain number; fields that jump at material interfaces then hold that
         domain's values at its nodes (see sides()), which is what an integral over the domain needs."""
         i = self.frame_index(i)
-        names = {**self.params, **self.names(i, side)}
+        fp = self.meta.get("frame_params") or []
+        fparams = fp[i] if 0 <= i < len(fp) else {}
+        names = {**self.params, **fparams, **self.names(i, side)}
         e = _dotted(self._expand(self._own(expr)))
         if self.sides(i):
             e, vals = self._domain_operators(e, i)

@@ -2857,7 +2857,7 @@
    "state": "Partially qualified",
    "ui": "Physics > Electrode Surface > Deforming electrode and Study > Time stepping",
    "scientific": "experiments/p3d/test_motion.py",
-   "interaction": "web/qualify-authoring.mjs PROJECT motion",
+   "interaction": "web/qualify-authoring.mjs PROJECT motion or galvanostatic",
    "implementation": [
     "studio/core/deforming.py",
     "studio/core/mesh_motion.py",
@@ -2866,7 +2866,7 @@
     "studio/engineering/native.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Single planar electrolyte. Primary potential control and Heun flat-anode benchmark. Moving frame coordinates retained. No remeshing."
+   "limitation": "Single planar electrolyte. Primary potential, constant average Butler–Volmer current density and two-level primary current pulse. Heun or Euler, switch at a saved time. Moving frame coordinates retained. No remeshing."
   },
   "node:dg.pnmv": {
    "main": {

@@ -217,7 +217,7 @@ def measure(folder, model, mesh, intent, work, cancel=lambda: False):
         sol = Solution(str(path))
         meta = sol.meta
         params = model.parameters()
-        if route == "cd":
+        if route == "cd" and not timed:
             for surface in model.component.child("physics.cd").children:
                 if surface.kind == "cd.es" and surface.get("control") in ("current", "avg_current"):
                     key = "phis_"+surface.tag
@@ -298,6 +298,9 @@ def measure(folder, model, mesh, intent, work, cancel=lambda: False):
                     require(point.tag in operators, "missing-exterior-field")
                     observers.append((point, [intent["inputs"][point.tag][k]["si"] for k in ("px", "py", "pz")]))
         if moving:
+            from studio.core.study_runner import CurrentControl
+            control = CurrentControl(model, model.component, timed, {}, allow_deforming=True)
+            require(len(meta["frame_params"]) == count, "frame-mismatch")
             from studio.core.nodes import bind_results
             bind_results(model, sol, mesh.geometry)
         for i in range(len(sol.frames)):
@@ -320,6 +323,14 @@ def measure(folder, model, mesh, intent, work, cancel=lambda: False):
                             and np.isclose(integral, current, rtol=1e-9, atol=1e-14), "field-mismatch")
                     entry["electrode_motion"].append(dict(label=surface.label, current_A_per_m=current,
                                                 maximum_motion_m=float(distances.max())))
+                    if surface is control.node:
+                        control.begin_step(times[i])
+                        potential = meta["frame_params"][i].get(control.param)
+                        require(isinstance(potential, (int, float)) and np.isfinite(potential), "missing-electrode-potential")
+                        actual = control.observable(sol, i, current)
+                        require(control.update(actual), "current-target-mismatch")
+                        entry["electrode_motion"][-1].update(solved_V=potential, average_A_m2=actual,
+                                                            target_A_m2=control.target)
             if primary == "temperature":
                 entry["values"], entry["volume_method"] = heat_values(sol, scalar)
             for point, coords in observers:

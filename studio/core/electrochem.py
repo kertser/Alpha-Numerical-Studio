@@ -36,6 +36,7 @@ def electrode_results(model, sol, params=None):
             bnds = sorted(selection_entities(f, sol.meta))
             t = f.tag
             gl[f"cd.{t}.Itot"] = ("phil loads", bnds, factor)
+            var[f"cd.{t}.phis"] = f"({cd_phis(f)})"
             eta = cd_eta(f)
             var[f"cd.{t}.eta"] = eta
             film_on = bool(f.get("film_on"))

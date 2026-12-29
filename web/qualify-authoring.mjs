@@ -15,7 +15,8 @@ const concentration = scenario === 'concentration'
 const polarization = scenario === 'polarization'
 const competing = scenario === 'competing'
 const film = scenario === 'film'
-const moving = scenario === 'motion'
+const galvanostatic = scenario === 'galvanostatic'
+const moving = galvanostatic || scenario === 'motion'
 const ech = scenario === 'ech'
 const winding = scenario === 'winding'
 const axial = [
@@ -33,6 +34,7 @@ const physics =
     polarization: 'cd',
     competing: 'cd',
     film: 'cd',
+    galvanostatic: 'cd',
     motion: 'cd',
     ech: 'cd',
     spring: 'solid',
@@ -448,12 +450,21 @@ try {
           ]
         : moving
           ? [
-              ['cd.pot', '3', { phil0: '-0.05[V]' }],
+              ['cd.pot', '3', { phil0: galvanostatic ? '0' : '-0.05[V]' }],
               ['cd.sym', '1 4', {}],
               [
                 'cd.es',
                 '2',
-                { phis: '0', Eeq: '0', M: '55.845[g/mol]', nel: '2', rhom: '7870[kg/m^3]', eff: '1' },
+                {
+                  ...(galvanostatic
+                    ? { phis: '.03[V]', iavg: '1000[A/m^2]', i_after: '200[A/m^2]', pulse_end: '100[s]' }
+                    : { phis: '0' }),
+                  Eeq: '0',
+                  M: '55.845[g/mol]',
+                  nel: '2',
+                  rhom: '7870[kg/m^3]',
+                  eff: '1',
+                },
               ],
             ]
           : ech
@@ -646,7 +657,9 @@ try {
                 : film
                   ? 'film_bv'
                   : moving
-                    ? 'moving_primary'
+                    ? galvanostatic
+                      ? 'moving_pulse_primary'
+                      : 'moving_primary'
                     : competing || ech
                       ? 'bv'
                       : controlled
@@ -763,8 +776,9 @@ try {
     }
     if (moving) {
       await page.locator('[data-tag=std1]').first().click()
-      await panel.getByLabel('Output interval').fill('65.26689777357186[s]')
-      await panel.getByLabel('Saved steps').fill('5')
+      if (galvanostatic) await panel.getByLabel('Boundary motion', { exact: true }).selectOption('euler')
+      await panel.getByLabel('Output interval').fill(galvanostatic ? '100[s]' : '65.26689777357186[s]')
+      await panel.getByLabel('Saved steps').fill(galvanostatic ? '2' : '5')
       await panel.getByLabel('Substeps').fill('1')
       await button('Apply time settings').click()
       await saved()
@@ -835,7 +849,7 @@ try {
       const potential = Number(text.match(/solved potential ([0-9.]+) V/)?.[1])
       if (!Number.isFinite(potential) || Math.abs(potential - 0.111637135714583) > 1e-6) throw Error(text)
     } else if (moving) {
-      await panel.getByText(/maximum motion 19.37439/).waitFor()
+      await panel.getByText(galvanostatic ? /maximum motion 4.412650/ : /maximum motion 19.37439/).waitFor()
     } else if (polarization) {
       await panel.getByText(/current into electrolyte 6.033970e-5 A/).waitFor()
     } else if (competing) {
@@ -890,8 +904,10 @@ try {
       await output.selectOption('0')
       await panel.getByText(/maximum motion 0.000000/).waitFor()
       await page.locator('.plotControls').getByText('t = 0 s', { exact: true }).waitFor()
-      await output.selectOption('5')
-      await panel.getByText(/maximum motion 19.37439/).waitFor()
+      if (galvanostatic) await panel.getByText(/target 1000 A/).waitFor()
+      await output.selectOption(galvanostatic ? '2' : '5')
+      if (galvanostatic) await panel.getByText(/target 200 A/).waitFor()
+      await panel.getByText(galvanostatic ? /maximum motion 4.412650/ : /maximum motion 19.37439/).waitFor()
     }
     if (pulse) {
       const results = panel.getByLabel('Particle analysis')
