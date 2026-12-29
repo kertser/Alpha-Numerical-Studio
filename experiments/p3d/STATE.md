@@ -9,7 +9,7 @@ buckling, harmonic response, species and flow. All are bounded workflows.
 
 [Ledger](ledger.json) contains source pins, limitations and remaining IDs.
 List them with `python -c 'import json; print(*[(k,v["state"]) for k,v in json.load(open("experiments/p3d/ledger.json"))["rows"].items()])'`.
-221 partial and 561 pending entries include discovery leads. Function-level
+223 partial and 559 pending entries include discovery leads. Function-level
 coverage remains incomplete. Physical Windows and GPU acceptance, packaging
 and full remote regression remain open.
 
@@ -562,4 +562,25 @@ python -m pytest -qs experiments/p3d/test_motion.py
 node web/qualify-authoring.mjs "$(mktemp -d)/cell" galvanostatic
 ```
 
-Next verify shared Joule heating through planar and radial sections.
+### Planar electric fields, Joule heating and open flow
+
+Stationary Elmer, one domain. The 40 × 10 mm planar capacitor with relative
+permittivity 4 gives 8.854188e-12 F/m of depth. Axisymmetric and 3D results
+retain total F. For 1 V, conductivity 80 S/m and thermal conductivity
+1 W/(m K), checked every node against T = 300 + 40 V(1 − V), with potential
+in volts. Peak absolute error was below 3e-12 K for planar and 3D slabs
+and 0.000261 K for the annulus (10 to 20 mm). The 3D Stokes open boundary
+with symmetry sides and 1e-7 m³/s inflow gave 0.001 m/s and pressure within
+2e-16 Pa of zero. No turbulent or reverse-flow qualification implied.
+Browser captures [capacitor](plane-es.png), [heater](radial-joule.png)
+and [outlet](open-flow.png). The preceding electrochemistry regression
+passed 32 cases. Inventory and contract tests passed 5, Web tests 50.
+
+```sh
+python -m pytest -qs experiments/p3d/test_electrical.py experiments/p3d/test_flow.py::test_open_boundary experiments/p3b2/test_science.py
+for case in plane-es radial-joule open-flow; do
+  node web/qualify-authoring.mjs "$(mktemp -d)/case" "$case"
+done
+```
+
+Next connect dg.pnmv to planar species transport and verify flat-layer motion.

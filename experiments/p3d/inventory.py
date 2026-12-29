@@ -128,7 +128,7 @@ def inventory(main, extended, baseline):
         implementation=["studio/engineering/modeling.py", "studio/engineering/science.py", "web/src/CadStudio.tsx"],
         scientific="experiments/p3b1/test_model.py and experiments/p3d/test_electrical.py",
         interaction="web/qualify-authoring.mjs PROJECT coaxial",
-        limitation="Single scientific component. Axisymmetric scalar PDE, species transport, conduction, electrostatics, electric currents and magnetic fields with external current density.")
+        limitation="Single scientific component. Planar EC and ES. Axisymmetric scalar PDE, species transport, conduction, electrostatics, electric currents and magnetic fields with external current density.")
     for pid, names in {"es": ("physics.es", "es.ground", "es.terminal"),
                        "ec": ("physics.ec", "ec.ground", "ec.pot")}.items():
         for name in names:
@@ -137,14 +137,21 @@ def inventory(main, extended, baseline):
                 implementation=["studio/core/physics.py", "studio/engineering/science.py", "studio/engineering/native.py",
                                 "web/src/Science.tsx"],
                 scientific="experiments/p3d/test_electrical.py",
-                interaction="web/qualify-authoring.mjs PROJECT "+pid+" or "+("coaxial" if pid == "es" else "annular-current"),
-                limitation="Stationary 3D parallel plates and axisymmetric annulus. Single domain. ES has one unit terminal and ground.")
-    for name in ("physics.spf", "spf.gravity", "spf.vf", "spf.wall", "spf.symmetry", "spf.inlet", "spf.outlet"):
+                interaction="web/qualify-authoring.mjs PROJECT "+pid+" or "+("coaxial or plane-es" if pid == "es" else "annular-current or radial-joule"),
+                limitation="Stationary planar (capacitance per depth), 3D parallel plates and axisymmetric annulus. Single domain. ES has one unit terminal and ground.")
+    ledger["rows"]["node:mp.jh"].update(
+        state="Partially qualified", ui="Physics > Joule heating",
+        implementation=["studio/core/physics.py", "studio/engineering/science.py",
+                        "studio/engineering/native.py", "web/src/Science.tsx"],
+        scientific="experiments/p3d/test_electrical.py::test_joule_profile",
+        interaction="web/qualify-authoring.mjs PROJECT radial-joule",
+        limitation="Stationary constant properties, single domain. Planar, axisymmetric and 3D.")
+    for name in ("physics.spf", "spf.gravity", "spf.vf", "spf.wall", "spf.symmetry", "spf.inlet", "spf.outlet", "spf.open"):
         ledger["rows"]["node:"+name].update(
             state="Partially qualified", ui="Physics > Laminar Flow",
             implementation=["studio/core/physics.py", "studio/core/sif.py", "studio/engineering/science.py",
                             "web/src/Science.tsx"], scientific="experiments/p3d/test_flow.py",
-            interaction="web/qualify-authoring.mjs PROJECT spf" if name in ("physics.spf","spf.gravity","spf.outlet") else None,
+            interaction="web/qualify-authoring.mjs PROJECT open-flow" if name in ("spf.open", "spf.symmetry") else "web/qualify-authoring.mjs PROJECT spf" if name in ("physics.spf","spf.gravity","spf.outlet") else None,
             limitation="Stationary Elmer 3D Stokes column and axis-aligned plug flow. See STATE.md.")
     ledger["rows"]["node:study.time"].update(
         state="Partially qualified", ui="Study > Create time-dependent study",

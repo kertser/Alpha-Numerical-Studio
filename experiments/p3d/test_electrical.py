@@ -96,3 +96,69 @@ def test_negative_radius(tmp_path):
         a.insert("rectangle", x="-1[mm]", w="10[mm]", h="10[mm]")
         a.prepare()
         assert "Radius cannot be negative" in str(a.science()["diagnostics"])
+
+
+@pytest.mark.parametrize("dimension", ["2D", "2Daxi", "3D"])
+def test_joule_profile(tmp_path, dimension):
+    """For constant sigma and k, T-T0 = sigma V(1-V)/(2k) between 0 and 1 V."""
+    from studio.engineering.fields import solution_archive
+    path = tmp_path/"heater"
+    with Service.blank(path) as service:
+        a = Author(service)
+        a.edit("component", dimension=dimension)
+        for kind in (("ec", "ht") if dimension == "2Daxi" else ("ht", "ec")):
+            a.interface(kind)
+        end = 6 if dimension == "3D" else 4
+        if dimension == "3D":
+            a.insert("block", x="10[mm]", w="10[mm]", h="10[mm]", d="10[mm]")
+        else:
+            a.insert("rectangle", x="10[mm]", w="10[mm]", h="10[mm]")
+        a.prepare()
+        a.interface("mp.jh")
+        a.interface("stationary")
+        a.size("2.5[mm]" if dimension=="3D" else "0.5[mm]")
+        a.assign("material", [1], k="1[W/(m*K)]", Cp="1000[J/(kg*K)]", rho="1000[kg/m^3]", sigma="80[S/m]")
+        a.assign("ec.ground", [1])
+        a.assign("ec.pot", [end], V0="1[V]")
+        a.assign("ht.temperature", [1, end], T0="300[K]")
+        info = a.science()
+        assert not info["diagnostics"], info["diagnostics"]
+        mesh = run_job(a, "generate-mesh", component=info["component"])
+        job = run_job(a, "compute", study=info["study"], mesh=mesh["run"])
+    with Service(path) as service:
+        result = Author(service).call("run", run=job["run"])["result"]
+        assert result["convergence"] == "converged"
+        source = result["source"]
+        addr = dict(version=1, project=service.project, run=job["run"], artifact=source["artifact"])
+        with solution_archive(service.artifact(addr), source) as sol:
+            x = sol.topo.nodes[:, 0]*sol.scale/.01
+            v = np.log(x)/np.log(2) if dimension == "2Daxi" else x-1
+            dv = abs(v-sol.arrays(0)["potential"]).max()
+            dt = abs(sol.evaluate("T", 0)-300-40*v*(1-v)).max()
+            print(dimension, dv, dt)
+            assert dv < 1e-5
+            assert dt < (1e-3 if dimension == "2Daxi" else 1e-6)
+
+
+def test_planar_capacitance(tmp_path):
+    path = tmp_path/"plates"
+    with Service.blank(path) as service:
+        a = Author(service)
+        a.edit("component", dimension="2D")
+        a.interface("es")
+        a.insert("rectangle", w="40[mm]", h="10[mm]")
+        a.prepare()
+        a.interface("stationary")
+        a.assign("material", [1], epsr="4")
+        a.assign("es.ground", [1])
+        a.assign("es.terminal", [4], V0="1[V]")
+        a.size("1[mm]")
+        info = a.science()
+        assert not info["diagnostics"], info["diagnostics"]
+        mesh = run_job(a, "generate-mesh", component=info["component"])
+        job = run_job(a, "compute", study=info["study"], mesh=mesh["run"])
+    with Service(path) as service:
+        result = Author(service).call("run", run=job["run"])["result"]
+        print(result["capacitance_F_per_m"])
+        assert "capacitance_F" not in result
+        assert result["capacitance_F_per_m"] == pytest.approx(8.8541878128e-12, rel=1e-5, abs=0)

@@ -359,7 +359,7 @@ def descriptor(kind, variant=None, *, planar=False, circuit=False, ke=False):
 
 
 PLANAR_ONLY = ("plate", "mf")
-PLANAR = ("cd", "tds", "pde", "ht", "spf", "acpr", "solid", *PLANAR_ONLY)
+PLANAR = ("ec", "es", "cd", "tds", "pde", "ht", "spf", "acpr", "solid", *PLANAR_ONLY)
 PLANAR_SOLID = ("solid.rotframe", "solid.fixed", "solid.disp", "solid.bload", "solid.symmetry", "solid.roller")
 SPHERICAL = ("acpr.efc", "acpr.swr")
 
@@ -641,11 +641,15 @@ AXIAL_EXCLUDED = ("mf.coil", "mf.pot", "mf.pmc")
 def add_interface(model, kind):
     active = [n.kind[8:] for n in builder.physics_nodes(model)]
     if model.component.get("sdim") == "2Daxi":
-        require((not active and kind in AXISYMMETRIC) or (active and kind == "stationary")
+        require((len(active) == 1 and set(active + [kind]) == {"ec", "ht"})
+                or (set(active) == {"ec", "ht"} and kind == "mp.jh")
+                or (not active and kind in AXISYMMETRIC) or (active and kind == "stationary")
                 or (active in (["ht"], ["pde"], ["tds"]) and kind == "time"),
                 "unsupported-axisymmetric-interface")
     elif model.component.get("sdim") == "2D":
-        require((set(active + [kind]) == {"ht", "cd"} and kind not in active)
+        require((set(active + [kind]) in ({"ht", "cd"}, {"ht", "ec"}) and kind not in active)
+                or (set(active) == {"ht", "ec"} and kind in ("mp.jh", "stationary"))
+                or (active in (["ec"], ["es"]) and kind == "stationary")
                 or (set(active) == {"ht", "cd"} and kind in ("mp.ech", "stationary"))
                 or (kind in ("stationary", "time") and active == ["cd"])
                 or (kind == "cir" and active == ["mf"]) or (not active and kind in PLANAR)
@@ -1320,7 +1324,7 @@ def issues(state, model):
     transient = model.studies() and model.studies()[0].child("study.time")
     if not model.studies():
         problems.append("Create a frequency-domain study" if route == "acpr" else "Create a stationary study")
-    elif foam_study(model):
+    elif foam_study(model) and flow and len(model.studies()) == 1:
         from . import foam
         problems.extend(foam.issues(model))
     elif len(model.studies()) != 1 or model.studies()[0].get("backend") != "elmer" or [
@@ -1734,7 +1738,7 @@ def physics_catalogue(available=tuple(k for k in INTERFACES if k != "cir"), *, a
             description += " Add " + " and ".join(missing) + " first."
         yield dict(kind=key, category="Multiphysics Couplings",
                    title="Joule heating" if key == "mp.jh" else node_type(key).title,
-                   backend="Elmer", studies=["stationary"], dimensions=["2D", "3D"] if key == "mp.ech" else ["3D"],
+                   backend="Elmer", studies=["stationary"], dimensions=["2D", "2D axisymmetric", "3D"] if key == "mp.jh" else ["2D", "3D"] if key == "mp.ech" else ["3D"],
                    description=description, features=list(feature_index(key)), admitted=admitted,
                    status=("Available" if key == "mp.jh" else "Experimental") if admitted else
                           "Requires interfaces" if compatible else "Incompatible")
@@ -1786,11 +1790,11 @@ def inspect(state, model, db):
         available = tuple(interfaces)
         if not axial and interfaces == ["mf"] and not harmonic and not comp.child("physics.mf").child("mf.coil"):
             available += ("cir",)
-        if planar and not axial and interfaces in (["ht"], ["cd"]) and not timed:
-            if interfaces == ["cd"]:
+        if planar and interfaces in (["ht"], ["cd"], ["ec"]) and not timed:
+            if interfaces != ["ht"]:
                 available += ("ht",)
             elif not comp.child("physics.ht").child("ht.fluid"):
-                available += ("cd",)
+                available += ("ec",) if axial else ("ec", "cd")
         if not (planar or finite or harmonic or timed or modal or comp.child("physics.ht") and comp.child("physics.ht").child("ht.fluid")):
             available += tuple(k for k in INTERFACES if k not in interfaces and compatible(interfaces + [k]))
     presets = FLUIDS if "spf" in interfaces or "acpr" in interfaces else MAGNETIC if "mf" in interfaces else LIBRARY

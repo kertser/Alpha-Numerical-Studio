@@ -376,6 +376,8 @@ def measure(folder, model, mesh, intent, work, cancel=lambda: False):
             if axisymmetric:
                 extra["capacitance_F_per_rad"] = extra["capacitance_F"]
                 extra["capacitance_F"] *= 2*np.pi
+            elif sol.sdim == 2:
+                extra["capacitance_F_per_m"] = extra.pop("capacitance_F")
     if route == "mf" and not step:
         energy = sol.scalar("mf.W_mag", 0)
         require(energy is not None and np.isfinite(energy) and energy >= 0, "magnetic-energy-unavailable")

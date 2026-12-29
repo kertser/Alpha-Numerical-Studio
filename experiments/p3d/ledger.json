@@ -2692,7 +2692,7 @@
     "studio/engineering/science.py",
     "web/src/CadStudio.tsx"
    ],
-   "limitation": "Single scientific component. Axisymmetric scalar PDE, species transport, conduction, electrostatics, electric currents and magnetic fields with external current density."
+   "limitation": "Single scientific component. Planar EC and ES. Axisymmetric scalar PDE, species transport, conduction, electrostatics, electric currents and magnetic fields with external current density."
   },
   "node:definitions": {
    "main": {
@@ -15898,14 +15898,14 @@
    "state": "Partially qualified",
    "ui": "Physics > Electrostatics",
    "scientific": "experiments/p3d/test_electrical.py",
-   "interaction": "web/qualify-authoring.mjs PROJECT es or coaxial",
+   "interaction": "web/qualify-authoring.mjs PROJECT es or coaxial or plane-es",
    "implementation": [
     "studio/core/physics.py",
     "studio/engineering/science.py",
     "studio/engineering/native.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Stationary 3D parallel plates and axisymmetric annulus. Single domain. ES has one unit terminal and ground."
+   "limitation": "Stationary planar (capacitance per depth), 3D parallel plates and axisymmetric annulus. Single domain. ES has one unit terminal and ground."
   },
   "node:es.infinity": {
    "main": {
@@ -15947,14 +15947,14 @@
    "state": "Partially qualified",
    "ui": "Physics > Electrostatics",
    "scientific": "experiments/p3d/test_electrical.py",
-   "interaction": "web/qualify-authoring.mjs PROJECT es or coaxial",
+   "interaction": "web/qualify-authoring.mjs PROJECT es or coaxial or plane-es",
    "implementation": [
     "studio/core/physics.py",
     "studio/engineering/science.py",
     "studio/engineering/native.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Stationary 3D parallel plates and axisymmetric annulus. Single domain. ES has one unit terminal and ground."
+   "limitation": "Stationary planar (capacitance per depth), 3D parallel plates and axisymmetric annulus. Single domain. ES has one unit terminal and ground."
   },
   "node:es.pot": {
    "main": {
@@ -16158,14 +16158,14 @@
    "state": "Partially qualified",
    "ui": "Physics > Electrostatics",
    "scientific": "experiments/p3d/test_electrical.py",
-   "interaction": "web/qualify-authoring.mjs PROJECT es or coaxial",
+   "interaction": "web/qualify-authoring.mjs PROJECT es or coaxial or plane-es",
    "implementation": [
     "studio/core/physics.py",
     "studio/engineering/science.py",
     "studio/engineering/native.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Stationary 3D parallel plates and axisymmetric annulus. Single domain. ES has one unit terminal and ground."
+   "limitation": "Stationary planar (capacitance per depth), 3D parallel plates and axisymmetric annulus. Single domain. ES has one unit terminal and ground."
   },
   "node:ec.cc": {
    "main": {
@@ -16291,14 +16291,14 @@
    "state": "Partially qualified",
    "ui": "Physics > Electric Currents",
    "scientific": "experiments/p3d/test_electrical.py",
-   "interaction": "web/qualify-authoring.mjs PROJECT ec or annular-current",
+   "interaction": "web/qualify-authoring.mjs PROJECT ec or annular-current or radial-joule",
    "implementation": [
     "studio/core/physics.py",
     "studio/engineering/science.py",
     "studio/engineering/native.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Stationary 3D parallel plates and axisymmetric annulus. Single domain. ES has one unit terminal and ground."
+   "limitation": "Stationary planar (capacitance per depth), 3D parallel plates and axisymmetric annulus. Single domain. ES has one unit terminal and ground."
   },
   "node:ec.pot": {
    "main": {
@@ -16334,14 +16334,14 @@
    "state": "Partially qualified",
    "ui": "Physics > Electric Currents",
    "scientific": "experiments/p3d/test_electrical.py",
-   "interaction": "web/qualify-authoring.mjs PROJECT ec or annular-current",
+   "interaction": "web/qualify-authoring.mjs PROJECT ec or annular-current or radial-joule",
    "implementation": [
     "studio/core/physics.py",
     "studio/engineering/science.py",
     "studio/engineering/native.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Stationary 3D parallel plates and axisymmetric annulus. Single domain. ES has one unit terminal and ground."
+   "limitation": "Stationary planar (capacitance per depth), 3D parallel plates and axisymmetric annulus. Single domain. ES has one unit terminal and ground."
   },
   "node:ec.ncd": {
    "main": {
@@ -16473,14 +16473,14 @@
    "state": "Partially qualified",
    "ui": "Physics > Electric Currents",
    "scientific": "experiments/p3d/test_electrical.py",
-   "interaction": "web/qualify-authoring.mjs PROJECT ec or annular-current",
+   "interaction": "web/qualify-authoring.mjs PROJECT ec or annular-current or radial-joule",
    "implementation": [
     "studio/core/physics.py",
     "studio/engineering/science.py",
     "studio/engineering/native.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Stationary 3D parallel plates and axisymmetric annulus. Single domain. ES has one unit terminal and ground."
+   "limitation": "Stationary planar (capacitance per depth), 3D parallel plates and axisymmetric annulus. Single domain. ES has one unit terminal and ground."
   },
   "node:cd.elyte": {
    "main": {
@@ -18361,7 +18361,7 @@
    "state": "Partially qualified",
    "ui": "Physics > Laminar Flow",
    "scientific": "experiments/p3d/test_flow.py",
-   "interaction": null,
+   "interaction": "web/qualify-authoring.mjs PROJECT open-flow",
    "implementation": [
     "studio/core/physics.py",
     "studio/core/sif.py",
@@ -18386,10 +18386,17 @@
     "selection": "boundary",
     "properties": []
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "Physics > Laminar Flow",
+   "scientific": "experiments/p3d/test_flow.py",
+   "interaction": "web/qualify-authoring.mjs PROJECT open-flow",
+   "implementation": [
+    "studio/core/physics.py",
+    "studio/core/sif.py",
+    "studio/engineering/science.py",
+    "web/src/Science.tsx"
+   ],
+   "limitation": "Stationary Elmer 3D Stokes column and axis-aligned plug flow. See STATE.md."
   },
   "node:spf.vf": {
    "main": {
@@ -20410,10 +20417,17 @@
     "selection": "domain",
     "properties": []
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "Physics > Joule heating",
+   "scientific": "experiments/p3d/test_electrical.py::test_joule_profile",
+   "interaction": "web/qualify-authoring.mjs PROJECT radial-joule",
+   "implementation": [
+    "studio/core/physics.py",
+    "studio/engineering/science.py",
+    "studio/engineering/native.py",
+    "web/src/Science.tsx"
+   ],
+   "limitation": "Stationary constant properties, single domain. Planar, axisymmetric and 3D."
   },
   "node:mp.te": {
    "main": {
@@ -21459,14 +21473,14 @@
    "state": "Partially qualified",
    "ui": "Physics > Electrostatics",
    "scientific": "experiments/p3d/test_electrical.py",
-   "interaction": "web/qualify-authoring.mjs PROJECT es or coaxial",
+   "interaction": "web/qualify-authoring.mjs PROJECT es or coaxial or plane-es",
    "implementation": [
     "studio/core/physics.py",
     "studio/engineering/science.py",
     "studio/engineering/native.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Stationary 3D parallel plates and axisymmetric annulus. Single domain. ES has one unit terminal and ground."
+   "limitation": "Stationary planar (capacitance per depth), 3D parallel plates and axisymmetric annulus. Single domain. ES has one unit terminal and ground."
   },
   "feature:es.infinity": {
    "main": {
@@ -21508,14 +21522,14 @@
    "state": "Partially qualified",
    "ui": "Physics > Electrostatics",
    "scientific": "experiments/p3d/test_electrical.py",
-   "interaction": "web/qualify-authoring.mjs PROJECT es or coaxial",
+   "interaction": "web/qualify-authoring.mjs PROJECT es or coaxial or plane-es",
    "implementation": [
     "studio/core/physics.py",
     "studio/engineering/science.py",
     "studio/engineering/native.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Stationary 3D parallel plates and axisymmetric annulus. Single domain. ES has one unit terminal and ground."
+   "limitation": "Stationary planar (capacitance per depth), 3D parallel plates and axisymmetric annulus. Single domain. ES has one unit terminal and ground."
   },
   "feature:es.pot": {
    "main": {
@@ -21662,14 +21676,14 @@
    "state": "Partially qualified",
    "ui": "Physics > Electric Currents",
    "scientific": "experiments/p3d/test_electrical.py",
-   "interaction": "web/qualify-authoring.mjs PROJECT ec or annular-current",
+   "interaction": "web/qualify-authoring.mjs PROJECT ec or annular-current or radial-joule",
    "implementation": [
     "studio/core/physics.py",
     "studio/engineering/science.py",
     "studio/engineering/native.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Stationary 3D parallel plates and axisymmetric annulus. Single domain. ES has one unit terminal and ground."
+   "limitation": "Stationary planar (capacitance per depth), 3D parallel plates and axisymmetric annulus. Single domain. ES has one unit terminal and ground."
   },
   "feature:ec.pot": {
    "main": {
@@ -21690,14 +21704,14 @@
    "state": "Partially qualified",
    "ui": "Physics > Electric Currents",
    "scientific": "experiments/p3d/test_electrical.py",
-   "interaction": "web/qualify-authoring.mjs PROJECT ec or annular-current",
+   "interaction": "web/qualify-authoring.mjs PROJECT ec or annular-current or radial-joule",
    "implementation": [
     "studio/core/physics.py",
     "studio/engineering/science.py",
     "studio/engineering/native.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Stationary 3D parallel plates and axisymmetric annulus. Single domain. ES has one unit terminal and ground."
+   "limitation": "Stationary planar (capacitance per depth), 3D parallel plates and axisymmetric annulus. Single domain. ES has one unit terminal and ground."
   },
   "feature:ec.ncd": {
    "main": {
@@ -22428,7 +22442,7 @@
    "state": "Partially qualified",
    "ui": "Physics > Laminar Flow",
    "scientific": "experiments/p3d/test_flow.py",
-   "interaction": null,
+   "interaction": "web/qualify-authoring.mjs PROJECT open-flow",
    "implementation": [
     "studio/core/physics.py",
     "studio/core/sif.py",

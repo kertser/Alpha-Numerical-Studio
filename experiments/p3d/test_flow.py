@@ -203,3 +203,28 @@ def test_flow_switch_requires_review(tmp_path):
         a.interface("spf")
         with pytest.raises(Error, match="planar-component-required"):
             a.edit("configure-flow", formulation="k_epsilon")
+
+
+def test_open_boundary(tmp_path):
+    """Zero traction must replace the default wall, with no pressure offset."""
+    path = tmp_path/"open"
+    with Service.blank(path) as service:
+        a = Author(service)
+        column(a)
+        outlet = next(r for r in a.science()["rows"] if r["kind"] == "spf.outlet")
+        a.edit("remove-input", node=outlet["node"])
+        a.assign("spf.open", [6])
+        a.assign("spf.symmetry", [2, 3, 4, 5])
+        a.edit("assign", kind="spf.inlet", variant="volume_rate", numbers=[1],
+               fields={"volume_rate":"1e-7[m^3/s]"}, build=a.shape["build"])
+        info = a.science()
+        assert not info["diagnostics"], info["diagnostics"]
+        mesh = run_job(a, "generate-mesh", component=info["component"])
+        job = run_job(a, "compute", study=info["study"], mesh=mesh["run"])
+    with Service(path) as service:
+        result = Author(service).call("run", run=job["run"])["result"]
+        data = result["statistics"]
+        print(data["velocity"]["x"], data["pressure"]["pressure"])
+        for key in ("minimum", "maximum"):
+            assert data["velocity"]["x"][key] == pytest.approx(1e-3, rel=1e-5)
+            assert abs(data["pressure"]["pressure"][key]) < 1e-6

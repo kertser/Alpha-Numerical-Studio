@@ -161,6 +161,7 @@ export type Job = {
     })[]
     capacitance_F?: number
     capacitance_F_per_rad?: number
+    capacitance_F_per_m?: number
     foam?: {
       closure?: string
       turbulence?: Record<string, number[]>
@@ -2553,6 +2554,9 @@ export function Science({
                           <p>
                             Magnetic energy per unit depth · {result.energy_J_per_m.toExponential(6)} J/m
                           </p>
+                        )}
+                        {result.capacitance_F_per_m !== undefined && (
+                          <p>Capacitance per depth · {result.capacitance_F_per_m.toExponential(6)} F/m</p>
                         )}
                         {result.capacitance_F_per_rad !== undefined && (
                           <p>

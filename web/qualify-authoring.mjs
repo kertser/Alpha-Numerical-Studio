@@ -17,11 +17,15 @@ const competing = scenario === 'competing'
 const film = scenario === 'film'
 const galvanostatic = scenario === 'galvanostatic'
 const moving = galvanostatic || scenario === 'motion'
+const openFlow = scenario === 'open-flow'
+const planarES = scenario === 'plane-es'
+const joule = scenario === 'radial-joule' || scenario === 'plane-joule'
 const ech = scenario === 'ech'
 const winding = scenario === 'winding'
 const axial = [
   'coaxial',
   'annular-current',
+  'radial-joule',
   'winding',
   'radial-heat',
   'radial-pde',
@@ -45,7 +49,11 @@ const physics =
     'plane-heat': 'ht',
     winding: 'mf',
     coaxial: 'es',
+    'open-flow': 'spf',
+    'plane-es': 'es',
     'annular-current': 'ec',
+    'radial-joule': 'ec',
+    'plane-joule': 'ec',
     'radial-pde': 'pde',
     'plane-pde': 'pde',
     'radial-species': 'tds',
@@ -90,6 +98,8 @@ try {
   const foam = ras || physics === 'openfoam'
   const ke = physics === 'k-epsilon' || foam
   const planar =
+    planarES ||
+    joule ||
     moving ||
     ech ||
     scenario === 'plane-pde' ||
@@ -133,7 +143,7 @@ try {
     await saved()
     await menu(
       'Physics',
-      ['cd', 'pde', 'tds'].includes(physics) || forced || axial || sectionHeat
+      ['es', 'cd', 'pde', 'tds'].includes(physics) || forced || axial || joule || sectionHeat
         ? 'add-' + physics
         : ke
           ? 'add-spf'
@@ -169,7 +179,7 @@ try {
   for (const [k, v] of Object.entries({
     ...(axial ? { x: '10[mm]' } : {}),
     w:
-      (axial && physics !== 'pde') || sectionHeat
+      joule || (axial && physics !== 'pde') || sectionHeat
         ? '10[mm]'
         : ras
           ? '800[mm]'
@@ -234,8 +244,11 @@ try {
     await menu('Physics', 'add-tds')
     await saved()
   }
-  if (ech || expansion || convection) {
-    for (const action of ['add-ht', ech ? 'add-mp.ech' : convection ? 'add-mp.nitf' : 'add-mp.te']) {
+  if (joule || ech || expansion || convection) {
+    for (const action of [
+      'add-ht',
+      joule ? 'add-mp.jh' : ech ? 'add-mp.ech' : convection ? 'add-mp.nitf' : 'add-mp.te',
+    ]) {
       await menu('Physics', action)
       await saved()
     }
@@ -286,53 +299,55 @@ try {
     const electrostatic = physics === 'es'
     const flow = ke || transport || convection || pulse || physics === 'spf'
     const transient = physics === 'ht' && !radiation && !forced
-    const material = moving
-      ? { sigma: '10[S/m]' }
-      : ech
-        ? { sigma: '20[S/m]', k: '0.6', rho: '1000', Cp: '4180' }
-        : ke
-          ? { rho: '998.2', mu: '1.002e-3' }
-          : cell
-            ? { sigma: '20[S/m]' }
-            : ions
-              ? { sigma: '1[S/m]' }
-              : acoustic
-                ? { rho: '1.204', c: '343.2[m/s]' }
-                : pde
-                  ? {
-                      c: '1e-3[m^2/s]',
-                      a: '0',
-                      f: '0',
-                      da: '1',
-                      bx: '0',
-                      by: '0',
-                      ...(planar ? {} : { bz: '0' }),
-                    }
-                  : convection
+    const material = joule
+      ? { sigma: '80[S/m]', k: '1', rho: '1000', Cp: '1000' }
+      : moving
+        ? { sigma: '10[S/m]' }
+        : ech
+          ? { sigma: '20[S/m]', k: '0.6', rho: '1000', Cp: '4180' }
+          : ke
+            ? { rho: '998.2', mu: '1.002e-3' }
+            : cell
+              ? { sigma: '20[S/m]' }
+              : ions
+                ? { sigma: '1[S/m]' }
+                : acoustic
+                  ? { rho: '1.204', c: '343.2[m/s]' }
+                  : pde
                     ? {
-                        rho: '1000',
-                        mu: '0.01',
-                        Cp: '1000',
-                        k: '10',
-                        ...(buoyancy ? { alpha: '1e-4[1/K]' } : {}),
+                        c: '1e-3[m^2/s]',
+                        a: '0',
+                        f: '0',
+                        da: '1',
+                        bx: '0',
+                        by: '0',
+                        ...(planar ? {} : { bz: '0' }),
                       }
-                    : expansion
-                      ? { E: '200[GPa]', nu: '0.25', rho: '7850', k: '50', Cp: '480', alpha: '1e-5[1/K]' }
-                      : species
-                        ? { D: '1e-6[m^2/s]', ux: '0', uy: '0', ...(planar ? {} : { uz: '0' }) }
-                        : dynamic || harmonic
-                          ? { E: '200[GPa]', nu: '0', rho: '7850' }
-                          : finite
-                            ? { E: '1[MPa]', nu: '0', rho: '1000' }
-                            : modal
-                              ? { E: '200[GPa]', nu: '0.3', rho: '7850' }
-                              : forced || transient || radiation
-                                ? { rho: '1000', Cp: '1000', k: '10' }
-                                : flow
-                                  ? { rho: '1000', mu: '0.01' }
-                                  : electrostatic
-                                    ? { epsr: '4' }
-                                    : { sigma: electrode ? '20[S/m]' : '2[S/m]' }
+                    : convection
+                      ? {
+                          rho: '1000',
+                          mu: '0.01',
+                          Cp: '1000',
+                          k: '10',
+                          ...(buoyancy ? { alpha: '1e-4[1/K]' } : {}),
+                        }
+                      : expansion
+                        ? { E: '200[GPa]', nu: '0.25', rho: '7850', k: '50', Cp: '480', alpha: '1e-5[1/K]' }
+                        : species
+                          ? { D: '1e-6[m^2/s]', ux: '0', uy: '0', ...(planar ? {} : { uz: '0' }) }
+                          : dynamic || harmonic
+                            ? { E: '200[GPa]', nu: '0', rho: '7850' }
+                            : finite
+                              ? { E: '1[MPa]', nu: '0', rho: '1000' }
+                              : modal
+                                ? { E: '200[GPa]', nu: '0.3', rho: '7850' }
+                                : forced || transient || radiation
+                                  ? { rho: '1000', Cp: '1000', k: '10' }
+                                  : flow
+                                    ? { rho: '1000', mu: '0.01' }
+                                    : electrostatic
+                                      ? { epsr: '4' }
+                                      : { sigma: electrode ? '20[S/m]' : '2[S/m]' }
     const elastic = { E: '200[GPa]', nu: '0.25', rho: '7850' }
     for (const [k, v] of Object.entries(
       spring || rotating
@@ -568,15 +583,26 @@ try {
                                         ['spf.outlet', buoyancy ? '4' : '6', { p0: '1[Pa]' }],
                                         ['spf.wall', buoyancy ? '1,2,5,6' : '2,3,4,5', {}],
                                       ]
-                                    : flow
+                                    : openFlow
                                       ? [
-                                          ['spf.gravity', '1', { gx: '-9.81[m/s^2]', gy: '0', gz: '0' }],
-                                          ['spf.outlet', '6', { p0: '1[Pa]' }],
+                                          ['spf.symmetry', '2 3 4 5', {}],
+                                          ['spf.inlet', '1', { volume_rate: '1e-7[m^3/s]' }],
+                                          ['spf.open', '6', {}],
                                         ]
-                                      : [
-                                          [physics + '.ground', '1', {}],
-                                          [electrostatic ? 'es.terminal' : 'ec.pot', axial ? '4' : '6', {}],
-                                        ]
+                                      : flow
+                                        ? [
+                                            ['spf.gravity', '1', { gx: '-9.81[m/s^2]', gy: '0', gz: '0' }],
+                                            ['spf.outlet', '6', { p0: '1[Pa]' }],
+                                          ]
+                                        : [
+                                            [physics + '.ground', '1', {}],
+                                            [
+                                              electrostatic ? 'es.terminal' : 'ec.pot',
+                                              planarES || axial || joule ? '4' : '6',
+                                              joule ? { V0: '1[V]' } : {},
+                                            ],
+                                          ]
+    if (joule) assignments.push(['ht.temperature', '1 4', { T0: '300[K]' }])
     if (transport)
       assignments.push(
         ['tds.tp', '', { D: '1e-5[m^2/s]' }],
@@ -701,6 +727,8 @@ try {
           .selectOption(cell ? 'galerkin' : ions ? 'migration' : 'flow_supg')
       if (kind === 'tds.esc')
         await panel.getByLabel('Feature formulation').selectOption(concentration ? 'faraday' : 'nernst')
+      if (openFlow && kind === 'spf.inlet')
+        await panel.getByLabel('Feature formulation').selectOption('volume_rate')
       if (!ke && kind === 'spf.wall') await panel.getByLabel('Feature formulation').selectOption('slip')
       if (id) await panel.getByLabel('Native targets').fill(id)
       for (const [k, v] of Object.entries(fields))
@@ -833,7 +861,7 @@ try {
                         ? 'View displacement magnitude'
                         : modal
                           ? 'View mode shape'
-                          : ech || forced || radiation || transient || expansion || convection
+                          : joule || ech || forced || radiation || transient || expansion || convection
                             ? 'View temperature'
                             : flow
                               ? 'View pressure'
@@ -866,7 +894,8 @@ try {
     } else if (electrode) await panel.getByText(/current into electrolyte 1.908938e-6 A/).waitFor()
     if (concentration) await panel.getByText(/current into electrolyte 9.942677e-10 A/).waitFor()
     else if (cell) await panel.getByText(/current into electrolyte 7.619048e-8 A/).waitFor()
-    if (axial && electrostatic) {
+    if (planarES) await panel.getByText(/Capacitance per depth · 8.854188e-12 F/).waitFor()
+    else if (axial && electrostatic) {
       await panel.getByText(/Full revolution/).waitFor()
       await panel.getByText('Terminal capacitance · 3.210429e-12 F').waitFor()
     } else if (electrostatic) await panel.getByText(/Terminal capacitance · 8.854188e-14 F/).waitFor()
@@ -888,7 +917,7 @@ try {
                   ? 'm'
                   : modal
                     ? 'a.u.'
-                    : ech || forced || radiation || transient || expansion || convection
+                    : joule || ech || forced || radiation || transient || expansion || convection
                       ? 'K'
                       : flow
                         ? 'Pa'
@@ -1141,6 +1170,17 @@ try {
         .waitFor()
       await panel
         .getByText(/Maximum · 351.2532 K/)
+        .first()
+        .waitFor()
+    }
+    if (joule) {
+      await panel
+        .getByText(axial ? 'Revolved volume · 2πr weighting' : 'Planar area · uniform depth', {
+          exact: true,
+        })
+        .waitFor()
+      await panel
+        .getByText(/^30(?:9\.99)|^310\.00/)
         .first()
         .waitFor()
     }
