@@ -1346,6 +1346,19 @@ def kinetic_expression(model, env, expr):
     return dict(unit="A/m^2", variable="eta", dependencies=sorted(symbols | calls))
 
 
+def temperature_table(model, expression, unit):
+    call = re.fullmatch(r"\s*([A-Za-z]\w*)\(\s*T\s*\)\s*", expression)
+    if not call:
+        return None
+    table = next((node for node in model.global_defs.children
+                  if node.kind == "func.interp" and node.enabled and node.get("fname") == call[1]), None)
+    require(table is not None, "conductivity-temperature-table", field="k")
+    xs, ys, dx, dy = definitions.points(table, modeling.parameters(model))
+    require(dx == units.unit_dims("K") and dy == units.unit_dims(unit), "dimension", field="k", expected=unit)
+    require(xs[0] > 0 and min(ys) > 0, "nonpositive", field="k")
+    return dict(unit=unit, variable="T", interval_K=[xs[0], xs[-1]], dependencies=[call[1]])
+
+
 def evaluate(model):
     env, facts = definitions.inspect(model)
     for n in model.component.walk():
@@ -1358,6 +1371,9 @@ def evaluate(model):
             if k not in expressions(n):
                 continue
             expr = expressions(n)[k]
+            if kind == "material" and k == "k" and (law := temperature_table(model, expr, p["unit"])):
+                values[k] = law
+                continue
             # The native mesh size evaluator has global parameter scope only.
             if kind == "cd.es" and k in ("CO", "CR") and model.component.child("physics.tds") and re.search(r"\bc\b", expr):
                 require("c" not in env[0], "reserved-name", field="c")
@@ -1498,7 +1514,7 @@ def bind_constants(model, facts):
                 row["expr"] = format(facts[n.tag]["si"], ".17g")
         elif n.meta.get("configured") and not kind_of(n).endswith("size"):
             for key, expr in expressions(n).items():
-                if key == "iexpr":
+                if key == "iexpr" or facts[n.tag][key].get("variable") == "T":
                     continue
                 if drive and n.kind == "solid.bload":
                     amplitude = facts[n.tag][key]["si"]
@@ -1632,6 +1648,27 @@ def issues(state, model, refs=None):
         configs = model.studies()[0].child("study.solvers")
         if configs and any(c.get("physics") == h.tag and c.get("nl_maxit") == 1 for c in configs.children):
             problems.append("Surface radiation needs nonlinear iterations. Set the heat solver limit to automatic or at least two.")
+    if h and study:
+        configs = study.child("study.solvers")
+        env, _ = definitions.inspect(model)
+        prescribed = [n for n in h.children if n.enabled and n.kind == "ht.temperature" and n.meta.get("assignment")]
+        for material in comp.child("materials").children:
+            if not material.enabled or not material.meta.get("assignment"):
+                continue
+            law = temperature_table(model, material.get("values").get("k", ""), "W/(m*K)")
+            if not law:
+                continue
+            if configs and any(c.get("physics") == h.tag and c.get("nl_maxit") == 1 for c in configs.children):
+                issue("Temperature-dependent conductivity needs nonlinear iterations.",
+                      "conductivity-needs-nonlinear-iterations", node=study, field="solver")
+            lo, hi = law["interval_K"]
+            for node in prescribed:
+                regions = {d for b in node.selection.entities for d in scope["entities"]["boundary"][b-1]["up"]}
+                if regions.intersection(material.selection.entities):
+                    temp, _ = definitions.scalar(node.get("T0"), env, "K", "T0")
+                    if not lo <= temp <= hi:
+                        issue(f"{material.label} conductivity covers {lo:g}–{hi:g} K.",
+                              "conductivity-outside-table", node=node, field="T0")
     if not h and not route:
         issue("Add heat transfer in solids", "missing-physics", command="add-physics-picker")
     if e and h and not comp.child("multiphysics"):

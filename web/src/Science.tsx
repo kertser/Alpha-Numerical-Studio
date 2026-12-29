@@ -212,6 +212,7 @@ export type Job = {
     }
     optical?: TraceReport
     dose?: DoseReport
+    conductivity?: { material: string; interval_K: number[]; valid_interval_K: number[] }[]
     energy_J?: number
     energy_J_per_m?: number
     circuit?: Array<{
@@ -1955,6 +1956,10 @@ export function Science({
                                 )}
                               </small>
                             )}
+                            {spec.kind === 'material' && p.key === 'k' && info.interfaces.some((item) => item.kind === 'ht') && (
+                              <small>For temperature-dependent conductivity, enter a table function such as wallK(T).
+                                Define its axes in kelvin and W/(m·K) under Definitions.</small>
+                            )}
                           </div>
                         ))}
                     </fieldset>
@@ -2701,6 +2706,12 @@ export function Science({
                     )}
                     {result.optical && <OpticalReport report={result.optical} />}
                     {result.dose && <ParticleDoseReport key={run} report={result.dose} run={run} open={select} />}
+                    {result.conductivity?.map((law) => (
+                      <p key={law.material}>
+                        {law.material} · conductivity evaluated over {law.interval_K.map(format).join('–')} K.
+                        Table range {law.valid_interval_K.map(format).join('–')} K.
+                      </p>
+                    ))}
                     {series && (
                       <label className="cadField">
                         {result.source?.quantity.study === 'eigen'

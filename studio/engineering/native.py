@@ -308,6 +308,27 @@ def measure(folder, model, mesh, intent, work, cancel=lambda: False):
         if "solid" in physics:
             names.extend(formulations.ROUTES["solid"].fields)
         data, extra["volume_method"] = heat_values(sol, values)
+    if "ht" in physics:
+        laws = []
+        for material in model.component.child("materials").children:
+            if not material.enabled or not material.meta.get("assignment"):
+                continue
+            definition = intent["inputs"].get(material.tag, {}).get("k", {})
+            if definition.get("variable") == "T":
+                low, high = definition["interval_K"]
+                regions = material.selection.resolve(mesh.bulk)
+                ids = np.unique(np.concatenate([conn.ravel() for d in regions for _, conn in mesh.bulk[d]]))
+                interval = [float("inf"), -float("inf")]
+                for i in range(len(sol.frames)):
+                    temperature = sol.evaluate("T", i)[ids]
+                    interval = [min(interval[0], float(temperature.min())), max(interval[1], float(temperature.max()))]
+                tolerance = 1e-8*(high-low)
+                require(low-tolerance <= interval[0] <= interval[1] <= high+tolerance,
+                        "conductivity-outside-table", material=material.label, interval_K=interval,
+                        valid_interval_K=[low, high])
+                laws.append(dict(material=material.label, interval_K=interval, valid_interval_K=[low, high]))
+        if laws:
+            extra["conductivity"] = laws
     if "cd" in physics and (metal := model.component.child("physics.cd").child("cd.electrode")):
         domains = set(sol.topo.bulk)
         solid = set(metal.selection.entities)

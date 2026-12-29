@@ -33,6 +33,16 @@ TUTORIALS = {
         "Probe the midpoint. Retain temperature boundaries on both ends for the linear comparison.",
         "wall",
     ),
+    "nonlinear-wall": Tutorial(
+        "Wall with temperature-dependent conductivity", "Heat Transfer", "Stationary", 12,
+        "Predict the steady temperature in a 100 mm wall using a tabulated material law and insulated side faces.",
+        "For the tutorial table and 310 K and 290 K end faces, the centre temperature is 302.36 K "
+        "and the volume mean is 301.67 K.",
+        "Open wallK under Definitions. Inspect the temperature and conductivity units. Open the material "
+        "and verify that conductivity calls wallK(T). Build the mesh, solve and probe the centre. "
+        "Keep the calculated temperatures inside the table range and allow nonlinear solver iterations.",
+        "wall", "Intermediate",
+    ),
     "capacitor": Tutorial(
         "Rectangular capacitor", "Electrostatics", "Stationary", 8,
         "Calculate voltage and capacitance with 1 V between two plates across a uniform dielectric.",
@@ -140,6 +150,7 @@ def author(service, key):
 
     recipes = {
         "wall": ("ht", .1, .01, .01),
+        "nonlinear-wall": ("ht", .1, .01, .01),
         "capacitor": ("es", .04, .01, .01),
         "axial": ("solid", .03, .01, .01),
         "diffusion": ("tds", .04, .01, .01),
@@ -184,8 +195,12 @@ def author(service, key):
         return edit("assign", kind=kind, build=build["build"], numbers=numbers,
                     fields=fields, variant=variant, library=library)
 
-    if key == "wall":
-        assign("material", [1], k="10", rho="1000", Cp="800")
+    if key in ("wall", "nonlinear-wall"):
+        if key == "nonlinear-wall":
+            edit("define", kind="func.interp", name="wallK", argument="temperature", argument_unit="K",
+                 output_unit="W/(m*K)", table=[dict(x="285[K]", y="0.5[W/(m*K)]"),
+                                                  dict(x="315[K]", y="3.5[W/(m*K)]")])
+        assign("material", [1], k="wallK(T)" if key == "nonlinear-wall" else "10", rho="1000", Cp="800")
         assign("ht.temperature", left, T0="310[K]")
         assign("ht.temperature", right, T0="290[K]")
     elif key == "capacitor":

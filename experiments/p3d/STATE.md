@@ -266,7 +266,7 @@ files, tests and registry entries. A row count is not a workflow count.
 
 | Workflow | Executable coverage | Remaining scope |
 | --- | --- | --- |
-| Heat | Native stationary and transient conduction, prescribed advection and radiative balance | General thermal contact and temperature-dependent material authoring |
+| Heat | Native stationary and transient conduction, prescribed advection, radiative balance, and temperature-dependent conductivity with an editable wall tutorial | General thermal contact and other temperature-dependent properties |
 | Structures | Native elasticity, plane stress/strain, plates, finite deformation, modes, buckling, harmonic and transient controls | General shell/beam, contact and constitutive coverage |
 | Electrostatics and currents | Native planar, radial and qualified 3D routes with charges, terminals and selected derived quantities | Broader terminal, interface and integration workflows |
 | Magnetics and circuits | Native planar and bounded axisymmetric fields, harmonic loss and series circuits | General networks and field-circuit scope |
@@ -327,6 +327,11 @@ snapshot. The case editor saves explicit assignments against that snapshot,
 and the retry consumes the pinned repair. The thermal sweep confirmed a
 repaired case without changing the base model or its sibling case. Chromium
 confirmed graphical selection, a return to Study with the draft and Cancel.
+
+The nonlinear wall tutorial links a conductivity table to the solved
+temperature. Its Elmer field matched the analytic wall profile within
+0.045 K. Study preflight routes a prescribed temperature outside the
+table range to its boundary field.
 
 To enable live publication, the repository owner needs the trusted
 `preview-publish.yml` workflow and its signing script on the protected

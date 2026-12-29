@@ -308,6 +308,11 @@ def perform(root, run, fds):
             if review := exc.details.get("repair"):
                 failure["repair"] = review
                 review_packet = exc.details["packet"]
+        if isinstance(exc, Error) and reason == "conductivity-outside-table":
+            low, high = exc.details["valid_interval_K"]
+            actual_low, actual_high = exc.details["interval_K"]
+            failure["diagnostics"] = [f'{exc.details["material"]} covers {low:g}–{high:g} K. '
+                                      f'The saved temperature field spans {actual_low:g}–{actual_high:g} K.']
         if isinstance(exc, StudyRunError) and exc.folder:
             metadata = Path(exc.folder)/"meta.json"
             failure["diagnostics"] = exc.diagnostics
