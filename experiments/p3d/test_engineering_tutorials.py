@@ -1309,3 +1309,25 @@ def verify_flux_overlay(service, job):
             header = 4 + int.from_bytes(mirrored[:4], "little")
             meta = json.loads(mirrored[4:header])
             assert meta["mirrored"] and "fluxHash" not in meta
+
+
+def test_link_conductivity_lesson(tmp_path):
+    project = tmp_path / "link"
+    with Service.blank(project) as service:
+        author(service, "copper-link")
+        editor = Author(service)
+        view = editor.science()
+        table, = [row for row in view["rows"] if row["kind"] == "func.interp"]
+        assert table["evaluated"]["knots"]["x"] == [290, 300, 310, 325, 350]
+        material, = [row for row in view["rows"] if row["kind"] == "material"]
+        editor.shape = dict(build=view["build"])
+        editor.assign("material", [1], node=material["node"], k="400[W/(m*K)]", rho="8960", Cp="385",
+                      sigma="linkSigma(T)")
+        mesh = run_job(editor, "generate-mesh", component=view["component"])
+        job = run_job(editor, "compute", study=view["study"], mesh=mesh["run"])
+        assert job["result"]["convergence"] == "converged"
+        _, _, temp = field(project, "temperature")
+        _, _, voltage = field(project, "potential")
+        rise = -np.expm1(-.004*58e6*voltage*(.02-voltage)/(2*400))/.004
+        np.testing.assert_allclose(temp-300, rise, rtol=0, atol=.003)
+        assert temp.max() == pytest.approx(307.146, abs=.003)

@@ -77,3 +77,71 @@ def test_transient_heat_capacity_uses_the_temperature_table(tmp_path):
         a.assign("ht.init", T0="321[K]")
         assert any(issue["code"] == "heat-capacity-outside-table" and issue["field"] == "T0"
                    for issue in a.science()["issue_refs"].values())
+
+
+@pytest.mark.parametrize("dimension", ["2D", "2Daxi", "3D"])
+def test_conductivity_feedback(tmp_path, dimension):
+    with Service.blank(tmp_path/"resistor") as service:
+        a = Author(service)
+        a.edit("component", dimension=dimension)
+        for kind in (("ec", "ht") if dimension == "2Daxi" else ("ht", "ec")):
+            a.interface(kind)
+        end = 6 if dimension == "3D" else 4
+        if dimension == "3D":
+            a.insert("block", x="10[mm]", w="10[mm]", h="10[mm]", d="10[mm]")
+        else:
+            a.insert("rectangle", x="10[mm]", w="10[mm]", h="10[mm]")
+        a.prepare()
+        a.interface("mp.jh")
+        a.interface("stationary")
+        a.size("1.5[mm]" if dimension == "3D" else "0.5[mm]")
+        a.edit("define", kind="func.interp", name="metalSigma", argument="temperature", argument_unit="K",
+               output_unit="S/m", table=[dict(x="280[K]", y="112[S/m]"), dict(x="330[K]", y="32[S/m]")])
+        a.assign("material", [1], k="1[W/(m*K)]", Cp="1000[J/(kg*K)]", rho="1000[kg/m^3]", sigma="metalSigma(T)")
+        a.assign("ec.ground", [1])
+        a.assign("ec.pot", [end], V0="1[V]")
+        a.assign("ht.temperature", [1, end], T0="300[K]")
+        a.assign("ht.init", T0="300[K]")
+        info = a.science()
+        assert not info["diagnostics"], info["diagnostics"]
+        mesh = run_job(a, "generate-mesh", component=info["component"])
+        job = run_job(a, "compute", study=info["study"], mesh=mesh["run"])
+        result = job["result"]
+        assert result["convergence"] == "converged"
+        law, = result["thermal_laws"]
+        assert law["property"] == "sigma" and law["valid_interval_K"] == [280., 330.]
+        source = result["source"]
+        addr = dict(version=1, project=service.project, run=job["run"], artifact=source["artifact"])
+        with solution_archive(service.artifact(addr), source) as sol:
+            # With equal end temperatures and insulated sides, integral(k/sigma dT)
+            # from the ends equals V(1-V)/2. Here sigma = 80(1−0.02(T−300)).
+            v = sol.arrays(0)["potential"]
+            rise = -np.expm1(-.8*v*(1-v))/.02
+            err = np.max(abs(sol.evaluate("T", 0)-300-rise))
+            assert err < .03
+            from studio.engineering import electric
+            recovered = electric.recover(sol)
+            j = recovered["conduction_current"]
+            # The current is constant in the slab and varies as 1/r in the annulus.
+            # Integrate σ(T(V)) dV over the 1 V potential drop.
+            u = np.linspace(0, 1, 10001)
+            integral = 80*np.mean(np.exp(-.8*u*(1-u)))
+            expected = integral/.01
+            if dimension == "2Daxi":
+                expected = integral/(sol.topo.nodes[:, 0]*sol.scale*np.log(2))
+            np.testing.assert_allclose(-j[:, 0], expected, rtol=.01)
+            sigma = 80*(1-.02*(sol.evaluate("T", 0)-300))
+            np.testing.assert_allclose(recovered["ohmic_loss"], (j*j).sum(axis=1)/sigma)
+            sol.electric_coefficient[0][1] = 301
+            assert set(electric.recover(sol)) == {"electric_field"}
+
+
+def test_electrical_table_requires_two_way_heat(tmp_path):
+    with Service.blank(tmp_path/"resistor") as service:
+        a = Author(service)
+        a.edit("component", dimension="2D")
+        a.interface("ec")
+        a.insert("rectangle", w="10[mm]", h="10[mm]")
+        a.prepare()
+        with pytest.raises(Error, match="electrical-conductivity-needs-heat"):
+            a.assign("material", [1], sigma="metalSigma(T)")

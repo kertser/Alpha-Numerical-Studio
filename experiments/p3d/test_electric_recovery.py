@@ -32,3 +32,20 @@ def test_exclude_multiple_domains_and_basis_solutions():
     sol.topo.bulk.pop(2)
     sol.arrays = lambda frame: {"potential constraintmode1": [], "potential constraintmode2": []}
     assert not electric.recover(sol)
+
+
+def test_archived_conductivity_table():
+    deck = """Material 1
+  Electric Conductivity = Variable Temperature
+    Real
+      280.0 112.0
+      330.0 32.0
+    End
+End
+"""
+    for invalid in (deck+deck, deck.replace("330.0", "279.0"), deck.replace("112.0", "0"),
+                    deck.replace("32.0", "1e999"), deck.replace("    End", ""), deck.replace("Real", "MATC")):
+        assert electric.coefficient(invalid, ["ht", "ec"], fields.material_constant) is None
+    assert electric.coefficient(deck, ["ec"], fields.material_constant) is None
+    np.testing.assert_equal(electric.coefficient(deck, ["ht", "ec"], fields.material_constant),
+                            np.array([[280., 330.], [112., 32.]]))

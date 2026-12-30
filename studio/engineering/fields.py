@@ -133,7 +133,7 @@ def field_record(sol, name, component, frame=0, *, with_array=False):
         recovered = electric.recover(sol)
         require(name in recovered, "field-mismatch")
         array = recovered[name]
-        layout = electric.LAYOUT
+        layout = electric.layout(sol, name)
     elif name in TRANSPORT:
         primary, physics, layout, _, _ = TRANSPORT[name]
         require(sol.kind == "study.stationary" and physics in sol.meta.get("physics", ())
@@ -589,7 +589,7 @@ def transport_catalogue(result, blob, seal):
             for name, values in electric.recover(sol).items():
                 alias, unit, components = POINT[name]
                 record = dict(potential, name=name, alias=alias, components=components, unit=unit,
-                              layout=electric.LAYOUT, hash=digest(values.astype("<f8").tobytes()))
+                              layout=electric.layout(sol, name), hash=digest(values.astype("<f8").tobytes()))
                 validate(record, values, len(sol.topo.nodes))
                 records.append((record, summary(values, record)))
         ions = ion_flux.vectors(sol) if {"phil", "concentration"} <= {f["name"] for f in result["fields"]} else {}

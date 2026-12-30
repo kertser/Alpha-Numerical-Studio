@@ -280,3 +280,23 @@ fieldset.engineering-form > legend {
     gap: var(--gap);
   }
 }
+.definition-plot {
+  margin-block: var(--gap);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.definition-plot output {
+  color: var(--heading);
+}
+.definition-plot details {
+  max-height: 220px;
+  overflow: auto;
+}
+.definition-plot table {
+  width: 100%;
+  text-align: end;
+}
+.definition-plot tr[aria-current=true] {
+  color: var(--teal);
+  font-weight: 600;
+}

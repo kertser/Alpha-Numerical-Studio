@@ -1,3 +1,4 @@
+import { XYChart } from './ScientificChart'
 import { RegionGeometry, type Emission } from './RegionGeometry'
 import { fieldIdentity, recordChoice } from './fieldCatalogue'
 import { createPortal } from 'react-dom'
@@ -270,7 +271,7 @@ export type Job = {
     optical?: TraceReport
     dose?: DoseReport
     conductivity?: { material: string; interval_K: number[]; valid_interval_K: number[] }[]
-    thermal_laws?: { material: string; property: 'k' | 'Cp'; interval_K: number[]; valid_interval_K: number[] }[]
+    thermal_laws?: { material: string; property: 'k' | 'Cp' | 'sigma'; interval_K: number[]; valid_interval_K: number[] }[]
     energy_J?: number
     energy_J_per_m?: number
     circuit?: Branch[]
@@ -653,6 +654,7 @@ export function Science({
   const [table, rows] = useState('')
   const [plot, draw] = useState<Plot>()
   const [range, bounds] = useState(['0', '1'])
+  const sampleRequest = useRef(0)
   const area = context.area
   const inResults = area === 'Results'
   const meshArchive = area === 'Mesh' && !info.foam && info.route !== 'optics'
@@ -665,6 +667,7 @@ export function Science({
   const openedDataset = useRef('')
   const condition = context.node && info.defaults[context.node]
   const saved = info.rows?.find((r) => r.node === context.node)
+  const knots = saved?.evaluated?.knots as Plot | undefined
   const live = scene?.final && scene.revision === base
   const relevant = (kind: string) =>
     areaOf(kind) === area &&
@@ -677,6 +680,33 @@ export function Science({
         (a.id.startsWith('input-') && relevant(a.id.slice(6)))),
   )
   const symbols = [...parameters, ...info.symbols]
+  function changeInput(key: string, value: string) {
+    dirty(true)
+    written.current[key] = display[key] || ''
+    renderValues(({ [key]: _, ...rest }) => rest)
+    type({ ...inputs, [key]: value })
+  }
+
+  function temperatureLaw(key: string) {
+    if (!info.required.includes(key) || !info.rows.some(r => r.kind === 'physics.ht')) return
+    if (key === 'sigma' && !info.rows.some(r => r.kind === 'physics.ec')) return
+    const axes = key === 'sigma' ? ['S/m', 'metalSigma'] : key === 'k' ? ['W/(m*K)', 'wallK']
+      : key === 'Cp' ? ['J/(kg*K)', 'wallCp'] : null
+    if (!axes) return
+    const [unit, example] = axes
+    const tables = info.rows.filter(r => r.kind === 'func.interp' && r.evaluated?.argument === 'K'
+      && r.evaluated.unit === unit && Array.isArray(r.evaluated.interval))
+    if (!tables.length) return <small>For {example}(T), define an interpolation table in Definitions with axes K and {unit}.</small>
+    return tables.map(({ node, label, evaluated }) => {
+      const call = String(evaluated?.name ?? label) + '(T)'
+      const active = inputs[key]?.trim() === call
+      return <small key={node}>
+        {active ? <strong>Using {call}</strong> :
+          <button type="button" onClick={() => changeInput(key, call)}>Use {call}</button>} · {(evaluated!.interval as number[]).map(format).join('–')} K
+      </small>
+    })
+  }
+
   const functions = (info.rows || [])
     .filter((r) => r.kind.startsWith('func.'))
     .map((r) => ({
@@ -806,9 +836,11 @@ export function Science({
       output_unit: String(row?.evaluated?.output_unit || ''),
       expression: String(row?.evaluated?.expression || ''),
     })
-    rows((row?.evaluated?.table as Definition['table'])?.map((p) => [p.x, p.y].join(', ')).join('\n') || '')
+    const pairs = row?.evaluated?.table as Definition['table']
+    rows(pairs?.map((p) => [p.x, p.y].join(', ')).join('\n') || '')
     const unit = String(row?.evaluated?.argument_unit || '')
-    if (unit) bounds(['0[' + unit + ']', '1[' + unit + ']'])
+    bounds(pairs?.length ? [pairs[0].x, pairs.at(-1)!.x] : unit ? ['0[' + unit + ']', '1[' + unit + ']'] : ['0', '1'])
+    sampleRequest.current++
     draw(undefined)
     fail('')
   }
@@ -1327,7 +1359,7 @@ export function Science({
         className="pad"
         style={targetPick ? { display: 'none' } : undefined}
         onChangeCapture={(e) => {
-          if ((form || def) && !(e.target as HTMLElement).closest('.materialPicker,.symbolExplorer,input[type=file]'))
+          if ((form || def) && !(e.target as HTMLElement).closest('.materialPicker,.symbolExplorer,.function-inspection,input[type=file]'))
             dirty(true)
         }}
       >
@@ -2229,10 +2261,7 @@ export function Science({
                                     'Optional'
                                   )}
                                 </small>
-                                {(p.key === 'k' || p.key === 'Cp') && info.required.includes(p.key) && (
-                                  <small>For temperature dependence, use a table function such as {p.key === 'k' ? 'wallK(T)' : 'wallCp(T)'}.
-                                    Set its axes to K and {p.key === 'k' ? 'W/(m·K)' : 'J/(kg·K)'} under Definitions.</small>
-                                )}
+                                {temperatureLaw(p.key)}
                               </>
                             )}
                           >
@@ -2253,12 +2282,7 @@ export function Science({
                                     ]
                               }
                               expected={p.dimension}
-                              change={(v) => {
-                                dirty(true)
-                                written.current[p.key] = display[p.key] || ''
-                                renderValues(({ [p.key]: _, ...rest }) => rest)
-                                type({ ...inputs, [p.key]: v })
-                              }}
+                              change={(v) => changeInput(p.key, v)}
                             />
                           </EngineeringField>
                         ))}
@@ -2344,20 +2368,26 @@ export function Science({
                       </label>
                     )}
                     {def.node && def.kind !== 'variables' && (
-                      <>
+                      <section className="function-inspection">
                         <h4>Evaluate saved function</h4>
                         {range.map((v, i) => (
                           <label key={i} className="cadField">
                             {i ? 'End' : 'Start'}
                             <input
                               value={v}
-                              onChange={(e) => bounds(range.map((x, j) => (i === j ? e.target.value : x)))}
+                              onChange={(e) => {
+                                sampleRequest.current++
+                                draw(undefined)
+                                bounds(range.map((x, j) => (i === j ? e.target.value : x)))
+                              }}
                             />
                           </label>
                         ))}
                         <button
                           onClick={() => {
+                            const request = ++sampleRequest.current
                             draw(undefined)
+                            fail('')
                             client
                               .query<Plot>({
                                 op: 'sample',
@@ -2367,14 +2397,21 @@ export function Science({
                                 end: range[1],
                                 count: 65,
                               })
-                              .then(draw)
-                              .catch(issue)
+                              .then(data => { if (request === sampleRequest.current) draw(includeKnots(data, knots)) })
+                              .catch(error => { if (request === sampleRequest.current) issue(error) })
                           }}
                         >
                           Plot values
                         </button>
-                        {plot && <Graph plot={plot} format={format} />}
-                      </>
+                        {knots && plot && <button type="button" onClick={() => {
+                          const pairs = saved?.evaluated?.table as Definition['table']
+                          if (pairs?.length) bounds([pairs[0].x, pairs.at(-1)!.x])
+                          draw(undefined)
+                        }}>Show table points</button>}
+                        {(plot || knots) && <Graph key={plot ? 'samples' : 'table'} plot={(plot || knots)!}
+                          format={format} name={String(saved?.evaluated?.name)} knots={!plot}
+                          argument={String(saved?.evaluated?.parameter)} />}
+                      </section>
                     )}
                   </>
                 )}
@@ -3078,7 +3115,7 @@ export function Science({
                     )}
                     {(result.thermal_laws ?? result.conductivity?.map((law) => ({ ...law, property: 'k' as const })))?.map((law) => (
                       <p key={law.material + '/' + law.property}>
-                        {law.material} · {law.property === 'k' ? 'conductivity' : 'heat capacity'} evaluated over{' '}
+                        {law.material} · {law.property === 'k' ? 'thermal conductivity' : law.property === 'sigma' ? 'electrical conductivity' : 'heat capacity'} evaluated over{' '}
                         {law.interval_K.map(format).join('–')} K in the saved solution.
                         Table range {law.valid_interval_K.map(format).join('–')} K.
                       </p>
@@ -3438,36 +3475,39 @@ export function Science({
   )
 }
 
-function Graph({ plot, format }: { plot: Plot; format: Props['format'] }) {
-  const lo = Math.min(...plot.y),
-    hi = Math.max(...plot.y)
+// Uniform samples alone can omit narrow features of a piecewise linear table.
+function includeKnots(plot: Plot, knots?: Plot): Plot {
+  if (!knots) return plot
+  const points = new Map(plot.x.map((x, i) => [x, plot.y[i]]))
+  knots.x.forEach((x, i) => {
+    if (x >= plot.x[0] && x <= plot.x.at(-1)!) points.set(x, knots.y[i])
+  })
+  const x = [...points.keys()].sort((a, b) => a - b)
+  return { ...plot, x, y: x.map(value => points.get(value)!) }
+}
+
+function Graph({ plot, name, argument, knots, format }: {
+  plot: Plot; name: string; argument: string; knots?: boolean; format: Props['format']
+}) {
+  const [active, select] = useState(0)
+  const samples = plot.x.map((coordinate, i) => ({ coordinate, value: plot.y[i] }))
+  const title = name + (knots ? ' · table' : ' · sampled')
   return (
-    <figure>
-      <figcaption>
-        {format(hi)} {plot.y_unit}
-      </figcaption>
-      <svg viewBox="0 0 240 100">
-        <polyline
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="2"
-          points={plot.y
-            .map((y, i) =>
-              [2 + (236 * i) / (plot.y.length - 1), hi === lo ? 50 : 98 - (96 * (y - lo)) / (hi - lo)].join(
-                ',',
-              ),
-            )
-            .join(' ')}
-        />
-      </svg>
-      <figcaption>
-        {format(lo)} {plot.y_unit} · x {format(plot.x[0])} – {format(plot.x.at(-1)!)} {plot.x_unit}
-      </figcaption>
+    <div className="definition-plot">
+      <XYChart label={title} argument={argument} argumentUnit={plot.x_unit} unit={plot.y_unit}
+        series={[{ label: title, samples }]} active={active} select={select} logarithmic={false} markSamples />
+      <output>{argument} = {format(plot.x[active])} {plot.x_unit} · {name} = {format(plot.y[active])} {plot.y_unit}</output>
       <details>
-        <summary>Samples</summary>
-        <pre>{plot.x.map((x, i) => x + '   ' + plot.y[i]).join('\n')}</pre>
+        <summary>{knots ? 'Table points' : 'Samples'} ({samples.length})</summary>
+        <table>
+          <thead><tr><th>{argument} ({plot.x_unit})</th><th>{name} ({plot.y_unit})</th></tr></thead>
+          <tbody>{samples.map(({ coordinate }, i) => <tr key={i} aria-current={active === i}>
+            <td><button type="button" onClick={() => select(i)}>{format(coordinate)}</button></td>
+            <td>{format(plot.y[i])}</td>
+          </tr>)}</tbody>
+        </table>
       </details>
-    </figure>
+    </div>
   )
 }
 

@@ -959,6 +959,7 @@ export function DatasetView({
               : field.name === 'electric_energy' ? 'Stored energy per volume ½ ε|E|².'
               : field.name === 'conduction_current' ? 'Conduction current J = σE.'
               : 'Local resistive loss σ|E|².'}
+            {field.layout.endsWith('σ(T)') && ' Conductivity is interpolated at each saved nodal temperature.'}
             {' '}Element gradients are averaged at shared nodes. Check mesh sensitivity at corners.
             {data.fields?.some(item => item.name === 'terminal_potential') && ' Unit terminal solution (1 V).'}
           </p>}

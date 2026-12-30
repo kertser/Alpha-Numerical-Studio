@@ -451,6 +451,11 @@ TUTORIALS = {
          "In Study, expand Parametric sweep and run all four cases. Open a sweep dataset in Results.",
          "Compare sweep cases. Choose Temperature · Nodal maximum. Doubling contactBias from 10 to 20 mV "
          "quadruples the peak rise above 300 K. Compare 301.81 K and 307.25 K.",
+         "Open linkSigma under Definitions. Inspect the deliberately linear teaching model. Its slope is "
+         "−0.4% of the 300 K conductivity per kelvin. This approximation is limited to 290–350 K.",
+         "In Materials choose Use linkSigma(T) and Apply input. Solve the single 20 mV case again. "
+         "Compare with the saved constant-property result. Expect about 307.15 K. Why does the power "
+         "decrease with hotter copper at fixed voltage?",
          "Reduce neckHalfWidth from 6 mm to 4 mm. Rebuild, check selections and compare the profiles."),
         "copper-link", "Intermediate", "Engineering tutorials",
     ),
@@ -1194,6 +1199,9 @@ def author(service, key):
         assign("es.pot", left, V0="10000[V]")
         assign("es.ground", right)
     elif key == "copper-link":
+        edit("define", kind="func.interp", name="linkSigma", argument="temperature", argument_unit="K",
+             output_unit="S/m", table=[dict(x=f"{t}[K]", y=f"{58000000-232000*(t-300)}[S/m]")
+                                       for t in (290, 300, 310, 325, 350)])
         assign("material", [1], k="400[W/(m*K)]", rho="8960", Cp="385", sigma="58e6[S/m]")
         assign("ec.ground", left)
         assign("ec.pot", right, V0="contactBias")

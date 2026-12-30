@@ -143,6 +143,10 @@ type Extra =
 const id = () => crypto.randomUUID().replaceAll('-', '')
 export function explain(e: unknown) {
   const p = e as Problem
+  if (p?.error === 'electrical-conductivity-needs-heat')
+    return 'Use a constant conductivity or combine Electric Currents and Heat Transfer with Joule heating.'
+  if (p?.error === 'electrical-conductivity-temperature-table')
+    return 'Choose an interpolation table in K and S/m from Definitions and enter its name followed by (T).'
   if (p?.error === 'job-ownership-unverified' || p?.error === 'attempt-mismatch')
     return 'Studio could not verify this attempt. Reconnect to the workstation and refresh Jobs.'
   if (p?.error === 'retry-settings-changed')

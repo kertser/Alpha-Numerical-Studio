@@ -377,6 +377,28 @@ def record_cold_plate(rows):
                          "Mixed temperatures use constant fluid properties and triangular faces on an outer supporting plane.")
 
 
+def record_conductivity_feedback(rows):
+    for key in ("node:physics.ec", "node:mp.jh", "node:material"):
+        row = rows[key]
+        row["interaction"] += " and experiments/p3d/design-review/link-table.png"
+        row["scientific"] += " and experiments/p3d/test_conductivity.py::test_conductivity_feedback"
+        row["limitation"] = row["limitation"].replace("Stationary constant properties,", "Stationary,")
+        row["limitation"] += (" Electrical conductivity can follow a positive piecewise linear function of "
+                              "temperature in the stationary electric currents and Joule heating pair.")
+    for key in ("node:func.interp", "node:func.analytic"):
+        rows[key].update(state="Partially qualified",
+                         ui="Definitions > Functions > Evaluate saved function",
+                         implementation=["studio/engineering/definitions.py", "web/src/Science.tsx",
+                                         "web/src/ScientificChart.tsx"],
+                         interaction=("experiments/p3d/design-review/link-table.png" if key.endswith("interp")
+                                      else "web/qualify-science.mjs"),
+                         scientific="experiments/p3b2/test_solver_controls.py::test_constant_functions",
+                         limitation="One scalar argument with global parameters. No recursive expressions.")
+    interp = rows["node:func.interp"]
+    interp["scientific"] += " and experiments/p3d/test_engineering_tutorials.py::test_link_conductivity_lesson"
+    interp["limitation"] += " Up to 64 strictly ordered knots. No extrapolation."
+
+
 def record_electric_recovery(rows):
     for key in ("node:physics.ec", "node:physics.es", "node:mp.jh"):
         row = rows[key]
@@ -1505,6 +1527,7 @@ def inventory(main, extended, baseline):
     record_ion_throat(ledger["rows"])
     record_sleeve_cell(ledger["rows"])
     record_electric_recovery(ledger["rows"])
+    record_conductivity_feedback(ledger["rows"])
     return ledger
 
 

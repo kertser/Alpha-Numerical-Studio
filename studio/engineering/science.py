@@ -17,7 +17,8 @@ from . import definitions, domain, modeling, formulations
 from .contracts import Error, decode, digest, encode, require
 
 MATERIAL = ("k", "rho", "Cp", "sigma")
-TEMPERATURE_LAWS = {"k": ("W/(m*K)", "conductivity"), "Cp": ("J/(kg*K)", "heat-capacity")}
+TEMPERATURE_LAWS = {"k": ("W/(m*K)", "conductivity"), "Cp": ("J/(kg*K)", "heat-capacity"),
+                    "sigma": ("S/m", "electrical-conductivity")}
 # These additional native properties may be captured in the project snapshot.
 # They do not extend the active solver route or its required inputs.
 SUPPLEMENTARY = ("E", "nu", "alpha", "eps", "epsr", "mur", "mu", "c")
@@ -1690,6 +1691,9 @@ def temperature_table(model, expression, key):
     if not call:
         return None
     unit, name = TEMPERATURE_LAWS[key]
+    if key == "sigma":
+        require({n.kind for n in builder.physics_nodes(model)} == {"physics.ht", "physics.ec"},
+                "electrical-conductivity-needs-heat", field=key)
     table = next((node for node in model.global_defs.children
                   if node.kind == "func.interp" and node.enabled and node.get("fname") == call[1]), None)
     require(table is not None, name+"-temperature-table", field=key)
@@ -2112,6 +2116,8 @@ def issues(state, model, refs=None):
                   selection=dict(level="domain", entities=[i]))
         if electrical and values.get("sigma"):
             conductivity = material_facts.get(node.tag, {}).get("sigma")
+            if conductivity and conductivity.get("variable") == "T":
+                continue  # temperature_table verified every knot of the piecewise linear law.
             if (conductivity["si"] if conductivity else float(values["sigma"])) <= 0:
                 issue(f"Domain {i} requires positive electrical conductivity", "nonpositive",
                       node=node, field="sigma", selection=dict(level="domain", entities=[i]))
@@ -2971,6 +2977,10 @@ def inspect(state, model, db):
             explicit = {i for bc in n.parent.children if bc.kind in BOUNDARY and bc.kind != "acpr.efc" and bc.meta.get("assignment")
                         for i in bc.selection.entities}
             effective = [i for i in exterior if i not in explicit]
+        if n.kind == "func.interp" and n.tag in facts:
+            xs, ys, _, _ = definitions.points(n, modeling.parameters(model))
+            facts[n.tag]["knots"] = dict(x=list(xs), y=list(ys), x_unit=facts[n.tag]["argument"],
+                                          y_unit=facts[n.tag]["unit"])
         rows.append(dict(node=ids[n.tag], electrode=ids[n.parent.tag] if n.kind == "cd.er" else None, effective=effective, kind=kind_of(n), label=modeling.displayed_label(n), default=bool(n.meta.get("default")),
                          selection=n.selection.to_dict() if n.selection else None,
                          assignment=assignment, review=n.meta.get("review"),

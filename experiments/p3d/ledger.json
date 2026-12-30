@@ -2386,8 +2386,8 @@
    },
    "state": "Partially qualified",
    "ui": "Materials > Assign material > Browse material library",
-   "scientific": "experiments/p3c/test_routes.py::test_stationary[solid] experiments/p3d/reassign.py and experiments/p3d/test_handoff.py::test_two_material_bar",
-   "interaction": "web/qualify-materials.mjs and web/qualify-reassign.mjs PROJECT OUT split",
+   "scientific": "experiments/p3c/test_routes.py::test_stationary[solid] experiments/p3d/reassign.py and experiments/p3d/test_handoff.py::test_two_material_bar and experiments/p3d/test_conductivity.py::test_conductivity_feedback",
+   "interaction": "web/qualify-materials.mjs and web/qualify-reassign.mjs PROJECT OUT split and experiments/p3d/design-review/link-table.png",
    "implementation": [
     "studio/engineering/science.py",
     "web/src/Science.tsx",
@@ -2395,7 +2395,7 @@
     "web/src/MaterialLibrary.tsx",
     "tools/import_nist_cryogenic.py"
    ],
-   "limitation": "Hierarchical catalogue with optical and cryogenic reference fits, comparison, CSV and project snapshot assignment. Material requirements remain bounded by the implemented solver formulations. Constants can be compared on shared property rows with both sources retained."
+   "limitation": "Hierarchical catalogue with optical and cryogenic reference fits, comparison, CSV and project snapshot assignment. Material requirements remain bounded by the implemented solver formulations. Constants can be compared on shared property rows with both sources retained. Electrical conductivity can follow a positive piecewise linear function of temperature in the stationary electric currents and Joule heating pair."
   },
   "node:root": {
    "main": {
@@ -2605,10 +2605,16 @@
      ]
     ]
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "Definitions > Functions > Evaluate saved function",
+   "scientific": "experiments/p3b2/test_solver_controls.py::test_constant_functions",
+   "interaction": "web/qualify-science.mjs",
+   "implementation": [
+    "studio/engineering/definitions.py",
+    "web/src/Science.tsx",
+    "web/src/ScientificChart.tsx"
+   ],
+   "limitation": "One scalar argument with global parameters. No recursive expressions."
   },
   "node:func.interp": {
    "main": {
@@ -2653,10 +2659,16 @@
      ]
     ]
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "Definitions > Functions > Evaluate saved function",
+   "scientific": "experiments/p3b2/test_solver_controls.py::test_constant_functions and experiments/p3d/test_engineering_tutorials.py::test_link_conductivity_lesson",
+   "interaction": "experiments/p3d/design-review/link-table.png",
+   "implementation": [
+    "studio/engineering/definitions.py",
+    "web/src/Science.tsx",
+    "web/src/ScientificChart.tsx"
+   ],
+   "limitation": "One scalar argument with global parameters. No recursive expressions. Up to 64 strictly ordered knots. No extrapolation."
   },
   "node:component": {
    "main": {
@@ -16858,8 +16870,8 @@
    },
    "state": "Partially qualified",
    "ui": "Physics > Electric Currents",
-   "scientific": "experiments/p3d/test_electrical.py and experiments/p3d/test_electric_recovery.py",
-   "interaction": "web/qualify-authoring.mjs PROJECT ec or annular-current or radial-joule and experiments/p3d/design-review/electrical-energy.png",
+   "scientific": "experiments/p3d/test_electrical.py and experiments/p3d/test_electric_recovery.py and experiments/p3d/test_conductivity.py::test_conductivity_feedback",
+   "interaction": "web/qualify-authoring.mjs PROJECT ec or annular-current or radial-joule and experiments/p3d/design-review/electrical-energy.png and experiments/p3d/design-review/link-table.png",
    "implementation": [
     "studio/core/physics.py",
     "studio/engineering/science.py",
@@ -16869,7 +16881,7 @@
     "studio/engineering/gradients.py",
     "web/src/fieldCatalogue.ts"
    ],
-   "limitation": "Stationary planar (capacitance per depth), 3D parallel plates and axisymmetric annulus. Single domain. ES has one unit terminal with ground or a 3D spherical infinity boundary. Stationary single-domain potential gradient recovery on up to 150000 linear or quadratic simplices. Energy, displacement, current and loss require the archived homogeneous scalar material. No cross-interface smoothing."
+   "limitation": "Stationary planar (capacitance per depth), 3D parallel plates and axisymmetric annulus. Single domain. ES has one unit terminal with ground or a 3D spherical infinity boundary. Stationary single-domain potential gradient recovery on up to 150000 linear or quadratic simplices. Energy, displacement, current and loss require the archived homogeneous scalar material. No cross-interface smoothing. Electrical conductivity can follow a positive piecewise linear function of temperature in the stationary electric currents and Joule heating pair."
   },
   "node:cd.elyte": {
    "main": {
@@ -20904,8 +20916,8 @@
    },
    "state": "Partially qualified",
    "ui": "Physics > Joule heating",
-   "scientific": "experiments/p3d/test_electrical.py::test_joule_profile and experiments/p3d/test_electric_recovery.py",
-   "interaction": "web/qualify-authoring.mjs PROJECT radial-joule and experiments/p3d/design-review/electrical-energy.png",
+   "scientific": "experiments/p3d/test_electrical.py::test_joule_profile and experiments/p3d/test_electric_recovery.py and experiments/p3d/test_conductivity.py::test_conductivity_feedback",
+   "interaction": "web/qualify-authoring.mjs PROJECT radial-joule and experiments/p3d/design-review/electrical-energy.png and experiments/p3d/design-review/link-table.png",
    "implementation": [
     "studio/core/physics.py",
     "studio/engineering/science.py",
@@ -20915,7 +20927,7 @@
     "studio/engineering/gradients.py",
     "web/src/fieldCatalogue.ts"
    ],
-   "limitation": "Stationary constant properties, single domain. Planar, axisymmetric and 3D. Stationary single-domain potential gradient recovery on up to 150000 linear or quadratic simplices. Energy, displacement, current and loss require the archived homogeneous scalar material. No cross-interface smoothing."
+   "limitation": "Stationary, single domain. Planar, axisymmetric and 3D. Stationary single-domain potential gradient recovery on up to 150000 linear or quadratic simplices. Energy, displacement, current and loss require the archived homogeneous scalar material. No cross-interface smoothing. Electrical conductivity can follow a positive piecewise linear function of temperature in the stationary electric currents and Joule heating pair."
   },
   "node:mp.te": {
    "main": {

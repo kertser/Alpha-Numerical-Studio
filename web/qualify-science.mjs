@@ -99,8 +99,8 @@ export async function qualifyScience({ page, profile, edit, shot, click, log, ou
     await panel.getByLabel('Expression', { exact: true }).fill('300[K]+5[K]*x')
     await edit('Apply input')
     await action('Plot values').click()
-    await panel.locator('figure polyline').waitFor()
-    assert.match(await panel.locator('figure').innerText(), /305/)
+    await panel.locator('.definition-plot canvas').press('End')
+    assert.match(await panel.locator('.definition-plot output').innerText(), /305 K/)
     log.function = 'warm(1) = 305 K'
     await (await command('Physics', 'physics')).click()
     await panel.getByLabel('Availability').selectOption('all')

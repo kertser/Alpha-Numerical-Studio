@@ -17,9 +17,46 @@ QUANTITIES = {
 LAYOUT = "Recovered from potential · local Jacobian weighting"
 
 
+def conductivity_table(deck):
+    """Accept only the literal single-material table emitted by the stationary solver."""
+    lines = deck.splitlines()
+    materials = [i for i, line in enumerate(lines) if re.fullmatch(r"Material [0-9]+", line.strip(), re.I)]
+    entries = [i for i, line in enumerate(lines) if re.match(r"\s*Electric Conductivity\b", line, re.I)]
+    if len(materials) != 1 or len(entries) != 1:
+        return
+    start, i = materials[0], entries[0]
+    if (i <= start or "End" in lines[start:i] or lines[i:i+2] !=
+            ["  Electric Conductivity = Variable Temperature", "    Real"]):
+        return
+    knots = []
+    for line in lines[i+2:]:
+        if line == "    End":
+            if len(knots) >= 2:
+                return np.asarray(knots).T
+            return
+        if not re.fullmatch(r"      [0-9.eE+-]+ [0-9.eE+-]+", line):
+            return
+        try:
+            x, y = map(float, line.split())
+        except ValueError:
+            return
+        if not (0 < x < np.inf and 0 < y < np.inf) or (knots and x <= knots[-1][0]):
+            return
+        knots.append((x, y))
+
+
+def layout(sol, name):
+    if name in ("conduction_current", "ohmic_loss") and isinstance(getattr(sol, "electric_coefficient", None), np.ndarray):
+        return LAYOUT+" · σ(T)"
+    return LAYOUT
+
+
 def coefficient(deck, physics, material_constant):
     if "ec" in physics:
-        return material_constant(deck, "Electric Conductivity")
+        value = material_constant(deck, "Electric Conductivity")
+        if value is None and set(physics) == {"ec", "ht"}:
+            return conductivity_table(deck)
+        return value
     if "es" in physics:
         relative = material_constant(deck, "Relative Permittivity")
         values = re.findall(r"(?im)^[ \t]*Permittivity of Vacuum[ \t]*=[ \t]*Real[ \t]+([0-9.eE+-]+)[ \t]*\r?$", deck)
@@ -52,7 +89,15 @@ def recover(sol):
     field[:, :sol.sdim] = -gradient[:, 0, :]
     data = {"electric_field": field}
     factor = getattr(sol, "electric_coefficient", None)
-    if factor:
+    if isinstance(factor, np.ndarray):
+        temperature = arrays.get("temperature")
+        xs, ys = factor
+        tolerance = 1e-8*(xs[-1]-xs[0])
+        if (temperature is None or temperature.shape != v.shape or not np.isfinite(temperature).all()
+                or temperature.min() < xs[0]-tolerance or temperature.max() > xs[-1]+tolerance):
+            return data
+        factor = np.interp(temperature, xs, ys)[:, None]
+    if factor is not None:
         with np.errstate(over="ignore", invalid="ignore"):
             flux = factor*field
             product = (flux*field).sum(axis=1)
