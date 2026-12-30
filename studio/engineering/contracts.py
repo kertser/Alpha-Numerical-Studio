@@ -685,6 +685,7 @@ class ProfileAnalysis(Record):
     history_axis: Literal["time", "frequency"] | None = None
     phasor: Literal["amplitude", "rms", "phase", "real", "imaginary"] | None = None
     phasor_axis: Literal["x", "y", "z"] | None = None
+    phasor_view: Literal["polar"] | None = None
     start_m: Point3
     end_m: Point3 | None = None
     count: Annotated[int, Field(ge=2, le=256)] = 65

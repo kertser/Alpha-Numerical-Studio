@@ -35,3 +35,5 @@ Use separate materials on connected domains for electrostatics or steady current
 Explore a folded LED light guide in Tutorials. Ray optics reports add detected-to-emitted ratios, interactive voxel profiles with standard errors, and integrated absorbed power in the selected layer and volume. Workbench keeps analysis drafts while switching editors and restores display choices on reload.
 
 In the optical report, Surface & rays shows exterior incident, absorbed and escaping flux on the original mesh. Inspect integrated boundary powers, select a recorded ray and export its path. Ray histories are available only for the recorded spectral band.
+
+In a harmonic point response, select Polar amplitude and phase to inspect the complex pressure or a displacement component. Save the view with the analysis and include it in a report.

@@ -49,7 +49,7 @@ def test_rod(tmp_path):
             stats = a.call("nodal-statistics", **query, frame=i)
             if i == 0:
                 spec = dict(kind="profile", source=dict(query, name="Magnitude", derived=True, frame=0),
-                            history_axis="frequency", phasor="phase", phasor_axis="x", start_m=[1., .025, .025])
+                            history_axis="frequency", phasor_view="polar", phasor="phase", phasor_axis="x", start_m=[1., .025, .025])
                 samples = a.call("evaluate-analysis", spec=spec)["samples"]
                 assert len(samples) == len(FREQS)
                 for sample, hz in zip(samples, FREQS, strict=True):
@@ -60,6 +60,8 @@ def test_rod(tmp_path):
                     assert sample["value"] == pytest.approx(np.angle(expected, deg=True), abs=.02)
                 with pytest.raises(Error, match="analysis-phasor-source"):
                     a.call("evaluate-analysis", spec=dict(spec, phasor_axis=None))
+                with pytest.raises(Error, match="analysis-phasor-source"):
+                    a.call("evaluate-analysis", spec=dict(spec, phasor=None, phasor_axis=None))
             tips = []
             for start in range(0, stats["total"], 1024):
                 samples = a.call("native-samples", **query, frame=i, start=start,

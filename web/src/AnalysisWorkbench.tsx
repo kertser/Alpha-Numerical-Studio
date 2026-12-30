@@ -11,7 +11,14 @@ import { describe, ProfileChart, XYChart } from './ScientificChart'
 import { exportAnalysis, lineSummary, resultTable, type AnalysisReport, type AnalysisSpec, type SavedAnalysis,
   type SeriesReport } from './analysisReport'
 import type { FieldSource } from './scene'
+import { PolarResponse } from './PolarResponse'
 import './analysis-workbench.css'
+
+type ResponseView = {
+  polar: boolean
+  toggle: (polar: boolean) => void
+  disabled: boolean
+}
 
 export type AnalysisDraft = { spec: AnalysisSpec; title: string; report?: AnalysisReport; scope?: IntegrationScope }
 type DraftSpec = Exclude<AnalysisSpec, CellAnalysis> | (Omit<CellAnalysis, 'expressions'> & { expressions: string[] })
@@ -96,7 +103,7 @@ function Coordinates({ spec, change }: { spec: ProfileAnalysis; change: (next: P
           : 'Interpolate the selected nodal quantity.'}>
           <select value={spec.phasor ?? ''} onChange={(event) => {
             const phasor = (event.target.value || undefined) as ProfileAnalysis['phasor']
-            change({...spec, phasor, phasor_axis: phasor && vector ? spec.phasor_axis ?? 'x' : undefined})
+            change({...spec, phasor, phasor_view: phasor ? spec.phasor_view : undefined, phasor_axis: phasor && vector ? spec.phasor_axis ?? 'x' : undefined})
           }}>
             <option value="">Selected nodal quantity</option>
             <option value="amplitude">Peak amplitude</option>
@@ -361,7 +368,14 @@ export function AnalysisWorkbench({ client, incoming, showFrame }: {
             </form>
             {report && exportable && (
               <div ref={answer} className="analysis-report">
-                <ReportView key={epoch} report={report} showFrame={showFrame} exports={(
+                <ReportView key={epoch} report={report} showFrame={showFrame} responseView={{
+                  polar: lines?.phasor_view === 'polar', disabled: busy,
+                  toggle: (polar) => {
+                    if (!lines?.phasor || busy) return
+                    setInput({ ...input, spec: { ...lines, phasor_view: polar ? 'polar' : undefined } })
+                    setNotice('')
+                  },
+                }} exports={(
                   <div className="engineering-actions">
                     {(['csv', 'json', 'html'] as const).map((type) => (
                       <button key={type} onClick={() => exportAnalysis(input.title, exportable, report, type,
@@ -388,7 +402,8 @@ export function AnalysisWorkbench({ client, incoming, showFrame }: {
   )
 }
 
-function ReportView({ report, exports, showFrame }: {
+function ReportView({ report, exports, showFrame, responseView }: {
+  responseView: ResponseView
   report: AnalysisReport; exports: ReactNode; showFrame: (source: FieldSource) => void
 }) {
   const [view, selectView] = useState<ChartView>('values')
@@ -417,7 +432,7 @@ function ReportView({ report, exports, showFrame }: {
     <NumericalTable table={resultTable(report)} choose={select} />
     <p>{report.assumption}</p><p>{report.uncertainty}</p>
   </>
-  if (report.kind === 'series') return <HistoryReport report={report} exports={exports} showFrame={showFrame} />
+  if (report.kind === 'series') return <HistoryReport report={report} responseView={responseView} exports={exports} showFrame={showFrame} />
   const table = resultTable(report)
   const first = report.kind === 'profile' ? report.primary : undefined
   const comparison = report.kind === 'profile' ? report.comparison : undefined
@@ -490,7 +505,8 @@ function ReportView({ report, exports, showFrame }: {
   )
 }
 
-function HistoryReport({ report, exports, showFrame }: {
+function HistoryReport({ report, exports, showFrame, responseView }: {
+  responseView: ResponseView
   report: SeriesReport; exports: ReactNode; showFrame: (source: FieldSource) => void
 }) {
   const [active, select] = useState(() => Math.max(0, report.samples.findIndex((sample) => sample.value !== null)))
@@ -508,7 +524,14 @@ function HistoryReport({ report, exports, showFrame }: {
   const canLog = !phase && values.length > 0 && values.every((sample) => (sample.value ?? 0) > 0)
   const canLogFrequency = report.axis === 'frequency' && report.samples.every((sample) => sample.coordinate > 0)
   const statistics = report.time_statistics
-  const table = {
+  const polar = !!report.phasor && responseView.polar
+  const amplitudeUnit = report.source.quantity.unit
+  const table = polar ? {
+    headings: ['Frequency (Hz)', 'Frame', 'Peak (' + amplitudeUnit + ')', 'Phase (°)', 'Real (' + amplitudeUnit + ')',
+      'Imaginary (' + amplitudeUnit + ')', 'Issue'],
+    rows: report.samples.map(({ coordinate, frame, complex, issue }) => [coordinate, frame, complex?.amplitude,
+      complex?.phase, complex?.real, complex?.imaginary, complex?.amplitude === 0 ? 'Undefined phase at zero amplitude' : issue]),
+  } : {
     headings: [`${argument} (${report.axis_unit})`, 'Frame', `${responseName} (${unit})`, 'Issue'],
     rows: report.samples.map(({ coordinate, frame, value, issue }) => [coordinate, frame, value, issue]),
   }
@@ -530,14 +553,22 @@ function HistoryReport({ report, exports, showFrame }: {
         ['Time reduction', statistics?.method ?? ''],
       ]} />
       <div className="analysis-chart-tools">
-        <label><input type="checkbox" checked={log && canLog} disabled={!canLog}
-          onChange={(event) => scale(event.target.checked)} /> Logarithmic values</label>
-        {canLogFrequency && <label><input type="checkbox" checked={logFrequency}
+        {report.phasor && <label>Plot
+          <select value={polar ? 'polar' : 'frequency'} disabled={responseView.disabled}
+            onChange={event => responseView.toggle(event.target.value === 'polar')}>
+            <option value="frequency">Response vs frequency</option>
+            <option value="polar">Polar amplitude and phase</option>
+          </select>
+        </label>}
+        {!polar && <label><input type="checkbox" checked={log && canLog} disabled={!canLog}
+          onChange={(event) => scale(event.target.checked)} /> Logarithmic values</label>}
+        {!polar && canLogFrequency && <label><input type="checkbox" checked={logFrequency}
           onChange={(event) => scaleFrequency(event.target.checked)} /> Logarithmic frequency</label>}
       </div>
+      {polar ? <PolarResponse report={report} active={index} select={select} /> :
       <XYChart separateMarkers={phase} series={[{ label: responseName, samples: report.samples }]} active={index} select={select} unit={unit}
         logarithmic={log && canLog} logArgument={logFrequency && canLogFrequency}
-        argument={argument} argumentUnit={report.axis_unit} label="Archived point response" markSamples />
+        argument={argument} argumentUnit={report.axis_unit} label="Archived point response" markSamples />}
       <label className="analysis-cursor">Frame
         <input type="range" min={0} max={report.samples.length - 1} value={index}
           aria-valuetext={`${describe(current.coordinate)} ${report.axis_unit}`}
@@ -545,7 +576,9 @@ function HistoryReport({ report, exports, showFrame }: {
       </label>
       <div className="engineering-actions">
         <output aria-live="polite">
-          {describe(current.coordinate)} {report.axis_unit} · {current.value === null ? current.issue : `${describe(current.value)} ${unit}`}
+          {describe(current.coordinate)} {report.axis_unit} · {polar && current.complex
+            ? `Re ${describe(current.complex.real)} · Im ${describe(current.complex.imaginary)} ${amplitudeUnit}`
+            : current.value === null ? current.issue : `${describe(current.value)} ${unit}`}
         </output>
         <button type="button" disabled={!current.source} onClick={() => { if (current.source) showFrame(current.source) }}>
           {report.phasor ? 'Show source frame' : 'Show selected frame'}

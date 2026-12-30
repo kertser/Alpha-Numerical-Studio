@@ -183,3 +183,10 @@
   gap: var(--gap);
   cursor: pointer;
 }
+.polar-response {
+  display: block;
+  width: 100%;
+  height: clamp(18rem, 43cqi, 26rem);
+  outline: 1px solid var(--line);
+  cursor: crosshair;
+}

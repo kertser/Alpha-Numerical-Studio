@@ -118,7 +118,7 @@ def inputs(db, spec, project):
         require(len(set(spec.entities)) == len(spec.entities) and (spec.level == "domain" or spec.entities),
                 "integration-selection")
         return primary[:2], None
-    if spec.phasor or spec.phasor_axis:
+    if spec.phasor or spec.phasor_axis or spec.phasor_view:
         require(spec.phasor and spec.history_axis == "frequency" and
                 ((spec.source.field == "acoustic_phasor" and spec.phasor_axis is None)
                  or (spec.source.field == "displacement_phasor" and spec.phasor_axis is not None)),

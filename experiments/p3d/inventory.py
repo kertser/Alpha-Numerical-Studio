@@ -126,10 +126,10 @@ def record_workbench_backlog(rows):
         implementation=["studio/engineering/analyses.py", "studio/engineering/fields.py",
                         "web/src/AnalysisWorkbench.tsx", "web/src/ScientificChart.tsx", "web/src/analysisReport.ts"],
         scientific="experiments/p3d/test_transport_time.py and experiments/p3d/test_harmonic.py",
-        interaction="experiments/p3d/design-review/point-history.png and experiments/p3d/design-review/frequency-response.png and experiments/p3d/design-review/frequency-phase.png",
+        interaction="experiments/p3d/design-review/point-history.png and experiments/p3d/design-review/frequency-response.png and experiments/p3d/design-review/frequency-phase.png and experiments/p3d/design-review/pressure-phasor.png",
         limitation="Saved line profiles use distance. A fixed coordinate can use archived time or frequency. Time and frequency plots "
                    "link the numerical table, cursor and original graphics frame. Missing samples are gaps. Complete time "
-                   "histories include trapezoidal integration over saved times. Acoustic and structural frequency histories support component-first complex interpolation, phase and RMS. Polar, parameter-response and global plots remain open.")
+                   "histories include trapezoidal integration over saved times. Acoustic and structural frequency histories support component-first complex interpolation, phase, RMS and polar phasor views. Parameter-response and global plots remain open.")
     for key in ("node:ht.solid", "feature:ht.solid"):
         row = rows[key]
         row["scientific"] += " and experiments/p3d/test_conductivity.py"

@@ -1032,6 +1032,7 @@ export type HistoryAxis = ("time" | "frequency") | null;
 export type Kind6 = "profile";
 export type Phasor = ("amplitude" | "rms" | "phase" | "real" | "imaginary") | null;
 export type PhasorAxis = ("x" | "y" | "z") | null;
+export type PhasorView = "polar" | null;
 /**
  * @minItems 3
  * @maxItems 3
@@ -2188,6 +2189,7 @@ export interface ProfileAnalysis {
   kind: Kind6;
   phasor?: Phasor;
   phasor_axis?: PhasorAxis;
+  phasor_view?: PhasorView;
   reference?: AnalysisField | null;
   source: AnalysisField;
   start_m: StartM1;

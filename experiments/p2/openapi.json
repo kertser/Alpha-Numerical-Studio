@@ -7172,6 +7172,19 @@
             "default": null,
             "title": "Phasor Axis"
           },
+          "phasor_view": {
+            "anyOf": [
+              {
+                "const": "polar",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Phasor View"
+          },
           "reference": {
             "anyOf": [
               {
