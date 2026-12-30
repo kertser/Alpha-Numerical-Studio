@@ -841,6 +841,9 @@ export type Flow = string;
 export type Key12 = string;
 export type Op65 = "particle-dose";
 export type Optical = string;
+export type PowerSchedule = [PowerPoint, PowerPoint, ...PowerPoint[]] | null;
+export type Fraction = number | number;
+export type TimeS = number | number;
 export type Project31 = string;
 export type Version31 = 1;
 export type Artifact1 = string;
@@ -1261,7 +1264,7 @@ export type LoadFactor = number | null;
 export type Mode4 = number | null;
 export type Phase = string | null;
 export type Species1 = string | null;
-export type TimeS = number | null;
+export type TimeS1 = number | null;
 export type Component6 = string;
 export type Components1 = string[];
 export type Coordinates = string;
@@ -1292,7 +1295,7 @@ export type Order = number;
 export type Owner1 = string | null;
 export type PreviousMesh = string | null;
 export type Regions1 = number[];
-export type TimeS1 = number | null;
+export type TimeS2 = number | null;
 export type Unit8 = string;
 export type Version58 = 1;
 
@@ -1947,8 +1950,13 @@ export interface ParticleDose {
   key: Key12;
   op: Op65;
   optical: Optical;
+  power_schedule?: PowerSchedule;
   project: Project31;
   version: Version31;
+}
+export interface PowerPoint {
+  fraction: Fraction;
+  time_s: TimeS;
 }
 export interface ExposureHistory {
   artifact: Artifact1;
@@ -2611,7 +2619,7 @@ export interface Axes1 {
   mode?: Mode4;
   phase?: Phase;
   species?: Species1;
-  time_s?: TimeS;
+  time_s?: TimeS1;
 }
 /**
  * Native topology references. The NPZ carries grouped Gmsh connectivity.
@@ -2631,7 +2639,7 @@ export interface MeshTopology {
   owner?: Owner1;
   previous_mesh?: PreviousMesh;
   regions: Regions1;
-  time_s?: TimeS1;
+  time_s?: TimeS2;
   unit: Unit8;
   version: Version58;
 }

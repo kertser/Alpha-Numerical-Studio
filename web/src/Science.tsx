@@ -2813,7 +2813,7 @@ export function Science({
             )}
             {inResults && !planar && (info.route === 'spf' || info.route === 'optics' ||
               result?.trajectory || result?.optical || result?.dose) && !!archived.length && (
-              <DoseSetup client={client} selection={doseSelection} choose={chooseDose}
+              <DoseSetup client={client} archived={result?.dose} selection={doseSelection} choose={chooseDose}
                 refresh={info.runs[0].run + info.runs[0].status} locked={locked || !!running}
                 submit={calculateDose}
                 configureOptics={info.route === 'spf' ? () => void commit({ op: 'add-ray-analysis' }) : undefined} />

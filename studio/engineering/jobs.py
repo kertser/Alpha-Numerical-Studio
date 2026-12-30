@@ -217,6 +217,8 @@ def retry(root, db, command, state, stack):
     elif row["op"] == "dose":
         op = "particle-dose"
         options = {kind: old.get("dose", {}).get(kind, {}).get("run") for kind in ("flow", "optical")}
+        if "power_schedule" in old:
+            options["power_schedule"] = old["power_schedule"]
     else:
         require(row["op"] == "solve", "job-not-retryable")
         options["study"] = old.get("study")

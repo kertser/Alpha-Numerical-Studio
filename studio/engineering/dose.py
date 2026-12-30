@@ -4,7 +4,7 @@ import io
 import numpy as np
 
 from .optical import archived_trace
-from studio.core.dose import DoseRequest, DoseResult, analyse
+from studio.core.dose import DoseRequest, DoseResult, analyse, validate_power
 from studio.core.particles import TraceResult, Trajectory
 from studio.core.study_runner import StudyCancelled
 from . import jobs
@@ -41,9 +41,17 @@ def reserve(db, cmd):
     flow, _, _ = source(db, cmd.flow, "flow")
     optical, _, _ = source(db, cmd.optical, "optical")
     require(flow["topology"] == optical["topology"], "dose-geometry-mismatch")
-    return dict(op="dose", study=optical["study"], profile=None, topology=optical["topology"],
+    spec = dict(op="dose", study=optical["study"], profile=None, topology=optical["topology"],
                 policy="Particle radiant exposure in a stationary optical field",
                 dose=dict(flow=flow, optical=optical))
+    if cmd.power_schedule:
+        try:
+            validate_power([(p.time_s, p.fraction) for p in cmd.power_schedule])
+        except ValueError as exc:
+            raise Error("invalid-power-schedule") from exc
+        spec.update(power_schedule=[p.model_dump() for p in cmd.power_schedule],
+                    policy="Particle radiant exposure with a common piecewise-linear source power")
+    return spec
 
 
 def trajectories(data):
@@ -82,7 +90,8 @@ def run(root, intent, folder, cancel, progress):
         raise StudyCancelled()
     optical = archived_trace(optical_blob)
     try:
-        dose = analyse(optical, DoseRequest(), trajectories=trajectories(flow_data), sources=identities,
+        schedule = tuple((p["time_s"], p["fraction"]) for p in intent.get("power_schedule", ()))
+        dose = analyse(optical, DoseRequest(power_schedule=schedule), trajectories=trajectories(flow_data), sources=identities,
                        cancel=cancel, progress=progress, memory_limit_mib=128, record_history=True)
     except InterruptedError as exc:
         raise StudyCancelled() from exc
@@ -95,7 +104,7 @@ def run(root, intent, folder, cancel, progress):
     spectrum = [dict(wavelength_nm=float(wavelength), **distribute(dose, i))
                 for i, wavelength in enumerate(dose.wavelengths_nm)]
     observations = {key: values.tolist() for key, values in dose.observations.items()}
-    dose_report = dict(inputs=identities, unit="J/m^2", method=dose.metadata["algorithm"], history=True,
+    dose_report = dict(inputs=identities, power_schedule=intent.get("power_schedule"), unit="J/m^2", method=dose.metadata["algorithm"], history=True,
                        spectral_weighting=dose.metadata["spectral_weighting"], band_edges_nm=dose.metadata["band_edges_nm"],
                        all_bands=all_bands, spectrum=spectrum, observations=observations, residence=flow_data["rtd"])
     mesh = dict(nodes=len(optical.mesh.points), elements=len(optical.mesh.tetrahedra))
@@ -119,5 +128,6 @@ def history(command, blob):
     exposure = exposure.sum(axis=1) if band is None else exposure[:, band]
     elapsed = series["elapsed_s"][first:end]
     covered = series["covered_s"][first:end]
-    return dict(elapsed_s=elapsed.tolist(), covered_s=covered.tolist(), samples_J_m2=exposure.tolist(),
+    return dict(start_s=float(series["start_s"][i]) if "start_s" in series else None,
+                elapsed_s=elapsed.tolist(), covered_s=covered.tolist(), samples_J_m2=exposure.tolist(),
                 coverage=result.observations["coverage"][i], particle=command.particle, band=band)

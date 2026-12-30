@@ -37,3 +37,19 @@
   overflow: auto;
   margin-block: var(--gap);
 }
+.power-points {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) auto;
+  align-items: center;
+  gap: var(--gap-sm);
+  margin: var(--gap-sm) 0;
+  max-height: 220px;
+  overflow: auto;
+}
+.power-point {
+  display: contents;
+}
+.power-points .power-point input {
+  min-width: 0;
+  width: 100%;
+}

@@ -48,6 +48,53 @@ def chord_weights(mesh, start, end, duration, *, partial=False):
     raise ValueError("Optical segment traversal failed to converge; inspect optical mesh topology.")
 
 
+def chord_intervals(mesh, start, end, duration):
+    """Return (cell, entry offset, dwell) in seconds, including re-entry after a gap."""
+    if not duration:
+        return []
+    start, end = np.asarray(start, float), np.asarray(end, float)
+    cells = chord_weights(mesh, start, end, duration, partial=True)
+    if abs(sum(cells.values()) - duration) <= duration*1e-12:
+        # Convex tetrahedra occur once, in traversal order.
+        intervals, offset = [], 0.
+        for cell, dwell in cells.items():
+            intervals.append((cell, offset, dwell))
+            offset += dwell
+        return intervals
+
+    delta = end - start
+    if not np.any(delta):
+        return []
+    # The neighbour walk cannot see a later re-entry, or an initial approach
+    # from outside. Clip the full chord against each candidate tetrahedron.
+    from vtkmodules.vtkCommonCore import vtkIdList
+    hits = vtkIdList()
+    mesh._locator.FindCellsAlongLine(start, end, mesh.tolerance, hits)
+    spans = []
+    for k in range(hits.GetNumberOfIds()):
+        cell = hits.GetId(k)
+        planes = mesh.planes[cell]
+        distance = planes[:, 3] - planes[:, :3] @ start
+        speed = planes[:, :3] @ delta
+        if np.any((speed == 0) & (distance < 0)):
+            continue
+        enter = speed < 0
+        leave = speed > 0
+        a = float(np.max(distance[enter] / speed[enter], initial=0.))
+        b = float(np.min(distance[leave] / speed[leave], initial=1.))
+        if b > a:
+            spans.append((a, b, cell))
+    intervals, cursor = [], 0.
+    for a, b, cell in sorted(spans):
+        # A chord coincident with a face can belong to two cells. Account
+        # for each physical instant once, without filling a missing interval.
+        a = max(a, cursor)
+        if b > a:
+            intervals.append((cell, duration*a, duration*(b-a)))
+            cursor = b
+    return intervals
+
+
 class OpticalExposure:
     """Stationary cell-average fluence; batches retain spatial correlations in dose uncertainty.
 

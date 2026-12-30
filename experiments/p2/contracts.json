@@ -6475,6 +6475,23 @@
           "title": "Optical",
           "type": "string"
         },
+        "power_schedule": {
+          "anyOf": [
+            {
+              "items": {
+                "$ref": "#/$defs/PowerPoint"
+              },
+              "maxItems": 128,
+              "minItems": 2,
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Power Schedule"
+        },
         "project": {
           "pattern": "^[a-f0-9]{32}$",
           "title": "Project",
@@ -6993,6 +7010,43 @@
         "outline"
       ],
       "title": "PlotPlane",
+      "type": "object"
+    },
+    "PowerPoint": {
+      "additionalProperties": false,
+      "properties": {
+        "fraction": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "number"
+            }
+          ],
+          "ge": 0,
+          "le": 1,
+          "title": "Fraction"
+        },
+        "time_s": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "number"
+            }
+          ],
+          "ge": 0,
+          "le": 1000000000000.0,
+          "title": "Time S"
+        }
+      },
+      "required": [
+        "time_s",
+        "fraction"
+      ],
+      "title": "PowerPoint",
       "type": "object"
     },
     "Prepare": {

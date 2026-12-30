@@ -61,3 +61,5 @@ Results can show both halves of an axisymmetric section for supported stationary
 Inspect concentration contours in the new Labyrinth diffusion seal tutorial. Change the clearance, reassign the ports and compare transfer rates. For steady Cartesian diffusion in stagnant media, Results can export signed fixed-concentration port rates from archived Elmer reactions.
 
 For supported stationary planar Elmer flows, plot velocity arrows or streamlines on pressure and velocity fields. Adjust seed count and position without running the solver again. The twin outlet distributor tutorial demonstrates both modes.
+
+Particle exposure can follow a source power schedule using saved trajectories and an optical solution with fixed spectrum and spatial pattern. Results preserve the schedule, support the flow clock and account for paths that leave and re-enter optical coverage.

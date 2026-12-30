@@ -84,3 +84,75 @@ def test_foundation_14_particles_to_spectral_dose(tmp_path):
         assert history["samples_J_m2"][-1] == pytest.approx(report["spectrum"][0]["exposure_J_m2"][2])
         assert history["covered_s"] == pytest.approx(history["elapsed_s"])
         assert np.all(np.diff(history["samples_J_m2"]) >= 0)
+        verify_modulation(a, flow["run"], light["run"], report)
+
+
+def verify_modulation(a, flow, optical, fixed):
+    profile = [dict(time_s=t, fraction=f) for t, f in [(0, .25), (1, .25)]]
+    with pytest.raises(Error, match="invalid-power-schedule"):
+        a.call("particle-dose", base=a.base, key=uid(), flow=flow, optical=optical, power_schedule=profile[::-1])
+    job = run_job(a, "particle-dose", flow=flow, optical=optical, power_schedule=profile)
+    result = job["result"]
+    report = result["dose"]
+    assert job["intent"]["power_schedule"] == report["power_schedule"] == profile
+    assert report["method"] == "modulated-optical-dose/1"
+    assert report["observations"] == fixed["observations"]
+    for before, after in zip([fixed["all_bands"], *fixed["spectrum"]],
+                             [report["all_bands"], *report["spectrum"]], strict=True):
+        for field in ("exposure_J_m2", "standard_error_J_m2"):
+            np.testing.assert_allclose(after[field], np.asarray(before[field])*.25, rtol=1e-10)
+    history = a.call("exposure-history", run=job["run"], artifact=result["artifact"], particle=2, band=0)
+    assert history["start_s"] == pytest.approx(0.)
+    assert history["samples_J_m2"][-1] == pytest.approx(report["spectrum"][0]["exposure_J_m2"][2])
+
+
+def test_power_integration():
+    from types import SimpleNamespace
+    from threading import Event
+    from studio.core.dose import _particle_dose, effective_seconds, validate_power
+
+    # The particle is released one second after startup. It crosses the
+    # interface at 2 s. The source turns off inside the second cell.
+    profile = ((0., 0.), (2., 1.), (2.5, 0.))
+    validate_power(profile)
+    assert effective_seconds(profile, 1., 2.) == pytest.approx(1.)
+    assert effective_seconds(profile, 3., 4.) == 0.
+    assert effective_seconds(((0., 0.), (1., .4)), .5, 2.) == pytest.approx(.75)
+    for bad in [((0., 0.),), ((0., 0.), (0., 1.)), ((0., 1.), (1., 2.)), ((0., 0.), (1., np.nan))]:
+        with pytest.raises(ValueError):
+            validate_power(bad)
+
+    planes = np.zeros((2, 4, 4))
+    planes[:, 0, 0] = 1.
+    planes[:, 0, 3] = [1., 2.]
+    mesh = SimpleNamespace(locate=lambda _: [0], planes=planes, n_cells=2, tolerance=1e-12, length=2.,
+                           neighbours=np.array([[1,-1,-1,-1],[-1,-1,-1,-1]]), volumes=np.array([1., 2.]))
+    track = SimpleNamespace(statistical_weight=1., particle_id=1, time=np.array([1., 3.]),
+                            position=np.array([[0.,0.,0.],[2.,0.,0.]]), status="outlet", boundary=1,
+                            residence_time=2., path_length=np.array([0., 2.]))
+    # Independent batches, two bands. The first cell contributes 0.75
+    # equivalent seconds and the second 0.25, despite equal transit times.
+    raw = np.array([[[2., 12.], [4., 16.]], [[4., 8.], [2., 8.]]])
+    batches, obs, history = _particle_dose(mesh, raw, [track], Event(), None, True, profile)
+    np.testing.assert_allclose(batches[:, :, 0], [[3., 5.], [4., 2.5]])
+    np.testing.assert_allclose(history["exposure_J_m2"][-1], [3.5, 3.75])
+    assert history["start_s"][0] == 1.
+    assert obs["coverage"][0] == "complete" and obs["covered_s"][0] == 2
+
+
+def test_reentry_clock():
+    from studio.core.dose import effective_seconds
+    from studio.core.optical_fields import chord_intervals
+    from studio.core.optics import OpticalMesh
+
+    tetra = np.array([[0., 0, 0], [1., 0, 0], [0., 1, 0], [0., 0, 1]])
+    mesh = OpticalMesh(np.vstack([tetra, tetra+[2, 0, 0]]), [[0, 1, 2, 3], [4, 5, 6, 7]])
+    a, b = [-1., .1, .1], [4., .1, .1]
+    forward = chord_intervals(mesh, a, b, 5.)
+    np.testing.assert_allclose(forward, [[0, 1., .8], [1, 3., .8]])
+    np.testing.assert_allclose(chord_intervals(mesh, b, a, 5.), [[1, 1.2, .8], [0, 3.2, .8]])
+    np.testing.assert_allclose(chord_intervals(mesh, [.1, .1, .1], b, 3.9), [[0, 0, .7], [1, 1.9, .8]])
+    assert chord_intervals(mesh, a, a, 5.) == []
+    # The lamp ramps during the gap. The second cell gets full power.
+    curve = ((0., 0.), (2., 0.), (3., 1.))
+    assert sum(effective_seconds(curve, start, dt) for _, start, dt in forward) == pytest.approx(.8)

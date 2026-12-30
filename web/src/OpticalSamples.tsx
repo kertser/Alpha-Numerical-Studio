@@ -1,3 +1,4 @@
+import { useDisplay } from './Display'
 import { useMemo, useState } from 'react'
 import { download } from './api'
 import { opticalSamples } from './optical'
@@ -43,6 +44,7 @@ export function SpectrumChart({
   ariaLabel,
   fileName,
   sampleLabel,
+  timeAxis,
 }: {
   samples: Samples
   unit: 'nm' | 'µm' | 'K' | 's'
@@ -53,7 +55,9 @@ export function SpectrumChart({
   ariaLabel?: string
   fileName?: string
   sampleLabel?: string
+  timeAxis?: string
 }) {
+  const display = useDisplay()
   const [column, choose] = useState(1)
   const [cursor, select] = useState(0)
   const [zoom, setZoom] = useState(1)
@@ -100,7 +104,7 @@ export function SpectrumChart({
       points: visible.map((r, i) => px(r[0]).toFixed(3) + ',' + py(y[i]).toFixed(3)).join(' '),
     }
   }, [rows, first, count, column, logAxis, comparison, zoom])
-  const axis = unit === 'K' ? 'Temperature' : unit === 's' ? 'Elapsed time' : 'Wavelength'
+  const axis = unit === 'K' ? 'Temperature' : unit === 's' ? timeAxis || 'Elapsed time' : 'Wavelength'
   const title = property ? property.label + ' (' + property.unit + ')' : label(columns[column - 1])
   const headings = [axis + ' (' + unit + ')', ...(property ? [title] : columns.map(label))]
   const tableRows = compareTable && comparison ? plot.compare : plot.visible
@@ -186,7 +190,7 @@ export function SpectrumChart({
               {tableRows.slice(tablePage * 100, (tablePage + 1) * 100).map((r, i) => (
                 <tr key={i}>
                   {r.map((v, j) => (
-                    <td key={j}>{v}</td>
+                    <td key={j} title={String(v)}>{display.number(v)}</td>
                   ))}
                 </tr>
               ))}

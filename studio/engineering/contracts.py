@@ -831,8 +831,14 @@ class DoseInputs(Request):
     op: Literal["dose-inputs"]
 
 
+class PowerPoint(Record):
+    time_s: Annotated[Number, Field(ge=0, le=1e12)]
+    fraction: Annotated[Number, Field(ge=0, le=1)]
+
+
 class ParticleDose(Write):
     op: Literal["particle-dose"]
+    power_schedule: Annotated[list[PowerPoint], Field(min_length=2, max_length=128)] | None = None
     flow: Id
     optical: Id
 

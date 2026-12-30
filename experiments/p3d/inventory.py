@@ -303,6 +303,15 @@ def record_comb_cell(rows):
     rows["file:tools/dev_manager.py"]["interaction"] += " and experiments/p3d/design-review/cell-gallery.png"
 
 
+def record_power_history(rows):
+    for key in ("node:results.dose", "register:O7"):
+        row = rows[key]
+        row["implementation"] += ["studio/core/optical_fields.py", "web/src/OpticalPower.tsx"]
+        row["interaction"] += " and experiments/p3d/design-review/exposure-clock.png"
+        row["ui"] += " > Source power"
+        row["limitation"] += " Time modulation assumes a common scalar factor and fixed spatial and spectral shape."
+
+
 def record_flow_overlays(rows):
     for node, image in (("arrow", "velocity-arrows"), ("streamline", "streamlines")):
         rows["node:plot."+node].update(
@@ -886,6 +895,7 @@ def inventory(main, extended, baseline):
     record_sweep_response(ledger["rows"])
     record_cup_magnet(ledger["rows"])
     record_initial_conditions(ledger["rows"])
+    record_power_history(ledger["rows"])
     record_flow_overlays(ledger["rows"])
     record_contours(ledger["rows"])
     record_mirrored_meridian(ledger["rows"])

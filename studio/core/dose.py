@@ -13,7 +13,7 @@ import uuid
 
 import numpy as np
 
-from .optical_fields import chord_weights
+from .optical_fields import chord_intervals
 
 UNITS = {"J/m^2": 1., "J/cm^2": 1e-4, "mJ/cm^2": .1, "J/m^3": 1.}
 QUANTITIES = {
@@ -172,6 +172,7 @@ class DoseRequest:
     duration_s: float = 1.
     representation: str = "cells"
     entities: tuple[int, ...] = ()
+    power_schedule: tuple[tuple[float, float], ...] = ()
 
 
 @dataclass
@@ -273,10 +274,11 @@ class DoseResult:
             temporary.unlink(missing_ok=True)
 
     @classmethod
-    def load(cls, filename, *, algorithm="stationary-optical-dose/1"):
+    def load(cls, filename, *, algorithm=None):
         with np.load(filename, allow_pickle=False) as archive:
             metadata = json.loads(archive["metadata"].item())
-            if metadata.get("schema") != 1 or metadata.get("algorithm") != algorithm:
+            algorithms = (algorithm,) if algorithm is not None else ("stationary-optical-dose/1", "modulated-optical-dose/1")
+            if metadata.get("schema") != 1 or metadata.get("algorithm") not in algorithms:
                 raise ValueError("Unsupported dose or response data format.")
             batches = archive["batches"]
             observations = {key: archive[key] for key in archive.files
@@ -289,6 +291,9 @@ class DoseResult:
             raise ValueError("Stored dose batches and observation metadata are inconsistent.")
         if history:
             offsets, elapsed, covered, exposure = (history[key] for key in ("offsets", "elapsed_s", "covered_s", "exposure_J_m2"))
+            if "start_s" in history and (history["start_s"].shape != (batches.shape[2],)
+                                         or not np.isfinite(history["start_s"]).all()):
+                raise ValueError("Saved trajectory clocks are inconsistent.")
             if (offsets.dtype.kind not in "iu" or offsets.shape != (batches.shape[2]+1,) or offsets[0] != 0
                     or not np.all(np.diff(offsets) > 0) or elapsed.shape != (offsets[-1],)
                     or covered.shape != elapsed.shape or exposure.shape != (len(elapsed), batches.shape[1])):
@@ -334,6 +339,10 @@ def analyse(optical, request: DoseRequest, *, trajectories=None, sources=None, c
     if cancel.is_set():
         raise InterruptedError("Dose analysis cancelled.")
     mesh = optical.mesh
+    if request.power_schedule:
+        validate_power(request.power_schedule)
+        if request.mode != "lagrangian":
+            raise ValueError("Power schedules require particle trajectories.")
     if request.mode == "lagrangian":
         if request.quantity != "fluence" or trajectories is None:
             raise ValueError("Lagrangian dose requires saved trajectories and optical fluence.")
@@ -390,7 +399,7 @@ def analyse(optical, request: DoseRequest, *, trajectories=None, sources=None, c
     if size > budget.limit_mib * 2**20:
         raise ValueError(f"Dose batches require about {size/2**20:.1f} MiB with {budget.limit_mib} MiB available.")
     if request.mode == "lagrangian":
-        batches, observations, history = _particle_dose(mesh, raw, particles, cancel, progress, record_history)
+        batches, observations, history = _particle_dose(mesh, raw, particles, cancel, progress, record_history, request.power_schedule)
     else:
         batches = raw[..., ids] * (request.duration_s / measure[ids])
         observations = dict(index=ids, entity=labels[ids], weight=measure[ids])
@@ -408,7 +417,8 @@ def analyse(optical, request: DoseRequest, *, trajectories=None, sources=None, c
             request.mode != "lagrangian" and not np.isfinite(batches).all()):
         raise ValueError("Dose accumulation exceeded its numerical range or produced negative values.")
     case = optical.metadata["case"]
-    metadata = dict(schema=1, algorithm="stationary-optical-dose/1", result_id=uuid.uuid4().hex,
+    algorithm = "modulated-optical-dose/1" if request.power_schedule else "stationary-optical-dose/1"
+    metadata = dict(schema=1, algorithm=algorithm, result_id=uuid.uuid4().hex,
                     request=asdict(request), source=sources or {}, optical_identity=optical.identity(),
                     optical_run=optical.metadata.get("run_id"), optical_case=optical.metadata.get("case_index"),
                     case_sha256=optical.metadata.get("case_sha256"), kernel_sha256=optical.metadata.get("kernel_sha256"),
@@ -422,7 +432,40 @@ def analyse(optical, request: DoseRequest, *, trajectories=None, sources=None, c
     return DoseResult(metadata, batches, observations, history)
 
 
-def _particle_dose(mesh, raw, particles, cancel, progress, record_history):
+def validate_power(schedule):
+    """A common relative source power on the trajectory clock, held at the final value."""
+    if not schedule:
+        return
+    if not (2 <= len(schedule) <= 128 and schedule[0][0] == 0 and
+            all(0 <= t <= 1.e12 and 0 <= f <= 1 for t, f in schedule) and
+            all(a[0] < b[0] for a, b in zip(schedule, schedule[1:]))):
+        raise ValueError("Power must start at zero seconds, increase in time and stay between zero and one.")
+
+
+def effective_seconds(schedule, start, duration):
+    """Exact trapezoids for linear power on one cell interval, splitting at every interior knot."""
+    from bisect import bisect_right
+
+    if not schedule or not duration:
+        return duration
+    i = bisect_right(schedule, (start, math.inf)) - 1
+    if i < 0:
+        raise ValueError("The trajectory starts before the power schedule.")
+    total = 0.
+    while duration > 0 and i+1 < len(schedule):
+        a, fa = schedule[i]
+        b, fb = schedule[i+1]
+        width = min(b-start, duration)
+        # Linear average at the midpoint, relative to the local time interval.
+        u = ((start-a) + width/2)/(b-a)
+        total += width*((1-u)*fa + u*fb)
+        duration -= width
+        start = b
+        i += 1
+    return total + duration * schedule[i][1]
+
+
+def _particle_dose(mesh, raw, particles, cancel, progress, record_history, schedule=()):
     weights = np.array([p.statistical_weight for p in particles], dtype=float)
     if not np.isfinite(weights).all() or np.any(weights < 0) or not 0 < weights.sum() < np.inf:
         raise ValueError("Saved particle weights must be finite, nonnegative and have a positive total.")
@@ -442,6 +485,7 @@ def _particle_dose(mesh, raw, particles, cancel, progress, record_history):
                 or not np.isfinite(points).all() or not np.isfinite(dt).all() or np.any(dt < 0)):
             raise ValueError(f"Particle {p.particle_id} has an invalid trajectory.")
         cell_seconds = {}
+        weighted_seconds = {} if schedule else cell_seconds
         complete = True
         if record_history:
             exposure = np.zeros((len(times), raw.shape[1]))
@@ -450,23 +494,28 @@ def _particle_dose(mesh, raw, particles, cancel, progress, record_history):
             if j % 256 == 0 and cancel.is_set():
                 raise InterruptedError("Dose analysis cancelled.")
             try:
-                cells = chord_weights(mesh, points[j], points[j+1], duration, partial=True) if duration else {}
+                intervals = chord_intervals(mesh, points[j], points[j+1], duration)
             except ValueError as exc:
                 raise ValueError(f"Particle {p.particle_id}, segment {j+1}: {exc}") from exc
-            complete &= math.isclose(sum(cells.values()), duration, rel_tol=1e-12)
-            for cell, value in cells.items():
-                cell_seconds[cell] = cell_seconds.get(cell, 0.) + value
+            observed = sum(dwell for _, _, dwell in intervals)
+            complete &= math.isclose(observed, duration, rel_tol=1e-12)
             if record_history:
-                covered[j+1] = covered[j] + sum(cells.values())
+                covered[j+1] = covered[j] + observed
                 exposure[j+1] = exposure[j]
-                for cell, value in cells.items():
-                    exposure[j+1] += mean_fluence[:, cell] * value
+            for cell, offset, seconds_in_cell in intervals:
+                cell_seconds[cell] = cell_seconds.get(cell, 0.) + seconds_in_cell
+                weight = seconds_in_cell
+                if schedule:
+                    weight = effective_seconds(schedule, times[j]+offset, seconds_in_cell)
+                    weighted_seconds[cell] = weighted_seconds.get(cell, 0.) + weight
+                if record_history:
+                    exposure[j+1] += mean_fluence[:, cell] * weight
         known = sum(cell_seconds.values())
         seconds.append(known)
         if complete or known > 0:
             batches[..., i] = 0
             # Keep the same batch on every sampled cell and band.
-            for cell, time in cell_seconds.items():
+            for cell, time in weighted_seconds.items():
                 batches[..., i] += raw[..., cell] * (time / mesh.volumes[cell])
         coverage.append("complete" if complete else "lower_bound" if known > 0 else "undefined")
         if record_history:
@@ -486,6 +535,7 @@ def _particle_dose(mesh, raw, particles, cancel, progress, record_history):
     if record_history:
         history = dict(offsets=np.asarray(offsets), elapsed_s=np.concatenate(elapsed_history),
                        covered_s=np.concatenate(coverage_history), exposure_J_m2=np.concatenate(exposure_history))
+        history["start_s"] = np.asarray([p.time[0] for p in particles], dtype=float)
         if not np.isfinite(history["exposure_J_m2"]).all():
             raise ValueError("Exposure histories exceeded their numerical range.")
     return batches, {k: np.asarray(v) for k, v in observations.items()}, history

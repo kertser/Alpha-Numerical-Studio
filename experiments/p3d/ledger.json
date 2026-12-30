@@ -26851,18 +26851,20 @@
     ]
    },
    "state": "Partially qualified",
-   "ui": "Study > Ray Tracing > Static optical dose and Results > Particle radiant exposure",
+   "ui": "Study > Ray Tracing > Static optical dose and Results > Particle radiant exposure > Source power",
    "scientific": "experiments/p3d/test_optical.py::test_static_exposure and experiments/p3d/test_particle_dose.py and web/src/particleDistribution.test.mjs",
-   "interaction": "web/qualify-optics.mjs PROJECT dose and experiments/p3d/design-review/outlet-history.png",
+   "interaction": "web/qualify-optics.mjs PROJECT dose and experiments/p3d/design-review/outlet-history.png and experiments/p3d/design-review/exposure-clock.png",
    "implementation": [
     "studio/core/dose.py",
     "studio/engineering/optical.py",
     "web/src/OpticalStudy.tsx",
     "studio/engineering/dose.py",
     "web/src/ParticleDose.tsx",
-    "web/src/particleDistribution.ts"
+    "web/src/particleDistribution.ts",
+    "studio/core/optical_fields.py",
+    "web/src/OpticalPower.tsx"
    ],
-   "limitation": "Static cell or grid volume and detector faces during trace. SI batch archives. Saved matching STEP flow and ray solutions support spectral trajectory dose and residence distributions. General historical static dose editing remains open."
+   "limitation": "Static cell or grid volume and detector faces during trace. SI batch archives. Saved matching STEP flow and ray solutions support spectral trajectory dose and residence distributions. General historical static dose editing remains open. Time modulation assumes a common scalar factor and fixed spatial and spectral shape."
   },
   "node:results.particles": {
    "extended": {
@@ -33044,18 +33046,20 @@
     ]
    },
    "state": "Partially qualified",
-   "ui": "Study > Ray Tracing > Static optical dose and Results > Particle radiant exposure",
+   "ui": "Study > Ray Tracing > Static optical dose and Results > Particle radiant exposure > Source power",
    "scientific": "experiments/p3d/test_optical.py::test_static_exposure and experiments/p3d/test_particle_dose.py and web/src/particleDistribution.test.mjs",
-   "interaction": "web/qualify-optics.mjs PROJECT dose and experiments/p3d/design-review/outlet-history.png",
+   "interaction": "web/qualify-optics.mjs PROJECT dose and experiments/p3d/design-review/outlet-history.png and experiments/p3d/design-review/exposure-clock.png",
    "implementation": [
     "studio/core/dose.py",
     "studio/engineering/optical.py",
     "web/src/OpticalStudy.tsx",
     "studio/engineering/dose.py",
     "web/src/ParticleDose.tsx",
-    "web/src/particleDistribution.ts"
+    "web/src/particleDistribution.ts",
+    "studio/core/optical_fields.py",
+    "web/src/OpticalPower.tsx"
    ],
-   "limitation": "Static cell or grid volume and detector faces during trace. SI batch archives. Saved matching STEP flow and ray solutions support spectral trajectory dose and residence distributions. General historical static dose editing remains open."
+   "limitation": "Static cell or grid volume and detector faces during trace. SI batch archives. Saved matching STEP flow and ray solutions support spectral trajectory dose and residence distributions. General historical static dose editing remains open. Time modulation assumes a common scalar factor and fixed spatial and spectral shape."
   },
   "register:O8": {
    "r0": {

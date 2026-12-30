@@ -1,3 +1,5 @@
+import type { PowerSchedule } from '../../experiments/p2/contracts'
+import { parsePower, PowerGraph, PowerTable, ramp, type PowerRow } from './OpticalPower'
 import { EngineeringField, PropertyFacts } from './EngineeringForm'
 import { particleDistribution } from './particleDistribution'
 import './particle-distribution.css'
@@ -6,7 +8,7 @@ import { download, explain, type Client } from './api'
 import { SpectrumChart } from './OpticalSamples'
 
 type Source = { run: string; rev: number; kind: 'flow' | 'optical'; topology: string }
-export type DoseSelection = { flow: string; optical: string }
+export type DoseSelection = { flow: string; optical: string; power_schedule?: PowerSchedule }
 type Band = {
   exposure_J_m2: (number | null)[]
   standard_error_J_m2: (number | null)[]
@@ -20,6 +22,7 @@ type Band = {
   }
 }
 export type DoseReport = {
+  power_schedule?: PowerSchedule
   inputs: Record<'flow' | 'optical', { run: string; revision: number }>
   all_bands: Band
   history?: boolean
@@ -37,16 +40,20 @@ export type DoseReport = {
   residence: { mean: number | null; outlet_recovery_fraction: number }
 }
 
-export function DoseSetup({ client, refresh, selection, choose, locked, submit, configureOptics }: {
+export function DoseSetup({ client, refresh, selection, choose, locked, submit, configureOptics, archived }: {
   client: Client
   refresh?: string
   selection: DoseSelection
+  archived?: DoseReport
   choose: (selection: DoseSelection) => void
   locked: boolean
   submit: (selection: DoseSelection) => Promise<boolean>
   configureOptics?: () => void
 }) {
   const [open, setOpen] = useState(false)
+  const [variable, modulate] = useState(false)
+  const [points, editPoints] = useState<PowerRow[]>(ramp)
+  const power = variable ? parsePower(points) : {}
   const [sources, setSources] = useState<Source[]>([])
   const [error, setError] = useState('')
   useEffect(() => {
@@ -67,26 +74,42 @@ export function DoseSetup({ client, refresh, selection, choose, locked, submit, 
     <details open={open} onToggle={(e) => setOpen(e.currentTarget.open)}>
       <summary>Particle radiant exposure</summary>
       {open && (
-        <form className="scienceFields" onSubmit={(e) => { e.preventDefault(); if (flow && trace) void submit(selection) }}>
-          <fieldset disabled={locked}>
-            <label>
-              Particle trajectories
+        <form className="scienceFields" onSubmit={(e) => { e.preventDefault(); if (flow && trace && !power.error) void submit({ ...selection, power_schedule:power.schedule }) }}>
+          <fieldset className="engineering-form" disabled={locked}>
+            {archived && flows.some(item => item.run === archived.inputs.flow.run) &&
+              sources.some(item => item.run === archived.inputs.optical.run) && (
+              <div className="engineering-actions"><button type="button" onClick={() => {
+                choose({flow:archived.inputs.flow.run, optical:archived.inputs.optical.run})
+                modulate(!!archived.power_schedule)
+                if (archived.power_schedule) editPoints(archived.power_schedule.map(p =>
+                  ({ time: String(p.time_s), percent: String(Number((100*p.fraction).toPrecision(15))) })))
+              }}>Use displayed report settings</button></div>
+            )}
+            <EngineeringField stacked label="Particle trajectories">
               <select value={flow?.run || ''} onChange={(e) => choose({ flow: e.target.value, optical: '' })}>
                 <option value="">Choose a flow result</option>
-                {flows.map((source) => <option key={source.run} value={source.run}>Flow revision {source.rev}</option>)}
+                {flows.map((source) => <option key={source.run} value={source.run}>Flow revision {source.rev} · {source.run.slice(0,8)}</option>)}
               </select>
-            </label>
-            <label>
-              Stationary optical field
+            </EngineeringField>
+            <EngineeringField stacked label="Stationary optical field">
               <select value={trace?.run || ''} disabled={!flow} onChange={(e) => choose({ ...selection, optical: e.target.value })}>
                 <option value="">Choose a ray tracing result</option>
-                {traces.map((source) => <option key={source.run} value={source.run}>Optical revision {source.rev}</option>)}
+                {traces.map((source) => <option key={source.run} value={source.run}>Optical revision {source.rev} · {source.run.slice(0,8)}</option>)}
               </select>
-            </label>
+            </EngineeringField>
+            {trace && <>
+              <EngineeringField label="Source power">
+                <select value={variable ? 'schedule' : 'constant'} onChange={e => modulate(e.target.value === 'schedule')}>
+                  <option value="constant">Constant · 100%</option>
+                  <option value="schedule">Time schedule</option>
+                </select>
+              </EngineeringField>
+              {variable && <PowerTable rows={points} change={editPoints}/>}
+            </>}
             {error && <p role="alert">{error}</p>}
             {!error && !flows.length && <p>Run a 3D flow study with a particle release to save trajectories.</p>}
             {!error && flow && !traces.length && <p>Calculate a spectral ray trace on the matching geometry.</p>}
-            <button type="submit" disabled={!flow || !trace}>Calculate exposure</button>
+            <button className="primary" type="submit" disabled={!flow || !trace || !!power.error}>Calculate exposure</button>
           </fieldset>
           {configureOptics && flow && !traces.length && (
             <div>
@@ -103,7 +126,7 @@ export function DoseSetup({ client, refresh, selection, choose, locked, submit, 
 const value = (n: number | null) => n === null ? '—' : Number(n.toPrecision(6)).toString()
 const coverageLabels = { complete: 'Complete', lower_bound: 'Partial · lower bound', undefined: 'Outside optical field' }
 
-type ExposureTrack = { elapsed_s: number[]; covered_s: number[]; samples_J_m2: number[]; coverage: keyof typeof coverageLabels }
+type ExposureTrack = { start_s?: number | null; elapsed_s: number[]; covered_s: number[]; samples_J_m2: number[]; coverage: keyof typeof coverageLabels }
 
 function OutletDistribution({ report, band, inspect, expanded }: {
   expanded?: boolean
@@ -186,6 +209,7 @@ function ExposureHistory({ client, run, artifact, particles, band, selected, rep
 }) {
   const [open, setOpen] = useState(false)
   const [particle, select] = useState(particles[0])
+  const [flowClock, setFlowClock] = useState(false)
   const heading = useRef<HTMLElement>(null)
   useEffect(() => {
     if (!selected) return
@@ -195,6 +219,7 @@ function ExposureHistory({ client, run, artifact, particles, band, selected, rep
     heading.current?.scrollIntoView({ block: 'nearest' })
   }, [selected])
   const [data, show] = useState<ExposureTrack>()
+  const absolute = flowClock && data?.start_s != null
   const [issue, setIssue] = useState('')
   useEffect(() => {
     if (!open) return
@@ -234,10 +259,16 @@ function ExposureHistory({ client, run, artifact, particles, band, selected, rep
       {data && (
         <>
           <p>{coverageLabels[data.coverage]} · {value(data.covered_s.at(-1) ?? 0)} s inside the optical field.</p>
+          {data.start_s != null && <EngineeringField label="History time">
+            <select value={absolute ? 'flow' : 'elapsed'} onChange={e=>setFlowClock(e.target.value === 'flow')}>
+              <option value="elapsed">Elapsed since release</option>
+              <option value="flow">Flow clock · start {value(data.start_s)} s</option>
+            </select>
+          </EngineeringField>}
           {data.coverage !== 'undefined' && data.elapsed_s.length > 1 && (
-            <SpectrumChart key={`${particle}/${band}`} samples={{ columns: ['Radiant exposure'], rows: data.elapsed_s.map((elapsed, i) => [elapsed, data.samples_J_m2[i]]) }}
+            <SpectrumChart key={`${particle}/${band}/${absolute}`} timeAxis={absolute ? 'Flow time' : 'Elapsed time'} samples={{ columns: ['Radiant exposure'], rows: data.elapsed_s.map((elapsed, i) => [elapsed + (absolute ? data.start_s! : 0), data.samples_J_m2[i]]) }}
               unit="s" property={{ label: 'Accumulated radiant exposure', unit: 'J/m²' }} ariaLabel="Accumulated radiant exposure over time"
-              fileName={`${run}-particle-${particle + 1}-exposure-history.csv`} sampleLabel="Saved trajectory samples" />
+              fileName={`${run}-particle-${particle + 1}-${band === null ? 'all' : 'band-'+band}-${absolute ? 'flow' : 'elapsed'}-exposure-history.csv`} sampleLabel="Saved trajectory samples" />
           )}
         </>
       )}
@@ -266,6 +297,12 @@ export function ParticleDoseReport({ client, artifact, report, run, open, expand
         <button onClick={() => open(report.inputs.flow.run)}>Flow revision {report.inputs.flow.revision}</button>
         <button onClick={() => open(report.inputs.optical.run)}>Optical revision {report.inputs.optical.revision}</button>
       </div>
+      {report.power_schedule ? (
+        <details>
+          <summary>Source power · {report.power_schedule.length} time points</summary>
+          <PowerGraph points={report.power_schedule} run={run}/>
+        </details>
+      ) : <small>Stationary optical field · full source power</small>}
       <EngineeringField label="Wavelength band">
         <select value={selected} onChange={(e) => select(e.target.value)}>
           <option value="all">All bands</option>
