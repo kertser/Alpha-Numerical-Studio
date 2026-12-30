@@ -23,7 +23,9 @@ import {
   type Settings,
   type Progress,
 } from './SolverPanel'
-import { useEffect, useId, useRef, useState } from 'react'
+import { FramePlayer } from './FramePlayer'
+import type { SavedFrame } from './seriesPlayback'
+import { useCallback, useEffect, useId, useRef, useState } from 'react'
 
 import { MaterialLibrary } from './MaterialLibrary'
 import { editable, overrides, type Choice, type NativeCard } from './materials'
@@ -1029,7 +1031,7 @@ export function Science({
     picked.some((i) => !allowedIds(spec).includes(i))
   const [sample, selectFrame] = useState<{ run: string; frame: number }>()
   const raw = job?.run === run ? job.result : undefined
-  const reportJob = inResults && (raw?.dose || raw?.optical) ? job : undefined
+  const reportJob = inResults && (raw?.dose || raw?.optical || raw?.series) ? job : undefined
   useEffect(() => {
     displayReport(reportJob)
     return () => displayReport(undefined)
@@ -3409,6 +3411,8 @@ function FlowBalance({ report, transient, run, revision, artifact }: {
 }
 
 export function AssetView({
+  series,
+  show,
   client,
   base,
   layer,
@@ -3418,6 +3422,8 @@ export function AssetView({
   save,
   particlePath,
 }: {
+  series?: SavedFrame[]
+  show: (layer: Layer) => void
   client: Client
   base: number
   layer: Layer
@@ -3441,6 +3447,14 @@ export function AssetView({
   const [manifest, report] = useState<Manifest>()
   const [pose, setPose] = useState(restore?.camera)
   const poseKey = JSON.stringify(pose)
+  const changeFrame = useCallback((source: FieldSource) => {
+    show({ project: source.project, revision: source.revision, artifact: source.artifact, run: source.run, source })
+  }, [show])
+  if (display.source?.quantity.frame !== layer.source?.quantity.frame) {
+    project({ ...layer, cut: display.cut, deformation: display.deformation })
+    report(undefined)
+    choose([])
+  }
   useEffect(() => {
     if (!display.source || !manifest) return
     const { palette, limits, centerK, axes, edges } = style
@@ -3449,6 +3463,9 @@ export function AssetView({
   return (
     <>
       <PlotControls
+        playback={series && display.source && <FramePlayer frames={series} active={display.source}
+          loaded={!!manifest} change={changeFrame} fixed={Array.isArray(style.limits)}
+          limits={limits => setStyle(current => ({...current, limits}))} />}
         client={client}
         layer={display}
         manifest={manifest}

@@ -107,3 +107,20 @@
   cursor: pointer;
   font-weight: 600;
 }
+.frame-player {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--gap-sm);
+  align-items: center;
+  margin-block: var(--gap-sm);
+  font-variant-numeric: tabular-nums;
+}
+.frame-player input[type="range"] {
+  flex: 1 1 6rem;
+  min-inline-size: 4rem;
+  accent-color: var(--teal);
+}
+.frame-player button[aria-label] { padding-inline: var(--gap); }
+.frame-player output { padding: 0; min-inline-size: 12ch; }
+.frame-player small { color: var(--muted); }
+.frame-transfer { position: absolute; inset: 0; cursor: progress; }

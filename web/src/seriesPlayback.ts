@@ -1,0 +1,55 @@
+import type { Dataset } from './Dataset'
+import type { FieldSource } from './scene'
+
+export type SavedFrame = Dataset & { source: FieldSource }
+
+// Only use archived component extrema. For a norm, the component envelope
+// bounds every saved node even if component maxima occur at different nodes.
+function bounds(frame: SavedFrame): [number, number] | undefined {
+  const field = frame.source.quantity.field
+  const stats = frame.statistics
+  if (!stats) return
+  const scalar = field === 'T' ? 'temperature' : field
+  const direct = stats[scalar]?.[scalar]
+  if (direct) return [direct.minimum, direct.maximum]
+  const components = {
+    pressure_amplitude: 'acoustic_phasor',
+    displacement_norm: 'displacement',
+    displacement_amplitude: 'displacement_phasor',
+    az_amplitude: 'az_phasor',
+  }[field as string]
+  if (!components || !stats[components]) return
+  const extrema = Object.values(stats[components])
+  if (!extrema.length) return
+  return [0, Math.hypot(...extrema.map(({minimum, maximum}) => Math.max(Math.abs(minimum), Math.abs(maximum))))]
+}
+
+export function playback(frames: SavedFrame[], active: FieldSource) {
+  const q = active.quantity
+  if (active.evaluation || frames.length < 2 || !['time', 'freq'].includes(q.study) ||
+    active.field_hash !== frames[q.frame]?.source.field_hash) return
+  let previous = -Infinity, minimum = Infinity, maximum = -Infinity
+  const labels: string[] = []
+  for (const [index, frame] of frames.entries()) {
+    const source = frame.source
+    const quantity = source.quantity
+    const axis = quantity.study === 'time' ? quantity.time_s :
+      quantity.study === 'freq' ? quantity.frequency_Hz : NaN
+    if (source.run !== active.run || source.artifact !== active.artifact ||
+      source.project !== active.project || source.revision !== active.revision ||
+      quantity.frame !== index || quantity.study !== q.study || quantity.unit !== q.unit ||
+      quantity.field !== q.field || quantity.selection !== q.selection ||
+      !Number.isFinite(axis) || axis <= previous) return
+    previous = axis
+    labels.push(Number(axis.toPrecision(10)) + (q.study === 'time' ? ' s' : ' Hz'))
+    const range = bounds(frame)
+    if (!range || range[0] > range[1]) minimum = NaN
+    else {
+      minimum = Math.min(minimum, range[0])
+      maximum = Math.max(maximum, range[1])
+    }
+  }
+  const limits: [number, number] | undefined = minimum < maximum && Number.isFinite(maximum - minimum)
+    ? [minimum, maximum] : undefined
+  return {labels, limits}
+}

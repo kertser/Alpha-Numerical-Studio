@@ -252,6 +252,11 @@ type Props = {
   saveThumbnail?: boolean
 }
 export const initialStyle: Style = { visible: true, edges: true, mode: 'Surface', axes: true }
+function sameFrame(m: Manifest, layer: Layer) {
+  return m.source?.quantity.frame === layer.source?.quantity.frame &&
+    m.source?.field_hash === layer.source?.field_hash
+}
+
 export function Viewport(props: Props) {
   const displayUnits = useDisplay()
   const { client, layer, current, selected, style, setStyle, record } = props
@@ -334,7 +339,7 @@ export function Viewport(props: Props) {
           if (
             a &&
             (!p.layer.build || a.build === p.layer.build) &&
-            a.run === p.layer.run &&
+            sameFrame(a, p.layer) && a.run === p.layer.run &&
             a.revision === p.layer.revision &&
             p.epoch.current === epoch &&
             (p.current === a.revision || p.reviewedPick)
@@ -354,7 +359,7 @@ export function Viewport(props: Props) {
             m &&
             (!latest.current.layer.build || m.build === latest.current.layer.build) &&
             m.revision === latest.current.layer.revision &&
-            m.run === latest.current.layer.run
+            sameFrame(m, latest.current.layer) && m.run === latest.current.layer.run
           ) {
             manifest.current = m
             latest.current.cad?.prepare()
@@ -365,7 +370,7 @@ export function Viewport(props: Props) {
             p = latest.current
           if (
             !a ||
-            a.run !== p.layer.run ||
+            !sameFrame(a, p.layer) || a.run !== p.layer.run ||
             a.revision !== p.layer.revision ||
             (p.layer.build && p.layer.build !== a.build)
           )
@@ -398,6 +403,8 @@ export function Viewport(props: Props) {
   }, [instance])
   const key =
     JSON.stringify([
+      layer.source?.quantity.frame,
+      layer.source?.field_hash,
       layer.cut,
       layer.metric,
       layer.qualityBins,
@@ -413,7 +420,8 @@ export function Viewport(props: Props) {
     const transfer = new AbortController()
     latest.current.cad?.prepare('Transferring verified scene')
     setFailure('')
-    setScene(undefined)
+    setScene(previous => previous?.source && layer.source && previous.run === layer.run &&
+      previous.source.quantity.frame !== layer.source.quantity.frame ? previous : undefined)
     manifest.current = undefined
     const fetchScene = async (l: Layer): Promise<ArrayBuffer | true> =>
       l.packet && view.current?.resident.has(l.packet) ? true : client.scene(l, transfer.signal)
@@ -453,9 +461,11 @@ export function Viewport(props: Props) {
   const loaded =
     scene &&
     (!layer.build || scene.build === layer.build) &&
-    scene.run === layer.run &&
+    sameFrame(scene, layer) && scene.run === layer.run &&
     scene.revision === layer.revision &&
     !failure
+  const previousFrame = !failure && !loaded && scene?.source && scene.run === layer.run &&
+    scene.source.quantity.frame !== field?.frame ? scene.source.quantity : undefined
   const thumbnailKey = loaded && props.saveThumbnail && style.visible && !props.cad?.empty && !layer.run && layer.build
     ? client.project + '/' + current + '/' + layer.build : ''
   useEffect(() => {
@@ -706,6 +716,16 @@ export function Viewport(props: Props) {
           </ToolOptions>
         ) : graphicsTools}
       </div>
+      {previousFrame && (
+        <div className="caption viewport-source" role="status">
+          <b>{fieldTitle(scene?.source)}</b>
+          <span>
+            {previousFrame.study === 'time' ? Number(previousFrame.time_s.toPrecision(10)) + ' s' :
+              previousFrame.study === 'freq' ? Number(previousFrame.frequency_Hz.toPrecision(10)) + ' Hz' :
+              previousFrame.study === 'eigen' ? modeLabel(previousFrame) : ''} · Loading next frame…
+          </span>
+        </div>
+      )}
       {loaded && (
         <div className="caption viewport-source">
           {style.plane && (
@@ -843,6 +863,7 @@ export function Viewport(props: Props) {
           </div>
         )}
         <canvas
+          data-result-frame={loaded ? scene.source?.quantity.frame : undefined}
           data-symbol-count={frame?.symbolCount || 0}
           data-path-points={frame?.pathPoints || 0}
           key={instance}
@@ -1021,7 +1042,7 @@ export function Viewport(props: Props) {
             })
           }}
         />
-        {!loaded ? (
+        {previousFrame ? <div className="frame-transfer" /> : !loaded ? (
           <div className="cover">
             {failure ? (
               <>

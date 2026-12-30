@@ -2193,6 +2193,13 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
       run: () => route({ area: 'Results' }),
     },
     {
+      id: 'open-analysis',
+      title: 'Engineering Analysis',
+      group: 'Results',
+      Icon: SquareFunction,
+      run: () => openAnalysis(),
+    },
+    {
       id: 'restore-result-view',
       title: 'Return to inspected plot',
       group: 'Results',
@@ -4209,7 +4216,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
     )
   const needsReview = info?.rows?.filter((r) => r.review) || []
   const activeRepair = scientific?.area === 'Study' && caseRepair?.review.build.revision === base ? caseRepair : undefined
-  const activeReport = scientific?.area === 'Results' && !asset ? reportJob : undefined
+  const activeReport = scientific?.area === 'Results' && !asset && (reportJob?.result?.dose || reportJob?.result?.optical) ? reportJob : undefined
   const displayLayer = activeReport ? (
     <ArchivedReport key={activeReport.run} client={client} job={activeReport} open={inspectRun} analyze={openAnalysis}
       view={optical?.run === activeReport.run && optical.artifact === activeReport.result?.artifact ? optical.view : undefined}
@@ -4219,7 +4226,9 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
       update={editCaseRepair} close={() => closeCaseRepair()} />
   ) : asset ? (
     <AssetView
-      key={JSON.stringify([asset.run, asset.worst, asset.source?.quantity.frame, asset.source?.evaluation])}
+      key={JSON.stringify([asset.run, asset.worst, asset.source?.quantity.field, asset.source?.evaluation])}
+      series={reportJob?.run === asset.run ? reportJob?.result?.series : undefined}
+      show={showAsset}
       layer={asset}
       owner={go}
       base={base}
@@ -4346,6 +4355,13 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
             <ActionButton iconOnly action={actions.find((a) => a.id === 'undo')!} />
             <ActionButton iconOnly action={actions.find((a) => a.id === 'redo')!} />
           </CommandGroup>
+          {scientific?.area === 'Results' ? (
+            <CommandGroup name="Result tools">
+              {['results', 'open-analysis', 'monitor', ...(!asset && lastResult ? ['restore-result-view'] : [])]
+                .map(id => <ActionButton key={id} action={actions.find(a => a.id === id)!} />)}
+            </CommandGroup>
+          ) : (
+          <>
           <CommandGroup name="Model definition">
             <button
               className="createFeature"
@@ -4412,6 +4428,8 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
               <ActionButton key={id} action={actions.find((a) => a.id === id)!} />
             ))}
           </CommandGroup>
+          </>
+          )}
           <CommandGroup name="Workspace tools">
             <ActionButton iconOnly action={actions.find((a) => a.id === 'selection')!} />
           </CommandGroup>
@@ -4661,7 +4679,8 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
         </div>
       )}
       <Dock
-        labels={{ ...names, ...(analysisDock?.visible && { data: 'Engineering Analysis' }),
+        labels={{ ...names, ...(asset && { view: asset.source ? 'Result view' : 'Mesh view' }),
+          ...(analysisDock?.visible && { data: 'Engineering Analysis' }),
           ...(activeReport && { view: activeReport.result?.dose ? 'Exposure report' : 'Optical report' }) }}
         layout={layout}
         change={change}

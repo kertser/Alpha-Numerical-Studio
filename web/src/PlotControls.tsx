@@ -2,7 +2,7 @@ import { qualityColors } from './colors'
 import { ProjectPlot } from './ProjectPlot'
 import { cutKey, legacyKey, saveView, readView, type Scale } from './cutView'
 import { fieldTitle } from './scene'
-import { useState, useRef } from 'react'
+import { useState, useRef, type ReactNode } from 'react'
 import { type Cut, type Layer, type Manifest, type Metric, metricNames, readScene } from './scene'
 import { type Client, download } from './api'
 import { useDisplay } from './Display'
@@ -16,6 +16,7 @@ function short(x: number) {
   return Number(x.toPrecision(5))
 }
 export function PlotControls({
+  playback,
   client,
   layer,
   manifest,
@@ -24,6 +25,7 @@ export function PlotControls({
   highlightQuality,
   geometry,
 }: {
+  playback?: ReactNode
   client: Client
   layer: Layer
   manifest?: Manifest
@@ -124,6 +126,7 @@ export function PlotControls({
   if (layer.worst !== undefined) return null
   return (
     <div className="plotControls">
+      {playback}
       {layer.source ? (
         <>
           <div className="row wrap">
