@@ -749,7 +749,7 @@ export function DatasetView({
   revision,
   plot,
   plotted, shortcuts,
-  particlePath,
+  particlePath, particleControls,
   previewPath,
   workbench = false,
   onAnalyze,
@@ -757,6 +757,7 @@ export function DatasetView({
 }: Address &
   Plot & {
     data: Dataset
+    particleControls?: import('./ParticleResults').ParticleControls
     particlePath?: ParticlePath
     previewPath?: (path?: ParticlePath) => void
     workbench?: boolean
@@ -982,7 +983,7 @@ export function DatasetView({
       )}
       {observer && <ExteriorReceiver {...{ observer, acoustic, onAnalyze, run, artifact, revision }} />}
       {data.trajectory && (
-        <ParticleResults key={run} client={client} artifact={artifact} revision={revision} data={data.trajectory} run={run} path={particlePath} preview={previewPath} />
+        <ParticleResults key={run} controls={particleControls} client={client} artifact={artifact} revision={revision} data={data.trajectory} run={run} path={particlePath} preview={previewPath} />
       )}
       <button
         onClick={() =>

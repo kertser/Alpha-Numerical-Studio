@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { useEffect, useState, type RefObject } from 'react'
+import { restoreParticleView, type ParticleView } from './particleView'
 import { download, explain, type Client } from './api'
 import { XYChart } from './ScientificChart'
 import { chartScale } from './fieldCatalogue'
@@ -38,8 +39,16 @@ export type Tracking = (
   pressure_statistics?: Distribution | null
 }
 
-function PathComparison({ original, reference, sample }: { original: Track; reference: Track; sample: number }) {
-  const [plane, project] = useState('XY')
+export type ParticleControls = {
+  visibleRun?: string
+  particleView?: ParticleView
+  saveParticleView: (value: ParticleView) => void
+  passiveCache: RefObject<{run: string; artifact: string; data: Tracking} | undefined>
+}
+
+function PathComparison({ original, reference, sample, plane, project }: {
+  original: Track; reference: Track; sample: number; plane: string; project: (plane: string) => void
+}) {
   const u = 'XYZ'.indexOf(plane[0])
   const v = 'XYZ'.indexOf(plane[1])
   const points = original.position_m.concat(reference.position_m)
@@ -73,7 +82,8 @@ function PathComparison({ original, reference, sample }: { original: Track; refe
   </figure>
 }
 
-export function ParticleResults({ data, run, path, preview, client, artifact, revision }: {
+export function ParticleResults({ data, run, path, preview, client, artifact, revision, controls: preferences }: {
+  controls?: ParticleControls
   client: Client
   artifact: string
   revision: number
@@ -82,14 +92,19 @@ export function ParticleResults({ data, run, path, preview, client, artifact, re
   path?: ParticlePath
   preview?: (path?: ParticlePath) => void
 }) {
-  const [particle, pick] = useState(path?.particle ?? 0)
-  const [index, select] = useState(path?.sample ?? 0)
   const tracks = 'tracks' in data ? data.tracks : [data]
+  const [saved] = useState(() => restoreParticleView(preferences?.particleView, run, artifact, tracks.map(p => p.time_s.length)))
+  const [particle, pick] = useState(path?.particle ?? saved?.particle ?? 0)
+  const [index, select] = useState(path?.sample ?? saved?.sample ?? 0)
+  const [plane, project] = useState(saved?.plane ?? 'XY')
   const track = tracks[particle] || tracks[0]
   const n = Math.min(index, track.time_s.length - 1)
   const stats = data.rtd
   const inertia = data.release?.inertia
-  const [reference, compare] = useState<Tracking>()
+  const [reference, compare] = useState<Tracking | undefined>(() => {
+    const cache = preferences?.passiveCache.current
+    return cache?.run === run && cache.artifact === artifact ? cache.data : undefined
+  })
   const [busy, wait] = useState(false)
   const [issue, fail] = useState('')
   const controls = reference && ('tracks' in reference ? reference.tracks : [reference])
@@ -97,14 +112,24 @@ export function ParticleResults({ data, run, path, preview, client, artifact, re
     wait(true)
     fail('')
     try {
-      compare(await client.query<Tracking>({ op: 'passive-reference', run, artifact, revision }))
+      const data = await client.query<Tracking>({ op: 'passive-reference', run, artifact, revision })
+      if (preferences) preferences.passiveCache.current = { run, artifact, data }
+      compare(data)
     } catch (error) {
       fail(explain(error))
     } finally {
       wait(false)
     }
   }
-  const [axis, setAxis] = useState('Speed')
+  const [axis, setAxis] = useState(saved?.axis ?? 'Speed')
+  const remember = preferences?.saveParticleView
+  useEffect(() => {
+    if (!path && saved?.shown && preferences?.visibleRun === run)
+      preview?.({ run, particle, sample: n, points: track.position_m })
+  }, [])
+  useEffect(() => {
+    remember?.({ run, artifact, axis, plane, particle, sample: n, shown: !!path })
+  }, [remember, run, artifact, axis, plane, particle, n, !!path])
   const values = track.velocity_m_s?.map(v => axis === 'Speed' ? Math.hypot(...v) : v['XYZ'.indexOf(axis)]) ?? []
   const [unit, factor] = chartScale('m/s', Math.max(0, ...values.map(Math.abs)))
   function inspect(sample: number) {
@@ -251,7 +276,7 @@ export function ParticleResults({ data, run, path, preview, client, artifact, re
           {path ? 'Hide trajectory' : 'Show trajectory in graphics'}
         </button>
       )}
-      {controls && <PathComparison original={track} reference={controls[particle]} sample={n} />}
+      {controls && <PathComparison plane={plane} project={project} original={track} reference={controls[particle]} sample={n} />}
       {values.length > 1 && track.time_s[values.length - 1] > track.time_s[0] && <>
         <label>Particle velocity
           <select value={axis} onChange={e => setAxis(e.target.value)}>

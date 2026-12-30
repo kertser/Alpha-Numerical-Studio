@@ -99,3 +99,5 @@ Select edges directly on the archived 2D mesh in Integral and mean. Inspect doma
 Compare passive tracers and inertial particles with one-way linear drag. Set the response time and initial slip in Study. Inspect first wall contacts, velocity histories and the corresponding trajectory marker. New result surfaces show patch outlines by default.
 
 Try Particle impaction in an offset duct. Compare inertial trajectories with passive tracers using the saved flow, inspect projected paths and export paired endpoints and times. The gallery now has 15 engineering tutorials.
+
+Return to the selected particle, velocity component and history sample after visiting Study or reopening the same solution. The passive comparison remains available during the session.

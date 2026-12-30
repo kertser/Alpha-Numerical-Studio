@@ -75,6 +75,8 @@ import {
   type Info,
   type Job,
 } from './Science'
+import type { ParticleView } from './particleView'
+import type { Tracking } from './ParticleResults'
 import { restoreResult, type ResultView } from './resultView'
 import type { Layer } from './scene'
 import { CommandGroup, Workbench } from './Workbench'
@@ -170,6 +172,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
         showResult?: boolean
         reportRun?: string
         fieldPreferences?: FieldPreferences
+        particleView?: ParticleView
         doseView?: { run: string; artifact: string; view: DoseView }
         optical?: { run: string; artifact: string; view: OpticalView }
         analysisVisible?: boolean
@@ -203,6 +206,8 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
   const [restoredReport] = useState(() => typeof stored?.reportRun === 'string' &&
     /^[0-9a-f]{32}$/.test(stored.reportRun) ? stored.reportRun : undefined)
   const [fieldPreferences, saveFieldPreferences] = useState(() => readFieldPreferences(stored?.fieldPreferences))
+  const [particleView, saveParticleView] = useState(stored?.particleView)
+  const passiveCache = useRef<{ run: string; artifact: string; data: Tracking } | undefined>(undefined)
   const [doseView, saveDoseView] = useState(stored?.doseView)
   const [optical, saveOptical] = useState(stored?.optical)
   const [lastResult, saveResult] = useState<ResultView | undefined>(restored)
@@ -861,7 +866,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
         mode: style.mode,
         edges: style.edges,
         result: lastResult,
-        optical, doseView, fieldPreferences,
+        optical, doseView, fieldPreferences, particleView,
         reportRun: scientific?.area === 'Results' && !asset ? reportJob?.run : undefined,
         showResult: !!(asset?.source && lastResult?.layer.run === asset.run),
       },
@@ -894,7 +899,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
     geom,
     asset,
     lastResult,
-    optical, doseView, fieldPreferences,
+    optical, doseView, fieldPreferences, particleView,
     reportJob?.run,
     scientific?.area,
     flowEdits,
@@ -4857,6 +4862,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
                 chooseDose={chooseDose}
                 calculateDose={calculateDose}
                 returnPlot={!asset && !!lastResult && scientific.area !== 'Results' ? returnToPlot : undefined}
+                particleControls={{ particleView, saveParticleView, passiveCache, visibleRun: asset?.source?.run }}
                 shortcuts={{ fieldPreferences, saveFieldPreferences }}
                 onAnalyze={openAnalysis}
                 particlePath={particlePath?.run === run ? particlePath : undefined}

@@ -351,6 +351,7 @@ type Props = {
   particlePath?: ParticlePath
   previewPath: (path?: ParticlePath, layer?: Layer) => void
   returnPlot?: () => void
+  particleControls: import('./ParticleResults').ParticleControls
   shortcuts: import('./fieldCatalogue').FieldPreferencesControls
   onAnalyze: (draft?: AnalysisDraft) => void
 }
@@ -569,7 +570,7 @@ export function Science({
   particlePath,
   previewPath,
   returnPlot,
-  onAnalyze, shortcuts,
+  onAnalyze, shortcuts, particleControls,
 }: Props) {
   const [converting, convert] = useState(false)
   const written = useRef<Record<string, string>>({})
@@ -3043,6 +3044,7 @@ export function Science({
                           <DatasetView
                             workbench={inResults}
                             onAnalyze={onAnalyze}
+                            particleControls={inResults ? particleControls : undefined}
                             shortcuts={inResults ? shortcuts : undefined}
                             historyAxis={(series?.length ?? 0) > 1 ?
                               result.source?.quantity.study === 'time' ? 'time' :
