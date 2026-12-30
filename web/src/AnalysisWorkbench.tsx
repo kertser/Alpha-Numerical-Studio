@@ -1,3 +1,4 @@
+import { copyTitle } from './analysisTitle'
 import { LocateSample } from './ProfileLocator'
 import { lengthValue, Position, useCoordinateUnit } from './CoordinateFields'
 import { CellMap } from './CellMap'
@@ -293,6 +294,9 @@ export function AnalysisWorkbench({ client, incoming, showFrame, initial, visibl
   const [index, list] = useState<SavedAnalysis[]>()
   const [input, setInput] = useState<Input>()
   const [queued, queue] = useState<AnalysisDraft>()
+  useLayoutEffect(() => {
+    if (queued && detail.current) detail.current.scrollTop = 0
+  }, [queued])
   const [issue, setIssue] = useState('')
   const warning = useRef<HTMLParagraphElement>(null)
   useEffect(() => {
@@ -349,7 +353,7 @@ export function AnalysisWorkbench({ client, incoming, showFrame, initial, visibl
     return () => observer.disconnect()
   }, [])
   const original = useRef<Input | undefined>(undefined)
-  const retry = useRef<{ signature: string; analysis: string; key: string } | undefined>(undefined)
+  const retry = useRef<{ signature: string; analysis: string; key: string; title: string } | undefined>(undefined)
   const current = useRef(input)
   current.current = input
   const changed = !!input && (input.title !== original.current?.title ||
@@ -483,18 +487,27 @@ export function AnalysisWorkbench({ client, incoming, showFrame, initial, visibl
       })
   }
 
-  async function write(remove = false, next?: AnalysisDraft) {
+  function switchTo(next: AnalysisDraft) {
+    queue(undefined)
+    if (next.saved) reopen(next.saved, true)
+    else open(next)
+  }
+
+  async function write(remove = false, next?: AnalysisDraft, copy = false) {
     if (!input || busy) return
     const spec = validated(input.spec)
     if (!remove && !spec) return setIssue('Enter one to eight expressions.')
     if (!remove && spec?.kind === 'profile' && spec.arc && spec.arc.radius_m <= 0) return setIssue('Radius must be positive.')
-    const previous = input.saved?.version ?? 0
-    const signature = JSON.stringify([remove, input.saved?.analysis, previous, input.title, spec])
+    const target = copy ? undefined : input.saved
+    const previous = target?.version ?? 0
+    const signature = JSON.stringify([remove, copy, input.saved?.analysis, previous, input.title, spec])
     if (retry.current?.signature !== signature) {
-      retry.current = { signature, analysis: input.saved?.analysis || crypto.randomUUID().replaceAll('-', ''),
+      retry.current = { signature,
+        title: copy ? copyTitle(input.title, (index ?? []).map(entry => entry.title)) : input.title,
+        analysis: target?.analysis || crypto.randomUUID().replaceAll('-', ''),
         key: crypto.randomUUID().replaceAll('-', '') }
     }
-    const { analysis, key } = retry.current
+    const { analysis, key, title } = retry.current
     setBusy(true)
     setIssue('')
     setNotice('')
@@ -505,16 +518,13 @@ export function AnalysisWorkbench({ client, incoming, showFrame, initial, visibl
         setNotice('Analysis removed.')
       } else if (spec) {
         const saved = await client.query<SavedAnalysis>({ op: 'save-analysis', key, analysis,
-          previous, title: input.title, spec })
+          previous, title, spec })
         const canonical = { ...input, saved, title: saved.title, spec: saved.spec }
         original.current = canonical
         remember(bookmark(saved, !!canonical.report, canonical.section, canonical.film))
         setInput(canonical)
-        if (next) {
-          open(next)
-          queue(undefined)
-        }
-        setNotice('Analysis saved.')
+        if (next) switchTo(next.saved?.analysis === saved.analysis ? canonical : next)
+        setNotice(copy ? 'Copy saved. Editing ' + saved.title + '.' : 'Analysis saved.')
       }
       retry.current = undefined
       onSaved?.()
@@ -540,20 +550,21 @@ export function AnalysisWorkbench({ client, incoming, showFrame, initial, visibl
 
   return (
     <div className="analysis-workbench">
-      <nav className="analysis-index" aria-label="Saved analyses">
+      {(!input || index?.length !== 0) && <nav className="analysis-index" aria-label="Saved analyses">
         <h3>Saved analyses</h3>
         {index?.length ? index.map((entry) => (
           <button key={entry.analysis} aria-current={entry.analysis === input?.saved?.analysis || undefined}
-            disabled={busy} onClick={() => {
-              if (changed) setIssue('Save or discard the edits before opening another analysis.')
-              else reopen(entry, true)
+            disabled={busy || (entry.analysis === input?.saved?.analysis && changed)} onClick={() => {
+              const next = { saved: entry, title: entry.title, spec: entry.spec }
+              if (changed) queue(next)
+              else switchTo(next)
             }}>
             <span>{entry.title}</span><small>{analysisName(entry.spec)} · r{entry.spec.source.revision}</small>
             {index.some(other => other !== entry && other.title === entry.title) && <small>{date.format(new Date(entry.modified * 1000))}</small>}
           </button>
         )) : <p>{index ? 'Saved queries appear here.' : 'Reading analyses…'}</p>}
         <button type="button" disabled={busy} onClick={() => reload((value) => value + 1)}>Refresh</button>
-      </nav>
+      </nav>}
       <div ref={detail} className="analysis-detail" data-report={!!report && !!exportable}>
         {notice && <p role="status">{notice}</p>}
         {issue && <p ref={warning} role="alert">{issue}</p>}
@@ -565,7 +576,7 @@ export function AnalysisWorkbench({ client, incoming, showFrame, initial, visibl
                 const form = detail.current?.querySelector('form')
                 if (form?.reportValidity()) void write(false, queued)
               }}>Save and open</button>}
-            <button disabled={busy} onClick={() => { open(queued); queue(undefined) }}>
+            <button disabled={busy} onClick={() => switchTo(queued)}>
               {changed ? 'Discard and open' : 'Open new analysis'}
             </button>
             <button onClick={() => queue(undefined)}>Keep editing</button>
@@ -631,7 +642,12 @@ export function AnalysisWorkbench({ client, incoming, showFrame, initial, visibl
                     answer.current?.focus({ preventScroll: true })
                   }}>View result</button>}
                   {changed && <button type="button" onClick={() => open(original.current)}>Discard edits</button>}
+                  {input.saved && <button type="button" disabled={emptySelection || !input.title.trim()}
+                    onClick={event => {
+                      if (event.currentTarget.form?.reportValidity()) void write(false, undefined, true)
+                    }}>Save a copy</button>}
                   {input.saved && <button type="button" onClick={() => review(true)}>Remove…</button>}
+                  {index?.length === 0 && <button type="button" onClick={() => reload(value => value + 1)}>Refresh saved list</button>}
                 </div>
               </fieldset>
             </form>
@@ -688,6 +704,10 @@ export function AnalysisWorkbench({ client, incoming, showFrame, initial, visibl
                       panel.scrollTop = 0
                       panel.querySelector<HTMLInputElement>('input[name="title"]')?.focus({ preventScroll: true })
                     }}>Edit inputs</button>
+                    {(!input.saved || changed) && <button type="button" disabled={busy || !input.title.trim() || emptySelection}
+                      onClick={() => {
+                        if (detail.current?.querySelector('form')?.reportValidity()) void write()
+                      }}>{input.saved ? 'Save changes' : 'Save to project'}</button>}
                     {(['csv', 'json', 'html'] as const).map((type) => (
                       <button key={type} onClick={() => exportAnalysis(input.title, exportable, report, type,
                         type === 'html' ? answer.current?.querySelector<HTMLCanvasElement>(report.kind === 'photochemistry' && !report.surface ? '.profile-chart canvas' : 'canvas')?.toDataURL('image/png') : undefined)}>

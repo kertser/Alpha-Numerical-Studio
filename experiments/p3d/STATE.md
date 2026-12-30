@@ -1136,3 +1136,7 @@ The Project path switch overlays the sampled path and current point on the match
 ModelPDE for current distribution with heat transfer uses radius in its conductivity, prescribed flux, source and Robin coefficient. The projection uses physical conductivity. The axial cylinder tests in `test_ech.py` check full electrode current, Joule density and temperature with and without activation heat. At 1.5 V the 5 mm radius cylinder carried 0.203742 A and reached 329.964 K including activation heat or 321.189 K with electrolyte heat alone.
 
 With concentric 1 and 4 mm electrodes at 293.15 K, height 2 mm and 100 mV bias, radial conduction gave 3.047253 mA. Against the logarithmic potential solution the maximum error in r|J| was 0.134% and the maximum temperature discrepancy was 0.0027% of the peak rise. These cases use constant properties and a fixed Butler–Volmer reference temperature. They do not verify thermal feedback into kinetics.
+
+### Saved analysis variants
+
+Reports can save an evaluated query to the project. The empty list no longer occupies plot width. Save a copy in the editor gives the current configuration a new identity. Selecting another query while editing offers save, discard or continued editing. The archived hourglass cell was used in Chromium at 1440 × 900 to save the original profile, duplicate it, edit the name, stay in the editor, then save and [reopen the original](design-review/saved-variants.png) against revision 22.

@@ -1,3 +1,5 @@
 Use m, mm or µm to edit probe coordinates and profile paths. Reverse a path or insert a point before its first bend. Project path links the chart cursor to an undeformed result from the matching archive, mesh and frame. The dashed line shows the path through the model, including hidden portions.
 
 Stationary electrochemical heating now supports revolved single electrolytes. Choose electrolyte losses alone or include electrode activation heat. The electrode table gives current in amperes for the full revolution.
+
+Save a query from its report, then use Save a copy in the editor to explore variations. Switching between saved analyses offers to keep or discard outstanding edits.

@@ -392,3 +392,7 @@
   fill: none;
   pointer-events: none;
 }
+.analysis-workbench:not(:has(.analysis-index)) {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+}
