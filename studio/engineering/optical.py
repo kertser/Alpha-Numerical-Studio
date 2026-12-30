@@ -312,3 +312,73 @@ def measure(model, intent, work, folder, cancel):
                    mesh_hash=digest(mesh.points.tobytes()+mesh.tetrahedra.tobytes()))
     return dict(artifact=digest(blob), optical=optical,
                 mesh=dict(nodes=len(mesh.points), elements=len(mesh.tetrahedra), order=1)), blob
+
+
+def chemical_profiles(spec, optical):
+    """The two physical factors have different meanings and independent bounds."""
+    from studio.core.spectral_response import ResponseProfile
+
+    try:
+        if not spec.physical_spectrum:
+            raise ValueError("Confirm the radiation has no prior spectral weighting.")
+        if not spec.species.strip() or not spec.reaction.strip() or not spec.conditions.strip() or not spec.profile_source.strip():
+            raise ValueError("Identify the absorber, reaction, conditions and data source.")
+        edges = optical.get("edges_nm")
+        if edges and not spec.use_band_centres:
+            raise ValueError("Accept evaluation at band centres for this integrated spectrum.")
+        rows = []
+        for i, line in enumerate(spec.spectrum.splitlines(), 1):
+            if not line.strip():
+                continue
+            try:
+                w, quantum, fraction = map(float, line.replace(",", " ").split())
+            except ValueError as exc:
+                raise ValueError(f"Row {i} needs wavelength, quantum yield and absorption share.") from exc
+            rows.append((w, quantum, fraction))
+        profiles = []
+        for column, (name, quantity, units) in enumerate((
+                ("Quantum yield", "quantum_yield", "mol/mol absorbed photons"),
+                ("Absorption share", "absorption_share", "1")), 1):
+            samples = tuple((r[0], r[column]) for r in rows)
+            if not np.isfinite(samples).all():
+                raise ValueError("Spectral samples must be finite.")
+            # These are saved inline, so the same calibration must reopen with the same identity.
+            identity = digest([quantity, samples, spec.species, spec.reaction, spec.profile_source, spec.conditions])
+            profile = ResponseProfile(name, quantity, units, samples, profile_id=identity[:32],
+                                      applicability=spec.species, source=spec.profile_source, conditions=spec.conditions,
+                                      description=spec.reaction)
+            profile.evaluate(np.asarray(optical["wavelengths_nm"]), band_extents_nm=edges)
+            profiles.append(profile)
+        return profiles
+    except ValueError as exc:
+        raise Error("photochemical-input", reason=str(exc)) from exc
+
+
+def photochemical_amount(spec, result, blob):
+    from studio.core.dose import DoseRequest, analyse
+    from studio.core.photochemistry import evaluate_photochemistry
+
+    try:
+        trace = archived_trace(blob, load_mesh=False)
+        field = analyse(trace, DoseRequest("volume", "absorbed_volume", spec.duration_s, "voxels"),
+                        sources=spec.source.model_dump(), memory_limit_mib=128)
+        response = evaluate_photochemistry(field, *chemical_profiles(spec, result["optical"]),
+                                           reaction=spec.reaction, species=spec.species,
+                                           physical_spectrum_confirmed=spec.physical_spectrum,
+                                           use_band_centres=spec.use_band_centres, memory_limit_mib=128)
+        meta = response.metadata
+        stats = response.statistics()
+        # Preserve correlations across wavelengths and space by integrating each batch first.
+        quantities = response.batches @ field.observations["weight"]
+        totals = quantities.sum(axis=1)
+        if not np.isfinite(totals).all():
+            raise ValueError("Integrated amount exceeds the numerical range.")
+        return dict(kind="photochemistry", source=spec.source.model_dump(), method=meta["algorithm"],
+                    assumption=meta["assumptions"], uncertainty=meta["uncertainty"], evaluation=meta["evaluation"],
+                    mean_mol_m3=stats["mean"], total_mol=float(totals.mean()),
+                    se_mol=float(totals.std(ddof=1) / np.sqrt(len(totals))),
+                    yield_hash=meta["yield_profile_sha256"], share_hash=meta["share_profile_sha256"],
+                    wavelengths_nm=meta["wavelengths_nm"], yields=meta["yield_values"],
+                    shares=meta["species_absorption_shares"], band_mol=quantities.mean(axis=0).tolist())
+    except ValueError as exc:
+        raise Error("photochemical-input", reason=str(exc)) from exc

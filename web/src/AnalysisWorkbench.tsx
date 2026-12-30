@@ -1,3 +1,4 @@
+import { PhotochemicalForm } from './PhotochemicalForm'
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { Download } from 'lucide-react'
 import type { AnalysisField, CellAnalysis, ProfileAnalysis } from '../../experiments/p2/contracts'
@@ -11,20 +12,21 @@ import type { FieldSource } from './scene'
 import './analysis-workbench.css'
 
 export type AnalysisDraft = { spec: AnalysisSpec; title: string; report?: AnalysisReport }
-type DraftSpec = ProfileAnalysis | (Omit<CellAnalysis, 'expressions'> & { expressions: string[] })
+type DraftSpec = Exclude<AnalysisSpec, CellAnalysis> | (Omit<CellAnalysis, 'expressions'> & { expressions: string[] })
 type Input = Omit<AnalysisDraft, 'spec'> & { spec: DraftSpec; saved?: SavedAnalysis }
 type Reference = { source: AnalysisField; requested?: number; case?: { index: number } }
 type ChartView = 'values' | 'difference' | 'relative'
 const date = new Intl.DateTimeFormat(undefined, { dateStyle: 'short', timeStyle: 'medium' })
 
 function analysisName(spec: DraftSpec) {
+  if (spec.kind === 'photochemistry') return 'Fixed-field photochemistry'
   if (spec.kind === 'cells') return 'Cell calculations'
   if (spec.history_axis) return spec.history_axis === 'time' ? 'Point history' : 'Frequency response'
   return spec.end_m ? 'Line profile' : 'Coordinate probe'
 }
 
 function validated(spec: DraftSpec): AnalysisSpec | undefined {
-  if (spec.kind === 'profile') return spec
+  if (spec.kind !== 'cells') return spec
   const [first, ...rest] = spec.expressions
   return first && rest.length < 8 ? { ...spec, expressions: [first, ...rest] } : undefined
 }
@@ -41,6 +43,7 @@ function sourceName(source: AnalysisField, entry?: Reference) {
 
 function failureText(reason: unknown) {
   const code = (reason as { error?: string })?.error
+  if (code === 'photochemical-input') return (reason as {details?: {reason?: string}}).details?.reason || explain(reason)
   return ({
     'analysis-source-unavailable': 'The saved solution is unavailable. Check its job and archive.',
     'analysis-source-changed': 'The saved source has a different revision or archive. Select the original solution.',
@@ -110,6 +113,10 @@ export function AnalysisWorkbench({ client, incoming, showFrame }: {
   const [input, setInput] = useState<Input>()
   const [queued, queue] = useState<AnalysisDraft>()
   const [issue, setIssue] = useState('')
+  const warning = useRef<HTMLParagraphElement>(null)
+  useEffect(() => {
+    if (issue) warning.current?.scrollIntoView({block: 'nearest'})
+  }, [issue])
   const [notice, setNotice] = useState('')
   const [busy, setBusy] = useState(false)
   const [confirm, review] = useState(false)
@@ -262,7 +269,7 @@ export function AnalysisWorkbench({ client, incoming, showFrame }: {
       </nav>
       <div className="analysis-detail" data-report={!!report && !!exportable}>
         {notice && <p role="status">{notice}</p>}
-        {issue && <p role="alert">{issue}</p>}
+        {issue && <p ref={warning} role="alert">{issue}</p>}
         {queued && <div className="engineering-actions">
           <p>A new analysis is available. Save the current one to keep its changes.</p>
           <button disabled={busy} onClick={() => { open(queued); queue(undefined) }}>Open new analysis</button>
@@ -278,8 +285,8 @@ export function AnalysisWorkbench({ client, incoming, showFrame }: {
                 </EngineeringField>
                 <PropertyFacts rows={[[
                   'Source A', `Revision ${input.spec.source.revision} · Solution ${input.spec.source.run.slice(0, 8)}`,
-                ], ...(lines ? [['Quantity', lines.source.field + ' · ' + lines.source.name] as [string, string]] : [])]} />
-                {lines ? (
+                ], ...(lines ? [['Quantity', lines.source.field === lines.source.name ? lines.source.name : lines.source.field + ' · ' + lines.source.name] as [string, string]] : [])]} />
+                {input.spec.kind === 'photochemistry' ? <PhotochemicalForm spec={input.spec} change={change} /> : lines ? (
                   <>
                     <Coordinates spec={lines} change={change} />
                     {!lines.history_axis && (available.length > 0 || !references && !referenceIssue) && (
@@ -331,7 +338,7 @@ export function AnalysisWorkbench({ client, incoming, showFrame }: {
               </div>
             )}
           </>
-        ) : <p>Open a coordinate probe, line profile or cell calculation from Results to start an analysis.</p>}
+        ) : <p>Open a coordinate probe, line profile, photochemistry or cell calculation from Results to start an analysis.</p>}
       </div>
       {confirm && input?.saved && (
         <ReviewDialog title="Remove saved analysis?" cancel={() => review(false)} actions={(
@@ -353,6 +360,17 @@ function ReportView({ report, exports, showFrame }: {
     report.comparison ? report.comparison.findIndex((sample) => sample.difference !== null)
       : report.primary.samples.findIndex((sample) => sample.value !== null)))
   const [log, scale] = useState(false)
+  if (report.kind === 'photochemistry') return <>
+    <div className="analysis-report-header"><h3>Predicted photochemical amount</h3>{exports}</div>
+    <PropertyFacts rows={[
+      ['Integrated amount', describe(report.total_mol) + ' mol'],
+      ['Optical standard error', describe(report.se_mol) + ' mol'],
+      ['Grid mean', describe(report.mean_mol_m3) + ' mol/m³'],
+      ['Spectral evaluation', report.evaluation],
+    ]} />
+    <NumericalTable table={resultTable(report)} choose={select} />
+    <p>{report.assumption}</p><p>{report.uncertainty}</p>
+  </>
   if (report.kind === 'series') return <HistoryReport report={report} exports={exports} showFrame={showFrame} />
   const table = resultTable(report)
   const first = report.kind === 'profile' ? report.primary : undefined

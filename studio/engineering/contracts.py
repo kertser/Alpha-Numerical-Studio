@@ -694,7 +694,20 @@ class CellAnalysis(Record):
     expressions: Annotated[list[Expression], Field(min_length=1, max_length=8)]
 
 
-AnalysisSpec = Annotated[ProfileAnalysis | CellAnalysis, Field(discriminator="kind")]
+class PhotochemicalAnalysis(Record):
+    kind: Literal["photochemistry"]
+    source: AnalysisRun
+    species: Annotated[str, Field(min_length=1, max_length=100)]
+    reaction: Annotated[str, Field(min_length=1, max_length=150)]
+    profile_source: Annotated[str, Field(min_length=1, max_length=512)]
+    conditions: Annotated[str, Field(min_length=1, max_length=512)]
+    duration_s: Annotated[int | float, Field(gt=0, le=1e12)]
+    spectrum: Annotated[str, Field(min_length=1, max_length=8192)]
+    physical_spectrum: bool
+    use_band_centres: bool
+
+
+AnalysisSpec = Annotated[ProfileAnalysis | CellAnalysis | PhotochemicalAnalysis, Field(discriminator="kind")]
 
 
 class Analyses(Request):

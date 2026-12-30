@@ -1,9 +1,9 @@
-import type { CellAnalysis, ProfileAnalysis } from '../../experiments/p2/contracts'
+import type { AnalysisRun, CellAnalysis, ProfileAnalysis, PhotochemicalAnalysis } from '../../experiments/p2/contracts'
 import { download } from './api'
 import type { FieldSource } from './scene'
 import type { ProfileSample } from './ScientificChart'
 
-export type AnalysisSpec = CellAnalysis | ProfileAnalysis
+export type AnalysisSpec = CellAnalysis | ProfileAnalysis | PhotochemicalAnalysis
 export type SavedAnalysis = { analysis: string; version: number; title: string; spec: AnalysisSpec; modified: number }
 export type Profile = { source: FieldSource; samples: ProfileSample[]; method: string; coordinates: string }
 export type ComparedSample = Pick<ProfileSample, 'distance_m' | 'xyz_m'> & {
@@ -44,6 +44,9 @@ export type SeriesReport = {
   time_statistics?: { integral: number; mean: number; rms: number; standard_deviation: number; start_s: number; end_s: number; method: string }
 }
 export type AnalysisReport =
+  | { kind: 'photochemistry'; source: AnalysisRun; method: string; assumption: string; uncertainty: string;
+      evaluation: string; mean_mol_m3: number; total_mol: number; se_mol: number; yield_hash: string;
+      share_hash: string; wavelengths_nm: number[]; yields: number[]; shares: number[]; band_mol: number[] }
   | { kind: 'cells'; cells: CellReport }
   | SeriesReport
   | { kind: 'profile'; primary: Profile; reference?: Profile; comparison?: ComparedSample[];
@@ -51,6 +54,10 @@ export type AnalysisReport =
 
 type Value = string | number | null | undefined
 export function resultTable(report: AnalysisReport): { headings: string[]; rows: Value[][] } {
+  if (report.kind === 'photochemistry') return {
+    headings: ['Wavelength (nm)', 'Yield (mol/mol photons)', 'Share', 'Amount (mol)'],
+    rows: report.wavelengths_nm.map((w,i) => [w, report.yields[i], report.shares[i], report.band_mol[i]]),
+  }
   if (report.kind === 'series') {
     const axis = report.axis === 'time' ? 'Time' : 'Frequency'
     const unit = report.source.quantity.unit
@@ -91,11 +98,15 @@ export function resultTable(report: AnalysisReport): { headings: string[]; rows:
 }
 
 function sources(report: AnalysisReport) {
+  if (report.kind === 'photochemistry') return []
   if (report.kind === 'series') return [report.source]
   return report.kind === 'cells' ? [report.cells.source] : [report.primary.source, report.reference?.source]
 }
 
 function method(report: AnalysisReport) {
+  if (report.kind === 'photochemistry') return [report.method, report.evaluation, report.assumption,
+    report.uncertainty, 'Integrated amount ' + report.total_mol + ' mol. Optical standard error ' + report.se_mol +
+    ' mol. Grid mean ' + report.mean_mol_m3 + ' mol/m³.'].join(' ')
   if (report.kind === 'series') return report.method
   return report.kind === 'cells' ? report.cells.method : [report.primary.method, report.comparison_method].filter(Boolean).join(' · ')
 }
@@ -118,15 +129,20 @@ export function exportAnalysis(title: string, spec: AnalysisSpec, report: Analys
   if (format === 'json') {
     content = JSON.stringify({ title, spec, report }, null, 2) + '\n'
   } else if (format === 'csv') {
-    const origin = ['Method', 'Run A', 'Revision A', 'Frame A', 'Artifact A', 'Field hash A',
+    const origin = report.kind === 'photochemistry' ? ['Method', 'Run', 'Revision', 'Artifact', 'Yield SHA-256',
+      'Share SHA-256', 'Query JSON'] : ['Method', 'Run A', 'Revision A', 'Frame A', 'Artifact A', 'Field hash A',
       'Run B', 'Revision B', 'Frame B', 'Artifact B', 'Field hash B', 'Cell hash']
-    const values = [method(report), a?.run, a?.revision, a?.quantity.frame, a?.artifact, a?.field_hash,
+    const values = report.kind === 'photochemistry' ? [method(report), report.source.run, report.source.revision,
+      report.source.artifact, report.yield_hash, report.share_hash, JSON.stringify(spec)] : [method(report), a?.run, a?.revision, a?.quantity.frame, a?.artifact, a?.field_hash,
       b?.run, b?.revision, b?.quantity.frame, b?.artifact, b?.field_hash,
       report.kind === 'cells' ? report.cells.cell_hash : null]
     content = [[...headings, ...origin], ...rows.map((r) => [...r, ...values])]
       .map((r) => r.map(csvCell).join(',')).join('\r\n') + '\r\n'
   } else {
-    const provenance = [a, b].filter((s) => s !== undefined).map((s) =>
+    const provenance = report.kind === 'photochemistry'
+      ? `<li>Run ${escape(report.source.run)} · Revision ${report.source.revision}<br>Artifact <code>${escape(report.source.artifact)}</code><br>` +
+        `Yield SHA-256 <code>${escape(report.yield_hash)}</code><br>Share SHA-256 <code>${escape(report.share_hash)}</code></li>`
+      : [a, b].filter((s) => s !== undefined).map((s) =>
       `<li>Run ${escape(s.run)} · Revision ${s.revision} · Frame ${s.quantity.frame}<br>` +
       `Artifact <code>${escape(s.artifact)}</code><br>Mesh <code>${escape(s.mesh_hash)}</code><br>` +
       `Field <code>${escape(s.field_hash)}</code></li>`).join('')

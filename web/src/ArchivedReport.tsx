@@ -1,3 +1,4 @@
+import type { AnalysisDraft } from './AnalysisWorkbench'
 import { useEffect, useState } from 'react'
 import { download, explain, type Client } from './api'
 import { EngineeringField } from './EngineeringForm'
@@ -71,7 +72,8 @@ function DetectorSpectrum({ client, run, artifact, report }: {
   </section>
 }
 
-export function ArchivedReport({ client, job, open, view, update }: {
+export function ArchivedReport({ client, job, open, view, update, analyze }: {
+  analyze: (draft: AnalysisDraft) => void
   client: Client; job: Job; open: (run: string) => void; view?: OpticalView; update: (view: OpticalView) => void
 }) {
   const report = job.result
@@ -84,6 +86,11 @@ export function ArchivedReport({ client, job, open, view, update }: {
         <DetectorSpectrum report={report.optical} run={job.run} client={client} artifact={report.artifact} />}
       <OpticalVolume client={client} run={job.run} artifact={report.artifact} report={report.optical}
         view={restoreOpticalView(view, report.optical.wavelengths_nm.length)} update={update} />
+      <button type="button" onClick={() => analyze({ title: 'Photochemical amount', spec: {
+        kind: 'photochemistry', source: {run: job.run, revision: job.revision, artifact: report.artifact!},
+        species: '', reaction: '', spectrum: '', duration_s: 1, profile_source: '', conditions: '',
+        physical_spectrum: false, use_band_centres: false,
+      } })}>Analyze photochemistry…</button>
       <OpticalReport report={report.optical} />
     </>}
     {report.dose && <ParticleDoseReport client={client} artifact={report.artifact}

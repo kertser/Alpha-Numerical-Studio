@@ -1025,7 +1025,7 @@ export type Run16 = string;
 export type Version50 = 1;
 export type Op85 = "evaluate-analysis";
 export type Project51 = string;
-export type Spec = ProfileAnalysis | CellAnalysis;
+export type Spec = ProfileAnalysis | CellAnalysis | PhotochemicalAnalysis;
 export type Count5 = number;
 export type EndM1 = [number | number, number | number, number | number] | null;
 export type HistoryAxis = ("time" | "frequency") | null;
@@ -1044,13 +1044,22 @@ export type Kind7 = "cells";
 export type Artifact11 = string;
 export type Revision10 = number;
 export type Run17 = string;
+export type Conditions2 = string;
+export type DurationS1 = number;
+export type Kind8 = "photochemistry";
+export type PhysicalSpectrum = boolean;
+export type ProfileSource = string;
+export type Reaction = string;
+export type Species = string;
+export type Spectrum = string;
+export type UseBandCentres = boolean;
 export type Version51 = 1;
 export type Analysis1 = string;
 export type Key18 = string;
 export type Op86 = "save-analysis";
 export type Previous3 = number;
 export type Project52 = string;
-export type Spec1 = ProfileAnalysis | CellAnalysis;
+export type Spec1 = ProfileAnalysis | CellAnalysis | PhotochemicalAnalysis;
 export type Title = string;
 export type Version52 = 1;
 export type Analysis2 = string;
@@ -1063,7 +1072,7 @@ export type Artifact13 = string;
 export type Project54 = string;
 export type Run18 = string;
 export type Version54 = 1;
-export type Kind8 = string;
+export type Kind9 = string;
 export type Producer = "owner" | "worker" | "agent";
 export type Project55 = string;
 export type Seq = number;
@@ -1131,7 +1140,7 @@ export type Construction = string | null;
 export type Dimension2 = ("2D" | "2Daxi" | "3D") | null;
 export type Editable = boolean;
 export type Enabled = boolean;
-export type Kind9 = string;
+export type Kind10 = string;
 export type Label1 = string;
 export type Node15 = string;
 export type Parent1 = string | null;
@@ -1211,7 +1220,7 @@ export type Section = string;
 export type Unit5 = string;
 export type Value = string | boolean | number | string[];
 export type Fields3 = CadField[];
-export type Kind10 = string;
+export type Kind11 = string;
 export type Title1 = string;
 export type Kinds = CadKind[];
 export type Node17 = string;
@@ -1229,7 +1238,7 @@ export type FrequencyHz = number | null;
 export type LoadFactor = number | null;
 export type Mode4 = number | null;
 export type Phase = string | null;
-export type Species = string | null;
+export type Species1 = string | null;
 export type TimeS = number | null;
 export type Component6 = string;
 export type Components1 = string[];
@@ -2182,6 +2191,18 @@ export interface AnalysisRun {
   revision: Revision10;
   run: Run17;
 }
+export interface PhotochemicalAnalysis {
+  conditions: Conditions2;
+  duration_s: DurationS1;
+  kind: Kind8;
+  physical_spectrum: PhysicalSpectrum;
+  profile_source: ProfileSource;
+  reaction: Reaction;
+  source: AnalysisRun;
+  species: Species;
+  spectrum: Spectrum;
+  use_band_centres: UseBandCentres;
+}
 export interface SaveAnalysis {
   analysis: Analysis1;
   key: Key18;
@@ -2208,7 +2229,7 @@ export interface Artifact12 {
 }
 export interface Event {
   data: Data;
-  kind: Kind8;
+  kind: Kind9;
   producer: Producer;
   project: Project55;
   seq: Seq;
@@ -2222,7 +2243,7 @@ export interface Evidence {
   block: ReportBlock;
   checks: Checks;
   claim: Claim;
-  conditions: Conditions2;
+  conditions: Conditions3;
   convergence: Convergence;
   criteria: Criteria;
   diagnostics: Diagnostics;
@@ -2305,7 +2326,7 @@ export interface Claim {
   scope: Scope;
   supported: Supported;
 }
-export interface Conditions2 {
+export interface Conditions3 {
   [k: string]: unknown;
 }
 export interface Criteria {
@@ -2344,7 +2365,7 @@ export interface CadNode {
   dimension: Dimension2;
   editable: Editable;
   enabled: Enabled;
-  kind: Kind9;
+  kind: Kind10;
   label: Label1;
   node: Node15;
   operands: Operands;
@@ -2485,7 +2506,7 @@ export interface CadOption {
   label: Label2;
 }
 export interface CadKind {
-  kind: Kind10;
+  kind: Kind11;
   title: Title1;
 }
 export interface CadEvaluation {
@@ -2541,7 +2562,7 @@ export interface Axes1 {
   load_factor?: LoadFactor;
   mode?: Mode4;
   phase?: Phase;
-  species?: Species;
+  species?: Species1;
   time_s?: TimeS;
 }
 /**

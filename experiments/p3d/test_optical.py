@@ -7,7 +7,7 @@ import pytest
 
 from experiments.p3b2.test_science import Author, run_job
 from studio.core.optics import OpticalResult
-from studio.engineering.contracts import Error
+from studio.engineering.contracts import Error, uid
 from studio.engineering.service import Service
 
 
@@ -70,6 +70,29 @@ def test_two_lines(tmp_path):
         np.testing.assert_allclose(second["mean"], 0.)
         with pytest.raises(Error, match="missing-optical-band"):
             a.call("optical-volume", **source, quantity="fluence_rate", band=2)
+
+        chemical = dict(kind="photochemistry", source=dict(source, revision=job["revision"]),
+                        species="Synthetic absorber", reaction="A to B", duration_s=10,
+                        spectrum="450 .2 .5\n650 .3 .4", profile_source="Synthetic calibration",
+                        conditions="Uniform attribution, fixed medium",
+                        physical_spectrum=True, use_band_centres=False)
+        reading = a.call("evaluate-analysis", spec=chemical)
+        # 10 seconds, 50% of the absorption attributed to A, yield 0.2.
+        moles = (1 - expected) * 10 * .5 * .2 * 450e-9 / (6.62607015e-34 * 299792458 * 6.02214076e23)
+        assert reading["total_mol"] == pytest.approx(moles, rel=1e-7, abs=0)
+        assert reading["mean_mol_m3"] == pytest.approx(moles / (.1*.02*.02))
+        assert reading["band_mol"][1] == 0
+        for invalid in (dict(physical_spectrum=False), dict(spectrum="450 .2 1.1\n650 .3 .4"),
+                        dict(spectrum="451 .2 .5\n650 .3 .4"), dict(profile_source=" ")):
+            with pytest.raises(Error, match="photochemical-input"):
+                a.call("evaluate-analysis", spec=dict(chemical, **invalid))
+        with pytest.raises(Error, match="analysis-source-changed"):
+            a.call("evaluate-analysis", spec=dict(chemical, source=dict(chemical["source"], artifact="0"*64)))
+        a.call("save-analysis", key=uid(), analysis=uid(), previous=0, title="Predicted amount", spec=chemical)
+    with Service(project) as service:
+        a = Author(service)
+        saved, = a.call("analyses")["analyses"]
+        assert a.call("evaluate-analysis", spec=saved["spec"]) == reading
 
 
 def test_cancel_trace_and_reopen(tmp_path):

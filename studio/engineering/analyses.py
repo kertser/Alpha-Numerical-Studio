@@ -4,7 +4,7 @@ import math
 import time
 
 from . import cell_results, domain, fields, jobs
-from .contracts import (AnalysisField, CellAnalysis, Error, SaveAnalysis, SpatialSamples,
+from .contracts import (AnalysisField, CellAnalysis, Error, PhotochemicalAnalysis, SaveAnalysis, SpatialSamples,
                         decode, encode, require)
 from .storage import event, load
 
@@ -96,6 +96,18 @@ def references(db, cmd):
 
 
 def inputs(db, spec, project):
+    if isinstance(spec, PhotochemicalAnalysis):
+        from .optical import chemical_profiles
+
+        row = jobs.get(db, spec.source.run)
+        require(row["status"] == "completed" and row["op"] == "solve" and jobs.valid(row),
+                "analysis-source-unavailable")
+        result = decode(row["result"])
+        require(result.get("optical") and decode(row["intent"])["project"] == project
+                and result["artifact"] == spec.source.artifact and row["rev"] == spec.source.revision,
+                "analysis-source-changed")
+        chemical_profiles(spec, result["optical"])
+        return (result, row["artifact"]), None
     primary = verified_run(db, spec.source, project)
     if isinstance(spec, CellAnalysis):
         require("cell_hash" in primary[0].get("foam", {}), "native-cell-data-unavailable")
@@ -117,6 +129,9 @@ def inputs(db, spec, project):
 
 
 def evaluate(spec, project, primary, reference):
+    if isinstance(spec, PhotochemicalAnalysis):
+        from .optical import photochemical_amount
+        return photochemical_amount(spec, *primary)
     if isinstance(spec, CellAnalysis):
         return dict(kind="cells", cells=cell_results.evaluate(*primary, spec.expressions))
     if spec.history_axis:

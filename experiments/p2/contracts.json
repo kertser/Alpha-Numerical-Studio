@@ -3543,6 +3543,7 @@
           "discriminator": {
             "mapping": {
               "cells": "#/$defs/CellAnalysis",
+              "photochemistry": "#/$defs/PhotochemicalAnalysis",
               "profile": "#/$defs/ProfileAnalysis"
             },
             "propertyName": "kind"
@@ -3553,6 +3554,9 @@
             },
             {
               "$ref": "#/$defs/CellAnalysis"
+            },
+            {
+              "$ref": "#/$defs/PhotochemicalAnalysis"
             }
           ],
           "title": "Spec"
@@ -6621,6 +6625,84 @@
       "title": "PersonalLibrary",
       "type": "object"
     },
+    "PhotochemicalAnalysis": {
+      "additionalProperties": false,
+      "properties": {
+        "conditions": {
+          "maxLength": 512,
+          "minLength": 1,
+          "title": "Conditions",
+          "type": "string"
+        },
+        "duration_s": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "number"
+            }
+          ],
+          "gt": 0,
+          "le": 1000000000000.0,
+          "title": "Duration S"
+        },
+        "kind": {
+          "const": "photochemistry",
+          "title": "Kind",
+          "type": "string"
+        },
+        "physical_spectrum": {
+          "title": "Physical Spectrum",
+          "type": "boolean"
+        },
+        "profile_source": {
+          "maxLength": 512,
+          "minLength": 1,
+          "title": "Profile Source",
+          "type": "string"
+        },
+        "reaction": {
+          "maxLength": 150,
+          "minLength": 1,
+          "title": "Reaction",
+          "type": "string"
+        },
+        "source": {
+          "$ref": "#/$defs/AnalysisRun"
+        },
+        "species": {
+          "maxLength": 100,
+          "minLength": 1,
+          "title": "Species",
+          "type": "string"
+        },
+        "spectrum": {
+          "maxLength": 8192,
+          "minLength": 1,
+          "title": "Spectrum",
+          "type": "string"
+        },
+        "use_band_centres": {
+          "title": "Use Band Centres",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "kind",
+        "source",
+        "species",
+        "reaction",
+        "profile_source",
+        "conditions",
+        "duration_s",
+        "spectrum",
+        "physical_spectrum",
+        "use_band_centres"
+      ],
+      "title": "PhotochemicalAnalysis",
+      "type": "object"
+    },
     "PlotDisplay": {
       "additionalProperties": false,
       "properties": {
@@ -7614,6 +7696,7 @@
           "discriminator": {
             "mapping": {
               "cells": "#/$defs/CellAnalysis",
+              "photochemistry": "#/$defs/PhotochemicalAnalysis",
               "profile": "#/$defs/ProfileAnalysis"
             },
             "propertyName": "kind"
@@ -7624,6 +7707,9 @@
             },
             {
               "$ref": "#/$defs/CellAnalysis"
+            },
+            {
+              "$ref": "#/$defs/PhotochemicalAnalysis"
             }
           ],
           "title": "Spec"

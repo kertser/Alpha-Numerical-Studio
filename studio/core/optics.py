@@ -1360,7 +1360,7 @@ class OpticalResult:
                 "transport_resolved": valid and unresolved <= 1e-8,
                 "unresolved_power_fraction": unresolved,
                 "uncertainty_available": len(self.scores) >= 4,
-                "zero_tally_cells": int(np.count_nonzero(self.values() == 0)),
+                "zero_tally_cells": int(np.count_nonzero(~np.any(self.scores[..., 0], axis=(0, 1)))),
                 "statistical_convergence": "Assess requested observables and their standard errors",
                 "spatial_convergence": "Not established by a single calculation",
                 "energy": energy, "events": self.events.sum(axis=(0, 1)).tolist()}

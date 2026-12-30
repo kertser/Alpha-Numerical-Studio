@@ -154,3 +154,16 @@
 .analysis-panel {
   height: 100%;
 }
+.analysis-workbench .engineering-form > label:has(input[type="checkbox"]) {
+  display: flex;
+  align-items: baseline;
+  gap: var(--gap);
+  margin-block: var(--gap);
+}
+.analysis-workbench textarea {
+  padding: var(--gap);
+  font: inherit;
+  color: var(--ink);
+  border: 1px solid var(--stroke);
+  border-radius: 3px;
+}

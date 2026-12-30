@@ -4204,7 +4204,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
   const activeRepair = scientific?.area === 'Study' && caseRepair?.review.build.revision === base ? caseRepair : undefined
   const activeReport = scientific?.area === 'Results' && !asset ? reportJob : undefined
   const displayLayer = activeReport ? (
-    <ArchivedReport key={activeReport.run} client={client} job={activeReport} open={inspectRun}
+    <ArchivedReport key={activeReport.run} client={client} job={activeReport} open={inspectRun} analyze={openAnalysis}
       view={optical?.run === activeReport.run && optical.artifact === activeReport.result?.artifact ? optical.view : undefined}
       update={(view) => saveOptical({ run: activeReport.run, artifact: activeReport.result!.artifact!, view })} />
   ) : activeRepair ? (

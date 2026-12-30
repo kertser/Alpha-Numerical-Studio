@@ -358,10 +358,11 @@ def analyse(optical, request: DoseRequest, *, trajectories=None, sources=None, c
             if request.quantity not in columns or request.representation not in ("cells", "voxels"):
                 raise ValueError("Choose a volume quantity and cell or voxel scoring.")
             column = columns[request.quantity]
-            labels, measure = mesh.domains, mesh.volumes
-            raw = optical.scores[..., column]
-            weighting = "tetrahedral cell volume (m^3)"
-            if request.representation == "voxels":
+            if request.representation == "cells":
+                labels, measure = mesh.domains, mesh.volumes
+                raw = optical.scores[..., column]
+                weighting = "tetrahedral cell volume (m^3)"
+            else:
                 if request.entities:
                     raise ValueError("Use tetrahedral cells for domain selection. Voxels have no material occupancy data.")
                 grid = optical.metadata["case"].get("evaluation_grid")
