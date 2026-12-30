@@ -1175,3 +1175,52 @@ def test_oil_heater(tmp_path):
         editor = Author(service)
         coarse, fine = (heater_readings(editor, editor.call("run", run=run)) for run in runs)
         assert fine < .005 and fine < coarse < .01
+
+
+def ion_throat_profiles(editor, job, bias):
+    result = job["result"]
+    assert result["convergence"] == "converged"
+    series = {}
+    for field in result["fields"]:
+        name = field["name"]
+        if name not in ("concentration", "phil", "ion_flux", "diffusive_flux", "migration_flux"):
+            continue
+        vector = name.endswith("_flux")
+        src = dict(run=job["run"], revision=job["revision"], artifact=result["source"]["artifact"],
+                   mesh=field["mesh"], checksum=field["hash"], field=name,
+                   name="y" if vector else name, derived=vector)
+        profile = editor.call("evaluate-analysis", spec=dict(kind="profile", source=src,
+                              start_m=[0,0,0], end_m=[0,.0024,0], count=121))["primary"]
+        series[name] = np.array([r["value"] for r in profile["samples"]])
+    # In a uniform electrolyte phi is harmonic. The exponential function of
+    # phi below gives a total flux proportional to grad(phi) everywhere,
+    # including through the tapered entries and insulated sidewalls.
+    beta = 96485.33212/(8.314462618*298.15)
+    reference = 1 + np.expm1(beta*series["phil"])/np.expm1(beta*bias)
+    deviation = np.max(abs(reference-series["concentration"]))
+    print(bias, deviation, flush=True)
+    assert deviation < 3.e-4
+    ion = series["ion_flux"]*1.e6
+    np.testing.assert_allclose(ion, (series["diffusive_flux"]+series["migration_flux"])*1.e6, atol=1e-8)
+    assert (series["diffusive_flux"] < 0).all() and (series["migration_flux"] > 0).all()
+    if bias == .05:
+        assert ion.min() > 0 and ion[60] == pytest.approx(2.642, abs=.005)
+        assert ion[60]/ion[0] == pytest.approx(10.83, abs=.05)
+    else:
+        assert ion.max() < 0 and ion[60] == pytest.approx(-.698, abs=.005)
+    return ion[60]
+
+
+def test_ion_throat(tmp_path):
+    with Service.blank(tmp_path/"aperture") as service:
+        author(service, "ion-throat")
+        editor = Author(service)
+        info = editor.science()
+        mesh = run_job(editor, "generate-mesh", component=info["component"])
+        strong = run_job(editor, "compute", study=info["study"], mesh=mesh["run"])
+        editor.edit("parameters", rows=[dict(name="throatR", expr="140[um]"), dict(name="bias", expr="10[mV]"),
+                                        dict(name="diffusivity", expr="1.5e-9[m^2/s]"), dict(name="bathT", expr="298.15[K]")])
+        assert editor.science()["mesh"] == mesh["run"]
+        weak = run_job(editor, "compute", study=info["study"], mesh=mesh["run"])
+        ion_throat_profiles(editor, weak, .01)
+        ion_throat_profiles(editor, editor.call("run", run=strong["run"]), .05)

@@ -1118,3 +1118,9 @@ All nine tests in test_ions.py pass. Six axial traverses at 65 points verify bot
 ### Parameter edits and mesh reuse
 
 Construction identity now tracks direct and transitive global parameter references in geometry and mesh properties separately. The initial ordered parameter rows preserve existing component and support identities. Evaluations use the live table. A change to sizing disqualifies the previous mesh. A geometry change requires a new build. The native topology, component, kernel, order, mesh settings, revision and archive checks still apply. The regression in test_parameter_reuse.py covers an indirect width, an indirect mesh size, the original and refined meshes, a reopened project and a new temperature result after editing only a load.
+
+### Engineering tutorial 24 · Hourglass migration cell
+
+The editable revolved electrolyte has two stepped reservoirs, seats, tapered transitions and a parameterized metering aperture. Diffusion opposes migration. Four profiles show concentration, total axial flux and the individual contributions. The Manager image uses the computed concentration field, mirrored for display. Review images are design-review/ion-gallery.png and design-review/ion-throat.png.
+
+At 50 mV the centre flux changed from 2.642104 to 2.642129 µmol/(m²·s) on 2886 and 6627 triangles. With 10 mV on the second mesh it was −0.698484 µmol/(m²·s). Along 121 axial samples, the maximum deviation from c = 1 + expm1(Fφ/RT)/expm1(FΔφ/RT) was 6.35e−6 mol/m³ or less. The analytical check assumes constant conductivity, fixed reservoirs and insulating sidewalls. Archived plots independently retained the higher bias after changing the model. The physical model excludes advection, electrode kinetics, space charge and conductivity feedback.

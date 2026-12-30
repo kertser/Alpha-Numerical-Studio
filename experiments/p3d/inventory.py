@@ -377,6 +377,16 @@ def record_cold_plate(rows):
                          "Mixed temperatures use constant fluid properties and triangular faces on an outer supporting plane.")
 
 
+def record_ion_throat(rows):
+    for key in ("node:physics.cd", "node:physics.tds", "node:tds.tp"):
+        row = rows[key]
+        row["implementation"] = [*row["implementation"], "studio/engineering/ion_flux.py",
+                                 "tools/tutorial_models.py", "web/src/tutorialAnalysis.ts"]
+        row["interaction"] += " and experiments/p3d/design-review/ion-throat.png"
+        row["scientific"] += " and experiments/p3d/test_engineering_tutorials.py::test_ion_throat"
+        row["limitation"] += " Signed nodal diffusion, drift and total flux from sealed stationary one-way solutions. No conservative face rate inferred."
+
+
 def record_parametric_profile(rows):
     rows["node:dset.paramcurve"].update(
         state="Partially qualified", ui="Results > Engineering Analysis > Location > Parametric curve",
@@ -1473,6 +1483,7 @@ def inventory(main, extended, baseline):
     record_meridian_heat(ledger["rows"])
     record_polyline(ledger["rows"])
     record_parametric_profile(ledger["rows"])
+    record_ion_throat(ledger["rows"])
     return ledger
 
 

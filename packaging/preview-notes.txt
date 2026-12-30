@@ -1,1 +1,3 @@
 Changing a load or voltage parameter can reuse a compatible mesh. Editing a geometry dependency still requires a fresh build, and changing a sizing dependency requires a new mesh. Empty workspaces open the physics catalogue before a component is created.
+
+Open Hourglass migration cell in Engineering tutorials. Compare four axial profiles and lower the voltage from 50 to 10 mV to reverse ion transport through the aperture.

@@ -107,3 +107,16 @@ test('rail comparison follows the solid bridge with a verified x displacement', 
   assert.deepEqual(rails.spec.via_m, [[.027,.003,.001],[.030,0,.001],[.027,-.003,.001]])
   assert.deepEqual(load(['y']), [hot, tip])
 })
+
+test('hourglass cell uses signed Y flux on the matching concentration mesh', () => {
+  const sol = { name:'concentration', mesh:'mesh', unit:'mol/m^3', association:'point', hash:'c', dimension:2 }
+  const flux = { ...sol, name:'ion_flux', hash:'j', unit:'mol/(m^2*s)', components:['x','y','z'] }
+  const load = changes => tutorialAnalyses('ion-throat', {fields:[sol, {...flux, ...changes}]}, 'run', 'archive', 3)
+  const [main, total] = load()
+  assert.equal(total.spec.source.name, 'y')
+  assert.equal(total.spec.source.checksum, 'j')
+  assert.equal(total.spec.source.derived, true)
+  assert.deepEqual(total.spec.end_m, [0,.0024,0])
+  for (const mismatch of [{mesh:'old'}, {components:['x']}, {unit:'V'}, {dimension:3}])
+    assert.deepEqual(load(mismatch), [main])
+})

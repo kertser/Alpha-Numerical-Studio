@@ -18,6 +18,28 @@ class Tutorial:
 
 
 TUTORIALS = {
+    "ion-throat": Tutorial(
+        "Hourglass migration cell", "Current Distribution and Transport of Diluted Species", "Stationary", 18,
+        "Can an anion travel toward a higher concentration? Two buffered reservoirs communicate through "
+        "a precision aperture with tapered entries. Follow a dilute tracer in a stationary, isothermal "
+        "supporting electrolyte. Conductivity is fixed. Flow, double layers and electrode reactions are excluded.",
+        "Diffusion acts toward the dilute reservoir. Electrical drift wins at 50 mV. "
+        "At the throat centre the Y flux is +2.64 µmol/(m²·s), about 11 times the value on axis at the entrance. "
+        "Below about 17.8 mV the flux reverses. At 10 mV expect −0.70 µmol/(m²·s).",
+        ("Inspect the meridian. X is radius, Y runs from the dilute reservoir to the concentrated reservoir. "
+         "Locate the two tapers and the 140 µm throat radius in Parameters.",
+         "Check the paired potential and concentration edges. They impose 0 and 50 mV, 1 and 2 mol/m³. "
+         "Check charge −1 and temperature 298.15 K in Transport Properties.",
+         "Mesh and solve. Mirror the section about the axis. Evaluate Tutorial plot · Reservoir transition. "
+         "Find the steepest rise and check the concentration at Y = 1.2 mm, about 1.27 mol/m³.",
+         "Open Tutorial plot · Axial ion flux. Evaluate and compare the sign at both ends and at the throat. "
+         "Use the signed Y component. Magnitude hides direction.",
+         "Compare Tutorial plot · Diffusion and Electrical drift on the same axis. At the midpoint add "
+         "−1.40 and +4.04 µmol/(m²·s). Confirm the sum against Axial ion flux.",
+         "Predict the sign at 10 mV. Change the bias in Parameters and solve again. Compare the signed fluxes, "
+         "then restore 50 mV. For zero net flux the bias equals RT ln(2)/F."),
+        "ion-throat", "Intermediate", "Engineering tutorials",
+    ),
     "oil-heater": Tutorial(
         "Ribbed oil preheater", "Heat Transfer in Fluids", "Axisymmetric forced convection", 25,
         "Size the heat input to a cartridge inside an oil conditioning jacket. Three tapered annular "
@@ -614,6 +636,7 @@ def author(service, key):
         return call("model-commit", key=uid(), plan=preview["plan"], **request)["focus"]
 
     recipes = {
+        "ion-throat": ("cd", .0024, .00048, None),
         "oil-heater": ("spf", .048, .0085, None),
         "pressure-adapter": ("solid", .072, .024, None),
         "metering-sleeve": ("spf", .036, .006, None),
@@ -654,7 +677,7 @@ def author(service, key):
         "spectrum": ("optics", .1, .02, .02),
     }
     interface, length, width, depth = recipes[key]
-    geom = edit("component", dimension="2Daxi" if key in ("bushing", "pot-magnet", "metering-sleeve", "pressure-adapter", "oil-heater") else "3D" if depth else "2D")
+    geom = edit("component", dimension="2Daxi" if key in ("bushing", "pot-magnet", "metering-sleeve", "pressure-adapter", "oil-heater", "ion-throat") else "3D" if depth else "2D")
 
     def named(node, title):
         edit("rename", node=node, label=title)
@@ -667,7 +690,16 @@ def author(service, key):
                     fields=dict(ptype="solid", xs=coordinates(0), ys=coordinates(1)))
         return named(node, title) if title else node
 
-    if key == "oil-heater":
+    if key == "ion-throat":
+        edit("parameters", rows=[dict(name="throatR", expr="140[um]"), dict(name="bias", expr="50[mV]"),
+                                 dict(name="diffusivity", expr="1.5e-9[m^2/s]"), dict(name="bathT", expr="298.15[K]")])
+        taper = [(.48,0),(.48,.32),(.45,.40),(.32,.52),(.32,.65),(.30,.71),
+                 ("throatR+40[um]",.89), ("throatR",1.01)]
+        contour = [(0,0), *taper, *((r, 2.4-y) for r,y in reversed(taper)), (0,2.4)]
+        def microns(value):
+            return value if isinstance(value, str) else f"{round(value*1000)}[um]"
+        outline([(microns(x), microns(y)) for x, y in contour], title="Reservoirs, seats and metering aperture")
+    elif key == "oil-heater":
         edit("parameters", rows=[dict(name="clearance", expr="1.3[mm]"),
                                  dict(name="tipR", expr="6[mm]+clearance"),
                                  dict(name="drive", expr="8[Pa]"), dict(name="wallFlux", expr="250[W/m^2]")])
@@ -920,7 +952,7 @@ def author(service, key):
     build = call("construct", target=geom, base=call("snapshot")["revision"], attempt=uid())
     edit("prepare", build=build["build"])
     edit("interface", kind=interface)
-    if key == "gas-mixer":
+    if key in ("gas-mixer", "ion-throat"):
         edit("interface", kind="tds")
     if key == "thermal-flexure":
         edit("interface", kind="solid")
@@ -945,8 +977,9 @@ def author(service, key):
         datum = [e["number"] for e in build["entities"]["boundary"]
                  if max(abs(e["bounds"][i]) for i in (1,4)) < 1e-9]
         require(len(bore) == len(datum) == 1 and len(build["entities"]["domain"]) == 1, "tutorial-topology")
-    elif key in ("metering-sleeve", "oil-heater"):
-        edit("configure-flow", formulation="stokes")
+    elif key in ("metering-sleeve", "oil-heater", "ion-throat"):
+        if key != "ion-throat":
+            edit("configure-flow", formulation="stokes")
         def ports(y):
             return [e["number"] for e in build["entities"]["boundary"]
                     if max(abs(e["bounds"][i]-y) for i in (1,4)) < 1e-9]
@@ -988,7 +1021,14 @@ def author(service, key):
         return edit("assign", kind=kind, build=build["build"], numbers=numbers,
                     fields=fields, variant=variant, library=library)
 
-    if key == "pressure-adapter":
+    if key == "ion-throat":
+        named(assign("material", [1], sigma="5[S/m]"), "Supporting electrolyte")
+        named(assign("cd.pot", feed, phil0="0[V]"), "Reservoir reference")
+        named(assign("cd.pot", drain, phil0="bias"), "Applied bias")
+        named(assign("tds.conc", feed, c0="1[mol/m^3]"), "Dilute reservoir")
+        named(assign("tds.conc", drain, c0="2[mol/m^3]"), "Concentrated reservoir")
+        assign("tds.tp", [], "migration", D="diffusivity", z="-1", Tm="bathT")
+    elif key == "pressure-adapter":
         named(assign("material", [1], E="200[GPa]", nu=".3", rho="7850[kg/m^3]"), "Steel")
         named(assign("solid.disp", datum, "y", uy="0"), "Axial datum")
         named(assign("solid.bload", bore, "pressure", p="borePressure"), "Bore pressure")
@@ -1235,7 +1275,7 @@ def author(service, key):
                  dict(wavelength_nm=650, weight=.4, absorption_per_m=0),
              ])
     if interface != "optics" and key != "flow-cell":
-        mesh = {"oil-heater": .00022, "pressure-adapter": .001, "metering-sleeve": .00018, "gas-mixer": .0015, "thermal-flexure": .0013, "cold-plate": .0016, "twin-driver": .055, "offset-bend": .0015, "gapped-core": .0015, "drive-shaft": .0004, "vent-panel": .003, "labyrinth": .0005, "pot-magnet": .0008, "comb-cell": .00016, "splitter": .0006, "bushing": .002, "duct": .03, "plate": .025, "electrolyte": 16e-6, "coil": .005, "circuit": .005,
+        mesh = {"ion-throat": .000026, "oil-heater": .00022, "pressure-adapter": .001, "metering-sleeve": .00018, "gas-mixer": .0015, "thermal-flexure": .0013, "cold-plate": .0016, "twin-driver": .055, "offset-bend": .0015, "gapped-core": .0015, "drive-shaft": .0004, "vent-panel": .003, "labyrinth": .0005, "pot-magnet": .0008, "comb-cell": .00016, "splitter": .0006, "bushing": .002, "duct": .03, "plate": .025, "electrolyte": 16e-6, "coil": .005, "circuit": .005,
                 "species-decay": .005, "heat-sink": .001, "bracket": .002, "silencer": .009, "copper-link": .0015}.get(key, .004)
         assign("mesh.size", [], hmax=f"{mesh}[m]", hmin=f"{mesh/2}[m]", hcurve="0.2")
     info = call("science", base=call("snapshot")["revision"])

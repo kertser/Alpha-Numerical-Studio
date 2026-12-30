@@ -155,6 +155,7 @@ def render(key, solution, destination):
         "labyrinth": ("concentration", 1, "mol/m³"),
         "pot-magnet": ("magnetic flux density", 1, "|B| · mT"),
         "comb-cell": ("phil", 1, "Potential · mV"),
+        "ion-throat": ("concentration", 1, "Ion · mol/m³"),
         "oil-heater": ("temperature", 1, "Oil · K"),
         "pressure-adapter": ("stress_zz", 1, "Hoop · MPa"),
         "metering-sleeve": ("velocity", 1, "Speed · mm/s"),
@@ -197,7 +198,7 @@ def render(key, solution, destination):
             triangles.extend([(a, d, f), (d, b, e), (f, e, c), (d, e, f)])
     if key == "pressure-adapter":
         values = values / 1e6
-    if key in ("bushing", "metering-sleeve", "pressure-adapter", "oil-heater"):
+    if key in ("bushing", "metering-sleeve", "pressure-adapter", "oil-heater", "ion-throat"):
         # Mirror the two radial halves of the meridional plane along the bore.
         n = len(x)
         x, y = np.r_[y, y], np.r_[x, -x]
@@ -210,7 +211,7 @@ def render(key, solution, destination):
     axes.set_axis_off()
     plot = axes.tripcolor(grid, values, cmap="viridis", shading="gouraud")
     # Keep roundoff at the isothermal inlet out of the contours.
-    levels = np.linspace(values.min(), values.max(), 9)[1:-1] if key == "oil-heater" else 7
+    levels = np.linspace(values.min(), values.max(), 9)[1:-1] if key in ("oil-heater", "ion-throat") else 7
     axes.tricontour(grid, values, levels=levels, colors="white", linewidths=.45, alpha=.55)
     if key == "gapped-core":
         # Trace the actual material interfaces on the quadratic mesh.

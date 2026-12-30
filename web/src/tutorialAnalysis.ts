@@ -64,6 +64,16 @@ const templates = new Map<string, Template>([
 // availability and checksums always come from the selected archived dataset.
 export function tutorialAnalysis(id: string, data: Dataset & { foam?: { cell_hash?: string } }, run: string, artifact: string,
   revision: number, historyAxis?: 'time' | 'frequency'): AnalysisDraft | undefined {
+  if (id === 'ion-throat' && !historyAxis) {
+    const c = data.fields?.find(f => f.name === 'concentration' && f.dimension === 2 &&
+      f.association === 'point' && f.unit === 'mol/m^3' && !f.axes)
+    if (!c) return
+    return {
+      title: 'Reservoir transition',
+      spec: { kind: 'profile', count: 121, start_m: [0, 0, 0], end_m: [0, .0024, 0],
+        source: { run, artifact, revision, field: c.name, name: c.name, mesh: c.mesh, checksum: c.hash, derived: false } },
+    }
+  }
   if (id === 'flow-cell' && !historyAxis && data.foam?.cell_hash &&
       data.fields?.some(f => f.name === 'velocity' && f.unit === 'm/s' && f.dimension === 3)) {
     return {
@@ -130,6 +140,15 @@ export function tutorialAnalyses(...args: Parameters<typeof tutorialAnalysis>): 
   const main = tutorialAnalysis(...args)
   if (!main) return []
   const { spec } = main
+  if (args[0] === 'ion-throat' && spec.kind === 'profile') {
+    const list: AnalysisDraft[] = [main]
+    for (const [name, title] of [['ion_flux', 'Axial ion flux'], ['diffusive_flux', 'Diffusion'], ['migration_flux', 'Electrical drift']]) {
+      const f = args[1].fields?.find(f => f.name === name && f.dimension === 2 && !f.axes &&
+        f.mesh === spec.source.mesh && f.association === 'point' && f.unit === 'mol/(m^2*s)' && f.components.includes('y'))
+      if (f) list.push({ title, spec: { ...spec, source: { ...spec.source, field: f.name, name: 'y', derived: true, checksum: f.hash } } })
+    }
+    return list
+  }
   if (args[0] === 'oil-heater' && spec.kind === 'profile') {
     return [main, {
       title: 'Return profile',
