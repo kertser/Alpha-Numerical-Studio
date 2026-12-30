@@ -7950,6 +7950,17 @@
           "title": "Count",
           "type": "integer"
         },
+        "curve": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ProfileCurve"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
         "directivity": {
           "anyOf": [
             {
@@ -8211,6 +8222,74 @@
         "stop_deg"
       ],
       "title": "ProfileArc",
+      "type": "object"
+    },
+    "ProfileCurve": {
+      "additionalProperties": false,
+      "properties": {
+        "maximum": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "number"
+            }
+          ],
+          "ge": -1000000000.0,
+          "le": 1000000000.0,
+          "title": "Maximum"
+        },
+        "minimum": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "number"
+            }
+          ],
+          "ge": -1000000000.0,
+          "le": 1000000000.0,
+          "title": "Minimum"
+        },
+        "unit": {
+          "enum": [
+            "m",
+            "mm",
+            "um"
+          ],
+          "title": "Unit",
+          "type": "string"
+        },
+        "x": {
+          "maxLength": 160,
+          "minLength": 1,
+          "title": "X",
+          "type": "string"
+        },
+        "y": {
+          "maxLength": 160,
+          "minLength": 1,
+          "title": "Y",
+          "type": "string"
+        },
+        "z": {
+          "maxLength": 160,
+          "minLength": 1,
+          "title": "Z",
+          "type": "string"
+        }
+      },
+      "required": [
+        "minimum",
+        "maximum",
+        "unit",
+        "x",
+        "y",
+        "z"
+      ],
+      "title": "ProfileCurve",
       "type": "object"
     },
     "Quantity": {

@@ -1077,3 +1077,18 @@ barycentric P2 evaluation on straight-sided Tri6 and Tet10 cells. They
 reject extrapolation outside those cells. Curved cells retain the native
 VTK map. Missing values are detected at samples only. See test_polyline.py
 and design-review/polyline.png.
+
+### Parametric profiles from archived fields
+
+Use x(s), y(s), z(s) as dimensionless offsets in m, mm or µm about
+a fixed origin in metres. The project stores the interval and expressions
+alongside the archived field address. The sample table includes s and
+cumulative chord distance. For a two-turn helix of radius 4 mm and axial
+span 100 mm, the length error fell from 0.129% to 0.0081% on increasing
+the count from 33 to 129. The 129 temperatures agree with 310 − 20s K
+within 1 µK and the mean is 300 K. See design-review/helix.png.
+
+The first strict pass missed two internal Tet10 locations. A second
+bounding-box search on the same mesh now recovers only candidates that
+pass the affine geometry, residual and containment checks. A point just
+outside a simplex remains unavailable. Curved cells keep the native map.

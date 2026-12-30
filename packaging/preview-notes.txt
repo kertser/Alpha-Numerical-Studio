@@ -1,1 +1,3 @@
 In Engineering Analysis choose Polyline to follow a saved field through up to 32 bends. Jump directly to any vertex and export its coordinates. Profiles and point histories now check the containing element more precisely on straight-sided quadratic triangles and tetrahedra.
+
+Select Parametric curve to evaluate x(s), y(s), z(s) offsets from an origin. Compare saved fields along a helix or custom path and export s, chord distance and physical coordinates.

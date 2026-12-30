@@ -377,6 +377,15 @@ def record_cold_plate(rows):
                          "Mixed temperatures use constant fluid properties and triangular faces on an outer supporting plane.")
 
 
+def record_parametric_profile(rows):
+    rows["node:dset.paramcurve"].update(
+        state="Partially qualified", ui="Results > Engineering Analysis > Location > Parametric curve",
+        implementation=["studio/engineering/fields.py", "studio/engineering/analyses.py",
+                        "web/src/AnalysisWorkbench.tsx", "web/src/analysisReport.ts"],
+        scientific="experiments/p3d/test_polyline.py", interaction="experiments/p3d/design-review/helix.png",
+        limitation="Dimensionless s and bounded real offsets from a fixed origin. Up to 256 points, distances along chords. No arbitrary model parameters.")
+
+
 def record_polyline(rows):
     for key in ("node:dset.cutline", "node:plot.linegraph", "register:L8"):
         row = rows[key]
@@ -1463,6 +1472,7 @@ def inventory(main, extended, baseline):
     record_meridian_transport(ledger["rows"])
     record_meridian_heat(ledger["rows"])
     record_polyline(ledger["rows"])
+    record_parametric_profile(ledger["rows"])
     return ledger
 
 

@@ -41,6 +41,12 @@ def verify_path(editor, saved):
     assert [coordinates[i] for i in profile["vertices"][1:-1]] == saved["spec"]["via_m"]
     for row in samples:
         assert row["value"] == pytest.approx(310 - 200*row["xyz_m"][0], abs=1e-5)
+    helix = dict(kind="profile", source=saved["spec"]["source"], start_m=[0,.01,.005], count=129,
+                 curve=dict(minimum=0, maximum=1, x="100*s", y="4*cos(4*pi*s)", z="4*sin(4*pi*s)", unit="mm"))
+    turn = editor.call("evaluate-analysis", spec=helix)["primary"]
+    assert turn["line_statistics"]["mean"] == pytest.approx(300., abs=1e-6)
+    for sample in turn["samples"]:
+        assert sample["value"] == pytest.approx(310 - 20*sample["parameter"], abs=1e-6)
     stats = profile["line_statistics"]
     assert stats["length_m"] == pytest.approx(.11)
     assert stats["mean"] == pytest.approx((300*.1 + 305*.01)/.11, abs=1e-5)
@@ -79,3 +85,19 @@ def test_affine_quadratic(dim):
     values, valid = interpolate(sol, {}, analytic(nodes), locations*.001)
     np.testing.assert_array_equal(valid, [True, True, False])
     np.testing.assert_allclose(values[:2], analytic(locations[:2]), rtol=0, atol=1e-11)
+
+
+def test_helix():
+    from studio.engineering.contracts import ProfileCurve
+    from studio.engineering.fields import parametric_points
+    curve = ProfileCurve(minimum=0, maximum=1, x="100*s", y="4*cos(4*pi*s)", z="4*sin(4*pi*s)", unit="mm")
+    errors = []
+    for count in (33, 65, 129):
+        distance, xyz, s = parametric_points([0,.01,.005], curve, count)
+        np.testing.assert_allclose(xyz[:,0], .1*s)
+        np.testing.assert_allclose(np.hypot(xyz[:,1]-.01, xyz[:,2]-.005), .004)
+        errors.append(abs(distance[-1]/np.hypot(.1, .004*4*np.pi)-1))
+    assert errors[-1] < 1e-4 and errors[-1] < errors[1]/3 < errors[0]/9
+    for x in ("1[mm]", "other", "sqrt(-s)", "1/(s-0.5)", "__name__"):
+        with pytest.raises(Error):
+            parametric_points([0,0,0], curve.model_copy(update=dict(x=x)), 65)

@@ -766,16 +766,14 @@ def projection(cmd, result, blob, selection):
         return sol.topo, column, evaluated_source(source, record, selection.name, column, selection.derived)
 
 
-def affine_quadratic(grid, indices, locations, valid, values):
+def affine_quadratic(grid, cells, ids, locations, valid, values, *, retry=False):
     """Re-evaluate a VTK hit in barycentric coordinates on affine P2 cells.
 
     VTK's iterative inverse can stop early even for an affine Tet10. Keep
     the original cell, reject extrapolation and leave curved geometry to VTK.
     """
-    ids = np.flatnonzero(valid)
     if not len(ids):
         return
-    cells = indices[ids]
     types = grid.celltypes[cells]
     for kind, dimension in ((22, 2), (24, 3)):
         chosen = types == kind
@@ -795,6 +793,8 @@ def affine_quadratic(grid, indices, locations, valid, values):
         straight = (np.linalg.norm(residual, axis=2) <= 1e-10*np.linalg.norm(edges, axis=2)).all(axis=1)
         for k in np.flatnonzero(straight):
             i = samples[k]
+            if retry and valid[i]:
+                continue
             basis = (xyz[k, 1:corners] - xyz[k, 0]).T
             delta = locations[i] - xyz[k, 0]
             local, _, rank, _ = np.linalg.lstsq(basis, delta, rcond=None)
@@ -807,6 +807,43 @@ def affine_quadratic(grid, indices, locations, valid, values):
                 continue
             shape = np.r_[weights*(2*weights - 1), 4*weights[a]*weights[b]]
             values[i] = shape @ nodal[nodes[k]]
+            valid[i] = True
+
+
+def recover_affine_hits(grid, locations, valid, values, tolerance):
+    """Search nearby cell bounds after a missed or rejected P2 hit.
+
+    Bounding boxes only produce candidates. A new sample must satisfy
+    the original straight-cell coordinate and containment tests.
+    """
+    from vtkmodules.vtkCommonCore import vtkIdList
+    from vtkmodules.vtkCommonDataModel import vtkStaticCellLocator
+
+    bounds = np.asarray(grid.bounds).reshape(3, 2)
+    inside = ((locations >= bounds[:,0]-tolerance) & (locations <= bounds[:,1]+tolerance)).all(axis=1)
+    missing = np.flatnonzero(inside & ~valid)
+    if not len(missing) or not np.isin(grid.celltypes, (22, 24)).any():
+        return
+    locator = vtkStaticCellLocator()
+    locator.SetDataSet(grid)
+    locator.BuildLocator()
+    hits = vtkIdList()
+    cells, ids = [], []
+    for i in missing:
+        hits.Reset()
+        region = (locations[i, :, None] + np.array([-tolerance, tolerance])).ravel()
+        locator.FindCellsWithinBounds(region, hits)
+        for k in range(hits.GetNumberOfIds()):
+            cells.append(hits.GetId(k))
+            ids.append(i)
+            if len(cells) == 1024:
+                affine_quadratic(grid, np.asarray(cells), np.asarray(ids), locations, valid, values, retry=True)
+                cells.clear()
+                ids.clear()
+                if valid[i]:
+                    break
+    if cells:
+        affine_quadratic(grid, np.asarray(cells), np.asarray(ids), locations, valid, values, retry=True)
 
 
 def interpolate(sol, record, column, points):
@@ -823,7 +860,10 @@ def interpolate(sol, record, column, points):
     samples = pv.PolyData(locations).sample(grid, tolerance=tolerance)
     mask = np.asarray(samples.point_data["vtkValidPointMask"], dtype=bool)
     values = np.asarray(samples.point_data["quantity"])
-    affine_quadratic(grid, np.asarray(samples.point_data["sample_cell"]), locations, mask, values)
+    indices = np.asarray(samples.point_data["sample_cell"])
+    affine_quadratic(grid, indices[mask], np.flatnonzero(mask), locations, mask, values)
+    if not mask.all():
+        recover_affine_hits(grid, locations, mask, values, tolerance)
     return values, mask & np.isfinite(values).reshape(len(mask), -1).all(axis=1)
 
 
@@ -1105,7 +1145,37 @@ def polyline_points(start, via, end, count):
     return distance, points, np.r_[0, np.cumsum(divisions)].tolist()
 
 
-def spatial_samples(cmd, result, blob, *, arc=None, via=None, exterior=None):
+def parametric_points(origin, curve, count):
+    """Evaluate dimensionless offsets in a chosen length unit, with no live model dependencies."""
+    from studio.core import units
+    from .modeling import bounded
+
+    require(curve.minimum < curve.maximum and count >= 3, "analysis-curve")
+    parameter = np.linspace(curve.minimum, curve.maximum, count)
+    dimension = units.unit_dims("1")
+    columns = []
+    for axis in "xyz":
+        expression = getattr(curve, axis).strip()
+        try:
+            bounded(expression)
+            require(units.free_symbols(expression) <= {"s"}, "analysis-curve-expression", axis=axis)
+            dim, _, warnings = units.expr_dims(expression, {"s": dimension})
+            require(dim == dimension and not warnings, "analysis-curve-expression", axis=axis)
+            with np.errstate(all="raise"):
+                values = units.evaluate(expression, {"s": parameter})
+                require(np.isrealobj(values), "analysis-curve-expression", axis=axis)
+                columns.append(np.broadcast_to(np.asarray(values, dtype=float), parameter.shape))
+        except (ArithmeticError, ValueError, TypeError, SyntaxError, RecursionError) as exc:
+            raise Error("analysis-curve-expression", axis=axis) from exc
+    scale = {"m": 1., "mm": .001, "um": 1e-6}[curve.unit]
+    points = np.asarray(origin) + scale*np.column_stack(columns)
+    require(np.isfinite(points).all() and np.max(abs(points)) <= 1e9, "analysis-curve")
+    distance = np.r_[0., np.cumsum(np.linalg.norm(np.diff(points, axis=0), axis=1))]
+    require(np.all(np.diff(distance) > 0), "analysis-curve-spacing")
+    return distance, points, parameter
+
+
+def spatial_samples(cmd, result, blob, *, arc=None, via=None, curve=None, exterior=None):
     """Interpolate a sealed nodal quantity in its original finite elements."""
     start = np.asarray(cmd.start_m, dtype=float)
     if arc:
@@ -1113,6 +1183,8 @@ def spatial_samples(cmd, result, blob, *, arc=None, via=None, exterior=None):
         distance = arc.radius_m * np.deg2rad(angles - arc.start_deg)
         points = arc_points(start, arc, angles)
         require(np.all(np.diff(distance) > 0), "analysis-arc")
+    elif curve:
+        distance, points, parameter = parametric_points(start, curve, cmd.count)
     elif via:
         distance, points, vertices = polyline_points(start, via, cmd.end_m, cmd.count)
     elif cmd.end_m is None:
@@ -1156,6 +1228,13 @@ def spatial_samples(cmd, result, blob, *, arc=None, via=None, exterior=None):
             profile["arc"] = arc.model_dump()
             profile["method"] += (f". {arc.plane.upper()} arc, centre {start.tolist()} m, radius {arc.radius_m} m. "
                                   f"Angle from +{arc.plane[0]} toward +{arc.plane[1]}. Distance along arc.")
+        if curve:
+            for row, s in zip(rows, parameter, strict=True):
+                row["parameter"] = float(s)
+            profile["curve"] = curve.model_dump()
+            profile["method"] += (f". Offsets ({curve.x}, {curve.y}, {curve.z}) {curve.unit} from {start.tolist()} m. "
+                                  "Uniform parameter steps. Distances and statistics follow sample chords. "
+                                  "Refine to resolve curvature and gaps.")
         if via:
             profile["vertices"] = vertices
             profile["method"] += (f". Polyline with {len(via)+1} segments. Distances follow the path. "

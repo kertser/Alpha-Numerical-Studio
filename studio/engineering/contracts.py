@@ -757,6 +757,15 @@ class Directivity(Record):
     log_frequency: bool = False
 
 
+class ProfileCurve(Record):
+    minimum: Coordinate
+    maximum: Coordinate
+    unit: Literal["m", "mm", "um"]
+    x: Annotated[str, Field(min_length=1, max_length=160)]
+    y: Annotated[str, Field(min_length=1, max_length=160)]
+    z: Annotated[str, Field(min_length=1, max_length=160)]
+
+
 class ProfileAnalysis(Record):
     kind: Literal["profile"]
     source: AnalysisField
@@ -767,6 +776,7 @@ class ProfileAnalysis(Record):
     phasor_axis: Literal["x", "y", "z"] | None = None
     phasor_view: Literal["polar"] | None = None
     arc: ProfileArc | None = None
+    curve: ProfileCurve | None = None
     exterior_tag: Key | None = None
     directivity: Directivity | None = None
     start_m: Point3

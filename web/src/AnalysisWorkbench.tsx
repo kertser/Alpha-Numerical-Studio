@@ -49,6 +49,7 @@ function analysisName(spec: DraftSpec) {
     return spec.directivity ? 'Scattering directivity' : 'Scattered pressure magnitude'
   if (spec.directivity) return 'Exterior directivity'
   if (spec.exterior_tag) return 'Exterior pressure magnitude'
+  if (spec.curve) return 'Parametric profile'
   if (spec.arc) return 'Circular profile'
   if (spec.via_m) return 'Polyline profile'
   return spec.end_m ? 'Line profile' : 'Coordinate probe'
@@ -84,7 +85,10 @@ function failureText(reason: unknown) {
     'analysis-source-unavailable': 'The saved solution is unavailable. Check its job and archive.',
     'analysis-source-changed': 'The saved source has a different revision or archive. Select the original solution.',
     'analysis-drop-start': 'Move the first sample inside both solutions to define the reference value.',
-    'analysis-drop-path': 'Choose a line, polyline or arc for a drop comparison.',
+    'analysis-drop-path': 'Choose a path for a drop comparison.',
+    'analysis-curve': 'Use increasing parameter bounds, finite coordinates and at least three samples.',
+    'analysis-curve-spacing': 'Successive points coincide. Increase the sample count or check the path equations.',
+    'analysis-curve-expression': 'Check the offsets. Use s, constants and real dimensionless expressions in the selected unit.',
     'analysis-polyline': 'Use distinct consecutive vertices and include at least one sample per vertex.',
     'analysis-comparison-basis': 'Comparison requires the same quantity, study, frame and physical reference.',
     'analysis-field-unavailable': 'This field is unavailable in the selected archive.',
@@ -154,6 +158,7 @@ function Coordinates({ spec, change }: { spec: ProfileAnalysis; change: (next: P
       </>}
     </>
   }
+  const curve = spec.curve
   const via = spec.via_m
   const line = !!spec.end_m
   const arc = spec.arc
@@ -182,23 +187,28 @@ function Coordinates({ spec, change }: { spec: ProfileAnalysis; change: (next: P
           onChange={e => change({...spec, directivity:{...spec.directivity!, log_frequency:e.target.checked}})} />
           Logarithmic frequency axis</label>
       </> : <EngineeringField label="Location">
-        <select value={arc ? 'arc' : via ? 'polyline' : line ? 'line' : 'point'} onChange={(event) => {
+        <select value={curve ? 'curve' : arc ? 'arc' : via ? 'polyline' : line ? 'line' : 'point'} onChange={(event) => {
           const next = event.target.value
           const clear = next === 'point' && ['pressure','potential'].includes(spec.source.field)
           const end = spec.end_m ?? spec.start_m
           change({ ...spec, ...(clear ? {reference: undefined, comparison_view: undefined} : {}),
             end_m: next === 'line' || next === 'polyline' ? end : undefined,
+            curve: next === 'curve' ? { minimum: 0, maximum: 1, unit: 'mm',
+              x: spec.end_m ? ((end[0] - spec.start_m[0])*1000) + '*s' : '10*s',
+              y: ((end[1] - spec.start_m[1])*1000) + '*s',
+              z: ((end[2] - spec.start_m[2])*1000) + '*s' } : undefined,
             via_m: next === 'polyline' ? [midpoint(spec.start_m, end)] : undefined,
             arc: next === 'arc' ? { plane: 'xy', radius_m: .01, start_deg: 0, stop_deg: 360, plot: 'polar' } : undefined,
-            count: next === 'arc' || next === 'polyline' ? Math.max(3, spec.count ?? 65) : spec.count })
+            count: next === 'curve' || next === 'arc' || next === 'polyline' ? Math.max(3, spec.count ?? 65) : spec.count })
         }}>
           <option value="point">Point</option>
           <option value="line">Straight line</option>
           {!spec.exterior_tag && <option value="polyline">Polyline</option>}
+          {!spec.exterior_tag && <option value="curve">Parametric curve</option>}
           <option value="arc">Circle or arc</option>
         </select>
       </EngineeringField>}
-      <Position name={arc ? 'Centre' : line ? 'Start' : 'Position'} point={spec.start_m} change={(start_m) => change({ ...spec, start_m })} />
+      <Position name={curve ? 'Origin' : arc ? 'Centre' : line ? 'Start' : 'Position'} point={spec.start_m} change={(start_m) => change({ ...spec, start_m })} />
       {arc && <>
         <EngineeringField label="Plane" hint={`From +${arc.plane[0]} toward +${arc.plane[1]}. Include both endpoints.`}>
           <select value={arc.plane} onChange={e => change({...spec, arc:{...arc, plane:e.target.value as typeof arc.plane}})}>
@@ -216,7 +226,27 @@ function Coordinates({ spec, change }: { spec: ProfileAnalysis; change: (next: P
           </EngineeringField>
         ))}
       </>}
-      {(line || arc) && (
+      {curve && <>
+        <EngineeringField label="Offset unit">
+          <select value={curve.unit} onChange={e => change({...spec, curve: {...curve, unit: e.target.value as typeof curve.unit}})}>
+            <option value="m">m</option><option value="mm">mm</option><option value="um">µm</option>
+          </select>
+        </EngineeringField>
+        <p className="muted">Offsets from the origin. Use s and real expressions such as 4*cos(2*pi*s). Angles use radians.</p>
+        {(['x','y','z'] as const).map(axis => (
+          <EngineeringField key={axis} label={axis + '(s)'}>
+            <input type="text" spellCheck={false} maxLength={160} required value={curve[axis]}
+              onChange={e => change({...spec, curve: {...curve, [axis]: e.target.value}})} />
+          </EngineeringField>
+        ))}
+        {(['minimum','maximum'] as const).map(key => (
+          <EngineeringField key={key} label={key === 'minimum' ? 'Start s' : 'End s'}>
+            <input type="number" step="any" required defaultValue={curve[key]}
+              onChange={e => change({...spec, curve: {...curve, [key]: e.target.valueAsNumber}})} />
+          </EngineeringField>
+        ))}
+      </>}
+      {(line || arc || curve) && (
         <>
           {via && spec.end_m && <>
             <p className="muted">Samples include every vertex. Distance follows the path. Use Z = 0 for a planar section.</p>
@@ -247,7 +277,7 @@ function Coordinates({ spec, change }: { spec: ProfileAnalysis; change: (next: P
           </>}
           {spec.end_m && <Position name="End" point={spec.end_m} change={(end_m) => change({ ...spec, end_m })} />}
           <EngineeringField label="Samples">
-            <input type="number" required min={arc ? 3 : 2 + (via?.length ?? 0)} max={256} step={1} name="samples" key={via?.length ?? (arc ? -1 : 0)} defaultValue={spec.count ?? 65}
+            <input type="number" required min={arc || curve ? 3 : 2 + (via?.length ?? 0)} max={256} step={1} name="samples" key={via?.length ?? (arc || curve ? -1 : 0)} defaultValue={spec.count ?? 65}
               onChange={(event) => change({ ...spec, count: event.target.valueAsNumber })} />
           </EngineeringField>
         </>
@@ -562,7 +592,7 @@ export function AnalysisWorkbench({ client, incoming, showFrame, initial, visibl
                   input.spec.kind === 'photochemistry' ? <PhotochemicalForm spec={input.spec} change={change} /> : lines ? (
                   <>
                     <Coordinates spec={lines} change={change} />
-                    {!lines.exterior_tag && !lines.history_axis && (!dropField || lines.end_m || lines.arc) && (available.length > 0 || !references && !referenceIssue) && (
+                    {!lines.exterior_tag && !lines.history_axis && (!dropField || lines.end_m || lines.arc || lines.curve) && (available.length > 0 || !references && !referenceIssue) && (
                       <EngineeringField label={dropField ? 'Compare ' + dropField + ' drop with' : 'Compare with'} stacked hint={referenceTime
                         ? `Solution B submitted ${referenceTime}`
                         : 'Both solutions use the same sample locations.'}>
@@ -578,8 +608,8 @@ export function AnalysisWorkbench({ client, incoming, showFrame, initial, visibl
                       </EngineeringField>
                     )}
                     {dropField && !lines.history_axis && available.length > 0 && <small>
-                      {lines.end_m || lines.arc ? 'Comparisons subtract each sample from the first value on its own path.'
-                        : 'Choose a line, polyline or arc to compare drops between solutions.'}
+                      {lines.end_m || lines.arc || lines.curve ? 'Comparisons subtract each sample from the first value on its own path.'
+                        : 'Choose a path to compare drops between solutions.'}
                     </small>}
                     {referenceIssue && <small>{referenceIssue}</small>}
                   </>
@@ -872,7 +902,7 @@ function ReportView({ report, cells, exports, showFrame, responseView, changePlo
               onChange={(event) => select(event.target.valueAsNumber)} />
           </label>
           <output aria-live="polite">
-            {selectedAngle !== undefined && describe(selectedAngle) + "° · "}{distance(first.samples[current].distance_m)} · {series.map((curve) => {
+            {selectedAngle !== undefined && describe(selectedAngle) + "° · "}{first.curve && 's = ' + describe(first.samples[current].parameter!) + ' · '}{distance(first.samples[current].distance_m)} · {series.map((curve) => {
               const value = curve.samples[current].value
               return `${curve.label} ${value === null ? 'no value' : reading(value, graphUnit)}`
             }).join(' · ')}

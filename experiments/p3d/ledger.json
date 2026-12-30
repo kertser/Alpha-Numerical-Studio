@@ -5050,10 +5050,17 @@
      ]
     ]
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "Results > Engineering Analysis > Location > Parametric curve",
+   "scientific": "experiments/p3d/test_polyline.py",
+   "interaction": "experiments/p3d/design-review/helix.png",
+   "implementation": [
+    "studio/engineering/fields.py",
+    "studio/engineering/analyses.py",
+    "web/src/AnalysisWorkbench.tsx",
+    "web/src/analysisReport.ts"
+   ],
+   "limitation": "Dimensionless s and bounded real offsets from a fixed origin. Up to 256 points, distances along chords. No arbitrary model parameters."
   },
   "node:dset.mirror": {
    "main": {

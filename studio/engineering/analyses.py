@@ -148,6 +148,10 @@ def inputs(db, spec, project):
                 and not spec.reference and not spec.history_axis and not primary[0].get("sweep"),
                 "exterior-source-required")
     require(not spec.comparison_view or spec.reference is not None, "analysis-comparison-basis")
+    if spec.curve:
+        require(not (spec.history_axis or spec.end_m or spec.via_m or spec.arc or spec.exterior_tag),
+                "analysis-curve")
+        fields.parametric_points(spec.start_m, spec.curve, spec.count)
     if spec.via_m:
         require(spec.end_m is not None and not spec.arc and not spec.history_axis and not spec.exterior_tag,
                 "analysis-polyline")
@@ -176,7 +180,7 @@ def inputs(db, spec, project):
     if spec.reference is None:
         return primary[:2], None
     if spec.source.field in DROPS:
-        require(spec.end_m or spec.arc, "analysis-drop-path")
+        require(spec.end_m or spec.arc or spec.curve, "analysis-drop-path")
     reference = verified_run(db, spec.reference, project)
     require(spec.source.name == spec.reference.name and spec.source.derived == spec.reference.derived
             and comparison_basis(db, primary[0], primary[2], spec.source) ==
@@ -221,7 +225,8 @@ def evaluate(spec, project, primary, reference):
     def sample(address, archive):
         query = SpatialSamples(version=1, project=project, op="spatial-samples", **address.model_dump(),
                                start_m=spec.start_m, end_m=spec.end_m, count=spec.count)
-        curve = fields.spatial_samples(query, *archive[:2], arc=spec.arc, via=spec.via_m, exterior=archive[2] if spec.exterior_tag else None)
+        curve = fields.spatial_samples(query, *archive[:2], arc=spec.arc, via=spec.via_m,
+                                       curve=spec.curve, exterior=archive[2] if spec.exterior_tag else None)
         if trial := archive[0].get("sweep"):
             curve["case"] = {key: trial[key] for key in ("index", "parameters", "si")}
         return curve
