@@ -15903,10 +15903,17 @@
      ]
     ]
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "Physics > Electrostatics or Electric Currents > Materials > Stationary",
+   "scientific": "experiments/p3d/test_electrical.py",
+   "interaction": "experiments/p3d/design-review/layered-capacitance.png and experiments/p3d/design-review/layered-conduction.png",
+   "implementation": [
+    "studio/engineering/science.py",
+    "studio/engineering/formulations.py",
+    "studio/engineering/native.py",
+    "web/src/Science.tsx"
+   ],
+   "limitation": "Connected conforming layers with scalar isotropic permittivity or conductivity from assigned materials. No contact impedance or separate equation-level material overrides. Infinity is single-domain. Circuit and magnetic features require their own qualification."
   },
   "node:es.init": {
    "main": {
@@ -16351,10 +16358,17 @@
      ]
     ]
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "Physics > Electrostatics or Electric Currents > Materials > Stationary",
+   "scientific": "experiments/p3d/test_electrical.py",
+   "interaction": "experiments/p3d/design-review/layered-capacitance.png and experiments/p3d/design-review/layered-conduction.png",
+   "implementation": [
+    "studio/engineering/science.py",
+    "studio/engineering/formulations.py",
+    "studio/engineering/native.py",
+    "web/src/Science.tsx"
+   ],
+   "limitation": "Connected conforming layers with scalar isotropic permittivity or conductivity from assigned materials. No contact impedance or separate equation-level material overrides. Infinity is single-domain. Circuit and magnetic features require their own qualification."
   },
   "node:ec.init": {
    "main": {
@@ -21566,10 +21580,17 @@
     "section": "material",
     "source": "studio/core/physics.py:553"
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "Physics > Electrostatics or Electric Currents > Materials > Stationary",
+   "scientific": "experiments/p3d/test_electrical.py",
+   "interaction": "experiments/p3d/design-review/layered-capacitance.png and experiments/p3d/design-review/layered-conduction.png",
+   "implementation": [
+    "studio/engineering/science.py",
+    "studio/engineering/formulations.py",
+    "studio/engineering/native.py",
+    "web/src/Science.tsx"
+   ],
+   "limitation": "Connected conforming layers with scalar isotropic permittivity or conductivity from assigned materials. No contact impedance or separate equation-level material overrides. Infinity is single-domain. Circuit and magnetic features require their own qualification."
   },
   "feature:es.init": {
    "main": {
@@ -21797,10 +21818,17 @@
     "section": "material",
     "source": "studio/core/physics.py:641"
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "Physics > Electrostatics or Electric Currents > Materials > Stationary",
+   "scientific": "experiments/p3d/test_electrical.py",
+   "interaction": "experiments/p3d/design-review/layered-capacitance.png and experiments/p3d/design-review/layered-conduction.png",
+   "implementation": [
+    "studio/engineering/science.py",
+    "studio/engineering/formulations.py",
+    "studio/engineering/native.py",
+    "web/src/Science.tsx"
+   ],
+   "limitation": "Connected conforming layers with scalar isotropic permittivity or conductivity from assigned materials. No contact impedance or separate equation-level material overrides. Infinity is single-domain. Circuit and magnetic features require their own qualification."
   },
   "feature:ec.init": {
    "main": {
@@ -31910,10 +31938,17 @@
      "mf.pot"
     ]
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "Physics > Electrostatics or Electric Currents > Materials > Stationary",
+   "scientific": "experiments/p3d/test_electrical.py",
+   "interaction": "experiments/p3d/design-review/layered-capacitance.png and experiments/p3d/design-review/layered-conduction.png",
+   "implementation": [
+    "studio/engineering/science.py",
+    "studio/engineering/formulations.py",
+    "studio/engineering/native.py",
+    "web/src/Science.tsx"
+   ],
+   "limitation": "Connected conforming layers with scalar isotropic permittivity or conductivity from assigned materials. No contact impedance or separate equation-level material overrides. Infinity is single-domain. Circuit and magnetic features require their own qualification."
   },
   "register:P5": {
    "r0": {

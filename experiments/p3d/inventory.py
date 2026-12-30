@@ -247,6 +247,19 @@ def record_playback(rows):
                        "and fixed dwell. No frame subset, arbitrary dimensions, automatic deformation scaling or video codecs.")
 
 
+def record_conforming_electrical(rows):
+    for key in ("register:P4", "node:es.ccm", "feature:es.ccm", "node:ec.cc", "feature:ec.cc"):
+        rows[key].update(
+            state="Partially qualified", ui="Physics > Electrostatics or Electric Currents > Materials > Stationary",
+            implementation=["studio/engineering/science.py", "studio/engineering/formulations.py",
+                            "studio/engineering/native.py", "web/src/Science.tsx"],
+            scientific="experiments/p3d/test_electrical.py",
+            interaction="experiments/p3d/design-review/layered-capacitance.png and experiments/p3d/design-review/layered-conduction.png",
+            limitation="Connected conforming layers with scalar isotropic permittivity or conductivity from assigned materials. "
+                       "No contact impedance or separate equation-level material overrides. Infinity is single-domain. "
+                       "Circuit and magnetic features require their own qualification.")
+
+
 def inventory(main, extended, baseline):
     ledger = dict(pins=PINS, historical={}, rows={})
     for branch, root in zip(PINS, (main, extended, baseline)):
@@ -724,6 +737,7 @@ def inventory(main, extended, baseline):
     record_archived_reports(ledger["rows"])
     record_integration(ledger["rows"])
     record_playback(ledger["rows"])
+    record_conforming_electrical(ledger["rows"])
     return ledger
 
 

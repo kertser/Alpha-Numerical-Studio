@@ -1743,7 +1743,7 @@ def mesh_key(state, model):
 
 
 def connected_domains(scope):
-    """Only shared CAD faces establish contact in the conforming solid formulation."""
+    """Conforming domains share a CAD face in 3D or an edge in a planar section."""
     graph = {item["number"]: set() for item in scope["entities"]["domain"]}
     for face in scope["entities"]["boundary"]:
         for region in face["up"]:
@@ -1827,6 +1827,11 @@ def issues(state, model, refs=None):
         if (route == "cd" or heating) and len(scope["entities"]["domain"]) == 2:
             if not any(n.kind == "cd.electrode" and n.meta.get("assignment") for n in comp.walk()):
                 problems.append("Assign one domain as the solid Electrode.")
+        elif route in ("es", "ec"):
+            if any(len(b["up"]) > 2 for b in scope["entities"]["boundary"]) or len(list(connected_domains(scope))) != 1:
+                problems.append("Join electrical domains along shared faces or edges with continuous potential.")
+            if any(n.kind == "es.infinity" and n.meta.get("assignment") for n in comp.walk()):
+                problems.append("Use a single dielectric domain for a spherical infinity boundary.")
         elif (route == "solid" and not expansion and comp.get("sdim") == "3D"
                 and not comp.child("physics.solid").get("nlgeom")
                 and model.studies() and model.studies()[0].child("study.stationary")):

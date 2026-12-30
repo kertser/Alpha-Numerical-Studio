@@ -29,3 +29,5 @@ Engineering Analysis integrates selected domains and boundaries, including axisy
 Manager rechecks prepared files before deferred activation. Discard staged update clears the pending request without deleting packages, installed versions or projects. Older staged requests without a file inventory need fresh preparation.
 
 Tutorials adds a twin-outlet distributor with laminar flow and a branch velocity profile. Results plays saved primary fields by output time or frequency. Set a shared colour range, step through frames or export an animated PNG with a labelled scale and source metadata.
+
+Use separate materials on connected domains for electrostatics or steady current conduction. The interface assumes perfect contact. Terminal capacitance distinguishes planar depth, a full revolution and 3D models.

@@ -288,3 +288,75 @@ def test_infinity_scope(tmp_path):
         a.assign("es.scharge", [1], rv="1e-10[C/m^3]")
         a.assign("es.infinity", [1])
         assert "centered at the origin" in str(a.science()["diagnostics"])
+
+
+@pytest.mark.parametrize("kind", ["es", "ec"])
+@pytest.mark.parametrize("dimension", ["2D", "2Daxi", "3D"])
+def test_layered_electrical(tmp_path, kind, dimension):
+    """Two layers in series. The interface has continuous potential and normal flux."""
+    from studio.engineering.fields import solution_archive
+    import pyvista as pv
+
+    radial = dimension == "2Daxi"
+    path = tmp_path/"stack"
+    with Service.blank(path) as service:
+        a = Author(service)
+        a.edit("component", dimension=dimension)
+        a.interface(kind)
+        planar = dimension != "3D"
+        start, join, end = (.01, .02, .04) if radial else (0., .01, .03)
+        shape = "rectangle" if planar else "block"
+        args = dict(h="10[mm]") if planar else dict(h="10[mm]", d="10[mm]")
+        pieces = [a.insert(shape, x=f"{x}[m]", w=f"{w}[m]", **args)
+                  for x, w in ((start, .01), (join, .02))]
+        if planar:
+            a.insert("union", input=pieces)
+        a.prepare()
+        a.interface("stationary")
+        a.size("0.8[mm]" if radial else "2[mm]")
+        domains = a.shape["entities"]["domain"]
+        assert len(domains) == 2
+        for region in domains:
+            value = "2" if region["bounds"][0] < join-.005 else "4"
+            props = dict(epsr=value) if kind == "es" else dict(sigma=value+"[S/m]")
+            a.assign("material", [region["number"]], **props)
+        edges = a.shape["entities"]["boundary"]
+        left, right = [next(e["number"] for e in edges if max(abs(e["bounds"][i]-x) for i in (0, 3)) < 1e-8)
+                       for x in (start, end)]
+        a.assign(kind+".ground", [right])
+        a.assign("es.terminal" if kind == "es" else "ec.pot", [left], V0="1[V]")
+        info = a.science()
+        assert not info["diagnostics"], info["diagnostics"]
+        mesh = run_job(a, "generate-mesh", component=info["component"])
+        job = run_job(a, "compute", study=info["study"], mesh=mesh["run"])
+        result = job["result"]
+        assert result["convergence"] == "converged"
+        source = result["source"]
+        with solution_archive(service.artifact(dict(version=1, project=service.project,
+                                                   run=job["run"], artifact=source["artifact"])), source) as sol:
+            field = "potential ConstraintMode1" if kind == "es" else "potential"
+            v = pv.read(sol.frames[0].file).point_data[field]
+            x = sol.topo.nodes[:, 0] * sol.scale
+
+            def width(lo, hi):
+                return np.log(hi / lo) if radial else hi - lo
+
+            resistance = width(start, join)/2 + width(join, end)/4
+            drop = width(start, np.minimum(x, join))/2 + width(join, np.maximum(x, join))/4
+            np.testing.assert_allclose(v, 1-drop/resistance, rtol=0, atol=5e-5 if radial else 1e-6)
+            if kind == "es":
+                area = 2*np.pi*.01 if radial else .01 if planar else .0001
+                key = "capacitance_F_per_m" if dimension == "2D" else "capacitance_F"
+                assert result[key] == pytest.approx(8.8541878128e-12 * area / resistance, rel=2e-4, abs=0)
+
+
+@pytest.mark.parametrize("kind", ["es", "ec"])
+def test_separate_electrical_domains(tmp_path, kind):
+    with Service.blank(tmp_path/"gap") as service:
+        a = Author(service)
+        a.interface(kind)
+        for x in ("0[m]", "11[mm]"):
+            a.insert("block", x=x, w="10[mm]", d="10[mm]", h="10[mm]")
+        a.prepare()
+        a.interface("stationary")
+        assert any("Join electrical domains" in error for error in a.science()["diagnostics"])

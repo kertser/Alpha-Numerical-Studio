@@ -9,7 +9,7 @@ buckling, harmonic response, species and flow. All are bounded workflows.
 
 [Ledger](ledger.json) contains source pins, limitations and remaining IDs.
 List them with `python -c 'import json; print(*[(k,v["state"]) for k,v in json.load(open("experiments/p3d/ledger.json"))["rows"].items()])'`.
-278 partial and 504 pending entries include discovery leads. Function-level
+283 partial and 499 pending entries include discovery leads. Function-level
 coverage remains incomplete. Physical Windows and GPU acceptance, packaging
 and full remote regression remain open.
 
@@ -558,3 +558,5 @@ Windows maintenance is now a required job of the Manager package workflow. It co
 T43 and T45. [Output time](design-review/time-playback.png) and [frequency](design-review/frequency-playback.png) use the archived coordinates and one VTK canvas for each series. A MutationObserver verified the rendered sequence of all ten decay frames and seven silencer frequencies in Chromium. The replay preserved the chosen frame and fixed limits across reload without submitting a solve. Frame dwell is independent of physical time. Complex amplitude limits use a conservative component envelope. Playback currently applies to the primary field.
 
 Animated PNG export used the same two archived solutions in Chromium. An independent PNG decoder loaded 10 distinct time frames and 7 distinct frequency frames at 500 ms per frame, one play. The image includes the physical coordinate, quantity, scale and unit. Source metadata includes revision, run, field hashes and camera. Export restores the starting frame. The browser limits compressed frame inputs to 96 MiB.
+
+[Electrostatics](design-review/layered-capacitance.png) and [steady current](design-review/layered-conduction.png) support conforming, connected materials with continuous potential. Six Elmer cases compared every nodal value against the piecewise planar, Cartesian 3D and coaxial resistance laws. Maximum absolute error at 1 V was below 2 μV. Capacitance was checked per metre, in 3D and for a full revolution. Two further tests rejected separated bodies. Chromium evaluated 61 samples from each 3D archive, with a slope change at 10 mm and a mean of 0.416667 V over 30 mm (exact 5/12 V). CSV, HTML and JSON were exported. These cases do not establish finite contact impedance, nonconforming interfaces or coupled thermal accuracy.
