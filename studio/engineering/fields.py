@@ -1037,6 +1037,29 @@ def integration_geometry(sol, scope, xyz):
     scope["edges_m"] = paths
 
 
+def boundary_map(sol, scope, xyz):
+    """Bounded display tessellation. The integral always uses the native cells."""
+    if not scope or scope["dimension"] != 3 or not scope["boundary"]:
+        return
+    triangles, ids = [], []
+    remaining = 24000
+    splits = {2: [[0, 1, 2]], 9: [[0, 3, 5], [3, 1, 4], [4, 2, 5], [3, 4, 5]]}
+    for entity in scope["boundary"]:
+        for kind, cells in sol.topo.bnd[entity]:
+            if kind not in splits or len(cells)*len(splits[kind]) > remaining:
+                return
+            faces = cells[:, splits[kind]].reshape(-1, 3)
+            remaining -= len(faces)
+            triangles.append(faces)
+            ids.extend([entity]*len(faces))
+    if not ids:
+        return
+    nodes, local = np.unique(np.vstack(triangles).ravel(), return_inverse=True)
+    if len(nodes) > 16000:
+        return
+    return dict(points=xyz[nodes].tolist(), faces=np.column_stack((ids, local.reshape(-1, 3))).tolist())
+
+
 def integration_scope(sol, record, xyz=None):
     # Restrict this operator to the displayed, dimensional finite-element
     # nodal field. Native CFD cell measures use the cell evaluation route.
@@ -1248,10 +1271,13 @@ def samples(cmd, result, blob, *, diffusion_state=None):
             xyz = sol.topo.nodes * sol.scale
             statistics = nodal_statistics(record, array, xyz, source, indices)
             extent = xyz if indices is None else xyz[indices]
+            scope = integration_scope(sol, record, xyz)
+            if cmd.boundary_map and scope:
+                scope["surface"] = boundary_map(sol, scope, xyz)
             return dict(version=1, source=cmd.model_dump(), descriptor=record, total=len(array),
                         ports=diffusion_ports(sol, record, diffusion_state) if diffusion_state is not None else None,
                         bounds_m=[extent.min(axis=0).tolist(), extent.max(axis=0).tolist()],
-                        quantities=list(statistics), statistics=statistics, integration=integration_scope(sol, record, xyz))
+                        quantities=list(statistics), statistics=statistics, integration=scope)
         end = cmd.start + cmd.count
         require(end <= len(array), "sample-range")
         if indices is not None:

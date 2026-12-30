@@ -19,3 +19,5 @@ Try Differential thermal flexure for a coupled thermal and mechanical study. Ins
 Particle analysis now plots cumulative outlet recovery from individual arrivals. Compare a replay, filter by pulse or outlet and select an arrival to locate the particle. The CSV includes the motion settings for each curve.
 
 In Integral and mean, select a planar opening on a 3D concentration solution with archived velocity. Compare area mean, flow-weighted concentration and signed advective molar flow. Negative indicates inflow. The molar flow excludes diffusion and migration.
+
+In Integral and mean, choose Boundaries and click visible faces on the archived mesh. Drag to rotate or use Opposite. Numeric selection remains available on large meshes.

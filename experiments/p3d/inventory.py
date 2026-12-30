@@ -377,6 +377,15 @@ def record_cold_plate(rows):
                          "Mixed temperatures use constant fluid properties and triangular faces on an outer supporting plane.")
 
 
+def record_archived_faces(rows):
+    for key in ("node:eval.avg", "node:eval.surfint", "register:L9"):
+        row = rows[key]
+        row["implementation"] = [*row["implementation"], "web/src/FacePicker.tsx", "web/src/faceMap.ts"]
+        row["scientific"] += " and experiments/p3d/test_boundary_map.py and web/src/faceMap.test.mjs"
+        row["interaction"] += " and experiments/p3d/design-review/archived-faces.png"
+        row["limitation"] += " Graphic face picking for triangular meshes within the preview budget only."
+
+
 def record_boundary_transport(rows):
     row = rows["node:tds.tp"]
     row["implementation"] = [*row["implementation"], "web/src/transport.ts", "web/src/IntegralForm.tsx"]
@@ -1207,6 +1216,7 @@ def inventory(main, extended, baseline):
     record_flexure(ledger["rows"])
     record_particle_recovery(ledger["rows"])
     record_boundary_transport(ledger["rows"])
+    record_archived_faces(ledger["rows"])
     return ledger
 
 

@@ -1,3 +1,6 @@
+import { createPortal } from 'react-dom'
+import { FacePicker } from './FacePicker'
+import type { FaceMesh } from './faceMap'
 import { useEffect, useRef, useState } from 'react'
 import type { IntegralAnalysis } from '../../experiments/p2/contracts'
 import { explain, type Client } from './api'
@@ -11,6 +14,7 @@ export type IntegrationScope = {
   dimension: number
   axisymmetric: boolean
   bounds_m?: Record<IntegralAnalysis['level'], Record<string, [number[], number[]]>>
+  surface?: FaceMesh | null
   edges_m?: Record<string, number[][]>
 }
 
@@ -66,12 +70,21 @@ export function IntegralForm({
   change,
   client,
   initial,
+  mapSlot,
 }: {
+  mapSlot: HTMLFieldSetElement | null
   spec: IntegralAnalysis
   change: (spec: IntegralAnalysis) => void
   client: Client
   initial?: IntegrationScope
 }) {
+  const [wide, setWide] = useState(false)
+  useEffect(() => {
+    if (!mapSlot) return
+    const watch = new ResizeObserver(() => setWide(mapSlot.offsetWidth > 0))
+    watch.observe(mapSlot)
+    return () => watch.disconnect()
+  }, [mapSlot])
   const [scope, setScope] = useState(initial)
   const [issue, fail] = useState('')
   const [filter, search] = useState('')
@@ -98,6 +111,22 @@ export function IntegralForm({
       })
     return () => controller.abort()
   }, [initial, client, run, revision, artifact, field, checksum, mesh, frame])
+  const [mapIssue, setMapIssue] = useState('')
+  const requestMap = level === 'boundary' && scope?.dimension === 3 && scope.surface === undefined
+  useEffect(() => {
+    if (!requestMap) return
+    setMapIssue('')
+    const controller = new AbortController()
+    client.query<{ integration?: IntegrationScope }>(
+      { op: 'nodal-statistics', run, revision, artifact, field, checksum, mesh, frame, boundary_map: true },
+      controller.signal,
+    ).then(({ integration }) => {
+      if (!controller.signal.aborted) setScope(prev => prev && { ...prev, surface: integration?.surface ?? null })
+    }).catch(e => {
+      if (!controller.signal.aborted) setMapIssue(explain(e))
+    })
+    return () => controller.abort()
+  }, [requestMap, client, run, revision, artifact, field, checksum, mesh, frame])
   if (!scope)
     return issue ? <p role="alert">{issue}</p> : <p role="status">Reading the archived selection…</p>
   const available = scope[level]
@@ -107,9 +136,8 @@ export function IntegralForm({
     if (!checked && entities.length >= 512) return
     change({ ...spec, entities: checked ? entities.filter(n => n !== id) : [...entities, id] })
   }
-  const fromMap = (id: number) => {
+  const revealEntity = (id: number) => {
     if (!list.slice(0, 256).includes(id)) search(String(id))
-    toggle(id)
     requestAnimationFrame(() => {
       const pane = listRef.current
       const item = pane?.querySelector('[data-entity="' + id + '"]')
@@ -118,6 +146,10 @@ export function IntegralForm({
         pane.scrollTop += position + (item.clientHeight - pane.clientHeight) / 2
       }
     })
+  }
+  const fromMap = (id: number) => {
+    toggle(id)
+    revealEntity(id)
   }
   const faces = scope.bounds_m?.boundary
   const ends = level === 'boundary' && scope.dimension === 3 && faces && available.length &&
@@ -129,6 +161,9 @@ export function IntegralForm({
         return ids.length && ids.length <= 512 ? [{ ids, label: axis + (end ? ' max' : ' min'), x }] : []
       })
     }) : []
+  const map = level !== 'boundary' ? null : scope.surface ?
+    <FacePicker mesh={scope.surface} selected={entities} focus={focus} highlight={highlight} toggle={fromMap} /> :
+    scope.edges_m ? <EdgeMap scope={scope} selected={entities} focus={focus} highlight={highlight} toggle={fromMap} /> : null
   const allDomains = level === 'domain' && !entities.length
   return (
     <>
@@ -154,16 +189,18 @@ export function IntegralForm({
           Diffusion and migration are excluded.</small>}
       {!!ends.length && (
         <EngineeringField label="Select coplanar end faces" stacked>
-          <select value="" aria-label="Select coplanar end faces" onChange={event => {
+          <select value={ends.find(entry => entry.ids.length === entities.length &&
+            entry.ids.every(id => entities.includes(id)))?.label ?? ''} aria-label="Select coplanar end faces" onChange={event => {
             const match = ends.find(entry => entry.label === event.target.value)
             if (match) {
               search('')
               change({ ...spec, entities: match.ids })
+              revealEntity(match.ids[0])
             }
           }}>
             <option value="">Choose a coordinate limit</option>
             {ends.map(({ label, x, ids }) => (
-              <option key={label} value={label}>{label} · {describe(x)} m · {ids.length} faces</option>
+              <option key={label} value={label}>{label} · {describe(x)} m · {ids.length} {ids.length === 1 ? 'face' : 'faces'}</option>
             ))}
           </select>
         </EngineeringField>
@@ -189,9 +226,8 @@ export function IntegralForm({
           {level === 'domain' ? 'All domains' : 'Clear'}
         </button>
       </div>
-      {level === 'boundary' && scope.edges_m && (
-        <EdgeMap scope={scope} selected={entities} focus={focus} highlight={highlight} toggle={fromMap} />
-      )}
+      {requestMap && <small role="status">{mapIssue || 'Reading archived faces…'}</small>}
+      {map && mapSlot && wide ? createPortal(map, mapSlot) : map}
       {available.length > 16 && (
         <EngineeringField label="Filter by number">
           <input type="search" value={filter} onChange={(e) => search(e.target.value)} />

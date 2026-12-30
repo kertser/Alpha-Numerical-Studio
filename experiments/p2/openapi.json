@@ -6155,6 +6155,11 @@
             "title": "Artifact",
             "type": "string"
           },
+          "boundary_map": {
+            "default": false,
+            "title": "Boundary Map",
+            "type": "boolean"
+          },
           "checksum": {
             "pattern": "^[a-f0-9]{64}$",
             "title": "Checksum",

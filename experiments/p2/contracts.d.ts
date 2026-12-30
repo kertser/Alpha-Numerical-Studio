@@ -983,6 +983,7 @@ export type Run10 = string;
 export type Start1 = number;
 export type Version44 = 1;
 export type Artifact5 = string;
+export type BoundaryMap = boolean;
 export type Checksum2 = string;
 export type Field3 = string;
 export type Frame2 = number | null;
@@ -2204,6 +2205,7 @@ export interface NativeSamples {
 }
 export interface NodalStatistics {
   artifact: Artifact5;
+  boundary_map?: BoundaryMap;
   checksum: Checksum2;
   field: Field3;
   frame?: Frame2;

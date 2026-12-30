@@ -234,6 +234,7 @@ export function AnalysisWorkbench({ client, incoming, showFrame, initial, visibl
   const request = useRef<AbortController>(null)
   const detail = useRef<HTMLDivElement>(null)
   const answer = useRef<HTMLDivElement>(null)
+  const [mapSlot, setMapSlot] = useState<HTMLFieldSetElement | null>(null)
   const [evaluation, reveal] = useState(0)
   function showAnswer() {
     const panel = detail.current
@@ -479,7 +480,7 @@ export function AnalysisWorkbench({ client, incoming, showFrame, initial, visibl
                     ? sourceName(lines.source, { source: lines.source, case: primaryCase }) : `Solution · Revision ${input.spec.source.revision}`,
                 ], ...(lines ? [['Quantity', [fieldLabel(lines.source.field), !lines.phasor && lines.source.field !== lines.source.name && lines.source.name].filter(Boolean).join(' · ')] as [string, string]] : [])]} />
                 {input.spec.kind === 'distribution' ? <DistributionForm spec={input.spec} change={change} /> :
-                  input.spec.kind === 'integral' ? <IntegralForm client={client} initial={input.scope} spec={input.spec} change={change} /> :
+                  input.spec.kind === 'integral' ? <IntegralForm mapSlot={mapSlot} client={client} initial={input.scope} spec={input.spec} change={change} /> :
                   input.spec.kind === 'photochemistry' ? <PhotochemicalForm spec={input.spec} change={change} /> : lines ? (
                   <>
                     <Coordinates spec={lines} change={change} />
@@ -524,6 +525,8 @@ export function AnalysisWorkbench({ client, incoming, showFrame, initial, visibl
                 </div>
               </fieldset>
             </form>
+            {input.spec.kind === 'integral' && input.spec.level === 'boundary' &&
+              <fieldset className="analysis-map-slot" ref={setMapSlot} disabled={busy} />}
             {report && exportable && (
               <div ref={answer} className="analysis-report" tabIndex={-1}>
                 <ReportView key={epoch} report={report} showFrame={showFrame}

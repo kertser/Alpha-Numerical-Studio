@@ -682,6 +682,7 @@ class SavePlot(PlotAddress):
 
 class NodalStatistics(FieldAddress):
     op: Literal["nodal-statistics"]
+    boundary_map: bool = False
 
 
 Coordinate = Annotated[Number, Field(ge=-1e9, le=1e9)]
