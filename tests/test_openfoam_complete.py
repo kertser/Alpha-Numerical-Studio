@@ -499,3 +499,30 @@ def test_boundary_face_quality_and_planar_caps():
     _, exterior = _face_quality(dict(points_m=points, hexahedra=np.arange(8)[None, :]), points.mean(axis=0)[None, :])
     assert exterior["count"] == 4
     assert exterior["skewness"]["maximum"] == exterior["angle"]["maximum"] == 0
+
+
+def test_tetra_reconstruction_near_coplanar_boundary():
+    from types import SimpleNamespace
+    from studio.core.backends.openfoam.convert import Converter
+
+    # Four incident centres lie almost in the oblique plane x+y+z=1.
+    # The fifth centre shares an interior face with the first cell.
+    xyz = np.array([[1., 0., 0.], [0., 1., 0.], [0., 0., 1.],
+                    [.5, .25, .25 + 2e-13], [1., 1., 1.]])
+    for scale in (1., .001):
+        pm = SimpleNamespace(n_cells=5, points=np.vstack([np.zeros(3), xyz]) * scale,
+                             cell_centres=xyz * scale, face_centres=np.array([[1., .5, .5]]) * scale,
+                             owner=np.array([0]), neighbour=np.array([4]), n_internal=1,
+                             cells=np.array([[0, 1, 2, 3], [0, 1, 2, 4], [0, 2, 3, 4],
+                                             [0, 1, 3, 4], [1, 2, 3, 5]]))
+        convert = Converter(SimpleNamespace(sdim=3), pm, {}, None, np.array([0]))
+        affine = xyz @ [1., -2., 3.] + 5.
+        np.testing.assert_allclose(convert.nodal("p", affine), 5.)
+        _, indices, weights = convert._operator("p")
+        assert 4 in indices and np.abs(weights).sum() <= 8
+        # Without a connected second layer, never borrow a disconnected value.
+        pm.n_internal = 0
+        pm.neighbour = np.array([], dtype=int)
+        convert = Converter(SimpleNamespace(sdim=3), pm, {}, None, np.array([0]))
+        assert 1 <= convert.nodal("p", np.array([1., 2., 3., 4., 1e8]))[0] <= 4
+        np.testing.assert_allclose(convert.nodal("p", np.ones(5)), 1.)

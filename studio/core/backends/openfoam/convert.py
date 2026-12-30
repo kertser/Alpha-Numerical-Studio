@@ -3,8 +3,8 @@
 A node on a boundary with a fixed value of the field (wall, inlet, fixed temperature, fixed pressure) takes that
 boundary value; where a no-slip wall meets another fixed-velocity boundary the wall wins (as at Elmer's corner
 nodes).  Every other node gets a linear least-squares fit to the cell centres around it (at a boundary also the
-next layer of cells inward) and to the boundary faces whose value is a physical condition; the fit is exact for a
-linear field and second order otherwise.  Pressure goes back from kinematic (p/rho) to Pa.
+next layer of cells inward) and to the boundary faces whose value is a physical condition; well-conditioned stencils reproduce
+linear fields. Tetrahedral stencils expand through shared faces if needed, then fall back to a convex average.  Pressure goes back from kinematic (p/rho) to Pa.
 """
 from __future__ import annotations
 
@@ -62,6 +62,31 @@ class Converter:
         self.ncells = nc
         self._ops: dict = {}
 
+    def _tetra_weights(self, samples, point, cells, faces):
+        """Reproduce affine fields without extrapolating on a nearly planar cloud."""
+        original = cells.copy()
+        for layer in range(3):
+            idx = np.array(sorted(cells) + faces, np.int64)
+            delta = samples[idx] - point
+            scale = np.max(np.abs(delta)) or 1.
+            # Solve for minimum-norm weights with unit sum and zero first moments.
+            basis = np.column_stack((np.ones(len(idx)), delta / scale))
+            w, _, rank, _ = np.linalg.lstsq(basis.T, [1., 0., 0., 0.], rcond=1e-10)
+            # The one-norm bounds amplification of arbitrary sample errors.
+            if rank == 4 and np.abs(w).sum() <= 8:
+                return idx, w
+            if layer == 2:
+                break
+            more = {q for c in cells for axis in self.nbrs for q in axis.get(c, ())} - cells
+            if not more:
+                break
+            cells.update(more)
+        # No stable 3D fit. Use the original incident samples only.
+        idx = np.array(sorted(original) + faces, np.int64)
+        dist = np.linalg.norm(samples[idx] - point, axis=1)
+        w = 1 / np.maximum(dist / (dist.max() or 1.), np.finfo(float).eps)
+        return idx, w / w.sum()
+
     def _operator(self, field: str):
         """(rows, cols, weights): node value = sum of weights * samples (cell values, then boundary face values)."""
         if field in self._ops:
@@ -87,20 +112,23 @@ class Converter:
                 # face value is a first-order closure, e.g. the pressure at a velocity inlet, and is left out)
                 faces = [k + self.ncells for k, kd in zip(fs, kinds) if kd in INFORMATIVE[field]]
                 cells = set(self.cells_of[j])
-                for _layer in range(2):
-                    # a boundary node: its cells lie in one layer along the boundary normal; add the next layer
-                    # inward along exactly those axes (never sideways, which would smear the profile)
-                    D = X[list(cells) + faces] - nodes[j]
-                    flat = [a for a in range(sd) if np.ptp(D[:, a]) <= tol]
-                    add = {q for c in cells for a in flat for q in self.nbrs[a].get(c, [])} - cells
-                    if not add:
-                        break
-                    cells |= add
-                idx = np.array(sorted(cells) + faces, np.int64)
-                D = X[idx] - nodes[j]
-                fit = [a for a in range(sd) if np.ptp(D[:, a]) > tol]     # a single cell layer: no slope there
-                A = np.hstack([np.ones((len(idx), 1)), D[:, fit] / (np.max(np.abs(D)) or 1.0)])
-                w = np.linalg.pinv(A)[0]
+                if sd == 3 and pm.cells.shape[1] == 4:
+                    idx, w = self._tetra_weights(X, nodes[j], cells, faces)
+                else:
+                    for _layer in range(2):
+                        # a boundary node: its cells lie in one layer along the boundary normal; add the next layer
+                        # inward along exactly those axes (never sideways, which would smear the profile)
+                        D = X[list(cells) + faces] - nodes[j]
+                        flat = [a for a in range(sd) if np.ptp(D[:, a]) <= tol]
+                        add = {q for c in cells for a in flat for q in self.nbrs[a].get(c, [])} - cells
+                        if not add:
+                            break
+                        cells |= add
+                    idx = np.array(sorted(cells) + faces, np.int64)
+                    D = X[idx] - nodes[j]
+                    fit = [a for a in range(sd) if np.ptp(D[:, a]) > tol]     # a single cell layer: no slope there
+                    A = np.hstack([np.ones((len(idx), 1)), D[:, fit] / (np.max(np.abs(D)) or 1.0)])
+                    w = np.linalg.pinv(A)[0]
             rows.append(np.full(len(idx), j))
             cols.append(idx)
             wts.append(w)

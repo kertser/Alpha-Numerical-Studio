@@ -1059,6 +1059,12 @@ export function Science({
         : series.length - 1
     : 0
   const result = series ? { ...raw!, ...series[frame] } : raw
+  // Native finite-volume extrema are recorded only at the last saved time.
+  const nodalPressure = result?.statistics?.pressure?.pressure
+  const cellPressure = result?.foam?.pressure_Pa
+  const pressureOutlier = (!series || frame === series.length - 1) && nodalPressure && cellPressure &&
+    Math.max(Math.abs(nodalPressure.minimum), Math.abs(nodalPressure.maximum)) >
+      8 * Math.max(...cellPressure.map(Math.abs))
   const showingDefaultField = displayedRun === run && !!displayedSource && !!result?.source &&
     displayedSource.field_hash === result.source.field_hash &&
     displayedSource.quantity.field === result.source.quantity.field &&
@@ -2296,6 +2302,13 @@ export function Science({
                 {!archived.length && <p>Completed solutions, ray traces and particle reports appear here.</p>}
                 {!!run && job?.run !== run && !archiveError && <p role="status">Opening dataset…</p>}
                 {frames}
+                {pressureOutlier && (
+                  <p className="warning" role="alert">
+                    Reconstructed nodal pressure exceeds eight times the largest absolute cell pressure.
+                    Check boundary values and use Cell calculations for this archive. Native cells span{' '}
+                    {cellPressure.map(p => p.toPrecision(5)).join(' to ')} Pa.
+                  </p>
+                )}
                 {result?.source && !showingDefaultField && <button className="primary" onClick={() => layer()}>
                   Plot {fieldTitle(result.source)}
                 </button>}
@@ -2858,11 +2871,11 @@ export function Science({
                           velocities and kinematic pressures.
                         </p>
                         {result.source && (
-                          <CellEvaluation key={result.source.run} client={client} source={result.source}
+                          <CellEvaluation key={`cells-${result.source.run}`} client={client} source={result.source}
                             qualityOnly={area === 'Mesh'} onAnalyze={onAnalyze} />
                         )}
                         {result.foam.flow_balance && result.foam.flow_balance.boundaries.length > 0 && (
-                          <FlowBalance key={job.run} report={result.foam.flow_balance} transient={!!series}
+                          <FlowBalance key={`balance-${job.run}`} report={result.foam.flow_balance} transient={!!series}
                             run={job.run} revision={job.revision} artifact={result.source!.artifact} />
                         )}
                       </PropertySection>
