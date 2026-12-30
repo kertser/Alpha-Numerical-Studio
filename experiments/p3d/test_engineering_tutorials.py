@@ -798,3 +798,37 @@ def verify_isotherm(editor, job):
     area = np.linalg.norm(np.cross(b-a, c-a), axis=1).sum()/2
     assert area == pytest.approx(meta["section"]["area"], rel=1e-12)
     return area
+
+
+def verify_thermal_flexure(editor, job):
+    result = job["result"]
+    assert result["convergence"] == "converged"
+    fields = {r["name"]: r for r in result["fields"]}
+
+    def sample(field, name, **points):
+        descriptor = fields[field]
+        source = dict(run=job["run"], artifact=result["source"]["artifact"], revision=job["revision"],
+                      field=field, mesh=descriptor["mesh"], checksum=descriptor["hash"], name=name,
+                      derived=False)
+        report = editor.call("evaluate-analysis", spec=dict(kind="profile", source=source, **points))
+        return [r["value"] for r in report["primary"]["samples"]]
+
+    nose = [.034, 0, .001]
+    # By Y reflection the temperature and its reflection sum to the two rail temperatures.
+    assert sample("temperature", "temperature", start_m=nose)[0] == pytest.approx(313.15, abs=.04)
+    u = np.array([sample("displacement", axis, start_m=nose)[0] for axis in "xyz"])*1e6
+    np.testing.assert_allclose(u, [16., -65.25, 0.], atol=.25, rtol=0)
+    for y, end in ((.003, -41.4), (-.003, -44.15)):
+        rail = sample("displacement", "y", start_m=[0,y,.001], end_m=[.028,y,.001], count=57)
+        assert all(x is not None for x in rail) and abs(rail[0]) < 1e-10
+        assert rail[-1]*1e6 == pytest.approx(end, abs=.25)
+
+
+def test_thermal_flexure(tmp_path):
+    with Service.blank(tmp_path/"flexure") as service:
+        author(service, "thermal-flexure")
+        editor = Author(service)
+        view = editor.science()
+        mesh = run_job(editor, "generate-mesh", component=view["component"])
+        job = run_job(editor, "compute", study=view["study"], mesh=mesh["run"])
+        verify_thermal_flexure(editor, job)

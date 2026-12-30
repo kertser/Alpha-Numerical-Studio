@@ -18,6 +18,26 @@ class Tutorial:
 
 
 TUTORIALS = {
+    "thermal-flexure": Tutorial(
+        "Differential thermal flexure", "Heat Transfer and Solid Mechanics", "Stationary", 20,
+        "Study the drift of a slotted aluminium positioning finger between a heated rail and a cold rail. "
+        "The shoulders and tapered nose connect the rails. Temperature is prescribed on the two outer lands. "
+        "Other faces are insulated. The clamp fixes the rear face. Linear elasticity and small strains apply.",
+        "At (34, 0, 1) mm expect 313.15 K, about +16.0 µm along X and −65.3 µm along Y. "
+        "The hot rail expands more, bending the nose toward negative Y. Local peak stresses at sharp corners "
+        "depend on mesh size. Use displacement to check refinement.",
+        ("Inspect the cutout and the two lands. Check rail temperature and plate thickness in Parameters.",
+         "Check the fixed rear face, the two prescribed temperatures and the strain-free temperature in Thermal Expansion.",
+         "Build the mesh and solve. Choose the XY view in Results. Colours show temperature. The shape "
+         "magnifies displacement by 60×. Compare the original outline and the tip position.",
+         "Evaluate Tutorial plot · Hot rail deflection along the upper rail. Switch the Y coordinates of "
+         "both endpoints to −0.003 m and evaluate again for the lower rail.",
+         "Evaluate Tutorial plot · Nose drift at (34, 0, 1) mm. The probe returns physical Y displacement "
+         "on the reference mesh. Choose X in the editor to check axial expansion.",
+         "Reduce maximum mesh size to 0.95 mm and minimum to 0.475 mm. Compare nose drift. The two "
+         "reference meshes differed by about 0.1%. Keep the same temperature difference."),
+        "thermal-flexure", "Intermediate", "Engineering tutorials",
+    ),
     "cold-plate": Tutorial(
         "Twin-fin liquid cold plate", "Nonisothermal Flow", "Stationary", 25,
         "Trace water through three parallel passages around two heated fins. The inlet and outlet plenums "
@@ -454,6 +474,7 @@ def author(service, key):
         return call("model-commit", key=uid(), plan=preview["plan"], **request)["focus"]
 
     recipes = {
+        "thermal-flexure": ("ht", .036, .012, .002),
         "cold-plate": ("spf", .036, .018, .004),
         "twin-driver": ("acpr", .48, .48, .48),
         "offset-bend": ("spf", .036, .016, .006),
@@ -501,7 +522,19 @@ def author(service, key):
                     fields=dict(ptype="solid", xs=coordinates(0), ys=coordinates(1)))
         return named(node, title) if title else node
 
-    if key == "cold-plate":
+    if key == "thermal-flexure":
+        edit("parameters", rows=[dict(name="mountT", expr="293.15[K]"), dict(name="railT", expr="333.15[K]"), dict(name="plateDepth", expr="2[mm]"),
+                                 dict(name="halfSlot", expr="2[mm]")])
+        plane = named(edit("insert", parent=geom, kind="geom.workplane", fields=dict(plane="xy")), "Flexure profile")
+        body = outline([(0,-6),(4,-6),(6,-4),(28,-4),(31,-2),(35,-2),(36,-1),
+                        (36,1),(35,2),(31,2),(28,4),(6,4),(4,6),(0,6)], plane, "Mount and tapered nose")
+        slot = outline([(5,-1),(6,"-halfSlot"),(27,"-halfSlot"),(28,-1),
+                        (28,1),(27,"halfSlot"),(6,"halfSlot"),(5,1)], plane, "Thermal isolation slot")
+        named(edit("insert", parent=plane, kind="geom.difference", fields=dict(input=[body], tools=[slot])),
+              "Paired rails")
+        named(edit("insert", parent=geom, kind="geom.extrude", fields=dict(input=[plane], dist="plateDepth")),
+              "Machined finger")
+    elif key == "cold-plate":
         edit("parameters", rows=[dict(name="depth", expr="4[mm]"), dict(name="halfPitch", expr="3.5[mm]"),
                                  dict(name="waterSpeed", expr="2[mm/s]"), dict(name="finFlux", expr="500[W/m^2]")])
         plane = named(edit("insert", parent=geom, kind="geom.workplane", fields=dict(plane="xy")), "Manifold plan")
@@ -698,6 +731,9 @@ def author(service, key):
     build = call("construct", target=geom, base=call("snapshot")["revision"], attempt=uid())
     edit("prepare", build=build["build"])
     edit("interface", kind=interface)
+    if key == "thermal-flexure":
+        edit("interface", kind="solid")
+        edit("interface", kind="mp.te")
     if key == "cold-plate":
         edit("interface", kind="ht")
         edit("interface", kind="mp.nitf")
@@ -736,7 +772,18 @@ def author(service, key):
         return edit("assign", kind=kind, build=build["build"], numbers=numbers,
                     fields=fields, variant=variant, library=library)
 
-    if key == "cold-plate":
+    if key == "thermal-flexure":
+        def rail(y):
+            faces = [face["number"] for face in build["entities"]["boundary"]
+                     if max(abs(face["bounds"][i]-y) for i in (1, 4)) < 1e-9]
+            require(len(faces) == 1, "tutorial-topology")
+            return faces
+        assign("material", [1], E="70[GPa]", nu="0.33", alpha="23e-6[1/K]", k="205", rho="2700", Cp="900")
+        assign("solid.fixed", left)
+        assign("ht.temperature", rail(.004), T0="railT")
+        assign("ht.temperature", rail(-.004), T0="mountT")
+        assign("mp.te", [], Tref="mountT")
+    elif key == "cold-plate":
         heated = [f["number"] for f in build["entities"]["boundary"]
                   if f["bounds"][0] > .0105 and f["bounds"][3] < .0255]
         require(len(heated) == 12, "tutorial-topology")
@@ -937,7 +984,7 @@ def author(service, key):
                  dict(wavelength_nm=650, weight=.4, absorption_per_m=0),
              ])
     if interface != "optics" and key != "flow-cell":
-        mesh = {"cold-plate": .0016, "twin-driver": .055, "offset-bend": .0015, "gapped-core": .0015, "drive-shaft": .0004, "vent-panel": .003, "labyrinth": .0005, "pot-magnet": .0008, "comb-cell": .00016, "splitter": .0006, "bushing": .002, "duct": .03, "plate": .025, "electrolyte": 16e-6, "coil": .005, "circuit": .005,
+        mesh = {"thermal-flexure": .0013, "cold-plate": .0016, "twin-driver": .055, "offset-bend": .0015, "gapped-core": .0015, "drive-shaft": .0004, "vent-panel": .003, "labyrinth": .0005, "pot-magnet": .0008, "comb-cell": .00016, "splitter": .0006, "bushing": .002, "duct": .03, "plate": .025, "electrolyte": 16e-6, "coil": .005, "circuit": .005,
                 "species-decay": .005, "heat-sink": .001, "bracket": .002, "silencer": .009, "copper-link": .0015}.get(key, .004)
         assign("mesh.size", [], hmax=f"{mesh}[m]", hmin=f"{mesh/2}[m]", hcurve="0.2")
     info = call("science", base=call("snapshot")["revision"])

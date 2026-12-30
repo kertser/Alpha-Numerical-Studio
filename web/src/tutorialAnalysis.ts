@@ -9,6 +9,8 @@ type Template = Pick<ProfileAnalysis, 'start_m' | 'end_m' | 'history_axis' | 'ph
 }
 
 const templates = new Map<string, Template>([
+  ['thermal-flexure', { title: 'Hot rail deflection', field: 'displacement', quantity: 'y', count: 57,
+    start_m: [0, .003, .001], end_m: [.028, .003, .001] }],
   ['cold-plate', { title: 'Outlet temperature profile', field: 'temperature', count: 81,
     start_m: [.036, -.003, .002], end_m: [.036, .003, .002] }],
   ['gapped-core', { title: 'Winding centre potential', field: 'az_phasor', quantity: 'Magnitude',
@@ -100,6 +102,12 @@ export function tutorialAnalyses(...args: Parameters<typeof tutorialAnalysis>): 
   const main = tutorialAnalysis(...args)
   if (!main) return []
   const { spec } = main
+  if (args[0] === 'thermal-flexure' && spec.kind === 'profile') {
+    return [main, {
+      title: 'Nose drift',
+      spec: { kind: 'profile', source: spec.source, start_m: [.034, 0, .001] },
+    }]
+  }
   if (args[0] === 'cold-plate' && spec.kind === 'profile' &&
       args[1].fields?.some(field => field.name === 'velocity' && field.mesh === spec.source.mesh)) {
     return [main, {

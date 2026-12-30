@@ -45,7 +45,7 @@ def render(key, solution, destination):
         plot = axes.tripcolor(tri, pressure, cmap="viridis", shading="gouraud", vmin=0)
         axes.tricontour(tri, pressure, levels=6, colors="white", linewidths=.35, alpha=.6)
         return save(fig, plot, 0, pressure.max(), "|p| · mPa", destination / f"{key}.png")
-    if key in ("offset-bend", "cold-plate"):
+    if key in ("offset-bend", "cold-plate", "thermal-flexure"):
         import pyvista as pv
         from matplotlib.tri import Triangulation
         grid = pv.read(solution / "case_t0001.vtu")
@@ -55,7 +55,6 @@ def render(key, solution, destination):
         section = grid.slice(normal="z", origin=(0, 0, middle)).triangulate()
         x, y, _ = section.points.T
         triangles = section.faces.reshape(-1, 4)[:, 1:]
-        speed = 1000 * np.linalg.norm(section.point_data["velocity"], axis=1)
         fig = Figure(figsize=(2, 1.04), dpi=100, facecolor="#edf2f6")
         axes = fig.add_axes([.02, .26, .96, .72])
         axes.set_aspect("equal")
@@ -67,6 +66,19 @@ def render(key, solution, destination):
             axes.tricontour(tri, temperature, levels=[.25, .5, 1], colors="white", linewidths=.35, alpha=.55)
             axes.margins(.015)
             return save(fig, plot, 0, temperature.max(), "Rise · K", destination / f"{key}.png")
+        if key == "thermal-flexure":
+            ux, uy, _ = section.point_data["displacement"].T
+            deformed = Triangulation(x+60*ux, y+60*uy, triangles)
+            temperature = section.point_data["temperature"].ravel()
+            edges = tri.triangles[:, [[0,1],[1,2],[2,0]]].reshape(-1,2)
+            unique, count = np.unique(np.sort(edges,axis=1),axis=0,return_counts=True)
+            boundary = unique[count==1]
+            axes.plot(x[boundary].T,y[boundary].T,color="#657991",lw=.55,zorder=0)
+            plot = axes.tripcolor(deformed, temperature, cmap="viridis", shading="gouraud",
+                                  vmin=293.15, vmax=333.15)
+            axes.margins(.02)
+            return save(fig, plot, 293.15, 333.15, "K · 60×", destination / f"{key}.png")
+        speed = 1000 * np.linalg.norm(section.point_data["velocity"], axis=1)
         plot = axes.tripcolor(tri, speed, cmap="viridis", shading="gouraud", vmin=0)
         axes.tricontour(tri, speed, levels=[5, 10, 15], colors="white", linewidths=.42, alpha=.55)
         axes.margins(.02)

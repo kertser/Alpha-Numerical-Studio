@@ -377,6 +377,14 @@ def record_cold_plate(rows):
                          "Mixed temperatures use constant fluid properties and triangular Cartesian end faces.")
 
 
+def record_flexure(rows):
+    row = rows["node:mp.te"]
+    row["implementation"] = [*row["implementation"], "tools/tutorial_models.py", "web/src/tutorialAnalysis.ts"]
+    row["scientific"] += " and experiments/p3d/test_engineering_tutorials.py::test_thermal_flexure"
+    row["interaction"] += " and experiments/p3d/design-review/thermal-flexure.png"
+    row["limitation"] += " Differential thermal flexure verified by nose drift, excluding peak corner stress."
+
+
 def record_isosurfaces(rows):
     for key in ("node:plot.isosurface", "register:L6"):
         rows[key].update(
@@ -1178,6 +1186,7 @@ def inventory(main, extended, baseline):
     record_cold_plate(ledger["rows"])
     record_bulk_loss(ledger["rows"])
     record_isosurfaces(ledger["rows"])
+    record_flexure(ledger["rows"])
     return ledger
 
 

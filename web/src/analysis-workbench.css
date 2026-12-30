@@ -40,6 +40,9 @@
 }
 .analysis-report {
   min-inline-size: 0;
+  /* Let the report align to the top of the stacked dock even for a single
+     sample. Otherwise the submit row can remain half visible above it. */
+  min-block-size: calc(100cqh - 2 * var(--space-3));
   border-block-start: 1px solid var(--line);
   margin-block: var(--space-3);
   padding-block-start: var(--space-3);
@@ -94,6 +97,7 @@
     border-block-start: 1px solid var(--line);
   }
   .analysis-report {
+    min-block-size: 0;
     overflow: auto;
     border-block-start: 0;
     border-inline-start: 1px solid var(--line);
@@ -272,4 +276,12 @@
   display: block;
   width: 100%;
   cursor: crosshair;
+}
+.analysis-report .analysis-single {
+  display: block;
+  margin-top: var(--gap);
+  color: var(--heading);
+  font-size: var(--title);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
 }

@@ -691,6 +691,9 @@ function ReportView({ report, exports, showFrame, responseView, changePlot, sect
         {exports}
       </div>
       {report.kind === 'profile' && report.reference && <b>Reference · {profileLabel(report.reference)}</b>}
+      {first && !graphable && !comparison && factor !== 1 && first.samples[0]?.value != null && (
+        <output className="analysis-single">{reading(first.samples[0].value * factor, graphUnit)}</output>
+      )}
       <p>{method}</p>
       {report.kind === 'profile' && comparison && <p>Shared coverage {report.coverage}/{comparison.length} samples</p>}
       {difference?.max_absolute_index !== undefined && difference.max_absolute !== undefined && first && (

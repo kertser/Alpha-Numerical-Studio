@@ -436,7 +436,8 @@ export function Viewport(props: Props) {
         v.loaded = false
         v.pending = []
         // An overhead view exposes both flow passages and the window support.
-        const plan = latest.current.cad?.local || document.documentElement.dataset.tutorial === 'flow-cell'
+        const plan = latest.current.cad?.local ||
+          ['flow-cell', 'thermal-flexure'].includes(document.documentElement.dataset.tutorial ?? '')
         const normal = layer.source && layer.cut?.level == null && layer.cut?.normal
         if (!c && latest.current.cad && !latest.current.cad.local &&
             document.documentElement.dataset.tutorial === 'twin-driver') {

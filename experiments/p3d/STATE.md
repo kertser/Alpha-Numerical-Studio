@@ -718,3 +718,9 @@ The [cold-plate isotherm](design-review/cold-plate-isotherm.png) at 293.6 K cove
 ### Tutorial steps alongside the active editor
 
 The [step menu](design-review/lesson-step.png) shows the first unchecked step, allows browsing and checking individual instructions, and includes the expected result. Both it and the full docked guide read the same project progress by exact instruction text. Chromium at 1100 × 720 verified browsing ahead without completion, returning to the first unchecked step, dismissing with Escape without changing the displayed result, restoring after reload and clearing the mark in the docked guide. These marks are learner notes, independent of the model revision.
+
+### Differential thermal flexure
+
+The eighteenth [engineering tutorial](design-review/flexure-gallery.png) combines heat transfer and small-strain elasticity on a slotted 3D positioning finger. A parametric work plane, Boolean slot and thickness extrusion define the aluminium part. The two prescribed rail temperatures differ by 40 K. The rear clamp restrains motion. The [temperature view](design-review/thermal-flexure.png) uses the verified displacement on the same mesh at 60× with a reference outline. The gallery thumbnail shows a mid-plane section of the native solution at the same scale.
+
+Stationary solutions on 2,123 and 3,979 quadratic tetrahedra gave 313.147 and 313.134 K at (34, 0, 1) mm, within 0.02 K of the symmetry value. Y drift was −65.290 and −65.222 µm and X drift was 16.018 and 16.005 µm. The refinement check concerns displacements only. Sharp corner stress extrema are mesh-sensitive. Both rail profiles and the nose probe passed on the archived datasets. Chromium checked the deformed view and analysis shortcuts. Short stacked reports align at the top of the dock and point values can use the chart's engineering prefix alongside the original table in SI. Manager navigation passed at 860 × 540 and 1230 × 690.

@@ -1086,6 +1086,10 @@ export function Science({
     displayedSource.field_hash === result.source.field_hash &&
     displayedSource.quantity.field === result.source.quantity.field &&
     displayedSource.quantity.frame === result.source.quantity.frame && !displayedSource.evaluation
+  const lessonShape = document.documentElement.dataset.tutorial === 'thermal-flexure' &&
+    result?.source?.quantity.field === 'T' && result.source.quantity.study === 'stationary' &&
+    result.fields?.some(f => f.name === 'displacement' && f.dimension === 3 && f.mesh === result.source!.mesh_hash)
+    ? { scale: 60, phase_deg: 0, outline: true } : undefined
   useEffect(() => {
     if (!autoPlotRun || job?.run !== autoPlotRun || job.status !== 'completed' || !result?.source) return
     autoPlot({
@@ -1094,6 +1098,7 @@ export function Science({
       run: job.run,
       artifact: result.source.artifact,
       source: result.source,
+      deformation: lessonShape,
     })
   }, [autoPlotRun, job?.status, job?.run])
 
@@ -1105,6 +1110,7 @@ export function Science({
       run,
       artifact: result.source?.artifact || result.artifact!,
       source: result.source || null,
+      deformation: lessonShape,
       worst,
     })
   }
