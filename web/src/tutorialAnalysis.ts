@@ -9,6 +9,8 @@ type Template = Pick<ProfileAnalysis, 'start_m' | 'end_m' | 'history_axis' | 'ph
 }
 
 const templates = new Map<string, Template>([
+  ['pressure-adapter', { title: 'Barrel stress', field: 'stress', quantity: 'Hoop', count: 73,
+    start_m: [.010, .012, 0], end_m: [.016, .012, 0] }],
   ['metering-sleeve', { title: 'Land clearance', field: 'velocity', quantity: 'y', count: 109,
     start_m: [.004, .018, 0], end_m: [.005, .018, 0] }],
   ['gas-mixer', { title: 'After the divider', field: 'concentration', count: 81,
@@ -126,6 +128,15 @@ export function tutorialAnalyses(...args: Parameters<typeof tutorialAnalysis>): 
   const main = tutorialAnalysis(...args)
   if (!main) return []
   const { spec } = main
+  if (args[0] === 'pressure-adapter' && spec.kind === 'profile') {
+    const radial = args[1].fields?.find(f => f.name === 'displacement' && f.association === 'point' &&
+      f.unit === 'm' && f.dimension === 2 && f.mesh === spec.source.mesh && !f.axes && f.components.includes('x'))
+    if (radial) return [main, {
+      title: 'Bore expansion',
+      spec: { ...spec, start_m: [.01, 0, 0], end_m: [.01, .072, 0],
+        source: { ...spec.source, field: radial.name, name: 'x', checksum: radial.hash } },
+    }]
+  }
   if (args[0] === 'metering-sleeve' && spec.kind === 'profile') {
     const pressure = args[1].fields?.find(f => f.name === 'pressure' && f.association === 'point' &&
       f.unit === 'Pa' && f.dimension === 2 && f.mesh === spec.source.mesh && !f.axes)

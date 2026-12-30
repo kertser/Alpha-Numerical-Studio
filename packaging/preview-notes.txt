@@ -11,3 +11,5 @@ In Annular metering sleeve, estimate leakage from a grooved oil passage. Compare
 On stationary meridional flow solutions, inspect azimuthal vorticity, shear, Q and divergence. Add streamlines on the original section to see where the flow turns.
 
 Select a component or invariant before plotting or opening a profile. For stationary axisymmetric linear elasticity, inspect radial, axial and hoop stress, switch to a mirrored section or show the deformed contour against its reference. In-plane deformation is available on planar solids too.
+
+Try Shouldered hydraulic adapter to compare hoop stress and radial expansion along a pressurised fitting at two loads.

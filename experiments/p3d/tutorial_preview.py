@@ -155,6 +155,7 @@ def render(key, solution, destination):
         "labyrinth": ("concentration", 1, "mol/m³"),
         "pot-magnet": ("magnetic flux density", 1, "|B| · mT"),
         "comb-cell": ("phil", 1, "Potential · mV"),
+        "pressure-adapter": ("stress_zz", 1, "Hoop · MPa"),
         "metering-sleeve": ("velocity", 1, "Speed · mm/s"),
         "splitter": ("velocity", 1, "Speed · mm/s"),
         "bushing": ("potential", 1, "Potential · kV"),
@@ -193,7 +194,9 @@ def render(key, solution, destination):
             cell = data.GetCell(i)
             a, b, c, d, e, f = (cell.GetPointId(j) for j in range(6))
             triangles.extend([(a, d, f), (d, b, e), (f, e, c), (d, e, f)])
-    if key in ("bushing", "metering-sleeve"):
+    if key == "pressure-adapter":
+        values = values / 1e6
+    if key in ("bushing", "metering-sleeve", "pressure-adapter"):
         # Mirror the two radial halves of the meridional plane along the bore.
         n = len(x)
         x, y = np.r_[y, y], np.r_[x, -x]

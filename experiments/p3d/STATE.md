@@ -951,3 +951,17 @@ and meridional in-plane displacement overlays start face-on, retaining
 the original mesh for evaluation. Confirmed hoop stress, reference outline
 and scale after reloading in Chromium. Mirroring remains separate from
 deformation. See design-review/adapter-hoop.png and adapter-deformed.png.
+
+### Shouldered hydraulic adapter
+
+The 22nd engineering lesson couples a radial wall traverse to a longitudinal
+profile of bore expansion. The turned steel section includes a mounting
+collar, taper, seal seat and chamfered lip. Open ends, sliding axial datum
+and a pressure-only bore isolate barrel compliance. At Y = 12 mm and
+6 MPa the two surfaces gave 13.77 and 7.77 MPa hoop stress, compared with
+13.69 and 7.69 MPa for a uniform tube. Bore expansion fell from 0.779 µm
+at the barrel to 0.578 µm beneath the collar. Both profiles halved at
+3 MPa. Checked the two archived runs with test_engineering_tutorials.py,
+the lesson controls in Chromium and the Manager gallery at 1230×690 and
+860×540. See design-review/adapter-bore.png. The corner stresses do not
+qualify the part for service.

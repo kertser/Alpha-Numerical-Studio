@@ -1056,3 +1056,51 @@ def test_metering_sleeve(tmp_path):
         rate, error = verify_sleeve(a, a.call("run", run=coarse["run"]))
         assert fine_rate == pytest.approx(rate, rel=.005, abs=0)
         assert fine_error < .015 and fine_error < error < .03
+
+
+def adapter_profiles(a, job):
+    result = job["result"]
+    assert result["convergence"] == "converged"
+    profiles = []
+    for field, name, start, end in (("stress", "Hoop", [.010,.012,0], [.016,.012,0]),
+                                     ("displacement", "x", [.01,0,0], [.01,.072,0])):
+        descriptor = next(f for f in result["fields"] if f["name"] == field)
+        assert name in result["quantity_names"][field]
+        source = dict(run=job["run"], revision=job["revision"], artifact=result["source"]["artifact"],
+                      name=name, field=field, checksum=descriptor["hash"], mesh=descriptor["mesh"], derived=False)
+        spec = dict(kind="profile", source=source, count=73, start_m=start, end_m=end)
+        report = a.call("evaluate-analysis", spec=spec)["primary"]
+        profiles.append(np.array([v["value"] for v in report["samples"]]))
+    return np.array(profiles)
+
+
+def check_adapter(full, half):
+    hoop, radial = full
+    r = np.linspace(.010,.016,73)
+    reference = 6e6*.010**2/(.016**2-.010**2)*(1+.016**2/r**2)
+    np.testing.assert_allclose(hoop, reference, rtol=.015)
+    assert radial[12] == pytest.approx(.78e-6, rel=.015)
+    assert radial[42] == pytest.approx(.58e-6, rel=.015)
+    np.testing.assert_allclose(half, full/2, rtol=1e-5)
+
+
+def test_pressure_adapter(tmp_path):
+    path = tmp_path/"adapter"
+    with Service.blank(path) as service:
+        author(service, "pressure-adapter")
+        a = Author(service)
+
+        def solve():
+            info = a.science()
+            assert not info["diagnostics"]
+            mesh = run_job(a, "generate-mesh", component=info["component"])
+            return run_job(a, "compute", study=info["study"], mesh=mesh["run"])["run"]
+
+        full = solve()
+        a.edit("parameters", rows=[dict(name="borePressure", expr="3[MPa]"), dict(name="wall", expr="6[mm]"),
+                                   dict(name="barrelR", expr="10[mm]+wall"), dict(name="collarR", expr="24[mm]")])
+        a.prepare()
+        half = solve()
+    with Service(path) as service:
+        a = Author(service)
+        check_adapter(*(adapter_profiles(a, a.call("run", run=key)) for key in (full, half)))

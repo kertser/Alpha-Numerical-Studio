@@ -18,6 +18,30 @@ class Tutorial:
 
 
 TUTORIALS = {
+    "pressure-adapter": Tutorial(
+        "Shouldered hydraulic adapter", "Solid Mechanics", "Axisymmetric elasticity", 20,
+        "Find where an open-ended coupling expands under bore pressure. A tapered shoulder, mounting collar, "
+        "seal groove and outlet lip interrupt the straight barrel. The model omits seals, threads, fastening "
+        "loads and pressure thrust from end caps.",
+        "In a long straight barrel a 10 mm bore radius, 16 mm outer radius and 6 MPa pressure give "
+        "13.69 MPa hoop tension at the bore and 7.69 MPa at the outside. Expect small differences at "
+        "Y = 12 mm. At 6 MPa the bore expands about 0.78 µm there and 0.58 µm at Y = 42 mm under "
+        "the collar. Peaks at sharp corners depend on "
+        "mesh size. Do not use those peaks as a strength rating.",
+        ("Inspect the turned profile. X is radius. Follow the outside from the 6 mm barrel wall to the collar "
+         "and the recessed seal seat. The bore is continuous.",
+         "Check the steel properties, internal pressure and axial datum. The bottom can slide radially. "
+         "Build the quadratic mesh and compute.",
+         "In Results choose Stress, then Hoop and Plot field. Use Mirror about axis to inspect both sides. "
+         "Hoop tension acts around the bore.",
+         "Turn off mirroring. In Plot options choose Shape, Auto and Reference outline. Apply shape. "
+         "The scale is exaggerated. Read the radial displacement in metres from Displacement, x.",
+         "Evaluate Tutorial plot · Barrel stress. Compare the two ends of the radial profile with the long "
+         "cylinder prediction. Evaluate Bore expansion to see how the collar stiffens the coupling.",
+         "Change borePressure to 3 MPa, solve and compare the saved profiles. In linear elasticity the "
+         "stress and displacement halve. Keep the same stations when comparing both solutions."),
+        "pressure-adapter", "Intermediate", "Engineering tutorials",
+    ),
     "metering-sleeve": Tutorial(
         "Annular metering sleeve", "Creeping Flow", "Axisymmetric Stokes", 18,
         "Estimate leakage through the clearance between a tapered spool and a sleeve. The two relief grooves "
@@ -565,6 +589,7 @@ def author(service, key):
         return call("model-commit", key=uid(), plan=preview["plan"], **request)["focus"]
 
     recipes = {
+        "pressure-adapter": ("solid", .072, .024, None),
         "metering-sleeve": ("spf", .036, .006, None),
         "solar-trough": ("optics", .08, .032, .020),
         "gas-mixer": ("spf", .04, .016, .004),
@@ -603,7 +628,7 @@ def author(service, key):
         "spectrum": ("optics", .1, .02, .02),
     }
     interface, length, width, depth = recipes[key]
-    geom = edit("component", dimension="2Daxi" if key in ("bushing", "pot-magnet", "metering-sleeve") else "3D" if depth else "2D")
+    geom = edit("component", dimension="2Daxi" if key in ("bushing", "pot-magnet", "metering-sleeve", "pressure-adapter") else "3D" if depth else "2D")
 
     def named(node, title):
         edit("rename", node=node, label=title)
@@ -616,7 +641,13 @@ def author(service, key):
                     fields=dict(ptype="solid", xs=coordinates(0), ys=coordinates(1)))
         return named(node, title) if title else node
 
-    if key == "metering-sleeve":
+    if key == "pressure-adapter":
+        edit("parameters", rows=[dict(name="borePressure", expr="6[MPa]"), dict(name="wall", expr="6[mm]"),
+                                 dict(name="barrelR", expr="10[mm]+wall"), dict(name="collarR", expr="24[mm]")])
+        outline([(10,0),("barrelR",0),("barrelR",30),(20,36),(20,38),(23,38),("collarR",39),
+                 ("collarR",46),(23,47),(19,47),(17,49),(17,55),(15,56),(15,60),(17,61),
+                 (17,69),(14,72),(10,72)], title="Turned body and seal seat")
+    elif key == "metering-sleeve":
         edit("parameters", rows=[dict(name="gap", expr="1[mm]"), dict(name="landR", expr="5[mm]-gap"),
                                  dict(name="drive", expr="12[Pa]")])
         outline([(2.5,0),(5,0),(5,2),(6,3),(6,6),(5,7),(5,29),(6,30),(6,33),(5,34),
@@ -875,7 +906,12 @@ def author(service, key):
         return [item["number"] for item in build["entities"]["boundary"]
                 if max(abs(item["bounds"][i] - x) for i in (0, 3)) < 1e-9]
 
-    if key == "metering-sleeve":
+    if key == "pressure-adapter":
+        bore = ends(.01)
+        datum = [e["number"] for e in build["entities"]["boundary"]
+                 if max(abs(e["bounds"][i]) for i in (1,4)) < 1e-9]
+        require(len(bore) == len(datum) == 1 and len(build["entities"]["domain"]) == 1, "tutorial-topology")
+    elif key == "metering-sleeve":
         edit("configure-flow", formulation="stokes")
         def ports(y):
             return [e["number"] for e in build["entities"]["boundary"]
@@ -918,7 +954,11 @@ def author(service, key):
         return edit("assign", kind=kind, build=build["build"], numbers=numbers,
                     fields=fields, variant=variant, library=library)
 
-    if key == "metering-sleeve":
+    if key == "pressure-adapter":
+        named(assign("material", [1], E="200[GPa]", nu=".3", rho="7850[kg/m^3]"), "Steel")
+        named(assign("solid.disp", datum, "y", uy="0"), "Axial datum")
+        named(assign("solid.bload", bore, "pressure", p="borePressure"), "Bore pressure")
+    elif key == "metering-sleeve":
         assign("material", [1], rho="870[kg/m^3]", mu="0.06[Pa*s]")
         named(assign("spf.inlet", feed, "pressure", p0="drive"), "Supply")
         named(assign("spf.outlet", drain, "normal", p0="0[Pa]"), "Return")
@@ -1153,7 +1193,7 @@ def author(service, key):
                  dict(wavelength_nm=650, weight=.4, absorption_per_m=0),
              ])
     if interface != "optics" and key != "flow-cell":
-        mesh = {"metering-sleeve": .00018, "gas-mixer": .0015, "thermal-flexure": .0013, "cold-plate": .0016, "twin-driver": .055, "offset-bend": .0015, "gapped-core": .0015, "drive-shaft": .0004, "vent-panel": .003, "labyrinth": .0005, "pot-magnet": .0008, "comb-cell": .00016, "splitter": .0006, "bushing": .002, "duct": .03, "plate": .025, "electrolyte": 16e-6, "coil": .005, "circuit": .005,
+        mesh = {"pressure-adapter": .001, "metering-sleeve": .00018, "gas-mixer": .0015, "thermal-flexure": .0013, "cold-plate": .0016, "twin-driver": .055, "offset-bend": .0015, "gapped-core": .0015, "drive-shaft": .0004, "vent-panel": .003, "labyrinth": .0005, "pot-magnet": .0008, "comb-cell": .00016, "splitter": .0006, "bushing": .002, "duct": .03, "plate": .025, "electrolyte": 16e-6, "coil": .005, "circuit": .005,
                 "species-decay": .005, "heat-sink": .001, "bracket": .002, "silencer": .009, "copper-link": .0015}.get(key, .004)
         assign("mesh.size", [], hmax=f"{mesh}[m]", hmin=f"{mesh/2}[m]", hcurve="0.2")
     info = call("science", base=call("snapshot")["revision"])

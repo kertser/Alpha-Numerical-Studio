@@ -71,3 +71,17 @@ test('metering sleeve pairs the axial component with pressure on the selected me
   assert.deepEqual(land.spec.end_m, [.0045,.036,0])
   assert.equal(land.spec.count, 109)
 })
+
+test('the adapter reads hoop stress only from a cylindrical stress record', () => {
+  const fields = [{name: 'stress', mesh: 'grid', hash: 's', dimension: 2, association: 'point',
+    components: ['xx','yy','zz','xy'], unit: 'Pa'}]
+  const load = () => tutorialAnalyses('pressure-adapter', {fields}, 'run', 'archive', 42)
+  assert.deepEqual(load(), [])
+  fields[0].components = ['Radial','Axial','Hoop','Radial–axial shear']
+  fields.push({...fields[0], name: 'displacement', components: ['x','y','z'], unit: 'm', hash: 'u'})
+  const [barrel, bore] = load()
+  assert.equal(barrel.spec.source.name, 'Hoop')
+  assert.equal(barrel.spec.source.derived, false)
+  assert.equal(bore.spec.source.name, 'x')
+  assert.equal(bore.spec.source.checksum, 'u')
+})
