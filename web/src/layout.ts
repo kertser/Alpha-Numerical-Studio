@@ -218,3 +218,19 @@ export function travel(state: Journal, redo = false): Journal {
     ? { book: next, past: [...past, book], future: future.slice(0, -1) }
     : { book: next, past: past.slice(0, -1), future: [...future, book] }
 }
+
+// A chart needs more height than the job log in the default lower tab group.
+// Derive a display layout so leaving analysis restores the original split.
+export function analysisLayout(layout: Layout): Layout {
+  if (layout.hidden.includes('data') || layout.floats.some(f => f.panel === 'data')) return layout
+  function expand(node: Node): Node {
+    if ('tabs' in node) return node
+    if (node.axis === 'height' && node.ratio === 0.72 &&
+        'tabs' in node.first && node.first.active === 'view' &&
+        'tabs' in node.second && node.second.active === 'data') return { ...node, ratio: .60 }
+    const first = expand(node.first), second = expand(node.second)
+    return first === node.first && second === node.second ? node : { ...node, first, second }
+  }
+  const root = expand(layout.root)
+  return root === layout.root ? layout : { ...layout, root }
+}

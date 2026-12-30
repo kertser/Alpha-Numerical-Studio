@@ -84,7 +84,7 @@ import { PhysicsPicker } from './PhysicsPicker'
 import { assignedSymbols, previewSymbols, symbolColors, type BoundaryDraft } from './physicsSymbols'
 import { Dock } from './Dock'
 import { initialStyle, Viewport } from './Viewport'
-import { editLayout, labels, restore, show, travel, type Layout, type Panel, type Journal } from './layout'
+import { analysisLayout, editLayout, labels, restore, show, travel, type Layout, type Panel, type Journal } from './layout'
 import { combine, collectGroups, parseIds, type Intent } from './selection'
 import type { Camera, Style, Gesture } from './scene'
 import { Parameters, Expression, useQuantities, feedback } from './Expressions'
@@ -251,6 +251,9 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
   const [settingsFailure, setSettingsFailure] = useState<{base: number; message: string}>()
   const [projectionInfo, publish] = useState<{ base: number; info: Info }>()
   const [run, selectRun] = useState(restoredReport || restored?.layer.run || '')
+  const [analysisVersion, refreshAnalyses] = useState(0)
+  const [browseResults, browse] = useState(false)
+  const [resultSlot, mountResults] = useState<HTMLDivElement | null>(null)
   const [reportJob, displayReport] = useState<Job>()
   const [doseSelection, chooseDose] = useState<DoseSelection>({ flow: '', optical: '' })
   const [locator, locate] = useState<{ layer: Layer; point: NodeLocation }>()
@@ -2301,6 +2304,17 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
       run: () => route({ area: 'Results' }),
     },
     {
+      id: 'add-result',
+      title: 'Add result',
+      group: 'Results',
+      Icon: Plus,
+      run: () => {
+        if (scientific?.area !== 'Results' && !route({ area: 'Results' })) return
+        browse(true)
+        activate('tree')
+      },
+    },
+    {
       id: 'open-analysis',
       title: 'Engineering Analysis',
       group: 'Results',
@@ -3030,6 +3044,14 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
   }
   const tree = (
     <div className="treeShell" data-mode={bodies ? 'Bodies' : treeMode}>
+      {scientific?.area === 'Results' && <>
+        <div className="result-switch">
+          <button type="button" aria-pressed={!browseResults} onClick={() => browse(false)}>Model</button>
+          <button type="button" aria-pressed={browseResults} onClick={() => browse(true)}>Results tree</button>
+        </div>
+        {browseResults && <div ref={mountResults} className="result-slot" />}
+      </>}
+      {!(scientific?.area === 'Results' && browseResults) && <>
       {(!logical || bodies) && <button onClick={() => invoke('tree-Composition')}>← Feature tree</button>}
       {bodies ? (
         <div className="cadTree">
@@ -3132,6 +3154,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
           />
         </>
       )}
+      </>}
     </div>
   )
   const inspect = (
@@ -4341,7 +4364,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
   const parkedAnalysis = !!analysisDock?.visible && scientific?.area !== 'Results'
   const visibleLayout = parkedAnalysis && !layout.hidden.includes('data') ? {
     ...layout, max: layout.max === 'data' ? undefined : layout.max, hidden: [...layout.hidden, 'data' as const],
-  } : layout
+  } : analysisDock?.visible && !parkedAnalysis ? analysisLayout(layout) : layout
   const externalMesh = info?.route === 'optics' || info?.foam
   const workspaceActions: Record<string, string[]> = {
     Physics: ['add-physics-picker', 'add-coupling-picker', ...(info?.route === 'optics' ? [] : ['input-material']), 'mesh', 'preflight'],
@@ -4349,7 +4372,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
     Mesh: externalMesh ? ['preflight', 'solve', 'monitor'] :
       ['generate', asset && !asset.source ? 'hide-mesh' : 'view-mesh', 'preflight', 'solve'],
     Study: [...(externalMesh ? [] : ['generate']), ...(info?.route === 'optics' ? [] : ['solver-settings']), 'solve', 'monitor', 'results'],
-    Results: ['results', 'open-analysis', 'monitor', ...(!asset && lastResult ? ['restore-result-view'] : [])],
+    Results: ['add-result', 'results', 'open-analysis', 'monitor', ...(!asset && lastResult ? ['restore-result-view'] : [])],
   }
   const tools = scientific && workspaceActions[scientific.area]
   const needsReview = info?.rows?.filter((r) => r.review) || []
@@ -4842,6 +4865,9 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
           inspect: scientific ? (
             info ? (
               <Science
+                resultSlot={resultSlot}
+                focusTools={() => activate('inspect')}
+                analysisVersion={String(analysisVersion)}
                 circuitView={circuitView} saveCircuit={saveCircuit}
                 responseView={responseView} saveResponse={saveResponse}
                 projectTitle={projectTitle}
@@ -4949,7 +4975,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
               <div hidden={!!analysisDock?.visible}>{measurements}</div>
               {analysisDock && <div className="analysis-panel" hidden={!analysisDock.visible}>
                 <AnalysisWorkbench client={client} incoming={analysisDock.incoming}
-                  initial={analysis} remember={rememberAnalysis}
+                  initial={analysis} remember={rememberAnalysis} onSaved={() => refreshAnalyses(value => value+1)}
                   visible={analysisDock.visible && !parkedAnalysis && !layout.hidden.includes('data')}
                   showFrame={(source) => {
                   if (scientific?.area !== 'Results' && !route({ area: 'Results' })) return

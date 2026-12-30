@@ -28,9 +28,9 @@ type ResponseView = {
 }
 
 export type AnalysisBookmark = Pick<SavedAnalysis, 'analysis' | 'version'> & { evaluated: boolean; section?: SectionView }
-export type AnalysisDraft = { spec: AnalysisSpec; title: string; report?: AnalysisReport; scope?: IntegrationScope }
+export type AnalysisDraft = { saved?: SavedAnalysis; spec: AnalysisSpec; title: string; report?: AnalysisReport; scope?: IntegrationScope }
 type DraftSpec = Exclude<AnalysisSpec, CellAnalysis> | (Omit<CellAnalysis, 'expressions'> & { expressions: string[] })
-type Input = Omit<AnalysisDraft, 'spec'> & { spec: DraftSpec; saved?: SavedAnalysis; section?: SectionView }
+type Input = Omit<AnalysisDraft, 'spec'> & { spec: DraftSpec; section?: SectionView }
 type Reference = { source: AnalysisField; requested?: number; case?: SweepCase }
 type ChartView = 'values' | 'difference' | 'relative'
 const date = new Intl.DateTimeFormat(undefined, { dateStyle: 'short', timeStyle: 'medium' })
@@ -210,7 +210,8 @@ function Coordinates({ spec, change }: { spec: ProfileAnalysis; change: (next: P
   )
 }
 
-export function AnalysisWorkbench({ client, incoming, showFrame, initial, visible, remember }: {
+export function AnalysisWorkbench({ client, incoming, showFrame, initial, visible, remember, onSaved }: {
+  onSaved?: () => void
   client: Client; incoming?: AnalysisDraft; showFrame: (source: FieldSource) => void
   initial?: AnalysisBookmark; visible: boolean; remember: (bookmark?: AnalysisBookmark) => void
 }) {
@@ -257,8 +258,22 @@ export function AnalysisWorkbench({ client, incoming, showFrame, initial, visibl
   }
   useLayoutEffect(() => {
     if (detail.current) detail.current.scrollTop = 0
-  }, [epoch])
+  }, [epoch, queued])
   useLayoutEffect(showAnswer, [evaluation])
+  useLayoutEffect(() => {
+    const panel = detail.current
+    if (!panel) return
+    const observer = new ResizeObserver(() => {
+      const result = answer.current
+      if (!result || panel.scrollTop < 1 || getComputedStyle(result.parentElement!).display === 'grid') return
+      // Wrapping a form row must not leave half of the submit strip above
+      // a report. Preserve deliberate scroll positions inside either pane.
+      const gap = result.getBoundingClientRect().top - panel.getBoundingClientRect().top
+      if (gap > 0 && gap <= 44) panel.scrollTop += gap
+    })
+    observer.observe(panel)
+    return () => observer.disconnect()
+  }, [])
   const original = useRef<Input | undefined>(undefined)
   const retry = useRef<{ signature: string; analysis: string; key: string } | undefined>(undefined)
   const current = useRef(input)
@@ -394,7 +409,7 @@ export function AnalysisWorkbench({ client, incoming, showFrame, initial, visibl
       })
   }
 
-  async function write(remove = false) {
+  async function write(remove = false, next?: AnalysisDraft) {
     if (!input || busy) return
     const spec = validated(input.spec)
     if (!remove && !spec) return setIssue('Enter one to eight expressions.')
@@ -421,9 +436,14 @@ export function AnalysisWorkbench({ client, incoming, showFrame, initial, visibl
         original.current = canonical
         remember(bookmark(saved, !!canonical.report, canonical.section))
         setInput(canonical)
+        if (next) {
+          open(next)
+          queue(undefined)
+        }
         setNotice('Analysis saved.')
       }
       retry.current = undefined
+      onSaved?.()
       reload((value) => value + 1)
     } catch (error) {
       setIssue(failureText(error))
@@ -462,9 +482,19 @@ export function AnalysisWorkbench({ client, incoming, showFrame, initial, visibl
       <div ref={detail} className="analysis-detail" data-report={!!report && !!exportable}>
         {notice && <p role="status">{notice}</p>}
         {issue && <p ref={warning} role="alert">{issue}</p>}
-        {queued && <div className="engineering-actions">
-          <p>A new analysis is available. Save the current one to keep its changes.</p>
-          <button disabled={busy} onClick={() => { open(queued); queue(undefined) }}>Open new analysis</button>
+        {queued && <div className="analysis-pending">
+          <p>{changed ? 'Save the current edits before switching to ' : 'Ready to open '}{queued.title}.</p>
+          <div className="engineering-actions">
+            {changed && <button disabled={busy || emptySelection || !input?.title.trim()}
+              onClick={() => {
+                const form = detail.current?.querySelector('form')
+                if (form?.reportValidity()) void write(false, queued)
+              }}>Save and open</button>}
+            <button disabled={busy} onClick={() => { open(queued); queue(undefined) }}>
+              {changed ? 'Discard and open' : 'Open new analysis'}
+            </button>
+            <button onClick={() => queue(undefined)}>Keep editing</button>
+          </div>
         </div>}
         {input ? (
           <div className="analysis-body">

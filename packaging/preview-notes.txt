@@ -25,3 +25,5 @@ In Integral and mean, choose Boundaries and click visible faces on the archived 
 Try Y-junction gas mixer. Compare concentration profiles downstream of the divider and at the outlet, then check signed advective flow at both ends. The guide explains why the outlet average alone cannot show whether mixing is complete.
 
 Fit in an orthographic view now follows panel size changes. Manual zoom and pan keep the chosen scale. Use Fit once on older saved cameras to enable automatic sizing.
+
+Use Results → Add result to browse the archive, field and component in the left dock. Create a profile, distribution, point or integral directly. Save and open keeps an edited analysis when switching tools.

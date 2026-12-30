@@ -9,7 +9,7 @@ buckling, harmonic response, species and flow. All are bounded workflows.
 
 [Ledger](ledger.json) contains source pins, limitations and remaining IDs.
 List them with `python -c 'import json; print(*[(k,v["state"]) for k,v in json.load(open("experiments/p3d/ledger.json"))["rows"].items()])'`.
-316 partial and 466 pending entries include discovery leads. Function-level
+320 partial and 462 pending entries include discovery leads. Function-level
 coverage remains incomplete. Physical Windows and GPU acceptance, packaging
 and full remote regression remain open.
 
@@ -750,3 +750,9 @@ On 3,101 and 5,977 quadratic tetrahedra the outlet flow was 2.0636 and 2.0707 mL
 ### Responsive projected fit
 
 An orthographic fit carries the projected width and height across panel changes. Resizing updates the parallel scale without rescanning the mesh. Pan, orbit, manual zoom, local bounds and perspective clear this behaviour. Older saved cameras retain their explicit scale until Fit. Chromium checked a restored oblique mixer surface with 650 × 585 and 520 × 558 graphics canvases. The fitted scales were 0.022157 and 0.026418. A manual zoom to 0.022066 survived widening and Fit returned to the original scale. See web/src/selection.test.mjs.
+
+### Results navigator and analysis transitions
+
+[Add result](design-review/result-navigator.png) opens the Results tree in the left dock. It uses the same archive addresses and native quantity catalogue as Properties. The list reads only the selected field and checks frame, project revision, artifact, mesh and quantity before enabling actions. Profile, distribution, domain or boundary integral and probe editors open directly. Saved specifications retain their own source, independent of the active plot. A pending analysis change can save the current one and open the requested one in sequence. Failure leaves the original draft in place.
+
+Chromium at 1440 × 900 and 1100 × 720 plotted the X velocity component, evaluated and renamed its profile, opened a concentration distribution, checked Save and open and reopened the profile from the updated tree. The analysis dock takes 40% of the default central split while active and leaves custom layouts alone. The 106 web tests include layout and manual size retention. General expression datasets, independently composed plots and report hierarchies remain open.

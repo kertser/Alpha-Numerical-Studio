@@ -377,6 +377,17 @@ def record_cold_plate(rows):
                          "Mixed temperatures use constant fluid properties and triangular faces on an outer supporting plane.")
 
 
+def record_result_navigator(rows):
+    for key in ("node:results", "node:results.datasets", "node:results.derived", "node:dset.solution"):
+        rows[key].update(state="Partially qualified", ui="Results > Add result",
+                         implementation=["web/src/ResultNavigator.tsx", "web/src/AnalysisWorkbench.tsx",
+                                         "web/src/Dataset.tsx", "studio/engineering/fields.py"],
+                         scientific="experiments/p3d/test_nodal.py and experiments/p3d/test_engineering_tutorials.py::test_gas_mixer",
+                         interaction="experiments/p3d/design-review/result-navigator.png",
+                         limitation="Completed archives, active frame nodal fields, profiles, probes, integrals and saved analyses. "
+                                    "No arbitrary expression tree or independent derived dataset hierarchy.")
+
+
 def record_gas_mixer(rows):
     for key in ("node:tds.tp", "node:tds.outflow", "node:spf.inlet"):
         row = rows[key]
@@ -1227,6 +1238,7 @@ def inventory(main, extended, baseline):
     record_boundary_transport(ledger["rows"])
     record_archived_faces(ledger["rows"])
     record_gas_mixer(ledger["rows"])
+    record_result_navigator(ledger["rows"])
     return ledger
 
 

@@ -1,3 +1,6 @@
+import { fieldIdentity, recordChoice } from './fieldCatalogue'
+import { createPortal } from 'react-dom'
+import { ResultNavigator } from './ResultNavigator'
 import { CircuitResponse } from './CircuitResponse'
 import type { Branch, CircuitView } from './circuitSeries'
 import { RayTableEditor } from './RayTableEditor'
@@ -297,6 +300,9 @@ export type Job = {
 }
 type Plot = { x: number[]; y: number[]; x_unit: string; y_unit: string }
 type Props = {
+  resultSlot?: HTMLDivElement | null
+  focusTools?: () => void
+  analysisVersion?: string
   circuitView?: CircuitView
   saveCircuit: (view: CircuitView) => void
   responseView?: SweepView
@@ -520,6 +526,7 @@ function ModeSettings({
   )
 }
 export function Science({
+  resultSlot, analysisVersion, focusTools,
   responseView, saveResponse, circuitView, saveCircuit, client,
   projectTitle,
   base,
@@ -1169,6 +1176,20 @@ export function Science({
         }
       }}
     >
+      {inResults && resultSlot && createPortal(
+        <ResultNavigator rows={archived} run={run} select={select} data={result} artifact={result?.source?.artifact}
+          client={client} refresh={analysisVersion} links={resultLinks} focusTools={focusTools} analyze={onAnalyze}
+          plotted={displayedRun === run ? displayedSource?.evaluation : undefined}
+          history={(series?.length ?? 0) > 1 ? result?.source?.quantity.study === 'time' ? 'time' :
+            result?.source?.quantity.study === 'freq' ? 'frequency' : undefined : undefined}
+          plot={(source, point) => {
+            const value = source.evaluation
+            const field = value && result?.fields?.find(f => f.name === value.field && f.hash === value.checksum)
+            if (field && value) shortcuts.saveFieldPreferences(recordChoice(shortcuts.fieldPreferences,
+              { field: fieldIdentity(field), name: value.name }))
+            show({ project: client.project, revision: source.revision, run, artifact: source.artifact, source }, point)
+            focusReport()
+          }} />, resultSlot)}
       <PropertyHeader title={(condition && condition.label) || saved?.label || area} context={`r${base}`}>
         {returnPlot && <button onClick={returnPlot}>Back to plot</button>}
       </PropertyHeader>

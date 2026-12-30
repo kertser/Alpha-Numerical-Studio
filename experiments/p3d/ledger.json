@@ -4031,10 +4031,17 @@
     "selection": null,
     "properties": []
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "Results > Add result",
+   "scientific": "experiments/p3d/test_nodal.py and experiments/p3d/test_engineering_tutorials.py::test_gas_mixer",
+   "interaction": "experiments/p3d/design-review/result-navigator.png",
+   "implementation": [
+    "web/src/ResultNavigator.tsx",
+    "web/src/AnalysisWorkbench.tsx",
+    "web/src/Dataset.tsx",
+    "studio/engineering/fields.py"
+   ],
+   "limitation": "Completed archives, active frame nodal fields, profiles, probes, integrals and saved analyses. No arbitrary expression tree or independent derived dataset hierarchy."
   },
   "node:results.datasets": {
    "main": {
@@ -4052,10 +4059,17 @@
     "selection": null,
     "properties": []
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "Results > Add result",
+   "scientific": "experiments/p3d/test_nodal.py and experiments/p3d/test_engineering_tutorials.py::test_gas_mixer",
+   "interaction": "experiments/p3d/design-review/result-navigator.png",
+   "implementation": [
+    "web/src/ResultNavigator.tsx",
+    "web/src/AnalysisWorkbench.tsx",
+    "web/src/Dataset.tsx",
+    "studio/engineering/fields.py"
+   ],
+   "limitation": "Completed archives, active frame nodal fields, profiles, probes, integrals and saved analyses. No arbitrary expression tree or independent derived dataset hierarchy."
   },
   "node:results.derived": {
    "main": {
@@ -4073,10 +4087,17 @@
     "selection": null,
     "properties": []
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "Results > Add result",
+   "scientific": "experiments/p3d/test_nodal.py and experiments/p3d/test_engineering_tutorials.py::test_gas_mixer",
+   "interaction": "experiments/p3d/design-review/result-navigator.png",
+   "implementation": [
+    "web/src/ResultNavigator.tsx",
+    "web/src/AnalysisWorkbench.tsx",
+    "web/src/Dataset.tsx",
+    "studio/engineering/fields.py"
+   ],
+   "limitation": "Completed archives, active frame nodal fields, profiles, probes, integrals and saved analyses. No arbitrary expression tree or independent derived dataset hierarchy."
   },
   "node:results.tables": {
    "main": {
@@ -4163,10 +4184,17 @@
      ]
     ]
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "Results > Add result",
+   "scientific": "experiments/p3d/test_nodal.py and experiments/p3d/test_engineering_tutorials.py::test_gas_mixer",
+   "interaction": "experiments/p3d/design-review/result-navigator.png",
+   "implementation": [
+    "web/src/ResultNavigator.tsx",
+    "web/src/AnalysisWorkbench.tsx",
+    "web/src/Dataset.tsx",
+    "studio/engineering/fields.py"
+   ],
+   "limitation": "Completed archives, active frame nodal fields, profiles, probes, integrals and saved analyses. No arbitrary expression tree or independent derived dataset hierarchy."
   },
   "node:dset.cutline": {
    "main": {

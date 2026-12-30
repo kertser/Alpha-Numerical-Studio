@@ -574,7 +574,7 @@ export function Viewport(props: Props) {
     if (!element) return
     function resize(width: number) {
       const em = width / parseFloat(getComputedStyle(element!).fontSize)
-      sizeToolbar(em < 38 ? 'narrow' : em < 62 ? 'compact' : 'wide')
+      sizeToolbar(em < (latest.current.layer.source ? 52 : 38) ? 'narrow' : em < 62 ? 'compact' : 'wide')
     }
     const observer = new ResizeObserver(([entry]) => resize(entry.contentRect.width))
     resize(element.clientWidth)

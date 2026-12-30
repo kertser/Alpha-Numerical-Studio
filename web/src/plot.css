@@ -130,3 +130,24 @@
   width: 13ch;
   font-variant-numeric: tabular-nums;
 }
+
+/* Share a shallow results dock with the analysis panel below it. */
+.cad .body.view:has(.plotControls) {
+  container: result-view / size;
+}
+@container result-view (max-height: 370px) {
+  .plotControls {
+    max-height: 24%;
+    padding-block: 2px;
+  }
+  .toolbar {
+    max-height: 20%;
+    padding-block: 2px;
+  }
+  .viewfoot {
+    padding-block: 1px;
+  }
+  .viewport-source {
+    padding-block: 1px;
+  }
+}
