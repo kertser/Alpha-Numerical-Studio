@@ -17,9 +17,9 @@ export function FlowControls({
   return (
     <>
       <label>
-        {flux ? 'Flux' : normal ? 'In-plane velocity' : 'Velocity'}
+        {flux ? 'Vectors' : normal ? 'In-plane velocity' : 'Velocity'}
         <select
-          aria-label={flux ? 'Flux overlay' : 'Velocity overlay'}
+          aria-label={flux ? 'Vector overlay' : 'Velocity overlay'}
           value={flow?.mode ?? ''}
           onChange={(event) =>
             setFlow(

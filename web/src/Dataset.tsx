@@ -953,6 +953,15 @@ export function DatasetView({
           {field.layout === 'Elmer axisymmetric stress components' && <p>
             X is radial, Y is axial. Hoop stress acts around the axis. Positive normal stress means tension.
           </p>}
+          {field.layout?.startsWith('Recovered from potential') && <p>
+            {field.name === 'electric_field' ? 'Electric field E = −∇V.'
+              : field.name === 'electric_displacement' ? 'Displacement D = εE.'
+              : field.name === 'electric_energy' ? 'Stored energy per volume ½ ε|E|².'
+              : field.name === 'conduction_current' ? 'Conduction current J = σE.'
+              : 'Local resistive loss σ|E|².'}
+            {' '}Element gradients are averaged at shared nodes. Check mesh sensitivity at corners.
+            {data.fields?.some(item => item.name === 'terminal_potential') && ' Unit terminal solution (1 V).'}
+          </p>}
           {['electrolyte_current', 'heat_flux'].includes(field.name) && <p>
             {field.name === 'heat_flux' ? 'Conductive heat flux excludes advection.' : 'For total current use electrode reactions when available.'}
             {' '}Elmer projects the vector onto mesh nodes.

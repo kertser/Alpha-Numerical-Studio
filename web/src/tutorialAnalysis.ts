@@ -143,6 +143,26 @@ export function tutorialAnalyses(...args: Parameters<typeof tutorialAnalysis>): 
   const main = tutorialAnalysis(...args)
   if (!main) return []
   const { spec } = main
+  if (['bushing', 'capacitor', 'copper-link', 'current'].includes(args[0]) && spec.kind === 'profile') {
+    const list: AnalysisDraft[] = [main]
+    const dielectric = args[0] === 'bushing' || args[0] === 'capacitor'
+    const radial = args[0] === 'bushing'
+    for (const [name, unit, title, quantity] of [
+      ['electric_field', 'V/m', radial ? 'Radial field' : 'Axial field', 'x'],
+      dielectric ? ['electric_displacement', 'C/m^2', 'Electric displacement', 'x']
+                 : ['conduction_current', 'A/m^2', 'Signed current density', 'x'],
+      dielectric ? ['electric_energy', 'J/m^3', 'Stored energy', '']
+                 : ['ohmic_loss', 'W/m^3', 'Resistive losses', ''],
+    ]) {
+      const f = args[1].fields?.find(item => item.name === name && item.unit === unit && item.association === 'point' &&
+        item.mesh === spec.source.mesh && !item.axes && (!quantity || item.components.includes(quantity)))
+      if (!f) continue
+      const source = { ...spec.source, field: name, name: quantity || name, derived: true, checksum: f.hash }
+      list.push({ title, spec: quantity ? { ...spec, source } :
+        { kind: 'integral', level: 'domain', entities: [], revolved: radial, source } })
+    }
+    return list
+  }
   if (args[0] === 'sleeve-cell' && spec.kind === 'profile') {
     const list: AnalysisDraft[] = [main,
       { title: 'Across land', spec: { ...spec, count: 81, start_m: [.0038, .004, 0], end_m: [.005, .004, 0] } },

@@ -2,6 +2,11 @@ type Description = [string, string, string?]
 
 // Aliases aid discovery only. The archive determines units and available components.
 const catalogue = new Map<string, Description>([
+  ['electric_field', ['Electric field', 'E', 'electric potential gradient electrostatics']],
+  ['electric_displacement', ['Electric displacement', 'D', 'dielectric flux density']],
+  ['electric_energy', ['Electrostatic energy density', 'wₑ', 'dielectric stored energy']],
+  ['conduction_current', ['Conduction current density', 'J', 'electric conductivity volume current']],
+  ['ohmic_loss', ['Joule loss density', 'Qⱼ', 'resistive electric power density']],
   ['ion_flux', ['Total ion flux', 'tds.N', 'Nernst–Planck molar diffusion migration transport']],
   ['migration_flux', ['Migration flux', 'tds.Nm', 'ion molar electrical drift transport']],
   ['diffusive_flux', ['Diffusive flux', 'tds.Nd', 'ion molar concentration gradient Fick']],
@@ -92,11 +97,13 @@ export const displayUnit = (unit: string) =>
 
 // One shared scale per chart. Stored limits, samples and exports stay in SI.
 export function chartScale(unit: string, peak: number): [string, number] {
-  if (unit === 'W/m^3' || unit === 'W/m^2' || unit === 'A/m^2') {
+  if (['W/m^3', 'W/m^2', 'A/m^2', 'V/m', 'J/m^3', 'C/m^2'].includes(unit)) {
     const label = displayUnit(unit)
     if (peak >= 1e9) return ['G' + label, 1e-9]
     if (peak >= 1e6) return ['M' + label, 1e-6]
     if (peak >= 1e3) return ['k' + label, 1e-3]
+    if (peak > 0 && peak < 1e-9) return ['p' + label, 1e12]
+    if (peak > 0 && peak < 1e-6) return ['n' + label, 1e9]
     if (peak > 0 && peak < .001) return ['µ' + label, 1e6]
     if (peak > 0 && peak < 1) return ['m' + label, 1e3]
   }

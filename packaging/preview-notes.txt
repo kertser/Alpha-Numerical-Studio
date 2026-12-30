@@ -1,9 +1,1 @@
-Twin-land electrode jacket is an editable electrochemical heating tutorial with four profiles. Compare the lands and the recessed waist, then isolate the contribution from activation heat using a second solution on the same mesh.
-
-Power and current densities share engineering prefixes in profiles and field legends. The current readout keeps each value and unit together.
-
-Inspect conductive heat flux and electrolyte current density in existing single-domain stationary solutions with native vectors. Select outer edges by coordinate and read the net outward rate alongside a scalar boundary integral. The jacket lesson adds power and current checks.
-
-Use Flux on a planar heat, electrolyte current or ion flux plot to add arrows or field lines. Turn off mirroring to inspect direction. Plot versions keep the overlay and seed settings.
-
-In Results, open the step counter to evaluate a lesson profile directly on the selected dataset. The current step stays available while you inspect a plot or switch solutions.
+Recover electric field, displacement, stored energy, current density and resistive losses from eligible stationary potential solutions. The capacitor, bushing, conductor and copper-link lessons now include editable electrical profiles and energy or power integrals. Material-dependent results require a verified constant from a single-material solver deck.

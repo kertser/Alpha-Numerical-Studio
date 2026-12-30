@@ -16512,15 +16512,18 @@
    },
    "state": "Partially qualified",
    "ui": "Physics > Electrostatics",
-   "scientific": "experiments/p3d/test_electrical.py",
-   "interaction": "web/qualify-authoring.mjs PROJECT es or coaxial or plane-es",
+   "scientific": "experiments/p3d/test_electrical.py and experiments/p3d/test_electric_recovery.py",
+   "interaction": "web/qualify-authoring.mjs PROJECT es or coaxial or plane-es and experiments/p3d/design-review/electrical-energy.png",
    "implementation": [
     "studio/core/physics.py",
     "studio/engineering/science.py",
     "studio/engineering/native.py",
-    "web/src/Science.tsx"
+    "web/src/Science.tsx",
+    "studio/engineering/electric.py",
+    "studio/engineering/gradients.py",
+    "web/src/fieldCatalogue.ts"
    ],
-   "limitation": "Stationary planar (capacitance per depth), 3D parallel plates and axisymmetric annulus. Single domain. ES has one unit terminal with ground or a 3D spherical infinity boundary."
+   "limitation": "Stationary planar (capacitance per depth), 3D parallel plates and axisymmetric annulus. Single domain. ES has one unit terminal with ground or a 3D spherical infinity boundary. Stationary single-domain potential gradient recovery on up to 150000 linear or quadratic simplices. Energy, displacement, current and loss require the archived homogeneous scalar material. No cross-interface smoothing."
   },
   "node:ec.cc": {
    "main": {
@@ -16855,15 +16858,18 @@
    },
    "state": "Partially qualified",
    "ui": "Physics > Electric Currents",
-   "scientific": "experiments/p3d/test_electrical.py",
-   "interaction": "web/qualify-authoring.mjs PROJECT ec or annular-current or radial-joule",
+   "scientific": "experiments/p3d/test_electrical.py and experiments/p3d/test_electric_recovery.py",
+   "interaction": "web/qualify-authoring.mjs PROJECT ec or annular-current or radial-joule and experiments/p3d/design-review/electrical-energy.png",
    "implementation": [
     "studio/core/physics.py",
     "studio/engineering/science.py",
     "studio/engineering/native.py",
-    "web/src/Science.tsx"
+    "web/src/Science.tsx",
+    "studio/engineering/electric.py",
+    "studio/engineering/gradients.py",
+    "web/src/fieldCatalogue.ts"
    ],
-   "limitation": "Stationary planar (capacitance per depth), 3D parallel plates and axisymmetric annulus. Single domain. ES has one unit terminal with ground or a 3D spherical infinity boundary."
+   "limitation": "Stationary planar (capacitance per depth), 3D parallel plates and axisymmetric annulus. Single domain. ES has one unit terminal with ground or a 3D spherical infinity boundary. Stationary single-domain potential gradient recovery on up to 150000 linear or quadratic simplices. Energy, displacement, current and loss require the archived homogeneous scalar material. No cross-interface smoothing."
   },
   "node:cd.elyte": {
    "main": {
@@ -20898,15 +20904,18 @@
    },
    "state": "Partially qualified",
    "ui": "Physics > Joule heating",
-   "scientific": "experiments/p3d/test_electrical.py::test_joule_profile",
-   "interaction": "web/qualify-authoring.mjs PROJECT radial-joule",
+   "scientific": "experiments/p3d/test_electrical.py::test_joule_profile and experiments/p3d/test_electric_recovery.py",
+   "interaction": "web/qualify-authoring.mjs PROJECT radial-joule and experiments/p3d/design-review/electrical-energy.png",
    "implementation": [
     "studio/core/physics.py",
     "studio/engineering/science.py",
     "studio/engineering/native.py",
-    "web/src/Science.tsx"
+    "web/src/Science.tsx",
+    "studio/engineering/electric.py",
+    "studio/engineering/gradients.py",
+    "web/src/fieldCatalogue.ts"
    ],
-   "limitation": "Stationary constant properties, single domain. Planar, axisymmetric and 3D."
+   "limitation": "Stationary constant properties, single domain. Planar, axisymmetric and 3D. Stationary single-domain potential gradient recovery on up to 150000 linear or quadratic simplices. Energy, displacement, current and loss require the archived homogeneous scalar material. No cross-interface smoothing."
   },
   "node:mp.te": {
    "main": {

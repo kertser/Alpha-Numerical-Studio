@@ -291,13 +291,18 @@ def test_revolved_annulus(tmp_path, control):
             assert entry["solved_V"] == pytest.approx(2/f*math.asinh(density/100) + density*length/sigma, abs=1e-6)
         if control == "avg_bv":
             assert entry["average_A_m2"] == pytest.approx(density, rel=1e-6)
-        field, = result["fields"]
+        field, = [r for r in result["fields"] if r["name"] == "phil"]
+        vector, = [r for r in result["fields"] if r["name"] == "electrolyte_current"]
+        assert vector["unit"] == "A/m^2" and vector["mesh"] == field["mesh"]
         source = dict(run=job["run"], revision=job["revision"], artifact=result["source"]["artifact"],
                       field="phil", name="phil", derived=False, mesh=field["mesh"], checksum=field["hash"])
         spec = dict(kind="integral", source=source, level="boundary", entities=[bottom], revolved=True)
         ring = a.call("evaluate-analysis", spec=spec)
         assert ring["measure"] == pytest.approx(area, rel=1e-7)
         assert ring["mean"] == pytest.approx(density*length/sigma, rel=1e-6)
+        spec["source"] = dict(source, field=vector["name"], name="y", checksum=vector["hash"])
+        reaction = a.call("evaluate-analysis", spec=spec)
+        assert reaction["outward"]["value"] == pytest.approx(-entry["current_A"], rel=1e-4)
 
 
 def test_revolved_cell_authoring(tmp_path):

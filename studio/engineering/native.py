@@ -366,7 +366,7 @@ def measure(folder, model, mesh, intent, work, cancel=lambda: False):
                      if w.kind == "acpr.swr" and w.enabled and w.get("incident") == "plane"]
             if waves:
                 wave, = waves
-                speed = fields.acoustic_constant((path/"case.sif").read_text(), "Sound Speed")
+                speed = fields.material_constant((path/"case.sif").read_text(), "Sound Speed")
                 require(speed, "single-acoustic-speed-required")
                 incident = dict(amplitude_Pa=intent["inputs"][wave.tag]["p0"]["si"], speed_m_s=speed,
                                 direction=wave.get("dir"))

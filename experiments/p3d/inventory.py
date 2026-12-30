@@ -377,6 +377,18 @@ def record_cold_plate(rows):
                          "Mixed temperatures use constant fluid properties and triangular faces on an outer supporting plane.")
 
 
+def record_electric_recovery(rows):
+    for key in ("node:physics.ec", "node:physics.es", "node:mp.jh"):
+        row = rows[key]
+        row["implementation"] = [*row["implementation"], "studio/engineering/electric.py",
+                                 "studio/engineering/gradients.py", "web/src/fieldCatalogue.ts"]
+        row["interaction"] += " and experiments/p3d/design-review/electrical-energy.png"
+        row["scientific"] += " and experiments/p3d/test_electric_recovery.py"
+        row["limitation"] += (" Stationary single-domain potential gradient recovery on up to 150000 linear or "
+                              "quadratic simplices. Energy, displacement, current and loss require the archived "
+                              "homogeneous scalar material. No cross-interface smoothing.")
+
+
 def record_sleeve_cell(rows):
     heating = rows["node:mp.ech"]
     heating["implementation"].extend(["tools/tutorial_models.py", "web/src/tutorialAnalysis.ts"])
@@ -1492,6 +1504,7 @@ def inventory(main, extended, baseline):
     record_parametric_profile(ledger["rows"])
     record_ion_throat(ledger["rows"])
     record_sleeve_cell(ledger["rows"])
+    record_electric_recovery(ledger["rows"])
     return ledger
 
 

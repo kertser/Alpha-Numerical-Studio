@@ -13,7 +13,7 @@ import zipfile
 
 import numpy as np
 
-from . import flow_gradients, ion_flux, meridian
+from . import electric, flow_gradients, ion_flux, meridian
 from .contracts import Error, NativeField, PlotAddress, digest, require
 
 XYZ = ["x", "y", "z"]
@@ -47,7 +47,7 @@ SCATTERING = {
     "scattered_level": ("acpr.Lp_s", "dB", []),
 }
 POINT = {**{name: (alias, unit, XYZ) for name, (_, _, _, alias, unit) in TRANSPORT.items()},
-         **ion_flux.QUANTITIES, **flow_gradients.QUANTITIES, **SCATTERING, **ACOUSTIC_VECTORS, **MAGNETIC, **{key: (alias, unit, VECTOR_PARTS) for key, (alias, _, unit) in EM_VECTORS.items()}, "az_phasor": ("mf.Az", "Wb/m", ["Real", "Imaginary"]),
+         **electric.QUANTITIES, **ion_flux.QUANTITIES, **flow_gradients.QUANTITIES, **SCATTERING, **ACOUSTIC_VECTORS, **MAGNETIC, **{key: (alias, unit, VECTOR_PARTS) for key, (alias, _, unit) in EM_VECTORS.items()}, "az_phasor": ("mf.Az", "Wb/m", ["Real", "Imaginary"]),
          "eddy_loss": ("mf.Q_loss", "W/m^3", []),
          "plate_mode": ("plate.w", "a.u.", []), "deflection": ("plate.w", "m", []), "rotation_x": ("plate.thx", "rad", []),
          "rotation_y": ("plate.thy", "rad", []), "sound_level": ("acpr.Lp", "dB", []), "acoustic_phasor": ("acpr.absp", "Pa", ["Real", "Imaginary"]), "electrolyte_heat": ("cd.Qjh", "W/m^3", []), "phis": ("cd.phis", "V", []), "phil": ("cd.phil", "V", []), "u": ("pde.u", "1", []), "concentration": ("c", "mol/m^3", []),
@@ -105,6 +105,8 @@ def field_record(sol, name, component, frame=0, *, with_array=False):
         from studio.core.physics import PHYSICS
         require(sol.meta["physics"] == ["pde"], "field-mismatch")
         observed = PHYSICS["pde"].depvars["u"][2]
+    elif name in electric.QUANTITIES:
+        observed = electric.QUANTITIES[name][1]
     elif name in ion_flux.QUANTITIES:
         observed = ion_flux.UNIT
     elif name in flow_gradients.QUANTITIES:
@@ -127,7 +129,12 @@ def field_record(sol, name, component, frame=0, *, with_array=False):
     require(modal == (sol.kind == "study.eigen") and observed == ("m" if modal else unit),
             "field-mismatch")
     layout = "native"
-    if name in TRANSPORT:
+    if name in electric.QUANTITIES:
+        recovered = electric.recover(sol)
+        require(name in recovered, "field-mismatch")
+        array = recovered[name]
+        layout = electric.LAYOUT
+    elif name in TRANSPORT:
         primary, physics, layout, _, _ = TRANSPORT[name]
         require(sol.kind == "study.stationary" and physics in sol.meta.get("physics", ())
                 and len(sol.topo.bulk) == 1 and primary not in sol.meta.get("var_domains", {})
@@ -434,6 +441,10 @@ def solution_archive(blob, source):
             require(archive.getinfo(incident).file_size <= 1024, "field-mismatch")
             sol.incident_wave = decode(archive.read(incident))
         sif = prefix + "case.sif"
+        if (sol.kind == "study.stationary" and {"ec", "es"}.intersection(sol.meta.get("physics", ()))
+                and sif in archive.namelist() and archive.getinfo(sif).file_size <= 4 << 20):
+            sol.electric_coefficient = electric.coefficient(
+                archive.read(sif).decode("utf-8", errors="replace"), sol.meta["physics"], material_constant)
         if (sol.kind == "study.freq" and sol.meta.get("physics") == ["acpr"] and sif in archive.namelist()
                 and archive.getinfo(sif).file_size <= 4 << 20):
             sol.acoustic_density = acoustic_density(archive.read(sif).decode("utf-8", errors="replace"))
@@ -445,10 +456,10 @@ def solution_archive(blob, source):
 
 def acoustic_density(deck):
     """Accept only one homogeneous, constant-density Helmholtz material."""
-    return acoustic_constant(deck, "Density")
+    return material_constant(deck, "Density")
 
 
-def acoustic_constant(deck, name):
+def material_constant(deck, name):
     if len(re.findall(r"(?im)^[ \t]*Material[ \t]+\d+[ \t]*\r?$", deck)) != 1:
         return None
     blocks = re.findall(r"(?ims)^[ \t]*Material[ \t]+\d+[ \t]*\r?$(.*?)^[ \t]*End[ \t]*\r?$", deck)
@@ -573,6 +584,14 @@ def transport_catalogue(result, blob, seal):
     records = []
     with solution_archive(blob, result["source"]) as sol:
         records.extend(transport_records(sol, result))
+        potential = next((f for f in result["fields"] if f["name"] in ("potential", "terminal_potential")), None)
+        if potential:
+            for name, values in electric.recover(sol).items():
+                alias, unit, components = POINT[name]
+                record = dict(potential, name=name, alias=alias, components=components, unit=unit,
+                              layout=electric.LAYOUT, hash=digest(values.astype("<f8").tobytes()))
+                validate(record, values, len(sol.topo.nodes))
+                records.append((record, summary(values, record)))
         ions = ion_flux.vectors(sol) if {"phil", "concentration"} <= {f["name"] for f in result["fields"]} else {}
         for name, values in ions.items():
             base = next(f for f in result["fields"] if f["name"] == "concentration")
@@ -598,7 +617,8 @@ def flow_catalogue(result, blob, seal):
     base = next((f for f in result.get("fields", ()) if f["name"] == "velocity"
                  and f["layout"] == "native" and f["components"] == XYZ and len(f["regions"]) == 1), None)
     if not base:
-        if any(f["name"] in ("temperature", "phil") and f["layout"] == "native" and len(f["regions"]) == 1
+        if any(f["name"] in ("temperature", "phil", "potential", "terminal_potential")
+               and f.get("layout") in ("native", "potential ConstraintMode1") and len(f["regions"]) == 1
                for f in result.get("fields", ())):
             return transport_catalogue(result, blob, seal)
         return [], None
@@ -759,7 +779,7 @@ def nodal_columns(record, values, xyz):
     require(list(quantities) == quantity_names(record), "field-mismatch")
     for name, column in quantities.items():
         require(np.isfinite(column).all(), "field-mismatch")
-        yield name, column, name in derived or record["name"] in ion_flux.QUANTITIES or record["name"] in flow_gradients.QUANTITIES or record["name"] in ACOUSTIC_VECTORS or record["name"] == "electrolyte_heat"
+        yield name, column, name in derived or record["name"] in electric.QUANTITIES or record["name"] in ion_flux.QUANTITIES or record["name"] in flow_gradients.QUANTITIES or record["name"] in ACOUSTIC_VECTORS or record["name"] == "electrolyte_heat"
 
 
 def evaluated_source(source, record, name, column, derived):
@@ -810,7 +830,7 @@ def verified_array(cmd, result, blob):
         yield sol, record, array, source
 
 
-PLANAR_FLUX = frozenset((*TRANSPORT, *ion_flux.QUANTITIES))
+PLANAR_FLUX = frozenset((*TRANSPORT, *ion_flux.QUANTITIES, *(k for k, (_, _, axes) in electric.QUANTITIES.items() if axes)))
 
 
 def planar_flux(frame, component, name):
@@ -957,6 +977,9 @@ def interpolate(sol, record, column, points):
 
 
 def nodal_method(derived, field):
+    if field in electric.QUANTITIES:
+        return ("Elmer potential gradient recovered at mesh nodes with local Jacobian weighting. "
+                "Interpolate nodal values on the original elements. Check mesh convergence at sharp edges.")
     if field in TRANSPORT:
         return ("Interpolated Elmer nodal flux projection. Signed components use the model axes. "
                 "Local values are not conservative boundary reactions.")
@@ -1603,7 +1626,7 @@ def boundary_transport(sol, record, column, spec, result):
 
 
 def normal_rate(sol, record, array, ids, revolved):
-    units = {"electrolyte_current": "A", "heat_flux": "W", "velocity": "m³/s",
+    units = {"electric_displacement": "C", "conduction_current": "A", "electrolyte_current": "A", "heat_flux": "W", "velocity": "m³/s",
              **dict.fromkeys(ion_flux.QUANTITIES, "mol/s")}
     if (record["name"] not in units or sol.kind != "study.stationary" or sol.moving
             or len(sol.topo.bulk) != 1 or record["components"] != XYZ):
@@ -1668,11 +1691,15 @@ def integrate(spec, project, result, blob):
             method += " Nodal weights include 2πr."
         if len(sol.topo.bulk) > 1:
             method += " Shared nodes retain the archived interface values."
-        if record["name"] in TRANSPORT:
+        if spec.level == "domain" and record["name"] in ("electric_energy", "ohmic_loss"):
+            integral_unit = "J" if record["name"] == "electric_energy" else "W"
+            if dimension == 2:
+                integral_unit += "/m"
+        if record["name"] in (*TRANSPORT, "electric_displacement", "conduction_current"):
             method += " Nodal flux projection. Magnitudes discard direction." if spec.source.name == "Magnitude" else (
                 " Signed component along the selected axis. No projection onto outward normals.")
             if spec.level == "boundary":
-                integral_unit = "W" if record["name"] == "heat_flux" else "A"
+                integral_unit = {"heat_flux": "W", "electric_displacement": "C"}.get(record["name"], "A")
                 if dimension == 1:
                     integral_unit += "/m"
                     method += " Per metre of out-of-plane depth."

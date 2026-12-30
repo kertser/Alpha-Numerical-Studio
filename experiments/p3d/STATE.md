@@ -1160,3 +1160,9 @@ Planar and meridional [current-density arrows](design-review/current-arrows.png)
 ### Lesson actions inside the current step
 
 The [procedure popover](design-review/lesson-queries.png) shows presets from the selected Results dataset. A profile evaluates on opening. Boundary integrals still ask for a selection. The current step is restored by matching its full text, independently of completed steps. The original editing path remains in Fields and probes. Chromium at 1440 × 900 and 1040 × 700 checked step retention, a pending title edit, keep/discard choices, the transition from r20 to r21 and opening the selector for sleeve power.
+
+### Electrical intensities, energy and loss from saved potentials
+
+The [bushing field and total energy](design-review/electrical-energy.png) use E = −∇V. Triangles and tetrahedra retain their interpolation order. The common derivative implementation supports scalar and vector fields. Gradients are averaged with local Jacobian weights before applying the constitutive law. Only an unambiguous positive constant from the sealed solver deck enables D = εE, w = ε|E|²/2, J = σE and Q = σ|E|². Eligibility is restricted to one domain and one stationary potential. Terminal data refer to the 1 V basis. The raw energy and loss projections in some old VTUs contained negative values. The new recovery is independent of those projections and leaves the archive untouched.
+
+The 40 mm dielectric benchmark gave 25 V/m, 8.85419e−10 C/m² and 44.27094 fJ at 1 V. Stored energy matched ½CV². The bushing midspan radial profile differed by at most 0.431% from the long-coax approximation over 61 samples. The whole insulator stored 1.397525 mJ. The copper link dissipated 3133.80 W/m at 20 mV. Run test_electric_recovery.py, test_electrical.py::test_potential and test_electrodes.py::test_revolved_annulus. The latter compares the signed outward flux of the projected current with the electrode reaction in four control modes.

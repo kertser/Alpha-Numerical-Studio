@@ -445,6 +445,9 @@ TUTORIALS = {
         ("Inspect neckHalfWidth, the contact voltage and both temperature constraints.",
          "Mesh and solve. Display electric potential, then temperature. Locate the 10 mV contour.",
          "Evaluate Tutorial plot · Link temperature. Check the midpoint against the analytical peak.",
+         "Open Signed current density. The centre carries about −13 MA/m² along X. Check the direction "
+         "against increasing potential. Evaluate Resistive losses, about 3.13 kW per metre of thickness. "
+         "For a 2 mm link multiply the integral by 0.002 m.",
          "In Study, expand Parametric sweep and run all four cases. Open a sweep dataset in Results.",
          "Compare sweep cases. Choose Temperature · Nodal maximum. Doubling contactBias from 10 to 20 mV "
          "quadruples the peak rise above 300 K. Compare 301.81 K and 307.25 K.",
@@ -461,7 +464,11 @@ TUTORIALS = {
         ("Inspect shieldRadius and the 10 kV inner boundary. The horizontal axis measures radius.",
          "Mesh and solve. In Results select Mirror about axis. Inspect the potential contours near both flares.",
          "Evaluate Tutorial plot · Radial potential. At distance 10 mm from the conductor compare with 5000 V.",
-         "Set Y to 0.085 m at both endpoints to move the line along the axis. Compare against the midspan curve."),
+         "Set Y to 0.085 m at both endpoints to move the line along the axis. Compare against the midspan curve.",
+         "Evaluate Radial field. In the middle section compare Eᵣ with 10 kV divided by r ln(4). "
+         "Use radius, not distance from the conductor. Expect about 720 kV/m near the inner wall.",
+         "Turn off mirroring. Plot Electric field, choose Vectors and inspect the arrows near the flares. "
+         "Open Stored energy to integrate over the full revolution, about 1.40 mJ."),
         "bushing", "Intermediate", "Engineering tutorials",
     ),
     "comb-cell": Tutorial(
@@ -548,8 +555,9 @@ TUTORIALS = {
         "Calculate voltage and capacitance with 1 V between two plates across a uniform dielectric.",
         "With a 40 mm gap, 100 mm² plate area and relative permittivity 4, "
         "the capacitance is approximately 0.08854 pF.",
-        "Inspect the terminal and ground. Generate the mesh and Solve. Open Electric potential and "
-        "the capacitance result. Retain the reference ground when editing the terminal.",
+        ("Inspect the terminal and ground. Generate the mesh and solve. Compare capacitance with εA/d.",
+         "Open Axial field in Results. Check that the field magnitude is 25 V/m in the 1 V solution.",
+         "Evaluate Stored energy. At 1 V confirm ½CV² gives about 44.27 fJ."),
         "capacitor",
     ),
     "axial": Tutorial(
@@ -587,7 +595,9 @@ TUTORIALS = {
         "Conduction in a bar", "Electric Currents", "Stationary", 8,
         "Drive a 1 V difference across a 40 mm bar with 1000 S/m conductivity.",
         "Potential is linear. The current density is 25,000 A/m² and the end current is 2.5 A.",
-        "Inspect Electric Potential and Ground. Build mesh, Solve and open Electric Potential in Results.",
+        ("Inspect Electric Potential and Ground. Generate the mesh, solve and open Electric Potential in Results.",
+         "Predict the sign of the X component using the electrode positions. Check Signed current density.",
+         "Evaluate Resistive losses. Compare the result with current times voltage, 2.5 W."),
         "current",
     ),
     "column": Tutorial(

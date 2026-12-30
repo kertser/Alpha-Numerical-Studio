@@ -3,7 +3,7 @@ import { boundaryPower } from './opticalGrid.ts'
 import type { Entity, Source } from '../../experiments/p2/contracts'
 
 export const planarFlux = (name: string) =>
-  ['electrolyte_current', 'heat_flux', 'ion_flux', 'migration_flux', 'diffusive_flux'].includes(name)
+  ['electric_field', 'electric_displacement', 'conduction_current', 'electrolyte_current', 'heat_flux', 'ion_flux', 'migration_flux', 'diffusive_flux'].includes(name)
 
 export const velocityBackground = (name: string, section = false) =>
   ['pressure', 'velocity', 'strain_rate', 'velocity_divergence', 'rotation_q',
@@ -47,6 +47,9 @@ type NodalQuantity = Omit<Source['quantity'], 'field' | 'unit' | 'selection'> & 
     | 'm'
     | 'rad'
     | 'T'
+    | 'V/m'
+    | 'C/m^2'
+    | 'J/m^3'
     | 'A/m^2'
     | 'W/m^2'
     | 'W/m^3'
@@ -121,6 +124,9 @@ export function fieldTitle(source?: FieldSource | null) {
   if (e?.field === 'vorticity_theta') return 'Azimuthal vorticity · θ about +Y'
   if (e?.field === 'vorticity_z') return 'Vorticity · z'
   if (e?.field === 'strain_rate') return 'Shear rate'
+  if (e && ['electric_field', 'electric_displacement', 'conduction_current'].includes(e.field))
+    return fieldLabel(e.field) + ' · ' + e.name
+  if (e && ['electric_energy', 'ohmic_loss'].includes(e.field)) return fieldLabel(e.field)
   if (e?.field === 'heat_flux') return 'Conductive heat flux · ' + e.name
   if (e?.field === 'electrolyte_current') return 'Electrolyte current density · ' + e.name
   if (e?.field === 'electrolyte_heat') return 'Electrolyte Joule heating'
@@ -441,6 +447,11 @@ export async function readScene(raw: ArrayBuffer, expected: Layer) {
           s.evaluation.checksum !== expected.source.evaluation.checksum ||
           ((s.quantity.unit === 'mol/(m^2*s)') !== ['ion_flux', 'migration_flux', 'diffusive_flux'].includes(s.evaluation.field)) ||
           (s.quantity.study === 'stationary' && ((s.quantity.unit === 'W/m^2') !== (s.evaluation.field === 'heat_flux'))) ||
+          ((s.quantity.unit === 'V/m') !== (s.evaluation.field === 'electric_field')) ||
+          ((s.quantity.unit === 'C/m^2') !== (s.evaluation.field === 'electric_displacement')) ||
+          ((s.quantity.unit === 'J/m^3') !== (s.evaluation.field === 'electric_energy')) ||
+          (s.evaluation.field === 'conduction_current' && s.quantity.unit !== 'A/m^2') ||
+          (s.evaluation.field === 'ohmic_loss' && s.quantity.unit !== 'W/m^3') ||
           (s.evaluation.field === 'electrolyte_current' && s.quantity.unit !== 'A/m^2') ||
           (s.quantity.unit === '1/s^2' && s.evaluation.field !== 'rotation_q') ||
           (s.quantity.unit === '1/s' && !['strain_rate', 'velocity_divergence', 'vorticity', 'vorticity_z', 'vorticity_theta', 'omega'].includes(s.evaluation.field)) ||
@@ -448,7 +459,7 @@ export async function readScene(raw: ArrayBuffer, expected: Layer) {
             'm',
             'rad',
             'T',
-            'A/m^2',
+            'V/m', 'C/m^2', 'J/m^3', 'A/m^2',
             'A/m',
             'Wb/m',
             'W/m^3',

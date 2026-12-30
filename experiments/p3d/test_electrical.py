@@ -34,10 +34,30 @@ def test_potential(tmp_path, kind):
         result = a.call("run", run=job["run"])["result"]
         assert result["convergence"] == "converged"
         source = result["source"]
-        field, = result["fields"]
+        field = result["fields"][0]
+        names = {f["name"] for f in result["fields"]}
+        assert names == ({"terminal_potential", "electric_field", "electric_energy", "electric_displacement"}
+                         if kind == "es" else {"potential", "electric_field", "ohmic_loss", "conduction_current"})
         assert field["unit"] == "V" and field["name"] == ("terminal_potential" if kind == "es" else "potential")
         addr = dict(run=job["run"], revision=job["revision"], artifact=source["artifact"])
         render_data(service, Scene(version=1, project=service.project, op="scene", **addr))
+        for f in result["fields"][1:]:
+            quantity = f["name"]
+            signed = bool(f["components"])
+            src = dict(**addr, field=quantity, mesh=f["mesh"], checksum=f["hash"],
+                       name="x" if signed else quantity, derived=True)
+            analysis = a.call("evaluate-analysis", spec=dict(kind="integral", source=src,
+                              level="domain", entities=[], revolved=False))
+            eps = 8.8541878128e-12*4
+            expected = {"electric_field": -25., "electric_displacement": -25.*eps,
+                        "conduction_current": -50., "ohmic_loss": 1250., "electric_energy": .5*eps*25**2}
+            assert analysis["mean"] == pytest.approx(expected[quantity], rel=1e-5, abs=0)
+            if quantity == "electric_energy":
+                assert analysis["integral_unit"] == "J"
+                assert analysis["integral"] == pytest.approx(.5*result["capacitance_F"], rel=1e-5, abs=0)
+            if quantity == "ohmic_loss":
+                assert analysis["integral_unit"] == "W"
+                assert analysis["integral"] == pytest.approx(.005, rel=1e-5)
         from studio.engineering.fields import solution_archive
         with solution_archive(service.artifact(dict(version=1, project=service.project,
                                                    run=job["run"], artifact=source["artifact"])), source) as sol:

@@ -735,8 +735,9 @@ export function AnalysisWorkbench({ client, incoming, showFrame, initial, visibl
 
 function integralReading(value: number, unit: string) {
   const size = Math.abs(value)
-  if (size > 0 && size < 1 && ['W', 'W/m', 'W/m^2'].includes(unit)) {
-    const [prefix, factor] = size < 1e-6 ? ['n', 1e9] as const : size < .001 ? ['µ', 1e6] as const : ['m', 1000] as const
+  if (size > 0 && size < 1 && ['W', 'W/m', 'W/m^2', 'C', 'C/m', 'J', 'J/m', 'J/m^3', 'A', 'A/m'].includes(unit)) {
+    const [prefix, factor] = size < 1e-12 ? ['f', 1e15] as const : size < 1e-9 ? ['p', 1e12] as const :
+      size < 1e-6 ? ['n', 1e9] as const : size < .001 ? ['µ', 1e6] as const : ['m', 1000] as const
     return reading(value * factor, prefix + displayUnit(unit))
   }
   return reading(value, displayUnit(unit))

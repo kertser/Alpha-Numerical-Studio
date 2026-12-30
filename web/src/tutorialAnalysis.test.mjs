@@ -134,3 +134,16 @@ test('jacket lesson locates each clearance and reads the separate heat field on 
   assert.equal(plots(bath, {...q, mesh:'other'}).length, 3)
   assert.equal(plots({...bath, dimension:3}, q).length, 0)
 })
+
+test('only archived electrical fields on the same mesh supply derived tutorial plots', () => {
+  const v = { name:'potential', unit:'V', mesh:'m', hash:'v', association:'point', components:[] }
+  const e = { ...v, name:'electric_field', unit:'V/m', components:['x','y','z'], hash:'e' }
+  const energy = { ...v, name:'electric_energy', unit:'J/m^3', hash:'w' }
+  const plots = fields => tutorialAnalyses('bushing', {fields}, 'r', 'a', 5)
+  const [, line, stored] = plots([v, e, energy])
+  assert.equal(line.spec.source.name,'x')
+  assert.equal(line.spec.source.derived,true)
+  assert.equal(stored.spec.source.checksum,'w')
+  assert.equal(stored.spec.revolved,true)
+  assert.equal(plots([v, {...energy,mesh:'other'}]).length,1)
+})
