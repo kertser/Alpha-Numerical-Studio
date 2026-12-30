@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
-import {particleDistribution, exposurePairs, exposureIntervals, restoreDoseView} from './particleDistribution.ts'
+import {outletCurve, particleDistribution, exposurePairs, exposureIntervals, restoreDoseView} from './particleDistribution.ts'
 
 const tracks = [ [3, 2, 0], [3, 1, 10], [3, 1, 20], [3, 4, null], [7, 3, 40], [7, 0, 100] ]
   .map(([outlet, weight, exposure], id) => ({id, outlet, weight, exposure, residence: id+1}))
@@ -42,4 +42,28 @@ test('exposure view restricts selections to the recalled report', () => {
   assert.deepEqual(restoreDoseView(saved, 2, [6,7], [3]), saved)
   const next = restoreDoseView({...saved, bin:9, cursor:-1}, 1, [0], [10])
   assert.deepEqual([next.band,next.particle,next.outlet,next.bin,next.cursor], ['all',0,'',undefined,0])
+})
+
+test('outlet curves group ties and bound the strictly subthreshold share using partial tracks', () => {
+  const data = [...tracks, { ...tracks[3], id:6, lowerBound:10, weight:2 }, { ...tracks[1], id:7, weight:2 }]
+  const curve = outletCurve(data,3,false)
+  assert.equal(curve.total,12)
+  assert.equal(curve.coverage,.5)
+  assert.deepEqual(curve.steps.map(s => s.x),[0,10,20])
+  assert.deepEqual(curve.below(0), {minimum:0, maximum:0})
+  assert.deepEqual(curve.below(10), {minimum:2/12, maximum:6/12})
+  assert.deepEqual(curve.below(10.01), {minimum:5/12, maximum:11/12})
+  assert.deepEqual(curve.below(25), {minimum:.5, maximum:1})
+  const arrival = outletCurve(data,3,true)
+  assert.equal(arrival.coverage,1)
+  assert.deepEqual(arrival.below(4), {minimum:.5, maximum:.5})
+  assert.equal(outletCurve(data,4,true), undefined)
+})
+
+test('exposure and time thresholds restore independently, including exact zero', () => {
+  const next = restoreDoseView({metric:'exposureCDF',cutoff_s:0,cutoff_J_m2:5000},1,[0],[10])
+  assert.deepEqual([next.metric, next.cutoff_s, next.cutoff_J_m2],['exposureCDF',0,5000])
+  const bad = restoreDoseView({...next, cutoff_s:Infinity,cutoff_J_m2:-1},1,[0],[10])
+  assert.equal(bad.cutoff_s, undefined)
+  assert.equal(bad.cutoff_J_m2, undefined)
 })

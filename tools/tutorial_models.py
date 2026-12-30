@@ -365,6 +365,9 @@ TUTORIALS = {
          "In Results expand Particle radiant exposure. Select the flow and Apply tutorial illumination. Undo restores the flow setup.",
          "Check the normal source on the roof and the detector on the floor. Solve the editable two-line optical study.",
          "Return to Particle radiant exposure. Select the flow and optical results and Calculate exposure.",
+         "With All bands, open Outlet distributions and choose Cumulative exposure. Enter 5000 J/m². "
+         "In the reference run 9 of 15 arrivals lie below this example threshold (60% by weight). "
+         "Switch to 254 nm and check the same threshold. The stopped particle is outside both denominators.",
          "Compare outlet distributions. Select 254 nm and open a particle history. Compare the two curves, then inspect Interval fluence rate. Check the stopped particle separately.",
          "Keep both archives. Set Source power to Time schedule and use 50% at every time. Recalculate exposure "
          "and check that both bands halve while travel times stay fixed."),

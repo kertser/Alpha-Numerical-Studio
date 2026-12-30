@@ -4,6 +4,7 @@ export type Observation = {
   weight: number
   residence: number
   exposure: number | null
+  lowerBound?: number | null
 }
 
 export function particleDistribution(recovered: Observation[], outlet: number | undefined,
@@ -82,6 +83,7 @@ export type DoseView = {
   band: string; metric: string; outlet: string; count: number; bin?: number
   particle: number; history: boolean; flowClock: boolean
   compare: boolean; rate: boolean; cursor: number
+  cutoff_s?: number; cutoff_J_m2?: number
 }
 
 export function restoreDoseView(saved: DoseView | undefined, bands: number, particles: number[], outlets: number[]): DoseView {
@@ -91,7 +93,10 @@ export function restoreDoseView(saved: DoseView | undefined, bands: number, part
   const outlet = saved?.outlet ?? ''
   return {
     count, band: typeof band === 'string' && /^(0|[1-9]\d*)$/.test(band) && Number(band) < bands ? band : 'all',
-    metric: ['dose', 'time', 'pairs'].includes(metric) ? metric : 'dose',
+    metric: ['dose', 'time', 'pairs', 'exposureCDF', 'timeCDF'].includes(metric) ? metric : 'dose',
+    ...(saved?.cutoff_s != null && Number.isFinite(saved.cutoff_s) && saved.cutoff_s >= 0 ? { cutoff_s: saved.cutoff_s } : {}),
+    ...(saved?.cutoff_J_m2 != null && Number.isFinite(saved.cutoff_J_m2) && saved.cutoff_J_m2 >= 0
+      ? { cutoff_J_m2: saved.cutoff_J_m2 } : {}),
     outlet: outlets.some(id => id > 0 && String(id) === outlet) ? outlet : '',
     bin: saved?.bin != null && Number.isInteger(saved.bin) && saved.bin >= 0 && saved.bin < count ? saved.bin : undefined,
     particle: saved && particles.includes(saved.particle) ? saved.particle : particles[0],
@@ -99,4 +104,38 @@ export function restoreDoseView(saved: DoseView | undefined, bands: number, part
     compare: saved?.compare !== false, rate: saved?.rate === true,
     cursor: saved && Number.isSafeInteger(saved.cursor) && saved.cursor >= 0 ? saved.cursor : 0,
   }
+}
+
+// Input contains outlet arrivals only. An incompletely covered exposure is bounded
+// from below by the observed integral of nonnegative fluence rate. Unknown paths
+// contribute to the possible fraction only above that bound, never to the known sum.
+export function outletCurve(tracks: Observation[], outlet: number | undefined, time: boolean) {
+  const events = tracks.flatMap(p => {
+    if (outlet !== undefined && p.outlet !== outlet || !(p.weight > 0) || !Number.isFinite(p.weight)) return []
+    const observation = time ? p.residence : p.exposure
+    const known = observation !== null && Number.isFinite(observation) && observation >= 0
+    const x = known ? observation : !time && p.lowerBound != null &&
+      Number.isFinite(p.lowerBound) && p.lowerBound >= 0 ? p.lowerBound : 0
+    return [{ ...p, x, known }]
+  }).sort((a, b) => a.x - b.x || a.id - b.id)
+  const total = events.reduce((s, p) => s+p.weight, 0)
+  if (!events.length || !Number.isFinite(total)) return
+  const steps: { x: number; minimum: number; maximum: number }[] = []
+  let lower = 0, upper = 0
+  for (const [i, p] of events.entries()) {
+    if (p.known) lower += p.weight
+    upper += p.weight
+    if (events[i+1]?.x !== p.x) steps.push({ x:p.x, minimum:lower/total, maximum:upper/total })
+  }
+  function below(limit: number) {
+    let left = 0, right = steps.length
+    while (left < right) {
+      const mid = Math.floor((left+right)/2)
+      if (steps[mid].x < limit) left = mid+1
+      else right = mid
+    }
+    const step = steps[left-1]
+    return { minimum:step?.minimum ?? 0, maximum:step?.maximum ?? 0 }
+  }
+  return { steps, events, total, below, coverage:lower/total }
 }

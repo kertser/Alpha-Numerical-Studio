@@ -27135,8 +27135,8 @@
    },
    "state": "Partially qualified",
    "ui": "Study > Ray Tracing > Static optical dose and Results > Particle radiant exposure > Source power and Results > Optical report > Grid quantity",
-   "scientific": "experiments/p3d/test_optical.py::test_static_exposure and experiments/p3d/test_particle_dose.py and web/src/particleDistribution.test.mjs and experiments/p3d/test_engineering_tutorials.py::test_flow_cell and experiments/p3d/test_optical.py::test_two_lines and web/src/opticalGrid.test.mjs",
-   "interaction": "web/qualify-optics.mjs PROJECT dose and experiments/p3d/design-review/outlet-history.png and experiments/p3d/design-review/exposure-clock.png and experiments/p3d/design-review/pairs-compact.png and experiments/p3d/design-review/rate.png and experiments/p3d/design-review/grid-exposure.png",
+   "scientific": "experiments/p3d/test_optical.py::test_static_exposure and experiments/p3d/test_particle_dose.py and web/src/particleDistribution.test.mjs and experiments/p3d/test_engineering_tutorials.py::test_flow_cell and experiments/p3d/test_optical.py::test_two_lines and web/src/opticalGrid.test.mjs and web/src/particleDistribution.test.mjs",
+   "interaction": "web/qualify-optics.mjs PROJECT dose and experiments/p3d/design-review/outlet-history.png and experiments/p3d/design-review/exposure-clock.png and experiments/p3d/design-review/pairs-compact.png and experiments/p3d/design-review/rate.png and experiments/p3d/design-review/grid-exposure.png and experiments/p3d/design-review/outlet-threshold.png",
    "implementation": [
     "studio/core/dose.py",
     "studio/engineering/optical.py",
@@ -27151,9 +27151,10 @@
     "studio/engineering/dose.py",
     "web/src/particleDistribution.ts",
     "web/src/ExposureDistribution.tsx",
-    "web/src/OpticalVolume.tsx"
+    "web/src/OpticalVolume.tsx",
+    "web/src/OutletCurve.tsx"
    ],
-   "limitation": "Static cell or grid volume and detector faces during trace. SI batch archives. Saved matching STEP flow and ray solutions support spectral trajectory dose and residence distributions. Archived static exposure maps use full measurement voxels, including voids. Tetrahedra and face editing remain open. Time modulation assumes a common scalar factor and fixed spatial and spectral shape. The UV flow cell uses Foundation 14 and a stationary spectrum. Scatter plots require complete recovered tracks. History fluence rates are averages over fully covered recorded intervals."
+   "limitation": "Static cell or grid volume and detector faces during trace. SI batch archives. Saved matching STEP flow and ray solutions support spectral trajectory dose and residence distributions. Archived static exposure maps use full measurement voxels, including voids. Tetrahedra and face editing remain open. Time modulation assumes a common scalar factor and fixed spatial and spectral shape. The UV flow cell uses Foundation 14 and a stationary spectrum. Scatter plots require complete recovered tracks. History fluence rates are averages over fully covered recorded intervals. Weighted outlet CDF and strict thresholds use selected outlet weight. Partial exposure bounds describe missing coverage only."
   },
   "node:results.particles": {
    "extended": {
@@ -27466,8 +27467,8 @@
    },
    "state": "Partially qualified",
    "ui": "Study > Particle > Motion and Results > Particle velocity",
-   "scientific": "experiments/p3d/test_release.py and experiments/p3d/test_transport_time.py and experiments/p3d/test_particle_dose.py and web/src/particleDistribution.test.mjs and experiments/p3d/test_engineering_tutorials.py::test_flow_cell and tests/test_particles.py and experiments/p3d/test_release.py::test_inertial_column and experiments/p3d/test_engineering_tutorials.py::test_offset_bend and experiments/p3d/test_engineering_tutorials.py::verify_bend",
-   "interaction": "web/qualify-authoring.mjs PROJECT pulse and experiments/p3d/design-review/outlet-history.png and experiments/p3d/design-review/pairs-compact.png and experiments/p3d/design-review/inertia-wall.png and experiments/p3d/design-review/inertia-setup.png and experiments/p3d/design-review/bend-wall.png and experiments/p3d/design-review/particle-motion.png",
+   "scientific": "experiments/p3d/test_release.py and experiments/p3d/test_transport_time.py and experiments/p3d/test_particle_dose.py and web/src/particleDistribution.test.mjs and experiments/p3d/test_engineering_tutorials.py::test_flow_cell and tests/test_particles.py and experiments/p3d/test_release.py::test_inertial_column and experiments/p3d/test_engineering_tutorials.py::test_offset_bend and experiments/p3d/test_engineering_tutorials.py::verify_bend and web/src/particleDistribution.test.mjs",
+   "interaction": "web/qualify-authoring.mjs PROJECT pulse and experiments/p3d/design-review/outlet-history.png and experiments/p3d/design-review/pairs-compact.png and experiments/p3d/design-review/inertia-wall.png and experiments/p3d/design-review/inertia-setup.png and experiments/p3d/design-review/bend-wall.png and experiments/p3d/design-review/particle-motion.png and experiments/p3d/design-review/outlet-threshold.png",
    "implementation": [
     "studio/core/particles.py",
     "studio/engineering/fields.py",
@@ -27481,9 +27482,10 @@
     "studio/engineering/science.py",
     "tools/tutorial_models.py",
     "web/src/ParticleMotion.tsx",
-    "web/src/particleView.ts"
+    "web/src/particleView.ts",
+    "web/src/OutletCurve.tsx"
    ],
-   "limitation": "Fixed 3D CFD. Point or up to 64 inlet parcels, assigned outlets. Archived matching STEP flow and ray studies support spectral exposure, outlet distributions and history. Independent particle wall selection remains open. The UV flow cell uses Foundation 14 and a stationary spectrum. Scatter plots require complete recovered tracks. One-way linear relaxation with initial slip in fixed 3D flow. First wall contact stops tracking. User-specified constant effective acceleration. No rebound, automatic buoyancy, particle interactions or separate wall assignments. The offset duct compares nine midplane samples with passive trajectories at the same injection points."
+   "limitation": "Fixed 3D CFD. Point or up to 64 inlet parcels, assigned outlets. Archived matching STEP flow and ray studies support spectral exposure, outlet distributions and history. Independent particle wall selection remains open. The UV flow cell uses Foundation 14 and a stationary spectrum. Scatter plots require complete recovered tracks. One-way linear relaxation with initial slip in fixed 3D flow. First wall contact stops tracking. User-specified constant effective acceleration. No rebound, automatic buoyancy, particle interactions or separate wall assignments. The offset duct compares nine midplane samples with passive trajectories at the same injection points. Weighted outlet CDF and strict thresholds use selected outlet weight. Partial exposure bounds describe missing coverage only."
   },
   "node:particle.wall": {
    "extended": {
@@ -33471,8 +33473,8 @@
    },
    "state": "Partially qualified",
    "ui": "Study > Ray Tracing > Static optical dose and Results > Particle radiant exposure > Source power and Results > Optical report > Grid quantity",
-   "scientific": "experiments/p3d/test_optical.py::test_static_exposure and experiments/p3d/test_particle_dose.py and web/src/particleDistribution.test.mjs and experiments/p3d/test_optical.py::test_two_lines and web/src/opticalGrid.test.mjs",
-   "interaction": "web/qualify-optics.mjs PROJECT dose and experiments/p3d/design-review/outlet-history.png and experiments/p3d/design-review/exposure-clock.png and experiments/p3d/design-review/rate.png and experiments/p3d/design-review/grid-exposure.png",
+   "scientific": "experiments/p3d/test_optical.py::test_static_exposure and experiments/p3d/test_particle_dose.py and web/src/particleDistribution.test.mjs and experiments/p3d/test_optical.py::test_two_lines and web/src/opticalGrid.test.mjs and web/src/particleDistribution.test.mjs",
+   "interaction": "web/qualify-optics.mjs PROJECT dose and experiments/p3d/design-review/outlet-history.png and experiments/p3d/design-review/exposure-clock.png and experiments/p3d/design-review/rate.png and experiments/p3d/design-review/grid-exposure.png and experiments/p3d/design-review/outlet-threshold.png",
    "implementation": [
     "studio/core/dose.py",
     "studio/engineering/optical.py",
@@ -33485,9 +33487,10 @@
     "studio/engineering/dose.py",
     "web/src/particleDistribution.ts",
     "web/src/ExposureDistribution.tsx",
-    "web/src/OpticalVolume.tsx"
+    "web/src/OpticalVolume.tsx",
+    "web/src/OutletCurve.tsx"
    ],
-   "limitation": "Static cell or grid volume and detector faces during trace. SI batch archives. Saved matching STEP flow and ray solutions support spectral trajectory dose and residence distributions. Archived static exposure maps use full measurement voxels, including voids. Tetrahedra and face editing remain open. Time modulation assumes a common scalar factor and fixed spatial and spectral shape. History fluence rates are averages over fully covered recorded intervals."
+   "limitation": "Static cell or grid volume and detector faces during trace. SI batch archives. Saved matching STEP flow and ray solutions support spectral trajectory dose and residence distributions. Archived static exposure maps use full measurement voxels, including voids. Tetrahedra and face editing remain open. Time modulation assumes a common scalar factor and fixed spatial and spectral shape. History fluence rates are averages over fully covered recorded intervals. Weighted outlet CDF and strict thresholds use selected outlet weight. Partial exposure bounds describe missing coverage only."
   },
   "register:O8": {
    "r0": {

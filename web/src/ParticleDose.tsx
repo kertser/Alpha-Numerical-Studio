@@ -1,3 +1,4 @@
+import { OutletCurve } from './OutletCurve'
 import { ExposurePairs } from './ExposurePairs'
 import type { PowerSchedule, WindowIllumination } from '../../experiments/p2/contracts'
 import { parsePower, PowerGraph, PowerTable, ramp, type PowerRow } from './OpticalPower'
@@ -147,9 +148,9 @@ const coverageLabels = { complete: 'Complete', lower_bound: 'Partial · lower bo
 
 type ViewControls = { view: DoseView; update: (patch: Partial<DoseView>) => void }
 
-function OutletDistribution({ report, band, inspect, expanded, view, update }: ViewControls & {
+function OutletDistribution({ run, report, band, inspect, expanded, view, update }: ViewControls & {
   expanded?: boolean
-  report: DoseReport; band: Band; inspect: (id: number) => void
+  run: string; report: DoseReport; band: Band; inspect: (id: number) => void
 }) {
   const obs = report.observations
   const { outlet, metric, count, bin: selection } = view
@@ -159,6 +160,7 @@ function OutletDistribution({ report, band, inspect, expanded, view, update }: V
   const tracks = obs.particle_id.flatMap((id, i) => obs.termination[i] === 'outlet' ? [{
     id, weight: obs.weight[i], outlet: obs.outlet[i], residence: obs.residence_s[i],
     exposure: obs.coverage[i] === 'complete' ? band.exposure_J_m2[i] : null,
+    lowerBound: obs.coverage[i] === 'lower_bound' ? band.exposure_J_m2[i] : null,
   }] : [])
   const outlets = [...new Set(tracks.map((p) => p.outlet))].sort((a, b) => a - b)
   const sample = particleDistribution(tracks, outlet ? Number(outlet) : undefined,
@@ -179,10 +181,17 @@ function OutletDistribution({ report, band, inspect, expanded, view, update }: V
         <select value={metric} onChange={(e) => update({ metric: e.target.value, bin: undefined })}>
           <option value="dose">Radiant exposure (J/m²)</option>
           <option value="time">Residence time (s)</option>
+          <option value="exposureCDF">Cumulative exposure · threshold</option>
+          <option value="timeCDF">Cumulative residence time · threshold</option>
           <option value="pairs">Exposure vs residence time</option>
         </select>
       </EngineeringField>
-      {metric === 'pairs' ? <ExposurePairs tracks={tracks} outlet={outlet ? Number(outlet) : undefined}
+      {metric === 'exposureCDF' || metric === 'timeCDF' ?
+        <OutletCurve key={metric} tracks={tracks} time={metric === 'timeCDF'} run={run} band={view.band}
+          outlet={outlet ? Number(outlet) : undefined} inspect={report.history ? inspect : undefined}
+          cutoff={metric === 'timeCDF' ? view.cutoff_s : view.cutoff_J_m2}
+          setCutoff={n => update(metric === 'timeCDF' ? {cutoff_s:n} : {cutoff_J_m2:n})} />
+        : metric === 'pairs' ? <ExposurePairs tracks={tracks} outlet={outlet ? Number(outlet) : undefined}
         inspect={report.history ? inspect : undefined} /> : <>
       <EngineeringField label="Bins">
         <select value={count} onChange={(e) => update({ count: Number(e.target.value), bin: undefined })}>
@@ -434,7 +443,7 @@ export function ParticleDoseReport({ client, artifact, report, run, open, expand
           </details>
         </>
       )}
-      {obs.outlet && <OutletDistribution view={view} update={update} expanded={expanded} report={report} band={band} inspect={(id) => inspect({ id })} />}
+      {obs.outlet && <OutletDistribution run={run} view={view} update={update} expanded={expanded} report={report} band={band} inspect={(id) => inspect({ id })} />}
       <details>
         <summary>Individual particles</summary>
         <table>

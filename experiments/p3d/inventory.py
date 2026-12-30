@@ -377,6 +377,16 @@ def record_cold_plate(rows):
                          "Mixed temperatures use constant fluid properties and triangular faces on an outer supporting plane.")
 
 
+def record_outlet_curves(rows):
+    for key in ("node:results.dose", "node:particle.outlet", "register:O7"):
+        row = rows[key]
+        row["implementation"].append("web/src/OutletCurve.tsx")
+        row["interaction"] += " and experiments/p3d/design-review/outlet-threshold.png"
+        row["scientific"] += " and web/src/particleDistribution.test.mjs"
+        row["limitation"] += (" Weighted outlet CDF and strict thresholds use selected outlet weight. "
+                              "Partial exposure bounds describe missing coverage only.")
+
+
 def record_mesh_comparison(rows):
     row = rows["register:M3"]
     row["implementation"].append("web/src/useMeshReference.ts")
@@ -1603,6 +1613,7 @@ def inventory(main, extended, baseline):
     record_plate_bending(ledger["rows"])
     record_mesh_metrics(ledger["rows"])
     record_mesh_comparison(ledger["rows"])
+    record_outlet_curves(ledger["rows"])
     return ledger
 
 
