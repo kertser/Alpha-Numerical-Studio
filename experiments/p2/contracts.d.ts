@@ -571,6 +571,35 @@ export type Interfaces = (
 export type Op36 = "guided-model";
 export type Study1 = ("stationary" | "time" | "eigen" | "freq" | "raytrace") | null;
 export type Op37 = "add-ray-analysis";
+export type Batches = number;
+export type Build6 = string;
+export type DurationS = number;
+export type Quantity = "fluence" | "absorbed_volume" | "incident" | "absorbed_surface";
+export type Scoring = "cells" | "voxels" | "detectors";
+/**
+ * @minItems 3
+ * @maxItems 3
+ */
+export type Grid = [number, number, number];
+export type Interpretation = "lines" | "density";
+export type MaximumNm = number;
+export type MinimumNm = number;
+export type Reference = "full" | "interval";
+export type WidthNm = number;
+/**
+ * @minItems 1
+ * @maxItems 16
+ */
+export type Lines = [OpticalLine, ...OpticalLine[]];
+export type AbsorptionPerM = number | number;
+export type WavelengthNm = number | number;
+export type Weight = number | number;
+export type MeshSize = number;
+export type Packets = number;
+export type Power = string;
+export type RefractiveIndex = string;
+export type Seed = number;
+export type Threads = 1 | 2;
 export type Iterations = number;
 export type Op38 = "configure-coupling";
 export type Relaxation = number;
@@ -601,7 +630,7 @@ export type IntegratePressure = boolean;
 export type Mode1 = "inlet";
 export type Period = number;
 export type Pulses = number;
-export type Seed = number;
+export type Seed1 = number;
 export type Step1 = number;
 export type Count1 = number;
 export type Delay2 = number;
@@ -621,7 +650,7 @@ export type Last = [number | number, number | number, number | number];
 export type Mode2 = "line" | "region";
 export type Period1 = number;
 export type Pulses1 = number;
-export type Seed1 = number;
+export type Seed2 = number;
 export type Step2 = number;
 export type Kinematics = "small-strain" | "finite-deformation" | "plane-stress" | "plane-strain";
 export type Op41 = "configure-solid";
@@ -673,34 +702,23 @@ export type Study8 = string;
 export type Frequencies = [string, ...string[]];
 export type Op47 = "configure-frequency";
 export type Study9 = string;
-export type Batches = number;
-export type DurationS = number;
-export type Quantity = "fluence" | "absorbed_volume" | "incident" | "absorbed_surface";
-export type Scoring = "cells" | "voxels" | "detectors";
+export type Batches1 = number;
 /**
  * @minItems 3
  * @maxItems 3
  */
-export type Grid = [number, number, number];
-export type Interpretation = "lines" | "density";
-export type MaximumNm = number;
-export type MinimumNm = number;
-export type Reference = "full" | "interval";
-export type WidthNm = number;
+export type Grid1 = [number, number, number];
 /**
  * @minItems 1
  * @maxItems 16
  */
-export type Lines = [OpticalLine, ...OpticalLine[]];
-export type AbsorptionPerM = number | number;
-export type WavelengthNm = number | number;
-export type Weight = number | number;
-export type MeshSize = number;
+export type Lines1 = [OpticalLine, ...OpticalLine[]];
+export type MeshSize1 = number;
 export type Op48 = "configure-optics";
-export type Packets = number;
-export type Seed2 = number;
+export type Packets1 = number;
+export type Seed3 = number;
 export type Study10 = string;
-export type Threads = 1 | 2;
+export type Threads1 = 1 | 2;
 export type Name5 = string;
 /**
  * @minItems 1
@@ -1179,7 +1197,7 @@ export type Up = number[];
 export type Entities1 = CadEntity[];
 export type Level3 = "object" | "domain" | "boundary" | "edge" | "point";
 export type Prefix = string;
-export type Build6 = string;
+export type Build7 = string;
 export type Component4 = string;
 export type Project59 = string;
 export type Revision15 = number;
@@ -1201,7 +1219,7 @@ export type Project60 = string;
 export type Revision16 = number;
 export type Entities2 = CadEntity[];
 export type Level4 = "object" | "domain" | "boundary" | "edge" | "point";
-export type Build7 = string;
+export type Build8 = string;
 export type Component5 = string;
 export type Dimension3 = 2 | 3;
 export type Final1 = boolean;
@@ -1642,6 +1660,38 @@ export interface GuidedModel {
 }
 export interface RayAnalysis {
   op: Op37;
+  window?: WindowIllumination | null;
+}
+export interface WindowIllumination {
+  batches: Batches;
+  build: Build6;
+  exposure?: StaticExposure | null;
+  grid: Grid;
+  interval?: SpectralInterval | null;
+  lines: Lines;
+  mesh_size: MeshSize;
+  packets: Packets;
+  power: Power;
+  refractive_index: RefractiveIndex;
+  seed: Seed;
+  threads: Threads;
+}
+export interface StaticExposure {
+  duration_s: DurationS;
+  quantity: Quantity;
+  scoring: Scoring;
+}
+export interface SpectralInterval {
+  interpretation: Interpretation;
+  maximum_nm: MaximumNm;
+  minimum_nm: MinimumNm;
+  reference: Reference;
+  width_nm: WidthNm;
+}
+export interface OpticalLine {
+  absorption_per_m: AbsorptionPerM;
+  wavelength_nm: WavelengthNm;
+  weight: Weight;
 }
 export interface ConfigureCoupling {
   iterations: Iterations;
@@ -1682,7 +1732,7 @@ export interface InletRelease {
   mode: Mode1;
   period: Period;
   pulses: Pulses;
-  seed: Seed;
+  seed: Seed1;
   step: Step1;
 }
 export interface SpatialRelease {
@@ -1696,7 +1746,7 @@ export interface SpatialRelease {
   mode: Mode2;
   period: Period1;
   pulses: Pulses1;
-  seed: Seed1;
+  seed: Seed2;
   step: Step2;
 }
 export interface ConfigureSolid {
@@ -1767,34 +1817,17 @@ export interface FrequencySettings {
   study: Study9;
 }
 export interface OpticalSettings {
-  batches: Batches;
+  batches: Batches1;
   exposure?: StaticExposure | null;
-  grid: Grid;
+  grid: Grid1;
   interval?: SpectralInterval | null;
-  lines: Lines;
-  mesh_size: MeshSize;
+  lines: Lines1;
+  mesh_size: MeshSize1;
   op: Op48;
-  packets: Packets;
-  seed: Seed2;
+  packets: Packets1;
+  seed: Seed3;
   study: Study10;
-  threads: Threads;
-}
-export interface StaticExposure {
-  duration_s: DurationS;
-  quantity: Quantity;
-  scoring: Scoring;
-}
-export interface SpectralInterval {
-  interpretation: Interpretation;
-  maximum_nm: MaximumNm;
-  minimum_nm: MinimumNm;
-  reference: Reference;
-  width_nm: WidthNm;
-}
-export interface OpticalLine {
-  absorption_per_m: AbsorptionPerM;
-  wavelength_nm: WavelengthNm;
-  weight: Weight;
+  threads: Threads1;
 }
 export interface ConfigureSweep {
   axes: Axes;
@@ -2451,7 +2484,7 @@ export interface CadEntity {
   up: Up;
 }
 export interface CadSource {
-  build: Build6;
+  build: Build7;
   component: Component4;
   project: Project59;
   revision: Revision15;
@@ -2475,7 +2508,7 @@ export interface CadSet {
   source: CadSource;
 }
 export interface CadBuild {
-  build: Build7;
+  build: Build8;
   component: Component5;
   dimension: Dimension3;
   entities: Entities3;

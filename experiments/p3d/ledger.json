@@ -26852,8 +26852,8 @@
    },
    "state": "Partially qualified",
    "ui": "Study > Ray Tracing > Static optical dose and Results > Particle radiant exposure > Source power",
-   "scientific": "experiments/p3d/test_optical.py::test_static_exposure and experiments/p3d/test_particle_dose.py and web/src/particleDistribution.test.mjs",
-   "interaction": "web/qualify-optics.mjs PROJECT dose and experiments/p3d/design-review/outlet-history.png and experiments/p3d/design-review/exposure-clock.png",
+   "scientific": "experiments/p3d/test_optical.py::test_static_exposure and experiments/p3d/test_particle_dose.py and web/src/particleDistribution.test.mjs and experiments/p3d/test_engineering_tutorials.py::test_flow_cell",
+   "interaction": "web/qualify-optics.mjs PROJECT dose and experiments/p3d/design-review/outlet-history.png and experiments/p3d/design-review/exposure-clock.png and experiments/p3d/design-review/pairs-compact.png",
    "implementation": [
     "studio/core/dose.py",
     "studio/engineering/optical.py",
@@ -26862,9 +26862,11 @@
     "web/src/ParticleDose.tsx",
     "web/src/particleDistribution.ts",
     "studio/core/optical_fields.py",
-    "web/src/OpticalPower.tsx"
+    "web/src/OpticalPower.tsx",
+    "web/src/ExposurePairs.tsx",
+    "studio/core/backends/openfoam/convert.py"
    ],
-   "limitation": "Static cell or grid volume and detector faces during trace. SI batch archives. Saved matching STEP flow and ray solutions support spectral trajectory dose and residence distributions. General historical static dose editing remains open. Time modulation assumes a common scalar factor and fixed spatial and spectral shape."
+   "limitation": "Static cell or grid volume and detector faces during trace. SI batch archives. Saved matching STEP flow and ray solutions support spectral trajectory dose and residence distributions. General historical static dose editing remains open. Time modulation assumes a common scalar factor and fixed spatial and spectral shape. The UV flow cell uses Foundation 14 and a stationary spectrum. Scatter plots require complete recovered tracks."
   },
   "node:results.particles": {
    "extended": {
@@ -27171,8 +27173,8 @@
    },
    "state": "Partially qualified",
    "ui": "Study > Passive particle > All assigned inlets",
-   "scientific": "experiments/p3d/test_release.py and experiments/p3d/test_transport_time.py and experiments/p3d/test_particle_dose.py and web/src/particleDistribution.test.mjs",
-   "interaction": "web/qualify-authoring.mjs PROJECT pulse and experiments/p3d/design-review/outlet-history.png",
+   "scientific": "experiments/p3d/test_release.py and experiments/p3d/test_transport_time.py and experiments/p3d/test_particle_dose.py and web/src/particleDistribution.test.mjs and experiments/p3d/test_engineering_tutorials.py::test_flow_cell",
+   "interaction": "web/qualify-authoring.mjs PROJECT pulse and experiments/p3d/design-review/outlet-history.png and experiments/p3d/design-review/pairs-compact.png",
    "implementation": [
     "studio/core/particles.py",
     "studio/engineering/fields.py",
@@ -27180,9 +27182,11 @@
     "web/src/ParticleResults.tsx",
     "studio/engineering/dose.py",
     "web/src/ParticleDose.tsx",
-    "web/src/particleDistribution.ts"
+    "web/src/particleDistribution.ts",
+    "web/src/ExposurePairs.tsx",
+    "studio/core/backends/openfoam/convert.py"
    ],
-   "limitation": "Fixed 3D CFD. Point or up to 64 inlet parcels, assigned outlets. Archived matching STEP flow and ray studies support spectral exposure, outlet distributions and history. Independent particle wall selection remains open."
+   "limitation": "Fixed 3D CFD. Point or up to 64 inlet parcels, assigned outlets. Archived matching STEP flow and ray studies support spectral exposure, outlet distributions and history. Independent particle wall selection remains open. The UV flow cell uses Foundation 14 and a stationary spectrum. Scatter plots require complete recovered tracks."
   },
   "node:particle.wall": {
    "extended": {
@@ -31117,8 +31121,8 @@
    },
    "state": "Partially qualified",
    "ui": "Projects, Jobs, Tutorials, Connections, Solvers, Updates and Settings",
-   "scientific": "experiments/p3d/test_job_supervision.py and experiments/p3d/test_engineering_tutorials.py and tests/test_review_updates.py",
-   "interaction": "experiments/p3b2/workflow/manager_smoke.py and experiments/p3d/design-review/manager-project-gallery.png and experiments/p3d/design-review/tutorial-species-decay.png and experiments/p3d/design-review/engineering-gallery.png and experiments/p3d/design-review/cell-gallery.png and experiments/p3d/design-review/magnet-gallery.png",
+   "scientific": "experiments/p3d/test_job_supervision.py and experiments/p3d/test_engineering_tutorials.py and tests/test_review_updates.py and experiments/p3d/test_engineering_tutorials.py::test_flow_cell",
+   "interaction": "experiments/p3b2/workflow/manager_smoke.py and experiments/p3d/design-review/manager-project-gallery.png and experiments/p3d/design-review/tutorial-species-decay.png and experiments/p3d/design-review/engineering-gallery.png and experiments/p3d/design-review/cell-gallery.png and experiments/p3d/design-review/magnet-gallery.png and experiments/p3d/design-review/pairs-compact.png",
    "implementation": [
     "tools/dev_manager.py",
     "tools/dev_host.py",
@@ -31127,9 +31131,11 @@
     "studio/engineering/project_preview.py",
     "tools/tutorial_models.py",
     "web/src/tutorialAnalysis.ts",
-    "tools/review_updates.py"
+    "tools/review_updates.py",
+    "web/src/ExposurePairs.tsx",
+    "studio/core/backends/openfoam/convert.py"
    ],
-   "limitation": "Jobs across saved workstation profiles. Durable stop and verified force termination of Linux processes, including descendants in a separate session. Mixed terminal histories are purge-eligible with valid integrity and leases. Early legacy attempts without a verified supervisor cannot be force-terminated. Retry checks the original attempt, released lease, current revision and resolved execution settings. Table and Gallery share the catalogue, filter and selection. The persisted offline catalogue shows last known status and native CAD thumbnails. Offline gallery separates verification from editable engineering lessons with preset views for the heat sink, bracket, silencer, copper link, shielded bushing, distributor, folded LED guide interdigitated cell and cup electromagnet. Physical Windows/SSH and MPI acceptance remain open."
+   "limitation": "Jobs across saved workstation profiles. Durable stop and verified force termination of Linux processes, including descendants in a separate session. Mixed terminal histories are purge-eligible with valid integrity and leases. Early legacy attempts without a verified supervisor cannot be force-terminated. Retry checks the original attempt, released lease, current revision and resolved execution settings. Table and Gallery share the catalogue, filter and selection. The persisted offline catalogue shows last known status and native CAD thumbnails. Offline gallery separates verification from editable engineering lessons with preset views for the heat sink, bracket, silencer, copper link, shielded bushing, distributor, folded LED guide interdigitated cell and cup electromagnet. Physical Windows/SSH and MPI acceptance remain open. The UV flow cell uses Foundation 14 and a stationary spectrum. Scatter plots require complete recovered tracks."
   },
   "file:tools/development.py": {
    "baseline": {

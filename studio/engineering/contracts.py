@@ -315,10 +315,6 @@ class Interface(Record):
     flow: ConfigureFlow | None = None
 
 
-class RayAnalysis(Record):
-    op: Literal["add-ray-analysis"]
-
-
 class OpticalLine(Record):
     wavelength_nm: Annotated[int | float, Field(gt=0, le=100000)]
     weight: Annotated[int | float, Field(ge=0, le=1e9)]
@@ -349,6 +345,17 @@ class OpticalParameters(Record):
     threads: Literal[1, 2]
     mesh_size: Annotated[int, Field(ge=1, le=9)]
     grid: Annotated[list[Annotated[int, Field(ge=1, le=128)]], Field(min_length=3, max_length=3)]
+
+
+class WindowIllumination(OpticalParameters):
+    build: Hash
+    power: Expression
+    refractive_index: Expression
+
+
+class RayAnalysis(Record):
+    op: Literal["add-ray-analysis"]
+    window: WindowIllumination | None = None
 
 
 class OpticalSettings(OpticalParameters):

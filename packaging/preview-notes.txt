@@ -65,3 +65,7 @@ For supported stationary planar Elmer flows, plot velocity arrows or streamlines
 Particle exposure can follow a source power schedule using saved trajectories and an optical solution with fixed spectrum and spatial pattern. Results preserve the schedule, support the flow clock and account for paths that leave and re-enter optical coverage.
 
 Particle release preserves coordinates and sampling choices when switching sources and estimates the tracking budget. Measured-ray imports retain the current table on read failure and offer restoration after replacement.
+
+The UV flow cell tutorial combines OpenFOAM Foundation 14, particle tracking, spectral ray tracing and radiant exposure. Compare residence time with exposure and open the history of any complete outlet track.
+
+OpenFOAM tetrahedral fields use a more stable reconstruction near oblique walls. Older archives with extreme nodal pressure display a warning. Use Cell calculations to inspect their native pressures.

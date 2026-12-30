@@ -148,6 +148,7 @@ export type Info = {
   pending_build?: string
   ready: boolean
   topology: string
+  inventory?: string
   runs: Row[]
   diagnostics: string[]
   issue_refs?: Record<string, {
@@ -2762,7 +2763,11 @@ export function Science({
               <DoseSetup client={client} archived={result?.dose} selection={doseSelection} choose={chooseDose}
                 refresh={info.runs[0].run + info.runs[0].status} locked={locked || !!running}
                 submit={calculateDose}
-                configureOptics={info.route === 'spf' ? () => void commit({ op: 'add-ray-analysis' }) : undefined} />
+                inventory={info.inventory}
+                windowBuild={document.documentElement.dataset.tutorial === 'flow-cell' ? info.build : undefined}
+                configureOptics={info.ready && info.route === 'spf'
+                  ? window => void commit({ op: 'add-ray-analysis', window })
+                  : undefined} />
             )}
             {!inResults && !!archived.length && <PropertySection id={area === 'Study' ? 'study-jobs' : undefined} title={meshArchive ? 'Mesh history' : 'Jobs & monitors'}>
               <ArchivePicker rows={archived} run={run} base={base} select={select} job={job} results={false} />

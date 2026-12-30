@@ -6,6 +6,39 @@ import numpy as np
 
 def render(key, solution, destination):
     from matplotlib.figure import Figure
+    if key == "flow-cell":
+        from matplotlib.collections import PolyCollection
+        from itertools import combinations
+        # Cut each linear cell independently. Keep the native finite-volume
+        # value on its polygon, with no averaging across the window support.
+        with np.load(solution / "cells.npz") as data:
+            xyz = data["points_m"]
+            cells = xyz[data["tetrahedra"]]
+            speed = np.linalg.norm(data["velocity_m_s"], axis=1) * 1e3
+        z = (xyz[:, 2].min() + xyz[:, 2].max()) / 2
+        polygons, values = [], []
+        for cell, value in zip(cells, speed, strict=True):
+            points = []
+            for a, b in combinations(cell, 2):
+                if min(a[2], b[2]) <= z < max(a[2], b[2]):
+                    points.append(a[:2] + (b[:2] - a[:2]) * ((z - a[2]) / (b[2] - a[2])))
+            if len(points) < 3:
+                continue
+            points = np.unique(points, axis=0)
+            if len(points) < 3:
+                continue
+            x, y = (points - points.mean(axis=0)).T
+            polygons.append(points[np.argsort(np.arctan2(y, x))])
+            values.append(value)
+        fig = Figure(figsize=(2, 1.04), dpi=100, facecolor="#edf2f6")
+        axes = fig.add_axes([.02, .26, .96, .72])
+        axes.set_aspect("equal")
+        axes.set_axis_off()
+        plot = PolyCollection(polygons, array=np.array(values), cmap="viridis", antialiaseds=False)
+        axes.add_collection(plot)
+        axes.autoscale_view()
+        axes.margins(.01)
+        return save(fig, plot, min(values), max(values), "Speed · mm/s", destination / f"{key}.png")
     if key == "light-guide":
         from studio.core.optics import OpticalResult
         result = OpticalResult.load(solution / "result.npz")

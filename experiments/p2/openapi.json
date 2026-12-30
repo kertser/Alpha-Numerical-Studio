@@ -7494,6 +7494,17 @@
             "const": "add-ray-analysis",
             "title": "Op",
             "type": "string"
+          },
+          "window": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WindowIllumination"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
           }
         },
         "required": [
@@ -9449,6 +9460,114 @@
           "minimum"
         ],
         "title": "Values",
+        "type": "object"
+      },
+      "WindowIllumination": {
+        "additionalProperties": false,
+        "properties": {
+          "batches": {
+            "maximum": 64,
+            "minimum": 2,
+            "title": "Batches",
+            "type": "integer"
+          },
+          "build": {
+            "pattern": "^[a-f0-9]{64}$",
+            "title": "Build",
+            "type": "string"
+          },
+          "exposure": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/StaticExposure"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "grid": {
+            "items": {
+              "maximum": 128,
+              "minimum": 1,
+              "type": "integer"
+            },
+            "maxItems": 3,
+            "minItems": 3,
+            "title": "Grid",
+            "type": "array"
+          },
+          "interval": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SpectralInterval"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "lines": {
+            "items": {
+              "$ref": "#/components/schemas/OpticalLine"
+            },
+            "maxItems": 16,
+            "minItems": 1,
+            "title": "Lines",
+            "type": "array"
+          },
+          "mesh_size": {
+            "maximum": 9,
+            "minimum": 1,
+            "title": "Mesh Size",
+            "type": "integer"
+          },
+          "packets": {
+            "maximum": 1000000,
+            "minimum": 100,
+            "title": "Packets",
+            "type": "integer"
+          },
+          "power": {
+            "maxLength": 160,
+            "title": "Power",
+            "type": "string"
+          },
+          "refractive_index": {
+            "maxLength": 160,
+            "title": "Refractive Index",
+            "type": "string"
+          },
+          "seed": {
+            "maximum": 2147483647,
+            "minimum": 1,
+            "title": "Seed",
+            "type": "integer"
+          },
+          "threads": {
+            "enum": [
+              1,
+              2
+            ],
+            "title": "Threads",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "lines",
+          "packets",
+          "batches",
+          "seed",
+          "threads",
+          "mesh_size",
+          "grid",
+          "build",
+          "power",
+          "refractive_index"
+        ],
+        "title": "WindowIllumination",
         "type": "object"
       },
       "Wizard": {

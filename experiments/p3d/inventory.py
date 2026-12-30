@@ -303,6 +303,15 @@ def record_comb_cell(rows):
     rows["file:tools/dev_manager.py"]["interaction"] += " and experiments/p3d/design-review/cell-gallery.png"
 
 
+def record_flow_cell(rows):
+    for key in ("node:results.dose", "node:particle.outlet", "file:tools/dev_manager.py"):
+        row = rows[key]
+        row["implementation"] += ["web/src/ExposurePairs.tsx", "studio/core/backends/openfoam/convert.py"]
+        row["scientific"] += " and experiments/p3d/test_engineering_tutorials.py::test_flow_cell"
+        row["interaction"] += " and experiments/p3d/design-review/pairs-compact.png"
+        row["limitation"] += " The UV flow cell uses Foundation 14 and a stationary spectrum. Scatter plots require complete recovered tracks."
+
+
 def record_power_history(rows):
     for key in ("node:results.dose", "register:O7"):
         row = rows[key]
@@ -900,6 +909,7 @@ def inventory(main, extended, baseline):
     record_contours(ledger["rows"])
     record_mirrored_meridian(ledger["rows"])
     record_comparison_profiles(ledger["rows"])
+    record_flow_cell(ledger["rows"])
     return ledger
 
 

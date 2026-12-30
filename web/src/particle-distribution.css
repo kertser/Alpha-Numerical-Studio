@@ -53,3 +53,62 @@
   min-width: 0;
   width: 100%;
 }
+.exposure-pairs {
+  font-variant-numeric: tabular-nums;
+}
+.exposure-pairs > strong {
+  display: block;
+  text-align: center;
+  margin-block: var(--gap);
+}
+.pair-grid {
+  margin: 18px 3.5em 2.3em 6em;
+  height: clamp(145px, 24vh, 280px);
+  position: relative;
+  background: linear-gradient(to right, var(--stroke) 1px, transparent 1px) 0 0 / 25% 100%;
+  border-inline: 1px solid var(--stroke);
+}
+.pair-grid > div {
+  position: absolute;
+  width: 100%;
+  border-top: 1px solid var(--stroke);
+}
+.pair-grid > div > span {
+  position: absolute;
+  right: calc(100% + 12px);
+  transform: translateY(-50%);
+}
+.pair-grid > aside {
+  position: absolute;
+  inset: calc(100% + 10px) 0 auto;
+  display: flex;
+  justify-content: space-between;
+}
+.pair-grid > aside span {
+  width: 0;
+  display: flex;
+  justify-content: center;
+}
+.pair-grid > button {
+  position: absolute;
+  transform: translate(-50%, 50%);
+  padding: 0;
+  height: 12px;
+  min-height: 12px;
+  width: 12px;
+  min-width: 12px;
+  border: 1px solid var(--panel, white);
+  border-radius: 50%;
+  background: var(--teal);
+}
+.pair-grid > button[aria-pressed=true],
+.pair-grid > button:hover,
+.pair-grid > button:focus-visible {
+  background: var(--color-info);
+  outline: 2px solid var(--heading);
+  z-index: 1;
+}
+.pair-grid span {
+  white-space: nowrap;
+  font-size: 12px;
+}

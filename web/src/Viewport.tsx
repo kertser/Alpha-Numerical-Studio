@@ -445,7 +445,9 @@ export function Viewport(props: Props) {
           v = view.current!
         v.loaded = false
         v.pending = []
-        v.gesture(c ? { restore: c } : { orient: latest.current.cad?.local ? 'XY' : 'Default', project: true })
+        // An overhead view exposes both flow passages and the window support.
+        const plan = latest.current.cad?.local || document.documentElement.dataset.tutorial === 'flow-cell'
+        v.gesture(c ? { restore: c } : { orient: plan ? 'XY' : 'Default', project: true })
         v.display(latest.current.style, latest.current.selected)
         v.load(primary.raw, layer, extra)
       })

@@ -398,3 +398,56 @@ def test_labyrinth(tmp_path):
             editor.assign("tds.conc", [edge], node=row["node"], c0=f"{c}[mol/m^3]")
         wider, _ = measure()
         assert wider == pytest.approx(7.009e-7, rel=.005)
+
+
+def test_flow_cell(tmp_path):
+    """Solve both stages on one CAD inventory. Check balance and conditional exposure."""
+    from studio.engineering import foam
+    from studio.engineering.contracts import Error, uid
+
+    if "14" not in foam.choices():
+        pytest.skip("3D OpenFOAM needs Foundation 14")
+    with Service.blank(tmp_path/"flow-cell") as service:
+        author(service, "flow-cell")
+        a = Author(service)
+        study = a.science()
+        flow = run_job(a, "solve-foam", study=study["study"])
+        result = flow["result"]
+        assert result["foam"]["cells"] < 12000
+        p = result["statistics"]["pressure"]["pressure"]
+        # Oblique boundary stencils in the original reconstruction produced -5e10 Pa.
+        assert -.01 < p["minimum"] <= 0 < .03 < p["maximum"] < .09
+        window = dict(build=study["build"], power="100[mW]", refractive_index="1.33",
+                      packets=80000, batches=8, seed=12, threads=2, mesh_size=2, grid=[20, 10, 3],
+                      lines=[dict(wavelength_nm=254, weight=.6, absorption_per_m=30),
+                             dict(wavelength_nm=280, weight=.4, absorption_per_m=10)])
+        with pytest.raises(Error, match="stale-topology"):
+            a.edit("add-ray-analysis", window=dict(window, build="0"*64))
+        assert a.science()["study"] == study["study"]
+        a.edit("add-ray-analysis", window=window)
+        ray = a.science()
+        assert ray["inventory"] == study["inventory"] and not ray["diagnostics"]
+        light = run_job(a, "trace-rays", study=ray["study"])
+        report = light["result"]["optical"]
+        assert abs(report["balance"]["closure_W"]) < 1e-10
+        detector, = report["detectors"]
+        assert detector["area_m2"] == pytest.approx(521e-6)
+        assert detector["power"] == pytest.approx(.086, abs=.001)
+        inputs = dict(flow=flow["run"], optical=light["run"])
+        dose = run_job(a, "particle-dose", **inputs)["result"]["dose"]
+        obs = dose["observations"]
+        out = np.array(obs["termination"]) == "outlet"
+        assert len(out) == 16 and out.sum() >= 13
+        assert np.all(np.array(obs["coverage"])[out] == "complete")
+        w = np.array(obs["weight"])[out]
+        def mean(values):
+            return np.average(np.array(values)[out], weights=w)
+        assert dose["residence"]["mean"] == pytest.approx(mean(obs["residence_s"]))
+        exposure = dose["all_bands"]["statistics"]["mean"]
+        assert exposure == pytest.approx(mean(dose["all_bands"]["exposure_J_m2"]))
+        assert exposure == pytest.approx(sum(mean(b["exposure_J_m2"]) for b in dose["spectrum"]))
+        # Undo the single transition without invalidating either saved input.
+        a.call("model-history", base=a.base, key=uid(), direction="undo")
+        a.refresh()
+        assert a.science()["study"] == study["study"]
+        assert {item["run"] for item in a.call("dose-inputs")} == set(inputs.values())

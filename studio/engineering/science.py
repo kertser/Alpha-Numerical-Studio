@@ -801,6 +801,33 @@ def add_interface(model, kind):
     return builder.add_physics(model, kind)
 
 
+def configure_windows(state, model, scope, window):
+    """Set up normal illumination across the opposed z faces as one undoable edit."""
+    from . import optical
+    from .contracts import Assignment, OpticalParameters
+
+    entities = scope["entities"]
+    require(len(entities["domain"]) == 1, "single-domain-required")
+    bounds = entities["domain"][0]["bounds"]
+    tol = (bounds[5] - bounds[2]) * 1e-8
+
+    def face(z):
+        matches = [item["number"] for item in entities["boundary"]
+                   if all(abs(item["bounds"][i] - z) <= tol for i in (2, 5))]
+        require(len(matches) == 1, "single-window-face-required")
+        return matches
+
+    def apply(kind, numbers, **fields):
+        request = Assignment(op="assign", build=window.build, kind=kind, numbers=numbers, fields=fields)
+        assign(state, model, scope, request, None)
+
+    apply("optics.medium", [], n=window.refractive_index, scattering="0[1/m]", g="0")
+    apply("optics.surfsrc", face(bounds[5]), power=window.power)
+    apply("optics.detector", face(bounds[2]))
+    settings = OpticalParameters.model_validate(window.model_dump(include=set(OpticalParameters.model_fields)))
+    optical.configure(model.studies()[0].child("study.raytrace"), settings)
+
+
 def insert_interface(model, kind):
     if not model.components() and kind in INTERFACES:
         builder.add_component(model, "2D" if kind in PLANAR_ONLY else "3D")
@@ -1312,7 +1339,7 @@ def apply(state, model, change, lookup):
             configure_flow(model, change.flow)
         return insert_interface(model, change.also) if change.also else node
     if change.op == "add-ray-analysis":
-        current(state, model)
+        scope = current(state, model)
         require(model.component.get("sdim") == "3D" and formulations.route(model) == "spf",
                 "ray-analysis-requires-3d-flow")
         for node in (*builder.physics_nodes(model), *model.studies()):
@@ -1320,7 +1347,10 @@ def apply(state, model, change, lookup):
         if coupling := model.component.child("multiphysics"):
             coupling.parent.remove(coupling)
         insert_interface(model, "optics")
-        return insert_interface(model, "raytrace")
+        study = insert_interface(model, "raytrace")
+        if change.window:
+            configure_windows(state, model, scope, change.window)
+        return study
     if change.op == "configure-optics":
         from . import optical
         require(model.studies() and state["ids"][model.studies()[0].tag] == change.study, "missing-study")
@@ -2729,7 +2759,7 @@ def inspect(state, model, db):
     extent = max(max(b[i+3] for b in bounds) - min(b[i] for b in bounds) for i in range(3))
     issue_refs = {}
     diagnostics = issues(state, model, issue_refs)
-    view.update(ready=True, extent=extent, topology=scope["source"]["topology"], component=ids[comp.tag], build=scope["source"]["build"],
+    view.update(ready=True, extent=extent, inventory=scope["inventory"], topology=scope["source"]["topology"], component=ids[comp.tag], build=scope["source"]["build"],
                 named={name: group for name, group in scope["named"].items()
                        if digest(state["selections"].get(name)) == group["origin"]},
                 domains=[e["number"] for e in scope["entities"]["domain"]],

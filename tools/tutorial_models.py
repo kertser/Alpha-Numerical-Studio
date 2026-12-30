@@ -18,6 +18,25 @@ class Tutorial:
 
 
 TUTORIALS = {
+    "flow-cell": Tutorial(
+        "UV flow cell", "Flow, particles and ray optics", "OpenFOAM 14 and spectral tracing", 25,
+        "Estimate radiant exposure in a water-filled flow cell. A central support splits the flow under a UV "
+        "window. Compare residence times and the contribution of each wavelength. The optical coefficients "
+        "are illustrative. This exercise makes no prediction of chemical or biological response.",
+        "In the reference run 15 of 16 particles reached the outlet. One stagnated. The recovered mean was "
+        "27.3 s. The lower detector collected 86 mW. At full power the mean outlet exposure was about "
+        "5.01 kJ/m², including 2.94 at 254 nm and 2.08 at 280 nm. A small sample illustrates the workflow. "
+        "Check mesh and release convergence before drawing design conclusions.",
+        ("Inspect the paired passages and 6 mm depth. In Study check the 16 flux-weighted inlet releases.",
+         "Solve with OpenFOAM Foundation 14. In Results inspect the particle paths and outlet recovery.",
+         "Expand Particle radiant exposure. Select the flow and Apply tutorial illumination. Undo restores the flow setup.",
+         "Check the normal source on the roof and the detector on the floor. Solve the editable two-line optical study.",
+         "Return to Particle radiant exposure. Select the flow and optical results and Calculate exposure.",
+         "Compare outlet distributions. Select Exposure vs residence time and open a track history. Inspect the stopped particle separately.",
+         "Keep both archives. Set Source power to Time schedule and use 50% at every time. Recalculate exposure "
+         "and check that both bands halve while travel times stay fixed."),
+        "flow-cell", "Advanced", "Engineering tutorials",
+    ),
     "labyrinth": Tutorial(
         "Labyrinth diffusion seal", "Chemical Species Transport", "Stationary", 15,
         "Estimate tracer leakage through a vent with four alternating baffles and tapered ports. "
@@ -313,6 +332,7 @@ def author(service, key):
         return call("model-commit", key=uid(), plan=preview["plan"], **request)["focus"]
 
     recipes = {
+        "flow-cell": ("spf", .04, .02, .006),
         "labyrinth": ("tds", .06, .024, None),
         "pot-magnet": ("mf", .064, .098, None),
         "splitter": ("spf", .18, .066, None),
@@ -353,7 +373,17 @@ def author(service, key):
                     fields=dict(ptype="solid", xs=coordinates(0), ys=coordinates(1)))
         return named(node, title) if title else node
 
-    if key == "labyrinth":
+    if key == "flow-cell":
+        edit("parameters", rows=[dict(name="depth", expr="6[mm]"), dict(name="rib", expr="3[mm]")])
+        plane = named(edit("insert", parent=geom, kind="geom.workplane", fields=dict(plane="xy")), "Flow cell plan")
+        cell = outline([(0, -4), (5, -4), (13, -10), (27, -10), (35, -4), (40, -4),
+                        (40, 4), (35, 4), (27, 10), (13, 10), (5, 4), (0, 4)], plane, "Diffuser and collector")
+        rib = outline([(12, 0), (17, "-rib"), (22, "-rib"), (28, 0), (22, "rib"), (17, "rib")],
+                      plane, "Window support")
+        named(edit("insert", parent=plane, kind="geom.difference", fields=dict(input=[cell], tools=[rib])),
+              "Twin passages")
+        named(edit("insert", parent=geom, kind="geom.extrude", fields=dict(input=[plane], dist="depth")), "Water volume")
+    elif key == "labyrinth":
         edit("parameters", rows=[dict(name="clearance", expr="4[mm]"), dict(name="tipY", expr="12[mm]-clearance"),
                                  dict(name="shoulderY", expr="tipY-1[mm]")])
         vent = outline([(0, -4), (4, -4), (8, -12), (52, -12), (56, -4), (60, -4),
@@ -491,7 +521,14 @@ def author(service, key):
         return edit("assign", kind=kind, build=build["build"], numbers=numbers,
                     fields=fields, variant=variant, library=library)
 
-    if key == "pot-magnet":
+    if key == "flow-cell":
+        assign("material", [1], library="Water, liquid")
+        assign("spf.inlet", left, U0="2[mm/s]")
+        assign("spf.outlet", right, p0="0[Pa]")
+        edit("configure-trace", release=dict(mode="inlet", count=16, distribution="flux", pulses=1,
+                                              period=1, seed=17, duration=120, step=.4))
+        edit("flow-backend", study=study, backend="openfoam", version="14", cell_size_m=.0015)
+    elif key == "pot-magnet":
         domains = build["entities"]["domain"]
         winding = [d["number"] for d in domains if abs(d["bounds"][0]-.011) < 1e-9]
         outside = [d["number"] for d in domains if d["bounds"][3] > .06]
@@ -637,7 +674,7 @@ def author(service, key):
                  dict(wavelength_nm=450, weight=.6, absorption_per_m=10),
                  dict(wavelength_nm=650, weight=.4, absorption_per_m=0),
              ])
-    if interface != "optics":
+    if interface != "optics" and key != "flow-cell":
         mesh = {"labyrinth": .0005, "pot-magnet": .0008, "comb-cell": .00016, "splitter": .0006, "bushing": .002, "duct": .03, "plate": .025, "electrolyte": 16e-6, "coil": .005, "circuit": .005,
                 "species-decay": .005, "heat-sink": .001, "bracket": .002, "silencer": .009, "copper-link": .0015}.get(key, .004)
         assign("mesh.size", [], hmax=f"{mesh}[m]", hmin=f"{mesh/2}[m]", hcurve="0.2")

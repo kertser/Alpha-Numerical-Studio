@@ -168,6 +168,8 @@ export function explain(e: unknown) {
   if (p?.error === 'outside-field-domain')
     return 'This node is outside the field domain. Use Locate extrema to find valid node numbers.'
   if (p?.error === 'optical-band-limit') return 'Increase the maximum band width to use at most 16 bands.'
+  if (p?.error === 'single-window-face-required')
+    return 'Use a single flat face at each end of the Z axis or start with an empty ray setup.'
   if (p?.error === 'optical-window-coverage')
     return 'Choose an increasing interval covered by the wavelength samples.'
   if (p?.error === 'empty-optical-window')

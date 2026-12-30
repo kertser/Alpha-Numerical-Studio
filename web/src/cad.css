@@ -1101,6 +1101,24 @@
     padding-left: min(var(--indent), 34px) !important;
   }
 }
+@container (max-width: 245px) {
+  .modelRow {
+    padding-left: min(calc(var(--indent) * .65), 24px) !important;
+  }
+  .modelRow button[data-tag] {
+    display: grid;
+    grid-template-columns: 16px minmax(0, 1fr) auto;
+    gap: 2px 4px;
+    padding-inline: 2px;
+  }
+  .modelRow button[data-tag] small[data-operand] {
+    grid-column: 2 / -1;
+    text-align: left;
+  }
+  .treeSection {
+    padding-left: 10px !important;
+  }
+}
 @container (min-width:480px) {
   .cadField {
     grid-template-columns: minmax(130px, 32%) minmax(0, 1fr);

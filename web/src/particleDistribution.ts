@@ -38,3 +38,15 @@ export function particleDistribution(recovered: Observation[], outlet: number | 
   })
   return { mean, quantiles: [.1, .5, .9].map(percentile), bins, coverage: total / denominator, samples }
 }
+
+// Each point is an observed pair. The slope from the origin is the
+// path-averaged fluence rate, defined only for positive residence time.
+export function exposurePairs(recovered: Observation[], outlet?: number) {
+  return recovered.flatMap(p => {
+    if (outlet !== undefined && p.outlet !== outlet) return []
+    if (!(p.weight > 0) || !Number.isFinite(p.weight) || !Number.isFinite(p.residence) || p.residence < 0 ||
+        p.exposure === null || !Number.isFinite(p.exposure) || p.exposure < 0) return []
+    const rate = p.exposure / p.residence
+    return [{ ...p, exposure: p.exposure, rate: p.residence > 0 && Number.isFinite(rate) ? rate : null }]
+  }).sort((a, b) => a.residence - b.residence || a.id - b.id)
+}

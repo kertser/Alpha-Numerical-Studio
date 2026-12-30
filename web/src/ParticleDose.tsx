@@ -1,4 +1,5 @@
-import type { PowerSchedule } from '../../experiments/p2/contracts'
+import { ExposurePairs } from './ExposurePairs'
+import type { PowerSchedule, WindowIllumination } from '../../experiments/p2/contracts'
 import { parsePower, PowerGraph, PowerTable, ramp, type PowerRow } from './OpticalPower'
 import { EngineeringField, PropertyFacts } from './EngineeringForm'
 import { particleDistribution } from './particleDistribution'
@@ -40,7 +41,7 @@ export type DoseReport = {
   residence: { mean: number | null; outlet_recovery_fraction: number }
 }
 
-export function DoseSetup({ client, refresh, selection, choose, locked, submit, configureOptics, archived }: {
+export function DoseSetup({ client, refresh, selection, choose, locked, submit, configureOptics, archived, inventory, windowBuild }: {
   client: Client
   refresh?: string
   selection: DoseSelection
@@ -48,7 +49,9 @@ export function DoseSetup({ client, refresh, selection, choose, locked, submit, 
   choose: (selection: DoseSelection) => void
   locked: boolean
   submit: (selection: DoseSelection) => Promise<boolean>
-  configureOptics?: () => void
+  inventory?: string
+  windowBuild?: string
+  configureOptics?: (window?: WindowIllumination) => void
 }) {
   const [open, setOpen] = useState(false)
   const [variable, modulate] = useState(false)
@@ -112,10 +115,25 @@ export function DoseSetup({ client, refresh, selection, choose, locked, submit, 
             <button className="primary" type="submit" disabled={!flow || !trace || !!power.error}>Calculate exposure</button>
           </fieldset>
           {configureOptics && flow && !traces.length && (
-            <div>
-              <p>Start a ray analysis on this geometry. Flow settings and results stay in project history.</p>
-              <button type="button" disabled={locked} onClick={configureOptics}>Set up ray analysis</button>
-            </div>
+            flow.topology !== inventory
+              ? <p>The current geometry differs from this flow result. Choose a matching flow or restore its geometry.</p>
+              : <div>
+                <p>Ray analysis replaces the active flow setup. Undo restores it. Saved flow results remain available.</p>
+                {windowBuild && <>
+                  <p>Illuminate the upper window with 100 mW at 254 and 280 nm. Measure escaping power at the base.</p>
+                  <button className="primary" type="button" disabled={locked} onClick={() => configureOptics({
+                    build: windowBuild, power: '100[mW]', refractive_index: '1.33',
+                    packets: 80000, batches: 8, seed: 12, threads: 2, mesh_size: 2, grid: [20, 10, 3],
+                    lines: [
+                      { wavelength_nm: 254, weight: .6, absorption_per_m: 30 },
+                      { wavelength_nm: 280, weight: .4, absorption_per_m: 10 },
+                    ],
+                  })}>Apply tutorial illumination</button>
+                </>}
+                <button type="button" disabled={locked} onClick={() => configureOptics()}>
+                  {windowBuild ? 'Start with empty ray setup' : 'Set up ray analysis'}
+                </button>
+              </div>
           )}
         </form>
       )}
@@ -134,7 +152,8 @@ function OutletDistribution({ report, band, inspect, expanded }: {
 }) {
   const obs = report.observations
   const [outlet, choose] = useState('')
-  const [residence, change] = useState(false)
+  const [metric, change] = useState('dose')
+  const residence = metric === 'time'
   const [count, resize] = useState(10)
   const [selection, focus] = useState<number>()
   useEffect(() => { if (!residence) focus(undefined) }, [band, residence])
@@ -159,11 +178,14 @@ function OutletDistribution({ report, band, inspect, expanded }: {
         </select>
       </EngineeringField>
       <EngineeringField label="Distribution">
-        <select value={residence ? 'time' : 'dose'} onChange={(e) => { change(e.target.value === 'time'); focus(undefined) }}>
+        <select value={metric} onChange={(e) => { change(e.target.value); focus(undefined) }}>
           <option value="dose">Radiant exposure (J/m²)</option>
           <option value="time">Residence time (s)</option>
+          <option value="pairs">Exposure vs residence time</option>
         </select>
       </EngineeringField>
+      {metric === 'pairs' ? <ExposurePairs tracks={tracks} outlet={outlet ? Number(outlet) : undefined}
+        inspect={report.history ? inspect : undefined} /> : <>
       <EngineeringField label="Bins">
         <select value={count} onChange={(e) => { resize(Number(e.target.value)); focus(undefined) }}>
           {[5, 10, 20].map((n) => <option key={n}>{n}</option>)}
@@ -199,6 +221,7 @@ function OutletDistribution({ report, band, inspect, expanded }: {
           </table>
         </div>
       </> : <p>No eligible observations for this selection.</p>}
+      </>}
     </details>
   )
 }
