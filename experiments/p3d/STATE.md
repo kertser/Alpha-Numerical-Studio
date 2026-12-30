@@ -9,7 +9,7 @@ buckling, harmonic response, species and flow. All are bounded workflows.
 
 [Ledger](ledger.json) contains source pins, limitations and remaining IDs.
 List them with `python -c 'import json; print(*[(k,v["state"]) for k,v in json.load(open("experiments/p3d/ledger.json"))["rows"].items()])'`.
-303 partial and 479 pending entries include discovery leads. Function-level
+304 partial and 478 pending entries include discovery leads. Function-level
 coverage remains incomplete. Physical Windows and GPU acceptance, packaging
 and full remote regression remain open.
 
@@ -598,3 +598,5 @@ All nine named engineering recipes passed independent creation, geometry prepara
 [Cross-case profile](design-review/sweep-profile.png) compared two original copper-link archives created before the component was recorded on sweep intents. The sealed field supplies its component, resolved against the pinned model. The 5 and 20 mV cases shared all 65 locations. Maximum absolute difference was 6.796874 K at distance 45 mm, mean absolute difference 4.942520 K and RMS 5.142504 K. Chromium restored the difference chart with both inputs after reload, moved to the largest sampled difference and exported HTML, CSV and JSON including the two case parameters. A separate Cartesian check compared two linear slab solutions. The absolute integral splits sign-changing intervals at zero. Tests cover nonuniform sampling, gaps, extreme scales and signed zeros.
 
 The [mirrored section](design-review/mirrored-magnet.png) uses the archived meridian for point evaluation and full-revolution energy. Chromium checked the toggle, reload and return to the native section. Replaying the electromagnet verified reflected coordinates, triangle orientation, boundary connectivity, domain IDs and unchanged scalar values. The native packet was byte-identical after reflection. A planar electrical solution rejected reflection.
+
+[Planar contours](design-review/labyrinth-field.png) use triangle-local intersections with levels inside the displayed limits. The worker draws a separate unpickable actor. Chromium displayed 19 levels on the species solution, restored the saved setting on reload, switched to three and disabled the overlay. The tests check coordinates, fixed limits, isolated vertices, uniform fields and the segment budget.

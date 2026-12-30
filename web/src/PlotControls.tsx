@@ -1,3 +1,4 @@
+import { intervals } from './isolines'
 import { qualityColors } from './colors'
 import { ProjectPlot } from './ProjectPlot'
 import { cutKey, legacyKey, saveView, readView, type Scale } from './cutView'
@@ -23,12 +24,16 @@ export function PlotControls({
   style,
   update,
   highlightQuality,
+  divisions,
+  setDivisions,
   geometry,
 }: {
   playback?: ReactNode
   client: Client
   layer: Layer
   manifest?: Manifest
+  divisions?: number
+  setDivisions: (value?: number) => void
   style: Scale
   highlightQuality: (range?: Layer['qualityBins']) => void
   geometry: () => void
@@ -131,6 +136,16 @@ export function PlotControls({
       {layer.source ? (
         <>
           <div className="row wrap">
+            {planar && (
+              <label title="Equally spaced levels inside the color limits. Lines interpolate the displayed triangles.">
+                Contours
+                <select aria-label="Contour levels" value={divisions || 0}
+                  onChange={e => setDivisions(Number(e.target.value) || undefined)}>
+                  <option value={0}>Off</option>
+                  {intervals.map(n => <option key={n} value={n}>{n - 1} levels</option>)}
+                </select>
+              </label>
+            )}
             {(manifest?.meridian || layer.mirrored) && (
               <button aria-pressed={!!layer.mirrored}
                 disabled={!layer.mirrored && !manifest?.mirrorAvailable}

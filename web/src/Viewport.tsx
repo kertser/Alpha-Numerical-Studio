@@ -153,6 +153,7 @@ class View implements Renderer {
       this.style.symbolsThrough === style.symbolsThrough &&
       this.style.particlePath === style.particlePath &&
       this.style.mode === style.mode &&
+      this.style.divisions === style.divisions &&
       this.style.palette === style.palette &&
       this.style.centerK === style.centerK &&
       this.style.limits === style.limits &&
@@ -783,6 +784,8 @@ export function Viewport(props: Props) {
             {field?.study === 'freq' && ' · f = ' + Number(field.frequency_Hz.toPrecision(10)) + ' Hz'}
             {field?.study === 'time' && ' · t = ' + Number(field.time_s.toPrecision(10)) + ' s'}
             {layer.source?.evaluation && (layer.source.evaluation.derived ? ' · Derived at nodes' : ' · Nodal field')}
+            {mode && frame?.contourLevels === null && ' · Too many segments. Choose fewer levels.'}
+            {mode && frame?.contourLevels?.length === 0 && ' · No contour crossings'}
             {mode && values?.padded && ' · Nearly uniform · padded scale'}
             {mode &&
               style.limits &&
@@ -1092,7 +1095,7 @@ export function Viewport(props: Props) {
             )}
             {mode && values && palette && layer.metric !== 'quality' && (
               <div className="legend">
-                <b title={palette.name}>{layer.metric ? metricNames[layer.metric] : unit}</b>
+                <b title={palette.name}>{layer.metric ? metricNames[layer.metric] : unit.replaceAll('^3', '³').replaceAll('^2', '²')}</b>
                 <div
                   className="scale"
                   style={{
@@ -1101,7 +1104,14 @@ export function Viewport(props: Props) {
                       palette.stops.map(({ color, t }) => color + ' ' + t * 100 + '%').join(',') +
                       ')',
                   }}
-                />
+                >
+                  {frame?.contourLevels?.map(value => (
+                    <i key={value} title={temperature(value)} style={{
+                      position: 'absolute', width: '100%', borderTop: '1px solid white',
+                      bottom: 100 * (value - values.minimum) / (values.maximum - values.minimum) + '%',
+                    }} />
+                  ))}
+                </div>
                 {Array.from({ length: 5 }, (_, i) => (
                   <span key={i}>
                     {layer.metric

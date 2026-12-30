@@ -686,7 +686,10 @@ summary {
 }
 .legend b {
   position: absolute;
-  left: 0;
+  right: 0;
+  width: max-content;
+  max-width: min(16em, 45vw);
+  overflow-wrap: anywhere;
   bottom: 100%;
   margin-bottom: 4px;
 }

@@ -7573,10 +7573,16 @@
      ]
     ]
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "Results > Contours",
+   "scientific": "web/src/isolines.test.mjs",
+   "interaction": "experiments/p3d/design-review/labyrinth-field.png",
+   "implementation": [
+    "web/src/isolines.ts",
+    "web/src/render.worker.ts",
+    "web/src/PlotControls.tsx"
+   ],
+   "limitation": "Equispaced interior levels on displayed planar triangles. No high-order reconstruction, arbitrary levels or contour integration. The renderer omits an over-budget overlay in full."
   },
   "node:plot.arrow": {
    "main": {

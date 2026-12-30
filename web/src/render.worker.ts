@@ -1,3 +1,4 @@
+import { isolines } from './isolines'
 import { sectionFill, type Fill } from './caps'
 import { clippedCells, side, candidates, detailHits, boxHits, projectPoints, fitParallel, eligible } from './selection'
 import { loadAsync } from '@kitware/vtk-wasm'
@@ -22,6 +23,7 @@ let scalar: Frame['scalar']
 let opaqueCount = 0
 let main: any,
   edges: any,
+  contours: any,
   reference: any,
   mark: any,
   cutter: any,
@@ -79,6 +81,8 @@ async function init(target: OffscreenCanvas) {
   picker.setTolerance(0.00001)
   main = layer(true, 0.91, 0.56, 0.34)
   edges = layer(false, 0.16, 0.215, 0.29)
+  contours = layer(false, 1, 1, 1)
+  contours.mapper.setRelativeCoincidentTopologyLineOffsetParameters(-3, -3)
   reference = layer(false, 0.44, 0.49, 0.55)
   reference.prop.setOpacity(0.55)
   mark = layer(false, 0.04, 0.72, 0.94)
@@ -301,6 +305,27 @@ function displayCaps(next: Style) {
   }
   capState = { areas, fallback: false }
 }
+let contourLevels: Frame['contourLevels']
+function displayContours(surface: Surface, next: Style, field: boolean) {
+  if (next.divisions !== style?.divisions || next.mode !== style?.mode ||
+      String(next.limits) !== String(style?.limits)) {
+    contourLevels = undefined
+    if (field && surface.temp && surface.m.source && surface.m.surface === 'domain' && next.divisions && scalar) {
+      const result = isolines(surface.xyz, surface.tri, surface.temp, scalar.minimum, scalar.maximum, next.divisions)
+      contourLevels = result?.levels ?? null
+      if (result?.coordinates.length) {
+        const start = owned.length
+        const vertices = keep(vtk.vtkPoints())
+        vertices.setData(array(result.coordinates, 3))
+        const ids = Int32Array.from({ length: result.coordinates.length / 3 }, (_, i) => i)
+        contours.mapper.setInputData(poly(ids, 2, vertices))
+        for (const obj of owned.splice(start).reverse()) obj.$delete()
+      }
+    }
+  }
+  contours.actor.setVisibility(+(next.visible && !!contourLevels?.length))
+}
+
 function display(next: Style, selected: number[]) {
   if (!scene) return
   const key = JSON.stringify([next.hidden, next.invisibleCurves, next.opacity])
@@ -386,6 +411,7 @@ function display(next: Style, selected: number[]) {
   main.prop.setRepresentation(next.mode === 'Wire' ? 1 : 2)
   main.prop.setEdgeVisibility(+(next.mode === 'Mesh'))
   main.prop.setEdgeColor(0.15, 0.24, 0.34)
+  displayContours(scene, next, field)
   edges.actor.setVisibility(+(next.visible && next.edges && activeLines.length > 0))
   reference.actor.setVisibility(+(next.visible && !!scene.m.referenceLines))
   if (visibilityChanged || style?.highlight !== next.highlight || selection.join() !== selected.join()) {
@@ -918,6 +944,7 @@ async function update(data: any) {
     thumbnail,
     pixels: [canvas.width, canvas.height],
     cap: capState,
+    contourLevels,
     scalar,
     draws: ++draws,
     highlights: selection.length,

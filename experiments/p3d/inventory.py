@@ -303,6 +303,16 @@ def record_comb_cell(rows):
     rows["file:tools/dev_manager.py"]["interaction"] += " and experiments/p3d/design-review/cell-gallery.png"
 
 
+def record_contours(rows):
+    rows["node:plot.contour"].update(
+        state="Partially qualified", ui="Results > Contours",
+        implementation=["web/src/isolines.ts", "web/src/render.worker.ts", "web/src/PlotControls.tsx"],
+        scientific="web/src/isolines.test.mjs",
+        interaction="experiments/p3d/design-review/labyrinth-field.png",
+        limitation="Equispaced interior levels on displayed planar triangles. No high-order reconstruction, "
+                   "arbitrary levels or contour integration. The renderer omits an over-budget overlay in full.")
+
+
 def record_mirrored_meridian(rows):
     rows["node:dset.mirror"].update(
         state="Partially qualified", ui="Results > Mirror about axis",
@@ -865,6 +875,7 @@ def inventory(main, extended, baseline):
     record_sweep_response(ledger["rows"])
     record_cup_magnet(ledger["rows"])
     record_initial_conditions(ledger["rows"])
+    record_contours(ledger["rows"])
     record_mirrored_meridian(ledger["rows"])
     record_comparison_profiles(ledger["rows"])
     return ledger

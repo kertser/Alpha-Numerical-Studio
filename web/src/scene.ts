@@ -210,6 +210,7 @@ export type Camera = {
 }
 export type ParticlePath = { run: string; particle: number; points: number[][]; sample: number }
 export type Style = {
+  divisions?: number
   palette?: import('./colors').Palette
   centerK?: number
   limits?: import('./colors').Limits
@@ -251,6 +252,7 @@ export type Gesture = {
   restore?: Camera
 }
 export type Frame = {
+  contourLevels?: number[] | null
   scalar?: {
     dataMin: number
     dataMax: number
