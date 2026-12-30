@@ -951,6 +951,12 @@ export function DatasetView({
           {field.layout === 'Elmer axisymmetric stress components' && <p>
             X is radial, Y is axial. Hoop stress acts around the axis. Positive normal stress means tension.
           </p>}
+          {field.layout?.startsWith('Nernst–Planck') && <p>
+            {field.name === 'diffusive_flux' ? 'Diffusion −D∇c from the archived solution.'
+              : field.name === 'migration_flux' ? 'Electrical drift −zDFc∇φ/(RT) from the archived potential gradient.'
+              : 'Signed vector sum of diffusion and electrical drift. No advection.'}
+            {' '}Nodal flux density. Use a signed component to inspect direction.
+          </p>}
           {field.layout?.startsWith('Velocity gradient') && <p>
             {field.name === 'velocity_divergence' ? 'Trace of the velocity gradient. Check local expansion or compression.'
               : field.name === 'rotation_q' ? 'Q = (‖Ω‖² − ‖S‖²)/2. Positive values indicate rotation dominates strain.'

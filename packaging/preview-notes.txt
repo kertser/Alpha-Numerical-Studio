@@ -3,3 +3,5 @@ Combine Heat Transfer and Solid Mechanics in a 2D or axisymmetric stationary mod
 In Differential thermal flexure, use Rail expansion to compare the hot and cold sides of the slot without crossing the gap. Profile and response charts now come before the method and statistics.
 
 Model stationary dilute-ion migration in planar and axisymmetric cells. Pair Current Distribution with Transport of Diluted Species, then set electrolyte potential and concentration on matching edges.
+
+Inspect Total ion flux, Diffusive flux and Migration flux on compatible stored solutions. Compare signed components or magnitude and export profiles in SI.

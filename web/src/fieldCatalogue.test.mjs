@@ -40,3 +40,10 @@ test('pressure and stress legends use engineering prefixes with one multiplier',
     assert.ok(Math.abs((peak * multiplier) / multiplier - peak) <= Number.EPSILON * peak)
   }
 })
+
+test('ion flux uses engineering prefixes on the molar amount only', () => {
+  assert.deepEqual(chartScale('mol/(m^2*s)', 4.2e-6), ['µmol/(m²·s)', 1e6])
+  assert.deepEqual(chartScale('mol/(m^2*s)', 7.e-8), ['nmol/(m²·s)', 1e9])
+  assert.deepEqual(chartScale('mol/(m^2*s)', .004), ['mmol/(m²·s)', 1e3])
+  assert.deepEqual(chartScale('mol/(m^2*s)', 0), ['mol/(m²·s)', 1])
+})

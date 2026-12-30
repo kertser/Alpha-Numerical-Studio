@@ -13,7 +13,7 @@ import zipfile
 
 import numpy as np
 
-from . import flow_gradients, meridian
+from . import flow_gradients, ion_flux, meridian
 from .contracts import Error, NativeField, PlotAddress, digest, require
 
 XYZ = ["x", "y", "z"]
@@ -39,7 +39,7 @@ SCATTERING = {
     "scattered_phasor": ("acpr.p_s", "Pa", ["Real", "Imaginary"]),
     "scattered_level": ("acpr.Lp_s", "dB", []),
 }
-POINT = {**flow_gradients.QUANTITIES, **SCATTERING, **ACOUSTIC_VECTORS, **MAGNETIC, **{key: (alias, unit, VECTOR_PARTS) for key, (alias, _, unit) in EM_VECTORS.items()}, "az_phasor": ("mf.Az", "Wb/m", ["Real", "Imaginary"]),
+POINT = {**ion_flux.QUANTITIES, **flow_gradients.QUANTITIES, **SCATTERING, **ACOUSTIC_VECTORS, **MAGNETIC, **{key: (alias, unit, VECTOR_PARTS) for key, (alias, _, unit) in EM_VECTORS.items()}, "az_phasor": ("mf.Az", "Wb/m", ["Real", "Imaginary"]),
          "eddy_loss": ("mf.Q_loss", "W/m^3", []),
          "plate_mode": ("plate.w", "a.u.", []), "deflection": ("plate.w", "m", []), "rotation_x": ("plate.thx", "rad", []),
          "rotation_y": ("plate.thy", "rad", []), "sound_level": ("acpr.Lp", "dB", []), "acoustic_phasor": ("acpr.absp", "Pa", ["Real", "Imaginary"]), "electrolyte_heat": ("cd.Qjh", "W/m^3", []), "phis": ("cd.phis", "V", []), "phil": ("cd.phil", "V", []), "u": ("pde.u", "1", []), "concentration": ("c", "mol/m^3", []),
@@ -97,6 +97,8 @@ def field_record(sol, name, component, frame=0, *, with_array=False):
         from studio.core.physics import PHYSICS
         require(sol.meta["physics"] == ["pde"], "field-mismatch")
         observed = PHYSICS["pde"].depvars["u"][2]
+    elif name in ion_flux.QUANTITIES:
+        observed = ion_flux.UNIT
     elif name in flow_gradients.QUANTITIES:
         observed = flow_gradients.QUANTITIES[name][1]
     elif name in SCATTERING:
@@ -153,6 +155,11 @@ def field_record(sol, name, component, frame=0, *, with_array=False):
         require(raw.shape == (len(sol.topo.nodes), 3), "field-mismatch")
         array = raw[:, PLATE_AXES[name]]
         layout = "Deflection "+str(PLATE_AXES[name]+1)
+    elif name in ion_flux.QUANTITIES:
+        fluxes = ion_flux.vectors(sol)
+        require(name in fluxes, "field-mismatch")
+        array = fluxes[name]
+        layout = ion_flux.LAYOUT
     elif name in flow_gradients.QUANTITIES:
         require("velocity" in grid.point_data, "field-mismatch")
         gradients = flow_gradients.recover(sol, np.asarray(grid.point_data["velocity"]))
@@ -403,6 +410,10 @@ def solution_archive(blob, source):
             (folder / name[len(prefix):]).write_bytes(archive.read(name))
         require(digest((folder / "mesh.npz").read_bytes()) == source["mesh_hash"], "mesh-mismatch")
         sol = Solution(tmp)
+        snapshot = prefix + "model.json"
+        if (set(sol.meta.get("physics", ())) == {"cd", "tds"} and snapshot in archive.namelist()
+                and archive.getinfo(snapshot).file_size <= 8 << 20):
+            sol.ion_drift = ion_flux.coefficients(archive.read(snapshot), sol)
         incident = prefix + "incident.json"
         if incident in archive.namelist():
             from .contracts import decode
@@ -520,6 +531,31 @@ def flow_labels(blob, balance):
             row["label"] = next(iter(labels))
 
 
+def ion_catalogue(result, blob, seal):
+    """Expose only data reproducible from the sealed model and both native fields."""
+    from .contracts import decode, encode
+
+    key = ("ions", seal)
+    with _vector_lock:
+        if key in _vector_catalogues:
+            _vector_catalogues.move_to_end(key)
+            return decode(_vector_catalogues[key]), None
+    records = []
+    with solution_archive(blob, result["source"]) as sol:
+        for name, values in ion_flux.vectors(sol).items():
+            base = next(f for f in result["fields"] if f["name"] == "concentration")
+            alias, unit, components = POINT[name]
+            record = dict(base, name=name, alias=alias, components=components, unit=unit,
+                          layout=ion_flux.LAYOUT, hash=digest(values.astype("<f8").tobytes()))
+            validate(record, values, len(sol.topo.nodes))
+            records.append((record, summary(values, record)))
+    with _vector_lock:
+        _vector_catalogues[key] = encode(records)
+        if len(_vector_catalogues) > 8:
+            _vector_catalogues.popitem(last=False)
+    return records, None
+
+
 def flow_catalogue(result, blob, seal):
     """Derive metadata from a sealed stationary velocity field once per archive."""
     from .contracts import decode, encode
@@ -527,6 +563,8 @@ def flow_catalogue(result, blob, seal):
     source = result.get("source", {})
     if source.get("quantity", {}).get("study") != "stationary":
         return [], None
+    if {"phil", "concentration"} <= {f["name"] for f in result.get("fields", ())}:
+        return ion_catalogue(result, blob, seal)
     base = next((f for f in result.get("fields", ()) if f["name"] == "velocity"
                  and f["layout"] == "native" and f["components"] == XYZ and len(f["regions"]) == 1), None)
     if not base:
@@ -687,7 +725,7 @@ def nodal_columns(record, values, xyz):
     require(list(quantities) == quantity_names(record), "field-mismatch")
     for name, column in quantities.items():
         require(np.isfinite(column).all(), "field-mismatch")
-        yield name, column, name in derived or record["name"] in flow_gradients.QUANTITIES or record["name"] in ACOUSTIC_VECTORS or record["name"] == "electrolyte_heat"
+        yield name, column, name in derived or record["name"] in ion_flux.QUANTITIES or record["name"] in flow_gradients.QUANTITIES or record["name"] in ACOUSTIC_VECTORS or record["name"] == "electrolyte_heat"
 
 
 def evaluated_source(source, record, name, column, derived):
@@ -874,6 +912,8 @@ def interpolate(sol, record, column, points):
 
 
 def nodal_method(derived, field):
+    if field in ion_flux.QUANTITIES:
+        return ion_flux.LAYOUT + ". Interpolation of nodal flux values. Not conservative face reactions."
     if field == "vorticity_theta":
         return FLOW_LAYOUT + ". Local azimuthal curl ∂uᵣ/∂Y − ∂uᵧ/∂r about +Y. Zero on the symmetry axis."
     if field in flow_gradients.QUANTITIES:

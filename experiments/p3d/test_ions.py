@@ -56,6 +56,7 @@ def test_ions(tmp_path, charge, tolerance, dimension):
             errors.append(np.max(abs(rows[:,3]-exact)))
         print(charge, total, max(errors))
         assert max(errors) < tolerance
+        verify_ion_flux(a, a.call("run", run=job["run"]), charge, axis)
 
 
 def test_migration_contract(tmp_path):
@@ -108,3 +109,28 @@ def test_section_admission(tmp_path, dimension):
             a.assign("tds.flux", [2], N0="0")
         with pytest.raises(Error, match="unsupported-"):
             a.interface("time")
+
+
+def verify_ion_flux(a, job, charge, axis):
+    result = job["result"]
+    pe = -charge*96485.33212*.05/(8.314462618*298.15)
+    expected = 1.e-6*pe*(1-1/np.expm1(pe))
+    profiles = {}
+    for name in ("ion_flux", "diffusive_flux", "migration_flux"):
+        field = next(f for f in result["fields"] if f["name"] == name)
+        assert field["unit"] == "mol/(m^2*s)"
+        source = dict(run=job["run"], revision=job["revision"], artifact=result["source"]["artifact"],
+                      mesh=field["mesh"], field=name, checksum=field["hash"], name="xy"[axis], derived=True)
+        start = [.00002]*3
+        if axis == 1:
+            start[2] = 0
+        start[axis] = 0
+        end = start.copy()
+        end[axis] = .001
+        report = a.call("evaluate-analysis", spec=dict(kind="profile", source=source,
+                        start_m=start, end_m=end, count=65))["primary"]
+        profiles[name] = np.array([r["value"] for r in report["samples"]])
+    net = profiles["ion_flux"]
+    print(charge, expected, net.min(), net.max(), np.max(abs(net/expected-1)))
+    np.testing.assert_allclose(net, profiles["diffusive_flux"]+profiles["migration_flux"], atol=1.e-14)
+    np.testing.assert_allclose(net, expected, rtol=.01)

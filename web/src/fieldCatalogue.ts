@@ -2,6 +2,9 @@ type Description = [string, string, string?]
 
 // Aliases aid discovery only. The archive determines units and available components.
 const catalogue = new Map<string, Description>([
+  ['ion_flux', ['Total ion flux', 'tds.N', 'Nernst–Planck molar diffusion migration transport']],
+  ['migration_flux', ['Migration flux', 'tds.Nm', 'ion molar electrical drift transport']],
+  ['diffusive_flux', ['Diffusive flux', 'tds.Nd', 'ion molar concentration gradient Fick']],
   ['temperature', ['Temperature', 'T', 'thermal heat']],
   ['T', ['Temperature', 'T', 'thermal heat']],
   ['pressure', ['Static pressure', 'p', 'flow']],
@@ -83,7 +86,7 @@ export function matchesField(
 
 // Keep archive expressions and machine-readable exports in their native syntax.
 export const displayUnit = (unit: string) =>
-  unit.replace(/\^([23])(?![\d.])/g, (_, power) => power === '2' ? '²' : '³')
+  unit === 'mol/(m^2*s)' ? 'mol/(m²·s)' : unit.replace(/\^([23])(?![\d.])/g, (_, power) => power === '2' ? '²' : '³')
 
 // One shared scale per chart. Stored limits, samples and exports stay in SI.
 export function chartScale(unit: string, peak: number): [string, number] {
@@ -94,6 +97,11 @@ export function chartScale(unit: string, peak: number): [string, number] {
     if (peak >= 1e3) return ['kPa', 1e-3]
   }
   if (peak > 0 && peak < 1) {
+    if (unit === "mol/(m^2*s)") {
+      if (peak < 1e-6) return ["nmol/(m²·s)", 1e9]
+      if (peak < .001) return ["µmol/(m²·s)", 1e6]
+      return ["mmol/(m²·s)", 1e3]
+    }
     if (unit === 'W/m^2') return ['mW/m²', 1000]
     if (unit === 'm/s') return ['mm/s', 1000]
   }

@@ -1108,3 +1108,9 @@ The Rail expansion preset follows both rails through solid material. On two arch
 A stationary Current Distribution and Diluted Species pair admits Nernst–Planck drift from the computed electrolyte potential in one planar or revolved electrolyte. Prescribe potential and concentration on matching edges. No concentration feedback, advection, reaction or moving electrodes in this route. Both interface orders tested.
 
 On a 1 mm, 50 mV axial gradient at 298.15 K the analytical concentration is 1 + expm1(Pe y/L) / expm1(Pe), with Pe = −zFΔφ/(RT). With z = +1 and −2 the peak absolute errors at 921 nodes were 9.33e−8 and 5.07e−7 mol/m³ in the plane, 1.20e−7 and 6.58e−7 mol/m³ in the meridian. Tests also cover assignment admission and archive reopening.
+
+### Archived ion flux vectors
+
+For one stationary migrating species in a supporting electrolyte, Studio combines the native concentration flux with −zDFc∇φ/(RT) at the nodes. The sealed model supplies coefficients, the sealed solution supplies concentration and gradient. Fixed single-domain meshes only. Nodal interpolation does not establish a conservative integrated rate. Missing metadata hides this analysis. See design-review/ion-flux.png.
+
+All nine tests in test_ions.py pass. Six axial traverses at 65 points verify both signed contributions and their sum for z = +1 and −2 on tetrahedra, planar triangles and meridional triangles. Worst relative deviation from the exact constant through-flux was 0.034%. The browser also plotted an older archived solution in µmol/(m²·s) without solving again.

@@ -52,6 +52,7 @@ type NodalQuantity = Omit<Source['quantity'], 'field' | 'unit' | 'selection'> & 
     | 'm^2/s^3'
     | '1/s'
     | '1/s^2'
+    | 'mol/(m^2*s)'
     | 'K'
     | 'V'
     | 'mol/m^3'
@@ -115,6 +116,9 @@ export function fieldTitle(source?: FieldSource | null) {
   if (e?.field === 'vorticity_theta') return 'Azimuthal vorticity · θ about +Y'
   if (e?.field === 'vorticity_z') return 'Vorticity · z'
   if (e?.field === 'strain_rate') return 'Shear rate'
+  if (e?.field === 'ion_flux') return 'Total ion flux · ' + e.name
+  if (e?.field === 'migration_flux') return 'Migration flux · ' + e.name
+  if (e?.field === 'diffusive_flux') return 'Diffusive flux · ' + e.name
   if (e?.field === 'rotation_q') return 'Q criterion'
   if (e?.field === 'velocity_divergence') return 'Velocity divergence'
   if (e?.field === 'acoustic_velocity') return 'Acoustic velocity · ' + (e.name === 'Magnitude' ? 'Phasor norm' : e.name)
@@ -426,6 +430,7 @@ export async function readScene(raw: ArrayBuffer, expected: Layer) {
           s.evaluation.field !== expected.source.evaluation.field ||
           s.evaluation.derived !== expected.source.evaluation.derived ||
           s.evaluation.checksum !== expected.source.evaluation.checksum ||
+          ((s.quantity.unit === 'mol/(m^2*s)') !== ['ion_flux', 'migration_flux', 'diffusive_flux'].includes(s.evaluation.field)) ||
           (s.quantity.unit === '1/s^2' && s.evaluation.field !== 'rotation_q') ||
           (s.quantity.unit === '1/s' && !['strain_rate', 'velocity_divergence', 'vorticity', 'vorticity_z', 'vorticity_theta', 'omega'].includes(s.evaluation.field)) ||
           ![
@@ -443,6 +448,7 @@ export async function readScene(raw: ArrayBuffer, expected: Layer) {
             'm^2/s^3',
             '1/s',
             '1/s^2',
+            'mol/(m^2*s)',
             'K',
             'V',
             'a.u.',
