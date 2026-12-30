@@ -1,1 +1,3 @@
 Recover electric field, displacement, stored energy, current density and resistive losses from eligible stationary potential solutions. The capacitor, bushing, conductor and copper-link lessons now include editable electrical profiles and energy or power integrals. Use a saved temperature table for electrical conductivity in stationary Joule heating. Inspect the original points and sample a selected interval in Definitions. Try the optional feedback exercise in Bolted copper link.
+
+Explore infinitesimal and Green–Lagrange strain, principal values and traces on saved stationary solid models. Follow the new profiles in the pressure adapter, bracket and thermal flexure. Complete tutorial plots now open directly from the guide and from Results.

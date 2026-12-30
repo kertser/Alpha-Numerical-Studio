@@ -54,3 +54,11 @@ test('power and current density scale the numerator only', () => {
   assert.deepEqual(chartScale('A/m^2', 1050), ['kA/m²', 1e-3])
   assert.deepEqual(chartScale('W/m^3', 0), ['W/m³', 1])
 })
+
+test('microstrain scaling requires an identified strain field', () => {
+  for (const field of ['small_strain', 'green_strain']) {
+    assert.deepEqual(chartScale('1', 2.e-5, field), ['µε', 1e6])
+    assert.deepEqual(chartScale('1', .12, field), ['1', 1])
+  }
+  assert.deepEqual(chartScale('1', 2.e-5, 'u'), ['1', 1])
+})

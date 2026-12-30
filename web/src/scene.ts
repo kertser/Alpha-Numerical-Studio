@@ -451,6 +451,8 @@ export async function readScene(raw: ArrayBuffer, expected: Layer) {
           ((s.quantity.unit === 'C/m^2') !== (s.evaluation.field === 'electric_displacement')) ||
           ((s.quantity.unit === 'J/m^3') !== (s.evaluation.field === 'electric_energy')) ||
           (s.evaluation.field === 'conduction_current' && s.quantity.unit !== 'A/m^2') ||
+          (['small_strain', 'green_strain'].includes(s.evaluation.field) &&
+            (s.quantity.unit !== '1' || !s.evaluation.derived || s.quantity.study !== 'stationary')) ||
           (s.evaluation.field === 'ohmic_loss' && s.quantity.unit !== 'W/m^3') ||
           (s.evaluation.field === 'electrolyte_current' && s.quantity.unit !== 'A/m^2') ||
           (s.quantity.unit === '1/s^2' && s.evaluation.field !== 'rotation_q') ||

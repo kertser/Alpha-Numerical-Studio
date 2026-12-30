@@ -25,6 +25,14 @@ def check_open_tube(a, job):
     # Lamé solution, inner/outer radii 10/20 mm, internal pressure 3 MPa.
     expected = 1e6 + 400/np.linspace(.01,.02,41)**2
     np.testing.assert_allclose(actual, expected, rtol=.005)
+    for name in ("small_strain", "green_strain"):
+        field = next(f for f in result["fields"] if f["name"] == name)
+        spec["source"].update(checksum=field["hash"], field=name, derived=True)
+        profile = a.call("evaluate-analysis", spec=spec)["primary"]
+        hoop = (.75e6 + 500/np.linspace(.01, .02, 41)**2)/200e9
+        if name == "green_strain":
+            hoop += .5*hoop**2
+        np.testing.assert_allclose([p["value"] for p in profile["samples"]], hoop, rtol=.001)
     addr = dict(version=1, project=a.s.project, run=job["run"], artifact=source["artifact"])
     with solution_archive(a.s.artifact(addr), source) as sol:
         xyz = sol.topo.nodes*sol.scale
@@ -102,3 +110,8 @@ def test_axis_of_solid(tmp_path):
             expected = 1e6 if name == "Axial" else 0.
             for key in ("minimum", "maximum"):
                 assert limits[key] == pytest.approx(expected, abs=2)
+        result = a.call("run", run=job["run"])["result"]
+        for name, expected in (("Hoop", -1.25e-6), ("Axial", 5e-6), ("Radial", -1.25e-6)):
+            limits = result["statistics"]["small_strain"][name]
+            for key in ("minimum", "maximum"):
+                assert limits[key] == pytest.approx(expected, abs=2e-10)

@@ -519,7 +519,7 @@ export function Viewport(props: Props) {
   // series range can share one engineering scale across every frame.
   const peak = values && (field?.study === 'stationary' || Array.isArray(style.limits))
     ? Math.max(Math.abs(values.minimum), Math.abs(values.maximum)) : 0
-  const [legendUnit, multiplier] = chartScale(unit, peak)
+  const [legendUnit, multiplier] = chartScale(unit, peak, layer.source?.evaluation?.field)
   const tick = thermal ? displayUnits.temperature : (x: number) => String(Number((x * multiplier).toPrecision(6)))
   const palette = values && transfer(values.palette, values.center, values.minimum, values.maximum)
   const [centerText, enterCenter] = useState<string>()

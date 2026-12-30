@@ -23,6 +23,8 @@ const catalogue = new Map<string, Description>([
   ['potential', ['Electric potential', 'V', 'voltage']],
   ['terminal_potential', ['Terminal potential', 'V', 'constraint mode']],
   ['concentration', ['Concentration', 'c', 'species solute']],
+  ['small_strain', ['Infinitesimal strain', 'ε', 'small linear total strain principal hoop shear deformation']],
+  ['green_strain', ['Green–Lagrange strain', 'E', 'finite total strain principal hoop shear deformation']],
   ['stress', ['Stress', 'solid.sx', 'σ von Mises equivalent principal Tresca normal shear']],
   ['displacement', ['Displacement', 'solid.u_vec', 'u magnitude deformation']],
   ['mode_shape', ['Mode shape', 'solid.u_vec', 'eigenmode']],
@@ -96,7 +98,9 @@ export const displayUnit = (unit: string) =>
   unit === 'mol/(m^2*s)' ? 'mol/(m²·s)' : unit.replace(/\^([23])(?![\d.])/g, (_, power) => power === '2' ? '²' : '³')
 
 // One shared scale per chart. Stored limits, samples and exports stay in SI.
-export function chartScale(unit: string, peak: number): [string, number] {
+export function chartScale(unit: string, peak: number, field?: string): [string, number] {
+  if (unit === '1' && (field === 'small_strain' || field === 'green_strain') && peak > 0 && peak < .01)
+    return ['µε', 1e6]
   if (['W/m^3', 'W/m^2', 'A/m^2', 'V/m', 'J/m^3', 'C/m^2'].includes(unit)) {
     const label = displayUnit(unit)
     if (peak >= 1e9) return ['G' + label, 1e-9]

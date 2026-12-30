@@ -377,6 +377,17 @@ def record_cold_plate(rows):
                          "Mixed temperatures use constant fluid properties and triangular faces on an outer supporting plane.")
 
 
+def record_total_strain(rows):
+    for key in ("node:physics.solid", "node:mp.te"):
+        row = rows[key]
+        row["implementation"].extend(["studio/engineering/strain.py", "studio/engineering/gradients.py"])
+        row["interaction"] += " and experiments/p3d/design-review/hoop-strain.png"
+        row["scientific"] += " and experiments/p3d/test_strain.py, test_cylinder.py and test_stretch.py"
+        row["limitation"] += (" Recovered infinitesimal and Green–Lagrange total strain on a single stationary "
+                              "simplex domain. Planar results cover only the in-plane block. Thermal expansion "
+                              "is included. No decomposition into elastic and inelastic parts.")
+
+
 def record_conductivity_feedback(rows):
     for key in ("node:physics.ec", "node:mp.jh", "node:material"):
         row = rows[key]
@@ -1528,6 +1539,7 @@ def inventory(main, extended, baseline):
     record_sleeve_cell(ledger["rows"])
     record_electric_recovery(ledger["rows"])
     record_conductivity_feedback(ledger["rows"])
+    record_total_strain(ledger["rows"])
     return ledger
 
 

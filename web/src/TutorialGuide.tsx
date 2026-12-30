@@ -8,6 +8,12 @@ import './tutorial-guide.css'
 // hosts its controls, so changing archives cannot retain stale lesson links.
 export const LessonActions = createContext<HTMLElement | null>(null)
 
+export function prepareLesson(lesson: AnalysisDraft) {
+  const spec = lesson.spec
+  const select = spec.kind === 'integral' && spec.level === 'boundary' && !spec.entities.length
+  return { ...lesson, evaluateOnOpen: !select }
+}
+
 export function LessonPlots({ lessons, revision, open }: {
   lessons: AnalysisDraft[]
   revision: number
@@ -19,11 +25,11 @@ export function LessonPlots({ lessons, revision, open }: {
     <b>Selected solution · r{revision}</b>
     <div className="engineering-actions">
       {lessons.map(lesson => {
-        const select = lesson.spec.kind === 'integral' && lesson.spec.level === 'boundary' && !lesson.spec.entities.length
+        const draft = prepareLesson(lesson)
         return <button key={lesson.title} type="button" onClick={() => {
           slot.closest<HTMLElement>('[popover]')?.hidePopover()
-          open({ ...lesson, evaluateOnOpen: !select })
-        }}>{lesson.title}{select ? '…' : ''}</button>
+          open(draft)
+        }}>{lesson.title}{draft.evaluateOnOpen ? '' : '…'}</button>
       })}
     </div>
   </div>, slot)

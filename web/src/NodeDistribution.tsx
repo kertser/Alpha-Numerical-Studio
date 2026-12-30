@@ -31,7 +31,7 @@ export function DistributionChart({ report, active, choose }: {
   const ref = useRef<HTMLCanvasElement>(null)
   const { counts, count, edges, threshold } = report
   const q = report.source.quantity
-  const [unit, multiplier] = chartScale(q.unit, Math.max(Math.abs(report.minimum), Math.abs(report.maximum)))
+  const [unit, multiplier] = chartScale(q.unit, Math.max(Math.abs(report.minimum), Math.abs(report.maximum)), report.source.evaluation?.field)
   const value = (sample: number) => describe(sample * multiplier)
   const fraction = (n: number) => n + ' (' + describe(n * 100 / count) + '%)'
   const left = 54, right = 14

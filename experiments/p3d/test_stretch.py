@@ -35,3 +35,7 @@ def test_stretch(tmp_path):
             displacement = result["statistics"]["displacement"]["x"]["maximum"]
             print(theory, displacement, result["convergence"], flush=True)
             assert displacement/.04 == pytest.approx(extension, rel=1e-6, abs=1e-9)
+            saved = a.call("run", run=job["run"])["result"]
+            for field, value in (("small_strain", extension), ("green_strain", extension + extension**2/2)):
+                for bound in ("minimum", "maximum"):
+                    assert saved["statistics"][field]["xx"][bound] == pytest.approx(value, abs=2e-6)

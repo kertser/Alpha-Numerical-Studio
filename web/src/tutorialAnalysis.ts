@@ -195,14 +195,36 @@ export function tutorialAnalyses(...args: Parameters<typeof tutorialAnalysis>): 
       spec: { ...spec, start_m: [.005, .048, 0], end_m: [.0085, .048, 0] },
     }]
   }
-  if (args[0] === 'pressure-adapter' && spec.kind === 'profile') {
+  if (['pressure-adapter', 'bracket', 'thermal-flexure'].includes(args[0]) && spec.kind === 'profile') {
+    const list: AnalysisDraft[] = [main]
+    const adapter = args[0] === 'pressure-adapter'
+    const bracket = args[0] === 'bracket'
+    const strain = args[1].fields?.find(f => f.name === 'small_strain' && f.association === 'point' &&
+      f.unit === '1' && !f.axes && f.mesh === spec.source.mesh &&
+      (adapter ? f.components.includes('Hoop') : f.components.length === (bracket ? 3 : 6)))
+    if (strain) {
+      const name = adapter ? 'Hoop' : bracket ? 'Maximum in-plane principal' : 'Maximum principal'
+      list.push({ title: adapter ? 'Barrel hoop strain' : bracket ? 'Loaded edge strain' : 'Hot rail strain',
+        spec: { ...spec, source: { ...spec.source, field: strain.name, name, checksum: strain.hash, derived: true } } })
+    }
+    if (args[0] === 'thermal-flexure' && spec.kind === 'profile') {
+      const nose = { title: 'Nose drift', spec: { kind: 'profile' as const, source: spec.source, start_m: [.034, 0, .001] as [number, number, number] } }
+      if (!args[1].fields?.some(f => f.name === spec.source.field && f.hash === spec.source.checksum && f.components.includes('x'))) return [...list, nose]
+      return [...list, {
+        title: 'Rail expansion',
+        spec: { ...spec, source: { ...spec.source, name: 'x' }, count: 157,
+          via_m: [[.027, .003, .001], [.030, 0, .001], [.027, -.003, .001]], end_m: [0, -.003, .001] },
+      }, nose]
+    }
+    if (!adapter) return list
     const radial = args[1].fields?.find(f => f.name === 'displacement' && f.association === 'point' &&
       f.unit === 'm' && f.dimension === 2 && f.mesh === spec.source.mesh && !f.axes && f.components.includes('x'))
-    if (radial) return [main, {
+    if (radial) return [...list, {
       title: 'Bore expansion',
       spec: { ...spec, start_m: [.01, 0, 0], end_m: [.01, .072, 0],
         source: { ...spec.source, field: radial.name, name: 'x', checksum: radial.hash } },
     }]
+    return list
   }
   if (args[0] === 'metering-sleeve' && spec.kind === 'profile') {
     const pressure = args[1].fields?.find(f => f.name === 'pressure' && f.association === 'point' &&
@@ -220,15 +242,6 @@ export function tutorialAnalyses(...args: Parameters<typeof tutorialAnalysis>): 
       title: 'Signed vorticity',
       spec: { ...spec, source: { ...spec.source, field: curl.name, checksum: curl.hash, name: 'z', derived: true } },
     }]
-  }
-  if (args[0] === 'thermal-flexure' && spec.kind === 'profile') {
-    const nose = { title: 'Nose drift', spec: { kind: 'profile' as const, source: spec.source, start_m: [.034, 0, .001] as [number, number, number] } }
-    if (!args[1].fields?.some(f => f.name === spec.source.field && f.hash === spec.source.checksum && f.components.includes('x'))) return [main, nose]
-    return [main, {
-      title: 'Rail expansion',
-      spec: { ...spec, source: { ...spec.source, name: 'x' }, count: 157,
-        via_m: [[.027, .003, .001], [.030, 0, .001], [.027, -.003, .001]], end_m: [0, -.003, .001] },
-    }, nose]
   }
   if (args[0] === 'gas-mixer' && spec.kind === 'profile' &&
       args[1].fields?.some(field => field.name === 'velocity' && field.mesh === spec.source.mesh)) {

@@ -13,7 +13,7 @@ import zipfile
 
 import numpy as np
 
-from . import electric, flow_gradients, ion_flux, meridian
+from . import electric, flow_gradients, ion_flux, meridian, strain
 from .contracts import Error, NativeField, PlotAddress, digest, require
 
 XYZ = ["x", "y", "z"]
@@ -47,7 +47,7 @@ SCATTERING = {
     "scattered_level": ("acpr.Lp_s", "dB", []),
 }
 POINT = {**{name: (alias, unit, XYZ) for name, (_, _, _, alias, unit) in TRANSPORT.items()},
-         **electric.QUANTITIES, **ion_flux.QUANTITIES, **flow_gradients.QUANTITIES, **SCATTERING, **ACOUSTIC_VECTORS, **MAGNETIC, **{key: (alias, unit, VECTOR_PARTS) for key, (alias, _, unit) in EM_VECTORS.items()}, "az_phasor": ("mf.Az", "Wb/m", ["Real", "Imaginary"]),
+         **strain.QUANTITIES, **electric.QUANTITIES, **ion_flux.QUANTITIES, **flow_gradients.QUANTITIES, **SCATTERING, **ACOUSTIC_VECTORS, **MAGNETIC, **{key: (alias, unit, VECTOR_PARTS) for key, (alias, _, unit) in EM_VECTORS.items()}, "az_phasor": ("mf.Az", "Wb/m", ["Real", "Imaginary"]),
          "eddy_loss": ("mf.Q_loss", "W/m^3", []),
          "plate_mode": ("plate.w", "a.u.", []), "deflection": ("plate.w", "m", []), "rotation_x": ("plate.thx", "rad", []),
          "rotation_y": ("plate.thy", "rad", []), "sound_level": ("acpr.Lp", "dB", []), "acoustic_phasor": ("acpr.absp", "Pa", ["Real", "Imaginary"]), "electrolyte_heat": ("cd.Qjh", "W/m^3", []), "phis": ("cd.phis", "V", []), "phil": ("cd.phil", "V", []), "u": ("pde.u", "1", []), "concentration": ("c", "mol/m^3", []),
@@ -70,6 +70,11 @@ def validate(record, array, count):
     if record.get("layout") == "Elmer axisymmetric stress components":
         require(record["name"] == "stress" and record["dimension"] == 2, "field-mismatch")
         components = CYLINDRICAL_STRESS
+    if record["name"] in strain.QUANTITIES:
+        require(record["layout"] == strain.LAYOUT and record["dimension"] in (2, 3), "field-mismatch")
+        if record["dimension"] == 2:
+            require(record["components"] in (strain.PLANE, strain.AXIAL), "field-mismatch")
+            components = record["components"]
     shape = (count, len(components)) if components else (count,)
     require(record["association"] == "point" and record["unit"] == unit
             and record["components"] == components and record["alias"] == alias
@@ -105,6 +110,8 @@ def field_record(sol, name, component, frame=0, *, with_array=False):
         from studio.core.physics import PHYSICS
         require(sol.meta["physics"] == ["pde"], "field-mismatch")
         observed = PHYSICS["pde"].depvars["u"][2]
+    elif name in strain.QUANTITIES:
+        observed = strain.QUANTITIES[name][1]
     elif name in electric.QUANTITIES:
         observed = electric.QUANTITIES[name][1]
     elif name in ion_flux.QUANTITIES:
@@ -129,7 +136,13 @@ def field_record(sol, name, component, frame=0, *, with_array=False):
     require(modal == (sol.kind == "study.eigen") and observed == ("m" if modal else unit),
             "field-mismatch")
     layout = "native"
-    if name in electric.QUANTITIES:
+    if name in strain.QUANTITIES:
+        recovered = strain.recover(sol)
+        require(name in recovered and frame == 0, "field-mismatch")
+        array = recovered[name]
+        components = strain.components(sol)
+        layout = strain.LAYOUT
+    elif name in electric.QUANTITIES:
         recovered = electric.recover(sol)
         require(name in recovered, "field-mismatch")
         array = recovered[name]
@@ -584,6 +597,14 @@ def transport_catalogue(result, blob, seal):
     records = []
     with solution_archive(blob, result["source"]) as sol:
         records.extend(transport_records(sol, result))
+        displacement = next((f for f in result["fields"] if f["name"] == "displacement"), None)
+        if displacement:
+            for name, values in strain.recover(sol).items():
+                alias, unit, _ = POINT[name]
+                record = dict(displacement, name=name, alias=alias, components=strain.components(sol), unit=unit,
+                              layout=strain.LAYOUT, hash=digest(values.astype("<f8").tobytes()))
+                validate(record, values, len(sol.topo.nodes))
+                records.append((record, summary(values, record)))
         potential = next((f for f in result["fields"] if f["name"] in ("potential", "terminal_potential")), None)
         if potential:
             for name, values in electric.recover(sol).items():
@@ -617,7 +638,7 @@ def flow_catalogue(result, blob, seal):
     base = next((f for f in result.get("fields", ()) if f["name"] == "velocity"
                  and f["layout"] == "native" and f["components"] == XYZ and len(f["regions"]) == 1), None)
     if not base:
-        if any(f["name"] in ("temperature", "phil", "potential", "terminal_potential")
+        if any(f["name"] in ("temperature", "phil", "potential", "terminal_potential", "displacement")
                and f.get("layout") in ("native", "potential ConstraintMode1") and len(f["regions"]) == 1
                for f in result.get("fields", ())):
             return transport_catalogue(result, blob, seal)
@@ -728,6 +749,8 @@ def quantity_names(record):
     key, components = record["name"], record["components"]
     if key in LEVELS:
         return [LEVELS[key]]
+    if key in strain.QUANTITIES:
+        return strain.invariants(components) + components
     if key == "stress":
         return STRESS_MEASURES + components
     if key in PHASOR_VECTORS:
@@ -747,6 +770,8 @@ def nodal_columns(record, values, xyz):
     derived = {}
     if record["name"] in LEVELS:
         derived[LEVELS[record["name"]]] = columns.pop(record["name"])
+    elif record["name"] in strain.QUANTITIES:
+        derived = strain.invariants(names, values)
     elif record["name"] == "stress":
         if record["dimension"] == 2:
             require(names in (CYLINDRICAL_STRESS, POINT["stress"][2][:4]), "field-mismatch")
@@ -779,7 +804,7 @@ def nodal_columns(record, values, xyz):
     require(list(quantities) == quantity_names(record), "field-mismatch")
     for name, column in quantities.items():
         require(np.isfinite(column).all(), "field-mismatch")
-        yield name, column, name in derived or record["name"] in electric.QUANTITIES or record["name"] in ion_flux.QUANTITIES or record["name"] in flow_gradients.QUANTITIES or record["name"] in ACOUSTIC_VECTORS or record["name"] == "electrolyte_heat"
+        yield name, column, name in derived or record["name"] in strain.QUANTITIES or record["name"] in electric.QUANTITIES or record["name"] in ion_flux.QUANTITIES or record["name"] in flow_gradients.QUANTITIES or record["name"] in ACOUSTIC_VECTORS or record["name"] == "electrolyte_heat"
 
 
 def evaluated_source(source, record, name, column, derived):
@@ -977,6 +1002,10 @@ def interpolate(sol, record, column, points):
 
 
 def nodal_method(derived, field):
+    if field in strain.QUANTITIES:
+        measure = "Infinitesimal" if field == "small_strain" else "Green–Lagrange"
+        return (measure+" total strain from the recovered displacement gradient on the reference mesh. "
+                "Tensor shear components. Planar principal values use only the in-plane block.")
     if field in electric.QUANTITIES:
         return ("Elmer potential gradient recovered at mesh nodes with local Jacobian weighting. "
                 "Interpolate nodal values on the original elements. Check mesh convergence at sharp edges.")

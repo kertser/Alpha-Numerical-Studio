@@ -4,7 +4,7 @@ import type { IntegrationScope } from './IntegralForm'
 import { displayUnit, fieldLabel, fieldSymbol, matchesField } from './fieldCatalogue'
 import { EngineeringField, PropertyFacts } from './EngineeringForm'
 import { fieldIdentity, magneticVector, recordChoice, sameChoice, type FieldChoice, type FieldPreferencesControls } from './fieldCatalogue'
-import { LessonPlots } from './TutorialGuide'
+import { LessonPlots, prepareLesson } from './TutorialGuide'
 import { tutorialAnalyses } from './tutorialAnalysis'
 import { SpatialProbe } from './SpatialProbe'
 import { ParticleMotion, readMotion } from './ParticleMotion'
@@ -873,7 +873,7 @@ export function DatasetView({
       {onAnalyze && lessons.length > 0 && <LessonPlots lessons={lessons} revision={revision} open={onAnalyze} />}
       {onAnalyze && lessons.length > 0 && <div className="engineering-actions">
         {lessons.map(lesson => (
-          <button key={lesson.title} type="button" onClick={() => onAnalyze(lesson)}>
+          <button key={lesson.title} type="button" onClick={() => onAnalyze(prepareLesson(lesson))}>
             {lesson.spec.kind === 'integral' ? 'Tutorial analysis' : 'Tutorial plot'} · {lesson.title}
           </button>
         ))}
@@ -950,6 +950,15 @@ export function DatasetView({
               ]}
             />
           )}
+          {['small_strain', 'green_strain'].includes(field.name) && <p>
+            {field.name === 'small_strain'
+              ? 'ε = (H + Hᵀ)/2. Use for small rotations.'
+              : 'E = (H + Hᵀ + HᵀH)/2. The strain measure does not change the solver formulation.'}
+            {' '}H is the recovered displacement gradient on the original mesh. Total strain includes thermal expansion.
+            Shear is a tensor component. 1 µε = 10⁻⁶ strain.
+            {field.components.length === 3 && ' Only in-plane values are available.'}
+            {field.components.includes('Hoop') && ' X is radial and Y is axial.'}
+          </p>}
           {field.layout === 'Elmer axisymmetric stress components' && <p>
             X is radial, Y is axial. Hoop stress acts around the axis. Positive normal stress means tension.
           </p>}

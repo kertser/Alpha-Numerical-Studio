@@ -1174,3 +1174,11 @@ The 40 mm dielectric benchmark gave 25 V/m, 8.85419e−10 C/m² and 44.27094 fJ 
 Stationary electric currents coupled to heat accept a positive piecewise linear table. The material editor lists matching tables with their intervals. Definitions shows saved knots at physical abscissae and includes interior knots in sampled curves. Range edits leave the project clean. The linked result uses temperatures and a literal conductivity table from the same archived solution. Missing or out-of-range temperatures suppress recovery of current and heat from the variable law.
 
 In test_conductivity.py::test_conductivity_feedback the largest observed temperature errors were 0.000015 K in the slab, 0.000194 K in the annulus and 0.00191 K in the block. The current check uses the voltage integral of σ(T(V)) and accounts for radial spreading in the annulus. Reopening the annulus showed 0.320 to 1.281 MW/m³ of Joule loss. Chromium exercised point selection, full-range sampling, return to knots and insertion of the material expression at 1366 × 820.
+
+### Strain from reference-mesh displacement
+
+The [adapter at 6 MPa](design-review/hoop-strain.png) shows the selected radial path, linked sample and field in µε. The recovered hoop strain decreases from 77.89 to 38.70 µε. The first value times 10 mm gives 0.779 µm of radial displacement. The bracket and hot rail offer in-plane and 3D principal profiles. Both tutorial entry points immediately evaluate complete presets. A boundary integral waits for a selection.
+
+The material gradient H is recovered on the original stationary simplex mesh. Linear strain is sym(H) and Green–Lagrange strain adds HᵀH/2. Only the in-plane tensor is inferred for planar geometry. In axial symmetry the third diagonal of H is radial displacement over radius with its regular derivative limit at zero. The measures include thermal expansion. Plots and comparisons retain the identified strain measure. Tables and exports remain dimensionless.
+
+Tests cover rigid rotation, shear, 10% uniaxial extension (0.105 Green–Lagrange strain), the Lamé profile and tensile loading on the axis. Run test_strain.py, test_stretch.py and test_cylinder.py. Archived solutions of the adapter, bracket and two thermal flexure meshes were also evaluated. The hot rail at X = 14 mm gave 923 and 939 µε maximum principal infinitesimal strain.

@@ -849,7 +849,7 @@ function ReportView({ report, cells, exports, showFrame, responseView, changePlo
   const polarAllowed = !comparison && !!values.length && values.every(value => value >= 0)
   const chart = !arc ? 'distance' : arc.plot === 'polar' && !polarAllowed ? 'angle' : arc.plot
   const [graphUnit, factor] = chartScale(sourceUnit, chart === 'polar' ? 0 :
-    values.reduce((peak, value) => Math.max(peak, Math.abs(value)), 0))
+    values.reduce((peak, value) => Math.max(peak, Math.abs(value)), 0), first?.source.evaluation?.field)
   const series = factor === 1 ? curves : curves.map(curve => ({
     ...curve, samples: curve.samples.map(row => ({
       ...row, value: row.value === null ? null : row.value * factor,
@@ -858,7 +858,7 @@ function ReportView({ report, cells, exports, showFrame, responseView, changePlo
   const selectedAngle = first?.samples[current]?.angle_deg
   const [lengthUnit, lengthScale] = chartScale('m', first?.samples.at(-1)?.distance_m ?? 0)
   const distance = (value: number) => reading(value * lengthScale, lengthUnit)
-  const [differenceUnit, differenceScale] = chartScale(first?.source.quantity.unit ?? '', difference?.max_absolute ?? 0)
+  const [differenceUnit, differenceScale] = chartScale(first?.source.quantity.unit ?? '', difference?.max_absolute ?? 0, first?.source.evaluation?.field)
   return (
     <>
       <div className="analysis-report-header">

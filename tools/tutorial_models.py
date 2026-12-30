@@ -109,6 +109,8 @@ TUTORIALS = {
          "The scale is exaggerated. Read the radial displacement in metres from Displacement, x.",
          "Evaluate Tutorial plot · Barrel stress. Compare the two ends of the radial profile with the long "
          "cylinder prediction. Evaluate Bore expansion to see how the collar stiffens the coupling.",
+         "Evaluate Barrel hoop strain. At Y = 12 mm compare 78 microstrain at the bore and 39 at the outside. "
+         "Multiply the bore value by its 10 mm radius to recover the radial expansion.",
          "Change borePressure to 3 MPa, solve and compare the saved profiles. In linear elasticity the "
          "stress and displacement halve. Keep the same stations when comparing both solutions."),
         "pressure-adapter", "Intermediate", "Engineering tutorials",
@@ -201,6 +203,8 @@ TUTORIALS = {
          "magnifies displacement by 60×. Compare the original outline and the tip position.",
          "Evaluate Tutorial plot · Hot rail deflection along the upper rail. Switch the Y coordinates of "
          "both endpoints to −0.003 m and evaluate again for the lower rail.",
+         "Evaluate Hot rail strain at X = 14 mm. Expect about 930 microstrain for the largest principal "
+         "value. Total strain includes thermal expansion. It cannot by itself establish the stress.",
          "Open Tutorial plot · Rail expansion and evaluate. The path starts on the hot rail, crosses "
          "the bridge and returns along the cold rail. Use Jump to vertex to compare Via 1 and Via 3 at X = 27 mm. "
          "Compare axial displacement, about 23 and 2.6 µm respectively. Why does the tip move toward the cold rail?",
@@ -415,6 +419,8 @@ TUTORIALS = {
         ("Inspect reliefRadius, the two fixed bores and the downward traction on the right edge.",
          "Mesh and solve. Display displacement, then use the deformed shape and inspect the vertical component.",
          "Evaluate Tutorial plot · Loaded edge displacement. Refine the mesh and compare the tip deflection.",
+         "Evaluate Loaded edge strain. The maximum in-plane principal strain at the edge midpoint is about "
+         "3.35 microstrain. Compare this with the field around the relief bore. Exclude sharp constraint corners.",
          "Change reliefRadius and rebuild. Check both fixed bores before comparing solutions."),
         "bracket", "Intermediate", "Engineering tutorials",
     ),

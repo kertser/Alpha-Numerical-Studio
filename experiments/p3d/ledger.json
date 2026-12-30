@@ -15560,8 +15560,8 @@
    },
    "state": "Partially qualified",
    "ui": "Physics > Add Physics… and 2D axisymmetric > Solid Mechanics > Results > Stress",
-   "scientific": "experiments/p3d/test_stretch.py and experiments/p3c/test_routes.py::test_stationary[solid] experiments/p3d/test_planar.py experiments/p3d/reassign.py and experiments/p3d/test_handoff.py::test_two_material_bar and experiments/p3d/test_cylinder.py",
-   "interaction": "web/qualify-authoring.mjs PROJECT stretch or solid web/qualify-authoring.mjs PROJECT plane-stress or plane-strain and web/qualify-reassign.mjs PROJECT OUT split; web/qualify-physics-picker.mjs and experiments/p3d/design-review/adapter-hoop.png",
+   "scientific": "experiments/p3d/test_stretch.py and experiments/p3c/test_routes.py::test_stationary[solid] experiments/p3d/test_planar.py experiments/p3d/reassign.py and experiments/p3d/test_handoff.py::test_two_material_bar and experiments/p3d/test_cylinder.py and experiments/p3d/test_strain.py, test_cylinder.py and test_stretch.py",
+   "interaction": "web/qualify-authoring.mjs PROJECT stretch or solid web/qualify-authoring.mjs PROJECT plane-stress or plane-strain and web/qualify-reassign.mjs PROJECT OUT split; web/qualify-physics-picker.mjs and experiments/p3d/design-review/adapter-hoop.png and experiments/p3d/design-review/hoop-strain.png",
    "implementation": [
     "studio/core/physics.py",
     "studio/engineering/science.py",
@@ -15569,9 +15569,11 @@
     "web/src/Science.tsx",
     "web/src/PhysicsPicker.tsx",
     "studio/engineering/fields.py",
-    "web/src/Dataset.tsx"
+    "web/src/Dataset.tsx",
+    "studio/engineering/strain.py",
+    "studio/engineering/gradients.py"
    ],
-   "limitation": "Single-domain 3D nonlinear bar. Stationary Saint Venant–Kirchhoff stretch, no load continuation. Modal controls in node:study.eigen. Planar stationary patch with prescribed components and edge traction. No planar dynamics. Connected two-domain bars tested in stationary 3D linear elasticity only. No contact. Stationary axisymmetric small strain, isotropic single domain, no torsion."
+   "limitation": "Single-domain 3D nonlinear bar. Stationary Saint Venant–Kirchhoff stretch, no load continuation. Modal controls in node:study.eigen. Planar stationary patch with prescribed components and edge traction. No planar dynamics. Connected two-domain bars tested in stationary 3D linear elasticity only. No contact. Stationary axisymmetric small strain, isotropic single domain, no torsion. Recovered infinitesimal and Green–Lagrange total strain on a single stationary simplex domain. Planar results cover only the in-plane block. Thermal expansion is included. No decomposition into elastic and inelastic parts."
   },
   "node:plate.lemm": {
    "main": {
@@ -20986,17 +20988,19 @@
    },
    "state": "Partially qualified",
    "ui": "Physics > Thermal Expansion",
-   "scientific": "experiments/p3d/test_expansion.py and experiments/p3d/test_engineering_tutorials.py::test_thermal_flexure",
-   "interaction": "web/qualify-authoring.mjs PROJECT expansion and experiments/p3d/design-review/thermal-flexure.png",
+   "scientific": "experiments/p3d/test_expansion.py and experiments/p3d/test_engineering_tutorials.py::test_thermal_flexure and experiments/p3d/test_strain.py, test_cylinder.py and test_stretch.py",
+   "interaction": "web/qualify-authoring.mjs PROJECT expansion and experiments/p3d/design-review/thermal-flexure.png and experiments/p3d/design-review/hoop-strain.png",
    "implementation": [
     "studio/core/physics.py",
     "studio/engineering/science.py",
     "studio/engineering/native.py",
     "web/src/Science.tsx",
     "tools/tutorial_models.py",
-    "web/src/tutorialAnalysis.ts"
+    "web/src/tutorialAnalysis.ts",
+    "studio/engineering/strain.py",
+    "studio/engineering/gradients.py"
    ],
-   "limitation": "One domain in 3D, plane stress, plane strain or axisymmetry. Stationary small-strain isotropic elasticity with constant expansion coefficient. Studio recovers constrained thermal stress in plane strain. Differential thermal flexure verified by nose drift, excluding peak corner stress."
+   "limitation": "One domain in 3D, plane stress, plane strain or axisymmetry. Stationary small-strain isotropic elasticity with constant expansion coefficient. Studio recovers constrained thermal stress in plane strain. Differential thermal flexure verified by nose drift, excluding peak corner stress. Recovered infinitesimal and Green–Lagrange total strain on a single stationary simplex domain. Planar results cover only the in-plane block. Thermal expansion is included. No decomposition into elastic and inelastic parts."
   },
   "node:mp.nitf": {
    "main": {
