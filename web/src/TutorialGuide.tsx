@@ -1,4 +1,5 @@
-import type { ReactNode } from 'react'
+import { useId, useState, type ReactNode } from 'react'
+import { ChevronDown, ChevronLeft, ChevronRight, X } from 'lucide-react'
 import './tutorial-guide.css'
 
 type Guide = {
@@ -36,6 +37,65 @@ export function restoreProgress(guide?: Guide, saved?: LessonProgress): LessonPr
   return { lesson: guide.title, completed: guide.steps.filter(step => completed.includes(step)) }
 }
 
+function toggleStep(progress: LessonProgress, step: string) {
+  const { completed } = progress
+  return { ...progress, completed: completed.includes(step)
+    ? completed.filter(item => item !== step) : [...completed, step] }
+}
+
+// Use the same progress record and the same step texts as the docked guide.
+// Looking ahead never checks a step or changes model selection.
+export function TutorialStep({ guide, progress, save }: {
+  guide: Guide; progress: LessonProgress; save: (progress: LessonProgress) => void
+}) {
+  const id = useId()
+  const [preview, browse] = useState<number>()
+  const next = guide.steps.findIndex(step => !progress.completed.includes(step))
+  const count = guide.steps.length
+  const index = preview ?? (next < 0 ? count - 1 : next)
+  const step = guide.steps[index]
+  const checked = progress.completed.includes(step)
+  return (
+    <>
+      <button type="button" className="lesson-trigger" popoverTarget={id}
+        title="Review tutorial steps without leaving the current editor">
+        {next < 0 ? 'Checked ' + count + '/' + count : 'Step ' + (next + 1) + '/' + count}
+        <ChevronDown aria-hidden="true" />
+      </button>
+      <section id={id} popover="auto" className="tool-options lesson-step" aria-label="Tutorial steps"
+        onToggle={event => { if (event.newState === 'closed') browse(undefined) }}>
+        <header>
+          <b>{guide.title}</b>
+          <button type="button" aria-label="Close steps" popoverTarget={id} popoverTargetAction="hide"><X /></button>
+        </header>
+        <nav aria-label="Browse steps">
+          <button type="button" aria-label="Previous step" disabled={index === 0}
+            onClick={() => browse(index - 1)}><ChevronLeft /></button>
+          <b>Step {index + 1} of {count}</b>
+          <button type="button" aria-label="Next step" disabled={index === count - 1}
+            onClick={() => browse(index + 1)}><ChevronRight /></button>
+        </nav>
+        <p aria-live="polite">{step}</p>
+        <div className="engineering-actions">
+          <label>
+            <input type="checkbox" checked={checked} onChange={() => {
+              browse(index)
+              save(toggleStep(progress, step))
+            }} /> Completed
+          </label>
+          {next >= 0 && index !== next && (
+            <button type="button" onClick={() => browse(undefined)}>Go to step {next + 1}</button>
+          )}
+        </div>
+        <details>
+          <summary>Expected result with original inputs</summary>
+          <p>{guide.expected}</p>
+        </details>
+      </section>
+    </>
+  )
+}
+
 export function TutorialGuide({ guide, children, progress, save }: {
   guide: Guide; children: ReactNode; progress: LessonProgress; save: (progress: LessonProgress) => void
 }) {
@@ -57,7 +117,7 @@ export function TutorialGuide({ guide, children, progress, save }: {
           return <li key={i} aria-current={next === i ? 'step' : undefined}>
             <label>
               <input type="checkbox" checked={checked} onChange={() =>
-                save({ lesson: guide.title, completed: checked ? completed.filter(s => s !== step) : [...completed, step] })} />
+                save(toggleStep(progress, step))} />
               <span><b>{i+1}.</b> {step}</span>
             </label>
           </li>

@@ -44,3 +44,40 @@
 .tutorial-guide li label:hover { background: var(--hover); }
 .tutorial-guide li input { margin: 3px 0 0; accent-color: var(--teal); }
 .tutorial-guide li b { color: var(--teal); }
+.lesson-trigger {
+  font-variant-numeric: tabular-nums;
+  gap: var(--gap-sm);
+}
+.lesson-step {
+  inline-size: min(27rem, calc(100vw - 24px));
+  overflow-wrap: anywhere;
+  line-height: 1.5;
+  white-space: normal;
+}
+.lesson-step nav {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.lesson-step p {
+  margin: var(--gap) 0 var(--space-3);
+}
+.lesson-step label {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--gap-sm);
+  cursor: pointer;
+  min-block-size: var(--control-height);
+}
+.lesson-step input {
+  accent-color: var(--teal);
+}
+.lesson-step details {
+  border-block-start: 1px solid var(--line);
+  margin-top: var(--gap);
+  padding-block: var(--gap-sm);
+}
+.lesson-step summary { cursor: pointer; color: var(--blue); }
+@media (max-width: 1200px) {
+  .workbench-commands [data-command='lesson'] .command-label { display: none; }
+}

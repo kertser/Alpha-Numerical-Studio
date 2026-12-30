@@ -1,6 +1,6 @@
 import type { CircuitView } from './circuitSeries'
 import type { SweepView } from './sweepData'
-import { readGuide, restoreProgress, type LessonProgress, TutorialGuide } from './TutorialGuide'
+import { readGuide, restoreProgress, type LessonProgress, TutorialGuide, TutorialStep } from './TutorialGuide'
 import type { OpticalView } from './opticalGrid'
 import { ArchivedReport } from './ArchivedReport'
 import { EngineeringField, PropertyEditor, PropertyHeader } from './EngineeringForm'
@@ -4494,6 +4494,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
         <>
           {guide && <CommandGroup name="Tutorial">
             <ActionButton action={actions.find(a => a.id === 'lesson')!} />
+            {lesson && <TutorialStep guide={guide} progress={lesson} save={saveLesson} />}
           </CommandGroup>}
           <CommandGroup name="History">
             <ActionButton iconOnly action={actions.find((a) => a.id === 'undo')!} />
