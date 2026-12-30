@@ -164,6 +164,21 @@ def check_coating(node, total):
         raise Error("invalid-optical-scatter", reason=str(exc)) from exc
 
 
+def set_phase(node, phase):
+    from studio.core.optics import Material
+    if phase is None:
+        node.meta.pop("volume_phase", None)
+        node.props.update(phase="auto", phase_table="")
+        return
+    require((phase.law == "tabulated") == (phase.table is not None), "invalid-phase-table")
+    try:
+        Material(phase=phase.law, phase_table=phase.table).phase_distribution()
+    except ValueError as exc:
+        raise Error("invalid-phase-table", reason=str(exc)) from exc
+    node.meta["volume_phase"] = phase.model_dump()
+    node.props.update(phase=phase.law, phase_table=json.dumps(phase.table) if phase.table else "")
+
+
 def set_index(node, name, card=None):
     from studio.core.optical_library import OPTICAL_LIBRARY
     saved = node.meta.get("dispersion")

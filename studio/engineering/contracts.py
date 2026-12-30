@@ -511,6 +511,13 @@ class InletTurbulence(Record):
     dissipation: Annotated[int | float, Field(gt=0, le=1e18)] | None = None
 
 
+class VolumePhase(Record):
+    law: Literal["Rayleigh", "isotropic", "tabulated"]
+    table: Annotated[list[Annotated[list[Annotated[int | float, Field(ge=-1, le=1e12)]],
+                                    Field(min_length=2, max_length=2)]],
+                     Field(min_length=2, max_length=4096)] | None = None
+
+
 class PersonalCard(Record):
     name: Annotated[str, Field(min_length=1, max_length=80, pattern=r"^[^/\\\x00-\x1f]+$")]
     grade: Annotated[str, Field(max_length=120, pattern=r"^[^\x00-\x1f]*$")]
@@ -558,6 +565,7 @@ class Assignment(Record):
     library: Label | None = None
     custom: MaterialOrigin | None = None
     index_card: PersonalCard | None = None
+    volume_phase: VolumePhase | None = None
     fields: dict[Key, Expression] = {}
 
 

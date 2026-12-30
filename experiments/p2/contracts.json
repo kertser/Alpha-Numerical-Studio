@@ -634,6 +634,17 @@
           ],
           "default": null,
           "title": "Variant"
+        },
+        "volume_phase": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/VolumePhase"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
         }
       },
       "required": [
@@ -9899,6 +9910,56 @@
         "minimum"
       ],
       "title": "Values",
+      "type": "object"
+    },
+    "VolumePhase": {
+      "additionalProperties": false,
+      "properties": {
+        "law": {
+          "enum": [
+            "Rayleigh",
+            "isotropic",
+            "tabulated"
+          ],
+          "title": "Law",
+          "type": "string"
+        },
+        "table": {
+          "anyOf": [
+            {
+              "items": {
+                "items": {
+                  "anyOf": [
+                    {
+                      "type": "integer"
+                    },
+                    {
+                      "type": "number"
+                    }
+                  ],
+                  "ge": -1,
+                  "le": 1000000000000.0
+                },
+                "maxItems": 2,
+                "minItems": 2,
+                "type": "array"
+              },
+              "maxItems": 4096,
+              "minItems": 2,
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Table"
+        }
+      },
+      "required": [
+        "law"
+      ],
+      "title": "VolumePhase",
       "type": "object"
     },
     "WindowIllumination": {

@@ -28122,8 +28122,8 @@
    },
    "state": "Partially qualified",
    "ui": "Physics > Ray Optics, Study > Ray Tracing",
-   "scientific": "experiments/p3d/test_optical.py and experiments/p3d/test_optical.py::test_personal_dispersion and web/src/materials.test.mjs",
-   "interaction": "web/qualify-optics.mjs PROJECT glass and web/qualify-optics.mjs PROJECT table and experiments/p3d/design-review/project-dispersion.png",
+   "scientific": "experiments/p3d/test_optical.py and experiments/p3d/test_optical.py::test_personal_dispersion and web/src/materials.test.mjs and experiments/p3d/test_optical.py::test_volume_phase and tests/test_optics.py",
+   "interaction": "web/qualify-optics.mjs PROJECT glass and web/qualify-optics.mjs PROJECT table and experiments/p3d/design-review/project-dispersion.png and experiments/p3d/design-review/phase-density.png",
    "implementation": [
     "studio/core/optics.py",
     "studio/core/ray_optics.py",
@@ -28134,9 +28134,11 @@
     "studio/engineering/personal.py",
     "web/src/materials.ts",
     "web/src/MaterialLibrary.tsx",
-    "web/src/Science.tsx"
+    "web/src/Science.tsx",
+    "web/src/volumePhase.ts",
+    "web/src/VolumePhaseField.tsx"
    ],
-   "limitation": "One homogeneous 3D medium. Built-in dispersion snapshots and personal n tables. Normal and cone sources, exitance, discrete lines, automatic bands with shared density or line weights and full or interval power, incident, entered and escaped power, constant-index coatings and ABg scattering, diffuse and mirror finishes, absorber, absolute partition and independent fluence grid. Archived orthogonal scoring grid slices and detector spectra. Personal optical assignment covers positive real n in a single homogeneous medium. Absorption remains a study input. Legacy multi-property imports remain reference data."
+   "limitation": "One homogeneous 3D medium. Built-in dispersion snapshots and personal n tables. Normal and cone sources, exitance, discrete lines, automatic bands with shared density or line weights and full or interval power, incident, entered and escaped power, constant-index coatings and ABg scattering, diffuse and mirror finishes, absorber, absolute partition and independent fluence grid. Archived orthogonal scoring grid slices and detector spectra. Personal optical assignment covers positive real n in a single homogeneous medium. Absorption remains a study input. Legacy multi-property imports remain reference data. Volume phase function and scattering coefficient are common to all bands."
   },
   "node:optics.surfsrc": {
    "extended": {
@@ -33082,16 +33084,18 @@
    },
    "state": "Partially qualified",
    "ui": "Ray Optics > Optical Medium > Material Library",
-   "scientific": "experiments/p3d/test_optical.py::test_personal_dispersion and web/src/materials.test.mjs",
-   "interaction": "web/qualify-optics.mjs PROJECT table and experiments/p3d/design-review/project-dispersion.png",
+   "scientific": "experiments/p3d/test_optical.py::test_personal_dispersion and web/src/materials.test.mjs and experiments/p3d/test_optical.py::test_volume_phase and tests/test_optics.py",
+   "interaction": "web/qualify-optics.mjs PROJECT table and experiments/p3d/design-review/project-dispersion.png and experiments/p3d/design-review/phase-density.png",
    "implementation": [
     "studio/engineering/personal.py",
     "studio/engineering/optical.py",
     "web/src/materials.ts",
     "web/src/MaterialLibrary.tsx",
-    "web/src/Science.tsx"
+    "web/src/Science.tsx",
+    "web/src/volumePhase.ts",
+    "web/src/VolumePhaseField.tsx"
    ],
-   "limitation": "Personal optical assignment covers positive real n in a single homogeneous medium. Absorption remains a study input. Legacy multi-property imports remain reference data."
+   "limitation": "Personal optical assignment covers positive real n in a single homogeneous medium. Absorption remains a study input. Legacy multi-property imports remain reference data. Volume phase function and scattering coefficient are common to all bands."
   },
   "register:O3": {
    "r0": {

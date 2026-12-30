@@ -549,6 +549,10 @@ export type Variant =
       | "xyz"
     )
   | null;
+export type Law = "Rayleigh" | "isotropic" | "tabulated";
+export type Table =
+  | [[number | number, number | number], [number | number, number | number], ...[number | number, number | number][]]
+  | null;
 export type Node10 = string;
 export type Op33 = "remove-input";
 export type Argument = string;
@@ -564,7 +568,7 @@ export type Y = string;
 /**
  * @maxItems 64
  */
-export type Table = Sample[];
+export type Table1 = Sample[];
 export type Build4 = string;
 export type Op35 = "wizard";
 export type Physics = "heat" | "joule";
@@ -1617,6 +1621,7 @@ export interface Assignment {
   repair_named?: RepairNamed;
   target_level?: TargetLevel;
   variant?: Variant;
+  volume_phase?: VolumePhase | null;
 }
 export interface OpticalCoating {
   brdf?: AngularScatter | null;
@@ -1680,6 +1685,10 @@ export interface RayTable {
   length_unit: LengthUnit;
   text: Text;
 }
+export interface VolumePhase {
+  law: Law;
+  table?: Table;
+}
 export interface RemoveInput {
   node: Node10;
   op: Op33;
@@ -1693,7 +1702,7 @@ export interface Definition {
   node?: Node11;
   op: Op34;
   output_unit?: OutputUnit;
-  table?: Table;
+  table?: Table1;
 }
 export interface Sample {
   x: X;
@@ -2447,7 +2456,7 @@ export interface ReportBlock {
   revision: Revision14;
   source: Source;
   status: Status;
-  table: Table1;
+  table: Table2;
   units: Units;
 }
 export interface Chart {
@@ -2487,7 +2496,7 @@ export interface Quantity2 {
   study: Study18;
   unit: Unit1;
 }
-export interface Table1 {
+export interface Table2 {
   columns: Columns;
   precision: Precision;
 }

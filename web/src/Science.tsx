@@ -15,6 +15,8 @@ import { FlowFormulation, FlowSettings, foamClosureLabels, type FoamSettings, ty
 import { SweepPanel, type Sweep, type SweepDraft } from './SweepPanel'
 import { RepairPanel, type CaseRepair } from './SweepRepair'
 import { ModelWizard, type GuidedDimension } from './ModelWizard'
+import { VolumePhaseField } from './VolumePhaseField'
+import { initialPhase, phaseInput } from './volumePhase'
 import { Coating, coatingInput, type FinishDraft } from './Coating'
 import { OpticalStudy, OpticalReport, type TraceSettings, type TraceReport } from './OpticalStudy'
 import { DoseSetup, ParticleDoseReport, type DoseReport, type DoseSelection } from './ParticleDose'
@@ -83,6 +85,7 @@ type Input = {
   inlet_turbulence?: Assignment['inlet_turbulence']
   electrode?: string
   dispersion?: (OpticalIndex & { name: string; digest: string }) | null
+  volume_phase?: Assignment['volume_phase']
   coating?: OpticalCoating | null
   rays?: RayTable | null
   variant?: Assignment['variant']
@@ -613,6 +616,7 @@ export function Science({
           ? info.domains
           : info.exterior
   const [inlet, setInlet] = useState(() => inletDraft())
+  const [phase, updatePhase] = useState(() => initialPhase())
   const [coating, setCoating] = useState<FinishDraft>({ layers: [] })
   const [rays, setRays] = useState<RayTable>({ text: '', length_unit: 'mm', exterior: 'void' })
   const [inputs, type] = useState<Record<string, string>>({})
@@ -729,6 +733,7 @@ export function Science({
           (domains ? 'domain' : undefined) ||
           (reviewed && picked.length && level in info.targets ? (level as Target) : 'domain'),
       }
+    if (spec.kind === 'optics.medium') updatePhase(initialPhase(row?.volume_phase))
     if (spec.kind === 'optics.finish') setCoating(row?.coating || { layers: [] })
     if (spec.kind === 'optics.raysrc')
       setRays(row?.rays || { text: '', length_unit: 'mm', exterior: 'void' })
@@ -881,9 +886,12 @@ export function Science({
               written.current[k] && literal.test(v.trim()) ? v.trim() + '[' + written.current[k] + ']' : v,
             ]),
         )
+        const volume_phase = spec.kind === 'optics.medium' ? phaseInput(phase) : undefined
+        if (volume_phase) fields.g = '0'
         void commit({
           op: 'assign',
           kind: spec.kind,
+          volume_phase,
           variant: spec.variant,
           electrode: spec.kind === 'cd.er' ? electrodeId : undefined,
           coating:
@@ -1384,8 +1392,7 @@ export function Science({
                 )}
                 {spec?.kind === 'optics.medium' && (
                   <p>
-                    Homogeneous medium. Set absorption by wavelength in the Ray Tracing study. Zero
-                    anisotropy gives isotropic scattering.
+                    Homogeneous medium. Set absorption by wavelength in the Ray Tracing study.
                   </p>
                 )}
                 {spec?.kind === 'optics.raysrc' && (
@@ -1979,8 +1986,12 @@ export function Science({
                           )}
                         </>
                       )}
+                      {spec.kind === 'optics.medium' && (
+                        <VolumePhaseField value={phase} change={draft => { updatePhase(draft); dirty(true) }} />
+                      )}
                       {spec.fields
-                        .filter((p) => !(spec.kind === 'optics.medium' && lib && p.key === 'n'))
+                        .filter((p) => !(spec.kind === 'optics.medium' &&
+                          ((lib && p.key === 'n') || (phase.law !== 'auto' && p.key === 'g'))))
                         .map((p) => (
                           <EngineeringField
                             key={p.key}

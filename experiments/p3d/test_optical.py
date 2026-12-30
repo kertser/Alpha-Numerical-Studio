@@ -565,3 +565,51 @@ def test_personal_dispersion(tmp_path, monkeypatch):
         assert transmission == pytest.approx(1-(.7/2.7)**2, abs=.004)
         a.assign("optics.medium", library="N-BK7", scattering="0[1/m]", g="0")
         assert "SCHOTT" in dispersion()["provenance"] and "index_card" not in dispersion()
+
+
+def test_volume_phase(tmp_path):
+    path = tmp_path/"scattering"
+    table = [[-1, 0], [.9999, 0], [1, 1/(np.pi*.0001)]]
+    with Service.blank(path) as service:
+        a = Author(service)
+        a.interface("optics")
+        a.insert("block", w="100[mm]", d="20[mm]", h="20[mm]")
+        a.prepare()
+        a.interface("raytrace")
+        shape = a.shape
+
+        def assign(law, rows=None, g="0"):
+            a.edit("assign", kind="optics.medium", build=shape["build"],
+                   fields=dict(n="1", scattering="10[1/m]", g=g), volume_phase=dict(law=law, table=rows))
+
+        for rows in [None, [[-1, 1], [1, 1]], [[0, 0], [1, 1]], [[-1, 0], [-1, 1], [1, 0]]]:
+            with pytest.raises(Error, match="invalid-phase-table"):
+                assign("tabulated", rows)
+        with pytest.raises(Error, match="phase-requires-zero-g"):
+            assign("Rayleigh", g=".2")
+        with pytest.raises(Error, match="invalid-phase-table"):
+            assign("Rayleigh", table)
+        assign("Rayleigh")
+        a.edit("assign", kind="optics.raysrc", build=shape["build"], fields={"scale": "1"},
+               rays=dict(length_unit="mm", exterior="ambient", text="-5,10,10,1,0,0,1"))
+        a.assign("optics.detector", [6])
+        study = a.science()["study"]
+        a.edit("configure-optics", study=study, packets=12000, batches=8, seed=1, threads=2, mesh_size=5,
+               grid=[10, 1, 1], lines=[dict(wavelength_nm=550, weight=1, absorption_per_m=0)])
+        assign("tabulated", table)
+    with Service(path) as service:
+        a = Author(service)
+        a.shape = shape
+
+        def phase():
+            return next(r for r in a.science()["rows"] if r["kind"] == "optics.medium")["volume_phase"]
+
+        assert phase() == dict(law="tabulated", table=table)
+        report = run_job(a, "trace-rays", study=study)["result"]["optical"]
+        # One mean free path. Even six deflections of acos(.9999) leave a centred
+        # axial ray on the 20 mm end face. The Poisson tail beyond six is < 0.0001.
+        print("Forward lobe", report["detectors"][0]["power"])
+        assert report["detectors"][0]["power"] > .998
+        assert abs(report["balance"]["closure_W"]) < 1e-10
+        a.assign("optics.medium", n="1", scattering="10[1/m]", g=".35")
+        assert phase() is None

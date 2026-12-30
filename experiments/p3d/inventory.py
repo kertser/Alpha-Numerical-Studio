@@ -365,6 +365,15 @@ def record_bend(rows):
         row["limitation"] += " The offset duct compares nine midplane samples with passive trajectories at the same injection points."
 
 
+def record_volume_phase(rows):
+    for key in ("node:optics.medium", "register:O2"):
+        row = rows[key]
+        row["implementation"] = [*row["implementation"], "web/src/volumePhase.ts", "web/src/VolumePhaseField.tsx"]
+        row["scientific"] += " and experiments/p3d/test_optical.py::test_volume_phase and tests/test_optics.py"
+        row["interaction"] += " and experiments/p3d/design-review/phase-density.png"
+        row["limitation"] += " Volume phase function and scattering coefficient are common to all bands."
+
+
 def record_personal_indices(rows):
     for key in ("node:optics.medium", "node:materials", "register:O1", "register:O2"):
         row = rows[key]
@@ -1132,6 +1141,7 @@ def inventory(main, extended, baseline):
     record_directivity(ledger["rows"])
     record_particle_motion(ledger["rows"])
     record_personal_indices(ledger["rows"])
+    record_volume_phase(ledger["rows"])
     return ledger
 
 

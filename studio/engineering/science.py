@@ -935,6 +935,7 @@ def assign(state, model, scope, change, node):
     selected = members(state, scope, change, spec["level"])
     require(not node or kind_of(node) == kind, "unsupported-kind")
     require(kind in ("material", "optics.medium") or change.library is None, "unsupported-library")
+    require(kind == "optics.medium" or change.volume_phase is None, "unsupported-phase")
     if change.index_card is not None:
         require(kind == "optics.medium" and change.library is None and change.index_card.index_nm,
                 "invalid-optical-index")
@@ -1040,6 +1041,7 @@ def assign(state, model, scope, change, node):
         if kind == "optics.medium":
             from . import optical
             optical.set_index(node, change.library, change.index_card)
+            optical.set_phase(node, change.volume_phase)
         if kind == "optics.raysrc":
             from . import optical
             optical.set_table(node, change.rays)
@@ -1644,6 +1646,7 @@ def evaluate(model):
                 require(val >= 0, "range", field=k)
             elif kind == "optics.medium" and k == "g":
                 require(-1 < val < 1, "range", field=k)
+                require(not n.meta.get("volume_phase") or val == 0, "phase-requires-zero-g")
             elif kind == "mf.coil" and k == "N":
                 require(val != 0 and float(val).is_integer(), "invalid-turn-count")
             elif k not in ("vn", "I0", "Jz", "I", "A0", "w0", "thx0", "thy0", "q", "px", "py", "pz", "z0", "an", "iavg", "i_after", "Iset", "phis", "phis0", "in_s", "Eeq", "phil0", "Ql", "in", "N0", "R0", "V0", "alpha", "Fx", "Fy", "Fz", "p0", "Ftx", "Fty", "Ftz", "p",
@@ -2743,7 +2746,7 @@ def inspect(state, model, db):
                                          and state["selections"][n.meta["review"]["named"]]["level"] == n.selection.level),
                          source=n.meta.get("source"), rays=n.meta.get("rays"), coating=n.meta.get("coating"),
                          inlet_turbulence=n.meta.get("inlet_turbulence"),
-                         dispersion=n.meta.get("dispersion"),
+                         dispersion=n.meta.get("dispersion"), volume_phase=n.meta.get("volume_phase"),
                          snapshot=material_snapshot(n) if n.kind == "material" else None,
                          variant=variant_of(n), fields=expressions(n), values=n.get("values") if n.kind == "material" else None,
                          evaluated=facts.get(n.tag), removable=not n.meta.get("default") and n.kind in (*BOUNDARY, *DOMAIN, "cd.er", "cir.resistor", "optics.raysrc", "optics.regsrc", "material", *definitions.KINDS,

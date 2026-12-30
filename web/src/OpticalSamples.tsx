@@ -47,7 +47,7 @@ export function SpectrumChart({
   timeAxis,
 }: {
   samples: Samples
-  unit: 'nm' | 'µm' | 'K' | 's'
+  unit: '1' | 'nm' | 'µm' | 'K' | 's'
   modeled?: boolean
   property?: { label: string; unit: string }
   comparison?: { name: string; rows: number[][] }
@@ -115,7 +115,7 @@ export function SpectrumChart({
       points: visible.map((r, i) => px(r[0]).toFixed(3) + ',' + py(y[i]).toFixed(3)).join(' '),
     }
   }, [rows, first, count, column, logAxis, comparison, zoom, centre, span])
-  const axis = unit === 'K' ? 'Temperature' : unit === 's' ? timeAxis || 'Elapsed time' : 'Wavelength'
+  const axis = unit === '1' ? 'cos θ' : unit === 'K' ? 'Temperature' : unit === 's' ? timeAxis || 'Elapsed time' : 'Wavelength'
   const title = property ? property.label + ' (' + property.unit + ')' : label(columns[column - 1])
   const headings = [axis + ' (' + unit + ')', ...(property ? [title] : columns.map(label))]
   // A shared wavelength may have a different row number in each source.
@@ -293,7 +293,7 @@ export function SpectrumChart({
         </div>
       )}
       <output>
-        {tick(row[0])} {unit} ·{' '}
+        {unit === '1' && 'cos θ = '}{tick(row[0])} {unit !== '1' && unit} ·{' '}
         {matched !== undefined && seriesName && seriesName + ' · '}
         {property
           ? tick(row[1]) + ' ' + property.unit
