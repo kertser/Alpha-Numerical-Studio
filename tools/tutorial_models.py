@@ -18,6 +18,28 @@ class Tutorial:
 
 
 TUTORIALS = {
+    "oil-heater": Tutorial(
+        "Ribbed oil preheater", "Heat Transfer in Fluids", "Axisymmetric forced convection", 25,
+        "Size the heat input to a cartridge inside an oil conditioning jacket. Three tapered annular "
+        "ribs narrow the flow. Resolve both the warm film on the cartridge and the cooler bypass near "
+        "the casing. Only the oil is meshed. The model uses constant properties and neglects viscous heating.",
+        "At 8 Pa expect about 3.91 mL/min and 302.47 K at the return. The film reaches about 303.5 K "
+        "before the heated band ends. The 28 mm band supplies 0.264 W. A simple throughflow estimate "
+        "gives a rise of 2.45 K. It neglects axial conduction at the inlet and spatial discretization error.",
+        ("Open Jacket ribs and cartridge shoulders. X is radius. Follow the oil from Y = 0 to 48 mm "
+         "through the 1.3 mm clearances. Find Heated band on the cartridge at radius 6 mm.",
+         "Check the 300 K supply and 250 W/m² inward heating. Generate the mesh and solve. "
+         "Add streamlines on the temperature field. Where does the fluid accelerate?",
+         "Open Boundary flow and pressure. Select mL/min and compare the two ports. Read the "
+         "temperature rise. The port total already includes a full revolution.",
+         "Evaluate Tutorial plot · Cartridge film. Locate the hottest point. Evaluate Return profile "
+         "across the outlet and compare its range with the flow-weighted temperature.",
+         "Check the heat input as 2π × 0.006 × 0.028 × wallFlux. Divide by 870 × 1900 × Q using "
+         "outlet flow Q in m³/s. Compare with the calculated rise.",
+         "Set the maximum and minimum mesh sizes to 0.15 and 0.06 mm. Solve again. Compare the power "
+         "estimate and the film peak before changing the clearance."),
+        "oil-heater", "Intermediate", "Engineering tutorials",
+    ),
     "pressure-adapter": Tutorial(
         "Shouldered hydraulic adapter", "Solid Mechanics", "Axisymmetric elasticity", 20,
         "Find where an open-ended coupling expands under bore pressure. A tapered shoulder, mounting collar, "
@@ -589,6 +611,7 @@ def author(service, key):
         return call("model-commit", key=uid(), plan=preview["plan"], **request)["focus"]
 
     recipes = {
+        "oil-heater": ("spf", .048, .0085, None),
         "pressure-adapter": ("solid", .072, .024, None),
         "metering-sleeve": ("spf", .036, .006, None),
         "solar-trough": ("optics", .08, .032, .020),
@@ -628,7 +651,7 @@ def author(service, key):
         "spectrum": ("optics", .1, .02, .02),
     }
     interface, length, width, depth = recipes[key]
-    geom = edit("component", dimension="2Daxi" if key in ("bushing", "pot-magnet", "metering-sleeve", "pressure-adapter") else "3D" if depth else "2D")
+    geom = edit("component", dimension="2Daxi" if key in ("bushing", "pot-magnet", "metering-sleeve", "pressure-adapter", "oil-heater") else "3D" if depth else "2D")
 
     def named(node, title):
         edit("rename", node=node, label=title)
@@ -641,7 +664,15 @@ def author(service, key):
                     fields=dict(ptype="solid", xs=coordinates(0), ys=coordinates(1)))
         return named(node, title) if title else node
 
-    if key == "pressure-adapter":
+    if key == "oil-heater":
+        edit("parameters", rows=[dict(name="clearance", expr="1.3[mm]"),
+                                 dict(name="tipR", expr="6[mm]+clearance"),
+                                 dict(name="drive", expr="8[Pa]"), dict(name="wallFlux", expr="250[W/m^2]")])
+        ribs = [(r, y+offset) for y in (12, 24, 36)
+                for r, offset in ((8.5,-3), ("tipR",-1), ("tipR",1), (8.5,3))]
+        outline([(5,0),(8.5,0), *ribs, (8.5,48),(5,48),(5,42),(6,38),(6,10),(5,6)],
+                title="Jacket ribs and cartridge shoulders")
+    elif key == "pressure-adapter":
         edit("parameters", rows=[dict(name="borePressure", expr="6[MPa]"), dict(name="wall", expr="6[mm]"),
                                  dict(name="barrelR", expr="10[mm]+wall"), dict(name="collarR", expr="24[mm]")])
         outline([(10,0),("barrelR",0),("barrelR",30),(20,36),(20,38),(23,38),("collarR",39),
@@ -891,7 +922,7 @@ def author(service, key):
     if key == "thermal-flexure":
         edit("interface", kind="solid")
         edit("interface", kind="mp.te")
-    if key == "cold-plate":
+    if key in ("cold-plate", "oil-heater"):
         edit("interface", kind="ht")
         edit("interface", kind="mp.nitf")
     if key == "copper-link":
@@ -911,12 +942,12 @@ def author(service, key):
         datum = [e["number"] for e in build["entities"]["boundary"]
                  if max(abs(e["bounds"][i]) for i in (1,4)) < 1e-9]
         require(len(bore) == len(datum) == 1 and len(build["entities"]["domain"]) == 1, "tutorial-topology")
-    elif key == "metering-sleeve":
+    elif key in ("metering-sleeve", "oil-heater"):
         edit("configure-flow", formulation="stokes")
         def ports(y):
             return [e["number"] for e in build["entities"]["boundary"]
                     if max(abs(e["bounds"][i]-y) for i in (1,4)) < 1e-9]
-        feed, drain = ports(0), ports(.036)
+        feed, drain = ports(0), ports(length)
         require(len(feed) == len(drain) == 1 and len(build["entities"]["domain"]) == 1, "tutorial-topology")
     elif key == "solar-trough":
         walls = [f for f in build["entities"]["boundary"] if f["bounds"][5] - f["bounds"][2] > .01999]
@@ -958,6 +989,14 @@ def author(service, key):
         named(assign("material", [1], E="200[GPa]", nu=".3", rho="7850[kg/m^3]"), "Steel")
         named(assign("solid.disp", datum, "y", uy="0"), "Axial datum")
         named(assign("solid.bload", bore, "pressure", p="borePressure"), "Bore pressure")
+    elif key == "oil-heater":
+        band = ends(.006)
+        require(len(band) == 1, "tutorial-topology")
+        named(assign("material", [1], rho="870", mu=".065", k=".135", Cp="1900"), "Oil at inlet conditions")
+        named(assign("spf.inlet", feed, "pressure", p0="drive"), "Oil supply")
+        named(assign("spf.outlet", drain, "normal", p0="0[Pa]"), "Oil return")
+        named(assign("ht.temperature", feed, T0="300[K]"), "Incoming oil")
+        named(assign("ht.heatflux", band, "general", q0="wallFlux"), "Heated band")
     elif key == "metering-sleeve":
         assign("material", [1], rho="870[kg/m^3]", mu="0.06[Pa*s]")
         named(assign("spf.inlet", feed, "pressure", p0="drive"), "Supply")
@@ -1193,7 +1232,7 @@ def author(service, key):
                  dict(wavelength_nm=650, weight=.4, absorption_per_m=0),
              ])
     if interface != "optics" and key != "flow-cell":
-        mesh = {"pressure-adapter": .001, "metering-sleeve": .00018, "gas-mixer": .0015, "thermal-flexure": .0013, "cold-plate": .0016, "twin-driver": .055, "offset-bend": .0015, "gapped-core": .0015, "drive-shaft": .0004, "vent-panel": .003, "labyrinth": .0005, "pot-magnet": .0008, "comb-cell": .00016, "splitter": .0006, "bushing": .002, "duct": .03, "plate": .025, "electrolyte": 16e-6, "coil": .005, "circuit": .005,
+        mesh = {"oil-heater": .00022, "pressure-adapter": .001, "metering-sleeve": .00018, "gas-mixer": .0015, "thermal-flexure": .0013, "cold-plate": .0016, "twin-driver": .055, "offset-bend": .0015, "gapped-core": .0015, "drive-shaft": .0004, "vent-panel": .003, "labyrinth": .0005, "pot-magnet": .0008, "comb-cell": .00016, "splitter": .0006, "bushing": .002, "duct": .03, "plate": .025, "electrolyte": 16e-6, "coil": .005, "circuit": .005,
                 "species-decay": .005, "heat-sink": .001, "bracket": .002, "silencer": .009, "copper-link": .0015}.get(key, .004)
         assign("mesh.size", [], hmax=f"{mesh}[m]", hmin=f"{mesh/2}[m]", hcurve="0.2")
     info = call("science", base=call("snapshot")["revision"])

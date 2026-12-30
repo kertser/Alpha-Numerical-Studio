@@ -85,3 +85,13 @@ test('the adapter reads hoop stress only from a cylindrical stress record', () =
   assert.equal(bore.spec.source.name, 'x')
   assert.equal(bore.spec.source.checksum, 'u')
 })
+
+test('preheater profiles use the same saved temperature along the cartridge and across the return', () => {
+  const fields = [{name: 'temperature', mesh: 'fluid', hash: 'T', dimension: 2, association: 'point', components: [], unit: 'K'}]
+  const [film, outlet] = tutorialAnalyses('oil-heater', {fields}, 'run', 'archive', 42)
+  assert.deepEqual(film.spec.source, outlet.spec.source)
+  assert.equal(film.spec.source.checksum, 'T')
+  assert.deepEqual(film.spec.end_m, [.006, .038, 0])
+  assert.deepEqual(outlet.spec.start_m, [.005, .048, 0])
+  assert.deepEqual(outlet.spec.end_m, [.0085, .048, 0])
+})

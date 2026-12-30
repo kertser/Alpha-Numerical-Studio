@@ -380,7 +380,8 @@ def record_cold_plate(rows):
 def record_meridian_heat(rows):
     row = rows["node:mp.nitf"]
     row["implementation"] = [*row["implementation"], "studio/engineering/meridian.py"]
-    row["interaction"] += " and experiments/p3d/design-review/thermal-ports.png"
+    row["interaction"] += " and experiments/p3d/design-review/thermal-ports.png and experiments/p3d/design-review/cartridge-film.png"
+    row["scientific"] += " and experiments/p3d/test_engineering_tutorials.py::test_oil_heater"
     row["limitation"] += " Forced convection on planar and axisymmetric linear triangles. Volume-flow weighting assumes constant density and heat capacity for mixing."
 
 

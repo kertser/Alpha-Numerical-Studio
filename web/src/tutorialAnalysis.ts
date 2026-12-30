@@ -9,6 +9,8 @@ type Template = Pick<ProfileAnalysis, 'start_m' | 'end_m' | 'history_axis' | 'ph
 }
 
 const templates = new Map<string, Template>([
+  ['oil-heater', { title: 'Cartridge film', field: 'temperature', count: 109,
+    start_m: [.006, .01, 0], end_m: [.006, .038, 0] }],
   ['pressure-adapter', { title: 'Barrel stress', field: 'stress', quantity: 'Hoop', count: 73,
     start_m: [.010, .012, 0], end_m: [.016, .012, 0] }],
   ['metering-sleeve', { title: 'Land clearance', field: 'velocity', quantity: 'y', count: 109,
@@ -128,6 +130,12 @@ export function tutorialAnalyses(...args: Parameters<typeof tutorialAnalysis>): 
   const main = tutorialAnalysis(...args)
   if (!main) return []
   const { spec } = main
+  if (args[0] === 'oil-heater' && spec.kind === 'profile') {
+    return [main, {
+      title: 'Return profile',
+      spec: { ...spec, start_m: [.005, .048, 0], end_m: [.0085, .048, 0] },
+    }]
+  }
   if (args[0] === 'pressure-adapter' && spec.kind === 'profile') {
     const radial = args[1].fields?.find(f => f.name === 'displacement' && f.association === 'point' &&
       f.unit === 'm' && f.dimension === 2 && f.mesh === spec.source.mesh && !f.axes && f.components.includes('x'))

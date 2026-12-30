@@ -1012,3 +1012,18 @@ follows 300 + 100y K within 10 µK. Equal conductive rates cancel and
 With a single inlet and outlet the comparison opens with both selected.
 Chromium at 1240 × 750 showed a 4 K rise and six streamlines on the
 temperature plot. See design-review/thermal-ports.png.
+
+### Ribbed oil preheater
+
+The 23rd engineering lesson couples Stokes flow to forced convection in a
+48 mm oil jacket with three tapered annular ribs. The heated band spans
+28 mm on a 6 mm radius. Its input is 0.264 W. At 8 Pa the mixed return
+rose by 2.469 K on 6242 triangles and 2.447 K on 12979 triangles. The
+discrepancy between net advected energy and the heater input fell from
+0.716% to 0.336%. The comparison neglects conduction through the inlet.
+Material properties are constant. No solid conduction is simulated.
+
+Chromium opened both 109-point plots, the mirrored oil passage, streamlines
+and boundary filters from the archived model. Manager switched categories
+and restored the lesson at 860 × 540. See design-review/cartridge-film.png
+and design-review/oil-gallery.png. The preview uses the native temperature.

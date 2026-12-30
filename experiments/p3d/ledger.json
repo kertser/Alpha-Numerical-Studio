@@ -21030,8 +21030,8 @@
    },
    "state": "Partially qualified",
    "ui": "Physics > Nonisothermal Flow",
-   "scientific": "experiments/p3d/test_convection.py and experiments/p3d/test_engineering_tutorials.py::test_cold_plate and experiments/p3d/test_port_temperature.py",
-   "interaction": "web/qualify-authoring.mjs PROJECT convection or buoyancy and experiments/p3d/design-review/cold-plate-port.png and experiments/p3d/design-review/thermal-ports.png",
+   "scientific": "experiments/p3d/test_convection.py and experiments/p3d/test_engineering_tutorials.py::test_cold_plate and experiments/p3d/test_port_temperature.py and experiments/p3d/test_engineering_tutorials.py::test_oil_heater",
+   "interaction": "web/qualify-authoring.mjs PROJECT convection or buoyancy and experiments/p3d/design-review/cold-plate-port.png and experiments/p3d/design-review/thermal-ports.png and experiments/p3d/design-review/cartridge-film.png",
    "implementation": [
     "studio/core/physics.py",
     "studio/engineering/science.py",

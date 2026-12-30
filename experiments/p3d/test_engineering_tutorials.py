@@ -1122,3 +1122,51 @@ def test_pressure_adapter(tmp_path):
     with Service(path) as service:
         a = Author(service)
         check_adapter(*(adapter_profiles(a, a.call("run", run=key)) for key in (full, half)))
+
+
+def heater_readings(editor, job):
+    result = job["result"]
+    assert result["convergence"] == "converged"
+    balance = result["elmer_balance"]
+    assert balance["revolved"] and abs(balance["net_outward"]) < 1e-12
+    inlet, = [row for row in balance["boundaries"] if row["outward"] < -1e-12]
+    outlet, = [row for row in balance["boundaries"] if row["outward"] > 1e-12]
+    assert inlet["mixed_K"] == pytest.approx(300.)
+    assert outlet["outward"]*6e7 == pytest.approx(3.92, abs=.04)
+    assert outlet["mixed_K"] == pytest.approx(302.46, abs=.03)
+    field = next(f for f in result["fields"] if f["name"] == "temperature")
+    source = dict(run=job["run"], revision=job["revision"], artifact=result["source"]["artifact"],
+                  field=field["name"], name=field["name"], checksum=field["hash"], mesh=field["mesh"], derived=False)
+
+    def profile(start, end):
+        spec = dict(kind="profile", source=source, start_m=start, end_m=end, count=109)
+        samples = editor.call("evaluate-analysis", spec=spec)["primary"]["samples"]
+        return np.array([p["value"] for p in samples])
+
+    film = profile([.006,.01,0], [.006,.038,0])
+    returning = profile([.005,.048,0], [.0085,.048,0])
+    assert returning.min() < outlet["mixed_K"] < returning.max()
+    assert film.max() == pytest.approx(303.5, abs=.06)
+    assert film.max() > film[-1] + .2
+    supplied = 2*np.pi*.006*.028*250
+    carried = 870*1900*outlet["outward"]*(outlet["mixed_K"]-inlet["mixed_K"])
+    return abs(carried/supplied - 1)
+
+
+def test_oil_heater(tmp_path):
+    path = tmp_path/"heater"
+    with Service.blank(path) as service:
+        author(service, "oil-heater")
+        editor = Author(service)
+        editor.shape = info = editor.science()
+        size = next(row["node"] for row in info["rows"] if row["kind"] == "mesh.size")
+        runs = []
+        for h in (None, ".15[mm]"):
+            if h:
+                editor.assign("mesh.size", node=size, hmax=h, hmin=".06[mm]", hcurve=".2")
+            mesh = run_job(editor, "generate-mesh", component=info["component"])
+            runs.append(run_job(editor, "compute", study=info["study"], mesh=mesh["run"])["run"])
+    with Service(path) as service:
+        editor = Author(service)
+        coarse, fine = (heater_readings(editor, editor.call("run", run=run)) for run in runs)
+        assert fine < .005 and fine < coarse < .01
