@@ -765,22 +765,29 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
     setAnalysisDock((dock) => dock?.visible ? { ...dock, visible: false } : dock)
     activate('data')
   }
+  // The evaluator is session-local. Recreate the view from prepared, saved inputs
+  // once, independently of the user's preference for rebuilding after CAD edits.
+  // Moving between property editors keeps the same target. An archive takes priority.
+  const geometryIntent = useRef(0)
+  const openedModel = useRef(false)
+  function restorePreparedGeometry() {
+    if (!info?.ready || info.pending_build || running || info.sweep?.queue?.status === 'running' ||
+        locked || reviewed) return
+    const target = geometries.find((entry) => entry.component === info.component)
+    if (target) void build(target.node, base, false, snap, false, geometryIntent.current)
+  }
   function returnToGeometry() {
     showAsset(undefined)
-    if ((!asset && !activeReport) || !info?.ready || info.pending_build || reviewed) return
-    const target = geometries.find((entry) => entry.component === info.component)
-    if (target) void build(target.node, base, false, snap, false, navigationTick.current)
+    if (asset || activeReport || (!scene && (scientific?.area === 'Results' || scientific?.area === 'Study')))
+      restorePreparedGeometry()
   }
-  // A prepared tutorial should open on its editable geometry. Never submit jobs,
-  // switch an archived result, or retry after the user has started navigating.
-  const openedTutorial = useRef(false)
   useEffect(() => {
-    if (!guide || openedTutorial.current || !info) return
-    openedTutorial.current = true
-    if (navigationTick.current || asset || scene || scientific || locked || !info.ready ||
-      info.pending_build || running || geom?.component !== info.component) return
-    void build(geom?.node, base, false, snap, false, navigationTick.current)
-  }, [guide, info])
+    if (openedModel.current || !info) return
+    openedModel.current = true
+    if (base !== initial.revision || asset || scene || restoredReport ||
+        scientific?.area === 'Results' || scientific?.area === 'Study') return
+    restorePreparedGeometry()
+  }, [info])
   function go(id: string, fresh?: CadNode, field?: string) {
     if (byId(id)?.kind === 'params') {
       openSheet()
@@ -797,6 +804,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
       )?.[1]
       openScience(area ? { area, node: id, family, field } : undefined)
       if (area !== 'Results' && area !== 'Study') returnToGeometry()
+      else geometryIntent.current++
       if (area === 'Results' && !asset && lastResult && lastResult.layer.run === run)
         showAsset(lastResult.layer)
     }
@@ -1219,7 +1227,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
           throw Error('Incompatible build')
         companions.push(other)
       }
-      if (latest.current !== b.revision || (restoreNavigation !== undefined && restoreNavigation !== navigationTick.current)) return
+      if (latest.current !== b.revision || (restoreNavigation !== undefined && restoreNavigation !== geometryIntent.current)) return
       const problems: string[] = []
       const restoreView = (result: Build) => {
         const saved =
@@ -1280,7 +1288,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
           ' ms',
       )
     } catch (e) {
-      if (latest.current === revision && (restoreNavigation === undefined || restoreNavigation === navigationTick.current)) {
+      if (latest.current === revision && (restoreNavigation === undefined || restoreNavigation === geometryIntent.current)) {
         const problem = e as { error?: string; details?: { node?: string } }
         if (problem.error !== 'cancelled') flag(problem.details?.node || target)
         issue(e)
@@ -1701,6 +1709,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
     disarm()
     insert('')
     if (context.area !== 'Results' && context.area !== 'Study') returnToGeometry()
+    else geometryIntent.current++
     if (context.area === 'Results' && !asset && lastResult && lastResult.layer.run === run)
       showAsset(lastResult.layer)
     openScience(context)
@@ -2305,7 +2314,10 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
       title: 'Show geometry',
       group: 'View',
       Icon: Boxes,
-      run: () => showAsset(undefined),
+      run: () => {
+        if (scientific?.area === 'Results' && targetGeom) go(targetGeom.node)
+        else returnToGeometry()
+      },
     },
     {
       id: 'undo-layout',

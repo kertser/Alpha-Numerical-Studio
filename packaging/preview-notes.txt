@@ -1,3 +1,5 @@
 Ray Optics accepts personal refractive index tables. In Optical Medium, open Material Library and add a custom material. Paste wavelength in nm and refractive index in two columns. Compare the project snapshot with the current personal record, export CSV or assign directly. Studio checks wavelength coverage before tracing. Set absorption separately in the Ray Tracing study.
 
 In Optical Medium choose isotropic, Henyey–Greenstein, Rayleigh or tabulated scattering. Inspect the angular density and its integral, then export the original samples. Tables must cover cos θ from −1 to 1 and integrate to one over solid angle.
+
+Opening a prepared model restores its geometry while retaining manual build settings. Returning from an archived result restores CAD picking. Compact viewports group camera and display controls under Graphics options.

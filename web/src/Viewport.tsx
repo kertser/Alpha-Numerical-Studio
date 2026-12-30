@@ -7,7 +7,7 @@ import { cadCursor } from './cursors'
 import { useDisplay } from './Display'
 import { contextLabel } from './numbers'
 import { eligible, fraction, type Filter, type Intent } from './selection'
-import { useEffect, useRef, useState, useImperativeHandle } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, useImperativeHandle } from 'react'
 import {
   Box,
   Camera as Capture,
@@ -553,6 +553,25 @@ export function Viewport(props: Props) {
   const timings = [...samples.current].sort((a, b) => a - b)
   const change = (s: Partial<Style>) => setStyle({ ...style, ...s })
   const scale = Math.max(...(frame?.axis.map((a) => Math.hypot(a[0], a[1])) || [1]))
+  const toolbar = useRef<HTMLDivElement>(null)
+  const [toolbarSize, sizeToolbar] = useState('wide')
+  useLayoutEffect(() => {
+    const element = toolbar.current
+    if (!element) return
+    function resize(width: number) {
+      const em = width / parseFloat(getComputedStyle(element!).fontSize)
+      sizeToolbar(em < 38 ? 'narrow' : em < 62 ? 'compact' : 'wide')
+    }
+    const observer = new ResizeObserver(([entry]) => resize(entry.contentRect.width))
+    resize(element.clientWidth)
+    observer.observe(element)
+    return () => observer.disconnect()
+  }, [])
+  const overflow = !!layer.source || (!!props.cad && toolbarSize !== 'wide')
+  const foldViews = overflow && toolbarSize === 'narrow'
+  const orientations = ['Iso', 'XY', 'YZ', 'ZX'].map(orient => (
+    <button key={orient} onClick={() => send({ orient })}>{orient}</button>
+  ))
   const projectionTool = (
     <button title="Switch projection" onClick={() => send({ project: !frame?.camera.parallel })}>
       <Box />
@@ -599,7 +618,7 @@ export function Viewport(props: Props) {
   )
   return (
     <>
-      <div className="toolbar">
+      <div className="toolbar" ref={toolbar}>
         {canProbe && (
           <button type="button" aria-pressed={measuring}
             title="Click a visible triangle to estimate the field · Esc exits"
@@ -743,16 +762,13 @@ export function Viewport(props: Props) {
         <button title="Fit (F)" onClick={() => send({ orient: 'Fit' })}>
           <Focus />
         </button>
-        {!layer.source && zoomTools}
-        {['Iso', 'XY', 'YZ', 'ZX'].map((orient) => (
-          <button key={orient} onClick={() => send({ orient })}>
-            {orient}
-          </button>
-        ))}
-        {!layer.source && projectionTool}
-        {layer.source ? (
+        {!overflow && zoomTools}
+        {!foldViews && orientations}
+        {!overflow && projectionTool}
+        {overflow ? (
           <ToolOptions label="Graphics options" icon={<Ellipsis aria-hidden="true" />}>
             <div className="engineering-actions">
+              {foldViews && orientations}
               {projectionTool}
               {zoomTools}
               {graphicsTools}
