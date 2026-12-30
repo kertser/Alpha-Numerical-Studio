@@ -6,6 +6,26 @@ import numpy as np
 
 def render(key, solution, destination):
     from matplotlib.figure import Figure
+    if key == "offset-bend":
+        import pyvista as pv
+        from matplotlib.tri import Triangulation
+        grid = pv.read(solution / "case_t0001.vtu")
+        grid = grid.extract_cells(np.isin(grid.celltypes, [pv.CellType.TETRA, pv.CellType.QUADRATIC_TETRA]))
+        grid.cell_data.clear()
+        middle = (grid.bounds[4] + grid.bounds[5]) / 2
+        section = grid.slice(normal="z", origin=(0, 0, middle)).triangulate()
+        x, y, _ = section.points.T
+        triangles = section.faces.reshape(-1, 4)[:, 1:]
+        speed = 1000 * np.linalg.norm(section.point_data["velocity"], axis=1)
+        fig = Figure(figsize=(2, 1.04), dpi=100, facecolor="#edf2f6")
+        axes = fig.add_axes([.02, .26, .96, .72])
+        axes.set_aspect("equal")
+        axes.set_axis_off()
+        tri = Triangulation(x, y, triangles)
+        plot = axes.tripcolor(tri, speed, cmap="viridis", shading="gouraud", vmin=0)
+        axes.tricontour(tri, speed, levels=[5, 10, 15], colors="white", linewidths=.42, alpha=.55)
+        axes.margins(.02)
+        return save(fig, plot, 0, speed.max(), "Speed · mm/s", destination / f"{key}.png")
     if key == "flow-cell":
         from matplotlib.collections import PolyCollection
         from itertools import combinations

@@ -313,6 +313,17 @@ def record_exterior_pressure(rows):
                 "Finite-distance magnitude patterns, without a far-field extrapolation or a directivity index.")
 
 
+def record_bend(rows):
+    for key in ("node:results.particles", "node:particle.wall", "node:particle.outlet", "register:O6",
+                "node:physics.spf", "file:tools/dev_manager.py"):
+        row = rows[key]
+        row["implementation"] = list(dict.fromkeys(row["implementation"] + [
+            "tools/tutorial_models.py", "studio/engineering/fields.py", "web/src/ParticleResults.tsx"]))
+        row["scientific"] += " and experiments/p3d/test_engineering_tutorials.py::test_offset_bend"
+        row["interaction"] += " and experiments/p3d/design-review/bend-wall.png"
+        row["limitation"] += " The offset duct compares nine midplane samples with passive trajectories at the same injection points."
+
+
 def record_linear_drag(rows):
     for key in ("node:results.particles", "node:particle.outlet", "node:particle.wall", "register:O6"):
         row = rows[key]
@@ -1044,6 +1055,7 @@ def inventory(main, extended, baseline):
     record_acoustic_vectors(ledger["rows"])
     record_entity_map(ledger["rows"])
     record_linear_drag(ledger["rows"])
+    record_bend(ledger["rows"])
     return ledger
 
 

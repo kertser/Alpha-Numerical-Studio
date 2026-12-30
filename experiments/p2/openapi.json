@@ -2164,6 +2164,7 @@
             "optical-spectrum": "#/components/schemas/OpticalSpectrum",
             "optical-volume": "#/components/schemas/OpticalVolume",
             "particle-dose": "#/components/schemas/ParticleDose",
+            "passive-reference": "#/components/schemas/PassiveReference",
             "personal-materials": "#/components/schemas/PersonalLibrary",
             "plot-history": "#/components/schemas/PlotHistory",
             "preflight": "#/components/schemas/Read",
@@ -2356,6 +2357,9 @@
           },
           {
             "$ref": "#/components/schemas/RemoveAnalysis"
+          },
+          {
+            "$ref": "#/components/schemas/PassiveReference"
           }
         ],
         "title": "Command"
@@ -6663,6 +6667,52 @@
           "step"
         ],
         "title": "ParticleRelease",
+        "type": "object"
+      },
+      "PassiveReference": {
+        "additionalProperties": false,
+        "properties": {
+          "artifact": {
+            "pattern": "^[a-f0-9]{64}$",
+            "title": "Artifact",
+            "type": "string"
+          },
+          "op": {
+            "const": "passive-reference",
+            "title": "Op",
+            "type": "string"
+          },
+          "project": {
+            "pattern": "^[a-f0-9]{32}$",
+            "title": "Project",
+            "type": "string"
+          },
+          "revision": {
+            "maximum": 9007199254740991,
+            "minimum": 1,
+            "title": "Revision",
+            "type": "integer"
+          },
+          "run": {
+            "pattern": "^[a-f0-9]{32}$",
+            "title": "Run",
+            "type": "string"
+          },
+          "version": {
+            "const": 1,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "run",
+          "revision",
+          "artifact",
+          "version",
+          "project",
+          "op"
+        ],
+        "title": "PassiveReference",
         "type": "object"
       },
       "PersonalCard": {

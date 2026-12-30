@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { download } from './api'
+import { download, explain, type Client } from './api'
 import { XYChart } from './ScientificChart'
 import { chartScale } from './fieldCatalogue'
 import type { ParticleInertia } from '../../experiments/p2/contracts'
@@ -38,7 +38,45 @@ export type Tracking = (
   pressure_statistics?: Distribution | null
 }
 
-export function ParticleResults({ data, run, path, preview }: {
+function PathComparison({ original, reference, sample }: { original: Track; reference: Track; sample: number }) {
+  const [plane, project] = useState('XY')
+  const u = 'XYZ'.indexOf(plane[0])
+  const v = 'XYZ'.indexOf(plane[1])
+  const points = original.position_m.concat(reference.position_m)
+  const xs = points.map(p => p[u]), ys = points.map(p => p[v])
+  const left = Math.min(...xs), top = Math.max(...ys)
+  const dx = Math.max(...xs) - left, dy = top - Math.min(...ys)
+  const scale = Math.max(dx / 290, dy / 128)
+  const pixel = (p: number[]) => [(p[u] - left) / scale + (310 - dx / scale) / 2,
+                                  (top - p[v]) / scale + (148 - dy / scale) / 2]
+  const line = (track: Track) => track.position_m.map(p => pixel(p).join(',')).join(' ')
+  const [unit, factor] = chartScale('m', Math.max(dx, dy))
+  const status = (p: Track) => p.summary.termination_status.replaceAll('_', ' ') + ' · ' +
+    Number(p.summary.residence_time.toPrecision(6)) + ' s'
+  return <figure className="particle-comparison">
+    <figcaption>Path projection
+      <select aria-label="Path projection" value={plane} onChange={e => project(e.target.value)}>
+        {['XY', 'XZ', 'YZ'].map(p => <option key={p}>{p}</option>)}
+      </select>
+    </figcaption>
+    {scale > 0 ? <>
+      <svg viewBox="0 0 310 148" role="img" aria-label="Inertial and passive trajectories from the same release">
+        <polyline points={line(reference)} stroke="var(--color-info)" strokeDasharray="5 3" />
+        <polyline points={line(original)} stroke="var(--teal)" />
+        <circle cx={pixel(original.position_m[sample])[0]} cy={pixel(original.position_m[sample])[1]} r="4"
+          fill="var(--paper)" stroke="var(--teal)" />
+      </svg>
+      <small>{plane[0]} span {Number((dx * factor).toPrecision(5))} {unit} · {plane[1]} span {Number((dy * factor).toPrecision(5))} {unit}</small>
+    </> : <p>No motion in this projection.</p>}
+    <div>Inertial · {status(original)}</div>
+    <div>Passive · {status(reference)}</div>
+  </figure>
+}
+
+export function ParticleResults({ data, run, path, preview, client, artifact, revision }: {
+  client: Client
+  artifact: string
+  revision: number
   data: Tracking
   run: string
   path?: ParticlePath
@@ -51,6 +89,21 @@ export function ParticleResults({ data, run, path, preview }: {
   const n = Math.min(index, track.time_s.length - 1)
   const stats = data.rtd
   const inertia = data.release?.inertia
+  const [reference, compare] = useState<Tracking>()
+  const [busy, wait] = useState(false)
+  const [issue, fail] = useState('')
+  const controls = reference && ('tracks' in reference ? reference.tracks : [reference])
+  async function passive() {
+    wait(true)
+    fail('')
+    try {
+      compare(await client.query<Tracking>({ op: 'passive-reference', run, artifact, revision }))
+    } catch (error) {
+      fail(explain(error))
+    } finally {
+      wait(false)
+    }
+  }
   const [axis, setAxis] = useState('Speed')
   const values = track.velocity_m_s?.map(v => axis === 'Speed' ? Math.hypot(...v) : v['XYZ'.indexOf(axis)]) ?? []
   const [unit, factor] = chartScale('m/s', Math.max(0, ...values.map(Math.abs)))
@@ -150,6 +203,22 @@ export function ParticleResults({ data, run, path, preview }: {
           )}
         </>
       )}
+      {inertia && !reference && <>
+        <button disabled={busy} onClick={passive}>{busy ? 'Tracing on saved flow…' : 'Compare passive tracers'}</button>
+        {issue && <p role="alert">{issue}</p>}
+      </>}
+      {controls && reference?.rtd && <>
+        <h4>Same releases · saved velocity field</h4>
+        <p>Passive outlet recovery {number(reference.rtd.outlet_recovery_fraction * 100)}%
+          {reference.rtd.mean != null && ' · Mean ' + number(reference.rtd.mean) + ' s'}</p>
+        <button onClick={() => csv('particle-comparison',
+          'particle,model,weight,status,boundary,release_s,tracked_s,end_x_m,end_y_m,end_z_m',
+          tracks.flatMap((p, i) => [p, controls[i]].map((row, j) => [
+            i + 1, j ? 'passive' : 'linear drag', row.summary.statistical_weight,
+            row.summary.termination_status, row.summary.termination_boundary ?? '', row.time_s[0],
+            row.summary.residence_time, ...row.position_m[row.position_m.length - 1],
+          ])))}>Export comparison</button>
+      </>}
       {tracks.length > 1 && (
         <label className="cadField">
           Trajectory
@@ -165,7 +234,7 @@ export function ParticleResults({ data, run, path, preview }: {
           >
             {tracks.map((p, i) => (
               <option key={i} value={i}>
-                {i + 1} · released at {number(p.time_s[0])} s
+                {i + 1} · {p.summary.termination_status.replaceAll('_', ' ')} · released at {number(p.time_s[0])} s
               </option>
             ))}
           </select>
@@ -182,6 +251,7 @@ export function ParticleResults({ data, run, path, preview }: {
           {path ? 'Hide trajectory' : 'Show trajectory in graphics'}
         </button>
       )}
+      {controls && <PathComparison original={track} reference={controls[particle]} sample={n} />}
       {values.length > 1 && track.time_s[values.length - 1] > track.time_s[0] && <>
         <label>Particle velocity
           <select value={axis} onChange={e => setAxis(e.target.value)}>

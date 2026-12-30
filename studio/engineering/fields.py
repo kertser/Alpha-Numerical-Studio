@@ -292,6 +292,25 @@ def trace(sol, model, release, cancel=lambda: False):
                 pressure_statistics=result.statistics(integral="pressure") if scalars else None)
 
 
+def passive_reference(result, blob, model):
+    """Replay the archived injection on the same immutable velocity field."""
+    original = result["trajectory"]
+    release = dict(original["release"])
+    require(model.studies()[0].meta.get("particle") == release, "particle-reference-unavailable")
+    del release["inertia"]
+    with solution_archive(blob, result["source"]) as sol:
+        require(not sol.moving and sol.sdim == 3, "particle-reference-unavailable")
+        control = trace(sol, model, release)
+
+    def injection(data):
+        return [(track["time_s"][0], track["position_m"][0], track["summary"]["statistical_weight"])
+                for track in data.get("tracks", [data])]
+
+    # Refuse a comparison if the sampler, ordering or flux weights have changed.
+    require(injection(original) == injection(control), "particle-reference-unavailable")
+    return control
+
+
 @contextmanager
 def solution_archive(blob, source):
     """Read bounded native output from an already sealed job."""

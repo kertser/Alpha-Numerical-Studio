@@ -645,3 +645,41 @@ def check_magnetic_interface(a, job):
     coil = entry["circuit"][1]
     current = abs(complex(coil["current_A"], coil["imag_current_A"]))
     assert j and all(value == pytest.approx(current*60/244e-6, rel=.001) for value in j.values())
+
+
+def verify_bend(editor, run, revision):
+    from studio.engineering.contracts import Error
+
+    result = editor.call("run", run=run)["result"]
+    original = result["trajectory"]
+    assert original["rtd"]["counts"] == {"outlet": 2, "wall": 7}
+    assert original["hydraulic"]["volume"] == pytest.approx(1.416e-6, rel=.0001)
+    assert original["hydraulic"]["outflow"] == pytest.approx(3.25e-7, rel=.07)
+    assert original["rtd"]["mean"] == pytest.approx(2.36, rel=.04)
+    source = dict(run=run, revision=revision, artifact=result["source"]["artifact"])
+    with pytest.raises(Error, match="analysis-source-changed"):
+        editor.call("passive-reference", **dict(source, revision=revision + 1))
+    control = editor.call("passive-reference", **source)
+    assert control["rtd"]["counts"] == {"outlet": 9}
+    assert control["rtd"]["mean"] == pytest.approx(2.22, rel=.04)
+    for i, (track, ref) in enumerate(zip(original["tracks"], control["tracks"], strict=True)):
+        assert track["position_m"][0] == ref["position_m"][0]
+        assert ref["position_m"][-1][0] == pytest.approx(.036)
+        x, y, z = track["position_m"][-1]
+        if i < 7:
+            # Inclined wall from (15, -2) to (23, 6) in the original sketch.
+            assert y == pytest.approx(x - .017, abs=1e-7)
+        else:
+            assert x == pytest.approx(.036)
+        assert z == pytest.approx(.003, abs=.0001)
+    assert editor.call("run", run=run)["result"]["trajectory"] == original
+
+
+def test_offset_bend(tmp_path):
+    with Service.blank(tmp_path / "offset-bend") as service:
+        author(service, "offset-bend")
+        editor = Author(service)
+        view = editor.science()
+        mesh = run_job(editor, "generate-mesh", component=view["component"])
+        job = run_job(editor, "compute", study=view["study"], mesh=mesh["run"])
+        verify_bend(editor, job["run"], job["revision"])

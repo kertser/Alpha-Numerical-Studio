@@ -100,3 +100,39 @@
   font-weight: 600;
   color: var(--heading);
 }
+.particle-comparison {
+  margin: var(--gap) 0;
+  padding: var(--gap);
+  border: 1px solid var(--line);
+  font-variant-numeric: tabular-nums;
+}
+.particle-comparison figcaption {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.scientificInputs .particle-comparison figcaption select {
+  flex: 0 0 6rem;
+  min-width: 0;
+  max-width: 6rem;
+}
+.particle-analysis .particle-comparison svg {
+  border: 0;
+  display: block;
+  width: 100%;
+  height: auto;
+  fill: none;
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+.particle-comparison div::before {
+  content: '';
+  display: inline-block;
+  width: 1.7rem;
+  margin-right: var(--gap);
+  vertical-align: middle;
+  border-top: 2px solid var(--teal);
+}
+.particle-comparison div:last-child::before {
+  border-top: 2px dashed var(--color-info);
+}

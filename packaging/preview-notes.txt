@@ -97,3 +97,5 @@ Inspect acoustic particle velocity, active and reactive intensity in single-flui
 Select edges directly on the archived 2D mesh in Integral and mean. Inspect domain and boundary coordinate ranges and compare the two ports of the silencer in µW per metre of depth.
 
 Compare passive tracers and inertial particles with one-way linear drag. Set the response time and initial slip in Study. Inspect first wall contacts, velocity histories and the corresponding trajectory marker. New result surfaces show patch outlines by default.
+
+Try Particle impaction in an offset duct. Compare inertial trajectories with passive tracers using the saved flow, inspect projected paths and export paired endpoints and times. The gallery now has 15 engineering tutorials.

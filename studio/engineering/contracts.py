@@ -883,6 +883,10 @@ class OpticalSpectrum(Request):
     detector: Annotated[int, Field(ge=0, lt=64)]
 
 
+class PassiveReference(Request, AnalysisRun):
+    op: Literal["passive-reference"]
+
+
 class ExposureHistory(Request):
     op: Literal["exposure-history"]
     run: Id
@@ -1015,7 +1019,7 @@ COMMAND = TypeAdapter(Annotated[Union[History, Snapshot, Read, Describe, Preview
                                       Decide, Submit, Stop, ForceJob, RetryJob, Query, Evaluate, Events, ModelPreview,
                                       ModelCommit, ModelHistory, Library, CadEvaluate, Construct, CancelBuild, BuildActivity, Upload,
                                       Science, SampleFunction, MeshAsset, Compute, TraceRays, DoseInputs, ParticleDose, ExposureHistory, OpticalVolume, OpticalSpectrum, SolveFoam, SolveSweepCase, SweepResponse, SweepReview, SaveSweepRepair, ControlSweep, DisplayValue, PersonalLibrary, SaveMaterials, NativeSamples, NodalStatistics, SpatialSamples, CellEvaluation, PlotHistory, SavePlot,
-                                      Analyses, AnalysisReferences, EvaluateAnalysis, SaveAnalysis, RemoveAnalysis],
+                                      Analyses, AnalysisReferences, EvaluateAnalysis, SaveAnalysis, RemoveAnalysis, PassiveReference],
                                 Field(discriminator="op")])
 
 

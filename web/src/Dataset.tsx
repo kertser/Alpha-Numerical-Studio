@@ -982,7 +982,7 @@ export function DatasetView({
       )}
       {observer && <ExteriorReceiver {...{ observer, acoustic, onAnalyze, run, artifact, revision }} />}
       {data.trajectory && (
-        <ParticleResults data={data.trajectory} run={run} path={particlePath} preview={previewPath} />
+        <ParticleResults key={run} client={client} artifact={artifact} revision={revision} data={data.trajectory} run={run} path={particlePath} preview={previewPath} />
       )}
       <button
         onClick={() =>

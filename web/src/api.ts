@@ -161,6 +161,8 @@ export function explain(e: unknown) {
     return 'Check that the release overlaps the fluid and that all pulses occur within the saved velocity times.'
   if (p?.error === 'particle-release-segment')
     return 'Enter distinct start and end points for the release line.'
+  if (p?.error === 'particle-reference-unavailable')
+    return 'The archived release and flow must match exactly. Choose an individual inertial flow solution.'
   if (p?.error === 'particle-relaxation-step')
     return 'Set the maximum time step to half the particle relaxation time or less.'
   if (p?.error === 'particle-release-box')

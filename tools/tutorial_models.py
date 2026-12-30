@@ -18,6 +18,24 @@ class Tutorial:
 
 
 TUTORIALS = {
+    "offset-bend": Tutorial(
+        "Particle impaction in an offset duct", "Laminar Flow and Particle Tracking", "Stationary", 20,
+        "Trace a line of particles through a 6 mm square air duct with two opposing turns. "
+        "Isolate linear drag in a zero-gravity experiment. Wall contact ends a trajectory. "
+        "There is no rebound, feedback to the gas or particle interaction.",
+        "Seven of nine inertial particles hit the outer wall. Particles 8 and 9 reach the outlet in about "
+        "2.46 and 2.27 s. All nine passive tracers exit. The release line samples the midplane only. "
+        "Its outlet fraction is not a separator efficiency.",
+        ("Inspect offsetY and the 10 mm/s inlet. In Study locate the nine releases 4 mm downstream. "
+         "The initial slip is zero and the response time is 0.35 s.",
+         "Mesh and solve. In Results choose Compare passive tracers to reuse the saved velocity field.",
+         "Select trajectory 5. Show it in graphics and choose XY in the view toolbar. "
+         "Follow the Y velocity to wall contact at about 0.88 s. The dashed path continues to the outlet.",
+         "Inspect trajectory 9 and export the comparison. Check the terminal status before comparing times.",
+         "For a mesh check reduce the maximum element size from 1.5 to 1.2 mm, rebuild and solve. "
+         "Compare the contact locations and the number of exits."),
+        "offset-bend", "Advanced", "Engineering tutorials",
+    ),
     "gapped-core": Tutorial(
         "Gapped magnetic core", "Magnetic Fields and Electrical Circuit", "Frequency domain", 20,
         "Estimate how a 2 mm gap affects the impedance of a 60-turn winding in a split yoke. A 1 V "
@@ -392,6 +410,7 @@ def author(service, key):
         return call("model-commit", key=uid(), plan=preview["plan"], **request)["focus"]
 
     recipes = {
+        "offset-bend": ("spf", .036, .016, .006),
         "gapped-core": ("mf", .1, .1, None),
         "drive-shaft": ("pde", .024, .024, None),
         "flow-cell": ("spf", .04, .02, .006),
@@ -436,7 +455,14 @@ def author(service, key):
                     fields=dict(ptype="solid", xs=coordinates(0), ys=coordinates(1)))
         return named(node, title) if title else node
 
-    if key == "gapped-core":
+    if key == "offset-bend":
+        edit("parameters", rows=[dict(name="offsetY", expr="10[mm]"), dict(name="depth", expr="6[mm]")])
+        plane = named(edit("insert", parent=geom, kind="geom.workplane", fields=dict(plane="xy")), "Duct plan")
+        outline([(0, -3), (12, -3), (15, -2), (23, "offsetY-4[mm]"), (26, "offsetY-3[mm]"),
+                 (36, "offsetY-3[mm]"), (36, "offsetY+3[mm]"), (24, "offsetY+3[mm]"),
+                 (21, "offsetY+2[mm]"), (13, 4), (10, 3), (0, 3)], plane, "Offset with chamfered turns")
+        named(edit("insert", parent=geom, kind="geom.extrude", fields=dict(input=[plane], dist="depth")), "Air passage")
+    elif key == "gapped-core":
         edit("parameters", rows=[dict(name="halfGap", expr="1[mm]"), dict(name="turns", expr="60"),
                                  dict(name="ballast", expr="2[ohm]")])
         air = named(edit("insert", parent=geom, kind="geom.circle", fields=dict(r="50[mm]")), "Air enclosure")
@@ -628,7 +654,15 @@ def author(service, key):
         return edit("assign", kind=kind, build=build["build"], numbers=numbers,
                     fields=fields, variant=variant, library=library)
 
-    if key == "flow-cell":
+    if key == "offset-bend":
+        assign("material", [1], rho="1.2", mu="1.8e-5[Pa*s]")
+        assign("spf.inlet", left, U0="10[mm/s]")
+        assign("spf.outlet", right, p0="0[Pa]")
+        edit("configure-trace", release=dict(mode="line", first=[.004, -.002, .003], last=[.004, .002, .003],
+                                             count=9, distribution="uniform", pulses=1, seed=0, period=1,
+                                             duration=8, step=.02,
+                                             inertia=dict(relaxation_s=.35, initial_slip_m_s=[0., 0., 0.])))
+    elif key == "flow-cell":
         assign("material", [1], library="Water, liquid")
         assign("spf.inlet", left, U0="2[mm/s]")
         assign("spf.outlet", right, p0="0[Pa]")
@@ -806,7 +840,7 @@ def author(service, key):
                  dict(wavelength_nm=650, weight=.4, absorption_per_m=0),
              ])
     if interface != "optics" and key != "flow-cell":
-        mesh = {"gapped-core": .0015, "drive-shaft": .0004, "vent-panel": .003, "labyrinth": .0005, "pot-magnet": .0008, "comb-cell": .00016, "splitter": .0006, "bushing": .002, "duct": .03, "plate": .025, "electrolyte": 16e-6, "coil": .005, "circuit": .005,
+        mesh = {"offset-bend": .0015, "gapped-core": .0015, "drive-shaft": .0004, "vent-panel": .003, "labyrinth": .0005, "pot-magnet": .0008, "comb-cell": .00016, "splitter": .0006, "bushing": .002, "duct": .03, "plate": .025, "electrolyte": 16e-6, "coil": .005, "circuit": .005,
                 "species-decay": .005, "heat-sink": .001, "bracket": .002, "silencer": .009, "copper-link": .0015}.get(key, .004)
         assign("mesh.size", [], hmax=f"{mesh}[m]", hmin=f"{mesh/2}[m]", hcurve="0.2")
     info = call("science", base=call("snapshot")["revision"])
