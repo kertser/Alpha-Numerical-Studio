@@ -11,7 +11,8 @@ import type { Job } from './Science'
 
 const fmt = (n: number) => Number(n.toPrecision(6))
 
-export function OpticalSurface({ client, current, job, artifact, view, update, report }: {
+export function OpticalSurface({ client, current, job, artifact, view, update, report, analyze }: {
+  analyze: (ids: number[]) => void
   client: Client; current: number; job: Job; artifact: string; view: OpticalView; update: (view: OpticalView) => void; report: TraceReport
 }) {
   const [initial] = useState(() => restoreAppearance(view.appearance ?? {}))
@@ -144,6 +145,14 @@ export function OpticalSurface({ client, current, job, artifact, view, update, r
       Exterior integral <strong>{fmt(totals.power)} W</strong> · Batch standard error {fmt(totals.error)} W
       {' · '}{scene.triangles} triangles · {fmt(totals.area)} m²
     </p>}
+    {scene?.radiantBoundaries && <div className="report-tools">
+      <button type="button" disabled={!selected.length || selected.length > 128}
+        onClick={() => analyze(selected)}>Surface photochemistry…</button>
+      {selected.length ? <button onClick={() => choose([])}>Clear selection ({selected.length})</button> :
+        <small>Pick surfaces in the view or in the boundary table.</small>}
+      {!!selected.length && <small>{selected.length > 128 ? 'Select up to 128 boundaries.' :
+        'Uses absorbed energy in all bands on the selected boundaries.'}</small>}
+    </div>}
     {scene?.radiantBoundaries && <details>
       <summary>Power by boundary · {scene.radiantBoundaries.length} exterior boundaries</summary>
       <div className="report-scroll voxel-table">

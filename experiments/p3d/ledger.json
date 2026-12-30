@@ -30036,18 +30036,20 @@
     "source": "studio/core/photochemistry.py"
    },
    "state": "Partially qualified",
-   "ui": "Optical report > Analyze photochemistry",
-   "scientific": "experiments/p3d/test_optical.py::test_two_lines and tests/test_photochemistry.py and experiments/p3d/test_optical.py::test_volume_errors_preserve_spatial_covariance",
-   "interaction": "experiments/p3d/design-review/photochemistry.png and experiments/p3d/design-review/chemical-volume.png",
+   "ui": "Optical report > Analyze photochemistry and Surface & rays > Surface photochemistry",
+   "scientific": "experiments/p3d/test_optical.py::test_two_lines and tests/test_photochemistry.py and experiments/p3d/test_optical.py::test_volume_errors_preserve_spatial_covariance and experiments/p3d/test_optical.py::test_static_exposure",
+   "interaction": "experiments/p3d/design-review/photochemistry.png and experiments/p3d/design-review/chemical-volume.png and experiments/p3d/design-review/film-amount.png and experiments/p3d/design-review/film-error.png",
    "implementation": [
     "studio/core/photochemistry.py",
     "studio/engineering/optical.py",
     "studio/engineering/analyses.py",
     "web/src/PhotochemicalForm.tsx",
     "web/src/OpticalVolume.tsx",
-    "web/src/opticalGrid.ts"
+    "web/src/opticalGrid.ts",
+    "web/src/ChemicalSurface.tsx",
+    "web/src/FacePicker.tsx"
    ],
-   "limitation": "Fixed-field amounts over the full measurement grid with explicit quantum yield and species absorption share. Surface and general spectral response workflows remain open."
+   "limitation": "Fixed-field prediction on a uniform grid or up to 128 selected exterior boundaries. Map and triangle CSV up to 24000 faces. No depletion, feedback or general spectral response library."
   },
   "file:app/core/property_repository.py": {
    "extended": {
@@ -33345,18 +33347,20 @@
     ]
    },
    "state": "Partially qualified",
-   "ui": "Optical report > Analyze photochemistry",
-   "scientific": "experiments/p3d/test_optical.py::test_two_lines and tests/test_photochemistry.py and experiments/p3d/test_optical.py::test_volume_errors_preserve_spatial_covariance",
-   "interaction": "experiments/p3d/design-review/photochemistry.png and experiments/p3d/design-review/chemical-volume.png",
+   "ui": "Optical report > Analyze photochemistry and Surface & rays > Surface photochemistry",
+   "scientific": "experiments/p3d/test_optical.py::test_two_lines and tests/test_photochemistry.py and experiments/p3d/test_optical.py::test_volume_errors_preserve_spatial_covariance and experiments/p3d/test_optical.py::test_static_exposure",
+   "interaction": "experiments/p3d/design-review/photochemistry.png and experiments/p3d/design-review/chemical-volume.png and experiments/p3d/design-review/film-amount.png and experiments/p3d/design-review/film-error.png",
    "implementation": [
     "studio/core/photochemistry.py",
     "studio/engineering/optical.py",
     "studio/engineering/analyses.py",
     "web/src/PhotochemicalForm.tsx",
     "web/src/OpticalVolume.tsx",
-    "web/src/opticalGrid.ts"
+    "web/src/opticalGrid.ts",
+    "web/src/ChemicalSurface.tsx",
+    "web/src/FacePicker.tsx"
    ],
-   "limitation": "Fixed-field amounts over the full measurement grid with explicit quantum yield and species absorption share. Surface and general spectral response workflows remain open."
+   "limitation": "Fixed-field prediction on a uniform grid or up to 128 selected exterior boundaries. Map and triangle CSV up to 24000 faces. No depletion, feedback or general spectral response library."
   },
   "register:F1": {
    "r0": {

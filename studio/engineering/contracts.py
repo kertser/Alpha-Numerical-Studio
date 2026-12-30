@@ -806,6 +806,7 @@ class DetectorAnalysis(Record):
 
 
 class PhotochemicalAnalysis(Record):
+    boundaries: Annotated[list[Annotated[int, Field(ge=1, le=2147483647)]], Field(min_length=1, max_length=128)] | None = None
     kind: Literal["photochemistry"]
     source: AnalysisRun
     species: Annotated[str, Field(min_length=1, max_length=100)]

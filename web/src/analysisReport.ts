@@ -118,8 +118,8 @@ export type AnalysisReport =
   | { kind: 'detector'; source: AnalysisRun; detector: number; label: string; measurement: string; method: string;
       wavelengths_nm: number[]; edges_nm: number[] | null; raw_W: number[]; factors: number[]; contributions: number[];
       unit: 'W' | 'A'; total: number; standard_error: number; profile_hash: string }
-  | { kind: 'photochemistry'; volume: import('./opticalGrid').ChemicalVolume; source: AnalysisRun; method: string; assumption: string; uncertainty: string;
-      evaluation: string; mean_mol_m3: number; total_mol: number; se_mol: number; yield_hash: string;
+  | { kind: 'photochemistry'; volume?: import('./opticalGrid').ChemicalVolume; surface?: import('./ChemicalSurface').SurfaceAmount; source: AnalysisRun; method: string; assumption: string; uncertainty: string;
+      evaluation: string; mean_mol_m3?: number; mean_mol_m2?: number; total_mol: number; se_mol: number; yield_hash: string;
       share_hash: string; wavelengths_nm: number[]; yields: number[]; shares: number[]; band_mol: number[] }
   | { kind: 'cells'; cells: CellReport }
   | SeriesReport
@@ -243,7 +243,8 @@ function method(report: AnalysisReport) {
     report.total + ' ' + report.unit + '. Optical standard error ' + report.standard_error + ' ' + report.unit + '. ' + report.method
   if (report.kind === 'photochemistry') return [report.method, report.evaluation, report.assumption,
     report.uncertainty, 'Integrated amount ' + report.total_mol + ' mol. Optical standard error ' + report.se_mol +
-    ' mol. Grid mean ' + report.mean_mol_m3 + ' mol/m³.'].join(' ')
+    ' mol.', report.surface ? 'Surface mean ' + report.mean_mol_m2 + ' mol/m² over ' + report.surface.area_m2 +
+    ' m².' : 'Grid mean ' + report.mean_mol_m3 + ' mol/m³.'].join(' ')
   if (report.kind === 'directivity' || report.kind === 'distribution' || report.kind === 'series' || report.kind === 'integral') return report.method
   return report.kind === 'cells' ? report.cells.method : [report.primary.method, report.comparison_method].filter(Boolean).join(' · ')
 }
@@ -310,7 +311,11 @@ export function exportAnalysis(title: string, spec: AnalysisSpec, report: Analys
       `<li>${profiles[i] ? escape(profileLabel(profiles[i])) + '<br>' : ''}${cases[i] ? escape(caseTitle(cases[i]!)) + '<br>' : ''}Run ${escape(s.run)} · Revision ${s.revision} · Frame ${s.quantity.frame}<br>` +
       `Artifact <code>${escape(s.artifact)}</code><br>Mesh <code>${escape(s.mesh_hash)}</code><br>` +
       `Field <code>${escape(s.field_hash)}</code></li>`).join('')
-    const summary = report.kind === 'distribution' ? '<h2>Nodal statistics</h2><table>' +
+    const summary = report.kind === 'photochemistry' && report.surface ?
+      '<h2>Surface totals</h2><table><tr><th>Boundary</th><th>Area (m²)</th><th>Mean (mol/m²)</th><th>Total (mol)</th><th>SE (mol)</th></tr>' +
+        report.surface.rows.map(r => '<tr>' + [r.boundary, r.area_m2, r.mean_mol_m2, r.total_mol, r.se_mol].map(v =>
+          '<td>' + escape(v) + '</td>').join('') + '</tr>').join('') + '</table>' :
+      report.kind === 'distribution' ? '<h2>Nodal statistics</h2><table>' +
       distributionRows(report).map(([k, v]) => '<tr><th>' + escape(k) + '</th><td>' + escape(v) + '</td></tr>').join('') +
       '</table>' : lines ? '<h2>Line statistics</h2><p>' + escape(lines.note) + '</p><table><tr><th>Curve</th>' +
       lines.labels.map(l => '<th>' + escape(l) + '</th>').join('') + '</tr>' +

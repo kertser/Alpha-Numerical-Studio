@@ -377,6 +377,17 @@ def record_cold_plate(rows):
                          "Mixed temperatures use constant fluid properties and triangular faces on an outer supporting plane.")
 
 
+def record_film_amount(rows):
+    for key in ("file:app/core/photochemistry.py", "register:O8"):
+        row = rows[key]
+        row["ui"] += " and Surface & rays > Surface photochemistry"
+        row["implementation"] = [*row["implementation"], "web/src/ChemicalSurface.tsx", "web/src/FacePicker.tsx"]
+        row["scientific"] += " and experiments/p3d/test_optical.py::test_static_exposure"
+        row["interaction"] += " and experiments/p3d/design-review/film-amount.png and experiments/p3d/design-review/film-error.png"
+        row["limitation"] = ("Fixed-field prediction on a uniform grid or up to 128 selected exterior boundaries. "
+                             "Map and triangle CSV up to 24000 faces. No depletion, feedback or general spectral response library.")
+
+
 def record_optical_search(rows):
     for key in ("node:study.opticopt", "register:O3"):
         rows[key].update(
@@ -1278,6 +1289,7 @@ def inventory(main, extended, baseline):
     record_oblique_emitter(ledger["rows"])
     record_calibration(ledger["rows"])
     record_optical_search(ledger["rows"])
+    record_film_amount(ledger["rows"])
     return ledger
 
 

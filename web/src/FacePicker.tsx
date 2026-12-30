@@ -1,9 +1,16 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { initialPose, projectFaces, type FaceMesh, type Pose } from './faceMap'
 
+import { rgba, transfer } from './colors'
+import { describe } from './ScientificChart'
+
+const palette = rgba(transfer('Viridis', undefined, 0, 1).stops)
 const width = 720, height = 304
 
-export function FacePicker({ mesh, selected, focus, highlight, toggle }: {
+export function FacePicker({ mesh, selected, focus, highlight, toggle, density, initial, remember }: {
+  initial?: Pose
+  remember?: (pose: Pose) => void
+  density?: { values: number[]; unit: string; label: string }
   mesh: FaceMesh
   selected: number[]
   focus?: number
@@ -11,7 +18,11 @@ export function FacePicker({ mesh, selected, focus, highlight, toggle }: {
   toggle: (id: number) => void
 }) {
   const canvas = useRef<HTMLCanvasElement>(null)
-  const [pose, orient] = useState(initialPose)
+  const [pose, setPose] = useState(initial || initialPose)
+  function orient(next: Pose) {
+    setPose(next)
+    remember?.(next)
+  }
   const drag = useRef<{ x: number; y: number; pose: Pose; moved: boolean } | null>(null)
   const { ids, shade } = useMemo(() => projectFaces(mesh, pose, width, height), [mesh, pose])
   useEffect(() => {
@@ -19,13 +30,19 @@ export function FacePicker({ mesh, selected, focus, highlight, toggle }: {
     if (!context) return
     const image = context.createImageData(width, height)
     const marked = new Set(selected)
+    const limit = density ? Math.max(...density.values) : 0
     for (let i = 0; i < ids.length; i++) {
       const id = ids[i]
       if (!id) continue
       const edge = id !== ids[i-1] || id !== ids[i+1] || id !== ids[i-width] || id !== ids[i+width]
       const l = edge ? 0 : 40 + shade[i]
       const p = i*4
-      if (id === focus) {
+      if (density) {
+        const k = 4 * Math.round(1023 * (limit ? density.values[id-1] / limit : 0))
+        image.data[p] = palette[k]
+        image.data[p+1] = palette[k+1]
+        image.data[p+2] = palette[k+2]
+      } else if (id === focus) {
         image.data[p] = 138+l
         image.data[p+1] = 56+l
         image.data[p+2] = 12
@@ -40,15 +57,31 @@ export function FacePicker({ mesh, selected, focus, highlight, toggle }: {
       image.data[p+3] = 255
     }
     context.putImageData(image, 0, 0)
-  }, [ids, shade, selected, focus])
+    if (density) {
+      context.fillStyle = '#fff'
+      context.fillRect(0, height, width, 40)
+      context.font = '15px system-ui'
+      context.fillStyle = '#233447'
+      context.fillText('0', 14, height + 24)
+      const x0 = 38, length = width - 448
+      for (let i = 0; i < length; i++) {
+        const k = limit ? 4 * Math.round(1023 * i / (length-1)) : 0
+        context.fillStyle = 'rgb(' + palette[k] + ',' + palette[k+1] + ',' + palette[k+2] + ')'
+        context.fillRect(x0+i, height+10, 1, 16)
+      }
+      context.fillStyle = '#233447'
+      context.fillText(describe(limit) + ' ' + density.unit, x0+length+12, height+24, 180)
+      context.fillText(density.label, x0+length+208, height+24, 192)
+    }
+  }, [ids, shade, selected, focus, density])
   function hit(e: React.PointerEvent<HTMLCanvasElement>) {
     const box = e.currentTarget.getBoundingClientRect()
     const x = Math.floor((e.clientX-box.left)*width/box.width)
-    const y = Math.floor((e.clientY-box.top)*height/box.height)
+    const y = Math.floor((e.clientY-box.top)*e.currentTarget.height/box.height)
     return x >= 0 && x < width && y >= 0 && y < height ? ids[y*width+x] || undefined : undefined
   }
   return <div className="integration-map">
-    <canvas ref={canvas} width={width} height={height} aria-label="Archived boundary faces"
+    <canvas ref={canvas} width={width} height={density ? height+40 : height} aria-label={density?.label ?? "Archived boundary faces"}
       onPointerDown={e => {
         if (!e.isPrimary || e.button !== 0) return
         drag.current = { x: e.clientX, y: e.clientY, pose, moved: false }
@@ -62,12 +95,13 @@ export function FacePicker({ mesh, selected, focus, highlight, toggle }: {
         if (!start.moved && Math.hypot(dx, dy) < 4) return
         start.moved = true
         highlight()
-        orient({ azimuth: start.pose.azimuth - dx*.016,
+        setPose({ azimuth: start.pose.azimuth - dx*.016,
           elevation: Math.min(Math.PI/2, Math.max(-Math.PI/2, start.pose.elevation + dy*.016)) })
       }}
       onPointerUp={e => {
         if (!e.isPrimary) return
         const id = hit(e)
+        if (drag.current?.moved) remember?.(pose)
         if (id && drag.current && !drag.current.moved) toggle(id)
         drag.current = null
         highlight(id)
@@ -75,7 +109,7 @@ export function FacePicker({ mesh, selected, focus, highlight, toggle }: {
       onLostPointerCapture={() => { drag.current = null }}
       onPointerLeave={() => highlight()} />
     <div className="engineering-actions">
-      <small>{focus ? 'Boundary ' + focus + (selected.includes(focus) ? ' · selected' : '') :
+      <small>{density ? 'Click to inspect · Drag to rotate' : focus ? 'Boundary ' + focus + (selected.includes(focus) ? ' · selected' : '') :
         'Click to select · Drag to rotate'}</small>
       <button type="button" onClick={() => orient(initialPose)}>Reset view</button>
       <button type="button" onClick={() => orient({ azimuth: pose.azimuth + Math.PI, elevation: -pose.elevation })}>

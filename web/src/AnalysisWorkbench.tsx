@@ -1,3 +1,4 @@
+import { ChemicalSurface, restoreFilm, type FilmView } from './ChemicalSurface'
 import { DetectorForm } from './DetectorForm'
 import { transportReadings } from './transport'
 import { DirectivityMap } from './DirectivityMap'
@@ -28,10 +29,10 @@ type ResponseView = {
   disabled: boolean
 }
 
-export type AnalysisBookmark = Pick<SavedAnalysis, 'analysis' | 'version'> & { evaluated: boolean; section?: SectionView }
+export type AnalysisBookmark = Pick<SavedAnalysis, 'analysis' | 'version'> & { evaluated: boolean; section?: SectionView; film?: FilmView }
 export type AnalysisDraft = { saved?: SavedAnalysis; spec: AnalysisSpec; title: string; report?: AnalysisReport; scope?: IntegrationScope }
 type DraftSpec = Exclude<AnalysisSpec, CellAnalysis> | (Omit<CellAnalysis, 'expressions'> & { expressions: string[] })
-type Input = Omit<AnalysisDraft, 'spec'> & { spec: DraftSpec; section?: SectionView }
+type Input = Omit<AnalysisDraft, 'spec'> & { spec: DraftSpec; section?: SectionView; film?: FilmView }
 type Reference = { source: AnalysisField; requested?: number; case?: SweepCase }
 type ChartView = 'values' | 'difference' | 'relative'
 const date = new Intl.DateTimeFormat(undefined, { dateStyle: 'short', timeStyle: 'medium' })
@@ -40,7 +41,7 @@ function analysisName(spec: DraftSpec) {
   if (spec.kind === 'distribution') return 'Nodal distribution'
   if (spec.kind === 'integral') return 'Integral and mean'
   if (spec.kind === 'detector') return 'Detector signal'
-  if (spec.kind === 'photochemistry') return 'Fixed-field photochemistry'
+  if (spec.kind === 'photochemistry') return spec.boundaries ? 'Surface photochemistry' : 'Fixed-field photochemistry'
   if (spec.kind === 'cells') return 'Cell calculations'
   if (spec.history_axis) return spec.history_axis === 'time' ? 'Point history' : 'Frequency response'
   if (spec.directivity) return 'Exterior directivity'
@@ -300,12 +301,12 @@ export function AnalysisWorkbench({ client, incoming, showFrame, initial, visibl
     setNotice('')
   }
 
-  function bookmark(saved: SavedAnalysis, evaluated: boolean, section?: SectionView): AnalysisBookmark {
-    return { analysis: saved.analysis, version: saved.version, evaluated, section: sectionView(section) }
+  function bookmark(saved: SavedAnalysis, evaluated: boolean, section?: SectionView, film?: FilmView): AnalysisBookmark {
+    return { analysis: saved.analysis, version: saved.version, evaluated, section: sectionView(section), film: restoreFilm(film) }
   }
 
-  function reopen(saved: SavedAnalysis, evaluated: boolean, section?: SectionView) {
-    const draft = { title: saved.title, spec: saved.spec, saved, section: sectionView(section) }
+  function reopen(saved: SavedAnalysis, evaluated: boolean, section?: SectionView, film?: FilmView) {
+    const draft = { title: saved.title, spec: saved.spec, saved, section: sectionView(section), film: restoreFilm(film) }
     open(draft)
     if (evaluated) evaluate(draft, saved.spec)
   }
@@ -340,7 +341,7 @@ export function AnalysisWorkbench({ client, incoming, showFrame, initial, visibl
     // Preferences carry no query, field data or paths. Verify the exact saved
     // version in this project's catalogue before requesting archived samples.
     const saved = index.find(entry => entry.analysis === target.analysis && entry.version === target.version)
-    if (saved) reopen(saved, target.evaluated === true, target.section)
+    if (saved) reopen(saved, target.evaluated === true, target.section, target.film)
     else {
       remember(undefined)
       setNotice('The previous analysis changed or was removed. Choose a saved analysis.')
@@ -398,7 +399,7 @@ export function AnalysisWorkbench({ client, incoming, showFrame, initial, visibl
         if (!controller.signal.aborted) {
           setInput({ ...draft, report })
           if (draft.saved && JSON.stringify(draft.saved.spec) === JSON.stringify(spec))
-            remember(bookmark(draft.saved, true, draft.section))
+            remember(bookmark(draft.saved, true, draft.section, draft.film))
           reveal(value => value + 1)
         }
       })
@@ -436,7 +437,7 @@ export function AnalysisWorkbench({ client, incoming, showFrame, initial, visibl
           previous, title: input.title, spec })
         const canonical = { ...input, saved, title: saved.title, spec: saved.spec }
         original.current = canonical
-        remember(bookmark(saved, !!canonical.report, canonical.section))
+        remember(bookmark(saved, !!canonical.report, canonical.section, canonical.film))
         setInput(canonical)
         if (next) {
           open(next)
@@ -563,6 +564,10 @@ export function AnalysisWorkbench({ client, incoming, showFrame, initial, visibl
             {report && exportable && (
               <div ref={answer} className="analysis-report" tabIndex={-1}>
                 <ReportView key={epoch} report={report} showFrame={showFrame}
+                  film={input.film} selectFilm={film => {
+                    setInput({ ...input, film })
+                    if (input.saved && !changed) remember(bookmark(input.saved, true, undefined, film))
+                  }}
                   section={input.section} selectSection={section => {
                     setInput({ ...input, section })
                     if (input.saved && !changed) remember(bookmark(input.saved, true, section))
@@ -595,7 +600,7 @@ export function AnalysisWorkbench({ client, incoming, showFrame, initial, visibl
                     }}>Edit inputs</button>
                     {(['csv', 'json', 'html'] as const).map((type) => (
                       <button key={type} onClick={() => exportAnalysis(input.title, exportable, report, type,
-                        type === 'html' ? answer.current?.querySelector<HTMLCanvasElement>(report.kind === 'photochemistry' ? '.profile-chart canvas' : 'canvas')?.toDataURL('image/png') : undefined)}>
+                        type === 'html' ? answer.current?.querySelector<HTMLCanvasElement>(report.kind === 'photochemistry' && !report.surface ? '.profile-chart canvas' : 'canvas')?.toDataURL('image/png') : undefined)}>
                         <Download aria-hidden="true" />{type === 'html' ? 'Export report' : `Export ${type.toUpperCase()}`}
                       </button>
                     ))}
@@ -627,7 +632,8 @@ function integralReading(value: number, unit: string) {
   return reading(value, displayUnit(unit))
 }
 
-function ReportView({ report, exports, showFrame, responseView, changePlot, section, selectSection }: {
+function ReportView({ report, exports, showFrame, responseView, changePlot, section, selectSection, film, selectFilm }: {
+  film?: FilmView; selectFilm: (view: FilmView) => void
   section?: SectionView; selectSection: (section?: SectionView) => void
   changePlot: (plot: 'polar' | 'angle' | 'distance') => void
   responseView: ResponseView
@@ -697,13 +703,15 @@ function ReportView({ report, exports, showFrame, responseView, changePlot, sect
     <PropertyFacts rows={[
       ['Integrated amount', describe(report.total_mol) + ' mol'],
       ['Optical standard error', describe(report.se_mol) + ' mol'],
-      ['Grid mean', describe(report.mean_mol_m3) + ' mol/m³'],
+      report.surface ? ['Area mean', reading(report.mean_mol_m2!, 'mol/m²')] : ['Grid mean', reading(report.mean_mol_m3!, 'mol/m³')],
       ['Spectral evaluation', report.evaluation],
     ]} />
     <NumericalTable table={resultTable(report)} choose={select} />
     <p>{report.assumption}</p><p>{report.uncertainty}</p>
-    <PhotochemicalVolume data={report.volume} run={report.source.run} artifact={report.source.artifact}
-      wavelengths_nm={report.wavelengths_nm} section={section} select={selectSection} />
+    {report.surface && <ChemicalSurface data={report.surface} source={report.source} view={film} remember={selectFilm}
+      yieldHash={report.yield_hash} shareHash={report.share_hash} />}
+    {report.volume && <PhotochemicalVolume data={report.volume} run={report.source.run} artifact={report.source.artifact}
+      wavelengths_nm={report.wavelengths_nm} section={section} select={selectSection} />}
   </>
   if (report.kind === 'series') return <HistoryReport report={report} responseView={responseView} exports={exports} showFrame={showFrame} />
   const table = resultTable(report)

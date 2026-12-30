@@ -88,6 +88,11 @@ export function ArchivedReport({ client, current, job, open, view, update, analy
   const report = job.result
   if (!report?.artifact) return null
   const optical = restoreOpticalView(view, report.optical?.wavelengths_nm.length ?? 0, report.optical?.detectors.length)
+  const chemistry = (ids?: number[]) => analyze({ title: ids ? 'Surface reaction' : 'Photochemical amount', spec: {
+    kind: 'photochemistry', source: { run: job.run, revision: job.revision, artifact: report.artifact! },
+    species: '', reaction: '', spectrum: '', duration_s: 1, profile_source: '', conditions: '',
+    physical_spectrum: false, use_band_centres: false, boundaries: ids?.length ? [ids[0], ...ids.slice(1)] : undefined,
+  } })
   return <article className="archived-report" aria-label="Archived report">
     <header><h2>{report.dose ? 'Particle exposure' : 'Ray optics'}</h2>
       <span>Revision {job.revision} · {job.run.slice(0, 8)}</span></header>
@@ -95,7 +100,7 @@ export function ArchivedReport({ client, current, job, open, view, update, analy
       <button type="button" aria-pressed={!optical.surface} onClick={() => update({ ...optical, surface: undefined })}>Spectrum & volume</button>
       <button type="button" aria-pressed={!!optical.surface} onClick={() => update({ ...optical, surface: optical.surface || 'incident' })}>Surface & rays</button>
     </nav>}
-    {report.optical && optical.surface && <OpticalSurface client={client} current={current} job={job} artifact={report.artifact}
+    {report.optical && optical.surface && <OpticalSurface analyze={chemistry} client={client} current={current} job={job} artifact={report.artifact}
       report={report.optical} view={optical} update={update} />}
     {report.optical && !optical.surface && <>
       {report.optical.search && <DesignReport key={job.run} search={report.optical.search} run={job.run} artifact={report.artifact} />}
@@ -109,11 +114,7 @@ export function ArchivedReport({ client, current, job, open, view, update, analy
           report={report.optical} run={job.run} client={client} artifact={report.artifact} />}
       <OpticalVolume client={client} run={job.run} artifact={report.artifact} report={report.optical}
         view={optical} update={update} />
-      <button type="button" onClick={() => analyze({ title: 'Photochemical amount', spec: {
-        kind: 'photochemistry', source: {run: job.run, revision: job.revision, artifact: report.artifact!},
-        species: '', reaction: '', spectrum: '', duration_s: 1, profile_source: '', conditions: '',
-        physical_spectrum: false, use_band_centres: false,
-      } })}>Analyze photochemistry…</button>
+      <button type="button" onClick={() => chemistry()}>Analyze photochemistry…</button>
       <OpticalReport report={report.optical} />
     </>}
     {report.dose && <ParticleDoseReport client={client} artifact={report.artifact}

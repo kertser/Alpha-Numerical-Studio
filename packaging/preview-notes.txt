@@ -1,3 +1,5 @@
 Study → Configure solver now offers detector power optimization on fixed native geometry. Use a global parameter directly for mirror or diffuse reflectance, surface source power or cone half-angle. Inspect trial history and the final trace in Results. The Offset LED light guide lesson walks through a 0.50 W design target.
 
 Switching from a standalone report to Study restores the geometry. Narrow windows keep the exposed tab when panels collapse. The mixer, cold plate, offset bend and light guide open in plan.
+
+In Surface & rays, select boundaries to estimate a fixed-field surface reaction from archived absorption. Inspect the amount and optical standard error per area and export triangle coordinates.

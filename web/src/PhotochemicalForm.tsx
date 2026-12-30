@@ -10,10 +10,18 @@ export function PhotochemicalForm({
 }) {
   return (
     <>
-      <p>
-        Use the absorbed energy in the entire measurement grid. The material and light field remain fixed
-        during exposure.
-      </p>
+      {spec.boundaries ? <>
+        <p>Use energy absorbed at the selected surfaces across all bands. The material and light field remain fixed.</p>
+        <EngineeringField label="Exterior boundary IDs" stacked hint="Enter up to 128 IDs separated by spaces.">
+          <input required pattern="[1-9][0-9]*( +[1-9][0-9]*)*" maxLength={1407}
+            defaultValue={spec.boundaries.join(' ')}
+            onChange={e => {
+              const ids = e.target.value.trim().split(/ +/).map(Number)
+              change({ ...spec, boundaries: [ids[0], ...ids.slice(1)] })
+            }} />
+        </EngineeringField>
+      </> : <p>Use the absorbed energy in the entire measurement grid. The material and light field remain fixed
+        during exposure.</p>}
       <EngineeringField label="Absorbing species">
         <input
           required

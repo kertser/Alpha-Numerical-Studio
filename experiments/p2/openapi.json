@@ -7260,6 +7260,25 @@
       "PhotochemicalAnalysis": {
         "additionalProperties": false,
         "properties": {
+          "boundaries": {
+            "anyOf": [
+              {
+                "items": {
+                  "maximum": 2147483647,
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                "maxItems": 128,
+                "minItems": 1,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Boundaries"
+          },
           "conditions": {
             "maxLength": 512,
             "minLength": 1,

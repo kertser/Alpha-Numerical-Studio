@@ -528,6 +528,29 @@ def test_static_exposure(tmp_path, scoring, quantity, expected):
         assert a.science()["optical"]["exposure"]["quantity"] == quantity
         result = a.call("run", run=job["run"])["result"]
         report, = result["optical"]["exposure"]
+        if quantity == "absorbed_surface":
+            source = dict(run=job["run"], revision=job["revision"], artifact=result["artifact"])
+            chemical = dict(kind="photochemistry", source=source, species="Test film", reaction="A to B",
+                            profile_source="Synthetic calibration", spectrum="450 .2 .5\n550 .2 .5",
+                            physical_spectrum=True, use_band_centres=False, duration_s=2,
+                            conditions="Uniform film on exit and upper face", boundaries=[6, 5])
+            amount = a.call("evaluate-analysis", spec=chemical)
+            surface = amount["surface"]
+            exact = 2*np.exp(-1)*.2*.5*500e-9 / (6.62607015e-34 * 299792458 * 6.02214076e23)
+            assert amount["total_mol"] == pytest.approx(exact, rel=5e-9)
+            assert amount["mean_mol_m2"] == pytest.approx(exact/.0024, rel=5e-9)
+            exit_face, side = surface["rows"]
+            assert exit_face["mean_mol_m2"] == pytest.approx(exact/.0004, rel=5e-9)
+            assert side["total_mol"] == 0
+            preview = surface["preview"]
+            assert len(preview["mesh"]["faces"]) == surface["count"]
+            assert np.dot(preview["mean"], preview["area_m2"]) == pytest.approx(exact, rel=5e-9)
+            assert amount["se_mol"] == pytest.approx(exit_face["se_mol"], abs=1e-18)
+            for ids in ([6,6], [7]):
+                with pytest.raises(Error, match="photochemical-input"):
+                    a.call("evaluate-analysis", spec=dict(chemical, boundaries=ids))
+            saved = a.call("save-analysis", key=uid(), analysis=uid(), previous=0, title="Film", spec=chemical)
+            assert a.call("evaluate-analysis", spec=saved["spec"]) == amount
         print(quantity, report["mean"], expected, flush=True)
         assert report["mean"] == pytest.approx(expected, rel=5e-9)
         assert sum(report["frequency"]) == pytest.approx(1)

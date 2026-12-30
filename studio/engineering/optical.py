@@ -512,40 +512,85 @@ def chemical_profiles(spec, optical):
         raise Error("photochemical-input", reason=str(exc)) from exc
 
 
+def chemical_faces(trace, boundaries):
+    mesh = trace.mesh
+    exterior = np.unique(mesh.face_ids[mesh.neighbours < 0])
+    faces = np.flatnonzero(np.isin(mesh.face_labels, boundaries))
+    if (len(set(boundaries)) != len(boundaries) or not np.isin(faces, exterior).all()
+            or set(mesh.face_labels[faces]) != set(boundaries)):
+        raise Error("photochemical-input", reason="Select distinct exterior boundary IDs from this optical archive.")
+    return faces
+
+
+def chemical_surface(trace, field, response, mean, error, boundaries):
+    mesh = trace.mesh
+    ids = field.observations["index"]
+    areas = field.observations["weight"]
+    labels = field.observations["entity"]
+    batches = response.batches.sum(axis=1)
+    rows = []
+    for label in boundaries:
+        keep = labels == label
+        area = float(areas[keep].sum())
+        amounts = batches[:, keep] @ areas[keep]
+        rows.append(dict(boundary=label, area_m2=area, mean_mol_m2=float(amounts.mean()/area),
+                         total_mol=float(amounts.mean()), se_mol=float(amounts.std(ddof=1)/math.sqrt(len(amounts)))))
+    # The integration always uses every selected native triangle. Only the
+    # interactive preview and per-triangle export have a separate size cap.
+    preview = None
+    if len(ids) <= 24000:
+        points, inverse = np.unique(mesh.faces[ids], return_inverse=True)
+        faces = np.column_stack((np.arange(1, len(ids)+1), inverse.reshape(-1, 3)))
+        preview = dict(mesh=dict(points=mesh.points[points].tolist(), faces=faces.tolist()),
+                       mean=mean.tolist(), standard_error=error.tolist(), area_m2=areas.tolist(),
+                       boundaries=labels.tolist(), indices=ids.tolist())
+    return dict(area_m2=float(areas.sum()), duration_s=field.metadata["request"]["duration_s"],
+                count=len(ids), rows=rows, preview=preview)
+
+
 def photochemical_amount(spec, result, blob):
     from studio.core.dose import DoseRequest, analyse
     from studio.core.photochemistry import evaluate_photochemistry
 
     try:
-        trace = archived_trace(blob, load_mesh=False)
-        field = analyse(trace, DoseRequest("volume", "absorbed_volume", spec.duration_s, "voxels"),
-                        sources=spec.source.model_dump(), memory_limit_mib=128)
+        trace = archived_trace(blob, load_mesh=bool(spec.boundaries))
+        if spec.boundaries:
+            chemical_faces(trace, spec.boundaries)
+            request = DoseRequest("surface", "absorbed_surface", spec.duration_s, entities=tuple(spec.boundaries))
+        else:
+            request = DoseRequest("volume", "absorbed_volume", spec.duration_s, "voxels")
+        field = analyse(trace, request, sources=spec.source.model_dump(), memory_limit_mib=128)
         response = evaluate_photochemistry(field, *chemical_profiles(spec, result["optical"]),
                                            reaction=spec.reaction, species=spec.species,
                                            physical_spectrum_confirmed=spec.physical_spectrum,
                                            use_band_centres=spec.use_band_centres, memory_limit_mib=128)
         meta = response.metadata
         stats = response.statistics()
-        grid = EvaluationGrid(**field.metadata["evaluation_grid"])
-        grid.validate()
-        count = math.prod(grid.shape)
-        require(count <= 65536 and max(grid.shape) <= 128
-                and np.array_equal(field.observations["index"], np.arange(count)), "invalid-optical-grid")
         mean, se = response.values()
         require(np.isfinite(mean).all() and np.isfinite(se).all(), "invalid-optical-grid")
-        volume = dict(origin_m=grid.origin, spacing_m=grid.spacing, shape=grid.shape,
-                      mean=mean.tolist(), standard_error=se.tolist(), quantity="photochemical_amount_density",
-                      band=None, duration_s=spec.duration_s, yield_hash=meta["yield_profile_sha256"],
-                      share_hash=meta["share_profile_sha256"],
-                      integral_se=volume_errors(response.batches.sum(axis=1) * grid.volume, grid.shape))
+        if spec.boundaries:
+            spatial = dict(surface=chemical_surface(trace, field, response, mean, se, spec.boundaries),
+                           mean_mol_m2=stats["mean"])
+        else:
+            grid = EvaluationGrid(**field.metadata["evaluation_grid"])
+            grid.validate()
+            count = math.prod(grid.shape)
+            require(count <= 65536 and max(grid.shape) <= 128
+                    and np.array_equal(field.observations["index"], np.arange(count)), "invalid-optical-grid")
+            volume = dict(origin_m=grid.origin, spacing_m=grid.spacing, shape=grid.shape,
+                          mean=mean.tolist(), standard_error=se.tolist(), quantity="photochemical_amount_density",
+                          band=None, duration_s=spec.duration_s, yield_hash=meta["yield_profile_sha256"],
+                          share_hash=meta["share_profile_sha256"],
+                          integral_se=volume_errors(response.batches.sum(axis=1) * grid.volume, grid.shape))
+            spatial = dict(volume=volume, mean_mol_m3=stats["mean"])
         # Preserve correlations across wavelengths and space by integrating each batch first.
         quantities = response.batches @ field.observations["weight"]
         totals = quantities.sum(axis=1)
         if not np.isfinite(totals).all():
             raise ValueError("Integrated amount exceeds the numerical range.")
-        return dict(kind="photochemistry", volume=volume, source=spec.source.model_dump(), method=meta["algorithm"],
+        return dict(kind="photochemistry", **spatial, source=spec.source.model_dump(), method=meta["algorithm"],
                     assumption=meta["assumptions"], uncertainty=meta["uncertainty"], evaluation=meta["evaluation"],
-                    mean_mol_m3=stats["mean"], total_mol=float(totals.mean()),
+                    total_mol=float(totals.mean()),
                     se_mol=float(totals.std(ddof=1) / np.sqrt(len(totals))),
                     yield_hash=meta["yield_profile_sha256"], share_hash=meta["share_profile_sha256"],
                     wavelengths_nm=meta["wavelengths_nm"], yields=meta["yield_values"],

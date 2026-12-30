@@ -778,3 +778,9 @@ The offset LED light guide exercise targets 0.50 W. Starting at 0.94 or 0.85, 15
 ### Compact workspace and geometry return
 
 The exposed tab of a dock group remains active after restart and a change to single-pane mode. [Light guide at 860 × 610](design-review/compact-guide.png) shows the last exercise with earlier steps retained. Changing an instruction invalidates the matching check only. The mixer, cold plate, offset bend and LED duct open in plan to expose the passages. Saved cameras retain priority. Going from a standalone optical report to Study now resumes the prepared geometry, including a transfer in progress. Chromium checked both the tree and Configure solver at 1440 × 900 and 1100 × 720.
+
+### Surface photochemistry
+
+Pick exterior boundaries in the archived surface view or power table. [Surface amount](design-review/film-amount.png) integrates absorbed photon counts using a spatially applicable yield and species share across the archived spectrum. The [error layer](design-review/film-error.png) shows optical batch error only. Reaction kinetics, depletion, transport and uncertainty in supplied coefficients are excluded. Area and amount totals use all selected faces, even above the 24,000-triangle map and geometry CSV limit.
+
+In test_optical.py::test_static_exposure a two-second monochromatic exposure through an absorbing slab gives 3.075232 × 10⁻⁷ mol on the coated exit. A second side contributes area but no absorption. Chromium rejected an absent boundary, retained input, restored a rotated error map pixel-for-pixel on reload and exported JSON, HTML and all 60 triangles. The independently summed CSV integral agreed with the analytical value within 5 × 10⁻⁹ relative.

@@ -1147,6 +1147,7 @@ export type Entities = number[];
 export type Kind9 = "integral";
 export type Level3 = "domain" | "boundary";
 export type Revolved = boolean;
+export type Boundaries = [number, ...number[]] | null;
 export type Conditions2 = string;
 export type DurationS1 = number;
 export type Kind10 = "photochemistry";
@@ -2422,6 +2423,7 @@ export interface IntegralAnalysis {
   source: AnalysisField;
 }
 export interface PhotochemicalAnalysis {
+  boundaries?: Boundaries;
   conditions: Conditions2;
   duration_s: DurationS1;
   kind: Kind10;

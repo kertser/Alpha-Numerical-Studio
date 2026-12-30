@@ -232,7 +232,10 @@ def save(db, cmd):
     require(title, "analysis-title-required")
     if row is None:
         require(db.execute("SELECT COUNT(*) FROM analyses WHERE active=1").fetchone()[0] < 128, "analysis-limit")
-    inputs(db, cmd.spec, cmd.project)
+    primary, _ = inputs(db, cmd.spec, cmd.project)
+    if isinstance(cmd.spec, PhotochemicalAnalysis) and cmd.spec.boundaries:
+        from .optical import archived_trace, chemical_faces
+        chemical_faces(archived_trace(primary[1]), cmd.spec.boundaries)
     spec = cmd.spec.model_dump(exclude_none=True)
     saved = dict(analysis=cmd.analysis, version=version+1, title=title, spec=spec, modified=time.time())
     db.execute("""INSERT INTO analyses VALUES(?,?,1,?,?,?) ON CONFLICT(id) DO UPDATE SET
