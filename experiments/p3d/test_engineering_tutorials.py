@@ -1,0 +1,79 @@
+"""Solve the editable engineering lessons and check their native Elmer fields."""
+import numpy as np
+import pytest
+
+from experiments.p3b2.test_science import Author, run_job
+from studio.engineering.service import Service
+from tools.tutorial_models import TUTORIALS, author
+
+
+def field(project, name, frame=1):
+    from vtkmodules.vtkIOXML import vtkXMLUnstructuredGridReader
+    from vtkmodules.util.numpy_support import vtk_to_numpy
+
+    source, = project.glob(f"*/std1/sol_0_0/results/case_t{frame:04d}.vtu")
+    reader = vtkXMLUnstructuredGridReader()
+    reader.SetFileName(str(source))
+    reader.Update()
+    grid = reader.GetOutput()
+    xyz = vtk_to_numpy(grid.GetPoints().GetData())
+    values = vtk_to_numpy(grid.GetPointData().GetArray(name))
+    assert np.isfinite(values).all()
+    return grid, xyz, values
+
+
+def check_sink(project):
+    grid, xyz, temp = field(project, "temperature")
+    length = power = 0.
+    for i in range(grid.GetNumberOfCells()):
+        if grid.GetCellType(i) != 21:  # VTK_QUADRATIC_EDGE
+            continue
+        edge = grid.GetCell(i)
+        a, b, c = (edge.GetPointId(j) for j in range(3))
+        if abs(xyz[c, 1]) < 1e-9:  # heated base
+            continue
+        dl = np.linalg.norm(xyz[b] - xyz[a])
+        length += dl
+        power += 40 * dl * ((temp[a] + temp[b] + 4 * temp[c]) / 6 - 293.15)
+    assert length == pytest.approx(.300)
+    assert power == pytest.approx(480., rel=1e-5)
+
+
+def check_bracket(project):
+    _, xyz, u = field(project, "displacement")
+    tip = u[np.isclose(xyz[:, 0], .12), 1]
+    assert tip.mean() == pytest.approx(-2.10e-6, rel=.02)
+    for y in (.015, .065):
+        fixed = np.isclose(np.hypot(xyz[:, 0] - .012, xyz[:, 1] - y), .005)
+        assert fixed.sum() > 4 and np.abs(u[fixed]).max() < 1e-10
+
+
+def check_silencer(project):
+    for frame, freq in enumerate((100, 200, 286, 350, 450, 572, 650), 1):
+        _, xyz, p = field(project, "pressure wave", frame)
+        amplitude = np.linalg.norm(p[:, :2], axis=1)
+
+        def section(length, area_ratio):
+            phase = 2 * np.pi * freq * length / 343.2
+            c, s = np.cos(phase), 1j * np.sin(phase)
+            return np.array([[c, s / area_ratio], [s * area_ratio, c]])
+
+        # Plane waves with a matched load. The 2D solution also includes
+        # evanescent modes at the two area changes.
+        pair = section(.15, 1) @ section(.30, 3) @ section(.15, 1) @ [1, 1]
+        assert amplitude[xyz[:, 0] < 1e-9] == pytest.approx(1.)
+        assert amplitude[xyz[:, 0] > .599999].mean() == pytest.approx(1 / abs(pair[0]), rel=.08)
+
+
+@pytest.mark.parametrize("key,check", [("heat-sink", check_sink), ("bracket", check_bracket),
+                                       ("silencer", check_silencer)])
+def test_engineering_lesson(tmp_path, key, check):
+    project = tmp_path / key
+    assert TUTORIALS[key].category == "Engineering tutorials"
+    with Service.blank(project) as service:
+        author(service, key)
+        editor = Author(service)
+        view = editor.science()
+        mesh = run_job(editor, "generate-mesh", component=view["component"])
+        run_job(editor, "compute", study=view["study"], mesh=mesh["run"])
+        check(project)

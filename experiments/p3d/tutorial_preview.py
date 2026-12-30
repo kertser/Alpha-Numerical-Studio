@@ -1,0 +1,54 @@
+"""Render gallery previews from a completed tutorial's native Elmer output."""
+from pathlib import Path
+
+import numpy as np
+
+
+def render(key, solution, destination):
+    from matplotlib.figure import Figure
+    from matplotlib.tri import Triangulation
+    from vtkmodules.vtkIOXML import vtkXMLUnstructuredGridReader
+    from vtkmodules.util.numpy_support import vtk_to_numpy
+
+    field, frame, label = {
+        "heat-sink": ("temperature", 1, "Temperature · K"),
+        "bracket": ("displacement", 1, "Displacement · µm"),
+        "silencer": ("pressure wave", 3, "286 Hz · Pa"),
+    }[key]
+    reader = vtkXMLUnstructuredGridReader()
+    reader.SetFileName(str(solution / f"case_t{frame:04d}.vtu"))
+    reader.Update()
+    data = reader.GetOutput()
+    x, y, _ = vtk_to_numpy(data.GetPoints().GetData()).T
+    values = vtk_to_numpy(data.GetPointData().GetArray(field))
+    if key == "bracket":
+        values = np.linalg.norm(values, axis=1) * 1e6
+    if key == "silencer":
+        values = np.linalg.norm(values[:, :2], axis=1)
+    # Retain the node values on all four subtriangles of each quadratic triangle.
+    triangles = []
+    for i in range(data.GetNumberOfCells()):
+        if data.GetCellType(i) == 22:
+            cell = data.GetCell(i)
+            a, b, c, d, e, f = (cell.GetPointId(j) for j in range(6))
+            triangles.extend([(a, d, f), (d, b, e), (f, e, c), (d, e, f)])
+    grid = Triangulation(x, y, triangles)
+    fig = Figure(figsize=(2, 1.04), dpi=100, facecolor="#edf2f6")
+    axes = fig.add_axes([.02, .26, .96, .72])
+    axes.set_aspect("equal")
+    axes.set_axis_off()
+    plot = axes.tripcolor(grid, values, cmap="viridis", shading="gouraud")
+    axes.tricontour(grid, values, levels=7, colors="white", linewidths=.45, alpha=.55)
+    axes.margins(.03)
+    lo, hi = values.min(), values.max()
+    legend = fig.add_axes([.14, .15, .72, .036])
+    fig.colorbar(plot, cax=legend, orientation="horizontal", ticks=[])
+    legend.set_frame_on(False)
+    for pos, text in ((.14, f"{lo:.4g}"), (.5, label), (.86, f"{hi:.4g}")):
+        fig.text(pos, .032, text, fontsize=7, ha="center", color="#233447")
+    fig.savefig(destination / f"{key}.png")
+
+
+if __name__ == "__main__":
+    import sys
+    render(sys.argv[1], Path(sys.argv[2]), Path("web/public/tutorials"))

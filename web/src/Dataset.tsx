@@ -1,4 +1,5 @@
 import { EngineeringField, PropertyFacts } from './EngineeringForm'
+import { tutorialAnalysis } from './tutorialAnalysis'
 import { SpatialProbe } from './SpatialProbe'
 import { ParticleResults, type Tracking } from './ParticleResults'
 import type { FieldSource, ParticlePath } from './scene'
@@ -480,8 +481,13 @@ export function DatasetView({
       field.regions?.length && `Domain ${field.regions.join(', ')}`].filter(Boolean).join(' · ')
   const representation = (field: Field) => [scopedName(field), field.unit, field.association].filter(Boolean).join(' · ')
   if (!data.statistics) return null
+  const lesson = workbench && tutorialAnalysis(document.documentElement.dataset.tutorial ?? '', data,
+    run, artifact, revision, historyAxis)
   return (
     <>
+      {lesson && onAnalyze && (
+        <button type="button" onClick={() => onAnalyze(lesson)}>Tutorial plot · {lesson.title}</button>
+      )}
       <h4>
         {data.fields?.[0].layout?.startsWith('OpenFOAM')
           ? 'Reconstructed nodal fields'

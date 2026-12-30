@@ -14,9 +14,48 @@ class Tutorial:
     steps: str | tuple[str, ...]
     image: str
     difficulty: str = "Introductory"
+    category: str = "Verification benchmarks"
 
 
 TUTORIALS = {
+    "heat-sink": Tutorial(
+        "Power module heat sink", "Heat Transfer", "Stationary", 15,
+        "Size the fins of an extruded aluminium heat sink for a power module. The 2D section assumes "
+        "uniform heating along the extrusion and a prescribed air-side film coefficient.",
+        "The base admits 480 W per metre of extrusion. With 0.300 m of cooled perimeter and "
+        "40 W/(m²·K), the perimeter-mean surface temperature should be 333.15 K. "
+        "The default mesh gives about 331.6 K at the coolest tip and 334.9 K near the base.",
+        ("Inspect finHeight in Parameters, the base heat flux and the air-side convection.",
+         "Build the mesh and solve. Display Temperature and inspect the hottest part of the base.",
+         "In Results, open Tutorial plot · Fin temperature. Evaluate the line along the first fin.",
+         "Increase finHeight to 32 mm, rebuild and check boundary selections. Compare base temperatures."),
+        "heat-sink", "Intermediate", "Engineering tutorials",
+    ),
+    "bracket": Tutorial(
+        "Lightened support bracket", "Solid Mechanics", "Stationary", 18,
+        "Estimate deflection of a tapered steel side plate with two clamped mounting holes and a relief bore. "
+        "Plane stress models a thin plate under an in-plane load.",
+        "The loaded end deflects downwards by about 2.10 µm on the default mesh. The applied traction gives 10 kN per metre of thickness, "
+        "or 50 N for a 5 mm plate. Local stresses depend on the idealized constraints at the holes.",
+        ("Inspect reliefRadius, the two fixed bores and the downward traction on the right edge.",
+         "Mesh and solve. Display displacement, then use the deformed shape and inspect the vertical component.",
+         "Evaluate Tutorial plot · Loaded edge displacement. Refine the mesh and compare the tip deflection.",
+         "Change reliefRadius and rebuild. Check both fixed bores before comparing solutions."),
+        "bracket", "Intermediate", "Engineering tutorials",
+    ),
+    "silencer": Tutorial(
+        "Expansion chamber silencer", "Pressure Acoustics", "Frequency domain", 15,
+        "Explore a planar duct with a threefold sudden expansion and a matched outlet. "
+        "Rigid walls and quiescent air isolate the effect of reflections.",
+        "Outlet pressure magnitude is about 0.45 Pa at 286 Hz and 1 Pa at 572 Hz. A quarter wavelength in the 0.30 m chamber "
+        "corresponds to about 286 Hz. The prescribed inlet pressure includes reflected waves, "
+        "so the outlet pressure alone does not measure transmission loss.",
+        ("Inspect chamberHalfHeight, the 1 Pa inlet and the plane-wave radiation boundary.",
+         "Mesh and solve the frequency study. Display acoustic pressure magnitude.",
+         "Evaluate Tutorial plot · Outlet pressure response. Select 286 Hz and show the saved frame.",
+         "Reduce the expansion ratio, rebuild and compare the outlet response at the same frequencies."),
+        "silencer", "Intermediate", "Engineering tutorials",
+    ),
     "busbar": Tutorial(
         "Busbar heating", "Electric Currents and Heat Transfer", "Stationary", 15,
         "Inspect an electrical conductor with convective cooling and Joule heating.",
@@ -162,6 +201,9 @@ def author(service, key):
         return call("model-commit", key=uid(), plan=preview["plan"], **request)["focus"]
 
     recipes = {
+        "heat-sink": ("ht", .08, .032, None),
+        "bracket": ("solid", .12, .08, None),
+        "silencer": ("acpr", .6, .12, None),
         "wall": ("ht", .1, .01, .01),
         "nonlinear-wall": ("ht", .1, .01, .01),
         "capacitor": ("es", .04, .01, .01),
@@ -180,7 +222,32 @@ def author(service, key):
     }
     interface, length, width, depth = recipes[key]
     geom = edit("component", dimension="3D" if depth else "2D")
-    if depth:
+
+    def outline(points):
+        def coordinates(axis):
+            return " ".join(v if isinstance(v, str) else f"{v}[mm]" for v in (p[axis] for p in points))
+        return edit("insert", parent=geom, kind="geom.polygon",
+                    fields=dict(ptype="solid", xs=coordinates(0), ys=coordinates(1)))
+
+    if key == "heat-sink":
+        edit("parameters", rows=[dict(name="finHeight", expr="26[mm]"), dict(name="tip", expr="6[mm]+finHeight")])
+        points = [(0, 0), (80, 0), (80, 6)]
+        for x in range(70, 0, -20):
+            points.extend([(x+1, 6), (x+1, "tip"), (x-1, "tip"), (x-1, 6)])
+        outline([*points, (0, 6)])
+    elif key == "bracket":
+        edit("parameters", rows=[dict(name="reliefRadius", expr="12[mm]")])
+        plate = outline([(0, 0), (24, 0), (102, 30), (120, 30), (120, 50), (102, 50), (24, 80), (0, 80)])
+        holes = [edit("insert", parent=geom, kind="geom.circle",
+                      fields=dict(x=f"{x}[mm]", y=f"{y}[mm]", r=r))
+                 for x, y, r in ((12, 15, "5[mm]"), (12, 65, "5[mm]"), (49, 40, "reliefRadius"))]
+        edit("insert", parent=geom, kind="geom.difference", fields=dict(input=[plate], tools=holes))
+    elif key == "silencer":
+        edit("parameters", rows=[dict(name="chamberHalfHeight", expr="60[mm]")])
+        outline([(0, -20), (150, -20), (150, "-chamberHalfHeight"), (450, "-chamberHalfHeight"),
+                 (450, -20), (600, -20), (600, 20), (450, 20), (450, "chamberHalfHeight"),
+                 (150, "chamberHalfHeight"), (150, 20), (0, 20)])
+    elif depth:
         edit("insert", parent=geom, kind="geom.block",
              fields={"w": f"{length}[m]", "d": f"{width}[m]", "h": f"{depth}[m]"})
     else:
@@ -195,7 +262,7 @@ def author(service, key):
     edit("interface", kind=interface)
     if key == "circuit":
         edit("interface", kind="cir")
-    edit("interface", kind={"spectrum": "raytrace", "duct": "freq", "species-decay": "time"}.get(key, "stationary"))
+    edit("interface", kind={"spectrum": "raytrace", "duct": "freq", "silencer": "freq", "species-decay": "time"}.get(key, "stationary"))
     study = call("science", base=call("snapshot")["revision"])["study"]
 
     def ends(x):
@@ -209,7 +276,29 @@ def author(service, key):
         return edit("assign", kind=kind, build=build["build"], numbers=numbers,
                     fields=fields, variant=variant, library=library)
 
-    if key in ("wall", "nonlinear-wall"):
+    if key == "heat-sink":
+        edges = build["entities"]["boundary"]
+        base = [edge["number"] for edge in edges if max(abs(edge["bounds"][i]) for i in (1, 4)) < 1e-9]
+        require(len(base) == 1, "tutorial-topology")
+        assign("material", [1], k="205[W/(m*K)]", rho="2700", Cp="900")
+        assign("ht.heatflux", base, "general", q0="6000[W/m^2]")
+        assign("ht.heatflux", [e["number"] for e in edges if e["number"] not in base],
+               "convective", h="40[W/(m^2*K)]", Text="293.15[K]")
+    elif key == "bracket":
+        edit("configure-solid", kinematics="plane-stress")
+        fixed = [edge["number"] for edge in build["entities"]["boundary"]
+                 if 0.0069 < edge["bounds"][0] and edge["bounds"][3] < .0171]
+        require(len(fixed) == 8, "tutorial-topology")
+        assign("material", [1], library="Structural steel")
+        assign("solid.fixed", fixed)
+        assign("solid.bload", right, "force", Fx="0", Fy="-0.5[MPa]")
+    elif key == "silencer":
+        assign("material", [1], library="Air")
+        assign("acpr.pressure", left, p0="1[Pa]")
+        assign("acpr.pwr", right)
+        edit("configure-frequency", study=study,
+             frequencies=[f"{f}[Hz]" for f in (100, 200, 286, 350, 450, 572, 650)])
+    elif key in ("wall", "nonlinear-wall"):
         if key == "nonlinear-wall":
             edit("define", kind="func.interp", name="wallK", argument="temperature", argument_unit="K",
                  output_unit="W/(m*K)", table=[dict(x="285[K]", y="0.5[W/(m*K)]"),
@@ -283,7 +372,7 @@ def author(service, key):
              ])
     if key != "spectrum":
         mesh = {"duct": .03, "plate": .025, "electrolyte": 16e-6, "coil": .005, "circuit": .005,
-                "species-decay": .005}.get(key, .004)
+                "species-decay": .005, "heat-sink": .001, "bracket": .002, "silencer": .009}.get(key, .004)
         assign("mesh.size", [], hmax=f"{mesh}[m]", hmin=f"{mesh/2}[m]", hcurve="0.2")
     info = call("science", base=call("snapshot")["revision"])
     require(not info["diagnostics"], "tutorial-preflight", diagnostics=info["diagnostics"])

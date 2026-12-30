@@ -1,0 +1,51 @@
+import type { ProfileAnalysis } from '../../experiments/p2/contracts'
+import type { Dataset } from './Dataset'
+import type { AnalysisDraft } from './AnalysisWorkbench'
+
+type Template = Pick<ProfileAnalysis, 'start_m' | 'end_m' | 'history_axis'> & {
+  title: string
+  field: string
+  quantity?: string
+}
+
+const templates = new Map<string, Template>([
+  ['heat-sink', { title: 'Fin temperature', field: 'temperature',
+    start_m: [.01, 0, 0], end_m: [.01, .032, 0] }],
+  ['bracket', { title: 'Loaded edge displacement', field: 'displacement', quantity: 'y',
+    start_m: [.12, .03, 0], end_m: [.12, .05, 0] }],
+  ['silencer', { title: 'Outlet pressure response', field: 'acoustic_phasor', quantity: 'Magnitude',
+    history_axis: 'frequency', start_m: [.58, 0, 0] }],
+  ['species-decay', { title: 'Centre concentration', field: 'concentration',
+    history_axis: 'time', start_m: [.02, .005, .005] }],
+  ['wall', { title: 'Wall temperature', field: 'temperature',
+    start_m: [0, .005, .005], end_m: [.1, .005, .005] }],
+  ['nonlinear-wall', { title: 'Nonlinear wall temperature', field: 'temperature',
+    start_m: [0, .005, .005], end_m: [.1, .005, .005] }],
+  ['duct', { title: 'Axial pressure magnitude', field: 'acoustic_phasor', quantity: 'Magnitude',
+    start_m: [0, .025, 0], end_m: [1, .025, 0] }],
+  ['axial', { title: 'Axial displacement', field: 'displacement', quantity: 'x',
+    start_m: [0, .005, .005], end_m: [.03, .005, .005] }],
+  ...(['current', 'diffusion', 'column', 'capacitor'] as const).map((id): [string, Template] => {
+    const field = { current: 'potential', diffusion: 'concentration', column: 'pressure', capacitor: 'potential' }[id]
+    return [id, { title: 'Centreline ' + field, field, start_m: [0, .005, .005], end_m: [.04, .005, .005] }]
+  }),
+])
+
+// The lesson provides editable coordinates only. Source identity, component
+// availability and checksums always come from the selected archived dataset.
+export function tutorialAnalysis(id: string, data: Dataset, run: string, artifact: string,
+  revision: number, historyAxis?: 'time' | 'frequency'): AnalysisDraft | undefined {
+  const template = templates.get(id)
+  if (!template || template.history_axis !== historyAxis) return
+  const { title, field, quantity, ...location } = template
+  const native = data.fields?.find((item) => item.name === field && item.association === 'point')
+  if (!native || (quantity && quantity !== 'Magnitude' && !native.components.includes(quantity))) return
+  return {
+    title,
+    spec: {
+      kind: 'profile', count: 65, ...location,
+      source: { run, artifact, revision, field, mesh: native.mesh, checksum: native.hash,
+        name: quantity ?? field, derived: quantity === 'Magnitude', frame: native.axes ? native.frame : undefined },
+    },
+  }
+}

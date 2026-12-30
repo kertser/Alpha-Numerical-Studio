@@ -1380,86 +1380,113 @@ class Manager:
     def tutorials(self):
         self.reset("Tutorials")
         label(self.header, self.workstation(), "Muted.TLabel").pack(side="right")
-        search = ttk.Entry(self.body)
-        search.pack(fill="x")
-        label(self.body, "Filter by physics, study, difficulty or duration",
-              "Muted.TLabel").pack(anchor="w", pady=(3, 0))
-        controls = ttk.Frame(self.body)
-        controls.pack(side="bottom", fill="x", pady=(SPACE, 0))
-        details = ttk.Frame(self.body)
-        details.pack(side="bottom", fill="x")
-        thumb = label(details, "")
-        thumb.pack(side="left", anchor="n", padx=(0, 12))
+        categories = list(dict.fromkeys(item.category for item in TUTORIALS.values()))
+        category = tk.StringVar(value=getattr(self, "tutorial_category", categories[0]))
+        query = tk.StringVar(value=getattr(self, "tutorial_query", ""))
+        toolbar = bar(self.body, pady=(0, SPACE))
+        for name in categories:
+            ttk.Radiobutton(toolbar, text=name, variable=category, value=name,
+                            command=lambda: render()).pack(side="left", padx=(0, SPACE))
+        label(toolbar, "Search", "Strong.TLabel").pack(side="left", padx=SPACE)
+        search = ttk.Entry(toolbar, textvariable=query, width=12)
+        search.pack(side="left", fill="x", expand=True)
+        controls = bar(self.body, side="bottom", pady=(SPACE, 0))
+        split = ttk.Frame(self.body)
+        split.pack(fill="both", expand=True)
+        split.columnconfigure(0, weight=3, uniform="lessons")
+        split.columnconfigure(1, weight=2, uniform="lessons")
+        split.rowconfigure(0, weight=1)
+        details = ttk.Frame(split, style="Card.TFrame", padding=SPACE)
+        details.grid(row=0, column=1, sticky="nsew", padx=(SPACE, 0))
         scroll = ttk.Scrollbar(details)
         scroll.pack(side="right", fill="y")
-        summary = tk.Text(details, height=9, width=1, font="TkDefaultFont",
-                          fg=INK, bg=PAPER, bd=0, padx=SPACE, pady=SPACE, wrap="word",
-                          yscrollcommand=scroll.set)
-        summary.pack(side="left", fill="x", expand=True)
+        summary = tk.Text(details, height=1, width=1, font="TkDefaultFont", fg=INK, bg=PAPER,
+                          bd=0, padx=SPACE, pady=SPACE, wrap="word", yscrollcommand=scroll.set)
+        summary.pack(side="left", fill="both", expand=True)
         scroll.configure(command=summary.yview)
+        summary.tag_configure("title", font=("TkDefaultFont", 12, "bold"), spacing3=SPACE)
         summary.tag_configure("heading", font=("TkDefaultFont", 10, "bold"), spacing1=SPACE, spacing3=3)
         summary.tag_configure("metadata", foreground=MUTED, spacing3=SPACE)
-        gallery = table(self.body, {"Tutorial": 370, "Physics": 250, "Duration": 75}, 6)
-        rows = []
-
-        def key():
-            return next(iter(gallery.selection()), "")
+        summary.tag_configure("step", spacing3=SPACE)
+        rows, images = [], {}
+        selected = getattr(self, "tutorial_key", "")
 
         def previous():
-            return next((row for row in rows if row.get("tutorial") == key() and not row["trash"]), None)
+            return next((row for row in rows if row.get("tutorial") == selected and not row["trash"]), None)
 
-        def selection_changed(_=None):
-            tutorial = TUTORIALS.get(key())
+        def choose(key):
+            nonlocal selected
+            selected = key
+            if key:
+                self.tutorial_key = key
+            gallery.select([key])
             summary.configure(state="normal")
             summary.delete("1.0", "end")
-            if tutorial:
-                summary.insert("end", f"{tutorial.study} · {tutorial.difficulty} · {tutorial.minutes} min\n", "metadata")
-                steps = tutorial.steps if isinstance(tutorial.steps, str) else "\n".join(
-                    f"{index}. {step}" for index, step in enumerate(tutorial.steps, 1))
-                sections = (("Goal", tutorial.objective), ("Reference result", tutorial.expected), ("Procedure", steps))
-                for title, body in sections:
-                    summary.insert("end", title+"\n", "heading")
-                    summary.insert("end", body+"\n")
-                image = self.dev.ROOT/"web/public/tutorials"/(tutorial.image+".png")
-                thumb.image = tk.PhotoImage(file=image) if image.is_file() else None
-                thumb.configure(image=thumb.image or "")
+            if key:
+                lesson = TUTORIALS[key]
+                summary.insert("end", lesson.title+"\n", "title")
+                summary.insert("end", f"{lesson.physics}\n{lesson.study} · {lesson.difficulty}\n", "metadata")
+                summary.insert("end", lesson.objective+"\n")
+                summary.insert("end", "Procedure\n", "heading")
+                if isinstance(lesson.steps, str):
+                    summary.insert("end", lesson.steps+"\n")
+                else:
+                    for index, step in enumerate(lesson.steps, 1):
+                        summary.insert("end", f"{index}. {step}\n", "step")
+                summary.insert("end", "Expected result\n", "heading")
+                summary.insert("end", lesson.expected)
             else:
-                summary.insert("end", "Select a tutorial to see its steps and expected results.")
-                thumb.configure(image="")
+                summary.insert("end", "No matches in this collection. Change the search or switch collections.")
             summary.configure(state="disabled")
             summary.yview_moveto(0)
             self.states()
 
-        def render(_=None):
-            selected = key()
-            words = search.get().lower().split()
-            gallery.delete(*gallery.get_children())
-            for tutorial_id, tutorial in TUTORIALS.items():
-                items = (tutorial.title, tutorial.physics, tutorial.study, tutorial.difficulty,
-                         f"{tutorial.minutes} min")
-                if all(word in " ".join(items).lower() for word in words):
-                    gallery.insert("", "end", iid=tutorial_id, values=(items[0], items[1], items[4]))
-            first = next(iter(gallery.get_children()), "")
-            if first:
-                visible = selected if selected and gallery.exists(selected) else first
-                gallery.selection_set(visible)
-                gallery.see(visible)
-            selection_changed()
+        def start(key):
+            if key and self.connected and not self.busy:
+                choose(key)
+                self.open("tutorial", tutorial=key)
 
-        self.button(controls, "Start editable study", lambda: self.open("tutorial", tutorial=key()),
-                    lambda: self.connected and key(), primary=True)
+        gallery = ProjectGallery(split, choose, start, lambda _, key: choose(key))
+        gallery.grid(row=0, column=0, sticky="nsew")
+
+        def render(*_):
+            self.tutorial_category, self.tutorial_query = category.get(), query.get()
+            words = query.get().casefold().split()
+            entries = []
+            for key, lesson in TUTORIALS.items():
+                if lesson.category != category.get():
+                    continue
+                terms = f"{lesson.title} {lesson.physics} {lesson.study} {lesson.difficulty} {lesson.minutes} min"
+                if not all(word in terms.casefold() for word in words):
+                    continue
+                if lesson.image not in images:
+                    image = self.dev.ROOT/"web/public/tutorials"/(lesson.image+".png")
+                    if image.is_file():
+                        photo = tk.PhotoImage(file=image)
+                        images[lesson.image] = photo.subsample(max(1, math.ceil(photo.width()/208)))
+                entries.append((key, lesson.title, f"{lesson.physics} · {lesson.minutes} min", images.get(lesson.image)))
+            gallery.render(entries)
+            gallery.canvas.yview_moveto(0)
+            choose(selected if selected in gallery.cards else next(iter(gallery.cards), ""))
+            if selected:
+                gallery.update_idletasks()
+                gallery.reveal(gallery.cards[selected][0])
+
+        self.button(controls, "Create study", lambda: start(selected),
+                    lambda: self.connected and selected, primary=True)
         self.button(controls, "Resume", lambda: self.open("open", previous()), lambda: previous())
-        gallery.bind("<<TreeviewSelect>>", selection_changed)
-        search.bind("<KeyRelease>", render)
+        query.trace_add("write", render)
+        search.bind("<Escape>", lambda _: query.set(""))
         render()
         if not self.connected:
-            label(controls, "Connect a workstation to open tutorials.",
-                  "Muted.TLabel").pack(side="right")
+            label(controls, "Connect a workstation to open tutorials.", "Muted.TLabel").pack(side="right")
         else:
             profile = self.profile.copy()
+
             def loaded(result):
                 rows[:] = sorted(result, key=lambda row: row.get("modified") or 0, reverse=True)
                 self.states()
+
             self.work("Finding existing tutorial projects…", lambda: self.dev.invoke(profile, "projects"), loaded)
 
     def job_page(self, project=None, stop_project=False):

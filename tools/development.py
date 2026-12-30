@@ -582,8 +582,11 @@ def launch(profile, row, managed=False):
     executable, _ = node_for(root)
     env = dict(os.environ, PATH=str(Path(executable).parent)+os.pathsep+os.environ.get("PATH", ""))
     env.pop("STUDIO_MANAGER_TITLE", None)
+    env.pop("STUDIO_TUTORIAL", None)
     if managed:
         env["STUDIO_MANAGER_TITLE"] = row["title"]
+        if isinstance(row.get("tutorial"), str) and re.fullmatch("[a-z0-9-]{1,48}", row["tutorial"]):
+            env["STUDIO_TUTORIAL"] = row["tutorial"]
         env["STUDIO_CONNECTION"] = profile["server"] or "Local workstation"
     if profile["server"]:
         command = [executable, str(root/"web/remote.mjs"), profile["server"], profile["checkout"]]

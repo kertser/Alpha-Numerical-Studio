@@ -146,11 +146,12 @@ export async function review(open, root, software, benchmark, options = {}) {
     const title = process.env.STUDIO_MANAGER_TITLE
     if (title) {
       await page.addInitScript(
-        ({ title, connection }) => {
+        ({ title, connection, tutorial }) => {
           if (window.self !== window.top) return
           const apply = () => {
             document.documentElement.dataset.manager = 'true'
             document.documentElement.dataset.projectTitle = title
+            if (tutorial) document.documentElement.dataset.tutorial = tutorial
             document.documentElement.dataset.connection = connection
           }
           if (document.documentElement) apply()
@@ -164,7 +165,7 @@ export async function review(open, root, software, benchmark, options = {}) {
             observer.observe(document, { childList: true })
           }
         },
-        { title, connection: process.env.STUDIO_CONNECTION || 'Local workstation' },
+        { title, tutorial: process.env.STUDIO_TUTORIAL, connection: process.env.STUDIO_CONNECTION || 'Local workstation' },
       )
     }
     // A top-level Chromium app with navigation history can reject window.close().
