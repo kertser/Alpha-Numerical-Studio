@@ -111,3 +111,5 @@ In Results use Probe surface for a linear estimate. On evaluated fields, open th
 For a 3D exterior acoustic frequency series, choose Directivity map to compare angles and frequencies at a fixed observation radius. Inspect pressure in Pa or normalize each frequency against a chosen direction or the sampled peak.
 
 Try Twin-driver loudspeaker in Engineering tutorials. Inspect the cabinet in section and compare the horizontal pressure pattern with a three-frequency beam map. New volume sections align with the cut plane and keep the previous surface camera for the return trip.
+
+Position result sections by signed distance in metres along the plane normal. Enter applies the position and Escape returns to the displayed offset.

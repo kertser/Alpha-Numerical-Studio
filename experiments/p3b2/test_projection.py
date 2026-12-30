@@ -17,6 +17,7 @@ def test_cut_disconnected_tet10():
     samples = 310 - 200*points[:,0] + 10*points[:,2]
     for fraction in [.25,.5,.75]:
         xyz, tri, ids, values, stats = cut(topo, samples, [1,0,0], fraction)
+        assert stats["span_m"] == [0., 1.]
         assert stats["area"] == pytest.approx((1-fraction)**2)
         assert stats["mean"] == pytest.approx(310-200*fraction+10*(1-fraction)/3)
         assert np.allclose(xyz[:,0], fraction)
@@ -28,3 +29,17 @@ def test_cut_disconnected_tet10():
         cut(topo,samples,[0,0,0],.5)
     with pytest.raises(Error, match="empty-section"):
         cut(topo,samples,[0,1,0],.5)
+
+
+def test_signed_section_offset_on_scaled_mesh():
+    nodes = np.array([[0., -3, 0], [10, -3, 0], [0, 7, 0], [0, -3, 10]])
+    grid = SimpleNamespace(celltypes=[10], cell_connectivity=np.arange(4), cell_data={"dom": [1]})
+    topo = SimpleNamespace(bulk_grid=lambda: grid, nodes=nodes, scale=.001, order=1)
+    for sign in [1, -1]:
+        normal = [0, 2*sign, 0]
+        *_, info = cut(topo, nodes[:, 1], normal, .5)
+        low, high = info["span_m"]
+        assert (low, high) == pytest.approx(sorted([-.003*sign, .007*sign]))
+        xyz, _, _, values, _ = cut(topo, nodes[:, 1], normal, (.001*sign-low)/(high-low))
+        np.testing.assert_allclose(xyz[:,1], .001)
+        np.testing.assert_allclose(values, 1.)

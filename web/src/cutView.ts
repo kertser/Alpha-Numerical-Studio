@@ -74,3 +74,12 @@ export function readView(layer: Layer, text: string): { plane: Cut; scale?: Scal
     throw Error()
   return { plane: saved.plane, scale: { palette, centerK, limits } }
 }
+
+
+// Keep saved planes portable by storing the same normalized mesh fraction.
+export function sectionPosition(span: [number, number], offset: number) {
+  const [lo, hi] = span
+  if (!Number.isFinite(lo) || !Number.isFinite(hi) || !(lo < offset && offset < hi)) return
+  const ratio = (offset-lo)/(hi-lo)
+  return ratio > 0 && ratio < 1 ? ratio : undefined
+}

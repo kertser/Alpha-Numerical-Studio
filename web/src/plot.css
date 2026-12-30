@@ -125,3 +125,4 @@
 .frame-player small { color: var(--muted); }
 .frame-transfer { position: absolute; inset: 0; cursor: progress; }
 .frame-player fieldset { display: contents; }
+.plotControls input.section-distance { width: 10em; }

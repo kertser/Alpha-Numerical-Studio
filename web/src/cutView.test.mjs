@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { saveView, readView, legacyKey } from './cutView.ts'
+import { saveView, readView, legacyKey, sectionPosition } from './cutView.ts'
 const cut = { normal: [1, 0, 0], position: 0.5, contours: 0, outline: false }
 const primary = {
   project: 'p',
@@ -41,4 +41,11 @@ test('portable cut rejects invalid scale data', () => {
     { centerK: '0' },
   ])
     assert.throws(() => readView(layer, saveView(layer, scale)))
+})
+
+test('signed offsets refer to the actual projected mesh limits', () => {
+  assert.equal(sectionPosition([-3,7], 0), .3)
+  assert.equal(sectionPosition([-7,3], 0), .7)
+  for (const x of [-3, 7, 10, NaN, Infinity]) assert.equal(sectionPosition([-3,7], x), undefined)
+  assert.equal(sectionPosition([1,1], 1), undefined)
 })

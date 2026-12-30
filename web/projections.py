@@ -18,7 +18,8 @@ def cut(topo, values, normal, fraction, *, cell_values=None, keep=None):
     require(np.isfinite(length) and length > 1e-12 and 0 < fraction < 1, "invalid-plane")
     normal /= length
     d = xyz @ normal
-    offset = d.min() + fraction * np.ptp(d)
+    span = [float(d.min()), float(d.max())]
+    offset = span[0] + fraction * (span[1] - span[0])
     d -= offset
     data = np.column_stack((xyz, values))
     cells = grid.cell_connectivity.reshape(-1, 4 if order == 1 else 10)
@@ -68,7 +69,7 @@ def cut(topo, values, normal, fraction, *, cell_values=None, keep=None):
         native = np.concatenate(parents)[good]
         temp = np.repeat(cell_values[native, None], 3, axis=1)
     stats = dict(area=float(area.sum()), mean=float(np.average(temp.mean(1), weights=area)),
-                 offset=float(offset), normal=normal.tolist(), minimum=float(temp.min()), maximum=float(temp.max()))
+                 span_m=span, offset=float(offset), normal=normal.tolist(), minimum=float(temp.min()), maximum=float(temp.max()))
     if cell_values is not None:
         stats["nativeElements"] = len(np.unique(native))
     return (facets[:, :, :3].reshape(-1, 3), np.arange(len(facets)*3).reshape(-1,3),

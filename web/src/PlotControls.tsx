@@ -3,7 +3,7 @@ import type { FlowStyle } from './flowLines'
 import { intervals } from './isolines'
 import { qualityColors } from './colors'
 import { ProjectPlot } from './ProjectPlot'
-import { cutKey, legacyKey, saveView, readView, type Scale } from './cutView'
+import { cutKey, legacyKey, saveView, readView, sectionPosition, type Scale } from './cutView'
 import { fieldTitle } from './scene'
 import { useState, useRef, type ReactNode } from 'react'
 import { type Cut, type Layer, type Manifest, type Metric, metricNames, readScene } from './scene'
@@ -80,6 +80,16 @@ export function PlotControls({
     update({ metric: 'quality', qualityBins: bins, cut: layer.cut })
   }
   const s = manifest?.section
+  const [offsetText, enterOffset] = useState<string>()
+  const span = layer.cut?.normal.join() === draft.normal.join() ? s?.span_m : undefined
+  const distance = span ? span[0] + draft.position * (span[1]-span[0]) : undefined
+  function moveSection() {
+    if (offsetText === undefined || !span) return apply(draft)
+    const position = sectionPosition(span, offsetText.trim() ? Number(offsetText) : NaN)
+    if (position === undefined)
+      return notify('Enter a distance strictly between ' + span.map(short).join(' and ') + ' m.')
+    apply({ ...draft, position })
+  }
   const key = cutKey(layer)
   function restore(text: string) {
     const { plane, scale } = readView(layer, text)
@@ -102,6 +112,7 @@ export function PlotControls({
       return
     }
     notify('')
+    enterOffset(undefined)
     change(c)
     update({ cut: c, scale })
   }
@@ -379,13 +390,28 @@ export function PlotControls({
                     min={1}
                     max={99}
                     value={100 * draft.position}
-                    onChange={(e) => change({ ...draft, position: Number(e.target.value) / 100 })}
+                    onChange={(e) => {
+                      enterOffset(undefined)
+                      change({ ...draft, position: Number(e.target.value) / 100 })
+                    }}
                     onPointerUp={() => apply(draft)}
                     onKeyUp={() => apply(draft)}
                   />{' '}
                   {Math.round(draft.position * 100)}%
                 </label>
-                <button onClick={() => apply(draft)}>Move</button>
+                {span && distance !== undefined && (
+                  <label title={'Signed distance along the unit normal · ' + span.map(short).join(' to ') + ' m'}>
+                    n · x (m)
+                    <input type="number" step="any" className="section-distance" aria-label="Signed distance (m)"
+                      value={offsetText ?? String(Number(distance.toPrecision(9)))}
+                      onChange={e => enterOffset(e.currentTarget.value)}
+                      onKeyDown={e => {
+                        if (e.key === 'Enter') { e.preventDefault(); moveSection() }
+                        if (e.key === 'Escape') { enterOffset(undefined); notify('') }
+                      }} />
+                  </label>
+                )}
+                <button onClick={moveSection}>Move</button>
                 <label>
                   <input
                     type="checkbox"
@@ -424,7 +450,7 @@ export function PlotControls({
               {s && (
                 <output>
                   n · x = {short(s.offset)} m　Area {short(s.area)} m²　Area mean {temperature(s.mean)}{' '}
-                  {unit}　· Linear subcells through quadratic nodes
+                  {unit}　· {manifest?.elementOrder === 1 ? 'Linear tetrahedra' : 'Linear subcells through quadratic nodes'}
                 </output>
               )}
             </>

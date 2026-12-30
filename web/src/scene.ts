@@ -188,7 +188,7 @@ export type Manifest = Geometry &
       nodes: number
       elements: number
     }
-    section?: { area: number; mean: number; offset: number; minimum: number; maximum: number }
+    section?: { span_m?: [number, number]; area: number; mean: number; offset: number; minimum: number; maximum: number }
     cad?: boolean
     elementOrder?: 1 | 2
     elementFamily?: 'quad9'
