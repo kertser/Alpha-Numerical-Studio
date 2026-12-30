@@ -91,6 +91,8 @@ TUTORIALS = {
         ("Inspect offsetY and the 10 mm/s inlet. In Study locate the nine releases 4 mm downstream. "
          "The initial slip is zero and the response time is 0.35 s.",
          "Mesh and solve. In Results choose Compare passive tracers to reuse the saved velocity field.",
+         "Open Cumulative outlet recovery. Compare the two curves. A ends at 2/9 near 2.46 s and B reaches "
+         "9/9 near 2.84 s. Select Show arrival 8 at the last step of A to locate its outlet position.",
          "Select trajectory 5. Show it in graphics and choose XY in the view toolbar. "
          "Follow the Y velocity to wall contact at about 0.88 s. The dashed path continues to the outlet.",
          "Inspect trajectory 9 and export the comparison. Check the terminal status before comparing times.",

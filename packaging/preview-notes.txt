@@ -15,3 +15,5 @@ In Results, choose Isosurface on a 3D tetrahedral solution. Enter a value in fie
 The Step button next to Tutorial guide shows the next unchecked instruction. Browse ahead and check the expected result without changing panels. Checkmarks are shared with the full guide.
 
 Try Differential thermal flexure for a coupled thermal and mechanical study. Inspect the original outline, temperature and 60× displacement together. Evaluate the rail profile and nose drift in Results. Point readings now show engineering prefixes alongside the table in SI.
+
+Particle analysis now plots cumulative outlet recovery from individual arrivals. Compare a replay, filter by pulse or outlet and select an arrival to locate the particle. The CSV includes the motion settings for each curve.

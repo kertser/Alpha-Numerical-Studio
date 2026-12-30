@@ -1,5 +1,7 @@
+import { readRecovery, type RecoveryView } from './recovery.ts'
 // Persist only presentation choices. Coordinates come from the checked run.
 export type ParticleView = {
+  recovery?: RecoveryView
   run: string; artifact: string; particle: number; sample: number; axis: string; plane: string; shown: boolean
 }
 
@@ -8,7 +10,9 @@ export function restoreParticleView(saved: ParticleView | undefined, run: string
   if (!saved || saved.run !== run || saved.artifact !== artifact ||
       !Number.isInteger(saved.particle) || saved.particle < 0 || saved.particle >= lengths.length ||
       !Number.isInteger(saved.sample) || saved.sample < 0 || saved.sample >= lengths[saved.particle]) return
+  const recovery = readRecovery(saved.recovery)
   return {
+    ...(recovery && { recovery }),
     run, artifact, particle: saved.particle, sample: saved.sample,
     axis: ['X', 'Y', 'Z'].includes(saved.axis) ? saved.axis : 'Speed',
     plane: ['XZ', 'YZ'].includes(saved.plane) ? saved.plane : 'XY',

@@ -1,3 +1,5 @@
+import { RecoveryChart } from './RecoveryChart'
+import type { RecoveryView } from './recovery'
 import { useEffect, useState, type RefObject } from 'react'
 import { ParticleMotion, readMotion } from './ParticleMotion'
 import { pathPosition, restoreParticleView, type ParticleView } from './particleView'
@@ -109,6 +111,7 @@ export function ParticleResults({ data, run, path, preview, client, artifact, re
 }) {
   const tracks = 'tracks' in data ? data.tracks : [data]
   const [saved] = useState(() => restoreParticleView(preferences?.particleView, run, artifact, tracks.map(p => p.time_s.length)))
+  const [recovery, setRecovery] = useState<RecoveryView>(saved?.recovery ?? { open:false, axis:'age' })
   const [particle, pick] = useState(path?.particle ?? saved?.particle ?? 0)
   const [index, select] = useState(path?.sample ?? saved?.sample ?? 0)
   const [plane, project] = useState(saved?.plane ?? 'XY')
@@ -147,13 +150,13 @@ export function ParticleResults({ data, run, path, preview, client, artifact, re
       preview?.({ run, particle, sample: n, points: track.position_m })
   }, [])
   useEffect(() => {
-    remember?.({ run, artifact, axis, plane, particle, sample: n, shown: !!path })
-  }, [remember, run, artifact, axis, plane, particle, n, !!path])
+    remember?.({ run, artifact, recovery, axis, plane, particle, sample: n, shown: !!path })
+  }, [remember, run, artifact, recovery, axis, plane, particle, n, !!path])
   const values = track.velocity_m_s?.map(v => axis === 'Speed' ? Math.hypot(...v) : v['XYZ'.indexOf(axis)]) ?? []
   const [unit, factor] = chartScale('m/s', Math.max(0, ...values.map(Math.abs)))
   function inspect(sample: number) {
     select(sample)
-    if (path) preview?.({ ...path, sample })
+    if (path) preview?.({ ...path, sample, reveal: false })
   }
   const number = (x: number) => Number(x.toPrecision(7))
   const csv = (name: string, header: string, rows: (string | number)[][]) =>
@@ -187,6 +190,22 @@ export function ParticleResults({ data, run, path, preview, client, artifact, re
               parcel weights · {data.step_limit} steps per particle maximum
             </small>
           )}
+          <RecoveryChart tracks={tracks} other={controls} view={recovery} change={setRecovery}
+            exportRows={(header, rows) => csv('recovery', header +
+              ',model,tau_s,slip_x_m_s,slip_y_m_s,slip_z_m_s,ax_m_s2,ay_m_s2,az_m_s2,max_step_s,run,revision,artifact',
+              rows.map(row => {
+                const release = row[0] === 'A' ? data.release : reference?.release
+                const motion = release?.inertia
+                return [...row, motion ? 'linear drag' : 'passive', motion?.relaxation_s ?? '',
+                  ...(motion?.initial_slip_m_s ?? [0,0,0]), ...(motion?.acceleration_m_s2 ?? [0,0,0]),
+                  release?.step ?? '', run, revision, artifact]
+              }))}
+            select={i => {
+              const sample = tracks[i].time_s.length - 1
+              pick(i)
+              select(sample)
+              preview?.({ run, particle: i, reveal: true, points: tracks[i].position_m, sample })
+            }} />
           {stats.mean === null ? (
             <p>No outlet arrivals. Residence time statistics are unavailable.</p>
           ) : (
@@ -298,7 +317,7 @@ export function ParticleResults({ data, run, path, preview, client, artifact, re
               const next = Number(e.target.value)
               pick(next)
               select(0)
-              if (path) preview?.({ run, particle: next, points: tracks[next].position_m, sample: 0 })
+              if (path) preview?.({ run, particle: next, reveal: true, points: tracks[next].position_m, sample: 0 })
             }}
           >
             {tracks.map((p, i) => (
@@ -316,7 +335,7 @@ export function ParticleResults({ data, run, path, preview, client, artifact, re
         {track.summary.termination_boundary != null && ' · Boundary ' + track.summary.termination_boundary}</p>
       {preview && (
         <button type="button" aria-pressed={!!path}
-          onClick={() => preview(path ? undefined : { run, particle, points: track.position_m, sample: n })}>
+          onClick={() => preview(path ? undefined : { run, particle, reveal: true, points: track.position_m, sample: n })}>
           {path ? 'Hide trajectory' : 'Show trajectory in graphics'}
         </button>
       )}

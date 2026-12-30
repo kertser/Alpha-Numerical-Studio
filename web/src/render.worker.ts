@@ -1019,6 +1019,8 @@ async function update(data: any) {
     highlights: selection.length,
     symbolCount,
     pathPoints,
+    pathSelection: pathPoint && style.particlePath
+      ? [style.particlePath.particle, style.particlePath.sample] : undefined,
     pathCursor: cursor && cursor[2] >= 0 && cursor[2] <= 1
       ? [cursor[0] / canvas.width, 1 - cursor[1] / canvas.height] : undefined,
     curveCount: scene.m.cad ? curveCount : undefined,

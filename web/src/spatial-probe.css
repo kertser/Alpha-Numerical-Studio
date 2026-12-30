@@ -136,3 +136,36 @@
 .particle-comparison div:last-child::before {
   border-top: 2px dashed var(--color-info);
 }
+.recovery-chart > label {
+  display: grid;
+  gap: var(--gap-sm);
+  margin-block: var(--gap);
+}
+.recovery-chart > svg {
+  display: block;
+  inline-size: 100%;
+  block-size: auto;
+  max-inline-size: 410px;
+  margin-inline: auto;
+  font-size: 13px;
+  fill: var(--ink);
+  cursor: crosshair;
+}
+.recovery-chart input[type='range'] {
+  width: 100%;
+  margin-inline: 0;
+  accent-color: var(--teal);
+}
+.recovery-chart output, .recovery-chart small {
+  display: block;
+  margin-block: var(--gap);
+}
+.recovery-trace {
+  padding: var(--gap-sm) var(--gap);
+  margin-block: var(--gap);
+  border-inline-start: 3px solid var(--teal);
+  font-variant-numeric: tabular-nums;
+}
+.recovery-trace + .recovery-trace {
+  border-inline-start: 3px dashed var(--color-info);
+}

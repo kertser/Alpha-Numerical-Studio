@@ -221,7 +221,7 @@ export type Camera = {
 export type NodeLocation = {
   end: 'minimum' | 'maximum'; value: number; node: number; xyz_m: number[]
 }
-export type ParticlePath = { run: string; particle: number; points: number[][]; sample: number }
+export type ParticlePath = { reveal?: boolean; run: string; particle: number; points: number[][]; sample: number }
 export type Style = {
   flow?: import('./flowLines').FlowStyle
   divisions?: number
@@ -301,6 +301,7 @@ export type Frame = {
   surfaceProbe?: import('./selection').SurfaceSample & { cursor?: [number, number] }
   nodeCursor?: [number, number, number]
   pathCursor?: [number, number]
+  pathSelection?: [number, number]
   curveCount?: number
   cap?: { areas: number[]; fallback: boolean }
   draws: number

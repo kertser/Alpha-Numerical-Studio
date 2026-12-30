@@ -377,6 +377,15 @@ def record_cold_plate(rows):
                          "Mixed temperatures use constant fluid properties and triangular Cartesian end faces.")
 
 
+def record_particle_recovery(rows):
+    for name in ("node:results.particles", "register:O6"):
+        row = rows[name]
+        row["implementation"] = [*row["implementation"], "web/src/recovery.ts", "web/src/RecoveryChart.tsx"]
+        row["scientific"] += " and web/src/recovery.test.mjs"
+        row["interaction"] += " and experiments/p3d/design-review/particle-recovery.png"
+        row["limitation"] += " Empirical outlet recovery and arrival quantiles from observed releases only."
+
+
 def record_flexure(rows):
     row = rows["node:mp.te"]
     row["implementation"] = [*row["implementation"], "tools/tutorial_models.py", "web/src/tutorialAnalysis.ts"]
@@ -1187,6 +1196,7 @@ def inventory(main, extended, baseline):
     record_bulk_loss(ledger["rows"])
     record_isosurfaces(ledger["rows"])
     record_flexure(ledger["rows"])
+    record_particle_recovery(ledger["rows"])
     return ledger
 
 

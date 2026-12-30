@@ -482,6 +482,15 @@ export function Viewport(props: Props) {
     if (loaded && request && request.index === field?.frame)
       send({snapshot: true, captureId: request.id})
   }, [loaded, props.requestFrame?.id, field?.frame])
+  const revealed = useRef<Style['particlePath']>(undefined)
+  useEffect(() => {
+    const path = style.particlePath
+    if (!path?.reveal || path === revealed.current || !loaded || layer.cut ||
+        frame?.pathSelection?.[0] !== path.particle || frame.pathSelection[1] !== path.sample) return
+    revealed.current = path
+    // Fit once for an explicit off-screen arrival. Scrubbing never fights a manual pan.
+    if (!frame.pathCursor || frame.pathCursor.some(v => v < .02 || v > .98)) send({ orient: 'Fit' })
+  }, [style.particlePath, frame, loaded, layer.cut])
   const previousFrame = !failure && !loaded && scene?.source && scene.run === layer.run &&
     scene.source.quantity.frame !== field?.frame ? scene.source.quantity : undefined
   const thumbnailKey = loaded && props.saveThumbnail && style.visible && !props.cad?.empty && !layer.run && layer.build

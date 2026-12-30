@@ -19,3 +19,11 @@ test('particle comparisons interpolate in shared physical time and stop at termi
   for (const t of [1,4,NaN]) assert.equal(pathPosition(track,t),undefined)
   assert.deepEqual(pathPosition({time_s:[3],position_m:[[2,1,0]]},3),[2,1,0])
 })
+
+test('recovery presentation survives reopening only on the same saved flow', () => {
+  const recovery = { axis:'time', release:0, open:true, outlet:3, cursor:2.5 }
+  const saved = { run:'a', artifact:'b', particle:0, sample:0, axis:'Y', plane:'XY', shown:true, recovery }
+  assert.deepEqual(restoreParticleView(saved, 'a', 'b', [1]), saved)
+  assert.equal(restoreParticleView(saved, 'a', 'c', [1]), undefined)
+  assert.equal(restoreParticleView({...saved, recovery:{ ...recovery, axis:'X' }}, 'a', 'b', [1]).recovery, undefined)
+})

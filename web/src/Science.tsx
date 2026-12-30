@@ -3481,6 +3481,20 @@ export function AssetView({
   const changeFrame = useCallback((source: FieldSource) => {
     show({ project: source.project, revision: source.revision, artifact: source.artifact, run: source.run, source })
   }, [show])
+  const lastPath = useRef<ParticlePath | undefined>(undefined)
+  useEffect(() => {
+    if (particlePath?.reveal && lastPath.current !== particlePath) {
+      if (display.cut) {
+        project({ ...display, cut: undefined })
+        report(undefined)
+        camera.current = surfacePose.current
+        choose([])
+        epoch.current++
+      }
+      setStyle(current => ({ ...current, visible: true, edges: display.cut ? surfaceEdges.current : current.edges }))
+    }
+    lastPath.current = particlePath
+  }, [particlePath, display])
   const previousLocation = useRef(nodeLocation)
   useEffect(() => {
     if (nodeLocation && previousLocation.current !== nodeLocation &&
