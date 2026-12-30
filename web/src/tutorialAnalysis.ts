@@ -208,10 +208,24 @@ export function tutorialAnalyses(...args: Parameters<typeof tutorialAnalysis>): 
     return list
   }
   if (args[0] === 'oil-heater' && spec.kind === 'profile') {
-    return [main, {
+    const list: AnalysisDraft[] = [main, {
       title: 'Return profile',
       spec: { ...spec, start_m: [.005, .048, 0], end_m: [.0085, .048, 0] },
     }]
+    for (const [field, unit, title] of [
+      ['temperature_gradient', 'K/m', 'Radial gradient'], ['advective_rate', 'K/s', 'Parcel heating'],
+      ['heat_advection', 'W/m^3', 'Advected power'],
+    ]) {
+      const f = args[1].fields?.find(item => item.name === field && item.unit === unit && item.association === 'point' &&
+        item.dimension === 2 && !item.axes && item.mesh === spec.source.mesh && item.layout?.includes('meridional'))
+      if (!f) continue
+      const source = { ...spec.source, field, name: field === 'temperature_gradient' ? 'x' : field,
+        checksum: f.hash, derived: true }
+      list.push({ title, spec: field === 'heat_advection'
+        ? { kind: 'integral', source, level: 'domain', entities: [], revolved: true }
+        : { ...spec, source, count: 65, start_m: [.006, .024, 0], end_m: [.0073, .024, 0] } })
+    }
+    return list
   }
   if (['pressure-adapter', 'bracket', 'thermal-flexure'].includes(args[0]) && spec.kind === 'profile') {
     const list: AnalysisDraft[] = [main]

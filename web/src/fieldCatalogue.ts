@@ -45,6 +45,9 @@ const catalogue = new Map<string, Description>([
   ['current_density_phasor', ['Current density phasor', 'mf.J', 'complex harmonic Jx Jy Jz']],
   ['az_phasor', ['Magnetic vector potential phasor', 'mf.Az', 'complex harmonic magnitude']],
   ['electrolyte_current', ['Electrolyte current density', 'cd.Il', 'ionic current vector phil flux']],
+  ['temperature_gradient', ['Temperature gradient', '∇T', 'thermal spatial derivative gradT']],
+  ['advective_rate', ['Temperature change along flow', 'DT/Dt', 'material derivative heating rate advection']],
+  ['heat_advection', ['Heat advection', 'ρCₚ u·∇T', 'sensible energy transport power density convection']],
   ['heat_flux', ['Conductive heat flux', 'ht.tflux', 'thermal flux density temperature flux']],
   ['electrolyte_heat', ['Electrolyte Joule heating', 'cd.Qjh']],
   ['eddy_loss', ['Cycle-averaged eddy loss density', 'mf.Q_loss', 'Joule heating']],
@@ -110,7 +113,8 @@ export const displayUnit = (unit: string) =>
 export function chartScale(unit: string, peak: number, field?: string): [string, number] {
   if (unit === '1' && (field === 'small_strain' || field === 'green_strain') && peak > 0 && peak < .01)
     return ['µε', 1e6]
-  if (['W/m^3', 'W/m^2', 'A/m^2', 'V/m', 'J/m^3', 'J/m^2', 'C/m^2'].includes(unit)) {
+  if (unit === 'K/m' && peak >= 1000) return ['K/mm', .001]
+  if (['K/s', 'W/m^3', 'W/m^2', 'A/m^2', 'V/m', 'J/m^3', 'J/m^2', 'C/m^2'].includes(unit)) {
     const label = displayUnit(unit)
     if (peak >= 1e9) return ['G' + label, 1e-9]
     if (peak >= 1e6) return ['M' + label, 1e-6]

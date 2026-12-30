@@ -68,3 +68,8 @@ test('search includes quantity names admitted on the selected archive', () => {
   assert(matchesField('moment trace', plate, 'Nodes', ['In-plane trace']))
   assert(!matchesField('moment trace', plate, 'Nodes'))
 })
+
+test('large thermal gradients use kelvins per millimetre without changing the archive', () => {
+  assert.deepEqual(chartScale('K/m', 1840), ['K/mm', .001])
+  assert.deepEqual(chartScale('K/m', 100), ['K/m', 1])
+})

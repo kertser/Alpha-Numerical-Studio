@@ -1188,6 +1188,12 @@ def heater_readings(editor, job):
     assert film.max() == pytest.approx(303.5, abs=.06)
     assert film.max() > film[-1] + .2
     supplied = 2*np.pi*.006*.028*250
+    adv = next(f for f in result["fields"] if f["name"] == "heat_advection")
+    src = dict(source, field=adv["name"], name=adv["name"], checksum=adv["hash"], derived=True)
+    advected = editor.call("evaluate-analysis", spec=dict(kind="integral", source=src, level="domain",
+                                                         entities=[], revolved=True))
+    assert advected["integral_unit"] == "W"
+    assert advected["integral"] == pytest.approx(supplied, rel=.015)
     carried = 870*1900*outlet["outward"]*(outlet["mixed_K"]-inlet["mixed_K"])
     return abs(carried/supplied - 1)
 

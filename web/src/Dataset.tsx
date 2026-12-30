@@ -978,6 +978,13 @@ export function DatasetView({
             {' '}Element gradients are averaged at shared nodes. Check mesh sensitivity at corners.
             {data.fields?.some(item => item.name === 'terminal_potential') && ' Unit terminal solution (1 V).'}
           </p>}
+          {field.layout?.startsWith('Temperature gradient') && <p>
+            {field.name === 'temperature_gradient' ? '∇T points towards increasing temperature, opposite to isotropic conduction.'
+              : field.name === 'advective_rate' ? 'u · ∇T is the temperature change following a fluid parcel in steady flow.'
+              : 'ρ Cp u · ∇T uses the archived density and heat capacity. Integrate over the fluid to estimate advected power.'}
+            {' '}Positive rates mean warming. Nodal gradients are averaged from adjacent elements.
+            {field.layout.includes('meridional') && ' X is radial and Y is axial.'}
+          </p>}
           {['electrolyte_current', 'heat_flux'].includes(field.name) && <p>
             {field.name === 'heat_flux' ? 'Conductive heat flux excludes advection.' : 'For total current use electrode reactions when available.'}
             {' '}Elmer projects the vector onto mesh nodes.

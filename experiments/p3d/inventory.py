@@ -377,6 +377,16 @@ def record_cold_plate(rows):
                          "Mixed temperatures use constant fluid properties and triangular faces on an outer supporting plane.")
 
 
+def record_heat_advection(rows):
+    for key in ("node:physics.ht", "node:mp.nitf"):
+        row = rows[key]
+        row["implementation"].append("studio/engineering/thermal.py")
+        row["interaction"] += " and experiments/p3d/design-review/parcel-heating.png"
+        row["scientific"] += " and experiments/p3d/test_convection.py, test_engineering_tutorials.py::test_oil_heater"
+        row["limitation"] += (" Stationary single-domain Elmer gradient. Material rate needs computed flow. "
+                              "Volumetric advection needs constant density and heat capacity.")
+
+
 def record_lesson_filters(rows):
     row = rows["file:tools/dev_manager.py"]
     row["interaction"] += " and experiments/p3d/design-review/lesson-filter.png, lesson-filter-compact.png"
@@ -1623,6 +1633,7 @@ def inventory(main, extended, baseline):
     record_mesh_comparison(ledger["rows"])
     record_outlet_curves(ledger["rows"])
     record_lesson_filters(ledger["rows"])
+    record_heat_advection(ledger["rows"])
     return ledger
 
 

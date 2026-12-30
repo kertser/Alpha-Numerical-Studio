@@ -4,12 +4,12 @@ import { boundaryPower } from './opticalGrid.ts'
 import type { Entity, Source } from '../../experiments/p2/contracts'
 
 export const planarFlux = (name: string) =>
-  ['electric_field', 'electric_displacement', 'conduction_current', 'electrolyte_current', 'heat_flux', 'ion_flux', 'migration_flux', 'diffusive_flux'].includes(name)
+  ['electric_field', 'electric_displacement', 'conduction_current', 'electrolyte_current', 'heat_flux', 'temperature_gradient', 'ion_flux', 'migration_flux', 'diffusive_flux'].includes(name)
 
 export const velocityBackground = (name: string, section = false) =>
   ['pressure', 'total_pressure', 'dynamic_pressure', 'velocity', 'strain_rate', 'velocity_divergence', 'rotation_q',
     section ? 'vorticity' : 'vorticity_z'].includes(name) || !section && name === 'vorticity_theta' ||
-  ['temperature', 'T', 'concentration'].includes(name)
+  ['temperature', 'T', 'concentration', 'advective_rate', 'heat_advection'].includes(name)
 
 export type Geometry = {
   project: string
@@ -50,6 +50,7 @@ type NodalQuantity = Omit<Source['quantity'], 'field' | 'unit' | 'selection'> & 
     | 'T'
     | 'V/m'
     | 'C/m^2'
+    | 'K/m' | 'K/s'
     | '1/m' | 'N' | 'J/m^2'
     | 'J/m^3'
     | 'A/m^2'
@@ -454,6 +455,11 @@ export async function readScene(raw: ArrayBuffer, expected: Layer) {
           (s.quantity.study === 'stationary' && ((s.quantity.unit === 'W/m^2') !== (s.evaluation.field === 'heat_flux'))) ||
           ((s.quantity.unit === 'V/m') !== (s.evaluation.field === 'electric_field')) ||
           ((s.quantity.unit === 'C/m^2') !== (s.evaluation.field === 'electric_displacement')) ||
+          ((s.quantity.unit === 'K/m') !== (s.evaluation.field === 'temperature_gradient')) ||
+          ((s.quantity.unit === 'K/s') !== (s.evaluation.field === 'advective_rate')) ||
+          (s.evaluation.field === 'heat_advection' && s.quantity.unit !== 'W/m^3') ||
+          (['temperature_gradient', 'advective_rate', 'heat_advection'].includes(s.evaluation.field) &&
+            (!s.evaluation.derived || s.quantity.study !== 'stationary')) ||
           ((s.quantity.unit === '1/m') !== (s.evaluation.field === 'plate_curvature')) ||
           ((s.quantity.unit === 'N') !== (s.evaluation.field === 'plate_moment')) ||
           ((s.quantity.unit === 'J/m^2') !== (s.evaluation.field === 'plate_bending_energy')) ||
@@ -474,7 +480,7 @@ export async function readScene(raw: ArrayBuffer, expected: Layer) {
             'm',
             'rad',
             'T',
-            '1/m', 'N', 'J/m^2',
+            'K/m', 'K/s', '1/m', 'N', 'J/m^2',
             'V/m', 'C/m^2', 'J/m^3', 'A/m^2',
             'A/m',
             'Wb/m',

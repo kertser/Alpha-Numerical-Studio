@@ -13,7 +13,7 @@ import zipfile
 
 import numpy as np
 
-from . import electric, flow_gradients, ion_flux, meridian, plate, quadrature, strain, traction
+from . import electric, flow_gradients, ion_flux, meridian, plate, quadrature, strain, thermal, traction
 from .contracts import Error, NativeField, PlotAddress, digest, require
 
 XYZ = ["x", "y", "z"]
@@ -47,7 +47,7 @@ SCATTERING = {
     "scattered_level": ("acpr.Lp_s", "dB", []),
 }
 POINT = {**{name: (alias, unit, XYZ) for name, (_, _, _, alias, unit) in TRANSPORT.items()},
-         **plate.QUANTITIES, **strain.QUANTITIES, **electric.QUANTITIES, **ion_flux.QUANTITIES, **flow_gradients.PRESSURES, **flow_gradients.QUANTITIES, **SCATTERING, **ACOUSTIC_VECTORS, **MAGNETIC, **{key: (alias, unit, VECTOR_PARTS) for key, (alias, _, unit) in EM_VECTORS.items()}, "az_phasor": ("mf.Az", "Wb/m", ["Real", "Imaginary"]),
+         **thermal.QUANTITIES, **plate.QUANTITIES, **strain.QUANTITIES, **electric.QUANTITIES, **ion_flux.QUANTITIES, **flow_gradients.PRESSURES, **flow_gradients.QUANTITIES, **SCATTERING, **ACOUSTIC_VECTORS, **MAGNETIC, **{key: (alias, unit, VECTOR_PARTS) for key, (alias, _, unit) in EM_VECTORS.items()}, "az_phasor": ("mf.Az", "Wb/m", ["Real", "Imaginary"]),
          "eddy_loss": ("mf.Q_loss", "W/m^3", []),
          "plate_mode": ("plate.w", "a.u.", []), "deflection": ("plate.w", "m", []), "rotation_x": ("plate.thx", "rad", []),
          "rotation_y": ("plate.thy", "rad", []), "sound_level": ("acpr.Lp", "dB", []), "acoustic_phasor": ("acpr.absp", "Pa", ["Real", "Imaginary"]), "electrolyte_heat": ("cd.Qjh", "W/m^3", []), "phis": ("cd.phis", "V", []), "phil": ("cd.phil", "V", []), "u": ("pde.u", "1", []), "concentration": ("c", "mol/m^3", []),
@@ -70,6 +70,8 @@ def validate(record, array, count):
     if record.get("layout") == "Elmer axisymmetric stress components":
         require(record["name"] == "stress" and record["dimension"] == 2, "field-mismatch")
         components = CYLINDRICAL_STRESS
+    if record["name"] in thermal.QUANTITIES:
+        require(record["layout"].startswith("Temperature gradient · "), "field-mismatch")
     if record["name"] in plate.QUANTITIES:
         require(record["layout"] == plate.LAYOUT and record["dimension"] == 2, "field-mismatch")
     if record["name"] in strain.QUANTITIES:
@@ -112,6 +114,8 @@ def field_record(sol, name, component, frame=0, *, with_array=False):
         from studio.core.physics import PHYSICS
         require(sol.meta["physics"] == ["pde"], "field-mismatch")
         observed = PHYSICS["pde"].depvars["u"][2]
+    elif name in thermal.QUANTITIES:
+        observed = thermal.QUANTITIES[name][1]
     elif name in plate.QUANTITIES:
         observed = plate.QUANTITIES[name][1]
     elif name in strain.QUANTITIES:
@@ -142,7 +146,12 @@ def field_record(sol, name, component, frame=0, *, with_array=False):
     require(modal == (sol.kind == "study.eigen") and observed == ("m" if modal else unit),
             "field-mismatch")
     layout = "native"
-    if name in plate.QUANTITIES:
+    if name in thermal.QUANTITIES:
+        recovered = thermal.recover(sol)
+        require(name in recovered and frame == 0, "field-mismatch")
+        array = recovered[name]
+        layout = thermal.layout(sol, name)
+    elif name in plate.QUANTITIES:
         recovered = plate.recover(sol)
         require(name in recovered and frame == 0, "field-mismatch")
         array = recovered[name]
@@ -481,6 +490,10 @@ def solution_archive(blob, source):
                 and sif in archive.namelist() and archive.getinfo(sif).file_size <= 4 << 20):
             deck = archive.read(sif).decode("utf-8", errors="replace")
             sol.flow_density = material_constant(deck, "Density")
+            if set(sol.meta["physics"]) == {"ht", "spf"}:
+                sol.computed_convection = ('Convection = String "Computed"' in deck
+                    and 'Procedure = "HeatSolve" "HeatSolver"' in deck)
+                sol.fluid_cp = material_constant(deck, "Heat Capacity")
         if (sol.kind == "study.stationary" and "solid" in sol.meta.get("physics", ())
                 and sif in archive.namelist() and archive.getinfo(sif).file_size <= 4 << 20):
             deck = archive.read(sif).decode("utf-8", errors="replace")
@@ -602,6 +615,15 @@ def flow_labels(blob, balance):
 
 
 def transport_records(sol, result):
+    temperature = next((f for f in result["fields"] if f["name"] == "temperature" and f["layout"] == "native"
+                        and len(f["regions"]) == 1 and f["association"] == "point"), None)
+    if temperature:
+        for name, values in thermal.recover(sol).items():
+            alias, unit, components = POINT[name]
+            record = dict(temperature, name=name, alias=alias, components=components, unit=unit,
+                          layout=thermal.layout(sol, name), hash=digest(values.astype("<f8").tobytes()))
+            validate(record, values, len(sol.topo.nodes))
+            yield record, summary(values, record)
     for name, (primary, physics, layout, alias, unit) in TRANSPORT.items():
         base = next((f for f in result["fields"] if f["name"] == primary and f["layout"] == "native"
                      and len(f["regions"]) == 1 and f["association"] == "point"), None)
@@ -859,7 +881,7 @@ def nodal_columns(record, values, xyz):
     require(list(quantities) == quantity_names(record), "field-mismatch")
     for name, column in quantities.items():
         require(np.isfinite(column).all(), "field-mismatch")
-        yield name, column, name in derived or record["name"] in plate.QUANTITIES or record["name"] in strain.QUANTITIES or record["name"] in electric.QUANTITIES or record["name"] in ion_flux.QUANTITIES or record["name"] in flow_gradients.PRESSURES or record["name"] in flow_gradients.QUANTITIES or record["name"] in ACOUSTIC_VECTORS or record["name"] == "electrolyte_heat"
+        yield name, column, name in derived or record["name"] in thermal.QUANTITIES or record["name"] in plate.QUANTITIES or record["name"] in strain.QUANTITIES or record["name"] in electric.QUANTITIES or record["name"] in ion_flux.QUANTITIES or record["name"] in flow_gradients.PRESSURES or record["name"] in flow_gradients.QUANTITIES or record["name"] in ACOUSTIC_VECTORS or record["name"] == "electrolyte_heat"
 
 
 def evaluated_source(source, record, name, column, derived):
@@ -910,7 +932,7 @@ def verified_array(cmd, result, blob):
         yield sol, record, array, source
 
 
-PLANAR_FLUX = frozenset((*TRANSPORT, *ion_flux.QUANTITIES, *(k for k, (_, _, axes) in electric.QUANTITIES.items() if axes)))
+PLANAR_FLUX = frozenset(("temperature_gradient", *TRANSPORT, *ion_flux.QUANTITIES, *(k for k, (_, _, axes) in electric.QUANTITIES.items() if axes)))
 
 
 def planar_flux(frame, component, name):
@@ -923,7 +945,7 @@ def planar_flux(frame, component, name):
 
 def velocity_background(name, dimension):
     return name in flow_gradients.QUANTITIES or name in flow_gradients.PRESSURES or name in ("velocity", "pressure") or (
-        dimension in (2, 3) and name in ("temperature", "T", "concentration"))
+        dimension in (2, 3) and name in ("temperature", "T", "concentration", "advective_rate", "heat_advection"))
 
 
 def planar_velocity(frame, component, dimension=2):
@@ -1057,6 +1079,10 @@ def interpolate(sol, record, column, points):
 
 
 def nodal_method(derived, field):
+    if field in thermal.QUANTITIES:
+        return ("Stationary temperature gradient recovered at nodes with local Jacobian weighting. " +
+                ("Points towards increasing temperature." if field == "temperature_gradient" else
+                 "Positive along warming flow. This term excludes conduction and external sources."))
     if field in plate.QUANTITIES:
         return ("Isotropic Smitc bending from nodal rotation gradients. Tensor curvature sym(∇θ). "
                 "Moment per width M = −∫zσ dz. Top at +h/2. Excludes transverse shear. "
@@ -1786,7 +1812,7 @@ def integrate(spec, project, result, blob):
             method += " Shared nodes retain the archived interface values."
         if spec.level == "domain" and record["name"] == "plate_bending_energy":
             integral_unit = "J"
-        if spec.level == "domain" and record["name"] in ("electric_energy", "ohmic_loss"):
+        if spec.level == "domain" and record["name"] in ("electric_energy", "ohmic_loss", "heat_advection"):
             integral_unit = "J" if record["name"] == "electric_energy" else "W"
             if dimension == 2:
                 integral_unit += "/m"

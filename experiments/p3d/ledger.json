@@ -14525,16 +14525,17 @@
    },
    "state": "Partially qualified",
    "ui": "Physics > Add Physics…",
-   "scientific": "experiments/p3d/test_transient.py",
-   "interaction": "web/qualify-authoring.mjs PROJECT ht, plane-heat, radial-heat; web/qualify-physics-picker.mjs",
+   "scientific": "experiments/p3d/test_transient.py and experiments/p3d/test_convection.py, test_engineering_tutorials.py::test_oil_heater",
+   "interaction": "web/qualify-authoring.mjs PROJECT ht, plane-heat, radial-heat; web/qualify-physics-picker.mjs and experiments/p3d/design-review/parcel-heating.png",
    "implementation": [
     "studio/core/physics.py",
     "studio/engineering/science.py",
     "studio/engineering/native.py",
     "web/src/Science.tsx",
-    "web/src/PhysicsPicker.tsx"
+    "web/src/PhysicsPicker.tsx",
+    "studio/engineering/thermal.py"
    ],
-   "limitation": "3D, planar and axisymmetric insulated solids with uniform initial temperature and volumetric heating."
+   "limitation": "3D, planar and axisymmetric insulated solids with uniform initial temperature and volumetric heating. Stationary single-domain Elmer gradient. Material rate needs computed flow. Volumetric advection needs constant density and heat capacity."
   },
   "node:solid.lemm": {
    "main": {
@@ -21079,8 +21080,8 @@
    },
    "state": "Partially qualified",
    "ui": "Physics > Nonisothermal Flow",
-   "scientific": "experiments/p3d/test_convection.py and experiments/p3d/test_engineering_tutorials.py::test_cold_plate and experiments/p3d/test_port_temperature.py and experiments/p3d/test_engineering_tutorials.py::test_oil_heater",
-   "interaction": "web/qualify-authoring.mjs PROJECT convection or buoyancy and experiments/p3d/design-review/cold-plate-port.png and experiments/p3d/design-review/thermal-ports.png and experiments/p3d/design-review/cartridge-film.png",
+   "scientific": "experiments/p3d/test_convection.py and experiments/p3d/test_engineering_tutorials.py::test_cold_plate and experiments/p3d/test_port_temperature.py and experiments/p3d/test_engineering_tutorials.py::test_oil_heater and experiments/p3d/test_convection.py, test_engineering_tutorials.py::test_oil_heater",
+   "interaction": "web/qualify-authoring.mjs PROJECT convection or buoyancy and experiments/p3d/design-review/cold-plate-port.png and experiments/p3d/design-review/thermal-ports.png and experiments/p3d/design-review/cartridge-film.png and experiments/p3d/design-review/parcel-heating.png",
    "implementation": [
     "studio/core/physics.py",
     "studio/engineering/science.py",
@@ -21090,9 +21091,10 @@
     "web/src/IntegralForm.tsx",
     "tools/tutorial_models.py",
     "web/src/tutorialAnalysis.ts",
-    "studio/engineering/meridian.py"
+    "studio/engineering/meridian.py",
+    "studio/engineering/thermal.py"
    ],
-   "limitation": "Stationary 3D flow in one fluid domain including forced cooling around heated fins. Optional Boussinesq with −Z gravity. No conjugate heat transfer. Mixed temperatures use constant fluid properties and triangular faces on an outer supporting plane. Forced convection on planar and axisymmetric linear triangles. Volume-flow weighting assumes constant density and heat capacity for mixing."
+   "limitation": "Stationary 3D flow in one fluid domain including forced cooling around heated fins. Optional Boussinesq with −Z gravity. No conjugate heat transfer. Mixed temperatures use constant fluid properties and triangular faces on an outer supporting plane. Forced convection on planar and axisymmetric linear triangles. Volume-flow weighting assumes constant density and heat capacity for mixing. Stationary single-domain Elmer gradient. Material rate needs computed flow. Volumetric advection needs constant density and heat capacity."
   },
   "feature:ht.solid": {
    "main": {

@@ -3,7 +3,7 @@ from contextlib import suppress
 import math
 import time
 
-from . import cell_results, domain, electric, fields, flow_gradients, ion_flux, jobs, plate, strain
+from . import cell_results, domain, electric, fields, flow_gradients, ion_flux, jobs, plate, strain, thermal
 from .contracts import (AnalysisField, CellAnalysis, DetectorAnalysis, DistributionAnalysis, Error, IntegralAnalysis, PhotochemicalAnalysis, SaveAnalysis, SpatialSamples,
                         decode, encode, require)
 from .storage import event, load
@@ -48,6 +48,7 @@ def descriptor(result, address):
 # Only sealed primary fields are persisted in the job table. Resolve additional
 # stationary fields from that same archive when selecting a comparison source.
 RECOVERED = {
+    **dict.fromkeys(thermal.QUANTITIES, ("temperature",)),
     **dict.fromkeys(plate.QUANTITIES, ("deflection",)),
     **dict.fromkeys(strain.QUANTITIES, ("displacement",)),
     **dict.fromkeys(electric.QUANTITIES, ("potential", "terminal_potential")),

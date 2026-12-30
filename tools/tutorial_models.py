@@ -83,7 +83,10 @@ TUTORIALS = {
          "temperature rise. The port total already includes a full revolution.",
          "Evaluate Tutorial plot · Cartridge film. Locate the hottest point. Evaluate Return profile "
          "across the outlet and compare its range with the flow-weighted temperature.",
-         "Check the heat input as 2π × 0.006 × 0.028 × wallFlux. Divide by 870 × 1900 × Q using "
+         "At Y = 24 mm open Radial gradient, then Parcel heating. The hot wall has the steepest slope, "
+         "but the fluid is stationary there. Halfway across the gap the oil warms at about 0.17 K/s.",
+         "Read Advected power (about 0.264 W). Check the heat input as 2π × 0.006 × 0.028 × wallFlux. "
+         "Divide by 870 × 1900 × Q using "
          "outlet flow Q in m³/s. Compare with the calculated rise.",
          "Set the maximum and minimum mesh sizes to 0.15 and 0.06 mm. Solve again. Compare the power "
          "estimate and the film peak before changing the clearance."),

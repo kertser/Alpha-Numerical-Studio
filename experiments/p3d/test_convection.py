@@ -37,6 +37,7 @@ def test_convection(tmp_path):
         job = run_job(a, "compute", study=view["study"], mesh=mesh["run"])
     with Service(project) as service:
         result = Author(service).call("run", run=job["run"])["result"]
+        check_advection(Author(service), job, result, "x", .4, False)
         print(result["convergence"], result["values"], result["statistics"]["velocity"]["x"])
         assert result["convergence"] == "converged"
         for end in ("minimum", "maximum"):
@@ -133,6 +134,23 @@ def test_section_heat(tmp_path, dimension):
         ports = {row["boundary"]: row for row in result["elmer_balance"]["boundaries"]}
         gain = ports[3]["mixed_K"] - ports[2]["mixed_K"]
         area = .005 if dimension == "2D" else np.pi*.005**2
+        check_advection(Author(service), job, result, "y", 1e5*area*.04, dimension == "2Daxi")
         assert gain == pytest.approx(4., abs=1e-5)
         assert 1e6*ports[3]["outward"]*gain == pytest.approx(1e5*area*.04, rel=5e-6)
         assert ports[4]["mixed_K"] is None
+
+def check_advection(a, job, result, axis, power, revolved):
+    expected = (("temperature_gradient", axis, 100.), ("advective_rate", "advective_rate", .1),
+                ("heat_advection", "heat_advection", 1.e5))
+    for field, quantity, value in expected:
+        extrema = result["statistics"][field][quantity]
+        print(field, extrema["minimum"], extrema["maximum"])
+        for bound in ("minimum", "maximum"):
+            assert extrema[bound] == pytest.approx(value, rel=5e-5)
+    f = next(f for f in result["fields"] if f["name"] == "heat_advection")
+    src = dict(run=job["run"], revision=job["revision"], artifact=result["source"]["artifact"],
+               field=f["name"], name=f["name"], derived=True, mesh=f["mesh"], checksum=f["hash"])
+    spec = dict(kind="integral", level="domain", entities=[], revolved=revolved, source=src)
+    report = a.call("evaluate-analysis", spec=spec)
+    assert report["integral_unit"] == ("W/m" if axis == "y" and not revolved else "W")
+    assert report["integral"] == pytest.approx(power, rel=5e-6)
