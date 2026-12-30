@@ -6,6 +6,45 @@ import numpy as np
 
 def render(key, solution, destination):
     from matplotlib.figure import Figure
+    if key == "twin-driver":
+        import pyvista as pv
+        from matplotlib.collections import PolyCollection
+        from matplotlib.tri import Triangulation
+        grid = pv.read(solution / "case_t0003.vtu")
+        fig = Figure(figsize=(2, 1.04), dpi=100, facecolor="#edf2f6")
+        # Draw the actual enclosure boundary behind the pistons, omitting the air sphere.
+        skin = grid.extract_cells(grid.celltypes == pv.CellType.QUADRATIC_TRIANGLE)
+        polygons = skin.points[skin.cells.reshape(-1, 7)[:, 1:]]
+        cabinet = polygons[np.linalg.norm(polygons, axis=2).max(axis=1) < .2]
+        faces = cabinet[:, [[0,3,5], [3,1,4], [4,2,5], [3,4,5]]].reshape(-1,3,3)
+        camera = np.array([.38, -.8, 1.2])
+        camera /= np.linalg.norm(camera)
+        side = np.cross([0, 1, 0], camera)
+        side /= np.linalg.norm(side)
+        projection = np.array([side, np.cross(camera, side)]).T
+        faces = faces[np.argsort(faces.mean(axis=1) @ camera)]
+        normals = np.cross(faces[:,1]-faces[:,0], faces[:,2]-faces[:,0])
+        normals /= np.linalg.norm(normals, axis=1)[:,None]
+        colors = np.where(np.min(faces[:,:,2], axis=1) > .08199, "#008885",
+                          np.where(abs(normals[:,2]) > .9, "#b7cad5",
+                                   np.where(abs(normals[:,1]) > .9, "#45657a", "#20384c")))
+        view = fig.add_axes([.025, .24, .5, .74])
+        view.add_collection(PolyCollection(faces @ projection, facecolors=colors, edgecolors=colors, linewidths=.32))
+        view.autoscale_view()
+        view.set_aspect("equal")
+        view.set_axis_off()
+        air = grid.extract_cells(grid.celltypes == pv.CellType.QUADRATIC_TETRA)
+        air.cell_data.clear()
+        section = air.slice(normal="y", origin=(0,0,0)).triangulate()
+        x, _, z = section.points.T
+        pressure = 1e3*np.hypot(section["pressure wave 1"], section["pressure wave 2"])
+        axes = fig.add_axes([.49,.24,.51,.74])
+        axes.set_aspect("equal")
+        axes.set_axis_off()
+        tri = Triangulation(x, z, section.faces.reshape(-1,4)[:,1:])
+        plot = axes.tripcolor(tri, pressure, cmap="viridis", shading="gouraud", vmin=0)
+        axes.tricontour(tri, pressure, levels=6, colors="white", linewidths=.35, alpha=.6)
+        return save(fig, plot, 0, pressure.max(), "|p| · mPa", destination / f"{key}.png")
     if key == "offset-bend":
         import pyvista as pv
         from matplotlib.tri import Triangulation

@@ -18,6 +18,24 @@ class Tutorial:
 
 
 TUTORIALS = {
+    "twin-driver": Tutorial(
+        "Twin-driver loudspeaker", "Pressure Acoustics and Exterior Radiation", "Frequency domain", 20,
+        "Explore beam narrowing in a compact loudspeaker. Two 72 mm pistons accelerate in phase at 1 m/s² "
+        "on a rigid chamfered cabinet. The air sphere truncates the model at 240 mm. "
+        "The exterior calculation samples a circle at 2 m. Cabinet vibration and diaphragm breakup are excluded.",
+        "At +90° the level relative to the forward axis is about −3.1 dB at 400 Hz, −8.9 dB at 700 Hz "
+        "and −17.6 dB at 1 kHz. The two sides should match within 0.05 dB. These are finite-distance "
+        "pressure ratios for this model, not a sound power rating.",
+        ("In Geometry inspect the cabinet and both pistons before the final difference. "
+         "Check the 144 mm pitch and the common acceleration on the two front faces.",
+         "Generate the mesh and solve the three frequencies. In Results open Beam map and select Evaluate. "
+         "The ZX plane starts at +Z, facing the listener. +90° points along +X.",
+         "Set Angle to 90° and move Frequency from 400 to 1000 Hz. Compare with −90°. "
+         "Observe how the side level falls as the spacing grows relative to the wavelength.",
+         "In Results select 1000 Hz. Open Horizontal pattern and evaluate. Compare the front and rear amplitudes. "
+         "For a mesh check change the maximum and minimum sizes to 44 and 22 mm and repeat."),
+        "twin-driver", "Advanced", "Engineering tutorials",
+    ),
     "offset-bend": Tutorial(
         "Particle impaction in an offset duct", "Laminar Flow and Particle Tracking", "Stationary", 20,
         "Trace a line of particles through a 6 mm square air duct with two opposing turns. "
@@ -410,6 +428,7 @@ def author(service, key):
         return call("model-commit", key=uid(), plan=preview["plan"], **request)["focus"]
 
     recipes = {
+        "twin-driver": ("acpr", .48, .48, .48),
         "offset-bend": ("spf", .036, .016, .006),
         "gapped-core": ("mf", .1, .1, None),
         "drive-shaft": ("pde", .024, .024, None),
@@ -455,7 +474,21 @@ def author(service, key):
                     fields=dict(ptype="solid", xs=coordinates(0), ys=coordinates(1)))
         return named(node, title) if title else node
 
-    if key == "offset-bend":
+    if key == "twin-driver":
+        edit("parameters", rows=[dict(name="pitch", expr="144[mm]"), dict(name="driverR", expr="36[mm]"),
+                                 dict(name="accel", expr="1[m/s^2]")])
+        air = named(edit("insert", parent=geom, kind="geom.sphere", fields=dict(r="240[mm]")), "Radiation surface")
+        plane = named(edit("insert", parent=geom, kind="geom.workplane", fields=dict(plane="xy")), "Cabinet section")
+        outline([(-126,-38), (-112,-54), (112,-54), (126,-38), (126,38), (112,54),
+                 (-112,54), (-126,38)], plane, "Chamfered baffle")
+        cabinet = named(edit("insert", parent=geom, kind="geom.extrude", fields=dict(input=[plane], dist="70[mm]")),
+                        "Rigid enclosure")
+        cones = [named(edit("insert", parent=geom, kind="geom.cylinder",
+                            fields=dict(x=x, y="0", z="70[mm]", r="driverR", h="12[mm]")), label)
+                 for x, label in (("-pitch/2", "Left piston"), ("pitch/2", "Right piston"))]
+        named(edit("insert", parent=geom, kind="geom.difference", fields=dict(input=[air], tools=[cabinet,*cones])),
+              "Acoustic air volume")
+    elif key == "offset-bend":
         edit("parameters", rows=[dict(name="offsetY", expr="10[mm]"), dict(name="depth", expr="6[mm]")])
         plane = named(edit("insert", parent=geom, kind="geom.workplane", fields=dict(plane="xy")), "Duct plan")
         outline([(0, -3), (12, -3), (15, -2), (23, "offsetY-4[mm]"), (26, "offsetY-3[mm]"),
@@ -629,14 +662,19 @@ def author(service, key):
         edit("interface", kind="mp.jh")
     if key in ("circuit", "gapped-core"):
         edit("interface", kind="cir")
-    edit("interface", kind={"gapped-core": "freq", "spectrum": "raytrace", "light-guide": "raytrace", "duct": "freq", "silencer": "freq", "species-decay": "time"}.get(key, "stationary"))
+    edit("interface", kind={"twin-driver": "freq", "gapped-core": "freq", "spectrum": "raytrace", "light-guide": "raytrace", "duct": "freq", "silencer": "freq", "species-decay": "time"}.get(key, "stationary"))
     study = call("science", base=call("snapshot")["revision"])["study"]
 
     def ends(x):
         return [item["number"] for item in build["entities"]["boundary"]
                 if max(abs(item["bounds"][i] - x) for i in (0, 3)) < 1e-9]
 
-    if key == "gapped-core":
+    if key == "twin-driver":
+        faces = build["entities"]["boundary"]
+        pistons = [f["number"] for f in faces if max(abs(f["bounds"][i]-.082) for i in (2,5)) < 1e-8]
+        sphere = [f["number"] for f in faces if f["bounds"][3]-f["bounds"][0] > .45]
+        require(len(build["entities"]["domain"]) == 1 and len(pistons) == 2 and len(sphere) == 1, "tutorial-topology")
+    elif key == "gapped-core":
         require(len(build["entities"]["domain"]) == 3, "tutorial-topology")
     elif key == "drive-shaft":
         require(len(build["entities"]["domain"]) == 1 and len(build["entities"]["boundary"]) == 54, "tutorial-topology")
@@ -654,7 +692,13 @@ def author(service, key):
         return edit("assign", kind=kind, build=build["build"], numbers=numbers,
                     fields=fields, variant=variant, library=library)
 
-    if key == "offset-bend":
+    if key == "twin-driver":
+        assign("material", [1], library="Air")
+        assign("acpr.nacc", pistons, an="accel")
+        assign("acpr.swr", sphere, x0="0", y0="0", z0="0")
+        assign("acpr.efc", sphere, px="0", py="0", pz="2[m]")
+        edit("configure-frequency", study=study, frequencies=[f"{f}[Hz]" for f in (400, 700, 1000)])
+    elif key == "offset-bend":
         assign("material", [1], rho="1.2", mu="1.8e-5[Pa*s]")
         assign("spf.inlet", left, U0="10[mm/s]")
         assign("spf.outlet", right, p0="0[Pa]")
@@ -840,7 +884,7 @@ def author(service, key):
                  dict(wavelength_nm=650, weight=.4, absorption_per_m=0),
              ])
     if interface != "optics" and key != "flow-cell":
-        mesh = {"offset-bend": .0015, "gapped-core": .0015, "drive-shaft": .0004, "vent-panel": .003, "labyrinth": .0005, "pot-magnet": .0008, "comb-cell": .00016, "splitter": .0006, "bushing": .002, "duct": .03, "plate": .025, "electrolyte": 16e-6, "coil": .005, "circuit": .005,
+        mesh = {"twin-driver": .055, "offset-bend": .0015, "gapped-core": .0015, "drive-shaft": .0004, "vent-panel": .003, "labyrinth": .0005, "pot-magnet": .0008, "comb-cell": .00016, "splitter": .0006, "bushing": .002, "duct": .03, "plate": .025, "electrolyte": 16e-6, "coil": .005, "circuit": .005,
                 "species-decay": .005, "heat-sink": .001, "bracket": .002, "silencer": .009, "copper-link": .0015}.get(key, .004)
         assign("mesh.size", [], hmax=f"{mesh}[m]", hmin=f"{mesh/2}[m]", hcurve="0.2")
     info = call("science", base=call("snapshot")["revision"])

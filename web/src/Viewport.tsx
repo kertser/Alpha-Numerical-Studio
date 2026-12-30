@@ -437,7 +437,13 @@ export function Viewport(props: Props) {
         v.pending = []
         // An overhead view exposes both flow passages and the window support.
         const plan = latest.current.cad?.local || document.documentElement.dataset.tutorial === 'flow-cell'
-        v.gesture(c ? { restore: c } : { orient: plan ? 'XY' : 'Default', project: true })
+        const normal = layer.source && layer.cut?.normal
+        if (!c && normal && Math.hypot(...normal) > 1e-12) {
+          const distance = Math.hypot(...normal)
+          // Keep +X to the right in an XZ section, as in the ZX camera preset.
+          const sign = !normal[0] && !normal[2] && normal[1] > 0 ? -1 : 1
+          v.gesture({ direction: normal.map(x => sign * x / distance), orient: 'Fit', project: true })
+        } else v.gesture(c ? { restore: c } : { orient: plan ? 'XY' : 'Default', project: true })
         v.display(latest.current.style, latest.current.selected)
         v.load(primary.raw, layer, extra)
       })
@@ -678,6 +684,7 @@ export function Viewport(props: Props) {
         )}
         <select
           aria-label="Representation"
+          title={mode ? title : style.mode}
           value={style.mode}
           onChange={(e) => change({ mode: e.target.value as Style['mode'] })}
         >
@@ -686,7 +693,7 @@ export function Viewport(props: Props) {
           <option value="Mesh">{props.cad ? 'Facets' : 'Mesh'}</option>
           <option value="Wire">{props.cad ? 'Facet wire' : 'Wire'}</option>
           {record && (
-            <option value="Temperature">{layer.metric ? metricNames[layer.metric] : title}</option>
+            <option value="Temperature">{layer.metric ? metricNames[layer.metric] : layer.source ? 'Field' : title}</option>
           )}
         </select>
         {mode && values && palette && layer.metric !== 'quality' && (

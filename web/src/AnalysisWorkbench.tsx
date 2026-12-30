@@ -154,8 +154,8 @@ function Coordinates({ spec, change }: { spec: ProfileAnalysis; change: (next: P
           <select value={spec.directivity.normalization} onChange={e => change({...spec, directivity: {
             ...spec.directivity, normalization: e.target.value as 'pressure' | 'axis' | 'peak',
           }})}>
-            <option value="peak">Relative to sampled peak (dB)</option>
-            <option value="axis">Relative to reference direction (dB)</option>
+            <option value="peak">Sampled peak (dB)</option>
+            <option value="axis">Reference direction (dB)</option>
             <option value="pressure">Pressure amplitude (Pa)</option>
           </select>
         </EngineeringField>

@@ -109,3 +109,5 @@ Use Show minimum and Show maximum to locate the first extremal node on the field
 In Results use Probe surface for a linear estimate. On evaluated fields, open the point in Engineering Analysis or select Start line and click the second endpoint. Saved probes and profiles use the original elements. Reports identify the quantity, revision and frame.
 
 For a 3D exterior acoustic frequency series, choose Directivity map to compare angles and frequencies at a fixed observation radius. Inspect pressure in Pa or normalize each frequency against a chosen direction or the sampled peak.
+
+Try Twin-driver loudspeaker in Engineering tutorials. Inspect the cabinet in section and compare the horizontal pressure pattern with a three-frequency beam map. New volume sections align with the cut plane and keep the previous surface camera for the return trip.

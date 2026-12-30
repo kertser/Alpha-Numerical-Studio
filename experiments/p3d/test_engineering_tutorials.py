@@ -683,3 +683,34 @@ def test_offset_bend(tmp_path):
         mesh = run_job(editor, "generate-mesh", component=view["component"])
         job = run_job(editor, "compute", study=view["study"], mesh=mesh["run"])
         verify_bend(editor, job["run"], job["revision"])
+
+
+def verify_twin_driver(editor, job):
+    frames = job["result"]["series"]
+    frame = frames[-1]
+    pressure = next(f for f in frame["fields"] if f["name"] == "acoustic_phasor")
+    source = dict(run=job["run"], revision=job["revision"], artifact=frame["source"]["artifact"],
+                  frame=pressure["frame"], field=pressure["name"], checksum=pressure["hash"],
+                  mesh=pressure["mesh"], derived=True, name="Magnitude")
+    spec = dict(kind="profile", source=source, exterior_tag=frame["exterior"][0]["tag"],
+                start_m=[0, 0, 0], count=73,
+                arc=dict(radius_m=2, plane="zx", start_deg=-180, stop_deg=180, plot="polar"))
+    report = editor.call("evaluate-analysis", spec=dict(spec, directivity=dict(normalization="axis")))
+    assert [s["frequency_Hz"] for s in report["spectra"]] == [400, 700, 1000]
+    for entry, spectrum, side in zip(frames, report["spectra"], (-3.14, -8.89, -17.56), strict=True):
+        values = np.asarray(spectrum["relative_dB"])
+        assert spectrum["reference_Pa"] == pytest.approx(abs(complex(*entry["exterior"][0]["pressure_Pa"])))
+        assert values[54] == pytest.approx(side, abs=.15)
+        np.testing.assert_allclose(values, values[::-1], atol=.05)
+    curve = editor.call("evaluate-analysis", spec=spec)["primary"]
+    np.testing.assert_allclose([s["value"] for s in curve["samples"]], report["spectra"][-1]["pressure_Pa"])
+
+
+def test_twin_driver(tmp_path):
+    with Service.blank(tmp_path / "twin-driver") as service:
+        author(service, "twin-driver")
+        editor = Author(service)
+        view = editor.science()
+        mesh = run_job(editor, "generate-mesh", component=view["component"])
+        job = run_job(editor, "compute", study=view["study"], mesh=mesh["run"])
+        verify_twin_driver(editor, job)

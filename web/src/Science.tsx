@@ -3432,10 +3432,18 @@ export function AssetView({
   })
   const surfaceEdges = useRef(style.edges)
   const [ids, choose] = useState<number[]>([])
-  const [display, project] = useState(layer)
+  const [display, project] = useState((): Layer => {
+    if (!restore && !nodeLocation && !layer.cut && !layer.deformation &&
+        document.documentElement.dataset.tutorial === 'twin-driver' &&
+        layer.source?.quantity.field === 'pressure_amplitude')
+      return { ...layer, cut: { normal: [0,1,0], position: .5, contours: 0, outline: false } }
+    return layer
+  })
+  const surfacePose = useRef<Camera | undefined>(undefined)
   const [manifest, report] = useState<Manifest>()
   const [pose, setPose] = useState(restore?.camera)
   const poseKey = JSON.stringify(pose)
+  const evaluation = display.source?.evaluation ?? manifest?.plotEvaluation
   const changeFrame = useCallback((source: FieldSource) => {
     show({ project: source.project, revision: source.revision, artifact: source.artifact, run: source.run, source })
   }, [show])
@@ -3443,7 +3451,7 @@ export function AssetView({
   useEffect(() => {
     if (nodeLocation && previousLocation.current !== nodeLocation &&
       (display.cut || display.mirrored || display.deformation)) {
-      project(layer)
+      project({ ...layer, cut: undefined, mirrored: undefined, deformation: undefined })
       report(undefined)
       choose([])
       camera.current = undefined
@@ -3508,6 +3516,11 @@ export function AssetView({
             wholeMeshPose.current = undefined
           }
           if (!display.cut && !display.metric) surfaceEdges.current = style.edges
+          if (display.source && options.cut?.normal.join() !== display.cut?.normal.join()) {
+            if (!display.cut) surfacePose.current = camera.current
+            camera.current = options.cut ? undefined : surfacePose.current
+            setPose(camera.current)
+          }
           const next = {
             ...layer,
             cut: undefined,
@@ -3550,7 +3563,7 @@ export function AssetView({
           if (display.source) setPose(c)
         }}
         clearLocation={clearLocation}
-        analyzePoint={display.source?.evaluation ? (start_m, end_m) => {
+        analyzePoint={display.source && evaluation ? (start_m, end_m) => {
           const source = display.source!
           const { run, artifact, revision, mesh_hash, quantity } = source
           onAnalyze({
@@ -3558,7 +3571,7 @@ export function AssetView({
             spec: {
               kind: 'profile', start_m, end_m, count: 65,
               source: {
-                run, artifact, revision, mesh: mesh_hash, ...source.evaluation!,
+                run, artifact, revision, mesh: mesh_hash, ...evaluation,
                 frame: quantity.study === 'stationary' ? undefined : quantity.frame,
               },
             },

@@ -52,6 +52,21 @@ const templates = new Map<string, Template>([
 // availability and checksums always come from the selected archived dataset.
 export function tutorialAnalysis(id: string, data: Dataset, run: string, artifact: string,
   revision: number, historyAxis?: 'time' | 'frequency'): AnalysisDraft | undefined {
+  if (id === 'twin-driver') {
+    const receiver = data.exterior?.[0]
+    const pressure = data.fields?.find(item => item.name === 'acoustic_phasor' && item.dimension === 3 &&
+      item.unit === 'Pa' && item.association === 'point' && item.axes?.frequency_Hz !== undefined)
+    if (!receiver || !pressure) return
+    return {
+      title: 'Horizontal pattern',
+      spec: {
+        kind: 'profile', exterior_tag: receiver.tag, start_m: [0,0,0], count: 73,
+        arc: { plane: 'zx', radius_m: 2, start_deg: -180, stop_deg: 180, plot: 'polar' },
+        source: { run, artifact, revision, mesh: pressure.mesh, checksum: pressure.hash,
+          field: pressure.name, name: 'Magnitude', frame: pressure.frame, derived: true },
+      },
+    }
+  }
   if (id === 'drive-shaft' && !historyAxis) {
     const u = data.fields?.find(item => item.name === 'u' && item.dimension === 2 &&
       item.association === 'point' && item.unit === '1' && !item.axes)
@@ -83,6 +98,12 @@ export function tutorialAnalyses(...args: Parameters<typeof tutorialAnalysis>): 
   const main = tutorialAnalysis(...args)
   if (!main) return []
   const { spec } = main
+  if (args[0] === 'twin-driver' && spec.kind === 'profile' && args[5] === 'frequency') {
+    return [{
+      title: 'Beam map',
+      spec: { ...spec, directivity: { normalization: 'axis', axis_deg: 0, log_frequency: false } },
+    }, main]
+  }
   if (args[0] === 'drive-shaft' && spec.kind === 'integral') {
     return [main, {
       title: 'Sixfold symmetry',

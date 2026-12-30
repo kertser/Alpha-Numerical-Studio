@@ -52,7 +52,7 @@ export function PlotControls({
     scale?: Scale
   }) => void
 }) {
-  const [draft, change] = useState(initial)
+  const [draft, change] = useState(layer.cut ?? initial)
   const [message, notify] = useState('')
   const displayUnits = useDisplay()
   const field = layer.source?.quantity
@@ -161,7 +161,7 @@ export function PlotControls({
                   'Reflect the scalar field across the axis. Probes and integrals use the original meridian.'}
                 onClick={() => update({ mirrored: !layer.mirrored })}>Mirror about axis</button>
             )}
-            {manifest && !planar && (
+            {(layer.cut || (manifest && !planar)) && (
               <>
                 <button
                   aria-pressed={!layer.cut}
