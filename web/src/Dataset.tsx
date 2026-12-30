@@ -3,7 +3,7 @@ import { profileLocation, type FieldBounds } from './profileLocation'
 import type { IntegrationScope } from './IntegralForm'
 import { displayUnit, fieldLabel, fieldSymbol, matchesField } from './fieldCatalogue'
 import { EngineeringField, PropertyFacts } from './EngineeringForm'
-import { magneticVector } from './fieldCatalogue'
+import { fieldIdentity, magneticVector, recordChoice, sameChoice, type FieldChoice, type FieldPreferencesControls } from './fieldCatalogue'
 import { tutorialAnalyses } from './tutorialAnalysis'
 import { SpatialProbe } from './SpatialProbe'
 import { ParticleResults, type Tracking } from './ParticleResults'
@@ -293,7 +293,29 @@ type DiffusionPorts = {
 }
 type Extremum = { node: number; value: number; xyz_m: number[] }
 type Measure = { source: FieldSource; derived: boolean; minimum: Extremum; maximum: Extremum }
-type Plot = { plot: (source: FieldSource) => void; plotted?: FieldSource["evaluation"] }
+type Plot = { shortcuts?: FieldPreferencesControls; plot: (source: FieldSource) => void; plotted?: FieldSource["evaluation"] }
+function readMeasures({ client, run, artifact, revision }: Address, field: Field, signal: AbortSignal) {
+  return client.query<{
+    quantities: string[]
+    statistics: Record<string, Measure>
+    bounds_m?: FieldBounds
+    integration?: IntegrationScope
+    ports?: DiffusionPorts
+  }>(
+    {
+      op: 'nodal-statistics',
+      run,
+      artifact,
+      revision,
+      field: field.name,
+      frame: field.axes ? field.frame : undefined,
+      checksum: field.hash,
+      mesh: field.mesh,
+    },
+    signal,
+  )
+}
+
 function Locations({
   field,
   client,
@@ -301,7 +323,7 @@ function Locations({
   artifact,
   revision,
   plot,
-  plotted,
+  plotted, shortcuts,
   onAnalyze,
   historyAxis,
 }: Address &
@@ -320,32 +342,18 @@ function Locations({
   const [failure, fail] = useState('')
   const request = useRef<AbortController>(null)
   useEffect(() => () => request.current?.abort(), [])
-  async function evaluate(profile?: 'line' | 'arc') {
+  useEffect(() => {
+    if (plotted?.field === field.name && plotted.checksum === field.hash && statistics?.[plotted.name])
+      select(plotted.name)
+  }, [plotted?.field, plotted?.checksum, plotted?.name, field.hash, field.name, statistics])
+  async function evaluate(profile?: 'line' | 'arc' | 'plot') {
     request.current?.abort()
     const controller = new AbortController()
     request.current = controller
     wait(true)
     fail('')
     try {
-      const result = await client.query<{
-        quantities: string[]
-        statistics: Record<string, Measure>
-        bounds_m?: FieldBounds
-        integration?: IntegrationScope
-        ports?: DiffusionPorts
-      }>(
-        {
-          op: 'nodal-statistics',
-          run,
-          artifact,
-          revision,
-          field: field.name,
-          frame: field.axes ? field.frame : undefined,
-          checksum: field.hash,
-          mesh: field.mesh,
-        },
-        controller.signal,
-      )
+      const result = await readMeasures({ client, run, artifact, revision }, field, controller.signal)
       if (controller.signal.aborted) return
       report(Object.fromEntries(result.quantities.map((name) => [name, result.statistics[name]])))
       const name = plotted?.field === field.name && plotted.checksum === field.hash &&
@@ -354,7 +362,8 @@ function Locations({
       showPorts(result.ports)
       allowIntegration(result.integration)
       setBounds(result.bounds_m)
-      if (profile && result.bounds_m) {
+      if (profile === 'plot') plot(result.statistics[name].source)
+      else if (profile && result.bounds_m) {
         openProfile(profile, result.bounds_m, name, result.statistics[name])
       }
     } catch (e) {
@@ -389,6 +398,8 @@ function Locations({
     })
   }
   const metric = statistics?.[selected]
+  const item = { field: fieldIdentity(field), name: selected }
+  const pinned = shortcuts?.fieldPreferences.pinned.some(x => sameChoice(x, item))
   const ends = ['minimum', 'maximum'] as const
   function exportTable() {
     if (!statistics) return
@@ -473,13 +484,18 @@ function Locations({
         </section>
       )}
       {!statistics && (
-        <button disabled={busy} onClick={() => evaluate()}>
+        <div className="engineering-actions">
+        {shortcuts && <button type="button" className="primary" disabled={busy} onClick={() => evaluate('plot')}>
+          Plot field
+        </button>}
+        <button type="button" disabled={busy} onClick={() => evaluate()}>
           {busy
             ? 'Evaluating…'
             : field.name === 'concentration' && !historyAxis
               ? 'Locate extrema · check port rates'
               : 'Locate extrema'}
         </button>
+        </div>
       )}
       {onAnalyze && (!statistics || bounds) && (
         <div className="engineering-actions">
@@ -511,7 +527,7 @@ function Locations({
       {failure && <p role="alert">{failure}</p>}
       {statistics && metric && (
         <>
-          <EngineeringField label="Quantity">
+          <EngineeringField label="Quantity" stacked>
             <select value={selected} onChange={(e) => select(e.target.value)}>
               {Object.keys(statistics).map((name) => (
                 <option key={name}>{name}</option>
@@ -537,7 +553,13 @@ function Locations({
               {metric[end].xyz_m.map((x) => Number(x.toPrecision(7))).join(', ')}
             </p>
           ))}
-          <button onClick={() => plot(metric.source)}>Plot quantity</button>
+          <div className="engineering-actions">
+            <button type="button" className="primary" onClick={() => plot(metric.source)}>Plot quantity</button>
+            {shortcuts && <button type="button" aria-pressed={pinned}
+              onClick={() => shortcuts.saveFieldPreferences(recordChoice(shortcuts.fieldPreferences, item, true))}>
+              {pinned ? 'Unpin quantity' : 'Pin quantity'}
+            </button>}
+          </div>
           {scope && onAnalyze && (
             <button
               onClick={() =>
@@ -693,7 +715,7 @@ export function DatasetView({
   artifact,
   revision,
   plot,
-  plotted,
+  plotted, shortcuts,
   particlePath,
   previewPath,
   workbench = false,
@@ -711,6 +733,20 @@ export function DatasetView({
   const [query, search] = useState('')
   const [association, setAssociation] = useState('')
   const [selected, choose] = useState(plotted?.field ?? '')
+  const pendingChoice = useRef<AbortController>(null)
+  const [opening, setOpening] = useState(false)
+  const [error, fail] = useState('')
+  const frame = data.fields?.[0]?.frame
+  useEffect(() => {
+    setOpening(false)
+    fail('')
+    return () => pendingChoice.current?.abort()
+  }, [artifact, run, frame])
+  function cancelRecall() {
+    pendingChoice.current?.abort()
+    setOpening(false)
+    fail('')
+  }
   const [receiver, chooseReceiver] = useState('')
   const observer = data.exterior?.find(o => o.tag === receiver) ?? data.exterior?.[0]
   const nameOf = (field: Field) => fieldLabel(field.name)
@@ -720,6 +756,53 @@ export function DatasetView({
     if (associations.includes(association) && association !== field.association) return false
     return matchesField(query, field, associationName(field.association))
   })
+  const lookup = (item: FieldChoice) => data.fields?.find(f => fieldIdentity(f) === item.field)
+  const pinned = shortcuts?.fieldPreferences.pinned.filter(lookup) ?? []
+  const recent = shortcuts?.fieldPreferences.recent.filter(item => lookup(item) && !pinned.some(x => sameChoice(item, x))) ?? []
+  function display(source: FieldSource) {
+    const f = data.fields?.find(f => f.name === source.evaluation?.field && f.hash === source.evaluation.checksum)
+    if (shortcuts && f && source.evaluation) {
+      shortcuts.saveFieldPreferences(recordChoice(shortcuts.fieldPreferences, { field: fieldIdentity(f), name: source.evaluation.name }))
+    }
+    cancelRecall()
+    plot(source)
+  }
+  async function recall(item: FieldChoice) {
+    const field = lookup(item)
+    if (!field) return
+    pendingChoice.current?.abort()
+    const controller = new AbortController()
+    pendingChoice.current = controller
+    setOpening(true)
+    fail('')
+    try {
+      const result = await readMeasures({ client, run, artifact, revision }, field, controller.signal)
+      if (controller.signal.aborted) return
+      const source = result.statistics[item.name]?.source
+      if (!result.quantities.includes(item.name) || source?.evaluation?.name !== item.name ||
+          source.evaluation.field !== field.name || source.evaluation.checksum !== field.hash ||
+          source.artifact !== artifact || source.run !== run || source.mesh_hash !== field.mesh ||
+          source.revision !== revision || source.quantity.frame !== field.frame) {
+        fail('This quantity is unavailable on the selected frame.')
+        return
+      }
+      search('')
+      setAssociation('')
+      choose(field.name)
+      display(source)
+    } catch (error) {
+      if (!controller.signal.aborted) fail(explain(error))
+    } finally {
+      if (!controller.signal.aborted) setOpening(false)
+    }
+  }
+  function shortcut(item: FieldChoice) {
+    const field = lookup(item)!
+    const name = [fieldLabel(field.name), item.name === field.name ? '' : item.name].filter(Boolean).join(' · ')
+    return <button key={JSON.stringify(item)} type="button" onClick={() => recall(item)} disabled={opening}
+      title={name + ' · ' + displayUnit(field.unit)} aria-pressed={plotted?.checksum === field.hash &&
+        plotted.field === field.name && plotted.name === item.name}>{name}</button>
+  }
   const active = fields?.find((f) => f.name === selected) || fields?.[0]
   const scopedName = (field: Field) =>
     [
@@ -759,13 +842,21 @@ export function DatasetView({
             ? 'Pressure fields'
             : 'Native fields'}
       </h4>
+      {!!pinned.length && <div className="field-shortcuts" role="group" aria-label="Pinned quantities">
+        <strong>Pinned</strong>{pinned.map(shortcut)}
+      </div>}
+      {!!recent.length && <details className="field-recent"><summary>Recent quantities · {recent.length}</summary>
+        <div className="field-shortcuts">{recent.map(shortcut)}</div>
+      </details>}
+      {opening && <small role="status">Reading selected frame…</small>}
+      {error && <p role="alert">{error}</p>}
       {(workbench || (data.fields?.length ?? 0) > 2) && (
         <div className="engineering-form">
-          <EngineeringField label="Find a field">
+          <EngineeringField label="Find a field" stacked>
             <input
               type="search"
               value={query}
-              onChange={(e) => search(e.target.value)}
+              onChange={(e) => { cancelRecall(); search(e.target.value) }}
               placeholder="Name, symbol, unit or component…"
             />
           </EngineeringField>
@@ -773,7 +864,7 @@ export function DatasetView({
             <EngineeringField label="Association">
               <select
                 value={associations.includes(association) ? association : ''}
-                onChange={(event) => setAssociation(event.target.value)}
+                onChange={(event) => { cancelRecall(); setAssociation(event.target.value) }}
               >
                 <option value="">All associations</option>
                 {associations.map((key) => (
@@ -785,8 +876,8 @@ export function DatasetView({
             </EngineeringField>
           )}
           {workbench && active && (
-            <EngineeringField label="Field">
-              <select value={active.name} onChange={(event) => choose(event.target.value)}>
+            <EngineeringField label="Field" stacked>
+              <select value={active.name} title={scopedName(active)} onChange={(event) => { cancelRecall(); choose(event.target.value) }}>
                 {fields?.map((field) => (
                   <option key={field.name} value={field.name}>
                     {scopedName(field)}
@@ -838,7 +929,7 @@ export function DatasetView({
             </div>
           ))}
           <Probe {...{ client, run, artifact, revision, field }} />
-          <Locations {...{ client, run, artifact, revision, field, plot, plotted, onAnalyze, historyAxis }} />
+          <Locations {...{ client, run, artifact, revision, field, plot: display, plotted, shortcuts, onAnalyze, historyAxis }} />
         </details>
       ))}
       {data.exterior && data.exterior.length > 1 && (

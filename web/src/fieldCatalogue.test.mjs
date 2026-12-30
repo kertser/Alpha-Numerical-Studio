@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { matchesField, fieldLabel, displayUnit } from './fieldCatalogue.ts'
+import { fieldIdentity, readFieldPreferences, recordChoice, matchesField, fieldLabel, displayUnit } from './fieldCatalogue.ts'
 
 test('native names, symbols, units and derived quantities find the archived parent field', () => {
   const match = (query, name, unit = '', components = []) =>
@@ -18,4 +18,16 @@ test('native names, symbols, units and derived quantities find the archived pare
 test('SI display exponents never rewrite longer powers', () => {
   assert.equal(displayUnit('mol/(m^2*s) · mol/m^3'), 'mol/(m²*s) · mol/m³')
   assert.equal(displayUnit('m^20 m^2.5'), 'm^20 m^2.5')
+})
+
+test('pin and recall quantities across solver frames without storing arrays or checksums', () => {
+  const field = { name: 'stress', dimension: 2, unit: 'Pa', layout: 'plane', regions: [1], association: 'point' }
+  const choice = { field: fieldIdentity({ ...field, frame: 1, hash: 'old' }), name: 'Tresca equivalent stress' }
+  assert.equal(choice.field, fieldIdentity({ ...field, frame: 2, hash: 'new' }))
+  assert.notEqual(choice.field, fieldIdentity({ ...field, regions: [2] }))
+  assert.notEqual(choice.field, fieldIdentity({ ...field, dimension: 3 }))
+  const saved = recordChoice(recordChoice(readFieldPreferences(), choice), choice, true)
+  assert.deepEqual(readFieldPreferences(JSON.parse(JSON.stringify(saved))), { pinned: [choice], recent: [choice] })
+  assert.deepEqual(recordChoice(saved, choice), saved)
+  assert.deepEqual(recordChoice(saved, choice, true).pinned, [])
 })

@@ -85,3 +85,37 @@ export function chartScale(unit: string, peak: number): [string, number] {
 
 export const magneticVector = (field: string) =>
   ['flux_density_phasor', 'magnetic_field_phasor', 'current_density_phasor'].includes(field)
+
+// A shortcut names a quantity, never an old run or its numerical data.
+type FieldIdentity = {
+  name: string; association: string; unit: string; dimension?: number; layout?: string; regions?: number[]
+}
+export const fieldIdentity = (f: FieldIdentity) =>
+  JSON.stringify([f.name, f.association, f.unit, f.dimension, f.layout, f.regions])
+
+export type FieldChoice = { field: string; name: string }
+export type FieldPreferences = { pinned: FieldChoice[]; recent: FieldChoice[] }
+export type FieldPreferencesControls = { fieldPreferences: FieldPreferences; saveFieldPreferences: (fieldPreferences: FieldPreferences) => void }
+
+export const sameChoice = (a: FieldChoice, b: FieldChoice) => a.field === b.field && a.name === b.name
+
+export function readFieldPreferences(raw?: FieldPreferences): FieldPreferences {
+  function choices(items: FieldChoice[], limit: number) {
+    if (!Array.isArray(items)) return []
+    const result: FieldChoice[] = []
+    for (const item of items) {
+      if (!item || typeof item.field !== 'string' ||
+        typeof item.name !== 'string' || !item.name || item.name.length > 120) continue
+      if (!result.some(x => sameChoice(x, item))) result.push({ field: item.field, name: item.name })
+      if (result.length === limit) break
+    }
+    return result
+  }
+  return { pinned: choices(raw?.pinned ?? [], Infinity), recent: choices(raw?.recent ?? [], 6) }
+}
+
+export function recordChoice(fieldPreferences: FieldPreferences, item: FieldChoice, pin = false): FieldPreferences {
+  if (!pin) return { ...fieldPreferences, recent: [item, ...fieldPreferences.recent.filter(x => !sameChoice(x, item))].slice(0, 6) }
+  const pinned = fieldPreferences.pinned.filter(x => !sameChoice(x, item))
+  return { ...fieldPreferences, pinned: pinned.length === fieldPreferences.pinned.length ? [...pinned, item] : pinned }
+}

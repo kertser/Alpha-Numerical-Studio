@@ -59,6 +59,7 @@ import type {
 } from '../../experiments/p2/contracts'
 import { download, type Client } from './api'
 import { uploadCad } from './cadUpload'
+import { readFieldPreferences, type FieldPreferences } from './fieldCatalogue'
 import type { DoseView } from './particleDistribution'
 import type { DoseSelection } from './ParticleDose'
 import type { ParticlePath } from './scene'
@@ -168,6 +169,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
         result?: ResultView
         showResult?: boolean
         reportRun?: string
+        fieldPreferences?: FieldPreferences
         doseView?: { run: string; artifact: string; view: DoseView }
         optical?: { run: string; artifact: string; view: OpticalView }
         analysisVisible?: boolean
@@ -200,6 +202,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
   const [restored] = useState(() => restoreResult(stored?.result, initial.project, initial.revision))
   const [restoredReport] = useState(() => typeof stored?.reportRun === 'string' &&
     /^[0-9a-f]{32}$/.test(stored.reportRun) ? stored.reportRun : undefined)
+  const [fieldPreferences, saveFieldPreferences] = useState(() => readFieldPreferences(stored?.fieldPreferences))
   const [doseView, saveDoseView] = useState(stored?.doseView)
   const [optical, saveOptical] = useState(stored?.optical)
   const [lastResult, saveResult] = useState<ResultView | undefined>(restored)
@@ -216,6 +219,10 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
   const numbers = (xs: number[]) => tuple(xs, format)
   const [snap, setSnap] = useState(initial),
     [focus, select] = useState(() => {
+      if (restoredReport || (restored && stored?.showResult !== false)) {
+        const results = initial.nodes.find(n => n.kind === 'results')
+        if (results) return results.node
+      }
       const choices = initial.nodes.filter((n) => n.kind === 'geometry')
       return (
         choices.find((n) => n.component === stored?.active)?.node ??
@@ -414,6 +421,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
       n.component ===
         (node.component ||
           scene?.component ||
+          (node.kind === 'results' && stored?.active) ||
           (geometries.length === 1 ? geometries[0].component : undefined)),
   )
   function bookPreference(): { automatic?: boolean; folded?: string[]; sequence?: boolean } {
@@ -853,7 +861,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
         mode: style.mode,
         edges: style.edges,
         result: lastResult,
-        optical, doseView,
+        optical, doseView, fieldPreferences,
         reportRun: scientific?.area === 'Results' && !asset ? reportJob?.run : undefined,
         showResult: !!(asset?.source && lastResult?.layer.run === asset.run),
       },
@@ -886,7 +894,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
     geom,
     asset,
     lastResult,
-    optical, doseView,
+    optical, doseView, fieldPreferences,
     reportJob?.run,
     scientific?.area,
     flowEdits,
@@ -4849,6 +4857,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
                 chooseDose={chooseDose}
                 calculateDose={calculateDose}
                 returnPlot={!asset && !!lastResult && scientific.area !== 'Results' ? returnToPlot : undefined}
+                shortcuts={{ fieldPreferences, saveFieldPreferences }}
                 onAnalyze={openAnalysis}
                 particlePath={particlePath?.run === run ? particlePath : undefined}
                 previewPath={(path, layer) => {

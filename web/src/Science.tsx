@@ -351,6 +351,7 @@ type Props = {
   particlePath?: ParticlePath
   previewPath: (path?: ParticlePath, layer?: Layer) => void
   returnPlot?: () => void
+  shortcuts: import('./fieldCatalogue').FieldPreferencesControls
   onAnalyze: (draft?: AnalysisDraft) => void
 }
 export type Context = {
@@ -568,7 +569,7 @@ export function Science({
   particlePath,
   previewPath,
   returnPlot,
-  onAnalyze,
+  onAnalyze, shortcuts,
 }: Props) {
   const [converting, convert] = useState(false)
   const written = useRef<Record<string, string>>({})
@@ -3042,12 +3043,13 @@ export function Science({
                           <DatasetView
                             workbench={inResults}
                             onAnalyze={onAnalyze}
+                            shortcuts={inResults ? shortcuts : undefined}
                             historyAxis={(series?.length ?? 0) > 1 ?
                               result.source?.quantity.study === 'time' ? 'time' :
                                 result.source?.quantity.study === 'freq' ? 'frequency' : undefined : undefined}
                             key={run}
                             plotted={displayedRun === run ? displayedSource?.evaluation : undefined}
-                            plot={(source) =>
+                            plot={(source) => {
                               show({
                                 project: client.project,
                                 revision: job.revision,
@@ -3055,7 +3057,8 @@ export function Science({
                                 artifact: source.artifact,
                                 source,
                               })
-                            }
+                              if (inResults) focusReport()
+                            }}
                             data={result}
                             run={run}
                             client={client}

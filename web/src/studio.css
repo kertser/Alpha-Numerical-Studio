@@ -1180,3 +1180,18 @@ progress {
   box-shadow: 0 0 0 2px #123046, inset 0 0 0 1px #123046;
   pointer-events: none;
 }
+
+.field-shortcuts {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--gap-sm);
+  margin-block: var(--gap);
+}
+.field-shortcuts button {
+  text-align: left;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  max-width: 100%;
+  height: auto;
+}

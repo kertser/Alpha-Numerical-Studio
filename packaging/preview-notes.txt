@@ -89,3 +89,5 @@ Follow a saved ray in 3D and on a packet power graph. Jump between turns, inspec
 Explore predicted photochemical amount on the measurement grid. Inspect slices, profiles and volume totals with optical batch errors. Reopen the last section of a saved analysis and export profiles with calibration identifiers.
 
 Compare a particle’s spectral exposure with its full history. Inspect average fluence rates on fully covered time intervals and reopen the last particle, wavelength and distribution for the same result. The UV flow cell lesson includes the comparison.
+
+Plot a field directly from Results. Pin a component or return to a recently viewed quantity on another compatible frame. Opening a saved result restores the Results node in the model tree.
