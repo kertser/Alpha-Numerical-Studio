@@ -546,7 +546,22 @@ def point_history(spec, result, blob):
     return report
 
 
-def spatial_samples(cmd, result, blob, *, arc=None):
+def exterior_profile(sol, frame, model, observer, points):
+    """Evaluate a sealed radiation surface, checking the original complex receiver."""
+    from studio.core.acoustics import efc_operators
+    op = efc_operators(model, sol).get(observer["tag"])
+    require(op and sol.sdim == 3 and len(op.bc) == len(op.bnds) and
+            all(condition[0] == "swr" for condition in op.bc.values()), "exterior-source-required")
+    center = np.asarray(next(iter(op.bc.values()))[1])
+    radius = np.max(np.linalg.norm(sol.topo.nodes * sol.scale - center, axis=1))
+    require(np.all(np.linalg.norm(points - center, axis=1) > radius * (1 + 1e-6)), "exterior-point-required")
+    pressure = op.pressure(frame, np.vstack((observer["point_m"], points)))
+    require(np.isfinite(pressure).all() and np.isclose(pressure[0], complex(*observer["pressure_Pa"]),
+            rtol=1e-8, atol=1e-14), "exterior-reference-mismatch")
+    return np.abs(pressure[1:])
+
+
+def spatial_samples(cmd, result, blob, *, arc=None, exterior=None):
     """Interpolate a sealed nodal quantity in its original finite elements."""
     start = np.asarray(cmd.start_m, dtype=float)
     if arc:
@@ -573,11 +588,21 @@ def spatial_samples(cmd, result, blob, *, arc=None):
 
     with verified_array(cmd, result, blob) as (sol, record, values, source):
         col = selected_column(record, values, sol.topo.nodes, cmd)
-        numeric, valid = interpolate(sol, record, col, points)
+        if exterior:
+            numeric = exterior_profile(sol, cmd.frame, *exterior, points)
+            valid = np.ones(len(points), dtype=bool)
+        else:
+            numeric, valid = interpolate(sol, record, col, points)
         rows = [dict(distance_m=float(d), xyz_m=p.tolist(), value=float(v) if ok else None)
                 for d, p, v, ok in zip(distance, points, numeric, valid, strict=True)]
         profile = dict(source=evaluated_source(source, record, cmd.name, col, cmd.derived), samples=rows,
                        descriptor=record, method=nodal_method(cmd.derived), coordinates="Cartesian metres")
+        if exterior:
+            tag = exterior[1]["tag"]
+            profile["method"] = (f"Exterior pressure magnitude at {record['axes']['frequency_Hz']:g} Hz. "
+                                 f"Kirchhoff–Helmholtz integral on {tag}, exp(+iωt), finite distance")
+            profile["source"]["quantity"].update(field="exterior_pressure_amplitude", selection=tag)
+            profile["source"]["field_hash"] = digest(numeric.astype("<f8").tobytes())
         if arc:
             for row, angle in zip(rows, angles, strict=True):
                 row["angle_deg"] = float(angle)

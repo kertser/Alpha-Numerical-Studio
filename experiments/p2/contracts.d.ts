@@ -1061,6 +1061,7 @@ export type StopDeg = number;
 export type ComparisonView = ("difference" | "relative") | null;
 export type Count5 = number;
 export type EndM1 = [number | number, number | number, number | number] | null;
+export type ExteriorTag = string | null;
 export type HistoryAxis = ("time" | "frequency") | null;
 export type Kind6 = "profile";
 export type Phasor = ("amplitude" | "rms" | "phase" | "real" | "imaginary") | null;
@@ -2247,6 +2248,7 @@ export interface ProfileAnalysis {
   comparison_view?: ComparisonView;
   count?: Count5;
   end_m?: EndM1;
+  exterior_tag?: ExteriorTag;
   history_axis?: HistoryAxis;
   kind: Kind6;
   phasor?: Phasor;

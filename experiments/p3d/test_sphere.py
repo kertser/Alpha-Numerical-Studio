@@ -53,6 +53,40 @@ def test_monopole(tmp_path):
         error = np.max(np.abs(pressure-exact))/np.max(np.abs(exact))
         print(pressure, exact, error)
         assert error < .02
+        check_exterior_pattern(Author(service), job)
+
+
+def check_exterior_pattern(a, job):
+    import pytest
+    from studio.engineering.contracts import Error
+
+    frame = job["result"]["series"][0]
+    field = next(f for f in frame["fields"] if f["name"] == "acoustic_phasor")
+    source = dict(run=job["run"], revision=job["revision"], artifact=frame["source"]["artifact"],
+                  frame=0, field=field["name"], checksum=field["hash"], mesh=field["mesh"],
+                  derived=True, name="Magnitude")
+    receiver = frame["exterior"][0]
+    spec = dict(kind="profile", source=source, exterior_tag=receiver["tag"], start_m=[0, 0, 0], count=73)
+    w = 2 * np.pi * 500
+    ka = w * .1 / AIR_C
+    for plane, radius in (("xy", 2.), ("yz", 4.)):
+        arc = dict(radius_m=radius, plane=plane, start_deg=0, stop_deg=360, plot="polar")
+        profile = a.call("evaluate-analysis", spec=dict(spec, arc=arc))["primary"]
+        samples = profile["samples"]
+        magnitude = np.array([s["value"] for s in samples])
+        exact = AIR_RHO * AIR_C / w * ka / np.hypot(1, ka) * .1 / radius
+        np.testing.assert_allclose(magnitude, exact, rtol=.02)
+        assert samples[0]["xyz_m"] == samples[-1]["xyz_m"]
+        assert profile["source"]["quantity"]["field"] == "exterior_pressure_amplitude"
+        if plane == "xy":
+            assert magnitude[0] == pytest.approx(abs(complex(*receiver["pressure_Pa"])))
+    with pytest.raises(Error, match="exterior-point-required"):
+        a.call("evaluate-analysis", spec=dict(spec, arc=dict(arc, radius_m=.25)))
+    with pytest.raises(Error, match="exterior-source-required"):
+        a.call("evaluate-analysis", spec=dict(spec, exterior_tag="unknown", arc=arc))
+    with pytest.raises(Error, match="analysis-field-unavailable"):
+        a.call("evaluate-analysis", spec=dict(spec, source=dict(source, checksum="0"*64), arc=arc))
+
 
 if __name__ == "__main__":
     from pathlib import Path

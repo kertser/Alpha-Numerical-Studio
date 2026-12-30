@@ -303,6 +303,16 @@ def record_comb_cell(rows):
     rows["file:tools/dev_manager.py"]["interaction"] += " and experiments/p3d/design-review/cell-gallery.png"
 
 
+def record_exterior_pressure(rows):
+    for prefix in ("node:", "feature:"):
+        for name in ("acpr.efc", "acpr.swr"):
+            row = rows[prefix + name]
+            row["implementation"] += ["studio/engineering/fields.py", "studio/engineering/analyses.py", "web/src/PolarResponse.tsx"]
+            row["interaction"] += " and experiments/p3d/design-review/acoustic-pattern.png"
+            row["limitation"] = row["limitation"].replace("Directivity pending.",
+                "Finite-distance magnitude patterns, without a far-field extrapolation or a directivity index.")
+
+
 def record_flow_cell(rows):
     for key in ("node:results.dose", "node:particle.outlet", "file:tools/dev_manager.py"):
         row = rows[key]
@@ -910,6 +920,7 @@ def inventory(main, extended, baseline):
     record_mirrored_meridian(ledger["rows"])
     record_comparison_profiles(ledger["rows"])
     record_flow_cell(ledger["rows"])
+    record_exterior_pressure(ledger["rows"])
     return ledger
 
 

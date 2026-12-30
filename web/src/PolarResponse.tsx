@@ -28,13 +28,14 @@ export function PolarProfile({ profile, active, select }: Cursor & {profile: Pro
     const angle = angle_deg * Math.PI / 180
     return { complex: { real: value * Math.cos(angle), imaginary: value * Math.sin(angle) } }
   })
-  return <PolarCanvas samples={samples} label="Polar field profile" title={profile.arc!.plane.toUpperCase() + ' · Value (' + unit + ')'}
+  const metric = profile.source.quantity.field === 'exterior_pressure_amplitude' ? 'Exterior pressure' : 'Value'
+  return <PolarCanvas samples={samples} positiveAngles={profile.arc!.start_deg >= 0} label="Polar field profile" title={profile.arc!.plane.toUpperCase() + ' · ' + metric + ' (' + unit + ')'}
     current={describe(angle_deg!) + '°'} detail={value === null ? 'Outside the field' : describe(value) + ' ' + unit}
     active={active} select={select} connect />
 }
 
-function PolarCanvas({ samples, label, title, current, detail, active, select, connect }: Cursor & {
-  samples: Parameters<typeof polarPoints>[0]; label: string; title: string; current: string; detail: string | null; connect?: boolean
+function PolarCanvas({ samples, label, title, current, detail, active, select, connect, positiveAngles }: Cursor & {
+  samples: Parameters<typeof polarPoints>[0]; label: string; title: string; current: string; detail: string | null; connect?: boolean; positiveAngles?: boolean
 }) {
   const canvas = useRef<HTMLCanvasElement>(null)
   const points = useRef<ReturnType<typeof polarPoints>['points']>([])
@@ -50,8 +51,8 @@ function PolarCanvas({ samples, label, title, current, detail, active, select, c
       ctx.scale(dpr, dpr)
       ctx.fillStyle = '#fff'
       ctx.fillRect(0, 0, width, height)
-      const cx = width / 2, cy = height / 2 + 1
-      const radius = Math.max(1, Math.min(cx - 40, cy - 50))
+      const cx = width / 2, cy = height / 2 + 10
+      const radius = Math.max(1, Math.min(cx - 40, cy - 65))
       const plot = polarPoints(samples, cx, cy, radius)
       points.current = plot.points
       function line(x: number, y: number) {
@@ -79,15 +80,11 @@ function PolarCanvas({ samples, label, title, current, detail, active, select, c
         const dx = Math.cos(t), dy = -Math.sin(t)
         ctx.strokeStyle = deg % 90 ? '#dce5eb' : '#879dae'
         line(cx + radius * dx, cy + radius * dy)
-        ctx.fillText(deg + '°', cx + (radius + 20) * dx, cy + (radius + 14) * dy)
+        ctx.fillText((positiveAngles && deg < 0 ? deg + 360 : deg) + '°', cx + (radius + 20) * dx, cy + (radius + 14) * dy)
       }
       if (plot.limit) {
-        for (let i = radius < 130 ? 2 : 1; i <= 4; i += radius < 130 ? 2 : 1) {
-          const label = describe(plot.limit * i / 4)
-          const y = cy - radius * i / 4 + 9
-          ctx.textAlign = 'right'
-          ctx.fillText(label, cx - 5, y)
-        }
+        ctx.fillText('Radius 0–' + describe(plot.limit) + ' · ' + describe(plot.limit / 4) + ' per ring',
+          cx, 34, width - 20)
       }
       if (connect) {
         ctx.beginPath()
@@ -139,7 +136,7 @@ function PolarCanvas({ samples, label, title, current, detail, active, select, c
     const observer = new ResizeObserver(draw)
     observer.observe(el)
     return () => observer.disconnect()
-  }, [samples, active, title, current, detail, connect])
+  }, [samples, active, title, current, detail, connect, positiveAngles])
 
   return <canvas className="polar-response" ref={canvas} role="img"
     aria-label={`${label} · ${title} · ${current} · ${detail}`}

@@ -9,7 +9,10 @@ export type SweepCase = { index: number; parameters: Record<string,string>; si?:
 export function caseTitle(trial: SweepCase) {
   return ['Case ' + (trial.index + 1), ...Object.entries(trial.parameters).map(([k,v]) => k + ' = ' + v)].join(' · ')
 }
-export type Profile = { case?: SweepCase; arc?: ProfileAnalysis['arc']; source: FieldSource; samples: ProfileSample[]; method: string; coordinates: string; line_statistics?: LineStatistics }
+type ExteriorSource = Omit<FieldSource, 'quantity'> & {
+  quantity: { field: 'exterior_pressure_amplitude'; unit: 'Pa'; selection: string; frequency_Hz: number; frame: number }
+}
+export type Profile = { case?: SweepCase; arc?: ProfileAnalysis['arc']; source: FieldSource | ExteriorSource; samples: ProfileSample[]; method: string; coordinates: string; line_statistics?: LineStatistics }
 type LineStatistics = {
   length_m: number
   mean_absolute?: number

@@ -35,6 +35,7 @@ function analysisName(spec: DraftSpec) {
   if (spec.kind === 'photochemistry') return 'Fixed-field photochemistry'
   if (spec.kind === 'cells') return 'Cell calculations'
   if (spec.history_axis) return spec.history_axis === 'time' ? 'Point history' : 'Frequency response'
+  if (spec.exterior_tag) return 'Exterior pressure magnitude'
   if (spec.arc) return 'Circular profile'
   return spec.end_m ? 'Line profile' : 'Coordinate probe'
 }
@@ -59,6 +60,9 @@ function failureText(reason: unknown) {
   const code = (reason as { error?: string })?.error
   if (code === 'photochemical-input') return (reason as {details?: {reason?: string}}).details?.reason || explain(reason)
   return ({
+    'exterior-point-required': 'Place every sample outside the radiation sphere. Check the centre and radius.',
+    'exterior-reference-mismatch': 'The reconstructed exterior field differs from the saved complex receiver pressure.',
+    'exterior-source-required': 'Select an archived 3D pressure field with a spherical radiation surface and an exterior receiver.',
     'analysis-arc': 'Enter at least three samples and an increasing angular range of at most 360°.',
     'integration-selection': 'Choose one or more distinct entities from this archived mesh.',
     'integration-source': 'This quantity or geometry does not support the selected integration method.',
@@ -130,6 +134,10 @@ function Coordinates({ spec, change }: { spec: ProfileAnalysis; change: (next: P
   const arc = spec.arc
   return (
     <>
+      {spec.exterior_tag && (
+        <p>Finite-distance pressure from {spec.exterior_tag}. Place samples outside the radiation sphere.
+          For an angular pattern, use the centre of the source and a fixed observation radius.</p>
+      )}
       <EngineeringField label="Location">
         <select value={arc ? 'arc' : line ? 'line' : 'point'} onChange={(event) => {
           const next = event.target.value
@@ -202,7 +210,7 @@ export function AnalysisWorkbench({ client, incoming, showFrame, initial, visibl
   current.current = input
   const changed = !!input && (input.title !== original.current?.title ||
     JSON.stringify(input.spec) !== JSON.stringify(original.current?.spec))
-  const field = input?.spec.kind === 'profile' && !input.spec.history_axis ? input.spec.source : undefined
+  const field = input?.spec.kind === 'profile' && !input.spec.exterior_tag && !input.spec.history_axis ? input.spec.source : undefined
   const fieldKey = field && JSON.stringify(field)
 
   function open(draft?: Input) {
@@ -233,7 +241,10 @@ export function AnalysisWorkbench({ client, incoming, showFrame, initial, visibl
   useEffect(() => {
     if (!incoming) return
     const active = current.current
-    if (busy || active && (active.title !== original.current?.title ||
+    // An explicit new selection can supersede the read-only restore of a
+    // saved query. Keep writes and edited drafts until the user resolves them.
+    const readingSaved = active?.saved && request.current
+    if ((busy && !readingSaved) || active && (active.title !== original.current?.title ||
       JSON.stringify(active.spec) !== JSON.stringify(original.current?.spec))) {
       queue(incoming)
       return
@@ -320,7 +331,12 @@ export function AnalysisWorkbench({ client, incoming, showFrame, initial, visibl
         }
       })
       .catch((error) => { if (!controller.signal.aborted) setIssue(failureText(error)) })
-      .finally(() => { if (!controller.signal.aborted) setBusy(false) })
+      .finally(() => {
+        if (request.current === controller) {
+          request.current = null
+          setBusy(false)
+        }
+      })
   }
 
   async function write(remove = false) {
@@ -412,7 +428,7 @@ export function AnalysisWorkbench({ client, incoming, showFrame, initial, visibl
                   input.spec.kind === 'photochemistry' ? <PhotochemicalForm spec={input.spec} change={change} /> : lines ? (
                   <>
                     <Coordinates spec={lines} change={change} />
-                    {!lines.history_axis && (available.length > 0 || !references && !referenceIssue) && (
+                    {!lines.exterior_tag && !lines.history_axis && (available.length > 0 || !references && !referenceIssue) && (
                       <EngineeringField label="Compare with" stacked hint={referenceTime
                         ? `Solution B submitted ${referenceTime}`
                         : 'Both solutions use the same sample locations.'}>

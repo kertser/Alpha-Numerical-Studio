@@ -19491,15 +19491,18 @@
    "state": "Partially qualified",
    "ui": "Physics > Pressure Acoustics > boundary features",
    "scientific": "experiments/p3d/test_sphere.py",
-   "interaction": "web/qualify-acoustics.mjs",
+   "interaction": "web/qualify-acoustics.mjs and experiments/p3d/design-review/acoustic-pattern.png",
    "implementation": [
     "studio/core/acoustics.py",
     "studio/engineering/science.py",
     "studio/engineering/native.py",
     "web/src/Science.tsx",
-    "web/src/Dataset.tsx"
+    "web/src/Dataset.tsx",
+    "studio/engineering/fields.py",
+    "studio/engineering/analyses.py",
+    "web/src/PolarResponse.tsx"
    ],
-   "limitation": "3D homogeneous pulsating sphere at 500 Hz. Closed concentric outer surface, exterior points only. Directivity pending."
+   "limitation": "3D homogeneous pulsating sphere at 500 Hz. Closed concentric outer surface, exterior points only. Finite-distance magnitude patterns, without a far-field extrapolation or a directivity index."
   },
   "node:acpr.efc": {
    "main": {
@@ -19520,15 +19523,18 @@
    "state": "Partially qualified",
    "ui": "Physics > Pressure Acoustics > boundary features",
    "scientific": "experiments/p3d/test_sphere.py",
-   "interaction": "web/qualify-acoustics.mjs",
+   "interaction": "web/qualify-acoustics.mjs and experiments/p3d/design-review/acoustic-pattern.png",
    "implementation": [
     "studio/core/acoustics.py",
     "studio/engineering/science.py",
     "studio/engineering/native.py",
     "web/src/Science.tsx",
-    "web/src/Dataset.tsx"
+    "web/src/Dataset.tsx",
+    "studio/engineering/fields.py",
+    "studio/engineering/analyses.py",
+    "web/src/PolarResponse.tsx"
    ],
-   "limitation": "3D homogeneous pulsating sphere at 500 Hz. Closed concentric outer surface, exterior points only. Directivity pending."
+   "limitation": "3D homogeneous pulsating sphere at 500 Hz. Closed concentric outer surface, exterior points only. Finite-distance magnitude patterns, without a far-field extrapolation or a directivity index."
   },
   "node:physics.acpr": {
    "main": {
@@ -23137,15 +23143,18 @@
    "state": "Partially qualified",
    "ui": "Physics > Pressure Acoustics > boundary features",
    "scientific": "experiments/p3d/test_sphere.py",
-   "interaction": "web/qualify-acoustics.mjs",
+   "interaction": "web/qualify-acoustics.mjs and experiments/p3d/design-review/acoustic-pattern.png",
    "implementation": [
     "studio/core/acoustics.py",
     "studio/engineering/science.py",
     "studio/engineering/native.py",
     "web/src/Science.tsx",
-    "web/src/Dataset.tsx"
+    "web/src/Dataset.tsx",
+    "studio/engineering/fields.py",
+    "studio/engineering/analyses.py",
+    "web/src/PolarResponse.tsx"
    ],
-   "limitation": "3D homogeneous pulsating sphere at 500 Hz. Closed concentric outer surface, exterior points only. Directivity pending."
+   "limitation": "3D homogeneous pulsating sphere at 500 Hz. Closed concentric outer surface, exterior points only. Finite-distance magnitude patterns, without a far-field extrapolation or a directivity index."
   },
   "feature:acpr.efc": {
    "main": {
@@ -23166,15 +23175,18 @@
    "state": "Partially qualified",
    "ui": "Physics > Pressure Acoustics > boundary features",
    "scientific": "experiments/p3d/test_sphere.py",
-   "interaction": "web/qualify-acoustics.mjs",
+   "interaction": "web/qualify-acoustics.mjs and experiments/p3d/design-review/acoustic-pattern.png",
    "implementation": [
     "studio/core/acoustics.py",
     "studio/engineering/science.py",
     "studio/engineering/native.py",
     "web/src/Science.tsx",
-    "web/src/Dataset.tsx"
+    "web/src/Dataset.tsx",
+    "studio/engineering/fields.py",
+    "studio/engineering/analyses.py",
+    "web/src/PolarResponse.tsx"
    ],
-   "limitation": "3D homogeneous pulsating sphere at 500 Hz. Closed concentric outer surface, exterior points only. Directivity pending."
+   "limitation": "3D homogeneous pulsating sphere at 500 Hz. Closed concentric outer surface, exterior points only. Finite-distance magnitude patterns, without a far-field extrapolation or a directivity index."
   },
   "feature:tds.tp": {
    "main": {

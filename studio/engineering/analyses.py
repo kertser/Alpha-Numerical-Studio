@@ -125,6 +125,13 @@ def inputs(db, spec, project):
         require(len(set(spec.entities)) == len(spec.entities) and (spec.level == "domain" or spec.entities),
                 "integration-selection")
         return primary[:2], None
+    if spec.exterior_tag:
+        frame = fields.frame_result(primary[0], spec.source.frame)
+        observer = next((item for item in frame.get("exterior", ()) if item["tag"] == spec.exterior_tag), None)
+        require(observer and spec.source.field == "acoustic_phasor" and spec.source.derived
+                and spec.source.name == "Magnitude" and spec.source.frame is not None
+                and not spec.reference and not spec.history_axis and not primary[0].get("sweep"),
+                "exterior-source-required")
     require(not spec.comparison_view or spec.reference is not None, "analysis-comparison-basis")
     if spec.arc:
         require(not spec.history_axis and spec.end_m is None and spec.count >= 3 and
@@ -139,6 +146,9 @@ def inputs(db, spec, project):
         fields.series_axis(primary[0], spec.history_axis)
         return primary[:2], None
     require(spec.start_m != spec.end_m, "coincident-profile-endpoints")
+    if spec.exterior_tag:
+        _, state = load(db, spec.source.revision)
+        return (*primary[:2], (domain.model_at(state), observer)), None
     if spec.reference is None:
         return primary[:2], None
     reference = verified_run(db, spec.reference, project)
@@ -162,7 +172,7 @@ def evaluate(spec, project, primary, reference):
     def sample(address, archive):
         query = SpatialSamples(version=1, project=project, op="spatial-samples", **address.model_dump(),
                                start_m=spec.start_m, end_m=spec.end_m, count=spec.count)
-        curve = fields.spatial_samples(query, *archive, arc=spec.arc)
+        curve = fields.spatial_samples(query, *archive[:2], arc=spec.arc, exterior=archive[2] if spec.exterior_tag else None)
         if trial := archive[0].get("sweep"):
             curve["case"] = {key: trial[key] for key in ("index", "parameters", "si")}
         return curve

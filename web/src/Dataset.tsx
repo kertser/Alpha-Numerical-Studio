@@ -707,6 +707,8 @@ export function DatasetView({
   const [query, search] = useState('')
   const [association, setAssociation] = useState('')
   const [selected, choose] = useState('')
+  const [receiver, chooseReceiver] = useState('')
+  const observer = data.exterior?.find(o => o.tag === receiver) ?? data.exterior?.[0]
   const nameOf = (field: Field) => fieldLabel(field.name)
   const associationName = (key: string) => fieldAssociations[key] ?? key
   const associations = [...new Set(data.fields?.map((field) => field.association))]
@@ -728,6 +730,7 @@ export function DatasetView({
   const representation = (field: Field) =>
     [scopedName(field), displayUnit(field.unit), field.association].filter(Boolean).join(' · ')
   if (!data.statistics) return null
+  const acoustic = data.fields?.find(f => f.name === 'acoustic_phasor' && f.dimension === 3)
   const lesson =
     workbench &&
     tutorialAnalysis(
@@ -830,16 +833,14 @@ export function DatasetView({
           <Locations {...{ client, run, artifact, revision, field, plot, onAnalyze, historyAxis }} />
         </details>
       ))}
-      {data.exterior?.map(({ tag, label, point_m, pressure_Pa: [re, im] }) => (
-        <section key={tag} aria-label={label}>
-          <h4>{label}</h4>
-          <p>XYZ (m) · {point_m.join(', ')}</p>
-          <p>
-            Exterior pressure · {re.toPrecision(7)} {im < 0 ? '−' : '+'} {Math.abs(im).toPrecision(7)} i Pa
-          </p>
-          <small>Kirchhoff–Helmholtz integral · exp(+iωt)</small>
-        </section>
-      ))}
+      {data.exterior && data.exterior.length > 1 && (
+        <EngineeringField label="Exterior receiver" stacked>
+          <select value={observer?.tag} onChange={event => chooseReceiver(event.target.value)}>
+            {data.exterior.map(({tag, label}) => <option key={tag} value={tag}>{label}</option>)}
+          </select>
+        </EngineeringField>
+      )}
+      {observer && <ExteriorReceiver {...{ observer, acoustic, onAnalyze, run, artifact, revision }} />}
       {data.trajectory && (
         <ParticleResults data={data.trajectory} run={run} path={particlePath} preview={previewPath} />
       )}
@@ -851,5 +852,73 @@ export function DatasetView({
         Export result metadata
       </button>
     </>
+  )
+}
+
+function ExteriorReceiver({
+  observer,
+  acoustic,
+  onAnalyze,
+  run,
+  artifact,
+  revision,
+}: Omit<Address, 'client'> & {
+  observer: NonNullable<Dataset['exterior']>[number]
+  acoustic?: Field
+  onAnalyze?: (draft: AnalysisDraft) => void
+}) {
+  const {
+    tag,
+    label,
+    point_m,
+    pressure_Pa: [re, im],
+  } = observer
+  return (
+    <section key={tag} aria-label={label}>
+      <h4>{label}</h4>
+      <p>XYZ (m) · {point_m.join(', ')}</p>
+      <p>
+        Exterior pressure · {re.toPrecision(7)} {im < 0 ? '−' : '+'} {Math.abs(im).toPrecision(7)} i Pa
+      </p>
+      <small>Kirchhoff–Helmholtz integral · exp(+iωt)</small>
+      {acoustic && onAnalyze && (
+        <div className="engineering-actions">
+          <button
+            type="button"
+            onClick={() =>
+              onAnalyze({
+                title: `Exterior pattern · ${tag} · ${acoustic.axes?.frequency_Hz} Hz`,
+                spec: {
+                  kind: 'profile',
+                  exterior_tag: tag,
+                  source: {
+                    run,
+                    artifact,
+                    revision,
+                    frame: acoustic.frame,
+                    mesh: acoustic.mesh,
+                    field: acoustic.name,
+                    checksum: acoustic.hash,
+                    derived: true,
+                    name: 'Magnitude',
+                  },
+                  start_m: [0, 0, 0],
+                  count: 73,
+                  arc: {
+                    plane: 'xy',
+                    radius_m: Math.hypot(...point_m) || 1,
+                    start_deg: 0,
+                    stop_deg: 360,
+                    plot: 'polar',
+                  },
+                },
+              })
+            }
+          >
+            Plot exterior pattern
+          </button>
+        </div>
+      )}
+    </section>
   )
 }

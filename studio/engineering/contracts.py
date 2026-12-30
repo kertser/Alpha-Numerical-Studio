@@ -703,6 +703,7 @@ class ProfileAnalysis(Record):
     phasor_axis: Literal["x", "y", "z"] | None = None
     phasor_view: Literal["polar"] | None = None
     arc: ProfileArc | None = None
+    exterior_tag: Key | None = None
     start_m: Point3
     end_m: Point3 | None = None
     count: Annotated[int, Field(ge=2, le=256)] = 65

@@ -69,3 +69,5 @@ Particle release preserves coordinates and sampling choices when switching sourc
 The UV flow cell tutorial combines OpenFOAM Foundation 14, particle tracking, spectral ray tracing and radiant exposure. Compare residence time with exposure and open the history of any complete outlet track.
 
 OpenFOAM tetrahedral fields use a more stable reconstruction near oblique walls. Older archives with extreme nodal pressure display a warning. Use Cell calculations to inspect their native pressures.
+
+Engineering Analysis plots finite-distance acoustic pressure patterns from archived 3D spherical radiation studies with a saved exterior receiver. Switch receiver, plane or radius, save the analysis and export the plot without solving again.
