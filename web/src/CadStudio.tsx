@@ -1,3 +1,4 @@
+import type { CircuitView } from './circuitSeries'
 import type { SweepView } from './sweepData'
 import { readGuide, restoreProgress, type LessonProgress, TutorialGuide } from './TutorialGuide'
 import type { OpticalView } from './opticalGrid'
@@ -170,6 +171,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
         analysisVisible?: boolean
         analysis?: AnalysisBookmark
         lesson?: LessonProgress
+        circuitView?: CircuitView
         responseView?: SweepView
         flowDrafts?: Record<string, { baseline: string; draft: FlowDraft }>
       }
@@ -247,6 +249,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
   }
   const [prior, compareJob] = useState<Job>()
   const [lesson, saveLesson] = useState(() => restoreProgress(guide, stored?.lesson))
+  const [circuitView, saveCircuit] = useState<CircuitView | undefined>(stored?.circuitView)
   const [responseView, saveResponse] = useState<SweepView | undefined>(stored?.responseView)
   const [analysis, rememberAnalysis] = useState<AnalysisBookmark | undefined>(stored?.analysis)
   const [analysisDock, setAnalysisDock] = useState<{ visible: boolean; incoming?: AnalysisDraft } | undefined>(
@@ -835,7 +838,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
         snap.nodes.some((n) => n.kind === 'component' && n.node === k),
       ),
     )
-    const flowPreference = { project: initial.project, flowDrafts: flowEdits, analysisVisible: analysisDock?.visible, analysis, responseView, lesson: lesson ?? stored?.lesson }
+    const flowPreference = { project: initial.project, flowDrafts: flowEdits, analysisVisible: analysisDock?.visible, analysis, circuitView, responseView, lesson: lesson ?? stored?.lesson }
     const payload = JSON.stringify({
       ...common,
       cadDisplay: {
@@ -886,7 +889,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
     flowEdits,
     analysisDock?.visible,
     analysis,
-    responseView,
+    circuitView, responseView,
     lesson,
   ])
   async function refresh(next?: string, committed = false, confirmed = false) {
@@ -4784,6 +4787,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
           inspect: scientific ? (
             info ? (
               <Science
+                circuitView={circuitView} saveCircuit={saveCircuit}
                 responseView={responseView} saveResponse={saveResponse}
                 projectTitle={projectTitle}
                 key={base + '/' + draftVersion + JSON.stringify(scientific)}

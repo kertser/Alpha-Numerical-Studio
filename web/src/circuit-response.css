@@ -1,0 +1,17 @@
+.engineering-dialog.circuit-response {
+  inline-size: min(48rem, calc(100vw - 2rem));
+}
+.circuit-response header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.circuit-response output {
+  font-variant-numeric: tabular-nums;
+  color: var(--heading);
+}
+.circuit-selectors {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(17rem, 100%), 1fr));
+  gap: var(--gap);
+}

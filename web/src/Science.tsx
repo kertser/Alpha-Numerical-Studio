@@ -1,3 +1,5 @@
+import { CircuitResponse } from './CircuitResponse'
+import type { Branch, CircuitView } from './circuitSeries'
 import { RayTableEditor } from './RayTableEditor'
 import { SweepResponse } from './SweepResponse'
 import type { SweepView } from './sweepData'
@@ -215,6 +217,7 @@ export type Job = {
   intent: { op: string; sweep?: Row['sweep']; output_schedule?: Schedule }
   result?: Dataset & {
     series?: (Dataset & {
+      circuit?: Branch[]
       electrode_motion?: {
         solved_V?: number
         average_A_m2?: number
@@ -255,15 +258,7 @@ export type Job = {
     thermal_laws?: { material: string; property: 'k' | 'Cp'; interval_K: number[]; valid_interval_K: number[] }[]
     energy_J?: number
     energy_J_per_m?: number
-    circuit?: Array<{
-      tag: string
-      label: string
-      current_A: number
-      voltage_V: number
-      imag_current_A?: number
-      imag_voltage_V?: number
-      loss_W?: number
-    }>
+    circuit?: Branch[]
     electrode_geometry?: '2D' | '2Daxi' | '3D'
     electrodes?: {
       tag: string
@@ -298,6 +293,8 @@ export type Job = {
 }
 type Plot = { x: number[]; y: number[]; x_unit: string; y_unit: string }
 type Props = {
+  circuitView?: CircuitView
+  saveCircuit: (view: CircuitView) => void
   responseView?: SweepView
   saveResponse: (view: SweepView) => void
   projectTitle: string
@@ -517,7 +514,7 @@ function ModeSettings({
   )
 }
 export function Science({
-  responseView, saveResponse, client,
+  responseView, saveResponse, circuitView, saveCircuit, client,
   projectTitle,
   base,
   scene,
@@ -1106,6 +1103,12 @@ export function Science({
     if (result.optical || result.dose) resultLinks.push([resultAnchor + '-reports', 'Reports'])
     resultLinks.push([resultAnchor + '-export', 'Export'])
   }
+  function showSample(index: number) {
+    if (!series || !job) return
+    const source = series[index].source
+    selectFrame({ run, frame: index })
+    show({ project: client.project, revision: job.revision, run, artifact: source.artifact, source })
+  }
   const frames = series && job && (
     <div className="engineering-form">
       <EngineeringField label={result?.source?.quantity.study === 'eigen' ? 'Mode' :
@@ -1113,12 +1116,7 @@ export function Science({
         hint={result?.source?.quantity.study === 'eigen' ? 'Mode shape amplitude is arbitrary.' : undefined}>
         <select aria-label={result?.source?.quantity.study === 'eigen' ? 'Eigenmode' :
           result?.source?.quantity.study === 'freq' ? 'Frequency' : 'Output time'}
-          value={frame} onChange={(event) => {
-            const index = Number(event.target.value)
-            const source = series[index].source
-            selectFrame({ run, frame: index })
-            show({ project: client.project, revision: job.revision, run, artifact: source.artifact, source })
-          }}>
+          value={frame} onChange={event => showSample(Number(event.target.value))}>
           {series.map(({ source }, index) => (
             <option key={source.field_hash + '/' + index} value={index}>
               {source.quantity.study === 'time' ? Number(source.quantity.time_s.toPrecision(10)) + ' s' :
@@ -3005,6 +3003,7 @@ export function Science({
                         {result.circuit && (
                           <section aria-label="Series circuit results">
                             <h4>Series loop · 1 m depth</h4>
+                            {series?.[0].circuit && <CircuitResponse key={run} frames={series} frame={frame} show={showSample} saved={circuitView} save={saveCircuit} />}
                             <p>
                               Loop current ·{' '}
                               {complexValue(result.circuit[0].current_A, result.circuit[0].imag_current_A)}{' '}

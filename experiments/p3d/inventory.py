@@ -313,6 +313,14 @@ def record_exterior_pressure(rows):
                 "Finite-distance magnitude patterns, without a far-field extrapolation or a directivity index.")
 
 
+def record_circuit_series(rows):
+    for key, row in rows.items():
+        if key.split(":", 1)[-1] in ("physics.cir", "cir.vsource", "cir.resistor") and key.startswith(("node:", "feature:")):
+            row["implementation"] += ["web/src/circuitSeries.ts", "web/src/CircuitResponse.tsx"]
+            row["scientific"] += " and web/src/circuitSeries.test.mjs"
+            row["interaction"] += " and experiments/p3d/design-review/circuit-ac.png"
+
+
 def record_drive_shaft(rows):
     for key in ("node:physics.pde", "node:pde.cfeq", "node:pde.dir", "file:tools/dev_manager.py"):
         row = rows[key]
@@ -949,6 +957,7 @@ def inventory(main, extended, baseline):
     record_panel(ledger["rows"])
     record_overlay_history(ledger["rows"])
     record_drive_shaft(ledger["rows"])
+    record_circuit_series(ledger["rows"])
     return ledger
 
 

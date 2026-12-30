@@ -17943,13 +17943,15 @@
    },
    "state": "Partially qualified",
    "ui": "Physics > Magnetic Fields > Add Electrical Circuit",
-   "scientific": "experiments/p3d/test_circuit.py",
-   "interaction": "web/qualify-authoring.mjs PROJECT circuit, circuit-ac, circuit-rl or massive",
+   "scientific": "experiments/p3d/test_circuit.py and web/src/circuitSeries.test.mjs",
+   "interaction": "web/qualify-authoring.mjs PROJECT circuit, circuit-ac, circuit-rl or massive and experiments/p3d/design-review/circuit-ac.png",
    "implementation": [
     "studio/core/physics.py",
     "studio/engineering/science.py",
     "studio/engineering/native.py",
-    "web/src/Science.tsx"
+    "web/src/Science.tsx",
+    "web/src/circuitSeries.ts",
+    "web/src/CircuitResponse.tsx"
    ],
    "limitation": "Planar series loop with one stranded coil. DC voltage and current. AC and transient voltage drive. Zero phase. Massive copper conductor with DC voltage."
   },
@@ -17998,13 +18000,15 @@
    },
    "state": "Partially qualified",
    "ui": "Physics > Magnetic Fields > Add Electrical Circuit",
-   "scientific": "experiments/p3d/test_circuit.py",
-   "interaction": "web/qualify-authoring.mjs PROJECT circuit, circuit-ac, circuit-rl or massive",
+   "scientific": "experiments/p3d/test_circuit.py and web/src/circuitSeries.test.mjs",
+   "interaction": "web/qualify-authoring.mjs PROJECT circuit, circuit-ac, circuit-rl or massive and experiments/p3d/design-review/circuit-ac.png",
    "implementation": [
     "studio/core/physics.py",
     "studio/engineering/science.py",
     "studio/engineering/native.py",
-    "web/src/Science.tsx"
+    "web/src/Science.tsx",
+    "web/src/circuitSeries.ts",
+    "web/src/CircuitResponse.tsx"
    ],
    "limitation": "Planar series loop with one stranded coil. DC voltage and current. AC and transient voltage drive. Zero phase. Massive copper conductor with DC voltage."
   },
@@ -18135,13 +18139,15 @@
    },
    "state": "Partially qualified",
    "ui": "Physics > Magnetic Fields > Add Electrical Circuit",
-   "scientific": "experiments/p3d/test_circuit.py",
-   "interaction": "web/qualify-authoring.mjs PROJECT circuit, circuit-ac, circuit-rl or massive",
+   "scientific": "experiments/p3d/test_circuit.py and web/src/circuitSeries.test.mjs",
+   "interaction": "web/qualify-authoring.mjs PROJECT circuit, circuit-ac, circuit-rl or massive and experiments/p3d/design-review/circuit-ac.png",
    "implementation": [
     "studio/core/physics.py",
     "studio/engineering/science.py",
     "studio/engineering/native.py",
-    "web/src/Science.tsx"
+    "web/src/Science.tsx",
+    "web/src/circuitSeries.ts",
+    "web/src/CircuitResponse.tsx"
    ],
    "limitation": "Planar series loop with one stranded coil. DC voltage and current. AC and transient voltage drive. Zero phase. Massive copper conductor with DC voltage."
   },
@@ -22586,13 +22592,15 @@
    },
    "state": "Partially qualified",
    "ui": "Physics > Magnetic Fields > Add Electrical Circuit",
-   "scientific": "experiments/p3d/test_circuit.py",
-   "interaction": "web/qualify-authoring.mjs PROJECT circuit, circuit-ac, circuit-rl or massive",
+   "scientific": "experiments/p3d/test_circuit.py and web/src/circuitSeries.test.mjs",
+   "interaction": "web/qualify-authoring.mjs PROJECT circuit, circuit-ac, circuit-rl or massive and experiments/p3d/design-review/circuit-ac.png",
    "implementation": [
     "studio/core/physics.py",
     "studio/engineering/science.py",
     "studio/engineering/native.py",
-    "web/src/Science.tsx"
+    "web/src/Science.tsx",
+    "web/src/circuitSeries.ts",
+    "web/src/CircuitResponse.tsx"
    ],
    "limitation": "Planar series loop with one stranded coil. DC voltage and current. AC and transient voltage drive. Zero phase. Massive copper conductor with DC voltage."
   },
@@ -22614,13 +22622,15 @@
    },
    "state": "Partially qualified",
    "ui": "Physics > Magnetic Fields > Add Electrical Circuit",
-   "scientific": "experiments/p3d/test_circuit.py",
-   "interaction": "web/qualify-authoring.mjs PROJECT circuit, circuit-ac, circuit-rl or massive",
+   "scientific": "experiments/p3d/test_circuit.py and web/src/circuitSeries.test.mjs",
+   "interaction": "web/qualify-authoring.mjs PROJECT circuit, circuit-ac, circuit-rl or massive and experiments/p3d/design-review/circuit-ac.png",
    "implementation": [
     "studio/core/physics.py",
     "studio/engineering/science.py",
     "studio/engineering/native.py",
-    "web/src/Science.tsx"
+    "web/src/Science.tsx",
+    "web/src/circuitSeries.ts",
+    "web/src/CircuitResponse.tsx"
    ],
    "limitation": "Planar series loop with one stranded coil. DC voltage and current. AC and transient voltage drive. Zero phase. Massive copper conductor with DC voltage."
   },
