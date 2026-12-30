@@ -989,3 +989,15 @@ On the reopened sleeve comparison in Chromium, hovering at 16 mm read
 range. Escape restored the full range. At 29.667 mm the two-value readout
 gave 11.76163 and 11.76358 Pa. Data exports keep original units and sample
 locations. See design-review/drop-range.png.
+
+### Computed velocity and species on sections
+
+Both interface orders and both SUPG and Galerkin pass the stationary
+manufactured source test on linear triangles in Cartesian and cylindrical
+coordinates. See test_meridian_transport.py. The mixed concentration uses
+the actual signed normal velocity. The analytic edge integral includes
+the cross term of the linear fields and, on revolution, the radius.
+Two-way or negligible flow suppresses the mixed value. These are advective
+rates, excluding diffusion. Chromium showed six streamlines on the reopened
+concentration field. The exported inlet rate was −7.854e−8 mol/s at
+4.7124 mL/min and 1 mol/m³. See design-review/transport-ports.png.

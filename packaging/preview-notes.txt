@@ -17,3 +17,5 @@ Try Shouldered hydraulic adapter to compare hoop stress and radial expansion alo
 Compare pressure or voltage drops along the same path in two solutions. Each profile uses its own first sample as the reference. Inspect the largest difference and relative L² difference, then save the comparison or export the values.
 
 Hover over scientific curves to read all values at the nearest sample. Drag across a sample range to zoom and press Escape on the chart to restore its full extent.
+
+Add Single-Phase Flow and Transport of Diluted Species to planar or axisymmetric models. Select computed velocity in Transport Properties and a stationary Elmer study. Check the concentration against streamlines and export advective rates and flow-weighted concentrations under Boundary flow and pressure.

@@ -71,7 +71,7 @@ def registry(planar=False):
         for kind in ("cd", "ec", "es"):
             records[kind].update(dimension=2, element="triangle6")
         records["tds"].update(dimension=2, element="triangle6",
-                              restriction="One species and domain. Prescribed velocity only. First-order reactions require Galerkin.")
+                              restriction="One species and domain. Prescribed or computed stationary velocity. First-order reactions require Galerkin.")
         records["pde"].update(dimension=2, element="triangle6")
         records["spf"].update(dimension=2, element="triangle3", formulation="Laminar, Stokes or RANS k-epsilon",
                               restriction="Stationary single domain. Elmer k-epsilon uses wall functions.")

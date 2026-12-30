@@ -133,6 +133,7 @@ export function PhysicsPicker({
       turbulence={{ closure: flow[1], intensity: 0.05 }}
       versions={['14']}
       planar={dimension === '2D'} axial={dimension === '2Daxi'}
+      coupled={!!info.route || !!info.rows?.some(row => row.kind === 'physics.ht')}
       planarTransient={false}
       locked={busy}
       onSelection={(formulation, closure) => setFlow([formulation, closure])}

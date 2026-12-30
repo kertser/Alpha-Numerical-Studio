@@ -798,14 +798,16 @@ AXIAL_EXCLUDED = ("solid.rotframe", "mf.coil", "mf.pot", "mf.pmc")
 
 def add_interface(model, kind):
     active = [n.kind[8:] for n in builder.physics_nodes(model)]
+    transport = len(active) == 1 and set(active + [kind]) == {"spf", "tds"}
     if model.component.get("sdim") == "2Daxi":
-        require((len(active) == 1 and set(active + [kind]) == {"ec", "ht"})
+        require(transport or (len(active) == 1 and set(active + [kind]) == {"ec", "ht"})
                 or (set(active) == {"ec", "ht"} and kind == "mp.jh")
                 or (not active and kind in AXISYMMETRIC) or (active and kind == "stationary")
                 or (active in (["ht"], ["pde"], ["tds"]) and kind == "time"),
                 "unsupported-axisymmetric-interface")
     elif model.component.get("sdim") == "2D":
-        require((set(active + [kind]) in ({"ht", "cd"}, {"ht", "ec"}) and kind not in active)
+        require(transport or (set(active) == {"spf", "tds"} and kind == "stationary")
+                or (set(active + [kind]) in ({"ht", "cd"}, {"ht", "ec"}) and kind not in active)
                 or (set(active) == {"ht", "ec"} and kind in ("mp.jh", "stationary"))
                 or (active in (["ec"], ["es"]) and kind == "stationary")
                 or (set(active) == {"ht", "cd"} and kind in ("mp.ech", "stationary"))
@@ -860,6 +862,7 @@ def add_interface(model, kind):
             from . import foam
             flow = model.component.child("physics.spf")
             study = model.studies()[0] if model.studies() else None
+            require(not turbulent(model.component), "laminar-flow-required")
             require(not foam_study(model) and not foam.turbulence_settings(flow, study),
                     "openfoam-single-phase-required")
         require(compatible(active + [kind]), "unsupported-combination")
@@ -1359,6 +1362,7 @@ def configure_flow(model, change):
     else:
         if change.formulation == "k_epsilon":
             require(dimension == "2D", "planar-component-required")
+            require(formulations.route(model) == "spf", "laminar-flow-required")
         if foam_study(model) and change.formulation != "laminar":
             require(not (study.child("study.time") and dimension == "2D"), "transient-openfoam-required")
             study.props["backend"] = "elmer"
@@ -2717,6 +2721,8 @@ def inspect(state, model, db):
         available = tuple(interfaces)
         if not axial and interfaces == ["mf"] and not harmonic and not comp.child("physics.mf").child("mf.coil"):
             available += ("cir",)
+        if planar and interfaces in (["spf"], ["tds"]) and not timed and not turbulent(comp):
+            available += ("tds",) if interfaces == ["spf"] else ("spf",)
         if planar and interfaces in (["ht"], ["cd"], ["ec"]) and not timed:
             if interfaces != ["ht"]:
                 available += ("ht",)
@@ -2758,7 +2764,7 @@ def inspect(state, model, db):
             elif entry["kind"] == "cd":
                 entry.update(studies=["stationary"], description=cell, features=list(feature_index("cd", False)))
             elif entry["kind"] == "tds":
-                entry["description"] = "Diffusion and reactions in a meridional section. X is radius, Y axial position."
+                entry["description"] = "Advection, diffusion and reactions in a meridional section. X is radius, Y axial position."
             elif entry["kind"] == "pde":
                 entry["description"] = "Scalar equation on a meridional section. βx is radial and βy axial."
             elif entry["kind"] == "solid":
@@ -2769,6 +2775,13 @@ def inspect(state, model, db):
                              description=view["formulations"]["spf"]["restriction"])
             elif entry["kind"] in AXISYMMETRIC:
                 entry["description"] = "Stationary axisymmetric model. X is radius and Y is axial position."
+    if set(interfaces) == {"spf", "tds"}:
+        rule = "One species advected by stationary laminar or Stokes flow. Choose computed velocity in Transport Properties."
+        if planar:
+            view["formulations"]["tds"].update(element="triangle3", restriction=rule)
+        for entry in view["physics"]:
+            if entry["kind"] in ("spf", "tds"):
+                entry.update(backend="Elmer", studies=["stationary"], description=rule)
     create = [dict(kind=k, title=node_type("physics."+k).title) for k in available if k not in interfaces]
     if coupling_for(interfaces) and not comp.child("multiphysics"):
         key = coupling_for(interfaces)

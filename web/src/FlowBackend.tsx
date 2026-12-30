@@ -68,6 +68,7 @@ export function FlowFormulation({
   version,
   planar,
   axial = false,
+  coupled = false,
   planarTransient,
   locked,
   commit,
@@ -80,6 +81,7 @@ export function FlowFormulation({
   version?: FoamVersion
   planar: boolean
   axial?: boolean
+  coupled?: boolean
   planarTransient: boolean
   locked: boolean
   commit: (change: ConfigureFlow) => unknown
@@ -129,12 +131,12 @@ export function FlowFormulation({
             <option value="stokes" disabled={planarTransient}>
               Creeping · Stokes
             </option>
-            {planar && !axial && (
+            {planar && !axial && !coupled && (
               <option value="k_epsilon" disabled={planarTransient}>
                 Turbulent · Elmer k–ε
               </option>
             )}
-            {!axial && <option value="rans">Turbulent · OpenFOAM RANS</option>}
+            {!axial && !coupled && <option value="rans">Turbulent · OpenFOAM RANS</option>}
           </select>
         </EngineeringField>
         {formulation === 'rans' && (

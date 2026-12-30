@@ -201,7 +201,8 @@ type FlowBalanceReport = {
   unit: 'm^2/s' | 'm^3/s'
   pressure_drop_Pa: number | null
   net_outward: number
-  boundaries: { boundary: number; label: string | null; outward: number; pressure_Pa: number }[]
+  boundaries: { boundary: number; label: string | null; outward: number; pressure_Pa: number
+    advective?: number; mixed_mol_m3?: number | null; backflow?: boolean }[]
 }
 type ResolvedInlet = {
   boundary: number
@@ -610,7 +611,7 @@ export function Science({
     ? 'Gmsh · mapped quadratic quadrilaterals'
     : info.route === 'plate'
       ? 'Gmsh · linear triangles · Smitc'
-      : info.route === 'spf'
+      : info.flow
         ? 'Gmsh · linear triangles'
         : 'Gmsh · quadratic triangles'
   const axial = dimensions[0] === '2Daxi'
@@ -1296,7 +1297,7 @@ export function Science({
         {area === 'Physics' && info.flow && !form && !condition && (
           <FlowFormulation key={base} value={info.flow} turbulence={info.flow_turbulence}
             versions={info.foam_versions ?? []} version={info.foam?.version ?? undefined}
-            planar={planar} axial={axial} planarTransient={planar && !!info.time} locked={locked || !!running}
+            planar={planar} axial={axial} coupled={info.route !== 'spf'} planarTransient={planar && !!info.time} locked={locked || !!running}
             commit={commit} />
         )}
         {condition && (
@@ -3410,6 +3411,8 @@ function FlowBalance({ report, transient, run, revision, artifact }: {
 }) {
   const [rate, chooseRate] = useState('m³/s')
   const volume = report.unit === 'm^3/s'
+  const species = report.boundaries.every(row => row.advective !== undefined)
+  const molarUnit = volume ? 'mol/s' : 'mol/(m·s)'
   const unit = volume ? rate : 'm²/s'
   const scale = volume ? volumeRates.get(rate)! : 1
   const flowText = (value: number) => (value * scale).toPrecision(5)
@@ -3422,8 +3425,10 @@ function FlowBalance({ report, transient, run, revision, artifact }: {
   const drop = inlet && outlet && inlet !== outlet ? inlet.pressure_Pa - outlet.pressure_Pa : undefined
   function exportBalance() {
     const columns = ['run', 'revision', 'artifact', 'boundary', 'label', 'outward_flow', 'flow_unit', 'mean_pressure_Pa']
+    if (species) columns.push('outward_advective', 'molar_unit', 'mixed_mol_m3', 'bidirectional')
     const rows = report.boundaries.map((row) => [
       run, revision, artifact, row.boundary, row.label || '', row.outward * scale, scale === 1 ? report.unit : unit, row.pressure_Pa,
+      ...(species ? [row.advective, molarUnit, row.mixed_mol_m3 ?? '', row.backflow] : []),
     ])
     const csv = [columns, ...rows].map((row) =>
       row.map((value) => '"' + String(value).replaceAll('"', '""') + '"').join(',')).join('\n')
@@ -3458,6 +3463,22 @@ function FlowBalance({ report, transient, run, revision, artifact }: {
           ))}</tbody>
         </table>
       </div>
+      {species && <>
+        <h4>Species carried by the flow</h4>
+        <div className="scientificTable" tabIndex={0} role="region" aria-label="Advective species transport">
+          <table>
+            <thead><tr><th scope="col">Boundary</th><th scope="col">Rate ({molarUnit})</th><th scope="col">Mixed (mol/m³)</th></tr></thead>
+            <tbody>{report.boundaries.map(row => (
+              <tr key={row.boundary}>
+                <th scope="row" title={rowName(row)}>{row.label || 'Boundary ' + row.boundary}</th>
+                <td>{row.advective?.toPrecision(5)}</td>
+                <td>{row.backflow ? 'Two-way' : row.mixed_mol_m3?.toPrecision(5) ?? '—'}</td>
+              </tr>
+            ))}</tbody>
+          </table>
+        </div>
+        <p>Outward molar rate from advection alone. Mixed concentration is weighted by flow and omitted for negligible or two-way flow.</p>
+      </>}
       {report.boundaries.length > 1 && (
         <details className="engineering-form">
           <summary>Compare two boundaries</summary>

@@ -505,12 +505,17 @@ def flow_catalogue(result, blob, seal):
     with solution_archive(blob, source) as sol:
         actual, velocity = field_record(sol, "velocity", base["component"], with_array=True)
         require(actual == base, "field-mismatch")
-        if sol.sdim == 2 and sol.meta.get("physics") == ["spf"]:
+        if sol.sdim == 2 and "spf" in sol.meta.get("physics", ()):
             p = next((f for f in result["fields"] if f["name"] == "pressure"), None)
             if p:
                 observed, pressure = field_record(sol, "pressure", base["component"], with_array=True)
                 require(observed == p, "field-mismatch")
-                balance = meridian.balance(sol, velocity, pressure)
+                concentration = None
+                species = next((f for f in result["fields"] if f["name"] == "concentration"), None)
+                if species:
+                    actual, concentration = field_record(sol, "concentration", base["component"], with_array=True)
+                    require(actual == species, "field-mismatch")
+                balance = meridian.balance(sol, velocity, pressure, concentration)
         for key, values in flow_gradients.recover(sol, velocity).items():
             alias, unit, components = POINT[key]
             record = dict(base, name=key, alias=alias, unit=unit, layout=gradient_layout(sol), components=components,
@@ -697,7 +702,7 @@ def verified_array(cmd, result, blob):
 
 def velocity_background(name, dimension):
     return name in flow_gradients.QUANTITIES or name in ("velocity", "pressure") or (
-        dimension == 3 and name in ("temperature", "T", "concentration"))
+        dimension in (2, 3) and name in ("temperature", "T", "concentration"))
 
 
 def planar_velocity(frame, component, dimension=2):

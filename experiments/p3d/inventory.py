@@ -377,6 +377,15 @@ def record_cold_plate(rows):
                          "Mixed temperatures use constant fluid properties and triangular faces on an outer supporting plane.")
 
 
+def record_meridian_transport(rows):
+    for key in ("node:tds.tp", "node:physics.tds", "node:physics.spf"):
+        row = rows[key]
+        row["implementation"] = [*row["implementation"], "studio/engineering/meridian.py"]
+        row["scientific"] += " and experiments/p3d/test_meridian_transport.py"
+        row["interaction"] = (row["interaction"] or "") + " and experiments/p3d/design-review/transport-ports.png"
+        row["limitation"] += " Stationary one-way transport with laminar or Stokes velocity in planar and axisymmetric sections. Boundary rates exclude diffusion."
+
+
 def record_cylindrical_elasticity(rows):
     for key in ["node:physics.solid", *[prefix+"solid."+kind for prefix in ("node:", "feature:")
                                       for kind in ("disp", "bload", "roller", "symmetry")]]:
@@ -1068,7 +1077,7 @@ def inventory(main, extended, baseline):
                    scientific="experiments/p3d/test_species.py",
                    interaction="web/qualify-authoring.mjs PROJECT tds, transport, plane-species or radial-species" if name in (
                        "physics.tds", "tds.tp", "tds.tp.eq", "tds.conc", "tds.reac", "tds.reac.mat") else None,
-                   limitation="Single species in 3D, planar and axisymmetric components. Radial diffusion, inward flux and mass transfer checked with both schemes. Computed flow and migration limited to 3D. Prescribed or stationary computed velocity. One-way plug flow verified with SUPG and Galerkin. Electrode reaction flux tested separately.")
+                   limitation="Single species in 3D, planar and axisymmetric components. Radial diffusion, inward flux and mass transfer checked with both schemes. Migration limited to 3D. Prescribed or stationary computed velocity. One-way plug flow verified with SUPG and Galerkin. Electrode reaction flux tested separately.")
     for key in ("node:study.time", "node:physics.spf", "node:physics.tds", "node:tds.init"):
         row = ledger["rows"][key]
         row.update(scientific=row["scientific"]+" and experiments/p3d/test_transport_time.py",
@@ -1434,6 +1443,7 @@ def inventory(main, extended, baseline):
     record_meridian_flow(ledger["rows"])
     record_meridian_derivatives(ledger["rows"])
     record_cylindrical_elasticity(ledger["rows"])
+    record_meridian_transport(ledger["rows"])
     return ledger
 
 

@@ -434,7 +434,7 @@ def render_data(service: Service, request: Scene) -> bytes:
     # Reflect only scalars invariant across the axis. A radial velocity
     # component cannot be copied onto the opposite half of the section.
     evaluation = request.evaluation
-    even = (evaluation.field in {"pressure", "vorticity_theta", "rotation_q", "velocity_divergence", "strain_rate"}
+    even = (evaluation.field in {"temperature", "concentration", "pressure", "vorticity_theta", "rotation_q", "velocity_divergence", "strain_rate"}
             or evaluation.field == "stress" and evaluation.name != "Radial–axial shear"
             or evaluation.field in ("velocity", "displacement") and evaluation.name in ("Magnitude", "y")) if evaluation else (
         source and source["quantity"]["field"] in {"T", "flux_density", "phil", "u", "pressure", "concentration",

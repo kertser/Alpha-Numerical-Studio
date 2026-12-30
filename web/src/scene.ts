@@ -5,7 +5,7 @@ import type { Entity, Source } from '../../experiments/p2/contracts'
 export const velocityBackground = (name: string, section = false) =>
   ['pressure', 'velocity', 'strain_rate', 'velocity_divergence', 'rotation_q',
     section ? 'vorticity' : 'vorticity_z'].includes(name) || !section && name === 'vorticity_theta' ||
-  section && ['temperature', 'T', 'concentration'].includes(name)
+  ['temperature', 'T', 'concentration'].includes(name)
 
 export type Geometry = {
   project: string
