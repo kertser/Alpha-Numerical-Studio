@@ -26,6 +26,9 @@ import { PolarResponse, PolarProfile } from './PolarResponse'
 import './analysis-workbench.css'
 
 type ResponseView = {
+  probe: number
+  difference: boolean
+  inspect: (index: number, difference: boolean) => void
   polar: boolean
   comparison: ChartView
   compare: (view: ChartView) => void
@@ -99,7 +102,8 @@ function failureText(reason: unknown) {
     'analysis-field-unavailable': 'This field is unavailable in the selected archive.',
     'analysis-series-unavailable': 'The selected solution has fewer than two saved frames.',
     'analysis-series-axis': 'The saved frame times or frequencies are missing or out of order.',
-    'analysis-series-location': 'Frame history uses one fixed location from one archived run.',
+    'analysis-series-location': 'Use up to four fixed probes from one archived series.',
+    'duplicate-probe': 'Two probes share coordinates. Edit or remove one of them.',
     'stale-analysis': 'This analysis changed in another window. Reload the saved list.',
     'coincident-profile-endpoints': 'Choose different endpoints for the profile.',
   } as Record<string, string>)[code || ''] || explain(reason)
@@ -110,9 +114,16 @@ const midpoint = (a: Vertex, b: Vertex): Vertex => [(a[0]+b[0])/2, (a[1]+b[1])/2
 
 function Coordinates({ spec, change }: { spec: ProfileAnalysis; change: (next: ProfileAnalysis) => void }) {
   const [orientation, flip] = useState(false)
-  const complete = [spec.start_m, ...(spec.via_m ?? []), spec.end_m].every(point => !point || point.every(Number.isFinite))
+  const complete = [spec.start_m, ...(spec.via_m ?? []), ...(spec.probes_m ?? []), spec.end_m].every(point => !point || point.every(Number.isFinite))
   const { unit, control } = useCoordinateUnit(complete && (!spec.arc || Number.isFinite(spec.arc.radius_m)))
   if (spec.history_axis) {
+    const extra = spec.probes_m ?? []
+    const setProbes = (points: Vertex[]) => {
+      const [first, ...rest] = points
+      const reset = points.length < extra.length
+      change({ ...spec, probes_m: first ? [first, ...rest] : undefined,
+        probe_index: reset ? undefined : spec.probe_index, probe_view: reset ? undefined : spec.probe_view })
+    }
     const electromagnetic = magneticVector(spec.source.field)
     const vector = electromagnetic || spec.source.field === 'displacement_phasor' || spec.source.field === 'acoustic_velocity'
     const component = spec.phasor_axis ?? (['x', 'y', 'z'] as const).find(axis =>
@@ -121,7 +132,21 @@ function Coordinates({ spec, change }: { spec: ProfileAnalysis; change: (next: P
     const harmonic = spec.history_axis === 'frequency' && (vector || ['acoustic_phasor', 'az_phasor', 'incident_phasor', 'scattered_phasor'].includes(spec.source.field))
     return <>
       {control}
-      <Position unit={unit} name="Position" point={spec.start_m} change={(start_m) => change({ ...spec, start_m })} />
+      <Position unit={unit} name={extra.length ? 'Probe A' : 'Position'} point={spec.start_m}
+        change={(start_m) => change({ ...spec, start_m })} />
+      {extra.map((point, i) => <div className="history-probe" key={orientation + '-' + i}>
+        <Position unit={unit} name={'Probe ' + 'BCD'[i]} point={point}
+          change={next => setProbes(extra.map((p, j) => j === i ? next : p))} />
+        <button type="button" aria-label={'Remove probe ' + 'BCD'[i]} onClick={() => {
+          flip(!orientation)
+          setProbes(extra.filter((_, j) => j !== i))
+        }}>Remove</button>
+      </div>)}
+      {extra.length < 3 && <div className="engineering-actions">
+        <button type="button" disabled={!complete}
+          onClick={() => setProbes([...extra, [...(extra.at(-1) ?? spec.start_m)]])}>Add probe</button>
+        <small>Edit the copied coordinates to compare locations.</small>
+      </div>}
       {harmonic && <>
         <EngineeringField label="Point response" hint={spec.phasor
           ? 'Interpolate the complex field first. Peak phasor convention Re(U exp(+iωt)).'
@@ -706,6 +731,14 @@ export function AnalysisWorkbench({ client, incoming, showFrame, initial, visibl
                   setNotice('')
                 }} responseView={{
                   polar: lines?.phasor_view === 'polar', disabled: busy,
+                  probe: lines?.probe_index ?? 0,
+                  difference: lines?.probe_view === 'difference',
+                  inspect: (index, difference) => {
+                    if (busy || !lines?.probes_m) return
+                    setInput({ ...input, spec: { ...lines, probe_index: index || undefined,
+                      probe_view: index && difference ? 'difference' : undefined } })
+                    setNotice('')
+                  },
                   comparison: lines?.comparison_view ?? 'values',
                   compare: view => {
                     if (!lines?.reference || busy) return
@@ -989,10 +1022,18 @@ function ReportView({ report, cells, exports, showFrame, responseView, changePlo
   )
 }
 
-function HistoryReport({ report, exports, showFrame, responseView }: {
+function HistoryReport({ report: primary, exports, showFrame, responseView }: {
   responseView: ResponseView
   report: SeriesReport; exports: ReactNode; showFrame: (source: FieldSource) => void
 }) {
+  const location = responseView.probe
+  const probes = [primary, ...(primary.probes ?? [])]
+  const chosen = probes[location] ?? primary
+  const report = { ...primary, ...chosen, time_statistics: chosen.time_statistics }
+  const delta = responseView.difference ? primary.probes?.[location-1]?.difference : undefined
+  const inspected = delta ? delta.samples.map((s, i) => ({ ...s, source: chosen.samples[i].source })) : chosen.samples
+  const plotted = delta ? [{ samples: inspected }] : probes
+  const all = plotted.flatMap(p => p.samples)
   const [active, select] = useState(() => {
     const anchor = report.samples.findIndex(sample => sample.frame === report.source.quantity.frame && sample.source)
     return anchor >= 0 ? anchor : Math.max(0, report.samples.findIndex(sample => sample.value !== null))
@@ -1003,19 +1044,23 @@ function HistoryReport({ report, exports, showFrame, responseView }: {
   const phase = report.phasor === 'phase'
   const polar = !!report.phasor && responseView.polar
   const [unit, factor] = chartScale(phase ? '°' : report.source.quantity.unit,
-    polar ? 0 : Math.max(0, ...report.samples.map(sample => Math.abs(sample.value ?? 0))))
-  const samples = report.samples.map(sample => ({
-    ...sample, value: sample.value === null ? null : sample.value * factor,
+    polar ? 0 : Math.max(0, ...all.map(sample => Math.abs(sample.value ?? 0))))
+  const curves = plotted.map((probe, i) => ({
+    label: delta ? 'Probe ' + 'ABCD'[location] + ' − A' : 'Probe ' + 'ABCD'[i],
+    samples: probe.samples.map(sample => ({
+      ...sample, value: sample.value === null ? null : sample.value * factor,
+    })),
   }))
-  const responseName = report.phasor ? [report.phasor_axis?.toUpperCase(), {
+  const samples = curves[delta ? 0 : location].samples
+  const responseName = delta ? curves[0].label + ' · ' + fieldTitle(report.source) : report.phasor ? [report.phasor_axis?.toUpperCase(), {
     phase: 'Phase', rms: 'RMS', amplitude: 'Peak amplitude', real: 'Real part', imaginary: 'Imaginary part',
   }[report.phasor]].filter(Boolean).join(' ') : fieldTitle(report.source)
   const index = Math.min(active, report.samples.length - 1)
   const current = samples[index]
-  const values = report.samples.filter((sample) => sample.value !== null)
-  const canLog = !phase && values.length > 0 && values.every((sample) => (sample.value ?? 0) > 0)
+  const values = inspected.filter((sample) => sample.value !== null)
+  const canLog = !phase && all.some(s => s.value !== null) && all.every(s => s.value === null || s.value > 0)
   const canLogFrequency = report.axis === 'frequency' && report.samples.every((sample) => sample.coordinate > 0)
-  const statistics = report.time_statistics
+  const statistics = delta ? delta.time_statistics : report.time_statistics
   const amplitudeUnit = displayUnit(report.source.quantity.unit)
   const table = polar ? {
     headings: ['Frequency (Hz)', 'Frame', 'Peak (' + amplitudeUnit + ')', 'Phase (°)', 'Real (' + amplitudeUnit + ')',
@@ -1033,6 +1078,19 @@ function HistoryReport({ report, exports, showFrame, responseView }: {
         {exports}
       </div>
       <div className="analysis-chart-tools">
+        {primary.probes && <label>Inspect
+          <select value={location} disabled={responseView.disabled}
+            onChange={e => responseView.inspect(Number(e.target.value), !!delta)}>
+            {probes.map((p, i) => <option key={i} value={i}>
+              Probe {'ABCD'[i]} · {p.xyz_m.map(describe).join(', ')} m
+            </option>)}
+          </select>
+        </label>}
+        {primary.probes && report.axis === 'time' && <label>
+          <input type="checkbox" disabled={responseView.disabled} checked={!!delta}
+            onChange={e => responseView.inspect(location || 1, e.target.checked)} />
+          Difference from A
+        </label>}
         {report.phasor && <label>Plot
           <select value={polar ? 'polar' : 'frequency'} disabled={responseView.disabled}
             onChange={event => responseView.toggle(event.target.value === 'polar')}>
@@ -1046,7 +1104,8 @@ function HistoryReport({ report, exports, showFrame, responseView }: {
           onChange={(event) => scaleFrequency(event.target.checked)} /> Logarithmic frequency</label>}
       </div>
       {polar ? <PolarResponse report={report} active={index} select={select} /> :
-      <XYChart separateMarkers={phase} series={[{ label: responseName, samples }]} active={index} select={select} unit={unit}
+      <XYChart separateMarkers={phase} ordinate={responseName}
+        series={primary.probes ? curves : [{ label: responseName, samples }]} active={index} select={select} unit={unit}
         logarithmic={log && canLog} logArgument={logFrequency && canLogFrequency}
         argument={argument} argumentUnit={report.axis_unit} label="Archived point response" markSamples />}
       <div className="analysis-location history-location">
@@ -1056,17 +1115,18 @@ function HistoryReport({ report, exports, showFrame, responseView }: {
             onChange={(event) => select(event.target.valueAsNumber)} />
         </label>
         <output aria-live="polite">
-          {describe(current.coordinate)} {report.axis_unit} · {polar && current.complex
+          {primary.probes && 'ABCD'[location] + (delta ? ' − A · ' : ' · ')}{describe(current.coordinate)} {report.axis_unit} · {polar && current.complex
             ? `Re ${describe(current.complex.real)} · Im ${describe(current.complex.imaginary)} ${amplitudeUnit}`
             : current.value === null ? current.issue : reading(current.value, unit)}
         </output>
         <button type="button" disabled={!current.source} onClick={() => { if (current.source) showFrame(current.source) }}>
-          {report.phasor ? 'Show source frame' : 'Show selected frame'}
+          {report.phasor || delta ? 'Show source frame' : 'Show selected frame'}
         </button>
         <LocateHistoryPoint report={report} />
       </div>
       <PropertyFacts rows={[
         ['Position (m)', report.xyz_m.map(describe).join(', ')],
+        ['Reference A (m)', delta ? primary.xyz_m.map(describe).join(', ') : ''],
         ['Coverage', `${values.length} of ${report.samples.length} saved frames`],
         ['Method', report.method],
         ['Time interval', statistics ? `${describe(statistics.start_s)} – ${describe(statistics.end_s)} s` : ''],
@@ -1076,6 +1136,7 @@ function HistoryReport({ report, exports, showFrame, responseView }: {
         ['Time integral', statistics ? `${describe(statistics.integral * factor)} ${unit === '1' ? 's' : unit + '·s'}` : ''],
         ['Time reduction', statistics?.method ?? ''],
       ]} />
+      {primary.probes && <h4>Probe {'ABCD'[location]}</h4>}
       <NumericalTable table={table} active={index} choose={select} />
     </>
   )

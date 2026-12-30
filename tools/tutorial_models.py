@@ -29,9 +29,10 @@ TUTORIALS = {
          "is tangent to two circular edges. Inspect halfTrack and the two 300 K end constraints.",
          "Generate the mesh and compute ten outputs at 0.2 s intervals. The voltage is held at 1.5 V "
          "throughout. Select Temperature in Results.",
-         "Open Inner bend. Move the frame slider to 0.2 s and choose Show selected frame. Locate point "
-         "marks the probe. Compare 302.86 K with 302.57 K on Straight run. Repeat at 2 s. "
-         "Expect 325.32 K and 325.66 K respectively. Return pad reaches only 302.71 K.",
+         "Open Compare warm-up. A samples the middle run, B the inside bend and C the return pad. "
+         "Move to 0.2 s and choose Show selected frame. Change Inspect to locate each point.",
+         "Inspect B and turn on Difference from A. At 0.2 s the bend is about 0.29 K warmer. "
+         "At 2 s it is about 0.34 K cooler. Turn off the difference and inspect C. The pad reaches only 302.71 K.",
          "Open Loss across bend and choose Show field. From inner to outer radius the loss density drops "
          "from about 92 to 29 MW/m³. Heat spreads across the bend even while the electrical load is steady.",
          "Evaluate Foil power. Multiply 17.19 kW/m by the thickness in metres. Compare with the straight "

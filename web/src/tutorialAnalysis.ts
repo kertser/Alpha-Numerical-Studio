@@ -147,8 +147,9 @@ export function tutorialAnalyses(...args: Parameters<typeof tutorialAnalysis>): 
   if (!main) return []
   const { spec } = main
   if (args[0] === 'foil-heater' && spec.kind === 'profile') {
-    const list: AnalysisDraft[] = [main, { title: 'Inner bend', spec: { ...spec, start_m: [.046, .0055, 0] } },
-      { title: 'Return pad', spec: { ...spec, start_m: [.003, .003, 0] } }]
+    const list: AnalysisDraft[] = [{ title: 'Compare warm-up',
+      spec: { ...spec, probe_index: 1, probes_m: [[.046, .0055, 0], [.003, .003, 0]] } }, main,
+      { title: 'Inner bend', spec: { ...spec, start_m: [.046, .0055, 0] } }]
     const loss = args[1].fields?.find(f => f.name === 'ohmic_loss' && f.unit === 'W/m^3' &&
       f.dimension === 2 && f.association === 'point' && f.mesh === spec.source.mesh &&
       f.frame === spec.source.frame && f.axes?.time_s != null)

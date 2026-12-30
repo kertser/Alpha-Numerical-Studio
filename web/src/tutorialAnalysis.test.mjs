@@ -171,6 +171,8 @@ test('foil heater readings retain the selected thermal frame and its own loss fi
   const all = plots(heat, loss)
   assert.equal(all.length, 5)
   assert.ok(all.every(({spec}) => spec.source.frame === 5))
+  assert.equal(all[0].spec.probe_index, 1)
+  assert.deepEqual(all[0].spec.probes_m, [[.046,.0055,0], [.003,.003,0]])
   assert.equal(all[1].spec.history_axis, 'time')
   assert.equal(all[3].spec.history_axis, undefined)
   assert.equal(all[4].spec.source.checksum, 'loss5')

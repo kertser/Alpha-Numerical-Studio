@@ -177,6 +177,13 @@ def inputs(db, spec, project):
         require(len(set(spec.entities)) == len(spec.entities) and (spec.level == "domain" or spec.entities),
                 "integration-selection")
         return primary[:2], None
+    if spec.probe_index or spec.probe_view:
+        require(spec.probes_m and spec.probe_index and spec.probe_index <= len(spec.probes_m)
+                and (not spec.probe_view or spec.history_axis == "time"), "analysis-series-location")
+    if spec.probes_m:
+        require(spec.history_axis is not None, "analysis-series-location")
+        require(len({tuple(point) for point in [spec.start_m, *spec.probes_m]}) == len(spec.probes_m)+1,
+                "duplicate-probe")
     if spec.exterior_tag:
         frame = fields.frame_result(primary[0], spec.source.frame)
         observer = next((item for item in frame.get("exterior", ()) if item["tag"] == spec.exterior_tag), None)

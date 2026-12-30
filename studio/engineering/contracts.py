@@ -772,6 +772,9 @@ class ProfileAnalysis(Record):
     reference: AnalysisField | None = None
     comparison_view: Literal["difference", "relative"] | None = None
     history_axis: Literal["time", "frequency"] | None = None
+    probes_m: Annotated[list[Point3], Field(min_length=1, max_length=3)] | None = None
+    probe_index: Annotated[int, Field(ge=1, le=3)] | None = None
+    probe_view: Literal["difference"] | None = None
     phasor: Literal["amplitude", "rms", "phase", "real", "imaginary"] | None = None
     phasor_axis: Literal["x", "y", "z"] | None = None
     phasor_view: Literal["polar"] | None = None

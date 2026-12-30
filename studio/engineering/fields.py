@@ -1202,13 +1202,14 @@ def complex_reading(pair):
 
 
 def point_history(spec, result, blob):
-    """Evaluate one physical location over the archived frames, preserving missing samples."""
+    """Read each frame once for the whole set of physical locations, preserving individual gaps."""
     axes, axis_unit = series_axis(result, spec.history_axis)
     anchor = frame_result(result, spec.source.frame)
     origin = anchor["source"]
     descriptor = next(record for record in anchor["fields"] if record["name"] == spec.source.field)
     keys = ("alias", "unit", "association", "components", "layout", "coordinates", "regions", "component")
-    rows = []
+    points = [spec.start_m, *(spec.probes_m or [])]
+    histories = [[] for _ in points]
     anchor_source = None
     with solution_archive(blob, origin) as sol:
         for frame, (coordinate, entry) in enumerate(zip(axes, result["series"], strict=True)):
@@ -1217,7 +1218,7 @@ def point_history(spec, result, blob):
                 require(source[key] == origin[key], "field-mismatch")
             require(source["quantity"]["configuration"] == origin["quantity"]["configuration"], "field-mismatch")
             record = next((record for record in entry.get("fields", ()) if record["name"] == spec.source.field), None)
-            row = dict(frame=frame, coordinate=coordinate, value=None, issue="Field not archived")
+            batch = [dict(frame=frame, coordinate=coordinate, value=None, issue="Field not archived") for _ in points]
             if record:
                 require(all(record.get(key) == descriptor.get(key) for key in keys), "field-mismatch")
                 actual, array = field_record(sol, record["name"], record["component"], frame=frame, with_array=True)
@@ -1228,31 +1229,51 @@ def point_history(spec, result, blob):
                     sampled = array[:, [axis, axis + array.shape[1] // 2]]
                 else:
                     sampled = column
-                values, valid = interpolate(sol, record, sampled, np.asarray([spec.start_m]))
+                values, valid = interpolate(sol, record, sampled, np.asarray(points))
                 evaluated = evaluated_source(source, record, spec.source.name, column, spec.source.derived)
                 if frame == spec.source.frame:
                     anchor_source = evaluated
-                row.update(source=evaluated, issue=None if valid[0] else "Outside the field")
-                if valid[0] and spec.phasor:
-                    row["complex"] = complex_reading(values[0])
-                    row["value"] = row["complex"][spec.phasor]
-                    if row["value"] is None:
-                        row["issue"] = "Undefined phase at zero amplitude"
-                elif valid[0]:
-                    row["value"] = float(values[0])
-            rows.append(row)
+                for index, row in enumerate(batch):
+                    row.update(source=evaluated, issue=None if valid[index] else "Outside the field")
+                    if valid[index] and spec.phasor:
+                        row["complex"] = complex_reading(values[index])
+                        row["value"] = row["complex"][spec.phasor]
+                        if row["value"] is None:
+                            row["issue"] = "Undefined phase at zero amplitude"
+                    elif valid[index]:
+                        row["value"] = float(values[index])
+            for rows, row in zip(histories, batch, strict=True):
+                rows.append(row)
     require(anchor_source is not None, "field-mismatch")
-    report = dict(kind="series", source=anchor_source, axis=spec.history_axis, axis_unit=axis_unit, xyz_m=spec.start_m,
-                  method=nodal_method(spec.source.derived, spec.source.field), samples=rows)
+
+    def trace(rows):
+        data = dict(samples=rows)
+        if spec.history_axis == "time" and all(row["value"] is not None for row in rows):
+            if statistics := time_statistics(rows):
+                data["time_statistics"] = statistics
+        return data
+
+    report = dict(kind="series", source=anchor_source, axis=spec.history_axis, axis_unit=axis_unit,
+                  method=nodal_method(spec.source.derived, spec.source.field), xyz_m=points[0], **trace(histories[0]))
+    if spec.probes_m:
+        report["probes"] = [dict(xyz_m=xyz, **trace(rows)) for xyz, rows in zip(points[1:], histories[1:], strict=True)]
     if spec.phasor:
         recovery = "Nodal v = i∇p/(ρω). " if spec.source.field == "acoustic_velocity" else ""
         report.update(phasor=spec.phasor, phasor_axis=spec.phasor_axis,
                       method=recovery + "Interpolate real and imaginary components before reduction. "
                              "Peak phasors Re(U exp(+iωt)), principal phase in degrees. "
                              "RMS = amplitude / √2.")
-    if spec.history_axis == "time" and all(row["value"] is not None for row in rows):
-        if statistics := time_statistics(rows):
-            report["time_statistics"] = statistics
+    if spec.probes_m and spec.history_axis == "time":
+        for probe in report["probes"]:
+            difference = []
+            for ref, sample in zip(report["samples"], probe["samples"], strict=True):
+                value = None
+                if sample["value"] is not None and ref["value"] is not None:
+                    value = sample["value"] - ref["value"]
+                    require(np.isfinite(value), "nonfinite-value")
+                difference.append(dict(frame=sample["frame"], coordinate=sample["coordinate"], value=value,
+                                       issue=sample["issue"] or ref["issue"]))
+            probe["difference"] = trace(difference)
     return report
 
 

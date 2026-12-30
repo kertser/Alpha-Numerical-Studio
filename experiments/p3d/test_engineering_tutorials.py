@@ -118,14 +118,22 @@ def verify_silencer_history(editor, job):
         source = dict(run=job["run"], revision=frame["source"]["revision"], artifact=frame["source"]["artifact"],
                       field=key, name=name, derived=True, frame=0, mesh=field["mesh"], checksum=field["hash"])
         spec = dict(kind="profile", source=source, start_m=[.58, 0, 0], history_axis="frequency", **options)
-        samples = editor.call("evaluate-analysis", spec=spec)["samples"]
+        reading = editor.call("evaluate-analysis", spec=spec)
+        samples = reading["samples"]
+        if options.get("probes_m"):
+            upstream, outlet = reading["probes"]
+            assert upstream["xyz_m"] == options["probes_m"][0]
+            for left, right in zip(samples, outlet["samples"], strict=True):
+                assert right["value"] == pytest.approx(left["value"], rel=.004)
+                assert right["value"] == right["complex"]["amplitude"]
         assert [s["coordinate"] for s in samples] == [100, 200, 286, 350, 450, 572, 650]
         return np.array([s["value"] for s in samples])
 
     pressure = response("acoustic_phasor", "Magnitude")
     active = response("active_intensity", "x")
     reactive = response("reactive_intensity", "x")
-    velocity = response("acoustic_velocity", "x amplitude", phasor="amplitude", phasor_axis="x")
+    velocity = response("acoustic_velocity", "x amplitude", phasor="amplitude", phasor_axis="x",
+                        probes_m=[[.02, 0, 0], [.58, .001, 0]])
     impedance = 1.204 * 343.2
     np.testing.assert_allclose(velocity, pressure / impedance, rtol=.003)
     np.testing.assert_allclose(active, pressure**2 / (2 * impedance), rtol=.003)
@@ -1412,3 +1420,42 @@ def test_foil_heater(tmp_path):
     with Service(project) as service:
         a = Author(service)
         foil_readings(a, a.call("run", run=job["run"]))
+        saved = compare_foil_probes(a, job)
+    with Service(project) as service:
+        verify_foil_probes(Author(service), saved)
+
+
+def compare_foil_probes(editor, job):
+    from studio.engineering.contracts import Error, uid
+
+    row = job["result"]["series"][0]
+    field = next(f for f in row["fields"] if f["name"] == "temperature")
+    source = dict(run=job["run"], revision=job["revision"], artifact=row["source"]["artifact"], field="temperature",
+                  name="temperature", frame=0, mesh=field["mesh"], checksum=field["hash"], derived=False)
+    spec = dict(kind="profile", source=source, history_axis="time", start_m=[.027, .013, 0],
+                probes_m=[[.046, .0055, 0], [.003, .003, 0], [.027, .010, 0]], probe_index=1, probe_view="difference")
+    for invalid, error in ((dict(probes_m=[spec["start_m"]]), "duplicate-probe"),
+                           (dict(history_axis=None), "analysis-series-location")):
+        with pytest.raises(Error, match=error):
+            editor.call("evaluate-analysis", spec={**spec, **invalid})
+    saved = editor.call("save-analysis", key=uid(), previous=0, analysis=uid(), title="Warm-up", spec=spec)
+    return saved
+
+
+def verify_foil_probes(editor, saved):
+    restored = next(row for row in editor.call("analyses")["analyses"] if row["analysis"] == saved["analysis"])
+    assert restored["spec"] == saved["spec"]
+    report = editor.call("evaluate-analysis", spec=restored["spec"])
+    bend, pad, gap = report["probes"]
+    assert all(row["value"] is None and row["issue"] == "Outside the field" for row in gap["samples"])
+    assert "time_statistics" not in gap
+    assert bend["samples"][0]["value"] > report["samples"][0]["value"]
+    assert bend["samples"][-1]["value"] < report["samples"][-1]["value"]
+    assert pad["time_statistics"]["mean"] < bend["time_statistics"]["mean"]
+    assert bend["difference"]["samples"][0]["value"] == pytest.approx(.293, abs=.02)
+    assert bend["difference"]["samples"][-1]["value"] == pytest.approx(-.344, abs=.02)
+    assert bend["difference"]["time_statistics"]["mean"] == pytest.approx(
+        bend["time_statistics"]["mean"] - report["time_statistics"]["mean"])
+    assert "time_statistics" not in gap["difference"]
+    for i, frame in enumerate(report["samples"]):
+        assert all(probe["samples"][i]["source"] == frame["source"] for probe in report["probes"])

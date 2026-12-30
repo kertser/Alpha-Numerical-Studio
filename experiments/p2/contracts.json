@@ -8120,6 +8120,64 @@
           "default": null,
           "title": "Phasor View"
         },
+        "probe_index": {
+          "anyOf": [
+            {
+              "maximum": 3,
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Probe Index"
+        },
+        "probe_view": {
+          "anyOf": [
+            {
+              "const": "difference",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Probe View"
+        },
+        "probes_m": {
+          "anyOf": [
+            {
+              "items": {
+                "items": {
+                  "anyOf": [
+                    {
+                      "type": "integer"
+                    },
+                    {
+                      "type": "number"
+                    }
+                  ],
+                  "ge": -1000000000.0,
+                  "le": 1000000000.0
+                },
+                "maxItems": 3,
+                "minItems": 3,
+                "type": "array"
+              },
+              "maxItems": 3,
+              "minItems": 1,
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Probes M"
+        },
         "reference": {
           "anyOf": [
             {

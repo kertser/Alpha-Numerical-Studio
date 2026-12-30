@@ -234,7 +234,7 @@ export function XYChart({ series, ordinate, active, select, unit, logarithmic, l
         ctx.stroke()
         ctx.restore()
       }
-      const inks = [color('--chart-ink'), color('--color-info')]
+      const inks = [color('--chart-ink'), color('--color-info'), color('--tool-ink'), color('--chart-violet')]
       if (!logarithmic && lo < 0 && hi > 0) {
         ctx.strokeStyle = color('--muted')
         ctx.beginPath()
@@ -244,7 +244,7 @@ export function XYChart({ series, ordinate, active, select, unit, logarithmic, l
       }
       visible.forEach((curve, curveIndex) => {
         ctx.strokeStyle = inks[curveIndex % inks.length]
-        ctx.setLineDash(curveIndex ? [5, 4] : [])
+        ctx.setLineDash([[], [5, 4], [2, 3], [9, 3, 2, 3]][curveIndex % inks.length])
         ctx.lineWidth = 2
         ctx.beginPath()
         let connected = false

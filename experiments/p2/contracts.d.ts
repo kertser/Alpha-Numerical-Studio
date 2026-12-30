@@ -1144,6 +1144,11 @@ export type Kind7 = "profile";
 export type Phasor = ("amplitude" | "rms" | "phase" | "real" | "imaginary") | null;
 export type PhasorAxis = ("x" | "y" | "z") | null;
 export type PhasorView = "polar" | null;
+export type ProbeIndex = number | null;
+export type ProbeView = "difference" | null;
+export type ProbesM =
+  | [[number | number, number | number, number | number], ...[number | number, number | number, number | number][]]
+  | null;
 /**
  * @minItems 3
  * @maxItems 3
@@ -2422,6 +2427,9 @@ export interface ProfileAnalysis {
   phasor?: Phasor;
   phasor_axis?: PhasorAxis;
   phasor_view?: PhasorView;
+  probe_index?: ProbeIndex;
+  probe_view?: ProbeView;
+  probes_m?: ProbesM;
   reference?: AnalysisField | null;
   source: AnalysisField;
   start_m: StartM1;

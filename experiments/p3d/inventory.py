@@ -377,6 +377,16 @@ def record_cold_plate(rows):
                          "Mixed temperatures use constant fluid properties and triangular faces on an outer supporting plane.")
 
 
+def record_probe_histories(rows):
+    for key in ("node:probe.point", "node:results.datasets"):
+        row = rows[key]
+        row["interaction"] += " and experiments/p3d/design-review/foil-probes.png, foil-delta.png"
+        row["scientific"] += " and experiments/p3d/test_engineering_tutorials.py (foil heater and silencer)"
+        row["limitation"] += (" Compare up to four fixed positions on one nodal quantity over saved times "
+                              "or frequencies. Signed differences from A apply only to time histories.")
+        row["implementation"].extend(["web/src/ScientificChart.tsx", "web/src/analysisReport.ts"])
+
+
 def record_transient_joule(rows):
     for key in ("node:study.time", "node:physics.ht", "node:physics.ec", "node:mp.jh", "node:material"):
         row = rows[key]
@@ -1649,6 +1659,7 @@ def inventory(main, extended, baseline):
     record_lesson_filters(ledger["rows"])
     record_heat_advection(ledger["rows"])
     record_transient_joule(ledger["rows"])
+    record_probe_histories(ledger["rows"])
     return ledger
 
 

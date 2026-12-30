@@ -82,6 +82,9 @@ export type CellReport = {
 }
 export type SeriesReport = {
   kind: 'series'
+  probes?: (Pick<SeriesReport, 'xyz_m' | 'samples' | 'time_statistics'> & {
+    difference?: Pick<SeriesReport, 'samples' | 'time_statistics'>
+  })[]
   source: FieldSource
   axis: 'time' | 'frequency'
   axis_unit: 's' | 'Hz'
@@ -208,19 +211,26 @@ export function resultTable(report: AnalysisReport): { headings: string[]; rows:
   if (report.kind === 'series') {
     const axis = report.axis === 'time' ? 'Time' : 'Frequency'
     const unit = report.source.quantity.unit
-    const stats = report.time_statistics
+    const probes = [report, ...(report.probes ?? [])]
+    const stats = probes.some(p => !!p.time_statistics)
     return {
-      headings: [`${axis} (${report.axis_unit})`, 'Frame', `${report.phasor || 'Value'} (${report.phasor==='phase'?'°':unit})`,
+      headings: [...(report.probes ? ['Probe'] : []), `${axis} (${report.axis_unit})`, 'Frame', `${report.phasor || 'Value'} (${report.phasor==='phase'?'°':unit})`,
         'X (m)', 'Y (m)', 'Z (m)', 'Issue', 'Frame field hash',
+        ...(report.probes && report.axis === 'time' ? [`Difference from A (${unit})`, 'Difference issue'] : []),
         ...(report.phasor ? ['Component', `Real (${unit})`, `Imaginary (${unit})`, `Amplitude (${unit})`,
           `RMS (${unit})`, 'Phase (°)', 'Native field checksum'] : []),
         ...(stats ? [`Time integral (${unit}·s)`, `Time mean (${unit})`, `Time RMS (${unit})`,
           `Time standard deviation (${unit})`, 'Start (s)', 'End (s)', 'Time reduction method'] : [])],
-      rows: report.samples.map((sample) => [sample.coordinate, sample.frame, sample.value,
-        ...report.xyz_m, sample.issue, sample.source?.field_hash,
+      rows: probes.flatMap(({ samples, xyz_m, time_statistics: summary }, i) => samples.map(sample => [
+        ...(report.probes ? ['ABCD'[i]] : []), sample.coordinate, sample.frame, sample.value,
+        ...xyz_m, sample.issue, sample.source?.field_hash,
+        ...(report.probes && report.axis === 'time' ? [
+          report.probes[i-1]?.difference?.samples[sample.frame].value,
+          report.probes[i-1]?.difference?.samples[sample.frame].issue] : []),
         ...(report.phasor ? [report.phasor_axis, sample.complex?.real, sample.complex?.imaginary,
           sample.complex?.amplitude, sample.complex?.rms, sample.complex?.phase, sample.source?.evaluation?.checksum] : []),
-        ...(stats ? [stats.integral, stats.mean, stats.rms, stats.standard_deviation, stats.start_s, stats.end_s, stats.method] : [])]),
+        ...(stats ? [summary?.integral, summary?.mean, summary?.rms, summary?.standard_deviation, summary?.start_s,
+          summary?.end_s, summary?.method] : [])])),
     }
   }
   if (report.kind === 'cells') {

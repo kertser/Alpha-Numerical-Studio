@@ -401,3 +401,16 @@
   grid-template-columns: minmax(0, 1fr);
   grid-template-rows: minmax(0, 1fr);
 }
+.history-probe {
+  display: flex;
+  gap: var(--gap);
+  align-items: end;
+  flex-wrap: wrap;
+}
+.history-probe .profile-coordinates {
+  min-width: 0;
+  flex: 1 1 16rem;
+}
+.history-probe > button {
+  margin-block-end: var(--gap);
+}

@@ -4078,15 +4078,17 @@
    },
    "state": "Partially qualified",
    "ui": "Results > Add result",
-   "scientific": "experiments/p3d/test_nodal.py and experiments/p3d/test_engineering_tutorials.py::test_gas_mixer",
-   "interaction": "experiments/p3d/design-review/result-navigator.png",
+   "scientific": "experiments/p3d/test_nodal.py and experiments/p3d/test_engineering_tutorials.py::test_gas_mixer and experiments/p3d/test_engineering_tutorials.py (foil heater and silencer)",
+   "interaction": "experiments/p3d/design-review/result-navigator.png and experiments/p3d/design-review/foil-probes.png, foil-delta.png",
    "implementation": [
     "web/src/ResultNavigator.tsx",
     "web/src/AnalysisWorkbench.tsx",
     "web/src/Dataset.tsx",
-    "studio/engineering/fields.py"
+    "studio/engineering/fields.py",
+    "web/src/ScientificChart.tsx",
+    "web/src/analysisReport.ts"
    ],
-   "limitation": "Completed archives, active frame nodal fields, profiles, probes, integrals and saved analyses. No arbitrary expression tree or independent derived dataset hierarchy."
+   "limitation": "Completed archives, active frame nodal fields, profiles, probes, integrals and saved analyses. No arbitrary expression tree or independent derived dataset hierarchy. Compare up to four fixed positions on one nodal quantity over saved times or frequencies. Signed differences from A apply only to time histories."
   },
   "node:results.derived": {
    "main": {
@@ -13792,16 +13794,18 @@
    },
    "state": "Partially qualified",
    "ui": "Results > Probe surface > Open point analysis",
-   "scientific": "experiments/p3d/test_nodal.py",
-   "interaction": "experiments/p3d/design-review/probe-line.png",
+   "scientific": "experiments/p3d/test_nodal.py and experiments/p3d/test_engineering_tutorials.py (foil heater and silencer)",
+   "interaction": "experiments/p3d/design-review/probe-line.png and experiments/p3d/design-review/foil-probes.png, foil-delta.png",
    "implementation": [
     "web/src/Viewport.tsx",
     "web/src/selection.ts",
     "web/src/render.worker.ts",
     "web/src/AnalysisWorkbench.tsx",
-    "studio/engineering/fields.py"
+    "studio/engineering/fields.py",
+    "web/src/ScientificChart.tsx",
+    "web/src/analysisReport.ts"
    ],
-   "limitation": "Archived evaluated nodal quantities in Cartesian metres. Display estimates are linear. Arbitrary point expressions and monitoring during a solve remain open."
+   "limitation": "Archived evaluated nodal quantities in Cartesian metres. Display estimates are linear. Arbitrary point expressions and monitoring during a solve remain open. Compare up to four fixed positions on one nodal quantity over saved times or frequencies. Signed differences from A apply only to time histories."
   },
   "node:probe.global": {
    "main": {

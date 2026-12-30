@@ -1248,3 +1248,9 @@ Time Dependent now admits Electric Currents with Heat Transfer and Joule Heating
 In test_joule_time.py the insulated 10 mm path at 1 V and 80 S/m gave 800 kW/m³ and 0.8 K/s in planar, axial and 3D cases. Integrated power includes the full revolution in the axial case. With σ = 80 − 1.6(T − 300) in SI the planar temperature followed 350 − 50 exp(−0.016 t) within 0.0002 K. This does not qualify arbitrary electrical waveforms.
 
 Engineering lesson 26 uses five resistive strips, four circular returns and tapered pads. The 3362-element solution reached 325.66 K in the middle run after 2 s. At the inside bend the temperature initially rose faster but reached only 325.32 K. Integrated reconstructed loss was 17193.5 W/m, or 0.860 W for 50 µm thickness. Chromium verified the 0.2 s probe, loss profile, field transition and integral. See design-review/foil-time.png, foil-power.png and test_engineering_tutorials.py::test_foil_heater.
+
+### Simultaneous time and frequency probes
+
+Up to four fixed locations share one archived field and frame axis. Sampling uses one interpolation pass per frame, including complex components before phasor reduction. Time differences use paired valid readings only. A gap suppresses full-interval statistics for the affected trace. The saved query retains coordinates, inspected probe, and difference view.
+
+Reopened the serpentine foil and expansion silencer archives with test_engineering_tutorials.py. The foil bend minus straight run changed sign between 0.8 and 1 s, from +0.29293 K at 0.2 s to −0.34392 K at 2 s. A fourth point in the gap had no data. Two outlet velocity amplitudes in the silencer agreed to within 0.4% across all seven frequencies. Chromium moved the marker between three locations, exported 30 rows with matching signed differences and added and removed a probe. See design-review/foil-probes.png and foil-delta.png.

@@ -1,3 +1,5 @@
 Run DC Joule heating with a Time Dependent study in 2D, axisymmetric and 3D Elmer models. Inspect saved potential, electric field, current density, loss and temperature gradient by frame. The point history and frequency response views can mark the probe on the displayed mesh.
 
 Try Serpentine foil heater in Engineering tutorials. Compare straight and curved tracks, inspect the loss profile across a circular return and estimate total power for a given foil thickness.
+
+Compare up to four point histories or frequency responses on one chart. Inspect a probe, plot its temperature or other time-dependent difference from A, and save the comparison. The foil heater includes a three-point example.
