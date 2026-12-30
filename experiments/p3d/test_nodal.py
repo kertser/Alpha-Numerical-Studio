@@ -127,3 +127,23 @@ def test_field_menu_matches_evaluated_columns():
         array = np.ones((2,len(components)) if components else (2,))
         columns = nodal_columns(record, array, np.zeros((2,3)))
         assert [name for name, _, _ in columns] == quantity_names(record)
+
+
+@pytest.mark.parametrize("field", ["pressure", "potential"])
+def test_comparison_removes_independent_offsets(field):
+    from studio.engineering.analyses import drop_profile
+
+    def profile(data):
+        return dict(method="Linear", samples=[dict(distance_m=x, value=y) for x,y in enumerate(data)])
+
+    a, b = profile([9., 7., 1.]), profile([-21., -23., -29.])
+    for curve in (a,b):
+        drop_profile(curve, field)
+        assert [s["value"] for s in curve["samples"]] == [0., 2., 8.]
+    assert a["drop"]["initial"] == 9. and b["drop"]["initial"] == -21.
+    assert a["line_statistics"] == b["line_statistics"]
+    gap = profile([1., None, 5.])
+    drop_profile(gap, field)
+    assert "line_statistics" not in gap and gap["samples"][1]["value"] is None
+    with pytest.raises(Error, match="analysis-drop-start"):
+        drop_profile(profile([None, 4.]), field)

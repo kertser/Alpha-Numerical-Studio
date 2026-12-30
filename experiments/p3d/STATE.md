@@ -965,3 +965,19 @@ at the barrel to 0.578 µm beneath the collar. Both profiles halved at
 the lesson controls in Chromium and the Manager gallery at 1230×690 and
 860×540. See design-review/adapter-bore.png. The corner stresses do not
 qualify the part for service.
+
+### Comparing pressure and voltage profiles
+
+When solution B is selected, pressure and potential are both referenced
+to the start of their own path. Positive drop is start value minus local
+value. A missing starting sample blocks the comparison. A single solution
+still shows the original field. Full coverage and nonzero RMS of A allow
+a relative L² difference from the piecewise linear sample interpolants.
+No percentage is reported for a zero baseline.
+
+The two sleeve meshes had 109 shared samples and drop differences of
+0.003563 Pa at the outlet and 0.02868% in relative L². In Chromium,
+selected maximum absolute difference, saved and reopened the B − A chart,
+then checked the CSV with start values, source hashes and both profiles.
+See design-review/pressure-drop.png. In the archived copper link bias sweep
+a 4× voltage drive gave a 4× drop and 300% relative L² difference.

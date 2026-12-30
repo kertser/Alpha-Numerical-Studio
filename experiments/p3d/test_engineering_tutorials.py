@@ -1039,6 +1039,22 @@ def verify_sleeve(a, job):
     return rate, np.linalg.norm(expected-speed)/np.linalg.norm(expected)
 
 
+def verify_pressure_comparison(a, archived):
+    result = archived["result"]
+    descriptor = next(f for f in result["fields"] if f["name"] == "pressure")
+    source = dict(run=archived["run"], revision=archived["revision"], artifact=result["source"]["artifact"],
+                  field="pressure", name="pressure", derived=False, mesh=descriptor["mesh"], checksum=descriptor["hash"])
+    entry, = a.call("analysis-references", source=source)["references"]
+    spec = dict(kind="profile", source=source, count=109, reference=entry["source"], comparison_view="difference",
+                start_m=[.0045,0,0], end_m=[.0045,.036,0])
+    report = a.call("evaluate-analysis", spec=spec)
+    assert report["coverage"] == 109
+    assert report["comparison"][0]["relative_percent"] is None
+    assert report["comparison"][-1]["difference"] == pytest.approx(.00356, abs=.001)
+    assert report["relative_l2_percent"] < .05
+    assert report["primary"]["drop"]["initial"] == pytest.approx(12., abs=.01)
+
+
 def test_metering_sleeve(tmp_path):
     with Service.blank(tmp_path/"sleeve") as service:
         author(service, "metering-sleeve")
@@ -1053,7 +1069,9 @@ def test_metering_sleeve(tmp_path):
         coarse = solve()
         a.assign("mesh.size", node=size, hmax=".12[mm]", hmin=".06[mm]", hcurve=".2")
         fine_rate, fine_error = verify_sleeve(a, solve())
-        rate, error = verify_sleeve(a, a.call("run", run=coarse["run"]))
+        archived = a.call("run", run=coarse["run"])
+        rate, error = verify_sleeve(a, archived)
+        verify_pressure_comparison(a, archived)
         assert fine_rate == pytest.approx(rate, rel=.005, abs=0)
         assert fine_error < .015 and fine_error < error < .03
 

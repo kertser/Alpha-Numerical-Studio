@@ -45,12 +45,17 @@ def descriptor(result, address):
     return source, field
 
 
+DROPS = {"pressure": "Pressure drop", "potential": "Voltage drop"}
+
+
 def comparison_basis(db, result, intent, address):
     source, field = descriptor(result, address)
     quantity = source["quantity"]
     # Only quantities with a shared physical reference can be compared here.
     # Pressure can depend on the run's gauge datum. Modal amplitudes are arbitrary.
-    require(field["name"] in ("temperature", "displacement", "stress", "strain", "velocity", "concentration")
+    allowed = ("temperature", "displacement", "stress", "strain", "velocity", "concentration",
+               "kinetic_energy", "dissipation_rate", "flux_density", "deflection", *DROPS)
+    require(field["name"] in allowed
             and quantity["study"] != "eigen" and quantity["configuration"] == "undeformed"
             and fields.selection(field) == "all domains", "analysis-comparison-basis")
     _, state = load(db, address.revision)
@@ -166,11 +171,29 @@ def inputs(db, spec, project):
         return (*primary[:2], (domain.model_at(state), observer)), None
     if spec.reference is None:
         return primary[:2], None
+    if spec.source.field in DROPS:
+        require(spec.end_m or spec.arc, "analysis-drop-path")
     reference = verified_run(db, spec.reference, project)
     require(spec.source.name == spec.reference.name and spec.source.derived == spec.reference.derived
             and comparison_basis(db, primary[0], primary[2], spec.source) ==
             comparison_basis(db, reference[0], reference[2], spec.reference), "analysis-comparison-basis")
     return primary[:2], reference[:2]
+
+
+def drop_profile(profile, field):
+    """Remove an arbitrary additive datum separately in each solution."""
+    initial = profile["samples"][0]["value"]
+    require(initial is not None, "analysis-drop-start")
+    for sample in profile["samples"]:
+        if sample["value"] is not None:
+            difference = initial - sample["value"]
+            require(math.isfinite(difference), "field-mismatch")
+            sample["value"] = difference
+    profile["drop"] = dict(label=DROPS[field], initial=initial)
+    profile["method"] += ". Drop from the first sample of this profile."
+    profile.pop("line_statistics", None)
+    if stats := fields.line_statistics(profile["samples"], field):
+        profile["line_statistics"] = stats
 
 
 def evaluate(spec, project, primary, reference):
@@ -204,6 +227,14 @@ def evaluate(spec, project, primary, reference):
     if reference is None:
         return report
     against = sample(spec.reference, reference)
+    method = "B − A at shared locations. Relative change is 100 × (B − A) / |A| where A is nonzero."
+    if spec.source.field in DROPS:
+        for curve in (profile, against):
+            drop_profile(curve, spec.source.field)
+        unit = profile["source"]["quantity"]["unit"]
+        method = (f"{DROPS[spec.source.field]} from each start value "
+                  f"(A {profile['drop']['initial']:.8g} {unit}, B {against['drop']['initial']:.8g} {unit}). "
+                  "Positive values indicate a decrease along the path. " + method)
     rows = []
     for a, b in zip(profile["samples"], against["samples"], strict=True):
         require(a["xyz_m"] == b["xyz_m"] and a["distance_m"] == b["distance_m"], "analysis-coordinates")
@@ -218,9 +249,12 @@ def evaluate(spec, project, primary, reference):
                          difference=delta, relative_percent=relative))
     if stats := fields.line_statistics(rows, spec.source.field, "difference"):
         report["difference_statistics"] = stats
+        baseline = profile.get("line_statistics", {}).get("rms")
+        if baseline and math.isfinite(relative_l2 := (stats["rms"] / baseline) * 100):
+            report["relative_l2_percent"] = relative_l2
     return dict(report, reference=against, comparison=rows,
                 coverage=sum(row["a"] is not None and row["b"] is not None for row in rows),
-                comparison_method="B − A at shared Cartesian locations. Relative change is 100 × (B − A) / |A| where A is nonzero.")
+                comparison_method=method)
 
 
 def save(db, cmd):

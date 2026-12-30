@@ -13,3 +13,5 @@ On stationary meridional flow solutions, inspect azimuthal vorticity, shear, Q a
 Select a component or invariant before plotting or opening a profile. For stationary axisymmetric linear elasticity, inspect radial, axial and hoop stress, switch to a mirrored section or show the deformed contour against its reference. In-plane deformation is available on planar solids too.
 
 Try Shouldered hydraulic adapter to compare hoop stress and radial expansion along a pressurised fitting at two loads.
+
+Compare pressure or voltage drops along the same path in two solutions. Each profile uses its own first sample as the reference. Inspect the largest difference and relative L² difference, then save the comparison or export the values.

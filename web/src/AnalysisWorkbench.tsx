@@ -82,6 +82,8 @@ function failureText(reason: unknown) {
     'integration-unavailable': 'The selection has no positive physical measure or valid integral.',
     'analysis-source-unavailable': 'The saved solution is unavailable. Check its job and archive.',
     'analysis-source-changed': 'The saved source has a different revision or archive. Select the original solution.',
+    'analysis-drop-start': 'Move the first sample inside both solutions to define the reference value.',
+    'analysis-drop-path': 'Choose a line or arc for a drop comparison.',
     'analysis-comparison-basis': 'Comparison requires the same quantity, study, frame and physical reference.',
     'analysis-field-unavailable': 'This field is unavailable in the selected archive.',
     'analysis-series-unavailable': 'The selected solution has fewer than two saved frames.',
@@ -176,7 +178,8 @@ function Coordinates({ spec, change }: { spec: ProfileAnalysis; change: (next: P
       </> : <EngineeringField label="Location">
         <select value={arc ? 'arc' : line ? 'line' : 'point'} onChange={(event) => {
           const next = event.target.value
-          change({ ...spec, end_m: next === 'line' ? [...spec.start_m] : undefined,
+          const clear = next === 'point' && ['pressure','potential'].includes(spec.source.field)
+          change({ ...spec, ...(clear ? {reference: undefined, comparison_view: undefined} : {}), end_m: next === 'line' ? [...spec.start_m] : undefined,
             arc: next === 'arc' ? { plane: 'xy', radius_m: .01, start_deg: 0, stop_deg: 360, plot: 'polar' } : undefined,
             count: next === 'arc' ? Math.max(3, spec.count ?? 181) : spec.count })
         }}>
@@ -360,10 +363,6 @@ export function AnalysisWorkbench({ client, incoming, showFrame, initial, visibl
     identifyCase(undefined)
     setReferenceIssue('')
     if (!fieldKey || !field) return
-    if (!['temperature', 'displacement', 'stress', 'strain', 'velocity', 'concentration'].includes(field.field)) {
-      setReferences([])
-      return
-    }
     const abort = new AbortController()
     client.query<{ references: Reference[]; primary_case?: Reference["case"] }>({ op: 'analysis-references', source: JSON.parse(fieldKey) }, abort.signal)
       .then((response) => {
@@ -467,6 +466,7 @@ export function AnalysisWorkbench({ client, incoming, showFrame, initial, visibl
   const report = input?.report
   const emptySelection = input?.spec.kind === 'integral' && input.spec.level === 'boundary' && !input.spec.entities.length
   const exportable = input && validated(input.spec)
+  const dropField = lines?.source.field === 'pressure' ? 'pressure' : lines?.source.field === 'potential' ? 'voltage' : undefined
   const currentReference = lines?.reference
   const available = currentReference && !references?.some((r) => r.source.run === currentReference.run)
     ? [...(references || []), { source: currentReference }] : references || []
@@ -525,8 +525,8 @@ export function AnalysisWorkbench({ client, incoming, showFrame, initial, visibl
                   input.spec.kind === 'photochemistry' ? <PhotochemicalForm spec={input.spec} change={change} /> : lines ? (
                   <>
                     <Coordinates spec={lines} change={change} />
-                    {!lines.exterior_tag && !lines.history_axis && (available.length > 0 || !references && !referenceIssue) && (
-                      <EngineeringField label="Compare with" stacked hint={referenceTime
+                    {!lines.exterior_tag && !lines.history_axis && (!dropField || lines.end_m || lines.arc) && (available.length > 0 || !references && !referenceIssue) && (
+                      <EngineeringField label={dropField ? 'Compare ' + dropField + ' drop with' : 'Compare with'} stacked hint={referenceTime
                         ? `Solution B submitted ${referenceTime}`
                         : 'Both solutions use the same sample locations.'}>
                         <select value={currentReference?.run || ''} disabled={!available.length}
@@ -540,6 +540,10 @@ export function AnalysisWorkbench({ client, incoming, showFrame, initial, visibl
                         </select>
                       </EngineeringField>
                     )}
+                    {dropField && !lines.history_axis && available.length > 0 && <small>
+                      {lines.end_m || lines.arc ? 'Comparisons subtract each sample from the first value on its own path.'
+                        : 'Choose a line or arc to compare drops between solutions.'}
+                    </small>}
                     {referenceIssue && <small>{referenceIssue}</small>}
                   </>
                 ) : (

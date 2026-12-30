@@ -14,13 +14,14 @@ type ExteriorSource = Omit<FieldSource, 'quantity'> & {
   quantity: { field: 'exterior_pressure_amplitude' | 'scattered_pressure_amplitude'; unit: 'Pa'; selection: string; frequency_Hz: number; frame: number }
 }
 export type Profile = {
+  drop?: { label: string; initial: number }
   elements?: {cell: number; domain: number; value: number}[]
   case?: SweepCase; arc?: ProfileAnalysis['arc']; source: FieldSource | ExteriorSource; samples: ProfileSample[]; method: string; coordinates: string; line_statistics?: LineStatistics }
-export function profileLabel({ source }: Profile) {
+export function profileLabel({ source, drop }: Profile) {
   const q = source.quantity
-  const name = q.field === 'scattered_pressure_amplitude' ? 'Scattered pressure amplitude' :
+  const name = drop?.label ?? (q.field === 'scattered_pressure_amplitude' ? 'Scattered pressure amplitude' :
     q.field === 'exterior_pressure_amplitude' ? 'Exterior pressure amplitude' :
-    [source.evaluation?.field ?? q.field, source.evaluation?.name].filter((v,i,a) => !!v && a.indexOf(v) === i).join(' · ')
+    [source.evaluation?.field ?? q.field, source.evaluation?.name].filter((v,i,a) => !!v && a.indexOf(v) === i).join(' · '))
   const axis = 'frequency_Hz' in q && q.frequency_Hz != null ? q.frequency_Hz + ' Hz' :
     'time_s' in q ? q.time_s + ' s' : ''
   return [name.replaceAll('_', ' '), 'mode' in q ? 'Mode ' + q.mode : '', axis, 'r' + source.revision].filter(Boolean).join(' · ')
@@ -135,7 +136,7 @@ export type AnalysisReport =
   | { kind: 'cells'; cells: CellReport }
   | SeriesReport
   | { kind: 'profile'; primary: Profile; reference?: Profile; comparison?: ComparedSample[];
-      coverage?: number; comparison_method?: string; difference_statistics?: LineStatistics }
+      coverage?: number; relative_l2_percent?: number; comparison_method?: string; difference_statistics?: LineStatistics }
 
 type Value = string | number | null | undefined
 export function lineSummary(report: AnalysisReport) {
@@ -147,7 +148,9 @@ export function lineSummary(report: AnalysisReport) {
   const missing = report.primary.samples.some(s => s.value === null) ||
     report.reference?.samples.some(s => s.value === null)
   if (!stats.length && !missing) return
-  const note = [stats[0]?.method, missing && 'Missing samples prevent totals for the affected curves.']
+  const norm = report.relative_l2_percent
+  const note = [stats[0]?.method, norm != null && 'Relative L² difference ‖B − A‖ / ‖A‖ = ' +
+    Number(norm.toPrecision(7)) + '%.', missing && 'Missing samples prevent totals for the affected curves.']
     .filter(Boolean).join(' ')
   const integrated = unit === '1' ? 'm' : unit.includes('/') ? '(' + unit + ')·m' : unit + '·m'
   const labels = ['Length (m)', 'Integral (' + integrated + ')',
@@ -226,8 +229,9 @@ export function resultTable(report: AnalysisReport): { headings: string[]; rows:
   const coordinates = [...(arc ? ['Angle (°)'] : []), 'Distance (m)', 'X (m)', 'Y (m)', 'Z (m)']
   const location = (r: { distance_m: number; xyz_m: number[] }, i: number) =>
     [...(arc ? [report.primary.samples[i].angle_deg] : []), r.distance_m, ...r.xyz_m]
+  const prefix = report.primary.drop ? report.primary.drop.label + ' ' : ''
   if (report.comparison) return {
-    headings: [...coordinates, `A (${unit})`, `B (${unit})`, `B − A (${unit})`, 'Relative change (%)'],
+    headings: [...coordinates, `${prefix}A (${unit})`, `${prefix}B (${unit})`, `B − A (${unit})`, 'Relative change (%)'],
     rows: report.comparison.map((r, i) => [...location(r, i), r.a, r.b, r.difference, r.relative_percent]),
   }
   if (report.primary.elements?.length) {
@@ -297,6 +301,15 @@ export function exportAnalysis(title: string, spec: AnalysisSpec, report: Analys
         ...distributionRows(report).map(([,v]) => v))
     }
     if (report.kind === 'profile') {
+      if (report.primary.drop && report.reference?.drop) {
+        const unit = report.primary.source.quantity.unit
+        origin.push('Initial A (' + unit + ')', 'Initial B (' + unit + ')')
+        values.push(report.primary.drop.initial, report.reference.drop.initial)
+      }
+      if (report.relative_l2_percent != null) {
+        origin.push('Relative L2 difference (%)')
+        values.push(report.relative_l2_percent)
+      }
       origin.push('Quantity A', 'Quantity B')
       values.push(profileLabel(report.primary), report.reference && profileLabel(report.reference))
     }
