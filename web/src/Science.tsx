@@ -1054,6 +1054,19 @@ export function Science({
     }
     return ''
   }
+  const otherAssignments = (() => {
+    if (!reviewed || !spec?.level || level !== spec.level || !picked.length) return []
+    const ids = new Set(picked)
+    return info.rows.flatMap(r => {
+      if (r.node === row?.node) return []
+      const defaults = level === 'boundary' && r.effective
+      const explicit = r.assignment && r.selection?.level === level && r.selection.entities
+      const shared = (defaults || explicit || []).filter(i => ids.has(i))
+      return shared.length ? [
+        <p key={r.node}>{defaults ? 'Default' : 'Explicit'} · {r.label} · {shared.join(', ')}</p>,
+      ] : []
+    })
+  })()
   const scopeIssue =
     spec?.kind === 'cd.er' && !surfaces.some((s) => s.node === electrodeId)
       ? surfaces.length
@@ -1504,6 +1517,11 @@ export function Science({
                   <p>
                     Select a closed outer sphere and enter its centre. The solver checks all selected faces
                     against the mesh.
+                    {spec.variant?.startsWith('plane_') && <>
+                      {' '}Enter peak pressure. The wave travels along the selected axis with zero phase at the origin.
+                      Use one homogeneous fluid domain. Leave a rigid scatterer unassigned.
+                      Resolve both the wavelength and surface curvature, then check the scattered pressure on a finer mesh.
+                    </>}
                   </p>
                 )}
                 {spec?.kind === 'acpr.efc' && (
@@ -1877,24 +1895,12 @@ export function Science({
                         <small>
                           Applied · {row?.selection?.entities.join(', ') || 'none'} · draft above
                         </small>
-                        {reviewed &&
-                          level === spec.level &&
-                          picked.length > 0 &&
-                          info.rows
-                            .filter((r) =>
-                              (
-                                (level === 'boundary' && r.effective) ||
-                                (r.assignment && r.selection?.level === level ? r.selection?.entities : [])
-                              )?.some((i) => picked.includes(i)),
-                            )
-                            .map((r) => (
-                              <p key={r.node}>
-                                {r.effective ? 'Default' : 'Explicit'} · {r.label} ·{' '}
-                                {(r.effective || r.selection?.entities || [])
-                                  .filter((i) => picked.includes(i))
-                                  .join(', ')}
-                              </p>
-                            ))}
+                        {otherAssignments.length > 2 ? (
+                          <details key={row?.node}>
+                            <summary>Other assignments on selection · {otherAssignments.length}</summary>
+                            {otherAssignments}
+                          </details>
+                        ) : otherAssignments}
                         {row?.review && (
                           <div className="warning">
                             Previous {spec.level} IDs · {row.review.entities.join(', ')}

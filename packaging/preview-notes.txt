@@ -9,3 +9,5 @@ After moving a part, inspect suggested exterior face groups and their displaceme
 Engineering tutorials now include a faceted light concentrator. Move a coated receiver away from focus and compare its absorbed power and estimated reaction yield from two archived solutions.
 
 In Optical report, set exposure time on an archived grid. Explore fluence or absorbed energy density by band, inspect threshold coverage and export distributions, profiles or full volumes.
+
+Pressure Acoustics now accepts incident plane waves on a closed radiation sphere in a single homogeneous 3D fluid. Compare total, incident and scattered fields and inspect scattered pressure patterns outside the sphere.

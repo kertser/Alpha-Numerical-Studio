@@ -19617,7 +19617,7 @@
    "state": "Partially qualified",
    "ui": "Physics > Pressure Acoustics > boundary features",
    "scientific": "experiments/p3d/test_sphere.py",
-   "interaction": "web/qualify-acoustics.mjs and experiments/p3d/design-review/acoustic-pattern.png",
+   "interaction": "web/qualify-acoustics.mjs and experiments/p3d/design-review/acoustic-pattern.png and experiments/p3d/design-review/scattered-pattern.png",
    "implementation": [
     "studio/core/acoustics.py",
     "studio/engineering/science.py",
@@ -19626,9 +19626,10 @@
     "web/src/Dataset.tsx",
     "studio/engineering/fields.py",
     "studio/engineering/analyses.py",
-    "web/src/PolarResponse.tsx"
+    "web/src/PolarResponse.tsx",
+    "studio/engineering/scattering.py"
    ],
-   "limitation": "3D homogeneous pulsating sphere at 500 Hz. Closed concentric outer surface, exterior points only. Finite-distance magnitude patterns, without a far-field extrapolation or a directivity index."
+   "limitation": "3D homogeneous pulsating sphere at 500 Hz. Closed concentric outer surface, exterior points only. Finite-distance magnitude patterns, without a far-field extrapolation or a directivity index. Cartesian plane-wave incidence requires one homogeneous domain and a closed outer sphere."
   },
   "node:acpr.efc": {
    "main": {
@@ -19649,7 +19650,7 @@
    "state": "Partially qualified",
    "ui": "Physics > Pressure Acoustics > boundary features",
    "scientific": "experiments/p3d/test_sphere.py",
-   "interaction": "web/qualify-acoustics.mjs and experiments/p3d/design-review/acoustic-pattern.png",
+   "interaction": "web/qualify-acoustics.mjs and experiments/p3d/design-review/acoustic-pattern.png and experiments/p3d/design-review/scattered-pattern.png",
    "implementation": [
     "studio/core/acoustics.py",
     "studio/engineering/science.py",
@@ -19658,9 +19659,10 @@
     "web/src/Dataset.tsx",
     "studio/engineering/fields.py",
     "studio/engineering/analyses.py",
-    "web/src/PolarResponse.tsx"
+    "web/src/PolarResponse.tsx",
+    "studio/engineering/scattering.py"
    ],
-   "limitation": "3D homogeneous pulsating sphere at 500 Hz. Closed concentric outer surface, exterior points only. Finite-distance magnitude patterns, without a far-field extrapolation or a directivity index."
+   "limitation": "3D homogeneous pulsating sphere at 500 Hz. Closed concentric outer surface, exterior points only. Finite-distance magnitude patterns, without a far-field extrapolation or a directivity index. Cartesian plane-wave incidence requires one homogeneous domain and a closed outer sphere."
   },
   "node:physics.acpr": {
    "main": {
@@ -23293,7 +23295,7 @@
    "state": "Partially qualified",
    "ui": "Physics > Pressure Acoustics > boundary features",
    "scientific": "experiments/p3d/test_sphere.py",
-   "interaction": "web/qualify-acoustics.mjs and experiments/p3d/design-review/acoustic-pattern.png",
+   "interaction": "web/qualify-acoustics.mjs and experiments/p3d/design-review/acoustic-pattern.png and experiments/p3d/design-review/scattered-pattern.png",
    "implementation": [
     "studio/core/acoustics.py",
     "studio/engineering/science.py",
@@ -23302,9 +23304,10 @@
     "web/src/Dataset.tsx",
     "studio/engineering/fields.py",
     "studio/engineering/analyses.py",
-    "web/src/PolarResponse.tsx"
+    "web/src/PolarResponse.tsx",
+    "studio/engineering/scattering.py"
    ],
-   "limitation": "3D homogeneous pulsating sphere at 500 Hz. Closed concentric outer surface, exterior points only. Finite-distance magnitude patterns, without a far-field extrapolation or a directivity index."
+   "limitation": "3D homogeneous pulsating sphere at 500 Hz. Closed concentric outer surface, exterior points only. Finite-distance magnitude patterns, without a far-field extrapolation or a directivity index. Cartesian plane-wave incidence requires one homogeneous domain and a closed outer sphere."
   },
   "feature:acpr.efc": {
    "main": {
@@ -23325,7 +23328,7 @@
    "state": "Partially qualified",
    "ui": "Physics > Pressure Acoustics > boundary features",
    "scientific": "experiments/p3d/test_sphere.py",
-   "interaction": "web/qualify-acoustics.mjs and experiments/p3d/design-review/acoustic-pattern.png",
+   "interaction": "web/qualify-acoustics.mjs and experiments/p3d/design-review/acoustic-pattern.png and experiments/p3d/design-review/scattered-pattern.png",
    "implementation": [
     "studio/core/acoustics.py",
     "studio/engineering/science.py",
@@ -23334,9 +23337,10 @@
     "web/src/Dataset.tsx",
     "studio/engineering/fields.py",
     "studio/engineering/analyses.py",
-    "web/src/PolarResponse.tsx"
+    "web/src/PolarResponse.tsx",
+    "studio/engineering/scattering.py"
    ],
-   "limitation": "3D homogeneous pulsating sphere at 500 Hz. Closed concentric outer surface, exterior points only. Finite-distance magnitude patterns, without a far-field extrapolation or a directivity index."
+   "limitation": "3D homogeneous pulsating sphere at 500 Hz. Closed concentric outer surface, exterior points only. Finite-distance magnitude patterns, without a far-field extrapolation or a directivity index. Cartesian plane-wave incidence requires one homogeneous domain and a closed outer sphere."
   },
   "feature:tds.tp": {
    "main": {
@@ -32481,10 +32485,19 @@
      "acpr.swr"
     ]
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "Physics > Pressure Acoustics and Results > Pressure fields",
+   "scientific": "experiments/p3d/test_acoustics.py and experiments/p3d/test_sphere.py",
+   "interaction": "web/qualify-acoustics.mjs and experiments/p3d/design-review/scattered-level.png",
+   "implementation": [
+    "studio/engineering/science.py",
+    "studio/core/physics.py",
+    "studio/engineering/native.py",
+    "studio/engineering/scattering.py",
+    "web/src/Science.tsx",
+    "web/src/Dataset.tsx"
+   ],
+   "limitation": "Planar and 3D frequency-domain pressure. Spherical radiation, exterior receivers and plane-wave scattering require 3D. No transient acoustics."
   },
   "register:P8": {
    "r0": {

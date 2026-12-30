@@ -33,7 +33,12 @@ ACOUSTIC_VECTORS = {
     "reactive_intensity": ("acpr.Q", "W/m^2", XYZ),
 }
 PHASOR_VECTORS = set(EM_VECTORS) | {"displacement_phasor", "acoustic_velocity"}
-POINT = {**ACOUSTIC_VECTORS, **MAGNETIC, **{key: (alias, unit, VECTOR_PARTS) for key, (alias, _, unit) in EM_VECTORS.items()}, "az_phasor": ("mf.Az", "Wb/m", ["Real", "Imaginary"]),
+SCATTERING = {
+    "incident_phasor": ("acpr.p_i", "Pa", ["Real", "Imaginary"]),
+    "scattered_phasor": ("acpr.p_s", "Pa", ["Real", "Imaginary"]),
+    "scattered_level": ("acpr.Lp_s", "dB", []),
+}
+POINT = {**SCATTERING, **ACOUSTIC_VECTORS, **MAGNETIC, **{key: (alias, unit, VECTOR_PARTS) for key, (alias, _, unit) in EM_VECTORS.items()}, "az_phasor": ("mf.Az", "Wb/m", ["Real", "Imaginary"]),
          "eddy_loss": ("mf.Q_loss", "W/m^3", []),
          "plate_mode": ("plate.w", "a.u.", []), "deflection": ("plate.w", "m", []), "rotation_x": ("plate.thx", "rad", []),
          "rotation_y": ("plate.thy", "rad", []), "sound_level": ("acpr.Lp", "dB", []), "acoustic_phasor": ("acpr.absp", "Pa", ["Real", "Imaginary"]), "electrolyte_heat": ("cd.Qjh", "W/m^3", []), "phis": ("cd.phis", "V", []), "phil": ("cd.phil", "V", []), "u": ("pde.u", "1", []), "concentration": ("c", "mol/m^3", []),
@@ -85,6 +90,8 @@ def field_record(sol, name, component, frame=0, *, with_array=False):
         from studio.core.physics import PHYSICS
         require(sol.meta["physics"] == ["pde"], "field-mismatch")
         observed = PHYSICS["pde"].depvars["u"][2]
+    elif name in SCATTERING:
+        observed = SCATTERING[name][1]
     elif name in ACOUSTIC_VECTORS:
         observed = ACOUSTIC_VECTORS[name][1]
     elif name in EM_VECTORS:
@@ -145,7 +152,7 @@ def field_record(sol, name, component, frame=0, *, with_array=False):
         vectors = acoustic_vectors(sol, frame)
         require(name in vectors, "field-mismatch")
         array, layout = vectors[name]
-    elif name == "acoustic_phasor":
+    elif name == "acoustic_phasor" or name in SCATTERING:
         # ResultOutputSolver can publish the two pressure components separately.
         # Solution.arrays normalizes those and packed vectors to the same node order.
         wave = sol.arrays(frame).get("pressure wave")
@@ -154,6 +161,22 @@ def field_record(sol, name, component, frame=0, *, with_array=False):
                 wave.shape[1] == 3 and np.all(wave[:, 2] == 0)), "field-mismatch")
         array = wave[:, :2]
         layout = "Elmer pressure wave"
+        if name in SCATTERING:
+            from studio.core.physics import INCIDENT_DIRS
+
+            wave = getattr(sol, "incident_wave", None)
+            require(sol.sdim == 3 and sol.meta["physics"] == ["acpr"] and wave
+                    and wave["direction"] in INCIDENT_DIRS and wave["speed_m_s"] > 0
+                    and wave["amplitude_Pa"] > 0, "incident-field-mismatch")
+            k = 2 * np.pi * sol.frames[frame].value / wave["speed_m_s"]
+            projection = sol.topo.nodes @ INCIDENT_DIRS[wave["direction"]] * sol.scale
+            incident = wave["amplitude_Pa"] * np.exp(-1j * k * projection)
+            background = np.column_stack((incident.real, incident.imag))
+            array = background if name == "incident_phasor" else array - background
+            layout = ("Plane wave" if name == "incident_phasor" else "Total minus plane wave")
+            layout += f" · {wave['direction']} · {wave['amplitude_Pa']:g} Pa · {wave['speed_m_s']:g} m/s"
+            if name == "scattered_level":
+                array = 20 * np.log10(np.maximum(np.hypot(*array.T) / np.sqrt(2), 1e-30) / 20e-6)
     elif name == "displacement_phasor":
         parts = ("displacement", "displacement im")
         # Solution normalizes version-specific HarmonicMode1 suffixes.
@@ -355,6 +378,11 @@ def solution_archive(blob, source):
             (folder / name[len(prefix):]).write_bytes(archive.read(name))
         require(digest((folder / "mesh.npz").read_bytes()) == source["mesh_hash"], "mesh-mismatch")
         sol = Solution(tmp)
+        incident = prefix + "incident.json"
+        if incident in archive.namelist():
+            from .contracts import decode
+            require(archive.getinfo(incident).file_size <= 1024, "field-mismatch")
+            sol.incident_wave = decode(archive.read(incident))
         sif = prefix + "case.sif"
         if (sol.kind == "study.freq" and sol.meta.get("physics") == ["acpr"] and sif in archive.namelist()
                 and archive.getinfo(sif).file_size <= 4 << 20):
@@ -367,19 +395,23 @@ def solution_archive(blob, source):
 
 def acoustic_density(deck):
     """Accept only one homogeneous, constant-density Helmholtz material."""
+    return acoustic_constant(deck, "Density")
+
+
+def acoustic_constant(deck, name):
     if len(re.findall(r"(?im)^[ \t]*Material[ \t]+\d+[ \t]*\r?$", deck)) != 1:
         return None
     blocks = re.findall(r"(?ims)^[ \t]*Material[ \t]+\d+[ \t]*\r?$(.*?)^[ \t]*End[ \t]*\r?$", deck)
-    if len(blocks) != 1 or len(re.findall(r"(?im)^[ \t]*Density\b", blocks[0])) != 1:
+    if len(blocks) != 1 or len(re.findall(rf"(?im)^[ \t]*{name}\b", blocks[0])) != 1:
         return None
-    entries = re.findall(r"(?im)^[ \t]*Density[ \t]*=[ \t]*Real[ \t]+([0-9.eE+-]+)[ \t]*\r?$", blocks[0])
+    entries = re.findall(rf"(?im)^[ \t]*{name}[ \t]*=[ \t]*Real[ \t]+([0-9.eE+-]+)[ \t]*\r?$", blocks[0])
     if len(entries) != 1:
         return None
     try:
-        density = float(entries[0])
+        value = float(entries[0])
     except ValueError:
         return None
-    return density if np.isfinite(density) and density > 0 else None
+    return value if np.isfinite(value) and value > 0 else None
 
 
 def acoustic_vectors(sol, frame):
@@ -495,6 +527,8 @@ def nodal_columns(record, values, xyz):
     derived = {}
     if record["name"] == "sound_level":
         derived["Sound pressure level"] = columns.pop("sound_level")
+    elif record["name"] == "scattered_level":
+        derived["Scattered sound pressure level"] = columns.pop("scattered_level")
     elif record["name"] == "stress":
         if record["dimension"] == 2:
             require(names == POINT["stress"][2][:4], "field-mismatch")
@@ -514,7 +548,7 @@ def nodal_columns(record, values, xyz):
         derived["Minimum principal stress"] = principal[:, 0]
         derived["Tresca equivalent stress"] = principal[:, 2] - principal[:, 0]
         derived["Mean normal stress (tension positive)"] = (xx + yy + zz) / 3
-    elif record["name"] in ("az_phasor", "acoustic_phasor"):
+    elif record["name"] in ("az_phasor", "acoustic_phasor", "incident_phasor", "scattered_phasor"):
         derived["Magnitude"] = np.hypot(values[:, 0], values[:, 1])
     elif record["name"] in PHASOR_VECTORS:
         derived["Magnitude"] = np.hypot.reduce(values, axis=1)
@@ -616,6 +650,8 @@ def interpolate(sol, record, column, points):
 
 
 def nodal_method(derived, field):
+    if field in SCATTERING:
+        return "Plane wave at nodes, exp(+iωt). Scattered pressure is total minus incident. Interpolate nodal values on original elements."
     if field in ACOUSTIC_VECTORS:
         quantity = {"active_intensity": "Re(p v*)/2", "reactive_intensity": "Im(p v*)/2",
                     "acoustic_velocity": "v = i∇p/(ρω)"}[field]
@@ -758,6 +794,13 @@ def point_history(spec, result, blob):
     return report
 
 
+def exterior_pressure(op, frame, targets):
+    if not op.incident:
+        return op.pressure(frame, targets)
+    from .scattering import scattered_pressure
+    return scattered_pressure(op, frame, targets)
+
+
 def exterior_profile(sol, frame, model, observer, points):
     """Evaluate a sealed radiation surface, checking the original complex receiver."""
     from studio.core.acoustics import efc_operators
@@ -767,7 +810,8 @@ def exterior_profile(sol, frame, model, observer, points):
     center = np.asarray(next(iter(op.bc.values()))[1])
     radius = np.max(np.linalg.norm(sol.topo.nodes * sol.scale - center, axis=1))
     require(np.all(np.linalg.norm(points - center, axis=1) > radius * (1 + 1e-6)), "exterior-point-required")
-    pressure = op.pressure(frame, np.vstack((observer["point_m"], points)))
+    require(bool(op.incident) == observer.get("scattered", False), "exterior-reference-mismatch")
+    pressure = exterior_pressure(op, frame, np.vstack((observer["point_m"], points)))
     require(np.isfinite(pressure).all() and np.isclose(pressure[0], complex(*observer["pressure_Pa"]),
             rtol=1e-8, atol=1e-14), "exterior-reference-mismatch")
     return np.abs(pressure[1:])
@@ -853,7 +897,8 @@ def directivity_map(spec, result, blob, exterior):
                                 reference_Pa=reference, relative_dB=level, checksum=field["hash"]))
     basis = {"axis": f"relative to {settings.axis_deg:g}°", "peak": "relative to the sampled maximum",
              "pressure": "unscaled pressure amplitude in Pa"}[settings.normalization]
-    method = (f"Kirchhoff–Helmholtz integral on {receiver['tag']}, exp(+iωt). "
+    signal = "Scattered pressure. " if receiver.get("scattered") else ""
+    method = (f"{signal}Kirchhoff–Helmholtz integral on {receiver['tag']}, exp(+iωt). "
               f"{arc.plane.upper()} arc from +{arc.plane[0]} toward +{arc.plane[1]}, "
               f"centre {list(spec.start_m)} m, radius {arc.radius_m:g} m. Finite distance, {basis} at each frequency.")
     if settings.normalization != "pressure":
@@ -899,9 +944,11 @@ def spatial_samples(cmd, result, blob, *, arc=None, exterior=None):
                 profile["method"] += ". Element values are from each containing VTU cell before nodal averaging."
         if exterior:
             tag = exterior[1]["tag"]
-            profile["method"] = (f"Exterior pressure magnitude at {record['axes']['frequency_Hz']:g} Hz. "
+            signal = "Scattered" if exterior[1].get("scattered") else "Exterior"
+            profile["method"] = (f"{signal} pressure magnitude at {record['axes']['frequency_Hz']:g} Hz. "
                                  f"Kirchhoff–Helmholtz integral on {tag}, exp(+iωt), finite distance")
-            profile["source"]["quantity"].update(field="exterior_pressure_amplitude", selection=tag)
+            quantity = "scattered_pressure_amplitude" if exterior[1].get("scattered") else "exterior_pressure_amplitude"
+            profile["source"]["quantity"].update(field=quantity, selection=tag)
             profile["source"]["field_hash"] = digest(numeric.astype("<f8").tobytes())
         if arc:
             for row, angle in zip(rows, angles, strict=True):

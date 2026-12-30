@@ -463,6 +463,13 @@ export type RepairNamed = string | null;
 export type TargetLevel = ("domain" | "boundary" | "edge" | "point") | null;
 export type Variant =
   | (
+      | "radiating"
+      | "plane_px"
+      | "plane_nx"
+      | "plane_py"
+      | "plane_ny"
+      | "plane_pz"
+      | "plane_nz"
       | "geometric"
       | "reverse_geometric"
       | "normal_speed"

@@ -541,6 +541,13 @@
           "anyOf": [
             {
               "enum": [
+                "radiating",
+                "plane_px",
+                "plane_nx",
+                "plane_py",
+                "plane_ny",
+                "plane_pz",
+                "plane_nz",
                 "geometric",
                 "reverse_geometric",
                 "normal_speed",

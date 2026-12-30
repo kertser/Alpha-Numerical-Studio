@@ -284,7 +284,7 @@ export function ParticleSetup({
 }
 type Range = { minimum: number; maximum: number; min_node: number; max_node: number }
 export type Dataset = {
-  exterior?: { tag: string; label: string; point_m: number[]; pressure_Pa: [number, number] }[]
+  exterior?: { tag: string; label: string; scattered?: boolean; point_m: number[]; pressure_Pa: [number, number] }[]
   fields?: {
     dimension?: number
     regions?: number[]
@@ -852,7 +852,7 @@ export function DatasetView({
   const representation = (field: Field) =>
     [scopedName(field), displayUnit(field.unit), field.association].filter(Boolean).join(' · ')
   if (!data.statistics) return null
-  const acoustic = data.fields?.find(f => f.name === 'acoustic_phasor' && f.dimension === 3)
+  const acoustic = data.fields?.find(f => f.name === (observer?.scattered ? 'scattered_phasor' : 'acoustic_phasor') && f.dimension === 3)
   const lessons = workbench ? tutorialAnalyses(
       document.documentElement.dataset.tutorial ?? '',
       data,
@@ -956,7 +956,11 @@ export function DatasetView({
           {field.name === 'flux_density' && (
             <p>Nodal magnitude. Material interfaces may average values from adjacent domains.</p>
           )}
-          {field.name === 'sound_level' && (
+          {field.name === 'scattered_phasor' && <p>
+            Total pressure minus the incident wave at each node. Weak signals can be sensitive to mesh resolution.
+          </p>}
+          {field.name === 'incident_phasor' && <p>Plane wave evaluated at the mesh nodes. Peak amplitude, exp(+iωt).</p>}
+          {['sound_level', 'scattered_level'].includes(field.name) && (
             <p>Derived at nodes · RMS relative to 20 µPa. Values below 10⁻³⁰ Pa use that floor.</p>
           )}
           {Object.entries(data.statistics?.[field.name] ?? {}).map(([component, r]) => (
@@ -965,7 +969,7 @@ export function DatasetView({
               key={component}
               title={'Node indices · ' + r.min_node + ' / ' + r.max_node}
             >
-              {field.name === 'sound_level' ? 'Level' : component}{' '}
+              {['sound_level', 'scattered_level'].includes(field.name) ? 'Level' : component}{' '}
               <b>
                 {r.minimum.toPrecision(5)} … {r.maximum.toPrecision(5)}
               </b>
@@ -1022,14 +1026,14 @@ function ExteriorReceiver({
       <h4>{label}</h4>
       <p>XYZ (m) · {point_m.join(', ')}</p>
       <p>
-        Exterior pressure · {re.toPrecision(7)} {im < 0 ? '−' : '+'} {Math.abs(im).toPrecision(7)} i Pa
+        {observer.scattered ? 'Scattered' : 'Exterior'} pressure · {re.toPrecision(7)} {im < 0 ? '−' : '+'} {Math.abs(im).toPrecision(7)} i Pa
       </p>
-      <small>Kirchhoff–Helmholtz integral · exp(+iωt)</small>
+      <small>Kirchhoff–Helmholtz integral · exp(+iωt){observer.scattered && ' · Incident field removed'}</small>
       {acoustic && onAnalyze && (
         <div className="engineering-actions">
           {[false, ...(historyAxis === 'frequency' ? [true] : [])].map(map => (
             <button key={String(map)} type="button" onClick={() => onAnalyze({
-              title: map ? 'Directivity · ' + tag : `Exterior pattern · ${tag} · ${acoustic.axes?.frequency_Hz} Hz`,
+              title: map ? (observer.scattered ? 'Scattering directivity · ' : 'Directivity · ') + tag : `${observer.scattered ? 'Scattering' : 'Exterior'} pattern · ${tag} · ${acoustic.axes?.frequency_Hz} Hz`,
               spec: {
                 kind: 'profile', exterior_tag: tag,
                 source: { run, artifact, revision, frame: acoustic.frame, mesh: acoustic.mesh,

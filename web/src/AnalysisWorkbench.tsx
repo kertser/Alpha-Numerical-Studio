@@ -44,6 +44,8 @@ function analysisName(spec: DraftSpec) {
   if (spec.kind === 'photochemistry') return spec.boundaries ? 'Surface photochemistry' : 'Fixed-field photochemistry'
   if (spec.kind === 'cells') return 'Cell calculations'
   if (spec.history_axis) return spec.history_axis === 'time' ? 'Point history' : 'Frequency response'
+  if (spec.exterior_tag && spec.source.field === 'scattered_phasor')
+    return spec.directivity ? 'Scattering directivity' : 'Scattered pressure magnitude'
   if (spec.directivity) return 'Exterior directivity'
   if (spec.exterior_tag) return 'Exterior pressure magnitude'
   if (spec.arc) return 'Circular profile'
@@ -117,7 +119,7 @@ function Coordinates({ spec, change }: { spec: ProfileAnalysis; change: (next: P
     const component = spec.phasor_axis ?? (['x', 'y', 'z'] as const).find(axis =>
       [`Re ${axis}`, `Im ${axis}`, `${axis} amplitude`].includes(spec.source.name)
     ) ?? (spec.source.field === 'current_density_phasor' ? 'z' : 'x')
-    const harmonic = spec.history_axis === 'frequency' && (vector || spec.source.field === 'acoustic_phasor' || spec.source.field === 'az_phasor')
+    const harmonic = spec.history_axis === 'frequency' && (vector || ['acoustic_phasor', 'az_phasor', 'incident_phasor', 'scattered_phasor'].includes(spec.source.field))
     return <>
       <Position name="Position" point={spec.start_m} change={(start_m) => change({ ...spec, start_m })} />
       {harmonic && <>
@@ -149,7 +151,7 @@ function Coordinates({ spec, change }: { spec: ProfileAnalysis; change: (next: P
   return (
     <>
       {spec.exterior_tag && (
-        <p>Finite-distance pressure from {spec.exterior_tag}. Place samples outside the radiation sphere.
+        <p>Finite-distance {spec.source.field === 'scattered_phasor' ? 'scattered pressure' : 'pressure'} from {spec.exterior_tag}. Place samples outside the radiation sphere.
           For an angular pattern, use the centre of the source and a fixed observation radius.</p>
       )}
       {spec.directivity ? <>

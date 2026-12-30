@@ -11,14 +11,15 @@ export function caseTitle(trial: SweepCase) {
   return ['Case ' + (trial.index + 1), ...Object.entries(trial.parameters).map(([k,v]) => k + ' = ' + v)].join(' · ')
 }
 type ExteriorSource = Omit<FieldSource, 'quantity'> & {
-  quantity: { field: 'exterior_pressure_amplitude'; unit: 'Pa'; selection: string; frequency_Hz: number; frame: number }
+  quantity: { field: 'exterior_pressure_amplitude' | 'scattered_pressure_amplitude'; unit: 'Pa'; selection: string; frequency_Hz: number; frame: number }
 }
 export type Profile = {
   elements?: {cell: number; domain: number; value: number}[]
   case?: SweepCase; arc?: ProfileAnalysis['arc']; source: FieldSource | ExteriorSource; samples: ProfileSample[]; method: string; coordinates: string; line_statistics?: LineStatistics }
 export function profileLabel({ source }: Profile) {
   const q = source.quantity
-  const name = q.field === 'exterior_pressure_amplitude' ? 'Exterior pressure amplitude' :
+  const name = q.field === 'scattered_pressure_amplitude' ? 'Scattered pressure amplitude' :
+    q.field === 'exterior_pressure_amplitude' ? 'Exterior pressure amplitude' :
     [source.evaluation?.field ?? q.field, source.evaluation?.name].filter((v,i,a) => !!v && a.indexOf(v) === i).join(' · ')
   const axis = 'frequency_Hz' in q && q.frequency_Hz != null ? q.frequency_Hz + ' Hz' :
     'time_s' in q ? q.time_s + ' s' : ''

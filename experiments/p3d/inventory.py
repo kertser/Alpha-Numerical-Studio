@@ -377,6 +377,22 @@ def record_cold_plate(rows):
                          "Mixed temperatures use constant fluid properties and triangular faces on an outer supporting plane.")
 
 
+def record_scattering_sphere(rows):
+    for prefix in ("node:", "feature:"):
+        for name in ("acpr.swr", "acpr.efc"):
+            row = rows[prefix+name]
+            row["implementation"] = [*row["implementation"], "studio/engineering/scattering.py"]
+            row["interaction"] += " and experiments/p3d/design-review/scattered-pattern.png"
+            row["limitation"] += " Cartesian plane-wave incidence requires one homogeneous domain and a closed outer sphere."
+    rows["register:P7"].update(
+        state="Partially qualified", ui="Physics > Pressure Acoustics and Results > Pressure fields",
+        implementation=["studio/engineering/science.py", "studio/core/physics.py", "studio/engineering/native.py",
+                        "studio/engineering/scattering.py", "web/src/Science.tsx", "web/src/Dataset.tsx"],
+        scientific="experiments/p3d/test_acoustics.py and experiments/p3d/test_sphere.py",
+        interaction="web/qualify-acoustics.mjs and experiments/p3d/design-review/scattered-level.png",
+        limitation="Planar and 3D frequency-domain pressure. Spherical radiation, exterior receivers and plane-wave scattering require 3D. No transient acoustics.")
+
+
 def record_grid_exposure(rows):
     for key in ("node:results.dose", "register:O7"):
         row = rows[key]
@@ -1319,6 +1335,7 @@ def inventory(main, extended, baseline):
     record_translation(ledger["rows"])
     record_trough(ledger["rows"])
     record_grid_exposure(ledger["rows"])
+    record_scattering_sphere(ledger["rows"])
     return ledger
 
 

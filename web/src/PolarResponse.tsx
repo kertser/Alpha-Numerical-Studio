@@ -28,7 +28,8 @@ export function PolarProfile({ profile, active, select }: Cursor & {profile: Pro
     const angle = angle_deg * Math.PI / 180
     return { complex: { real: value * Math.cos(angle), imaginary: value * Math.sin(angle) } }
   })
-  const metric = profile.source.quantity.field === 'exterior_pressure_amplitude' ? 'Exterior pressure' : 'Value'
+  const metric = profile.source.quantity.field === 'scattered_pressure_amplitude' ? 'Scattered pressure' :
+    profile.source.quantity.field === 'exterior_pressure_amplitude' ? 'Exterior pressure' : 'Value'
   return <PolarCanvas samples={samples} positiveAngles={profile.arc!.start_deg >= 0} label="Polar field profile" title={profile.arc!.plane.toUpperCase() + ' · ' + metric + ' (' + unit + ')'}
     current={describe(angle_deg!) + '°'} detail={value === null ? 'Outside the field' : reading(value, unit)}
     active={active} select={select} connect />

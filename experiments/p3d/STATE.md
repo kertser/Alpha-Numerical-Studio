@@ -9,7 +9,7 @@ buckling, harmonic response, species and flow. All are bounded workflows.
 
 [Ledger](ledger.json) contains source pins, limitations and remaining IDs.
 List them with `python -c 'import json; print(*[(k,v["state"]) for k,v in json.load(open("experiments/p3d/ledger.json"))["rows"].items()])'`.
-320 partial and 462 pending entries include discovery leads. Function-level
+323 partial and 459 pending entries include discovery leads. Function-level
 coverage remains incomplete. Physical Windows and GPU acceptance, packaging
 and full remote regression remain open.
 
@@ -802,3 +802,11 @@ test_engineering_tutorials.py::test_solar_trough solves the two-line case twice 
 [Grid exposure](design-review/grid-exposure.png) uses the dose engine with a fixed field and at least four resolved batches. Choose fluence or absorbed energy density, set duration and select the full spectrum or one band. Threshold coverage compares individual voxel means with the cutoff. The histogram and coverage include voids. The cutoff affects the map only. Profile, slab and grid totals use the unfiltered volume. Optical standard errors preserve correlations within each batch.
 
 test_optical.py::test_two_lines compares the 15 s fluence with integrated exponential attenuation in ten voxels and the absorbed energy with 5.68909 J. Chromium checked coverage of 40% at 30000 J/m² and 50% at 140000 J/m³ on the 450 nm line, three CSV exports and persistence at 1440 × 900 and 1000 × 680. See opticalGrid.test.mjs for all three orientations and equality at the cutoff.
+
+### Plane-wave scattering
+
+Select Spherical Wave Radiation on a closed outer sphere and set a Cartesian propagation direction and positive peak pressure. A single homogeneous 3D fluid domain is required. Rigid obstacles use the default wall. The archived incident phasor uses zero phase at the origin and exp(+iωt). [Scattered level](design-review/scattered-level.png) subtracts the incident wave from total pressure at native nodes before computing RMS relative to 20 µPa. [Exterior patterns](design-review/scattered-pattern.png) remove the incident field at quadrature points on the selected sphere, apply the outgoing condition and integrate the complex field at finite distance.
+
+test_sphere.py::test_rigid_sphere_scattering compares a rigid sphere of radius 0.1 m with the partial-wave series for a 500 Hz, 2 Pa plane wave along −X. At 2 m, the old linearized surface calculation gave 30.2% and 17.9% relative complex error over four receivers on meshes with 6355 and 14331 nodes. Seven-point quadrature on curved tri6 faces reduced these to 7.08% and 2.37%. Over 73 azimuths, relative L2 errors were 4.23% and 1.40% for magnitude, 4.60% and 1.56% for complex pressure. The finer replay used hmax 75 mm instead of 120 mm. A trial at 110 mm was rejected by mesh quality checks. Check convergence of weak scattered fields and sensitivity to the first-order absorbing sphere.
+
+Chromium at 1366 × 768 checked the incident editor, scattered pressure and level plots, rejected samples inside the sphere, polar cursors, CSV, HTML and saved analysis recall. The shared selection panel omits its own assignment and collapses lists longer than two entries.

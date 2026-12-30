@@ -119,3 +119,75 @@ if __name__ == "__main__":
         small, large = setup(a)
         a.size("0.12[m]")
         print(a.base, *small, *large)
+
+
+def check_plane_wave(a, job):
+    from studio.core.acoustics import rigid_sphere_scattered
+    from studio.engineering import fields
+    frame = job["result"]["series"][0]
+    source = frame["source"]
+    receivers = frame["exterior"]
+    assert all(r["scattered"] for r in receivers)
+    k = 2*np.pi*500/AIR_C
+    points = np.asarray([r["point_m"] for r in receivers])
+    exact = rigid_sphere_scattered(k, .1, 2., np.arccos(-points[:, 0]/2.), p0=2)
+    pressure = np.asarray([complex(*r["pressure_Pa"]) for r in receivers])
+    error = np.linalg.norm(pressure-exact)/np.linalg.norm(exact)
+    print("complex scattering error", error)
+    assert error < .08
+    blob = a.s.artifact(dict(version=1, project=source["project"], run=job["run"], artifact=source["artifact"]))
+    with fields.solution_archive(blob, source) as sol:
+        arrays = {}
+        for record in frame["fields"]:
+            name = record["name"]
+            if name in (*fields.SCATTERING, "acoustic_phasor"):
+                actual, arrays[name] = fields.field_record(sol, name, record["component"], with_array=True)
+                assert actual == record
+        x = sol.topo.nodes[:, 0]*sol.scale
+        incident = 2*np.exp(1j*k*x)
+        np.testing.assert_allclose(arrays["incident_phasor"], np.column_stack((incident.real, incident.imag)), atol=1e-12)
+        scattered = arrays["scattered_phasor"]
+        np.testing.assert_allclose(scattered+arrays["incident_phasor"], arrays["acoustic_phasor"], atol=1e-12)
+        np.testing.assert_allclose(arrays["scattered_level"], 20*np.log10(np.hypot(*scattered.T)/(np.sqrt(2)*20e-6)))
+    field = next(f for f in frame["fields"] if f["name"] == "scattered_phasor")
+    ref = dict(run=job["run"], revision=job["revision"], artifact=source["artifact"], frame=0,
+               field=field["name"], checksum=field["hash"], mesh=field["mesh"], derived=True, name="Magnitude")
+    spec = dict(kind="profile", source=ref, exterior_tag=receivers[0]["tag"], start_m=[0,0,0], count=73,
+                arc=dict(radius_m=2., plane="xy", start_deg=0, stop_deg=360, plot="polar"))
+    profile = a.call("evaluate-analysis", spec=spec)["primary"]
+    assert "Scattered pressure" in profile["method"]
+    assert profile["source"]["quantity"]["field"] == "scattered_pressure_amplitude"
+    amplitude = np.asarray([sample["value"] for sample in profile["samples"]])
+    reference = np.abs(rigid_sphere_scattered(k, .1, 2., np.pi-np.linspace(0,2*np.pi,73), p0=2))
+    angular_error = np.linalg.norm(amplitude-reference)/np.linalg.norm(reference)
+    print("amplitude profile error", angular_error)
+    assert angular_error < .08
+
+
+def test_rigid_sphere_scattering(tmp_path):
+    from studio.engineering.contracts import Error
+    import pytest
+    project = tmp_path/"scatter"
+    with Service.blank(project) as service:
+        a = Author(service)
+        _, large = setup(a)
+        def wave(variant, node=None, **fields):
+            return a.edit("assign", kind="acpr.swr", variant=variant, node=node,
+                          numbers=large, build=a.shape["build"], fields=dict(x0="0", y0="0", z0="0", **fields))
+        with pytest.raises(Error, match="nonpositive"):
+            wave("plane_nx", p0="0[Pa]")
+        radiation = wave("plane_nx", p0="2[Pa]")
+        assert not a.science()["diagnostics"]
+        wave("radiating", radiation)
+        assert "incident plane wave" in str(a.science()["diagnostics"])
+        wave("plane_nx", radiation, p0="2[Pa]")
+        for x, y, z in [(-2,0,0), (2,0,0), (0,0,2), (0,2,0)]:
+            a.assign("acpr.efc", large, px=str(x), py=str(y), pz=str(z))
+        a.size(".12[m]")
+        view = a.science()
+        assert not view["diagnostics"]
+        mesh = run_job(a, "generate-mesh", component=view["component"])
+        job = run_job(a, "compute", study=view["study"], mesh=mesh["run"])
+    with Service(project) as service:
+        a = Author(service)
+        check_plane_wave(a, a.call("run", run=job["run"]))

@@ -53,7 +53,10 @@ PROPS.update({"optics.raysrc": ("scale",), "optics.regsrc": REGION, "optics.medi
               "ht.fluid": ("ux", "uy", "uz"), "ht.source": ("Q0",), "ht.radiation": ("eps", "Tamb"), "ht.symmetry": ()})
 # First entries preserve the original assignment command defaults.
 KINETIC = PROPS["cd.es"] + ("i0", "aa", "ac", "T")
+INCIDENT_DIRECTIONS = {"plane_"+s+axis: sign+axis for s, sign in (("p", "+"), ("n", "-")) for axis in "xyz"}
 VARIANTS = {
+    "acpr.swr": {"radiating": PROPS["acpr.swr"],
+                 **{key: (*PROPS["acpr.swr"], "p0") for key in INCIDENT_DIRECTIONS}},
     "optics.regsrc": {"isotropic": REGION, "collimated": ("power", *REGION_FIELDS),
                       "Lambertian": ("power", *REGION_FIELDS)},
     "optics.surfsrc": {"normal": ("power",), "exitance": ("exitance",),
@@ -113,6 +116,10 @@ VARIANTS["dg.pnmv"] = dict(normal_speed=("vn",), flux_speed=("Vm",), mean_speed=
 
 
 def variant_of(node):
+    if node.kind == "acpr.swr":
+        if node.get("incident", "none") != "plane":
+            return "radiating"
+        return next(key for key, direction in INCIDENT_DIRECTIONS.items() if direction == node.get("dir"))
     if node.kind == "mesh.distribution":
         return "reverse_geometric" if node.get("reverse") else "geometric"
     if node.kind == "dg.pnmv":
@@ -326,6 +333,8 @@ def descriptor(kind, variant=None, *, planar=False, circuit=False, ke=False):
         else:
             prop = nt.prop(k)
             label, unit, default = prop.label, prop.unit, prop.default
+            if kind == "acpr.swr" and k != "p0":
+                label = "Sphere centre, "+k[0]+":"
             if planar and kind == "cd.es" and k == "Iset":
                 label = "Current for 1 m depth:"
             if kind == "cd.es" and k == "iexpr":
@@ -378,6 +387,9 @@ def descriptor(kind, variant=None, *, planar=False, circuit=False, ke=False):
     if options and variant is None and (kind != "mf.coil" or circuit):
         if kind == "mesh.distribution":
             labels = dict(geometric="Geometric · native direction", reverse_geometric="Geometric · reversed")
+        elif kind == "acpr.swr":
+            labels = {"radiating": "Outgoing waves only",
+                      **{key: "Incident plane wave · "+direction.upper() for key, direction in INCIDENT_DIRECTIONS.items()}}
         elif kind == "dg.pnmv":
             labels = dict(normal_speed="Constant outward speed", flux_speed="Dissolution · −tds.ntflux × Vm",
                           mean_speed="Opposite edge · negative mean dissolution speed")
@@ -1109,7 +1121,12 @@ def assign(state, model, scope, change, node):
             optical.set_table(node, change.rays)
         if kind in VARIANTS:
             choice = change.variant or next(iter(VARIANTS[kind]))
-            if kind == "optics.regsrc":
+            if kind == "acpr.swr":
+                if choice == "radiating":
+                    node.props.update(incident="none", dir="+z", p0="1[Pa]")
+                else:
+                    node.props.update(incident="plane", dir=INCIDENT_DIRECTIONS[choice])
+            elif kind == "optics.regsrc":
                 node.props["angular"] = choice
                 node.meta["vectors"] = {k:node.props.pop(k) for k in fields if k in REGION_FIELDS}
             elif kind == "optics.surfsrc":
@@ -1687,6 +1704,8 @@ def evaluate(model):
             elif kind == "solid.damp" or (kind, k) in {("tds.init", "c0"), ("tds.conc", "c0"),
                                                        ("tds.reac", "k"), ("tds.flux", "cb")}:
                 require(val >= 0, "range", field=k)
+            elif kind == "acpr.swr" and k == "p0":
+                require(val > 0, "nonpositive", field=k)
             elif kind == "tds.tp" and k == "z":
                 require(val != 0 and float(val).is_integer(), "invalid-charge-number", field=k)
             elif kind == "tds.esc" and k == "nu":
@@ -2167,8 +2186,12 @@ def issues(state, model, refs=None):
                              for b in wave.selection.entities for j in range(6))
                 if math.dist(centre, point) <= radius:
                     problems.append(f"Move {n.label} outside the radiation sphere.")
-        if not kinds.intersection(("acpr.pressure", "acpr.nacc")):
-            problems.append("Set a pressure or normal acceleration on an exterior face.")
+        incident = [wave for wave in waves if wave.get("incident") == "plane"]
+        if incident:
+            if len(waves) != 1 or len(scope["entities"]["domain"]) != 1:
+                problems.append("Use a single acoustic domain and one closed outer sphere for plane-wave scattering.")
+        elif not kinds.intersection(("acpr.pressure", "acpr.nacc")):
+            problems.append("Set a pressure or normal acceleration on an exterior face, or specify an incident plane wave.")
     elif route == "cd" or heating:
         if kinds.intersection(SOLID_ELECTRODE):
             electrodes = [n for n in comp.walk() if n.kind == "cd.electrode" and n.meta.get("assignment")]

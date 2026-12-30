@@ -104,6 +104,9 @@ export type FieldSource = (
 export function fieldTitle(source?: FieldSource | null) {
   const e = source?.evaluation
   if (e?.field === 'acoustic_velocity') return 'Acoustic velocity · ' + (e.name === 'Magnitude' ? 'Phasor norm' : e.name)
+  if (e?.field === 'incident_phasor') return 'Incident pressure · ' + e.name
+  if (e?.field === 'scattered_phasor') return 'Scattered pressure · ' + e.name
+  if (e?.field === 'scattered_level') return 'Scattered sound pressure level'
   if (e?.field === 'active_intensity') return 'Active intensity · ' + e.name
   if (e?.field === 'reactive_intensity') return 'Reactive intensity · ' + e.name
   if (e?.field === 'electrolyte_heat') return 'Electrolyte Joule heating'
@@ -459,8 +462,8 @@ export async function readScene(raw: ArrayBuffer, expected: Layer) {
           s.quantity.frame >= 32 ||
           (s.quantity.unit === 'dB'
             ? !s.evaluation?.derived ||
-              s.evaluation.field !== 'sound_level' ||
-              s.evaluation.name !== 'Sound pressure level'
+              !((s.evaluation.field === 'sound_level' && s.evaluation.name === 'Sound pressure level') ||
+                (s.evaluation.field === 'scattered_level' && s.evaluation.name === 'Scattered sound pressure level'))
             : !['m', 'Pa', 'Wb/m'].includes(s.quantity.unit) &&
               ((['m/s', 'W/m^2'].includes(s.quantity.unit) && !s.evaluation?.derived) ||
               !['W/m^3:eddy_loss', 'T:flux_density_phasor', 'A/m:magnetic_field_phasor',

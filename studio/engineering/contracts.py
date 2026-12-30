@@ -575,7 +575,8 @@ class Assignment(Record):
                   "solid.bodyload", "solid.gravity", "solid.rotframe", "ht.source", "ht.fluid",
                   "ht.radiation", "ht.symmetry", "ec.ncd", "es.pot", "es.ground",
                   "es.init", "es.infinity", "es.scd", "es.scharge", "es.terminal"]
-    variant: Literal["geometric", "reverse_geometric", "normal_speed", "flux_speed", "mean_speed", "moving_avg_bv", "moving_avg_primary", "moving_pulse_primary", "moving_primary", "avg_primary", "avg_linear", "avg_bv", "avg_lim", "avg_tafel_a", "avg_tafel_c", "bv_conc", "expr", "electrolyte", "activation", "mirror", "diffuse", "absorber", "coating", "absolute", "incident", "escaped", "entered",
+    variant: Literal["radiating", "plane_px", "plane_nx", "plane_py", "plane_ny", "plane_pz", "plane_nz",
+                     "geometric", "reverse_geometric", "normal_speed", "flux_speed", "mean_speed", "moving_avg_bv", "moving_avg_primary", "moving_pulse_primary", "moving_primary", "avg_primary", "avg_linear", "avg_bv", "avg_lim", "avg_tafel_a", "avg_tafel_c", "bv_conc", "expr", "electrolyte", "activation", "mirror", "diffuse", "absorber", "coating", "absolute", "incident", "escaped", "entered",
                      "exitance", "collimated", "Lambertian", "isotropic", "stranded", "massive", "film_primary", "film_linear", "film_bv", "current_primary", "current_bv", "current_linear", "current_lim", "current_tafel_a",
                      "current_tafel_c", "primary", "bv", "linear", "lim", "tafel_a", "tafel_c", "forced", "boussinesq", "supg", "galerkin", "flow_supg", "flow_galerkin", "migration", "faraday", "nernst", "mt", "normal", "field", "mass_rate", "volume_rate", "noslip", "slip",
                      "traction", "force", "total", "pressure", "convective", "general",

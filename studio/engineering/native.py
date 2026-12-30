@@ -10,7 +10,7 @@ from studio.core import geometry, meshing, project
 from studio.core.results import Topology
 
 from . import domain, evidence, fields, jobs, science, formulations
-from .contracts import MeshTopology, decode, digest, require
+from .contracts import MeshTopology, decode, digest, encode, require
 from .storage import transaction
 
 
@@ -361,6 +361,21 @@ def measure(folder, model, mesh, intent, work, cancel=lambda: False):
         if route == "acpr":
             from studio.core.acoustics import efc_operators
             operators = efc_operators(model, sol, mesh.geometry)
+            from studio.core.physics import INCIDENT_DIRS
+            waves = [w for w in model.component.child("physics.acpr").children
+                     if w.kind == "acpr.swr" and w.enabled and w.get("incident") == "plane"]
+            if waves:
+                wave, = waves
+                speed = fields.acoustic_constant((path/"case.sif").read_text(), "Sound Speed")
+                require(speed, "single-acoustic-speed-required")
+                incident = dict(amplitude_Pa=intent["inputs"][wave.tag]["p0"]["si"], speed_m_s=speed,
+                                direction=wave.get("dir"))
+                for operator in operators.values():
+                    require(operator.incident == [(incident["amplitude_Pa"], INCIDENT_DIRS[wave.get("dir")])]
+                            and np.isclose(operator.c, speed, rtol=1e-12, atol=0), "incident-field-mismatch")
+                (path/"incident.json").write_text(encode(incident), encoding="utf-8")
+                sol.incident_wave = incident
+                names = (*names, *fields.SCATTERING)
             for point in model.component.child("physics.acpr").children:
                 if point.kind == "acpr.efc":
                     require(point.tag in operators, "missing-exterior-field")
@@ -421,9 +436,9 @@ def measure(folder, model, mesh, intent, work, cancel=lambda: False):
                 entry["values"], entry["volume_method"] = heat_values(sol, scalar)
             for point, coords in observers:
                 require(not cancel(), "cancelled")
-                pressure = operators[point.tag].pressure(i, [coords])[0]
+                pressure = fields.exterior_pressure(operators[point.tag], i, [coords])[0]
                 require(np.isfinite(pressure), "invalid-exterior-pressure")
-                entry.setdefault("exterior", []).append(dict(tag=point.tag, label=point.label, point_m=coords,
+                entry.setdefault("exterior", []).append(dict(tag=point.tag, label=point.label, point_m=coords, scattered=bool(operators[point.tag].incident),
                                                                pressure_Pa=[float(pressure.real), float(pressure.imag)]))
             if "cir" in physics:
                 entry["circuit"] = circuit_results(model, sol, i)

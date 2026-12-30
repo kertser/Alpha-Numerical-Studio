@@ -134,7 +134,8 @@ def inputs(db, spec, project):
     if spec.exterior_tag:
         frame = fields.frame_result(primary[0], spec.source.frame)
         observer = next((item for item in frame.get("exterior", ()) if item["tag"] == spec.exterior_tag), None)
-        require(observer and spec.source.field == "acoustic_phasor" and spec.source.derived
+        expected = "scattered_phasor" if observer and observer.get("scattered") else "acoustic_phasor"
+        require(observer and spec.source.field == expected and spec.source.derived
                 and spec.source.name == "Magnitude" and spec.source.frame is not None
                 and not spec.reference and not spec.history_axis and not primary[0].get("sweep"),
                 "exterior-source-required")
@@ -148,7 +149,7 @@ def inputs(db, spec, project):
         require(frequencies[0] > 0, "analysis-series-axis")
     if spec.phasor or spec.phasor_axis or spec.phasor_view:
         require(spec.phasor and spec.history_axis == "frequency" and
-                ((spec.source.field in ("acoustic_phasor", "az_phasor") and spec.phasor_axis is None)
+                ((spec.source.field in ("acoustic_phasor", "az_phasor", "incident_phasor", "scattered_phasor") and spec.phasor_axis is None)
                  or (spec.source.field in fields.PHASOR_VECTORS
                      and spec.phasor_axis is not None)),
                 "analysis-phasor-source")
