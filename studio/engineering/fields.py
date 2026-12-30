@@ -1053,30 +1053,48 @@ def integration_scope(sol, record, xyz=None):
     return scope
 
 
-def port_temperature(xyz, groups, temperature, velocity):
-    """Signed outward flux at one Cartesian extremum on a fixed 3D mesh.
+def port_flux(xyz, groups, scalar, velocity):
+    """Signed outward flux on a supporting plane of a fixed 3D mesh.
 
     A tensor 3x3 Gauss rule after the square-to-triangle map integrates
     products of two P2 fields exactly on straight-sided triangles.
     """
     if not groups or any(kind not in (2, 9) or not conn.size for kind, conn in groups):
         return
-    span = np.ptp(xyz, axis=0)
-    tol = span * 1e-10
-    lo, hi = xyz.min(axis=0), xyz.max(axis=0)
-    selected = np.unique(np.concatenate([conn.ravel() for _, conn in groups]))
-    planes = [(axis, sign) for axis in range(3) for sign, bound in ((-1, lo), (1, hi))
-              if np.all(np.abs(xyz[selected, axis] - bound[axis]) <= tol[axis])]
-    if len(planes) != 1:
+    # Use the largest facet for stability. Determine the outward direction
+    # from the volume rather than assuming any particular face winding.
+    best = 0.
+    for _, cells in groups:
+        p = xyz[cells[:, :3]]
+        vectors = np.cross(p[:, 1]-p[:, 0], p[:, 2]-p[:, 0])
+        lengths = np.linalg.norm(vectors, axis=1)
+        i = int(lengths.argmax())
+        if lengths[i] > best:
+            best = lengths[i]
+            normal = vectors[i]/best
+            origin = p[i, 0]
+    if not best:
         return
-    axis, sign = planes[0]
+    heights = (xyz-origin) @ normal
+    tol = np.linalg.norm(np.ptp(xyz, axis=0))*1e-10
+    selected = np.unique(np.concatenate([conn.ravel() for _, conn in groups]))
+    if np.max(np.abs(heights[selected])) > tol:
+        return
+    if heights.min() >= -tol and heights.max() > tol:
+        normal *= -1
+    elif heights.max() > tol or heights.min() >= -tol:
+        return
+    axis = int(np.abs(normal).argmax())
+    label = (("+" if normal[axis] > 0 else "-")+"XYZ"[axis] if np.linalg.norm(np.delete(normal,axis)) < 1e-12
+             else "(" + ", ".join(f"{v:.8g}" for v in normal) + ")")
     x, w = np.polynomial.legendre.leggauss(3)
     r, s = np.meshgrid((x+1)/2, (x+1)/2)
     weights = (np.outer(w, w)*(1-r)/4).ravel()
     a, b, c = linear = np.array([(1-r)*(1-s), r, (1-r)*s]).reshape(3, -1)
     quadratic = np.vstack([linear*(2*linear-1), 4*a*b, 4*b*c, 4*c*a])
     total = moment = magnitude = 0.
-    reference = float(temperature[selected[0]])
+    reference = float(scalar[selected[0]])
+    speed = velocity @ normal
     for kind, cells in groups:
         shape = linear if kind == 2 else quadratic
         for start in range(0, len(cells), 4096):
@@ -1087,23 +1105,27 @@ def port_temperature(xyz, groups, temperature, velocity):
                 if np.any(np.linalg.norm(p[:, 3:]-p[:, :3]-.5*edges, axis=2) >
                           1e-9*np.linalg.norm(edges, axis=2)):
                     return
-            jac = np.abs(np.cross(p[:, 1]-p[:, 0], p[:, 2]-p[:, 0])[:, axis])
+            jac = np.abs(np.cross(p[:, 1]-p[:, 0], p[:, 2]-p[:, 0]) @ normal)
             if np.any(jac <= 0):
                 return
-            rates = sign*(velocity[indices, axis] @ shape)*weights*jac[:, None]
+            rates = (speed[indices] @ shape)*weights*jac[:, None]
             magnitude += np.abs(rates).sum()
             total += rates.sum()
-            moment += (rates*((temperature[indices]-reference) @ shape)).sum()
+            moment += (rates*((scalar[indices]-reference) @ shape)).sum()
     if not np.isfinite([total, moment, magnitude]).all():
         return
     mean = reference + moment/total if abs(total) > 1e-10*magnitude else None
-    return dict(normal=("-" if sign < 0 else "+")+"XYZ"[axis], outward_m3_s=float(total),
-                mixed_K=float(mean) if mean is not None and np.isfinite(mean) else None,
+    flux = reference*total + moment
+    if not np.isfinite(flux):
+        return
+    return dict(normal=label, outward_m3_s=float(total), flux=float(flux),
+                mixed=float(mean) if mean is not None and np.isfinite(mean) else None,
                 bidirectional=bool(magnitude > abs(total)*(1+1e-8)))
 
 
-def temperature_flux(sol, record, column, spec, result):
-    if (record["name"] != "temperature" or record["unit"] != "K" or spec.source.derived
+def boundary_transport(sol, record, column, spec, result):
+    units = {"temperature": "K", "concentration": "mol/m^3"}
+    if (units.get(record["name"]) != record["unit"] or spec.source.derived
             or spec.level != "boundary" or not spec.entities or sol.sdim != 3 or sol.moving):
         return
     velocity = next((item for item in frame_result(result, spec.source.frame)["fields"]
@@ -1116,9 +1138,12 @@ def temperature_flux(sol, record, column, spec, result):
     actual, values = field_record(sol, "velocity", record["component"], frame=spec.source.frame or 0, with_array=True)
     require(velocity == actual, "field-mismatch")
     blocks = [block for entity in sorted(set(spec.entities)) for block in sol.topo.bnd.get(entity, ())]
-    port = port_temperature(sol.topo.nodes * sol.scale, blocks, column, values)
+    port = port_flux(sol.topo.nodes * sol.scale, blocks, column, values)
     if port is not None:
-        return dict(port, velocity_hash=actual["hash"])
+        mixed, flux = port.pop("mixed"), port.pop("flux")
+        if record["name"] == "concentration":
+            return dict(port, velocity_hash=actual["hash"], mixed_mol_m3=mixed, advective_mol_s=flux)
+        return dict(port, velocity_hash=actual["hash"], mixed_K=mixed)
 
 
 def integrate(spec, project, result, blob):
@@ -1153,8 +1178,11 @@ def integrate(spec, project, result, blob):
             method += " Nodal weights include 2πr."
         if len(sol.topo.bulk) > 1:
             method += " Shared nodes retain the archived interface values."
-        port = temperature_flux(sol, record, column, spec, result)
-        if port:
+        port = boundary_transport(sol, record, column, spec, result)
+        if port and "advective_mol_s" in port:
+            method += (" Signed outward advective molar flow integrates c times normal velocity on straight-sided "
+                       "triangles. The signed mean divides by net volume flow. Diffusion and migration are excluded.")
+        elif port:
             method += (" Outward flow and signed flux-weighted temperature integrate the native velocity and "
                        "temperature on straight-sided triangular end faces. Equivalent to a mixed temperature "
                        "for one-way flow with constant density and heat capacity.")

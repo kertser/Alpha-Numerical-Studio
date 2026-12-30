@@ -151,6 +151,13 @@ def test_flow_transport(tmp_path, scheme, first):
         assert field["unit"] == "mol/m^3"
         query = dict(run=job["run"], revision=job["revision"], artifact=result["source"]["artifact"],
                      mesh=field["mesh"], field="concentration", checksum=field["hash"])
+        for boundary, sign, concentration in [(1, -1, 1.), (6, 1, 0.)]:
+            spec = dict(kind="integral", level="boundary", entities=[boundary], revolved=False,
+                        source=dict(query, name="concentration", derived=False))
+            port = a.call("evaluate-analysis", spec=spec)["port"]
+            assert port["outward_m3_s"] == pytest.approx(sign*1e-7, rel=1e-6)
+            assert port["mixed_mol_m3"] == pytest.approx(concentration, abs=1e-6)
+            assert port["advective_mol_s"] == pytest.approx(sign*1e-7*concentration, abs=1e-13)
         total = a.call("nodal-statistics", **query)["total"]
         for start in range(0, total, 1024):
             data = a.call("native-samples", **query, start=start, count=min(1024, total-start))

@@ -1,3 +1,4 @@
+import { transportReadings } from './transport'
 import { DirectivityMap } from './DirectivityMap'
 import { DistributionChart, DistributionForm } from './NodeDistribution'
 import { IntegralForm, type IntegrationScope } from './IntegralForm'
@@ -634,10 +635,10 @@ function ReportView({ report, exports, showFrame, responseView, changePlot, sect
       <h3>Flow through opening</h3>
       <PropertyFacts rows={[
         ['Outward normal', report.port.normal],
-        ['Net outward flow', reading(report.port.outward_m3_s, 'm³/s')],
-        ['Flow-weighted temperature', report.port.mixed_K === null ? 'No net flow' : reading(report.port.mixed_K, 'K')],
+        ...transportReadings(report.port).map(([label, value, unit]): [string, string] =>
+          [label, value === null ? 'No net flow' : reading(value, unit)]),
       ]} />
-      {report.port.bidirectional && <p className="warning">The flow changes direction. The signed mean can lie outside the temperature range.</p>}
+      {report.port.bidirectional && <p className="warning">The flow changes direction. The signed mean can lie outside the sampled range.</p>}
     </>}
     <p>{report.method}</p>
   </>

@@ -19848,15 +19848,17 @@
    },
    "state": "Partially qualified",
    "ui": "Physics > Transport of Diluted Species",
-   "scientific": "experiments/p3d/test_species.py and experiments/p3d/test_ions.py and experiments/p3d/test_faraday.py",
-   "interaction": "web/qualify-authoring.mjs PROJECT tds, transport, plane-species or radial-species or web/qualify-authoring.mjs PROJECT ions or web/qualify-authoring.mjs PROJECT faraday or concentration",
+   "scientific": "experiments/p3d/test_species.py and experiments/p3d/test_ions.py and experiments/p3d/test_faraday.py and experiments/p3d/test_port_temperature.py and web/src/transport.test.mjs",
+   "interaction": "web/qualify-authoring.mjs PROJECT tds, transport, plane-species or radial-species or web/qualify-authoring.mjs PROJECT ions or web/qualify-authoring.mjs PROJECT faraday or concentration and experiments/p3d/design-review/advective-flow.png",
    "implementation": [
     "studio/core/physics.py",
     "studio/engineering/science.py",
     "studio/engineering/fields.py",
-    "web/src/Science.tsx"
+    "web/src/Science.tsx",
+    "web/src/transport.ts",
+    "web/src/IntegralForm.tsx"
    ],
-   "limitation": "Single species in 3D, planar and axisymmetric components. Radial diffusion, inward flux and mass transfer checked with both schemes. Computed flow and migration limited to 3D. Prescribed or stationary computed velocity. One-way plug flow verified with SUPG and Galerkin. Electrode reaction flux tested separately. Nernst–Planck with prescribed potentials, paired concentration faces and one species. Migration excludes concentration feedback."
+   "limitation": "Single species in 3D, planar and axisymmetric components. Radial diffusion, inward flux and mass transfer checked with both schemes. Computed flow and migration limited to 3D. Prescribed or stationary computed velocity. One-way plug flow verified with SUPG and Galerkin. Electrode reaction flux tested separately. Nernst–Planck with prescribed potentials, paired concentration faces and one species. Migration excludes concentration feedback. Advective molar flow uses matching archived velocity on a single supporting plane of a fixed 3D mesh with straight-sided triangular faces. Excludes diffusion and migration."
   },
   "node:tds.init": {
    "main": {
@@ -20960,7 +20962,7 @@
     "tools/tutorial_models.py",
     "web/src/tutorialAnalysis.ts"
    ],
-   "limitation": "Stationary 3D flow in one fluid domain including forced cooling around heated fins. Optional Boussinesq with −Z gravity. No conjugate heat transfer. Mixed temperatures use constant fluid properties and triangular Cartesian end faces."
+   "limitation": "Stationary 3D flow in one fluid domain including forced cooling around heated fins. Optional Boussinesq with −Z gravity. No conjugate heat transfer. Mixed temperatures use constant fluid properties and triangular faces on an outer supporting plane."
   },
   "feature:ht.solid": {
    "main": {

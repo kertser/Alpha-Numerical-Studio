@@ -537,7 +537,7 @@ function Locations({
       )}
       {statistics && field.name === 'concentration' && !historyAxis && !ports && (
         <small>
-          Port rates require archived nodal reactions, separate fixed-concentration boundaries and
+          Diffusive port rates require archived nodal reactions, separate fixed-concentration boundaries and
           stationary diffusion in a stagnant Cartesian model without reactions or prescribed fluxes.
         </small>
       )}

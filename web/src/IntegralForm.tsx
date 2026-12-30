@@ -149,6 +149,9 @@ export function IntegralForm({
           {scope.boundary.length > 0 && <option value="boundary">Boundaries</option>}
         </select>
       </EngineeringField>
+      {level === 'boundary' && scope.dimension === 3 && field === 'concentration' && !source.derived &&
+        <small>For advective molar flow, select faces on one outer plane with matching archived velocity.
+          Diffusion and migration are excluded.</small>}
       {!!ends.length && (
         <EngineeringField label="Select coplanar end faces" stacked>
           <select value="" aria-label="Select coplanar end faces" onChange={event => {

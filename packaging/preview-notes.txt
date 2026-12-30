@@ -17,3 +17,5 @@ The Step button next to Tutorial guide shows the next unchecked instruction. Bro
 Try Differential thermal flexure for a coupled thermal and mechanical study. Inspect the original outline, temperature and 60× displacement together. Evaluate the rail profile and nose drift in Results. Point readings now show engineering prefixes alongside the table in SI.
 
 Particle analysis now plots cumulative outlet recovery from individual arrivals. Compare a replay, filter by pulse or outlet and select an arrival to locate the particle. The CSV includes the motion settings for each curve.
+
+In Integral and mean, select a planar opening on a 3D concentration solution with archived velocity. Compare area mean, flow-weighted concentration and signed advective molar flow. Negative indicates inflow. The molar flow excludes diffusion and migration.

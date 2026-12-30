@@ -374,7 +374,16 @@ def record_cold_plate(rows):
     row["interaction"] += " and experiments/p3d/design-review/cold-plate-port.png"
     row["limitation"] = ("Stationary 3D flow in one fluid domain including forced cooling around heated fins. "
                          "Optional Boussinesq with −Z gravity. No conjugate heat transfer. "
-                         "Mixed temperatures use constant fluid properties and triangular Cartesian end faces.")
+                         "Mixed temperatures use constant fluid properties and triangular faces on an outer supporting plane.")
+
+
+def record_boundary_transport(rows):
+    row = rows["node:tds.tp"]
+    row["implementation"] = [*row["implementation"], "web/src/transport.ts", "web/src/IntegralForm.tsx"]
+    row["scientific"] += " and experiments/p3d/test_port_temperature.py and web/src/transport.test.mjs"
+    row["interaction"] += " and experiments/p3d/design-review/advective-flow.png"
+    row["limitation"] += (" Advective molar flow uses matching archived velocity on a single supporting plane "
+                          "of a fixed 3D mesh with straight-sided triangular faces. Excludes diffusion and migration.")
 
 
 def record_particle_recovery(rows):
@@ -1197,6 +1206,7 @@ def inventory(main, extended, baseline):
     record_isosurfaces(ledger["rows"])
     record_flexure(ledger["rows"])
     record_particle_recovery(ledger["rows"])
+    record_boundary_transport(ledger["rows"])
     return ledger
 
 

@@ -730,3 +730,9 @@ Stationary solutions on 2,123 and 3,979 quadratic tetrahedra gave 313.147 and 31
 The [recovery chart](design-review/particle-recovery.png) uses exact outlet events from saved particle tracks, optionally alongside a replay on the same velocity field. Time since release and simulation time are distinct. Pulse selection sets the denominator. Outlet filtering changes only the numerator. Arrival quantiles condition on positive-weight exits. Ties make one jump and each series stops at its last observed time. Export includes both motion configurations and run provenance. The binned RTD remains available.
 
 The offset duct gave 2/9 inertial exits and 9/9 passive exits. The last arrivals occurred at 2.461595 and 2.835837 s. Chromium checked event-to-trajectory navigation from a zoomed view, marker visibility, restored axis and expanded chart. Fit applies once on explicit off-screen selection. The original archive remains unchanged. Multiple pulses, boundary filtering and unequal weights are checked separately in web/src/recovery.test.mjs.
+
+### Transport through an opening
+
+[Integral and mean](design-review/advective-flow.png) uses the matching archived velocity after checking its field record. Signed volume flow and scalar flux integrate the P1 or P2 product on planar straight-sided triangles, including inclined supporting planes. Orientation follows the volume side and is independent of face winding. The signed concentration mean is undefined at zero net volume flow even when advection carries solute. Diffusion and migration are excluded.
+
+Both SUPG and Galerkin plug-flow tests recovered −10⁻⁷ m³/s and −10⁻⁷ mol/s at the inlet and zero outlet concentration. Chromium verified CSV and HTML against the archived solution. Both cold plate archives passed the temperature regression. See test_port_temperature.py for the oblique face, balanced counterflow and exact integration cases.
