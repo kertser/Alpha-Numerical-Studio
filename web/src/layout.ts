@@ -109,6 +109,18 @@ function remove(n: Node, p: Panel): Node | null {
     second = remove(n.second, p)
   return first && second ? { ...n, first, second } : first || second
 }
+// The last focused pane can be behind a sibling tab, e.g. after loading
+// a workspace. Resizing must keep the currently exposed tab of that group.
+export function compactPane(l: Layout, last: Panel): Panel {
+  if (l.max) return l.max
+  const floating = (p: Panel) => l.floats.some(f => f.panel === p)
+  if (floating(last) && !l.hidden.includes(last)) return last
+  const tabs = group(l.root, last)
+  const open = (p: Panel) => !l.hidden.includes(p) && !floating(p)
+  if (tabs && open(tabs.active)) return tabs.active
+  return tabs?.tabs.find(open) ?? panels.find(p => !l.hidden.includes(p)) ?? 'view'
+}
+
 export function show(l: Layout, p: Panel) {
   l.hidden = l.hidden.filter((x) => x !== p)
   delete l.max

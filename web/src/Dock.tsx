@@ -8,6 +8,7 @@ import {
   group,
   resize,
   arrange,
+  compactPane,
   type Layout,
   type Panel,
 } from './layout'
@@ -55,7 +56,7 @@ export function Dock({ labels = defaults, layout: l, change, content, active: la
   }, [])
   const compact = size.width < 860 || size.height < 420
   // Compact mode follows the visible workspace without editing the layout journal.
-  const active = l.max ?? (l.hidden.includes(last) ? panels.find(p => !l.hidden.includes(p)) ?? 'view' : last)
+  const active = compactPane(l, last)
   const { slots, splits } = arrange(l, { left: 0, top: 0, ...size }, compact ? active : undefined)
   function relocate(p: Panel, dest: Panel | null, edge?: string) {
     change((d) => move(d, p, dest, edge))

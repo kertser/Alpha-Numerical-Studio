@@ -437,9 +437,9 @@ export function Viewport(props: Props) {
           v = view.current!
         v.loaded = false
         v.pending = []
-        // An overhead view exposes both flow passages and the window support.
+        // Keep the branch paths, wall openings and offset bends visible from the first frame.
         const plan = latest.current.cad?.local ||
-          ['flow-cell', 'thermal-flexure'].includes(document.documentElement.dataset.tutorial ?? '')
+          ['flow-cell', 'thermal-flexure', 'cold-plate', 'offset-bend', 'gas-mixer', 'light-guide'].includes(document.documentElement.dataset.tutorial ?? '')
         const normal = layer.source && layer.cut?.level == null && layer.cut?.normal
         if (!c && latest.current.cad && !latest.current.cad.local &&
             document.documentElement.dataset.tutorial === 'twin-driver') {

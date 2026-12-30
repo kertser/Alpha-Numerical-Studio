@@ -773,15 +773,26 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
   // The evaluator is session-local. Recreate the view from prepared, saved inputs
   // once, independently of the user's preference for rebuilding after CAD edits.
   // Moving between property editors keeps the same target. An archive takes priority.
-  const geometryIntent = useRef(0)
+  const geometryWanted = useRef(true)
   const openedModel = useRef(false)
   function restorePreparedGeometry() {
     if (!info?.ready || info.pending_build || running || info.sweep?.queue?.status === 'running' ||
         locked || reviewed) return
     const target = geometries.find((entry) => entry.component === info.component)
-    if (target) void build(target.node, base, false, snap, false, geometryIntent.current)
+    if (target) void build(target.node, base, false, snap, false, true)
+  }
+  function updateWorkspace(area?: string) {
+    if (area === 'Results') {
+      geometryWanted.current = false
+      if (!asset && lastResult && lastResult.layer.run === run) showAsset(lastResult.layer)
+      return
+    }
+    // Study can retain a field layer. A standalone report disappears when
+    // leaving Results, so resume the prepared geometry even during startup.
+    if (area !== 'Study' || activeReport) returnToGeometry()
   }
   function returnToGeometry() {
+    geometryWanted.current = true
     showAsset(undefined)
     if (asset || activeReport || (!scene && (scientific?.area === 'Results' || scientific?.area === 'Study')))
       restorePreparedGeometry()
@@ -808,10 +819,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
         /^(?:physics\.)?(ec|es|ht|spf|solid|tds|pde|cd|acpr|plate|mf|cir|optics)(?:\.|$)/,
       )?.[1]
       openScience(area ? { area, node: id, family, field } : undefined)
-      if (area !== 'Results' && area !== 'Study') returnToGeometry()
-      else if (area === 'Results') geometryIntent.current++
-      if (area === 'Results' && !asset && lastResult && lastResult.layer.run === run)
-        showAsset(lastResult.layer)
+      updateWorkspace(area)
     }
     chooseNodes([])
     chooseBase([])
@@ -1181,7 +1189,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
   }
   const spatialTargets = spatial(snap)
   async function build(target?: string, revision = base, operand = false, model = snap, together = false,
-                       restoreNavigation?: number) {
+                       restoring = false) {
     if (!target || attempt || busy) return
     if (!operand) disarm()
     const start = performance.now(),
@@ -1232,7 +1240,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
           throw Error('Incompatible build')
         companions.push(other)
       }
-      if (latest.current !== b.revision || (restoreNavigation !== undefined && restoreNavigation !== geometryIntent.current)) return
+      if (latest.current !== b.revision || (restoring && !geometryWanted.current)) return
       const problems: string[] = []
       const restoreView = (result: Build) => {
         const saved =
@@ -1286,7 +1294,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
       for (const evaluated of [b, ...companions]) {
         for (const warning of evaluated.messages) note(label(evaluated.component) + ' · ' + warning)
       }
-      if (!operand && restoreNavigation === undefined && !layout.hidden.includes('data') && !analysisDock?.visible)
+      if (!operand && !restoring && !layout.hidden.includes('data') && !analysisDock?.visible)
         openMeasurements()
       note(
         'r' +
@@ -1298,7 +1306,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
           ' ms',
       )
     } catch (e) {
-      if (latest.current === revision && (restoreNavigation === undefined || restoreNavigation === geometryIntent.current)) {
+      if (latest.current === revision && (!restoring || geometryWanted.current)) {
         const problem = e as { error?: string; details?: { node?: string } }
         if (problem.error !== 'cancelled') flag(problem.details?.node || target)
         issue(e)
@@ -1718,10 +1726,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
     chooseNodes([])
     disarm()
     insert('')
-    if (context.area !== 'Results' && context.area !== 'Study') returnToGeometry()
-    else if (context.area === 'Results') geometryIntent.current++
-    if (context.area === 'Results' && !asset && lastResult && lastResult.layer.run === run)
-      showAsset(lastResult.layer)
+    updateWorkspace(context.area)
     openScience(context)
     activate('inspect')
     if (context.input === 'solver' && info) {
