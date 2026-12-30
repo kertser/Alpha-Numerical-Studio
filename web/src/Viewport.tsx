@@ -1329,7 +1329,7 @@ export function Viewport(props: Props) {
             props.cad?.preview ||
             (props.cad && boxMode ? 'Window → · Crossing ← · Through all depths' : '') ||
             (props.cad && count
-              ? 'Shift adds · Ctrl toggles · Esc clears'
+              ? 'Shift adds · Ctrl toggles'
               : selected.length === 1
                 ? (scene?.surface === 'domain' ? 'Domain ' : 'Boundary ') + selected[0]
                 : selected.length

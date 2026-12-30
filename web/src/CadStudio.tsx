@@ -1206,7 +1206,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
     working(id)
     markBuilding(target)
     const targetNode = model.nodes.find((n) => n.node === target)
-    const operation = together
+    const operation = restoring ? 'Restore geometry' : together
       ? 'Build together'
       : operand
         ? 'Build inputs'
@@ -4914,6 +4914,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
                 navigate={(id, field) => go(id, undefined, field)}
                 pick={set}
                 reviewed={reviewed}
+                building={!!attempt}
                 prior={prior}
                 compare={compareJob}
                 run={run}

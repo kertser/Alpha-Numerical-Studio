@@ -329,6 +329,7 @@ type Props = {
   navigate: (id: string, field?: string) => void
   pick: (level: Target | 'object', ids: number[]) => void
   reviewed: boolean
+  building: boolean
   prior?: Job
   compare: (job: Job) => void
   run: string
@@ -552,6 +553,7 @@ export function Science({
   navigate,
   pick,
   reviewed,
+  building,
   prior,
   compare,
   run: attemptedRun,
@@ -820,6 +822,11 @@ export function Science({
   // An inspector for a saved feature is not a live assignment tool until explicitly armed.
   const [retarget, armSelection] = useState(!!context.retarget || !!saved?.review)
   const [materialPick, setMaterialPick] = useState<{ level: Props['level']; ids: number[] }>()
+  const [targetPick, setTargetPick] = useState<{
+    level: Props['level']; ids: number[]; button: HTMLButtonElement
+    scroll: { element: HTMLElement; top: number }[]
+  }>()
+  const pickBar = useRef<HTMLDivElement>(null)
   const lastPick = useRef(picked)
   // Highlight the effective natural boundary only after the displayed CAD
   // has passed the same revision and topology checks as explicit assignments.
@@ -843,7 +850,7 @@ export function Science({
   useEffect(() => {
     if (lastPick.current === picked) return
     lastPick.current = picked
-    if (materialPick || !reviewed || form?.spec.level !== level || named || (form.node && !retarget)) return
+    if (targetPick || materialPick || !reviewed || form?.spec.level !== level || named || (form.node && !retarget)) return
     if (
       !['local.size', 'mesh.distribution'].includes(form.spec.kind) &&
       level === 'boundary' &&
@@ -1087,6 +1094,58 @@ export function Science({
     spec?.level === 'boundary' &&
     level === 'boundary' &&
     picked.some((i) => !allowedIds(spec).includes(i))
+  function startPick(button: HTMLButtonElement) {
+    if (!spec?.level || !reviewed) return
+    const scroll = []
+    for (let p = button.parentElement; p; p = p.parentElement) {
+      if (p.scrollHeight > p.clientHeight) scroll.push({ element: p, top: p.scrollTop })
+    }
+    let initial: number[] = []
+    try {
+      if (numbers) initial = parseIds(numbers, allowedIds(spec))
+    } catch {
+      // The selection tool can repair invalid text. Cancel preserves it verbatim.
+    }
+    setTargetPick({ button, level, ids: picked, scroll })
+    pick(spec.level, initial)
+  }
+  const targetIds = targetPick && spec ? new Set(allowedIds(spec)) : undefined
+  const validTargets = !!(targetIds && reviewed && spec?.level === level && picked.length &&
+    picked.every(id => targetIds.has(id)))
+  function finishPick(keep: boolean) {
+    if (!targetPick || (keep && !validTargets)) return
+    if (keep) {
+      lastPick.current = picked
+      const value = picked.join(', ')
+      if (numbers !== value) {
+        write(value)
+        dirty(true)
+      }
+      armSelection(false)
+      fail('')
+    } else {
+      lastPick.current = targetPick.ids
+      pick(targetPick.level, targetPick.ids)
+    }
+    setTargetPick(undefined)
+    requestAnimationFrame(() => {
+      if (!targetPick.button.isConnected) return
+      for (const { element, top } of targetPick.scroll) element.scrollTop = top
+      targetPick.button.focus({ preventScroll: true })
+    })
+  }
+  useLayoutEffect(() => {
+    if (!targetPick) return
+    pickBar.current?.focus()
+    const cancelPick = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape' || event.defaultPrevented || document.querySelector('dialog[open], :popover-open')) return
+      event.preventDefault()
+      event.stopPropagation()
+      finishPick(false)
+    }
+    window.addEventListener('keydown', cancelPick, true)
+    return () => window.removeEventListener('keydown', cancelPick, true)
+  }, [targetPick])
   const [sample, selectFrame] = useState<{ run: string; frame: number }>()
   const raw = job?.run === run ? job.result : undefined
   const reportJob = inResults && (raw?.dose || raw?.optical || raw?.series) ? job : undefined
@@ -1212,10 +1271,34 @@ export function Science({
             focusReport()
           }} />, resultSlot)}
       <PropertyHeader title={(condition && condition.label) || saved?.label || area} context={`r${base}`}>
-        {returnPlot && <button onClick={returnPlot}>Back to plot</button>}
+        {returnPlot && !targetPick && <button onClick={returnPlot}>Back to plot</button>}
       </PropertyHeader>
+      {targetPick && spec?.level && (
+        <div ref={pickBar} tabIndex={-1} className="pad targetPick" role="region" aria-label="Pick assignment targets">
+          <strong>{spec.title} · {planar && spec.level === 'boundary' ? 'Edges' : targetLabels[spec.level]}</strong>
+          <p role="status">
+            {!reviewed ? 'Build the current geometry to select targets.' :
+              level !== spec.level ? 'Restore the target level to continue.' :
+              !picked.length ? 'Select in the geometry view.' :
+              !validTargets ? 'Choose only eligible targets for this input.' :
+              picked.length + ' selected · ' + picked.slice(0, 20).join(', ') + (picked.length > 20 ? ' …' : '')}
+          </p>
+          <p className="muted">Ctrl toggles, Shift adds. Done updates the draft. Esc cancels selection.</p>
+          <div className="row">
+            <button className="primary" disabled={!validTargets} onClick={() => finishPick(true)}>Done</button>
+            <button onClick={() => finishPick(false)}>Cancel</button>
+            <button disabled={!reviewed} onClick={() => pick(spec.level!, [])}>
+              {level === spec.level ? 'Clear' : 'Restore level'}
+            </button>
+          </div>
+          {otherAssignments.length > 0 && <details>
+            <summary>Other assignments · {otherAssignments.length}</summary>{otherAssignments}
+          </details>}
+        </div>
+      )}
       <div
         className="pad"
+        style={targetPick ? { display: 'none' } : undefined}
         onChangeCapture={(e) => {
           if ((form || def) && !(e.target as HTMLElement).closest('.materialPicker,.symbolExplorer,input[type=file]'))
             dirty(true)
@@ -1815,7 +1898,7 @@ export function Science({
                             onBlur={(e) => {
                               // Apply parses the draft itself. Updating highlights during pointer-down
                               // can move the button before pointer-up and swallow the first click.
-                              if (!reviewed || named || e.relatedTarget?.closest('[data-apply-input]'))
+                              if (!reviewed || named || e.relatedTarget?.closest('[data-apply-input],[data-pick-input]'))
                                 return
                               try {
                                 const ids = numbers ? parseIds(numbers, allowedIds(spec)) : []
@@ -1858,18 +1941,8 @@ export function Science({
                                 >
                                   Clear
                                 </button>
-                                <button
-                                  onClick={() => {
-                                    try {
-                                      armSelection(true)
-                                      pick(spec.level!, numbers ? parseIds(numbers, allowedIds(spec)) : [])
-                                    } catch (e) {
-                                      issue(e)
-                                    }
-                                  }}
-                                >
-                                  {row && retarget ? 'Picking · ' : 'Pick '}
-                                  {spec.level}
+                                <button data-pick-input="" onClick={e => startPick(e.currentTarget)}>
+                                  Pick {spec.level}
                                 </button>
                                 {row &&
                                   level === spec.level &&
@@ -1892,7 +1965,7 @@ export function Science({
                               </>
                             ) : (
                               <button disabled={locked} onClick={build}>
-                                Build for picking
+                                {building ? 'Preparing geometry…' : 'Build for picking'}
                               </button>
                             )}
                           </div>

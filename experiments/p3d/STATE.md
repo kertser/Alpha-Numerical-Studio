@@ -1033,3 +1033,13 @@ preheater archives returned Oil supply and Oil return with the same IDs.
 At 1190 × 720 both tables fit a 270 px content width with all twenty rows
 and with only the two ports. Only table headers stick while scrolling.
 CSV keeps numeric values and quotes potentially active spreadsheet labels.
+
+### Graphical assignment drafts
+
+The explicit Pick action in the input editor stages target changes in a
+compact panel. Escape or Cancel restores the prior selection, text, focus
+and scroll. Done changes only the draft. Ordinary graphical preselection
+continues to work. On the preheater a canvas pick changed inlet edge 2 to
+edge 6 in a draft and kept an incomplete pressure expression. The 3D heat
+workflow verified Escape, Clear, Done and the local mesh size before
+generating its mesh. See design-review/pick-assignment.png.
