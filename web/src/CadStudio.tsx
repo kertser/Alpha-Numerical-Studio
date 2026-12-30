@@ -1,3 +1,4 @@
+import { readGuide, TutorialGuide } from './TutorialGuide'
 import type { OpticalView } from './opticalGrid'
 import { ArchivedReport } from './ArchivedReport'
 import { EngineeringField, PropertyEditor, PropertyHeader } from './EngineeringForm'
@@ -27,6 +28,7 @@ import {
   Focus,
   History,
   CircleHelp,
+  BookOpen,
   Download,
   Network,
   Check,
@@ -130,6 +132,7 @@ function viewIds(build: Build, level: Level, ids: number[]) {
 }
 
 export function CadStudio({ client, initial }: { client: Client; initial: CadSnapshot }) {
+  const [guide] = useState(readGuide)
   const [journal, update] = useState<Journal>(() => ({
     book: (() => {
       const b = restore(client.prefs.layout)
@@ -2416,6 +2419,10 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
         setStyle({ ...style, visible: true })
       },
     },
+    ...(guide ? [{
+      id: 'lesson', title: 'Tutorial guide', group: 'Help', Icon: BookOpen,
+      run: () => activate('help'),
+    }] : []),
     {
       id: 'reference',
       title: 'CAD reference & shortcuts',
@@ -4237,6 +4244,10 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
   )
   const help = (
     <div className="pad">
+      {guide && <TutorialGuide guide={guide}>
+        {['params', 'mesh', 'preflight', 'results'].map(id =>
+          <ActionButton key={id} action={actions.find(a => a.id === id)!} />)}
+      </TutorialGuide>}
       {scientific && (
         <>
           <h3>{scientific.area}</h3>
@@ -4250,7 +4261,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
                   : 'Choose a domain for a material or exterior faces for a boundary condition. Ctrl toggles membership. Apply saves one revision.'}
           </p>
           <button onClick={() => activate('inspect')}>Show settings</button>
-          {scientific.area === 'Results' && <p>
+          {!guide && scientific.area === 'Results' && <p>
             Studio Manager includes an editable Species decay over time lesson for verification against the
             first-order decay law. Open the lesson from Tutorials to create a separate project.
           </p>}
@@ -4328,6 +4339,9 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
       find={find}
       tools={
         <>
+          {guide && <CommandGroup name="Tutorial">
+            <ActionButton action={actions.find(a => a.id === 'lesson')!} />
+          </CommandGroup>}
           <CommandGroup name="History">
             <ActionButton iconOnly action={actions.find((a) => a.id === 'undo')!} />
             <ActionButton iconOnly action={actions.find((a) => a.id === 'redo')!} />

@@ -583,10 +583,20 @@ def launch(profile, row, managed=False):
     env = dict(os.environ, PATH=str(Path(executable).parent)+os.pathsep+os.environ.get("PATH", ""))
     env.pop("STUDIO_MANAGER_TITLE", None)
     env.pop("STUDIO_TUTORIAL", None)
+    env.pop("STUDIO_LESSON", None)
     if managed:
         env["STUDIO_MANAGER_TITLE"] = row["title"]
-        if isinstance(row.get("tutorial"), str) and re.fullmatch("[a-z0-9-]{1,48}", row["tutorial"]):
-            env["STUDIO_TUTORIAL"] = row["tutorial"]
+        if isinstance(row.get("tutorial"), str):
+            if __package__:
+                from .tutorial_models import TUTORIALS
+            else:
+                from tutorial_models import TUTORIALS
+            lesson = TUTORIALS.get(row["tutorial"])
+            if lesson:
+                env["STUDIO_TUTORIAL"] = row["tutorial"]
+                env["STUDIO_LESSON"] = json.dumps(dict(title=lesson.title, physics=lesson.physics,
+                    objective=lesson.objective, steps=[lesson.steps] if isinstance(lesson.steps, str) else lesson.steps,
+                    expected=lesson.expected, category=lesson.category))
         env["STUDIO_CONNECTION"] = profile["server"] or "Local workstation"
     if profile["server"]:
         command = [executable, str(root/"web/remote.mjs"), profile["server"], profile["checkout"]]

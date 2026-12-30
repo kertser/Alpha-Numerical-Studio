@@ -212,3 +212,23 @@ def test_windows_repair_compares_complete_slot(tmp_path):
     assert not matches(staged, installed)
     (installed/"tools/start.py").unlink()
     assert not matches(staged, installed)
+
+
+def test_launch_uses_local_tutorial_text_only_for_a_known_lesson(tmp_path, monkeypatch):
+    from tools.tutorial_models import TUTORIALS
+
+    monkeypatch.setattr(manager, "client_root", lambda profile: tmp_path)
+    monkeypatch.setattr(manager, "node_for", lambda root: ("node", "v22"))
+    monkeypatch.setenv("STUDIO_LESSON", "inherited")
+    monkeypatch.setenv("STUDIO_TUTORIAL", "inherited")
+    runner = Mock(return_value=Mock(stdout=""))
+    monkeypatch.setattr(manager.subprocess, "run", runner)
+    for key in ("heat-sink", "unrecognized"):
+        manager.launch(dict(server="lab", checkout="/service"),
+                       dict(title="Demo", tutorial=key, path="/project"), managed=True)
+        env = runner.call_args.kwargs["env"]
+        if key in TUTORIALS:
+            assert env["STUDIO_TUTORIAL"] == key
+            assert json.loads(env["STUDIO_LESSON"])["steps"] == list(TUTORIALS[key].steps)
+        else:
+            assert "STUDIO_LESSON" not in env and "STUDIO_TUTORIAL" not in env

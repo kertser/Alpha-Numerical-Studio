@@ -1,0 +1,21 @@
+.tutorial-guide {
+  color: var(--ink);
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  border-bottom: 1px solid var(--line);
+  margin-block-end: var(--space-3);
+}
+.tutorial-guide h2 {
+  font-size: var(--title);
+  color: var(--heading);
+  margin-block: var(--gap);
+}
+.tutorial-guide small { color: var(--muted); }
+.tutorial-guide nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--gap-sm);
+}
+.tutorial-guide ol { padding-inline-start: 1.75em; }
+.tutorial-guide li { margin-block-end: var(--gap); }
+.tutorial-guide li::marker { color: var(--teal); font-weight: 600; }

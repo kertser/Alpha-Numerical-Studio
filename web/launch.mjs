@@ -113,6 +113,32 @@ export async function localPage(browser, host, options = {}) {
       }
     }
   })
+  const title = process.env.STUDIO_MANAGER_TITLE
+  if (title) {
+    await page.addInitScript(
+      ({ title, connection, tutorial, lesson }) => {
+        if (window.self !== window.top) return
+        const apply = () => {
+          document.documentElement.dataset.manager = 'true'
+          document.documentElement.dataset.projectTitle = title
+          if (tutorial) document.documentElement.dataset.tutorial = tutorial
+          if (tutorial && lesson) document.documentElement.dataset.lesson = lesson
+          document.documentElement.dataset.connection = connection
+        }
+        if (document.documentElement) apply()
+        else {
+          const observer = new MutationObserver(() => {
+            if (document.documentElement) {
+              apply()
+              observer.disconnect()
+            }
+          })
+          observer.observe(document, { childList: true })
+        }
+      },
+      { title, tutorial: process.env.STUDIO_TUTORIAL, lesson: process.env.STUDIO_LESSON, connection: process.env.STUDIO_CONNECTION || 'Local workstation' },
+    )
+  }
   return page
 }
 if (import.meta.main) {
@@ -144,30 +170,6 @@ export async function review(open, root, software, benchmark, options = {}) {
       }
     })
     const title = process.env.STUDIO_MANAGER_TITLE
-    if (title) {
-      await page.addInitScript(
-        ({ title, connection, tutorial }) => {
-          if (window.self !== window.top) return
-          const apply = () => {
-            document.documentElement.dataset.manager = 'true'
-            document.documentElement.dataset.projectTitle = title
-            if (tutorial) document.documentElement.dataset.tutorial = tutorial
-            document.documentElement.dataset.connection = connection
-          }
-          if (document.documentElement) apply()
-          else {
-            const observer = new MutationObserver(() => {
-              if (document.documentElement) {
-                apply()
-                observer.disconnect()
-              }
-            })
-            observer.observe(document, { childList: true })
-          }
-        },
-        { title, tutorial: process.env.STUDIO_TUTORIAL, connection: process.env.STUDIO_CONNECTION || 'Local workstation' },
-      )
-    }
     // A top-level Chromium app with navigation history can reject window.close().
     // Only the paired main frame may close its own window. No paths or host actions.
     await page.exposeBinding('studioCloseProject', async ({ frame }, action) => {
