@@ -251,3 +251,68 @@ def advance(root):
             db.execute("RELEASE sweep_next")
         if launch:
             jobs.dispatch(root, *launch)
+
+
+def response(db, cmd):
+    """Project verified stationary measurements from the newest attempt per pinned case."""
+    from studio.core import units
+    from . import fields, jobs
+
+    _, state = load(db, cmd.revision)
+    trials = plan(state, cmd.study)
+    require(trials, "missing-sweep-case")
+    model = domain.model_at(state)
+    config = model.studies()[0].meta["sweep"]
+    _, dims = modeling.parameters(model)
+    axes = [dict(name=a["name"], unit=units.fmt_dim(dims[a["name"]][0])) for a in config["axes"]]
+    latest = {}
+    for row in db.execute(
+        "SELECT run,status,json_extract(intent,'$.sweep.index') AS idx FROM jobs "
+        "WHERE rev=? AND op='solve' AND json_extract(intent,'$.study')=? "
+        "AND json_type(intent,'$.sweep')='object' ORDER BY rowid DESC", (cmd.revision, cmd.study)
+    ):
+        latest.setdefault(row["idx"], row)
+    points = []
+    identity = digest(state)
+    for index, parameters in enumerate(trials):
+        attempt = latest.get(index)
+        point = dict(index=index, parameters=parameters, status="pending", measures=[])
+        points.append(point)
+        if not attempt:
+            continue
+        point.update(status=attempt["status"], run=attempt["run"])
+        if attempt["status"] != "completed":
+            continue
+        row = jobs.get(db, attempt["run"])
+        require(jobs.valid(row), "integrity")
+        intent, result = decode(row["intent"]), decode(row["result"])
+        sweep = result["sweep"]
+        require(intent["input_hash"] == identity and intent["project"] == cmd.project
+                and sweep["index"] == index and sweep["parameters"] == parameters
+                and intent["sweep"]["parameters"] == parameters and set(sweep["si"]) == set(parameters),
+                "integrity")
+        point.update(status=result["convergence"], si=sweep["si"], artifact=result["source"]["artifact"],
+                     repair=sweep.get("repair", 0))
+        if result["convergence"] != "converged":
+            continue
+        metrics = point["measures"]
+        if result.get("values") and result["source"]["quantity"]["field"] == "T":
+            for key, label in (("volume_mean", "Domain mean"), ("nodal_mean", "Nodal mean")):
+                metrics.append(dict(name="Temperature · "+label, unit="K", value=result["values"][key]))
+            point["method"] = result["volume_method"]
+        for field in result["fields"]:
+            name = field["name"]
+            region = fields.selection(field)
+            for component, extrema in result["statistics"][name].items():
+                title = name.replace("_", " ").capitalize()
+                if component != name:
+                    title += " · "+component
+                if region != "all domains":
+                    title += " · "+region
+                for key in ("minimum", "maximum"):
+                    metrics.append(dict(name=title+" · Nodal "+key, unit=field["unit"], value=extrema[key]))
+        for key, unit in (("capacitance_F", "F"), ("capacitance_F_per_m", "F/m"),
+                          ("energy_J", "J"), ("energy_J_per_m", "J/m")):
+            if key in result:
+                metrics.append(dict(name=key.split("_")[0].capitalize(), unit=unit, value=result[key]))
+    return dict(axes=axes, mode=config["mode"], points=points)

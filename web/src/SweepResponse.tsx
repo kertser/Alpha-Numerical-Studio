@@ -1,0 +1,95 @@
+import { useEffect, useState } from 'react'
+import { type Client, download, explain } from './api'
+import { describe, XYChart } from './ScientificChart'
+import { EngineeringField, PropertySection } from './EngineeringForm'
+import { key, slices, sweepCSV, type ResponseData, type SweepView } from './sweepData'
+
+export function SweepResponse({ client, revision, study, run, snapshot, saved, save, select }: {
+  client: Client; revision: number; study: string; run: string; snapshot: string
+  saved?: SweepView; save: (view: SweepView) => void; select: (run: string) => void
+}) {
+  const view: SweepView = saved?.revision === revision && saved.study === study ? saved : { revision, study, open: false }
+  const [data, load] = useState<ResponseData>()
+  const [error, fail] = useState('')
+  const [retry, refresh] = useState(0)
+  useEffect(() => {
+    if (!view.open) return
+    const request = new AbortController()
+    load(undefined)
+    fail('')
+    client.query<ResponseData>({ op: 'sweep-response', revision, study }, request.signal)
+      .then(result => { if (!request.signal.aborted) load(result) })
+      .catch(e => { if (!request.signal.aborted) fail(explain(e)) })
+    return () => request.abort()
+  }, [view.open, client, revision, study, retry, snapshot])
+  const metrics = [...new Map(data?.points.flatMap(p => p.measures.map(m => [key(m), m] as const))).values()]
+  const measure = metrics.find(m => key(m) === view.metric) ?? metrics[0]
+  const axis = data?.axes.find(a => a.name === view.axis) ?? (view.axis === '' ? undefined : data?.axes[0])
+  const groups = data && measure ? slices(data, axis?.name ?? '', key(measure)) : []
+  const index = view.index ?? data?.points.find(p => p.run === run)?.index
+  const group = groups.find(g => g.rows.some(r => r.point.index === index)) ?? groups[0]
+  const rows = group?.rows ?? []
+  const active = Math.max(0, rows.findIndex(r => r.point.index === index))
+  const selected = rows[active]
+  const choose = (i: number) => save({ ...view, index: rows[i].point.index })
+  const count = groups.reduce((n, g) => n + g.rows.length, 0)
+  return <PropertySection title="Parametric response">
+    <button aria-expanded={view.open} onClick={() => save({ ...view, open: !view.open })}>
+      {view.open ? 'Hide response' : 'Compare sweep cases'}
+    </button>
+    {view.open && (error ? <p role="alert">{error} <button onClick={() => refresh(retry+1)}>Retry</button></p>
+      : !data ? <p role="status">Checking archived solutions…</p>
+      : <>
+        <p>Revision {revision} · {data.mode === 'paired' ? 'Paired parameters' : 'Cartesian product'} · Latest attempt per case</p>
+        {measure && selected ? <>
+          <div className="engineering-form">
+            <EngineeringField label="Response" stacked>
+              <select value={key(measure)} onChange={e => save({ ...view, metric: e.target.value })}>
+                {metrics.map(m => <option key={key(m)} value={key(m)}>{m.name} ({m.unit})</option>)}
+              </select>
+            </EngineeringField>
+            <EngineeringField label="Horizontal axis" stacked>
+              <select value={axis?.name ?? ''} onChange={e => save({ ...view, axis: e.target.value })}>
+                {data.axes.map(a => <option key={a.name} value={a.name}>{a.name} ({a.unit})</option>)}
+                <option value="">Case number</option>
+              </select>
+            </EngineeringField>
+            {group.label && <EngineeringField label="Fixed parameters" stacked>
+              <select value={group.label} onChange={e => save({ ...view, index: groups.find(g => g.label === e.target.value)!.rows[0].point.index })}>
+                {groups.map(g => <option key={g.label}>{g.label}</option>)}
+              </select>
+            </EngineeringField>}
+          </div>
+          {group.repeated ? <p>Several cases share an axis value. <button onClick={() => save({ ...view, axis: '' })}>Plot by case number</button></p> :
+            rows.length > 1 ?
+            <XYChart key={JSON.stringify([axis,group.label,key(measure)])} label="Sweep response"
+              series={[{ label: measure.name, samples: rows }]} active={active} select={choose} logarithmic={false}
+              markSamples separateMarkers unit={measure.unit} argument={axis?.name ?? 'Case'} argumentUnit={axis?.unit ?? '#'} />
+              : <p>Only one converged value in this selection.</p>}
+          <output className="profile-value">
+            Case {selected.point.index+1} · {Object.entries(selected.point.parameters).map(([k,v]) => k + ' = ' + v).join(' · ')}
+            {' → '}{describe(selected.value)} {measure.unit}
+          </output>
+          {measure.name === 'Temperature · Domain mean' && <small>{selected.point.method}</small>}
+          <div className="row">
+            <button disabled={selected.point.run === run} onClick={() => select(selected.point.run!)}>Open case {selected.point.index+1}</button>
+            <button onClick={() => download(new Blob([sweepCSV(data,view,measure,client.project)], { type:'text/csv' }),
+              'sweep-r' + revision + '.csv')}>Export all cases CSV</button>
+          </div>
+        </> : <p>No converged measurements available.</p>}
+        <details>
+          <summary>All cases · {count} of {data.points.length} with values</summary>
+          <ol className="response-cases">
+            {data.points.map(p => {
+              const m = measure && p.measures.find(m => key(m) === key(measure))
+              return <li key={p.index}>
+                {Object.entries(p.parameters).map(([k,v]) => k + ' = ' + v).join(' · ')}
+                {m ? <button onClick={() => save({ ...view, index:p.index })}>{describe(m.value)} {m.unit}</button> :
+                  <small>{p.status === 'converged' ? 'Quantity unavailable' : p.status}</small>}
+              </li>
+            })}
+          </ol>
+        </details>
+      </>)}
+  </PropertySection>
+}

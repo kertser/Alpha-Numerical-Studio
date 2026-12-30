@@ -303,6 +303,19 @@ def record_comb_cell(rows):
     rows["file:tools/dev_manager.py"]["interaction"] += " and experiments/p3d/design-review/cell-gallery.png"
 
 
+def record_sweep_response(rows):
+    for key in ("node:study.sweep", "node:plot.globalgraph"):
+        rows[key].update(
+            state="Partially qualified", ui="Study > Parametric sweep and Results > Parametric response",
+            implementation=["studio/engineering/sweeps.py", "web/src/SweepPanel.tsx", "web/src/SweepResponse.tsx",
+                            "web/src/sweepData.ts"],
+            scientific="experiments/p3d/test_sweep.py and experiments/p3d/test_engineering_tutorials.py::test_link_bias_response and web/src/sweepData.test.mjs",
+            interaction="experiments/p3d/design-review/bias-response.png and experiments/p3d/design-review/sweep-attempts.png",
+            limitation="Stationary Elmer study, latest attempt per case at one revision. Converged nodal extrema, "
+                       "temperature averages and archived energy or capacitance only. Arbitrary expressions, "
+                       "adaptive sampling and transient sweeps remain open.")
+
+
 def record_revolved_cell(rows):
     for key in ("node:physics.cd", "node:cd.es", "node:cd.pot", "node:cd.elyte",
                 "feature:cd.es", "feature:cd.pot", "feature:cd.elyte"):
@@ -799,6 +812,7 @@ def inventory(main, extended, baseline):
     record_polar_profiles(ledger["rows"])
     record_comb_cell(ledger["rows"])
     record_revolved_cell(ledger["rows"])
+    record_sweep_response(ledger["rows"])
     return ledger
 
 

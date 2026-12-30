@@ -67,6 +67,9 @@ TUTORIALS = {
         ("Inspect neckHalfWidth, the contact voltage and both temperature constraints.",
          "Mesh and solve. Display electric potential, then temperature. Locate the 10 mV contour.",
          "Evaluate Tutorial plot · Link temperature. Check the midpoint against the analytical peak.",
+         "In Study, expand Parametric sweep and run all four cases. Open a sweep dataset in Results.",
+         "Compare sweep cases. Choose Temperature · Nodal maximum. Doubling contactBias from 10 to 20 mV "
+         "quadruples the peak rise above 300 K. Compare 301.81 K and 307.25 K.",
          "Reduce neckHalfWidth from 6 mm to 4 mm. Rebuild, check selections and compare the profiles."),
         "copper-link", "Intermediate", "Engineering tutorials",
     ),
@@ -345,7 +348,8 @@ def author(service, key):
         outline([(10, -90), ("flareRadius", -90), ("flareRadius", -80), ("shieldRadius", -60),
                  ("shieldRadius", 60), ("flareRadius", 80), ("flareRadius", 90), (10, 90)])
     elif key == "copper-link":
-        edit("parameters", rows=[dict(name="neckHalfWidth", expr="6[mm]"),
+        edit("parameters", rows=[dict(name="contactBias", expr="20[mV]"),
+                                 dict(name="neckHalfWidth", expr="6[mm]"),
                                  dict(name="bottom", expr="20[mm]-neckHalfWidth"),
                                  dict(name="top", expr="20[mm]+neckHalfWidth")])
         bar = outline([(0, 0), (28, 0), (46, "bottom"), (94, "bottom"), (112, 0), (140, 0),
@@ -430,7 +434,9 @@ def author(service, key):
     elif key == "copper-link":
         assign("material", [1], k="400[W/(m*K)]", rho="8960", Cp="385", sigma="58e6[S/m]")
         assign("ec.ground", left)
-        assign("ec.pot", right, V0="0.02[V]")
+        assign("ec.pot", right, V0="contactBias")
+        edit("configure-sweep", study=study, mode="paired", axes=[
+            dict(name="contactBias", values=["5[mV]", "10[mV]", "15[mV]", "20[mV]"])])
         assign("ht.temperature", left + right, T0="300[K]")
     elif key == "heat-sink":
         edges = build["entities"]["boundary"]

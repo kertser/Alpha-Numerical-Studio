@@ -2186,6 +2186,7 @@
             "solve-sweep-case": "#/components/schemas/SolveSweepCase",
             "spatial-samples": "#/components/schemas/SpatialSamples",
             "stop": "#/components/schemas/Stop",
+            "sweep-response": "#/components/schemas/SweepResponse",
             "sweep-review": "#/components/schemas/SweepReview",
             "trace-rays": "#/components/schemas/TraceRays",
             "undo": "#/components/schemas/Undo",
@@ -2301,6 +2302,9 @@
           },
           {
             "$ref": "#/components/schemas/SolveSweepCase"
+          },
+          {
+            "$ref": "#/components/schemas/SweepResponse"
           },
           {
             "$ref": "#/components/schemas/SweepReview"
@@ -8969,6 +8973,46 @@
           "values"
         ],
         "title": "SweepAxis",
+        "type": "object"
+      },
+      "SweepResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "op": {
+            "const": "sweep-response",
+            "title": "Op",
+            "type": "string"
+          },
+          "project": {
+            "pattern": "^[a-f0-9]{32}$",
+            "title": "Project",
+            "type": "string"
+          },
+          "revision": {
+            "maximum": 9007199254740991,
+            "minimum": 1,
+            "title": "Revision",
+            "type": "integer"
+          },
+          "study": {
+            "pattern": "^[a-f0-9]{32}$",
+            "title": "Study",
+            "type": "string"
+          },
+          "version": {
+            "const": 1,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version",
+          "project",
+          "op",
+          "revision",
+          "study"
+        ],
+        "title": "SweepResponse",
         "type": "object"
       },
       "SweepReview": {

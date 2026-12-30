@@ -45,3 +45,5 @@ Explore an interdigitated electrochemical cell with Butler–Volmer kinetics. Th
 Choose an axisymmetric component for stationary current distribution with fixed electrodes. Currents include the full revolution. Open a line or circular profile directly from Fields & probes. Initial positions use the selected field extent and remain editable.
 
 Engineering Analysis restores the last saved plot from the archived solution when you reopen its panel. If the saved definition changed, select it again to view the new version.
+
+Compare stationary sweep cases in Results. Select a response and an axis, open the corresponding solution or export all attempts in the case table to CSV. The copper link tutorial now includes four bias voltages.

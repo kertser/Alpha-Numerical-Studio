@@ -229,9 +229,11 @@ class Service(Workspace):
             from .dose import history
             require(principal == "owner" and cmd.project == self.project, "forbidden")
             return history(cmd, self.artifact(dict(version=1, project=self.project, run=cmd.run, artifact=cmd.artifact)))
-        if isinstance(cmd, contracts.SweepReview):
+        if isinstance(cmd, (contracts.SweepReview, contracts.SweepResponse)):
             require(principal == "owner" and cmd.project == self.project, "forbidden")
             with self.tx(False) as db:
+                if isinstance(cmd, contracts.SweepResponse):
+                    return sweeps.response(db, cmd)
                 return sweeps.review(db, cmd.run)[0]
         launch = None
         with ExitStack() as stack:

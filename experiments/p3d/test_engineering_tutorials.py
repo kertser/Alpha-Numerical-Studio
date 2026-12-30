@@ -232,3 +232,21 @@ def test_interdigitated_cell(tmp_path):
         assert values[0] == pytest.approx(.02878, abs=.0002)
         np.testing.assert_allclose(values[:37] + values[36:], .1, rtol=0, atol=5e-6)
         assert curve["line_statistics"]["mean"] == pytest.approx(.05, abs=1e-6)
+
+
+def test_link_bias_response(tmp_path):
+    with Service.blank(tmp_path/"copper-link") as service:
+        author(service, "copper-link")
+        editor = Author(service)
+        info = editor.science()
+        study = info["study"]
+        for index in range(4):
+            run_job(editor, "solve-sweep-case", study=study, case=index)
+        report = editor.call("sweep-response", revision=editor.base, study=study)
+        assert report["axes"] == [dict(name="contactBias", unit="V")]
+        assert len(report["points"]) == 4
+        for point, voltage in zip(report["points"], (.005, .01, .015, .020)):
+            assert point["si"]["contactBias"] == pytest.approx(voltage)
+            metrics = {m["name"]: m["value"] for m in point["measures"]}
+            assert metrics["Temperature · Nodal maximum"] == pytest.approx(300 + 58e6*voltage**2/(8*400), abs=1e-3)
+            assert metrics["Potential · Nodal maximum"] == pytest.approx(voltage)

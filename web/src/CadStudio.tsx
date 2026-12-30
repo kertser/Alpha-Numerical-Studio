@@ -1,3 +1,4 @@
+import type { SweepView } from './sweepData'
 import { readGuide, TutorialGuide } from './TutorialGuide'
 import type { OpticalView } from './opticalGrid'
 import { ArchivedReport } from './ArchivedReport'
@@ -167,6 +168,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
         optical?: { run: string; artifact: string; view: OpticalView }
         analysisVisible?: boolean
         analysis?: AnalysisBookmark
+        responseView?: SweepView
         flowDrafts?: Record<string, { baseline: string; draft: FlowDraft }>
       }
     }
@@ -242,6 +244,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
     setAutoPlotRun('')
   }
   const [prior, compareJob] = useState<Job>()
+  const [responseView, saveResponse] = useState<SweepView | undefined>(stored?.responseView)
   const [analysis, rememberAnalysis] = useState<AnalysisBookmark | undefined>(stored?.analysis)
   const [analysisDock, setAnalysisDock] = useState<{ visible: boolean; incoming?: AnalysisDraft } | undefined>(
     () => stored?.analysisVisible ? { visible: true } : undefined,
@@ -829,7 +832,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
         snap.nodes.some((n) => n.kind === 'component' && n.node === k),
       ),
     )
-    const flowPreference = { project: initial.project, flowDrafts: flowEdits, analysisVisible: analysisDock?.visible, analysis }
+    const flowPreference = { project: initial.project, flowDrafts: flowEdits, analysisVisible: analysisDock?.visible, analysis, responseView }
     const payload = JSON.stringify({
       ...common,
       cadDisplay: {
@@ -880,6 +883,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
     flowEdits,
     analysisDock?.visible,
     analysis,
+    responseView,
   ])
   async function refresh(next?: string, committed = false, confirmed = false) {
     const s = await client.query<CadSnapshot>({ op: 'snapshot' })
@@ -4776,6 +4780,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
           inspect: scientific ? (
             info ? (
               <Science
+                responseView={responseView} saveResponse={saveResponse}
                 projectTitle={projectTitle}
                 key={base + '/' + draftVersion + JSON.stringify(scientific)}
                 info={info}

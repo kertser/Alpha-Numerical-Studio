@@ -166,3 +166,6 @@
     padding-inline-start: 0;
   }
 }
+.response-cases { padding-inline-start: 24px; overflow-wrap: anywhere; }
+.response-cases li { padding-block: var(--gap-sm); border-bottom: 1px solid var(--stroke); }
+.response-cases :is(button, small) { margin-inline-start: var(--gap-sm); }

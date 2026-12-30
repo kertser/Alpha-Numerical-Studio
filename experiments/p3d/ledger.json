@@ -3806,10 +3806,17 @@
      ]
     ]
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "Study > Parametric sweep and Results > Parametric response",
+   "scientific": "experiments/p3d/test_sweep.py and experiments/p3d/test_engineering_tutorials.py::test_link_bias_response and web/src/sweepData.test.mjs",
+   "interaction": "experiments/p3d/design-review/bias-response.png and experiments/p3d/design-review/sweep-attempts.png",
+   "implementation": [
+    "studio/engineering/sweeps.py",
+    "web/src/SweepPanel.tsx",
+    "web/src/SweepResponse.tsx",
+    "web/src/sweepData.ts"
+   ],
+   "limitation": "Stationary Elmer study, latest attempt per case at one revision. Converged nodal extrema, temperature averages and archived energy or capacitance only. Arbitrary expressions, adaptive sampling and transient sweeps remain open."
   },
   "node:study.solvers": {
    "main": {
@@ -8549,10 +8556,17 @@
      ]
     ]
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "Study > Parametric sweep and Results > Parametric response",
+   "scientific": "experiments/p3d/test_sweep.py and experiments/p3d/test_engineering_tutorials.py::test_link_bias_response and web/src/sweepData.test.mjs",
+   "interaction": "experiments/p3d/design-review/bias-response.png and experiments/p3d/design-review/sweep-attempts.png",
+   "implementation": [
+    "studio/engineering/sweeps.py",
+    "web/src/SweepPanel.tsx",
+    "web/src/SweepResponse.tsx",
+    "web/src/sweepData.ts"
+   ],
+   "limitation": "Stationary Elmer study, latest attempt per case at one revision. Converged nodal extrema, temperature averages and archived energy or capacitance only. Arbitrary expressions, adaptive sampling and transient sweeps remain open."
   },
   "node:plot.pointgraph": {
    "main": {

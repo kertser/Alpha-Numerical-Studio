@@ -107,3 +107,24 @@ def test_parameter_sweep_pins_cases_and_rechecks_assignments(tmp_path):
         assert retry["result"]["values"]["volume_mean"] == pytest.approx(300., abs=1e-5)
         assert a.call("run", run=runs[3])["status"] == "failed"
         assert a.call("snapshot")["model_hash"] == original["model_hash"]
+        chart = a.call("sweep-response", revision=a.base, study=study)
+        assert chart["axes"] == [dict(name="length", unit="m"), dict(name="hotend", unit="K")]
+        assert chart["mode"] == "cartesian"
+        assert [point["status"] for point in chart["points"]] == ["converged"]*3 + ["failed"]
+        for point, expected in zip(chart["points"], (300., 310., 300.)):
+            assert point["si"]["hotend"] == 2*expected - 290.
+            assert point["measures"][0]["value"] == pytest.approx(expected, abs=1e-5)
+            assert point["measures"][0]["unit"] == "K"
+            assert point["measures"][-1]["value"] == pytest.approx(point["si"]["hotend"], abs=1e-5)
+        assert chart["points"][2]["run"] == retry["run"]
+        assert chart["points"][2]["repair"] == 1
+        assert chart["points"][3]["measures"] == []
+        with transaction(root, True) as db:
+            previous = db.execute("SELECT seal FROM jobs WHERE run=?", (retry["run"],)).fetchone()[0]
+            db.execute("UPDATE jobs SET seal='damaged' WHERE run=?", (retry["run"],))
+        try:
+            with pytest.raises(Error, match="integrity"):
+                a.call("sweep-response", revision=a.base, study=study)
+        finally:
+            with transaction(root, True) as db:
+                db.execute("UPDATE jobs SET seal=? WHERE run=?", (previous, retry["run"]))

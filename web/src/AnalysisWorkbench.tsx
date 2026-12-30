@@ -264,7 +264,11 @@ export function AnalysisWorkbench({ client, incoming, showFrame, initial, visibl
   useEffect(() => {
     setReferences(undefined)
     setReferenceIssue('')
-    if (!fieldKey) return
+    if (!fieldKey || !field) return
+    if (!['temperature', 'displacement', 'stress', 'strain', 'velocity', 'concentration'].includes(field.field)) {
+      setReferences([])
+      return
+    }
     const abort = new AbortController()
     client.query<{ references: Reference[] }>({ op: 'analysis-references', source: JSON.parse(fieldKey) }, abort.signal)
       .then((response) => { if (!abort.signal.aborted) setReferences(response.references) })

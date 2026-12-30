@@ -1,3 +1,5 @@
+import { SweepResponse } from './SweepResponse'
+import type { SweepView } from './sweepData'
 import { JobControls, RetryAttempt, jobStatus, type Supervision } from './JobControls'
 import type { AnalysisDraft } from './AnalysisWorkbench'
 import { EngineeringField, PropertyEditor, PropertyFacts, PropertyHeader, PropertyLinks, PropertySection } from './EngineeringForm'
@@ -294,6 +296,8 @@ export type Job = {
 }
 type Plot = { x: number[]; y: number[]; x_unit: string; y_unit: string }
 type Props = {
+  responseView?: SweepView
+  saveResponse: (view: SweepView) => void
   projectTitle: string
   client: Client
   base: number
@@ -514,7 +518,7 @@ function ModeSettings({
   )
 }
 export function Science({
-  client,
+  responseView, saveResponse, client,
   projectTitle,
   base,
   scene,
@@ -2354,6 +2358,11 @@ export function Science({
                 {!!resultLinks.length && <PropertyLinks label="Result tools" links={resultLinks} />}
                 <button type="button" onClick={() => onAnalyze()}>Saved analyses</button>
               </PropertySection>
+            )}
+            {inResults && job?.run === run && job.intent.sweep && raw?.source && (
+              <SweepResponse key={job.revision + raw.source.study} client={client} revision={job.revision}
+                study={raw.source.study} run={run} saved={responseView} save={saveResponse} select={select}
+                snapshot={info.runs.filter(r => r.rev === job.revision && r.sweep).map(r => r.run+r.status).join()} />
             )}
             {info.ready && area !== 'Results' && (
               <>

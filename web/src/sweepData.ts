@@ -1,0 +1,53 @@
+export type Measure = { name: string; unit: string; value: number }
+export type Case = {
+  index: number; parameters: Record<string, string>; si?: Record<string, number>
+  status: string; run?: string; repair?: number; artifact?: string; method?: string
+  measures: Measure[]
+}
+export type ResponseData = {
+  axes: { name: string; unit: string }[]
+  mode: 'cartesian' | 'paired'
+  points: Case[]
+}
+export type SweepView = {
+  revision: number; study: string; metric?: string; axis?: string; index?: number; open: boolean
+}
+
+export function key(m: Measure) {
+  return JSON.stringify([m.name, m.unit])
+}
+
+export function slices(data: ResponseData, axis: string, metric: string) {
+  const groups = new Map<string, { point: Case; value: number; coordinate: number }[]>()
+  const fixed = data.mode === 'cartesian' ? data.axes.filter(a => a.name !== axis) : []
+  for (const point of data.points) {
+    const measure = point.measures.find(m => key(m) === metric)
+    if (!measure || !point.si || !Number.isFinite(measure.value)) continue
+    const coordinate = axis ? point.si[axis] : point.index + 1
+    if (!Number.isFinite(coordinate)) continue
+    const label = axis ? fixed.map(a => a.name + ' = ' + point.si![a.name] + ' ' + a.unit).join(' · ') : ''
+    const group = groups.get(label) ?? []
+    group.push({ point, coordinate, value: measure.value })
+    groups.set(label, group)
+  }
+  return [...groups].map(([label, rows]) => ({
+    label, rows: rows.sort((a,b) => a.coordinate - b.coordinate),
+    repeated: new Set(rows.map(r => r.coordinate)).size !== rows.length,
+  }))
+}
+
+export function sweepCSV(data: ResponseData, view: SweepView, measure: Measure, project: string) {
+  const cell = (v: string | number | undefined) => {
+    if (typeof v === 'number') return String(v)
+    if (v === undefined) return ''
+    const text = /^[\s]*[=+@-]/.test(v) ? "'" + v : v
+    return '"' + text.replaceAll('"', '""') + '"'
+  }
+  const header = ['project','revision','study','case','run','artifact','repair','status',
+    ...data.axes.flatMap(a => [a.name + ' expression', a.name + ' (' + a.unit + ')']),
+    measure.name + ' (' + measure.unit + ')','temperature averaging method']
+  return [header, ...data.points.map(p => [project, view.revision, view.study, p.index+1, p.run, p.artifact,
+    p.repair, p.status, ...data.axes.flatMap(a => [p.parameters[a.name], p.si?.[a.name]]),
+    p.measures.find(m => key(m) === key(measure))?.value, p.method,
+  ])].map(row => row.map(cell).join(',')).join('\r\n')
+}
