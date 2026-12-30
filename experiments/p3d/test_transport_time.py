@@ -99,3 +99,20 @@ def test_archived_time_statistics_nonuniform_and_offset():
     assert stats["rms"] == pytest.approx(1 / math.sqrt(3))
     assert ramp(1e6)["standard_deviation"] == pytest.approx(1 / math.sqrt(3))
     assert ramp(2.)["integral"] == pytest.approx(4.)
+
+
+def test_sampled_line_statistics_do_not_bridge_missing_values():
+    from studio.engineering.fields import line_statistics
+
+    rows = [dict(distance_m=x, value=3*x-1, difference=2.) for x in (0., .2, .4, 2.)]
+    stats = line_statistics(rows, "temperature")
+    assert stats["length_m"] == 2.
+    assert stats["integral"] == pytest.approx(4.)
+    assert stats["mean"] == pytest.approx(2.)
+    assert stats["rms"] == pytest.approx(math.sqrt(7))
+    assert stats["standard_deviation"] == pytest.approx(math.sqrt(3))
+    assert line_statistics(rows, "temperature", "difference")["rms"] == pytest.approx(2)
+    assert line_statistics(rows, "sound_level") is None
+    assert line_statistics(rows[:1], "temperature") is None
+    rows[1]["value"] = None
+    assert line_statistics(rows, "temperature") is None

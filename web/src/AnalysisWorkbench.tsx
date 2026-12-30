@@ -8,7 +8,7 @@ import { EngineeringField, PropertyFacts } from './EngineeringForm'
 import { ReviewDialog } from './Engineering'
 import { explain, type Client } from './api'
 import { describe, ProfileChart, XYChart } from './ScientificChart'
-import { exportAnalysis, resultTable, type AnalysisReport, type AnalysisSpec, type SavedAnalysis,
+import { exportAnalysis, lineSummary, resultTable, type AnalysisReport, type AnalysisSpec, type SavedAnalysis,
   type SeriesReport } from './analysisReport'
 import type { FieldSource } from './scene'
 import './analysis-workbench.css'
@@ -430,6 +430,7 @@ function ReportView({ report, exports, showFrame }: {
     { label: `A · Revision ${first.source.revision}`, samples: first.samples },
     { label: `B · Revision ${report.reference.source.revision}`, samples: report.reference.samples },
   ] : [{ label: 'Value', samples: first.samples }]
+  const lines = lineSummary(report)
   const graphable = !!first && first.samples.length > 1
   const values = curves.flatMap((curve) => curve.samples.flatMap((sample) => sample.value ?? []))
   const canLog = !!values.length && values.every((value) => value > 0)
@@ -468,6 +469,21 @@ function ReportView({ report, exports, showFrame }: {
             }).join(' · ')}
           </output>
         </>
+      )}
+      {lines && (
+        <section aria-label="Line statistics">
+          <h3>Line statistics</h3>
+          <div className="analysis-table" tabIndex={0}>
+            <table>
+              <thead><tr><th scope="col">Curve</th>{lines.labels.map(l => <th key={l} scope="col">{l}</th>)}</tr></thead>
+              <tbody>{lines.rows.map(row => <tr key={row.name}>
+                <th scope="row">{row.name}</th>
+                {row.values.map((value, i) => <td key={i}>{value == null ? '—' : describe(value)}</td>)}
+              </tr>)}</tbody>
+            </table>
+          </div>
+          <p>{lines.note}</p>
+        </section>
       )}
       <NumericalTable table={table} active={graphable ? current : undefined} choose={select} />
     </>

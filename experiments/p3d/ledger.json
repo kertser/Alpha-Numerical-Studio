@@ -32461,7 +32461,7 @@
    "state": "Partially qualified",
    "ui": "Results > Coordinate probe or line profile > Engineering Analysis",
    "scientific": "experiments/p3b2/test_science.py::test_native and the two archived load cases of the stationary 3D bar and experiments/p3d/test_transport_time.py",
-   "interaction": "experiments/p3d/design-review/results-analysis.png and experiments/p3d/design-review/time-statistics.png",
+   "interaction": "experiments/p3d/design-review/results-analysis.png and experiments/p3d/design-review/time-statistics.png and experiments/p3d/design-review/line-statistics.png",
    "implementation": [
     "studio/engineering/fields.py",
     "studio/engineering/analyses.py",
@@ -32470,7 +32470,7 @@
     "web/src/ScientificChart.tsx",
     "web/src/analysisReport.ts"
    ],
-   "limitation": "Named coordinate probes and straight profiles use native interpolation with compatible-solution comparison. Complete time histories include integral, mean, RMS and standard deviation over saved times. Viewport-click probes, face and integration-point sources remain open."
+   "limitation": "Named coordinate probes and straight profiles use native interpolation with compatible-solution comparison. Complete time histories and sampled line profiles include integral, mean, RMS and standard deviation. Profile differences require complete shared coverage for these totals. Viewport-click probes, face and integration-point sources remain open."
   },
   "register:L9": {
    "r0": {

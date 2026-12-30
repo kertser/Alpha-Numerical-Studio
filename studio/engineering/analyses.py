@@ -170,6 +170,8 @@ def evaluate(spec, project, primary, reference):
             relative = None
         rows.append(dict(distance_m=a["distance_m"], xyz_m=a["xyz_m"], a=a_value, b=b_value,
                          difference=delta, relative_percent=relative))
+    if stats := fields.line_statistics(rows, spec.source.field, "difference"):
+        report["difference_statistics"] = stats
     return dict(report, reference=against, comparison=rows,
                 coverage=sum(row["a"] is not None and row["b"] is not None for row in rows),
                 comparison_method="B − A at shared Cartesian locations. Relative change is 100 × (B − A) / |A| where A is nonzero.")

@@ -5,7 +5,15 @@ import type { ProfileSample } from './ScientificChart'
 
 export type AnalysisSpec = IntegralAnalysis | CellAnalysis | ProfileAnalysis | PhotochemicalAnalysis
 export type SavedAnalysis = { analysis: string; version: number; title: string; spec: AnalysisSpec; modified: number }
-export type Profile = { source: FieldSource; samples: ProfileSample[]; method: string; coordinates: string }
+export type Profile = { source: FieldSource; samples: ProfileSample[]; method: string; coordinates: string; line_statistics?: LineStatistics }
+type LineStatistics = {
+  length_m: number
+  integral: number
+  mean: number
+  rms: number
+  standard_deviation: number
+  method: string
+}
 export type ComparedSample = Pick<ProfileSample, 'distance_m' | 'xyz_m'> & {
   a: number | null
   b: number | null
@@ -55,9 +63,29 @@ export type AnalysisReport =
   | { kind: 'cells'; cells: CellReport }
   | SeriesReport
   | { kind: 'profile'; primary: Profile; reference?: Profile; comparison?: ComparedSample[];
-      coverage?: number; comparison_method?: string }
+      coverage?: number; comparison_method?: string; difference_statistics?: LineStatistics }
 
 type Value = string | number | null | undefined
+export function lineSummary(report: AnalysisReport) {
+  if (report.kind !== 'profile' || report.primary.samples.length < 2) return
+  const unit = report.primary.source.quantity.unit
+  const curves: [string, LineStatistics | undefined][] = [[report.reference ? 'A' : 'Profile', report.primary.line_statistics]]
+  if (report.reference) curves.push(['B', report.reference.line_statistics], ['B − A', report.difference_statistics])
+  const stats = curves.flatMap(([, values]) => values ? [values] : [])
+  const missing = report.primary.samples.some(s => s.value === null) ||
+    report.reference?.samples.some(s => s.value === null)
+  if (!stats.length && !missing) return
+  const note = [stats[0]?.method, missing && 'Missing samples prevent totals for the affected curves.']
+    .filter(Boolean).join(' ')
+  const integrated = unit === '1' ? 'm' : unit.includes('/') ? '(' + unit + ')·m' : unit + '·m'
+  const labels = ['Length (m)', 'Integral (' + integrated + ')',
+    'Mean (' + unit + ')', 'RMS (' + unit + ')', 'Std. dev. (' + unit + ')']
+  const rows = curves.map(([name, v]) => ({
+    name, values: [v?.length_m, v?.integral, v?.mean, v?.rms, v?.standard_deviation],
+  }))
+  return { note, labels, rows }
+}
+
 export function resultTable(report: AnalysisReport): { headings: string[]; rows: Value[][] } {
   if (report.kind === 'integral') return {
     headings: ['Field', 'Quantity', 'Selection', 'Entity IDs', `Measure (${report.measure_unit})`,
@@ -140,6 +168,7 @@ export function exportAnalysis(title: string, spec: AnalysisSpec, report: Analys
   const filename = title.replace(/[^\p{L}\p{N}_-]+/gu, '-').replace(/^-|-$/g, '') || 'engineering-analysis'
   const { headings, rows } = resultTable(report)
   const [a, b] = sources(report)
+  const lines = lineSummary(report)
   let content: string
   if (format === 'json') {
     content = JSON.stringify({ title, spec, report }, null, 2) + '\n'
@@ -151,6 +180,10 @@ export function exportAnalysis(title: string, spec: AnalysisSpec, report: Analys
       report.source.artifact, report.yield_hash, report.share_hash, JSON.stringify(spec)] : [method(report), a?.run, a?.revision, a?.quantity.frame, a?.artifact, a?.field_hash,
       b?.run, b?.revision, b?.quantity.frame, b?.artifact, b?.field_hash,
       report.kind === 'cells' ? report.cells.cell_hash : null]
+    if (lines) {
+      origin.push('Line method', ...lines.rows.flatMap(r => lines.labels.map(l => r.name + ' ' + l)))
+      values.push(lines.note, ...lines.rows.flatMap(r => r.values))
+    }
     content = [[...headings, ...origin], ...rows.map((r) => [...r, ...values])]
       .map((r) => r.map(csvCell).join(',')).join('\r\n') + '\r\n'
   } else {
@@ -161,6 +194,10 @@ export function exportAnalysis(title: string, spec: AnalysisSpec, report: Analys
       `<li>Run ${escape(s.run)} · Revision ${s.revision} · Frame ${s.quantity.frame}<br>` +
       `Artifact <code>${escape(s.artifact)}</code><br>Mesh <code>${escape(s.mesh_hash)}</code><br>` +
       `Field <code>${escape(s.field_hash)}</code></li>`).join('')
+    const summary = lines ? '<h2>Line statistics</h2><p>' + escape(lines.note) + '</p><table><tr><th>Curve</th>' +
+      lines.labels.map(l => '<th>' + escape(l) + '</th>').join('') + '</tr>' +
+      lines.rows.map(r => '<tr><th>' + escape(r.name) + '</th>' +
+        r.values.map(v => '<td>' + escape(v) + '</td>').join('') + '</tr>').join('') + '</table>' : ''
     const figure = chart?.startsWith('data:image/png;base64,')
       ? `<figure><img src="${escape(chart)}" alt="Scientific plot of the reported samples"></figure>` : ''
     const table = `<table><thead><tr>${headings.map((h) => `<th>${escape(h)}</th>`).join('')}</tr></thead><tbody>` +
@@ -169,7 +206,7 @@ export function exportAnalysis(title: string, spec: AnalysisSpec, report: Analys
       body{margin:2rem;color:#233447;font:14px/1.5 system-ui,sans-serif}code{overflow-wrap:anywhere}
       table{border-collapse:collapse}td,th{padding:.35rem .5rem;border:1px solid #d7dfe6;text-align:right;font-variant-numeric:tabular-nums}
       th,summary{background:#f6f8fa;text-align:left}img{max-width:100%;height:auto}li{margin-block:.5rem}
-      </style><h1>${escape(title)}</h1><p>${escape(method(report))}</p>${figure}${table}` +
+      </style><h1>${escape(title)}</h1><p>${escape(method(report))}</p>${figure}${summary}${table}` +
       `<h2>Source</h2><ul>${provenance}</ul><h2>Query</h2><pre>${escape(JSON.stringify(spec, null, 2))}</pre></html>`
   }
   const mime = { csv: 'text/csv', json: 'application/json', html: 'text/html' }[format]

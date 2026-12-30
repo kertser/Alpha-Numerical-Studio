@@ -428,26 +428,45 @@ def series_axis(result, series):
     return axes, unit
 
 
-def time_statistics(rows):
-    """Integrate the linear interpolant, including its exact second moment."""
-    times = np.array([row["coordinate"] for row in rows], dtype=float)
-    values = np.array([row["value"] for row in rows], dtype=float)
-    duration = times[-1] - times[0]
+def linear_statistics(coordinates, samples):
+    """Integrate a linear interpolant, including its exact second moment."""
+    x = np.asarray(coordinates, dtype=float)
+    values = np.asarray(samples, dtype=float)
+    if (len(x) < 2 or not np.isfinite(values).all() or not np.isfinite(x).all()
+            or not (np.diff(x) > 0).all()):
+        return None
+    duration = x[-1] - x[0]
     # Scale before squaring. Centre each segment separately for the variance
     # so small oscillations are retained even on a large DC background.
     scale = float(np.abs(values).max()) or 1.
     y = values / scale
-    weights = np.diff(times) / duration
+    weights = np.diff(x) / duration
     middle = (y[:-1] + y[1:]) / 2
     spread = np.diff(y)**2 / 12
     average = float(np.dot(weights, middle))
     variance = np.dot(weights, (middle - average)**2 + spread)
     rms = np.sqrt(np.dot(weights, middle**2 + spread))
     stats = dict(integral=float(average * scale * duration), mean=average * scale,
-                 rms=float(rms * scale), standard_deviation=float(np.sqrt(variance) * scale),
-                 start_s=float(times[0]), end_s=float(times[-1]))
+                 rms=float(rms * scale), standard_deviation=float(np.sqrt(variance) * scale))
     if all(np.isfinite(v) for v in stats.values()):
-        return dict(**stats, method="Piecewise linear between saved times")
+        return stats
+
+
+def time_statistics(rows):
+    times = [row["coordinate"] for row in rows]
+    stats = linear_statistics(times, [row["value"] for row in rows])
+    if stats:
+        return dict(**stats, start_s=times[0], end_s=times[-1], method="Piecewise linear between saved times")
+
+
+def line_statistics(samples, field, key="value"):
+    """Statistics of the sampled curve, without inferring topology between samples."""
+    if len(samples) < 2 or field in {"sound_level", "mode_shape", "plate_mode"}:
+        return None
+    stats = linear_statistics([row["distance_m"] for row in samples], [row[key] for row in samples])
+    if stats:
+        return dict(**stats, length_m=samples[-1]["distance_m"] - samples[0]["distance_m"],
+                    method="Linear between profile samples. Refine spacing to resolve narrow features and gaps.")
 
 
 def complex_reading(pair):
@@ -530,10 +549,13 @@ def spatial_samples(cmd, result, blob):
     with verified_array(cmd, result, blob) as (sol, record, values, source):
         col = selected_column(record, values, sol.topo.nodes, cmd)
         numeric, valid = interpolate(sol, record, col, points)
-        return dict(source=evaluated_source(source, record, cmd.name, col, cmd.derived),
-                    descriptor=record, method=nodal_method(cmd.derived), coordinates="Cartesian metres",
-                    samples=[dict(distance_m=float(d), xyz_m=p.tolist(), value=float(v) if ok else None)
-                             for d, p, v, ok in zip(distance, points, numeric, valid, strict=True)])
+        rows = [dict(distance_m=float(d), xyz_m=p.tolist(), value=float(v) if ok else None)
+                for d, p, v, ok in zip(distance, points, numeric, valid, strict=True)]
+        profile = dict(source=evaluated_source(source, record, cmd.name, col, cmd.derived), samples=rows,
+                       descriptor=record, method=nodal_method(cmd.derived), coordinates="Cartesian metres")
+        if stats := line_statistics(rows, cmd.field):
+            profile["line_statistics"] = stats
+        return profile
 
 
 def deformed_surface(cmd, result, blob, xyz, scale, phase_deg):

@@ -150,7 +150,7 @@ def record_workbench_backlog(rows):
         scientific="experiments/p3b2/test_science.py::test_native and the two archived load cases of the stationary 3D bar",
         interaction="experiments/p3d/design-review/results-analysis.png",
         limitation="Named coordinate probes and straight profiles use native interpolation with compatible-solution comparison. "
-                   "Complete time histories include integral, mean, RMS and standard deviation over saved times. Viewport-click probes, face and integration-point sources remain open.")
+                   "Complete time histories and sampled line profiles include integral, mean, RMS and standard deviation. Profile differences require complete shared coverage for these totals. Viewport-click probes, face and integration-point sources remain open.")
     rows["register:L9"]["implementation"] += ["studio/engineering/analyses.py", "web/src/analysisReport.ts"]
     rows["register:L9"]["limitation"] += " Native cell queries can be named, reopened and reported with archive provenance."
     for step in ("time", "freq", "eigen"):
@@ -191,6 +191,7 @@ def record_archived_reports(rows):
         row["implementation"] += paths
         row["scientific"] += " and " + tests
         row["interaction"] += " and experiments/p3d/design-review/" + image + ".png"
+    rows["register:L8"]["interaction"] += " and experiments/p3d/design-review/line-statistics.png"
     for key in ("node:results.particles", "node:particle.outlet", "node:results.dose"):
         row = rows[key]
         row["implementation"] += ["studio/engineering/dose.py", "web/src/ParticleDose.tsx", "web/src/particleDistribution.ts"]

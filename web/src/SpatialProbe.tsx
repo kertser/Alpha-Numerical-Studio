@@ -2,12 +2,11 @@ import { EngineeringField } from './EngineeringForm'
 import { useEffect, useRef, useState } from 'react'
 import type { SpatialSamples } from '../../experiments/p2/contracts'
 import { download, explain, type Client } from './api'
-import type { FieldSource } from './scene'
-import { describe, ProfileChart, type ProfileSample } from './ScientificChart'
+import type { Profile } from './analysisReport'
+import { describe, ProfileChart } from './ScientificChart'
 import type { ProfileAnalysis } from '../../experiments/p2/contracts'
 import type { AnalysisDraft } from './AnalysisWorkbench'
 
-type Profile = { source: FieldSource; samples: ProfileSample[]; method: string }
 type Address = Pick<
   SpatialSamples,
   'run' | 'artifact' | 'revision' | 'mesh' | 'frame' | 'field' | 'checksum' | 'name' | 'derived'
@@ -146,7 +145,7 @@ export function SpatialProbe({
           {evaluated && onAnalyze && <button type="button" onClick={() => onAnalyze({
             title: `${address.name} · ${evaluated.end_m ? 'line profile' : 'coordinate probe'}`,
             spec: evaluated,
-            report: { kind: 'profile', primary: { ...output, coordinates: 'Cartesian metres' } },
+            report: { kind: 'profile', primary: output },
           })}>Open in Analysis</button>}
           <p>
             {output.method} · {coverage}/{output.samples.length} samples inside the field
