@@ -683,6 +683,56 @@ TUTORIALS = {
 }
 
 
+# The linked benchmark exercises one constituent mechanism. It is not a
+# numerical reference for the full engineering geometry.
+BENCHMARK = {
+    "heat-sink": "wall", "vent-panel": "plate", "bracket": "axial", "pressure-adapter": "axial",
+    "silencer": "duct", "twin-driver": "duct", "light-guide": "spectrum", "solar-trough": "spectrum",
+    "flow-cell": "spectrum", "copper-link": "busbar", "bushing": "capacitor", "drive-shaft": "scalar",
+    "gapped-core": "circuit", "pot-magnet": "coil", "offset-bend": "column", "metering-sleeve": "column",
+    "splitter": "column", "sleeve-cell": "electrolyte", "ion-throat": "diffusion", "comb-cell": "electrolyte",
+    "labyrinth": "diffusion", "thermal-flexure": "wall", "cold-plate": "wall", "gas-mixer": "diffusion",
+    "oil-heater": "column",
+}
+
+TOPICS = {
+    "Heat transfer": ("wall", "nonlinear-wall", "busbar", "heat-sink", "oil-heater", "cold-plate", "thermal-flexure",
+                      "sleeve-cell", "copper-link"),
+    "Mechanics": ("axial", "plate", "bracket", "pressure-adapter", "thermal-flexure", "vent-panel"),
+    "Fluid flow": ("column", "offset-bend", "metering-sleeve", "splitter", "oil-heater", "gas-mixer", "cold-plate",
+                   "flow-cell"),
+    "Particles": ("offset-bend", "flow-cell"),
+    "Optics": ("spectrum", "solar-trough", "light-guide", "flow-cell"),
+    "Acoustics": ("duct", "silencer", "twin-driver"),
+    "Electric fields": ("busbar", "current", "capacitor", "copper-link", "bushing"),
+    "Magnetics": ("coil", "circuit", "pot-magnet", "gapped-core"),
+    "Circuits": ("circuit", "gapped-core"),
+    "Electrochemistry": ("electrolyte", "comb-cell", "ion-throat", "sleeve-cell"),
+    "Species transport": ("diffusion", "species-decay", "gas-mixer", "labyrinth", "ion-throat"),
+    "Coefficient PDE": ("scalar", "drive-shaft"),
+    "Coupled physics": ("busbar", "circuit", "copper-link", "thermal-flexure", "gas-mixer", "cold-plate",
+                        "oil-heater", "ion-throat", "sleeve-cell", "gapped-core", "flow-cell", "offset-bend"),
+}
+
+
+def lesson_list(category, query="", topic="All physics", level="All levels", duration="Any duration"):
+    words = query.casefold().split()
+    limit = {"≤ 10 min": 10, "≤ 15 min": 15, "≤ 20 min": 20}.get(duration)
+    matches = []
+    for key, lesson in TUTORIALS.items():
+        if (lesson.category != category or topic in TOPICS and key not in TOPICS[topic]
+                or level not in ("All levels", lesson.difficulty) or limit and lesson.minutes > limit):
+            continue
+        topics = " ".join(name for name, members in TOPICS.items() if key in members)
+        steps = lesson.steps if isinstance(lesson.steps, str) else " ".join(lesson.steps)
+        text = " ".join((lesson.title, lesson.physics, lesson.study, lesson.difficulty, f"{lesson.minutes} min",
+                         topics, lesson.objective, steps, lesson.expected)).casefold()
+        if all(word in text for word in words):
+            matches.append(key)
+    # Begin with short exercises, keeping the benchmark collection separate.
+    return sorted(matches, key=lambda k: (TUTORIALS[k].minutes, TUTORIALS[k].title.casefold()))
+
+
 def author(service, key):
     """Populate an independent editable study and check its preflight."""
     from studio.engineering.contracts import require, uid

@@ -377,6 +377,14 @@ def record_cold_plate(rows):
                          "Mixed temperatures use constant fluid properties and triangular faces on an outer supporting plane.")
 
 
+def record_lesson_filters(rows):
+    row = rows["file:tools/dev_manager.py"]
+    row["interaction"] += " and experiments/p3d/design-review/lesson-filter.png, lesson-filter-compact.png"
+    row["scientific"] += " and tests/test_manager_review_pair.py::test_lesson_filters_and_benchmark_links"
+    row["limitation"] += (" Filters group the installed lessons. Linked verification examples check a "
+                          "constituent mechanism only.")
+
+
 def record_outlet_curves(rows):
     for key in ("node:results.dose", "node:particle.outlet", "register:O7"):
         row = rows[key]
@@ -1614,6 +1622,7 @@ def inventory(main, extended, baseline):
     record_mesh_metrics(ledger["rows"])
     record_mesh_comparison(ledger["rows"])
     record_outlet_curves(ledger["rows"])
+    record_lesson_filters(ledger["rows"])
     return ledger
 
 

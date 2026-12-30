@@ -21,9 +21,9 @@ from tkinter import filedialog, messagebox, simpledialog, ttk
 from uuid import uuid4
 
 if __package__:
-    from .tutorial_models import TUTORIALS
+    from .tutorial_models import BENCHMARK, TOPICS, TUTORIALS, lesson_list
 else:
-    from tutorial_models import TUTORIALS
+    from tutorial_models import BENCHMARK, TOPICS, TUTORIALS, lesson_list
 
 INK, MUTED, ACCENT = "#233447", "#5d6c7d", "#00746d"
 PAPER, PANEL, LINE, SELECTED = "#ffffff", "#f6f8fa", "#d7dfe6", "#e1f1ed"
@@ -280,7 +280,8 @@ class ProjectGallery(ttk.Frame):
         self.cards.clear()
         for project, title, metadata, image in entries:
             card = ttk.Frame(self.content, style="Card.TFrame", padding=SPACE)
-            preview = tk.Frame(card, height=max(104, round(card.winfo_fpixels("78p"))), background=CANVAS)
+            # Tk raster images retain pixel dimensions when the text scale changes.
+            preview = tk.Frame(card, height=max(104, min(image.height(), 120) if image else 0), background=CANVAS)
             preview.pack(fill="x")
             preview.pack_propagate(False)
             view = tk.Label(preview, image=image or "", text="" if image else "No saved view", bg=CANVAS, fg=MUTED)
@@ -304,12 +305,27 @@ class ProjectGallery(ttk.Frame):
             button.bind("<Double-1>", lambda _, item=project: self.activate(item))
             button.bind("<Return>", lambda _, item=project: self.activate(item))
             button.bind("<FocusIn>", lambda _, panel=card: self.reveal(panel))
+            for key in ("Left", "Right", "Up", "Down", "Home", "End"):
+                button.bind("<"+key+">", lambda event, item=project: self.move_card(item, event.keysym))
         self.reflow()
         self.canvas.yview_moveto(position)
+
+    def move_card(self, item, key):
+        keys = list(self.cards)
+        index = keys.index(item)
+        end = len(keys)-1
+        dest = {"Left": index-1, "Right": index+1, "Up": index-self.columns,
+                "Down": index+self.columns, "Home": 0, "End": end}[key]
+        if 0 <= dest <= end:
+            target = keys[dest]
+            self.choose(target)
+            self.cards[target][1].focus_set()
+        return "break"
 
     def reflow(self, _=None):
         width = max(self.canvas.winfo_width(), 1)
         columns = max(1, min(len(self.cards), 4, width // 224))
+        self.columns = columns
         column_width = width // columns
         self.canvas.itemconfigure(self.window, width=columns * column_width)
         for col in range(4):
@@ -1428,13 +1444,41 @@ class Manager:
         category = tk.StringVar(value=getattr(self, "tutorial_category", categories[0]))
         query = tk.StringVar(value=getattr(self, "tutorial_query", ""))
         toolbar = bar(self.body, pady=(0, SPACE))
+        choices = ttk.Frame(toolbar)
+        choices.pack(side="left")
         for name in categories:
-            ttk.Radiobutton(toolbar, text=name, variable=category, value=name,
+            ttk.Radiobutton(choices, text=name, variable=category, value=name,
                             command=lambda: render()).pack(side="left", padx=(0, SPACE))
-        label(toolbar, "Search", "Strong.TLabel").pack(side="left", padx=SPACE)
+        compact = ttk.Menubutton(toolbar, textvariable=category)
+        collections = tk.Menu(compact, tearoff=False)
+        compact.configure(menu=collections)
+        for name in categories:
+            collections.add_radiobutton(label=name, variable=category, value=name, command=lambda: render())
+        caption = label(toolbar, "Search", "Strong.TLabel")
+        caption.pack(side="left", padx=SPACE)
         search = ttk.Entry(toolbar, textvariable=query, width=12)
         search.pack(side="left", fill="x", expand=True)
-        search.bind("<Escape>", lambda event: query.set(""))
+        def fit_toolbar(event):
+            short = event.width < choices.winfo_reqwidth() + caption.winfo_reqwidth() + search.winfo_reqwidth()
+            if short and choices.winfo_manager():
+                choices.pack_forget()
+                compact.pack(side="left", before=caption)
+            elif not short and compact.winfo_manager():
+                compact.pack_forget()
+                choices.pack(side="left", before=caption)
+
+        toolbar.bind("<Configure>", fit_toolbar)
+        defaults = ("All physics", "All levels", "Any duration")
+        criteria = [tk.StringVar(value=v) for v in getattr(self, "tutorial_filters", defaults)]
+        filters = bar(self.body, pady=(0, SPACE))
+        count = label(filters, "", "Muted.TLabel")
+        count.pack(side="right")
+        ttk.Button(filters, text="Clear", width=6, command=lambda: reset_filters()).pack(side="right", padx=SPACE)
+        options = (tuple(TOPICS), ("Introductory", "Intermediate", "Advanced"), ("≤ 10 min", "≤ 15 min", "≤ 20 min"))
+        for current, default, names in zip(criteria, defaults, options):
+            combo = ttk.Combobox(filters, values=(default, *names), textvariable=current, state="readonly", width=12)
+            combo.pack(side="left", fill="x", expand=True, padx=(0, SPACE))
+            combo.bind("<<ComboboxSelected>>", lambda _: render())
         controls = bar(self.body, side="bottom", pady=(SPACE, 0))
         split = ttk.Frame(self.body)
         split.pack(fill="both", expand=True)
@@ -1450,18 +1494,67 @@ class Manager:
             link = ttk.Button(jumps, text=title, width=0, command=lambda mark=part: summary.yview(mark))
             link.pack(side="left", expand=True, fill="x")
             links.append(link)
+        related = ttk.Button(details, command=lambda: follow_link())
+        related.pack(side="bottom", fill="x", pady=(SPACE, 0))
         scroll = ttk.Scrollbar(details)
         scroll.pack(side="right", fill="y")
         summary = tk.Text(details, height=1, width=1, font="TkDefaultFont", fg=INK, bg=PAPER,
                           bd=0, padx=SPACE, pady=SPACE, wrap="word", yscrollcommand=scroll.set)
         summary.pack(side="left", fill="both", expand=True)
         scroll.configure(command=summary.yview)
+        jump_menu = ttk.Menubutton(jumps, text="Lesson menu")
+        sections = tk.Menu(jump_menu, tearoff=False)
+        jump_menu.configure(menu=sections)
+        for link in links:
+            sections.add_command(label=link["text"], command=link.invoke)
+        sections.add_separator()
+        sections.add_command(label="Related benchmark", command=related.invoke)
+
+        def fit_links(event):
+            narrow = event.width < sum(link.winfo_reqwidth() for link in links)
+            if narrow and not jump_menu.winfo_manager():
+                for link in links:
+                    link.pack_forget()
+                related.pack_forget()
+                jump_menu.pack(fill="x")
+            elif not narrow and jump_menu.winfo_manager():
+                jump_menu.pack_forget()
+                for link in links:
+                    link.pack(side="left", expand=True, fill="x")
+                related.pack(side="bottom", fill="x", before=scroll, pady=(SPACE, 0))
+
+        jumps.bind("<Configure>", fit_links)
         summary.tag_configure("title", font=("TkDefaultFont", 12, "bold"), spacing3=SPACE)
         summary.tag_configure("heading", font=("TkDefaultFont", 10, "bold"), spacing1=SPACE, spacing3=3)
         summary.tag_configure("metadata", foreground=MUTED, spacing3=SPACE)
         summary.tag_configure("step", spacing3=SPACE)
         rows, images = [], {}
         selected = getattr(self, "tutorial_key", "")
+        origin = getattr(self, "tutorial_origin", None)
+
+        def reset_filters():
+            for variable, default in zip(criteria, defaults):
+                variable.set(default)
+            query.set("")
+
+        def follow_link():
+            nonlocal selected, origin
+            if selected in BENCHMARK:
+                origin = selected, query.get(), tuple(v.get() for v in criteria)
+                self.tutorial_origin = origin
+                selected = BENCHMARK[selected]
+                category.set(TUTORIALS[selected].category)
+                reset_filters()
+            elif origin:
+                selected, text, saved = origin
+                self.tutorial_origin = origin = None
+                category.set(TUTORIALS[selected].category)
+                for variable, value in zip(criteria, saved):
+                    variable.set(value)
+                query.set(text)
+            if selected in gallery.cards:
+                gallery.cards[selected][1].focus_set()
+
 
         def previous():
             return next((row for row in rows if row.get("tutorial") == selected and not row["trash"]), None)
@@ -1471,6 +1564,12 @@ class Manager:
             selected = key
             if key:
                 self.tutorial_key = key
+            back = origin and category.get() == "Verification benchmarks"
+            related.configure(text="Back to tutorial" if back else "Related benchmark",
+                              state="normal" if back or key in BENCHMARK else "disabled")
+            sections.entryconfigure("end", label=related["text"], state=related["state"])
+            for index in range(len(links)):
+                sections.entryconfigure(index, state="normal" if key else "disabled")
             gallery.select([key])
             gallery.after_idle(gallery.reveal_selection)
             summary.configure(state="normal")
@@ -1496,8 +1595,11 @@ class Manager:
                 summary.mark_gravity("expected", "left")
                 summary.insert("end", "Expected result\n", "heading")
                 summary.insert("end", lesson.expected)
+                if key in BENCHMARK:
+                    summary.insert("end", "\nRelated benchmark\n", "heading")
+                    summary.insert("end", TUTORIALS[BENCHMARK[key]].title)
             else:
-                summary.insert("end", "No matches in this collection. Change the search or switch collections.")
+                summary.insert("end", "No matches. Clear filters or switch collections.")
             summary.configure(state="disabled")
             summary.yview_moveto(0)
             self.states()
@@ -1512,22 +1614,17 @@ class Manager:
 
         def render(*_):
             self.tutorial_category, self.tutorial_query = category.get(), query.get()
-            words = query.get().casefold().split()
+            self.tutorial_filters = tuple(v.get() for v in criteria)
             entries = []
-            for key, lesson in TUTORIALS.items():
-                if lesson.category != category.get():
-                    continue
-                terms = f"{lesson.title} {lesson.physics} {lesson.study} {lesson.difficulty} {lesson.minutes} min"
-                steps = lesson.steps if isinstance(lesson.steps, str) else " ".join(lesson.steps)
-                text = " ".join((terms, lesson.objective, steps, lesson.expected)).casefold()
-                if not all(word in text for word in words):
-                    continue
+            for key in lesson_list(category.get(), query.get(), *self.tutorial_filters):
+                lesson = TUTORIALS[key]
                 if lesson.image not in images:
                     image = self.dev.ROOT/"web/public/tutorials"/(lesson.image+".png")
                     if image.is_file():
                         photo = tk.PhotoImage(file=image)
                         images[lesson.image] = photo.subsample(max(1, math.ceil(photo.width()/208)))
                 entries.append((key, lesson.title, f"{lesson.physics} · {lesson.minutes}\u00a0min", images.get(lesson.image)))
+            count.configure(text=f"{len(entries)} lessons" if len(entries) != 1 else "1 lesson")
             gallery.render(entries)
             gallery.canvas.yview_moveto(0)
             choose(selected if selected in gallery.cards else next(iter(gallery.cards), ""))
@@ -1540,9 +1637,10 @@ class Manager:
         self.button(controls, "Resume", lambda: self.open("open", previous()), lambda: previous())
         query.trace_add("write", render)
         search.bind("<Escape>", lambda _: query.set(""))
+        search.bind("<Down>", lambda _: gallery.cards[selected][1].focus_set() if selected in gallery.cards else None)
         render()
         if not self.connected:
-            label(controls, "Connect a workstation to open tutorials.", "Muted.TLabel").pack(side="right")
+            label(controls, "Connect to open lessons.", "Muted.TLabel").pack(side="right")
         else:
             profile = self.profile.copy()
 

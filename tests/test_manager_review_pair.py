@@ -268,3 +268,20 @@ def test_paired_manager_recovers_from_incomplete_or_redirected_launcher(tmp_path
     target.symlink_to(tmp_path/"detached", target_is_directory=True)
     assert start() == current.name
     assert json.loads(profile.read_text()) == {"review_client": previous.name}
+
+
+def test_lesson_filters_and_benchmark_links():
+    from tools.tutorial_models import BENCHMARK, TOPICS, TUTORIALS, lesson_list
+
+    engineering = "Engineering tutorials"
+    checks = "Verification benchmarks"
+    assert set(lesson_list(engineering)) == set(BENCHMARK)
+    assert set(BENCHMARK.values()) <= set(lesson_list(checks))
+    assert set(TUTORIALS) == set().union(*TOPICS.values())
+    assert lesson_list(engineering, topic="Fluid flow", level="Advanced", duration="≤ 20 min") == ["offset-bend"]
+    assert lesson_list(engineering, query="Prandtl") == ["drive-shaft"]
+    assert lesson_list(checks, query="species decay") == ["species-decay"]
+    assert set(lesson_list(engineering, topic="Optics")) == {"light-guide", "solar-trough", "flow-cell"}
+    assert not lesson_list(checks, topic="Particles")
+    for key, link in BENCHMARK.items():
+        assert any(key in keys and link in keys for keys in TOPICS.values())
