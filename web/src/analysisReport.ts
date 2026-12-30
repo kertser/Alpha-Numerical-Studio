@@ -16,7 +16,7 @@ type ExteriorSource = Omit<FieldSource, 'quantity'> & {
 export type Profile = {
   drop?: { label: string; initial: number }
   elements?: {cell: number; domain: number; value: number}[]
-  case?: SweepCase; arc?: ProfileAnalysis['arc']; source: FieldSource | ExteriorSource; samples: ProfileSample[]; method: string; coordinates: string; line_statistics?: LineStatistics }
+  vertices?: number[]; case?: SweepCase; arc?: ProfileAnalysis['arc']; source: FieldSource | ExteriorSource; samples: ProfileSample[]; method: string; coordinates: string; line_statistics?: LineStatistics }
 export function profileLabel({ source, drop }: Profile) {
   const q = source.quantity
   const name = drop?.label ?? (q.field === 'scattered_pressure_amplitude' ? 'Scattered pressure amplitude' :
@@ -226,9 +226,12 @@ export function resultTable(report: AnalysisReport): { headings: string[]; rows:
   }
   const unit = report.primary.source.quantity.unit
   const arc = report.primary.arc
-  const coordinates = [...(arc ? ['Angle (°)'] : []), 'Distance (m)', 'X (m)', 'Y (m)', 'Z (m)']
+  const vertices = report.primary.vertices
+  const vertex = (index: number) => index < 0 ? '' : index === 0 ? 'Start' :
+    index === vertices!.length - 1 ? 'End' : 'Via ' + index
+  const coordinates = [...(vertices ? ['Vertex'] : []), ...(arc ? ['Angle (°)'] : []), 'Distance (m)', 'X (m)', 'Y (m)', 'Z (m)']
   const location = (r: { distance_m: number; xyz_m: number[] }, i: number) =>
-    [...(arc ? [report.primary.samples[i].angle_deg] : []), r.distance_m, ...r.xyz_m]
+    [...(vertices ? [vertex(vertices.indexOf(i))] : []), ...(arc ? [report.primary.samples[i].angle_deg] : []), r.distance_m, ...r.xyz_m]
   const prefix = report.primary.drop ? report.primary.drop.label + ' ' : ''
   if (report.comparison) return {
     headings: [...coordinates, `${prefix}A (${unit})`, `${prefix}B (${unit})`, `B − A (${unit})`, 'Relative change (%)'],

@@ -8102,6 +8102,37 @@
             "minItems": 3,
             "title": "Start M",
             "type": "array"
+          },
+          "via_m": {
+            "anyOf": [
+              {
+                "items": {
+                  "items": {
+                    "anyOf": [
+                      {
+                        "type": "integer"
+                      },
+                      {
+                        "type": "number"
+                      }
+                    ],
+                    "ge": -1000000000.0,
+                    "le": 1000000000.0
+                  },
+                  "maxItems": 3,
+                  "minItems": 3,
+                  "type": "array"
+                },
+                "maxItems": 32,
+                "minItems": 1,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Via M"
           }
         },
         "required": [

@@ -25,12 +25,14 @@ export function ProfileChart({
   select,
   unit,
   logarithmic = false,
+  vertices,
 }: {
   series: { label: string; samples: ProfileSample[] }[]
   active: number
   select: (i: number) => void
   unit: string
   logarithmic?: boolean
+  vertices?: number[]
 }) {
   const [lengthUnit, multiplier] = chartScale('m', series[0].samples.at(-1)?.distance_m ?? 0)
   return (
@@ -39,13 +41,13 @@ export function ProfileChart({
         label, samples: samples.map(({ distance_m, value }) => ({ coordinate: distance_m * multiplier, value })),
       }))}
       active={active} select={select} unit={unit} logarithmic={logarithmic}
-      argument="Distance" argumentUnit={lengthUnit} label="Line profile"
+      argument="Distance" argumentUnit={lengthUnit} label={vertices ? "Polyline profile" : "Line profile"} vertices={vertices}
     />
   )
 }
 
 export function XYChart({ series, active, select, unit, logarithmic, logArgument = false,
-  argument, argumentUnit, label, markSamples = false, separateMarkers = false, stems = false, integerTicks = false }: {
+  argument, argumentUnit, label, vertices, markSamples = false, separateMarkers = false, stems = false, integerTicks = false }: {
   series: { label: string; samples: { coordinate: number; value: number | null }[] }[]
   active: number
   select: (i: number) => void
@@ -55,6 +57,7 @@ export function XYChart({ series, active, select, unit, logarithmic, logArgument
   argument: string
   argumentUnit: string
   label: string
+  vertices?: number[]
   markSamples?: boolean
   separateMarkers?: boolean
   stems?: boolean
@@ -211,6 +214,21 @@ export function XYChart({ series, active, select, unit, logarithmic, logArgument
           }
         }
       }
+      if (vertices) {
+        ctx.save()
+        ctx.strokeStyle = color('--muted')
+        ctx.setLineDash([3, 4])
+        ctx.lineWidth = 1
+        ctx.beginPath()
+        for (const index of vertices) {
+          if (index <= from || index >= to) continue
+          const px = x(samples[index].coordinate)
+          ctx.moveTo(px, top)
+          ctx.lineTo(px, bottom)
+        }
+        ctx.stroke()
+        ctx.restore()
+      }
       const inks = [color('--chart-ink'), color('--color-info')]
       if (!logarithmic && lo < 0 && hi > 0) {
         ctx.strokeStyle = color('--muted')
@@ -275,7 +293,7 @@ export function XYChart({ series, active, select, unit, logarithmic, logArgument
     const observer = new ResizeObserver(render)
     observer.observe(element)
     return () => observer.disconnect()
-  }, [active, start, end, from, to, samples, series, logarithmic, logArgument, argumentUnit, xMin, xMax, scaleX, markSamples, separateMarkers, stems, integerTicks])
+  }, [active, start, end, from, to, samples, series, logarithmic, logArgument, argumentUnit, xMin, xMax, scaleX, vertices, markSamples, separateMarkers, stems, integerTicks])
   return (
     <figure className="profile-chart">
       <figcaption>

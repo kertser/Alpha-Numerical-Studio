@@ -770,6 +770,7 @@ class ProfileAnalysis(Record):
     exterior_tag: Key | None = None
     directivity: Directivity | None = None
     start_m: Point3
+    via_m: Annotated[list[Point3], Field(min_length=1, max_length=32)] | None = None
     end_m: Point3 | None = None
     count: Annotated[int, Field(ge=2, le=256)] = 65
 

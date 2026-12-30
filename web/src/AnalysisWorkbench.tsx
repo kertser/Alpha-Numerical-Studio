@@ -50,6 +50,7 @@ function analysisName(spec: DraftSpec) {
   if (spec.directivity) return 'Exterior directivity'
   if (spec.exterior_tag) return 'Exterior pressure magnitude'
   if (spec.arc) return 'Circular profile'
+  if (spec.via_m) return 'Polyline profile'
   return spec.end_m ? 'Line profile' : 'Coordinate probe'
 }
 
@@ -83,7 +84,8 @@ function failureText(reason: unknown) {
     'analysis-source-unavailable': 'The saved solution is unavailable. Check its job and archive.',
     'analysis-source-changed': 'The saved source has a different revision or archive. Select the original solution.',
     'analysis-drop-start': 'Move the first sample inside both solutions to define the reference value.',
-    'analysis-drop-path': 'Choose a line or arc for a drop comparison.',
+    'analysis-drop-path': 'Choose a line, polyline or arc for a drop comparison.',
+    'analysis-polyline': 'Use distinct consecutive vertices and include at least one sample per vertex.',
     'analysis-comparison-basis': 'Comparison requires the same quantity, study, frame and physical reference.',
     'analysis-field-unavailable': 'This field is unavailable in the selected archive.',
     'analysis-series-unavailable': 'The selected solution has fewer than two saved frames.',
@@ -114,6 +116,9 @@ function Position({ name, point, change }: {
     </fieldset>
   )
 }
+
+type Vertex = ProfileAnalysis['start_m']
+const midpoint = (a: Vertex, b: Vertex): Vertex => [(a[0]+b[0])/2, (a[1]+b[1])/2, (a[2]+b[2])/2]
 
 function Coordinates({ spec, change }: { spec: ProfileAnalysis; change: (next: ProfileAnalysis) => void }) {
   if (spec.history_axis) {
@@ -149,6 +154,7 @@ function Coordinates({ spec, change }: { spec: ProfileAnalysis; change: (next: P
       </>}
     </>
   }
+  const via = spec.via_m
   const line = !!spec.end_m
   const arc = spec.arc
   return (
@@ -176,15 +182,19 @@ function Coordinates({ spec, change }: { spec: ProfileAnalysis; change: (next: P
           onChange={e => change({...spec, directivity:{...spec.directivity!, log_frequency:e.target.checked}})} />
           Logarithmic frequency axis</label>
       </> : <EngineeringField label="Location">
-        <select value={arc ? 'arc' : line ? 'line' : 'point'} onChange={(event) => {
+        <select value={arc ? 'arc' : via ? 'polyline' : line ? 'line' : 'point'} onChange={(event) => {
           const next = event.target.value
           const clear = next === 'point' && ['pressure','potential'].includes(spec.source.field)
-          change({ ...spec, ...(clear ? {reference: undefined, comparison_view: undefined} : {}), end_m: next === 'line' ? [...spec.start_m] : undefined,
+          const end = spec.end_m ?? spec.start_m
+          change({ ...spec, ...(clear ? {reference: undefined, comparison_view: undefined} : {}),
+            end_m: next === 'line' || next === 'polyline' ? end : undefined,
+            via_m: next === 'polyline' ? [midpoint(spec.start_m, end)] : undefined,
             arc: next === 'arc' ? { plane: 'xy', radius_m: .01, start_deg: 0, stop_deg: 360, plot: 'polar' } : undefined,
-            count: next === 'arc' ? Math.max(3, spec.count ?? 181) : spec.count })
+            count: next === 'arc' || next === 'polyline' ? Math.max(3, spec.count ?? 65) : spec.count })
         }}>
           <option value="point">Point</option>
           <option value="line">Straight line</option>
+          {!spec.exterior_tag && <option value="polyline">Polyline</option>}
           <option value="arc">Circle or arc</option>
         </select>
       </EngineeringField>}
@@ -208,9 +218,36 @@ function Coordinates({ spec, change }: { spec: ProfileAnalysis; change: (next: P
       </>}
       {(line || arc) && (
         <>
+          {via && spec.end_m && <>
+            <p className="muted">Samples include every vertex. Distance follows the path. Use Z = 0 for a planar section.</p>
+            <div key={via.length}>
+              {via.map((point, i) => (
+                <div key={i}>
+                  <Position name={'Via ' + (i + 1)} point={point} change={next => {
+                    const vertices: NonNullable<ProfileAnalysis['via_m']> = [...via]
+                    vertices[i] = next
+                    change({ ...spec, via_m: vertices })
+                  }} />
+                  <div className="row">
+                    <button type="button" disabled={via.length >= 32} aria-label={'Insert after vertex ' + (i + 1)}
+                      onClick={() => {
+                        const vertices: NonNullable<ProfileAnalysis['via_m']> = [...via]
+                        vertices.splice(i + 1, 0, midpoint(point, via[i + 1] ?? spec.end_m!))
+                        change({ ...spec, via_m: vertices, count: Math.max(vertices.length + 2, spec.count ?? 65) })
+                      }}>Insert after</button>
+                    <button type="button" aria-label={'Remove vertex ' + (i + 1)} onClick={() => {
+                      const vertices: NonNullable<ProfileAnalysis['via_m']> = [...via]
+                      vertices.splice(i, 1)
+                      change({ ...spec, via_m: vertices.length ? vertices : undefined })
+                    }}>Remove</button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </>}
           {spec.end_m && <Position name="End" point={spec.end_m} change={(end_m) => change({ ...spec, end_m })} />}
           <EngineeringField label="Samples">
-            <input type="number" required min={arc ? 3 : 2} max={256} step={1} name="samples" defaultValue={spec.count ?? 65}
+            <input type="number" required min={arc ? 3 : 2 + (via?.length ?? 0)} max={256} step={1} name="samples" key={via?.length ?? (arc ? -1 : 0)} defaultValue={spec.count ?? 65}
               onChange={(event) => change({ ...spec, count: event.target.valueAsNumber })} />
           </EngineeringField>
         </>
@@ -542,7 +579,7 @@ export function AnalysisWorkbench({ client, incoming, showFrame, initial, visibl
                     )}
                     {dropField && !lines.history_axis && available.length > 0 && <small>
                       {lines.end_m || lines.arc ? 'Comparisons subtract each sample from the first value on its own path.'
-                        : 'Choose a line or arc to compare drops between solutions.'}
+                        : 'Choose a line, polyline or arc to compare drops between solutions.'}
                     </small>}
                     {referenceIssue && <small>{referenceIssue}</small>}
                   </>
@@ -818,7 +855,17 @@ function ReportView({ report, cells, exports, showFrame, responseView, changePlo
               series={series.map(curve => ({label:curve.label, samples:curve.samples.map((row,i) =>
                 ({coordinate:first.samples[i].angle_deg!,value:row.value}))}))}
               active={current} select={select} unit={graphUnit} logarithmic={log && canLog} markSamples /> :
-            <ProfileChart series={series} active={current} select={select} unit={graphUnit} logarithmic={log && canLog} />}
+            <ProfileChart series={series} vertices={first.vertices} active={current} select={select} unit={graphUnit} logarithmic={log && canLog} />}
+          {first.vertices && <div className="analysis-chart-tools">
+            <label>Jump to vertex
+              <select value={first.vertices.includes(current) ? current : ''} onChange={e => select(Number(e.target.value))}>
+                <option value="" disabled>Between vertices</option>
+                {first.vertices.map((sample, i, all) => <option key={sample} value={sample}>
+                  {i === 0 ? 'Start' : i === all.length-1 ? 'End' : 'Via ' + i} · {distance(first.samples[sample].distance_m)}
+                </option>)}
+              </select>
+            </label>
+          </div>}
           <label className="analysis-cursor">Sample
             <input type="range" min={0} max={first.samples.length - 1} value={current}
               aria-valuetext={selectedAngle === undefined ? distance(first.samples[current].distance_m) : describe(selectedAngle) + "°"}

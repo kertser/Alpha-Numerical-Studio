@@ -766,6 +766,49 @@ def projection(cmd, result, blob, selection):
         return sol.topo, column, evaluated_source(source, record, selection.name, column, selection.derived)
 
 
+def affine_quadratic(grid, indices, locations, valid, values):
+    """Re-evaluate a VTK hit in barycentric coordinates on affine P2 cells.
+
+    VTK's iterative inverse can stop early even for an affine Tet10. Keep
+    the original cell, reject extrapolation and leave curved geometry to VTK.
+    """
+    ids = np.flatnonzero(valid)
+    if not len(ids):
+        return
+    cells = indices[ids]
+    types = grid.celltypes[cells]
+    for kind, dimension in ((22, 2), (24, 3)):
+        chosen = types == kind
+        if not chosen.any():
+            continue
+        selected = cells[chosen]
+        samples = ids[chosen]
+        size = 6 if dimension == 2 else 10
+        offsets = grid.cell_offsets if hasattr(grid, "cell_offsets") else grid.offset
+        nodes = grid.cell_connectivity[offsets[selected, None] + np.arange(size)]
+        nodal = np.asarray(grid.point_data["quantity"])
+        xyz = grid.points[nodes]
+        corners = dimension + 1
+        a, b = np.array([(0,1), (1,2), (2,0), (0,3), (1,3), (2,3)][:size-corners]).T
+        edges = xyz[:, b] - xyz[:, a]
+        residual = (xyz[:, corners:] - xyz[:, a]) - .5*edges
+        straight = (np.linalg.norm(residual, axis=2) <= 1e-10*np.linalg.norm(edges, axis=2)).all(axis=1)
+        for k in np.flatnonzero(straight):
+            i = samples[k]
+            basis = (xyz[k, 1:corners] - xyz[k, 0]).T
+            delta = locations[i] - xyz[k, 0]
+            local, _, rank, _ = np.linalg.lstsq(basis, delta, rcond=None)
+            if rank != dimension or np.linalg.norm(basis @ local - delta) > 1e-10*np.linalg.norm(basis):
+                valid[i] = False
+                continue
+            weights = np.r_[1 - local.sum(), local]
+            if weights.min() < -1e-10:
+                valid[i] = False
+                continue
+            shape = np.r_[weights*(2*weights - 1), 4*weights[a]*weights[b]]
+            values[i] = shape @ nodal[nodes[k]]
+
+
 def interpolate(sol, record, column, points):
     import pyvista as pv
 
@@ -773,9 +816,14 @@ def interpolate(sol, record, column, points):
     grid.point_data["quantity"] = column
     if selection(record) != "all domains":
         grid = grid.extract_cells(np.flatnonzero(np.isin(grid.cell_data["dom"], record["regions"])))
-    samples = pv.PolyData(points / sol.scale).sample(grid)
+    grid.cell_data["sample_cell"] = np.arange(grid.n_cells)
+    locations = points / sol.scale
+    # The default whole-grid tolerance can select an adjacent cell across a gap.
+    tolerance = 64 * np.finfo(float).eps * max(abs(v) for v in grid.bounds)
+    samples = pv.PolyData(locations).sample(grid, tolerance=tolerance)
     mask = np.asarray(samples.point_data["vtkValidPointMask"], dtype=bool)
     values = np.asarray(samples.point_data["quantity"])
+    affine_quadratic(grid, np.asarray(samples.point_data["sample_cell"]), locations, mask, values)
     return values, mask & np.isfinite(values).reshape(len(mask), -1).all(axis=1)
 
 
@@ -1041,7 +1089,23 @@ def directivity_map(spec, result, blob, exterior):
                 xyz_m=points.tolist(), settings=settings.model_dump(), method=method)
 
 
-def spatial_samples(cmd, result, blob, *, arc=None, exterior=None):
+def polyline_points(start, via, end, count):
+    """Keep all vertices and split the longest remaining sample interval."""
+    vertices = np.asarray([start, *via, end], dtype=float)
+    lengths = np.linalg.norm(np.diff(vertices, axis=0), axis=1)
+    require(len(vertices) <= count and np.all(lengths > 0), "analysis-polyline")
+    divisions = np.ones(len(lengths), dtype=int)
+    for _ in range(count - len(vertices)):
+        divisions[np.argmax(lengths / divisions)] += 1
+    knots = np.r_[0., np.cumsum(lengths)]
+    distance = np.concatenate([np.linspace(a, b, n, endpoint=False)
+                               for a, b, n in zip(knots[:-1], knots[1:], divisions)] + [knots[-1:]])
+    require(np.all(np.diff(distance) > 0), "analysis-polyline")
+    points = np.column_stack([np.interp(distance, knots, row) for row in vertices.T])
+    return distance, points, np.r_[0, np.cumsum(divisions)].tolist()
+
+
+def spatial_samples(cmd, result, blob, *, arc=None, via=None, exterior=None):
     """Interpolate a sealed nodal quantity in its original finite elements."""
     start = np.asarray(cmd.start_m, dtype=float)
     if arc:
@@ -1049,6 +1113,8 @@ def spatial_samples(cmd, result, blob, *, arc=None, exterior=None):
         distance = arc.radius_m * np.deg2rad(angles - arc.start_deg)
         points = arc_points(start, arc, angles)
         require(np.all(np.diff(distance) > 0), "analysis-arc")
+    elif via:
+        distance, points, vertices = polyline_points(start, via, cmd.end_m, cmd.count)
     elif cmd.end_m is None:
         points = start[None, :]
         distance = np.zeros(1)
@@ -1090,6 +1156,10 @@ def spatial_samples(cmd, result, blob, *, arc=None, exterior=None):
             profile["arc"] = arc.model_dump()
             profile["method"] += (f". {arc.plane.upper()} arc, centre {start.tolist()} m, radius {arc.radius_m} m. "
                                   f"Angle from +{arc.plane[0]} toward +{arc.plane[1]}. Distance along arc.")
+        if via:
+            profile["vertices"] = vertices
+            profile["method"] += (f". Polyline with {len(via)+1} segments. Distances follow the path. "
+                                  "Every vertex is included. Gaps are detected only at sample locations.")
         if stats := line_statistics(rows, cmd.field):
             profile["line_statistics"] = stats
         return profile

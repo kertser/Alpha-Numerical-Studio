@@ -1142,6 +1142,9 @@ export type PhasorView = "polar" | null;
  * @maxItems 3
  */
 export type StartM1 = [number | number, number | number, number | number];
+export type ViaM =
+  | [[number | number, number | number, number | number], ...[number | number, number | number, number | number][]]
+  | null;
 /**
  * @minItems 1
  * @maxItems 8
@@ -2412,6 +2415,7 @@ export interface ProfileAnalysis {
   reference?: AnalysisField | null;
   source: AnalysisField;
   start_m: StartM1;
+  via_m?: ViaM;
 }
 export interface ProfileArc {
   plane: Plane;

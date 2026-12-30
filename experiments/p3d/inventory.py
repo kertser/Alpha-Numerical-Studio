@@ -377,6 +377,15 @@ def record_cold_plate(rows):
                          "Mixed temperatures use constant fluid properties and triangular faces on an outer supporting plane.")
 
 
+def record_polyline(rows):
+    for key in ("node:dset.cutline", "node:plot.linegraph", "register:L8"):
+        row = rows[key]
+        row["ui"] += " > Location > Polyline"
+        row["scientific"] += " and experiments/p3d/test_polyline.py"
+        row["interaction"] += " and experiments/p3d/design-review/polyline.png"
+        row["limitation"] += " Up to 32 intermediate vertices. All vertices sampled. Unsampled gaps require finer spacing."
+
+
 def record_meridian_heat(rows):
     row = rows["node:mp.nitf"]
     row["implementation"] = [*row["implementation"], "studio/engineering/meridian.py"]
@@ -1453,6 +1462,7 @@ def inventory(main, extended, baseline):
     record_cylindrical_elasticity(ledger["rows"])
     record_meridian_transport(ledger["rows"])
     record_meridian_heat(ledger["rows"])
+    record_polyline(ledger["rows"])
     return ledger
 
 

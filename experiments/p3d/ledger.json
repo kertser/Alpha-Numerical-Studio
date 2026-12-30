@@ -4312,16 +4312,16 @@
     ]
    },
    "state": "Partially qualified",
-   "ui": "Results > Engineering Analysis > Compare with",
-   "scientific": "experiments/p3d/test_sweep.py and experiments/p3d/test_transport_time.py::test_absolute_profile_statistics_resolve_zero_crossings",
-   "interaction": "experiments/p3d/design-review/sweep-profile.png",
+   "ui": "Results > Engineering Analysis > Compare with > Location > Polyline",
+   "scientific": "experiments/p3d/test_sweep.py and experiments/p3d/test_transport_time.py::test_absolute_profile_statistics_resolve_zero_crossings and experiments/p3d/test_polyline.py",
+   "interaction": "experiments/p3d/design-review/sweep-profile.png and experiments/p3d/design-review/polyline.png",
    "implementation": [
     "studio/engineering/fields.py",
     "studio/engineering/analyses.py",
     "web/src/AnalysisWorkbench.tsx",
     "web/src/analysisReport.ts"
    ],
-   "limitation": "Pairwise comparison at matching physical coordinates in compatible native fields. Statistics use the sampled linear interpolant. Missing points suppress curve totals. No independent verification of unresolved extrema or arbitrary curve expressions."
+   "limitation": "Pairwise comparison at matching physical coordinates in compatible native fields. Statistics use the sampled linear interpolant. Missing points suppress curve totals. No independent verification of unresolved extrema or arbitrary curve expressions. Up to 32 intermediate vertices. All vertices sampled. Unsampled gaps require finer spacing."
   },
   "node:dset.cutpoint": {
    "main": {
@@ -8498,16 +8498,16 @@
     ]
    },
    "state": "Partially qualified",
-   "ui": "Results > Engineering Analysis > Compare with",
-   "scientific": "experiments/p3d/test_sweep.py and experiments/p3d/test_transport_time.py::test_absolute_profile_statistics_resolve_zero_crossings",
-   "interaction": "experiments/p3d/design-review/sweep-profile.png",
+   "ui": "Results > Engineering Analysis > Compare with > Location > Polyline",
+   "scientific": "experiments/p3d/test_sweep.py and experiments/p3d/test_transport_time.py::test_absolute_profile_statistics_resolve_zero_crossings and experiments/p3d/test_polyline.py",
+   "interaction": "experiments/p3d/design-review/sweep-profile.png and experiments/p3d/design-review/polyline.png",
    "implementation": [
     "studio/engineering/fields.py",
     "studio/engineering/analyses.py",
     "web/src/AnalysisWorkbench.tsx",
     "web/src/analysisReport.ts"
    ],
-   "limitation": "Pairwise comparison at matching physical coordinates in compatible native fields. Statistics use the sampled linear interpolant. Missing points suppress curve totals. No independent verification of unresolved extrema or arbitrary curve expressions."
+   "limitation": "Pairwise comparison at matching physical coordinates in compatible native fields. Statistics use the sampled linear interpolant. Missing points suppress curve totals. No independent verification of unresolved extrema or arbitrary curve expressions. Up to 32 intermediate vertices. All vertices sampled. Unsampled gaps require finer spacing."
   },
   "node:plot.globalgraph": {
    "main": {
@@ -33026,9 +33026,9 @@
     ]
    },
    "state": "Partially qualified",
-   "ui": "Results > Coordinate probe or line profile > Engineering Analysis",
-   "scientific": "experiments/p3b2/test_science.py::test_native and the two archived load cases of the stationary 3D bar and experiments/p3d/test_transport_time.py",
-   "interaction": "experiments/p3d/design-review/results-analysis.png and experiments/p3d/design-review/time-statistics.png and experiments/p3d/design-review/line-statistics.png",
+   "ui": "Results > Coordinate probe or line profile > Engineering Analysis > Location > Polyline",
+   "scientific": "experiments/p3b2/test_science.py::test_native and the two archived load cases of the stationary 3D bar and experiments/p3d/test_transport_time.py and experiments/p3d/test_polyline.py",
+   "interaction": "experiments/p3d/design-review/results-analysis.png and experiments/p3d/design-review/time-statistics.png and experiments/p3d/design-review/line-statistics.png and experiments/p3d/design-review/polyline.png",
    "implementation": [
     "studio/engineering/fields.py",
     "studio/engineering/analyses.py",
@@ -33037,7 +33037,7 @@
     "web/src/ScientificChart.tsx",
     "web/src/analysisReport.ts"
    ],
-   "limitation": "Named coordinate probes and straight profiles use native interpolation with compatible-solution comparison. Complete time histories and sampled line profiles include integral, mean, RMS and standard deviation. Profile differences require complete shared coverage for these totals. Viewport-click probes, face and integration-point sources remain open."
+   "limitation": "Named coordinate probes and straight profiles use native interpolation with compatible-solution comparison. Complete time histories and sampled line profiles include integral, mean, RMS and standard deviation. Profile differences require complete shared coverage for these totals. Viewport-click probes, face and integration-point sources remain open. Up to 32 intermediate vertices. All vertices sampled. Unsampled gaps require finer spacing."
   },
   "register:L9": {
    "r0": {

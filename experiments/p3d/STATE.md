@@ -1061,3 +1061,19 @@ Continuing from the completed heat workflow archive, the restored cut
 closed its options automatically. The midpoint and quarter sections gave
 300 and 305 K. The cut CSV contained 317668 bytes. Pinning the solution,
 opening the mesh and returning to Results retained the comparison.
+
+### Archived profiles with bends
+
+Location > Polyline retains up to 32 intermediate vertices and assigns
+additional samples to the longest remaining intervals. The curve uses
+cumulative distance and all leg endpoints. Vertex markers, navigation
+and exports retain these locations. On the saved heat workflow the 110 mm
+path through a 10 mm transverse leg at X = 25 mm gave a mean of
+300.454545 K. The maximum error against T = 310 − 200x was 7e−12 K.
+
+VTK's default search tolerance could pick neighbouring tetrahedra. Profiles
+and point histories now use a scale-dependent roundoff tolerance and
+barycentric P2 evaluation on straight-sided Tri6 and Tet10 cells. They
+reject extrapolation outside those cells. Curved cells retain the native
+VTK map. Missing values are detected at samples only. See test_polyline.py
+and design-review/polyline.png.
