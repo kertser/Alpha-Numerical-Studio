@@ -863,3 +863,14 @@ for 4000 planar cells. Locating maximum shear moved to cell 2066.
 Worst corner edge ratio selected cell 2323 at 2.4291241.
 See design-review/cell-vorticity.png, cell-shear.png and cell-quality.png.
 Face isolation, oblique cell planes and cell comparisons remain open.
+
+### Reading flow before comparing trajectories
+
+The offset bend lesson now compares the mean inlet speed with the local
+axial speed at release. Across the 6 mm square duct at X = 4 mm, Z = 3 mm
+the archived 81-point profile reaches 17.68 mm/s on axis. Signed z curl
+is −5.63 and +5.13 s⁻¹ at Y = −1.5 and +1.5 mm. The UV cell lesson opens
+a native speed map at Z = 3 mm with pressure, shear rate and curl available.
+The archived 1410 cut polygons cover 521 mm² and leave the support clear.
+Replayed both controls and inspected both lessons in Chromium. See
+design-review/flow-cell-passage.png and bend-signed.png.

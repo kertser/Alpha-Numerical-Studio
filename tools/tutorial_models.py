@@ -140,7 +140,11 @@ TUTORIALS = {
         "Its outlet fraction is not a separator efficiency.",
         ("Inspect offsetY and the 10 mm/s inlet. In Study locate the nine releases 4 mm downstream. "
          "The initial slip is zero and the response time is 0.35 s.",
-         "Mesh and solve. In Results choose Compare passive tracers to reuse the saved velocity field.",
+         "Mesh and solve. In Results open Tutorial plot · Release velocity and choose Evaluate. "
+         "The line extends to both walls. At its centre the air moves at about 17.7 mm/s. "
+         "The uniform inlet speed sets the cross-sectional mean of 10 mm/s.",
+         "Evaluate Signed vorticity along the same line. The z component changes sign near the centre. "
+         "Compare values 1.5 mm on either side. Return to Results and choose Compare passive tracers.",
          "Open Cumulative outlet recovery. Compare the two curves. A ends at 2/9 near 2.46 s and B reaches "
          "9/9 near 2.84 s. Select Show arrival 8 at the last step of A to locate its outlet position.",
          "Select trajectory 5. Show it in graphics and choose XY in the view toolbar. "
@@ -220,7 +224,12 @@ TUTORIALS = {
         "Check mesh and release convergence before drawing design conclusions.",
         ("Inspect the paired passages and 6 mm depth. In Study check the 16 flux-weighted inlet releases.",
          "Solve with OpenFOAM Foundation 14. In Results inspect the particle paths and outlet recovery.",
-         "Expand Particle radiant exposure. Select the flow and Apply tutorial illumination. Undo restores the flow setup.",
+         "In Fields & probes open Tutorial plot · Twin passages. The slice at Z = 3 mm cuts through "
+         "both water passages. The blank centre is the solid support. Locate maximum moves the plane to "
+         "the fastest cell. Return to 50% of span before comparing the passages.",
+         "Choose curl_z and Blue–red · zero. Compare the signs on opposite sides of each passage. "
+         "Use Cell edges to check the resolution near the support. Save analysis to revisit the map.",
+         "In Results expand Particle radiant exposure. Select the flow and Apply tutorial illumination. Undo restores the flow setup.",
          "Check the normal source on the roof and the detector on the floor. Solve the editable two-line optical study.",
          "Return to Particle radiant exposure. Select the flow and optical results and Calculate exposure.",
          "Compare outlet distributions. Select 254 nm and open a particle history. Compare the two curves, then inspect Interval fluence rate. Check the stopped particle separately.",

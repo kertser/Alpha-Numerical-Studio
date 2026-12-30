@@ -750,7 +750,7 @@ export function DatasetView({
   historyAxis,
 }: Address &
   Plot & {
-    data: Dataset
+    data: Dataset & { foam?: { cell_hash?: string } }
     particleControls?: import('./ParticleResults').ParticleControls
     particlePath?: ParticlePath
     previewPath?: (path?: ParticlePath) => void

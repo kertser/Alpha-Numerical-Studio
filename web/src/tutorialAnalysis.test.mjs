@@ -37,3 +37,23 @@ test('linked analyses use the chosen archive and reject a different PDE dimensio
   assert.equal(upper.spec.start_m[1], -lower.spec.end_m[1])
   assert.equal(upper.spec.end_m[1], -lower.spec.start_m[1])
 })
+
+test('flow lessons select native cells and signed recovered curl only on a compatible archive', () => {
+  const fields = [{ name: 'velocity', mesh: 'grid', hash: 'vx', association: 'point', unit: 'm/s',
+    dimension: 3, components: ['x','y','z'] }]
+  const load = (id, extra) => tutorialAnalyses(id, { fields, ...extra }, 'run', 'archive', 42)
+  assert.deepEqual(load('flow-cell'), [])
+  const [water] = load('flow-cell', { foam: { cell_hash: 'cells' } })
+  assert.equal(water.spec.view.normal, 2)
+  assert.equal(water.spec.view.percent, 50)
+  assert.equal(water.spec.source.run, 'run')
+  assert.equal(water.spec.expressions[0], 'speed')
+  fields.push({ ...fields[0], name: 'vorticity', unit: '1/s', hash: 'curl', mesh: 'other' })
+  assert.equal(load('offset-bend').length, 1)
+  fields[1].mesh = 'grid'
+  const [axial, signed] = load('offset-bend')
+  assert.deepEqual(axial.spec.start_m, signed.spec.start_m)
+  assert.equal(signed.spec.source.checksum, 'curl')
+  assert.equal(signed.spec.source.name, 'z')
+  assert.equal(signed.spec.source.derived, true)
+})

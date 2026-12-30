@@ -251,6 +251,7 @@ export type Job = {
     capacitance_F_per_rad?: number
     capacitance_F_per_m?: number
     foam?: {
+      cell_hash?: string
       version?: string
       closure?: keyof typeof foamClosureLabels
       turbulence?: Record<string, number[]>

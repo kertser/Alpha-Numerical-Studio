@@ -56,8 +56,28 @@ const templates = new Map<string, Template>([
 
 // The lesson provides editable coordinates only. Source identity, component
 // availability and checksums always come from the selected archived dataset.
-export function tutorialAnalysis(id: string, data: Dataset, run: string, artifact: string,
+export function tutorialAnalysis(id: string, data: Dataset & { foam?: { cell_hash?: string } }, run: string, artifact: string,
   revision: number, historyAxis?: 'time' | 'frequency'): AnalysisDraft | undefined {
+  if (id === 'flow-cell' && !historyAxis && data.foam?.cell_hash &&
+      data.fields?.some(f => f.name === 'velocity' && f.unit === 'm/s' && f.dimension === 3)) {
+    return {
+      title: 'Twin passages',
+      spec: { kind: 'cells', source: { run, artifact, revision },
+        expressions: ['speed', 'curl_z', 'shear_rate', 'p'],
+        view: { index: 0, normal: 2, percent: 50, palette: 'Viridis', edges: false } },
+    }
+  }
+  if (id === 'offset-bend' && !historyAxis) {
+    const axial = data.fields?.find(f => f.name === 'velocity' && f.association === 'point' &&
+      f.dimension === 3 && f.unit === 'm/s' && f.components.includes('x') && !f.axes)
+    if (!axial) return
+    return {
+      title: 'Release velocity',
+      spec: { kind: 'profile', start_m: [.004, -.003, .003], end_m: [.004, .003, .003], count: 81,
+        source: { run, artifact, revision, mesh: axial.mesh, field: axial.name, name: 'x', derived: false,
+          checksum: axial.hash } },
+    }
+  }
   if (id === 'twin-driver') {
     const receiver = data.exterior?.[0]
     const pressure = data.fields?.find(item => item.name === 'acoustic_phasor' && item.dimension === 3 &&
@@ -104,6 +124,14 @@ export function tutorialAnalyses(...args: Parameters<typeof tutorialAnalysis>): 
   const main = tutorialAnalysis(...args)
   if (!main) return []
   const { spec } = main
+  if (args[0] === 'offset-bend' && spec.kind === 'profile') {
+    const curl = args[1].fields?.find(f => f.name === 'vorticity' && f.unit === '1/s' && f.dimension === 3 &&
+      f.mesh === spec.source.mesh && f.association === 'point' && !f.axes && f.components.includes('z'))
+    if (curl) return [main, {
+      title: 'Signed vorticity',
+      spec: { ...spec, source: { ...spec.source, field: curl.name, checksum: curl.hash, name: 'z', derived: true } },
+    }]
+  }
   if (args[0] === 'thermal-flexure' && spec.kind === 'profile') {
     return [main, {
       title: 'Nose drift',

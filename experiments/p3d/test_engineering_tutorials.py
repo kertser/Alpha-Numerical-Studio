@@ -457,6 +457,28 @@ def test_labyrinth(tmp_path):
         assert wider == pytest.approx(7.009e-7, rel=.005)
 
 
+def verify_passage_section(editor, flow):
+    source = dict(run=flow["run"], revision=flow["revision"], artifact=flow["result"]["source"]["artifact"])
+    report = editor.call("evaluate-analysis", spec=dict(
+        kind="cells", source=source, expressions=["speed", "curl_z", "shear_rate", "p"],
+        view=dict(index=0, normal=2, percent=50, palette="Viridis", edges=False)))["cells"]
+    speed, curl, shear, pressure = report["rows"]
+    assert .001 < speed["weighted_mean"] < .002
+    assert curl["minimum"]["value"] < 0 < curl["maximum"]["value"]
+    assert shear["minimum"]["value"] >= 0 and pressure["unit"] == "Pa"
+    assert report["section"]["offset"] == pytest.approx(.003)
+    area = 0.
+    for cell, value, *coordinates in report["section"]["polygons"]:
+        xy = np.asarray(coordinates).reshape(-1, 2)
+        x, y = xy.T
+        area += (x @ np.roll(y, -1) - y @ np.roll(x, -1)) / 2
+        assert 0 <= cell < report["count"] and value >= 0
+        # The middle of the support is outside the fluid.
+        cx, cy = xy.mean(axis=0)
+        assert not (.017 < cx < .022 and -.003 < cy < .003)
+    assert area == pytest.approx(521e-6)
+
+
 def test_flow_cell(tmp_path):
     """Solve both stages on one CAD inventory. Check balance and conditional exposure."""
     from studio.engineering import foam
@@ -471,6 +493,7 @@ def test_flow_cell(tmp_path):
         flow = run_job(a, "solve-foam", study=study["study"])
         result = flow["result"]
         assert result["foam"]["cells"] < 12000
+        verify_passage_section(a, flow)
         p = result["statistics"]["pressure"]["pressure"]
         # Oblique boundary stencils in the original reconstruction produced -5e10 Pa.
         assert -.01 < p["minimum"] <= 0 < .03 < p["maximum"] < .09
@@ -653,6 +676,17 @@ def verify_bend(editor, run, revision):
     result = editor.call("run", run=run)["result"]
     original = result["trajectory"]
     assert original["rtd"]["counts"] == {"outlet": 2, "wall": 7}
+    for name, component in (("velocity", "x"), ("vorticity", "z")):
+        field = next(f for f in result["fields"] if f["name"] == name)
+        source = dict(run=run, revision=revision, artifact=result["source"]["artifact"], mesh=field["mesh"],
+                      field=name, name=component, derived=name == "vorticity", checksum=field["hash"])
+        line = editor.call("evaluate-analysis", spec=dict(
+            kind="profile", source=source, count=81,
+            start_m=[.004, -.003, .003], end_m=[.004, .003, .003]))["primary"]["samples"]
+        if name == "velocity":
+            assert line[40]["value"] == pytest.approx(.0177, rel=.08)
+        else:
+            assert line[20]["value"] < -3 and line[60]["value"] > 3
     assert original["hydraulic"]["volume"] == pytest.approx(1.416e-6, rel=.0001)
     assert original["hydraulic"]["outflow"] == pytest.approx(3.25e-7, rel=.07)
     assert original["rtd"]["mean"] == pytest.approx(2.36, rel=.04)
