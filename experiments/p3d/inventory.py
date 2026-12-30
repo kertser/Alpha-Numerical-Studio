@@ -1127,7 +1127,7 @@ def inventory(main, extended, baseline):
                         "studio/engineering/native.py", "web/src/Science.tsx"],
         interaction="web/qualify-authoring.mjs PROJECT expansion",
         scientific="experiments/p3d/test_expansion.py",
-        limitation="One 3D domain, stationary small-strain isotropic elasticity, constant expansion coefficient.")
+        limitation="One domain in 3D, plane stress, plane strain or axisymmetry. Stationary small-strain isotropic elasticity with constant expansion coefficient. Studio recovers constrained thermal stress in plane strain.")
     ledger["rows"]["node:mp.nitf"].update(
         state="Partially qualified", ui="Physics > Nonisothermal Flow",
         implementation=["studio/core/physics.py", "studio/engineering/science.py",

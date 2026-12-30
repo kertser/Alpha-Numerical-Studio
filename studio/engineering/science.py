@@ -800,16 +800,18 @@ AXIAL_EXCLUDED = ("solid.rotframe", "mf.coil", "mf.pot", "mf.pmc")
 
 def add_interface(model, kind):
     active = [n.kind[8:] for n in builder.physics_nodes(model)]
+    expansion = (len(active) == 1 and set(active + [kind]) == {"solid", "ht"}
+                 or set(active) == {"solid", "ht"} and kind in ("mp.te", "stationary"))
     transport = (len(active) == 1 and set(active + [kind]) in ({"spf", "tds"}, {"spf", "ht"})
                  or set(active) == {"spf", "ht"} and kind in ("mp.nitf", "stationary"))
     if model.component.get("sdim") == "2Daxi":
-        require(transport or (len(active) == 1 and set(active + [kind]) == {"ec", "ht"})
+        require(expansion or transport or (len(active) == 1 and set(active + [kind]) == {"ec", "ht"})
                 or (set(active) == {"ec", "ht"} and kind == "mp.jh")
                 or (not active and kind in AXISYMMETRIC) or (active and kind == "stationary")
                 or (active in (["ht"], ["pde"], ["tds"]) and kind == "time"),
                 "unsupported-axisymmetric-interface")
     elif model.component.get("sdim") == "2D":
-        require(transport or (set(active) == {"spf", "tds"} and kind == "stationary")
+        require(expansion or transport or (set(active) == {"spf", "tds"} and kind == "stationary")
                 or (set(active + [kind]) in ({"ht", "cd"}, {"ht", "ec"}) and kind not in active)
                 or (set(active) == {"ht", "ec"} and kind in ("mp.jh", "stationary"))
                 or (active in (["ec"], ["es"]) and kind == "stationary")
@@ -1485,7 +1487,8 @@ def apply(state, model, change, lookup):
             step.props["bdf"] = change.bdf
         return step
     if change.op == "configure-solid":
-        require(model.components() and formulations.route(model) == "solid", "solid-interface-required")
+        require(model.components() and model.component.child("physics.solid") and (
+            formulations.route(model) == "solid" or model.component.get("sdim") == "2D"), "solid-interface-required")
         ph = model.component.child("physics.solid")
         planar = model.component.get("sdim") == "2D"
         require(model.component.get("sdim") != "2Daxi" and planar == change.kinematics.startswith("plane-"), "unsupported-kinematics")
@@ -2607,7 +2610,7 @@ def physics_catalogue(available=tuple(k for k in INTERFACES if k != "cir"), *, a
             description += " Add " + " and ".join(missing) + " first."
         yield dict(kind=key, category="Multiphysics Couplings",
                    title="Joule heating" if key == "mp.jh" else node_type(key).title,
-                   backend="Elmer", studies=["stationary"], dimensions=["2D", "2D axisymmetric", "3D"] if key in ("mp.jh", "mp.nitf") else ["2D", "3D"] if key == "mp.ech" else ["3D"],
+                   backend="Elmer", studies=["stationary"], dimensions=["2D", "2D axisymmetric", "3D"] if key in ("mp.jh", "mp.nitf", "mp.te") else ["2D", "3D"] if key == "mp.ech" else ["3D"],
                    description="Computed convection by a stationary laminar or Stokes velocity." if planar and key == "mp.nitf" else description,
                    features=list(feature_index(key, planar)), admitted=admitted,
                    status=("Available" if key == "mp.jh" else "Experimental") if admitted else
@@ -2728,7 +2731,7 @@ def inspect(state, model, db):
         except Error:
             pass
     finite = route == "solid" and comp.child("physics.solid").get("nlgeom")
-    if route == "solid" and not axial:
+    if "solid" in interfaces and not axial and (route == "solid" or planar):
         view["kinematics"] = ("plane-"+comp.child("physics.solid").get("plane", "strain") if planar else
                               "finite-deformation" if finite else "small-strain")
     if interfaces:
@@ -2737,11 +2740,11 @@ def inspect(state, model, db):
             available += ("cir",)
         if planar and interfaces in (["spf"], ["tds"]) and not timed and not turbulent(comp):
             available += ("tds", "ht") if interfaces == ["spf"] else ("spf",)
-        if planar and interfaces in (["ht"], ["cd"], ["ec"]) and not timed:
+        if planar and interfaces in (["ht"], ["cd"], ["ec"], ["solid"]) and not timed:
             if interfaces != ["ht"]:
                 available += ("ht",)
             elif not comp.child("physics.ht").child("ht.fluid"):
-                available += ("ec", "spf") if axial else ("ec", "cd", "spf")
+                available += ("ec", "spf", "solid") if axial else ("ec", "cd", "spf", "solid")
         if not (planar or finite or harmonic or timed or modal or comp.child("physics.ht") and comp.child("physics.ht").child("ht.fluid")):
             available += tuple(k for k in INTERFACES if k not in interfaces and compatible(interfaces + [k]))
     if view.get("flow") == "rans" or foam_study(model):

@@ -2459,9 +2459,38 @@ coupling("mp.jh", "Electromagnetic Heating", "emh", ("ec", "ht"),
          {"bodyforce": lambda n, ctx, d: {"Joule Heat": True}},
          "Joule heating: resistive losses from Electric Currents act as a heat source in Heat Transfer.",
          r"$Q_e = \mathbf{J}\cdot\mathbf{E}$")
+
+def _thermal_expansion(n, ctx, d):
+    from . import units
+    from .sif import SifError
+
+    solid = ctx.model.component.child("physics.solid")
+    alpha = ctx.matval(n, "alpha", d)
+    if ctx.sdim == 2 and not ctx.axi and solid.get("plane", "strain") == "strain":
+        # StressSolve applies eigenstrain in the two modelled directions.
+        # Eliminating epsilon_zz=0 from the isotropic 3D law gives an
+        # equivalent in-plane eigenstrain (1+nu) alpha delta_T.
+        lemm = solid.child("solid.lemm")
+        def constant(expr):
+            try:
+                value = float(units.evaluate(expr, ctx.params))
+                if math.isfinite(value):
+                    return value
+            except (units.ExprError, ValueError, TypeError, ArithmeticError):
+                pass
+            raise SifError("Plane strain thermal expansion requires constant material properties and reference temperature.")
+
+        data = dict(E=constant(ctx.matnum(lemm, "E", d)), nu=constant(ctx.matnum(lemm, "nu", d)),
+                    alpha=constant(ctx.matnum(n, "alpha", d)), Tref=constant(n.get("Tref")))
+        if ctx.plane_thermal is not None and ctx.plane_thermal != data:
+            raise SifError("Use a single isotropic material for plane strain thermal expansion.")
+        ctx.plane_thermal = data
+        alpha = ctx.value((1 + data["nu"]) * data["alpha"])
+    return {"Heat Expansion Coefficient": alpha, "Reference Temperature": ctx.value(n.get("Tref"))}
+
+
 coupling("mp.te", "Thermal Expansion", "te", ("solid", "ht"),
-         {"material": lambda n, ctx, d: {"Heat Expansion Coefficient": ctx.matval(n, "alpha", d),
-                                         "Reference Temperature": ctx.value(n.get("Tref"))}},
+         {"material": _thermal_expansion},
          "Thermal strain from the Heat Transfer temperature field enters Solid Mechanics.",
          r"$\boldsymbol{\epsilon}_{th} = \alpha(T-T_{ref})\mathbf{I}$",
          props=[*matprop_props(["alpha"], "Model Input"),

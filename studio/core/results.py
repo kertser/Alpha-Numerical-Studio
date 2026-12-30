@@ -650,6 +650,17 @@ class Solution:
         comps = ("xx", "yy", "zz", "xy", "yz", "xz")
         if "stress" not in out and "stress_xx" in out:       # ResultOutputSolve writes tensor components apart
             out["stress"] = np.column_stack([out.get(f"stress_{c}", np.zeros(n)) for c in comps])
+        if self.meta.get("plane_thermal") and "stress" in out:
+            # Recover the constrained component from the full 3D law.
+            # Keep the native VTU unchanged and derive all measures from
+            # the same physical tensor, including legacy expressions.
+            law = self.meta["plane_thermal"]
+            tensor = out["stress"].copy()
+            xx, yy, _, xy = tensor[:, :4].T
+            zz = law["nu"]*(xx + yy) - law["E"]*law["alpha"]*(out["temperature"] - law["Tref"])
+            tensor[:, 2] = out["stress_zz"] = zz
+            out["stress"] = tensor
+            out["vonmises"] = np.sqrt(((xx-yy)**2 + (yy-zz)**2 + (zz-xx)**2)/2 + 3*xy**2)
         if "stress" not in out and self.meta.get("backend") == "nastran":
             t = stress_tensor(out, n)          # a NASTRAN solution saved before it wrote the "stress" array
             if t is not None:

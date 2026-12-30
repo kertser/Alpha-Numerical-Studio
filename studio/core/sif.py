@@ -182,6 +182,7 @@ class SifContext:
         self.warnings: list[str] = []
         # asked for by the physics: elemental fields to write per body (they jump at material interfaces), and
         # Elmer's global results ("res: ...") to write with SaveScalars
+        self.plane_thermal = None
         self.side_fields: list[str] = []
         self.save_scalars = False
         self.components: list[dict] = []          # Elmer Circuit components (cir)
@@ -1308,6 +1309,8 @@ def build_sif(model: Model, study: Node, step: Node, geo, n_nodes: int = 0, over
         w("End\n")
     meta["solvers"] = [{"sid": s.sid, "physics": s.physics.tag if s.physics else None,
                         "equation": s.keywords.get("Equation"), "post": s.post} for s in solvers]
+    if ctx.plane_thermal is not None:
+        meta["plane_thermal"] = ctx.plane_thermal
     meta["nonlinear"] = sorted(ctx.nonlinear)
     text = "\n".join(L) + "\n"
     prelude = [line for call, line in units.MATC_PRELUDE.items() if call in text]

@@ -1393,6 +1393,11 @@ export function Science({
                 )}
               </select>
             </label>
+            {planar && info.kinematics && info.rows.some(row => row.kind === 'mp.te') && (
+              <p>{info.kinematics === 'plane-strain'
+                ? 'Use for a section restrained through its thickness. Thermal stress σzz enters von Mises stress.'
+                : 'Use for a thin part free to expand through its thickness. Out-of-plane stress is zero.'}</p>
+            )}
             {(info.eigen || info.frequency || info.time) && (
               <p>Dynamic studies require small strain. Use a stationary study for finite deformation.</p>
             )}

@@ -1092,3 +1092,9 @@ The first strict pass missed two internal Tet10 locations. A second
 bounding-box search on the same mesh now recovers only candidates that
 pass the affine geometry, residual and containment checks. A point just
 outside a simplex remains unavailable. Curved cells keep the native map.
+
+### Stationary thermal stress in sections
+
+The wizard and Add Physics accept Heat Transfer plus Solid Mechanics with Thermal Expansion in planar and axisymmetric components. The plane selector remains editable after adding heat transfer. One homogeneous isotropic domain, small strain and constant expansion coefficient. With plane strain the tested StressSolve applies thermal strain in the two modelled directions. The equivalent in-plane coefficient is (1 + ν)α. Studio reconstructs σzz = ν(σxx + σyy) − Eα(T − Tref) from sealed run parameters and nodal temperature before calculating stress measures. The original VTU retains the solver's reduced stress output.
+
+Five Elmer controls in test_expansion.py pass. With E = 200 GPa, ν = 0.25 and αΔT = 0.0001 the free 10 mm span extends by 1 µm in plane stress and in a meridian, by 1.25 µm in plane strain with σzz = −20 MPa. Full restraint gives −40 MPa on all three normal components. Checks include reopened archives, von Mises statistics and a 33-point diagonal profile.

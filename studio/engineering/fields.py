@@ -201,6 +201,12 @@ def field_record(sol, name, component, frame=0, *, with_array=False):
                 for k in parts), "field-mismatch")
         layout = "Elmer displacement and displacement im"
         array = np.column_stack([arrays[k] for k in parts])
+    elif name == "stress" and sol.meta.get("plane_thermal"):
+        require(sol.sdim == 2 and not sol.meta.get("axi")
+                and set(sol.meta["physics"]) == {"ht", "solid"}, "field-mismatch")
+        components = components[:4]
+        layout = "Elmer planar stress components"
+        array = sol.arrays(frame)["stress"][:, :4]
     elif name == "stress" and name not in grid.point_data:
         # ResultOutputSolve publishes separate arrays. Do not fabricate absent shear components.
         if sol.sdim == 2:
