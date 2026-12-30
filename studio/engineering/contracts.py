@@ -703,6 +703,12 @@ class ProfileArc(Record):
     plot: Literal["polar", "angle", "distance"] = "polar"
 
 
+class Directivity(Record):
+    normalization: Literal["peak", "axis", "pressure"]
+    axis_deg: Annotated[Number, Field(ge=-360, le=360)] = 0
+    log_frequency: bool = False
+
+
 class ProfileAnalysis(Record):
     kind: Literal["profile"]
     source: AnalysisField
@@ -714,6 +720,7 @@ class ProfileAnalysis(Record):
     phasor_view: Literal["polar"] | None = None
     arc: ProfileArc | None = None
     exterior_tag: Key | None = None
+    directivity: Directivity | None = None
     start_m: Point3
     end_m: Point3 | None = None
     count: Annotated[int, Field(ge=2, le=256)] = 65

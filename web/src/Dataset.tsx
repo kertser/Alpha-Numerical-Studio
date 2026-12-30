@@ -991,7 +991,7 @@ export function DatasetView({
           </select>
         </EngineeringField>
       )}
-      {observer && <ExteriorReceiver {...{ observer, acoustic, onAnalyze, run, artifact, revision }} />}
+      {observer && <ExteriorReceiver {...{ observer, acoustic, onAnalyze, run, artifact, revision, historyAxis }} />}
       {data.trajectory && (
         <ParticleResults key={run} controls={particleControls} client={client} artifact={artifact} revision={revision} data={data.trajectory} run={run} path={particlePath} preview={previewPath} />
       )}
@@ -1007,6 +1007,7 @@ export function DatasetView({
 }
 
 function ExteriorReceiver({
+  historyAxis,
   observer,
   acoustic,
   onAnalyze,
@@ -1014,6 +1015,7 @@ function ExteriorReceiver({
   artifact,
   revision,
 }: Omit<Address, 'client'> & {
+  historyAxis?: 'time' | 'frequency'
   observer: NonNullable<Dataset['exterior']>[number]
   acoustic?: Field
   onAnalyze?: (draft: AnalysisDraft) => void
@@ -1034,40 +1036,19 @@ function ExteriorReceiver({
       <small>Kirchhoff–Helmholtz integral · exp(+iωt)</small>
       {acoustic && onAnalyze && (
         <div className="engineering-actions">
-          <button
-            type="button"
-            onClick={() =>
-              onAnalyze({
-                title: `Exterior pattern · ${tag} · ${acoustic.axes?.frequency_Hz} Hz`,
-                spec: {
-                  kind: 'profile',
-                  exterior_tag: tag,
-                  source: {
-                    run,
-                    artifact,
-                    revision,
-                    frame: acoustic.frame,
-                    mesh: acoustic.mesh,
-                    field: acoustic.name,
-                    checksum: acoustic.hash,
-                    derived: true,
-                    name: 'Magnitude',
-                  },
-                  start_m: [0, 0, 0],
-                  count: 73,
-                  arc: {
-                    plane: 'xy',
-                    radius_m: Math.hypot(...point_m) || 1,
-                    start_deg: 0,
-                    stop_deg: 360,
-                    plot: 'polar',
-                  },
-                },
-              })
-            }
-          >
-            Plot exterior pattern
-          </button>
+          {[false, ...(historyAxis === 'frequency' ? [true] : [])].map(map => (
+            <button key={String(map)} type="button" onClick={() => onAnalyze({
+              title: map ? 'Directivity · ' + tag : `Exterior pattern · ${tag} · ${acoustic.axes?.frequency_Hz} Hz`,
+              spec: {
+                kind: 'profile', exterior_tag: tag,
+                source: { run, artifact, revision, frame: acoustic.frame, mesh: acoustic.mesh,
+                  field: acoustic.name, checksum: acoustic.hash, derived: true, name: 'Magnitude' },
+                start_m: [0, 0, 0], count: 73,
+                arc: { plane: 'xy', radius_m: Math.hypot(...point_m) || 1, start_deg: 0, stop_deg: 360, plot: 'polar' },
+                directivity: map ? { normalization: 'peak', log_frequency: true } : undefined,
+              },
+            })}>{map ? 'Directivity map' : 'Plot exterior pattern'}</button>
+          ))}
         </div>
       )}
     </section>

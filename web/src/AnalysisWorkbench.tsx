@@ -1,3 +1,4 @@
+import { DirectivityMap } from './DirectivityMap'
 import { DistributionChart, DistributionForm } from './NodeDistribution'
 import { IntegralForm, type IntegrationScope } from './IntegralForm'
 import { chartScale, displayUnit, fieldLabel, magneticVector } from './fieldCatalogue'
@@ -39,6 +40,7 @@ function analysisName(spec: DraftSpec) {
   if (spec.kind === 'photochemistry') return 'Fixed-field photochemistry'
   if (spec.kind === 'cells') return 'Cell calculations'
   if (spec.history_axis) return spec.history_axis === 'time' ? 'Point history' : 'Frequency response'
+  if (spec.directivity) return 'Exterior directivity'
   if (spec.exterior_tag) return 'Exterior pressure magnitude'
   if (spec.arc) return 'Circular profile'
   return spec.end_m ? 'Line profile' : 'Coordinate probe'
@@ -146,7 +148,25 @@ function Coordinates({ spec, change }: { spec: ProfileAnalysis; change: (next: P
         <p>Finite-distance pressure from {spec.exterior_tag}. Place samples outside the radiation sphere.
           For an angular pattern, use the centre of the source and a fixed observation radius.</p>
       )}
-      <EngineeringField label="Location">
+      {spec.directivity ? <>
+        <EngineeringField label="Map quantity" hint={spec.directivity.normalization === 'pressure'
+          ? 'One scale across all frequencies.' : 'Normalize independently at each frequency.'}>
+          <select value={spec.directivity.normalization} onChange={e => change({...spec, directivity: {
+            ...spec.directivity, normalization: e.target.value as 'pressure' | 'axis' | 'peak',
+          }})}>
+            <option value="peak">Relative to sampled peak (dB)</option>
+            <option value="axis">Relative to reference direction (dB)</option>
+            <option value="pressure">Pressure amplitude (Pa)</option>
+          </select>
+        </EngineeringField>
+        {spec.directivity.normalization === 'axis' && <EngineeringField label="Reference angle (°)">
+          <input type="number" min="-360" max="360" required step="any" defaultValue={spec.directivity.axis_deg ?? 0}
+            onChange={e => change({...spec, directivity:{...spec.directivity!, axis_deg:e.target.valueAsNumber}})} />
+        </EngineeringField>}
+        <label><input type="checkbox" checked={!!spec.directivity.log_frequency}
+          onChange={e => change({...spec, directivity:{...spec.directivity!, log_frequency:e.target.checked}})} />
+          Logarithmic frequency axis</label>
+      </> : <EngineeringField label="Location">
         <select value={arc ? 'arc' : line ? 'line' : 'point'} onChange={(event) => {
           const next = event.target.value
           change({ ...spec, end_m: next === 'line' ? [...spec.start_m] : undefined,
@@ -157,7 +177,7 @@ function Coordinates({ spec, change }: { spec: ProfileAnalysis; change: (next: P
           <option value="line">Straight line</option>
           <option value="arc">Circle or arc</option>
         </select>
-      </EngineeringField>
+      </EngineeringField>}
       <Position name={arc ? 'Centre' : line ? 'Start' : 'Position'} point={spec.start_m} change={(start_m) => change({ ...spec, start_m })} />
       {arc && <>
         <EngineeringField label="Plane" hint={`From +${arc.plane[0]} toward +${arc.plane[1]}. Include both endpoints.`}>
@@ -581,6 +601,19 @@ function ReportView({ report, exports, showFrame, responseView, changePlot, sect
     report.comparison ? report.comparison.findIndex((sample) => sample.difference !== null)
       : report.primary.samples.findIndex((sample) => sample.value !== null)))
   const [log, scale] = useState(false)
+  if (report.kind === 'directivity') {
+    const n = report.angles_deg.length
+    const columns = report.settings.normalization === 'pressure' ? 7 : 9
+    const offset = Math.floor(active / n) * n
+    const table = resultTable({ ...report, spectra: [report.spectra[offset / n]] })
+    return <>
+      <div className="analysis-report-header"><h3>Exterior directivity</h3>{exports}</div>
+      <DirectivityMap report={report} active={active} select={select} />
+      <p>{report.method}</p>
+      <NumericalTable table={{ headings: table.headings.slice(0,columns), rows: table.rows.map(r => r.slice(0,columns)) }}
+        active={active % n} choose={i => select(offset + i)} />
+    </>
+  }
   if (report.kind === 'distribution') return <>
     <div className="analysis-report-header"><h3>{fieldTitle(report.source)}</h3>{exports}</div>
     <DistributionChart report={report} active={active} choose={select} />

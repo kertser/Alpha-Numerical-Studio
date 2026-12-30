@@ -313,6 +313,19 @@ def record_exterior_pressure(rows):
                 "Finite-distance magnitude patterns, without a far-field extrapolation or a directivity index.")
 
 
+def record_directivity(rows):
+    for name, action, image in (("directivity", "Directivity map", "directivity-map"),
+                                ("radiation", "Plot exterior pattern", "acoustic-pattern")):
+        rows["node:plot." + name].update(
+            state="Partially qualified", ui="Results > Exterior Field Calculation > " + action,
+            implementation=["studio/engineering/fields.py", "studio/core/acoustics.py",
+                            "web/src/Dataset.tsx", "web/src/DirectivityMap.tsx", "web/src/PolarResponse.tsx"],
+            scientific="experiments/p3d/test_sphere.py", interaction=f"experiments/p3d/design-review/{image}.png",
+            limitation="Finite-distance pressure on a circular arc outside a closed spherical 3D radiation surface. No far-field extrapolation, arbitrary expressions or solid-angle directivity index.")
+    row = rows["node:physics.acpr"]
+    row["limitation"] = row["limitation"].replace("Directivity pending.", "Finite-radius angular spectra on a closed spherical boundary.")
+
+
 def record_surface_probe(rows):
     rows["node:probe.point"].update(
         state="Partially qualified", ui="Results > Probe surface > Open point analysis",
@@ -1087,6 +1100,7 @@ def inventory(main, extended, baseline):
     record_nodal_distribution(ledger["rows"])
     record_extrema(ledger["rows"])
     record_surface_probe(ledger["rows"])
+    record_directivity(ledger["rows"])
     return ledger
 
 

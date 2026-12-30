@@ -36,6 +36,7 @@ def test_monopole(tmp_path):
         a.edit("remove-input", node=invalid)
         for x,y,z in points:
             a.assign("acpr.efc", large, px=str(x), py=str(y), pz=str(z))
+        a.edit("configure-frequency", study=a.science()["study"], frequencies=["500[Hz]", "550[Hz]", "600[Hz]"])
         a.size("0.12[m]")
         view = a.science()
         assert not view["diagnostics"], view["diagnostics"]
@@ -80,6 +81,28 @@ def check_exterior_pattern(a, job):
         assert profile["source"]["quantity"]["field"] == "exterior_pressure_amplitude"
         if plane == "xy":
             assert magnitude[0] == pytest.approx(abs(complex(*receiver["pressure_Pa"])))
+    for normalization in ("peak", "axis", "pressure"):
+        query = dict(spec, arc=arc, directivity=dict(normalization=normalization, axis_deg=37))
+        report = a.call("evaluate-analysis", spec=query)
+        assert report["angles_deg"] == list(range(0,361,5))
+        assert [s["frequency_Hz"] for s in report["spectra"]] == [500,550,600]
+        for spectrum in report["spectra"]:
+            w = 2 * np.pi * spectrum["frequency_Hz"]
+            ka = w * .1 / AIR_C
+            exact = AIR_RHO * AIR_C / w * ka / np.hypot(1, ka) * .1 / arc["radius_m"]
+            p = np.asarray(spectrum["pressure_Pa"])
+            print(normalization, w/(2*np.pi), np.max(np.abs(p/exact-1)))
+            np.testing.assert_allclose(p, exact, rtol=.02)
+            if normalization == "pressure":
+                assert spectrum["reference_Pa"] is None and not any(spectrum["relative_dB"])
+                continue
+            ref = spectrum["reference_Pa"]
+            if normalization == "peak":
+                assert ref == p.max()
+            np.testing.assert_allclose(spectrum["relative_dB"], 20*np.log10(p/ref), atol=1e-12)
+            assert max(map(abs, spectrum["relative_dB"])) < .05
+    with pytest.raises(Error, match="exterior-source-required"):
+        a.call("evaluate-analysis", spec=dict(query, exterior_tag=None))
     with pytest.raises(Error, match="exterior-point-required"):
         a.call("evaluate-analysis", spec=dict(spec, arc=dict(arc, radius_m=.25)))
     with pytest.raises(Error, match="exterior-source-required"):

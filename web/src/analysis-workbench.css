@@ -268,3 +268,8 @@
 .analysis-workbench fieldset:disabled .integration-map {
   pointer-events: none;
 }
+.directivity-map {
+  display: block;
+  width: 100%;
+  cursor: crosshair;
+}

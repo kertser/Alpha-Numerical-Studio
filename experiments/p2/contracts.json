@@ -3225,6 +3225,44 @@
       "title": "Describe",
       "type": "object"
     },
+    "Directivity": {
+      "additionalProperties": false,
+      "properties": {
+        "axis_deg": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "number"
+            }
+          ],
+          "default": 0,
+          "ge": -360,
+          "le": 360,
+          "title": "Axis Deg"
+        },
+        "log_frequency": {
+          "default": false,
+          "title": "Log Frequency",
+          "type": "boolean"
+        },
+        "normalization": {
+          "enum": [
+            "peak",
+            "axis",
+            "pressure"
+          ],
+          "title": "Normalization",
+          "type": "string"
+        }
+      },
+      "required": [
+        "normalization"
+      ],
+      "title": "Directivity",
+      "type": "object"
+    },
     "DisplayValue": {
       "additionalProperties": false,
       "properties": {
@@ -7415,6 +7453,17 @@
           "minimum": 2,
           "title": "Count",
           "type": "integer"
+        },
+        "directivity": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Directivity"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
         },
         "end_m": {
           "anyOf": [

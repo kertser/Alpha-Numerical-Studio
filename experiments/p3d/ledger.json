@@ -9152,10 +9152,18 @@
      ]
     ]
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "Results > Exterior Field Calculation > Plot exterior pattern",
+   "scientific": "experiments/p3d/test_sphere.py",
+   "interaction": "experiments/p3d/design-review/acoustic-pattern.png",
+   "implementation": [
+    "studio/engineering/fields.py",
+    "studio/core/acoustics.py",
+    "web/src/Dataset.tsx",
+    "web/src/DirectivityMap.tsx",
+    "web/src/PolarResponse.tsx"
+   ],
+   "limitation": "Finite-distance pressure on a circular arc outside a closed spherical 3D radiation surface. No far-field extrapolation, arbitrary expressions or solid-angle directivity index."
   },
   "node:plot.directivity": {
    "main": {
@@ -9356,10 +9364,18 @@
      ]
     ]
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "Results > Exterior Field Calculation > Directivity map",
+   "scientific": "experiments/p3d/test_sphere.py",
+   "interaction": "experiments/p3d/design-review/directivity-map.png",
+   "implementation": [
+    "studio/engineering/fields.py",
+    "studio/core/acoustics.py",
+    "web/src/Dataset.tsx",
+    "web/src/DirectivityMap.tsx",
+    "web/src/PolarResponse.tsx"
+   ],
+   "limitation": "Finite-distance pressure on a circular arc outside a closed spherical 3D radiation surface. No far-field extrapolation, arbitrary expressions or solid-angle directivity index."
   },
   "node:plot.polar": {
    "main": {
@@ -19701,7 +19717,7 @@
     "web/src/AnalysisWorkbench.tsx",
     "web/src/Dataset.tsx"
    ],
-   "limitation": "3D homogeneous duct with two frequencies. Exterior pressure tested separately. Directivity pending. Also planar quadratic duct with sound-soft termination. Particle velocity and complex intensity use recovered nodal gradients in one Cartesian fluid of constant density."
+   "limitation": "3D homogeneous duct with two frequencies. Exterior pressure tested separately. Finite-radius angular spectra on a closed spherical boundary. Also planar quadratic duct with sound-soft termination. Particle velocity and complex intensity use recovered nodal gradients in one Cartesian fluid of constant density."
   },
   "node:tds.tp": {
    "main": {

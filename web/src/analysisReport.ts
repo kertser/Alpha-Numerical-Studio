@@ -100,7 +100,16 @@ export function distributionRows(report: NodeDistributionReport): [string, strin
   return rows
 }
 
+export type DirectivityReport = {
+  kind: 'directivity'; source: FieldSource; method: string
+  settings: NonNullable<ProfileAnalysis['directivity']>
+  angles_deg: number[]; xyz_m: number[][]
+  spectra: { frame: number; frequency_Hz: number; checksum: string; pressure_Pa: number[]
+    reference_Pa: number | null; relative_dB: (number | null)[] }[]
+}
+
 export type AnalysisReport =
+  | DirectivityReport
   | NodeDistributionReport
   | { kind: 'integral'; source: FieldSource; method: string; level: string; entities: number[]; integral: number;
       integral_unit: string; measure: number; measure_unit: string; mean: number }
@@ -135,6 +144,13 @@ export function lineSummary(report: AnalysisReport) {
 }
 
 export function resultTable(report: AnalysisReport): { headings: string[]; rows: Value[][] } {
+  if (report.kind === 'directivity') return {
+    headings: ['Angle (°)', 'Frequency (Hz)', 'Frame', 'X (m)', 'Y (m)', 'Z (m)', 'Amplitude (Pa)',
+      'Reference (Pa)', 'Relative (dB)', 'Phasor SHA-256'],
+    rows: report.spectra.flatMap(s => report.angles_deg.map((angle,i) => [
+      angle, s.frequency_Hz, s.frame, ...report.xyz_m[i], s.pressure_Pa[i], s.reference_Pa, s.relative_dB[i], s.checksum,
+    ])),
+  }
   if (report.kind === 'distribution') return {
     headings: ['Interval', 'Lower (' + report.source.quantity.unit + ')', 'Upper (' + report.source.quantity.unit + ')', 'Nodes', 'Share (%)'],
     rows: report.counts.map((n, i) => [i + 1, report.edges[i], report.edges[i + 1], n, 100 * n / report.count]),
@@ -204,7 +220,7 @@ export function resultTable(report: AnalysisReport): { headings: string[]; rows:
 
 function sources(report: AnalysisReport) {
   if (report.kind === 'photochemistry') return []
-  if (report.kind === 'distribution' || report.kind === 'series' || report.kind === 'integral') return [report.source]
+  if (report.kind === 'directivity' || report.kind === 'distribution' || report.kind === 'series' || report.kind === 'integral') return [report.source]
   return report.kind === 'cells' ? [report.cells.source] : [report.primary.source, report.reference?.source]
 }
 
@@ -212,7 +228,7 @@ function method(report: AnalysisReport) {
   if (report.kind === 'photochemistry') return [report.method, report.evaluation, report.assumption,
     report.uncertainty, 'Integrated amount ' + report.total_mol + ' mol. Optical standard error ' + report.se_mol +
     ' mol. Grid mean ' + report.mean_mol_m3 + ' mol/m³.'].join(' ')
-  if (report.kind === 'distribution' || report.kind === 'series' || report.kind === 'integral') return report.method
+  if (report.kind === 'directivity' || report.kind === 'distribution' || report.kind === 'series' || report.kind === 'integral') return report.method
   return report.kind === 'cells' ? report.cells.method : [report.primary.method, report.comparison_method].filter(Boolean).join(' · ')
 }
 

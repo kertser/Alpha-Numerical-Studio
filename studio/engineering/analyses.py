@@ -139,6 +139,10 @@ def inputs(db, spec, project):
     if spec.arc:
         require(not spec.history_axis and spec.end_m is None and spec.count >= 3 and
                 0 < spec.arc.stop_deg - spec.arc.start_deg <= 360, "analysis-arc")
+    if spec.directivity:
+        require(spec.exterior_tag and spec.arc, "exterior-source-required")
+        frequencies, _ = fields.series_axis(primary[0], "frequency")
+        require(frequencies[0] > 0, "analysis-series-axis")
     if spec.phasor or spec.phasor_axis or spec.phasor_view:
         require(spec.phasor and spec.history_axis == "frequency" and
                 ((spec.source.field in ("acoustic_phasor", "az_phasor") and spec.phasor_axis is None)
@@ -172,6 +176,8 @@ def evaluate(spec, project, primary, reference):
         return photochemical_amount(spec, *primary)
     if isinstance(spec, CellAnalysis):
         return dict(kind="cells", cells=cell_results.evaluate(*primary, spec.expressions))
+    if spec.directivity:
+        return fields.directivity_map(spec, *primary)
     if spec.history_axis:
         return fields.point_history(spec, *primary)
 

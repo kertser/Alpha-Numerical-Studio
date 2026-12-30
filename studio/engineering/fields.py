@@ -798,20 +798,68 @@ def magnetic_elements(sol, record, point, spec):
     return elements
 
 
+def arc_points(start, arc, angles):
+    theta = np.deg2rad(angles)
+    points = np.repeat(np.asarray(start, dtype=float)[None, :], len(angles), axis=0)
+    u, v = (XYZ.index(axis) for axis in arc.plane)
+    points[:, u] += arc.radius_m * np.cos(theta)
+    points[:, v] += arc.radius_m * np.sin(theta)
+    if angles[-1] - angles[0] == 360:
+        points[-1] = points[0]
+    require(np.max(np.abs(points)) <= 1e9, "analysis-arc")
+    return points
+
+
+def directivity_map(spec, result, blob, exterior):
+    """Finite-radius angular samples, preserving amplitudes even at pressure nulls."""
+    model, receiver = exterior
+    settings, arc = spec.directivity, spec.arc
+    angles = np.linspace(arc.start_deg, arc.stop_deg, spec.count)
+    require(np.all(np.diff(angles) > 0), "analysis-arc")
+    points = arc_points(spec.start_m, arc, angles)
+    axis = settings.normalization == "axis"
+    targets = np.vstack((points, arc_points(spec.start_m, arc, [settings.axis_deg]))) if axis else points
+    anchor = frame_result(result, spec.source.frame)["source"]
+    frequencies, _ = series_axis(result, "frequency")
+    spectra = []
+    with solution_archive(blob, anchor) as sol:
+        for index, frequency in enumerate(frequencies):
+            entry = frame_result(result, index)
+            source = entry["source"]
+            require(all(source[key] == anchor[key] for key in ("project", "revision", "run", "artifact", "mesh_hash")),
+                    "field-mismatch")
+            field = next((f for f in entry["fields"] if f["name"] == spec.source.field), None)
+            require(field and field["axes"]["frequency_Hz"] == frequency and
+                    field_record(sol, field["name"], field["component"], frame=index) == field, "field-mismatch")
+            observer = next((r for r in entry.get("exterior", ()) if r["tag"] == receiver["tag"]), None)
+            require(observer and observer["point_m"] == receiver["point_m"], "exterior-source-required")
+            magnitude = exterior_profile(sol, index, model, observer, targets)
+            pressure = magnitude[:spec.count]
+            reference = None
+            if settings.normalization != "pressure":
+                reference = float(magnitude[-1] if axis else pressure.max())
+            level = [float(20 * (np.log10(p) - np.log10(reference))) if reference and p else None for p in pressure]
+            spectra.append(dict(frequency_Hz=frequency, frame=index, pressure_Pa=pressure.tolist(),
+                                reference_Pa=reference, relative_dB=level, checksum=field["hash"]))
+    basis = {"axis": f"relative to {settings.axis_deg:g}°", "peak": "relative to the sampled maximum",
+             "pressure": "unscaled pressure amplitude in Pa"}[settings.normalization]
+    method = (f"Kirchhoff–Helmholtz integral on {receiver['tag']}, exp(+iωt). "
+              f"{arc.plane.upper()} arc from +{arc.plane[0]} toward +{arc.plane[1]}, "
+              f"centre {list(spec.start_m)} m, radius {arc.radius_m:g} m. Finite distance, {basis} at each frequency.")
+    if settings.normalization != "pressure":
+        method += " 20 log10(|p| / |p_ref|). Blank at zero amplitude or zero reference."
+    return dict(kind="directivity", source=anchor, spectra=spectra, angles_deg=angles.tolist(),
+                xyz_m=points.tolist(), settings=settings.model_dump(), method=method)
+
+
 def spatial_samples(cmd, result, blob, *, arc=None, exterior=None):
     """Interpolate a sealed nodal quantity in its original finite elements."""
     start = np.asarray(cmd.start_m, dtype=float)
     if arc:
         angles = np.linspace(arc.start_deg, arc.stop_deg, cmd.count)
-        theta = np.deg2rad(angles)
         distance = arc.radius_m * np.deg2rad(angles - arc.start_deg)
-        points = np.repeat(start[None, :], cmd.count, axis=0)
-        u, v = (XYZ.index(axis) for axis in arc.plane)
-        points[:, u] += arc.radius_m * np.cos(theta)
-        points[:, v] += arc.radius_m * np.sin(theta)
-        if arc.stop_deg - arc.start_deg == 360:
-            points[-1] = points[0]
-        require(np.max(np.abs(points)) <= 1e9 and np.all(np.diff(distance) > 0), "analysis-arc")
+        points = arc_points(start, arc, angles)
+        require(np.all(np.diff(distance) > 0), "analysis-arc")
     elif cmd.end_m is None:
         points = start[None, :]
         distance = np.zeros(1)

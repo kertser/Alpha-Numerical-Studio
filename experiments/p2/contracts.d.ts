@@ -1073,6 +1073,9 @@ export type StartDeg = number;
 export type StopDeg = number;
 export type ComparisonView = ("difference" | "relative") | null;
 export type Count5 = number;
+export type AxisDeg = number;
+export type LogFrequency = boolean;
+export type Normalization = "peak" | "axis" | "pressure";
 export type EndM1 = [number | number, number | number, number | number] | null;
 export type ExteriorTag = string | null;
 export type HistoryAxis = ("time" | "frequency") | null;
@@ -2286,6 +2289,7 @@ export interface ProfileAnalysis {
   arc?: ProfileArc | null;
   comparison_view?: ComparisonView;
   count?: Count5;
+  directivity?: Directivity | null;
   end_m?: EndM1;
   exterior_tag?: ExteriorTag;
   history_axis?: HistoryAxis;
@@ -2303,6 +2307,11 @@ export interface ProfileArc {
   radius_m: RadiusM;
   start_deg: StartDeg;
   stop_deg: StopDeg;
+}
+export interface Directivity {
+  axis_deg?: AxisDeg;
+  log_frequency?: LogFrequency;
+  normalization: Normalization;
 }
 export interface CellAnalysis {
   expressions: Expressions2;
