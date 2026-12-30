@@ -1,6 +1,7 @@
 import { Search } from 'lucide-react'
 import { MainMenus } from './CadCommands'
 import type { ComponentProps, ReactNode } from 'react'
+import './workbench.css'
 
 export function Brand() {
   return (
@@ -9,6 +10,14 @@ export function Brand() {
       <span>
         Alpha-Numerical <b>Studio</b>
       </span>
+    </div>
+  )
+}
+
+export function CommandGroup({ name, children }: { name: string; children: ReactNode }) {
+  return (
+    <div className="command-group" role="group" aria-label={name}>
+      {children}
     </div>
   )
 }
@@ -31,15 +40,15 @@ export function Workbench({
 }) {
   return (
     <div className="studio cad">
-      <div className="top">
+      <header className="top workbench-header">
         <Brand />
         <MainMenus {...menus} />
-        <button className="discover" onClick={find}>
-          <Search />
-          Commands <kbd>Ctrl K</kbd>
+        <button className="discover" aria-label="Commands" title="Find commands (Ctrl K)" onClick={find}>
+          <Search aria-hidden="true" />
+          <span>Commands</span> <kbd>Ctrl K</kbd>
         </button>
-      </div>
-      <div className="menu">
+      </header>
+      <div className="menu workbench-commands" role="group" aria-label="Project commands">
         {tools}
         {workspace}
       </div>

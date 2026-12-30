@@ -75,6 +75,41 @@
   white-space: normal;
   text-wrap: balance;
 }
+.tool-options {
+  position: fixed;
+  inline-size: max-content;
+  max-inline-size: min(35rem, calc(100vw - 24px));
+  max-block-size: calc(100dvh - 24px);
+  box-sizing: border-box;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: var(--gap) var(--space-3);
+  border: 1px solid var(--control-stroke);
+  border-radius: var(--radius);
+  color: var(--ink);
+  background: var(--paper);
+  box-shadow: var(--shadow-dialog);
+}
+.tool-options > header {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-3);
+  align-items: center;
+  padding-bottom: var(--gap-sm);
+  margin-bottom: var(--gap);
+  border-bottom: 1px solid var(--stroke);
+}
+.tool-options > header button {
+  min-inline-size: 28px;
+  justify-content: center;
+}
+@supports (position-area: block-end span-inline-end) {
+  .tool-options {
+    position-area: block-end span-inline-end;
+    position-try-fallbacks: flip-inline, flip-block, flip-inline flip-block;
+    margin: var(--gap-sm);
+  }
+}
 .engineering-form {
   container: engineering-form / inline-size;
   margin-block: var(--gap);

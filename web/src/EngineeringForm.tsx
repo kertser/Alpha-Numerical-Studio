@@ -9,6 +9,24 @@ export function PropertyEditor({ className = '', ...props }: ComponentProps<'div
   return <div className={`cadForm property-editor ${className}`} {...props} />
 }
 
+export function ToolOptions({ label, icon, children }: { label: string; icon?: ReactNode; children: ReactNode }) {
+  const id = useId()
+  return (
+    <>
+      <button type="button" popoverTarget={id} className="tool-options-trigger" aria-label={label} title={label}>
+        {icon || label}
+      </button>
+      <section id={id} popover="auto" aria-label={label} className="tool-options">
+        <header>
+          <b>{label}</b>
+          <button type="button" aria-label={'Close ' + label} popoverTarget={id} popoverTargetAction="hide">×</button>
+        </header>
+        {children}
+      </section>
+    </>
+  )
+}
+
 export function PropertyHeader({
   title,
   context,

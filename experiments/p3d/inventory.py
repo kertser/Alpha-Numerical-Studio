@@ -113,6 +113,14 @@ def record_completion_work(rows):
 
 
 def record_workbench_backlog(rows):
+    rows["register:L1"].update(
+        state="Partially qualified", ui="Results > Source > Dataset and Fields & probes",
+        implementation=["web/src/Science.tsx", "web/src/Dataset.tsx", "web/src/Dock.tsx", "web/src/Viewport.tsx"],
+        interaction="experiments/p3d/design-review/workbench-after.png",
+        limitation="Archived result sets, revision and frame identification, field selection by name, unit, component "
+                   "or available association, with exact native metadata. Named dataset objects and full association "
+                   "coverage remain open.")
+    rows["register:L3"]["ui"] = "Results > Plot quantity > Plot options > Shape"
     for key in ("node:spf.inlet", "feature:spf.inlet"):
         row = rows[key]
         row["implementation"] += ["web/src/InletTurbulence.tsx", "studio/core/backends/openfoam/case.py"]

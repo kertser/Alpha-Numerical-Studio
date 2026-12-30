@@ -1,5 +1,5 @@
-import { EngineeringDialog } from './EngineeringForm'
-import { fieldTitle } from './scene'
+import { EngineeringDialog, ToolOptions } from './EngineeringForm'
+import { fieldTitle, modeLabel } from './scene'
 import { metricNames } from './scene'
 import { Guide } from './Inspection'
 import { cadCursor } from './cursors'
@@ -22,6 +22,7 @@ import {
   Rotate3D,
   Axis3d,
   Layers,
+  Ellipsis,
   Info,
   RefreshCcw,
 } from 'lucide-react'
@@ -509,75 +510,123 @@ export function Viewport(props: Props) {
   const timings = [...samples.current].sort((a, b) => a - b)
   const change = (s: Partial<Style>) => setStyle({ ...style, ...s })
   const scale = Math.max(...(frame?.axis.map((a) => Math.hypot(a[0], a[1])) || [1]))
+  const projectionTool = (
+    <button title="Switch projection" onClick={() => send({ project: !frame?.camera.parallel })}>
+      <Box />
+      {frame?.camera.parallel ? 'Ortho' : 'Perspective'}
+    </button>
+  )
+  const zoomTools = (
+    <>
+      <button title="Zoom in (+)" onClick={() => send({ zoom: 1.2 })}><Plus /></button>
+      <button title="Zoom out (-)" onClick={() => send({ zoom: 1 / 1.2 })}><Minus /></button>
+    </>
+  )
+  const graphicsTools = (
+    <>
+      <button
+        title="Toggle outlines"
+        aria-pressed={style.edges}
+        onClick={() => change({ edges: !style.edges })}
+      >
+        <Layers />
+      </button>
+      <button title="Show axes" aria-pressed={style.axes} onClick={() => change({ axes: !style.axes })}>
+        <Axis3d />
+      </button>
+      <button
+        title={
+          props.cad ? (props.cad.empty ? 'Show all objects' : 'Hide all objects') : 'Show or hide object'
+        }
+        onClick={() => change({ visible: !style.visible })}
+      >
+        {style.visible && !props.cad?.empty ? <Eye /> : <EyeOff />}
+      </button>
+      <button
+        title="Save viewport PNG without overlays"
+        disabled={!loaded}
+        onClick={() => send({ snapshot: true })}
+      >
+        <Capture />
+      </button>
+      <button title="Graphics diagnostics" onClick={() => setInfo(!info)}>
+        <Info />
+      </button>
+    </>
+  )
   return (
     <>
       <div className="toolbar">
-        <button
-          disabled={!pickable}
-          aria-label="Single selection"
-          title="Click to replace · Shift click adds · Ctrl click toggles"
-          aria-pressed={!boxMode}
-          onClick={() => boxTool(false)}
-        >
-          <MousePointer2 />
-        </button>
-        <button
-          disabled={!pickable}
-          aria-label="Rectangle selection"
-          title="Rectangle (B) · Window → · Crossing ← · Through all depths"
-          aria-pressed={boxMode}
-          onClick={() => boxTool(!boxMode)}
-        >
-          <BoxSelect />
-        </button>
-        <button
-          title="Selection inspector"
-          aria-pressed={list}
-          onClick={props.cad?.open ?? (() => showList(!list))}
-        >
-          <ListChecks /> {count}
-        </button>
-        {props.cad && (
+        {(!layer.source || pickable) && (
           <>
-            <select
-              className="levelFilter"
-              aria-label="Pick level"
-              title="Filter the entities eligible for selection"
-              value={props.cad.level}
-              disabled={!editable || !!props.cad.operand}
-              onChange={(e) => {
-                boxTool(false)
-                props.cad?.filter(e.target.value)
-              }}
-            >
-              {props.cad.levels.map((l) => (
-                <option key={l} value={l}>
-                  {
-                    (
-                      {
-                        object: 'Objects',
-                        domain: 'Domains',
-                        boundary: 'Boundaries',
-                        edge: 'Edges',
-                        point: 'Vertices',
-                      } as Record<string, string>
-                    )[l]
-                  }
-                </option>
-              ))}
-            </select>
             <button
-              title="Measure between two native vertices"
-              aria-label="Measure distance"
-              disabled={!editable || !!props.cad.operand}
-              aria-pressed={props.cad.measuring}
-              onClick={() => {
-                boxTool(false)
-                props.cad?.measure()
-              }}
+              disabled={!pickable}
+              aria-label="Single selection"
+              title="Click to replace · Shift click adds · Ctrl click toggles"
+              aria-pressed={!boxMode}
+              onClick={() => boxTool(false)}
             >
-              <Ruler />
+              <MousePointer2 />
             </button>
+            <button
+              disabled={!pickable}
+              aria-label="Rectangle selection"
+              title="Rectangle (B) · Window → · Crossing ← · Through all depths"
+              aria-pressed={boxMode}
+              onClick={() => boxTool(!boxMode)}
+            >
+              <BoxSelect />
+            </button>
+            <button
+              title="Selection inspector"
+              aria-pressed={list}
+              onClick={props.cad?.open ?? (() => showList(!list))}
+            >
+              <ListChecks /> {count}
+            </button>
+            {props.cad && (
+              <>
+                <select
+                  className="levelFilter"
+                  aria-label="Pick level"
+                  title="Filter the entities eligible for selection"
+                  value={props.cad.level}
+                  disabled={!editable || !!props.cad.operand}
+                  onChange={(e) => {
+                    boxTool(false)
+                    props.cad?.filter(e.target.value)
+                  }}
+                >
+                  {props.cad.levels.map((l) => (
+                    <option key={l} value={l}>
+                      {
+                        (
+                          {
+                            object: 'Objects',
+                            domain: 'Domains',
+                            boundary: 'Boundaries',
+                            edge: 'Edges',
+                            point: 'Vertices',
+                          } as Record<string, string>
+                        )[l]
+                      }
+                    </option>
+                  ))}
+                </select>
+                <button
+                  title="Measure between two native vertices"
+                  aria-label="Measure distance"
+                  disabled={!editable || !!props.cad.operand}
+                  aria-pressed={props.cad.measuring}
+                  onClick={() => {
+                    boxTool(false)
+                    props.cad?.measure()
+                  }}
+                >
+                  <Ruler />
+                </button>
+              </>
+            )}
           </>
         )}
         <select
@@ -640,50 +689,76 @@ export function Viewport(props: Props) {
         <button title="Fit (F)" onClick={() => send({ orient: 'Fit' })}>
           <Focus />
         </button>
-        <button title="Zoom in (+)" onClick={() => send({ zoom: 1.2 })}>
-          <Plus />
-        </button>
-        <button title="Zoom out (-)" onClick={() => send({ zoom: 1 / 1.2 })}>
-          <Minus />
-        </button>
+        {!layer.source && zoomTools}
         {['Iso', 'XY', 'YZ', 'ZX'].map((orient) => (
           <button key={orient} onClick={() => send({ orient })}>
             {orient}
           </button>
         ))}
-        <button title="Switch projection" onClick={() => send({ project: !frame?.camera.parallel })}>
-          <Box />
-          {frame?.camera.parallel ? 'Ortho' : 'Perspective'}
-        </button>
-        <button
-          title="Toggle outlines"
-          aria-pressed={style.edges}
-          onClick={() => change({ edges: !style.edges })}
-        >
-          <Layers />
-        </button>
-        <button title="Show axes" aria-pressed={style.axes} onClick={() => change({ axes: !style.axes })}>
-          <Axis3d />
-        </button>
-        <button
-          title={
-            props.cad ? (props.cad.empty ? 'Show all objects' : 'Hide all objects') : 'Show or hide object'
-          }
-          onClick={() => change({ visible: !style.visible })}
-        >
-          {style.visible && !props.cad?.empty ? <Eye /> : <EyeOff />}
-        </button>
-        <button
-          title="Save viewport PNG without overlays"
-          disabled={!loaded}
-          onClick={() => send({ snapshot: true })}
-        >
-          <Capture />
-        </button>
-        <button title="Graphics diagnostics" onClick={() => setInfo(!info)}>
-          <Info />
-        </button>
+        {!layer.source && projectionTool}
+        {layer.source ? (
+          <ToolOptions label="Graphics options" icon={<Ellipsis aria-hidden="true" />}>
+            <div className="engineering-actions">
+              {projectionTool}
+              {zoomTools}
+              {graphicsTools}
+            </div>
+          </ToolOptions>
+        ) : graphicsTools}
       </div>
+      {loaded && (
+        <div className="caption viewport-source">
+          {style.plane && (
+            <strong>
+              Section ·{' '}
+              {style.plane.open
+                ? 'open clip'
+                : style.mode === 'Wire'
+                  ? 'wire · open'
+                  : frame?.cap?.fallback
+                    ? 'open · fill unavailable'
+                    : frame?.cap?.areas.length
+                      ? 'material fill · display only'
+                      : 'no cut material'}
+            </strong>
+          )}
+          <b>
+            {mode
+              ? layer.metric
+                ? metricNames[layer.metric]
+                : layer.cut
+                  ? 'Cut plane · ' + (thermal ? 'T' : title)
+                  : thermal
+                    ? 'Temperature · T'
+                    : title
+              : layer.run
+                ? layer.worst !== undefined
+                  ? 'Cell inspection'
+                  : 'Quadratic mesh'
+                : props.cad?.preview || 'Geometry'}{' '}
+          </b>
+          <span>
+            {props.cad && props.reviewedPick && !layer.run && layer.revision !== current
+              ? 'Current geometry · built at r' + layer.revision
+              : contextLabel(
+                  layer.revision,
+                  current,
+                  mode ? 'result' : layer.run ? 'mesh' : 'geometry',
+                )}{' '}
+            · {scene.representation}
+            {field?.study === 'eigen' && ' · ' + modeLabel(field)}
+            {field?.study === 'freq' && ' · f = ' + Number(field.frequency_Hz.toPrecision(10)) + ' Hz'}
+            {field?.study === 'time' && ' · t = ' + Number(field.time_s.toPrecision(10)) + ' s'}
+            {layer.source?.evaluation && (layer.source.evaluation.derived ? ' · Derived at nodes' : ' · Nodal field')}
+            {mode && values?.padded && ' · Nearly uniform · padded scale'}
+            {mode &&
+              style.limits &&
+              (style.limits === 'symmetric' ? ' · Symmetric scale' : ' · Fixed scale')}
+          </span>
+          {props.cad?.empty && <strong>All surfaces hidden · use Show all</strong>}
+          {hint && <strong className="cadHint">{hint}</strong>}
+        </div>
+      )}
       <div className={'stage' + (boxMode ? ' boxing' : '')}>
         {list && (
           <aside className="selectionPanel" aria-label="Selection inspector">
@@ -981,54 +1056,6 @@ export function Viewport(props: Props) {
                 change={props.cad.offset}
               />
             )}
-            <div className="caption">
-              {style.plane && (
-                <strong>
-                  Section ·{' '}
-                  {style.plane.open
-                    ? 'open clip'
-                    : style.mode === 'Wire'
-                      ? 'wire · open'
-                      : frame?.cap?.fallback
-                        ? 'open · fill unavailable'
-                        : frame?.cap?.areas.length
-                          ? 'material fill · display only'
-                          : 'no cut material'}
-                  <br />
-                </strong>
-              )}
-              <b>
-                {mode
-                  ? layer.metric
-                    ? metricNames[layer.metric]
-                    : layer.cut
-                      ? 'Cut plane · ' + (thermal ? 'T' : title)
-                      : thermal
-                        ? 'Temperature · T'
-                        : title
-                  : layer.run
-                    ? layer.worst !== undefined
-                      ? 'Cell inspection'
-                      : 'Quadratic mesh'
-                    : props.cad?.preview || 'Geometry'}{' '}
-              </b>
-              <span>
-                {props.cad && props.reviewedPick && !layer.run && layer.revision !== current
-                  ? 'Current geometry · built at r' + layer.revision
-                  : contextLabel(
-                      layer.revision,
-                      current,
-                      mode ? 'result' : layer.run ? 'mesh' : 'geometry',
-                    )}{' '}
-                · {scene.representation}
-                {mode && values?.padded && ' · Nearly uniform · padded scale'}
-                {mode &&
-                  style.limits &&
-                  (style.limits === 'symmetric' ? ' · Symmetric scale' : ' · Fixed scale')}
-              </span>
-              {props.cad?.empty && <strong>All surfaces hidden · use Show all</strong>}
-              {hint && <strong className="cadHint">{hint}</strong>}
-            </div>
             {mode && values && palette && layer.metric !== 'quality' && (
               <div className="legend">
                 <b title={palette.name}>{layer.metric ? metricNames[layer.metric] : unit}</b>
@@ -1116,7 +1143,7 @@ export function Viewport(props: Props) {
           <button onClick={props.geometry}>Rebuild · F8</button>
         )}
         {layer.run && <button onClick={props.geometry}>Current CAD</button>}
-        <span>
+        {(!layer.source || pickable || warning) && <span>
           {(props.cad && !props.reviewedPick && layer.revision !== current
             ? 'Historical view · rebuild to pick current entities'
             : '') ||
@@ -1137,8 +1164,8 @@ export function Viewport(props: Props) {
                     : boxMode
                       ? 'Window → · Crossing ← · Through all depths'
                       : 'Drag to orbit · Right drag to pan · Wheel to zoom')}
-        </span>
-        <button
+        </span>}
+        {(!layer.source || pickable) && <button
           title="Selection inspector and controls"
           onClick={props.cad?.open ?? (() => showList(!list))}
         >
@@ -1151,7 +1178,7 @@ export function Viewport(props: Props) {
                   ? 'Domains'
                   : 'Boundaries')}{' '}
           · {count}
-        </button>
+        </button>}
       </div>
     </>
   )

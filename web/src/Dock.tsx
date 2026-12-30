@@ -20,6 +20,8 @@ type Props = {
   active: Panel
   activate: (p: Panel) => void
 }
+
+const primaryPanes: Panel[] = ['tree', 'view', 'inspect']
 function drag(e: PointerEvent, move: (dx: number, dy: number, gesture: symbol) => void) {
   if (e.button !== 0) return
   e.preventDefault()
@@ -57,7 +59,25 @@ export function Dock({ labels = defaults, layout: l, change, content, active, ac
     activate(p)
   }
   return (
-    <main className="dock" ref={ref}>
+    <main className="dock" ref={ref} data-compact={compact || undefined}>
+      {compact && (
+        <nav className="panelbar tabs compact-panes" aria-label="Workspace panes">
+          {primaryPanes.map((pane) => (
+            <button key={pane} aria-current={pane === active ? 'true' : undefined}
+              className={pane === active ? 'active' : ''} onClick={() => activate(pane)}>
+              {labels[pane]}
+            </button>
+          ))}
+          <select aria-label="Additional workspace panes"
+            value={primaryPanes.includes(active) ? '' : active}
+            onChange={(event) => activate(event.target.value as Panel)}>
+            <option value="" disabled>More panes</option>
+            {panels.filter((pane) => !primaryPanes.includes(pane)).map((pane) => (
+              <option key={pane} value={pane}>{labels[pane]}</option>
+            ))}
+          </select>
+        </nav>
+      )}
       {!slots.length && <button onClick={() => activate('view')}>Restore 3D View</button>}
       {splits.map(({ rect, path, length, axis, ratio }) => {
         const x = axis === 'width'
@@ -106,7 +126,7 @@ export function Dock({ labels = defaults, layout: l, change, content, active, ac
             aria-label={labels[p]}
             hidden={!slot}
             className={'panel ' + (floating ? 'float' : '')}
-            style={{ ...rect, zIndex: floating ? 10 + slots.indexOf(slot!) : 1 }}
+            style={compact ? undefined : { ...rect, zIndex: floating ? 10 + slots.indexOf(slot!) : 1 }}
             onPointerDownCapture={() => {
               if (floating && slots.at(-1) !== slot)
                 change((d) => {
@@ -123,152 +143,152 @@ export function Dock({ labels = defaults, layout: l, change, content, active, ac
               setMoving(null)
             }}
           >
-            <div
-              className="panelbar"
-              onPointerDown={(e) => {
-                if (!floating || (e.target as Element).closest('label, .window-action')) return
-                drag(e, (dx, dy, g) => setRect({ left: rect!.left + dx, top: rect!.top + dy }, g))
-              }}
-              onDoubleClick={(e) => {
-                if (home && !(e.target as Element).closest('label, .window-action')) dockBack()
-              }}
-              onKeyDown={(e) => {
-                if (!floating || !e.altKey || (e.target as Element).closest('select')) return
-                const dx = Number(e.key === 'ArrowRight') - Number(e.key === 'ArrowLeft')
-                const dy = Number(e.key === 'ArrowDown') - Number(e.key === 'ArrowUp')
-                if (dx || dy) {
-                  e.preventDefault()
-                  setRect({ left: rect!.left + dx * 16, top: rect!.top + dy * 16 })
-                }
-              }}
-              onMouseDown={(e) => {
-                if (!(e.target as HTMLElement).closest('select, [draggable=true]')) e.preventDefault()
-              }}
-            >
-              {floating && <GripVertical aria-hidden="true" />}
+            {!compact && (
               <div
-                className="tabs"
-                title={
-                  floating
-                    ? 'Drag or Alt + arrows to move' + (home ? ' · Double-click to redock' : '')
-                    : undefined
-                }
+                className="panelbar"
+                onPointerDown={(e) => {
+                  if (!floating || (e.target as Element).closest('label, .window-action')) return
+                  drag(e, (dx, dy, g) => setRect({ left: rect!.left + dx, top: rect!.top + dy }, g))
+                }}
+                onDoubleClick={(e) => {
+                  if (home && !(e.target as Element).closest('label, .window-action')) dockBack()
+                }}
+                onKeyDown={(e) => {
+                  if (!floating || !e.altKey || (e.target as Element).closest('select')) return
+                  const dx = Number(e.key === 'ArrowRight') - Number(e.key === 'ArrowLeft')
+                  const dy = Number(e.key === 'ArrowDown') - Number(e.key === 'ArrowUp')
+                  if (dx || dy) {
+                    e.preventDefault()
+                    setRect({ left: rect!.left + dx * 16, top: rect!.top + dy * 16 })
+                  }
+                }}
+                onMouseDown={(e) => {
+                  if (!(e.target as HTMLElement).closest('select, [draggable=true]')) e.preventDefault()
+                }}
               >
-                {slot?.tabs.map((tab) => (
-                  <button
-                    draggable={!compact && !floating}
-                    aria-current={tab === p ? 'true' : undefined}
-                    onDragStart={(e) => {
-                      e.dataTransfer.setData('text/plain', tab)
-                      setMoving(tab)
-                    }}
-                    onDragEnd={() => setMoving(null)}
-                    className={tab === p ? 'active' : ''}
-                    key={tab}
-                    onClick={() => !floating && activate(tab)}
-                    onDoubleClick={() =>
-                      !floating &&
-                      change((d) => {
-                        d.max = d.max ? undefined : p
-                      })
-                    }
-                  >
-                    {labels[tab]}
-                  </button>
-                ))}
-              </div>
-              {!compact && (
-                <>
-                  {home && (
+                {floating && <GripVertical aria-hidden="true" />}
+                <div
+                  className="tabs"
+                  title={
+                    floating
+                      ? 'Drag or Alt + arrows to move' + (home ? ' · Double-click to redock' : '')
+                      : undefined
+                  }
+                >
+                  {slot?.tabs.map((tab) => (
                     <button
-                      className="window-action"
-                      title={'Return ' + labels[p] + ' to previous dock'}
-                      aria-label={'Return ' + labels[p] + ' to previous dock'}
-                      onClick={dockBack}
+                      draggable={!compact && !floating}
+                      aria-current={tab === p ? 'true' : undefined}
+                      onDragStart={(e) => {
+                        e.dataTransfer.setData('text/plain', tab)
+                        setMoving(tab)
+                      }}
+                      onDragEnd={() => setMoving(null)}
+                      className={tab === p ? 'active' : ''}
+                      key={tab}
+                      onClick={() => !floating && activate(tab)}
+                      onDoubleClick={() =>
+                        !floating &&
+                        change((d) => {
+                          d.max = d.max ? undefined : p
+                        })
+                      }
                     >
-                      <PanelTopClose />
+                      {labels[tab]}
                     </button>
-                  )}
-                  <label className="dock-select" title="Move or split">
-                    <PanelsTopLeft />
-                    <select
-                      aria-label={'Move ' + labels[p]}
-                      onPointerDown={() => {
-                        const active = document.activeElement
-                        edit.current = active instanceof HTMLInputElement ? active : null
-                      }}
-                      onBlur={() => {
-                        edit.current = null
-                      }}
-                      value=""
-                      onChange={(e) => {
-                        const [edge, target] = e.target.value.split('/')
-                        const input = edit.current
-                        if (input)
-                          requestAnimationFrame(() => {
-                            if (input.checkVisibility()) input.focus({ preventScroll: true })
-                          })
-                        if (edge === 'float') relocate(p, null)
-                        else if (edge === 'home') dockBack()
-                        else if (edge === 'position') setRect({ left: 12, top: 12 })
-                        else if (edge === 'grow' || edge === 'shrink')
-                          setRect({
-                            width: rect!.width + (edge === 'grow' ? 50 : -50),
-                            height: rect!.height + (edge === 'grow' ? 40 : -40),
-                          })
-                        else relocate(p, target as Panel, edge)
-                      }}
-                    >
-                      <option disabled value="">
-                        Move {labels[p]}
-                      </option>
-                      {floating ? (
-                        <>
-                          {home && <option value="home">Return to previous dock</option>}
-                          <option value="position">Return to corner</option>
-                          <option value="grow">Enlarge</option>
-                          <option value="shrink">Shrink</option>
-                        </>
-                      ) : (
-                        targets.length > 0 && <option value="float">Float in window</option>
-                      )}
-                      {['tab', 'right', 'below'].map((edge, i) => (
-                        <optgroup key={edge} label={['Tab with', 'Split right of', 'Split below'][i]}>
-                          {targets.map((other) => (
-                            <option value={edge + '/' + other} key={other}>
-                              {labels[other]}
-                            </option>
-                          ))}
-                        </optgroup>
-                      ))}
-                    </select>
-                  </label>
+                  ))}
+                </div>
+                {home && (
                   <button
                     className="window-action"
-                    title={l.max ? 'Restore panels' : 'Maximize ' + labels[p]}
-                    onClick={() =>
-                      change((d) => {
-                        d.max = d.max ? undefined : p
-                      })
-                    }
+                    title={'Return ' + labels[p] + ' to previous dock'}
+                    aria-label={'Return ' + labels[p] + ' to previous dock'}
+                    onClick={dockBack}
                   >
-                    {l.max ? <Minimize /> : <Maximize />}
+                    <PanelTopClose />
                   </button>
-                  <button
-                    className="window-action"
-                    title={'Hide ' + labels[p]}
-                    onClick={() =>
-                      change((d) => {
-                        delete d.max
-                        d.hidden.push(p)
-                      })
-                    }
+                )}
+                <label className="dock-select" title="Move or split">
+                  <PanelsTopLeft />
+                  <select
+                    aria-label={'Move ' + labels[p]}
+                    onPointerDown={() => {
+                      const active = document.activeElement
+                      edit.current = active instanceof HTMLInputElement ? active : null
+                    }}
+                    onBlur={() => {
+                      edit.current = null
+                    }}
+                    value=""
+                    onChange={(e) => {
+                      const [edge, target] = e.target.value.split('/')
+                      const input = edit.current
+                      if (input)
+                        requestAnimationFrame(() => {
+                          if (input.checkVisibility()) input.focus({ preventScroll: true })
+                        })
+                      if (edge === 'float') relocate(p, null)
+                      else if (edge === 'home') dockBack()
+                      else if (edge === 'position') setRect({ left: 12, top: 12 })
+                      else if (edge === 'grow' || edge === 'shrink')
+                        setRect({
+                          width: rect!.width + (edge === 'grow' ? 50 : -50),
+                          height: rect!.height + (edge === 'grow' ? 40 : -40),
+                        })
+                      else relocate(p, target as Panel, edge)
+                    }}
                   >
-                    <X />
-                  </button>
-                </>
-              )}
-            </div>
+                    <option disabled value="">
+                      Move {labels[p]}
+                    </option>
+                    {floating ? (
+                      <>
+                        {home && <option value="home">Return to previous dock</option>}
+                        <option value="position">Return to corner</option>
+                        <option value="grow">Enlarge</option>
+                        <option value="shrink">Shrink</option>
+                      </>
+                    ) : (
+                      targets.length > 0 && <option value="float">Float in window</option>
+                    )}
+                    {['tab', 'right', 'below'].map((edge, i) => (
+                      <optgroup key={edge} label={['Tab with', 'Split right of', 'Split below'][i]}>
+                        {targets.map((other) => (
+                          <option value={edge + '/' + other} key={other}>
+                            {labels[other]}
+                          </option>
+                        ))}
+                      </optgroup>
+                    ))}
+                  </select>
+                </label>
+                <button
+                  className="window-action"
+                  title={l.max ? 'Restore panels' : 'Maximize ' + labels[p]}
+                  aria-label={l.max ? 'Restore panels' : 'Maximize ' + labels[p]}
+                  onClick={() =>
+                    change((d) => {
+                      d.max = d.max ? undefined : p
+                    })
+                  }
+                >
+                  {l.max ? <Minimize /> : <Maximize />}
+                </button>
+                <button
+                  className="window-action"
+                  title={'Hide ' + labels[p]}
+                  aria-label={'Hide ' + labels[p]}
+                  onClick={() =>
+                    change((d) => {
+                      delete d.max
+                      d.hidden.push(p)
+                    })
+                  }
+                >
+                  <X />
+                </button>
+              </div>
+            )}
             <div className={'body ' + p}>{content[p]}</div>
             {floating && (
               <div

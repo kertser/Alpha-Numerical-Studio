@@ -1,12 +1,12 @@
 .plotControls {
-  padding: 6px 10px;
+  padding: var(--gap-sm) var(--space-3);
   border-bottom: 1px solid var(--line);
-  background: #f5f8fc;
+  background: var(--light);
   max-height: 35%;
   overflow: auto;
   flex: none;
   font-size: var(--small);
-  color: #304861;
+  color: var(--heading);
 }
 .plotControls .row {
   gap: 6px;
@@ -31,6 +31,9 @@
   display: block;
   font-variant-numeric: tabular-nums;
   padding-top: 4px;
+}
+.plotControls .tool-options form {
+  padding-block: var(--gap-sm);
 }
 .qualityInspector {
   padding-block: 6px;

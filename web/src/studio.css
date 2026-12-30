@@ -622,25 +622,26 @@ summary {
 .cover button {
   background: var(--paper);
 }
-.caption,
 .axes,
 .legend,
 .gfx {
   position: absolute;
   pointer-events: none;
 }
-.caption {
-  top: 14px;
-  left: 16px;
-  max-inline-size: calc(100% - 5.5rem);
+.viewport-source {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 var(--gap);
+  padding: 3px var(--space-3);
+  border-bottom: 1px solid var(--stroke);
   overflow-wrap: anywhere;
-  color: #223852;
-  text-shadow: 0 0 4px white;
-}
-.caption span {
-  display: block;
-  color: #51657c;
+  color: var(--heading);
+  background: var(--light);
   font-size: var(--small);
+}
+.viewport-source span {
+  color: var(--muted);
 }
 .axes {
   --axes-size: clamp(42px, calc(100cqh - 76px), 85px);

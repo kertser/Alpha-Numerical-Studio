@@ -380,7 +380,11 @@ function ArchivePicker({ rows, run, base, select, job, results }: {
   for (const caption of formatted) repeats.set(caption, (repeats.get(caption) || 0) + 1)
   return (
     <div className="engineering-form">
-      <EngineeringField label={results ? 'Dataset' : 'Attempt'} detail={stamp && <small>{stamp}</small>}>
+      <EngineeringField label={results ? 'Dataset' : 'Attempt'} detail={selected && <small>
+        {[results && (selected.rev !== base ? 'Historical revision' : 'Current revision'),
+          results && jobStatus(job?.run === run ? job.supervision?.state ?? job.status : selected.status), stamp]
+          .filter(Boolean).join(' · ')}
+      </small>}>
         <select value={run} onChange={(event) => select(event.target.value)}>
           {rows.map((r, index) => {
             const caption = formatted[index]

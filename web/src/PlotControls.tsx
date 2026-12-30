@@ -1,12 +1,13 @@
 import { qualityColors } from './colors'
 import { ProjectPlot } from './ProjectPlot'
 import { cutKey, legacyKey, saveView, readView, type Scale } from './cutView'
-import { fieldTitle, modeLabel } from './scene'
+import { fieldTitle } from './scene'
 import { useState, useRef } from 'react'
 import { type Cut, type Layer, type Manifest, type Metric, metricNames, readScene } from './scene'
 import { type Client, download } from './api'
 import { useDisplay } from './Display'
-import { Scissors, ChartColumn } from 'lucide-react'
+import { ToolOptions } from './EngineeringForm'
+import { ChartColumn } from 'lucide-react'
 import './plot.css'
 
 const initial: Cut = { normal: [1, 0, 0], position: 0.5, contours: 0, outline: false }
@@ -126,17 +127,6 @@ export function PlotControls({
       {layer.source ? (
         <>
           <div className="row wrap">
-            {!planar && <Scissors size={15} />}
-            <b>{title}</b>
-            {field?.study === 'eigen' && <span>{modeLabel(field)}</span>}
-            {field?.study === 'freq' && <span>f = {Number(field.frequency_Hz.toPrecision(10))} Hz</span>}
-            {field?.study === 'time' && <span>t = {Number(field.time_s.toPrecision(10))} s</span>}
-            {layer.source.evaluation && (
-              <small>
-                {layer.source.evaluation.derived ? 'Derived at nodes' : 'Nodal field'} ·{' '}
-                {layer.cut ? 'interpolated section' : 'interpolated surface'}
-              </small>
-            )}
             {manifest && !planar && (
               <>
                 <button
@@ -151,148 +141,171 @@ export function PlotControls({
                 <button aria-pressed={!!layer.cut} onClick={() => apply(draft)}>
                   Cut plane
                 </button>
-                <button
-                  onClick={() => {
-                    try {
-                      const legacy = legacyKey(layer)
-                      const text = localStorage.getItem(key)
-                      if (text) restore(text)
-                      else if (legacy && localStorage.getItem(legacy))
-                        apply(JSON.parse(localStorage.getItem(legacy)!))
-                      else notify('No cut saved for this quantity in this browser.')
-                    } catch {
-                      notify('No readable view saved for this dataset.')
-                    }
-                  }}
-                >
-                  Restore cut
-                </button>
-                <button onClick={() => picker.current?.click()}>Open cut…</button>
-                <input
-                  hidden
-                  ref={picker}
-                  type="file"
-                  accept=".json"
-                  aria-label="Open saved cut"
-                  onChange={async (e) => {
-                    const file = e.target.files?.[0]
-                    e.target.value = ''
-                    if (!file) return
-                    try {
-                      if (file.size > 4096) throw Error()
-                      restore(await file.text())
-                    } catch {
-                      notify('Choose an exported plane for this exact dataset (up to 4 KiB).')
-                    }
-                  }}
-                />
               </>
             )}
-            {layer.cut && (
-              <button
-                disabled={!s}
-                onClick={() =>
-                  download(
-                    new Blob([saveView(layer, style)], {
-                      type: 'application/json',
-                    }),
-                    'solution-cut-r' + layer.revision + '.json',
-                  )
-                }
-              >
-                Export cut
-              </button>
+            {((manifest && !planar) || manifest?.deformationField || layer.deformation || layer.source.evaluation) && (
+              <ToolOptions label="Plot options">
+                {manifest && !planar && (
+                  <div className="row wrap">
+                    <button
+                      onClick={() => {
+                        try {
+                          const legacy = legacyKey(layer)
+                          const text = localStorage.getItem(key)
+                          if (text) restore(text)
+                          else if (legacy && localStorage.getItem(legacy))
+                            apply(JSON.parse(localStorage.getItem(legacy)!))
+                          else notify('No cut saved for this quantity in this browser.')
+                        } catch {
+                          notify('No readable view saved for this dataset.')
+                        }
+                      }}
+                    >
+                      Restore cut
+                    </button>
+                    <button onClick={() => picker.current?.click()}>Open cut…</button>
+                    <input
+                      hidden
+                      ref={picker}
+                      type="file"
+                      accept=".json"
+                      aria-label="Open saved cut"
+                      onChange={async (e) => {
+                        const file = e.target.files?.[0]
+                        e.target.value = ''
+                        if (!file) return
+                        try {
+                          if (file.size > 4096) throw Error()
+                          restore(await file.text())
+                        } catch {
+                          notify('Choose an exported plane for this exact dataset (up to 4 KiB).')
+                        }
+                      }}
+                    />
+                  </div>
+                )}
+                {layer.cut && (
+                  <button
+                    disabled={!s}
+                    onClick={() =>
+                      download(
+                        new Blob([saveView(layer, style)], {
+                          type: 'application/json',
+                        }),
+                        'solution-cut-r' + layer.revision + '.json',
+                      )
+                    }
+                  >
+                    Export cut
+                  </button>
+                )}
+                {!!(manifest?.deformationField || layer.deformation) && !layer.cut && (
+                  <form
+                    className="row wrap"
+                    aria-label="Deformed shape"
+                    key={JSON.stringify(layer.deformation)}
+                    onSubmit={(event) => {
+                      event.preventDefault()
+                      const data = new FormData(event.currentTarget)
+                      const manual = data.get('factor')
+                      const scale = data.get('mode')
+                      if (scale === 'reference') {
+                        update({ deformation: undefined })
+                        return
+                      }
+                      if (scale === 'manual' && (manual === '' || !Number.isFinite(Number(manual)))) {
+                        notify('Enter a nonnegative deformation factor.')
+                        return
+                      }
+                      notify('')
+                      update({
+                        deformation: {
+                          scale: scale === 'auto' ? 'auto' : scale === 'true' ? 1 : Number(manual),
+                          phase_deg: Number(data.get('phase') ?? 0),
+                          outline: data.get('outline') === 'on',
+                        },
+                      })
+                    }}
+                  >
+                    <label>
+                      Shape{' '}
+                      <select
+                        aria-label="Shape"
+                        name="mode"
+                        defaultValue={
+                          layer.deformation?.scale === 'auto'
+                            ? 'auto'
+                            : layer.deformation?.scale === 1 && field?.study !== 'eigen'
+                              ? 'true'
+                              : layer.deformation
+                                ? 'manual'
+                                : 'reference'
+                        }
+                      >
+                        <option value="reference">Reference · 0×</option>
+                        <option value="auto">Auto · 10% of extent</option>
+                        {field?.study !== 'eigen' && <option value="true">Physical · 1×</option>}
+                        <option value="manual">Manual</option>
+                      </select>
+                    </label>
+                    <label>
+                      {field?.study === 'eigen' ? 'Mode factor' : 'Manual factor'}{' '}
+                      <input
+                        type="number"
+                        name="factor"
+                        min="0"
+                        step="any"
+                        inputMode="decimal"
+                        defaultValue={typeof layer.deformation?.scale === 'number' ? layer.deformation.scale : 1}
+                      />
+                    </label>
+                    {field?.study === 'freq' && (
+                      <label>
+                        Phase (°){' '}
+                        <input
+                          type="number"
+                          name="phase"
+                          min="-360"
+                          max="360"
+                          step="any"
+                          defaultValue={layer.deformation?.phase_deg ?? 0}
+                        />
+                      </label>
+                    )}
+                    <label>
+                      <input type="checkbox" name="outline" defaultChecked={layer.deformation?.outline} />{' '}
+                      Reference outline
+                    </label>
+                    <button type="submit">Apply shape</button>
+                    {manifest && (
+                      <output>
+                        {short(manifest.deformationFactor ?? 0)}×{' '}
+                        {field?.study === 'eigen' ? 'native mode normalization' : 'displacement'}
+                        {field?.study === 'freq' &&
+                          layer.deformation &&
+                          ` · ${layer.deformation.phase_deg}° · Re(U exp(iφ))`}
+                      </output>
+                    )}
+                  </form>
+                )}
+                {layer.source.evaluation && (
+                  <ProjectPlot
+                    client={client}
+                    layer={layer}
+                    style={style}
+                    ready={!!manifest && (!layer.cut || !!s)}
+                    open={(plane, scale, deformation) => {
+                      if (plane) apply(plane, scale)
+                      else {
+                        notify('')
+                        update({ scale, deformation })
+                      }
+                    }}
+                  />
+                )}
+              </ToolOptions>
             )}
           </div>
-          {!!(manifest?.deformationField || layer.deformation) && !layer.cut && (
-            <form
-              className="row wrap"
-              aria-label="Deformed shape"
-              key={JSON.stringify(layer.deformation)}
-              onSubmit={(event) => {
-                event.preventDefault()
-                const data = new FormData(event.currentTarget)
-                const manual = data.get('factor')
-                const scale = data.get('mode')
-                if (scale === 'reference') {
-                  update({ deformation: undefined })
-                  return
-                }
-                if (scale === 'manual' && (manual === '' || !Number.isFinite(Number(manual)))) {
-                  notify('Enter a nonnegative deformation factor.')
-                  return
-                }
-                notify('')
-                update({
-                  deformation: {
-                    scale: scale === 'auto' ? 'auto' : scale === 'true' ? 1 : Number(manual),
-                    phase_deg: Number(data.get('phase') ?? 0),
-                    outline: data.get('outline') === 'on',
-                  },
-                })
-              }}
-            >
-              <label>
-                Shape{' '}
-                <select
-                  aria-label="Shape"
-                  name="mode"
-                  defaultValue={
-                    layer.deformation?.scale === 'auto'
-                      ? 'auto'
-                      : layer.deformation?.scale === 1 && field?.study !== 'eigen'
-                        ? 'true'
-                        : layer.deformation
-                          ? 'manual'
-                          : 'reference'
-                  }
-                >
-                  <option value="reference">Reference · 0×</option>
-                  <option value="auto">Auto · 10% of extent</option>
-                  {field?.study !== 'eigen' && <option value="true">Physical · 1×</option>}
-                  <option value="manual">Manual</option>
-                </select>
-              </label>
-              <label>
-                {field?.study === 'eigen' ? 'Mode factor' : 'Manual factor'}{' '}
-                <input
-                  type="number"
-                  name="factor"
-                  min="0"
-                  step="any"
-                  inputMode="decimal"
-                  defaultValue={typeof layer.deformation?.scale === 'number' ? layer.deformation.scale : 1}
-                />
-              </label>
-              {field?.study === 'freq' && (
-                <label>
-                  Phase (°){' '}
-                  <input
-                    type="number"
-                    name="phase"
-                    min="-360"
-                    max="360"
-                    step="any"
-                    defaultValue={layer.deformation?.phase_deg ?? 0}
-                  />
-                </label>
-              )}
-              <label>
-                <input type="checkbox" name="outline" defaultChecked={layer.deformation?.outline} />{' '}
-                Reference outline
-              </label>
-              <button type="submit">Apply shape</button>
-              {manifest && (
-                <output>
-                  {short(manifest.deformationFactor ?? 0)}×{' '}
-                  {field?.study === 'eigen' ? 'native mode normalization' : 'displacement'}
-                  {field?.study === 'freq' &&
-                    layer.deformation &&
-                    ` · ${layer.deformation.phase_deg}° · Re(U exp(iφ))`}
-                </output>
-              )}
-            </form>
-          )}
           {layer.cut && (
             <>
               <div className="row wrap">
@@ -378,21 +391,6 @@ export function PlotControls({
                 </output>
               )}
             </>
-          )}
-          {layer.source.evaluation && (
-            <ProjectPlot
-              client={client}
-              layer={layer}
-              style={style}
-              ready={!!manifest && (!layer.cut || !!s)}
-              open={(plane, scale, deformation) => {
-                if (plane) apply(plane, scale)
-                else {
-                  notify('')
-                  update({ scale, deformation })
-                }
-              }}
-            />
           )}
           {message && <small role="status">{message}</small>}
         </>

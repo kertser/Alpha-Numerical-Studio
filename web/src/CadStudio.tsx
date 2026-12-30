@@ -69,7 +69,7 @@ import {
 } from './Science'
 import { restoreResult, type ResultView } from './resultView'
 import type { Layer } from './scene'
-import { Workbench } from './Workbench'
+import { CommandGroup, Workbench } from './Workbench'
 import { PhysicsPicker } from './PhysicsPicker'
 import { assignedSymbols, previewSymbols, symbolColors, type BoundaryDraft } from './physicsSymbols'
 import { Dock } from './Dock'
@@ -4304,67 +4304,79 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
       find={find}
       tools={
         <>
-          <ActionButton action={actions.find((a) => a.id === 'undo')!} />
-          <ActionButton action={actions.find((a) => a.id === 'redo')!} />
-          <button
-            className="createFeature"
-            disabled={locked || !geometries.length}
-            aria-haspopup="dialog"
-            title={
-              container
-                ? 'Add to ' + label(container.component!) + ' / ' + container.label
-                : 'Choose a component and geometry'
-            }
-            onClick={(e) => {
-              const r = e.currentTarget.getBoundingClientRect()
-              menu({
-                title: container
-                  ? label(container.component!) + ' / ' + container.label
-                  : 'Choose destination',
-                group: 'Create',
-                x: r.left,
-                y: r.bottom + 4,
-              })
-            }}
-          >
-            <Plus />
-            Create feature
-            <ChevronDown />
-          </button>
-          {['component', 'params', 'geometry', 'selected', attempt ? 'cancel' : 'all'].map((id) => (
-            <ActionButton key={id} action={actions.find((a) => a.id === id)!} />
-          ))}
-          {['generate', 'solve', ...(running ? ['stop'] : [])].map((id) => (
-            <ActionButton key={id} action={actions.find((a) => a.id === id)!} />
-          ))}
-          {spatialTargets.length > 1 && (
+          <CommandGroup name="History">
+            <ActionButton iconOnly action={actions.find((a) => a.id === 'undo')!} />
+            <ActionButton iconOnly action={actions.find((a) => a.id === 'redo')!} />
+          </CommandGroup>
+          <CommandGroup name="Model definition">
             <button
-              title="Build two or three Cartesian 3D sequences. Switch the active component in Views."
-              disabled={locked || spatialTargets.length > 3}
-              onClick={() =>
-                build(
-                  (spatialTargets.find((n) => n.component === geom?.component) || spatialTargets[0]).node,
-                  base,
-                  false,
-                  snap,
-                  true,
-                )
+              className="createFeature"
+              disabled={locked || !geometries.length}
+              aria-haspopup="dialog"
+              title={
+                container
+                  ? 'Add to ' + label(container.component!) + ' / ' + container.label
+                  : 'Choose a component and geometry'
               }
+              onClick={(e) => {
+                const r = e.currentTarget.getBoundingClientRect()
+                menu({
+                  title: container
+                    ? label(container.component!) + ' / ' + container.label
+                    : 'Choose destination',
+                  group: 'Create',
+                  x: r.left,
+                  y: r.bottom + 4,
+                })
+              }}
             >
-              <Boxes />
-              Build together
+              <Plus />
+              Create feature
+              <ChevronDown />
             </button>
-          )}
-          <select
-            aria-label="Build mode"
-            value={auto ? 'auto' : 'manual'}
-            onChange={(e) => automatic(e.target.value === 'auto')}
-          >
-            <option value="manual">Manual build</option>
-            <option value="auto">Build after apply</option>
-          </select>
-          <span className="spacer" />
-          <ActionButton action={actions.find((a) => a.id === 'selection')!} />
+            {['component', 'params', 'geometry'].map((id) => (
+              <ActionButton key={id} action={actions.find((a) => a.id === id)!} />
+            ))}
+          </CommandGroup>
+          <CommandGroup name="Geometry build">
+            {['selected', attempt ? 'cancel' : 'all'].map((id) => (
+              <ActionButton key={id} iconOnly={id === 'selected'} action={actions.find((a) => a.id === id)!} />
+            ))}
+            {spatialTargets.length > 1 && (
+              <button
+                title="Build two or three Cartesian 3D sequences. Switch the active component in Views."
+                disabled={locked || spatialTargets.length > 3}
+                onClick={() =>
+                  build(
+                    (spatialTargets.find((n) => n.component === geom?.component) || spatialTargets[0]).node,
+                    base,
+                    false,
+                    snap,
+                    true,
+                  )
+                }
+              >
+                <Boxes />
+                Build together
+              </button>
+            )}
+            <select
+              aria-label="Build mode"
+              value={auto ? 'auto' : 'manual'}
+              onChange={(e) => automatic(e.target.value === 'auto')}
+            >
+              <option value="manual">Manual build</option>
+              <option value="auto">Build after apply</option>
+            </select>
+          </CommandGroup>
+          <CommandGroup name="Calculation">
+            {['generate', 'solve', ...(running ? ['stop'] : [])].map((id) => (
+              <ActionButton key={id} action={actions.find((a) => a.id === id)!} />
+            ))}
+          </CommandGroup>
+          <CommandGroup name="Workspace tools">
+            <ActionButton iconOnly action={actions.find((a) => a.id === 'selection')!} />
+          </CommandGroup>
         </>
       }
       state={attempt ? 'building' : scene && !live && !sameGeometry && !asset ? 'outdated' : ''}

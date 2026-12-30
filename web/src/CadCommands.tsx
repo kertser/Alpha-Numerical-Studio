@@ -259,7 +259,7 @@ export function features(kinds: CadKind[], start: (k: string) => void): Action[]
     run: () => start(kind),
   }))
 }
-export function ActionButton({ action: a }: { action: Action }) {
+export function ActionButton({ action: a, iconOnly = false }: { action: Action; iconOnly?: boolean }) {
   return (
     <button
       type="button"
@@ -269,8 +269,8 @@ export function ActionButton({ action: a }: { action: Action }) {
       disabled={a.off}
       onClick={a.run}
     >
-      <a.Icon />
-      {a.title}
+      <a.Icon aria-hidden="true" />
+      {!iconOnly && <span className="command-label">{a.title}</span>}
     </button>
   )
 }
@@ -388,7 +388,7 @@ export function MainMenus({
   return (
     <>
       <button className="file" title="Project actions" {...trigger('Identity')}>
-        <b>{title}</b> <span>{status}</span>
+        <b title={title}>{title}</b> <span>{status}</span>
       </button>
       <nav className="mainCommands" aria-label="Main menu">
         {[

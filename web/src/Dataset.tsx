@@ -1,4 +1,4 @@
-import { EngineeringField } from './EngineeringForm'
+import { EngineeringField, PropertyFacts } from './EngineeringForm'
 import { SpatialProbe } from './SpatialProbe'
 import { ParticleResults, type Tracking } from './ParticleResults'
 import type { FieldSource, ParticlePath } from './scene'
@@ -428,6 +428,12 @@ const commonFieldNames: Record<string, string> = {
   flux_density: 'Magnetic flux density',
 }
 
+const fieldAssociations: Record<string, string> = {
+  point: 'Nodes',
+  cell: 'Cells',
+  face: 'Faces',
+}
+
 export function DatasetView({
   data,
   run,
@@ -442,19 +448,24 @@ export function DatasetView({
 }: Address & Plot & { data: Dataset; particlePath?: ParticlePath; previewPath?: (path?: ParticlePath) => void;
   workbench?: boolean; onAnalyze?: (draft: AnalysisDraft) => void }) {
   const [query, search] = useState('')
+  const [association, setAssociation] = useState('')
   const [selected, choose] = useState('')
   const nameOf = (field: Field) => (workbench && commonFieldNames[field.name]) || fieldLabel(field.name)
+  const associationName = (key: string) => fieldAssociations[key] ?? key
+  const associations = [...new Set(data.fields?.map((field) => field.association))]
   const terms = query.trim().toLowerCase().split(/\s+/)
   const fields = data.fields?.filter((field) => {
-    const text = [nameOf(field), field.name, field.unit, field.association, field.layout, ...field.components]
+    if (associations.includes(association) && association !== field.association) return false
+    const text = [nameOf(field), field.name, field.unit, associationName(field.association), field.association,
+      field.layout, ...field.components]
       .join(' ').toLowerCase()
     return terms.every((term) => text.includes(term))
   })
   const active = fields?.find((f) => f.name === selected) || fields?.[0]
-  const representation = (field: Field) => [nameOf(field),
+  const scopedName = (field: Field) => [nameOf(field),
     (field.layout === 'Elmer domain potential' || field.layout === 'Derived electrolyte domain heating') &&
-      `Domain ${field.regions?.join(', ')}`,
-    field.unit, field.association].filter(Boolean).join(' · ')
+      field.regions?.length && `Domain ${field.regions.join(', ')}`].filter(Boolean).join(' · ')
+  const representation = (field: Field) => [scopedName(field), field.unit, field.association].filter(Boolean).join(' · ')
   if (!data.statistics) return null
   return (
     <>
@@ -470,20 +481,33 @@ export function DatasetView({
           <EngineeringField label="Find a field">
             <input type="search" value={query} onChange={(e) => search(e.target.value)} placeholder="Name, unit or component…" />
           </EngineeringField>
+          {workbench && associations.length > 1 && (
+            <EngineeringField label="Association">
+              <select value={associations.includes(association) ? association : ''} onChange={(event) => setAssociation(event.target.value)}>
+                <option value="">All associations</option>
+                {associations.map((key) => <option key={key} value={key}>{associationName(key)}</option>)}
+              </select>
+            </EngineeringField>
+          )}
           {workbench && active && (
             <EngineeringField label="Field">
               <select value={active.name} onChange={(event) => choose(event.target.value)}>
-                {fields?.map((field) => <option key={field.name} value={field.name}>{representation(field)}</option>)}
+                {fields?.map((field) => <option key={field.name} value={field.name}>{scopedName(field)}</option>)}
               </select>
             </EngineeringField>
           )}
         </div>
       )}
-      {query.trim() && !fields?.length && <p role="status">No matching fields in this dataset.</p>}
+      {(query.trim() || association) && !fields?.length && <p role="status">No matching fields in this dataset.</p>}
       {(workbench ? active ? [active] : [] : fields)?.map((field) => (
         <details key={field.name} open>
-          <summary>{representation(field)}</summary>
-          {workbench && field.layout && <small>{field.layout}</small>}
+          <summary>{workbench ? 'Field details' : representation(field)}</summary>
+          {workbench && <PropertyFacts rows={[
+            ['Unit', field.unit || 'Unspecified'],
+            ['Association', associationName(field.association)],
+            ['Components', field.components.join(', ')],
+            ['Source', field.layout ?? ''],
+          ]} />}
           {field.name === 'flux_density' && (
             <p>Nodal magnitude. Material interfaces may average values from adjacent domains.</p>
           )}

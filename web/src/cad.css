@@ -1394,15 +1394,7 @@
 .cad .lensPanel label {
   flex-wrap: wrap;
 }
-.cad .stage .caption {
-  max-width: calc(100% - 190px);
-  overflow-wrap: anywhere;
-}
 @container (max-width: 480px) {
-  .cad .stage .caption {
-    top: 54px;
-    max-width: calc(100% - 32px);
-  }
   .cad .viewfoot {
     flex-wrap: wrap;
   }
@@ -1601,43 +1593,8 @@
   padding: 5px 7px;
   font-size: var(--body);
 }
-.cad .top {
-  display: grid;
-  grid-template-columns: auto minmax(0, auto) minmax(0, 1fr) auto;
-  flex-shrink: 0;
-  gap: var(--gap);
-}
-.cad .top .file {
-  min-width: 0;
-}
-.cad .top .file > b {
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.cad .top .mainCommands {
-  overflow: auto hidden;
-  scrollbar-width: thin;
-}
 .cad .mainCommands > * {
   flex: none;
-}
-.cad .top .discover {
-  width: auto;
-}
-@media (max-width: 1080px) {
-  .cad .top {
-    padding-block: var(--gap-sm);
-    grid-template-columns: auto minmax(0, 1fr) auto;
-  }
-  .cad .top .file {
-    display: none;
-  }
-}
-@media (min-width: 1280px) {
-  .studio .top:has(.mainCommands) .discover {
-    width: auto;
-    min-width: 150px;
-  }
 }
 
 .physics-symbol-options {

@@ -32188,10 +32188,17 @@
      "results.datasets"
     ]
    },
-   "state": "Migration pending",
-   "ui": null,
+   "state": "Partially qualified",
+   "ui": "Results > Source > Dataset and Fields & probes",
    "scientific": null,
-   "interaction": null
+   "interaction": "experiments/p3d/design-review/workbench-after.png",
+   "implementation": [
+    "web/src/Science.tsx",
+    "web/src/Dataset.tsx",
+    "web/src/Dock.tsx",
+    "web/src/Viewport.tsx"
+   ],
+   "limitation": "Archived result sets, revision and frame identification, field selection by name, unit, component or available association, with exact native metadata. Named dataset objects and full association coverage remain open."
   },
   "register:L2": {
    "r0": {
@@ -32257,7 +32264,7 @@
     ]
    },
    "state": "Partially qualified",
-   "ui": "Results > Plot quantity > Shape",
+   "ui": "Results > Plot quantity > Plot options > Shape",
    "scientific": "experiments/p3d/test_nodal.py on the archived stationary 3D bar",
    "interaction": "experiments/p3d/completion-review/deformation.png",
    "implementation": [

@@ -1,5 +1,5 @@
 import { EngineeringDialog } from './EngineeringForm'
-import { Workbench } from './Workbench'
+import { CommandGroup, Workbench } from './Workbench'
 import { symbol, projectCommands, identityAction, CommandMenu, type Action, type Popup } from './CadCommands'
 import { DisplayControls, DisplayContext } from './Display'
 import { settings, presentation } from './numbers'
@@ -697,8 +697,11 @@ export function Studio({ client, snap: initialSnap }: { client: Client; snap: Sn
       status={'r' + base + ' saved' + (drafts.length ? ' · draft' : '')}
       find={() => popup('commands')}
       workspace={
-        <>
-          {' '}
+        <CommandGroup name="Workspace tools">
+          <button onClick={() => popup('workspace')}>
+            <PanelsTopLeft />
+            Panels
+          </button>
           <button onClick={() => popup('workspace')}>
             <PanelsTopLeft />
             <span>{book.current}</span>
@@ -707,69 +710,68 @@ export function Studio({ client, snap: initialSnap }: { client: Client; snap: Sn
           <button title="Offline help (F1)" onClick={reference}>
             <BookOpen />
           </button>
-        </>
+        </CommandGroup>
       }
       tools={
         <>
-          <button onClick={save} title="Save a model-only .esm copy (Ctrl S)" disabled={!!lock}>
-            <Save />
-            Save copy
-          </button>
-          <button title="Undo last committed revision" disabled={!!lock || base === 1} onClick={undo}>
-            <Undo2 />
-            Undo
-          </button>
-          <button title="Refresh project" disabled={!!busy} onClick={() => sync(true)}>
-            <RefreshCcw />
-          </button>
-          <i />
-          <button onClick={() => choose(find('params'))}>
-            <SlidersHorizontal />
-            Parameters
-          </button>
-          <button
-            onClick={() => {
-              cad()
-              choose(find('ec.pot'))
-            }}
-          >
-            <Target />
-            Contacts
-          </button>
-          <button
-            onClick={() => {
-              cad()
-              activate('view')
-            }}
-          >
-            <Box />
-            Geometry
-          </button>
-          <i />
-          <button title={reason} disabled={!!reason} onClick={() => launch('mesh')}>
-            <Hexagon />
-            Build mesh
-          </button>
-          {running ? (
+          <CommandGroup name="Project revisions">
+            <button onClick={save} title="Save a model-only .esm copy (Ctrl S)" disabled={!!lock}>
+              <Save />
+              Save copy
+            </button>
+            <button title="Undo last committed revision" disabled={!!lock || base === 1} onClick={undo}>
+              <Undo2 />
+              Undo
+            </button>
+            <button title="Refresh project" disabled={!!busy} onClick={() => sync(true)}>
+              <RefreshCcw />
+            </button>
+          </CommandGroup>
+          <CommandGroup name="Model definition">
+            <button onClick={() => choose(find('params'))}>
+              <SlidersHorizontal />
+              Parameters
+            </button>
             <button
-              className="stop"
-              disabled={!!busy || !!offline || active?.stop_requested}
-              onClick={stop}
+              onClick={() => {
+                cad()
+                choose(find('ec.pot'))
+              }}
             >
-              <Square />
-              {active?.stop_requested ? 'Stop requested' : 'Stop job'}
+              <Target />
+              Contacts
             </button>
-          ) : (
-            <button className="primary" disabled={!!reason} title={reason} onClick={() => launch('solve')}>
-              <Play />
-              Solve
+            <button
+              onClick={() => {
+                cad()
+                activate('view')
+              }}
+            >
+              <Box />
+              Geometry
             </button>
-          )}
-          <span className="spacer" />
-          <button onClick={() => popup('workspace')}>
-            <PanelsTopLeft />
-            Panels
-          </button>
+          </CommandGroup>
+          <CommandGroup name="Calculation">
+            <button title={reason} disabled={!!reason} onClick={() => launch('mesh')}>
+              <Hexagon />
+              Build mesh
+            </button>
+            {running ? (
+              <button
+                className="stop"
+                disabled={!!busy || !!offline || active?.stop_requested}
+                onClick={stop}
+              >
+                <Square />
+                {active?.stop_requested ? 'Stop requested' : 'Stop job'}
+              </button>
+            ) : (
+              <button className="primary" disabled={!!reason} title={reason} onClick={() => launch('solve')}>
+                <Play />
+                Solve
+              </button>
+            )}
+          </CommandGroup>
         </>
       }
       state=""

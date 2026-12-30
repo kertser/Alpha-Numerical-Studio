@@ -5,3 +5,7 @@ Results opens archived solutions with a searchable field catalogue. Engineering 
 Study shows the output schedule and retains it with the submitted job. The mesh inspector shows the actual archived OpenFOAM cell measure and edge ratio. Explicit stationary multiphysics couplings and their interfaces support disable, enable, removal and Undo.
 
 OpenFOAM inlets can use a turbulent viscosity ratio with the selected fluid's molecular viscosity. Mesh inspection adds edge ratio histograms and the native checkMesh summaries for non-orthogonality and skewness.
+
+Studio Manager shows saved CAD thumbnails and can retry a safely stopped job using its original committed revision and execution settings when they still match the project.
+
+The Workbench keeps project identity visible at compact widths and groups commands consistently across new and existing projects. Results puts archive provenance above the graphics canvas, keeps advanced plot settings within an anchored control and shows native field units, components and association next to field selection.
