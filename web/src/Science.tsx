@@ -104,7 +104,7 @@ type Input = {
   snapshot?: Record<string, string>
   values?: Record<string, string>
   assignment?: { named?: string }
-  review?: { entities: number[]; named?: string; retained?: number[]; preview?: number[] }
+  review?: { entities: number[]; named?: string; retained?: number[]; preview?: number[]; translation_m?: number[] }
   repairable?: boolean
   fields: Record<string, string>
   evaluated?: Record<string, unknown>
@@ -1387,8 +1387,8 @@ export function Science({
                   </>
                 )}
                 {spec?.variants && (
-                  <label className="cadField">
-                    {spec.kind === 'solid.disp' ? 'Constrained components' : 'Formulation'}
+                  <EngineeringField label={spec.kind === 'solid.disp' ? 'Constrained components' : 'Formulation'}
+                    stacked title={spec.variants.find(v => v.key === spec.variant)?.label}>
                     <select
                       aria-label="Feature formulation"
                       value={spec.variant || ''}
@@ -1418,7 +1418,7 @@ export function Science({
                         </option>
                       ))}
                     </select>
-                  </label>
+                  </EngineeringField>
                 )}
                 {spec?.kind === 'optics.medium' && (
                   <p>
@@ -1772,7 +1772,7 @@ export function Science({
                               ))}
                           </select>
                         </label>
-                        <label className="cadField">
+                        <label className="cadField targets-field">
                           {['local.size', 'mesh.distribution'].includes(spec.kind)
                             ? targetLabels[spec.level]
                             : spec.level === 'domain'
@@ -1906,12 +1906,17 @@ export function Science({
                             {!!row.review.preview?.length && !named && (
                               <>
                                 <p>
-                                  Matching bounds and total measure. Inspect the highlighted region before
-                                  applying.
+                                  {row.review.translation_m ? row.review.translation_m.some(Boolean)
+                                    ? 'Candidate translation (X, Y, Z) in metres · ' + row.review.translation_m.join(', ') + '.'
+                                    : 'Same bounds, area and adjoining faces.'
+                                    : 'Matching bounds and total measure.'}
+                                  {' '}Inspect the highlighted region before applying.
                                 </p>
                                 <button
                                   type="button"
+                                  disabled={locked}
                                   onClick={() => {
+                                    if (!reviewed) return build()
                                     const ids = row.review!.preview!
                                     write(ids.join(', '))
                                     dirty(true)
@@ -1919,7 +1924,7 @@ export function Science({
                                     fail('')
                                   }}
                                 >
-                                  Preview {spec.level} IDs · {row.review.preview.join(', ')}
+                                  {reviewed ? 'Preview ' + spec.level + ' IDs · ' + row.review.preview.join(', ') : 'Build for preview'}
                                 </button>
                               </>
                             )}

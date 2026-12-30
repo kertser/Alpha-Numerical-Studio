@@ -537,6 +537,61 @@ def replacement_preview(old, candidates, level):
     return [item["number"] for item in pieces]
 
 
+def boundary_preview(previous, current, numbers, index=None):
+    """Suggest one rigid translation of an exterior face set, never reassign it."""
+    from collections import defaultdict
+
+    if not numbers or not previous.get("edge") or not current.get("edge"):
+        return None
+
+    def geometry(f, origin):
+        bounds = tuple(round(x-origin[i % 3], 12) for i, x in enumerate(f["bounds"]))
+        return tuple(sorted(f["owners"])), bounds, round(f["measure"], 15)
+
+    def adjacent(neighbor, edge):
+        # A cut-out can slide within a stationary end cap. Distinguish an edge
+        # on each bounding plane from one in the interior of that cap.
+        side = tuple(abs(a-b) < 1e-12 for a, b in zip(neighbor["bounds"], edge["bounds"]))
+        return geometry(neighbor, neighbor["bounds"][:3]), side
+
+    def describe(items, face):
+        origin = face["bounds"][:3]
+        edges = [items["edge"][e-1] for e in face["down"]]
+        # Preserve edge shape and the geometry of adjacent faces. In particular,
+        # opposite sides of a thin receiver cannot be exchanged by translation.
+        ring = sorted((geometry(edge, origin),
+                       tuple(sorted(adjacent(items["boundary"][i-1], edge)
+                                    for i in edge["up"] if i != face["number"]))) for edge in edges)
+        return geometry(face, origin), tuple(ring)
+
+    # Build once per prepare, even when several conditions share a face.
+    if index is None:
+        index = {}
+    if "exterior" not in index:
+        candidates = defaultdict(list)
+        for face in current["boundary"]:
+            if len(face["up"]) == 1 and face["owners"] and face["down"]:
+                candidates[describe(current, face)].append(face)
+        index["exterior"] = candidates
+    shifts = None
+    for number in numbers:
+        old = previous["boundary"][number-1]
+        if len(old["up"]) != 1 or not old["down"]:
+            return None
+        matches = defaultdict(list)
+        for face in index["exterior"].get(describe(previous, old), ()):
+            shift = tuple(round(a-b, 12) for a, b in zip(face["bounds"][:3], old["bounds"][:3]))
+            matches[shift].append(face["number"])
+        unique = {s: v for s, v in matches.items() if len(v) == 1}
+        shifts = unique if shifts is None else {s: ids + unique[s] for s, ids in shifts.items() if s in unique}
+        if not shifts:
+            return None
+    if len(shifts) != 1:
+        return None
+    shift, ids = next(iter(shifts.items()))
+    return (sorted(ids), list(shift)) if len(set(ids)) == len(numbers) else None
+
+
 def invalidate(node):
     previous = node.meta.pop("assignment")
     node.meta["review"] = dict(node.selection.to_dict(), named=previous.get("named"),
@@ -591,12 +646,14 @@ def prepare(state, model, scene):
     if previous and (previous["inventory"] != topology or previous["source"]["project"] != scene["project"]
                      or previous["kernel"] != scene["kernel"]):
         unchanged = unchanged_entities(previous, groups, scene)
+        boundary_index = {}
         for n in model.component.walk():
             # Suggestions are never active assignments. Re-check them against
             # every intermediate topology, including renumbering and forks.
             review = n.meta.get("review")
             if review:
                 review.pop("preview", None)
+                review.pop("translation_m", None)
             if review and review.get("retained"):
                 level = n.selection.level
                 review["retained"] = sorted(unchanged[level, i] for i in review["retained"]
@@ -609,17 +666,22 @@ def prepare(state, model, scene):
             numbers = sorted(unchanged[level, i] for i in n.selection.entities if (level, i) in unchanged)
             if (not numbers or len(numbers) != len(n.selection.entities)
                     or group and (not target or target["level"] != level or sorted(target["numbers"]) != numbers)):
-                if (len(n.selection.entities) == 1 and level in ("domain", "boundary")
-                        and previous["source"]["project"] == scene["project"]
+                preview, translation = [], None
+                if (level in ("domain", "boundary") and previous["source"]["project"] == scene["project"]
                         and previous["source"]["component"] == scene["component"]
                         and previous["kernel"] == scene["kernel"] and model.component.get("sdim") == "3D"):
-                    old = previous["entities"][level][n.selection.entities[0]-1]
-                    preview = replacement_preview(old, groups[level], level)
-                else:
-                    preview = []
+                    if len(n.selection.entities) == 1:
+                        old = previous["entities"][level][n.selection.entities[0]-1]
+                        preview = replacement_preview(old, groups[level], level)
+                    if not preview and level == "boundary":
+                        suggestion = boundary_preview(previous["entities"], groups, n.selection.entities, boundary_index)
+                        if suggestion:
+                            preview, translation = suggestion
                 invalidate(n)
                 if preview:
                     n.meta["review"]["preview"] = preview
+                    if translation:
+                        n.meta["review"]["translation_m"] = translation
                 if numbers and len(numbers) < len(n.meta["review"]["entities"]):
                     n.meta["review"]["retained"] = numbers
                 continue

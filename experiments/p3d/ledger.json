@@ -31915,13 +31915,14 @@
    "state": "Partially qualified",
    "ui": "Build all > Review assignments > Pick > Apply input",
    "scientific": "experiments/p3d/reassign.py, experiments/p3d/mixed.py and experiments/p3d/test_handoff.py",
-   "interaction": "web/qualify-reassign.mjs (beam, mixed and split)",
+   "interaction": "web/qualify-reassign.mjs (beam, mixed and split) and experiments/p3d/design-review/review-translated.png",
    "implementation": [
     "studio/engineering/science.py",
     "studio/engineering/modeling.py",
-    "web/src/Science.tsx"
+    "web/src/Science.tsx",
+    "web/src/CadStudio.tsx"
    ],
-   "limitation": "Single 3D component. Exact intact connected solids may renumber. Mixed sets and box partition previews require explicit confirmation. Changed or ambiguous solids require review."
+   "limitation": "Single 3D component. Exact intact connected solids may renumber. Mixed sets and box partition previews require explicit confirmation. Changed or ambiguous solids require review. Exterior group translation is a preview only. Ambiguous groups have no suggestion."
   },
   "register:V1": {
    "r0": {

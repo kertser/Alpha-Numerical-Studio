@@ -1724,3 +1724,16 @@
   margin: 0;
   font-variant-numeric: tabular-nums;
 }
+
+.scientificInputs .cadField.targets-field {
+  grid-template-columns: minmax(0, 1fr);
+}
+.scientificInputs .targets-field input {
+  width: 100%;
+  min-width: 0;
+}
+.scientificInputs .warning button {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  max-inline-size: 100%;
+}

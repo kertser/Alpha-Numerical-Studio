@@ -377,6 +377,13 @@ def record_cold_plate(rows):
                          "Mixed temperatures use constant fluid properties and triangular faces on an outer supporting plane.")
 
 
+def record_translation(rows):
+    row = rows["register:S3"]
+    row["implementation"] = [*row["implementation"], "web/src/CadStudio.tsx"]
+    row["interaction"] += " and experiments/p3d/design-review/review-translated.png"
+    row["limitation"] += " Exterior group translation is a preview only. Ambiguous groups have no suggestion."
+
+
 def record_film_amount(rows):
     for key in ("file:app/core/photochemistry.py", "register:O8"):
         row = rows[key]
@@ -1290,6 +1297,7 @@ def inventory(main, extended, baseline):
     record_calibration(ledger["rows"])
     record_optical_search(ledger["rows"])
     record_film_amount(ledger["rows"])
+    record_translation(ledger["rows"])
     return ledger
 
 

@@ -784,3 +784,9 @@ The exposed tab of a dock group remains active after restart and a change to sin
 Pick exterior boundaries in the archived surface view or power table. [Surface amount](design-review/film-amount.png) integrates absorbed photon counts using a spatially applicable yield and species share across the archived spectrum. The [error layer](design-review/film-error.png) shows optical batch error only. Reaction kinetics, depletion, transport and uncertainty in supplied coefficients are excluded. Area and amount totals use all selected faces, even above the 24,000-triangle map and geometry CSV limit.
 
 In test_optical.py::test_static_exposure a two-second monochromatic exposure through an absorbing slab gives 3.075232 × 10⁻⁷ mol on the coated exit. A second side contributes area but no absorption. Chromium rejected an absent boundary, retained input, restored a rotated error map pixel-for-pixel on reload and exported JSON, HTML and all 60 triangles. The independently summed CSV integral agreed with the analytical value within 5 × 10⁻⁹ relative.
+
+### Rebinding exterior faces after a parameter change
+
+[Review of a translated group](design-review/review-translated.png) shows the displacement, draft IDs and picks on the rebuilt model. The suggestion needs one common translation, matching owner IDs, face and edge bounds and measures, and matching adjacent face signatures. It is a heuristic. Repeated or changed patterns can have no candidate. Apply input is required for every invalidated assignment.
+
+Chromium reopened a prepared cavity at r28, reviewed groups of 16, 4, 1 and 1 faces and saved r29–32 without rebuilding between assignments. The client retains picking for the same prepared inventory and displayed scene over consecutive scientific saves. CAD edits still need a fresh build. See test_handoff.py for ambiguous groups, changed areas and partition regressions.

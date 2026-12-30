@@ -211,3 +211,24 @@ def test_two_material_bar(tmp_path):
         assert stats["displacement"]["x"]["maximum"] == pytest.approx(expected, rel=1e-5)
         for extremum in ("minimum", "maximum"):
             assert stats["stress"]["xx"][extremum] == pytest.approx(1e6, rel=1e-4)
+
+
+def test_translation_suggestions_require_one_common_exterior_match():
+    from studio.engineering.science import boundary_preview
+
+    def inventory(xs):
+        faces = [dict(number=i+1, owners=["extrusion"], bounds=[x,0,0,x,1,1], measure=1,
+                      up=[1], down=[i+1]) for i,x in enumerate(xs)]
+        edges = [dict(number=i+1, owners=["extrusion"], bounds=[x,0,0,x,1,0], measure=1,
+                      up=[i+1]) for i,x in enumerate(xs)]
+        return dict(boundary=faces, edge=edges)
+
+    before = inventory([0, 2])
+    after = inventory([5, 3])
+    assert boundary_preview(before, after, [1,2]) == ([1,2], [3.,0.,0.])
+    assert boundary_preview(before, after, [1]) is None
+    for update in (dict(owners=["other"]), dict(up=[1,2]), dict(measure=.9)):
+        changed = inventory([5, 3])
+        changed["boundary"][0].update(update)
+        assert boundary_preview(before, changed, [1,2]) is None
+    assert boundary_preview(before, inventory([3,5,7]), [1,2]) is None

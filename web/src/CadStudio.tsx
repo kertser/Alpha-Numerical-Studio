@@ -515,6 +515,10 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
       window.removeEventListener('pagehide', flush)
     }
   }, [client, discardable])
+  // A scene reconstructed after reopening has a different revision-bound
+  // build ID from the prepared snapshot. Only carry a verified pair over a
+  // successful local scientific edit. CAD operations still require live.
+  const carried = useRef<{ scene: Build; revision: number; prepared: string; inventory: string } | null>(null)
   const live = scene?.revision === base
   // Display the construction identity separately from revision-bound picking authority.
   const sameGeometry =
@@ -528,7 +532,9 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
     scene.project === client.project &&
     scene.component === info.component &&
     scene.topology === info.topology &&
-    (scene.build === info.build || live)
+    (scene.build === info.build || live ||
+      (carried.current?.scene === scene && carried.current.revision === base &&
+       carried.current.prepared === info.build && carried.current.inventory === info.inventory))
   )
   const assigning = reviewed && !asset
   const symbols = useMemo(() => {
@@ -1109,6 +1115,9 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
           'configure-frequency',
           'configure-optics',
         ].includes(change.op)
+      carried.current = input && updated?.revision === base + 1 && reviewed && scene && info?.build && info.inventory
+        ? { scene, revision: updated.revision, prepared: info.build, inventory: info.inventory }
+        : null
       if (change?.op === 'clear-mesh') {
         showAsset(undefined)
         selectRun('')
