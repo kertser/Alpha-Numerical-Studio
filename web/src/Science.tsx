@@ -3405,8 +3405,9 @@ export function AssetView({
   owner,
   restore,
   save,
-  particlePath, nodeLocation, clearLocation,
+  particlePath, nodeLocation, clearLocation, onAnalyze,
 }: {
+  onAnalyze: (draft: AnalysisDraft) => void
   nodeLocation?: import('./scene').NodeLocation
   clearLocation: () => void
   series?: SavedFrame[]
@@ -3549,6 +3550,20 @@ export function AssetView({
           if (display.source) setPose(c)
         }}
         clearLocation={clearLocation}
+        analyzePoint={display.source?.evaluation ? (start_m, end_m) => {
+          const source = display.source!
+          const { run, artifact, revision, mesh_hash, quantity } = source
+          onAnalyze({
+            title: fieldTitle(source) + (end_m ? ' · line profile' : ' · point probe'),
+            spec: {
+              kind: 'profile', start_m, end_m, count: 65,
+              source: {
+                run, artifact, revision, mesh: mesh_hash, ...source.evaluation!,
+                frame: quantity.study === 'stationary' ? undefined : quantity.frame,
+              },
+            },
+          })
+        } : undefined}
         style={{ ...style, particlePath, nodeLocation:
           display.cut || display.deformation || display.mirrored ? undefined : nodeLocation }}
         setStyle={setStyle}

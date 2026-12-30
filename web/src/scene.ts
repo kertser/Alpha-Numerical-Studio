@@ -259,6 +259,8 @@ export type Gesture = {
   orient?: string
   project?: boolean
   epoch?: number
+  probe?: number[] | null
+  anchor?: [number, number, number] | null
   query?: import('./selection').Query
   snapshot?: boolean
   captureId?: string
@@ -294,6 +296,8 @@ export type Frame = {
   highlights: number
   symbolCount?: number
   pathPoints?: number
+  lineStart?: { xyz_m: [number, number, number]; cursor?: [number, number] }
+  surfaceProbe?: import('./selection').SurfaceSample & { cursor?: [number, number] }
   nodeCursor?: [number, number, number]
   pathCursor?: [number, number]
   curveCount?: number

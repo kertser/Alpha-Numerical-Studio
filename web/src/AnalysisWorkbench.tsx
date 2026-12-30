@@ -11,7 +11,7 @@ import { EngineeringField, PropertyFacts } from './EngineeringForm'
 import { ReviewDialog } from './Engineering'
 import { explain, type Client } from './api'
 import { describe, reading, ProfileChart, XYChart } from './ScientificChart'
-import { caseTitle, type SweepCase, exportAnalysis, lineSummary, resultTable, type AnalysisReport, type AnalysisSpec, type SavedAnalysis,
+import { profileLabel, caseTitle, type SweepCase, exportAnalysis, lineSummary, resultTable, type AnalysisReport, type AnalysisSpec, type SavedAnalysis,
   type SeriesReport } from './analysisReport'
 import { fieldTitle, type FieldSource } from './scene'
 import { PolarResponse, PolarProfile } from './PolarResponse'
@@ -645,9 +645,10 @@ function ReportView({ report, exports, showFrame, responseView, changePlot, sect
   return (
     <>
       <div className="analysis-report-header">
-        <h3>Result</h3>
+        <h3>{first ? profileLabel(first) : 'Result'}</h3>
         {exports}
       </div>
+      {report.kind === 'profile' && report.reference && <b>Reference · {profileLabel(report.reference)}</b>}
       <p>{method}</p>
       {report.kind === 'profile' && comparison && <p>Shared coverage {report.coverage}/{comparison.length} samples</p>}
       {difference?.max_absolute_index !== undefined && difference.max_absolute !== undefined && first && (

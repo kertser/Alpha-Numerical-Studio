@@ -102,3 +102,17 @@ test('orthographic fit recentres offset and oblique parts within the projected c
   assert.equal(fitParallel(xyz, { ...camera, parallel: false }, 1, false), undefined)
   assert.equal(fitParallel(Float64Array.of(1, 1, 1), camera, 1, false), undefined)
 })
+
+import { sampleSurface } from './selection.ts'
+test('surface samples use the visible triangle and perspective-correct world weights', () => {
+  const xyz = new Float64Array([-4,-4,-4, 4,-4,-4, 0,4,-4, -1,-1,0, 2,-2,-1, 0,4,-3])
+  const camera = {position:[0,0,1], target:[0,0,0], up:[0,1,0], scale:4, angle:90, parallel:true}
+  const probe = point => sampleSurface(xyz, new Int32Array([0,1,2,3,4,5]), new Int32Array([9,9]),
+    new Float64Array([70,70,70, 1,2,4]), camera, 1, point)
+  assert.equal(probe([0,0]), undefined)
+  assert.ok(Math.abs(probe([0.5+1/24,0.5-1/24]).value - 7/3) < 1e-10)
+  camera.parallel = false
+  const hit = probe([0.5,2/3])
+  assert.ok(Math.abs(hit.value - 12/7) < 1e-10)
+  assert.ok(hit.xyz_m.every((v,i) => Math.abs(v - [0,-4/7,-5/7][i]) < 1e-10))
+})

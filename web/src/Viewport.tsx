@@ -255,6 +255,7 @@ type Props = {
   record?: Evidence | boolean
   geometry: () => void
   clearLocation?: () => void
+  analyzePoint?: (xyz: [number, number, number], end?: [number, number, number]) => void
   saveThumbnail?: boolean
 }
 export const initialStyle: Style = { visible: true, edges: true, mode: 'Surface', axes: true }
@@ -501,6 +502,20 @@ export function Viewport(props: Props) {
   const editable = !layer.cut && !!loaded && (layer.revision === current || !!props.reviewedPick)
   const pickable =
     editable && style.visible && style.mode !== 'Wire' && (style.highlight !== 'curve' || style.edges)
+  const [probing, setProbing] = useState(false)
+  const canProbe = !!(loaded && layer.source && mode && style.visible &&
+    !layer.deformation && !layer.mirrored && !style.plane)
+  const measuring = probing && canProbe
+  const sample = measuring ? frame?.surfaceProbe : undefined
+  const anchor = measuring ? frame?.lineStart : undefined
+  const distance = anchor && sample ? Math.hypot(...anchor.xyz_m.map((v, i) => v - sample.xyz_m[i])) : 0
+  function stopProbe() {
+    if (probing) send({ probe: null, anchor: null })
+    setProbing(false)
+  }
+  useEffect(() => {
+    if (!canProbe || style.nodeLocation) stopProbe()
+  }, [key, canProbe, style.nodeLocation])
   const ids = props.cad?.ids ?? props.eligibleIds ?? (scene ? eligible(scene, filter) : [])
   function apply(hits: number[], intent: Intent = 'replace') {
     if (!editable || !scene) return
@@ -579,14 +594,24 @@ export function Viewport(props: Props) {
   return (
     <>
       <div className="toolbar">
+        {canProbe && (
+          <button type="button" aria-pressed={measuring}
+            title="Click a visible triangle to estimate the field · Esc exits"
+            onClick={() => {
+              if (measuring) return stopProbe()
+              props.clearLocation?.()
+              boxTool(false)
+              setProbing(true)
+            }}>Probe surface</button>
+        )}
         {(!layer.source || pickable) && (
           <>
             <button
               disabled={!pickable}
               aria-label="Single selection"
               title="Click to replace · Shift click adds · Ctrl click toggles"
-              aria-pressed={!boxMode}
-              onClick={() => boxTool(false)}
+              aria-pressed={!boxMode && !measuring}
+              onClick={() => { stopProbe(); boxTool(false) }}
             >
               <MousePointer2 />
             </button>
@@ -595,7 +620,7 @@ export function Viewport(props: Props) {
               aria-label="Rectangle selection"
               title="Rectangle (B) · Window → · Crossing ← · Through all depths"
               aria-pressed={boxMode}
-              onClick={() => boxTool(!boxMode)}
+              onClick={() => { stopProbe(); boxTool(!boxMode) }}
             >
               <BoxSelect />
             </button>
@@ -804,6 +829,22 @@ export function Viewport(props: Props) {
               style.limits &&
               (style.limits === 'symmetric' ? ' · Symmetric scale' : ' · Fixed scale')}
           </span>
+          {measuring && <div className="surface-reading" role="status">
+            {sample ? <>
+              <b>Linear estimate · {tick(sample.value)} {legendUnit}</b>
+              <span>XYZ (m) · {sample.xyz_m.map(x => Number(x.toPrecision(6))).join(', ')}</span>
+              {props.analyzePoint && (anchor ? <>
+                <span>Length · {Number(distance.toPrecision(6))} m</span>
+                <button type="button" disabled={!distance}
+                  onClick={() => props.analyzePoint?.(anchor.xyz_m, sample.xyz_m)}>Open line profile</button>
+              </> : <>
+                <button type="button" title="Evaluate these coordinates on the archived field"
+                  onClick={() => props.analyzePoint?.(sample.xyz_m)}>Open point analysis</button>
+                <button type="button" onClick={() => send({ anchor: sample.xyz_m, probe: null })}>Start line</button>
+              </>)}
+            </> : <span>{anchor ? 'Click the end of the line' : 'Click a surface to sample the display triangles'} · Esc exits</span>}
+            {anchor && <button type="button" onClick={() => send({ anchor: null })}>Clear line</button>}
+          </div>}
           {style.nodeLocation && mode && <button type="button" className="clear-location"
             onClick={props.clearLocation} title={'Clear projected node marker · XYZ (m) ' + style.nodeLocation.xyz_m.map(x => Number(x.toPrecision(7))).join(', ')}>
             {style.nodeLocation.end === 'minimum' ? 'Min' : 'Max'} · Node {style.nodeLocation.node} · {
@@ -906,7 +947,7 @@ export function Viewport(props: Props) {
           data-cap={JSON.stringify(frame?.cap)}
           data-section={style.plane?.offset}
           data-build={layer.build}
-          style={{ cursor: cadCursor(cursorMode, modifier) }}
+          style={{ cursor: measuring && !motion ? 'crosshair' : cadCursor(cursorMode, modifier) }}
           data-heap={frame?.heap}
           data-camera={JSON.stringify(frame?.camera)}
           data-draws={frame?.draws}
@@ -938,6 +979,9 @@ export function Viewport(props: Props) {
                 if (drag.current.box) boxTool(false)
                 resetDrag()
                 e.preventDefault()
+              } else if (measuring) {
+                stopProbe()
+                e.preventDefault()
               } else if (boxMode) {
                 boxTool(false)
                 e.preventDefault()
@@ -957,6 +1001,7 @@ export function Viewport(props: Props) {
               return
             }
             if (k.toLowerCase() === 'b' && pickable) {
+              stopProbe()
               boxTool(!boxMode)
               return
             }
@@ -1056,7 +1101,7 @@ export function Viewport(props: Props) {
             if (context && (!pickable || count || context.operand))
               return context.menu(e.clientX, e.clientY)
             if (d && !d.moved && Math.hypot(e.clientX - d.x, e.clientY - d.y) >= 4) return
-            if (!pickable || !d || (!context && e.button !== 0) || (d.moved && !d.box)) return
+            if ((!pickable && !measuring) || !d || (!context && e.button !== 0) || (d.moved && !d.box)) return
             // A resized canvas may still display the previous projection until the worker catches up.
             view.current?.measure()
             if (d.pixels !== view.current?.lastSize || frame?.pixels.join() !== d.pixels) {
@@ -1065,6 +1110,7 @@ export function Viewport(props: Props) {
             }
             const b = e.currentTarget.getBoundingClientRect(),
               end = fraction(e.clientX, e.clientY, b)
+            if (measuring) return send({ probe: end })
             if (context) {
               e.currentTarget.focus()
               menuPick.current = { x: e.clientX, y: e.clientY, epoch: d.epoch }
@@ -1140,6 +1186,18 @@ export function Viewport(props: Props) {
                   </span>
                 ))}
               </div>
+            )}
+            {anchor?.cursor && <>
+              {sample?.cursor && <svg aria-hidden="true" className="probe-line">
+                <line x1={anchor.cursor[0]*100+'%'} y1={anchor.cursor[1]*100+'%'}
+                  x2={sample.cursor[0]*100+'%'} y2={sample.cursor[1]*100+'%'} />
+              </svg>}
+              <span className="path-cursor node-cursor" aria-hidden="true"
+                style={{ left: anchor.cursor[0] * 100 + '%', top: anchor.cursor[1] * 100 + '%' }} />
+            </>}
+            {sample?.cursor && (
+              <span className="path-cursor surface-cursor" aria-hidden="true"
+                style={{ left: sample.cursor[0] * 100 + '%', top: sample.cursor[1] * 100 + '%' }} />
             )}
             {loaded && frame?.nodeCursor && style.nodeLocation?.node === frame.nodeCursor[2] && (
               <span className="path-cursor node-cursor" aria-hidden="true"

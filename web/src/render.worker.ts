@@ -1,7 +1,7 @@
 import { flowLines } from './flowLines'
 import { isolines } from './isolines'
 import { sectionFill, type Fill } from './caps'
-import { clippedCells, side, candidates, detailHits, boxHits, projectPoints, fitParallel, eligible } from './selection'
+import { clippedCells, side, sampleSurface, candidates, detailHits, boxHits, projectPoints, fitParallel, eligible } from './selection'
 import { loadAsync } from '@kitware/vtk-wasm'
 import { readScene } from './scene'
 import { transfer, rgba, colorLimits, qualityStops } from './colors'
@@ -203,6 +203,7 @@ function load(data: Surface) {
   for (const part of symbolActors.values()) part.actor.setVisibility(0)
   pathLayer?.actor.setVisibility(0)
   particleMarker?.actor.setVisibility(0)
+  surfaceProbe = lineStart = undefined
   pathKey = markerKey = ''
   activeFaces = data.faces
   opaqueCount = data.tri.length
@@ -656,6 +657,8 @@ let symbolStyle: Style | undefined
 let symbolModelKey = ''
 let pathLayer: ReturnType<typeof layer> | undefined
 let particleMarker: ReturnType<typeof layer> | undefined
+let lineStart: Frame['lineStart']
+let surfaceProbe: Frame['surfaceProbe']
 let pathKey = '',
   markerKey = ''
 
@@ -837,6 +840,18 @@ async function update(data: any) {
   const picks = []
   for (const g of data.gestures as Gesture[]) {
     adjust(g)
+    if (g.anchor !== undefined) lineStart = g.anchor ? { xyz_m: g.anchor } : undefined
+    if (g.probe !== undefined) {
+      surfaceProbe = undefined
+      if (g.probe && scene.temp && style.visible && style.mode === 'Temperature') {
+        try {
+          surfaceProbe = sampleSurface(scene.xyz, activeTri, activeFaces, scene.temp, state(),
+            canvas.width / canvas.height, g.probe)
+        } catch (error) {
+          self.postMessage({ selectionError: String(error) })
+        }
+      }
+    }
     if (g.query && style.visible) {
       const { point, box, intent, filter } = g.query,
         valid = new Set(eligible(scene.m, filter))
@@ -969,8 +984,14 @@ async function update(data: any) {
   const cursor = pathPoint ? project(pathPoint) : undefined
   const node = style.visible && style.mode === 'Temperature' && style.nodeLocation
   const location = node && project(node.xyz_m)
+  const screen = (xyz: number[]): [number, number] | undefined => {
+    const hit = project(xyz)
+    if (hit[2] >= 0 && hit[2] <= 1) return [hit[0] / canvas.width, 1 - hit[1] / canvas.height]
+  }
   const frame: Frame = {
     camera: c,
+    surfaceProbe: surfaceProbe && { ...surfaceProbe, cursor: screen(surfaceProbe.xyz_m) },
+    lineStart: lineStart && { ...lineStart, cursor: screen(lineStart.xyz_m) },
     nodeCursor: node && location && location[2] >= 0 && location[2] <= 1
       ? [location[0] / canvas.width, 1 - location[1] / canvas.height, node.node] : undefined,
     axis,

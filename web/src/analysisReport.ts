@@ -15,6 +15,14 @@ type ExteriorSource = Omit<FieldSource, 'quantity'> & {
 export type Profile = {
   elements?: {cell: number; domain: number; value: number}[]
   case?: SweepCase; arc?: ProfileAnalysis['arc']; source: FieldSource | ExteriorSource; samples: ProfileSample[]; method: string; coordinates: string; line_statistics?: LineStatistics }
+export function profileLabel({ source }: Profile) {
+  const q = source.quantity
+  const name = q.field === 'exterior_pressure_amplitude' ? 'Exterior pressure amplitude' :
+    [source.evaluation?.field ?? q.field, source.evaluation?.name].filter((v,i,a) => !!v && a.indexOf(v) === i).join(' · ')
+  const axis = 'frequency_Hz' in q && q.frequency_Hz != null ? q.frequency_Hz + ' Hz' :
+    'time_s' in q ? q.time_s + ' s' : ''
+  return [name.replaceAll('_', ' '), 'mode' in q ? 'Mode ' + q.mode : '', axis, 'r' + source.revision].filter(Boolean).join(' · ')
+}
 type LineStatistics = {
   length_m: number
   mean_absolute?: number
@@ -240,6 +248,10 @@ export function exportAnalysis(title: string, spec: AnalysisSpec, report: Analys
       values.push(report.source.evaluation?.field ?? '', report.source.evaluation?.name ?? '',
         ...distributionRows(report).map(([,v]) => v))
     }
+    if (report.kind === 'profile') {
+      origin.push('Quantity A', 'Quantity B')
+      values.push(profileLabel(report.primary), report.reference && profileLabel(report.reference))
+    }
     if (cases.some(Boolean)) {
       origin.push('Sweep case A', 'Sweep case B')
       values.push(...cases.map(trial => trial && caseTitle(trial)))
@@ -251,11 +263,12 @@ export function exportAnalysis(title: string, spec: AnalysisSpec, report: Analys
     content = [[...headings, ...origin], ...rows.map((r) => [...r, ...values])]
       .map((r) => r.map(csvCell).join(',')).join('\r\n') + '\r\n'
   } else {
+    const profiles = report.kind === 'profile' ? [report.primary, report.reference] : []
     const provenance = report.kind === 'photochemistry'
       ? `<li>Run ${escape(report.source.run)} · Revision ${report.source.revision}<br>Artifact <code>${escape(report.source.artifact)}</code><br>` +
         `Yield SHA-256 <code>${escape(report.yield_hash)}</code><br>Share SHA-256 <code>${escape(report.share_hash)}</code></li>`
       : [a, b].filter((s) => s !== undefined).map((s, i) =>
-      `<li>${cases[i] ? escape(caseTitle(cases[i]!)) + '<br>' : ''}Run ${escape(s.run)} · Revision ${s.revision} · Frame ${s.quantity.frame}<br>` +
+      `<li>${profiles[i] ? escape(profileLabel(profiles[i])) + '<br>' : ''}${cases[i] ? escape(caseTitle(cases[i]!)) + '<br>' : ''}Run ${escape(s.run)} · Revision ${s.revision} · Frame ${s.quantity.frame}<br>` +
       `Artifact <code>${escape(s.artifact)}</code><br>Mesh <code>${escape(s.mesh_hash)}</code><br>` +
       `Field <code>${escape(s.field_hash)}</code></li>`).join('')
     const summary = report.kind === 'distribution' ? '<h2>Nodal statistics</h2><table>' +

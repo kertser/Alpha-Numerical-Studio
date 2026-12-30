@@ -313,6 +313,15 @@ def record_exterior_pressure(rows):
                 "Finite-distance magnitude patterns, without a far-field extrapolation or a directivity index.")
 
 
+def record_surface_probe(rows):
+    rows["node:probe.point"].update(
+        state="Partially qualified", ui="Results > Probe surface > Open point analysis",
+        implementation=["web/src/Viewport.tsx", "web/src/selection.ts", "web/src/render.worker.ts",
+                        "web/src/AnalysisWorkbench.tsx", "studio/engineering/fields.py"],
+        scientific="experiments/p3d/test_nodal.py", interaction="experiments/p3d/design-review/probe-line.png",
+        limitation="Archived evaluated nodal quantities in Cartesian metres. Display estimates are linear. Arbitrary point expressions and monitoring during a solve remain open.")
+
+
 def record_extrema(rows):
     for key, end in (("node:eval.min", "minimum"), ("node:eval.max", "maximum")):
         rows[key].update(state="Partially qualified", ui="Results > Fields and probes > Show " + end,
@@ -1077,6 +1086,7 @@ def inventory(main, extended, baseline):
     record_bend(ledger["rows"])
     record_nodal_distribution(ledger["rows"])
     record_extrema(ledger["rows"])
+    record_surface_probe(ledger["rows"])
     return ledger
 
 

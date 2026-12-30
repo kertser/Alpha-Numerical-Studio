@@ -4349,6 +4349,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
       save={saveResult}
       particlePath={particlePath?.run === asset.run ? particlePath : undefined}
       nodeLocation={locator?.layer === asset ? locator.point : undefined}
+      onAnalyze={openAnalysis}
       clearLocation={() => locate(undefined)}
     />
   ) : (

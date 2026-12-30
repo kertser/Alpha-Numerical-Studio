@@ -105,3 +105,5 @@ Return to the selected particle, velocity component and history sample after vis
 In Results open Nodal distribution to inspect percentiles, spread, RMS and threshold counts. Select a histogram interval, save the analysis or export the table with its source and method.
 
 Use Show minimum and Show maximum to locate the first extremal node on the field. Select the node label in the viewport to clear the marker.
+
+In Results use Probe surface for a linear estimate. On evaluated fields, open the point in Engineering Analysis or select Start line and click the second endpoint. Saved probes and profiles use the original elements. Reports identify the quantity, revision and frame.
