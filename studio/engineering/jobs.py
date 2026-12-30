@@ -341,6 +341,13 @@ def display_result(row):
                     entry["fields"].append(field)
                     entry["statistics"][field["name"]] = statistics
                     entry.setdefault("projections", {})[field["name"]] = projections
+    if row["op"] == "solve":
+        from .fields import quantity_names
+        for dataset in [result, *(result.get("series") or ())]:
+            options = {f["name"]: quantity_names(f) for f in dataset.get("fields", ())
+                       if f.get("association") == "point" and f.get("components")}
+            if options:
+                dataset["quantity_names"] = options
     return result
 
 

@@ -930,3 +930,24 @@ An incompressible extension fixture checks the hoop term in divergence,
 shear and Q. Replayed the sleeve in Chromium with six streamlines across
 the land at Y = 18 mm. Only the original meridian has velocity overlays.
 See design-review/sleeve-curl.png.
+
+### Axisymmetric linear elasticity and displacement displays
+
+Stationary, isotropic, single-domain small strain with no torsion. Require
+an axial restraint and radial regularity on the axis. Elmer xx, yy, zz and
+xy in this coordinate system map to radial, axial, hoop and radial–axial
+shear. The full orthonormal tensor gives principal and equivalent stresses.
+The 10 to 20 mm open cylinder at 3 MPa in test_cylinder.py checks the
+[Lamé solution](https://courses.washington.edu/me354a/Thick%20Walled%20Cylinders.pdf#page=4).
+On meshes of 1.4 and 0.7 mm the inner mean hoop stress was 5.0083 and
+5.0026 MPa against 5 MPa. Checked stress profile, nodal displacement and
+both 1× and automatic display coordinates on a separate 1 mm mesh.
+The solid rod test exercises symmetry and a sliding axial support.
+
+Results can now select components and invariants before requesting
+extrema or opening a profile. The menu order is checked against all
+nodal evaluators. Pressure legends and charts use SI prefixes. Planar
+and meridional in-plane displacement overlays start face-on, retaining
+the original mesh for evaluation. Confirmed hoop stress, reference outline
+and scale after reloading in Chromium. Mirroring remains separate from
+deformation. See design-review/adapter-hoop.png and adapter-deformed.png.

@@ -858,7 +858,9 @@ def build_sif(model: Model, study: Node, step: Node, geo, n_nodes: int = 0, over
             if b in bc:
                 if align_flow and kws.get("Normal-Tangential Velocity"):
                     kws = _cartesian_flow(ctx, b, kws)
-                if kws.get("Normal-Tangential Displacement") and ctx.step.kind in NT_UNROTATED:
+                if kws.get("Normal-Tangential Displacement") and (
+                        ctx.step.kind in NT_UNROTATED or
+                        ctx.axi and cartesian_face(ctx.geo.bbox_of["boundary"][b], ctx.sdim) is not None):
                     kws = _cartesian_roller(ctx, b, kws)
                 _merge(bc[b], kws, owners.setdefault(("bc", b), {}), ph, f"boundary {b}")
     if electrode_heat:

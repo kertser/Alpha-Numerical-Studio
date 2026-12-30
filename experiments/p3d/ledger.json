@@ -8238,10 +8238,17 @@
      ]
     ]
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "Results > Plot quantity > Plot options > Shape and Results > Stress > Quantity > Plot field > Plot options > Shape",
+   "scientific": "experiments/p3d/test_nodal.py on the archived stationary 3D bar and experiments/p3d/test_cylinder.py",
+   "interaction": "experiments/p3d/completion-review/deformation.png and experiments/p3d/design-review/adapter-deformed.png",
+   "implementation": [
+    "studio/engineering/fields.py",
+    "web/scene.py",
+    "web/src/PlotControls.tsx",
+    "web/src/render.worker.ts"
+   ],
+   "limitation": "Verified reference, 1x, manual and automatic display deformation with independent nodal color on a stationary 3D bar. Surface only. Modal and harmonic code paths require separate qualification. Planar and meridional displacement on quadratic triangles. Mirroring and deformation are separate views. Arbitrary displacement expressions are open."
   },
   "node:plot.selection": {
    "main": {
@@ -14824,16 +14831,18 @@
     ]
    },
    "state": "Partially qualified",
-   "ui": "Physics > Prescribed Displacement",
-   "scientific": "experiments/p3d/test_features.py::test_bar_controls experiments/p3d/test_planar.py",
-   "interaction": "web/qualify-authoring.mjs PROJECT plane-stress or plane-strain",
+   "ui": "Physics > Prescribed Displacement and 2D axisymmetric > Solid Mechanics > Results > Stress",
+   "scientific": "experiments/p3d/test_features.py::test_bar_controls experiments/p3d/test_planar.py and experiments/p3d/test_cylinder.py",
+   "interaction": "web/qualify-authoring.mjs PROJECT plane-stress or plane-strain and experiments/p3d/design-review/adapter-hoop.png",
    "implementation": [
     "studio/core/physics.py",
     "studio/engineering/science.py",
     "studio/engineering/fields.py",
-    "web/src/Science.tsx"
+    "web/src/Science.tsx",
+    "studio/engineering/fields.py",
+    "web/src/Dataset.tsx"
    ],
-   "limitation": "Stationary 3D bar. See STATE.md for combinations and GUI coverage. Planar stationary patch with prescribed components and edge traction. No planar dynamics."
+   "limitation": "Stationary 3D bar. See STATE.md for combinations and GUI coverage. Planar stationary patch with prescribed components and edge traction. No planar dynamics. Stationary axisymmetric small strain, isotropic single domain, no torsion."
   },
   "node:solid.roller": {
    "main": {
@@ -14852,15 +14861,17 @@
     "properties": []
    },
    "state": "Partially qualified",
-   "ui": "Physics > Roller",
-   "scientific": "experiments/p3d/test_features.py::test_bar_controls",
+   "ui": "Physics > Roller and 2D axisymmetric > Solid Mechanics > Results > Stress",
+   "scientific": "experiments/p3d/test_features.py::test_bar_controls and experiments/p3d/test_cylinder.py",
    "interaction": null,
    "implementation": [
     "studio/core/physics.py",
     "studio/engineering/science.py",
-    "web/src/Science.tsx"
+    "web/src/Science.tsx",
+    "studio/engineering/fields.py",
+    "web/src/Dataset.tsx"
    ],
-   "limitation": "Stationary 3D bar only. See STATE.md for combinations and GUI coverage."
+   "limitation": "Stationary 3D bar. See STATE.md for combinations and GUI coverage. Stationary axisymmetric small strain, isotropic single domain, no torsion."
   },
   "node:solid.symmetry": {
    "main": {
@@ -14879,15 +14890,17 @@
     "properties": []
    },
    "state": "Partially qualified",
-   "ui": "Physics > Symmetry",
-   "scientific": "experiments/p3d/test_features.py::test_bar_controls",
+   "ui": "Physics > Symmetry and 2D axisymmetric > Solid Mechanics > Results > Stress",
+   "scientific": "experiments/p3d/test_features.py::test_bar_controls and experiments/p3d/test_cylinder.py",
    "interaction": null,
    "implementation": [
     "studio/core/physics.py",
     "studio/engineering/science.py",
-    "web/src/Science.tsx"
+    "web/src/Science.tsx",
+    "studio/engineering/fields.py",
+    "web/src/Dataset.tsx"
    ],
-   "limitation": "Stationary 3D bar only. See STATE.md for combinations and GUI coverage."
+   "limitation": "Stationary 3D bar. See STATE.md for combinations and GUI coverage. Stationary axisymmetric small strain, isotropic single domain, no torsion."
   },
   "node:solid.bload": {
    "main": {
@@ -15005,17 +15018,19 @@
     ]
    },
    "state": "Partially qualified",
-   "ui": "Physics > Boundary Conditions or Loads and Sources > Boundary Load",
-   "scientific": "experiments/p3d/test_features.py::test_bar_controls experiments/p3d/test_planar.py experiments/p3d/reassign.py and experiments/p3d/test_handoff.py::test_two_material_bar",
-   "interaction": "web/qualify-authoring.mjs web/qualify-authoring.mjs PROJECT plane-stress or plane-strain and web/qualify-reassign.mjs PROJECT OUT split; experiments/p3d/ux-review",
+   "ui": "Physics > Boundary Conditions or Loads and Sources > Boundary Load and 2D axisymmetric > Solid Mechanics > Results > Stress",
+   "scientific": "experiments/p3d/test_features.py::test_bar_controls experiments/p3d/test_planar.py experiments/p3d/reassign.py and experiments/p3d/test_handoff.py::test_two_material_bar and experiments/p3d/test_cylinder.py",
+   "interaction": "web/qualify-authoring.mjs web/qualify-authoring.mjs PROJECT plane-stress or plane-strain and web/qualify-reassign.mjs PROJECT OUT split; experiments/p3d/ux-review and experiments/p3d/design-review/adapter-hoop.png",
    "implementation": [
     "studio/core/physics.py",
     "studio/engineering/science.py",
     "studio/engineering/fields.py",
     "web/src/Science.tsx",
-    "web/src/physicsSymbols.ts"
+    "web/src/physicsSymbols.ts",
+    "studio/engineering/fields.py",
+    "web/src/Dataset.tsx"
    ],
-   "limitation": "Stationary 3D bar. See STATE.md for combinations and GUI coverage. Planar stationary patch with prescribed components and edge traction. No planar dynamics. Connected two-domain bars tested in stationary 3D linear elasticity only. No contact. Saved 3D boundary symbols. Normal arrows are restricted to exterior planar faces. Draft and time-varying symbols remain open."
+   "limitation": "Stationary 3D bar. See STATE.md for combinations and GUI coverage. Planar stationary patch with prescribed components and edge traction. No planar dynamics. Connected two-domain bars tested in stationary 3D linear elasticity only. No contact. Saved 3D boundary symbols. Normal arrows are restricted to exterior planar faces. Draft and time-varying symbols remain open. Stationary axisymmetric small strain, isotropic single domain, no torsion."
   },
   "node:solid.spring": {
    "main": {
@@ -15525,17 +15540,19 @@
     }
    },
    "state": "Partially qualified",
-   "ui": "Physics > Add Physics…",
-   "scientific": "experiments/p3d/test_stretch.py and experiments/p3c/test_routes.py::test_stationary[solid] experiments/p3d/test_planar.py experiments/p3d/reassign.py and experiments/p3d/test_handoff.py::test_two_material_bar",
-   "interaction": "web/qualify-authoring.mjs PROJECT stretch or solid web/qualify-authoring.mjs PROJECT plane-stress or plane-strain and web/qualify-reassign.mjs PROJECT OUT split; web/qualify-physics-picker.mjs",
+   "ui": "Physics > Add Physics… and 2D axisymmetric > Solid Mechanics > Results > Stress",
+   "scientific": "experiments/p3d/test_stretch.py and experiments/p3c/test_routes.py::test_stationary[solid] experiments/p3d/test_planar.py experiments/p3d/reassign.py and experiments/p3d/test_handoff.py::test_two_material_bar and experiments/p3d/test_cylinder.py",
+   "interaction": "web/qualify-authoring.mjs PROJECT stretch or solid web/qualify-authoring.mjs PROJECT plane-stress or plane-strain and web/qualify-reassign.mjs PROJECT OUT split; web/qualify-physics-picker.mjs and experiments/p3d/design-review/adapter-hoop.png",
    "implementation": [
     "studio/core/physics.py",
     "studio/engineering/science.py",
     "studio/engineering/fields.py",
     "web/src/Science.tsx",
-    "web/src/PhysicsPicker.tsx"
+    "web/src/PhysicsPicker.tsx",
+    "studio/engineering/fields.py",
+    "web/src/Dataset.tsx"
    ],
-   "limitation": "Single-domain 3D nonlinear bar. Stationary Saint Venant–Kirchhoff stretch, no load continuation. Modal controls in node:study.eigen. Planar stationary patch with prescribed components and edge traction. No planar dynamics. Connected two-domain bars tested in stationary 3D linear elasticity only. No contact."
+   "limitation": "Single-domain 3D nonlinear bar. Stationary Saint Venant–Kirchhoff stretch, no load continuation. Modal controls in node:study.eigen. Planar stationary patch with prescribed components and edge traction. No planar dynamics. Connected two-domain bars tested in stationary 3D linear elasticity only. No contact. Stationary axisymmetric small strain, isotropic single domain, no torsion."
   },
   "node:plate.lemm": {
    "main": {
@@ -21433,16 +21450,18 @@
     "source": "studio/core/physics.py:285"
    },
    "state": "Partially qualified",
-   "ui": "Physics > Solid Mechanics > solid.disp",
-   "scientific": "experiments/p3d/test_planar.py",
-   "interaction": "web/qualify-authoring.mjs PROJECT plane-stress or plane-strain",
+   "ui": "Physics > Solid Mechanics > solid.disp and 2D axisymmetric > Solid Mechanics > Results > Stress",
+   "scientific": "experiments/p3d/test_planar.py and experiments/p3d/test_cylinder.py",
+   "interaction": "web/qualify-authoring.mjs PROJECT plane-stress or plane-strain and experiments/p3d/design-review/adapter-hoop.png",
    "implementation": [
     "studio/core/physics.py",
     "studio/engineering/science.py",
     "studio/engineering/fields.py",
-    "web/src/Science.tsx"
+    "web/src/Science.tsx",
+    "studio/engineering/fields.py",
+    "web/src/Dataset.tsx"
    ],
-   "limitation": "Planar stationary patch with prescribed components and edge traction. No planar dynamics."
+   "limitation": "Planar stationary patch with prescribed components and edge traction. No planar dynamics. Stationary axisymmetric small strain, isotropic single domain, no torsion."
   },
   "feature:solid.roller": {
    "main": {
@@ -21461,15 +21480,17 @@
     "source": "studio/core/physics.py:301"
    },
    "state": "Partially qualified",
-   "ui": "Physics > Roller",
-   "scientific": "experiments/p3d/test_features.py::test_bar_controls",
+   "ui": "Physics > Roller and 2D axisymmetric > Solid Mechanics > Results > Stress",
+   "scientific": "experiments/p3d/test_features.py::test_bar_controls and experiments/p3d/test_cylinder.py",
    "interaction": null,
    "implementation": [
     "studio/core/physics.py",
     "studio/engineering/science.py",
-    "web/src/Science.tsx"
+    "web/src/Science.tsx",
+    "studio/engineering/fields.py",
+    "web/src/Dataset.tsx"
    ],
-   "limitation": "Stationary 3D bar only. See STATE.md for combinations and GUI coverage."
+   "limitation": "Stationary 3D bar. See STATE.md for combinations and GUI coverage. Stationary axisymmetric small strain, isotropic single domain, no torsion."
   },
   "feature:solid.symmetry": {
    "main": {
@@ -21488,15 +21509,17 @@
     "source": "studio/core/physics.py:304"
    },
    "state": "Partially qualified",
-   "ui": "Physics > Symmetry",
-   "scientific": "experiments/p3d/test_features.py::test_bar_controls",
+   "ui": "Physics > Symmetry and 2D axisymmetric > Solid Mechanics > Results > Stress",
+   "scientific": "experiments/p3d/test_features.py::test_bar_controls and experiments/p3d/test_cylinder.py",
    "interaction": null,
    "implementation": [
     "studio/core/physics.py",
     "studio/engineering/science.py",
-    "web/src/Science.tsx"
+    "web/src/Science.tsx",
+    "studio/engineering/fields.py",
+    "web/src/Dataset.tsx"
    ],
-   "limitation": "Stationary 3D bar only. See STATE.md for combinations and GUI coverage."
+   "limitation": "Stationary 3D bar. See STATE.md for combinations and GUI coverage. Stationary axisymmetric small strain, isotropic single domain, no torsion."
   },
   "feature:solid.bload": {
    "main": {
@@ -21515,16 +21538,18 @@
     "source": "studio/core/physics.py:308"
    },
    "state": "Partially qualified",
-   "ui": "Physics > Solid Mechanics > solid.bload",
-   "scientific": "experiments/p3d/test_planar.py",
-   "interaction": "web/qualify-authoring.mjs PROJECT plane-stress or plane-strain",
+   "ui": "Physics > Solid Mechanics > solid.bload and 2D axisymmetric > Solid Mechanics > Results > Stress",
+   "scientific": "experiments/p3d/test_planar.py and experiments/p3d/test_cylinder.py",
+   "interaction": "web/qualify-authoring.mjs PROJECT plane-stress or plane-strain and experiments/p3d/design-review/adapter-hoop.png",
    "implementation": [
     "studio/core/physics.py",
     "studio/engineering/science.py",
     "studio/engineering/fields.py",
-    "web/src/Science.tsx"
+    "web/src/Science.tsx",
+    "studio/engineering/fields.py",
+    "web/src/Dataset.tsx"
    ],
-   "limitation": "Planar stationary patch with prescribed components and edge traction. No planar dynamics."
+   "limitation": "Planar stationary patch with prescribed components and edge traction. No planar dynamics. Stationary axisymmetric small strain, isotropic single domain, no torsion."
   },
   "feature:solid.spring": {
    "main": {
@@ -32860,15 +32885,16 @@
     ]
    },
    "state": "Partially qualified",
-   "ui": "Results > Plot quantity > Plot options > Shape",
-   "scientific": "experiments/p3d/test_nodal.py on the archived stationary 3D bar",
-   "interaction": "experiments/p3d/completion-review/deformation.png",
+   "ui": "Results > Plot quantity > Plot options > Shape and Results > Stress > Quantity > Plot field > Plot options > Shape",
+   "scientific": "experiments/p3d/test_nodal.py on the archived stationary 3D bar and experiments/p3d/test_cylinder.py",
+   "interaction": "experiments/p3d/completion-review/deformation.png and experiments/p3d/design-review/adapter-deformed.png",
    "implementation": [
     "studio/engineering/fields.py",
     "web/scene.py",
-    "web/src/PlotControls.tsx"
+    "web/src/PlotControls.tsx",
+    "web/src/render.worker.ts"
    ],
-   "limitation": "Verified reference, 1x, manual and automatic display deformation with independent nodal color on a stationary 3D bar. Surface only. Modal and harmonic code paths require separate qualification."
+   "limitation": "Verified reference, 1x, manual and automatic display deformation with independent nodal color on a stationary 3D bar. Surface only. Modal and harmonic code paths require separate qualification. Planar and meridional displacement on quadratic triangles. Mirroring and deformation are separate views."
   },
   "register:L4": {
    "r0": {

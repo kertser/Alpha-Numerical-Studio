@@ -118,3 +118,12 @@ def test_native_order_at_serialization_boundary():
     for invalid in (points[::-1], shifted, points[:-1], points*np.nan):
         with pytest.raises(Error, match="field-mismatch"):
             require_native_order(invalid, mesh, 1)
+
+
+def test_field_menu_matches_evaluated_columns():
+    from studio.engineering.fields import quantity_names, nodal_columns
+    for key, (_, _, components) in POINT.items():
+        record = dict(name=key, components=components, dimension=3)
+        array = np.ones((2,len(components)) if components else (2,))
+        columns = nodal_columns(record, array, np.zeros((2,3)))
+        assert [name for name, _, _ in columns] == quantity_names(record)

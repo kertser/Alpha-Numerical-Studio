@@ -182,7 +182,7 @@ export function PlotControls({
                 </select>
               </label>
             )}
-            {(manifest?.meridian || layer.mirrored) && (
+            {!layer.deformation && (manifest?.meridian || layer.mirrored) && (
               <button aria-pressed={!!layer.mirrored}
                 disabled={!layer.mirrored && !manifest?.mirrorAvailable}
                 title={manifest?.meridian && !manifest.mirrorAvailable ? 'Mirrored section exceeds the scene budget' :
@@ -347,7 +347,9 @@ export function PlotControls({
                       Reference outline
                     </label>
                     <button type="submit">Apply shape</button>
-                    {planar && <small>Plate midsurface · only transverse displacement is shown.</small>}
+                    {planar && <small>{manifest?.deformationField === 'displacement'
+                      ? 'In-plane deformation · probes and integrals use the reference mesh.'
+                      : 'Plate midsurface · only transverse displacement is shown.'}</small>}
                     {manifest && (
                       <output>
                         {short(manifest.deformationFactor ?? 0)}×{' '}

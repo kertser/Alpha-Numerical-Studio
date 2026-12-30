@@ -377,6 +377,28 @@ def record_cold_plate(rows):
                          "Mixed temperatures use constant fluid properties and triangular faces on an outer supporting plane.")
 
 
+def record_cylindrical_elasticity(rows):
+    for key in ["node:physics.solid", *[prefix+"solid."+kind for prefix in ("node:", "feature:")
+                                      for kind in ("disp", "bload", "roller", "symmetry")]]:
+        row = rows[key]
+        row["ui"] += " and 2D axisymmetric > Solid Mechanics > Results > Stress"
+        row["implementation"] = [*row["implementation"], "studio/engineering/fields.py", "web/src/Dataset.tsx"]
+        row["scientific"] += " and experiments/p3d/test_cylinder.py"
+        if row["interaction"]:
+            row["interaction"] += " and experiments/p3d/design-review/adapter-hoop.png"
+        row["limitation"] = row["limitation"].replace("3D bar only.", "3D bar.")
+        row["limitation"] += " Stationary axisymmetric small strain, isotropic single domain, no torsion."
+    plot = rows["register:L3"]
+    plot["ui"] += " and Results > Stress > Quantity > Plot field > Plot options > Shape"
+    plot["implementation"] = [*plot["implementation"], "web/src/render.worker.ts"]
+    plot["scientific"] += " and experiments/p3d/test_cylinder.py"
+    plot["interaction"] += " and experiments/p3d/design-review/adapter-deformed.png"
+    plot["limitation"] += " Planar and meridional displacement on quadratic triangles. Mirroring and deformation are separate views."
+    for field in ("state", "ui", "scientific", "interaction", "implementation", "limitation"):
+        rows["node:plot.deform"][field] = plot[field]
+    rows["node:plot.deform"]["limitation"] += " Arbitrary displacement expressions are open."
+
+
 def record_meridian_derivatives(rows):
     for key in ("register:L7", "node:physics.spf"):
         row = rows[key]
@@ -1411,6 +1433,7 @@ def inventory(main, extended, baseline):
     record_cell_sections(ledger["rows"])
     record_meridian_flow(ledger["rows"])
     record_meridian_derivatives(ledger["rows"])
+    record_cylindrical_elasticity(ledger["rows"])
     return ledger
 
 

@@ -51,11 +51,17 @@ POINT = {**flow_gradients.QUANTITIES, **SCATTERING, **ACOUSTIC_VECTORS, **MAGNET
          "stress": ("solid.sx", "Pa", ["xx", "yy", "zz", "xy", "yz", "xz"])}
 
 
+CYLINDRICAL_STRESS = ["Radial", "Axial", "Hoop", "Radial–axial shear"]
+
+
 def validate(record, array, count):
     alias, unit, components = POINT[record["name"]]
     if record.get("layout") in ("Elmer plane stress components", "Elmer planar stress components"):
         require(record["name"] == "stress" and record["dimension"] == 2, "field-mismatch")
         components = components[:4]
+    if record.get("layout") == "Elmer axisymmetric stress components":
+        require(record["name"] == "stress" and record["dimension"] == 2, "field-mismatch")
+        components = CYLINDRICAL_STRESS
     shape = (count, len(components)) if components else (count,)
     require(record["association"] == "point" and record["unit"] == unit
             and record["components"] == components and record["alias"] == alias
@@ -203,6 +209,10 @@ def field_record(sol, name, component, frame=0, *, with_array=False):
         names = ["stress_"+component for component in components]
         require(all(key in grid.point_data for key in names), "field-mismatch")
         array = np.column_stack([grid.point_data[key] for key in names])
+        if sol.meta.get("axi"):
+            require(sol.sdim == 2, "field-mismatch")
+            components = CYLINDRICAL_STRESS
+            layout = "Elmer axisymmetric stress components"
     else:
         native_name = ARRAY_NAMES.get(name, name)
         if modal:
@@ -572,6 +582,26 @@ def harmonic_catalogue(result, blob, seal):
     return decode(packed)
 
 
+STRESS_MEASURES = ["von Mises stress", "Maximum principal stress", "Intermediate principal stress",
+                   "Minimum principal stress", "Tresca equivalent stress", "Mean normal stress (tension positive)"]
+LEVELS = {"sound_level": "Sound pressure level", "scattered_level": "Scattered sound pressure level"}
+PHASOR_SCALARS = ("az_phasor", "acoustic_phasor", "incident_phasor", "scattered_phasor")
+
+
+def quantity_names(record):
+    """Menu order is also the evaluation order. No field arrays are needed for discovery."""
+    key, components = record["name"], record["components"]
+    if key in LEVELS:
+        return [LEVELS[key]]
+    if key == "stress":
+        return STRESS_MEASURES + components
+    if key in PHASOR_VECTORS:
+        return ["Magnitude", *(axis+" amplitude" for axis in XYZ), *components]
+    if components == XYZ or key in PHASOR_SCALARS:
+        return ["Magnitude", *components]
+    return components or [key]
+
+
 def nodal_columns(record, values, xyz):
     """Component and invariant arrays on the original nodes in field units."""
     require(len(values) and xyz.shape == (len(values), 3) and
@@ -580,20 +610,18 @@ def nodal_columns(record, values, xyz):
     require(values.shape == ((len(values), len(names)) if names else (len(values),)), "field-mismatch")
     columns = dict(zip(names, values.T, strict=True)) if names else {record["name"]: values}
     derived = {}
-    if record["name"] == "sound_level":
-        derived["Sound pressure level"] = columns.pop("sound_level")
-    elif record["name"] == "scattered_level":
-        derived["Scattered sound pressure level"] = columns.pop("scattered_level")
+    if record["name"] in LEVELS:
+        derived[LEVELS[record["name"]]] = columns.pop(record["name"])
     elif record["name"] == "stress":
         if record["dimension"] == 2:
-            require(names == POINT["stress"][2][:4], "field-mismatch")
+            require(names in (CYLINDRICAL_STRESS, POINT["stress"][2][:4]), "field-mismatch")
             xx, yy, zz, xy = values.T
-            # Cartesian planar kinematics imply zero transverse shear.
+            # Plane kinematics and torsion-free axisymmetry have two vanishing shear components.
             yz = xz = np.zeros_like(xx)
         else:
             require(record["dimension"] == 3 and names == POINT["stress"][2], "field-mismatch")
             xx, yy, zz, xy, yz, xz = values.T
-        # Cartesian physical shear stresses. Evaluate before taking spatial extrema.
+        # Physical shear stresses in an orthonormal basis. Evaluate before taking spatial extrema.
         tensors = np.stack((xx, xy, xz, xy, yy, yz, xz, yz, zz), axis=1).reshape(-1, 3, 3)
         principal = np.linalg.eigvalsh(tensors)
         derived["von Mises stress"] = np.sqrt(
@@ -603,7 +631,7 @@ def nodal_columns(record, values, xyz):
         derived["Minimum principal stress"] = principal[:, 0]
         derived["Tresca equivalent stress"] = principal[:, 2] - principal[:, 0]
         derived["Mean normal stress (tension positive)"] = (xx + yy + zz) / 3
-    elif record["name"] in ("az_phasor", "acoustic_phasor", "incident_phasor", "scattered_phasor"):
+    elif record["name"] in PHASOR_SCALARS:
         derived["Magnitude"] = np.hypot(values[:, 0], values[:, 1])
     elif record["name"] in PHASOR_VECTORS:
         derived["Magnitude"] = np.hypot.reduce(values, axis=1)
@@ -612,7 +640,9 @@ def nodal_columns(record, values, xyz):
     elif names == XYZ:
         derived["Magnitude"] = np.hypot.reduce(values, axis=1)
 
-    for name, column in {**derived, **columns}.items():
+    quantities = {**derived, **columns}
+    require(list(quantities) == quantity_names(record), "field-mismatch")
+    for name, column in quantities.items():
         require(np.isfinite(column).all(), "field-mismatch")
         yield name, column, name in derived or record["name"] in flow_gradients.QUANTITIES or record["name"] in ACOUSTIC_VECTORS or record["name"] == "electrolyte_heat"
 
@@ -1003,7 +1033,7 @@ def spatial_samples(cmd, result, blob, *, arc=None, exterior=None):
         rows = [dict(distance_m=float(d), xyz_m=p.tolist(), value=float(v) if ok else None)
                 for d, p, v, ok in zip(distance, points, numeric, valid, strict=True)]
         profile = dict(source=evaluated_source(source, record, cmd.name, col, cmd.derived), samples=rows,
-                       descriptor=record, method=nodal_method(cmd.derived, record["name"]), coordinates="Cartesian metres")
+                       descriptor=record, method=nodal_method(cmd.derived, record["name"]), coordinates="Radius X and axial Y in metres" if sol.meta.get("axi") else "Cartesian metres")
         if len(points) == 1 and valid[0] and cmd.field in EM_VECTORS:
             elements = magnetic_elements(sol, record, start, cmd)
             if elements:
@@ -1032,7 +1062,7 @@ def shape_field(frame):
     """The displacement source is independent of the scalar used for coloring."""
     for item in frame.get("fields", ()):
         if ((item["dimension"] == 3 and item["name"] in ("displacement", "mode_shape", "displacement_phasor"))
-                or (item["dimension"] == 2 and item["name"] in ("deflection", "plate_mode"))):
+                or (item["dimension"] == 2 and item["name"] in ("deflection", "plate_mode", "displacement"))):
             return item
 
 
@@ -1040,7 +1070,8 @@ def deformed_surface(cmd, result, blob, xyz, scale, phase_deg):
     """Project only display coordinates, using the sealed vector on the same mesh."""
     with verified_array(cmd, result, blob) as (sol, record, values, _):
         plate = record["name"] in ("deflection", "plate_mode")
-        require(not sol.moving and sol.sdim == (2 if plate else 3) and len(xyz) == len(values),
+        section = sol.sdim == 2 and record["name"] == "displacement"
+        require(not sol.moving and sol.sdim == (2 if plate or section else 3) and len(xyz) == len(values),
                 "deformation-unavailable")
         if plate:
             require(phase_deg == 0 and values.ndim == 1, "deformation-unavailable")
@@ -1053,11 +1084,19 @@ def deformed_surface(cmd, result, blob, xyz, scale, phase_deg):
             require(phase_deg == 0 and record["name"] in ("displacement", "mode_shape"),
                     "deformation-unavailable")
         require(np.array_equal(xyz, sol.topo.nodes * sol.scale), "mesh-mismatch")
+        if section:
+            require(np.all(values[:, 2] == 0), "deformation-unavailable")
         peak = float(np.hypot.reduce(values, axis=1).max())
         extent = float(np.ptp(xyz, axis=0).max())
         factor = (0.1 * extent / peak if peak else 0.) if scale == "auto" else scale
         require(np.isfinite(factor), "invalid-deformation")
+        if section and sol.meta.get("axi") and scale == "auto":
+            inward = (values[:, 0] < 0) & (xyz[:, 0] > 0)
+            if np.any(inward):
+                factor = min(factor, .95 * float(np.min(-xyz[inward, 0] / values[inward, 0])))
         points = xyz + factor * values
+        if section and sol.meta.get("axi"):
+            require(points[:, 0].min() >= -32*np.spacing(np.abs(xyz).max()), "negative-radius")
         require(np.isfinite(points).all(), "invalid-deformation")
         return points, factor
 

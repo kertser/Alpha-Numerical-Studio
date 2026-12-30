@@ -792,8 +792,8 @@ def material_keys(model):
     return MATERIAL if {"ec", "cd"}.intersection(interfaces) else MATERIAL[:3]
 
 
-AXISYMMETRIC = ("spf", "tds", "pde", "ec", "es", "mf", "ht", "cd")
-AXIAL_EXCLUDED = ("mf.coil", "mf.pot", "mf.pmc")
+AXISYMMETRIC = ("solid", "spf", "tds", "pde", "ec", "es", "mf", "ht", "cd")
+AXIAL_EXCLUDED = ("solid.rotframe", "mf.coil", "mf.pot", "mf.pmc")
 
 
 def add_interface(model, kind):
@@ -1479,7 +1479,7 @@ def apply(state, model, change, lookup):
         require(model.components() and formulations.route(model) == "solid", "solid-interface-required")
         ph = model.component.child("physics.solid")
         planar = model.component.get("sdim") == "2D"
-        require(planar == change.kinematics.startswith("plane-"), "unsupported-kinematics")
+        require(model.component.get("sdim") != "2Daxi" and planar == change.kinematics.startswith("plane-"), "unsupported-kinematics")
         if planar:
             ph.props["plane"] = change.kinematics.removeprefix("plane-")
         ph.props["nlgeom"] = change.kinematics == "finite-deformation"
@@ -2074,7 +2074,42 @@ def issues(state, model, refs=None):
             problems.append("Rayleigh damping requires a time-dependent or frequency-domain study.")
         if (harmonic or transient) and ("solid.bload" not in kinds or kinds - {"material", "solid.damp", "solid.fixed", "solid.bload"}):
             problems.append("Use fixed constraints and boundary loads with optional Rayleigh damping for dynamic response.")
-        if comp.get("sdim") == "2D" and "solid.fixed" not in kinds:
+        if comp.get("sdim") == "2Daxi":
+            # A full solid of revolution permits only axial rigid translation.
+            # Every edge on the axis additionally needs radial regularity.
+            from studio.core.sif import cartesian_face
+            edges = scope["entities"]["boundary"]
+            radius = max((edge["bounds"][3] for edge in edges), default=0.)
+            on_axis = {edge["number"] for edge in edges
+                       if max(abs(edge["bounds"][i]) for i in (0,3)) <= 32*math.ulp(radius)}
+            restrained = False
+            for condition in comp.child("physics.solid").children:
+                if not condition.meta.get("assignment"):
+                    continue
+                for number in condition.selection.entities:
+                    bounds = edges[number-1]["bounds"]
+                    if condition.kind == "solid.fixed":
+                        restrained = True
+                        on_axis.discard(number)
+                    elif condition.kind in ("solid.roller", "solid.symmetry"):
+                        normal = cartesian_face(bounds, 2)
+                        if normal == 1:
+                            restrained = True
+                        if normal == 0:
+                            on_axis.discard(number)
+                    elif condition.kind == "solid.disp":
+                        axes = variant_of(condition)
+                        restrained |= "y" in axes
+                        if "x" in axes and bounds[0] <= 32*math.ulp(radius):
+                            if evaluate(model)[condition.tag]["ux"]["si"] == 0:
+                                on_axis.discard(number)
+                            else:
+                                problems.append(f"Nonzero radial displacement on edge {number} conflicts with the axis.")
+            if not restrained:
+                problems.append("Constrain axial displacement Y on an edge to prevent rigid translation.")
+            for number in sorted(on_axis):
+                problems.append(f"Set zero radial displacement or Symmetry on edge {number} at radius zero.")
+        elif comp.get("sdim") == "2D" and "solid.fixed" not in kinds:
             # A prescribed x displacement over an edge spanning y fixes rotation,
             # as does a prescribed y displacement on an edge spanning x.
             axes = set()
@@ -2675,7 +2710,7 @@ def inspect(state, model, db):
         except Error:
             pass
     finite = route == "solid" and comp.child("physics.solid").get("nlgeom")
-    if route == "solid":
+    if route == "solid" and not axial:
         view["kinematics"] = ("plane-"+comp.child("physics.solid").get("plane", "strain") if planar else
                               "finite-deformation" if finite else "small-strain")
     if interfaces:
@@ -2703,6 +2738,8 @@ def inspect(state, model, db):
         for key in set(AXISYMMETRIC).intersection(view["formulations"]):
             view["formulations"][key].update(dimension=2, element="triangle6",
                                              restriction="Single axisymmetric domain. X is radius, Y is axial position.")
+        view["formulations"]["solid"].update(formulation="Axisymmetric linear elasticity",
+            restriction="One isotropic solid. X is radius, Y axial. Constrain Y and set radial displacement to zero at X = 0.")
         view["formulations"]["spf"].update(element="triangle3",
             formulation="Axisymmetric laminar or Stokes flow",
             restriction="Stationary, single fluid, no swirl. X is radius and Y axial. Assign Symmetry at X = 0.")
@@ -2724,6 +2761,9 @@ def inspect(state, model, db):
                 entry["description"] = "Diffusion and reactions in a meridional section. X is radius, Y axial position."
             elif entry["kind"] == "pde":
                 entry["description"] = "Scalar equation on a meridional section. βx is radial and βy axial."
+            elif entry["kind"] == "solid":
+                entry.update(studies=["stationary"], formulation="Axisymmetric linear elasticity",
+                             description=view["formulations"]["solid"]["restriction"])
             elif entry["kind"] == "spf":
                 entry.update(studies=["stationary"], backend="Elmer", formulation="Axisymmetric laminar or Stokes flow",
                              description=view["formulations"]["spf"]["restriction"])

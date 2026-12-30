@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { fieldIdentity, readFieldPreferences, recordChoice, matchesField, fieldLabel, displayUnit } from './fieldCatalogue.ts'
+import { chartScale, fieldIdentity, readFieldPreferences, recordChoice, matchesField, fieldLabel, displayUnit } from './fieldCatalogue.ts'
 
 test('native names, symbols, units and derived quantities find the archived parent field', () => {
   const match = (query, name, unit = '', components = []) =>
@@ -30,4 +30,13 @@ test('pin and recall quantities across solver frames without storing arrays or c
   assert.deepEqual(readFieldPreferences(JSON.parse(JSON.stringify(saved))), { pinned: [choice], recent: [choice] })
   assert.deepEqual(recordChoice(saved, choice), saved)
   assert.deepEqual(recordChoice(saved, choice, true).pinned, [])
+})
+
+test('pressure and stress legends use engineering prefixes with one multiplier', () => {
+  for (const [peak, expected] of [[.025,'Pa'], [3000,'kPa'], [5e6,'MPa'], [1e9,'GPa']]) {
+    const [unit, multiplier] = chartScale('Pa', peak)
+    assert.equal(unit, expected)
+    assert.ok(peak * multiplier < 1000)
+    assert.ok(Math.abs((peak * multiplier) / multiplier - peak) <= Number.EPSILON * peak)
+  }
 })

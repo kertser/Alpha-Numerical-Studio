@@ -298,6 +298,7 @@ export type Dataset = {
     association: string
     components: string[]
   }[]
+  quantity_names?: Record<string, string[]>
   statistics?: Record<string, Record<string, Range>>
   trajectory?: Tracking
 }
@@ -334,7 +335,7 @@ export function readMeasures({ client, run, artifact, revision }: Address, field
 }
 
 function Locations({
-  field,
+  field, choices,
   client,
   run,
   artifact,
@@ -346,6 +347,7 @@ function Locations({
 }: Address &
   Plot & {
     field: Field
+    choices?: string[]
     onAnalyze?: (draft: AnalysisDraft) => void
     historyAxis?: 'time' | 'frequency'
   }) {
@@ -354,15 +356,15 @@ function Locations({
   const display = useDisplay()
   const [ports, showPorts] = useState<DiffusionPorts>()
   const [scope, allowIntegration] = useState<IntegrationScope>()
-  const [selected, select] = useState('')
+  const [selected, select] = useState(choices?.[0] ?? '')
   const [busy, wait] = useState(false)
   const [failure, fail] = useState('')
   const request = useRef<AbortController>(null)
   useEffect(() => () => request.current?.abort(), [])
   useEffect(() => {
-    if (plotted?.field === field.name && plotted.checksum === field.hash && statistics?.[plotted.name])
+    if (plotted?.field === field.name && plotted.checksum === field.hash && (statistics?.[plotted.name] || choices?.includes(plotted.name)))
       select(plotted.name)
-  }, [plotted?.field, plotted?.checksum, plotted?.name, field.hash, field.name, statistics])
+  }, [plotted?.field, plotted?.checksum, plotted?.name, field.hash, field.name, !!choices])
   async function evaluate(profile?: 'line' | 'arc' | 'plot') {
     request.current?.abort()
     const controller = new AbortController()
@@ -373,8 +375,9 @@ function Locations({
       const result = await readMeasures({ client, run, artifact, revision }, field, controller.signal)
       if (controller.signal.aborted) return
       report(Object.fromEntries(result.quantities.map((name) => [name, result.statistics[name]])))
-      const name = plotted?.field === field.name && plotted.checksum === field.hash &&
-        result.quantities.includes(plotted.name) ? plotted.name : result.quantities[0]
+      const name = result.quantities.includes(selected) ? selected :
+        plotted?.field === field.name && plotted.checksum === field.hash && result.quantities.includes(plotted.name)
+          ? plotted.name : result.quantities[0]
       select(name)
       showPorts(result.ports)
       allowIntegration(result.integration)
@@ -414,6 +417,7 @@ function Locations({
       },
     })
   }
+  const names = statistics ? Object.keys(statistics) : choices
   const metric = statistics?.[selected]
   const item = { field: fieldIdentity(field), name: selected }
   const pinned = shortcuts?.fieldPreferences.pinned.some(x => sameChoice(x, item))
@@ -500,6 +504,16 @@ function Locations({
           </button>
         </section>
       )}
+      {names && <EngineeringField label="Quantity" stacked>
+        <select disabled={busy} value={selected} onChange={(e) => select(e.target.value)}>
+          {names.map((name) => (
+            <option key={name} value={name}>{name === field.name ? fieldLabel(name) : name}</option>
+          ))}
+        </select>
+      </EngineeringField>}
+      {statistics && metric && <div className="engineering-actions">
+        <button type="button" className="primary" onClick={() => plot(metric.source)}>Plot quantity</button>
+      </div>}
       {!statistics && (
         <div className="engineering-actions">
         {shortcuts && <button type="button" className="primary" disabled={busy} onClick={() => evaluate('plot')}>
@@ -522,7 +536,7 @@ function Locations({
               type="button"
               disabled={busy}
               title={
-                statistics
+                names
                   ? 'Use the selected quantity'
                   : 'Use the first native quantity. Locate extrema for other components.'
               }
@@ -544,13 +558,6 @@ function Locations({
       {failure && <p role="alert">{failure}</p>}
       {statistics && metric && (
         <>
-          <EngineeringField label="Quantity" stacked>
-            <select value={selected} onChange={(e) => select(e.target.value)}>
-              {Object.keys(statistics).map((name) => (
-                <option key={name} value={name}>{name === field.name ? fieldLabel(name) : name}</option>
-              ))}
-            </select>
-          </EngineeringField>
           <small>
             {field.layout?.startsWith('OpenFOAM')
               ? 'Reconstructed from cell values'
@@ -573,7 +580,6 @@ function Locations({
             </p>
           ))}
           <div className="engineering-actions">
-            <button type="button" className="primary" onClick={() => plot(metric.source)}>Plot quantity</button>
             {shortcuts && <button type="button" aria-pressed={pinned}
               onClick={() => shortcuts.saveFieldPreferences(recordChoice(shortcuts.fieldPreferences, item, true))}>
               {pinned ? 'Unpin quantity' : 'Pin quantity'}
@@ -929,6 +935,7 @@ export function DatasetView({
       {(workbench ? (active ? [active] : []) : fields)?.map((field) => (
         <details key={field.name + '/' + field.frame} open>
           <summary>{workbench ? 'Field details' : representation(field)}</summary>
+          <Locations choices={workbench ? data.quantity_names?.[field.name] : undefined} {...{ client, run, artifact, revision, field, plot: display, plotted, shortcuts, onAnalyze, historyAxis }} />
           {workbench && (
             <PropertyFacts
               rows={[
@@ -941,6 +948,9 @@ export function DatasetView({
               ]}
             />
           )}
+          {field.layout === 'Elmer axisymmetric stress components' && <p>
+            X is radial, Y is axial. Hoop stress acts around the axis. Positive normal stress means tension.
+          </p>}
           {field.layout?.startsWith('Velocity gradient') && <p>
             {field.name === 'velocity_divergence' ? 'Trace of the velocity gradient. Check local expansion or compression.'
               : field.name === 'rotation_q' ? 'Q = (‖Ω‖² − ‖S‖²)/2. Positive values indicate rotation dominates strain.'
@@ -985,7 +995,6 @@ export function DatasetView({
             </div>
           ))}
           <Probe {...{ client, run, artifact, revision, field }} />
-          <Locations {...{ client, run, artifact, revision, field, plot: display, plotted, shortcuts, onAnalyze, historyAxis }} />
         </details>
       ))}
       {data.exterior && data.exterior.length > 1 && (
