@@ -1,7 +1,8 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { IntegralAnalysis } from '../../experiments/p2/contracts'
 import { explain, type Client } from './api'
 import { EngineeringField } from './EngineeringForm'
+import { describe } from './ScientificChart'
 import { fieldLabel } from './fieldCatalogue'
 
 export type IntegrationScope = {
@@ -9,6 +10,55 @@ export type IntegrationScope = {
   boundary: number[]
   dimension: number
   axisymmetric: boolean
+  bounds_m?: Record<IntegralAnalysis['level'], Record<string, [number[], number[]]>>
+  edges_m?: Record<string, number[][]>
+}
+
+function extent(scope: IntegrationScope, level: IntegralAnalysis['level'], id: number) {
+  const bounds = scope.bounds_m?.[level][id]
+  if (!bounds) return ''
+  const [lo, hi] = bounds
+  const axes = scope.axisymmetric ? ['r', 'z'] : ['x', 'y', 'z']
+  return axes.slice(0, scope.dimension).map((axis, i) =>
+    axis + ' ' + describe(lo[i]) + (lo[i] === hi[i] ? '' : '…' + describe(hi[i]))).join('  ·  ') + ' m'
+}
+
+function EdgeMap({ scope, selected, focus, highlight, toggle }: {
+  scope: IntegrationScope; selected: number[]; focus?: number
+  highlight: (id?: number) => void; toggle: (id: number) => void
+}) {
+  const bounds = scope.boundary.flatMap(id => scope.bounds_m?.boundary[id] ?? [])
+  if (!bounds.length || !scope.edges_m) return null
+  const x = bounds.map(p => p[0]), y = bounds.map(p => p[1])
+  const left = Math.min(...x), top = Math.max(...y)
+  const scale = Math.max((Math.max(...x) - left) / 360, (top - Math.min(...y)) / 140)
+  if (!scale) return null
+  const width = (Math.max(...x) - left) / scale
+  const height = (top - Math.min(...y)) / scale
+  const cursor = focus ?? selected.at(-1)
+  return (
+    <div className="integration-map">
+      <svg viewBox={[-12, -12, width + 24, height + 24].join(' ')} aria-label="Archived boundary mesh"
+        onPointerLeave={() => highlight()}>
+        {Object.entries(scope.edges_m).map(([key, lines]) => {
+          const id = Number(key)
+          const commands = lines.map(line => {
+            const coords = line.map((v, i) => ((i % 2 ? top - v : v - left) / scale).toFixed(4))
+            return 'M' + coords.join(' ')
+          }).join('')
+          return <g key={key} data-selected={selected.includes(id)} data-focus={focus === id}
+            onPointerEnter={() => highlight(id)}
+            onClick={() => toggle(id)}>
+            <title>{'Boundary ' + id + ' · ' + extent(scope, 'boundary', id)}</title>
+            <path d={commands} className="edge-hit" />
+            <path d={commands} className="mesh-edge" />
+          </g>
+        })}
+      </svg>
+      <small>{cursor ? 'Boundary ' + cursor + ' · ' + extent(scope, 'boundary', cursor)
+        : 'Select edges on the archived mesh or in the list.'}</small>
+    </div>
+  )
 }
 
 export function IntegralForm({
@@ -25,6 +75,8 @@ export function IntegralForm({
   const [scope, setScope] = useState(initial)
   const [issue, fail] = useState('')
   const [filter, search] = useState('')
+  const [focus, highlight] = useState<number>()
+  const listRef = useRef<HTMLDivElement>(null)
   const { source, entities, level } = spec
   const { run, revision, artifact, field, checksum, mesh, frame } = source
   useEffect(() => {
@@ -50,6 +102,23 @@ export function IntegralForm({
     return issue ? <p role="alert">{issue}</p> : <p role="status">Reading the archived selection…</p>
   const available = scope[level]
   const list = available.filter((id) => String(id).includes(filter.trim()))
+  const toggle = (id: number) => {
+    const checked = entities.includes(id)
+    if (!checked && entities.length >= 512) return
+    change({ ...spec, entities: checked ? entities.filter(n => n !== id) : [...entities, id] })
+  }
+  const fromMap = (id: number) => {
+    if (!list.slice(0, 256).includes(id)) search(String(id))
+    toggle(id)
+    requestAnimationFrame(() => {
+      const pane = listRef.current
+      const item = pane?.querySelector('[data-entity="' + id + '"]')
+      if (pane && item) {
+        const position = item.getBoundingClientRect().top - pane.getBoundingClientRect().top
+        pane.scrollTop += position + (item.clientHeight - pane.clientHeight) / 2
+      }
+    })
+  }
   const allDomains = level === 'domain' && !entities.length
   return (
     <>
@@ -62,6 +131,7 @@ export function IntegralForm({
           value={level}
           onChange={(e) => {
             search('')
+            highlight(undefined)
             change({ ...spec, level: e.target.value as IntegralAnalysis['level'], entities: [] })
           }}
         >
@@ -90,26 +160,27 @@ export function IntegralForm({
           {level === 'domain' ? 'All domains' : 'Clear'}
         </button>
       </div>
+      {level === 'boundary' && scope.edges_m && (
+        <EdgeMap scope={scope} selected={entities} focus={focus} highlight={highlight} toggle={fromMap} />
+      )}
       {available.length > 16 && (
         <EngineeringField label="Filter by number">
           <input type="search" value={filter} onChange={(e) => search(e.target.value)} />
         </EngineeringField>
       )}
-      <div className="integration-region" role="group" aria-label="Archived entities">
+      <div ref={listRef} className="integration-region" data-bounds={!!scope.bounds_m} role="group" aria-label="Archived entities">
         {list.slice(0, 256).map((id) => (
-          <label key={id}>
+          <label key={id} data-entity={id} data-focus={focus === id}
+            onPointerEnter={() => highlight(id)} onPointerLeave={() => highlight(undefined)}
+            onFocus={() => highlight(id)} onBlur={() => highlight(undefined)}>
             <input
               type="checkbox"
               checked={entities.includes(id)}
               disabled={!entities.includes(id) && entities.length >= 512}
-              onChange={(e) =>
-                change({
-                  ...spec,
-                  entities: e.target.checked ? [...entities, id] : entities.filter((n) => n !== id),
-                })
-              }
+              onChange={() => toggle(id)}
             />
-            {level === 'domain' ? 'Domain' : 'Boundary'} {id}
+            <span>{level === 'domain' ? 'Domain' : 'Boundary'} {id}</span>
+            {scope.bounds_m && <small>{extent(scope, level, id)}</small>}
           </label>
         ))}
         {!list.length && <p>No matches.</p>}

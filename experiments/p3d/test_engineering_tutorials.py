@@ -110,7 +110,8 @@ def check_silencer(project):
 
 
 def verify_silencer_history(editor, job):
-    frame = editor.call("run", run=job["run"])["result"]["series"][0]
+    series = editor.call("run", run=job["run"])["result"]["series"]
+    frame = series[0]
 
     def response(key, name, **options):
         field = next(f for f in frame["fields"] if f["name"] == key)
@@ -129,6 +130,24 @@ def verify_silencer_history(editor, job):
     np.testing.assert_allclose(velocity, pressure / impedance, rtol=.003)
     np.testing.assert_allclose(active, pressure**2 / (2 * impedance), rtol=.003)
     assert np.max(abs(reactive / active)) < .001
+
+    # Independent mesh selections by physical position. The signed axial
+    # components agree for a rigid, lossless chamber with a matched exit.
+    field = next(f for f in series[5]["fields"] if f["name"] == "active_intensity")
+    address = dict(run=job["run"], revision=frame["source"]["revision"], artifact=frame["source"]["artifact"],
+                   field=field["name"], frame=5, mesh=field["mesh"], checksum=field["hash"])
+    scope = editor.call("nodal-statistics", **address)["integration"]
+    assert set(map(int, scope["edges_m"])) == set(scope["boundary"])
+    for x in (0., .6):
+        port, = [key for key, (lo, hi) in scope["bounds_m"]["boundary"].items()
+                 if np.allclose([lo[0], hi[0]], x)]
+        assert np.allclose(np.asarray(scope["edges_m"][port])[:, ::2], x)
+        spec = dict(kind="integral", source=dict(address, name="x", derived=True),
+                    level="boundary", entities=[int(port)], revolved=False)
+        report = editor.call("evaluate-analysis", spec=spec)
+        assert report["measure"] == pytest.approx(.04)
+        assert report["integral_unit"] == "W/m"
+        assert report["integral"] == pytest.approx(.04 * active[5], rel=.003)
 
 
 @pytest.mark.parametrize("key,check", [("heat-sink", check_sink), ("bracket", check_bracket),

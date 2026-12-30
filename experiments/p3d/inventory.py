@@ -313,6 +313,14 @@ def record_exterior_pressure(rows):
                 "Finite-distance magnitude patterns, without a far-field extrapolation or a directivity index.")
 
 
+def record_entity_map(rows):
+    for key in ("node:eval.avg", "node:eval.volint", "node:eval.surfint", "register:L9"):
+        row = rows[key]
+        row["interaction"] += " and experiments/p3d/design-review/edge-map.png"
+        row["scientific"] += " and experiments/p3d/test_engineering_tutorials.py::verify_silencer_history"
+        row["limitation"] += " Entity bounds for up to 1024 regions. Direct edge selection for up to 4096 linear or quadratic planar mesh edges."
+
+
 def record_acoustic_vectors(rows):
     for key in ("node:physics.acpr", "node:acpr.soft", "node:acpr.pwr"):
         row = rows[key]
@@ -1017,6 +1025,7 @@ def inventory(main, extended, baseline):
     record_chemical_volume(ledger["rows"])
     record_interval_rates(ledger["rows"])
     record_acoustic_vectors(ledger["rows"])
+    record_entity_map(ledger["rows"])
     return ledger
 
 

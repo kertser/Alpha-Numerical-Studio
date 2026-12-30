@@ -191,6 +191,7 @@
   border-radius: 3px;
 }
 .integration-region {
+  flex: none;
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(8rem, 1fr));
   max-height: 10rem;
@@ -212,4 +213,58 @@
   height: clamp(17rem, min(43cqi, 72cqb), 26rem);
   outline: 1px solid var(--line);
   cursor: crosshair;
+}
+.integration-region[data-bounds='true'] {
+  grid-template-columns: minmax(0, 1fr);
+  padding: 0;
+}
+.integration-region[data-bounds='true'] label {
+  display: grid;
+  grid-template-columns: auto max-content 1fr;
+  padding: var(--gap-sm) var(--gap);
+  border-bottom: 1px solid var(--line);
+}
+.integration-region label[data-focus='true'],
+.integration-region label:has(:checked) {
+  background: var(--tint);
+}
+.integration-map {
+  flex: none;
+  margin-block: var(--gap);
+  border: 1px solid var(--line);
+  padding: var(--gap-sm);
+}
+.analysis-workbench .integration-map svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  min-height: 4rem;
+  max-height: 10rem;
+  fill: none;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+.integration-map path {
+  vector-effect: non-scaling-stroke;
+}
+.integration-map .edge-hit {
+  cursor: pointer;
+  stroke: transparent;
+  stroke-width: 12;
+}
+.integration-map .mesh-edge {
+  pointer-events: none;
+  stroke: var(--slate, #506b84);
+  stroke-width: 1.6;
+}
+.integration-map [data-selected='true'] .mesh-edge {
+  stroke: var(--teal);
+  stroke-width: 5;
+}
+.integration-map [data-focus='true'] .mesh-edge {
+  stroke: var(--accent, #bb5900);
+  stroke-width: 4;
+}
+.analysis-workbench fieldset:disabled .integration-map {
+  pointer-events: none;
 }

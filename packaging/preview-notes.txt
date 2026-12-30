@@ -93,3 +93,5 @@ Compare a particle’s spectral exposure with its full history. Inspect average 
 Plot a field directly from Results. Pin a component or return to a recently viewed quantity on another compatible frame. Opening a saved result restores the Results node in the model tree.
 
 Inspect acoustic particle velocity, active and reactive intensity in single-fluid frequency solutions with archived constant density. The silencer lesson compares outlet intensity across frequencies. Point response charts open at the selected frame and display small values in engineering units.
+
+Select edges directly on the archived 2D mesh in Integral and mean. Inspect domain and boundary coordinate ranges and compare the two ports of the silencer in µW per metre of depth.

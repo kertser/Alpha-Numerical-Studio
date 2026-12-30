@@ -221,6 +221,14 @@ export function AnalysisWorkbench({ client, incoming, showFrame, initial, visibl
     // dock, keeping the viewport, tree and other floating editors in place.
     if (getComputedStyle(result.parentElement!).display !== 'grid') {
       panel.scrollTop += result.getBoundingClientRect().top - panel.getBoundingClientRect().top
+    } else {
+      const map = panel.querySelector('.integration-map')
+      const form = map?.closest('fieldset')
+      if (form && map) {
+        const bottom = form.getBoundingClientRect().bottom
+        if (map.getBoundingClientRect().bottom > bottom)
+          form.scrollTop += map.getBoundingClientRect().bottom - bottom + 4
+      }
     }
   }
   useLayoutEffect(() => {
@@ -550,6 +558,15 @@ export function AnalysisWorkbench({ client, incoming, showFrame, initial, visibl
   )
 }
 
+function integralReading(value: number, unit: string) {
+  const size = Math.abs(value)
+  if (size > 0 && size < 1 && ['W', 'W/m', 'W/m^2'].includes(unit)) {
+    const [prefix, factor] = size < 1e-6 ? ['n', 1e9] as const : size < .001 ? ['µ', 1e6] as const : ['m', 1000] as const
+    return reading(value * factor, prefix + displayUnit(unit))
+  }
+  return reading(value, displayUnit(unit))
+}
+
 function ReportView({ report, exports, showFrame, responseView, changePlot, section, selectSection }: {
   section?: SectionView; selectSection: (section?: SectionView) => void
   changePlot: (plot: 'polar' | 'angle' | 'distance') => void
@@ -564,8 +581,11 @@ function ReportView({ report, exports, showFrame, responseView, changePlot, sect
   if (report.kind === 'integral') return <>
     <div className="analysis-report-header"><h3>Integral and mean</h3>{exports}</div>
     <PropertyFacts rows={[
-      ['Integral', describe(report.integral) + ' ' + displayUnit(report.integral_unit)],
-      ['Weighted mean', reading(report.mean, displayUnit(report.source.quantity.unit))],
+      ['Quantity', fieldTitle(report.source)],
+      ['Frequency', report.source.quantity.study === 'freq' ? reading(report.source.quantity.frequency_Hz, 'Hz') : ''],
+      ['Time', report.source.quantity.study === 'time' ? reading(report.source.quantity.time_s, 's') : ''],
+      ['Integral', integralReading(report.integral, report.integral_unit)],
+      ['Weighted mean', integralReading(report.mean, report.source.quantity.unit)],
       ['Measure', describe(report.measure) + ' ' + report.measure_unit],
       [report.level === 'domain' ? 'Domains' : 'Boundaries', report.entities.join(', ')],
     ]} />

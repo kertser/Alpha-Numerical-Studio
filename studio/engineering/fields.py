@@ -862,7 +862,42 @@ def deformed_surface(cmd, result, blob, xyz, scale, phase_deg):
         return points, factor
 
 
-def integration_scope(sol, record):
+def integration_geometry(sol, scope, xyz):
+    """Describe the exact archived entity numbers in the current solution frame."""
+    # Bound the cost of decorating the statistics response. Large selections
+    # still work by number, even when a drawing would exceed the payload budget.
+    if len(scope["domain"]) + len(scope["boundary"]) > 1024:
+        return
+    bounds = {"domain": {}, "boundary": {}}
+    for level, groups in (("domain", sol.topo.bulk), ("boundary", sol.topo.bnd)):
+        for entity in scope[level]:
+            blocks = groups.get(entity, ())
+            extrema = []
+            for _, conn in blocks:
+                if conn.size:
+                    nodes = xyz[conn.ravel()]
+                    extrema.extend((nodes.min(axis=0), nodes.max(axis=0)))
+            if extrema:
+                bounds[level][str(entity)] = [np.min(extrema, axis=0).tolist(), np.max(extrema, axis=0).tolist()]
+    scope["bounds_m"] = bounds
+    if sol.sdim != 2 or not scope["boundary"]:
+        return
+    paths = {}
+    remaining = 4096
+    for entity in scope["boundary"]:
+        lines = []
+        for kind, conn in sol.topo.bnd[entity]:
+            # Gmsh line and quadratic line. Preserve the midpoint in local order.
+            if kind not in (1, 8) or len(conn) > remaining:
+                return
+            remaining -= len(conn)
+            order = [0, 1] if kind == 1 else [0, 2, 1]
+            lines.extend(xyz[conn[:, order], :2].reshape(len(conn), 2 * len(order)).tolist())
+        paths[str(entity)] = lines
+    scope["edges_m"] = paths
+
+
+def integration_scope(sol, record, xyz=None):
     # Restrict this operator to the displayed, dimensional finite-element
     # nodal field. Native CFD cell measures use the cell evaluation route.
     if (record["name"] in {"sound_level", "mode_shape", "plate_mode"}
@@ -870,9 +905,12 @@ def integration_scope(sol, record):
         return None
     restricted = selection(record) != "all domains"
     domains = record["regions"] if restricted else sol.topo.bulk
-    return dict(domain=sorted(int(n) for n in domains if n > 0),
-                boundary=[] if restricted else sorted(int(n) for n in sol.topo.bnd if n > 0),
-                axisymmetric=bool(sol.sdim == 2 and sol.meta.get("axi")), dimension=sol.sdim)
+    scope = dict(domain=sorted(int(n) for n in domains if n > 0),
+                 boundary=[] if restricted else sorted(int(n) for n in sol.topo.bnd if n > 0),
+                 axisymmetric=bool(sol.sdim == 2 and sol.meta.get("axi")), dimension=sol.sdim)
+    if xyz is not None:
+        integration_geometry(sol, scope, xyz)
+    return scope
 
 
 def integrate(spec, project, result, blob):
@@ -891,11 +929,18 @@ def integrate(spec, project, result, blob):
         dimension = sol.sdim - int(spec.level == "boundary") + int(spec.revolved)
         measure_unit = {1: "m", 2: "m²", 3: "m³"}[dimension]
         unit = record["unit"]
+        integral_unit = measure_unit if unit == "1" else f"({unit})·{measure_unit}"
         method = "VTK integration of the archived nodal field in SI geometry."
         if spec.source.derived:
             method += " Derived values are evaluated at nodes before integration."
         if record["name"] in ACOUSTIC_VECTORS:
-            method += " Recovered from nodal pressure gradients. A component integral is not an outward flux."
+            method += " Recovered from nodal pressure gradients."
+            if unit == "W/m^2" and spec.level == "boundary":
+                integral_unit = "W/m" if dimension == 1 else "W"
+                method += (" The magnitude discards direction." if spec.source.name == "Magnitude" else
+                           " Signed component along the selected axis. No projection onto outward normals.")
+                if dimension == 1:
+                    method += " Per metre of out-of-plane depth."
         if spec.revolved:
             method += " Nodal weights include 2πr."
         if len(sol.topo.bulk) > 1:
@@ -903,7 +948,7 @@ def integrate(spec, project, result, blob):
         return dict(kind="integral", method=method, level=spec.level, entities=ids,
                     source=evaluated_source(source, record, spec.source.name, column, spec.source.derived),
                     measure=size, measure_unit=measure_unit, integral=total, mean=total / size,
-                    integral_unit=measure_unit if unit == "1" else f"({unit})·{measure_unit}")
+                    integral_unit=integral_unit)
 
 
 def diffusion_ports(sol, record, state):
@@ -964,7 +1009,7 @@ def samples(cmd, result, blob, *, diffusion_state=None):
             return dict(version=1, source=cmd.model_dump(), descriptor=record, total=len(array),
                         ports=diffusion_ports(sol, record, diffusion_state) if diffusion_state is not None else None,
                         bounds_m=[extent.min(axis=0).tolist(), extent.max(axis=0).tolist()],
-                        quantities=list(statistics), statistics=statistics, integration=integration_scope(sol, record))
+                        quantities=list(statistics), statistics=statistics, integration=integration_scope(sol, record, xyz))
         end = cmd.start + cmd.count
         require(end <= len(array), "sample-range")
         if indices is not None:
