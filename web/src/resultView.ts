@@ -2,7 +2,8 @@ import { maps } from './colors.ts'
 import type { Camera, Layer, Style } from './scene'
 
 type ResultStyle = Pick<Style, 'palette' | 'centerK' | 'limits' | 'axes' | 'edges'>
-export type ResultView = { layer: Layer; camera?: Camera; style?: ResultStyle }
+export type ResultAppearance = { camera?: Camera; style?: ResultStyle }
+export type ResultView = ResultAppearance & { layer: Layer }
 
 export function restoreResult(
   saved: ResultView | undefined,
@@ -26,6 +27,10 @@ export function restoreResult(
     layer.source.run !== layer.run
   )
     return
+  return { layer, ...restoreAppearance(saved) }
+}
+
+export function restoreAppearance(saved: ResultAppearance = {}): ResultAppearance {
   const camera = saved.camera
   const validCamera =
     camera &&
@@ -52,7 +57,6 @@ export function restoreResult(
       s.limits[0] < s.limits[1] &&
       Number.isFinite(s.limits[1] - s.limits[0]))
   return {
-    layer,
     camera: validCamera ? camera : undefined,
     style: s && {
       palette: s.palette && Object.hasOwn(maps, s.palette) ? s.palette : undefined,

@@ -132,6 +132,7 @@ type Extra =
       cut?: Layer['cut']
       deformation?: Layer['deformation']
       metric?: Layer['metric']
+      optical?: Layer['optical']
       qualityBins?: Layer['qualityBins']
       evaluation?: import('./scene').Evaluation
     }
@@ -241,6 +242,7 @@ export async function connect(credential: string) {
         cut,
         metric,
         qualityBins,
+        optical,
         deformation,
         source,
       }: Layer,
@@ -259,6 +261,7 @@ export async function connect(credential: string) {
             cut,
             metric,
             qualityBins,
+            optical,
             deformation,
             frame: source && source.quantity.study !== 'stationary' ? source.quantity.frame : undefined,
             evaluation: source?.evaluation,

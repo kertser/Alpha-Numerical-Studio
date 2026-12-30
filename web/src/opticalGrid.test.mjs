@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { opticalPower, opticalProfile, relativePower, gridSlice, initialOpticalView, restoreOpticalView } from './opticalGrid.ts'
+import { boundaryPower, opticalPower, opticalProfile, relativePower, gridSlice, initialOpticalView, restoreOpticalView } from './opticalGrid.ts'
 
 test('orthogonal optical slices preserve the native voxel and C-order values', () => {
   const grid = { shape: [2, 3, 4], spacing_m: [0.1, 0.2, 0.4], origin_m: [-1, 0, 2] }
@@ -44,4 +44,14 @@ test('voxel profile keeps physical centres and slab power uses the full voxel vo
     assert.equal(opticalPower({ ...grid, quantity: 'fluence_rate' }, view), undefined)
   }
   assert.equal(opticalProfile({ ...grid, shape: [1, 1, 1] }, initialOpticalView), undefined)
+})
+
+test('face powers use area weighting across orthogonal triangles sharing a boundary', () => {
+  const xyz = Float64Array.from([0,0,0, 1,0,0, 0,2,0, 0,0,0, 0,0,3, 0,2,0])
+  const flux = Float64Array.from([1,1,1,3,3,3])
+  const tri = Int32Array.from([0,1,2,3,4,5])
+  const ids = Int32Array.from([9,9])
+  assert.deepEqual(boundaryPower(xyz, flux, tri, ids), [{ id: 9, area: 4, power: 10 }])
+  flux[3] = 1
+  assert.throws(() => boundaryPower(xyz, flux, tri, ids), /triangle/)
 })

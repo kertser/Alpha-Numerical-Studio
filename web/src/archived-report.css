@@ -86,3 +86,19 @@ td:nth-child(3) .power-line { background: var(--teal); }
 .archived-report .voxel-table { max-height: 18rem; }
 .voxel-table thead th { position: sticky; top: 0; }
 .voxel-table tr[aria-current=true] { background: var(--light); }
+.optical-modes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--gap);
+  margin-block: var(--space-3);
+}
+.optical-modes button[aria-pressed=true] {
+  color: white;
+  background: var(--teal);
+}
+.optical-scene {
+  block-size: clamp(365px, 52vh, 740px);
+  margin-block: var(--gap);
+  border: 1px solid var(--stroke);
+  container-type: inline-size;
+}

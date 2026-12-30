@@ -9,6 +9,10 @@ export type Volume = {
 }
 
 export type OpticalView = {
+  appearance?: import('./resultView').ResultAppearance
+  surface?: import('./scene').OpticalMap['quantity']
+  history?: number | null
+  sample?: number
   detector?: number
   profileAxis?: number
   normal: number
@@ -33,6 +37,11 @@ export function restoreOpticalView(input: OpticalView | undefined, bands: number
     !(input.band === null || (Number.isInteger(input.band) && input.band >= 0 && input.band < bands))
   ) {
     return initialOpticalView
+  }
+  if ((input.surface !== undefined && !['incident', 'escaped', 'absorbed'].includes(input.surface)) ||
+    (input.sample !== undefined && (!Number.isSafeInteger(input.sample) || input.sample < 0)) ||
+    (input.history != null && (!Number.isSafeInteger(input.history) || input.history < 0))) {
+    return { ...input, surface: undefined, history: null, sample: 0, detector: undefined }
   }
   if (input.detector !== undefined &&
       (!Number.isInteger(input.detector) || input.detector < 0 || input.detector >= detectors)) {
@@ -111,4 +120,26 @@ export function opticalPower(grid: Volume, view: OpticalView) {
     slab: sum * dV,
     total: grid.mean.reduce((a, b) => a + b, 0) * dV,
   }
+}
+
+export type BoundaryPower = { id: number; area: number; power: number }
+
+// The independent optical mesh repeats each scalar on the three corners
+// of its facet. Integrate using true 3D area, including disjoint patches.
+export function boundaryPower(xyz: Float64Array, flux: Float64Array, tri: Int32Array, ids: Int32Array) {
+  const totals = new Map<number, BoundaryPower>()
+  ids.forEach((id, i) => {
+    const a = 3 * tri[3 * i], b = 3 * tri[3 * i + 1], c = 3 * tri[3 * i + 2]
+    const x = xyz[b] - xyz[a], y = xyz[b + 1] - xyz[a + 1], z = xyz[b + 2] - xyz[a + 2]
+    const u = xyz[c] - xyz[a], v = xyz[c + 1] - xyz[a + 1], w = xyz[c + 2] - xyz[a + 2]
+    const area = Math.hypot(y * w - z * v, z * u - x * w, x * v - y * u) / 2
+    const value = flux[a / 3]
+    if (!Number.isFinite(area) || area <= 0 || value !== flux[b / 3] || value !== flux[c / 3])
+      throw Error('Invalid optical triangle')
+    const row = totals.get(id) ?? { id, area: 0, power: 0 }
+    row.area += area
+    row.power += area * value
+    totals.set(id, row)
+  })
+  return Array.from(totals.values()).sort((a, b) => a.id - b.id)
 }

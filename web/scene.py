@@ -34,7 +34,14 @@ class Evaluation(Record):
     derived: bool
 
 
+class OpticalSurface(Record):
+    quantity: Literal["incident", "absorbed", "escaped"]
+    band: int | None = Field(default=None, ge=0)
+    history: int | None = Field(default=None, ge=0)
+
+
 class Scene(Scope):
+    optical: OpticalSurface | None = None
     frame: int | None = Field(default=None, ge=0, lt=64)
     evaluation: Evaluation | None = None
     deformation: Deformation | None = None
@@ -132,8 +139,46 @@ def outline(xyz, tri, face):
     return np.unique(unique[count == 1, :2], axis=0)
 
 
+def optical_surface(blob, report, spec, info):
+    """One constant W/m² value per exterior triangle. Never smooth across faces."""
+    from studio.engineering.optical import archived_trace
+    trace = archived_trace(blob)
+    mesh = trace.mesh
+    require(digest(mesh.points.tobytes()+mesh.tetrahedra.tobytes()) == report["mesh_hash"], "stale-topology")
+    require(spec.band is None or spec.band < len(trace.wavelengths_nm), "missing-optical-band")
+    exterior = np.unique(mesh.face_ids[mesh.neighbours < 0])
+    area = mesh.face_areas[exterior]
+    require(0 < len(area) <= 250000//3 and np.all(area > 0), "invalid-optical-surface")
+    column = ("incident", "absorbed", "escaped").index(spec.quantity)
+    scores = trace.surfaces[..., column]
+    batches = scores.sum(axis=1) if spec.band is None else scores[:, spec.band]
+    batches = batches[:, exterior]
+    total = batches.sum(axis=1)
+    require(len(total) > 1 and np.isfinite(batches).all(), "invalid-optical-surface")
+    display_band = int(trace.metadata.get("display_ray_band", 0))
+    require(0 <= display_band < len(trace.wavelengths_nm), "missing-optical-band")
+    history = np.empty((0, 4))
+    if spec.history is not None:
+        require(spec.band in (None, display_band) and spec.history < len(trace.histories), "missing-optical-history")
+        saved = trace.histories[spec.history]
+        history = saved[np.isfinite(saved[:, 0])]
+        require(1 < len(history) <= 16384 and history.shape[1] == 4 and np.isfinite(history).all(),
+                "missing-optical-history")
+    info.update(optical=spec.model_dump(), opticalTotal=dict(
+        area=float(area.sum()), power=float(total.mean()), error=float(total.std(ddof=1)/np.sqrt(len(total))),
+        histories=len(trace.histories), rayBand=display_band, samples=len(history)))
+    xyz = mesh.points[mesh.faces[exterior]].reshape(-1, 3)
+    tri = np.arange(len(xyz)).reshape(-1, 3)
+    density = np.repeat(batches.mean(axis=0)/area, 3)
+    return xyz, tri, mesh.face_labels[exterior], density, history
+
+
 def render_data(service: Service, request: Scene) -> bytes:
     require(request.project == service.project, "forbidden")
+    if request.optical:
+        require(request.run and request.artifact and not request.build and not request.sweep_review and
+                request.worst is None and request.frame is None and not request.evaluation and
+                not request.metric and not request.cut and not request.deformation, "invalid-optical-projection")
     if request.evaluation:
         require(request.run and request.artifact and not request.build and not request.metric
                 and request.worst is None, "invalid-projection")
@@ -192,7 +237,16 @@ def render_data(service: Service, request: Scene) -> bytes:
         signatures = {str(i): digest(geo.signature("boundary", i)) for i in geo.numbers["boundary"]}
     require(not projected or scope, "unsupported-projection")
     temp = source = lines = mesh_section = deformation_field = None
-    if job:
+    history = None
+    if request.optical:
+        require(scope and job["status"] == "completed" and job["result"].get("optical") and
+                job["intent"]["topology"] == info["topology"] and
+                job["result"]["artifact"] == request.artifact, "invalid-optical-projection")
+        blob = service.artifact(dict(address, artifact=request.artifact))
+        xyz, tri, face, temp, history = optical_surface(blob, job["result"]["optical"], request.optical, info)
+        # Mesh edges connect only vertices within a triangle.
+        lines = np.concatenate((tri[:, [0, 1]], tri[:, [1, 2]], tri[:, [2, 0]]))
+    elif job:
         require(job["intent"].get("sweep") or job["intent"]["topology"] == info["topology"], "stale-topology")
         blob = service.artifact(dict(address, artifact=request.artifact))
         if job["intent"]["op"] == "solve":
@@ -329,12 +383,15 @@ def render_data(service: Service, request: Scene) -> bytes:
     arrays = [xyz.astype("<f8")]
     if temp is not None:
         arrays.append(temp.astype("<f8"))
+    if history is not None:
+        arrays.append(history.astype("<f8"))
     arrays.extend(a.astype("<i4") for a in [tri, face, lines])
     payload = b"".join(a.tobytes() for a in arrays)
     require(len(payload) <= 16 << 20, "scene-limit")
     manifest = dict(**info, version=1, run=request.run, artifact=request.artifact, source=source,
                     points=len(xyz), triangles=len(face), lines=len(lines), owners=owners, signatures=signatures,
-                    world="m", representation=(("Native minSICN section" if request.metric else "Mesh section") if mesh_section else
+                    world="m", representation=("Exterior optical triangles" if request.optical else
+                                                  ("Native minSICN section" if request.metric else "Mesh section") if mesh_section else
                                                   ("tet4 cut" if info.get("elementOrder") == 1 else "Linearized tet10 cut") if request.cut else
                                                   "Cell data" if request.metric else "Cell corner hull" if request.worst is not None else
                                                   "quad9 × 8" if info.get("elementFamily") == "quad9" else

@@ -152,3 +152,55 @@ def test_offset_light_guide(tmp_path):
         rate = np.reshape(volume["mean"], volume["shape"])
         assert rate[1, 3, 4] > 0 and rate[78, 27, 4] > 0
         assert rate[1, 27, 4] == rate[78, 3, 4] == 0
+        check_optical_surface(service, job, reading, spectrum)
+        # Follow the last exercise. Rebuild against the changed parameter table
+        # and verify that the same detector and material assignments survive.
+        editor.edit("parameters", rows=[dict(name="rise", expr="20[mm]"), dict(name="wallReflectance", expr="0.85")])
+        editor.prepare()
+        updated = editor.science()
+        assert not updated["diagnostics"]
+        second = run_job(editor, "trace-rays", study=updated["study"])["result"]["optical"]
+        dimmer, = second["detectors"]
+        assert dimmer["area_m2"] == pytest.approx(reading["area_m2"])
+        assert dimmer["power"] == pytest.approx(.311, abs=.006)
+        assert abs(second["balance"]["closure_W"]) < 1e-10
+        # The earlier sealed spectrum is still accessible from the new revision.
+        assert editor.call("optical-spectrum", **source, detector=0) == spectrum
+
+
+def check_optical_surface(service, job, reading, spectrum):
+    import json
+    from studio.engineering.contracts import Error, digest
+    from web.scene import Scene, render_data
+
+    def project(quantity, band=None, history=None):
+        req = Scene(version=1, project=service.project, op="scene", run=job["run"],
+                    revision=job["revision"], artifact=job["result"]["artifact"],
+                    optical=dict(quantity=quantity, band=band, history=history))
+        packet = render_data(service, req)
+        size = int.from_bytes(packet[:4], "little")
+        meta = json.loads(packet[4:4+size])
+        data = packet[4+size:]
+        assert digest(data) == meta["hash"]
+        n = meta["points"]
+        xyz = np.frombuffer(data, dtype="<f8", count=3*n).reshape(-1, 3, 3)
+        flux = np.frombuffer(data, dtype="<f8", offset=24*n, count=n).reshape(-1, 3)
+        assert np.isfinite(xyz).all() and (flux == flux[:, :1]).all()
+        a, b, c = xyz.transpose(1, 0, 2)
+        area = np.linalg.norm(np.cross(b-a, c-a), axis=1)/2
+        total = meta["opticalTotal"]
+        assert area.sum() == pytest.approx(total["area"])
+        assert area @ flux[:, 0] == pytest.approx(total["power"])
+        if history is not None:
+            path = np.frombuffer(data, dtype="<f8", offset=32*n, count=4*total["samples"]).reshape(-1, 4)
+            assert len(path) > 1 and np.isfinite(path).all()
+            assert path[0, 0] == pytest.approx(0, abs=1e-8)
+            assert path[0, 3] > 0
+        return total
+
+    escaped = project("escaped", history=0)
+    assert escaped["power"] == pytest.approx(reading["power"])
+    assert escaped["error"] == pytest.approx(reading["standard_error"])
+    assert project("absorbed", band=1)["power"] == pytest.approx(.4 - spectrum["band_W"][1])
+    with pytest.raises(Error, match="missing-optical-history"):
+        project("incident", band=1, history=0)

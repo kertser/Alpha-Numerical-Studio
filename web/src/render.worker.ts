@@ -1,5 +1,5 @@
 import { sectionFill, type Fill } from './caps'
-import { clippedCells, side, candidates, detailHits, boxHits, projectPoints, eligible } from './selection'
+import { clippedCells, side, candidates, detailHits, boxHits, projectPoints, fitParallel, eligible } from './selection'
 import { loadAsync } from '@kitware/vtk-wasm'
 import { readScene } from './scene'
 import { transfer, rgba, colorLimits, qualityStops } from './colors'
@@ -508,6 +508,16 @@ function adjust(g: Gesture) {
       c.setViewUp(...(orient === 'XY' ? [0, 1, 0] : [0, 0, 1]))
     }
     renderer.resetCamera()
+    if (surfaces.length === 1 && scene && !style.hidden?.length && !style.invisibleCurves?.length && !style.plane) {
+      const view = state()
+      const fit = fitParallel(scene.xyz, { ...view, parallel: g.project ?? view.parallel },
+        canvas.width / canvas.height, !!scene.temp && style.mode === 'Temperature')
+      if (fit) {
+        c.setFocalPoint(...fit.target)
+        c.setPosition(...fit.position)
+        c.setParallelScale(fit.scale)
+      }
+    }
   }
   if (g.bounds) {
     const b = g.bounds,

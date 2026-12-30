@@ -33,3 +33,5 @@ Tutorials adds a twin-outlet distributor with laminar flow and a branch velocity
 Use separate materials on connected domains for electrostatics or steady current conduction. The interface assumes perfect contact. Terminal capacitance distinguishes planar depth, a full revolution and 3D models.
 
 Explore a folded LED light guide in Tutorials. Ray optics reports add detected-to-emitted ratios, interactive voxel profiles with standard errors, and integrated absorbed power in the selected layer and volume. Workbench keeps analysis drafts while switching editors and restores display choices on reload.
+
+In the optical report, Surface & rays shows exterior incident, absorbed and escaping flux on the original mesh. Inspect integrated boundary powers, select a recorded ray and export its path. Ray histories are available only for the recorded spectral band.

@@ -173,7 +173,7 @@ def record_workbench_backlog(rows):
                    "integrity and leases. Early legacy attempts without a verified supervisor cannot be force-terminated. "
                    "Retry checks the original attempt, released lease, current revision and resolved execution settings. "
                    "Table and Gallery share the catalogue, filter and selection. The persisted offline catalogue shows last known status and native CAD thumbnails. "
-                   "Offline gallery separates verification from editable engineering lessons with preset plots for the heat sink, bracket, silencer and copper link. "
+                   "Offline gallery separates verification from editable engineering lessons with preset views for the heat sink, bracket, silencer, copper link, shielded bushing, distributor and folded LED guide. "
                    "Physical Windows/SSH and MPI acceptance remain open.")
 
 
@@ -258,6 +258,22 @@ def record_conforming_electrical(rows):
             limitation="Connected conforming layers with scalar isotropic permittivity or conductivity from assigned materials. "
                        "No contact impedance or separate equation-level material overrides. Infinity is single-domain. "
                        "Circuit and magnetic features require their own qualification.")
+
+
+def record_optical_surfaces(rows):
+    keys = ("node:dset.optical", "node:raytrace.plot", "node:raytrace.report", "node:results.optical", "register:O4")
+    for key in keys:
+        row = rows[key]
+        row["implementation"] += ["web/scene.py", "web/src/OpticalSurface.tsx", "web/src/scene.ts", "web/src/Viewport.tsx"]
+        row["scientific"] += " and experiments/p3d/test_engineering_tutorials.py::test_offset_light_guide"
+        row["interaction"] += " and experiments/p3d/design-review/led-ray.png and experiments/p3d/design-review/led-absorption.png"
+        row["limitation"] = ("Orthogonal voxel sections, coordinate profiles and absorbed power, spectral detector ratios, "
+                             "exterior triangle maps and sample histories from the first active band. "
+                             "Arbitrary planes, interior flux maps and ray sequence ranking remain open.")
+    for key in ("file:app/ui/optical_line_profile.py", "file:app/ui/optical_volume.py", "file:app/ui/ray_optics.py"):
+        source = rows["register:O4"]
+        rows[key].update({field: source[field] for field in
+                          ("state", "ui", "implementation", "scientific", "interaction", "limitation")})
 
 
 def inventory(main, extended, baseline):
@@ -738,6 +754,7 @@ def inventory(main, extended, baseline):
     record_integration(ledger["rows"])
     record_playback(ledger["rows"])
     record_conforming_electrical(ledger["rows"])
+    record_optical_surfaces(ledger["rows"])
     return ledger
 
 

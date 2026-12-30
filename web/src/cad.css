@@ -170,8 +170,15 @@
 }
 
 .cadHint {
-  display: inline-block;
-  margin-top: 6px;
+  position: absolute;
+  pointer-events: none;
+  z-index: 1;
+  bottom: 9px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: calc(100% - 24px);
+  overflow-wrap: anywhere;
   padding: 4px 8px;
   background: #16364b;
   color: white;

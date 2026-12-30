@@ -1,3 +1,4 @@
+import { boundaryPower } from './opticalGrid.ts'
 import type { Entity, Source } from '../../experiments/p2/contracts'
 
 export type Geometry = {
@@ -130,7 +131,16 @@ export function fieldTitle(source?: FieldSource | null) {
       : 'Temperature'
 }
 export type Deformation = { scale: number | 'auto'; phase_deg: number; outline: boolean }
+export type OpticalMap = {
+  quantity: 'incident' | 'absorbed' | 'escaped'
+  band: number | null
+  history: number | null
+}
+export function sameMap(x?: OpticalMap, y?: OpticalMap) {
+  return x?.quantity === y?.quantity && x?.band === y?.band && x?.history === y?.history
+}
 export type Layer = {
+  optical?: OpticalMap
   deformation?: Deformation
   cut?: Cut
   metric?: Metric
@@ -149,6 +159,9 @@ export type Layer = {
 }
 export type Manifest = Geometry &
   Layer & {
+    opticalTotal?: { area: number; power: number; error: number; histories: number; rayBand: number; samples: number }
+    ray?: number[][]
+    radiantBoundaries?: import('./opticalGrid').BoundaryPower[]
     metrics?: {
       histogram: number[]
       minimumQuality: number | null
@@ -298,6 +311,8 @@ export async function readScene(raw: ArrayBuffer, expected: Layer) {
     m.artifact !== expected.artifact ||
     !!s !== !!expected.source ||
     m.metric !== expected.metric ||
+    !sameMap(m.optical, expected.optical) || !!m.optical !== !!m.opticalTotal || m.ray !== undefined || m.radiantBoundaries !== undefined ||
+    (m.optical && (s || m.metric || !m.run || m.cad || m.cut || m.deformation)) ||
     !!m.deformation !== !!expected.deformation ||
     (m.deformation &&
       (m.deformation.scale !== expected.deformation?.scale ||
@@ -460,12 +475,24 @@ export async function readScene(raw: ArrayBuffer, expected: Layer) {
   const hash = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', data)), (x) =>
     x.toString(16).padStart(2, '0'),
   ).join('')
-  const scalar = s || m.metric
-  if (hash !== m.hash || data.byteLength !== (scalar ? 32 : 24) * n + 16 * c + (m.cad ? 12 : 8) * l)
+  const count = m.opticalTotal?.samples ?? 0
+  if (!Number.isSafeInteger(count) || count < 0 || count > 16384 ||
+      (!!m.optical && (m.optical.history !== null) !== (count > 1)) ||
+      (m.opticalTotal && (![m.opticalTotal.power, m.opticalTotal.error, m.opticalTotal.area].every(Number.isFinite) ||
+        !Number.isSafeInteger(m.opticalTotal.rayBand) || m.opticalTotal.rayBand < 0 ||
+        !Number.isSafeInteger(m.opticalTotal.histories) || m.opticalTotal.histories < 0)))
+    throw Error('Invalid optical surface data')
+  const scalar = s || m.metric || m.optical
+  if (hash !== m.hash || data.byteLength !== (scalar ? 32 : 24) * n + 32 * count + 16 * c + (m.cad ? 12 : 8) * l)
     throw Error('Damaged display data')
   const xyz = new Float64Array(data, 0, n * 3),
     temp = scalar ? new Float64Array(data, 24 * n, n) : null
-  const offset = (scalar ? 32 : 24) * n
+  const offset = (scalar ? 32 : 24) * n + 32 * count
+  if (count) {
+    const samples = new Float64Array(data, 32 * n, 4 * count)
+    if (!samples.every(Number.isFinite)) throw Error('Invalid optical history')
+    m.ray = Array.from({ length: count }, (_, i) => Array.from(samples.subarray(i * 4, i * 4 + 4)))
+  }
   const tri = new Int32Array(data, offset, 3 * c),
     faces = new Int32Array(data, offset + c * 12, c),
     lines = new Int32Array(data, offset + c * 16, l * 2),
@@ -493,6 +520,9 @@ export async function readScene(raw: ArrayBuffer, expected: Layer) {
       ref.component !== m.component
     )
       throw Error('Terminal identity mismatch')
+  }
+  if (m.optical && temp) {
+    m.radiantBoundaries = boundaryPower(xyz, temp, tri, faces)
   }
   return { m, xyz, temp, tri, faces, lines, curves }
 }

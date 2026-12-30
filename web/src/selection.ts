@@ -41,9 +41,7 @@ export function fraction(
 ) {
   return [(x - b.left) / b.width, (y - b.top) / b.height]
 }
-// VTK camera defaults: vertical field angle, centred view, square pixels.
-// Both gesture and projection use the same normalized top-left coordinate space.
-export function projectPoints(xyz: Float64Array, c: Camera, aspect: number) {
+function cameraBasis(c: Camera) {
   const unit = (v: number[]) => {
     const n = Math.hypot(...v)
     return v.map((x) => x / n)
@@ -53,6 +51,37 @@ export function projectPoints(xyz: Float64Array, c: Camera, aspect: number) {
     forward = unit(offset),
     right = unit(cross(forward, c.up)),
     up = cross(right, forward)
+  return { forward, right, up }
+}
+
+// VTK's enclosing sphere reserves the same diameter in both directions.
+// Fit in projected coordinates so long parts also fill a wide graphics panel.
+export function fitParallel(xyz: Float64Array, c: Camera, aspect: number, scalarBar: boolean) {
+  if (!c.parallel || !Number.isFinite(aspect) || aspect <= 0 || !xyz.length) return
+  const { right, up } = cameraBasis(c)
+  let left = Infinity, bottom = Infinity, top = -Infinity, end = -Infinity
+  for (let i = 0; i < xyz.length; i += 3) {
+    const x = xyz[i] - c.target[0], y = xyz[i+1] - c.target[1], z = xyz[i+2] - c.target[2]
+    const u = x * right[0] + y * right[1] + z * right[2]
+    const v = x * up[0] + y * up[1] + z * up[2]
+    left = Math.min(left, u)
+    end = Math.max(end, u)
+    bottom = Math.min(bottom, v)
+    top = Math.max(top, v)
+  }
+  const scale = Math.max((end - left) / (aspect * (scalarBar ? 1.44 : 1.68)), (top - bottom) / 1.64)
+  if (!Number.isFinite(scale) || scale < 1e-12) return
+  const offset = right.map((v, i) => (v * (end + left) + up[i] * (bottom + top)) / 2)
+  return {
+    ...c, scale, target: c.target.map((v, i) => v + offset[i]),
+    position: c.position.map((v, i) => v + offset[i]),
+  }
+}
+
+// VTK camera defaults: vertical field angle, centred view, square pixels.
+// Both gesture and projection use the same normalized top-left coordinate space.
+export function projectPoints(xyz: Float64Array, c: Camera, aspect: number) {
+  const { forward, right, up } = cameraBasis(c)
   const points = new Float64Array((xyz.length / 3) * 2),
     slope = Math.tan((c.angle * Math.PI) / 360)
   for (let i = 0, j = 0; i < xyz.length; i += 3, j += 2) {

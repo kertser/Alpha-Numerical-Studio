@@ -27201,16 +27201,20 @@
    },
    "state": "Partially qualified",
    "ui": "Results > Optical report",
-   "scientific": "experiments/p3d/test_optical.py and web/src/opticalGrid.test.mjs",
-   "interaction": "experiments/p3d/design-review/optical-section.png and experiments/p3d/design-review/detector-spectrum.png and experiments/p3d/design-review/led-profile.png and experiments/p3d/design-review/optical-power.png",
+   "scientific": "experiments/p3d/test_optical.py and web/src/opticalGrid.test.mjs and experiments/p3d/test_engineering_tutorials.py::test_offset_light_guide",
+   "interaction": "experiments/p3d/design-review/optical-section.png and experiments/p3d/design-review/detector-spectrum.png and experiments/p3d/design-review/led-profile.png and experiments/p3d/design-review/optical-power.png and experiments/p3d/design-review/led-ray.png and experiments/p3d/design-review/led-absorption.png",
    "implementation": [
     "studio/core/optics.py",
     "studio/engineering/optical.py",
     "web/src/ArchivedReport.tsx",
     "web/src/OpticalVolume.tsx",
-    "web/src/opticalGrid.ts"
+    "web/src/opticalGrid.ts",
+    "web/scene.py",
+    "web/src/OpticalSurface.tsx",
+    "web/src/scene.ts",
+    "web/src/Viewport.tsx"
    ],
-   "limitation": "Independent voxel averages, orthogonal sections, coordinate profiles, absorbed power by slab, spectral detector ratios and CSV. Ray paths, arbitrary planes and surface maps remain open."
+   "limitation": "Orthogonal voxel sections, coordinate profiles and absorbed power, spectral detector ratios, exterior triangle maps and sample histories from the first active band. Arbitrary planes, interior flux maps and ray sequence ranking remain open."
   },
   "node:optical.material": {
    "extended": {
@@ -28748,16 +28752,20 @@
    },
    "state": "Partially qualified",
    "ui": "Results > Optical report",
-   "scientific": "experiments/p3d/test_optical.py and web/src/opticalGrid.test.mjs",
-   "interaction": "experiments/p3d/design-review/optical-section.png and experiments/p3d/design-review/detector-spectrum.png and experiments/p3d/design-review/led-profile.png and experiments/p3d/design-review/optical-power.png",
+   "scientific": "experiments/p3d/test_optical.py and web/src/opticalGrid.test.mjs and experiments/p3d/test_engineering_tutorials.py::test_offset_light_guide",
+   "interaction": "experiments/p3d/design-review/optical-section.png and experiments/p3d/design-review/detector-spectrum.png and experiments/p3d/design-review/led-profile.png and experiments/p3d/design-review/optical-power.png and experiments/p3d/design-review/led-ray.png and experiments/p3d/design-review/led-absorption.png",
    "implementation": [
     "studio/core/optics.py",
     "studio/engineering/optical.py",
     "web/src/ArchivedReport.tsx",
     "web/src/OpticalVolume.tsx",
-    "web/src/opticalGrid.ts"
+    "web/src/opticalGrid.ts",
+    "web/scene.py",
+    "web/src/OpticalSurface.tsx",
+    "web/src/scene.ts",
+    "web/src/Viewport.tsx"
    ],
-   "limitation": "Independent voxel averages, orthogonal sections, coordinate profiles, absorbed power by slab, spectral detector ratios and CSV. Ray paths, arbitrary planes and surface maps remain open."
+   "limitation": "Orthogonal voxel sections, coordinate profiles and absorbed power, spectral detector ratios, exterior triangle maps and sample histories from the first active band. Arbitrary planes, interior flux maps and ray sequence ranking remain open."
   },
   "node:raytrace.plot": {
    "extended": {
@@ -28934,16 +28942,20 @@
    },
    "state": "Partially qualified",
    "ui": "Results > Optical report",
-   "scientific": "experiments/p3d/test_optical.py and web/src/opticalGrid.test.mjs",
-   "interaction": "experiments/p3d/design-review/optical-section.png and experiments/p3d/design-review/detector-spectrum.png and experiments/p3d/design-review/led-profile.png and experiments/p3d/design-review/optical-power.png",
+   "scientific": "experiments/p3d/test_optical.py and web/src/opticalGrid.test.mjs and experiments/p3d/test_engineering_tutorials.py::test_offset_light_guide",
+   "interaction": "experiments/p3d/design-review/optical-section.png and experiments/p3d/design-review/detector-spectrum.png and experiments/p3d/design-review/led-profile.png and experiments/p3d/design-review/optical-power.png and experiments/p3d/design-review/led-ray.png and experiments/p3d/design-review/led-absorption.png",
    "implementation": [
     "studio/core/optics.py",
     "studio/engineering/optical.py",
     "web/src/ArchivedReport.tsx",
     "web/src/OpticalVolume.tsx",
-    "web/src/opticalGrid.ts"
+    "web/src/opticalGrid.ts",
+    "web/scene.py",
+    "web/src/OpticalSurface.tsx",
+    "web/src/scene.ts",
+    "web/src/Viewport.tsx"
    ],
-   "limitation": "Independent voxel averages, orthogonal sections, coordinate profiles, absorbed power by slab, spectral detector ratios and CSV. Ray paths, arbitrary planes and surface maps remain open."
+   "limitation": "Orthogonal voxel sections, coordinate profiles and absorbed power, spectral detector ratios, exterior triangle maps and sample histories from the first active band. Arbitrary planes, interior flux maps and ray sequence ranking remain open."
   },
   "node:raytrace.report": {
    "extended": {
@@ -28984,16 +28996,20 @@
    },
    "state": "Partially qualified",
    "ui": "Results > Optical report",
-   "scientific": "experiments/p3d/test_optical.py and web/src/opticalGrid.test.mjs",
-   "interaction": "experiments/p3d/design-review/optical-section.png and experiments/p3d/design-review/detector-spectrum.png and experiments/p3d/design-review/led-profile.png and experiments/p3d/design-review/optical-power.png",
+   "scientific": "experiments/p3d/test_optical.py and web/src/opticalGrid.test.mjs and experiments/p3d/test_engineering_tutorials.py::test_offset_light_guide",
+   "interaction": "experiments/p3d/design-review/optical-section.png and experiments/p3d/design-review/detector-spectrum.png and experiments/p3d/design-review/led-profile.png and experiments/p3d/design-review/optical-power.png and experiments/p3d/design-review/led-ray.png and experiments/p3d/design-review/led-absorption.png",
    "implementation": [
     "studio/core/optics.py",
     "studio/engineering/optical.py",
     "web/src/ArchivedReport.tsx",
     "web/src/OpticalVolume.tsx",
-    "web/src/opticalGrid.ts"
+    "web/src/opticalGrid.ts",
+    "web/scene.py",
+    "web/src/OpticalSurface.tsx",
+    "web/src/scene.ts",
+    "web/src/Viewport.tsx"
    ],
-   "limitation": "Independent voxel averages, orthogonal sections, coordinate profiles, absorbed power by slab, spectral detector ratios and CSV. Ray paths, arbitrary planes and surface maps remain open."
+   "limitation": "Orthogonal voxel sections, coordinate profiles and absorbed power, spectral detector ratios, exterior triangle maps and sample histories from the first active band. Arbitrary planes, interior flux maps and ray sequence ranking remain open."
   },
   "node:study.opticopt": {
    "extended": {
@@ -29866,10 +29882,22 @@
    "baseline": {
     "source": "studio/ui/optical_line_profile.py"
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "Results > Optical report",
+   "scientific": "experiments/p3d/test_optical.py and web/src/opticalGrid.test.mjs and experiments/p3d/test_engineering_tutorials.py::test_offset_light_guide",
+   "interaction": "experiments/p3d/design-review/optical-section.png and experiments/p3d/design-review/detector-spectrum.png and experiments/p3d/design-review/led-profile.png and experiments/p3d/design-review/optical-power.png and experiments/p3d/design-review/led-ray.png and experiments/p3d/design-review/led-absorption.png",
+   "implementation": [
+    "studio/core/optics.py",
+    "studio/engineering/optical.py",
+    "web/src/ArchivedReport.tsx",
+    "web/src/OpticalVolume.tsx",
+    "web/src/opticalGrid.ts",
+    "web/scene.py",
+    "web/src/OpticalSurface.tsx",
+    "web/src/scene.ts",
+    "web/src/Viewport.tsx"
+   ],
+   "limitation": "Orthogonal voxel sections, coordinate profiles and absorbed power, spectral detector ratios, exterior triangle maps and sample histories from the first active band. Arbitrary planes, interior flux maps and ray sequence ranking remain open."
   },
   "file:app/ui/optical_material_editor.py": {
    "extended": {
@@ -29926,10 +29954,22 @@
    "baseline": {
     "source": "studio/ui/optical_volume.py"
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "Results > Optical report",
+   "scientific": "experiments/p3d/test_optical.py and web/src/opticalGrid.test.mjs and experiments/p3d/test_engineering_tutorials.py::test_offset_light_guide",
+   "interaction": "experiments/p3d/design-review/optical-section.png and experiments/p3d/design-review/detector-spectrum.png and experiments/p3d/design-review/led-profile.png and experiments/p3d/design-review/optical-power.png and experiments/p3d/design-review/led-ray.png and experiments/p3d/design-review/led-absorption.png",
+   "implementation": [
+    "studio/core/optics.py",
+    "studio/engineering/optical.py",
+    "web/src/ArchivedReport.tsx",
+    "web/src/OpticalVolume.tsx",
+    "web/src/opticalGrid.ts",
+    "web/scene.py",
+    "web/src/OpticalSurface.tsx",
+    "web/src/scene.ts",
+    "web/src/Viewport.tsx"
+   ],
+   "limitation": "Orthogonal voxel sections, coordinate profiles and absorbed power, spectral detector ratios, exterior triangle maps and sample histories from the first active band. Arbitrary planes, interior flux maps and ray sequence ranking remain open."
   },
   "file:app/ui/particle_tracing.py": {
    "extended": {
@@ -29983,10 +30023,22 @@
    "baseline": {
     "source": "studio/ui/ray_optics.py"
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "Results > Optical report",
+   "scientific": "experiments/p3d/test_optical.py and web/src/opticalGrid.test.mjs and experiments/p3d/test_engineering_tutorials.py::test_offset_light_guide",
+   "interaction": "experiments/p3d/design-review/optical-section.png and experiments/p3d/design-review/detector-spectrum.png and experiments/p3d/design-review/led-profile.png and experiments/p3d/design-review/optical-power.png and experiments/p3d/design-review/led-ray.png and experiments/p3d/design-review/led-absorption.png",
+   "implementation": [
+    "studio/core/optics.py",
+    "studio/engineering/optical.py",
+    "web/src/ArchivedReport.tsx",
+    "web/src/OpticalVolume.tsx",
+    "web/src/opticalGrid.ts",
+    "web/scene.py",
+    "web/src/OpticalSurface.tsx",
+    "web/src/scene.ts",
+    "web/src/Viewport.tsx"
+   ],
+   "limitation": "Orthogonal voxel sections, coordinate profiles and absorbed power, spectral detector ratios, exterior triangle maps and sample histories from the first active band. Arbitrary planes, interior flux maps and ray sequence ranking remain open."
   },
   "file:app/ui/scientific_plot.py": {
    "extended": {
@@ -30935,7 +30987,7 @@
     "web/src/tutorialAnalysis.ts",
     "tools/review_updates.py"
    ],
-   "limitation": "Jobs across saved workstation profiles. Durable stop and verified force termination of Linux processes, including descendants in a separate session. Mixed terminal histories are purge-eligible with valid integrity and leases. Early legacy attempts without a verified supervisor cannot be force-terminated. Retry checks the original attempt, released lease, current revision and resolved execution settings. Table and Gallery share the catalogue, filter and selection. The persisted offline catalogue shows last known status and native CAD thumbnails. Offline gallery separates verification from editable engineering lessons with preset plots for the heat sink, bracket, silencer and copper link. Physical Windows/SSH and MPI acceptance remain open."
+   "limitation": "Jobs across saved workstation profiles. Durable stop and verified force termination of Linux processes, including descendants in a separate session. Mixed terminal histories are purge-eligible with valid integrity and leases. Early legacy attempts without a verified supervisor cannot be force-terminated. Retry checks the original attempt, released lease, current revision and resolved execution settings. Table and Gallery share the catalogue, filter and selection. The persisted offline catalogue shows last known status and native CAD thumbnails. Offline gallery separates verification from editable engineering lessons with preset views for the heat sink, bracket, silencer, copper link, shielded bushing, distributor and folded LED guide. Physical Windows/SSH and MPI acceptance remain open."
   },
   "file:tools/development.py": {
    "baseline": {
@@ -32762,16 +32814,20 @@
    },
    "state": "Partially qualified",
    "ui": "Results > Optical report",
-   "scientific": "experiments/p3d/test_optical.py and web/src/opticalGrid.test.mjs",
-   "interaction": "experiments/p3d/design-review/optical-section.png and experiments/p3d/design-review/detector-spectrum.png and experiments/p3d/design-review/led-profile.png and experiments/p3d/design-review/optical-power.png",
+   "scientific": "experiments/p3d/test_optical.py and web/src/opticalGrid.test.mjs and experiments/p3d/test_engineering_tutorials.py::test_offset_light_guide",
+   "interaction": "experiments/p3d/design-review/optical-section.png and experiments/p3d/design-review/detector-spectrum.png and experiments/p3d/design-review/led-profile.png and experiments/p3d/design-review/optical-power.png and experiments/p3d/design-review/led-ray.png and experiments/p3d/design-review/led-absorption.png",
    "implementation": [
     "studio/core/optics.py",
     "studio/engineering/optical.py",
     "web/src/ArchivedReport.tsx",
     "web/src/OpticalVolume.tsx",
-    "web/src/opticalGrid.ts"
+    "web/src/opticalGrid.ts",
+    "web/scene.py",
+    "web/src/OpticalSurface.tsx",
+    "web/src/scene.ts",
+    "web/src/Viewport.tsx"
    ],
-   "limitation": "Independent voxel averages, orthogonal sections, coordinate profiles, absorbed power by slab, spectral detector ratios and CSV. Ray paths, arbitrary planes and surface maps remain open."
+   "limitation": "Orthogonal voxel sections, coordinate profiles and absorbed power, spectral detector ratios, exterior triangle maps and sample histories from the first active band. Arbitrary planes, interior flux maps and ray sequence ranking remain open."
   },
   "register:O5": {
    "r0": {

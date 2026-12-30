@@ -729,7 +729,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
   }
   function returnToGeometry() {
     showAsset(undefined)
-    if (!asset || !info?.ready || info.pending_build || reviewed) return
+    if ((!asset && !activeReport) || !info?.ready || info.pending_build || reviewed) return
     const target = geometries.find((entry) => entry.component === info.component)
     if (target) void build(target.node, base, false, snap, false, navigationTick.current)
   }
@@ -1469,8 +1469,19 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
     ))
   const blank = (
     <div className="pad">
-      <h3>New model</h3>
-      <p>Add a component to draw or import geometry.</p>
+      {geometries.length ? (
+        <>
+          <h3>Components</h3>
+          <div className="row wrap">{geometries.map(g =>
+            <button key={g.node} onClick={() => go(g.node)}>
+              {label(g.component!)} · {g.dimension}
+            </button>)}</div>
+          <h4>Add a component</h4>
+        </>
+      ) : <>
+        <h3>New model</h3>
+        <p>Add a component to draw or import geometry.</p>
+      </>}
       <div className="row dimensionChoices">
         {(['2D', '2Daxi', '3D'] as const).map((d) => (
           <button key={d} className="primary" onClick={() => commit({ op: 'component', dimension: d })}>
@@ -3054,7 +3065,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
   )
   const inspect = (
     <PropertyEditor>
-      <PropertyHeader title={kind ? lib?.kinds.find((k) => k.kind === kind)?.title || 'New feature' : node.label} context={<>
+      <PropertyHeader title={kind ? lib?.kinds.find((k) => k.kind === kind)?.title || 'New feature' : node.kind === 'root' ? projectTitle : node.label} context={<>
           {kind ? 'Add to ' + label(node.component!) + ' / ' + node.label : node.tag} {node.dimension}{' '}
           {geom?.unit}{' '}
           {parent?.kind === 'geom.workplane' || (kind && node.kind === 'geom.workplane')
@@ -4274,7 +4285,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
   const activeRepair = scientific?.area === 'Study' && caseRepair?.review.build.revision === base ? caseRepair : undefined
   const activeReport = scientific?.area === 'Results' && !asset && (reportJob?.result?.dose || reportJob?.result?.optical) ? reportJob : undefined
   const displayLayer = activeReport ? (
-    <ArchivedReport key={activeReport.run} client={client} job={activeReport} open={inspectRun} analyze={openAnalysis}
+    <ArchivedReport current={base} key={activeReport.run} client={client} job={activeReport} open={inspectRun} analyze={openAnalysis}
       view={optical?.run === activeReport.run && optical.artifact === activeReport.result?.artifact ? optical.view : undefined}
       update={(view) => saveOptical({ run: activeReport.run, artifact: activeReport.result!.artifact!, view })} />
   ) : activeRepair ? (
@@ -4483,7 +4494,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
             </select>
           </CommandGroup>
           <CommandGroup name="Calculation">
-            {['generate', 'solve', ...(running ? ['stop'] : [])].map((id) => (
+            {[...(externalMesh ? [] : ['generate']), 'solve', ...(running ? ['stop'] : [])].map((id) => (
               <ActionButton key={id} action={actions.find((a) => a.id === id)!} />
             ))}
           </CommandGroup>
@@ -4516,6 +4527,8 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
           <span className={task ? 'taskSummary' : ''}>
             {attempt
               ? 'Building native geometry…'
+              : activeReport
+                ? 'Report · r' + activeReport.revision + (activeReport.revision === base ? '' : ' · historical')
               : asset
                 ? (asset.source ? 'Result' : 'Mesh') +
                   ' · r' +

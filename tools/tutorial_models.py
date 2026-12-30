@@ -93,8 +93,12 @@ TUTORIALS = {
         "The source is an idealized LED, without a lens or package.",
         ("Inspect the emitting aperture, the two bends and the detector at the wide end.",
          "Run Ray Tracing. Open the optical report and inspect the fluence rate through both bends.",
-         "Compare escaped power at 450 and 630 nm. Divide by 0.60 W and 0.40 W respectively.",
-         "Set wallReflectance to 0.85 in Parameters. Predict the change, trace again and compare."),
+         "Compare the detected fractions at 450 and 630 nm. The input powers are 0.60 W and 0.40 W.",
+         "In Surface & rays, choose Escaping flux and All bands. Compare the integral with the detector. "
+         "Choose Ray 1 and XY to follow the reflections. The sample slider moves along the recorded ray.",
+         "Predict the effect of reducing wallReflectance to 0.85. Apply in Parameters, use Build all (F8) "
+         "and trace again. Compare the new detector reading with the original 0.622 W. "
+         "Repeated reflections reduce the output to about 0.311 W."),
         "light-guide", "Intermediate", "Engineering tutorials",
     ),
     "splitter": Tutorial(

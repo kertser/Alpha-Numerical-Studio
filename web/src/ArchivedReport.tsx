@@ -5,6 +5,7 @@ import { EngineeringField } from './EngineeringForm'
 import { OpticalReport, type TraceReport } from './OpticalStudy'
 import { ParticleDoseReport } from './ParticleDose'
 import type { Job } from './Science'
+import { OpticalSurface } from './OpticalSurface'
 import { OpticalVolume } from './OpticalVolume'
 import { relativePower, restoreOpticalView, type OpticalView } from './opticalGrid'
 import './archived-report.css'
@@ -74,7 +75,8 @@ function DetectorSpectrum({ client, run, artifact, report, index, select }: {
   </section>
 }
 
-export function ArchivedReport({ client, job, open, view, update, analyze }: {
+export function ArchivedReport({ client, current, job, open, view, update, analyze }: {
+  current: number
   analyze: (draft: AnalysisDraft) => void
   client: Client; job: Job; open: (run: string) => void; view?: OpticalView; update: (view: OpticalView) => void
 }) {
@@ -84,7 +86,13 @@ export function ArchivedReport({ client, job, open, view, update, analyze }: {
   return <article className="archived-report" aria-label="Archived report">
     <header><h2>{report.dose ? 'Particle exposure' : 'Ray optics'}</h2>
       <span>Revision {job.revision} · {job.run.slice(0, 8)}</span></header>
-    {report.optical && <>
+    {report.optical && <nav className="optical-modes" aria-label="Optical result">
+      <button type="button" aria-pressed={!optical.surface} onClick={() => update({ ...optical, surface: undefined })}>Spectrum & volume</button>
+      <button type="button" aria-pressed={!!optical.surface} onClick={() => update({ ...optical, surface: optical.surface || 'incident' })}>Surface & rays</button>
+    </nav>}
+    {report.optical && optical.surface && <OpticalSurface client={client} current={current} job={job} artifact={report.artifact}
+      report={report.optical} view={optical} update={update} />}
+    {report.optical && !optical.surface && <>
       {!!report.optical.detectors.length &&
         <DetectorSpectrum index={optical.detector ?? 0} select={detector => update({ ...optical, detector })}
           report={report.optical} run={job.run} client={client} artifact={report.artifact} />}

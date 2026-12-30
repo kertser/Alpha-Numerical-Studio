@@ -1,6 +1,6 @@
 import { EngineeringDialog, ToolOptions } from './EngineeringForm'
 import { fieldTitle, modeLabel } from './scene'
-import { metricNames } from './scene'
+import { metricNames, sameMap } from './scene'
 import { Guide } from './Inspection'
 import { cadCursor } from './cursors'
 import { useDisplay } from './Display'
@@ -254,7 +254,7 @@ type Props = {
 }
 export const initialStyle: Style = { visible: true, edges: true, mode: 'Surface', axes: true }
 function sameFrame(m: Manifest, layer: Layer) {
-  return m.source?.quantity.frame === layer.source?.quantity.frame &&
+  return sameMap(m.optical, layer.optical) && m.source?.quantity.frame === layer.source?.quantity.frame &&
     m.source?.field_hash === layer.source?.field_hash
 }
 
@@ -262,9 +262,10 @@ export function Viewport(props: Props) {
   const displayUnits = useDisplay()
   const { client, layer, current, selected, style, setStyle, record } = props
   const field = layer.source?.quantity
-  const thermal = !field || field.field === 'T' || field.unit === 'K'
-  const title = fieldTitle(layer.source)
-  const unit = thermal ? displayUnits.unit : field.unit
+  const thermal = !layer.optical && (!field || field.field === 'T' || field.unit === 'K')
+  const title = layer.optical ? { incident: 'Incident irradiance', absorbed: 'Absorbed flux', escaped: 'Escaping flux' }[layer.optical.quantity]
+    : fieldTitle(layer.source)
+  const unit = thermal ? displayUnits.unit : field?.unit ?? 'W/m²'
   const temperature = thermal ? displayUnits.temperature : (x: number) => String(Number(x.toPrecision(6)))
   const [instance, restart] = useState(0),
     [ready, setReady] = useState(false),
@@ -411,6 +412,7 @@ export function Viewport(props: Props) {
       layer.source?.field_hash,
       layer.cut,
       layer.metric,
+      layer.optical,
       layer.qualityBins,
       layer.deformation,
       layer.source?.evaluation,
@@ -679,7 +681,7 @@ export function Viewport(props: Props) {
                 </option>
               ))}
             </select>
-            {layer.source && (
+            {(layer.source || layer.optical) && (
               <ScaleEditor values={values} style={style} change={change} unit={thermal ? 'K' : unit} />
             )}
             {palette.name === 'Blue–red' && (
@@ -763,7 +765,7 @@ export function Viewport(props: Props) {
               : layer.run
                 ? layer.worst !== undefined
                   ? 'Cell inspection'
-                  : 'Quadratic mesh'
+                  : layer.optical ? 'Optical mesh' : 'Quadratic mesh'
                 : props.cad?.preview || 'Geometry'}{' '}
           </b>
           <span>
@@ -785,10 +787,10 @@ export function Viewport(props: Props) {
               (style.limits === 'symmetric' ? ' · Symmetric scale' : ' · Fixed scale')}
           </span>
           {props.cad?.empty && <strong>All surfaces hidden · use Show all</strong>}
-          {hint && <strong className="cadHint">{hint}</strong>}
         </div>
       )}
       <div className={'stage' + (boxMode ? ' boxing' : '')}>
+        {hint && <strong className="cadHint">{hint}</strong>}
         {list && (
           <aside className="selectionPanel" aria-label="Selection inspector">
             <strong>Selection · {selected.length}</strong>
@@ -1172,7 +1174,7 @@ export function Viewport(props: Props) {
         {props.cad && !props.reviewedPick && layer.revision !== current && (
           <button onClick={props.geometry}>Rebuild · F8</button>
         )}
-        {layer.run && <button onClick={props.geometry}>Current CAD</button>}
+        {layer.run && !layer.optical && <button onClick={props.geometry}>Current CAD</button>}
         {(!layer.source || pickable || warning) && <span>
           {(props.cad && !props.reviewedPick && layer.revision !== current
             ? 'Historical view · rebuild to pick current entities'
