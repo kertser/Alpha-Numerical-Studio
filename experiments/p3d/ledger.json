@@ -28166,8 +28166,8 @@
    },
    "state": "Partially qualified",
    "ui": "Physics > Electrochemical Heating",
-   "scientific": "experiments/p3d/test_ech.py, experiments/p3d/test_stack.py::test_stack_heating",
-   "interaction": "web/qualify-authoring.mjs PROJECT ech or heated-stack",
+   "scientific": "experiments/p3d/test_ech.py, experiments/p3d/test_stack.py::test_stack_heating, experiments/p3d/test_engineering_tutorials.py::test_sleeve_cell",
+   "interaction": "web/qualify-authoring.mjs PROJECT ech or heated-stack and experiments/p3d/design-review/sleeve-cell.png",
    "implementation": [
     "studio/core/physics.py",
     "studio/core/sif.py",
@@ -28177,7 +28177,9 @@
     "web/src/Dataset.tsx",
     "studio/engineering/native.py",
     "web/scene.py",
-    "web/src/Science.tsx"
+    "web/src/Science.tsx",
+    "tools/tutorial_models.py",
+    "web/src/tutorialAnalysis.ts"
    ],
    "limitation": "Stationary single electrolyte with constant conductivity and potential control. Planar and revolved Butler–Volmer cells with optional activation heat. Radial conduction verified for concentric electrodes. No competing volumetric source. Temperature-dependent feedback remains open. Two-domain planar stack with electrolyte Joule losses only. No metal or internal activation heat. BV control uses nonlinear tolerance 1e-11."
   },

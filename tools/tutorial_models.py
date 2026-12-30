@@ -18,6 +18,30 @@ class Tutorial:
 
 
 TUTORIALS = {
+    "sleeve-cell": Tutorial(
+        "Twin-land electrode jacket", "Electrochemical Heating", "Stationary", 20,
+        "Does the region with the highest Joule heating also have the hottest anode surface? "
+        "A turned electrode has two raised rings called lands, separated by a recessed waist. "
+        "Only the stagnant electrolyte is meshed. The sleeve is an ideal cooled reference. "
+        "Conductivity and kinetic temperature are fixed. Heat leaves through the sleeve.",
+        "At 0.70 V expect 0.637 A. At radius 4 mm the bath reaches 299.83 K opposite each land. "
+        "The anode surface at the waist is slightly warmer than at the land centre, 300.07 vs 300.02 K. "
+        "The waist has a longer conduction path to the sleeve. Without activation heat the land surface "
+        "falls to about 299.19 K, with unchanged current.",
+        ("Find the two lands at Y = 4 and 12 mm. Compare the 1.2 mm gap there with 2.6 mm at Y = 8 mm. "
+         "X is radius. The empty centre of the mirrored section is outside the electrolyte.",
+         "Inspect Twin-land anode and Cooled jacket. Note the Butler–Volmer law, the applied 0.70 V "
+         "and the 298.15 K sleeve. Predict which surface will be warmer.",
+         "Generate the mesh and solve. Check the full electrode current. Mirror the temperature field. "
+         "Evaluate Tutorial plot · Bath along lands at X = 4 mm. Locate the two peaks.",
+         "Evaluate Ohmic losses along the same line. Compare 1.08 MW/m³ at Y = 4 mm with 0.19 MW/m³ "
+         "at Y = 8 mm. These values exclude surface heat.",
+         "Open Across land and Across waist. Compare the first samples at the anode and the last "
+         "samples on the cooled sleeve. Why do the two surface temperatures differ so little?",
+         "Save Across land. In Electrochemical Heating choose Electrolyte only and solve on the same mesh. "
+         "Compare with the saved profile. Explain the unchanged current, then restore electrode activation."),
+        "sleeve-cell", "Intermediate", "Engineering tutorials",
+    ),
     "ion-throat": Tutorial(
         "Hourglass migration cell", "Current Distribution and Transport of Diluted Species", "Stationary", 18,
         "Can an anion travel toward a higher concentration? Two buffered reservoirs communicate through "
@@ -636,6 +660,7 @@ def author(service, key):
         return call("model-commit", key=uid(), plan=preview["plan"], **request)["focus"]
 
     recipes = {
+        "sleeve-cell": ("cd", .016, .005, None),
         "ion-throat": ("cd", .0024, .00048, None),
         "oil-heater": ("spf", .048, .0085, None),
         "pressure-adapter": ("solid", .072, .024, None),
@@ -677,7 +702,7 @@ def author(service, key):
         "spectrum": ("optics", .1, .02, .02),
     }
     interface, length, width, depth = recipes[key]
-    geom = edit("component", dimension="2Daxi" if key in ("bushing", "pot-magnet", "metering-sleeve", "pressure-adapter", "oil-heater", "ion-throat") else "3D" if depth else "2D")
+    geom = edit("component", dimension="2Daxi" if key in ("bushing", "pot-magnet", "metering-sleeve", "pressure-adapter", "oil-heater", "ion-throat", "sleeve-cell") else "3D" if depth else "2D")
 
     def named(node, title):
         edit("rename", node=node, label=title)
@@ -690,7 +715,15 @@ def author(service, key):
                     fields=dict(ptype="solid", xs=coordinates(0), ys=coordinates(1)))
         return named(node, title) if title else node
 
-    if key == "ion-throat":
+    if key == "sleeve-cell":
+        edit("parameters", rows=[dict(name="gap", expr="1.2[mm]"), dict(name="landR", expr="5[mm]-gap"),
+                                 dict(name="bevelR", expr="landR-0.2[mm]"), dict(name="rootR", expr="2.4[mm]"),
+                                 dict(name="drive", expr="0.7[V]"), dict(name="jacketT", expr="298.15[K]")])
+        flank = [("rootR",0), ("rootR",1.6), (2.65,2), ("bevelR",2.6), ("landR",3),
+                 ("landR",5), ("bevelR",5.4), (2.65,6), ("rootR",6.4)]
+        outline([(5,0), (5,16), *((x, 16-y) for x,y in flank), *reversed(flank)],
+                title="Electrolyte between twin lands and jacket")
+    elif key == "ion-throat":
         edit("parameters", rows=[dict(name="throatR", expr="140[um]"), dict(name="bias", expr="50[mV]"),
                                  dict(name="diffusivity", expr="1.5e-9[m^2/s]"), dict(name="bathT", expr="298.15[K]")])
         taper = [(.48,0),(.48,.32),(.45,.40),(.32,.52),(.32,.65),(.30,.71),
@@ -952,6 +985,9 @@ def author(service, key):
     build = call("construct", target=geom, base=call("snapshot")["revision"], attempt=uid())
     edit("prepare", build=build["build"])
     edit("interface", kind=interface)
+    if key == "sleeve-cell":
+        edit("interface", kind="ht")
+        edit("interface", kind="mp.ech")
     if key in ("gas-mixer", "ion-throat"):
         edit("interface", kind="tds")
     if key == "thermal-flexure":
@@ -972,7 +1008,11 @@ def author(service, key):
         return [item["number"] for item in build["entities"]["boundary"]
                 if max(abs(item["bounds"][i] - x) for i in (0, 3)) < 1e-9]
 
-    if key == "pressure-adapter":
+    if key == "sleeve-cell":
+        jacket = ends(.005)
+        anode = [e["number"] for e in build["entities"]["boundary"] if e["bounds"][3] < .00499]
+        require(len(anode) == 2*len(flank)-1 and len(jacket) == len(build["entities"]["domain"]) == 1, "tutorial-topology")
+    elif key == "pressure-adapter":
         bore = ends(.01)
         datum = [e["number"] for e in build["entities"]["boundary"]
                  if max(abs(e["bounds"][i]) for i in (1,4)) < 1e-9]
@@ -1021,7 +1061,14 @@ def author(service, key):
         return edit("assign", kind=kind, build=build["build"], numbers=numbers,
                     fields=fields, variant=variant, library=library)
 
-    if key == "ion-throat":
+    if key == "sleeve-cell":
+        named(assign("material", [1], sigma="5[S/m]", k="0.6[W/(m*K)]", rho="1000[kg/m^3]",
+                     Cp="4180[J/(kg*K)]"), "Constant-property electrolyte")
+        named(assign("cd.pot", jacket, phil0="0[V]"), "Reference sleeve")
+        named(assign("cd.es", anode, "bv", phis="drive", Eeq="0[V]", i0="50[A/m^2]", aa=".5", ac=".5",
+                     T="298.15[K]"), "Twin-land anode")
+        named(assign("ht.temperature", jacket, T0="jacketT"), "Cooled jacket")
+    elif key == "ion-throat":
         named(assign("material", [1], sigma="5[S/m]"), "Supporting electrolyte")
         named(assign("cd.pot", feed, phil0="0[V]"), "Reservoir reference")
         named(assign("cd.pot", drain, phil0="bias"), "Applied bias")
@@ -1275,7 +1322,7 @@ def author(service, key):
                  dict(wavelength_nm=650, weight=.4, absorption_per_m=0),
              ])
     if interface != "optics" and key != "flow-cell":
-        mesh = {"ion-throat": .000026, "oil-heater": .00022, "pressure-adapter": .001, "metering-sleeve": .00018, "gas-mixer": .0015, "thermal-flexure": .0013, "cold-plate": .0016, "twin-driver": .055, "offset-bend": .0015, "gapped-core": .0015, "drive-shaft": .0004, "vent-panel": .003, "labyrinth": .0005, "pot-magnet": .0008, "comb-cell": .00016, "splitter": .0006, "bushing": .002, "duct": .03, "plate": .025, "electrolyte": 16e-6, "coil": .005, "circuit": .005,
+        mesh = {"sleeve-cell": .00016, "ion-throat": .000026, "oil-heater": .00022, "pressure-adapter": .001, "metering-sleeve": .00018, "gas-mixer": .0015, "thermal-flexure": .0013, "cold-plate": .0016, "twin-driver": .055, "offset-bend": .0015, "gapped-core": .0015, "drive-shaft": .0004, "vent-panel": .003, "labyrinth": .0005, "pot-magnet": .0008, "comb-cell": .00016, "splitter": .0006, "bushing": .002, "duct": .03, "plate": .025, "electrolyte": 16e-6, "coil": .005, "circuit": .005,
                 "species-decay": .005, "heat-sink": .001, "bracket": .002, "silencer": .009, "copper-link": .0015}.get(key, .004)
         assign("mesh.size", [], hmax=f"{mesh}[m]", hmin=f"{mesh/2}[m]", hcurve="0.2")
     info = call("science", base=call("snapshot")["revision"])

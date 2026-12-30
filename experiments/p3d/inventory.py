@@ -377,6 +377,13 @@ def record_cold_plate(rows):
                          "Mixed temperatures use constant fluid properties and triangular faces on an outer supporting plane.")
 
 
+def record_sleeve_cell(rows):
+    heating = rows["node:mp.ech"]
+    heating["implementation"].extend(["tools/tutorial_models.py", "web/src/tutorialAnalysis.ts"])
+    heating["scientific"] += ", experiments/p3d/test_engineering_tutorials.py::test_sleeve_cell"
+    heating["interaction"] += " and experiments/p3d/design-review/sleeve-cell.png"
+
+
 def record_ion_throat(rows):
     for key in ("node:physics.cd", "node:physics.tds", "node:tds.tp"):
         row = rows[key]
@@ -1484,6 +1491,7 @@ def inventory(main, extended, baseline):
     record_polyline(ledger["rows"])
     record_parametric_profile(ledger["rows"])
     record_ion_throat(ledger["rows"])
+    record_sleeve_cell(ledger["rows"])
     return ledger
 
 

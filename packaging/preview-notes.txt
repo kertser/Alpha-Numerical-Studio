@@ -1,5 +1,3 @@
-Use m, mm or µm to edit probe coordinates and profile paths. Reverse a path or insert a point before its first bend. Project path links the chart cursor to an undeformed result from the matching archive, mesh and frame. The dashed line shows the path through the model, including hidden portions.
+Twin-land electrode jacket is an editable electrochemical heating tutorial with four profiles. Compare the lands and the recessed waist, then isolate the contribution from activation heat using a second solution on the same mesh.
 
-Stationary electrochemical heating now supports revolved single electrolytes. Choose electrolyte losses alone or include electrode activation heat. The electrode table gives current in amperes for the full revolution.
-
-Save a query from its report, then use Save a copy in the editor to explore variations. Switching between saved analyses offers to keep or discard outstanding edits.
+Power and current densities share engineering prefixes in profiles and field legends. The current readout keeps each value and unit together.

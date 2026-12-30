@@ -9,6 +9,8 @@ type Template = Pick<ProfileAnalysis, 'start_m' | 'end_m' | 'history_axis' | 'ph
 }
 
 const templates = new Map<string, Template>([
+  ['sleeve-cell', { title: 'Bath along lands', field: 'temperature', count: 161,
+    start_m: [.004, 0, 0], end_m: [.004, .016, 0] }],
   ['oil-heater', { title: 'Cartridge film', field: 'temperature', count: 109,
     start_m: [.006, .01, 0], end_m: [.006, .038, 0] }],
   ['pressure-adapter', { title: 'Barrel stress', field: 'stress', quantity: 'Hoop', count: 73,
@@ -126,6 +128,7 @@ export function tutorialAnalysis(id: string, data: Dataset & { foam?: { cell_has
   const { title, field, quantity, ...location } = template
   const native = data.fields?.find((item) => item.name === field && item.association === 'point')
   if (!native || (quantity && quantity !== 'Magnitude' && !native.components.includes(quantity))) return
+  if (id === 'sleeve-cell' && (native.dimension !== 2 || native.unit !== 'K' || native.axes)) return
   return {
     title,
     spec: {
@@ -140,6 +143,17 @@ export function tutorialAnalyses(...args: Parameters<typeof tutorialAnalysis>): 
   const main = tutorialAnalysis(...args)
   if (!main) return []
   const { spec } = main
+  if (args[0] === 'sleeve-cell' && spec.kind === 'profile') {
+    const list: AnalysisDraft[] = [main,
+      { title: 'Across land', spec: { ...spec, count: 81, start_m: [.0038, .004, 0], end_m: [.005, .004, 0] } },
+      { title: 'Across waist', spec: { ...spec, count: 81, start_m: [.0024, .008, 0], end_m: [.005, .008, 0] } },
+    ]
+    const q = args[1].fields?.find(f => f.name === 'electrolyte_heat' && f.association === 'point' &&
+      f.unit === 'W/m^3' && f.dimension === 2 && f.mesh === spec.source.mesh && !f.axes)
+    if (q) list.push({ title: 'Ohmic losses', spec: { ...spec,
+      source: { ...spec.source, field: q.name, name: q.name, derived: true, checksum: q.hash } } })
+    return list
+  }
   if (args[0] === 'ion-throat' && spec.kind === 'profile') {
     const list: AnalysisDraft[] = [main]
     for (const [name, title] of [['ion_flux', 'Axial ion flux'], ['diffusive_flux', 'Diffusion'], ['migration_flux', 'Electrical drift']]) {

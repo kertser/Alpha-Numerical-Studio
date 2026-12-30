@@ -1224,3 +1224,38 @@ def test_ion_throat(tmp_path):
         weak = run_job(editor, "compute", study=info["study"], mesh=mesh["run"])
         ion_throat_profiles(editor, weak, .01)
         ion_throat_profiles(editor, editor.call("run", run=strong["run"]), .05)
+
+
+def test_sleeve_cell(tmp_path):
+    with Service.blank(tmp_path/"jacket") as service:
+        author(service, "sleeve-cell")
+        a = Author(service)
+        info = a.science()
+        mesh = run_job(a, "generate-mesh", component=info["component"])
+        full = run_job(a, "compute", study=info["study"], mesh=mesh["run"])
+        a.edit("assign", kind="mp.ech", variant="electrolyte", build=info["build"], fields={})
+        assert a.science()["mesh"] == mesh["run"]
+        ohmic = run_job(a, "compute", study=info["study"], mesh=mesh["run"])
+
+        def profile(job, name="temperature", start=(.004, 0), end=(.004, .016), count=161):
+            result = job["result"]
+            f = next(r for r in result["fields"] if r["name"] == name)
+            src = dict(run=job["run"], revision=job["revision"], artifact=result["source"]["artifact"],
+                       mesh=f["mesh"], checksum=f["hash"], field=name, name=name, derived=name == "electrolyte_heat")
+            line = a.call("evaluate-analysis", spec=dict(kind="profile", source=src, count=count,
+                          start_m=[*start, 0], end_m=[*end, 0]))["primary"]
+            return np.array([point["value"] for point in line["samples"]])
+
+        full = a.call("run", run=full["run"])
+        for job in (full, ohmic):
+            assert job["result"]["electrodes"][0]["current_A"] == pytest.approx(.63727, abs=5e-5)
+        hot, cold = profile(full), profile(ohmic)
+        assert np.all(hot > cold)
+        np.testing.assert_allclose(hot[[40, 80, 120]], [299.827, 299.080, 299.827], atol=.002)
+        losses = profile(full, "electrolyte_heat")
+        np.testing.assert_allclose(losses, profile(ohmic, "electrolyte_heat"), rtol=1e-6)
+        np.testing.assert_allclose(losses[[40, 80, 120]]/1e6, [1.081, .191, 1.081], atol=.003)
+        for job, land, waist in [(full, 300.025, 300.075), (ohmic, 299.192, 299.320)]:
+            for radius, y, expected in [(.0038, .004, land), (.0024, .008, waist)]:
+                gap = profile(job, start=(radius, y), end=(.005, y), count=81)
+                np.testing.assert_allclose(gap[[0, -1]], [expected, 298.15], atol=.002)

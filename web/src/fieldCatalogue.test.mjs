@@ -47,3 +47,10 @@ test('ion flux uses engineering prefixes on the molar amount only', () => {
   assert.deepEqual(chartScale('mol/(m^2*s)', .004), ['mmol/(m²·s)', 1e3])
   assert.deepEqual(chartScale('mol/(m^2*s)', 0), ['mol/(m²·s)', 1])
 })
+
+test('power and current density scale the numerator only', () => {
+  assert.deepEqual(chartScale('W/m^3', 1.19e6), ['MW/m³', 1e-6])
+  assert.deepEqual(chartScale('W/m^2', 1.5e-5), ['µW/m²', 1e6])
+  assert.deepEqual(chartScale('A/m^2', 1050), ['kA/m²', 1e-3])
+  assert.deepEqual(chartScale('W/m^3', 0), ['W/m³', 1])
+})

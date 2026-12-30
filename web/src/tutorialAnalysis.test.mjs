@@ -120,3 +120,17 @@ test('hourglass cell uses signed Y flux on the matching concentration mesh', () 
   for (const mismatch of [{mesh:'old'}, {components:['x']}, {unit:'V'}, {dimension:3}])
     assert.deepEqual(load(mismatch), [main])
 })
+
+test('jacket lesson locates each clearance and reads the separate heat field on the same mesh', () => {
+  const bath = {name:'temperature', dimension:2, unit:'K', association:'point', components:[], hash:'T', mesh:'m'}
+  const q = {...bath, name:'electrolyte_heat', unit:'W/m^3', hash:'q'}
+  const plots = (...fields) => tutorialAnalyses('sleeve-cell', {fields}, 'run', 'archive', 3)
+  const [line, land, waist, losses] = plots(bath, q)
+  assert.deepEqual(land.spec.start_m, [.0038,.004,0])
+  assert.deepEqual(waist.spec.start_m, [.0024,.008,0])
+  assert.deepEqual(losses.spec.start_m, line.spec.start_m)
+  assert.equal(losses.spec.source.derived, true)
+  assert.equal(losses.spec.source.checksum, 'q')
+  assert.equal(plots(bath, {...q, mesh:'other'}).length, 3)
+  assert.equal(plots({...bath, dimension:3}, q).length, 0)
+})

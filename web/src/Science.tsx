@@ -3127,9 +3127,10 @@ export function Science({
                           const unit = perDepth ? 'A/m' : 'A'
                           const target = electrode.target_A_per_m ?? electrode.target_A
                           return <p key={electrode.tag}>
-                            {electrode.label} · current into electrolyte{' '}
-                            {(electrode.current_A_per_m ?? electrode.current_A!).toExponential(6)} {unit}
+                            <strong>{electrode.label}</strong>
                             {result.electrode_geometry === '2Daxi' && ' · full revolution'}
+                            <br />current into electrolyte{' '}
+                            <span className="measured-value">{(electrode.current_A_per_m ?? electrode.current_A!).toExponential(6)} {unit}</span>
                             {electrode.kinetic_A_m2 && (
                               <>
                                 {' '}
@@ -3178,8 +3179,8 @@ export function Science({
                             {electrode.solved_V !== undefined && target !== undefined && (
                               <>
                                 {' '}
-                                · target {target.toExponential(6)} {unit} · solved potential{' '}
-                                {electrode.solved_V.toPrecision(7)} V
+                                · target <span className="measured-value">{target.toExponential(6)} {unit}</span> · solved potential{' '}
+                                <span className="measured-value">{electrode.solved_V.toPrecision(7)} V</span>
                               </>
                             )}
                           </p>

@@ -1140,3 +1140,9 @@ With concentric 1 and 4 mm electrodes at 293.15 K, height 2 mm and 100 mV bias, 
 ### Saved analysis variants
 
 Reports can save an evaluated query to the project. The empty list no longer occupies plot width. Save a copy in the editor gives the current configuration a new identity. Selecting another query while editing offers save, discard or continued editing. The archived hourglass cell was used in Chromium at 1440 × 900 to save the original profile, duplicate it, edit the name, stay in the editor, then save and [reopen the original](design-review/saved-variants.png) against revision 22.
+
+### Engineering tutorial 25 · Twin-land electrode jacket
+
+[Gallery](design-review/sleeve-gallery.png) and [linked loss profile](design-review/sleeve-cell.png) use the solved meridional section. The anode has tapered shoulders, bevels and two lands. The sleeve is an isothermal reference. The conductive heat interface represents a motionless bath. Kinetics use a fixed reference temperature.
+
+The 3204 and 6854 element models gave 0.637272 and 0.637265 A. At radius 4 mm and height 4 mm the Joule density changed from 1.08075 to 1.08062 MW/m³. At the inner wall the land centre reached 300.025 K and the waist reached 300.075 K. Disabling activation heat on the same mesh gave 299.192 and 299.320 K with unchanged current. The script checks both archived and active data. Chromium exercised all four presets and the projected cursor. Manager selection, steps, expected results and category changes were exercised at 1230 × 690 and 860 × 540.
