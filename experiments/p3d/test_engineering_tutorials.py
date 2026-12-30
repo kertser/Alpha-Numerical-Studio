@@ -1131,6 +1131,7 @@ def heater_readings(editor, job):
     assert balance["revolved"] and abs(balance["net_outward"]) < 1e-12
     inlet, = [row for row in balance["boundaries"] if row["outward"] < -1e-12]
     outlet, = [row for row in balance["boundaries"] if row["outward"] > 1e-12]
+    assert (inlet["label"], outlet["label"]) == ("Oil supply", "Oil return")
     assert inlet["mixed_K"] == pytest.approx(300.)
     assert outlet["outward"]*6e7 == pytest.approx(3.92, abs=.04)
     assert outlet["mixed_K"] == pytest.approx(302.46, abs=.03)

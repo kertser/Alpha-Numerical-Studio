@@ -1027,3 +1027,9 @@ Chromium opened both 109-point plots, the mirrored oil passage, streamlines
 and boundary filters from the archived model. Manager switched categories
 and restored the lesson at 860 × 540. See design-review/cartridge-film.png
 and design-review/oil-gallery.png. The preview uses the native temperature.
+
+The port tables now read the selection names in the sealed model. Both
+preheater archives returned Oil supply and Oil return with the same IDs.
+At 1190 × 720 both tables fit a 270 px content width with all twenty rows
+and with only the two ports. Only table headers stick while scrolling.
+CSV keeps numeric values and quotes potentially active spreadsheet labels.

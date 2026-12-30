@@ -8,6 +8,7 @@ import { RayTableEditor } from './RayTableEditor'
 import { SweepResponse } from './SweepResponse'
 import type { SweepView } from './sweepData'
 import { JobControls, RetryAttempt, jobStatus, type Supervision } from './JobControls'
+import { csvCell } from './analysisReport'
 import type { AnalysisDraft } from './AnalysisWorkbench'
 import { EngineeringField, PropertyEditor, PropertyFacts, PropertyHeader, PropertyLinks, PropertySection } from './EngineeringForm'
 import { OutputSchedule, type Schedule } from './OutputSchedule'
@@ -3450,8 +3451,7 @@ function FlowBalance({ report, transient, run, revision, artifact }: {
       ...(thermal ? [row.mixed_K ?? '', row.backflow] : []),
       ...(species ? [row.advective, molarUnit, row.mixed_mol_m3 ?? '', row.backflow] : []),
     ])
-    const csv = [columns, ...rows].map((row) =>
-      row.map((value) => '"' + String(value).replaceAll('"', '""') + '"').join(',')).join('\n')
+    const csv = [columns, ...rows].map(row => row.map(csvCell).join(',')).join('\r\n')
     download(new Blob([csv], { type: 'text/csv' }), run + '-boundary-flow.csv')
   }
   return (
@@ -3479,12 +3479,12 @@ function FlowBalance({ report, transient, run, revision, artifact }: {
           if (outlet && !mixedPorts.includes(outlet)) chooseTo(uniquePort(1))
         }
       }} /> Show all {report.boundaries.length} boundaries</label>}
-      <div className="scientificTable" tabIndex={0} role="region" aria-label="Boundary fluxes and mean pressure">
+      <div className="scientificTable portTable" tabIndex={0} role="region" aria-label="Boundary fluxes and mean pressure">
         <table>
-          <thead><tr><th scope="col">Boundary</th><th scope="col">Flow ({unit})</th><th scope="col">Pressure (Pa)</th></tr></thead>
+          <thead><tr><th scope="col">Boundary</th><th scope="col">Flow <span>({unit})</span></th><th scope="col">Pressure <span>(Pa)</span></th></tr></thead>
           <tbody>{visible.map((row) => (
             <tr key={row.boundary}>
-              <th scope="row" title={rowName(row)}>{row.label || 'Boundary ' + row.boundary}</th>
+              <th scope="row" title={rowName(row)}>{row.label ? row.boundary + ' · ' + row.label : 'Boundary ' + row.boundary}</th>
               <td>{flowText(row.outward)}</td>
               <td>{row.pressure_Pa.toPrecision(5)}</td>
             </tr>
@@ -3493,12 +3493,12 @@ function FlowBalance({ report, transient, run, revision, artifact }: {
       </div>
       {(species || thermal) && <>
         <h4>{thermal ? 'Flow-weighted temperature' : 'Species carried by the flow'}</h4>
-        <div className="scientificTable" tabIndex={0} role="region" aria-label={thermal ? 'Mixed temperature' : 'Advective species transport'}>
+        <div className="scientificTable portTable" tabIndex={0} role="region" aria-label={thermal ? 'Mixed temperature' : 'Advective species transport'}>
           <table>
-            <thead><tr><th scope="col">Boundary</th>{species && <th scope="col">Rate ({molarUnit})</th>}<th scope="col">Mixed ({thermal ? 'K' : 'mol/m³'})</th></tr></thead>
+            <thead><tr><th scope="col">Boundary</th>{species && <th scope="col">Rate <span>({molarUnit})</span></th>}<th scope="col">Mixed <span>({thermal ? 'K' : 'mol/m³'})</span></th></tr></thead>
             <tbody>{visible.map(row => (
               <tr key={row.boundary}>
-                <th scope="row" title={rowName(row)}>{row.label || 'Boundary ' + row.boundary}</th>
+                <th scope="row" title={rowName(row)}>{row.label ? row.boundary + ' · ' + row.label : 'Boundary ' + row.boundary}</th>
                 {species && <td>{row.advective?.toPrecision(5)}</td>}
                 <td>{row.backflow ? 'Two-way' : (row.mixed_K ?? row.mixed_mol_m3)?.toPrecision(6) ?? '—'}</td>
               </tr>

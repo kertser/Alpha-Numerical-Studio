@@ -1108,11 +1108,26 @@ dialog .pad > .row + p {
   text-align: right;
   white-space: nowrap;
 }
-.scientificTable th {
+.scientificTable thead th {
   position: sticky;
   top: 0;
   z-index: 1;
   box-shadow: inset 0 -1px var(--line);
+}
+.scientificTable.portTable th {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.scientificTable.portTable th:first-child {
+  text-align: left;
+}
+.scientificTable.portTable :is(th, td) {
+  padding-inline: 4px;
+  font-variant-numeric: tabular-nums;
+}
+.scientificTable.portTable thead span {
+  display: block;
+  font-weight: 400;
 }
 .scientificTable td button {
   width: 100%;

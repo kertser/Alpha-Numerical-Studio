@@ -485,6 +485,35 @@ def gradient_layout(sol):
     return FLOW_LAYOUT + (" · cylindrical" if sol.meta.get("axi") else "")
 
 
+def flow_labels(blob, balance):
+    """Recover port names from the sealed solve, never the editable tree."""
+    from studio.core.model import Model
+    from .contracts import decode
+
+    path = "work/std1/sol_0_0/model.json"
+    with zipfile.ZipFile(io.BytesIO(blob)) as archive:
+        if path not in archive.namelist() or archive.getinfo(path).file_size > 8 << 20:
+            return
+        snapshot = decode(archive.read(path))
+    try:
+        flow = Model.from_dict(snapshot).component.child("physics.spf")
+    except (ValueError, KeyError, AttributeError, TypeError, RecursionError):
+        return  # older model schema without readable selections
+    if not flow:
+        return
+    names = {}
+    for node in flow.children:
+        if (node.enabled and node.kind in {"spf.inlet", "spf.outlet", "spf.open", "spf.symmetry", "spf.wall"}
+                and node.selection and not node.selection.all and node.selection.level == "boundary"
+                and isinstance(node.label, str) and node.label.strip()):
+            for number in node.selection.entities:
+                names.setdefault(number, set()).add(node.label)
+    for row in balance["boundaries"]:
+        labels = names.get(row["boundary"])
+        if labels and len(labels) == 1:
+            row["label"] = next(iter(labels))
+
+
 def flow_catalogue(result, blob, seal):
     """Derive metadata from a sealed stationary velocity field once per archive."""
     from .contracts import decode, encode
@@ -517,6 +546,8 @@ def flow_catalogue(result, blob, seal):
                     actual, transported[key] = field_record(sol, key, base["component"], with_array=True)
                     require(actual == scalar, "field-mismatch")
                 balance = meridian.balance(sol, velocity, pressure, **transported)
+                if balance:
+                    flow_labels(blob, balance)
         for key, values in flow_gradients.recover(sol, velocity).items():
             alias, unit, components = POINT[key]
             record = dict(base, name=key, alias=alias, unit=unit, layout=gradient_layout(sol), components=components,

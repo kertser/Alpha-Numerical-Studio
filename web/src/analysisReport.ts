@@ -264,7 +264,7 @@ function method(report: AnalysisReport) {
   return report.kind === 'cells' ? report.cells.method : [report.primary.method, report.comparison_method].filter(Boolean).join(' · ')
 }
 
-function csvCell(value: Value) {
+export function csvCell(value: Value | boolean) {
   const content = typeof value === 'string' && /^[\s]*[=+@-]/.test(value) ? "'" + value : String(value ?? '')
   return '"' + content.replaceAll('"', '""') + '"'
 }
