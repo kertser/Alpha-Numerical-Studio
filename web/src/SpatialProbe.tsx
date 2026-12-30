@@ -1,3 +1,4 @@
+import { Position, useCoordinateUnit } from './CoordinateFields'
 import { EngineeringField } from './EngineeringForm'
 import { useEffect, useRef, useState } from 'react'
 import type { SpatialSamples } from '../../experiments/p2/contracts'
@@ -24,7 +25,10 @@ export function SpatialProbe({
   initial: number[]
   onAnalyze?: (draft: AnalysisDraft) => void
 }) {
+  const [start, setStart] = useState<ProfileAnalysis['start_m']>(() => [initial[0], initial[1], initial[2]])
+  const [end, setEnd] = useState<ProfileAnalysis['start_m']>([0, 0, 0])
   const [line, setLine] = useState(false)
+  const coordinates = useCoordinateUnit(start.every(Number.isFinite) && (!line || end.every(Number.isFinite)))
   const [output, report] = useState<Profile>()
   const [evaluated, setEvaluated] = useState<ProfileAnalysis>()
   const [active, select] = useState(0)
@@ -62,20 +66,21 @@ export function SpatialProbe({
     <details className="spatial-probe">
       <summary>Coordinate probe or line profile</summary>
       <form
+        onChange={event => {
+          const target = event.target
+          if (target instanceof HTMLInputElement || target instanceof HTMLSelectElement && target.name === 'location') {
+            report(undefined)
+            fail('')
+          }
+        }}
         onSubmit={async (event) => {
           event.preventDefault()
           if (running.current) return
           const data = new FormData(event.currentTarget)
-          const coordinate = (key: string) => Number(data.get(key))
-          const point = (prefix: string): [number, number, number] => [
-            coordinate(prefix + 'x'),
-            coordinate(prefix + 'y'),
-            coordinate(prefix + 'z'),
-          ]
           const signal = new AbortController()
           const spec: ProfileAnalysis = {
-            kind: 'profile', source: address, start_m: point('a'),
-            end_m: line ? point('b') : undefined, count: line ? Number(data.get('count')) : undefined,
+            kind: 'profile', source: address, start_m: start,
+            end_m: line ? end : undefined, count: line ? Number(data.get('count')) : undefined,
           }
           running.current = signal
           wait(true)
@@ -110,31 +115,16 @@ export function SpatialProbe({
           </legend>
           <EngineeringField label="Location">
             <select
-              value={line ? 'line' : 'point'}
+              name="location" value={line ? 'line' : 'point'}
               onChange={(event) => setLine(event.target.value === 'line')}
             >
               <option value="point">Point</option>
               <option value="line">Straight line</option>
             </select>
           </EngineeringField>
-          {(line ? ['a', 'b'] : ['a']).map((prefix) => (
-            <fieldset key={prefix} className="profile-coordinates">
-              <legend>{line ? (prefix === 'a' ? 'Start' : 'End') : 'Position'} (m)</legend>
-              {['x', 'y', 'z'].map((axis, i) => (
-                <label key={axis}>
-                  {axis.toUpperCase()}
-                  <input
-                    name={prefix + axis}
-                    type="number"
-                    required
-                    step="any"
-                    inputMode="decimal"
-                    defaultValue={prefix === 'a' ? initial[i] : 0}
-                  />
-                </label>
-              ))}
-            </fieldset>
-          ))}
+          {coordinates.control}
+          <Position name={line ? 'Start' : 'Position'} prefix="a" point={start} unit={coordinates.unit} change={setStart} />
+          {line && <Position name="End" prefix="b" point={end} unit={coordinates.unit} change={setEnd} />}
           {line && (
             <EngineeringField label="Samples">
               <input type="number" name="count" required min="2" max="256" defaultValue="65" />

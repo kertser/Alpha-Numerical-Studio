@@ -1,3 +1,4 @@
+import { ProfileOverlay } from './ProfileLocator'
 import { EmitterOverlay, type Emission } from './RegionGeometry'
 import { chartScale } from './fieldCatalogue'
 import { EngineeringDialog, ToolOptions } from './EngineeringForm'
@@ -1200,6 +1201,8 @@ export function Viewport(props: Props) {
                 change={props.cad.offset}
               />
             )}
+            {loaded && mode && layer.source && frame && style.visible && !layer.deformation && !layer.cut &&
+              !style.plane && !measuring && <ProfileOverlay frame={frame} source={layer.source} />}
             {anchor?.cursor && <>
               {sample?.cursor && <svg aria-hidden="true" className="probe-line">
                 <line x1={anchor.cursor[0]*100+'%'} y1={anchor.cursor[1]*100+'%'}

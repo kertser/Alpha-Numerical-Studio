@@ -1,3 +1,4 @@
+import { ProfileLink } from './ProfileLocator'
 import type { CircuitView } from './circuitSeries'
 import type { SweepView } from './sweepData'
 import { readGuide, restoreProgress, type LessonProgress, TutorialGuide, TutorialStep } from './TutorialGuide'
@@ -4523,6 +4524,8 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
     </div>
   )
   return (
+    <ProfileLink source={analysisDock?.visible && !parkedAnalysis && !layout.hidden.includes('data') &&
+      !asset?.deformation && !asset?.cut ? asset?.source ?? undefined : undefined}>
     <Workbench
       popup={popup}
       menu={menu}
@@ -5042,5 +5045,6 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
         }}
       />
     </Workbench>
+    </ProfileLink>
   )
 }

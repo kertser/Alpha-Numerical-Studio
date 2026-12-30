@@ -1,3 +1,5 @@
+import { LocateSample } from './ProfileLocator'
+import { lengthValue, Position, useCoordinateUnit } from './CoordinateFields'
 import { CellMap } from './CellMap'
 import { ChemicalSurface, restoreFilm, type FilmView } from './ChemicalSurface'
 import { DetectorForm } from './DetectorForm'
@@ -100,31 +102,13 @@ function failureText(reason: unknown) {
   } as Record<string, string>)[code || ''] || explain(reason)
 }
 
-function Position({ name, point, change }: {
-  name: string; point: ProfileAnalysis['start_m']; change: (next: ProfileAnalysis['start_m']) => void
-}) {
-  return (
-    <fieldset className="profile-coordinates">
-      <legend>{name} (m)</legend>
-      {['X', 'Y', 'Z'].map((axis, index) => (
-        <label key={axis}>
-          {axis}
-          <input type="number" step="any" required inputMode="decimal" defaultValue={point[index]}
-            name={name + '-' + axis} onChange={(event) => {
-              const next: ProfileAnalysis['start_m'] = [...point]
-              next[index] = event.target.valueAsNumber
-              change(next)
-            }} />
-        </label>
-      ))}
-    </fieldset>
-  )
-}
-
 type Vertex = ProfileAnalysis['start_m']
 const midpoint = (a: Vertex, b: Vertex): Vertex => [(a[0]+b[0])/2, (a[1]+b[1])/2, (a[2]+b[2])/2]
 
 function Coordinates({ spec, change }: { spec: ProfileAnalysis; change: (next: ProfileAnalysis) => void }) {
+  const [orientation, flip] = useState(false)
+  const complete = [spec.start_m, ...(spec.via_m ?? []), spec.end_m].every(point => !point || point.every(Number.isFinite))
+  const { unit, control } = useCoordinateUnit(complete && (!spec.arc || Number.isFinite(spec.arc.radius_m)))
   if (spec.history_axis) {
     const electromagnetic = magneticVector(spec.source.field)
     const vector = electromagnetic || spec.source.field === 'displacement_phasor' || spec.source.field === 'acoustic_velocity'
@@ -133,7 +117,8 @@ function Coordinates({ spec, change }: { spec: ProfileAnalysis; change: (next: P
     ) ?? (spec.source.field === 'current_density_phasor' ? 'z' : 'x')
     const harmonic = spec.history_axis === 'frequency' && (vector || ['acoustic_phasor', 'az_phasor', 'incident_phasor', 'scattered_phasor'].includes(spec.source.field))
     return <>
-      <Position name="Position" point={spec.start_m} change={(start_m) => change({ ...spec, start_m })} />
+      {control}
+      <Position unit={unit} name="Position" point={spec.start_m} change={(start_m) => change({ ...spec, start_m })} />
       {harmonic && <>
         <EngineeringField label="Point response" hint={spec.phasor
           ? 'Interpolate the complex field first. Peak phasor convention Re(U exp(+iωt)).'
@@ -208,16 +193,29 @@ function Coordinates({ spec, change }: { spec: ProfileAnalysis; change: (next: P
           <option value="arc">Circle or arc</option>
         </select>
       </EngineeringField>}
-      <Position name={curve ? 'Origin' : arc ? 'Centre' : line ? 'Start' : 'Position'} point={spec.start_m} change={(start_m) => change({ ...spec, start_m })} />
+      {control}
+      {spec.end_m && <div className="engineering-actions">
+        <button type="button" disabled={!complete} onClick={() => {
+          flip(v => !v)
+          const reversed: ProfileAnalysis['via_m'] = via ? [...via] : undefined
+          reversed?.reverse()
+          change({ ...spec, start_m: spec.end_m!, end_m: spec.start_m, via_m: reversed })
+        }}>Reverse path</button>
+        {via && <button type="button" disabled={!complete || via.length >= 32} onClick={() => {
+          change({ ...spec, via_m: [midpoint(spec.start_m, via[0]), ...via],
+            count: Math.max(via.length + 3, spec.count ?? 65) })
+        }}>Insert after start</button>}
+      </div>}
+      <Position unit={unit} key={'start' + orientation} name={curve ? 'Origin' : arc ? 'Centre' : line ? 'Start' : 'Position'} point={spec.start_m} change={(start_m) => change({ ...spec, start_m })} />
       {arc && <>
         <EngineeringField label="Plane" hint={`From +${arc.plane[0]} toward +${arc.plane[1]}. Include both endpoints.`}>
           <select value={arc.plane} onChange={e => change({...spec, arc:{...arc, plane:e.target.value as typeof arc.plane}})}>
             <option value="xy">XY</option><option value="yz">YZ</option><option value="zx">ZX</option>
           </select>
         </EngineeringField>
-        <EngineeringField label="Radius (m)">
-          <input type="number" required min="0" max="1000000000" step="any" defaultValue={arc.radius_m}
-            onChange={e => change({...spec, arc:{...arc, radius_m:e.target.valueAsNumber}})} />
+        <EngineeringField label={`Radius (${unit})`}>
+          <input type="number" required key={unit} min="0" max={lengthValue(1e9, unit)} step="any" defaultValue={lengthValue(arc.radius_m, unit)}
+            onChange={e => change({...spec, arc:{...arc, radius_m:lengthValue(e.target.valueAsNumber, unit, true)}})} />
         </EngineeringField>
         {(['start_deg', 'stop_deg'] as const).map(key => (
           <EngineeringField key={key} label={key === 'start_deg' ? 'Start (°)' : 'End (°)'}>
@@ -250,16 +248,16 @@ function Coordinates({ spec, change }: { spec: ProfileAnalysis; change: (next: P
         <>
           {via && spec.end_m && <>
             <p className="muted">Samples include every vertex. Distance follows the path. Use Z = 0 for a planar section.</p>
-            <div key={via.length}>
+            <div key={via.length + String(orientation)}>
               {via.map((point, i) => (
                 <div key={i}>
-                  <Position name={'Via ' + (i + 1)} point={point} change={next => {
+                  <Position unit={unit} name={'Via ' + (i + 1)} point={point} change={next => {
                     const vertices: NonNullable<ProfileAnalysis['via_m']> = [...via]
                     vertices[i] = next
                     change({ ...spec, via_m: vertices })
                   }} />
                   <div className="row">
-                    <button type="button" disabled={via.length >= 32} aria-label={'Insert after vertex ' + (i + 1)}
+                    <button type="button" disabled={!complete || via.length >= 32} aria-label={'Insert after vertex ' + (i + 1)}
                       onClick={() => {
                         const vertices: NonNullable<ProfileAnalysis['via_m']> = [...via]
                         vertices.splice(i + 1, 0, midpoint(point, via[i + 1] ?? spec.end_m!))
@@ -275,7 +273,7 @@ function Coordinates({ spec, change }: { spec: ProfileAnalysis; change: (next: P
               ))}
             </div>
           </>}
-          {spec.end_m && <Position name="End" point={spec.end_m} change={(end_m) => change({ ...spec, end_m })} />}
+          {spec.end_m && <Position unit={unit} key={'end' + orientation} name="End" point={spec.end_m} change={(end_m) => change({ ...spec, end_m })} />}
           <EngineeringField label="Samples">
             <input type="number" required min={arc || curve ? 3 : 2 + (via?.length ?? 0)} max={256} step={1} name="samples" key={via?.length ?? (arc || curve ? -1 : 0)} defaultValue={spec.count ?? 65}
               onChange={(event) => change({ ...spec, count: event.target.valueAsNumber })} />
@@ -852,6 +850,7 @@ function ReportView({ report, cells, exports, showFrame, responseView, changePlo
       {graphable && first && (
         <>
           <div className="analysis-chart-tools">
+            {<LocateSample profile={first} index={current} />}
             {arc && <label>Plot
               <select value={chart} disabled={responseView.disabled}
                 onChange={e => changePlot(e.target.value as 'polar' | 'angle' | 'distance')}>

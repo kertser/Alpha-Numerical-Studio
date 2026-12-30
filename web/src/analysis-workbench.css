@@ -384,3 +384,11 @@
     padding-block-start: 0;
   }
 }
+.profile-overlay {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  fill: none;
+  pointer-events: none;
+}
