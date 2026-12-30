@@ -324,7 +324,10 @@ def display_result(row):
     result = decode(row["result"])
     if row["op"] == "solve" and not result.get("series") and result.get("statistics"):
         from .fields import flow_catalogue
-        for field, statistics in flow_catalogue(result, row["artifact"], row["seal"]):
+        catalogue, balance = flow_catalogue(result, row["artifact"], row["seal"])
+        if balance:
+            result["elmer_balance"] = balance
+        for field, statistics in catalogue:
             if field["name"] not in result["statistics"]:
                 result["fields"].append(field)
                 result["statistics"][field["name"]] = statistics

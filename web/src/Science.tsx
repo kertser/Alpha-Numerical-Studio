@@ -197,6 +197,7 @@ function complexValue(real: number, imaginary?: number) {
   return real.toPrecision(7) + (imaginary < 0 ? ' − j' : ' + j') + Math.abs(imaginary).toPrecision(7)
 }
 type FlowBalanceReport = {
+  revolved?: boolean
   unit: 'm^2/s' | 'm^3/s'
   pressure_drop_Pa: number | null
   net_outward: number
@@ -247,6 +248,7 @@ export type Job = {
       source: FieldSource
       values: Record<string, number>
     })[]
+    elmer_balance?: FlowBalanceReport
     capacitance_F?: number
     capacitance_F_per_rad?: number
     capacitance_F_per_m?: number
@@ -1291,10 +1293,10 @@ export function Science({
             )}
           </>
         )}
-        {area === 'Physics' && info.flow && !axial && !form && !condition && (
+        {area === 'Physics' && info.flow && !form && !condition && (
           <FlowFormulation key={base} value={info.flow} turbulence={info.flow_turbulence}
             versions={info.foam_versions ?? []} version={info.foam?.version ?? undefined}
-            planar={planar} planarTransient={planar && !!info.time} locked={locked || !!running}
+            planar={planar} axial={axial} planarTransient={planar && !!info.time} locked={locked || !!running}
             commit={commit} />
         )}
         {condition && (
@@ -2268,6 +2270,10 @@ export function Science({
                     )}
                   </>
                 )}
+                {spec?.kind === 'spf.inlet' && axial && <small>
+                  Velocity X is radial and Y is axial. With a uniform inlet touching a no-slip wall, check the
+                  achieved rate under Boundary flow and pressure and refine the inlet edge.
+                </small>}
                 {spec?.kind === 'spf.inlet' && info.flow_turbulence && (
                   <InletTurbulenceEditor defaults={info.flow_turbulence} draft={inlet} pressure={spec.variant === 'pressure'}
                     onChange={(next) => { dirty(true); setInlet(next) }} />
@@ -2906,6 +2912,8 @@ export function Science({
                     <p>
                       {result.mesh.nodes} nodes · {result.mesh.elements} elements
                     </p>
+                    {result.elmer_balance && <FlowBalance key={job.run} report={result.elmer_balance} transient={false}
+                      run={job.run} revision={job.revision} artifact={result.source!.artifact} />}
                     {result.foam && (
                       <PropertySection title="OpenFOAM cell results" id={resultAnchor + '-values'}>
                         <h4>
@@ -3391,6 +3399,8 @@ function ResolvedInlets({ entries, format }: { entries?: ResolvedInlet[]; format
   )
 }
 
+const volumeRates = new Map([['m³/s', 1], ['L/s', 1000], ['L/min', 60000], ['mL/min', 60e6], ['m³/h', 3600]])
+
 function FlowBalance({ report, transient, run, revision, artifact }: {
   report: FlowBalanceReport
   transient: boolean
@@ -3398,7 +3408,11 @@ function FlowBalance({ report, transient, run, revision, artifact }: {
   revision: number
   artifact: string
 }) {
-  const unit = report.unit === 'm^2/s' ? 'm²/s' : 'm³/s'
+  const [rate, chooseRate] = useState('m³/s')
+  const volume = report.unit === 'm^3/s'
+  const unit = volume ? rate : 'm²/s'
+  const scale = volume ? volumeRates.get(rate)! : 1
+  const flowText = (value: number) => (value * scale).toPrecision(5)
   const [from, chooseFrom] = useState('')
   const [to, chooseTo] = useState('')
   const rowName = (row: FlowBalanceReport['boundaries'][number]) =>
@@ -3409,7 +3423,7 @@ function FlowBalance({ report, transient, run, revision, artifact }: {
   function exportBalance() {
     const columns = ['run', 'revision', 'artifact', 'boundary', 'label', 'outward_flow', 'flow_unit', 'mean_pressure_Pa']
     const rows = report.boundaries.map((row) => [
-      run, revision, artifact, row.boundary, row.label || '', row.outward, report.unit, row.pressure_Pa,
+      run, revision, artifact, row.boundary, row.label || '', row.outward * scale, scale === 1 ? report.unit : unit, row.pressure_Pa,
     ])
     const csv = [columns, ...rows].map((row) =>
       row.map((value) => '"' + String(value).replaceAll('"', '""') + '"').join(',')).join('\n')
@@ -3420,10 +3434,17 @@ function FlowBalance({ report, transient, run, revision, artifact }: {
       <summary>Boundary flow and pressure</summary>
       <p>{transient ? 'Final saved time. ' : ''}Positive flow leaves the domain.
         {report.unit === 'm^2/s' ? ' Planar flow is reported per unit depth.' : ''}
+        {report.revolved && ' Full revolution about Y. The axis has zero area. Velocity X is radial and Y is axial.'}
+        {report.revolved !== undefined && ' Integrated from linear Elmer boundary elements. Compare the actual inlet and outlet rates.'}
       </p>
+      {volume && <EngineeringField label="Flow unit">
+        <select value={rate} onChange={e => chooseRate(e.target.value)}>
+          {Array.from(volumeRates.keys(), label => <option key={label}>{label}</option>)}
+        </select>
+      </EngineeringField>}
       <PropertyFacts rows={[
-        ['Net outward flow', report.net_outward.toPrecision(5) + ' ' + unit],
-        ['Flow-weighted pressure drop', report.pressure_drop_Pa === null ? '' : report.pressure_drop_Pa.toPrecision(5) + ' Pa'],
+        ['Net outward flow', flowText(report.net_outward) + ' ' + unit],
+        ...(report.pressure_drop_Pa == null ? [] : [['Flow-weighted pressure drop', report.pressure_drop_Pa.toPrecision(5) + ' Pa'] as [string, string]]),
       ]} />
       <div className="scientificTable" tabIndex={0} role="region" aria-label="Boundary fluxes and mean pressure">
         <table>
@@ -3431,7 +3452,7 @@ function FlowBalance({ report, transient, run, revision, artifact }: {
           <tbody>{report.boundaries.map((row) => (
             <tr key={row.boundary}>
               <th scope="row" title={rowName(row)}>{row.label || 'Boundary ' + row.boundary}</th>
-              <td>{row.outward.toPrecision(5)}</td>
+              <td>{flowText(row.outward)}</td>
               <td>{row.pressure_Pa.toPrecision(5)}</td>
             </tr>
           ))}</tbody>

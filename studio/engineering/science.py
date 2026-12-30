@@ -270,7 +270,7 @@ def foam_study(model):
 
 
 def linear_mesh(comp):
-    return bool(comp.child("physics.plate") or comp.get("sdim") == "2D" and comp.child("physics.spf"))
+    return bool(comp.child("physics.plate") or comp.get("sdim") in ("2D", "2Daxi") and comp.child("physics.spf"))
 
 
 def descriptor(kind, variant=None, *, planar=False, circuit=False, ke=False):
@@ -792,7 +792,7 @@ def material_keys(model):
     return MATERIAL if {"ec", "cd"}.intersection(interfaces) else MATERIAL[:3]
 
 
-AXISYMMETRIC = ("tds", "pde", "ec", "es", "mf", "ht", "cd")
+AXISYMMETRIC = ("spf", "tds", "pde", "ec", "es", "mf", "ht", "cd")
 AXIAL_EXCLUDED = ("mf.coil", "mf.pot", "mf.pmc")
 
 
@@ -868,7 +868,7 @@ def add_interface(model, kind):
                 "small-strain-required")
     if kind == "cir":
         require(not model.component.child("physics.mf").child("mf.coil"), "remove-current-driven-coil-first")
-    if kind == "plate" or kind == "spf" and model.component.get("sdim") == "2D":
+    if kind == "plate" or kind == "spf" and model.component.get("sdim") in ("2D", "2Daxi"):
         mesh = model.component.child("mesh")
         if mesh.child("mesh.size"):
             mesh.props["order"] = "1"
@@ -1110,7 +1110,7 @@ def assign(state, model, scope, change, node):
         else:
             node = node or builder.add_feature(model, ph, kind)
         node.props.update(fields)
-        if kind in ("spf.init", "spf.inlet", "spf.wall") and comp.get("sdim") == "2D":
+        if kind in ("spf.init", "spf.inlet", "spf.wall") and comp.get("sdim") in ("2D", "2Daxi"):
             node.meta["ke_inputs"] = turbulent(comp)
         if kind == "optics.medium":
             from . import optical
@@ -1622,7 +1622,7 @@ def expressions(node):
         return dict(power=node.get("power"), **node.meta.get("vectors", {}))
     if kind == "mf.coil" and node.ancestor("component").child("physics.cir"):
         return {k: node.get(k) for k in VARIANTS[kind][variant_of(node)] if k != "I"}
-    if kind in PROPS and kind.startswith("spf.") and node.ancestor("component").get("sdim") == "2D":
+    if kind in PROPS and kind.startswith("spf.") and node.ancestor("component").get("sdim") in ("2D", "2Daxi"):
         spec = descriptor(kind, variant_of(node), planar=True, ke=turbulent(node.ancestor("component")) and node.meta.get("ke_inputs"))
         return {p["key"]: node.get(p["key"]) for p in spec["fields"] if node.get(p["key"])}
     if kind in ("solid.bload", "ht.fluid", "pde.cfeq", "tds.tp") and node.ancestor("component").get("sdim") in ("2D", "2Daxi"):
@@ -2359,6 +2359,15 @@ def issues(state, model, refs=None):
                 keys = descriptor(n.kind, variant_of(n), planar=True, ke=True)["fields"]
                 if any(p["key"] not in expressions(n) for p in keys):
                     problems.append(f"Set turbulence inputs on {n.label}.")
+        if comp.get("sdim") == "2Daxi":
+            edges = scope["entities"]["boundary"]
+            radius = max((e["bounds"][3] for e in edges), default=0.)
+            for edge in edges:
+                x0, x1 = edge["bounds"][0], edge["bounds"][3]
+                if max(abs(x0), abs(x1)) <= 32*math.ulp(radius):
+                    applied = [n for n in conditions if edge["number"] in n.selection.entities]
+                    if not applied or any(n.kind != "spf.symmetry" for n in applied):
+                        problems.append(f"Assign Symmetry to edge {edge['number']} at radius zero.")
         if any(n.kind == "spf.symmetry" or n.kind == "spf.wall" and variant_of(n) == "slip" for n in conditions):
             for n in conditions:
                 inlet = n.kind == "spf.inlet" and variant_of(n) in ("normal", "volume_rate", "mass_rate")
@@ -2368,7 +2377,7 @@ def issues(state, model, refs=None):
                 for number in n.selection.entities:
                     face = scope["entities"]["boundary"][number-1]
                     domain = scope["entities"]["domain"][face["up"][0]-1] if inlet else None
-                    if flow_axis(face["bounds"], domain["bounds"] if domain else None) is None:
+                    if flow_axis(face["bounds"], domain["bounds"] if domain else None, 3 if comp.get("sdim") == "3D" else 2) is None:
                         problems.append(f"Face {number}: slip or symmetry needs axis-aligned normals and exterior-end inlets")
         buoyancy = variant_of(comp.child("multiphysics").child("mp.nitf")) == "boussinesq" if comp.child("multiphysics") else False
         if buoyancy and "spf.gravity" in kinds:
@@ -2476,7 +2485,8 @@ def study_options(interfaces, dimension, finite=False):
     if active == {"acpr"}:
         return ["freq"]
     options = ["stationary"]
-    if (active in ({"ht"}, {"pde"}, {"tds"}, {"spf"}, {"mf", "cir"})
+    if (active in ({"ht"}, {"pde"}, {"tds"}, {"mf", "cir"})
+            or active == {"spf"} and dimension != "2Daxi"
             or active == {"cd"} and dimension == "2D"
             or active == {"solid"} and dimension == "3D" and not finite):
         options.append("time")
@@ -2693,6 +2703,9 @@ def inspect(state, model, db):
         for key in set(AXISYMMETRIC).intersection(view["formulations"]):
             view["formulations"][key].update(dimension=2, element="triangle6",
                                              restriction="Single axisymmetric domain. X is radius, Y is axial position.")
+        view["formulations"]["spf"].update(element="triangle3",
+            formulation="Axisymmetric laminar or Stokes flow",
+            restriction="Stationary, single fluid, no swirl. X is radius and Y axial. Assign Symmetry at X = 0.")
         cell = "One stationary electrolyte. X is radius, Y is axial position. Electrode currents include the full revolution."
         view["formulations"]["cd"].update(restriction=cell, boundaries=["cd.pot", "cd.es", "cd.ncd", "cd.sym"])
         for key in ("ec", "es"):
@@ -2711,6 +2724,9 @@ def inspect(state, model, db):
                 entry["description"] = "Diffusion and reactions in a meridional section. X is radius, Y axial position."
             elif entry["kind"] == "pde":
                 entry["description"] = "Scalar equation on a meridional section. βx is radial and βy axial."
+            elif entry["kind"] == "spf":
+                entry.update(studies=["stationary"], backend="Elmer", formulation="Axisymmetric laminar or Stokes flow",
+                             description=view["formulations"]["spf"]["restriction"])
             elif entry["kind"] in AXISYMMETRIC:
                 entry["description"] = "Stationary axisymmetric model. X is radius and Y is axial position."
     create = [dict(kind=k, title=node_type("physics."+k).title) for k in available if k not in interfaces]

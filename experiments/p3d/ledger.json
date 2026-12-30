@@ -18324,18 +18324,20 @@
     ]
    },
    "state": "Partially qualified",
-   "ui": "Physics > Single-Phase Flow > Flow formulation",
-   "scientific": "experiments/p3d/test_flow.py",
-   "interaction": "web/qualify-authoring.mjs PROJECT k-epsilon",
+   "ui": "Physics > Single-Phase Flow > Flow formulation and Axisymmetric flow > Results > Boundary flow and pressure",
+   "scientific": "experiments/p3d/test_flow.py and experiments/p3d/test_meridian.py",
+   "interaction": "web/qualify-authoring.mjs PROJECT k-epsilon and experiments/p3d/design-review/pipe-balance.png",
    "implementation": [
     "studio/core/physics.py",
     "studio/core/sif.py",
     "studio/engineering/science.py",
     "studio/engineering/native.py",
     "studio/engineering/fields.py",
-    "web/src/Science.tsx"
+    "web/src/Science.tsx",
+    "studio/engineering/meridian.py",
+    "web/src/FlowBackend.tsx"
    ],
-   "limitation": "Stationary planar Elmer Poiseuille and k-epsilon channel only. OpenFOAM laminar and RANS evidence under file:app/core/backends/openfoam/runner.py. Axisymmetric pending."
+   "limitation": "Stationary planar Elmer Poiseuille and k-epsilon channel only. OpenFOAM laminar and RANS evidence under file:app/core/backends/openfoam/runner.py. Axisymmetric stationary Elmer laminar or Stokes, single fluid without swirl. Pressure-driven Stokes pipe with symmetry axis. No axisymmetric RANS or transient flow."
   },
   "node:spf.init": {
    "main": {
@@ -18429,18 +18431,20 @@
     ]
    },
    "state": "Partially qualified",
-   "ui": "Physics > Single-Phase Flow > Flow formulation",
-   "scientific": "experiments/p3d/test_flow.py",
-   "interaction": "web/qualify-authoring.mjs PROJECT k-epsilon",
+   "ui": "Physics > Single-Phase Flow > Flow formulation and Axisymmetric flow > Results > Boundary flow and pressure",
+   "scientific": "experiments/p3d/test_flow.py and experiments/p3d/test_meridian.py",
+   "interaction": "web/qualify-authoring.mjs PROJECT k-epsilon and experiments/p3d/design-review/pipe-balance.png",
    "implementation": [
     "studio/core/physics.py",
     "studio/core/sif.py",
     "studio/engineering/science.py",
     "studio/engineering/native.py",
     "studio/engineering/fields.py",
-    "web/src/Science.tsx"
+    "web/src/Science.tsx",
+    "studio/engineering/meridian.py",
+    "web/src/FlowBackend.tsx"
    ],
-   "limitation": "Stationary planar Elmer Poiseuille and k-epsilon channel only. OpenFOAM laminar and RANS evidence under file:app/core/backends/openfoam/runner.py. Axisymmetric pending."
+   "limitation": "Stationary planar Elmer Poiseuille and k-epsilon channel only. OpenFOAM laminar and RANS evidence under file:app/core/backends/openfoam/runner.py. Axisymmetric stationary Elmer laminar or Stokes, single fluid without swirl. Pressure-driven Stokes pipe with symmetry axis. No axisymmetric RANS or transient flow."
   },
   "node:spf.wall": {
    "main": {
@@ -18486,18 +18490,20 @@
     ]
    },
    "state": "Partially qualified",
-   "ui": "Physics > Single-Phase Flow > Flow formulation",
-   "scientific": "experiments/p3d/test_flow.py experiments/p3d/test_flow.py",
-   "interaction": "web/qualify-authoring.mjs PROJECT k-epsilon",
+   "ui": "Physics > Single-Phase Flow > Flow formulation and Axisymmetric flow > Results > Boundary flow and pressure",
+   "scientific": "experiments/p3d/test_flow.py experiments/p3d/test_flow.py and experiments/p3d/test_meridian.py",
+   "interaction": "web/qualify-authoring.mjs PROJECT k-epsilon and experiments/p3d/design-review/pipe-balance.png",
    "implementation": [
     "studio/core/physics.py",
     "studio/core/sif.py",
     "studio/engineering/science.py",
     "studio/engineering/native.py",
     "studio/engineering/fields.py",
-    "web/src/Science.tsx"
+    "web/src/Science.tsx",
+    "studio/engineering/meridian.py",
+    "web/src/FlowBackend.tsx"
    ],
-   "limitation": "Stationary Elmer 3D Stokes column and axis-aligned plug flow. See STATE.md. Stationary planar Elmer Poiseuille and k-epsilon channel only. OpenFOAM laminar and RANS evidence under file:app/core/backends/openfoam/runner.py. Axisymmetric pending."
+   "limitation": "Stationary Elmer 3D Stokes column and axis-aligned plug flow. See STATE.md. Stationary planar Elmer Poiseuille and k-epsilon channel only. OpenFOAM laminar and RANS evidence under file:app/core/backends/openfoam/runner.py. Axisymmetric stationary Elmer laminar or Stokes, single fluid without swirl. Pressure-driven Stokes pipe with symmetry axis. No axisymmetric RANS or transient flow."
   },
   "node:spf.inlet": {
    "main": {
@@ -18655,9 +18661,9 @@
     ]
    },
    "state": "Partially qualified",
-   "ui": "Physics > Boundary Conditions or Loads and Sources > Inlet",
-   "scientific": "experiments/p3d/test_flow.py and experiments/p3d/test_release.py experiments/p3d/test_flow.py and tests/test_openfoam_complete.py::test_ras_distinguishes_wetted_edges_and_inlet_overrides and experiments/p3d/test_engineering_tutorials.py::test_gas_mixer",
-   "interaction": "web/qualify-authoring.mjs PROJECT pulse web/qualify-authoring.mjs PROJECT k-epsilon; experiments/p3d/ux-review and experiments/p3d/design-review/gas-mixer-cut.png",
+   "ui": "Physics > Boundary Conditions or Loads and Sources > Inlet and Axisymmetric flow > Results > Boundary flow and pressure",
+   "scientific": "experiments/p3d/test_flow.py and experiments/p3d/test_release.py experiments/p3d/test_flow.py and tests/test_openfoam_complete.py::test_ras_distinguishes_wetted_edges_and_inlet_overrides and experiments/p3d/test_engineering_tutorials.py::test_gas_mixer and experiments/p3d/test_meridian.py",
+   "interaction": "web/qualify-authoring.mjs PROJECT pulse web/qualify-authoring.mjs PROJECT k-epsilon; experiments/p3d/ux-review and experiments/p3d/design-review/gas-mixer-cut.png and experiments/p3d/design-review/pipe-balance.png",
    "implementation": [
     "studio/core/physics.py",
     "studio/core/sif.py",
@@ -18669,9 +18675,11 @@
     "web/src/InletTurbulence.tsx",
     "studio/core/backends/openfoam/case.py",
     "tools/tutorial_models.py",
-    "web/src/tutorialAnalysis.ts"
+    "web/src/tutorialAnalysis.ts",
+    "studio/engineering/meridian.py",
+    "web/src/FlowBackend.tsx"
    ],
-   "limitation": "Stationary Elmer 3D Stokes column and axis-aligned plug flow. See STATE.md. Stationary planar Elmer Poiseuille and k-epsilon channel only. OpenFOAM laminar and RANS evidence under file:app/core/backends/openfoam/runner.py. Axisymmetric pending. Saved 3D boundary symbols. Normal arrows are restricted to exterior planar faces. Draft and time-varying symbols remain open. Foundation RANS supports inherited or inlet-specific hydraulic lengths, viscosity ratios and prescribed k–ε or k–ω. Viscosity-ratio initialization uses the molecular viscosity and the inlet speed. Connected coplanar patches assigned to one inlet share the wetted hydraulic opening. Axisymmetric RANS and external-flow benchmarks remain open. Y-junction with two pressure feeds and one passive tracer under stationary laminar flow."
+   "limitation": "Stationary Elmer 3D Stokes column and axis-aligned plug flow. See STATE.md. Stationary planar Elmer Poiseuille and k-epsilon channel only. OpenFOAM laminar and RANS evidence under file:app/core/backends/openfoam/runner.py. Saved 3D boundary symbols. Normal arrows are restricted to exterior planar faces. Draft and time-varying symbols remain open. Foundation RANS supports inherited or inlet-specific hydraulic lengths, viscosity ratios and prescribed k–ε or k–ω. Viscosity-ratio initialization uses the molecular viscosity and the inlet speed. Connected coplanar patches assigned to one inlet share the wetted hydraulic opening. Axisymmetric RANS and external-flow benchmarks remain open. Y-junction with two pressure feeds and one passive tracer under stationary laminar flow. Axisymmetric stationary Elmer laminar or Stokes, single fluid without swirl. Pressure-driven Stokes pipe with symmetry axis. No axisymmetric RANS or transient flow."
   },
   "node:spf.outlet": {
    "main": {
@@ -18717,9 +18725,9 @@
     ]
    },
    "state": "Partially qualified",
-   "ui": "Physics > Boundary Conditions or Loads and Sources > Outlet",
-   "scientific": "experiments/p3d/test_flow.py and experiments/p3d/test_release.py experiments/p3d/test_flow.py",
-   "interaction": "web/qualify-authoring.mjs PROJECT pulse web/qualify-authoring.mjs PROJECT k-epsilon; experiments/p3d/ux-review",
+   "ui": "Physics > Boundary Conditions or Loads and Sources > Outlet and Axisymmetric flow > Results > Boundary flow and pressure",
+   "scientific": "experiments/p3d/test_flow.py and experiments/p3d/test_release.py experiments/p3d/test_flow.py and experiments/p3d/test_meridian.py",
+   "interaction": "web/qualify-authoring.mjs PROJECT pulse web/qualify-authoring.mjs PROJECT k-epsilon; experiments/p3d/ux-review and experiments/p3d/design-review/pipe-balance.png",
    "implementation": [
     "studio/core/physics.py",
     "studio/core/sif.py",
@@ -18727,9 +18735,11 @@
     "studio/engineering/native.py",
     "studio/engineering/fields.py",
     "web/src/Science.tsx",
-    "web/src/physicsSymbols.ts"
+    "web/src/physicsSymbols.ts",
+    "studio/engineering/meridian.py",
+    "web/src/FlowBackend.tsx"
    ],
-   "limitation": "Stationary Elmer 3D Stokes column and axis-aligned plug flow. See STATE.md. Stationary planar Elmer Poiseuille and k-epsilon channel only. OpenFOAM laminar and RANS evidence under file:app/core/backends/openfoam/runner.py. Axisymmetric pending. Saved 3D boundary symbols. Normal arrows are restricted to exterior planar faces. Draft and time-varying symbols remain open."
+   "limitation": "Stationary Elmer 3D Stokes column and axis-aligned plug flow. See STATE.md. Stationary planar Elmer Poiseuille and k-epsilon channel only. OpenFOAM laminar and RANS evidence under file:app/core/backends/openfoam/runner.py. Saved 3D boundary symbols. Normal arrows are restricted to exterior planar faces. Draft and time-varying symbols remain open. Axisymmetric stationary Elmer laminar or Stokes, single fluid without swirl. Pressure-driven Stokes pipe with symmetry axis. No axisymmetric RANS or transient flow."
   },
   "node:spf.symmetry": {
    "main": {
@@ -18748,16 +18758,18 @@
     "properties": []
    },
    "state": "Partially qualified",
-   "ui": "Physics > Laminar Flow",
-   "scientific": "experiments/p3d/test_flow.py",
-   "interaction": "web/qualify-authoring.mjs PROJECT open-flow",
+   "ui": "Physics > Laminar Flow and Axisymmetric flow > Results > Boundary flow and pressure",
+   "scientific": "experiments/p3d/test_flow.py and experiments/p3d/test_meridian.py",
+   "interaction": "web/qualify-authoring.mjs PROJECT open-flow and experiments/p3d/design-review/pipe-balance.png",
    "implementation": [
     "studio/core/physics.py",
     "studio/core/sif.py",
     "studio/engineering/science.py",
-    "web/src/Science.tsx"
+    "web/src/Science.tsx",
+    "studio/engineering/meridian.py",
+    "web/src/FlowBackend.tsx"
    ],
-   "limitation": "Stationary Elmer 3D Stokes column and axis-aligned plug flow. See STATE.md."
+   "limitation": "Stationary Elmer 3D Stokes column and axis-aligned plug flow. See STATE.md. Axisymmetric stationary Elmer laminar or Stokes, single fluid without swirl. Pressure-driven Stokes pipe with symmetry axis. No axisymmetric RANS or transient flow."
   },
   "node:spf.open": {
    "main": {
@@ -19130,9 +19142,9 @@
     }
    },
    "state": "Partially qualified",
-   "ui": "Physics > Add Physics… and Results > Vorticity, shear rate, divergence or Q criterion",
-   "scientific": "experiments/p3d/test_flow.py and experiments/p3d/test_transport_time.py experiments/p3d/test_flow.py and experiments/p3d/test_foam.py::test_physics_rans_survives_study_settings_and_reopen and experiments/p3d/test_engineering_tutorials.py::test_offset_bend and experiments/p3d/test_flow_gradients.py",
-   "interaction": "web/qualify-authoring.mjs PROJECT spf web/qualify-authoring.mjs PROJECT k-epsilon; web/qualify-physics-picker.mjs and web/qualify-authoring.mjs PROJECT sst and experiments/p3d/design-review/bend-wall.png and experiments/p3d/design-review/bend-Q.png",
+   "ui": "Physics > Add Physics… and Results > Vorticity, shear rate, divergence or Q criterion and Axisymmetric flow > Results > Boundary flow and pressure",
+   "scientific": "experiments/p3d/test_flow.py and experiments/p3d/test_transport_time.py experiments/p3d/test_flow.py and experiments/p3d/test_foam.py::test_physics_rans_survives_study_settings_and_reopen and experiments/p3d/test_engineering_tutorials.py::test_offset_bend and experiments/p3d/test_flow_gradients.py and experiments/p3d/test_meridian.py",
+   "interaction": "web/qualify-authoring.mjs PROJECT spf web/qualify-authoring.mjs PROJECT k-epsilon; web/qualify-physics-picker.mjs and web/qualify-authoring.mjs PROJECT sst and experiments/p3d/design-review/bend-wall.png and experiments/p3d/design-review/bend-Q.png and experiments/p3d/design-review/pipe-balance.png",
    "implementation": [
     "studio/core/physics.py",
     "studio/core/sif.py",
@@ -19146,9 +19158,11 @@
     "tools/tutorial_models.py",
     "web/src/ParticleResults.tsx",
     "studio/engineering/flow_gradients.py",
-    "web/src/resultView.ts"
+    "web/src/resultView.ts",
+    "studio/engineering/meridian.py",
+    "web/src/FlowBackend.tsx"
    ],
-   "limitation": "Stationary Elmer 3D Stokes column and axis-aligned plug flow. See STATE.md. Also planar, radial and 3D transient species decay and 3D laminar plug-flow controls. Stationary planar Elmer Poiseuille and k-epsilon channel only. OpenFOAM laminar and RANS evidence under file:app/core/backends/openfoam/runner.py. Axisymmetric pending. Foundation RANS is authored in Physics with legacy Study migration on edit. Explicit stationary coupling dependencies participate in interface lifecycle. Implicit pairs and duplicate interface instances remain open. The offset duct compares nine midplane samples with passive trajectories at the same injection points. Nodal velocity gradients on stationary single-region Cartesian Elmer simplices up to 150000 elements."
+   "limitation": "Stationary Elmer 3D Stokes column and axis-aligned plug flow. See STATE.md. Also planar, radial and 3D transient species decay and 3D laminar plug-flow controls. Stationary planar Elmer Poiseuille and k-epsilon channel only. OpenFOAM laminar and RANS evidence under file:app/core/backends/openfoam/runner.py. Foundation RANS is authored in Physics with legacy Study migration on edit. Explicit stationary coupling dependencies participate in interface lifecycle. Implicit pairs and duplicate interface instances remain open. The offset duct compares nine midplane samples with passive trajectories at the same injection points. Nodal velocity gradients on stationary single-region Cartesian Elmer simplices up to 150000 elements. Axisymmetric stationary Elmer laminar or Stokes, single fluid without swirl. Pressure-driven Stokes pipe with symmetry axis. No axisymmetric RANS or transient flow."
   },
   "node:acpr.pam": {
    "main": {
@@ -22809,18 +22823,20 @@
     "source": "studio/core/physics.py:1250"
    },
    "state": "Partially qualified",
-   "ui": "Physics > Single-Phase Flow > Flow formulation",
-   "scientific": "experiments/p3d/test_flow.py",
-   "interaction": "web/qualify-authoring.mjs PROJECT k-epsilon",
+   "ui": "Physics > Single-Phase Flow > Flow formulation and Axisymmetric flow > Results > Boundary flow and pressure",
+   "scientific": "experiments/p3d/test_flow.py and experiments/p3d/test_meridian.py",
+   "interaction": "web/qualify-authoring.mjs PROJECT k-epsilon and experiments/p3d/design-review/pipe-balance.png",
    "implementation": [
     "studio/core/physics.py",
     "studio/core/sif.py",
     "studio/engineering/science.py",
     "studio/engineering/native.py",
     "studio/engineering/fields.py",
-    "web/src/Science.tsx"
+    "web/src/Science.tsx",
+    "studio/engineering/meridian.py",
+    "web/src/FlowBackend.tsx"
    ],
-   "limitation": "Stationary planar Elmer Poiseuille and k-epsilon channel only. OpenFOAM laminar and RANS evidence under file:app/core/backends/openfoam/runner.py. Axisymmetric pending."
+   "limitation": "Stationary planar Elmer Poiseuille and k-epsilon channel only. OpenFOAM laminar and RANS evidence under file:app/core/backends/openfoam/runner.py. Axisymmetric stationary Elmer laminar or Stokes, single fluid without swirl. Pressure-driven Stokes pipe with symmetry axis. No axisymmetric RANS or transient flow."
   },
   "feature:spf.init": {
    "main": {
@@ -22839,18 +22855,20 @@
     "source": "studio/core/physics.py:1257"
    },
    "state": "Partially qualified",
-   "ui": "Physics > Single-Phase Flow > Flow formulation",
-   "scientific": "experiments/p3d/test_flow.py",
-   "interaction": "web/qualify-authoring.mjs PROJECT k-epsilon",
+   "ui": "Physics > Single-Phase Flow > Flow formulation and Axisymmetric flow > Results > Boundary flow and pressure",
+   "scientific": "experiments/p3d/test_flow.py and experiments/p3d/test_meridian.py",
+   "interaction": "web/qualify-authoring.mjs PROJECT k-epsilon and experiments/p3d/design-review/pipe-balance.png",
    "implementation": [
     "studio/core/physics.py",
     "studio/core/sif.py",
     "studio/engineering/science.py",
     "studio/engineering/native.py",
     "studio/engineering/fields.py",
-    "web/src/Science.tsx"
+    "web/src/Science.tsx",
+    "studio/engineering/meridian.py",
+    "web/src/FlowBackend.tsx"
    ],
-   "limitation": "Stationary planar Elmer Poiseuille and k-epsilon channel only. OpenFOAM laminar and RANS evidence under file:app/core/backends/openfoam/runner.py. Axisymmetric pending."
+   "limitation": "Stationary planar Elmer Poiseuille and k-epsilon channel only. OpenFOAM laminar and RANS evidence under file:app/core/backends/openfoam/runner.py. Axisymmetric stationary Elmer laminar or Stokes, single fluid without swirl. Pressure-driven Stokes pipe with symmetry axis. No axisymmetric RANS or transient flow."
   },
   "feature:spf.wall": {
    "main": {
@@ -22869,18 +22887,20 @@
     "source": "studio/core/physics.py:1266"
    },
    "state": "Partially qualified",
-   "ui": "Physics > Single-Phase Flow > Flow formulation",
-   "scientific": "experiments/p3d/test_flow.py experiments/p3d/test_flow.py",
-   "interaction": "web/qualify-authoring.mjs PROJECT k-epsilon",
+   "ui": "Physics > Single-Phase Flow > Flow formulation and Axisymmetric flow > Results > Boundary flow and pressure",
+   "scientific": "experiments/p3d/test_flow.py experiments/p3d/test_flow.py and experiments/p3d/test_meridian.py",
+   "interaction": "web/qualify-authoring.mjs PROJECT k-epsilon and experiments/p3d/design-review/pipe-balance.png",
    "implementation": [
     "studio/core/physics.py",
     "studio/core/sif.py",
     "studio/engineering/science.py",
     "studio/engineering/native.py",
     "studio/engineering/fields.py",
-    "web/src/Science.tsx"
+    "web/src/Science.tsx",
+    "studio/engineering/meridian.py",
+    "web/src/FlowBackend.tsx"
    ],
-   "limitation": "Stationary Elmer 3D Stokes column and axis-aligned plug flow. See STATE.md. Stationary planar Elmer Poiseuille and k-epsilon channel only. OpenFOAM laminar and RANS evidence under file:app/core/backends/openfoam/runner.py. Axisymmetric pending."
+   "limitation": "Stationary Elmer 3D Stokes column and axis-aligned plug flow. See STATE.md. Stationary planar Elmer Poiseuille and k-epsilon channel only. OpenFOAM laminar and RANS evidence under file:app/core/backends/openfoam/runner.py. Axisymmetric stationary Elmer laminar or Stokes, single fluid without swirl. Pressure-driven Stokes pipe with symmetry axis. No axisymmetric RANS or transient flow."
   },
   "feature:spf.inlet": {
    "main": {
@@ -22899,9 +22919,9 @@
     "source": "studio/core/physics.py:1400"
    },
    "state": "Partially qualified",
-   "ui": "Physics > Boundary Conditions or Loads and Sources > Inlet",
-   "scientific": "experiments/p3d/test_flow.py and experiments/p3d/test_release.py experiments/p3d/test_flow.py and tests/test_openfoam_complete.py::test_ras_distinguishes_wetted_edges_and_inlet_overrides",
-   "interaction": "web/qualify-authoring.mjs PROJECT pulse web/qualify-authoring.mjs PROJECT k-epsilon; experiments/p3d/ux-review",
+   "ui": "Physics > Boundary Conditions or Loads and Sources > Inlet and Axisymmetric flow > Results > Boundary flow and pressure",
+   "scientific": "experiments/p3d/test_flow.py and experiments/p3d/test_release.py experiments/p3d/test_flow.py and tests/test_openfoam_complete.py::test_ras_distinguishes_wetted_edges_and_inlet_overrides and experiments/p3d/test_meridian.py",
+   "interaction": "web/qualify-authoring.mjs PROJECT pulse web/qualify-authoring.mjs PROJECT k-epsilon; experiments/p3d/ux-review and experiments/p3d/design-review/pipe-balance.png",
    "implementation": [
     "studio/core/physics.py",
     "studio/core/sif.py",
@@ -22911,9 +22931,11 @@
     "web/src/Science.tsx",
     "web/src/physicsSymbols.ts",
     "web/src/InletTurbulence.tsx",
-    "studio/core/backends/openfoam/case.py"
+    "studio/core/backends/openfoam/case.py",
+    "studio/engineering/meridian.py",
+    "web/src/FlowBackend.tsx"
    ],
-   "limitation": "Stationary Elmer 3D Stokes column and axis-aligned plug flow. See STATE.md. Stationary planar Elmer Poiseuille and k-epsilon channel only. OpenFOAM laminar and RANS evidence under file:app/core/backends/openfoam/runner.py. Axisymmetric pending. Saved 3D boundary symbols. Normal arrows are restricted to exterior planar faces. Draft and time-varying symbols remain open. Foundation RANS supports inherited or inlet-specific hydraulic lengths, viscosity ratios and prescribed k–ε or k–ω. Viscosity-ratio initialization uses the molecular viscosity and the inlet speed. Connected coplanar patches assigned to one inlet share the wetted hydraulic opening. Axisymmetric RANS and external-flow benchmarks remain open."
+   "limitation": "Stationary Elmer 3D Stokes column and axis-aligned plug flow. See STATE.md. Stationary planar Elmer Poiseuille and k-epsilon channel only. OpenFOAM laminar and RANS evidence under file:app/core/backends/openfoam/runner.py. Saved 3D boundary symbols. Normal arrows are restricted to exterior planar faces. Draft and time-varying symbols remain open. Foundation RANS supports inherited or inlet-specific hydraulic lengths, viscosity ratios and prescribed k–ε or k–ω. Viscosity-ratio initialization uses the molecular viscosity and the inlet speed. Connected coplanar patches assigned to one inlet share the wetted hydraulic opening. Axisymmetric RANS and external-flow benchmarks remain open. Axisymmetric stationary Elmer laminar or Stokes, single fluid without swirl. Pressure-driven Stokes pipe with symmetry axis. No axisymmetric RANS or transient flow."
   },
   "feature:spf.outlet": {
    "main": {
@@ -22932,9 +22954,9 @@
     "source": "studio/core/physics.py:1445"
    },
    "state": "Partially qualified",
-   "ui": "Physics > Boundary Conditions or Loads and Sources > Outlet",
-   "scientific": "experiments/p3d/test_flow.py and experiments/p3d/test_release.py experiments/p3d/test_flow.py",
-   "interaction": "web/qualify-authoring.mjs PROJECT pulse web/qualify-authoring.mjs PROJECT k-epsilon; experiments/p3d/ux-review",
+   "ui": "Physics > Boundary Conditions or Loads and Sources > Outlet and Axisymmetric flow > Results > Boundary flow and pressure",
+   "scientific": "experiments/p3d/test_flow.py and experiments/p3d/test_release.py experiments/p3d/test_flow.py and experiments/p3d/test_meridian.py",
+   "interaction": "web/qualify-authoring.mjs PROJECT pulse web/qualify-authoring.mjs PROJECT k-epsilon; experiments/p3d/ux-review and experiments/p3d/design-review/pipe-balance.png",
    "implementation": [
     "studio/core/physics.py",
     "studio/core/sif.py",
@@ -22942,9 +22964,11 @@
     "studio/engineering/native.py",
     "studio/engineering/fields.py",
     "web/src/Science.tsx",
-    "web/src/physicsSymbols.ts"
+    "web/src/physicsSymbols.ts",
+    "studio/engineering/meridian.py",
+    "web/src/FlowBackend.tsx"
    ],
-   "limitation": "Stationary Elmer 3D Stokes column and axis-aligned plug flow. See STATE.md. Stationary planar Elmer Poiseuille and k-epsilon channel only. OpenFOAM laminar and RANS evidence under file:app/core/backends/openfoam/runner.py. Axisymmetric pending. Saved 3D boundary symbols. Normal arrows are restricted to exterior planar faces. Draft and time-varying symbols remain open."
+   "limitation": "Stationary Elmer 3D Stokes column and axis-aligned plug flow. See STATE.md. Stationary planar Elmer Poiseuille and k-epsilon channel only. OpenFOAM laminar and RANS evidence under file:app/core/backends/openfoam/runner.py. Saved 3D boundary symbols. Normal arrows are restricted to exterior planar faces. Draft and time-varying symbols remain open. Axisymmetric stationary Elmer laminar or Stokes, single fluid without swirl. Pressure-driven Stokes pipe with symmetry axis. No axisymmetric RANS or transient flow."
   },
   "feature:spf.symmetry": {
    "main": {
@@ -22963,16 +22987,18 @@
     "source": "studio/core/physics.py:1462"
    },
    "state": "Partially qualified",
-   "ui": "Physics > Laminar Flow",
-   "scientific": "experiments/p3d/test_flow.py",
-   "interaction": "web/qualify-authoring.mjs PROJECT open-flow",
+   "ui": "Physics > Laminar Flow and Axisymmetric flow > Results > Boundary flow and pressure",
+   "scientific": "experiments/p3d/test_flow.py and experiments/p3d/test_meridian.py",
+   "interaction": "web/qualify-authoring.mjs PROJECT open-flow and experiments/p3d/design-review/pipe-balance.png",
    "implementation": [
     "studio/core/physics.py",
     "studio/core/sif.py",
     "studio/engineering/science.py",
-    "web/src/Science.tsx"
+    "web/src/Science.tsx",
+    "studio/engineering/meridian.py",
+    "web/src/FlowBackend.tsx"
    ],
-   "limitation": "Stationary Elmer 3D Stokes column and axis-aligned plug flow. See STATE.md."
+   "limitation": "Stationary Elmer 3D Stokes column and axis-aligned plug flow. See STATE.md. Axisymmetric stationary Elmer laminar or Stokes, single fluid without swirl. Pressure-driven Stokes pipe with symmetry axis. No axisymmetric RANS or transient flow."
   },
   "feature:spf.open": {
    "main": {
@@ -22990,10 +23016,17 @@
     "section": "bc",
     "source": "studio/core/physics.py:1464"
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "Physics > Laminar Flow",
+   "scientific": "experiments/p3d/test_flow.py",
+   "interaction": "web/qualify-authoring.mjs PROJECT open-flow",
+   "implementation": [
+    "studio/core/physics.py",
+    "studio/core/sif.py",
+    "studio/engineering/science.py",
+    "web/src/Science.tsx"
+   ],
+   "limitation": "Stationary Elmer 3D Stokes column and axis-aligned plug flow. See STATE.md."
   },
   "feature:spf.vf": {
    "main": {

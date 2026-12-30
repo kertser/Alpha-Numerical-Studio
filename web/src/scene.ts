@@ -1,3 +1,4 @@
+import { fieldLabel } from './fieldCatalogue.ts'
 import { boundaryPower } from './opticalGrid.ts'
 import type { Entity, Source } from '../../experiments/p2/contracts'
 
@@ -132,8 +133,8 @@ export function fieldTitle(source?: FieldSource | null) {
     return e.derived && (e.field === 'stress' || e.field === 'sound_level')
       ? e.name
       : e.field === e.name
-        ? e.name
-        : e.field + ' · ' + e.name
+        ? fieldLabel(e.field)
+        : fieldLabel(e.field) + ' · ' + e.name
   if (source?.quantity.field === 'az_amplitude') return 'Magnetic vector potential amplitude'
   if (source?.quantity.field === 'pressure_amplitude') return 'Acoustic pressure amplitude'
   if (source?.quantity.field === 'displacement_amplitude') return 'Displacement amplitude'

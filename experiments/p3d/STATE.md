@@ -874,3 +874,24 @@ a native speed map at Z = 3 mm with pressure, shear rate and curl available.
 The archived 1410 cut polygons cover 521 mm² and leave the support clear.
 Replayed both controls and inspected both lessons in Chromium. See
 design-review/flow-cell-passage.png and bend-signed.png.
+
+### Axisymmetric pressure-driven flow
+
+Stationary Elmer Stokes and laminar flow now accept a single meridional
+fluid domain, X radial, Y axial, no swirl. Edges on the axis require
+Symmetry. Intersecting normal conditions use axis-aligned Cartesian
+components. A uniform inlet next to no-slip walls shares corner nodes,
+so compare the realised flux. Planar rates are per metre of depth.
+Linear edge integrals include the exact 2πr weight on revolution.
+
+In test_meridian.py the 10 mm bore, 80 mm long water pipe at Δp = 0.0256 Pa
+gave 7.871 and 7.875 × 10⁻⁸ m³/s at 0.5 and 0.25 mm mesh sizes. Interior
+relative L² velocity errors against Poiseuille with the measured slope
+were 0.130 and 0.035%. The revolved outlet integral matched the balance.
+The 1 mm/s laminar inlet smoke run is separate from this Stokes benchmark.
+Reopened both solutions and checked pressure comparison, mirrored speed
+and mL/min CSV in Chromium. See design-review/pipe-balance.png.
+Experimental axisymmetric k–ε pipe trials at 5 and 8 m/s oscillated
+above the steady tolerance through 800 iterations. Reducing relaxation
+in the first case also failed to settle. Stopped these diagnostic runs.
+Axisymmetric turbulence and transient flow remain unavailable.

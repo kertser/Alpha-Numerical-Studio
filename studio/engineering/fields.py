@@ -13,7 +13,7 @@ import zipfile
 
 import numpy as np
 
-from . import flow_gradients
+from . import flow_gradients, meridian
 from .contracts import Error, NativeField, PlotAddress, digest, require
 
 XYZ = ["x", "y", "z"]
@@ -477,19 +477,26 @@ def flow_catalogue(result, blob, seal):
 
     source = result.get("source", {})
     if source.get("quantity", {}).get("study") != "stationary":
-        return []
+        return [], None
     base = next((f for f in result.get("fields", ()) if f["name"] == "velocity"
                  and f["layout"] == "native" and f["components"] == XYZ and len(f["regions"]) == 1), None)
     if not base:
-        return []
+        return [], None
     with _vector_lock:
         if seal in _vector_catalogues:
             _vector_catalogues.move_to_end(seal)
             return decode(_vector_catalogues[seal])
     records = []
+    balance = None
     with solution_archive(blob, source) as sol:
         actual, velocity = field_record(sol, "velocity", base["component"], with_array=True)
         require(actual == base, "field-mismatch")
+        if sol.sdim == 2 and sol.meta.get("physics") == ["spf"]:
+            p = next((f for f in result["fields"] if f["name"] == "pressure"), None)
+            if p:
+                observed, pressure = field_record(sol, "pressure", base["component"], with_array=True)
+                require(observed == p, "field-mismatch")
+                balance = meridian.balance(sol, velocity, pressure)
         for key, values in flow_gradients.recover(sol, velocity).items():
             alias, unit, components = POINT[key]
             record = dict(base, name=key, alias=alias, unit=unit, layout=FLOW_LAYOUT, components=components,
@@ -497,10 +504,10 @@ def flow_catalogue(result, blob, seal):
             validate(record, values, len(velocity))
             records.append((record, summary(values, record)))
     with _vector_lock:
-        _vector_catalogues[seal] = encode(records)
+        _vector_catalogues[seal] = encode([records, balance])
         if len(_vector_catalogues) > 8:
             _vector_catalogues.popitem(last=False)
-    return records
+    return records, balance
 
 
 def harmonic_catalogue(result, blob, seal):
@@ -1280,7 +1287,14 @@ def integrate(spec, project, result, blob):
         ids = sorted(spec.entities) if spec.entities else available
         require(ids and set(ids) <= set(available), "integration-selection")
         column = selected_column(record, array, sol.topo.nodes, spec.source)
-        total, size = sol._integral(column, spec.level, ids, revolved=spec.revolved)
+        linear_ring = spec.revolved and spec.level == "boundary" and all(
+            kind == 1 for entity in ids for kind, _ in sol.topo.bnd[entity])
+        if linear_ring:
+            cells = np.vstack([conn for entity in ids for _, conn in sol.topo.bnd[entity]])
+            weights = meridian.line_weights(sol.topo.nodes[cells]*sol.scale, True)
+            total, size = float((column[cells]*weights).sum()), float(weights.sum())
+        else:
+            total, size = sol._integral(column, spec.level, ids, revolved=spec.revolved)
         require(np.isfinite(total) and np.isfinite(size) and size > 0 and np.isfinite(total / size),
                 "integration-unavailable")
         dimension = sol.sdim - int(spec.level == "boundary") + int(spec.revolved)
@@ -1298,7 +1312,12 @@ def integrate(spec, project, result, blob):
                            " Signed component along the selected axis. No projection onto outward normals.")
                 if dimension == 1:
                     method += " Per metre of out-of-plane depth."
-        if spec.revolved:
+        if linear_ring:
+            method = "Exact integral of the linear edge representation with the full 2πr surface measure."
+            if record["name"] == "velocity":
+                integral_unit = "m³/s"
+                method += " Selected velocity quantity, without projection on the outward normal."
+        elif spec.revolved:
             method += " Nodal weights include 2πr."
         if len(sol.topo.bulk) > 1:
             method += " Shared nodes retain the archived interface values."

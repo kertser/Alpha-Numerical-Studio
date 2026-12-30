@@ -20,7 +20,13 @@ export const foamClosureLabels = {
 const originalClosures: Closure[] = ['k_epsilon', 'k_omega_sst']
 const foundation14Closures: Closure[] = [...originalClosures, 'rng_k_epsilon', 'realizable_k_epsilon']
 
-export function flowDetails(formulation: ConfigureFlow['formulation'], closure: Closure, planar: boolean) {
+export function flowDetails(formulation: ConfigureFlow['formulation'], closure: Closure, planar: boolean, axial = false) {
+  if (axial) return {
+    description: (formulation === 'stokes' ? 'Creeping flow without inertia.' : 'Laminar Navier–Stokes flow.') +
+      ' No swirl. X is radius and Y is axial. Assign Symmetry on edges at X = 0.',
+    backend: 'Elmer',
+    studies: 'Stationary · axisymmetric',
+  }
   switch (formulation) {
     case 'stokes':
       return {
@@ -61,6 +67,7 @@ export function FlowFormulation({
   versions,
   version,
   planar,
+  axial = false,
   planarTransient,
   locked,
   commit,
@@ -72,6 +79,7 @@ export function FlowFormulation({
   versions: FoamVersion[]
   version?: FoamVersion
   planar: boolean
+  axial?: boolean
   planarTransient: boolean
   locked: boolean
   commit: (change: ConfigureFlow) => unknown
@@ -82,7 +90,7 @@ export function FlowFormulation({
   const [closure, selectClosure] = useState<Closure>(turbulence?.closure ?? 'k_epsilon')
   const canUse14 = version ? version === '14' : versions.includes('14')
   const closures = canUse14 ? foundation14Closures : originalClosures
-  const details = flowDetails(formulation, closure, planar)
+  const details = flowDetails(formulation, closure, planar, axial)
   return (
     <form
       id={formId}
@@ -121,12 +129,12 @@ export function FlowFormulation({
             <option value="stokes" disabled={planarTransient}>
               Creeping · Stokes
             </option>
-            {planar && (
+            {planar && !axial && (
               <option value="k_epsilon" disabled={planarTransient}>
                 Turbulent · Elmer k–ε
               </option>
             )}
-            <option value="rans">Turbulent · OpenFOAM RANS</option>
+            {!axial && <option value="rans">Turbulent · OpenFOAM RANS</option>}
           </select>
         </EngineeringField>
         {formulation === 'rans' && (

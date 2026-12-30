@@ -125,14 +125,14 @@ export function PhysicsPicker({
   const CurrentIcon = current
     ? symbol(current.kind.startsWith('mp.') ? 'multiphysics' : 'physics.' + current.kind)
     : undefined
-  const preview = current?.kind === 'spf' && addFlow ? flowDetails(...flow, dimension === '2D') : undefined
+  const preview = current?.kind === 'spf' && addFlow ? flowDetails(...flow, dimension === '2D', dimension === '2Daxi') : undefined
   const flowEditor = addFlow && (
     <FlowFormulation
       formId="add-flow-form"
       value={flow[0]}
       turbulence={{ closure: flow[1], intensity: 0.05 }}
       versions={['14']}
-      planar={dimension === '2D'}
+      planar={dimension === '2D'} axial={dimension === '2Daxi'}
       planarTransient={false}
       locked={busy}
       onSelection={(formulation, closure) => setFlow([formulation, closure])}

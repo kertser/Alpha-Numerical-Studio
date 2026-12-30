@@ -421,12 +421,15 @@ def render_data(service: Service, request: Scene) -> bytes:
             and all(t["ref"]["number"] in face for t in info["terminals"]), "invalid-scene")
     if lines is None:
         lines = outline(xyz, tri, face)
-    # A meridional reflection is a display operation on scalar magnitudes.
-    # Quantities, probes and integrations keep the native positive-radius mesh.
-    if (source and scope and info.get("surface") == "domain" and not request.evaluation
+    # Reflect only scalars invariant across the axis. A radial velocity
+    # component cannot be copied onto the opposite half of the section.
+    evaluation = request.evaluation
+    even = (evaluation.field in {"pressure", "kinetic_energy", "dissipation_rate"}
+            or evaluation.field == "velocity" and evaluation.name in ("Magnitude", "y")) if evaluation else (
+        source and source["quantity"]["field"] in {"T", "flux_density", "phil", "u", "pressure", "concentration",
+                                                   "potential", "terminal_potential", "displacement_norm"})
+    if (source and scope and info.get("surface") == "domain" and even
             and source["quantity"]["study"] == "stationary"
-            and source["quantity"]["field"] in {"T", "flux_density", "phil", "u", "concentration",
-                                                 "potential", "terminal_potential", "displacement_norm"}
             and domain.model_at(state).component.get("sdim") == "2Daxi"):
         require(xyz[:, 0].min() >= -32*np.spacing(np.abs(xyz).max()), "negative-radius")
         info["meridian"] = True

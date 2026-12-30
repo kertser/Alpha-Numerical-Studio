@@ -3,3 +3,5 @@ In Results, switch between pressure, vorticity, shear rate, divergence and Q whi
 In OpenFOAM results, select Cell calculations to evaluate velocity derivatives and map expressions directly on native cells. Pick a cell, locate extrema, export section polygons or save the analysis. Locate worst edge ratio opens a section through that cell.
 
 Try Twin passages in the UV flow cell and compare Release velocity with Signed vorticity in the offset bend lesson.
+
+Use a meridional section for stationary Stokes or laminar flow without swirl. Compare boundary flow and pressure in Results and choose the volumetric flow unit for the table and CSV. Planar flow remains per unit depth.

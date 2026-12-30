@@ -377,6 +377,25 @@ def record_cold_plate(rows):
                          "Mixed temperatures use constant fluid properties and triangular faces on an outer supporting plane.")
 
 
+def record_meridian_flow(rows):
+    # The open-boundary feature and node use the same authored transaction.
+    for field in ("state", "ui", "scientific", "interaction", "implementation", "limitation"):
+        rows["feature:spf.open"][field] = rows["node:spf.open"][field]
+    keys = ["node:physics.spf"] + [
+        prefix+"spf."+feature for prefix in ("node:", "feature:")
+        for feature in ("fp", "init", "wall", "inlet", "outlet", "symmetry")
+    ]
+    for key in keys:
+        row = rows[key]
+        row["ui"] += " and Axisymmetric flow > Results > Boundary flow and pressure"
+        row["implementation"] = [*row["implementation"], "studio/engineering/meridian.py", "web/src/FlowBackend.tsx"]
+        row["scientific"] += " and experiments/p3d/test_meridian.py"
+        row["interaction"] += " and experiments/p3d/design-review/pipe-balance.png"
+        row["limitation"] = row["limitation"].replace(" Axisymmetric pending.", "")
+        row["limitation"] += (" Axisymmetric stationary Elmer laminar or Stokes, single fluid without swirl. "
+                              "Pressure-driven Stokes pipe with symmetry axis. No axisymmetric RANS or transient flow.")
+
+
 def record_cell_sections(rows):
     for key, image in (("register:L9", "cell-vorticity"), ("register:M3", "cell-quality")):
         row = rows[key]
@@ -1380,6 +1399,7 @@ def inventory(main, extended, baseline):
     record_section_flow(ledger["rows"])
     record_velocity_gradients(ledger["rows"])
     record_cell_sections(ledger["rows"])
+    record_meridian_flow(ledger["rows"])
     return ledger
 
 
