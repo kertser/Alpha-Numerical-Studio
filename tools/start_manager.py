@@ -11,6 +11,7 @@ tools = Path(__file__).resolve().parent
 root = tools.parent
 sys.path[:0] = [str(root/"vendor"), str(root)]
 sys.path.insert(0, str(tools))
+from verify_manager_slot import redirected, slot_file
 
 
 def paired_manager():
@@ -20,21 +21,24 @@ def paired_manager():
     data = Path.home()/".alpha-numerical-studio"
     view = data/"manager-view.json"
     try:
-        if view.is_symlink():
+        if redirected(data) or redirected(view):
             return root
         key = json.loads(view.read_text(encoding="utf-8"))["connection"]
         if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]{0,47}", key):
             return root
         file = data/"review-profiles"/(key+".json")
-        if file.parent.is_symlink() or file.is_symlink():
+        if redirected(file.parent) or redirected(file):
             return root
         profile = json.loads(file.read_text(encoding="utf-8"))
-        revision = profile.get("review_client")
+        revision = profile["review_client"]
         if not revision or not re.fullmatch(r"[a-f0-9]{40}", revision):
             return root
         target = root.parent/(revision[:12] if sys.platform == "win32" else revision)
         marker = target/"manager.revision"
-        if (not target.is_symlink() and not marker.is_symlink()
+        required = ["manager.revision", "tools/start_manager.py", "tools/development.py", "tools/dev_manager.py"]
+        if sys.platform == "win32":
+            required.append("python/pythonw.exe")
+        if (all(slot_file(target, name) for name in required)
                 and marker.read_text(encoding="ascii").strip() == revision):
             return target
     except (OSError, KeyError, ValueError, TypeError):

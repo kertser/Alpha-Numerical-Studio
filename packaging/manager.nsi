@@ -141,9 +141,35 @@ Section
   Abort
   done:
 SectionEnd
+; Check every directory in the removal list before deleting even one file.
+; A missing directory is harmless. Never descend into a junction.
+!macro CheckRemovalDirectory Path
+  System::Call 'kernel32::GetFileAttributesW(w "${Path}") i.r0 ?e'
+  Pop $1
+  ${If} $0 == -1
+    StrCmp $1 2 +3
+    StrCmp $1 3 +2
+    Goto unsafeRemoval
+  ${Else}
+    IntOp $0 $0 & 0x410
+    IntCmp $0 0x10 +2
+    Goto unsafeRemoval
+  ${EndIf}
+!macroend
+
 Section "Uninstall"
   StrCmp $INSTDIR "${APPROOT}\slots\${VERSION}" +2
   Abort
+  System::Call 'kernel32::CreateMutexW(p 0, i 0, w "Local\ANSManagerReviewSetup") p.r9 ?e'
+  Pop $0
+  StrCmp $9 0 unsafeRemoval
+  StrCmp $0 183 unsafeRemoval
+  !insertmacro CheckRemovalDirectory "${APPROOT}"
+  !insertmacro CheckRemovalDirectory "${APPROOT}\slots"
+  !insertmacro CheckRemovalDirectory "$INSTDIR"
+  !define CHECK_ONLY
+  !include "${REMOVE}"
+  !undef CHECK_ONLY
   ReadRegStr $0 HKCU "${ACTIVE}" "Current"
   StrCmp $0 $INSTDIR 0 removeSlot
   Delete "$SMPROGRAMS\${LINK}"
@@ -154,4 +180,9 @@ Section "Uninstall"
   Delete "$INSTDIR\Uninstall.exe"
   RMDir "$INSTDIR"
   DeleteRegKey HKCU "${KEY}"
+  Goto removed
+  unsafeRemoval:
+  MessageBox MB_OK "Close other installers and verify the installation folders before uninstalling. No files were removed."
+  Abort
+  removed:
 SectionEnd

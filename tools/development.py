@@ -230,7 +230,11 @@ def client_root(profile):
             raise RuntimeError("The review client must be opened from its installed shortcut.")
         directory = ROOT.parent/(revision[:12] if sys.platform == "win32" else revision)
         marker = directory/"manager.revision"
-        if (directory.is_symlink() or marker.is_symlink() or not marker.is_file()
+        if __package__:
+            from .verify_manager_slot import slot_file
+        else:
+            from verify_manager_slot import slot_file
+        if (not slot_file(directory, "manager.revision")
                 or marker.read_text().strip() != revision):
             raise RuntimeError("The selected review client slot is missing or incompatible.")
         return directory

@@ -232,3 +232,39 @@ def test_launch_uses_local_tutorial_text_only_for_a_known_lesson(tmp_path, monke
             assert json.loads(env["STUDIO_LESSON"])["steps"] == list(TUTORIALS[key].steps)
         else:
             assert "STUDIO_LESSON" not in env and "STUDIO_TUTORIAL" not in env
+
+
+@pytest.mark.skipif(sys.platform != "linux", reason="isolated HOME and symlinked Manager slot")
+def test_paired_manager_recovers_from_incomplete_or_redirected_launcher(tmp_path):
+    import os
+    import shutil
+    import subprocess
+
+    slots = tmp_path/"slots"
+    current, previous = slots/("a"*40), slots/("b"*40)
+    source = Path(manager.__file__).parent
+    for slot in (current, previous):
+        (slot/"tools").mkdir(parents=True)
+        (slot/"manager.revision").write_text(slot.name)
+        for name in ("start_manager.py", "verify_manager_slot.py"):
+            shutil.copyfile(source/name, slot/"tools"/name)
+        (slot/"tools/dev_manager.py").touch()
+        (slot/"tools/development.py").write_text(f"print({slot.name!r})")
+    data = tmp_path/".alpha-numerical-studio"
+    (data/"review-profiles").mkdir(parents=True)
+    (data/"manager-view.json").write_text(json.dumps({"connection": "Lab"}))
+    profile = data/"review-profiles/Lab.json"
+    profile.write_text(json.dumps({"review_client": previous.name}))
+
+    def start(*args):
+        return subprocess.check_output([sys.executable, "-I", "-B", str(current/"tools/start_manager.py"), *args],
+                                       text=True, timeout=10, env=dict(os.environ, HOME=str(tmp_path))).strip()
+
+    assert start() == previous.name
+    assert start("--installed") == current.name
+    target = previous/"tools"
+    target.rename(tmp_path/"detached")
+    assert start() == current.name
+    target.symlink_to(tmp_path/"detached", target_is_directory=True)
+    assert start() == current.name
+    assert json.loads(profile.read_text()) == {"review_client": previous.name}

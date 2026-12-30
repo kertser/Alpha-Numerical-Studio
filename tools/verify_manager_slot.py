@@ -16,6 +16,18 @@ def redirected(path):
                                               & stat.FILE_ATTRIBUTE_REPARSE_POINT)
 
 
+def slot_file(slot, relative):
+    """Check each component of a fixed entry point before switching versions."""
+    path = slot
+    if redirected(slot.parent) or redirected(slot):
+        return False
+    for part in Path(relative).parts:
+        path = path / part
+        if redirected(path):
+            return False
+    return path.is_file()
+
+
 def file_digest(stream):
     digest = hashlib.sha256()
     for chunk in iter(lambda: stream.read(1024 * 1024), b""):
