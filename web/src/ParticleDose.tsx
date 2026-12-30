@@ -1,4 +1,7 @@
-import { useEffect, useState } from 'react'
+import { EngineeringField, PropertyFacts } from './EngineeringForm'
+import { particleDistribution } from './particleDistribution'
+import './particle-distribution.css'
+import { useEffect, useRef, useState } from 'react'
 import { download, explain, type Client } from './api'
 import { SpectrumChart } from './OpticalSamples'
 
@@ -24,6 +27,7 @@ export type DoseReport = {
   band_edges_nm: number[] | null
   observations: {
     particle_id: number[]
+    outlet: number[]
     termination: string[]
     coverage: ('complete' | 'lower_bound' | 'undefined')[]
     residence_s: number[]
@@ -101,11 +105,95 @@ const coverageLabels = { complete: 'Complete', lower_bound: 'Partial · lower bo
 
 type ExposureTrack = { elapsed_s: number[]; covered_s: number[]; samples_J_m2: number[]; coverage: keyof typeof coverageLabels }
 
-function ExposureHistory({ client, run, artifact, particles, band }: {
+function OutletDistribution({ report, band, inspect, expanded }: {
+  expanded?: boolean
+  report: DoseReport; band: Band; inspect: (id: number) => void
+}) {
+  const obs = report.observations
+  const [outlet, choose] = useState('')
+  const [residence, change] = useState(false)
+  const [count, resize] = useState(10)
+  const [selection, focus] = useState<number>()
+  useEffect(() => { if (!residence) focus(undefined) }, [band, residence])
+  const unit = residence ? 's' : 'J/m²'
+  const tracks = obs.particle_id.flatMap((id, i) => obs.termination[i] === 'outlet' ? [{
+    id, weight: obs.weight[i], outlet: obs.outlet[i], residence: obs.residence_s[i],
+    exposure: obs.coverage[i] === 'complete' ? band.exposure_J_m2[i] : null,
+  }] : [])
+  const outlets = [...new Set(tracks.map((p) => p.outlet))].sort((a, b) => a - b)
+  const sample = particleDistribution(tracks, outlet ? Number(outlet) : undefined,
+    residence ? 'residence' : 'exposure', count)
+  const bin = selection === undefined ? undefined : sample?.bins[selection]
+  const rows = bin?.members ?? sample?.samples
+  const top = sample ? Math.max(...sample.bins.map((b) => b.fraction)) : 1
+  return (
+    <details className="outlet-distribution" open={expanded || undefined}>
+      <summary>Outlet distributions</summary>
+      <EngineeringField label="Outlet">
+        <select value={outlet} onChange={(e) => { choose(e.target.value); focus(undefined) }}>
+          <option value="">All outlets</option>
+          {outlets.map((n) => <option key={n} value={n}>Boundary {n}</option>)}
+        </select>
+      </EngineeringField>
+      <EngineeringField label="Distribution">
+        <select value={residence ? 'time' : 'dose'} onChange={(e) => { change(e.target.value === 'time'); focus(undefined) }}>
+          <option value="dose">Radiant exposure (J/m²)</option>
+          <option value="time">Residence time (s)</option>
+        </select>
+      </EngineeringField>
+      <EngineeringField label="Bins">
+        <select value={count} onChange={(e) => { resize(Number(e.target.value)); focus(undefined) }}>
+          {[5, 10, 20].map((n) => <option key={n}>{n}</option>)}
+        </select>
+      </EngineeringField>
+      {sample ? <>
+        <p>Histogram includes {value(100 * sample.coverage)}% of the selected outlet weight.
+          {!residence && ' Statistics use complete exposure only.'}</p>
+        <PropertyFacts rows={[
+          ['Weighted mean', value(sample.mean) + ' ' + unit],
+          ['P10 / P50 / P90', sample.quantiles.map(value).join(' / ') + ' ' + unit],
+        ]} />
+        <small>{value(100 * top)}% of selected outlet weight</small>
+        <div className="outlet-bars" role="group" aria-label="Select a histogram interval">
+          {sample.bins.map((item, i) => {
+            const name = `[${value(item.lower)}, ${value(item.upper)}${item.last ? ']' : ')'} ${unit} · ${value(100 * item.fraction)}%`
+            return <button type="button" key={i} title={name} aria-label={name} aria-pressed={selection === i}
+              disabled={!item.members.length} onClick={() => focus(selection === i ? undefined : i)}>
+              <span style={{ height: (100 * item.fraction / top) + '%' }} />
+            </button>
+          })}
+        </div>
+        <div className="outlet-axis"><span>{value(sample.bins[0].lower)}</span><span>{unit}</span>
+          <span>{value(sample.bins.at(-1)!.upper)}</span></div>
+        {bin && <p role="status">[{value(bin.lower)}, {value(bin.upper)}{bin.last ? ']' : ')'} {unit}
+          {' · '}{value(100 * bin.fraction)}% <button type="button" onClick={() => focus(undefined)}>All bins</button></p>}
+        <div className="outlet-records">
+          <table><thead><tr><th>Particle</th><th>Time (s)</th><th>J/m²</th></tr></thead>
+            <tbody>{rows?.map((p) => <tr key={p.id}>
+              <td>{report.history ? <button type="button" onClick={() => inspect(p.id)}>Particle {p.id + 1}</button> : p.id + 1}</td>
+              <td>{value(p.residence)}</td><td>{value(p.exposure)}</td>
+            </tr>)}</tbody>
+          </table>
+        </div>
+      </> : <p>No eligible observations for this selection.</p>}
+    </details>
+  )
+}
+
+function ExposureHistory({ client, run, artifact, particles, band, selected, report }: {
+  selected?: { id: number }; report: DoseReport
   client: Client; run: string; artifact: string; particles: number[]; band: number | null
 }) {
   const [open, setOpen] = useState(false)
   const [particle, select] = useState(particles[0])
+  const heading = useRef<HTMLElement>(null)
+  useEffect(() => {
+    if (!selected) return
+    select(selected.id)
+    setOpen(true)
+    heading.current?.focus()
+    heading.current?.scrollIntoView({ block: 'nearest' })
+  }, [selected])
   const [data, show] = useState<ExposureTrack>()
   const [issue, setIssue] = useState('')
   useEffect(() => {
@@ -121,13 +209,26 @@ function ExposureHistory({ client, run, artifact, particles, band }: {
   }, [client, open, run, artifact, particle, band])
   return (
     <details open={open} onToggle={(e) => setOpen(e.currentTarget.open)}>
-      <summary>Exposure history</summary>
-      <label>
-        Particle history
+      <summary ref={heading}>Exposure history</summary>
+      <EngineeringField label="Particle history">
         <select value={particle} onChange={(e) => select(Number(e.target.value))}>
           {particles.map((id) => <option key={id} value={id}>Particle {id + 1}</option>)}
         </select>
-      </label>
+      </EngineeringField>
+      {report.spectrum.length > 1 && <details>
+        <summary>Particle spectrum</summary>
+        <table>
+          <thead><tr><th>Band (nm)</th><th>J/m²</th><th>Optical SE</th></tr></thead>
+          <tbody>{report.spectrum.map((item, i) => {
+            const index = particles.indexOf(particle)
+            const edges = report.band_edges_nm
+            return <tr key={i} aria-current={i === band}>
+              <td>{edges ? value(edges[i]) + '–' + value(edges[i+1]) : value(item.wavelength_nm)}</td>
+              <td>{value(item.exposure_J_m2[index])}</td><td>{value(item.standard_error_J_m2[index])}</td>
+            </tr>
+          })}</tbody>
+        </table>
+      </details>}
       {issue && <p role="alert">{issue}</p>}
       {open && !issue && !data && <p role="status">Loading history…</p>}
       {data && (
@@ -144,27 +245,28 @@ function ExposureHistory({ client, run, artifact, particles, band }: {
   )
 }
 
-export function ParticleDoseReport({ client, artifact, report, run, open }: {
+export function ParticleDoseReport({ client, artifact, report, run, open, expanded }: {
+  expanded?: boolean
   client: Client; artifact: string; report: DoseReport; run: string; open: (run: string) => void
 }) {
   const [selected, select] = useState('all')
+  const [inspected, inspect] = useState<{ id: number }>()
   const band = selected === 'all' ? report.all_bands : report.spectrum[Number(selected)]
   const obs = report.observations
   const stats = band.statistics
   const fraction = stats.denominator_weight ? stats.population_weight / stats.denominator_weight : 0
   const rows = obs.particle_id.map((id, i) => [
-    id, obs.termination[i], obs.coverage[i], obs.residence_s[i], obs.covered_s[i], obs.weight[i],
+    id, obs.termination[i], obs.outlet?.[i], obs.coverage[i], obs.residence_s[i], obs.covered_s[i], obs.weight[i],
     band.exposure_J_m2[i], band.standard_error_J_m2[i],
   ])
   return (
     <section aria-label="Particle radiant exposure results">
-      <h4>Particle radiant exposure</h4>
+      {!expanded && <h4>Particle radiant exposure</h4>}
       <div className="row wrap">
         <button onClick={() => open(report.inputs.flow.run)}>Flow revision {report.inputs.flow.revision}</button>
         <button onClick={() => open(report.inputs.optical.run)}>Optical revision {report.inputs.optical.revision}</button>
       </div>
-      <label>
-        Wavelength band
+      <EngineeringField label="Wavelength band">
         <select value={selected} onChange={(e) => select(e.target.value)}>
           <option value="all">All bands</option>
           {report.spectrum.map(({ wavelength_nm }, i) => (
@@ -173,7 +275,7 @@ export function ParticleDoseReport({ client, artifact, report, run, open }: {
             </option>
           ))}
         </select>
-      </label>
+      </EngineeringField>
       <p>{value(100 * report.residence.outlet_recovery_fraction)}% of released weight reached an outlet.
         {report.residence.mean !== null && ` Mean residence time ${value(report.residence.mean)} s.`}</p>
       <p>{value(100 * fraction)}% reached an outlet with complete optical coverage.</p>
@@ -192,6 +294,7 @@ export function ParticleDoseReport({ client, artifact, report, run, open }: {
           </details>
         </>
       )}
+      {obs.outlet && <OutletDistribution expanded={expanded} report={report} band={band} inspect={(id) => inspect({ id })} />}
       <details>
         <summary>Individual particles</summary>
         <table>
@@ -204,11 +307,11 @@ export function ParticleDoseReport({ client, artifact, report, run, open }: {
         </table>
       </details>
       {report.history && (
-        <ExposureHistory client={client} run={run} artifact={artifact} particles={obs.particle_id}
+        <ExposureHistory selected={inspected} report={report} client={client} run={run} artifact={artifact} particles={obs.particle_id}
           band={selected === 'all' ? null : Number(selected)} />
       )}
       <button onClick={() => download(new Blob([
-        'particle,termination,coverage,residence_s,covered_s,weight,exposure_J_m2,optical_se_J_m2\n',
+        'particle,termination,boundary,coverage,residence_s,covered_s,weight,exposure_J_m2,optical_se_J_m2\n',
         rows.map((row) => row.join(',')).join('\n'),
       ], { type: 'text/csv' }), `${run}-exposure-${selected}.csv`)}>Export exposure CSV</button>
     </section>

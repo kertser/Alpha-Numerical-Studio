@@ -2161,6 +2161,7 @@
             "model-preview": "#/components/schemas/ModelPreview",
             "native-samples": "#/components/schemas/NativeSamples",
             "nodal-statistics": "#/components/schemas/NodalStatistics",
+            "optical-spectrum": "#/components/schemas/OpticalSpectrum",
             "particle-dose": "#/components/schemas/ParticleDose",
             "personal-materials": "#/components/schemas/PersonalLibrary",
             "plot-history": "#/components/schemas/PlotHistory",
@@ -2287,6 +2288,9 @@
           },
           {
             "$ref": "#/components/schemas/ExposureHistory"
+          },
+          {
+            "$ref": "#/components/schemas/OpticalSpectrum"
           },
           {
             "$ref": "#/components/schemas/SolveFoam"
@@ -6223,6 +6227,52 @@
           "study"
         ],
         "title": "OpticalSettings",
+        "type": "object"
+      },
+      "OpticalSpectrum": {
+        "additionalProperties": false,
+        "properties": {
+          "artifact": {
+            "pattern": "^[a-f0-9]{64}$",
+            "title": "Artifact",
+            "type": "string"
+          },
+          "detector": {
+            "exclusiveMaximum": 64,
+            "minimum": 0,
+            "title": "Detector",
+            "type": "integer"
+          },
+          "op": {
+            "const": "optical-spectrum",
+            "title": "Op",
+            "type": "string"
+          },
+          "project": {
+            "pattern": "^[a-f0-9]{32}$",
+            "title": "Project",
+            "type": "string"
+          },
+          "run": {
+            "pattern": "^[a-f0-9]{32}$",
+            "title": "Run",
+            "type": "string"
+          },
+          "version": {
+            "const": 1,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version",
+          "project",
+          "op",
+          "run",
+          "artifact",
+          "detector"
+        ],
+        "title": "OpticalSpectrum",
         "type": "object"
       },
       "Parameter": {

@@ -39,6 +39,15 @@ def test_two_lines(tmp_path):
         report = result["optical"]
         print(report, flush=True)
         expected = .6*np.exp(-1) + .4
+        source = dict(run=job["run"], artifact=result["artifact"])
+        bands = a.call("optical-spectrum", **source, detector=0)
+        assert bands["wavelengths_nm"] == [450, 650]
+        np.testing.assert_allclose(bands["band_W"], [.6*np.exp(-1), .4], atol=1e-9, rtol=0)
+        assert sum(bands["band_W"]) == pytest.approx(report["detectors"][0]["power"], abs=1e-14)
+        with pytest.raises(Error, match="missing-detector"):
+            a.call("optical-spectrum", **source, detector=1)
+        with pytest.raises(Error, match="artifact-mismatch"):
+            a.call("optical-spectrum", run=job["run"], artifact="0"*64, detector=0)
         np.testing.assert_allclose(report["emitted_W"], [.6,.4], rtol=1e-9)
         assert report["detectors"][0]["power"] == pytest.approx(expected, rel=1e-9)
         assert report["balance"]["volume_absorbed_W"] == pytest.approx(1-expected, rel=1e-9)

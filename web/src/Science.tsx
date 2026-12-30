@@ -315,6 +315,8 @@ type Props = {
   cancel: () => void
   dirty: (value: boolean) => void
   show: (layer?: Layer) => void
+  displayReport: (job?: Job) => void
+  focusReport: () => void
   level: Target | 'object'
   picked: number[]
   format: (n: number) => string
@@ -515,6 +517,8 @@ export function Science({
   locked,
   commit,
   show,
+  displayReport,
+  focusReport,
   info,
   dimensions,
   context,
@@ -1025,6 +1029,11 @@ export function Science({
     picked.some((i) => !allowedIds(spec).includes(i))
   const [sample, selectFrame] = useState<{ run: string; frame: number }>()
   const raw = job?.run === run ? job.result : undefined
+  const reportJob = inResults && (raw?.dose || raw?.optical) ? job : undefined
+  useEffect(() => {
+    displayReport(reportJob)
+    return () => displayReport(undefined)
+  }, [reportJob, displayReport])
   const series = raw?.series
   const displayedFrame = displayedRun === run ? displayedSource?.quantity.frame : undefined
   const frame = series
@@ -2901,8 +2910,11 @@ export function Science({
                     )}
                     {(result.optical || result.dose) && (
                       <PropertySection title="Reports" id={resultAnchor + '-reports'}>
-                        {result.optical && <OpticalReport report={result.optical} />}
-                        {result.dose && <ParticleDoseReport key={run} client={client} artifact={result.artifact!} report={result.dose} run={run} open={select} />}
+                        {inResults && <button type="button" onClick={focusReport}>
+                          {result.dose ? 'View particle exposure' : 'View optical report'}
+                        </button>}
+                        {!inResults && result.optical && <OpticalReport report={result.optical} />}
+                        {!inResults && result.dose && <ParticleDoseReport key={run} client={client} artifact={result.artifact!} report={result.dose} run={run} open={select} />}
                       </PropertySection>
                     )}
                     {(result.thermal_laws ?? result.conductivity?.map((law) => ({ ...law, property: 'k' as const })))?.map((law) => (

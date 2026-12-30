@@ -1,0 +1,86 @@
+import { useEffect, useState } from 'react'
+import { download, explain, type Client } from './api'
+import { EngineeringField } from './EngineeringForm'
+import { OpticalReport, type TraceReport } from './OpticalStudy'
+import { ParticleDoseReport } from './ParticleDose'
+import type { Job } from './Science'
+import './archived-report.css'
+
+type Bands = { detector: number; wavelengths_nm: number[]; band_W: number[]; band_se_W: (number | null)[] }
+
+function DetectorSpectrum({ client, run, artifact, report }: {
+  client: Client; run: string; artifact: string; report: TraceReport
+}) {
+  const [index, select] = useState(0)
+  const [response, receive] = useState<Bands>()
+  const [issue, fail] = useState('')
+  const [attempt, retry] = useState(0)
+  const data = response?.detector === index ? response : undefined
+  useEffect(() => {
+    const controller = new AbortController()
+    fail('')
+    receive(undefined)
+    client.query<Bands>({ op: 'optical-spectrum', run, artifact, detector: index }, controller.signal)
+      .then((result) => { if (!controller.signal.aborted) receive(result) })
+      .catch((error) => { if (!controller.signal.aborted) fail(explain(error)) })
+    return () => controller.abort()
+  }, [client, run, artifact, index, attempt])
+  const edges = report.edges_nm
+  const max = Math.max(...report.emitted_W, ...(data?.band_W.map(Math.abs) ?? []))
+  const fmt = (v: number | null) => v == null ? '—' : Number(v.toPrecision(7)).toString()
+  function csv() {
+    if (!data) return
+    const rows = data.wavelengths_nm.map((w, i) => [run, artifact, index + 1, w, edges?.[i], edges?.[i+1],
+      report.emitted_W[i], data.band_W[i], data.band_se_W[i]].join(','))
+    download(new Blob(['run,artifact,detector,centre_nm,lower_nm,upper_nm,emitted_W,detected_W,standard_error_W\n',
+      rows.join('\n')], { type: 'text/csv' }), run + '-detector-' + (index + 1) + '.csv')
+  }
+  return <section aria-label="Detector spectrum">
+    <div className="report-tools">
+      <h3>Detector spectrum</h3>
+      <button type="button" disabled={!data} onClick={csv}>Export spectrum CSV</button>
+    </div>
+    <EngineeringField label="Detector">
+      <select value={index} onChange={(e) => select(Number(e.target.value))}>
+        {report.detectors.map((detector, i) => <option key={i} value={i}>
+          {detector.label} · {detector.measurement}
+        </option>)}
+      </select>
+    </EngineeringField>
+    {issue ? <p role="alert">{issue} <button onClick={() => retry(attempt + 1)}>Retry</button></p>
+      : !data ? <p role="status">Reading archived surface tallies…</p> : <>
+        <div className="report-scroll">
+          <table className="detector-spectrum">
+            <thead><tr><th>{edges ? 'Band' : 'Line'} (nm)</th><th>Emitted (W)</th>
+              <th>Detected (W)</th><th>Std. error (W)</th></tr></thead>
+            <tbody>{data.wavelengths_nm.map((w, i) => <tr key={i}>
+              <th scope="row">{edges ? fmt(edges[i]) + '–' + fmt(edges[i+1]) : fmt(w)}</th>
+              {[report.emitted_W[i], data.band_W[i]].map((value, j) => <td key={j}>
+                {fmt(value)}
+                <span className="power-line" style={{width: (max ? 100 * Math.abs(value) / max : 0) + '%'}} />
+              </td>)}
+              <td>{fmt(data.band_se_W[i])}</td>
+            </tr>)}</tbody>
+          </table>
+        </div>
+        <small>Bars show absolute power on a shared scale from 0 to {fmt(max)} W.
+          Detector values include the configured response.</small>
+      </>}
+  </section>
+}
+
+export function ArchivedReport({ client, job, open }: { client: Client; job: Job; open: (run: string) => void }) {
+  const report = job.result
+  if (!report?.artifact) return null
+  return <article className="archived-report" aria-label="Archived report">
+    <header><h2>{report.dose ? 'Particle exposure' : 'Ray optics'}</h2>
+      <span>Revision {job.revision} · {job.run.slice(0, 8)}</span></header>
+    {report.optical && <>
+      {!!report.optical.detectors.length &&
+        <DetectorSpectrum report={report.optical} run={job.run} client={client} artifact={report.artifact} />}
+      <OpticalReport report={report.optical} />
+    </>}
+    {report.dose && <ParticleDoseReport client={client} artifact={report.artifact}
+      report={report.dose} run={job.run} open={open} expanded />}
+  </article>
+}

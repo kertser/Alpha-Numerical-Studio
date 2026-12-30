@@ -803,6 +803,13 @@ class ParticleDose(Write):
     optical: Id
 
 
+class OpticalSpectrum(Request):
+    op: Literal["optical-spectrum"]
+    run: Id
+    artifact: Hash
+    detector: Annotated[int, Field(ge=0, lt=64)]
+
+
 class ExposureHistory(Request):
     op: Literal["exposure-history"]
     run: Id
@@ -928,7 +935,7 @@ class Upload(Base):
 COMMAND = TypeAdapter(Annotated[Union[History, Snapshot, Read, Describe, Preview, Commit, Undo,
                                       Decide, Submit, Stop, ForceJob, RetryJob, Query, Evaluate, Events, ModelPreview,
                                       ModelCommit, ModelHistory, Library, CadEvaluate, Construct, CancelBuild, BuildActivity, Upload,
-                                      Science, SampleFunction, MeshAsset, Compute, TraceRays, DoseInputs, ParticleDose, ExposureHistory, SolveFoam, SolveSweepCase, SweepReview, SaveSweepRepair, ControlSweep, DisplayValue, PersonalLibrary, SaveMaterials, NativeSamples, NodalStatistics, SpatialSamples, CellEvaluation, PlotHistory, SavePlot,
+                                      Science, SampleFunction, MeshAsset, Compute, TraceRays, DoseInputs, ParticleDose, ExposureHistory, OpticalSpectrum, SolveFoam, SolveSweepCase, SweepReview, SaveSweepRepair, ControlSweep, DisplayValue, PersonalLibrary, SaveMaterials, NativeSamples, NodalStatistics, SpatialSamples, CellEvaluation, PlotHistory, SavePlot,
                                       Analyses, AnalysisReferences, EvaluateAnalysis, SaveAnalysis, RemoveAnalysis],
                                 Field(discriminator="op")])
 

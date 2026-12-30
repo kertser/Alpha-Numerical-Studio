@@ -1,10 +1,9 @@
 """Physical radiant exposure from a sealed trajectory set and a sealed spectral ray trace."""
 import io
-import zipfile
 
 import numpy as np
 
-from studio.core.optics import OpticalResult
+from .optical import archived_trace
 from studio.core.dose import DoseRequest, DoseResult, analyse
 from studio.core.particles import TraceResult, Trajectory
 from studio.core.study_runner import StudyCancelled
@@ -81,12 +80,7 @@ def run(root, intent, folder, cancel, progress):
                 flow_data = result["trajectory"]
     if cancel.is_set():
         raise StudyCancelled()
-    with zipfile.ZipFile(io.BytesIO(optical_blob)) as archive:
-        entries = [item for item in archive.infolist()
-                   if item.filename.startswith("work/") and item.filename.endswith("/result.npz")]
-        require(len(entries) == 1 and entries[0].file_size <= 64 << 20, "invalid-optical-archive")
-        optical = OpticalResult.load(io.BytesIO(archive.read(entries[0])))
-    optical.validate_physical()
+    optical = archived_trace(optical_blob)
     try:
         dose = analyse(optical, DoseRequest(), trajectories=trajectories(flow_data), sources=identities,
                        cancel=cancel, progress=progress, memory_limit_mib=128, record_history=True)

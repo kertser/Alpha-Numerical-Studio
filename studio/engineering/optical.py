@@ -1,14 +1,41 @@
 """Supervised native Ray Optics. Keep spectral conversion in the legacy adapter."""
+import io
 import json
+import zipfile
 import math
 from pathlib import Path
 import sys
 
 import numpy as np
 
+from studio.core.optics import OpticalResult
 from studio.core import optical_native, project, ray_optics
 from studio.core.study_runner import StudyCancelled
 from .contracts import Error, OpticalParameters, digest, require
+
+
+def archived_trace(blob):
+    with zipfile.ZipFile(io.BytesIO(blob)) as archive:
+        entries = [item for item in archive.infolist()
+                   if item.filename.startswith("work/") and item.filename.endswith("/result.npz")]
+        require(len(entries) == 1 and entries[0].file_size <= 64 << 20, "invalid-optical-archive")
+        optical = OpticalResult.load(io.BytesIO(archive.read(entries[0])))
+    optical.validate_physical()
+    return optical
+
+
+def detector_spectrum(blob, index):
+    """Use only an archived detector, preserving its direction and spectral response."""
+    try:
+        result = archived_trace(blob)
+        detectors = result.metadata["case"]["metadata"]["detectors"]
+        require(0 <= index < len(detectors), "missing-detector")
+        item = detectors[index]
+        data = result.detector(item["boundaries"], item["response"], measurement=item["measurement"],
+                               axis=item["axis"], spectrum=True)
+        return dict(data, detector=index, wavelengths_nm=result.wavelengths_nm.tolist())
+    except (KeyError, TypeError, ValueError, OSError, zipfile.BadZipFile) as exc:
+        raise Error("invalid-optical-archive") from exc
 
 
 def profile():

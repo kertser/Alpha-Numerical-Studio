@@ -1380,7 +1380,7 @@ class OpticalResult:
             raise ValueError("Optical field requested outside its valid spatial domain.")
         return self.values(quantity, band)[cells]
 
-    def detector(self, labels, response=None, escaped_only=True, measurement=None, axis=None):
+    def detector(self, labels, response=None, escaped_only=True, measurement=None, axis=None, *, spectrum=False):
         """Non-perturbing surface tally, W.
 
         measurement: "escaped" (power transmitted out of the model, default), "incident" (two-sided arrivals,
@@ -1418,7 +1418,14 @@ class OpticalResult:
             per_face = {"forward": forward, "backward": backward, "net": forward-backward}[measurement]
         else:
             raise ValueError(f"Unknown detector measurement: {measurement}")
-        batch = (per_face[:, :, mask].sum(axis=2) * r).sum(axis=1)
+        resolved = per_face[:, :, mask].sum(axis=2) * r
+        if spectrum:
+            # Keep the batch dimension until after the band reduction. A
+            # broadband error must include correlations between wavelengths.
+            return {"band_W": resolved.mean(axis=0).tolist(),
+                    "band_se_W": (resolved.std(axis=0, ddof=1) / np.sqrt(len(resolved))).tolist()
+                    if len(resolved) > 1 else [None] * len(r)}
+        batch = resolved.sum(axis=1)
         return {"power": float(batch.mean()), "standard_error": float(batch.std(ddof=1)/np.sqrt(len(batch)))
                 if len(batch) > 1 else None, "area_m2": float(self.mesh.face_areas[mask].sum()),
                 "measurement": {"escaped": "escaped power", "incident": "two-sided incident crossings",

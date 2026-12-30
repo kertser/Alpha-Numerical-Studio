@@ -2160,6 +2160,7 @@
           "model-preview": "#/$defs/ModelPreview",
           "native-samples": "#/$defs/NativeSamples",
           "nodal-statistics": "#/$defs/NodalStatistics",
+          "optical-spectrum": "#/$defs/OpticalSpectrum",
           "particle-dose": "#/$defs/ParticleDose",
           "personal-materials": "#/$defs/PersonalLibrary",
           "plot-history": "#/$defs/PlotHistory",
@@ -2286,6 +2287,9 @@
         },
         {
           "$ref": "#/$defs/ExposureHistory"
+        },
+        {
+          "$ref": "#/$defs/OpticalSpectrum"
         },
         {
           "$ref": "#/$defs/SolveFoam"
@@ -6222,6 +6226,52 @@
         "study"
       ],
       "title": "OpticalSettings",
+      "type": "object"
+    },
+    "OpticalSpectrum": {
+      "additionalProperties": false,
+      "properties": {
+        "artifact": {
+          "pattern": "^[a-f0-9]{64}$",
+          "title": "Artifact",
+          "type": "string"
+        },
+        "detector": {
+          "exclusiveMaximum": 64,
+          "minimum": 0,
+          "title": "Detector",
+          "type": "integer"
+        },
+        "op": {
+          "const": "optical-spectrum",
+          "title": "Op",
+          "type": "string"
+        },
+        "project": {
+          "pattern": "^[a-f0-9]{32}$",
+          "title": "Project",
+          "type": "string"
+        },
+        "run": {
+          "pattern": "^[a-f0-9]{32}$",
+          "title": "Run",
+          "type": "string"
+        },
+        "version": {
+          "const": 1,
+          "title": "Version",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "version",
+        "project",
+        "op",
+        "run",
+        "artifact",
+        "detector"
+      ],
+      "title": "OpticalSpectrum",
       "type": "object"
     },
     "Parameter": {

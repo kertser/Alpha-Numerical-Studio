@@ -1,3 +1,4 @@
+import { ArchivedReport } from './ArchivedReport'
 import { EngineeringField, PropertyEditor, PropertyHeader } from './EngineeringForm'
 import { AnalysisWorkbench, type AnalysisDraft } from './AnalysisWorkbench'
 import { projectCommands, identityAction } from './CadCommands'
@@ -189,6 +190,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
   const [physicsError, setPhysicsError] = useState('')
   const [projectionInfo, publish] = useState<{ base: number; info: Info }>()
   const [run, selectRun] = useState(restored?.layer.run || '')
+  const [reportJob, displayReport] = useState<Job>()
   const [doseSelection, chooseDose] = useState<DoseSelection>({ flow: '', optical: '' })
   const [particlePath, showParticlePath] = useState<ParticlePath>()
   const [caseDrafts, setCaseDrafts] = useState<Record<string, CaseRepair>>({})
@@ -4189,7 +4191,10 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
     )
   const needsReview = info?.rows?.filter((r) => r.review) || []
   const activeRepair = scientific?.area === 'Study' && caseRepair?.review.build.revision === base ? caseRepair : undefined
-  const displayLayer = activeRepair ? (
+  const activeReport = scientific?.area === 'Results' && !asset ? reportJob : undefined
+  const displayLayer = activeReport ? (
+    <ArchivedReport key={activeReport.run} client={client} job={activeReport} open={inspectRun} />
+  ) : activeRepair ? (
     <RepairViewport key={activeRepair.review.run} client={client} repair={activeRepair}
       update={editCaseRepair} close={() => closeCaseRepair()} />
   ) : asset ? (
@@ -4629,7 +4634,8 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
         </div>
       )}
       <Dock
-        labels={analysisDock?.visible ? { ...names, data: 'Engineering Analysis' } : names}
+        labels={{ ...names, ...(analysisDock?.visible && { data: 'Engineering Analysis' }),
+          ...(activeReport && { view: activeReport.result?.dose ? 'Exposure report' : 'Optical report' }) }}
         layout={layout}
         change={change}
         active={active}
@@ -4650,6 +4656,8 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
                 locked={locked}
                 commit={commit}
                 show={showAsset}
+                displayReport={displayReport}
+                focusReport={() => activate('view')}
                 level={level}
                 picked={picked}
                 format={format}
