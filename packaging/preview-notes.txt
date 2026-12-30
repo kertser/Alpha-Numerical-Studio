@@ -7,3 +7,5 @@ Try Twin passages in the UV flow cell and compare Release velocity with Signed v
 Use a meridional section for stationary Stokes or laminar flow without swirl. Compare boundary flow and pressure in Results and choose the volumetric flow unit for the table and CSV. Planar flow remains per unit depth.
 
 In Annular metering sleeve, estimate leakage from a grooved oil passage. Compare the pressure loss along the land with the pressure applied across both shoulders.
+
+On stationary meridional flow solutions, inspect azimuthal vorticity, shear, Q and divergence. Add streamlines on the original section to see where the flow turns.

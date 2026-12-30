@@ -4,7 +4,7 @@ import type { Entity, Source } from '../../experiments/p2/contracts'
 
 export const velocityBackground = (name: string, section = false) =>
   ['pressure', 'velocity', 'strain_rate', 'velocity_divergence', 'rotation_q',
-    section ? 'vorticity' : 'vorticity_z'].includes(name) ||
+    section ? 'vorticity' : 'vorticity_z'].includes(name) || !section && name === 'vorticity_theta' ||
   section && ['temperature', 'T', 'concentration'].includes(name)
 
 export type Geometry = {
@@ -112,6 +112,7 @@ export type FieldSource = (
 export function fieldTitle(source?: FieldSource | null) {
   const e = source?.evaluation
   if (e?.field === 'vorticity') return 'Vorticity · ' + e.name
+  if (e?.field === 'vorticity_theta') return 'Azimuthal vorticity · θ about +Y'
   if (e?.field === 'vorticity_z') return 'Vorticity · z'
   if (e?.field === 'strain_rate') return 'Shear rate'
   if (e?.field === 'rotation_q') return 'Q criterion'
@@ -426,7 +427,7 @@ export async function readScene(raw: ArrayBuffer, expected: Layer) {
           s.evaluation.derived !== expected.source.evaluation.derived ||
           s.evaluation.checksum !== expected.source.evaluation.checksum ||
           (s.quantity.unit === '1/s^2' && s.evaluation.field !== 'rotation_q') ||
-          (s.quantity.unit === '1/s' && !['strain_rate', 'velocity_divergence', 'vorticity', 'vorticity_z', 'omega'].includes(s.evaluation.field)) ||
+          (s.quantity.unit === '1/s' && !['strain_rate', 'velocity_divergence', 'vorticity', 'vorticity_z', 'vorticity_theta', 'omega'].includes(s.evaluation.field)) ||
           ![
             'm',
             'rad',

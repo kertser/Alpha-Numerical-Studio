@@ -152,7 +152,7 @@ def field_record(sol, name, component, frame=0, *, with_array=False):
         gradients = flow_gradients.recover(sol, np.asarray(grid.point_data["velocity"]))
         require(name in gradients, "field-mismatch")
         array = gradients[name]
-        layout = FLOW_LAYOUT
+        layout = gradient_layout(sol)
     elif name == "sound_level":
         require(sol.kind == "study.freq" and sol.meta["physics"] == ["acpr"], "field-mismatch")
         array = sol.evaluate(alias, frame)
@@ -471,6 +471,10 @@ _vector_lock = Lock()
 FLOW_LAYOUT = "Velocity gradient · Jacobian-weighted nodal recovery"
 
 
+def gradient_layout(sol):
+    return FLOW_LAYOUT + (" · cylindrical" if sol.meta.get("axi") else "")
+
+
 def flow_catalogue(result, blob, seal):
     """Derive metadata from a sealed stationary velocity field once per archive."""
     from .contracts import decode, encode
@@ -499,7 +503,7 @@ def flow_catalogue(result, blob, seal):
                 balance = meridian.balance(sol, velocity, pressure)
         for key, values in flow_gradients.recover(sol, velocity).items():
             alias, unit, components = POINT[key]
-            record = dict(base, name=key, alias=alias, unit=unit, layout=FLOW_LAYOUT, components=components,
+            record = dict(base, name=key, alias=alias, unit=unit, layout=gradient_layout(sol), components=components,
                           hash=digest(values.astype("<f8").tobytes()))
             validate(record, values, len(velocity))
             records.append((record, summary(values, record)))
@@ -675,10 +679,10 @@ def planar_velocity(frame, component, dimension=2):
 def velocity_overlay(query, result, blob, xyz):
     with verified_array(query, result, blob) as (sol, _, uvw, _):
         require(np.array_equal(xyz, sol.topo.nodes * sol.scale), "mesh-mismatch")
-        if not sol.meta.get("axi") and not sol.moving:
-            if sol.sdim == 3:
+        if not sol.moving:
+            if sol.sdim == 3 and not sol.meta.get("axi"):
                 return uvw
-            if np.all(uvw[:, 2] == 0):
+            if sol.sdim == 2 and np.all(uvw[:, 2] == 0):
                 return uvw[:, :2]
 
 
@@ -709,6 +713,8 @@ def interpolate(sol, record, column, points):
 
 
 def nodal_method(derived, field):
+    if field == "vorticity_theta":
+        return FLOW_LAYOUT + ". Local azimuthal curl ∂uᵣ/∂Y − ∂uᵧ/∂r about +Y. Zero on the symmetry axis."
     if field in flow_gradients.QUANTITIES:
         return FLOW_LAYOUT + ". Invariants evaluated after gradient recovery. Interpolate on original elements."
     if field in SCATTERING:

@@ -5,6 +5,7 @@ import numpy as np
 
 QUANTITIES = {
     "vorticity": ("spf.omega", "1/s", ["x", "y", "z"]),
+    "vorticity_theta": ("spf.omega_theta", "1/s", []),
     "vorticity_z": ("spf.omega_z", "1/s", []),
     "strain_rate": ("spf.shear", "1/s", []),
     "velocity_divergence": ("spf.div", "1/s", []),
@@ -76,9 +77,26 @@ def invariants(gradient):
     return result
 
 
+def cylindrical(gradient, radius, velocity):
+    """Embed the meridian in the right-handed (r, θ, axial) basis."""
+    axis = radius == 0
+    if (np.any(radius < 0) or np.any(velocity[:, 2] != 0) or
+            np.any(abs(velocity[axis, 0]) > 1e-10*np.max(abs(velocity)))):
+        return {}
+    full = np.zeros((len(radius), 3, 3))
+    full[:, ::2, ::2] = gradient
+    # Smooth axis limit: u_r/r -> ∂u_r/∂r. Both odd shear terms vanish.
+    full[:, 1, 1] = np.divide(velocity[:, 0], radius, where=~axis, out=gradient[:, 0, 0].copy())
+    full[axis, 0, 2] = full[axis, 2, 0] = 0.
+    result = invariants(full)
+    result["vorticity_theta"] = result.pop("vorticity")[:, 1]
+    return result
+
+
 def recover(sol, velocity):
-    """Only fixed Cartesian Elmer fields within one continuous fluid domain."""
-    if (sol.moving or sol.meta.get("axi") or sol.meta.get("backend") == "openfoam"
+    """Fixed Elmer fields within one continuous fluid domain."""
+    axial = sol.meta.get("axi")
+    if (sol.moving or axial and sol.sdim != 2 or sol.meta.get("backend") == "openfoam"
             or sol.kind != "study.stationary" or len(sol.topo.bulk) != 1 or sol.sdim not in (2, 3)
             or (sol.sdim == 2 and np.any(velocity[:, 2] != 0))):
         return {}
@@ -98,7 +116,7 @@ def recover(sol, velocity):
             return {}
         if gradient is None:
             return {}
-        result = invariants(gradient)
+        result = cylindrical(gradient, nodes[:, 0], velocity) if axial else invariants(gradient)
     return result if all(np.isfinite(v).all() for v in result.values()) else {}
 
 

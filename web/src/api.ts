@@ -279,8 +279,8 @@ export async function connect(credential: string) {
             mirrored,
             deformation,
             planar_velocity: source?.quantity.study === 'stationary' &&
-              velocityBackground(source.evaluation?.field ?? source.quantity.field, true) ||
-              source?.quantity.study === 'stationary' && source.evaluation?.field === 'vorticity_z' || undefined,
+              (velocityBackground(source.evaluation?.field ?? source.quantity.field, true) ||
+               velocityBackground(source.evaluation?.field ?? source.quantity.field)) || undefined,
             frame: source && source.quantity.study !== 'stationary' ? source.quantity.frame : undefined,
             evaluation: source?.evaluation,
           },

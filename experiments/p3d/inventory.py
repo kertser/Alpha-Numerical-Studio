@@ -377,6 +377,16 @@ def record_cold_plate(rows):
                          "Mixed temperatures use constant fluid properties and triangular faces on an outer supporting plane.")
 
 
+def record_meridian_derivatives(rows):
+    for key in ("register:L7", "node:physics.spf"):
+        row = rows[key]
+        row["ui"] += " and Results > Azimuthal vorticity > Velocity overlay"
+        row["scientific"] += " and experiments/p3d/test_meridian.py::verify_pipe"
+        row["interaction"] += " and experiments/p3d/design-review/sleeve-curl.png"
+        row["limitation"] += (" No-swirl meridional triangles include cylindrical hoop strain. "
+                              "Streamlines on the original half-section only.")
+
+
 def record_meridian_flow(rows):
     # The open-boundary feature and node use the same authored transaction.
     for field in ("state", "ui", "scientific", "interaction", "implementation", "limitation"):
@@ -1400,6 +1410,7 @@ def inventory(main, extended, baseline):
     record_velocity_gradients(ledger["rows"])
     record_cell_sections(ledger["rows"])
     record_meridian_flow(ledger["rows"])
+    record_meridian_derivatives(ledger["rows"])
     return ledger
 
 

@@ -73,3 +73,23 @@ def test_cell_sections():
     located = cell_section(xyz, cells, False, view, values)
     assert located["offset"] == pytest.approx(-.25)
     assert located["polygons"] == [[1,-8, 0,0, .75,0, 0,.75]]
+
+
+def test_cylindrical_extension():
+    from studio.engineering.flow_gradients import cylindrical
+
+    # Exact incompressible uniaxial extension u_r=-2r, u_y=4Y with hoop strain -2.
+    radius = np.array([0., .001, .005])
+    velocity = np.column_stack((-2*radius, [4., 6., 3.], np.zeros(3)))
+    grad = np.tile(np.diag([-2., 4.]), (3,1,1))
+    fields = cylindrical(grad, radius, velocity)
+    np.testing.assert_allclose(fields["velocity_divergence"], 0)
+    np.testing.assert_allclose(fields["rotation_q"], -12)
+    np.testing.assert_allclose(fields["strain_rate"], np.sqrt(48))
+    np.testing.assert_allclose(fields["vorticity_theta"], 0)
+    grad[:,1,0] = -3
+    np.testing.assert_allclose(cylindrical(grad, radius, velocity)["vorticity_theta"], [0,3,3])
+    velocity[0,0] = .1
+    assert not cylindrical(grad, radius, velocity)
+    velocity[0] = [0,0,.1]
+    assert not cylindrical(grad, radius, velocity)

@@ -6,6 +6,7 @@ const catalogue = new Map<string, Description>([
   ['T', ['Temperature', 'T', 'thermal heat']],
   ['pressure', ['Static pressure', 'p', 'flow']],
   ['vorticity', ['Vorticity', 'spf.omega', 'curl rotation ω velocity gradient']],
+  ['vorticity_theta', ['Azimuthal vorticity', 'spf.omega_theta', 'curl θ swirl rotation velocity gradient']],
   ['vorticity_z', ['Vorticity · z', 'spf.omega_z', 'curl rotation ω velocity gradient']],
   ['velocity_divergence', ['Velocity divergence', 'spf.div', 'div continuity velocity gradient']],
   ['strain_rate', ['Shear rate', 'spf.shear', 'strain rate deformation velocity gradient']],

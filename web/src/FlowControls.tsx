@@ -2,12 +2,15 @@ import { sectionBasis, initialFlow, type FlowStyle } from './flowLines'
 
 export function FlowControls({
   flow,
-  setFlow, normal,
+  setFlow, normal, meridian,
 }: {
   normal?: number[]
+  meridian?: boolean
   flow?: FlowStyle
   setFlow: (options?: FlowStyle) => void
 }) {
+  // Most meridional passages run along Y. Seed across the radius at midspan.
+  const seeds: FlowStyle = meridian ? { ...initialFlow, axis: 1, station: 50 } : initialFlow
   const axes = normal && sectionBasis(normal)
   const describe = (a: number[]) => '(' + a.map(x => Number(x.toFixed(3))).join(', ') + ')'
   return (
@@ -20,7 +23,7 @@ export function FlowControls({
           onChange={(event) =>
             setFlow(
               event.target.value
-                ? { ...(flow || initialFlow), mode: event.target.value as FlowStyle['mode'] }
+                ? { ...(flow || seeds), mode: event.target.value as FlowStyle['mode'] }
                 : undefined,
             )
           }
@@ -54,8 +57,8 @@ export function FlowControls({
             value={flow.axis}
             onChange={(event) => setFlow({ ...flow, axis: event.target.value === '0' ? 0 : 1 })}
           >
-            <option value={0}>{normal ? 'U' : 'X'}</option>
-            <option value={1}>{normal ? 'V' : 'Y'}</option>
+            <option value={0}>{normal ? 'U' : meridian ? 'Radius X' : 'X'}</option>
+            <option value={1}>{normal ? 'V' : meridian ? 'Axial Y' : 'Y'}</option>
           </select>
           <input
             aria-label="Seed position"

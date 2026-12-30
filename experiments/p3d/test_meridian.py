@@ -29,7 +29,9 @@ def verify_pipe(editor, job):
     assert outlet["measure"] == pytest.approx(np.pi*.005**2)
     source = result["source"]
     descriptor = next(f for f in result["fields"] if f["name"] == "velocity")
-    assert all(f["name"] not in ("rotation_q", "vorticity_z") for f in result["fields"])
+    names = {f["name"] for f in result["fields"]}
+    assert {"strain_rate","vorticity_theta","rotation_q","velocity_divergence"} <= names
+    assert not {"vorticity","vorticity_z"} & names
     ref = dict(run=job["run"], artifact=source["artifact"])
     address = dict(**ref, revision=job["revision"], mesh=descriptor["mesh"], checksum=descriptor["hash"],
                    field="velocity", name="y", derived=False)
@@ -47,6 +49,16 @@ def verify_pipe(editor, job):
         mu = float(editor.science()["materials"]["Water, liquid"]["mu"])
         expected = -slope*(.005**2-r[interior]**2)/(4*mu)
         assert outlet["outward"] == pytest.approx(-slope*np.pi*.005**4/(8*mu), rel=.01)
+        from studio.engineering.fields import field_record
+        for name in ("vorticity_theta", "strain_rate"):
+            actual, values = field_record(sol, name, descriptor["component"], with_array=True)
+            assert actual in result["fields"]
+            domain = interior & (r < .0045)
+            theory = -slope*r[domain]/(2*mu)
+            relative = np.linalg.norm(values[domain]-theory)/np.linalg.norm(theory)
+            assert relative < .01
+            if name == "vorticity_theta":
+                assert not values[r == 0].any()
         return np.linalg.norm(axial-expected)/np.linalg.norm(expected)
 
 

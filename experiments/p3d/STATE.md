@@ -918,3 +918,15 @@ the 14822-triangle pipe, switching to pressure took 2.20 s (previously
 4.46 s) and back to speed 1.32 s (previously 2.94 s). No new worker
 started in either transition. These are individual software-rendering
 measurements. Hardware GPU acceptance remains open.
+
+### Meridional flow analysis
+
+Recovered gradients use the cylindrical basis (radius, azimuth, axial)
+with the hoop term uᵣ/r and its smooth limit on the axis. Azimuthal curl is
+positive around +Y by the right-hand rule. On the two saved pipe meshes
+the relative L² errors in interior curl reduced from 0.610 to 0.377%
+and in shear rate from 0.609 to 0.371% for r < 4.5 mm, 25 < Y < 65 mm.
+An incompressible extension fixture checks the hoop term in divergence,
+shear and Q. Replayed the sleeve in Chromium with six streamlines across
+the land at Y = 18 mm. Only the original meridian has velocity overlays.
+See design-review/sleeve-curl.png.

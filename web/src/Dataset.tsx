@@ -945,7 +945,9 @@ export function DatasetView({
             {field.name === 'velocity_divergence' ? 'Trace of the velocity gradient. Check local expansion or compression.'
               : field.name === 'rotation_q' ? 'Q = (‖Ω‖² − ‖S‖²)/2. Positive values indicate rotation dominates strain.'
               : field.name === 'strain_rate' ? 'Shear rate √(2 S:S) from the symmetric velocity gradient.'
+              : field.name === 'vorticity_theta' ? 'Azimuthal curl ∂uᵣ/∂Y − ∂uᵧ/∂r. Positive around +Y by the right-hand rule.'
               : 'Curl of velocity. Positive components follow the right-hand rule.'}
+            {field.layout.includes('cylindrical') && field.name !== 'vorticity_theta' && ' Includes radial expansion uᵣ/r. At the axis use ∂uᵣ/∂r and zero shear.'}
             {' '}Derivatives are averaged at nodes before evaluation. Check mesh sensitivity near edges and walls.
           </p>}
           {field.name === 'acoustic_velocity' && <p>

@@ -36,6 +36,8 @@ TUTORIALS = {
          "ends and the peak at about 0.5 mm across the gap.",
          "Evaluate Pressure along sleeve. Read the pressure at 12 and 24 mm along the profile. "
          "Explain why treating the central land as the entire resistance overestimates leakage.",
+         "Plot Azimuthal vorticity without mirroring. Choose Streamlines and seed at axial Y = 50%. "
+         "The curl changes sign near peak speed. Zoom into the shoulders to see the turning flow.",
          "Refine the maximum and minimum mesh sizes to 0.12 and 0.06 mm. Repeat the flow check. "
          "For a separate sensitivity test halve drive and check the linear response of the Stokes model."),
         "metering-sleeve", "Intermediate", "Engineering tutorials",
