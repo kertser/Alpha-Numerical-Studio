@@ -230,6 +230,7 @@ export type Gesture = {
   epoch?: number
   query?: import('./selection').Query
   snapshot?: boolean
+  captureId?: string
   thumbnail?: boolean
   restore?: Camera
 }
@@ -254,6 +255,7 @@ export type Frame = {
   window: string
   ms: number
   png?: Blob
+  captureId?: string
   thumbnail?: Blob
   pixels: number[]
   highlights: number
@@ -494,3 +496,5 @@ export async function readScene(raw: ArrayBuffer, expected: Layer) {
   }
   return { m, xyz, temp, tri, faces, lines, curves }
 }
+
+export type FrameRequest = { id: string; index: number; accept: (frame: Frame) => void }

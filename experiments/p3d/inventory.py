@@ -235,6 +235,18 @@ def record_integration(rows):
     row["limitation"] += " " + common["limitation"]
 
 
+def record_playback(rows):
+    for key in ("register:L12", "node:export.anim"):
+        rows[key].update(
+            state="Partially qualified", ui="Results > Saved frames > Export animation",
+            implementation=["web/src/FramePlayer.tsx", "web/src/seriesPlayback.ts", "web/src/Viewport.tsx",
+                            "web/src/render.worker.ts", "web/src/animationPng.ts"],
+            scientific="web/src/seriesPlayback.test.mjs and web/src/animationPng.test.mjs",
+            interaction="experiments/p3d/design-review/time-playback.png and experiments/p3d/design-review/frequency-playback.png",
+            limitation="Primary native field over a complete time or frequency sequence. APNG uses the graphics view size "
+                       "and fixed dwell. No frame subset, arbitrary dimensions, automatic deformation scaling or video codecs.")
+
+
 def inventory(main, extended, baseline):
     ledger = dict(pins=PINS, historical={}, rows={})
     for branch, root in zip(PINS, (main, extended, baseline)):
@@ -711,6 +723,7 @@ def inventory(main, extended, baseline):
     record_workbench_backlog(ledger["rows"])
     record_archived_reports(ledger["rows"])
     record_integration(ledger["rows"])
+    record_playback(ledger["rows"])
     return ledger
 
 

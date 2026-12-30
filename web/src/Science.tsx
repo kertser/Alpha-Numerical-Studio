@@ -46,7 +46,7 @@ import type {
 } from '../../experiments/p2/contracts'
 import { type Client, download, explain, type Row } from './api'
 import { ParticleSetup, DatasetView, type Dataset } from './Dataset'
-import { fieldTitle, modeLabel, type FieldSource, type Camera, type Layer, type Style, type ParticlePath } from './scene'
+import { fieldTitle, modeLabel, type FieldSource, type FrameRequest, type Camera, type Layer, type Style, type ParticlePath } from './scene'
 import { combine, parseIds } from './selection'
 import { initialStyle, Viewport } from './Viewport'
 
@@ -3435,6 +3435,7 @@ export function AssetView({
 }) {
   const camera = useRef<Camera | undefined>(restore?.camera),
     epoch = useRef(0)
+  const [requestFrame, capture] = useState<FrameRequest>()
   const wholeMeshPose = useRef<Camera | undefined>(undefined)
   const [style, setStyle] = useState<Style>({
     ...initialStyle,
@@ -3464,7 +3465,7 @@ export function AssetView({
     <>
       <PlotControls
         playback={series && display.source && <FramePlayer frames={series} active={display.source}
-          loaded={!!manifest} change={changeFrame} fixed={Array.isArray(style.limits)}
+          loaded={!!manifest} change={changeFrame} capture={capture} layer={display} style={style} fixed={Array.isArray(style.limits)}
           limits={limits => setStyle(current => ({...current, limits}))} />}
         client={client}
         layer={display}
@@ -3509,6 +3510,7 @@ export function AssetView({
         camera={camera}
         selected={ids}
         onScene={report}
+        requestFrame={requestFrame}
         onPick={(_, hits, intent) => choose(combine(ids, hits, intent))}
         inspectOwner={owner}
         describeOwner={(id) => id.slice(0, 8)}

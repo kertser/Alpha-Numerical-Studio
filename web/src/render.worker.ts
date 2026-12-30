@@ -904,6 +904,7 @@ async function update(data: any) {
     window: windowClass,
     ms: performance.now() - start,
     png,
+    captureId: data.gestures.find((g: Gesture) => g.captureId)?.captureId,
     thumbnail,
     pixels: [canvas.width, canvas.height],
     cap: capState,

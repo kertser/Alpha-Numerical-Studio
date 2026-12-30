@@ -26,7 +26,7 @@ import {
   Info,
   RefreshCcw,
 } from 'lucide-react'
-import type { Camera, Frame, Layer, Manifest, Style, Gesture, Renderer } from './scene'
+import type { Camera, Frame, FrameRequest, Layer, Manifest, Style, Gesture, Renderer } from './scene'
 import { maps, transfer, colorLimits, type Palette } from './colors'
 import { download, explain, type Client, type Evidence } from './api'
 
@@ -240,6 +240,7 @@ type Props = {
   selected: number[]
   epoch: { current: number }
   onScene: (m: Manifest) => void
+  requestFrame?: FrameRequest
   onPick: (m: Manifest, ids: number[], intent: Intent, reveal?: boolean) => void
   inspectOwner: (id: string) => void
   describeOwner: (id: string) => string
@@ -378,7 +379,10 @@ export function Viewport(props: Props) {
           samples.current = [...samples.current.slice(-39), f.ms]
           setFrame(f)
           p.setCamera(f.camera)
-          if (f.png) {
+          if (f.captureId) {
+            if (p.requestFrame?.id === f.captureId && p.requestFrame.index === a.source?.quantity.frame)
+              p.requestFrame.accept(f)
+          } else if (f.png) {
             const deformation = a.deformation
             const factor = a.deformationFactor
             const suffix =
@@ -464,6 +468,11 @@ export function Viewport(props: Props) {
     sameFrame(scene, layer) && scene.run === layer.run &&
     scene.revision === layer.revision &&
     !failure
+  useEffect(() => {
+    const request = props.requestFrame
+    if (loaded && request && request.index === field?.frame)
+      send({snapshot: true, captureId: request.id})
+  }, [loaded, props.requestFrame?.id, field?.frame])
   const previousFrame = !failure && !loaded && scene?.source && scene.run === layer.run &&
     scene.source.quantity.frame !== field?.frame ? scene.source.quantity : undefined
   const thumbnailKey = loaded && props.saveThumbnail && style.visible && !props.cad?.empty && !layer.run && layer.build

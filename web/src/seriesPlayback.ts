@@ -21,25 +21,44 @@ function bounds(frame: SavedFrame): [number, number] | undefined {
   if (!components || !stats[components]) return
   const extrema = Object.values(stats[components])
   if (!extrema.length) return
-  return [0, Math.hypot(...extrema.map(({minimum, maximum}) => Math.max(Math.abs(minimum), Math.abs(maximum))))]
+  return [
+    0,
+    Math.hypot(...extrema.map(({ minimum, maximum }) => Math.max(Math.abs(minimum), Math.abs(maximum)))),
+  ]
 }
 
 export function playback(frames: SavedFrame[], active: FieldSource) {
   const q = active.quantity
-  if (active.evaluation || frames.length < 2 || !['time', 'freq'].includes(q.study) ||
-    active.field_hash !== frames[q.frame]?.source.field_hash) return
-  let previous = -Infinity, minimum = Infinity, maximum = -Infinity
+  if (
+    active.evaluation ||
+    frames.length < 2 ||
+    !['time', 'freq'].includes(q.study) ||
+    active.field_hash !== frames[q.frame]?.source.field_hash
+  )
+    return
+  let previous = -Infinity,
+    minimum = Infinity,
+    maximum = -Infinity
   const labels: string[] = []
   for (const [index, frame] of frames.entries()) {
     const source = frame.source
     const quantity = source.quantity
-    const axis = quantity.study === 'time' ? quantity.time_s :
-      quantity.study === 'freq' ? quantity.frequency_Hz : NaN
-    if (source.run !== active.run || source.artifact !== active.artifact ||
-      source.project !== active.project || source.revision !== active.revision ||
-      quantity.frame !== index || quantity.study !== q.study || quantity.unit !== q.unit ||
-      quantity.field !== q.field || quantity.selection !== q.selection ||
-      !Number.isFinite(axis) || axis <= previous) return
+    const axis =
+      quantity.study === 'time' ? quantity.time_s : quantity.study === 'freq' ? quantity.frequency_Hz : NaN
+    if (
+      source.run !== active.run ||
+      source.artifact !== active.artifact ||
+      source.project !== active.project ||
+      source.revision !== active.revision ||
+      quantity.frame !== index ||
+      quantity.study !== q.study ||
+      quantity.unit !== q.unit ||
+      quantity.field !== q.field ||
+      quantity.selection !== q.selection ||
+      !Number.isFinite(axis) ||
+      axis <= previous
+    )
+      return
     previous = axis
     labels.push(Number(axis.toPrecision(10)) + (q.study === 'time' ? ' s' : ' Hz'))
     const range = bounds(frame)
@@ -49,7 +68,7 @@ export function playback(frames: SavedFrame[], active: FieldSource) {
       maximum = Math.max(maximum, range[1])
     }
   }
-  const limits: [number, number] | undefined = minimum < maximum && Number.isFinite(maximum - minimum)
-    ? [minimum, maximum] : undefined
-  return {labels, limits}
+  const limits: [number, number] | undefined =
+    minimum < maximum && Number.isFinite(maximum - minimum) ? [minimum, maximum] : undefined
+  return { labels, limits }
 }

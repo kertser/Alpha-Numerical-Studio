@@ -9789,10 +9789,18 @@
      ]
     ]
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "Results > Saved frames > Export animation",
+   "scientific": "web/src/seriesPlayback.test.mjs and web/src/animationPng.test.mjs",
+   "interaction": "experiments/p3d/design-review/time-playback.png and experiments/p3d/design-review/frequency-playback.png",
+   "implementation": [
+    "web/src/FramePlayer.tsx",
+    "web/src/seriesPlayback.ts",
+    "web/src/Viewport.tsx",
+    "web/src/render.worker.ts",
+    "web/src/animationPng.ts"
+   ],
+   "limitation": "Primary native field over a complete time or frequency sequence. APNG uses the graphics view size and fixed dwell. No frame subset, arbitrary dimensions, automatic deformation scaling or video codecs."
   },
   "node:export.report": {
    "main": {
@@ -32591,10 +32599,18 @@
      "export.anim"
     ]
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "Results > Saved frames > Export animation",
+   "scientific": "web/src/seriesPlayback.test.mjs and web/src/animationPng.test.mjs",
+   "interaction": "experiments/p3d/design-review/time-playback.png and experiments/p3d/design-review/frequency-playback.png",
+   "implementation": [
+    "web/src/FramePlayer.tsx",
+    "web/src/seriesPlayback.ts",
+    "web/src/Viewport.tsx",
+    "web/src/render.worker.ts",
+    "web/src/animationPng.ts"
+   ],
+   "limitation": "Primary native field over a complete time or frequency sequence. APNG uses the graphics view size and fixed dwell. No frame subset, arbitrary dimensions, automatic deformation scaling or video codecs."
   },
   "register:L13": {
    "r0": {
