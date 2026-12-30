@@ -7096,6 +7096,22 @@
           ],
           "default": null
         },
+        "comparison_view": {
+          "anyOf": [
+            {
+              "enum": [
+                "difference",
+                "relative"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Comparison View"
+        },
         "count": {
           "default": 65,
           "maximum": 256,

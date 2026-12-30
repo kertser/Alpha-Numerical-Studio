@@ -53,3 +53,5 @@ Explore the cup electromagnet and armature in Engineering tutorials. Inspect flu
 New tutorial workspaces show an interactive procedure. Mark steps as you go, switch to the relevant editor and return to your checklist. Engineering projects now name the individual parts in the geometry tree.
 
 Inspect effective natural boundary conditions in the model tree. The editor can build the geometry and highlight the remaining exterior edges or faces. Frequency-domain acoustics explains why initial pressure is unavailable.
+
+Compare profiles across compatible parameter cases. Jump to the largest sampled difference, inspect absolute and signed statistics, and reopen the selected comparison chart. Exported reports retain both case settings.

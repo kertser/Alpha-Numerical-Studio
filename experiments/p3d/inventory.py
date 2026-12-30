@@ -303,6 +303,19 @@ def record_comb_cell(rows):
     rows["file:tools/dev_manager.py"]["interaction"] += " and experiments/p3d/design-review/cell-gallery.png"
 
 
+def record_comparison_profiles(rows):
+    for key in ("node:dset.cutline", "node:plot.linegraph"):
+        rows[key].update(
+            state="Partially qualified", ui="Results > Engineering Analysis > Compare with",
+            implementation=["studio/engineering/fields.py", "studio/engineering/analyses.py",
+                            "web/src/AnalysisWorkbench.tsx", "web/src/analysisReport.ts"],
+            scientific="experiments/p3d/test_sweep.py and experiments/p3d/test_transport_time.py::test_absolute_profile_statistics_resolve_zero_crossings",
+            interaction="experiments/p3d/design-review/sweep-profile.png",
+            limitation="Pairwise comparison at matching physical coordinates in compatible native fields. "
+                       "Statistics use the sampled linear interpolant. Missing points suppress curve totals. "
+                       "No independent verification of unresolved extrema or arbitrary curve expressions.")
+
+
 def record_initial_conditions(rows):
     for kind in ("es.zc", "es.init", "ec.ins", "ec.init", "acpr.init"):
         family, feature = kind.split(".")
@@ -842,6 +855,7 @@ def inventory(main, extended, baseline):
     record_sweep_response(ledger["rows"])
     record_cup_magnet(ledger["rows"])
     record_initial_conditions(ledger["rows"])
+    record_comparison_profiles(ledger["rows"])
     return ledger
 
 

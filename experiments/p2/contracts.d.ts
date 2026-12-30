@@ -1037,6 +1037,7 @@ export type Plot = "polar" | "angle" | "distance";
 export type RadiusM = number;
 export type StartDeg = number;
 export type StopDeg = number;
+export type ComparisonView = ("difference" | "relative") | null;
 export type Count5 = number;
 export type EndM1 = [number | number, number | number, number | number] | null;
 export type HistoryAxis = ("time" | "frequency") | null;
@@ -2202,6 +2203,7 @@ export interface EvaluateAnalysis {
 }
 export interface ProfileAnalysis {
   arc?: ProfileArc | null;
+  comparison_view?: ComparisonView;
   count?: Count5;
   end_m?: EndM1;
   history_axis?: HistoryAxis;

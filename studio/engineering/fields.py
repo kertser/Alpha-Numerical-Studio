@@ -465,7 +465,21 @@ def line_statistics(samples, field, key="value"):
         return None
     stats = linear_statistics([row["distance_m"] for row in samples], [row[key] for row in samples])
     if stats:
-        return dict(**stats, length_m=samples[-1]["distance_m"] - samples[0]["distance_m"],
+        # |linear interpolant| has an extra vertex at each sign change. Split
+        # those segments into two triangles instead of joining the magnitudes.
+        values = np.asarray([row[key] for row in samples], dtype=float)
+        peak = int(np.abs(values).argmax())
+        maximum = abs(float(values[peak]))
+        scaled = values / (maximum or 1.)
+        a, b = abs(scaled[:-1]), abs(scaled[1:])
+        crossing = np.signbit(scaled[:-1]) != np.signbit(scaled[1:])
+        mean = (a + b) / 2
+        mask = crossing & (mean > 0)
+        mean[mask] = (a[mask]**2 + b[mask]**2) / (4 * mean[mask])
+        length = samples[-1]["distance_m"] - samples[0]["distance_m"]
+        weights = np.diff([s["distance_m"] for s in samples]) / length
+        return dict(**stats, length_m=length, mean_absolute=float(np.dot(weights, mean)) * maximum,
+                    max_absolute=maximum, max_absolute_index=peak, max_absolute_m=samples[peak]["distance_m"],
                     method="Linear between profile samples. Refine spacing to resolve narrow features and gaps.")
 
 

@@ -5,9 +5,17 @@ import type { ProfileSample } from './ScientificChart'
 
 export type AnalysisSpec = IntegralAnalysis | CellAnalysis | ProfileAnalysis | PhotochemicalAnalysis
 export type SavedAnalysis = { analysis: string; version: number; title: string; spec: AnalysisSpec; modified: number }
-export type Profile = { arc?: ProfileAnalysis['arc']; source: FieldSource; samples: ProfileSample[]; method: string; coordinates: string; line_statistics?: LineStatistics }
+export type SweepCase = { index: number; parameters: Record<string,string>; si?: Record<string,number> }
+export function caseTitle(trial: SweepCase) {
+  return ['Case ' + (trial.index + 1), ...Object.entries(trial.parameters).map(([k,v]) => k + ' = ' + v)].join(' · ')
+}
+export type Profile = { case?: SweepCase; arc?: ProfileAnalysis['arc']; source: FieldSource; samples: ProfileSample[]; method: string; coordinates: string; line_statistics?: LineStatistics }
 type LineStatistics = {
   length_m: number
+  mean_absolute?: number
+  max_absolute?: number
+  max_absolute_index?: number
+  max_absolute_m?: number
   integral: number
   mean: number
   rms: number
@@ -79,9 +87,10 @@ export function lineSummary(report: AnalysisReport) {
     .filter(Boolean).join(' ')
   const integrated = unit === '1' ? 'm' : unit.includes('/') ? '(' + unit + ')·m' : unit + '·m'
   const labels = ['Length (m)', 'Integral (' + integrated + ')',
-    'Mean (' + unit + ')', 'RMS (' + unit + ')', 'Std. dev. (' + unit + ')']
+    'Mean (' + unit + ')', 'RMS (' + unit + ')', 'Std. dev. (' + unit + ')',
+    'Mean absolute (' + unit + ')', 'Max absolute (' + unit + ')', 'Distance at max absolute (m)']
   const rows = curves.map(([name, v]) => ({
-    name, values: [v?.length_m, v?.integral, v?.mean, v?.rms, v?.standard_deviation],
+    name, values: [v?.length_m, v?.integral, v?.mean, v?.rms, v?.standard_deviation, v?.mean_absolute, v?.max_absolute, v?.max_absolute_m],
   }))
   return { note, labels, rows }
 }
@@ -172,6 +181,7 @@ export function exportAnalysis(title: string, spec: AnalysisSpec, report: Analys
   const { headings, rows } = resultTable(report)
   const [a, b] = sources(report)
   const lines = lineSummary(report)
+  const cases = report.kind === 'profile' ? [report.primary.case, report.reference?.case] : []
   let content: string
   if (format === 'json') {
     content = JSON.stringify({ title, spec, report }, null, 2) + '\n'
@@ -183,6 +193,10 @@ export function exportAnalysis(title: string, spec: AnalysisSpec, report: Analys
       report.source.artifact, report.yield_hash, report.share_hash, JSON.stringify(spec)] : [method(report), a?.run, a?.revision, a?.quantity.frame, a?.artifact, a?.field_hash,
       b?.run, b?.revision, b?.quantity.frame, b?.artifact, b?.field_hash,
       report.kind === 'cells' ? report.cells.cell_hash : null]
+    if (cases.some(Boolean)) {
+      origin.push('Sweep case A', 'Sweep case B')
+      values.push(...cases.map(trial => trial && caseTitle(trial)))
+    }
     if (lines) {
       origin.push('Line method', ...lines.rows.flatMap(r => lines.labels.map(l => r.name + ' ' + l)))
       values.push(lines.note, ...lines.rows.flatMap(r => r.values))
@@ -193,8 +207,8 @@ export function exportAnalysis(title: string, spec: AnalysisSpec, report: Analys
     const provenance = report.kind === 'photochemistry'
       ? `<li>Run ${escape(report.source.run)} · Revision ${report.source.revision}<br>Artifact <code>${escape(report.source.artifact)}</code><br>` +
         `Yield SHA-256 <code>${escape(report.yield_hash)}</code><br>Share SHA-256 <code>${escape(report.share_hash)}</code></li>`
-      : [a, b].filter((s) => s !== undefined).map((s) =>
-      `<li>Run ${escape(s.run)} · Revision ${s.revision} · Frame ${s.quantity.frame}<br>` +
+      : [a, b].filter((s) => s !== undefined).map((s, i) =>
+      `<li>${cases[i] ? escape(caseTitle(cases[i]!)) + '<br>' : ''}Run ${escape(s.run)} · Revision ${s.revision} · Frame ${s.quantity.frame}<br>` +
       `Artifact <code>${escape(s.artifact)}</code><br>Mesh <code>${escape(s.mesh_hash)}</code><br>` +
       `Field <code>${escape(s.field_hash)}</code></li>`).join('')
     const summary = lines ? '<h2>Line statistics</h2><p>' + escape(lines.note) + '</p><table><tr><th>Curve</th>' +

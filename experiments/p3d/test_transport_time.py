@@ -116,3 +116,20 @@ def test_sampled_line_statistics_do_not_bridge_missing_values():
     assert line_statistics(rows[:1], "temperature") is None
     rows[1]["value"] = None
     assert line_statistics(rows, "temperature") is None
+
+
+def test_absolute_profile_statistics_resolve_zero_crossings():
+    from studio.engineering.fields import line_statistics
+
+    for scale in (1., 1e200, 1e-200):
+        rows = [dict(distance_m=x, difference=scale*(3*x-1)) for x in (0., .2, .4, 2.)]
+        stats = line_statistics(rows, "temperature", "difference")
+        # Exact absolute area of two triangles divided by the length, 2.
+        assert stats["mean_absolute"]/scale == pytest.approx(13/6)
+        assert stats["max_absolute"]/scale == pytest.approx(5.)
+        assert stats["max_absolute_index"] == 3
+        assert stats["max_absolute_m"] == 2.
+    zero = [dict(distance_m=i, value=y) for i, y in enumerate((-0., 0., -0.))]
+    assert line_statistics(zero, "temperature")["mean_absolute"] == 0.
+    zero[1]["value"] = None
+    assert line_statistics(zero, "temperature") is None

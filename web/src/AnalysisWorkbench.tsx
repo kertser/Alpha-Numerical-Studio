@@ -8,7 +8,7 @@ import { EngineeringField, PropertyFacts } from './EngineeringForm'
 import { ReviewDialog } from './Engineering'
 import { explain, type Client } from './api'
 import { describe, ProfileChart, XYChart } from './ScientificChart'
-import { exportAnalysis, lineSummary, resultTable, type AnalysisReport, type AnalysisSpec, type SavedAnalysis,
+import { caseTitle, type SweepCase, exportAnalysis, lineSummary, resultTable, type AnalysisReport, type AnalysisSpec, type SavedAnalysis,
   type SeriesReport } from './analysisReport'
 import type { FieldSource } from './scene'
 import { PolarResponse, PolarProfile } from './PolarResponse'
@@ -16,6 +16,8 @@ import './analysis-workbench.css'
 
 type ResponseView = {
   polar: boolean
+  comparison: ChartView
+  compare: (view: ChartView) => void
   toggle: (polar: boolean) => void
   disabled: boolean
 }
@@ -24,7 +26,7 @@ export type AnalysisBookmark = Pick<SavedAnalysis, 'analysis' | 'version'> & { e
 export type AnalysisDraft = { spec: AnalysisSpec; title: string; report?: AnalysisReport; scope?: IntegrationScope }
 type DraftSpec = Exclude<AnalysisSpec, CellAnalysis> | (Omit<CellAnalysis, 'expressions'> & { expressions: string[] })
 type Input = Omit<AnalysisDraft, 'spec'> & { spec: DraftSpec; saved?: SavedAnalysis }
-type Reference = { source: AnalysisField; requested?: number; case?: { index: number } }
+type Reference = { source: AnalysisField; requested?: number; case?: SweepCase }
 type ChartView = 'values' | 'difference' | 'relative'
 const date = new Intl.DateTimeFormat(undefined, { dateStyle: 'short', timeStyle: 'medium' })
 
@@ -49,7 +51,7 @@ function sourceTime(entry?: Reference) {
 }
 
 function sourceName(source: AnalysisField, entry?: Reference) {
-  return [entry?.case && `Case ${entry.case.index + 1}`, `Revision ${source.revision}`, source.run.slice(0, 8)]
+  return [entry?.case && caseTitle(entry.case), 'Revision ' + source.revision, sourceTime(entry)]
     .filter(Boolean).join(' · ')
 }
 
@@ -190,6 +192,7 @@ export function AnalysisWorkbench({ client, incoming, showFrame, initial, visibl
   const [epoch, reset] = useState(0)
   const [generation, reload] = useState(0)
   const [references, setReferences] = useState<Reference[]>()
+  const [primaryCase, identifyCase] = useState<Reference["case"]>()
   const [referenceIssue, setReferenceIssue] = useState('')
   const request = useRef<AbortController>(null)
   const answer = useRef<HTMLDivElement>(null)
@@ -263,6 +266,7 @@ export function AnalysisWorkbench({ client, incoming, showFrame, initial, visibl
 
   useEffect(() => {
     setReferences(undefined)
+    identifyCase(undefined)
     setReferenceIssue('')
     if (!fieldKey || !field) return
     if (!['temperature', 'displacement', 'stress', 'strain', 'velocity', 'concentration'].includes(field.field)) {
@@ -270,8 +274,12 @@ export function AnalysisWorkbench({ client, incoming, showFrame, initial, visibl
       return
     }
     const abort = new AbortController()
-    client.query<{ references: Reference[] }>({ op: 'analysis-references', source: JSON.parse(fieldKey) }, abort.signal)
-      .then((response) => { if (!abort.signal.aborted) setReferences(response.references) })
+    client.query<{ references: Reference[]; primary_case?: Reference["case"] }>({ op: 'analysis-references', source: JSON.parse(fieldKey) }, abort.signal)
+      .then((response) => {
+        if (abort.signal.aborted) return
+        setReferences(response.references)
+        identifyCase(response.primary_case)
+      })
       .catch((error) => {
         if (abort.signal.aborted) return
         if (error?.error === 'analysis-comparison-basis') setReferences([])
@@ -397,18 +405,20 @@ export function AnalysisWorkbench({ client, incoming, showFrame, initial, visibl
                     onChange={(event) => setInput({ ...input, title: event.target.value })} />
                 </EngineeringField>
                 <PropertyFacts rows={[[
-                  lines?.reference ? 'Source A' : 'Dataset', `Revision ${input.spec.source.revision} · Solution ${input.spec.source.run.slice(0, 8)}`,
+                  lines?.reference ? 'Source A' : 'Dataset', lines && primaryCase
+                    ? sourceName(lines.source, { source: lines.source, case: primaryCase }) : `Solution · Revision ${input.spec.source.revision}`,
                 ], ...(lines ? [['Quantity', [fieldLabel(lines.source.field), !lines.phasor && lines.source.field !== lines.source.name && lines.source.name].filter(Boolean).join(' · ')] as [string, string]] : [])]} />
                 {input.spec.kind === 'integral' ? <IntegralForm client={client} initial={input.scope} spec={input.spec} change={change} /> :
                   input.spec.kind === 'photochemistry' ? <PhotochemicalForm spec={input.spec} change={change} /> : lines ? (
                   <>
                     <Coordinates spec={lines} change={change} />
                     {!lines.history_axis && (available.length > 0 || !references && !referenceIssue) && (
-                      <EngineeringField label="Compare with" hint={referenceTime
+                      <EngineeringField label="Compare with" stacked hint={referenceTime
                         ? `Solution B submitted ${referenceTime}`
                         : 'Both solutions use the same sample locations.'}>
                         <select value={currentReference?.run || ''} disabled={!available.length}
                           onChange={(event) => change({ ...lines,
+                            comparison_view: event.target.value ? lines.comparison_view : undefined,
                             reference: available.find((item) => item.source.run === event.target.value)?.source })}>
                           <option value="">{references || available.length ? 'Select a solution…' : 'Finding compatible solutions…'}</option>
                           {available.map((entry) => <option key={entry.source.run} value={entry.source.run}>
@@ -449,6 +459,12 @@ export function AnalysisWorkbench({ client, incoming, showFrame, initial, visibl
                   setNotice('')
                 }} responseView={{
                   polar: lines?.phasor_view === 'polar', disabled: busy,
+                  comparison: lines?.comparison_view ?? 'values',
+                  compare: view => {
+                    if (!lines?.reference || busy) return
+                    setInput({ ...input, spec: { ...lines, comparison_view: view === 'values' ? undefined : view } })
+                    setNotice('')
+                  },
                   toggle: (polar) => {
                     if (!lines?.phasor || busy) return
                     setInput({ ...input, spec: { ...lines, phasor_view: polar ? 'polar' : undefined } })
@@ -486,7 +502,7 @@ function ReportView({ report, exports, showFrame, responseView, changePlot }: {
   responseView: ResponseView
   report: AnalysisReport; exports: ReactNode; showFrame: (source: FieldSource) => void
 }) {
-  const [view, selectView] = useState<ChartView>('values')
+  const view = responseView.comparison
   const [active, select] = useState(() => report.kind !== 'profile' ? 0 : Math.max(0,
     report.comparison ? report.comparison.findIndex((sample) => sample.difference !== null)
       : report.primary.samples.findIndex((sample) => sample.value !== null)))
@@ -522,10 +538,11 @@ function ReportView({ report, exports, showFrame, responseView, changePlot }: {
     label: view === 'difference' ? 'Difference' : 'Relative change',
     samples: comparison.map((row) => ({ ...row, value: view === 'difference' ? row.difference : row.relative_percent })),
   }] : report.kind === 'profile' && report.reference ? [
-    { label: `A · Revision ${first.source.revision}`, samples: first.samples },
-    { label: `B · Revision ${report.reference.source.revision}`, samples: report.reference.samples },
+    { label: 'A · ' + (first.case ? caseTitle(first.case) : `Revision ${first.source.revision}`), samples: first.samples },
+    { label: 'B · ' + (report.reference.case ? caseTitle(report.reference.case) : `Revision ${report.reference.source.revision}`), samples: report.reference.samples },
   ] : [{ label: 'Value', samples: first.samples }]
   const lines = lineSummary(report)
+  const difference = report.kind === 'profile' ? report.difference_statistics : undefined
   const graphable = !!first && first.samples.length > 1
   const values = curves.flatMap((curve) => curve.samples.flatMap((sample) => sample.value ?? []))
   const canLog = !!values.length && values.every((value) => value > 0)
@@ -542,6 +559,12 @@ function ReportView({ report, exports, showFrame, responseView, changePlot }: {
       </div>
       <p>{method}</p>
       {report.kind === 'profile' && comparison && <p>Shared coverage {report.coverage}/{comparison.length} samples</p>}
+      {difference?.max_absolute_index !== undefined && difference.max_absolute !== undefined && first && (
+        <button type="button" onClick={() => {
+          responseView.compare('difference')
+          select(difference.max_absolute_index!)
+        }}>Largest |B − A| · {describe(difference.max_absolute)} {first.source.quantity.unit} at {describe(difference.max_absolute_m!)} m</button>
+      )}
       {graphable && first && (
         <>
           <div className="analysis-chart-tools">
@@ -555,7 +578,7 @@ function ReportView({ report, exports, showFrame, responseView, changePlot }: {
             </label>}
             {arc && !polarAllowed && <small>Polar radius requires one nonnegative field with valid samples.</small>}
             {comparison && <label>Chart
-              <select value={view} onChange={(event) => selectView(event.target.value as ChartView)}>
+              <select aria-label="Chart" value={view} disabled={responseView.disabled} onChange={(event) => responseView.compare(event.target.value as ChartView)}>
                 <option value="values">A and B</option>
                 <option value="difference">B − A</option>
                 <option value="relative">Relative change</option>
@@ -588,10 +611,10 @@ function ReportView({ report, exports, showFrame, responseView, changePlot }: {
           <h3>Line statistics</h3>
           <div className="analysis-table" tabIndex={0}>
             <table>
-              <thead><tr><th scope="col">Curve</th>{lines.labels.map(l => <th key={l} scope="col">{l}</th>)}</tr></thead>
-              <tbody>{lines.rows.map(row => <tr key={row.name}>
-                <th scope="row">{row.name}</th>
-                {row.values.map((value, i) => <td key={i}>{value == null ? '—' : describe(value)}</td>)}
+              <thead><tr><th scope="col">Quantity</th>{lines.rows.map(r => <th key={r.name} scope="col">{r.name}</th>)}</tr></thead>
+              <tbody>{lines.labels.map((label, i) => <tr key={label}>
+                <th scope="row">{label}</th>
+                {lines.rows.map(row => <td key={row.name}>{row.values[i] == null ? '—' : describe(row.values[i])}</td>)}
               </tr>)}</tbody>
             </table>
           </div>

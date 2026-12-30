@@ -42,7 +42,7 @@ def reservation(db, cmd, model, state):
         require(cmd.case < len(trials), "missing-sweep-case")
         revision, repair = sweeps.get_repair(db, cmd.base, cmd.study, cmd.case)
         return dict(op="solve", study=cmd.study, profile=jobs.binding()[1], topology=scope["inventory"],
-                    policy="Rebuild and remesh the parameter case",
+                    component=scope["source"]["component"], policy="Rebuild and remesh the parameter case",
                     sweep=dict(index=cmd.case, parameters=trials[cmd.case], repair=revision),
                     **({"case_repair": repair} if repair else {}))
     if cmd.op == "solve-foam":

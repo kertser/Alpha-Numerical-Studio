@@ -4279,10 +4279,17 @@
      ]
     ]
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "Results > Engineering Analysis > Compare with",
+   "scientific": "experiments/p3d/test_sweep.py and experiments/p3d/test_transport_time.py::test_absolute_profile_statistics_resolve_zero_crossings",
+   "interaction": "experiments/p3d/design-review/sweep-profile.png",
+   "implementation": [
+    "studio/engineering/fields.py",
+    "studio/engineering/analyses.py",
+    "web/src/AnalysisWorkbench.tsx",
+    "web/src/analysisReport.ts"
+   ],
+   "limitation": "Pairwise comparison at matching physical coordinates in compatible native fields. Statistics use the sampled linear interpolant. Missing points suppress curve totals. No independent verification of unresolved extrema or arbitrary curve expressions."
   },
   "node:dset.cutpoint": {
    "main": {
@@ -8388,10 +8395,17 @@
      ]
     ]
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "Results > Engineering Analysis > Compare with",
+   "scientific": "experiments/p3d/test_sweep.py and experiments/p3d/test_transport_time.py::test_absolute_profile_statistics_resolve_zero_crossings",
+   "interaction": "experiments/p3d/design-review/sweep-profile.png",
+   "implementation": [
+    "studio/engineering/fields.py",
+    "studio/engineering/analyses.py",
+    "web/src/AnalysisWorkbench.tsx",
+    "web/src/analysisReport.ts"
+   ],
+   "limitation": "Pairwise comparison at matching physical coordinates in compatible native fields. Statistics use the sampled linear interpolant. Missing points suppress curve totals. No independent verification of unresolved extrema or arbitrary curve expressions."
   },
   "node:plot.globalgraph": {
    "main": {

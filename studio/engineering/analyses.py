@@ -55,11 +55,18 @@ def comparison_basis(db, result, intent, address):
             and fields.selection(field) == "all domains", "analysis-comparison-basis")
     _, state = load(db, address.revision)
     model = domain.model_at(state)
-    component = domain.resolve(model, state["ids"], intent["component"])
+    # Sweeps construct the mesh inside the worker. Older intents therefore
+    # carry the component only in the sealed output field descriptor.
+    component_id = intent.get("component")
+    if component_id is None and intent.get("sweep"):
+        component_id = field.get("component")
+    require(component_id and field.get("component") == component_id, "analysis-comparison-basis")
+    component = domain.resolve(model, state["ids"], component_id)
+    require(component.kind == "component", "analysis-comparison-basis")
     solid = component.child("physics.solid")
     # Compare in the same coordinate system and configuration. The native mesh
     # identity may vary, because each field is interpolated on its own elements.
-    return (intent["study"], intent["component"], (intent.get("profile") or {}).get("solver"), component.get("sdim"),
+    return (intent["study"], component_id, (intent.get("profile") or {}).get("solver"), component.get("sdim"),
             (solid.get("nlgeom"), solid.get("plane")) if solid else None,
             field["name"], field["unit"], field["association"], field.get("layout"),
             quantity["study"], quantity.get("time_s"), quantity.get("frequency_Hz"))
@@ -71,8 +78,8 @@ def references(db, cmd):
     found = []
     for row in db.execute("""SELECT run,rev,result,intent FROM jobs
         WHERE status='completed' AND op='solve' AND run<>?
-        AND json_extract(intent,'$.study')=? AND json_extract(intent,'$.component')=?
-        ORDER BY rowid DESC LIMIT 64""", (cmd.source.run, intent["study"], intent["component"])):
+        AND json_extract(intent,'$.study')=?
+        ORDER BY rowid DESC LIMIT 64""", (cmd.source.run, intent["study"])):
         other_result, other_intent = decode(row["result"]), decode(row["intent"])
         series = other_result.get("series") or [other_result]
         for entry in series:
@@ -92,7 +99,7 @@ def references(db, cmd):
                     found.append(dict(source=address.model_dump(exclude_none=True),
                                       requested=other_intent.get("requested"), case=other_intent.get("sweep")))
                     break
-    return dict(references=found)
+    return dict(references=found, primary_case=intent["sweep"]) if intent.get("sweep") else dict(references=found)
 
 
 def inputs(db, spec, project):
@@ -118,6 +125,7 @@ def inputs(db, spec, project):
         require(len(set(spec.entities)) == len(spec.entities) and (spec.level == "domain" or spec.entities),
                 "integration-selection")
         return primary[:2], None
+    require(not spec.comparison_view or spec.reference is not None, "analysis-comparison-basis")
     if spec.arc:
         require(not spec.history_axis and spec.end_m is None and spec.count >= 3 and
                 0 < spec.arc.stop_deg - spec.arc.start_deg <= 360, "analysis-arc")
@@ -154,7 +162,10 @@ def evaluate(spec, project, primary, reference):
     def sample(address, archive):
         query = SpatialSamples(version=1, project=project, op="spatial-samples", **address.model_dump(),
                                start_m=spec.start_m, end_m=spec.end_m, count=spec.count)
-        return fields.spatial_samples(query, *archive, arc=spec.arc)
+        curve = fields.spatial_samples(query, *archive, arc=spec.arc)
+        if trial := archive[0].get("sweep"):
+            curve["case"] = {key: trial[key] for key in ("index", "parameters", "si")}
+        return curve
 
     profile = sample(spec.source, primary)
     report = dict(kind="profile", primary=profile)

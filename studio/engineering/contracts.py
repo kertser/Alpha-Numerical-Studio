@@ -690,6 +690,7 @@ class ProfileAnalysis(Record):
     kind: Literal["profile"]
     source: AnalysisField
     reference: AnalysisField | None = None
+    comparison_view: Literal["difference", "relative"] | None = None
     history_axis: Literal["time", "frequency"] | None = None
     phasor: Literal["amplitude", "rms", "phase", "real", "imaginary"] | None = None
     phasor_axis: Literal["x", "y", "z"] | None = None

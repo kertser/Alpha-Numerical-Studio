@@ -119,6 +119,19 @@ def test_parameter_sweep_pins_cases_and_rechecks_assignments(tmp_path):
         assert chart["points"][2]["run"] == retry["run"]
         assert chart["points"][2]["repair"] == 1
         assert chart["points"][3]["measures"] == []
+        result = a.call("run", run=runs[0])["result"]
+        field = result["fields"][0]
+        source = dict(run=runs[0], revision=a.base, artifact=result["source"]["artifact"],
+                      field=field["name"], mesh=field["mesh"], checksum=field["hash"], name="temperature", derived=False)
+        options = a.call("analysis-references", source=source)
+        assert options["primary_case"]["index"] == 0
+        ref = next(r["source"] for r in options["references"] if r["case"]["index"] == 1)
+        profile = a.call("evaluate-analysis", spec=dict(kind="profile", source=source, reference=ref,
+                         start_m=[0, .01, .005], end_m=[.1, .01, .005], count=11, comparison_view="difference"))
+        stats = profile["difference_statistics"]
+        assert stats["max_absolute_index"] == 0
+        assert stats["max_absolute"] == pytest.approx(20.)
+        assert stats["mean_absolute"] == pytest.approx(10., abs=1e-5)
         with transaction(root, True) as db:
             previous = db.execute("SELECT seal FROM jobs WHERE run=?", (retry["run"],)).fetchone()[0]
             db.execute("UPDATE jobs SET seal='damaged' WHERE run=?", (retry["run"],))
