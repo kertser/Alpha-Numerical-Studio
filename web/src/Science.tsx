@@ -115,7 +115,11 @@ type Input = {
   fields: Record<string, string>
   evaluated?: Record<string, unknown>
 }
+type SolveScope = { active: string; active_id: string; disabled: string; node: string; interface: string; coupling: string | null }
+
 export type Info = {
+  solve_scope?: SolveScope
+  independent?: Pick<SolveScope, "node" | "active" | "disabled">[]
   material_fields: Property[]
   output_schedule?: Schedule | null
   study_alternative?: { kind: 'stationary' | 'time'; blocked?: string }
@@ -235,7 +239,7 @@ export type Job = {
   status: string
   progress?: Progress
   failure?: Record<string, unknown> & { resolved_turbulence?: ResolvedInlet[] }
-  intent: { op: string; sweep?: Row['sweep']; output_schedule?: Schedule }
+  intent: { op: string; solve_scope?: SolveScope; sweep?: Row['sweep']; output_schedule?: Schedule }
   result?: Dataset & {
     domain_history?: DomainHistory
     series?: (Dataset & {
@@ -1409,6 +1413,18 @@ export function Science({
             component={dimensions.length > 0} disabled={locked} apply={commit} />
         )}
         {axial && <p>Axisymmetric section · X is radius, Y is axial position. Use X ≥ 0.</p>}
+        {info.solve_scope && (area === 'Study' || (area === 'Physics' && !form)) && (
+          <PropertySection title="Active physics">
+            <strong>{info.solve_scope.active}</strong>
+            <p>{info.solve_scope.disabled} is disabled.
+              {info.solve_scope.coupling && ' This solve excludes ' + info.solve_scope.coupling + '.'}
+              {' '}Its settings stay in the model.</p>
+            <button type="button" disabled={locked || !!running}
+              onClick={() => void commit({op:'enable', node:info.solve_scope!.node})}>
+              Enable {info.solve_scope.disabled}
+            </button>
+          </PropertySection>
+        )}
         {area === 'Physics' && info.kinematics && !form && (!condition || saved?.kind === 'solid.lemm') && (
           <>
             <label className="cadField">
@@ -2580,6 +2596,17 @@ export function Science({
                               ? 'Time dependent · Elmer'
                               : 'Stationary · Elmer'}
                 </h3>
+                {area === 'Study' && !!info.independent?.length && (
+                  <details className="independent-physics">
+                    <summary>Run one physics interface</summary>
+                    <p>Disable the other interface and its coupling until you enable it again. All settings are retained.</p>
+                    {info.independent.map(option => <button key={option.node} type="button" disabled={locked || !!running}
+                      title={'Disable ' + option.disabled}
+                      onClick={() => void commit({op:'disable', node:option.node})}>
+                      Keep only {option.active}
+                    </button>)}
+                  </details>
+                )}
                 {area === 'Study' && info.study && info.study_alternative && (
                   info.study_alternative.blocked ? <p>{info.study_alternative.blocked}</p> : (
                     <button type="button" disabled={locked || !!running}
@@ -2589,7 +2616,7 @@ export function Science({
                     </button>
                   )
                 )}
-                {!axial &&
+                {!axial && info.solve_scope?.interface !== 'spf' &&
                   info.flow &&
                   info.study &&
                   (info.flow === 'laminar' || info.flow === 'rans' ? (
@@ -2825,7 +2852,7 @@ export function Science({
                     {info.kinematics === 'finite-deformation' && (
                       <p>Finite deformation · Newton iteration</p>
                     )}
-                    {info.flow && (
+                    {info.flow && info.solve_scope?.interface !== 'spf' && (
                       <p>
                         {info.foam?.turbulence
                           ? `OpenFOAM ${foamClosureLabels[info.foam.turbulence.closure]}`
@@ -2836,7 +2863,7 @@ export function Science({
                               : 'Laminar Navier–Stokes'}
                       </p>
                     )}
-                    {info.study && info.flow && !planar && (
+                    {info.study && info.flow && info.solve_scope?.interface !== 'spf' && !planar && (
                       <ParticleSetup
                         start={info.time?.seconds}
                         dirty={dirty}
@@ -3030,6 +3057,12 @@ export function Science({
                 {onRetry && job.revision === base && job.supervision?.can_retry && (
                   <RetryAttempt key={job.attempt} client={client} base={base} run={job.run}
                     attempt={job.attempt} disabled={locked || !!running} select={onRetry} />
+                )}
+                {job.intent.solve_scope && (
+                  <PropertyFacts rows={[
+                    ['Solved', job.intent.solve_scope.active],
+                    ['Excluded', [job.intent.solve_scope.disabled, job.intent.solve_scope.coupling].filter(Boolean).join(' · ')],
+                  ]} />
                 )}
                 {job.intent.op !== 'mesh' && (
                   <Monitor job={job} live={active(job.status)} expanded={context.input === 'monitor'} />

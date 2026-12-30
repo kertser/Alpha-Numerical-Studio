@@ -377,6 +377,15 @@ def record_cold_plate(rows):
                          "Mixed temperatures use constant fluid properties and triangular faces on an outer supporting plane.")
 
 
+def record_single_physics(rows):
+    for key in ("node:physics.ht", "node:physics.ec", "node:mp.jh", "node:study.time", "node:study.stationary"):
+        row = rows[key]
+        row["interaction"] += " and experiments/p3d/design-review/study-scope.png"
+        row["scientific"] += " and experiments/p3d/test_joule_time.py, test_history.py"
+        row["limitation"] += (" A compatible interface in a pair can run independently in Elmer. "
+                              "Dependent transport and temperature-dependent electrical laws require their driver.")
+
+
 def record_domain_monitor(rows):
     for key in ("node:study.time", "node:results.datasets"):
         row = rows[key]
@@ -1708,6 +1717,7 @@ def inventory(main, extended, baseline):
     record_study_change(ledger["rows"])
     record_flow_species(ledger["rows"])
     record_domain_monitor(ledger["rows"])
+    record_single_physics(ledger["rows"])
     return ledger
 
 

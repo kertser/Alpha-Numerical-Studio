@@ -245,8 +245,11 @@ def reserve(root, db, command, state, stack, *, retry_of=None):
         from .native import reservation
         spec = reservation(db, command, model, state)
         if spec["op"] == "solve" and command.op != "particle-dose":
-            from .science import output_schedule
-            if schedule := output_schedule(model):
+            from .science import output_schedule, solve_model, solve_scope
+            projected = solve_model(model)
+            if scope := solve_scope(model, projected, state["ids"]):
+                spec["solve_scope"] = scope
+            if schedule := output_schedule(projected):
                 spec["output_schedule"] = schedule
     else:
         require(command.study == state["ids"][model.studies()[0].tag], "missing-study")

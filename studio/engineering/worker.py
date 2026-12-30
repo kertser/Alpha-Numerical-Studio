@@ -252,7 +252,10 @@ def perform(root, run, fds):
                 if mesh is not None:
                     model.studies()[0].meta["foam_tetrahedral"] = True
             elif prepared:
-                from .science import bind_constants
+                from .science import bind_constants, solve_model, solve_scope
+                projected = solve_model(model)
+                require(solve_scope(model, projected, state["ids"]) == intent.get("solve_scope"), "input-mismatch")
+                model = projected
                 bind_constants(model, execution["inputs"])
                 native.validate_radiation(model, mesh, execution["inputs"])
             runner = StudyRunner(model, model.studies()[0], str(folder), inst, mesh_cache=mesh,

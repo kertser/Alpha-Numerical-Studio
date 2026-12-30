@@ -85,7 +85,12 @@ def test_stationary_coupling_history(tmp_path):
         coupling_node = next(n for n in a.snap["nodes"] if n["kind"] == "mp.jh")
         coupling = coupling_node["node"]
         a.edit("disable", node=currents)
-        assert any("Enable Electric Currents" in message for message in a.science()["diagnostics"])
+        projected = a.science()
+        assert projected["solve_scope"]["node"] == currents
+        assert projected["solve_scope"]["active_id"] == heat
+        assert projected["coupling"] is None
+        assert [s["interface"] for s in projected["settings"]] == ["ht"]
+        assert not any("Enable Electric Currents" in message for message in projected["diagnostics"])
         assert coupling in {n["node"] for n in a.snap["nodes"]}
         a.edit("enable", node=currents)
         before = a.snap["model_hash"]

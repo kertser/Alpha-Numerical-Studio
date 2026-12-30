@@ -1280,3 +1280,9 @@ In Chromium the [saved section](design-review/solute-section.png) reopened from 
 For supported fixed planar and 3D serial Elmer studies SaveScalars measures nodal limits and the area or volume mean of temperature, species concentration or pressure. Progress carries completed provisional rows. Finalization checks the column names, schedule, finite data and extrema at matching field frames. Integrated quantities use the solver's int mean operator. Independent checks include linear adiabatic heating, pressure, exponential species decay and coupled Joule heating. Other backends, moving meshes, selected subdomains, arbitrary expressions, point histories at internal steps and axisymmetric weighting remain outside this monitor.
 
 The [foil run](design-review/foil-monitor.png) at 1.5 V on the previous mesh saved five fields and twenty monitor samples. Live reads showed 1, 6, 10, 14 and 18 complete rows. At 2 s the mean was 321.21981 K and the maximum 325.66116 K. All five means agreed with integration of archived fields within 0.001 K. Chromium exported 20 rows and navigated the graph by keyboard.
+
+### Isolating one physics interface
+
+[Study](design-review/study-scope.png) offers compatible single-interface runs. The worker verifies the original snapshot and the selected scope, then removes the inactive interface from an execution copy. The authored model retains the coupling, laws and solver settings. A species equation dependent on computed velocity cannot silently lose its flow. A temperature-dependent conductivity cannot run alone without temperature.
+
+In the foil lesson the heat-only comparison stayed at 300 K through 2 s on the same mesh. Returning to coupled operation retained the terminals. Chromium switched both ways from Study without opening a boundary editor. The planar temperature-dependent Joule test also checks restoration and blocks the unsupported reverse projection.

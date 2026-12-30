@@ -1052,6 +1052,8 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
         })
       searchTree('')
       showBodies(false)
+      const togglePhysics = (change?.op === 'enable' || change?.op === 'disable') && !!info?.physics_lifecycle?.[change.node]
+      if (togglePhysics && scientific?.area === 'Study' && info?.study) next = info.study
       const updated = await refresh(next, true)
       if (change?.op === 'configure-sweep') editSweep(change.study)
       if (change?.op === 'flow-backend') editFlow(change.study)
@@ -1096,8 +1098,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
           document.querySelector<HTMLButtonElement>('[data-id="' + id + '"]')?.focus(),
         )
       }
-      const input =
-        change &&
+      const input = togglePhysics || (change &&
         [
           'assign',
           'interface',
@@ -1118,7 +1119,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
           'configure-eigen',
           'configure-frequency',
           'configure-optics',
-        ].includes(change.op)
+        ].includes(change.op))
       carried.current = input && updated?.revision === base + 1 && reviewed && scene && info?.build && info.inventory
         ? { scene, revision: updated.revision, prepared: info.build, inventory: info.inventory }
         : null

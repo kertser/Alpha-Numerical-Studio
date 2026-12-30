@@ -322,3 +322,13 @@ fieldset.engineering-form > legend {
   font-weight: 600;
   overflow-wrap: anywhere;
 }
+.independent-physics {
+  margin-block: var(--gap);
+}
+.independent-physics button {
+  display: block;
+  margin-block: var(--gap-sm);
+  max-inline-size: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}

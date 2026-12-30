@@ -1409,6 +1409,64 @@ def remove_physics(model, node):
     return component
 
 
+def independent_physics(model, omitted):
+    """Return the surviving interface only when this study and mesh can run it alone."""
+    interfaces = builder.physics_nodes(model)
+    if (len(interfaces) != 2 or len(model.studies()) != 1 or foam_study(model)
+            or not physics_lifecycle(model, omitted)):
+        return None
+    active = next(ph for ph in interfaces if ph is not omitted)
+    if not active.enabled:
+        return None
+    if model.studies()[0].child("study.time") and "time" not in study_options(
+            [active.kind[8:]], model.component.get("sdim")):
+        return None
+    if active.kind == "physics.tds" and active.child("tds.tp").get("usrc") == "spf":
+        return None
+    if omitted.kind == "physics.spf" and linear_mesh(model.component):
+        return None
+    if active.kind == "physics.ec" and any(
+            re.fullmatch(r"\s*[A-Za-z]\w*\(\s*T\s*\)\s*", str(m.get("values", {}).get("sigma", "")))
+            for m in model.component.child("materials").children):
+        return None
+    return active
+
+
+def solve_model(model):
+    """Project a disabled member out of the worker copy only. Keep the authored graph intact."""
+    from copy import deepcopy
+
+    off = next((ph for ph in builder.physics_nodes(model) if not ph.enabled), None)
+    if not off or not independent_physics(model, off):
+        return model
+    projected = deepcopy(model)
+    if off.kind == "physics.ec":
+        for material in projected.component.child("materials").children:
+            values = material.props.get("values", {})
+            if not re.fullmatch(r"\s*[A-Za-z]\w*\(\s*T\s*\)\s*", str(values.get("sigma", ""))):
+                continue
+            del values["sigma"]
+            overrides = material.meta.get("source", {}).get("overrides", [])
+            if "sigma" in overrides:
+                overrides.remove("sigma")
+    remove_physics(projected, projected.component.child(off.kind))
+    if not projected.studies():
+        return model
+    if projected.studies()[0].child("study.time"):
+        sync_times(projected)
+    return projected
+
+
+def solve_scope(model, projected, ids):
+    if projected is model:
+        return None
+    retained = builder.physics_nodes(projected)[0]
+    removed = next(n for n in builder.physics_nodes(model) if not n.enabled)
+    mp = model.component.child("multiphysics")
+    return dict(active=retained.label, active_id=ids[retained.tag], disabled=removed.label,
+                node=ids[removed.tag], interface=removed.kind[8:], coupling=mp.children[0].label if mp and mp.children else None)
+
+
 def configure_flow(model, change):
     require(model.components() and model.component.child("physics.spf"), "flow-interface-required")
     from . import foam
@@ -1600,7 +1658,7 @@ def apply(state, model, change, lookup):
         dynamic = formulations.route(model) == "solid"
         require(dynamic == (change.op == "configure-dynamics"), "unsupported-combination")
         if change.op == "configure-time" and change.monitor is not None:
-            require(monitor_field(model), "monitor-unavailable")
+            require(monitor_field(solve_model(model)), "monitor-unavailable")
             step.meta["monitor_enabled"] = change.monitor
         step.props["substeps"] = change.substeps
         motion = "motion" in step.meta
@@ -2051,6 +2109,7 @@ def assignment_group(kind):
 
 
 def issues(state, model, refs=None):
+    model = solve_model(model)
     scope = current(state, model)
     comp = model.component
     problems = []
@@ -2818,6 +2877,12 @@ def inspect(state, model, db):
             case = case_runs.get(row["run"])
             if case:
                 row.update(sweep=decode(case["sweep"]), convergence=case["convergence"], repairable=bool(case["repairable"]))
+    projected = solve_model(model) if comp else model
+    if projected is not model:
+        view["solve_scope"] = solve_scope(model, projected, ids)
+    elif comp and all(ph.enabled for ph in builder.physics_nodes(model)):
+        view["independent"] = [dict(node=ids[ph.tag], active=other.label, disabled=ph.label)
+                               for ph in builder.physics_nodes(model) if (other := independent_physics(model, ph))]
     physics_nodes = builder.physics_nodes(model) if comp else []
     interfaces = [n.kind[8:] for n in physics_nodes]
     mp = comp.child("multiphysics") if comp else None
@@ -2848,7 +2913,7 @@ def inspect(state, model, db):
     if timed:
         view["time"] = dict(interval=timed.meta["interval"], outputs=timed.meta["outputs"],
                             seconds=timed.meta["seconds"], substeps=timed.get("substeps"), bdf=timed.get("bdf"))
-        if field := monitor_field(model):
+        if field := monitor_field(projected):
             view["time"]["monitor_field"] = field
         if "motion" in timed.meta:
             view["time"].pop("bdf")
@@ -2858,8 +2923,8 @@ def inspect(state, model, db):
             view["time"]["sine_frequency"] = timed.meta.get("sine_frequency")
     if model.studies():
         view["study"] = ids[model.studies()[0].tag]
-        view["output_schedule"] = output_schedule(model)
-        if alternative := study_alternative(model):
+        view["output_schedule"] = output_schedule(projected)
+        if (alternative := study_alternative(model)) and study_alternative(projected):
             view["study_alternative"] = alternative
     if "spf" in interfaces:
         from . import foam
@@ -3128,9 +3193,9 @@ def inspect(state, model, db):
                          evaluated=facts.get(n.tag), removable=not n.meta.get("default") and n.kind in (*BOUNDARY, *DOMAIN, "cd.er", "cir.resistor", "optics.raysrc", "optics.regsrc", "material", *definitions.KINDS,
                                                                         *COUPLINGS) or kind_of(n) in ("local.size", "mesh.distribution", "mesh.mapped")))
     configs = model.studies()[0].child("study.solvers") if model.studies() else None
-    view["coupling"] = stationary_coupling(model)
+    view["coupling"] = stationary_coupling(projected)
     view["settings"] = []
-    for ph in ([] if modal or harmonic else builder.physics_nodes(model)):
+    for ph in ([] if modal or harmonic else builder.physics_nodes(projected)):
         if ph.kind in ("physics.cir", "physics.optics"):
             continue
         cfg = next((c for c in configs.children if c.get("physics") == ph.tag), None) if configs else None
@@ -3142,7 +3207,7 @@ def inspect(state, model, db):
     bounds = [item["bounds"] for item in scope["entities"]["domain"]]
     extent = max(max(b[i+3] for b in bounds) - min(b[i] for b in bounds) for i in range(3))
     issue_refs = {}
-    diagnostics = issues(state, model, issue_refs)
+    diagnostics = issues(state, projected, issue_refs)
     view.update(ready=True, extent=extent, inventory=scope["inventory"], topology=scope["source"]["topology"], component=ids[comp.tag], build=scope["source"]["build"],
                 named={name: group for name, group in scope["named"].items()
                        if digest(state["selections"].get(name)) == group["origin"]},
@@ -3150,6 +3215,6 @@ def inspect(state, model, db):
                 targets={k: [e["number"] for e in rows_] for k, rows_ in scope["entities"].items()},
                 algorithm=comp.child("mesh").get("algo3", "1"), exterior=exterior,
                 interfaces=create, assignments=specs, rows=rows, diagnostics=diagnostics, issue_refs=issue_refs,
-                required=list(material_keys(model)),
+                required=list(material_keys(projected)),
                 materials=presets, study=ids[model.studies()[0].tag] if model.studies() else None)
     return view

@@ -64,8 +64,35 @@ def test_joule_time(tmp_path, dimension, feedback):
         assert report["integral"] == pytest.approx(volume*loss, rel=1e-5)
         if feedback:
             assert result["thermal_laws"][0]["property"] == "sigma"
+            verify_disabled_currents(a)
             return
         currents = next(n["node"] for n in a.snap["nodes"] if n["kind"] == "physics.ec")
         a.edit("remove-input", node=currents)
         assert a.science()["time"]["outputs"] == 4
         assert not a.science()["diagnostics"]
+
+
+def verify_disabled_currents(a):
+    initial = a.science()
+    before = a.snap["model_hash"]
+    nodes = {n["kind"]: n["node"] for n in a.snap["nodes"]}
+    currents = nodes["physics.ec"]
+    a.edit("disable", node=currents)
+    view = a.science()
+    assert not view["diagnostics"], view["diagnostics"]
+    assert view["mesh"] == initial["mesh"] and view["time"] == initial["time"]
+    assert view["solve_scope"]["active_id"] == nodes["physics.ht"]
+    assert all(node in a.ids.values() for node in nodes.values())
+    job = run_job(a, "compute", study=view["study"], mesh=view["mesh"])
+    assert job["intent"]["solve_scope"] == view["solve_scope"]
+    for frame in job["result"]["series"]:
+        assert not {"potential", "ohmic_loss"}.intersection(f["name"] for f in frame["fields"])
+        assert frame["values"]["volume_mean"] == pytest.approx(300)
+    a.edit("enable", node=currents)
+    assert a.snap["model_hash"] == before
+    assert "solve_scope" not in a.science()
+    assert a.call("run", run=job["run"])["intent"]["solve_scope"]["node"] == currents
+    a.edit("change-study", study=view["study"], kind="stationary")
+    a.edit("disable", node=nodes["physics.ht"])
+    assert "solve_scope" not in a.science()
+    assert any("Enable Heat Transfer" in text for text in a.science()["diagnostics"])
