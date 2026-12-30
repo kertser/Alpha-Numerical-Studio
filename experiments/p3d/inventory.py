@@ -313,6 +313,16 @@ def record_exterior_pressure(rows):
                 "Finite-distance magnitude patterns, without a far-field extrapolation or a directivity index.")
 
 
+def record_extrema(rows):
+    for key, end in (("node:eval.min", "minimum"), ("node:eval.max", "maximum")):
+        rows[key].update(state="Partially qualified", ui="Results > Fields and probes > Show " + end,
+                         implementation=["studio/engineering/fields.py", "web/src/Dataset.tsx", "web/src/Viewport.tsx",
+                                         "web/src/render.worker.ts"],
+                         scientific="experiments/p3d/test_nodal.py",
+                         interaction=f"experiments/p3d/design-review/focus-{end}.png",
+                         limitation="First extremal node of a native or derived nodal quantity. Projected on the original frame. Arbitrary expression lists and subdomain selections remain open.")
+
+
 def record_nodal_distribution(rows):
     for key in ("node:eval.avg", "register:L9"):
         row = rows[key]
@@ -1066,6 +1076,7 @@ def inventory(main, extended, baseline):
     record_linear_drag(ledger["rows"])
     record_bend(ledger["rows"])
     record_nodal_distribution(ledger["rows"])
+    record_extrema(ledger["rows"])
     return ledger
 
 

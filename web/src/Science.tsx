@@ -321,7 +321,7 @@ type Props = {
   problem: string
   cancel: () => void
   dirty: (value: boolean) => void
-  show: (layer?: Layer) => void
+  show: (layer?: Layer, location?: import('./scene').NodeLocation) => void
   displayReport: (job?: Job) => void
   focusReport: () => void
   level: Target | 'object'
@@ -3051,14 +3051,14 @@ export function Science({
                                 result.source?.quantity.study === 'freq' ? 'frequency' : undefined : undefined}
                             key={run}
                             plotted={displayedRun === run ? displayedSource?.evaluation : undefined}
-                            plot={(source) => {
+                            plot={(source, location) => {
                               show({
                                 project: client.project,
                                 revision: job.revision,
                                 run,
                                 artifact: source.artifact,
                                 source,
-                              })
+                              }, location)
                               if (inResults) focusReport()
                             }}
                             data={result}
@@ -3405,8 +3405,10 @@ export function AssetView({
   owner,
   restore,
   save,
-  particlePath,
+  particlePath, nodeLocation, clearLocation,
 }: {
+  nodeLocation?: import('./scene').NodeLocation
+  clearLocation: () => void
   series?: SavedFrame[]
   show: (layer: Layer) => void
   client: Client
@@ -3436,6 +3438,19 @@ export function AssetView({
   const changeFrame = useCallback((source: FieldSource) => {
     show({ project: source.project, revision: source.revision, artifact: source.artifact, run: source.run, source })
   }, [show])
+  const previousLocation = useRef(nodeLocation)
+  useEffect(() => {
+    if (nodeLocation && previousLocation.current !== nodeLocation &&
+      (display.cut || display.mirrored || display.deformation)) {
+      project(layer)
+      report(undefined)
+      choose([])
+      camera.current = undefined
+      epoch.current++
+      setStyle(current => ({ ...current, edges: surfaceEdges.current, visible: true, mode: 'Temperature' }))
+    }
+    previousLocation.current = nodeLocation
+  }, [nodeLocation, display, layer])
   if (display.source?.quantity.frame !== layer.source?.quantity.frame) {
     project({ ...layer, cut: display.cut, deformation: display.deformation })
     report(undefined)
@@ -3533,7 +3548,9 @@ export function AssetView({
           camera.current = c
           if (display.source) setPose(c)
         }}
-        style={{ ...style, particlePath }}
+        clearLocation={clearLocation}
+        style={{ ...style, particlePath, nodeLocation:
+          display.cut || display.deformation || display.mirrored ? undefined : nodeLocation }}
         setStyle={setStyle}
         record={!!layer.source || !!display.metric}
         geometry={close}

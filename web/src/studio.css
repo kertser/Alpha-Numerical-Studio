@@ -1195,3 +1195,16 @@ progress {
   max-width: 100%;
   height: auto;
 }
+.node-location {
+  display: block;
+  margin-top: var(--gap-sm);
+}
+.viewport-source .clear-location {
+  color: var(--heading);
+  background: var(--tint);
+  padding-inline: var(--gap);
+}
+.node-cursor {
+  border-radius: 2px;
+  transform: translate(-50%, -50%) rotate(45deg);
+}

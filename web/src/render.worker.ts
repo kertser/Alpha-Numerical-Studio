@@ -967,8 +967,12 @@ async function update(data: any) {
   })
   const pathPoint = pathPoints && style.particlePath?.points[style.particlePath.sample]
   const cursor = pathPoint ? project(pathPoint) : undefined
+  const node = style.visible && style.mode === 'Temperature' && style.nodeLocation
+  const location = node && project(node.xyz_m)
   const frame: Frame = {
     camera: c,
+    nodeCursor: node && location && location[2] >= 0 && location[2] <= 1
+      ? [location[0] / canvas.width, 1 - location[1] / canvas.height, node.node] : undefined,
     axis,
     disk,
     heap: runtime.module.HEAPU8.byteLength,

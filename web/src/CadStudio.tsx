@@ -62,7 +62,7 @@ import { uploadCad } from './cadUpload'
 import { readFieldPreferences, type FieldPreferences } from './fieldCatalogue'
 import type { DoseView } from './particleDistribution'
 import type { DoseSelection } from './ParticleDose'
-import type { ParticlePath } from './scene'
+import type { ParticlePath, NodeLocation } from './scene'
 import { RepairViewport, type CaseRepair, type CaseReview } from './SweepRepair'
 import type { FlowDraft } from './FlowBackend'
 import {
@@ -252,6 +252,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
   const [run, selectRun] = useState(restoredReport || restored?.layer.run || '')
   const [reportJob, displayReport] = useState<Job>()
   const [doseSelection, chooseDose] = useState<DoseSelection>({ flow: '', optical: '' })
+  const [locator, locate] = useState<{ layer: Layer; point: NodeLocation }>()
   const [particlePath, showParticlePath] = useState<ParticlePath>()
   const [caseDrafts, setCaseDrafts] = useState<Record<string, CaseRepair>>({})
   const [caseRun, setCaseRun] = useState<string>()
@@ -4347,6 +4348,8 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
       restore={asset === lastResult?.layer ? lastResult : asset === restored?.layer ? restored : undefined}
       save={saveResult}
       particlePath={particlePath?.run === asset.run ? particlePath : undefined}
+      nodeLocation={locator?.layer === asset ? locator.point : undefined}
+      clearLocation={() => locate(undefined)}
     />
   ) : (
     <>
@@ -4819,7 +4822,10 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
                 scene={scene}
                 locked={locked}
                 commit={commit}
-                show={showAsset}
+                show={(layer, point) => {
+                  locate(layer && point ? { layer, point } : undefined)
+                  showAsset(layer)
+                }}
                 displayReport={displayReport}
                 focusReport={() => activate('view')}
                 level={level}

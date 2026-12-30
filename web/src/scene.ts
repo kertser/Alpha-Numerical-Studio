@@ -217,6 +217,9 @@ export type Camera = {
   angle: number
   parallel: boolean
 }
+export type NodeLocation = {
+  end: 'minimum' | 'maximum'; value: number; node: number; xyz_m: number[]
+}
 export type ParticlePath = { run: string; particle: number; points: number[][]; sample: number }
 export type Style = {
   flow?: import('./flowLines').FlowStyle
@@ -240,6 +243,7 @@ export type Style = {
   symbolSizing?: 'uniform' | 'magnitude'
   qualityFocus?: [number, number]
   symbolsThrough?: boolean
+  nodeLocation?: NodeLocation
   particlePath?: ParticlePath
   highlight?: 'face' | 'curve' | 'point'
   visible: boolean
@@ -290,6 +294,7 @@ export type Frame = {
   highlights: number
   symbolCount?: number
   pathPoints?: number
+  nodeCursor?: [number, number, number]
   pathCursor?: [number, number]
   curveCount?: number
   cap?: { areas: number[]; fallback: boolean }

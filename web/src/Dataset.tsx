@@ -7,7 +7,7 @@ import { fieldIdentity, magneticVector, recordChoice, sameChoice, type FieldChoi
 import { tutorialAnalyses } from './tutorialAnalysis'
 import { SpatialProbe } from './SpatialProbe'
 import { ParticleResults, type Tracking } from './ParticleResults'
-import type { FieldSource, ParticlePath } from './scene'
+import type { FieldSource, ParticlePath, NodeLocation } from './scene'
 import { useEffect, useRef, useState } from 'react'
 import type { Change, Release } from '../../experiments/p2/contracts'
 import { download, explain, type Client } from './api'
@@ -326,7 +326,7 @@ type DiffusionPorts = {
 }
 type Extremum = { node: number; value: number; xyz_m: number[] }
 type Measure = { source: FieldSource; derived: boolean; minimum: Extremum; maximum: Extremum }
-type Plot = { shortcuts?: FieldPreferencesControls; plot: (source: FieldSource) => void; plotted?: FieldSource["evaluation"] }
+type Plot = { shortcuts?: FieldPreferencesControls; plot: (source: FieldSource, location?: NodeLocation) => void; plotted?: FieldSource["evaluation"] }
 function readMeasures({ client, run, artifact, revision }: Address, field: Field, signal: AbortSignal) {
   return client.query<{
     quantities: string[]
@@ -584,6 +584,8 @@ function Locations({
               <br />
               Node {metric[end].node} · XYZ (m){' '}
               {metric[end].xyz_m.map((x) => Number(x.toPrecision(7))).join(', ')}
+              {shortcuts && <button type="button" className="node-location"
+                onClick={() => plot(metric.source, { ...metric[end], end })}>Show {end}</button>}
             </p>
           ))}
           <div className="engineering-actions">
@@ -801,13 +803,13 @@ export function DatasetView({
   const lookup = (item: FieldChoice) => data.fields?.find(f => fieldIdentity(f) === item.field)
   const pinned = shortcuts?.fieldPreferences.pinned.filter(lookup) ?? []
   const recent = shortcuts?.fieldPreferences.recent.filter(item => lookup(item) && !pinned.some(x => sameChoice(item, x))) ?? []
-  function display(source: FieldSource) {
+  function display(source: FieldSource, location?: NodeLocation) {
     const f = data.fields?.find(f => f.name === source.evaluation?.field && f.hash === source.evaluation.checksum)
     if (shortcuts && f && source.evaluation) {
       shortcuts.saveFieldPreferences(recordChoice(shortcuts.fieldPreferences, { field: fieldIdentity(f), name: source.evaluation.name }))
     }
     cancelRecall()
-    plot(source)
+    plot(source, location)
   }
   async function recall(item: FieldChoice) {
     const field = lookup(item)

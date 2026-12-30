@@ -103,3 +103,5 @@ Try Particle impaction in an offset duct. Compare inertial trajectories with pas
 Return to the selected particle, velocity component and history sample after visiting Study or reopening the same solution. The passive comparison remains available during the session.
 
 In Results open Nodal distribution to inspect percentiles, spread, RMS and threshold counts. Select a histogram interval, save the analysis or export the table with its source and method.
+
+Use Show minimum and Show maximum to locate the first extremal node on the field. Select the node label in the viewport to clear the marker.

@@ -152,6 +152,7 @@ class View implements Renderer {
       this.style.symbolSizing === style.symbolSizing &&
       String(this.style.qualityFocus) === String(style.qualityFocus) &&
       this.style.symbolsThrough === style.symbolsThrough &&
+      this.style.nodeLocation === style.nodeLocation &&
       this.style.particlePath === style.particlePath &&
       this.style.mode === style.mode &&
       this.style.flow === style.flow &&
@@ -253,6 +254,7 @@ type Props = {
   setStyle: (s: Style) => void
   record?: Evidence | boolean
   geometry: () => void
+  clearLocation?: () => void
   saveThumbnail?: boolean
 }
 export const initialStyle: Style = { visible: true, edges: true, mode: 'Surface', axes: true }
@@ -488,11 +490,11 @@ export function Viewport(props: Props) {
   )
   const mode = style.mode === 'Temperature' && record
   const values = loaded ? frame?.scalar : undefined
-  // Keep one legend unit over a playback sequence. Only stationary length
-  // plots adapt their tick labels. Queries and saved limits stay in SI.
-  const length = values && unit === 'm' && field?.study === 'stationary'
+  // Frame-local auto ranges keep the base unit during playback. A fixed
+  // series range can share one engineering scale across every frame.
+  const peak = values && (field?.study === 'stationary' || Array.isArray(style.limits))
     ? Math.max(Math.abs(values.minimum), Math.abs(values.maximum)) : 0
-  const [legendUnit, multiplier] = chartScale(unit, length)
+  const [legendUnit, multiplier] = chartScale(unit, peak)
   const tick = thermal ? displayUnits.temperature : (x: number) => String(Number((x * multiplier).toPrecision(6)))
   const palette = values && transfer(values.palette, values.center, values.minimum, values.maximum)
   const [centerText, enterCenter] = useState<string>()
@@ -802,6 +804,11 @@ export function Viewport(props: Props) {
               style.limits &&
               (style.limits === 'symmetric' ? ' · Symmetric scale' : ' · Fixed scale')}
           </span>
+          {style.nodeLocation && mode && <button type="button" className="clear-location"
+            onClick={props.clearLocation} title={'Clear projected node marker · XYZ (m) ' + style.nodeLocation.xyz_m.map(x => Number(x.toPrecision(7))).join(', ')}>
+            {style.nodeLocation.end === 'minimum' ? 'Min' : 'Max'} · Node {style.nodeLocation.node} · {
+              tick(style.nodeLocation.value)} {legendUnit} ×
+          </button>}
           {props.cad?.empty && <strong>All surfaces hidden · use Show all</strong>}
         </div>
       )}
@@ -1133,6 +1140,10 @@ export function Viewport(props: Props) {
                   </span>
                 ))}
               </div>
+            )}
+            {loaded && frame?.nodeCursor && style.nodeLocation?.node === frame.nodeCursor[2] && (
+              <span className="path-cursor node-cursor" aria-hidden="true"
+                style={{ left: frame.nodeCursor[0] * 100 + '%', top: frame.nodeCursor[1] * 100 + '%' }} />
             )}
             {frame?.pathCursor && style.particlePath && (
               <span aria-hidden="true" className="path-cursor"

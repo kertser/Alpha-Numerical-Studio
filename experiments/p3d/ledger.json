@@ -5418,10 +5418,17 @@
      ]
     ]
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "Results > Fields and probes > Show maximum",
+   "scientific": "experiments/p3d/test_nodal.py",
+   "interaction": "experiments/p3d/design-review/focus-maximum.png",
+   "implementation": [
+    "studio/engineering/fields.py",
+    "web/src/Dataset.tsx",
+    "web/src/Viewport.tsx",
+    "web/src/render.worker.ts"
+   ],
+   "limitation": "First extremal node of a native or derived nodal quantity. Projected on the original frame. Arbitrary expression lists and subdomain selections remain open."
   },
   "node:eval.min": {
    "main": {
@@ -5490,10 +5497,17 @@
      ]
     ]
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "Results > Fields and probes > Show minimum",
+   "scientific": "experiments/p3d/test_nodal.py",
+   "interaction": "experiments/p3d/design-review/focus-minimum.png",
+   "implementation": [
+    "studio/engineering/fields.py",
+    "web/src/Dataset.tsx",
+    "web/src/Viewport.tsx",
+    "web/src/render.worker.ts"
+   ],
+   "limitation": "First extremal node of a native or derived nodal quantity. Projected on the original frame. Arbitrary expression lists and subdomain selections remain open."
   },
   "node:eval.point": {
    "main": {
