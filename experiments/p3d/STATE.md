@@ -1048,3 +1048,11 @@ The editor now uses the same assignment groups as server preflight. In
 the stored heater project, picking the return as a second inlet flagged
 Oil return on edge 6 before applying. The thermal default on the same edge
 remained informational. Named sets and typed IDs use the same comparison.
+
+### Quality histogram and discrete scale
+
+minSICN on the native mesh uses thirteen classes, including inverted,
+invalid and missing values. Each class keeps its colour at zero count.
+The Chromium heat replay checked all thirteen swatches against the chart
+and the minSICN field on 1179 Tet10 elements. The element size map keeps
+its continuous legend. See design-review/mesh-classes.png.

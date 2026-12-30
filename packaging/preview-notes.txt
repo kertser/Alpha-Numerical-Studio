@@ -23,3 +23,5 @@ Add Single-Phase Flow and Transport of Diluted Species to planar or axisymmetric
 Stationary Nonisothermal Flow now supports forced convection on planar and axisymmetric sections. Compare flow-weighted temperatures and mean pressures at two ports. Export the full boundary table including walls.
 
 Try Ribbed oil preheater in Engineering tutorials. Compare the hot film along the cartridge with the return profile and check the power balance under mesh refinement.
+
+Pick targets in graphics without losing an unfinished expression. Escape restores the original selection. Physics conflicts are flagged in the draft. The mesh quality histogram now keeps the colour for each class even when the count is zero.

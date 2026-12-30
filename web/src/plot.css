@@ -88,8 +88,8 @@
   position: absolute;
   inset: auto 0 0;
   height: 1.5rem;
-  border-top: 1px solid currentColor;
-  line-height: 1.5rem;
+  border-top: 4px solid;
+  line-height: calc(1.5rem - 4px);
   font-size: 0.75rem;
 }
 .qualityInspector p {

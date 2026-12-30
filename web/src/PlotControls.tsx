@@ -650,7 +650,7 @@ export function PlotControls({
                             height: `calc(var(--chart-height) * ${barHeight(count) / 100})`,
                           }}
                         />
-                        <span aria-hidden="true">
+                        <span aria-hidden="true" style={{ borderTopColor: qualityColors[i] }}>
                           {i === 0 ? '−' : i === 11 ? '×' : i === 12 ? '?' : (i - 1) / 10}
                         </span>
                       </button>
@@ -659,7 +659,7 @@ export function PlotControls({
                 </div>
               </div>
               <small>
-                minSICN bin lower bound → {logCounts && ' · Vertical spacing uses log(1 + count)'}
+                minSICN lower bound → · Higher is better · − Inverted · × Invalid · ? Missing {logCounts && ' · Vertical spacing uses log(1 + count)'}
               </small>
               <details className="qualitySection">
                 <summary>Quality statistics</summary>

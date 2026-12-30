@@ -172,8 +172,18 @@ export async function qualifyScience({ page, profile, edit, shot, click, log, ou
     const select = page.getByLabel('Mesh display', { exact: true })
     for (const mode of ['size', 'quality']) {
       await select.selectOption(mode)
-      if (mode === 'quality') await page.getByLabel('Quality histogram').waitFor()
-      await page.locator('.legend').waitFor()
+      if (mode === 'quality') {
+        const bins = page.getByLabel('Quality histogram').locator('button')
+        await bins.last().waitFor()
+        const palette = await bins.evaluateAll(items => items.map(button => {
+          const key = getComputedStyle(button.querySelector('span'))
+          return parseFloat(key.borderTopWidth) > 0 &&
+            key.borderTopColor === getComputedStyle(button.querySelector('i')).backgroundColor
+        }))
+        assert.equal(palette.length, 13)
+        assert(palette.every(Boolean))
+        await page.locator('.viewport-source').filter({ hasText: 'minSICN' }).waitFor()
+      } else await page.locator('.legend').waitFor()
     }
     log.metrics = await page.locator('.plotControls').innerText()
   }
