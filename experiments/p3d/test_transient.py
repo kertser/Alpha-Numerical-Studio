@@ -45,6 +45,14 @@ def test_adiabatic(tmp_path, dimension):
         series = result["series"]
         print(result["convergence"], [d["values"]["volume_mean"] for d in series])
         assert len(series) == 10
+        if dimension == "2Daxi":
+            assert "domain_history" not in result
+        else:
+            assert len(result["domain_history"]) == 20
+            assert job["intent"]["output_schedule"]["monitor"]["count"] == 20
+            for i, (time, minimum, mean, maximum) in enumerate(result["domain_history"], 1):
+                assert time == pytest.approx(i*.025)
+                assert (minimum, mean, maximum) == pytest.approx((300+2*time,)*3)
         assert a.science()["time"]["seconds"] == .05
         addr = dict(run=job["run"], revision=job["revision"], artifact=result["source"]["artifact"])
         for i, row in enumerate(series):

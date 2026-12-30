@@ -298,6 +298,15 @@ def measure(folder, model, mesh, intent, work, cancel=lambda: False):
             require(len(meta["freqs"]) == count and np.allclose(meta["freqs"], harmonic.meta["hz"], rtol=1e-12, atol=0)
                     and sum(Path(f.file).stat().st_size for f in sol.frames) <= 128 << 20, "frame-mismatch")
         if timed:
+            if plan := intent.get("output_schedule", {}).get("monitor"):
+                from . import domain_monitor
+                require(intent["output_schedule"] == science.output_schedule(model), "monitor-mismatch")
+                history = domain_monitor.read(path, plan)
+                for index, row in enumerate(history[timed.get("substeps", 1)-1::timed.get("substeps", 1)]):
+                    data = sol.arrays(index)[plan["field"]]
+                    require(np.allclose((row[1], row[3]), (data.min(), data.max()), rtol=1e-8, atol=1e-12),
+                            "monitor-mismatch")
+                extra["domain_history"] = history
             times = [timed.meta["seconds"]*(i+1-int(moving)) for i in range(count)]
             require(len(meta.get("times", [])) == len(times)
                     and np.allclose(meta["times"], times, rtol=1e-12, atol=0)

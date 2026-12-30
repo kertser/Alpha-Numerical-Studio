@@ -1,3 +1,5 @@
 Run time-dependent Transport of Diluted Species with computed 3D laminar or Stokes velocity in Elmer. Explore the separate effects of diffusion and advection and the signed outward rate. The Y-junction lesson now includes cross-stream transport profiles.
 
 Inspect in-plane arrows or field lines on a 3D cut through a saved flux, electric field or thermal gradient. Reopen the saved frame and section from the project. Field lines stop at direction reversals.
+
+In eligible Elmer time studies, change field spacing independently of the solver step. Monitor temperature, concentration or pressure across the domain while solving, inspect the verified history and export CSV. The serpentine foil lesson includes the expected mean and peak temperatures.

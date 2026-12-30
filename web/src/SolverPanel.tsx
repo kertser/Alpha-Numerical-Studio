@@ -5,6 +5,7 @@ import type { Job } from './Science'
 
 export type Settings = Omit<Required<ConfigureSolver>, 'op' | 'study'> & { title: string; node?: string }
 export type Progress = {
+  domain_history?: import('./DomainMonitor').History
   started?: number
   seconds?: number
   phase?: string

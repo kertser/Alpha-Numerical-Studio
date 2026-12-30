@@ -418,6 +418,7 @@ class ChangeStudy(Record):
 
 class TimeSettings(OutputGrid):
     op: Literal["configure-time"]
+    monitor: bool | None = None
     bdf: Literal["1", "2"]
 
 

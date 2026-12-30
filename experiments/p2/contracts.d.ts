@@ -715,6 +715,7 @@ export type Op43 = "change-study";
 export type Study5 = string;
 export type Bdf = "1" | "2";
 export type Interval = string;
+export type Monitor = boolean | null;
 export type Op44 = "configure-time";
 export type Outputs = number;
 export type Study6 = string;
@@ -1935,6 +1936,7 @@ export interface ChangeStudy {
 export interface TimeSettings {
   bdf: Bdf;
   interval: Interval;
+  monitor?: Monitor;
   op: Op44;
   outputs: Outputs;
   study: Study6;

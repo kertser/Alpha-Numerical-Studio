@@ -10266,6 +10266,18 @@
             "title": "Interval",
             "type": "string"
           },
+          "monitor": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Monitor"
+          },
           "op": {
             "const": "configure-time",
             "title": "Op",

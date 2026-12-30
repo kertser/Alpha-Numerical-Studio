@@ -13,6 +13,8 @@ import { JobControls, RetryAttempt, jobStatus, type Supervision } from './JobCon
 import { csvCell } from './analysisReport'
 import type { AnalysisDraft } from './AnalysisWorkbench'
 import { EngineeringField, PropertyEditor, PropertyFacts, PropertyHeader, PropertyLinks, PropertySection } from './EngineeringForm'
+import { OutputProfiles } from './OutputProfiles'
+import { DomainMonitor, type History as DomainHistory } from './DomainMonitor'
 import { OutputSchedule, type Schedule } from './OutputSchedule'
 import { InletTurbulenceEditor, inletDraft, inletInput } from './InletTurbulence'
 import { CellEvaluation } from './CellEvaluation'
@@ -123,6 +125,8 @@ export type Info = {
   frequency?: string[]
   eigen?: { analysis: 'modal' | 'prestress' | 'buckling'; modes: number; shift: string }
   time?: {
+    monitor_field?: string
+    nodes?: number
     interval: string
     outputs: number
     substeps: number
@@ -233,6 +237,7 @@ export type Job = {
   failure?: Record<string, unknown> & { resolved_turbulence?: ResolvedInlet[] }
   intent: { op: string; sweep?: Row['sweep']; output_schedule?: Schedule }
   result?: Dataset & {
+    domain_history?: DomainHistory
     series?: (Dataset & {
       circuit?: Branch[]
       electrode_motion?: {
@@ -1224,6 +1229,8 @@ export function Science({
         ? 0
         : series.length - 1
     : 0
+  const sampling = job?.intent.output_schedule?.kind === 'time' ? job.intent.output_schedule.monitor : undefined
+  const historyRows = job?.result?.domain_history ?? (job && active(job.status) ? job.progress?.domain_history : undefined)
   const result = series ? { ...raw!, ...series[frame] } : raw
   // Native finite-volume extrema are recorded only at the last saved time.
   const nodalPressure = result?.statistics?.pressure?.pressure
@@ -2621,8 +2628,12 @@ export function Science({
                   </div>
                 )}
                 {area === 'Study' && info.output_schedule && (
-                  <PropertySection id="study-output" title="Output settings">
+                  <PropertySection id="study-output" title={info.time?.monitor_field ? 'Output & monitors' : 'Output settings'}>
                     <OutputSchedule schedule={info.output_schedule} />
+                    {info.mesh && info.time?.nodes && <small>
+                      {info.time.monitor_field} · {(8 * info.time.nodes * info.time.outputs / 1024).toFixed(1)} KiB
+                      {' '}for one scalar across all frames, before compression. Excludes mesh and other fields.
+                    </small>}
                   </PropertySection>
                 )}
                 {area === 'Study' && info.eigen && info.study && (
@@ -2711,35 +2722,23 @@ export function Science({
                                 integrator: data.get('integrator') === 'euler' ? 'euler' : 'heun',
                                 cfl: Number(data.get('cfl')),
                               }
-                            : { op: 'configure-time', ...grid, bdf: data.get('bdf') === '1' ? '1' : '2' },
+                            : { op: 'configure-time', ...grid, monitor: info.time?.monitor_field ? data.has('monitor') : undefined, bdf: data.get('bdf') === '1' ? '1' : '2' },
                       )
                     }}
                   >
                     <fieldset className="engineering-form" disabled={locked || !!running}>
                       <legend>Time stepping</legend>
-                      <EngineeringField label="Output interval" hint="Use a time expression, for example 0.1[s].">
-                        <input required name="interval" defaultValue={info.time.interval} />
-                      </EngineeringField>
-                      <EngineeringField label="Number of intervals">
-                        <input
-                          required
-                          name="outputs"
-                          type="number"
-                          min={1}
-                          max={info.time.integrator ? 63 : 64}
-                          defaultValue={info.time.outputs}
-                        />
-                      </EngineeringField>
-                      <EngineeringField label="Substeps per interval">
-                        <input
-                          required
-                          name="substeps"
-                          type="number"
-                          min={1}
-                          max={32}
-                          defaultValue={info.time.substeps}
-                        />
-                      </EngineeringField>
+                      {info.time.monitor_field && <>
+                        <label>
+                          <input type="checkbox" name="monitor" defaultChecked={
+                            info.output_schedule?.kind === 'time' && !!info.output_schedule.monitor
+                          } />
+                          Monitor {info.time.monitor_field} at every step
+                        </label>
+                        <small>Record nodal limits and the spatial mean between field outputs.</small>
+                      </>}
+                      <OutputProfiles interval={info.time.interval} frames={info.time.outputs}
+                        substeps={info.time.substeps} moving={!!info.time.integrator} enabled={!!info.time.monitor_field} />
                       {info.kinematics ? (
                         <>
                           <p>Bossak integration · zero initial displacement and velocity</p>
@@ -3035,6 +3034,8 @@ export function Science({
                 {job.intent.op !== 'mesh' && (
                   <Monitor job={job} live={active(job.status)} expanded={context.input === 'monitor'} />
                 )}
+                {sampling && historyRows?.length ? <DomainMonitor key={job.run} plan={sampling}
+                  rows={historyRows} live={active(job.status)} run={job.run} /> : null}
                 {job.intent.output_schedule && (
                   <details>
                     <summary>Submitted output settings · r{job.revision}</summary>

@@ -300,3 +300,25 @@ fieldset.engineering-form > legend {
   color: var(--teal);
   font-weight: 600;
 }
+
+/* Explanatory text belongs on its own row below a check box or select. */
+.engineering-form > small,
+.engineering-form > label:has(> input[type="checkbox"]) {
+  display: block;
+  margin-block: var(--gap-sm);
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.engineering-form > small {
+  color: var(--muted);
+}
+.domain-monitor {
+  margin-block: var(--gap);
+  padding-block: var(--gap-sm);
+  border-block: 1px solid var(--line);
+}
+.domain-monitor summary {
+  color: var(--heading);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}

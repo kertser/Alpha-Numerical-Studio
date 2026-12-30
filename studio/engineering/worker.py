@@ -49,6 +49,12 @@ def poll(root, intent, progress, runner, write):
             runner.stop()
     if not write and row["status"] != "unknown":
         return False
+    plan = intent.get("output_schedule", {}).get("monitor")
+    if plan and isinstance(runner, StudyRunner) and progress.get("phase") == "solving" and not stopping:
+        from . import domain_monitor
+        solution = Path(runner.comp_dir(runner.model.component))/"sol_0_0"
+        if values := domain_monitor.read(solution, plan, partial=True):
+            progress["domain_history"] = values
     with transaction(root, timeout=.2) as db:
         row = owned(db, root, intent)
         if row["status"] == "unknown":

@@ -29,6 +29,8 @@ TUTORIALS = {
          "is tangent to two circular edges. Inspect halfTrack and the two 300 K end constraints.",
          "Generate the mesh and compute ten outputs at 0.2 s intervals. The voltage is held at 1.5 V "
          "throughout. Select Temperature in Results.",
+         "Expand Temperature monitor in Results. Find the area mean and peak at 2 s, about 321.2 K "
+         "and 325.7 K. The monitor samples every 0.1 s. The spatial fields are saved every other step.",
          "Open Compare warm-up. A samples the middle run, B the inside bend and C the return pad. "
          "Move to 0.2 s and choose Show selected frame. Change Inspect to locate each point.",
          "Inspect B and turn on Difference from A. At 0.2 s the bend is about 0.29 K warmer. "

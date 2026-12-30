@@ -3462,8 +3462,8 @@
    },
    "state": "Partially qualified",
    "ui": "Study > Create time-dependent study",
-   "scientific": "experiments/p3d/test_transient.py and experiments/p3d/test_dynamics.py and experiments/p3d/test_transport_time.py and experiments/p3d/test_motion.py and experiments/p3d/test_joule_time.py, test_engineering_tutorials.py::test_foil_heater and experiments/p3d/test_transient_convection.py and experiments/p3d/test_study_change.py and experiments/p3d/test_transient_species.py",
-   "interaction": "web/qualify-authoring.mjs PROJECT ht or dynamics or decay or web/qualify-authoring.mjs PROJECT motion and experiments/p3d/design-review/foil-time.png, foil-power.png and experiments/p3d/design-review/transient-convection.png, transient-velocity.png and experiments/p3d/design-review/switch-study.png and experiments/p3d/design-review/solute-section.png, mixer-transfer.png",
+   "scientific": "experiments/p3d/test_transient.py and experiments/p3d/test_dynamics.py and experiments/p3d/test_transport_time.py and experiments/p3d/test_motion.py and experiments/p3d/test_joule_time.py, test_engineering_tutorials.py::test_foil_heater and experiments/p3d/test_transient_convection.py and experiments/p3d/test_study_change.py and experiments/p3d/test_transient_species.py and experiments/p3d/test_domain_monitor.py, test_transient.py",
+   "interaction": "web/qualify-authoring.mjs PROJECT ht or dynamics or decay or web/qualify-authoring.mjs PROJECT motion and experiments/p3d/design-review/foil-time.png, foil-power.png and experiments/p3d/design-review/transient-convection.png, transient-velocity.png and experiments/p3d/design-review/switch-study.png and experiments/p3d/design-review/solute-section.png, mixer-transfer.png and experiments/p3d/design-review/output-profiles.png, foil-monitor.png",
    "implementation": [
     "studio/engineering/science.py",
     "studio/engineering/native.py",
@@ -3475,9 +3475,11 @@
     "tools/tutorial_models.py",
     "studio/engineering/thermal.py",
     "web/src/flowLines.ts",
-    "studio/engineering/ion_flux.py"
+    "studio/engineering/ion_flux.py",
+    "studio/engineering/domain_monitor.py",
+    "web/src/DomainMonitor.tsx"
    ],
-   "limitation": "3D conduction BDF or fixed solid Bossak. Uniform grid, 64 outputs. 512 BDF or 600 solid steps. Native displacement and stress. Also planar, radial and 3D transient species decay and 3D laminar plug-flow controls. Also planar time-dependent primary electrode motion without remeshing. Study shows the committed schedule and a submitted run retains its schedule. DC Joule heating also supports transient temperature in planar, axisymmetric and 3D models. Frame-local gradients require a single domain of eligible simplices. No capacitive current or drive waveform. Transient nonisothermal flow uses 3D Elmer with laminar or Stokes velocity. Time derivatives use adjacent saved outputs on a fixed mesh. Streamlines show instantaneous direction, not trajectories. Change between stationary and transient steps within compatible Elmer formulations with no active sweep. Restore controls for the same interfaces. Time-dependent computed velocity for one species uses 3D Elmer on a fixed mesh. Total molar flux requires recorded diffusion and computed convection."
+   "limitation": "3D conduction BDF or fixed solid Bossak. Uniform grid, 64 outputs. 512 BDF or 600 solid steps. Native displacement and stress. Also planar, radial and 3D transient species decay and 3D laminar plug-flow controls. Also planar time-dependent primary electrode motion without remeshing. Study shows the committed schedule and a submitted run retains its schedule. DC Joule heating also supports transient temperature in planar, axisymmetric and 3D models. Frame-local gradients require a single domain of eligible simplices. No capacitive current or drive waveform. Transient nonisothermal flow uses 3D Elmer with laminar or Stokes velocity. Time derivatives use adjacent saved outputs on a fixed mesh. Streamlines show instantaneous direction, not trajectories. Change between stationary and transient steps within compatible Elmer formulations with no active sweep. Restore controls for the same interfaces. Time-dependent computed velocity for one species uses 3D Elmer on a fixed mesh. Total molar flux requires recorded diffusion and computed convection. Whole-domain scalar monitoring at each solver step for supported fixed-mesh planar and 3D serial Elmer studies. Frame presets preserve time integration."
   },
   "node:study.eigen": {
    "main": {
@@ -4081,17 +4083,19 @@
    },
    "state": "Partially qualified",
    "ui": "Results > Add result",
-   "scientific": "experiments/p3d/test_nodal.py and experiments/p3d/test_engineering_tutorials.py::test_gas_mixer and experiments/p3d/test_engineering_tutorials.py (foil heater and silencer)",
-   "interaction": "experiments/p3d/design-review/result-navigator.png and experiments/p3d/design-review/foil-probes.png, foil-delta.png",
+   "scientific": "experiments/p3d/test_nodal.py and experiments/p3d/test_engineering_tutorials.py::test_gas_mixer and experiments/p3d/test_engineering_tutorials.py (foil heater and silencer) and experiments/p3d/test_domain_monitor.py, test_transient.py",
+   "interaction": "experiments/p3d/design-review/result-navigator.png and experiments/p3d/design-review/foil-probes.png, foil-delta.png and experiments/p3d/design-review/output-profiles.png, foil-monitor.png",
    "implementation": [
     "web/src/ResultNavigator.tsx",
     "web/src/AnalysisWorkbench.tsx",
     "web/src/Dataset.tsx",
     "studio/engineering/fields.py",
     "web/src/ScientificChart.tsx",
-    "web/src/analysisReport.ts"
+    "web/src/analysisReport.ts",
+    "studio/engineering/domain_monitor.py",
+    "web/src/DomainMonitor.tsx"
    ],
-   "limitation": "Completed archives, active frame nodal fields, profiles, probes, integrals and saved analyses. No arbitrary expression tree or independent derived dataset hierarchy. Compare up to four fixed positions on one nodal quantity over saved times or frequencies. Signed differences from A apply only to time histories."
+   "limitation": "Completed archives, active frame nodal fields, profiles, probes, integrals and saved analyses. No arbitrary expression tree or independent derived dataset hierarchy. Compare up to four fixed positions on one nodal quantity over saved times or frequencies. Signed differences from A apply only to time histories. Whole-domain scalar monitoring at each solver step for supported fixed-mesh planar and 3D serial Elmer studies. Frame presets preserve time integration."
   },
   "node:results.derived": {
    "main": {

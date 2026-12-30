@@ -1015,6 +1015,15 @@ def build_sif(model: Model, study: Node, step: Node, geo, n_nodes: int = 0, over
             side[f"Vector Field {j}"] = name
         solvers.append(SolverEntry(None, side, True))
         meta["side_fields"] = fields
+    if transient and (field := step.meta.get("domain_monitor")):
+        if nproc != 1 or field not in ("temperature", "concentration", "pressure"):
+            raise SifError("Domain monitoring requires a supported serial transient field.")
+        monitor = {"Equation": "Domain Monitor", "Procedure": ("SaveData", "SaveScalars"),
+                   "Filename": "monitor.dat", "Scalars Prefix": "ans_monitor:", "Exec Solver": "After Timestep", "Variable 1": "Time"}
+        for i, op in enumerate(("min", "int mean", "max"), 2):
+            monitor[f"Variable {i}"] = field.title()
+            monitor[f"Operator {i}"] = op
+        solvers.append(SolverEntry(None, monitor, True))
     if ctx.save_scalars:
         solvers.append(SolverEntry(None, {"Equation": "Save Scalars", "Procedure": ("SaveData", "SaveScalars"),
                                           "Filename": SCALARS_FILE, "Parallel Reduce": True,

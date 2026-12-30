@@ -743,6 +743,19 @@ def transient_pair(interfaces, dimension):
     return pair == {"ec", "ht"} or dimension == "3D" and pair in ({"spf", "ht"}, {"spf", "tds"})
 
 
+def monitor_field(model):
+    if foam_study(model) or model.component.get("sdim") == "2Daxi":
+        return None
+    active = {p.kind[8:] for p in builder.physics_nodes(model)}
+    if active in ({"ht"}, {"ec", "ht"}, {"spf", "ht"}):
+        return "temperature"
+    if active in ({"tds"}, {"spf", "tds"}) and not model.component.child("definitions").child("dg.pnmv"):
+        return "concentration"
+    if active == {"spf"} and model.component.get("sdim") == "3D":
+        return "pressure"
+    return None
+
+
 def sync_times(model):
     """Resolve the authored interval on each model edit, including parameter changes."""
     step = model.studies()[0].child("study.time")
@@ -773,6 +786,11 @@ def sync_times(model):
         step.meta["drive_Hz"] = hz
     step.props.update(tunit="s", times=" ".join(format(i*seconds, ".17g") for i in range(outputs+1)))
     step.meta.update(interval=interval, outputs=outputs, seconds=seconds)
+    field = monitor_field(model)
+    if field and step.meta.get("monitor_enabled", True):
+        step.meta["domain_monitor"] = field
+    else:
+        step.meta.pop("domain_monitor", None)
 
 
 def coupling_for(interfaces):
@@ -1438,7 +1456,7 @@ def configure_flow(model, change):
 
 _STEP_INPUTS = {
     "stationary": (("coupling", "coupling_tol", "coupling_relax"), ("coupling_set",)),
-    "time": (("substeps", "bdf", "coupling"), ("interval", "outputs", "sine_frequency")),
+    "time": (("substeps", "bdf", "coupling"), ("interval", "outputs", "sine_frequency", "monitor_enabled")),
 }
 
 
@@ -1581,6 +1599,9 @@ def apply(state, model, change, lookup):
         step.meta.update(interval=change.interval, outputs=change.outputs)
         dynamic = formulations.route(model) == "solid"
         require(dynamic == (change.op == "configure-dynamics"), "unsupported-combination")
+        if change.op == "configure-time" and change.monitor is not None:
+            require(monitor_field(model), "monitor-unavailable")
+            step.meta["monitor_enabled"] = change.monitor
         step.props["substeps"] = change.substeps
         motion = "motion" in step.meta
         require(motion == (change.op == "configure-motion"), "unsupported-combination")
@@ -2750,9 +2771,15 @@ def output_schedule(model):
         interval = step.meta["seconds"]
         count = step.meta["outputs"]
         first = 0 if "motion" in step.meta else 1
-        return dict(kind="time", coordinates=[interval*i for i in range(first, count+1)],
-                    interval_s=interval, requested_step_s=interval/step.get("substeps", 1),
-                    adaptive=first == 0)
+        substeps = step.get("substeps", 1)
+        schedule = dict(kind="time", coordinates=[interval*i for i in range(first, count+1)],
+                        interval_s=interval, requested_step_s=interval/substeps, adaptive=first == 0)
+        if field := step.meta.get("domain_monitor"):
+            require(field == monitor_field(model), "monitor-unavailable")
+            unit = {"temperature": "K", "concentration": "mol/m^3", "pressure": "Pa"}[field]
+            schedule["monitor"] = dict(field=field, unit=unit, count=count*substeps, interval_s=interval/substeps,
+                                       measure="area" if model.component.get("sdim") == "2D" else "volume")
+        return schedule
     if step := study.child("study.freq"):
         return dict(kind="frequency", coordinates=step.meta["hz"])
     if step := study.child("study.eigen"):
@@ -2821,6 +2848,8 @@ def inspect(state, model, db):
     if timed:
         view["time"] = dict(interval=timed.meta["interval"], outputs=timed.meta["outputs"],
                             seconds=timed.meta["seconds"], substeps=timed.get("substeps"), bdf=timed.get("bdf"))
+        if field := monitor_field(model):
+            view["time"]["monitor_field"] = field
         if "motion" in timed.meta:
             view["time"].pop("bdf")
             view["time"].update(timed.meta["motion"])
@@ -2997,6 +3026,11 @@ def inspect(state, model, db):
         for row in db.execute("SELECT run,intent FROM jobs WHERE op='mesh' AND status='completed' ORDER BY rowid DESC"):
             if decode(row["intent"])["mesh_key"] == key:
                 view["mesh"] = row["run"]
+                if timed and view["time"].get("monitor_field"):
+                    nodes = db.execute("SELECT json_extract(result, '$.mesh.nodes') FROM jobs WHERE run=?",
+                                       (row["run"],)).fetchone()[0]
+                    if nodes:
+                        view["time"]["nodes"] = nodes
                 break
     try:
         if foam_study(model):

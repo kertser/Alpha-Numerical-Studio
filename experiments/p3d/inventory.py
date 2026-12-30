@@ -377,6 +377,16 @@ def record_cold_plate(rows):
                          "Mixed temperatures use constant fluid properties and triangular faces on an outer supporting plane.")
 
 
+def record_domain_monitor(rows):
+    for key in ("node:study.time", "node:results.datasets"):
+        row = rows[key]
+        row["interaction"] += " and experiments/p3d/design-review/output-profiles.png, foil-monitor.png"
+        row["scientific"] += " and experiments/p3d/test_domain_monitor.py, test_transient.py"
+        row["limitation"] += (" Whole-domain scalar monitoring at each solver step for supported fixed-mesh "
+                              "planar and 3D serial Elmer studies. Frame presets preserve time integration.")
+        row["implementation"].extend(["studio/engineering/domain_monitor.py", "web/src/DomainMonitor.tsx"])
+
+
 def record_flow_species(rows):
     for key in ("node:physics.tds", "node:tds.tp", "node:physics.spf", "node:study.time"):
         row = rows[key]
@@ -1697,6 +1707,7 @@ def inventory(main, extended, baseline):
     record_transient_flow_heat(ledger["rows"])
     record_study_change(ledger["rows"])
     record_flow_species(ledger["rows"])
+    record_domain_monitor(ledger["rows"])
     return ledger
 
 

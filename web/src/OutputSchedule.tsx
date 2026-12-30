@@ -1,10 +1,11 @@
+import type { Sampling } from './DomainMonitor'
 import { PropertyFacts } from './EngineeringForm'
 import { describe } from './ScientificChart'
 
 export type Schedule =
   | { kind: 'stationary' | 'modes'; count: number; analysis?: string }
   | { kind: 'frequency'; coordinates: number[] }
-  | { kind: 'time'; coordinates: number[]; interval_s: number; requested_step_s: number; adaptive: boolean }
+  | { kind: 'time'; monitor?: Sampling; coordinates: number[]; interval_s: number; requested_step_s: number; adaptive: boolean }
   | { kind: 'rays' }
 
 export function OutputSchedule({ schedule }: { schedule: Schedule }) {
@@ -23,8 +24,13 @@ export function OutputSchedule({ schedule }: { schedule: Schedule }) {
       ]} />
     case 'time': {
       const times = schedule.coordinates
+      const plan = schedule.monitor
       return <PropertyFacts rows={[
         ['Saved outputs', `${times.length} frames · ${describe(times[0])} to ${describe(times[times.length - 1])} s`],
+        ...(plan ? [
+          ['Monitor', plan.field + ' · all domains'] as [string, string],
+          ['Scalar samples', plan.count + ' · every ' + describe(plan.interval_s) + ' s'] as [string, string],
+        ] : []),
         ['Output interval', describe(schedule.interval_s) + ' s'],
         [schedule.adaptive ? 'Requested solver step' : 'Solver step', describe(schedule.requested_step_s) + ' s'],
       ]} />
