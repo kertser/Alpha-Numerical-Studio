@@ -7,6 +7,7 @@ Name "Alpha-Numerical Studio Manager (Review)"
 OutFile "${OUTPUT}"
 Icon "${PAYLOAD}/web/public/identity/studio.ico"
 !include "MUI2.nsh"
+!include "FileFunc.nsh"
 !define KEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\ANSManager-${VERSION}"
 !define LINK "Studio Manager (Review).lnk"
 !define APPROOT "$LOCALAPPDATA\Programs\ANSManager-Review"
@@ -26,6 +27,22 @@ Page custom maintenance chooseMode
 Var Repair
 Var Backup
 Var Mode
+
+; Silent runs skip the custom page. Reuse a verified intact copy unless
+; the caller explicitly selected a fresh installation.
+Function .onInit
+  IfSilent 0 interactive
+  StrCpy $Mode "repair"
+  ${GetParameters} $0
+  ClearErrors
+  ${GetOptionsS} $0 "/REINSTALL" $1
+  IfErrors interactive
+  StrCmp $1 "" 0 interactive
+  StrCpy $Mode "reinstall"
+  interactive:
+  ClearErrors
+FunctionEnd
+
 Function maintenance
   StrCpy $INSTDIR "${APPROOT}\slots\${VERSION}"
   StrCpy $Mode "install"
@@ -134,10 +151,10 @@ Section
   WriteRegStr HKCU "${KEY}" "UninstallString" '"$INSTDIR\Uninstall.exe"'
   IfErrors registrationFailed done
   registrationFailed:
-  MessageBox MB_OK "The files are installed. Close Studio Manager and run Repair to restore registration and shortcuts."
+  MessageBox MB_OK "The files are installed. Close Studio Manager and run Repair to restore registration and shortcuts." /SD IDOK
   Abort
   failed:
-  MessageBox MB_OK "Setup could not prepare or switch the Manager files. Close Studio Manager, check permissions and free space, then retry. See the installer log for recovery paths."
+  MessageBox MB_OK "Setup could not prepare or switch the Manager files. Close Studio Manager, check permissions and free space, then retry. See the installer log for recovery paths." /SD IDOK
   Abort
   done:
 SectionEnd
@@ -182,7 +199,7 @@ Section "Uninstall"
   DeleteRegKey HKCU "${KEY}"
   Goto removed
   unsafeRemoval:
-  MessageBox MB_OK "Close other installers and verify the installation folders before uninstalling. No files were removed."
+  MessageBox MB_OK "Close other installers and verify the installation folders before uninstalling. No files were removed." /SD IDOK
   Abort
   removed:
 SectionEnd

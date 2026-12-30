@@ -58,3 +58,15 @@ def test_packaging_runs_only_on_trusted_refs_and_uploads_review_evidence():
                 paths = step["with"]["path"].splitlines()
                 assert all("artifacts/" not in path and Path(path).suffix in {".json", ".md", ".log", ".txt"}
                            for path in paths)
+
+
+def test_manager_maintenance_uses_only_current_workflow_artifacts():
+    review = workflow("manager-review.yml")
+    job = review["jobs"]["windows-maintenance"]
+    assert job["needs"] == "packages" and job["runs-on"] == "windows-2025"
+    assert job["permissions"] == {"contents": "read", "actions": "read"}
+    assert "environment" not in job
+    fetch, check = job["steps"][-2:]
+    assert "GITHUB_RUN_ID" in fetch["run"] and "Manager-Windows-x64-$env:GITHUB_SHA" in fetch["run"]
+    assert "GH_TOKEN" in fetch["env"] and "env" not in check
+    assert "tools/verification/windows_manager.py" in check["run"]

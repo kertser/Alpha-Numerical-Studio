@@ -65,6 +65,20 @@ def vendor_verifier(root, *, windows=False):
                    check=True)
 
 
+def write_removal_list(root, remove):
+    with remove.open("w") as f:
+        paths = sorted(root.rglob("*"))
+        print("!ifdef CHECK_ONLY", file=f)
+        for path in paths:
+            if path.is_dir():
+                rel = str(path.relative_to(root)).replace("/", "\\").replace("$", "$$")
+                print('!insertmacro CheckRemovalDirectory "$INSTDIR\\'+rel+'"', file=f)
+        print("!else", file=f)
+        for path in reversed(paths):
+            rel = str(path.relative_to(root)).replace("/", "\\").replace("$", "$$")
+            print('RMDir' if path.is_dir() else 'Delete', '"$INSTDIR\\'+rel+'"', file=f)
+        print("!endif", file=f)
+
 
 def build(out):
     out.mkdir(parents=True, exist_ok=True)
@@ -119,18 +133,7 @@ def build(out):
         shutil.make_archive(str(stage/"runtime"), "zip", root)
         shutil.copyfile(stage/"runtime.zip", out/f"Manager-{version}-windows-slot.zip")
         remove = stage/"remove.nsh"
-        with remove.open("w") as f:
-            paths = sorted(root.rglob("*"))
-            print("!ifdef CHECK_ONLY", file=f)
-            for path in paths:
-                if path.is_dir():
-                    rel = str(path.relative_to(root)).replace("/", "\\").replace("$", "$$")
-                    print('!insertmacro CheckRemovalDirectory "$INSTDIR\\'+rel+'"', file=f)
-            print("!else", file=f)
-            for path in reversed(paths):
-                rel = str(path.relative_to(root)).replace("/", "\\").replace("$", "$$")
-                print('RMDir' if path.is_dir() else 'Delete', '"$INSTDIR\\'+rel+'"', file=f)
-            print("!endif", file=f)
+        write_removal_list(root, remove)
         subprocess.run(["makensis", "-V2", f"-DOUTPUT={out}/Manager-{version}.exe",
                         f"-DVERSION={version}", f"-DPAYLOAD={root}", f"-DREMOVE={remove}",
                         ROOT/"packaging/manager.nsi"], check=True)

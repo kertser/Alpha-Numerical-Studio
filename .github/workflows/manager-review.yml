@@ -116,3 +116,28 @@ jobs:
           path: ${{ runner.temp }}/manager-service/
           if-no-files-found: error
           compression-level: 0
+
+  windows-maintenance:
+    name: Windows Manager install, repair, reinstall and removal
+    needs: packages
+    runs-on: windows-2025
+    timeout-minutes: 18
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a309ff8b426b58ec0e2a45f0f869d46889d02405
+        with:
+          python-version: '3.12'
+      - name: Fetch only this run's Windows package
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh run download "$env:GITHUB_RUN_ID" --repo "$env:GITHUB_REPOSITORY" --name "Manager-Windows-x64-$env:GITHUB_SHA" --dir "$env:RUNNER_TEMP\windows-acceptance"
+      - name: Exercise packaged Manager on a clean desktop
+        shell: pwsh
+        run: python -I -B tools/verification/windows_manager.py "$env:RUNNER_TEMP\windows-acceptance"
