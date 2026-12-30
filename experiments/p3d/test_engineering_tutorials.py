@@ -250,3 +250,38 @@ def test_link_bias_response(tmp_path):
             metrics = {m["name"]: m["value"] for m in point["measures"]}
             assert metrics["Temperature · Nodal maximum"] == pytest.approx(300 + 58e6*voltage**2/(8*400), abs=1e-3)
             assert metrics["Potential · Nodal maximum"] == pytest.approx(voltage)
+
+
+def test_pot_magnet(tmp_path):
+    from studio.engineering.fields import solution_archive
+
+    with Service.blank(tmp_path/"pot-magnet") as service:
+        author(service, "pot-magnet")
+        editor = Author(service)
+
+        def measure(current):
+            info = editor.science()
+            assert not info["diagnostics"]
+            target, = [r["selection"]["entities"] for r in info["rows"] if r["kind"] == "mf.ecd"]
+            mesh = run_job(editor, "generate-mesh", component=info["component"])
+            job = run_job(editor, "compute", study=info["study"], mesh=mesh["run"])
+            result = job["result"]
+            energy = result["energy_J"]
+            source = result["source"]
+            address = dict(version=1, project=service.project, run=job["run"], artifact=source["artifact"])
+            with solution_archive(service.artifact(address), source) as sol:
+                work = .5 * current * sol._integrate_values(sol.evaluate("Az", 0), "domain", target, revolved=True)
+                assert work == pytest.approx(energy, rel=.02)
+                assert sol.integrate("mf_wm", 0, level="domain", revolved=True) == pytest.approx(energy, rel=.02)
+                points = np.array([[.004, .026], [.017, .026], [.023, .026]])
+                return energy, sol.point_eval("mf.normB", 0, points)
+
+        energy, field = measure(1.2e6)
+        assert energy == pytest.approx(.005, rel=.02)
+        np.testing.assert_allclose(field, [.0983, .00376, .0258], rtol=.08)
+        editor.edit("parameters", rows=[dict(name="gap", expr="2[mm]"), dict(name="poleZ", expr="25[mm]+gap"),
+                                        dict(name="windingJ", expr="0.6[A/mm^2]")])
+        editor.prepare()
+        reduced, weaker = measure(.6e6)
+        assert reduced == pytest.approx(energy/4, rel=1e-4)
+        np.testing.assert_allclose(weaker, field/2, rtol=1e-3)

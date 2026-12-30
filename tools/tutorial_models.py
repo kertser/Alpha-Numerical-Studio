@@ -18,6 +18,21 @@ class Tutorial:
 
 
 TUTORIALS = {
+    "pot-magnet": Tutorial(
+        "Cup electromagnet and armature", "Magnetic Fields", "Stationary", 20,
+        "Trace the magnetic circuit from a stepped central pole across the air gap to the armature "
+        "and back through the outer rim. The section revolves about the vertical axis. "
+        "A distributed winding drives a fixed armature with linear magnetic materials.",
+        "At mid-gap, expect about 98 mT at radius 4 mm, 4 mT at 17 mm and 26 mT at 23 mm. "
+        "At 1.2 A/mm² the 166 mm² winding carries 199.2 ampere-turns. The stored energy is about 5 mJ. "
+        "Halving the current density halves the field and gives about 1.25 mJ.",
+        ("Locate gap, windingJ, the chamfered winding and both pole faces in the meridional section.",
+         "Mesh and solve. Display magnetic flux density and identify the two paths across the gap.",
+         "Evaluate Tutorial plot · Air gap flux density. Compare the centre pole, winding and outer rim.",
+         "Change windingJ to 0.6[A/mm^2] and Build all (F8). Check the winding selection, mesh, solve and compare energy in joules. "
+         "The fixed geometry does not predict armature motion or pull force."),
+        "pot-magnet", "Intermediate", "Engineering tutorials",
+    ),
     "heat-sink": Tutorial(
         "Power module heat sink", "Heat Transfer", "Stationary", 15,
         "Size the fins of an extruded aluminium heat sink for a power module. The 2D section assumes "
@@ -277,6 +292,7 @@ def author(service, key):
         return call("model-commit", key=uid(), plan=preview["plan"], **request)["focus"]
 
     recipes = {
+        "pot-magnet": ("mf", .064, .098, None),
         "splitter": ("spf", .18, .066, None),
         "bushing": ("es", .04, .18, None),
         "copper-link": ("ht", .14, .04, None),
@@ -302,7 +318,7 @@ def author(service, key):
         "spectrum": ("optics", .1, .02, .02),
     }
     interface, length, width, depth = recipes[key]
-    geom = edit("component", dimension="2Daxi" if key == "bushing" else "3D" if depth else "2D")
+    geom = edit("component", dimension="2Daxi" if key in ("bushing", "pot-magnet") else "3D" if depth else "2D")
 
     def outline(points, parent=geom):
         def coordinates(axis):
@@ -310,7 +326,18 @@ def author(service, key):
         return edit("insert", parent=parent, kind="geom.polygon",
                     fields=dict(ptype="solid", xs=coordinates(0), ys=coordinates(1)))
 
-    if key == "comb-cell":
+    if key == "pot-magnet":
+        edit("parameters", rows=[dict(name="gap", expr="2[mm]"), dict(name="poleZ", expr="25[mm]+gap"),
+                                 dict(name="windingJ", expr="1.2[A/mm^2]")])
+        air = edit("insert", parent=geom, kind="geom.rectangle",
+                   fields=dict(w="64[mm]", h="98[mm]", y="-36[mm]"))
+        cup = outline([(0, -7), (24, -7), (26, -5), (26, 25), (21, 25), (21, 1), (20, 0),
+                       (10, 0), (9, 1), (9, 24), (8, 25), (0, 25)])
+        winding = outline([(12, 2), (18, 2), (19, 3), (19, 22), (18, 23), (12, 23), (11, 22), (11, 3)])
+        armature = outline([(0, "poleZ"), (26, "poleZ"), (26, "poleZ+4[mm]"), (24, "poleZ+6[mm]"),
+                            (8, "poleZ+6[mm]"), (6, "poleZ+8[mm]"), (6, "poleZ+11[mm]"), (0, "poleZ+11[mm]")])
+        edit("insert", parent=geom, kind="geom.union", fields=dict(input=[air, cup, winding, armature]))
+    elif key == "comb-cell":
         edit("parameters", rows=[dict(name="bias", expr="0.1[V]"), dict(name="fingerHeight", expr="4.7[mm]")])
         chamber = edit("insert", parent=geom, kind="geom.rectangle", fields=dict(w="14[mm]", h="6[mm]"))
         fingers = []
@@ -400,7 +427,9 @@ def author(service, key):
         return [item["number"] for item in build["entities"]["boundary"]
                 if max(abs(item["bounds"][i] - x) for i in (0, 3)) < 1e-9]
 
-    if key == "bushing":
+    if key == "pot-magnet":
+        require(len(build["entities"]["domain"]) == 4, "tutorial-topology")
+    elif key == "bushing":
         left = ends(.01)
         right = [edge["number"] for edge in build["entities"]["boundary"] if edge["bounds"][0] > .0399]
         require(len(left) == 1 and len(right) == 5, "tutorial-topology")
@@ -412,7 +441,17 @@ def author(service, key):
         return edit("assign", kind=kind, build=build["build"], numbers=numbers,
                     fields=fields, variant=variant, library=library)
 
-    if key == "comb-cell":
+    if key == "pot-magnet":
+        domains = build["entities"]["domain"]
+        winding = [d["number"] for d in domains if abs(d["bounds"][0]-.011) < 1e-9]
+        outside = [d["number"] for d in domains if d["bounds"][3] > .06]
+        require(len(winding) == len(outside) == 1 and outside != winding, "tutorial-topology")
+        iron = [d["number"] for d in domains if d["number"] not in winding + outside]
+        assign("material", iron, library="Iron (soft magnetic)")
+        assign("material", winding, library="Copper")
+        assign("material", outside, library="Air")
+        assign("mf.ecd", winding, Jz="windingJ")
+    elif key == "comb-cell":
         edges = [e for e in build["entities"]["boundary"] if e["number"] not in left + right]
         electrodes = [[], []]
         for edge in edges:
@@ -545,7 +584,7 @@ def author(service, key):
                  dict(wavelength_nm=650, weight=.4, absorption_per_m=0),
              ])
     if interface != "optics":
-        mesh = {"comb-cell": .00016, "splitter": .0006, "bushing": .002, "duct": .03, "plate": .025, "electrolyte": 16e-6, "coil": .005, "circuit": .005,
+        mesh = {"pot-magnet": .0008, "comb-cell": .00016, "splitter": .0006, "bushing": .002, "duct": .03, "plate": .025, "electrolyte": 16e-6, "coil": .005, "circuit": .005,
                 "species-decay": .005, "heat-sink": .001, "bracket": .002, "silencer": .009, "copper-link": .0015}.get(key, .004)
         assign("mesh.size", [], hmax=f"{mesh}[m]", hmin=f"{mesh/2}[m]", hcurve="0.2")
     info = call("science", base=call("snapshot")["revision"])

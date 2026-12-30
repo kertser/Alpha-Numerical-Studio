@@ -303,6 +303,16 @@ def record_comb_cell(rows):
     rows["file:tools/dev_manager.py"]["interaction"] += " and experiments/p3d/design-review/cell-gallery.png"
 
 
+def record_cup_magnet(rows):
+    for key in ("node:physics.mf", "node:mf.ecd", "feature:mf.ecd"):
+        row = rows[key]
+        row["scientific"] += " and experiments/p3d/test_engineering_tutorials.py::test_pot_magnet"
+        row["interaction"] += " and experiments/p3d/design-review/magnet-profile.png"
+    manager = rows["file:tools/dev_manager.py"]
+    manager["interaction"] += " and experiments/p3d/design-review/magnet-gallery.png"
+    manager["limitation"] = manager["limitation"].replace("and interdigitated cell.", "interdigitated cell and cup electromagnet.")
+
+
 def record_sweep_response(rows):
     for key in ("node:study.sweep", "node:plot.globalgraph"):
         rows[key].update(
@@ -813,6 +823,7 @@ def inventory(main, extended, baseline):
     record_comb_cell(ledger["rows"])
     record_revolved_cell(ledger["rows"])
     record_sweep_response(ledger["rows"])
+    record_cup_magnet(ledger["rows"])
     return ledger
 
 

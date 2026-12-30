@@ -17533,8 +17533,8 @@
    },
    "state": "Partially qualified",
    "ui": "Physics > Magnetic Fields",
-   "scientific": "experiments/p3d/test_magnetic.py",
-   "interaction": "web/qualify-authoring.mjs PROJECT winding",
+   "scientific": "experiments/p3d/test_magnetic.py and experiments/p3d/test_engineering_tutorials.py::test_pot_magnet",
+   "interaction": "web/qualify-authoring.mjs PROJECT winding and experiments/p3d/design-review/magnet-profile.png",
    "implementation": [
     "studio/core/physics.py",
     "studio/engineering/science.py",
@@ -17819,8 +17819,8 @@
    },
    "state": "Partially qualified",
    "ui": "Physics > Magnetic Fields",
-   "scientific": "experiments/p3d/test_magnetic.py",
-   "interaction": "web/qualify-authoring.mjs PROJECT mf or winding",
+   "scientific": "experiments/p3d/test_magnetic.py and experiments/p3d/test_engineering_tutorials.py::test_pot_magnet",
+   "interaction": "web/qualify-authoring.mjs PROJECT mf or winding and experiments/p3d/design-review/magnet-profile.png",
    "implementation": [
     "studio/core/physics.py",
     "studio/engineering/science.py",
@@ -22314,8 +22314,8 @@
    },
    "state": "Partially qualified",
    "ui": "Physics > Magnetic Fields",
-   "scientific": "experiments/p3d/test_magnetic.py",
-   "interaction": "web/qualify-authoring.mjs PROJECT winding",
+   "scientific": "experiments/p3d/test_magnetic.py and experiments/p3d/test_engineering_tutorials.py::test_pot_magnet",
+   "interaction": "web/qualify-authoring.mjs PROJECT winding and experiments/p3d/design-review/magnet-profile.png",
    "implementation": [
     "studio/core/physics.py",
     "studio/engineering/science.py",
@@ -31006,7 +31006,7 @@
    "state": "Partially qualified",
    "ui": "Projects, Jobs, Tutorials, Connections, Solvers, Updates and Settings",
    "scientific": "experiments/p3d/test_job_supervision.py and experiments/p3d/test_engineering_tutorials.py and tests/test_review_updates.py",
-   "interaction": "experiments/p3b2/workflow/manager_smoke.py and experiments/p3d/design-review/manager-project-gallery.png and experiments/p3d/design-review/tutorial-species-decay.png and experiments/p3d/design-review/engineering-gallery.png and experiments/p3d/design-review/cell-gallery.png",
+   "interaction": "experiments/p3b2/workflow/manager_smoke.py and experiments/p3d/design-review/manager-project-gallery.png and experiments/p3d/design-review/tutorial-species-decay.png and experiments/p3d/design-review/engineering-gallery.png and experiments/p3d/design-review/cell-gallery.png and experiments/p3d/design-review/magnet-gallery.png",
    "implementation": [
     "tools/dev_manager.py",
     "tools/dev_host.py",
@@ -31017,7 +31017,7 @@
     "web/src/tutorialAnalysis.ts",
     "tools/review_updates.py"
    ],
-   "limitation": "Jobs across saved workstation profiles. Durable stop and verified force termination of Linux processes, including descendants in a separate session. Mixed terminal histories are purge-eligible with valid integrity and leases. Early legacy attempts without a verified supervisor cannot be force-terminated. Retry checks the original attempt, released lease, current revision and resolved execution settings. Table and Gallery share the catalogue, filter and selection. The persisted offline catalogue shows last known status and native CAD thumbnails. Offline gallery separates verification from editable engineering lessons with preset views for the heat sink, bracket, silencer, copper link, shielded bushing, distributor, folded LED guide and interdigitated cell. Physical Windows/SSH and MPI acceptance remain open."
+   "limitation": "Jobs across saved workstation profiles. Durable stop and verified force termination of Linux processes, including descendants in a separate session. Mixed terminal histories are purge-eligible with valid integrity and leases. Early legacy attempts without a verified supervisor cannot be force-terminated. Retry checks the original attempt, released lease, current revision and resolved execution settings. Table and Gallery share the catalogue, filter and selection. The persisted offline catalogue shows last known status and native CAD thumbnails. Offline gallery separates verification from editable engineering lessons with preset views for the heat sink, bracket, silencer, copper link, shielded bushing, distributor, folded LED guide interdigitated cell and cup electromagnet. Physical Windows/SSH and MPI acceptance remain open."
   },
   "file:tools/development.py": {
    "baseline": {

@@ -25,6 +25,7 @@ def render(key, solution, destination):
     from vtkmodules.util.numpy_support import vtk_to_numpy
 
     field, frame, label = {
+        "pot-magnet": ("magnetic flux density", 1, "|B| · mT"),
         "comb-cell": ("phil", 1, "Potential · mV"),
         "splitter": ("velocity", 1, "Speed · mm/s"),
         "bushing": ("potential", 1, "Potential · kV"),
@@ -41,6 +42,8 @@ def render(key, solution, destination):
     values = vtk_to_numpy(data.GetPointData().GetArray(field))
     if key == "comb-cell":
         values = values * 1e3
+    if key == "pot-magnet":
+        values = np.linalg.norm(values, axis=1) * 1e3
     if key == "splitter":
         values = np.linalg.norm(values, axis=1) * 1e3
     if key == "bracket":
@@ -70,6 +73,13 @@ def render(key, solution, destination):
     axes.set_axis_off()
     plot = axes.tripcolor(grid, values, cmap="viridis", shading="gouraud")
     axes.tricontour(grid, values, levels=7, colors="white", linewidths=.45, alpha=.55)
+    if key == "pot-magnet":
+        # Reflect the magnitude of the meridional solution. Each half has its own axis nodes.
+        mirror = Triangulation(-x, y, np.asarray(triangles)[:, ::-1])
+        axes.tripcolor(mirror, values, cmap="viridis", shading="gouraud")
+        axes.tricontour(mirror, values, levels=7, colors="white", linewidths=.45, alpha=.55)
+        axes.set_xlim(-.036, .036)
+        axes.set_ylim(-.011, .041)
     axes.margins(.03)
     save(fig, plot, values.min(), values.max(), label, destination / f"{key}.png")
 
