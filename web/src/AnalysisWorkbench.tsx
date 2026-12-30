@@ -1,3 +1,4 @@
+import { DistributionChart, DistributionForm } from './NodeDistribution'
 import { IntegralForm, type IntegrationScope } from './IntegralForm'
 import { chartScale, displayUnit, fieldLabel, magneticVector } from './fieldCatalogue'
 import { sectionView, type SectionView } from './opticalGrid'
@@ -33,6 +34,7 @@ type ChartView = 'values' | 'difference' | 'relative'
 const date = new Intl.DateTimeFormat(undefined, { dateStyle: 'short', timeStyle: 'medium' })
 
 function analysisName(spec: DraftSpec) {
+  if (spec.kind === 'distribution') return 'Nodal distribution'
   if (spec.kind === 'integral') return 'Integral and mean'
   if (spec.kind === 'photochemistry') return 'Fixed-field photochemistry'
   if (spec.kind === 'cells') return 'Cell calculations'
@@ -455,7 +457,8 @@ export function AnalysisWorkbench({ client, incoming, showFrame, initial, visibl
                   lines?.reference ? 'Source A' : 'Dataset', lines && primaryCase
                     ? sourceName(lines.source, { source: lines.source, case: primaryCase }) : `Solution · Revision ${input.spec.source.revision}`,
                 ], ...(lines ? [['Quantity', [fieldLabel(lines.source.field), !lines.phasor && lines.source.field !== lines.source.name && lines.source.name].filter(Boolean).join(' · ')] as [string, string]] : [])]} />
-                {input.spec.kind === 'integral' ? <IntegralForm client={client} initial={input.scope} spec={input.spec} change={change} /> :
+                {input.spec.kind === 'distribution' ? <DistributionForm spec={input.spec} change={change} /> :
+                  input.spec.kind === 'integral' ? <IntegralForm client={client} initial={input.scope} spec={input.spec} change={change} /> :
                   input.spec.kind === 'photochemistry' ? <PhotochemicalForm spec={input.spec} change={change} /> : lines ? (
                   <>
                     <Coordinates spec={lines} change={change} />
@@ -578,6 +581,11 @@ function ReportView({ report, exports, showFrame, responseView, changePlot, sect
     report.comparison ? report.comparison.findIndex((sample) => sample.difference !== null)
       : report.primary.samples.findIndex((sample) => sample.value !== null)))
   const [log, scale] = useState(false)
+  if (report.kind === 'distribution') return <>
+    <div className="analysis-report-header"><h3>{fieldTitle(report.source)}</h3>{exports}</div>
+    <DistributionChart report={report} active={active} choose={select} />
+    <NumericalTable table={resultTable(report)} active={active} choose={select} />
+  </>
   if (report.kind === 'integral') return <>
     <div className="analysis-report-header"><h3>Integral and mean</h3>{exports}</div>
     <PropertyFacts rows={[

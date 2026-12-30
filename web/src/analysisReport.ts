@@ -1,9 +1,9 @@
-import type { AnalysisRun, IntegralAnalysis, CellAnalysis, ProfileAnalysis, PhotochemicalAnalysis } from '../../experiments/p2/contracts'
+import type { AnalysisRun, IntegralAnalysis, DistributionAnalysis, CellAnalysis, ProfileAnalysis, PhotochemicalAnalysis } from '../../experiments/p2/contracts'
 import { download } from './api'
 import type { FieldSource } from './scene'
 import type { ProfileSample } from './ScientificChart'
 
-export type AnalysisSpec = IntegralAnalysis | CellAnalysis | ProfileAnalysis | PhotochemicalAnalysis
+export type AnalysisSpec = IntegralAnalysis | DistributionAnalysis | CellAnalysis | ProfileAnalysis | PhotochemicalAnalysis
 export type SavedAnalysis = { analysis: string; version: number; title: string; spec: AnalysisSpec; modified: number }
 export type SweepCase = { index: number; parameters: Record<string,string>; si?: Record<string,number> }
 export function caseTitle(trial: SweepCase) {
@@ -67,7 +67,33 @@ export type SeriesReport = {
     complex?: {real: number; imaginary: number; amplitude: number; rms: number; phase: number | null} }[]
   time_statistics?: { integral: number; mean: number; rms: number; standard_deviation: number; start_s: number; end_s: number; method: string }
 }
+export type NodeDistributionReport = {
+  kind: 'distribution'; source: FieldSource; method: string; minimum: number; maximum: number
+  mean: number; rms: number | null; deviation: number; count: number; quantiles: number[]
+  edges: number[]; counts: number[]; threshold?: number; below?: number; equal?: number; above?: number
+}
+
+export function distributionRows(report: NodeDistributionReport): [string, string | number][] {
+  const q = report.source.quantity
+  const suffix = ' (' + q.unit.replace('^2', '²').replace('^3', '³') + ')'
+  const rows: [string, string | number][] = [['Nodes', report.count]]
+  if (q.study === 'freq') rows.push(['Frequency (Hz)', q.frequency_Hz])
+  if (q.study === 'time') rows.push(['Time (s)', q.time_s])
+  if (q.study === 'eigen') rows.push(['Mode', q.mode])
+  rows.push(['Minimum' + suffix, report.minimum], ['Maximum' + suffix, report.maximum],
+    ['Mean' + suffix, report.mean], ['Standard deviation' + suffix, report.deviation])
+  if (report.rms != null) rows.push(['RMS' + suffix, report.rms])
+  for (const [i, label] of ['P5', 'P50', 'P95'].entries()) rows.push([label + suffix, report.quantiles[i]])
+  if (report.threshold != null) {
+    rows.push(['Threshold' + suffix, report.threshold])
+    for (const [name, n] of [['Below', report.below!], ['Equal', report.equal!], ['Above', report.above!]] as const)
+      rows.push([name + ' (%)', 100 * n / report.count], [name + ' (nodes)', n])
+  }
+  return rows
+}
+
 export type AnalysisReport =
+  | NodeDistributionReport
   | { kind: 'integral'; source: FieldSource; method: string; level: string; entities: number[]; integral: number;
       integral_unit: string; measure: number; measure_unit: string; mean: number }
   | { kind: 'photochemistry'; volume: import('./opticalGrid').ChemicalVolume; source: AnalysisRun; method: string; assumption: string; uncertainty: string;
@@ -101,6 +127,10 @@ export function lineSummary(report: AnalysisReport) {
 }
 
 export function resultTable(report: AnalysisReport): { headings: string[]; rows: Value[][] } {
+  if (report.kind === 'distribution') return {
+    headings: ['Interval', 'Lower (' + report.source.quantity.unit + ')', 'Upper (' + report.source.quantity.unit + ')', 'Nodes', 'Share (%)'],
+    rows: report.counts.map((n, i) => [i + 1, report.edges[i], report.edges[i + 1], n, 100 * n / report.count]),
+  }
   if (report.kind === 'integral') return {
     headings: ['Field', 'Quantity', 'Selection', 'Entity IDs', `Measure (${report.measure_unit})`,
       `Integral (${report.integral_unit})`, `Mean (${report.source.quantity.unit})`],
@@ -166,7 +196,7 @@ export function resultTable(report: AnalysisReport): { headings: string[]; rows:
 
 function sources(report: AnalysisReport) {
   if (report.kind === 'photochemistry') return []
-  if (report.kind === 'series' || report.kind === 'integral') return [report.source]
+  if (report.kind === 'distribution' || report.kind === 'series' || report.kind === 'integral') return [report.source]
   return report.kind === 'cells' ? [report.cells.source] : [report.primary.source, report.reference?.source]
 }
 
@@ -174,7 +204,7 @@ function method(report: AnalysisReport) {
   if (report.kind === 'photochemistry') return [report.method, report.evaluation, report.assumption,
     report.uncertainty, 'Integrated amount ' + report.total_mol + ' mol. Optical standard error ' + report.se_mol +
     ' mol. Grid mean ' + report.mean_mol_m3 + ' mol/m³.'].join(' ')
-  if (report.kind === 'series' || report.kind === 'integral') return report.method
+  if (report.kind === 'distribution' || report.kind === 'series' || report.kind === 'integral') return report.method
   return report.kind === 'cells' ? report.cells.method : [report.primary.method, report.comparison_method].filter(Boolean).join(' · ')
 }
 
@@ -205,6 +235,11 @@ export function exportAnalysis(title: string, spec: AnalysisSpec, report: Analys
       report.source.artifact, report.yield_hash, report.share_hash, JSON.stringify(spec)] : [method(report), a?.run, a?.revision, a?.quantity.frame, a?.artifact, a?.field_hash,
       b?.run, b?.revision, b?.quantity.frame, b?.artifact, b?.field_hash,
       report.kind === 'cells' ? report.cells.cell_hash : null]
+    if (report.kind === 'distribution') {
+      origin.push('Field', 'Quantity', ...distributionRows(report).map(([k]) => k))
+      values.push(report.source.evaluation?.field ?? '', report.source.evaluation?.name ?? '',
+        ...distributionRows(report).map(([,v]) => v))
+    }
     if (cases.some(Boolean)) {
       origin.push('Sweep case A', 'Sweep case B')
       values.push(...cases.map(trial => trial && caseTitle(trial)))
@@ -223,7 +258,9 @@ export function exportAnalysis(title: string, spec: AnalysisSpec, report: Analys
       `<li>${cases[i] ? escape(caseTitle(cases[i]!)) + '<br>' : ''}Run ${escape(s.run)} · Revision ${s.revision} · Frame ${s.quantity.frame}<br>` +
       `Artifact <code>${escape(s.artifact)}</code><br>Mesh <code>${escape(s.mesh_hash)}</code><br>` +
       `Field <code>${escape(s.field_hash)}</code></li>`).join('')
-    const summary = lines ? '<h2>Line statistics</h2><p>' + escape(lines.note) + '</p><table><tr><th>Curve</th>' +
+    const summary = report.kind === 'distribution' ? '<h2>Nodal statistics</h2><table>' +
+      distributionRows(report).map(([k, v]) => '<tr><th>' + escape(k) + '</th><td>' + escape(v) + '</td></tr>').join('') +
+      '</table>' : lines ? '<h2>Line statistics</h2><p>' + escape(lines.note) + '</p><table><tr><th>Curve</th>' +
       lines.labels.map(l => '<th>' + escape(l) + '</th>').join('') + '</tr>' +
       lines.rows.map(r => '<tr><th>' + escape(r.name) + '</th>' +
         r.values.map(v => '<td>' + escape(v) + '</td>').join('') + '</tr>').join('') + '</table>' : ''

@@ -4,7 +4,7 @@ import math
 import time
 
 from . import cell_results, domain, fields, jobs
-from .contracts import (AnalysisField, CellAnalysis, Error, IntegralAnalysis, PhotochemicalAnalysis, SaveAnalysis, SpatialSamples,
+from .contracts import (AnalysisField, CellAnalysis, DistributionAnalysis, Error, IntegralAnalysis, PhotochemicalAnalysis, SaveAnalysis, SpatialSamples,
                         decode, encode, require)
 from .storage import event, load
 
@@ -120,7 +120,10 @@ def inputs(db, spec, project):
         require("cell_hash" in primary[0].get("foam", {}), "native-cell-data-unavailable")
         require(all(expr.strip() for expr in spec.expressions), "analysis-empty-expression")
         return primary[:2], None
-    descriptor(primary[0], spec.source)
+    _, record = descriptor(primary[0], spec.source)
+    if isinstance(spec, DistributionAnalysis):
+        require(record["association"] == "point" and record["unit"] == spec.unit, "field-mismatch")
+        return primary[:2], None
     if isinstance(spec, IntegralAnalysis):
         require(len(set(spec.entities)) == len(spec.entities) and (spec.level == "domain" or spec.entities),
                 "integration-selection")
@@ -160,6 +163,8 @@ def inputs(db, spec, project):
 
 
 def evaluate(spec, project, primary, reference):
+    if isinstance(spec, DistributionAnalysis):
+        return fields.distribution(spec, project, *primary)
     if isinstance(spec, IntegralAnalysis):
         return fields.integrate(spec, project, *primary)
     if isinstance(spec, PhotochemicalAnalysis):

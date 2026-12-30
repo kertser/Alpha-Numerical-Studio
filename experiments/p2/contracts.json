@@ -3277,6 +3277,54 @@
       "title": "DisplayValue",
       "type": "object"
     },
+    "DistributionAnalysis": {
+      "additionalProperties": false,
+      "properties": {
+        "bins": {
+          "maximum": 64,
+          "minimum": 2,
+          "title": "Bins",
+          "type": "integer"
+        },
+        "kind": {
+          "const": "distribution",
+          "title": "Kind",
+          "type": "string"
+        },
+        "source": {
+          "$ref": "#/$defs/AnalysisField"
+        },
+        "threshold": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Threshold"
+        },
+        "unit": {
+          "maxLength": 64,
+          "minLength": 1,
+          "title": "Unit",
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "source",
+        "unit",
+        "bins"
+      ],
+      "title": "DistributionAnalysis",
+      "type": "object"
+    },
     "DoseInputs": {
       "additionalProperties": false,
       "properties": {
@@ -3551,6 +3599,7 @@
           "discriminator": {
             "mapping": {
               "cells": "#/$defs/CellAnalysis",
+              "distribution": "#/$defs/DistributionAnalysis",
               "integral": "#/$defs/IntegralAnalysis",
               "photochemistry": "#/$defs/PhotochemicalAnalysis",
               "profile": "#/$defs/ProfileAnalysis"
@@ -3569,6 +3618,9 @@
             },
             {
               "$ref": "#/$defs/PhotochemicalAnalysis"
+            },
+            {
+              "$ref": "#/$defs/DistributionAnalysis"
             }
           ],
           "title": "Spec"
@@ -8163,6 +8215,7 @@
           "discriminator": {
             "mapping": {
               "cells": "#/$defs/CellAnalysis",
+              "distribution": "#/$defs/DistributionAnalysis",
               "integral": "#/$defs/IntegralAnalysis",
               "photochemistry": "#/$defs/PhotochemicalAnalysis",
               "profile": "#/$defs/ProfileAnalysis"
@@ -8181,6 +8234,9 @@
             },
             {
               "$ref": "#/$defs/PhotochemicalAnalysis"
+            },
+            {
+              "$ref": "#/$defs/DistributionAnalysis"
             }
           ],
           "title": "Spec"

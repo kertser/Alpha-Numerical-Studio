@@ -313,6 +313,15 @@ def record_exterior_pressure(rows):
                 "Finite-distance magnitude patterns, without a far-field extrapolation or a directivity index.")
 
 
+def record_nodal_distribution(rows):
+    for key in ("node:eval.avg", "register:L9"):
+        row = rows[key]
+        row["implementation"] = [*row["implementation"], "web/src/NodeDistribution.tsx"]
+        row["scientific"] += " and experiments/p3d/test_node_distribution.py"
+        row["interaction"] += " and experiments/p3d/design-review/nodal-histogram.png"
+        row["limitation"] += " Distribution uses equally weighted nodes, separate from spatial quadrature."
+
+
 def record_bend(rows):
     for key in ("node:results.particles", "node:particle.wall", "node:particle.outlet", "register:O6",
                 "node:physics.spf", "file:tools/dev_manager.py"):
@@ -1056,6 +1065,7 @@ def inventory(main, extended, baseline):
     record_entity_map(ledger["rows"])
     record_linear_drag(ledger["rows"])
     record_bend(ledger["rows"])
+    record_nodal_distribution(ledger["rows"])
     return ledger
 
 

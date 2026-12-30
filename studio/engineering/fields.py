@@ -890,6 +890,60 @@ def deformed_surface(cmd, result, blob, xyz, scale, phase_deg):
         return points, factor
 
 
+def sample_distribution(column, bins, threshold):
+    """Equal-weight empirical distribution. No spatial quadrature or time averaging."""
+    values = np.asarray(column, dtype=np.float64)
+    require(values.ndim == 1 and len(values) and np.isfinite(values).all(), "field-mismatch")
+    ordered = np.sort(values)
+    lo, hi = float(ordered[0]), float(ordered[-1])
+    total = len(values)
+    scale = max(abs(lo), abs(hi)) or 1.
+    scaled = values / scale
+    mean = float(np.clip(scaled.mean(), -1., 1.) * scale)
+    rms = float(min(1., np.sqrt(np.mean(scaled**2))) * scale)
+    # Subtract the minimum before taking moments when the spread is small
+    # compared with the offset. Opposite signs can overflow that subtraction.
+    if lo >= 0 or hi <= 0:
+        delta = values - lo
+        span = hi - lo
+        deviation = float(np.std(delta / span) * span) if span else 0.
+        mean = lo + float(np.mean(delta / span) * span) if span else lo
+    else:
+        deviation = float(min(1., np.std(scaled)) * scale)
+    # Endpoints are included exactly. Collapse unrepresentable repeated edges.
+    fractions = np.arange(1, bins, dtype=float) / bins
+    inside = lo + (hi - lo) * fractions if np.isfinite(hi - lo) else lo * (1 - fractions) + hi * fractions
+    edges = np.unique(np.r_[lo, inside[(inside > lo) & (inside < hi)], hi])
+    if len(edges) == 1:
+        edges = np.array([lo, hi])
+    splits = np.searchsorted(ordered, edges[1:-1], side="left")
+    counts = np.diff(np.r_[0, splits, total])
+    report = dict(count=total, minimum=lo, maximum=hi, mean=mean, rms=rms, deviation=deviation,
+                  edges=edges.tolist(), counts=counts.tolist(),
+                  quantiles=[float(ordered[(p * total + 99) // 100 - 1]) for p in (5, 50, 95)])
+    if threshold is not None:
+        below, through = (int(ordered.searchsorted(threshold, side=side)) for side in ("left", "right"))
+        report.update(threshold=threshold, below=below, equal=through-below, above=total-through)
+    return report
+
+
+def distribution(spec, project, result, blob):
+    address = PlotAddress(version=1, project=project, **spec.source.model_dump())
+    with verified_array(address, result, blob) as (sol, record, array, source):
+        column = selected_column(record, array, sol.topo.nodes, spec.source)
+        indices = field_nodes(sol, record)
+        report = sample_distribution(column if indices is None else column[indices], spec.bins, spec.threshold)
+        method = ("Equal node weights, population standard deviation and nearest-rank percentiles. "
+                  "Intervals include the lower limit and exclude the upper limit except in the last bin.")
+        if record["unit"] == "dB":
+            report["rms"] = None
+            method += " Statistics of decibel values only. The mean is not an energy average."
+        if record.get("layout", "").startswith("OpenFOAM"):
+            method += " Values reconstructed at nodes from finite-volume cells."
+        return dict(kind="distribution", method=method, **report,
+                    source=evaluated_source(source, record, spec.source.name, column, spec.source.derived))
+
+
 def integration_geometry(sol, scope, xyz):
     """Describe the exact archived entity numbers in the current solution frame."""
     # Bound the cost of decorating the statistics response. Large selections

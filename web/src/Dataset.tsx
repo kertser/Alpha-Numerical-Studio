@@ -593,6 +593,14 @@ function Locations({
               {pinned ? 'Unpin quantity' : 'Pin quantity'}
             </button>}
           </div>
+          {onAnalyze && <button type="button" onClick={() => onAnalyze({
+            title: fieldLabel(field.name) + ' · Distribution',
+            spec: {
+              kind: 'distribution', bins: 16, unit: field.unit,
+              source: { run, artifact, revision, mesh: field.mesh, checksum: field.hash, field: field.name,
+                frame: field.axes ? field.frame : undefined, name: selected, derived: metric.derived },
+            },
+          })}>Nodal distribution…</button>}
           {scope && onAnalyze && (
             <button
               onClick={() =>

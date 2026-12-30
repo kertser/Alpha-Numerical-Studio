@@ -727,6 +727,14 @@ class IntegralAnalysis(Record):
     revolved: bool
 
 
+class DistributionAnalysis(Record):
+    kind: Literal["distribution"]
+    source: AnalysisField
+    unit: Annotated[str, Field(min_length=1, max_length=64)]
+    bins: int = Field(ge=2, le=64)
+    threshold: Number | None = None
+
+
 class CellAnalysis(Record):
     kind: Literal["cells"]
     source: AnalysisRun
@@ -746,7 +754,7 @@ class PhotochemicalAnalysis(Record):
     use_band_centres: bool
 
 
-AnalysisSpec = Annotated[ProfileAnalysis | CellAnalysis | IntegralAnalysis | PhotochemicalAnalysis, Field(discriminator="kind")]
+AnalysisSpec = Annotated[ProfileAnalysis | CellAnalysis | IntegralAnalysis | PhotochemicalAnalysis | DistributionAnalysis, Field(discriminator="kind")]
 
 
 class Analyses(Request):

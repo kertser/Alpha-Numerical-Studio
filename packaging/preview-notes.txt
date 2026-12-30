@@ -101,3 +101,5 @@ Compare passive tracers and inertial particles with one-way linear drag. Set the
 Try Particle impaction in an offset duct. Compare inertial trajectories with passive tracers using the saved flow, inspect projected paths and export paired endpoints and times. The gallery now has 15 engineering tutorials.
 
 Return to the selected particle, velocity component and history sample after visiting Study or reopening the same solution. The passive comparison remains available during the session.
+
+In Results open Nodal distribution to inspect percentiles, spread, RMS and threshold counts. Select a histogram interval, save the analysis or export the table with its source and method.
